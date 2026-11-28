@@ -14,7 +14,7 @@ on:
         type: string
         default: ''
       summary:
-        description: Describe what is new in this release in plain sentences for users. The text appears under the title.
+        description: Describe what is new in this release in plain sentences for users. The text appears under the title, in place of the list of changes.
         type: string
         default: ''
       dry_run:
@@ -78,6 +78,8 @@ jobs:
     with:
       release_version: ${{ needs.plan.outputs.release_version }}
       sign: true
+    # A called workflow sees no secrets unless they are passed, even in a job with the environment that holds them.
+    secrets: inherit
 
   publish:
     name: Publish the release

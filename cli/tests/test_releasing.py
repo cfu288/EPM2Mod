@@ -183,11 +183,12 @@ class ReleaseNotesTests(unittest.TestCase):
             notes,
         )
 
-    def test_the_summary_comes_first_and_the_install_steps_last(self) -> None:
+    def test_the_summary_replaces_the_changes_and_the_install_steps_come_last(self) -> None:
         notes = release_notes(
             "2026.11.28", "ab" * 32, None, ["feat: x"], summary=" New dial. \n", install="**Install**\n"
         )
-        self.assertTrue(notes.startswith("New dial.\n\nChanges:\n"))
+        self.assertTrue(notes.startswith("New dial.\n\nFirmware: "))
+        self.assertNotIn("Changes", notes)
         self.assertTrue(notes.endswith("`.\n\n**Install**\n"))
 
     def test_no_summary_no_empty_paragraph(self) -> None:
