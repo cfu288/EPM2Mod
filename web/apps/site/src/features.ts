@@ -121,7 +121,7 @@ export const features: Feature[] = [
     summary: 'A camera with a broken image stabilizer can start without it and without the blinking IS icon.',
     steps: [
       'In the installer, select EPM2Mod and open Other options.',
-      'Select Disable IBIS on startup and install as usual.',
+      'Select Disable IBIS and install as usual.',
       'MENU → SETUP → Shooting Menu 2 → Image Stabilizer is then grayed out.',
     ],
     screens: [{ src: 'ui/image-stabilizer-gray.png', alt: 'Shooting Menu 2 with Image Stabilizer grayed out' }],
