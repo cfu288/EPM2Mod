@@ -1,18 +1,19 @@
-"""Write data/specs/snap-probe.json: the camera probe of Snap Focus (experiments/2026-11-28-snap-focus/design.md).
+"""Write data/specs/snap-probe-2.json: the second camera probe of Snap Focus (experiments/2026-11-28-snap-focus/design.md).
 
     uv run python gen/snap-probe/mkspec.py WORKDIR [LISTING.txt]
     WORKDIR  scratch folder for the assembler files (outside the repository)
 
-A delta on data/builds/artbkt.json: every `expect` is a byte string of that build. Three parts:
+A delta on data/builds/light-box-dial.json: every `expect` is a byte string of that build. Three parts:
   1. The Fn function MF: its handler word in the Fn dispatcher's hash table (slot 6 of 0x7EED5254, code 88) points at
      T_SNAP. T_SNAP does what the stock stub 0x7ECD7B18 does (the MF toggle 0x7ECD8F7D) and then, when the lens
      answers lens_info_get(0), sends a LENS_FOCUS_MODE_DST_ABS request of 1000 mm with the async lens call 0x7E531C9F,
      on a 104-byte request from the lens message pool, as the lens shell's `lens focus 3 1000` does (0x7E525A26).
      Its callback CB logs the reply and frees the request.
   2. A text label on the live-view panel (the method of experiments/2026-11-17-osd-info, osd-battery): the raw
-     obj_dst, focal length and av_effect as "D%d F%d A%d", set at each refresh of the panel.
-  3. Events snap_fn, snap_done and snap_obj (data/logdict/events.json) through log-menu-3's log_put and log_chg; the
-     build id of the dictionary goes into log-menu-3's flush task.
+     obj_dst and four candidates for the set aperture and the focal length as "D%d F%d L%d Z%d W%d", set at each
+     refresh of the panel (NOTES.md, "Probe 2").
+  3. Events snap_fn, snap_done, snap_obj and snap_lens (data/logdict/events.json) through log-menu-3's log_put and
+     log_chg; the build id of the dictionary goes into log-menu-3's flush task.
 Code and data in the free run 0x7EBB2D18-0x7EBB2FEC (segment 2); hooks in segment 3; calls into segment 1 and the
 kernel range.
 """
@@ -33,24 +34,29 @@ import mkspec_log as L  # noqa: E402
 from epm2mod.container import parse  # noqa: E402
 from epm2mod.spec import BytesOp, load_spec  # noqa: E402
 
-SPEC = "snap-probe"
-BUILD = "artbkt"  # the pinned build this spec is a delta on
+SPEC = "snap-probe-2"
+EVENT_SPEC = "snap-probe"  # the events keep the spec name of probe 1
+BUILD = "light-box-dial"  # the pinned build this spec is a delta on
 BASE = L.BASE
-AREA = (0x7EBB2D18, 0x7EBB2FEC)  # segment 2, free after raw-edit-art-bkt-3 (tools/freespace.py area 0x7EBB2D18)
+AREA = (0x7EBB2D18, 0x7EBB2FEC)  # segment 2, free after raw-edit-art-bkt-3 and light-box-dial (tools/freespace.py area 0x7EBB2D18)
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)  # log-menu-3's flush task: the two words of the build id
 OLD_ID = "afe27672d672fc95"  # data/specs/log-menu-3.json
-EVENTS = ["snap_done", "snap_fn", "snap_obj"]
+EVENTS = ["snap_done", "snap_fn", "snap_lens", "snap_obj"]
 SNAP_MM = 1000  # the probe's distance
 
 FN_SLOT = 0x7EED5288  # handler word of slot 6 {code 88 - 21, handler} of the Fn dispatcher's table 0x7EED5254
 FN_STUB = 0x7ECD7B18  # stock handler: mov a3,a1; mov a2,a0; call 0x7ECD8F7D,[a2],8; ret [d2,d3,a2,a3],24
-LABEL_RECT = (8, 8, 360, 32)  # x, y, w, h on the 720 x 480 screen
+LABEL_RECT = (8, 8, 420, 32)  # x, y, w, h on the 720 x 480 screen
 
 ASM = r"""
 .equ OBJDST, 0x604f6588      # lens state +12: obj_dst, u32 (mm, -1 = infinity)
 .equ AVEFF,  0x604f658c      # lens state +16: av_effect, u16
 .equ FOCAL,  0x60503968      # focal_length_official.current, u32 (dump 0x7E538B0C)
-.equ G_OBJ,  PST+104         # gate of snap_obj {u32 last arg0, u8 budget}; PST+104..111 free in this build
+.equ G_OBJ,  PST+104         # gate of snap_obj {u32 last arg0, u8 budget}; PST+104..119 free in this build
+.equ G_LNS,  PST+112         # gate of snap_lens
+.equ GFNUM,  0x602b6098      # the GUI's shooting condition: Fnumber, u16 (copied by 0x7ED100EA, printed as Fnumber)
+.equ GFOC,   0x602b61bc      # the GUI's shooting condition: focalLength, u16
+.equ LENSW,  0x604f67dc      # LENS_INFO_CHARACTER (lens state + 560) + 48: focal_length_w, u16 (dump 0x7E526A4E)
 .section .sn,"ax"
 
 # The MF entry of the Fn dispatcher 0x7ECD7A61 jumps here (jmp (a0)) in that function's frame, as to the stock stub.
@@ -135,9 +141,9 @@ OBJARGS:                         # d1 = obj_dst, a0 = av_effect | focal << 16
 T_INIT:                          # end of the first refresh 0x7ED60A95: the panel is in d2
     mov d2,a2
 T_UPD:                           # end of the data-update refresh 0x7ED60F27: the panel is in a2
-    add -104,sp                  # (4) format, (8) (12) (16) values, (20..99) text, (100) the replaced call's result
+    add -112,sp                  # (4) format, (8..24) five values, (28..107) text, (108) the replaced call's result
     call 0x7ecede74,[],8         # the replaced call
-    mov d0,(100,sp)
+    mov d0,(108,sp)
     mov (792,a2),a3              # child slot 0: the label
     cmp 0,a3
     beq 9f
@@ -153,25 +159,38 @@ T_UPD:                           # end of the data-update refresh 0x7ED60F27: th
     mov G_OBJ,a1
     mov %(snap_obj)d,d0
     call log_chg,[],0            # a record when obj_dst changed since the last one
-    mov d1,(8,sp)
-    mov (FOCAL),d0
+    mov d1,(8,sp)                # D: obj_dst
+    call 0x7e53840b,[a2],8       # Z: the getter of api_rec_Get_FocalLength
+    mov d0,(20,sp)
+    exthu d0
+    movhu (LENSW),d1             # W: focal_length_w of the lens
+    mov d1,(24,sp)
+    asl 16,d1
+    or d1,d0
+    mov d0,a0                    # arg1: Z | W << 16
+    movhu (GFNUM),d0             # F: the GUI's Fnumber
     mov d0,(12,sp)
-    movhu (AVEFF),d0
-    mov d0,(16,sp)
+    movhu (GFOC),d1              # L: the GUI's focalLength
+    mov d1,(16,sp)
+    asl 16,d1
+    or d0,d1                     # arg0: F | L << 16
+    mov G_LNS,a1
+    mov %(snap_lens)d,d0
+    call log_chg,[],0            # a record when F or L changed since the last one
     mov FMT,d0
     mov d0,(4,sp)
     mov sp,a0
-    add 20,a0
+    add 28,a0
     call 0x7ed37429,[d2,d3,a2,a3],116    # wide-character sprintf(a0 = text, (4,sp) = format, ...)
     mov sp,a1
-    add 20,a1
+    add 28,a1
     mov a3,a0
     call 0x7ed2d510,[d2,d3,a2,a3],24     # setText(label, text)
 8:  mov a3,a0
     mov d3,d0
     call 0x7edc1851,[d2,d3,a2],16        # setVisible(label, d0)
-9:  mov (100,sp),d0
-    ret [],112
+9:  mov (108,sp),d0
+    ret [],120
 
     .balign 4
 RES:                             # resource record of the label, 92 bytes: the stock label record 0x7EF674D0 (id 201
@@ -188,8 +207,8 @@ RECT:                            # two rectangles, as every stock record has
     .short %(x)d, %(y)d, %(w)d, %(h)d
 ZERO8:
     .long 0, 0
-FMT:                             # L"D%%d F%%d A%%d"
-    .short 'D', '%%', 'd', 32, 'F', '%%', 'd', 32, 'A', '%%', 'd', 0
+FMT:                             # L"D%%d F%%d L%%d Z%%d W%%d"
+    .short 'D', '%%', 'd', 32, 'F', '%%', 'd', 32, 'L', '%%', 'd', 32, 'Z', '%%', 'd', 32, 'W', '%%', 'd', 0
 """
 
 # (address, stock bytes, the replacement, note)
@@ -251,7 +270,7 @@ def main():
     get = lambda a, n: blk[a - BASE : a - BASE + n]  # noqa: E731
     stock = parse(open(os.path.join(ROOT, L.STOCK), "rb").read()).blocks[0].payload
     d = json.load(open(os.path.join(ROOT, "data/logdict/events.json")))
-    ids = {e["name"]: e["id"] for e in d["events"] if e["spec"] == SPEC}
+    ids = {e["name"]: e["id"] for e in d["events"] if e["spec"] == EVENT_SPEC}
     assert sorted(ids) == EVENTS, ids
     bid = L.build_id(d["events"])
     # log_chg, log_cnt, log_put of log-menu-3: three entries `movm [d2,d3,a2,a3],(sp)` / `mov psw,d2` at the start of
@@ -331,22 +350,24 @@ def main():
     json.dump(
         {
             "name": SPEC,
-            "description": "Camera probe of Snap Focus. The Fn function MF (slot 6 of the Fn dispatcher's table "
-            "0x7EED5254) runs the stock MF toggle and then, when the lens answers, sends LENS_FOCUS_MODE_DST_ABS "
-            "%d mm through the async lens call 0x7E531C9F; events snap_fn (before), snap_done and snap_obj (the "
-            "reply, from the request's callback). A text label at the top left of the live-view panel shows the raw "
-            "obj_dst (0x604F6588), focal length (0x60503968) and av_effect (0x604F658C) as D F A, set at each "
-            "refresh of the panel (event snap_obj when obj_dst changes; gate at 0x7E4FD0A8). Needs the specs of "
-            "data/builds/artbkt.json before it: every expect is a byte string of that build. It puts the build id "
-            "%s of data/logdict/events.json into the block header. Probe builds only. See "
-            "experiments/2026-11-28-snap-focus/design.md." % (SNAP_MM, bid.hex()),
+            "description": "Second camera probe of Snap Focus. The Fn function MF (slot 6 of the Fn dispatcher's "
+            "table 0x7EED5254) runs the stock MF toggle and then, when the lens answers, sends "
+            "LENS_FOCUS_MODE_DST_ABS %d mm through the async lens call 0x7E531C9F; events snap_fn (before), "
+            "snap_done and snap_obj (the reply, from the request's callback). A text label at the top left of the "
+            "live-view panel shows D = obj_dst (0x604F6588) and four candidates for the set aperture and the focal "
+            "length: F = the GUI's Fnumber (0x602B6098), L = the GUI's focalLength (0x602B61BC), Z = the getter "
+            "0x7E53840B of api_rec_Get_FocalLength, W = the lens's focal_length_w (0x604F67DC); set at each refresh "
+            "of the panel (events snap_obj when obj_dst changes and snap_lens when F or L changes; gates at "
+            "0x7E4FD0A8 and 0x7E4FD0B0). Needs the specs of data/builds/light-box-dial.json before it: every expect "
+            "is a byte string of that build. It puts the build id %s of data/logdict/events.json into the block "
+            "header. Probe builds only. See experiments/2026-11-28-snap-focus/NOTES.md." % (SNAP_MM, bid.hex()),
             "base": L.STOCK,
             "base_sha256": hashlib.sha256(open(os.path.join(ROOT, L.STOCK), "rb").read()).hexdigest(),
             "status": "candidate: emulator-checked, not flashed",
-            "_delta_on": "data/builds/artbkt.json",
+            "_delta_on": "data/builds/light-box-dial.json",
             "_build_id": bid.hex(),
-            "_ram": "8 bytes at 0x7E4FD0A8 (uncached 0xBE4FD0A8, PST+104): the gate of snap_obj in the log's state "
-            "block, cleared at every start by log-menu-3's T_BOOT; a 104-byte request per Fn press from the lens "
+            "_ram": "16 bytes at 0x7E4FD0A8 (uncached 0xBE4FD0A8, PST+104): the gates of snap_obj and snap_lens in "
+            "the log's state block, cleared at every start by log-menu-3's T_BOOT; a 104-byte request per Fn press from the lens "
             "message pool (0x7E533AB3), freed by its callback; child slot 0 of the live-view panel object holds the "
             "label",
             "_symbols": {

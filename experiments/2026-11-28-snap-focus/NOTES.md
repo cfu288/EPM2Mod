@@ -114,3 +114,43 @@ Read it with `uv run epm2mod log EPM2LOG.BIN`.
 | D changes in the log but not on the screen until INFO | the panel does not refresh by itself: Snap's readout needs its own refresh |
 | D does not change in steps 8–9, also after INFO | obj_dst is not updated in live view on this lens |
 | A changes with the aperture, F with the zoom | the inputs of the zone of sharpness are there; their units come from the values |
+
+## 5. Probe 1 on the camera (2026-11-28)
+
+The owner's result and the Debug Log are in [the camera log](../../docs/camera-log/2026-11-28-snap-probe.md).
+
+| Finding | Label |
+|---|---|
+| The lens obeys LENS_FOCUS_MODE_DST_ABS in live view: each Fn press to MF moved the lens to obj_dst 1005, also from far away; every `snap_done` has status 0 | V (M.Zuiko 17 mm f/2.8) |
+| obj_dst is about mm from the sensor: 600, 1005, 2310 at 0.5, 1 and 2 m on a tape from the camera front; 125 at the closest; -1 or 17920 at the far end | V (values), I (the reference point) |
+| `av_effect` (0x604F658C) is not the set aperture: it follows the focus position, 783 far to 817 close, and stayed 785 at f/8. 783 / 256 = 3.06 EV = f/2.89: it is the lens's effective open aperture, which closes a little as the lens focuses closer | V (values), I (meaning) |
+| focal_length_official.current (0x60503968) reads 0 on this prime | V |
+| fw_error 0x1400F001 from 0x7E534E9C, twice in session 46 (187 s and 249 s), arg 0xC1800006. 0x7E534E9C is the generic completion of a lens message: when 0x605027E2 is 0 and the completion status is not 0, it reports 0x1400F001 with the message's command word (bytes 14-17 of the message: 0xC1800006), the status and the lens state word, then calls the message's callback. Both came between "power off starts" and "Boot" of the same session: the camera was switched on again within about 2 s of a power-off, and a lens command of the power-off did not complete. The probe sends a lens message only at an Fn press, and the first press came at 486 s | V (code, timing), I (the cause: a power-off cut short) |
+
+## 6. Probe 2
+
+Build `data/builds/snap-probe-2.json` = the 26 specs of `light-box-dial` (the pinned build) + `data/specs/snap-probe-2.json`
+(the same generator `gen/snap-probe/mkspec.py`), label 2026.12.04. `snap-probe-2` supersedes `snap-probe` in the
+space ledger: the same code at the same address.
+
+The Fn jump is unchanged. The label is `D<obj_dst> F<..> L<..> Z<..> W<..>`, four candidates for the inputs of the
+zone of sharpness:
+
+| Label | Source | Why a candidate | Label |
+|---|---|---|---|
+| F | u16 0x602B6098: Fnumber of the GUI's copy of the shooting condition | `[GUI App]:getShootingCondition->Fnumber` 0x7ED100EA copies the shooting condition to 0x602B6074 and prints this field as Fnumber; the GUI reads it again at 0x7ED1389A | V (copy, print), U (unit, and whether it follows the dial in live view) |
+| L | u16 0x602B61BC: focalLength of the same copy | the same function prints it as focalLength | V (print), U (unit) |
+| Z | the getter 0x7E53840B of `api_rec_Get_FocalLength` 0x7E688B96 | the API that the recording side asks for the focal length: u32 0x60503974, scaled for a lens with flag bit 0 at lens_info_get(1)+10 | V (code), U (unit) |
+| W | u16 0x604F67DC: focal_length_w of LENS_INFO_CHARACTER (lens state + 560 + 48) | the lens shell's dump 0x7E526A4E prints it as focal_length_w; a prime has w = t | V (dump), U (unit) |
+
+Event `snap_lens` (2313) records F | L << 16 and Z | W << 16 when F or L changes (gate PST+112). The dictionary of
+probe 1 is kept as `data/logdict/events-71c99bafdad9a5c4.json`. Code and data: 552 B at 0x7EBB2D18, 172 B free after.
+The label's rectangle is 420 px wide; a long text can reach the face-detection icon (cosmetic).
+
+| Check | Result |
+|---|---|
+| `uv run epm2mod make snap-probe-2` | sha256 `7235e453fa99f3cce5f93606467a9ad80b7cd15916b6f973049180a7ef501b18`; free-space check PASS (first code, as snap-probe); boot-test PASS; update-path-test PASS |
+| `uv run python emulator/hookcheck.py data/builds/snap-probe-2.json` | exit 0: 62 transfers from early-loaded to late-loaded code, 0 not in the pinned build |
+| `uv run epm2mod lint snap-probe-2` | 1 warning: first code |
+| `uv run python -m unittest cli.tests.test_eventlog` | OK |
+| `scripts/fnprobe.mjs` with `SPEC=data/specs/snap-probe-2.json FAKELENS=1`, Fn Function set to MF through the menus, Fn twice | as probe 1: code 88 → T_SNAP → request posted (command 3, 1000) → CB status 0 → `snap_done`, `snap_obj`, `snap_fn`; `snap_lens` at the panel refreshes; label `D0 F0 L0 Z0 W40` (`results/probe2-emu-fn-fakelens.txt`, `results/probe2-lv-mf.png`) |

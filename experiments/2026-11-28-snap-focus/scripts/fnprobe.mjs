@@ -1,7 +1,7 @@
 // fnprobe.mjs BIN STATE CARD OUTDIR STEP...: the boot lab's play with probes on the Fn press path of snap-probe
 // (design.md section 4). Research code, after experiments/2026-11-19-light-box/scripts/lbprobe.mjs.
 //   OM_EMU_DIR=... OM_EMU_MODEL=E101 node fnprobe.mjs build/snap-probe.BIN state.json card/ out/ w:500 key:CUSTOM1 shot:a ...
-// Env: TRACE, FAKELENS (below). Steps: w:MS, key:NAME, hold:NAME:MS, shot:NAME, tag:HEX[:I] (print a u8 prm value), tag16:HEX (a u16 prm value).
+// Env: TRACE, FAKELENS (below), SPEC (the spec whose _symbols to use; default data/specs/snap-probe.json). Steps: w:MS, key:NAME, hold:NAME:MS, shot:NAME, tag:HEX[:I] (print a u8 prm value), tag16:HEX (a u16 prm value).
 // Printed per step: the Fn dispatcher's code, T_SNAP, the lens state pointer, the request posted to the lens task,
 // the callback and every log_put / log_chg of the probe's events, and the label's text.
 import fs from 'node:fs';
@@ -17,7 +17,7 @@ const { buildFat16 } = await imp('src/boot/e101card.mjs');
 const { R, D0, D1, D3, A0, A1, A2 } = await imp('src/boot/bootlab.mjs');
 
 const [bin, stateFile, cardDir, out, ...steps] = process.argv.slice(2);
-const sym = JSON.parse(fs.readFileSync('data/specs/snap-probe.json', 'utf8'))._symbols;
+const sym = JSON.parse(fs.readFileSync(process.env.SPEC ?? 'data/specs/snap-probe.json', 'utf8'))._symbols;
 const at = (k) => parseInt(sym[k], 16);
 const fw = host.readBin(bin, 'E101');
 const e = createE101({
@@ -27,7 +27,7 @@ const e = createE101({
 const probes = [];
 const h = (v) => '0x' + (v >>> 0).toString(16);
 const tagPtr = (hex, i = 0) => (e.r32(0x603A0E38 + 8 * (parseInt(hex, 16) >> 4) + 4) + Number(i)) >>> 0;
-const EV = { 2310: 'snap_fn', 2311: 'snap_done', 2312: 'snap_obj' };
+const EV = { 2310: 'snap_fn', 2311: 'snap_done', 2312: 'snap_obj', 2313: 'snap_lens' };
 // TRACE=addr,addr,...: print each address when it runs (d0, a0)
 for (const a of (process.env.TRACE ?? '').split(',').filter(Boolean)) {
   e.hook(parseInt(a, 16), 'trace', () => probes.push(`at ${a} d0 ${h(R[D0])} a0 ${h(R[A0])}`));
