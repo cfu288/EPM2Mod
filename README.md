@@ -45,7 +45,7 @@ git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
 uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=ektachrome --film ART3=pro-400h --film ART4=kodachrome --film ART5=double-x --film ART6=vision3-250d --film ART7=velvia --film ART8=superia-400 --film ART9=provia --film ART10=portra-160 --film ART11=gold-200 --film ART12=vision3-500t
 ```
 
-Do the steps that `install` prints. To use other film simulations, change the names ([film table](docs/guide/film-looks.md#available-film-simulations)). To disable IBIS, add `--no-stabilizer`.
+Do the steps that `install` prints. To use other film simulations, change the names ([film table](docs/guide/film-looks.md#available-film-simulations)). To disable IBIS, add `--disable-ibis`.
 
 To go back to the original firmware, see [docs/user/install.md](docs/user/install.md).
 

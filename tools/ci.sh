@@ -77,7 +77,7 @@ for name in $builds; do
   fi
   if jq -e '.no_stabilizer != null' "data/builds/$name.json" > /dev/null; then
     step "build $name, its variant for a broken image stabilizer: make with the three checks"
-    quiet uv run epm2mod make "$name" --no-stabilizer  # a candidate: its checks get the variant's boot_differs
+    quiet uv run epm2mod make "$name" --disable-ibis  # a candidate: its checks get the variant's boot_differs
     # the variant's declared lines are only the variant's: the build itself starts its stabilizer, so its boot check
     # with those lines fails (exit 1: a declared difference did not happen)
     jq '.no_stabilizer.boot_differs' "data/builds/$name.json" > "$tmp/declared.json"
