@@ -150,7 +150,7 @@ build.
 The pinned build has a version for a camera whose image stabilizer is broken: its `"no_stabilizer"` key lists the
 specs that it adds (`data/specs/no-ibis.json`, `data/specs/no-ibis-menu.json`) and the boot-test lines that they
 change on purpose, `"boot_differs": [{"reference": STOCK_LINE, "image": VARIANT_LINE, "why": ONE_LINE}]`. Copy
-the key into the description of each new build that is to be pinned. `uv run epm2mod make NAME --no-stabilizer` makes
+the key into the description of each new build that is to be pinned. `uv run epm2mod make NAME --disable-ibis` makes
 that version as a candidate, with the three checks; only its `boot-test` gets those lines. `tools/ci.sh` also runs
 the build's own `boot-test` with them, which must fail, so the build itself still starts its stabilizer. A release
 checks both versions. The no-stabilizer version is camera-tested on a body whose stabilizer is broken when its specs

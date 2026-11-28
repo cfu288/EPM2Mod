@@ -946,7 +946,7 @@ def _make(args: argparse.Namespace, ctx: Context) -> int:
         tested = checkout.build(args.build).tested
         _hint(
             f"To write a card: epm2mod install --card DIR --build {args.build}"
-            + (" --no-stabilizer" if args.no_stabilizer else "")
+            + (" --disable-ibis" if args.no_stabilizer else "")
             + ("" if tested else " --allow-untested")
         )
     return 0
@@ -1333,11 +1333,12 @@ def _add_films(parser: argparse.ArgumentParser, name: str, required: bool) -> No
 
 
 def _add_no_stabilizer(parser: argparse.ArgumentParser) -> None:
-    """Add ``--no-stabilizer``: the build's variant for a camera whose image stabilizer is broken."""
+    """Add ``--disable-ibis``: the build's variant for a camera whose image stabilizer is broken."""
     parser.add_argument(
-        "--no-stabilizer",
+        "--disable-ibis",
+        dest="no_stabilizer",
         action="store_true",
-        help="for a camera whose image stabilizer is broken: the camera does not start it",
+        help="for a camera whose IBIS is broken: turns IBIS off everywhere on the camera",
     )
 
 

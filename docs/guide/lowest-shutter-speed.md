@@ -17,7 +17,7 @@ If the menu has no Custom Menu tab (gears icon), enable it in **MENU â†’ SETUP â
 - **Auto** (default): the camera works as before.
 - **Faster, for moving subjects** (for example 1/250 for children, pets or indoor sports): the camera holds that speed
   and raises ISO, up to the High Limit of **ISO-Auto Set**. Then the shutter gets slower.
-- **Slower, for still subjects** (for example 1/8 for interiors or dusk, hand-held with the stabiliser or on a
+- **Slower, for still subjects** (for example 1/8 for interiors or dusk, hand-held with the stabilizer or on a
   tripod): the camera first slows the shutter down to that speed, then raises ISO. There is less noise, but moving things blur.
 
 ## Limits

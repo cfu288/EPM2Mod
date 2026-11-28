@@ -1,8 +1,7 @@
-# Broken Image Stabilizer
+# Disable IBIS
 
-Some E-PM2 cameras have a broken image stabilizer: the IS icon blinks when you turn the camera on. EPM2Mod has a
-version for these cameras that does not use the stabilizer, so the camera starts without the blinking icon and
-about a second sooner.
+Some E-PM2 cameras have a broken IBIS: the IS icon blinks when you turn the camera on. Disable IBIS turns IBIS off
+everywhere on the camera. The camera then starts without the blinking icon and about 0.5 s faster.
 
 ## Setup
 
@@ -11,7 +10,7 @@ In the installer, on **Choose what to install**, select **EPM2Mod**, open **Othe
 
 <img src="../images/installer/other-options-stabilizer.png" width="560" alt="The installer's EPM2Mod choice with Other options open and Disable IBIS selected">
 
-From the command line: `epm2mod install --card /path/to/card --no-stabilizer`.
+From the command line: `epm2mod install --card /path/to/card --disable-ibis`.
 
 ## Usage
 
