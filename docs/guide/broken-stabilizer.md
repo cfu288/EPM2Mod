@@ -7,9 +7,9 @@ about a second sooner.
 ## Setup
 
 In the installer, on **Choose what to install**, select **EPM2Mod**, open **Other options**, and select
-**My camera's image stabilizer is broken**. Then go on as for a normal install.
+**Disable IBIS on startup**. Then go on as for a normal install.
 
-<img src="../images/installer/other-options-stabilizer.png" width="560" alt="The installer's EPM2Mod choice with Other options open and My camera's image stabilizer is broken selected">
+<img src="../images/installer/other-options-stabilizer.png" width="560" alt="The installer's EPM2Mod choice with Other options open and Disable IBIS on startup selected">
 
 From the command line: `epm2mod install --card /path/to/card --no-stabilizer`.
 

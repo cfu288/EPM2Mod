@@ -179,28 +179,26 @@ describe('the local app', () => {
     const user = userEvent.setup()
     render(<App />)
     await next(user)
-    const option = screen.getByRole('checkbox', { name: "My camera's image stabilizer is broken" })
+    const option = screen.getByRole('checkbox', { name: 'Disable IBIS on startup' })
     expect(option).not.toBeVisible() // Other options is closed
-    expect(screen.getByText('For a camera whose IS icon blinks when you turn it on.')).toBeInTheDocument()
+    expect(screen.getByText('Disable IBIS on startup', { selector: 'p' })).toBeInTheDocument()
     await user.click(screen.getByText('Other options'))
     await user.click(option)
     // collapsed again, the summary still says the option is on
-    await user.click(screen.getByText('Other options: image stabilizer off'))
-    expect(screen.getByRole('checkbox', { name: "My camera's image stabilizer is broken" })).not.toBeVisible()
+    await user.click(screen.getByText('Other options: IBIS disabled on startup'))
+    expect(screen.getByRole('checkbox', { name: 'Disable IBIS on startup' })).not.toBeVisible()
     // another firmware and back: the tick stays
     await user.click(screen.getByRole('radio', { name: 'Film simulations only' }))
     await user.click(screen.getByRole('radio', { name: 'EPM2Mod' }))
-    expect(screen.getByRole('checkbox', { name: "My camera's image stabilizer is broken" })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Disable IBIS on startup' })).toBeChecked()
     await next(user)
     await user.click(screen.getByRole('button', { name: 'Back' }))
     // back on the step, the chosen option is in view
-    expect(screen.getByRole('checkbox', { name: "My camera's image stabilizer is broken" })).toBeVisible()
+    expect(screen.getByRole('checkbox', { name: 'Disable IBIS on startup' })).toBeVisible()
     await next(user)
     await user.click(screen.getByRole('button', { name: 'Use the default film simulations' }))
     expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: true }])
-    expect(
-      await screen.findByText('EPM2Mod for a camera with a broken image stabilizer is on the SD card CARD.'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('EPM2Mod with IBIS disabled on startup is on the SD card CARD.')).toBeInTheDocument()
   })
 
   it('sends the tick only with the EPM2Mod firmware', async () => {
@@ -209,7 +207,7 @@ describe('the local app', () => {
     render(<App />)
     await next(user)
     await user.click(screen.getByText('Other options'))
-    await user.click(screen.getByRole('checkbox', { name: "My camera's image stabilizer is broken" }))
+    await user.click(screen.getByRole('checkbox', { name: 'Disable IBIS on startup' }))
     await user.click(screen.getByRole('radio', { name: 'Olympus original' }))
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(made).toEqual([{ firmware: 'original', choices: [], card: CARD.path, no_stabilizer: false }])
