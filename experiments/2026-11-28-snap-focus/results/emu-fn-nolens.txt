@@ -1,0 +1,3 @@
+[key:CUSTOM2] Fn dispatcher code 88 | T_SNAP | post msg 0xa04f98c0: type 1 +12 0x1 +14 0xfe | at 7e533b84 d0 0x0 a0 0xa04f98c0 | at 7e533b84 d0 0x0 a0 0xa04f9940 | lens_info_get(0) = 0x0 | log_put snap_fn 0 0x101 | label "D0 F0 A512" (x4)
+[key:CUSTOM2] Fn dispatcher code 88 | T_SNAP | post msg 0xa04f99c0: type 1 +12 0x0 +14 0xfe | at 7e533b84 d0 0x0 a0 0xa04f99c0 | at 7e533b84 d0 0x0 a0 0xa04f9a40 | lens_info_get(0) = 0x0 | log_put snap_fn 0 0x0 | label "D0 F0 A512" (x4)
+done at lab ms 20520 | errors 2 40.5 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 42.0 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9

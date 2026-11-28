@@ -1,0 +1,104 @@
+{
+ "name": "snap-probe",
+ "description": "Camera probe of Snap Focus. The Fn function MF (slot 6 of the Fn dispatcher's table 0x7EED5254) runs the stock MF toggle and then, when the lens answers, sends LENS_FOCUS_MODE_DST_ABS 1000 mm through the async lens call 0x7E531C9F; events snap_fn (before), snap_done and snap_obj (the reply, from the request's callback). A text label at the top left of the live-view panel shows the raw obj_dst (0x604F6588), focal length (0x60503968) and av_effect (0x604F658C) as D F A, set at each refresh of the panel (event snap_obj when obj_dst changes; gate at 0x7E4FD0A8). Needs the specs of data/builds/artbkt.json before it: every expect is a byte string of that build. It puts the build id 71c99bafdad9a5c4 of data/logdict/events.json into the block header. Probe builds only. See experiments/2026-11-28-snap-focus/design.md.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "status": "candidate: emulator-checked, not flashed",
+ "_delta_on": "data/builds/artbkt.json",
+ "_build_id": "71c99bafdad9a5c4",
+ "_ram": "8 bytes at 0x7E4FD0A8 (uncached 0xBE4FD0A8, PST+104): the gate of snap_obj in the log's state block, cleared at every start by log-menu-3's T_BOOT; a 104-byte request per Fn press from the lens message pool (0x7E533AB3), freed by its callback; child slot 0 of the live-view panel object holds the label",
+ "_symbols": {
+  "CB": "0x7EBB2DAC",
+  "FMT": "0x7EBB2EE8",
+  "OBJARGS": "0x7EBB2DDC",
+  "RECT": "0x7EBB2ED0",
+  "RES": "0x7EBB2E74",
+  "SNAP": "0x7EBB2D29",
+  "T_INIT": "0x7EBB2DF8",
+  "T_SNAP": "0x7EBB2D18",
+  "T_UPD": "0x7EBB2DFA"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x791CF8",
+   "expect": "200063705f456e644944505320726574203d2020004e6f7420726563656976652047657444657641757468656e7469636174696f6e496e666f0a0063705f4765744365727444617461282920737461747573203d20004e6f7420726563656976652041636b0a004e6f7420726563656976652041636b44657641757468656e7469636174696f6e496e666f0a004e6f7420726563656976652047657444657641757468656e7469636174696f6e5369676e61747572650a0063705f4765745369676e44617461282920737461747573203d20004e6f7420726563656976652041636b44657641757468656e7469636174696f6e5374617475730a004e6f7420726563656976652052657469506f6441757468656e7469636174696f6e496e666f0a0063705f56616c69646174654365727444617461282920737461747573203d200063705f4765744368616c6c656e676544617461282920737461747573203d20004e6f7420726563656976652052657469506f6441757468656e7469636174696f6e5369676e61747572650a0063705f5665726966795369676e44617461282920737461747573203d20002a2a2a2a2a2a2a2a2a2a20537461727420446174612053657373696f6e202a2a2a2a2a2a2a2a2a2a0a002a2a2a2a2a2a2a2a2a2a204f70656e204461",
+   "new": "9d98dd636212002008cd0800f020dff01800dddfcf96ff8008f1d3fccc21c00000900004dd394f8affc00c14822c2150900004dd2a4f8affc00c14f8c008f212af00c83dfce6000001008068dd4f0d98ffe010b000c82a92fcccac2dbb7e6200f81204f812348003f872082ce803f8120c98dd15ef97ff300cfce600000200fca588654f60f1e82c0609dd8f6791ff0000dff020cfb0f8fefc931cf1e0f807342c0709dd766791ff0000cd1a0000042c0809dd676791ff00009cddb20d98ffa00cdfb010fca468395060f8c010fcad8c654f60f214f1e0fca588654f60df0004f1eaf8fe98dd77b0130000084264fa2e1803bf00c860fa223404f004f82550f0f1831baf00c846cdbdff0004fcdda8d04fbe2c0809dde76691ff00004608fca468395060420cfcac8c654f604210fccce82ebb7e42043c2014ddd8451800f0743d21149cddb4a61700f0189c8cddece92000e0105864df00700000001080d300d02ebb7e09000000e02ebb7e0200000000000000160000000f0000000f00000000010000000000000000000001000000ffff0000070000000100000000000000000000000000000064000000010000000000000000000000080008006801200008000800680120000000000000000000440025006400200046002500640020004100250064000000",
+   "_addr": "0x7EBB2D18",
+   "_note": "new code and data, segment 2: T_SNAP, SNAP, CB, OBJARGS, T_INIT, T_UPD, RES, RECT, FMT (488 B)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x93FEFD",
+   "expect": "dd57cff8ff0008",
+   "new": "dddb1ee5ff0008",
+   "_addr": "0x7ED60F1D",
+   "_note": "live-view panel (class 0x600A), end of the first refresh 0x7ED60A95: `call 0x7ecede74,[],8` -> `call T_INIT,[],8`"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x940357",
+   "expect": "ddfdcaf8ff0008",
+   "new": "dd831ae5ff0008",
+   "_addr": "0x7ED61377",
+   "_note": "live-view panel, end of the data-update refresh 0x7ED60F27: `call 0x7ecede74,[],8` -> `call T_UPD,[],8`"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x93FA25",
+   "expect": "8f01",
+   "new": "8f00",
+   "_addr": "0x7ED60A45",
+   "_note": "panel builder 0x7ED60A3E: `mov 1,d3` -> `mov 0,d3`: the child loop starts at index 0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x93FA2F",
+   "expect": "8a04",
+   "new": "8a00",
+   "_addr": "0x7ED60A4F",
+   "_note": "panel builder: `mov 4,d2` -> `mov 0,d2`: table offset of index 0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4C7EB4",
+   "expect": "00000000",
+   "new": "742ebb7e",
+   "_addr": "0x7E8E8ED4",
+   "_note": "initial value of the RAM word 0x602B8A14, index 0 of the live-view panel's table of widget resources (a zero word the stock loop never reads) -> the label's record RES"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4268",
+   "expect": "187bcd7e",
+   "new": "182dbb7e",
+   "_addr": "0x7EED5288",
+   "_note": "Fn dispatcher 0x7ECD7A61, hash table 0x7EED5254 slot 6 {67 = code 88 (MF) - 21, handler}: the handler 0x7ECD7B18 -> T_SNAP"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "afe27672",
+   "new": "71c99baf",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id bytes 0-3 afe27672 -> 71c99baf (data/logdict/events.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "d672fc95",
+   "new": "dad9a5c4",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id bytes 4-7 d672fc95 -> dad9a5c4 (data/logdict/events.json)"
+  }
+ ]
+}
