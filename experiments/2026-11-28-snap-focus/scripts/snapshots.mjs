@@ -4,7 +4,7 @@
 // Env: FAKELENS=1: lens_info_get(0) in DRIVE returns the lens state 0x604F657C, the lens reports focal length 17 mm,
 // and after the request's callback obj_dst becomes the target (a lens that does what it is asked). FAKELENS=refuse:
 // the same, but obj_dst stays where it was (a lens that lands elsewhere). Without FAKELENS the lab has no lens.
-// FOCAL=MM: the focal length the fake lens reports (default 17).
+// FOCAL=MM: the focal length the fake lens reports (default 17). LABEL=TEXT: the label draws TEXT (width test).
 // Steps: w:MS, key:NAME, hold:NAME:MS, shot:NAME, tag:HEX[:I] (print a u8 prm value), tag16:HEX (a u16 prm value),
 // set:HEX:V (write a u8 prm value), set16:HEX:V (a u16 prm value), w32:ADDR:VAL (write a word, hex).
 // HANDLER: the _symbols name of the Fn handler to report (default T_PMF).
@@ -59,6 +59,10 @@ for (const [name, addr] of [['log_put', 0x7E4C9531]]) {
 e.hook(0x7ED2D510, 'setText', () => {
   const t = R[A1] >>> 0;
   let s = ''; for (let i = 0; i < 40; i++) { const c = e.r16(t + 2 * i); if (!c) break; s += String.fromCharCode(c); }
+  if (process.env.LABEL && s.startsWith('PreMF')) {  // LABEL=TEXT: draw TEXT in place of the label (width test)
+    const L = process.env.LABEL; for (let i = 0; i <= L.length; i++) e.w16(t + 2 * i, i < L.length ? L.charCodeAt(i) : 0);
+    s = L;
+  }
   if (s.startsWith('SNAP') || s.startsWith('PreMF')) probes.push(`label "${s}"`);
 });
 const run = (ms) => { const r = e.run({ maxLabMs: ms, maxMs: Number(process.env.MAXMS ?? 600000) }); if (r.why !== 'labtime') { console.log('STOP', JSON.stringify(r)); process.exit(2); } };
