@@ -3,24 +3,13 @@
 .equ LENSW,  0x604f67dc      # focal_length_w, u16, mm
 .equ SB,     PST+104         # 16 bytes of the log's state block, cleared at every start:
                              # +0 u8 0 Preset MF off, 1 driven (check pending), 2 at the distance, 3 no lens,
-                             # 4 lens not supported
+                             # 4 lens not supported (3 and 4 show the error; in AF until a press, a menu or playback)
+                             # +3 u8 1: the last press switched to MF (an error switches back)
                              # +1 u8 refreshes left before the check; +2 u8 the row value driven
                              # +4 u16 setting 3001 when driven; +8 u32 the target (mm); +12 u32 obj_dst at the reply
                              # (-2 before it)
 
 .section .sn,"ax"
-# The Preset MF entry of the Fn dispatcher 0x7ECD7A61 jumps here, in that function's frame, as to the stock MF stub:
-# the stock MF toggle (to MF, or back to the AF mode before), then the drive (DRIVE does nothing outside MF).
-T_PMF:
-    mov a3,a1
-    mov a2,a0
-    call 0x7ecd8f7d,[a2],8       # the stock MF toggle
-    mov d0,d2                    # its result is the event function's result (the GUI's next state)
-    mov 1,d0
-    call DRIVE,[d2,d3,a2,a3],32
-    mov d2,d0
-    ret [d2,d3,a2,a3],24
-
 PRM:                             # d0 = prm tag -> d0 = its value, low byte
     mov 0,a0
     clr d1
@@ -144,7 +133,12 @@ T_INIT:                          # end of the first refresh 0x7ED60A95: the pane
     movbu (SB),d0                # a drive again only while Preset MF is on (after playback or a menu)
     cmp 0,d0
     beq C
-    clr d0
+    cmp 3,d0
+    bcs 1f
+    clr d0                       # an error ends here
+    movbu d0,(SB)
+    bra C
+1:  clr d0
     call DRIVE,[d2,d3,a2,a3],32
     bra C
 T_UPD:                           # end of the data-update refresh 0x7ED60F27: the panel is in a2
@@ -334,20 +328,18 @@ HCM:
     ret [],4
 
 .section .sc,"ax"
-# STATE: leave Preset MF when MF ends; the check of A6 once the lens replied; a new drive in H when the aperture moved.
+# STATE: leave Preset MF when MF ends (MFX); the check of A6 once the lens replied; a new drive in H when the aperture moved.
 # -> d0 = the state byte
 STATE:
     mov SB,a2
     movbu (a2),d2
     cmp 0,d2
     beq 9f
-    mov 0xc021,d0
-    call PRM,[],4
+    call MFX,[],4
     cmp 1,d0
-    beq 1f
-    clr d2
-    bra 4f
-1:  cmp 1,d2
+    beq 9f
+    bhi 4f
+    cmp 1,d2
     bne 5f
     mov (12,a2),d0
     cmp -2,d0
@@ -488,3 +480,88 @@ REL2:
     mov 139,d0
     mov d0,(28,a2)
 9:  ret [a2],8
+
+.section .sg,"ax"
+# The Preset MF entry of the Fn dispatcher 0x7ECD7A61 jumps here, in that function's frame (a2, a3 as for the stock MF
+# stub). In MF with the label shown (Preset MF on, or its error): back to the AF mode before. Otherwise apply the
+# preset: switch to MF with the stock toggle (or stay in MF, e.g. after a restart) and drive. Returns the toggle's result.
+T_PMF:
+    mov 0xc021,d0
+    call PRM,[],4
+    mov d0,d3                    # 1 = MF
+    cmp 1,d3
+    bne 1f
+    movbu (SB),d0
+    cmp 0,d0
+    bne 5f                       # in MF with the label: back to AF
+    jmp PMF4                     # in MF without it (e.g. after a restart): apply without the toggle
+1:  call TOG,[],4
+    mov d0,d2
+    mov 1,d0
+    movbu d0,(SB+3)
+    jmp PMF2
+5:  jmp PMF5
+
+.section .si,"ax"
+PMF2:
+    mov 1,d0
+    call DRIVE,[d2,d3,a2,a3],32
+    mov SB,a1
+    movbu (a1),d0                # an error at once (no lens, no request): back to the AF mode before
+    cmp 3,d0
+    bcs 9f
+    movbu (3,a1),d0
+    cmp 0,d0
+    beq 9f
+    jmp PMF3
+9:  jmp PMF9
+
+.section .dt,"a"
+PMF5:
+    clr d0                       # Preset MF ends
+    movbu d0,(SB)
+PMF3:
+    call TOG,[],4
+    mov d0,d2
+PMF9:
+    mov d2,d0
+    ret [d2,d3,a2,a3],24
+
+.section .dt,"a"
+TOG:                             # the stock MF toggle with the dispatcher's a2, a3
+    mov a3,a1
+    mov a2,a0
+    call 0x7ecd8f7d,[a2],8
+    ret [],4
+
+PMF4:                            # already in MF (after a restart): the toggle's GUI update, without the switch
+    mov a3,a0
+    call 0x7ecd8659,[a2],12
+    mov d0,d2
+    clr d0
+    movbu d0,(SB+3)
+    jmp PMF2
+
+# MFX(a2 = SB, d2 = state, not 0) -> d0: 0 in MF, go on; 1 nothing to do; 2 leave (d2 = 0). Out of MF, Preset MF ends
+# and an error stays shown. In MF, an error after a press that switched to MF switches back to AF.
+MFX:
+    mov 0xc021,d0
+    call PRM,[],4
+    cmp 1,d0
+    beq 1f
+    mov 1,d0
+    cmp 3,d2
+    bcc 9f
+    clr d2
+    mov 2,d0
+    bra 9f
+1:  clr d0
+    cmp 3,d2
+    bcs 9f
+    movbu (3,a2),d1
+    cmp 0,d1
+    beq 8f
+    movbu d0,(3,a2)
+    call 0x7ecd9042,[],4         # d0 = 0: back to AF, as the stock toggle does
+8:  mov 1,d0
+9:  ret [],4
