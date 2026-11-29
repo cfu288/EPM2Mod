@@ -80,7 +80,7 @@ def release_notes(
     summary: str = "",
     install: str = "",
 ) -> str:
-    """Return the release notes: the summary, the changes, the firmware and the install steps.
+    """Return the release notes: the summary (or else the changes), the firmware and the install steps.
 
     The release page shows the title (``Plan.title``) above them, so the notes do not repeat it.
 
@@ -90,13 +90,14 @@ def release_notes(
         previous: the tag of the release before, if any.
         changes: the subjects of the feat and fix commits since ``previous``.
         tested: the sha256 and the label of the camera-tested build, if the release holds it with another label.
-        summary: what is new, in sentences that a person writes. It comes first.
+        summary: what is new, in sentences that a person writes. It comes first, in place of the list of
+            changes: the commit subjects are written for developers.
         install: the install steps (the manifest's ``release_notes`` file). They come last.
     """
     lines: list[str] = []
     if summary.strip():
         lines += [summary.strip(), ""]
-    if changes:
+    elif changes:
         lines += [f"Changes since {previous}:" if previous else "Changes:", ""]
         lines += [f"- {_TYPE.sub('', change)}" for change in changes]
         lines.append("")
