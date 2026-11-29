@@ -1,0 +1,402 @@
+# Snap Focus: gen/snap-focus/mkspec.py fills the named fields. experiments/2026-11-28-snap-focus/design.md section 5.
+.equ OBJDST, 0x604f6588      # lens state +12: obj_dst (mm, -1 = far end)
+.equ LENSW,  0x604f67dc      # focal_length_w, u16, mm
+.equ SB,     PST+104         # 16 bytes of the log's state block, cleared at every start:
+                             # +0 u8 0 Snap off, 1 driven (check pending), 2 at the distance, 3 not available
+                             # +1 u8 refreshes left before the check; +2 u8 the row value driven
+                             # +4 u16 setting 3001 when driven; +8 u32 the target (mm); +12 u32 obj_dst at the reply
+                             # (-2 before it)
+
+.section .sn,"ax"
+# The MF entry of the Fn dispatcher 0x7ECD7A61 jumps here, in that function's frame, as to the stock stub.
+T_SNAP:
+    mov a3,a1
+    mov a2,a0
+    call 0x7ecd8f7d,[a2],8       # the stock MF toggle
+    mov 1,d0
+    call DRIVE,[d2,d3,a2,a3],32
+    ret [d2,d3,a2,a3],24
+
+PRM:                             # d0 = prm tag -> d0 = its value, low byte
+    mov 0,a0
+    clr d1
+    call 0x7e457c75,[d2,d3],12
+    extbu d0
+    ret [],4
+
+# DRIVE(d0 = 1: always): with Snap Focus not Off and the camera in MF, send the lens to the row's distance (or the
+# hyperfocal distance). Without d0, a drive to the value already reached is skipped.
+DRIVE:
+    mov d0,d3
+    mov SB,a3
+    mov %(tag)d,d0
+    call PRM,[],4
+    mov d0,d2
+    cmp 0,d2
+    beq 7f
+    cmp 7,d2
+    bhi 7f
+    mov 0xc021,d0                # the focus mode in use: 1 = MF
+    call PRM,[],4
+    cmp 1,d0
+    bne 7f
+    cmp 0,d3
+    bne 1f
+    movbu (a3),d0
+    cmp 2,d0
+    bne 1f
+    movbu (2,a3),d0
+    cmp d2,d0
+    beq 9f
+1:  movbu d2,(2,a3)
+    mov 3001,d0                  # the aperture set, Av x 256
+    call 0x7e67f822,[],4
+    movhu d0,(4,a3)
+    cmp 7,d2
+    bne 2f
+    call HCM,[],4                # H: the hyperfocal distance, cm
+    mov 10,d1
+    mulu d1,d0
+    bra 3f
+2:  mov DIST,a0
+    mov d2,d0
+    add d0,d0
+    movhu (d0,a0),d0
+3:  mov d0,(8,a3)
+    mov -1,d3                    # for the event: no request
+    cmp 0,d0
+    beq 6f
+    clr d0
+    call 0x7e51fd09,[d2],8       # lens_info_get(0): 0 when no lens answers
+    cmp 0,a0
+    beq 6f
+    mov 104,d0
+    call 0x7e533ab3,[d2,d3,a2],16    # a request from the lens message pool
+    cmp 0,a0
+    beq 6f
+    mov a0,a2
+    mov CB,d0
+    mov d0,(a2)                  # +0 the callback
+    clr d0
+    mov d0,(4,a2)
+    mov d0,(52,a2)
+    mov 3,d0
+    movhu d0,(8,a2)              # +8 LENS_FOCUS_MODE_DST_ABS
+    mov (8,a3),d0
+    mov d0,(12,a2)               # +12 the distance, mm
+    mov 1,d0
+    movbu d0,(a3)
+    mov %(checkn)d,d0
+    movbu d0,(1,a3)
+    mov -2,d0
+    mov d0,(12,a3)
+    mov (OBJDST),d3
+    mov a2,a0
+    call 0x7e531c9f,[a2,a3],12   # post it to the lens task
+    bra 8f
+6:  mov 3,d0                     # no lens, no request, or no focal length for H
+    movbu d0,(a3)
+8:  mov (8,a3),d1
+    mov d3,a0
+    mov %(snap_drive)d,d0
+    call log_put,[],0            # keeps every register
+    bra 9f
+7:  clr d0
+    movbu d0,(a3)
+9:  ret [d2,d3,a2,a3],32
+
+.section .sd,"ax"
+# DM: d0 = cm -> d0 = whole metres, d1 = tenths
+DM:
+    add 5,d0
+    clr d1
+    mov d1,mdr
+    mov 10,d1
+    divu d1,d0
+    clr d1
+    mov d1,mdr
+    mov 10,d1
+    divu d1,d0
+    mov mdr,d1
+    ret [],4
+
+.section .sn,"ax"
+# TXT: the row's texts into the loaded language's pointer array (as the film loader writes its own)
+TXT:
+    mov (%(lang)#x),a0
+    mov a0,d0
+    add %(lang_neg)#x,d0
+    cmp %(lang_span)#x,d0
+    bcc 9f
+%(txt_stores)s
+9:  ret [],4
+
+# The label: the end of the live-view panel's two refresh functions, in place of their last call.
+T_INIT:                          # end of the first refresh 0x7ED60A95: the panel is in d2
+    mov d2,a2
+    add -112,sp                  # (4) format, (8..28) six values, (32..103) text, (108) the replaced call's result
+    call 0x7ecede74,[],8
+    mov d0,(108,sp)
+    clr d0
+    call DRIVE,[d2,d3,a2,a3],32
+    bra C
+T_UPD:                           # end of the data-update refresh 0x7ED60F27: the panel is in a2
+    add -112,sp
+    call 0x7ecede74,[],8
+    mov d0,(108,sp)
+C:  call TXT,[],4
+    mov (792,a2),a3              # child slot 0: the label
+    cmp 0,a3
+    beq 9f
+    call STATE,[d2,d3,a2,a3],32
+    mov d0,d2
+    clr d3
+    cmp 0,d2
+    beq 8f
+    mov (1076,a2),a0             # child 71, the shutter speed: the label shows when it does
+    mov (a0),a1
+    mov (80,a1),a1
+    calls (a1)                   # isVisible
+    mov d0,d3
+    exth d3
+    cmp 0,d3
+    beq 8f
+    mov F_NA,d0
+    cmp 3,d2
+    beq 7f
+    movbu (SB+2),d0
+    cmp 7,d0
+    bne 1f
+    call HCM,[],4                # H: s = H, the zone from H/2 to infinity
+    mov d0,(32,sp)
+    call DM,[],4
+    mov d0,(8,sp)
+    mov d1,(12,sp)
+    mov (32,sp),d0
+    lsr 1,d0
+    call DM,[],4
+    mov d0,(16,sp)
+    mov d1,(20,sp)
+    mov F_H,d0
+    bra 7f
+1:  mov (SB+8),d0
+    clr d1
+    mov d1,mdr
+    mov 10,d1
+    divu d1,d0                   # s, cm
+    mov d0,(100,sp)
+    call DM,[],4
+    mov d0,(8,sp)
+    mov d1,(12,sp)
+    call HCM,[],4
+    mov d0,(96,sp)               # H, cm
+    mov F_NOZ,d0
+    mov (96,sp),d1
+    cmp 0,d1
+    beq 7f
+    mov (100,sp),d0
+    mulu d1,d0                   # H s
+    mov d0,(92,sp)
+    clr d0
+    mov d0,mdr
+    mov (96,sp),d1
+    mov (100,sp),d0
+    add d0,d1                    # H + s
+    mov (92,sp),d0
+    divu d1,d0                   # near
+    call DM,[],4
+    mov d0,(16,sp)
+    mov d1,(20,sp)
+    mov (96,sp),d1
+    mov (100,sp),d0
+    cmp d1,d0
+    bcc 2f                       # s >= H: far = infinity
+    sub d0,d1                    # H - s
+    clr d0
+    mov d0,mdr
+    mov (92,sp),d0
+    divu d1,d0                   # far
+    call DM,[],4
+    mov d0,(24,sp)
+    mov d1,(28,sp)
+    mov F_STD,d0
+    bra 7f
+2:  mov F_INF,d0
+7:  mov d0,(4,sp)
+    mov sp,a0
+    add 32,a0
+    call 0x7ed37429,[d2,d3,a2,a3],116    # wide-character sprintf(a0 = text, (4,sp) = format, ...)
+    mov sp,a1
+    add 32,a1
+    mov a3,a0
+    call 0x7ed2d510,[d2,d3,a2,a3],24     # setText(label, text)
+8:  mov a3,a0
+    mov d3,d0
+    call 0x7edc1851,[d2,d3,a2],16        # setVisible(label, d0)
+9:  mov (108,sp),d0
+    ret [],120
+
+.section .sb,"ax"
+# The request's callback, on the lens task: a0 = the request, d0 = the status.
+CB:
+    movm [d2,a2,a3],(sp)
+    add -4,sp
+    mov a0,a3
+    mov SB,a2
+    exthu d0
+    mov d0,d2
+    cmp 0,d2
+    beq 1f
+    mov 3,d1
+    movbu d1,(a2)
+    bra 2f
+1:  mov (OBJDST),d1
+    mov d1,(12,a2)
+2:  mov d2,a0
+    mov (52,a3),d1
+    mov %(snap_reply)d,d0
+    call log_put,[],0
+    mov a3,a0
+    call 0x7e533b84,[d2,a2],12   # free the request
+    ret [d2,a2,a3],16
+
+.section .sb,"ax"
+# HRD: in H, at the distance (d2 = 2), a new drive when the aperture moved a quarter stop or more. a2 = SB.
+HRD:
+    cmp 2,d2
+    bne 9f
+    movbu (2,a2),d0
+    cmp 7,d0
+    bne 9f
+    mov 3001,d0
+    call 0x7e67f822,[],4
+    exthu d0
+    movhu (4,a2),d1
+    sub d1,d0
+    bge 6f
+    not d0
+    inc d0
+6:  cmp 64,d0
+    bcs 9f
+    mov 1,d0
+    call DRIVE,[d2,d3,a2,a3],32
+9:  ret [],4
+
+.section .sn,"ax"
+# HCM: the hyperfocal distance in cm for the aperture set and the lens's focal length (CoC 0.015 mm):
+# f^2 x 1000 / (15 x N10); 0 when the lens gives no focal length.
+HCM:
+    movhu (LENSW),d0
+    cmp 0,d0
+    beq 9f
+    mov 3001,d0
+    call 0x7e67f822,[],4
+    exthu d0
+    mov 3,d1
+    mulu d1,d0                   # Av x 256 x 3
+    add 128,d0
+    lsr 8,d0                     # k = third stops from f/1
+    cmp 30,d0
+    bls 1f
+    mov 30,d0
+1:  add d0,d0
+    mov NT,a0
+    movhu (d0,a0),d1             # N x 10
+    mov 15,d0
+    mulu d0,d1                   # 15 N10
+    mov d1,a1
+    movhu (LENSW),d0
+    mulu d0,d0                   # f^2
+    mov 1000,d1
+    mulu d1,d0                   # f^2 x 1000
+    clr d1
+    mov d1,mdr
+    mov a1,d1
+    divu d1,d0
+    ret [],4
+9:  clr d0
+    ret [],4
+
+.section .sc,"ax"
+# STATE: leave Snap when MF ends; the check of A6 once the lens replied; a new drive in H when the aperture moved.
+# -> d0 = the state byte
+STATE:
+    mov SB,a2
+    movbu (a2),d2
+    cmp 0,d2
+    beq 9f
+    mov 0xc021,d0
+    call PRM,[],4
+    cmp 1,d0
+    beq 1f
+    clr d2
+    bra 4f
+1:  cmp 1,d2
+    bne 5f
+    mov (12,a2),d0
+    cmp -2,d0
+    beq 9f                       # no reply yet
+    movbu (1,a2),d1
+    add -1,d1
+    movbu d1,(1,a2)
+    mov (OBJDST),d3
+    cmp d3,d0
+    bne 2f                       # the lens moved
+    cmp 0,d1
+    bne 9f
+2:  mov (8,a2),d1
+    mov 2,d2
+    cmp -1,d3
+    bne 3f
+    cmp 3500,d1                  # the far end: right for a far target only
+    bcc 41f
+    mov 3,d2
+    bra 41f
+3:  mov d3,d0
+    sub d1,d0
+    bge 31f
+    not d0
+    inc d0
+31: asl2 d0
+    cmp d1,d0                    # off by more than a quarter
+    bls 41f
+    mov 3,d2
+41: mov d2,d0
+    asl 28,d0
+    or d1,d0
+    mov d0,a0
+    mov d3,d1
+    mov %(snap_check)d,d0
+    call log_put,[],0
+4:  movbu d2,(a2)
+    bra 9f
+5:  call HRD,[],4
+9:  movbu (a2),d0
+    ret [d2,d3,a2,a3],32
+
+.section .rs,"a"
+    .balign 4
+RES:                             # resource record of the label (the probes' record)
+    .short 0x8010, 211
+    .long RECT
+    .short 9, 0
+    .long ZERO8
+    .long 2
+    .long 0, 0x16, 0x0f, 0x0f
+    .long 0x100
+    .long 0, 0, 1, 0xffff, 7, 1, 0, 0, 0, 100, 1, 0, 0
+RECT:
+    .short %(x)d, %(y)d, %(w)d, %(h)d
+    .short %(x)d, %(y)d, %(w)d, %(h)d
+ZERO8:
+    .long 0, 0
+
+.section .tb,"a"
+DIST:
+    .short %(dist)s
+NT:
+    .short %(nt)s
+
+.section .dt,"a"
+    .balign 2
+%(strings)s

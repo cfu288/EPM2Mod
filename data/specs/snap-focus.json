@@ -1,0 +1,156 @@
+{
+ "name": "snap-focus",
+ "description": "Snap Focus (experiments/2026-11-28-snap-focus/design.md, section 5). With the Custom Menu A row Snap Focus (setting 451, data/specs/custom-menu-rows-6.json and snap-menu.json) not Off and the camera in MF, the lens goes to the row's distance, or for H to the hyperfocal distance of the aperture set (setting 3001, Av x 256) and the lens's focal length (0x604F67DC) with a circle of confusion of 0.015 mm, through LENS_FOCUS_MODE_DST_ABS and the async lens call 0x7E531C9F (the probes' request). The drive runs when the Fn function MF switches to MF (slot 6 of the Fn dispatcher's table 0x7EED5254 points at T_SNAP after the stock toggle), at the first refresh of the live-view panel (after power-on, playback or a menu, unless the lens is already at that value), and in H when the aperture moves a quarter stop. A label at the top left of live view shows the distance and the zone of sharpness (SNAP 2.0m  1.4-3.5m, SNAP H 2.4m  1.2m-inf) while Snap is on; when no lens answers, the lens refuses, or the focus distance it then reports is more than a quarter off, it shows SNAP not available and the camera stays in MF. At each refresh the row's texts (label 1510, help 1474, unit 1768 'm', 1954 'H') go into the loaded language's pointer array. Events snap_drive, snap_reply, snap_check. State in 16 bytes of the log's state block (cleared at every start). Needs the specs of data/builds/snap-focus.json before it. It puts the build id b51eb85720bb3c66 of data/logdict/events.json into the block header.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "b51eb85720bb3c66",
+ "_ram": "16 bytes at 0x7E4FD0A8 (uncached 0xBE4FD0A8, PST+104..119), cleared at every start by log-menu-3's T_BOOT; a 104-byte request per drive from the lens message pool, freed by its callback; child slot 0 of the live-view panel object holds the label; four words of the loaded language's pointer array",
+ "_symbols": {
+  "CB": "0x7EBF1F50",
+  "DRIVE": "0x7EBB2D39",
+  "HCM": "0x7EBB2F8D",
+  "RES": "0x7EE46C3C",
+  "STATE": "0x7EBF2E98",
+  "TXT": "0x7EBB2E1D",
+  "T_INIT": "0x7EBB2E5E",
+  "T_SNAP": "0x7EBB2D18",
+  "T_UPD": "0x7EBB2E74"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x791CF8",
+   "expect": "200063705f456e644944505320726574203d2020004e6f7420726563656976652047657444657641757468656e7469636174696f6e496e666f0a0063705f4765744365727444617461282920737461747573203d20004e6f7420726563656976652041636b0a004e6f7420726563656976652041636b44657641757468656e7469636174696f6e496e666f0a004e6f7420726563656976652047657444657641757468656e7469636174696f6e5369676e61747572650a0063705f4765745369676e44617461282920737461747573203d20004e6f7420726563656976652041636b44657641757468656e7469636174696f6e5374617475730a004e6f7420726563656976652052657469506f6441757468656e7469636174696f6e496e666f0a0063705f56616c69646174654365727444617461282920737461747573203d200063705f4765744368616c6c656e676544617461282920737461747573203d20004e6f7420726563656976652052657469506f6441757468656e7469636174696f6e5369676e61747572650a0063705f5665726966795369676e44617461282920737461747573203d20002a2a2a2a2a2a2a2a2a2a20537461727420446174612053657373696f6e202a2a2a2a2a2a2a2a2a2a0a002a2a2a2a2a2a2a2a2a2a204f70656e20446174612053657373696f6e202a2a2a2a2a2a2a2a2a2a0a002a2a2a2a2a2a2a2a2a2a2069506f64446174615472616e73666572202a2a2a2a2a2a2a2a2a2a0a002a2a2a2a2a2a2a2a2a2a20436c6f736520446174612053657373696f6e202a2a2a2a2a2a2a2a2a2a0a002a2a2a2a2a2a2a2a2a2a20537461727420446576446174615472616e73666572202a2a2a2a2a2a2a2a2a2a200a00446576446174615472616e736665722073656e6420646174612073697a65203d2000446576446174615472616e736665722073656e64206461746120637263203d2000446576",
+   "new": "9d98dd6362120020088001cd1600f020dff018900004dd474f8affc00c14df000483fcdfa8d04fbefcccd1d70000cde5ff000482aa00c905ccc700aa07c705ccc000fccc21c00000cdcbff0004a001c805ccae00af00c911f043a002c90bf84302a8c905cc9e00f85b022cb90bdd9dcaacff0004f87304aa07c90dcdfa010004850af254ca0cfcdc4ccfe37e88e0f480f813088fffa000c85300dd57cf96ff8008b000c8478068ddf40c98ffe010b000c83a92fccc501fbf7e6200f81204f812348003f87208f80308f8120c8001f0538014f8530180fef8130cfca788654f6098dda6ee97ff300cca068003f053f80708f1ec2c0c09dd236791ff0000ca0500f053dff020fca000d0f3bff1d0fcc000300c40fcc800300400c62afccc106fe47efa109817fccc266fe47efa100817fccca86fe47efa10a01bfcccac6fe47efa10881edf0004f1eaf8fe90dd11b013000008426c00cdccfef020ca0ef8fe90ddfdaf13000008426ccd9dff0004fa2e1803bf00c905ccfb00dd08000400f020820caa00c905cce200fa223404f004f82550f0f1831baf00c905ccce00fccc5870e47eaa03c905ccaa00fca8aad04fbea007c92ccdc20000044220dd06e10f0000044208460c5820f8c401ddf6e00f00000442104614fccc1070e47eca75fca4b0d04fbe04f2f6850af2744264ddd4e00f0000044208460ccd7e0000044260fccc4070e47e5960a500c8485864f254425c00f2f259605864e1585cf274dda4e00f0000044210461459605864a4c61ef10100f2f2585cf274dd89e00f0000044218461cfcccb06fe47eca08fccce46fe47e42043c2020ddbc441800f0743d21209cdd98a51700f0189c8cddd0e82000e010586cdf0078fcacdc674f60a000c8442cb90bdd88c8acff00041c8503f254fac08000f8c408a01ec704801ee0fcdc5ccfe37ef490800ff251f1e5fcacdc674f60f2502de803f25404f2f6f1d5f274df000400df0004",
+   "_addr": "0x7EBB2D18",
+   "_note": "code: T_SNAP, PRM, DRIVE, TXT, T_INIT, T_UPD, HCM (709 B at 0x7EBB2D18, 15 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D0F30",
+   "expect": "35007365744d756c74695468726f7567684d6f6465004d32360073746172744d756c74695468726f756768004d3237006765744d756c74695468726f756768437572736f72004d3238006170657274757265446f776e004d3239006368616e6765446972656374696f6e00",
+   "new": "cfb0f8fefc93fcdea8d04fbe1c82aa00c8088503f056ca0bfca588654f60f8160cf1e8f807342c0d09ddb8758dff00009cdd031c94ffa00cdfb010aa02c92bf84202a007c9242cb90bdd89d8a8ff00041cf86604f104c205f23040a040c40b8001dd880dfcfff020df0004",
+   "_addr": "0x7EBF1F50",
+   "_note": "code: CB (the lens's reply), HRD (the drive in H when the aperture moves) (107 B at 0x7EBF1F50, 5 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x88FFB8",
+   "expect": "ffffffffffffffffffffffffffffffffffffffffff",
+   "new": "280504f2f6850af27404f2f6850af274f2e1df0004",
+   "_addr": "0x7ECB0FD8",
+   "_note": "code: DM (cm to metres and tenths) (21 B at 0x7ECB0FD8, 19 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1E78",
+   "expect": "6765744d656e754974656d4e756d62657200693035006765744d656e754974656d006930360067657444656661756c744974656d006930370067657453656c6563744974656d4e756d626572006930380067657453656c6563744974656d00693039006765744265666f7265416374696f6e0069313000676574537472696e6700693131",
+   "new": "fcdea8d04fbef04aaa00c875fccc21c00000dd81fefbff0004a001c80508ca56aa01c956f8020ca0fec856f8460129fff85601fca788654f60acc906a500c941f806088a02afffc90cfac9ac0dc6148a03ca108cf104c205f2304054a4c7048a0388f8c01cf214f1e08d2c0e09dd2c668dff0000f05aca09dd7bf0ffff0004f042dff020",
+   "_addr": "0x7EBF2E98",
+   "_note": "code: STATE (the check and the H drive) (132 B at 0x7EBF2E98, 4 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA25C1C",
+   "expect": "0cfa60a800f1d3420890c4f16cdd6fc90000000058089308a8c33a5e0c49f1ecfa24ac00f063f91490f161580ca004c241759048f1744304fa418e00f1e45d10f1d9cdaa9af038a000c9285808482302a2c0cd5e102208f002fa40f202a000c81176f1ecf1e588cdfa03f044a000c90300dff024",
+   "new": "1080d300986ce47e09000000a86ce47e0200000000000000160000000f0000000f00000000010000000000000000000001000000ffff0000070000000100000000000000000000000000000064000000010000000000000000000000080008000802200008000800080220000000000000000000",
+   "_addr": "0x7EE46C3C",
+   "_note": "the label's resource record and rectangles (116 B at 0x7EE46C3C, 0 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1BF2C",
+   "expect": "0000420458144042145808404208580c2804420c58145924a4c205ccc4fe5c3c04f040a4c31cdb581c5c3444605e345810526258045262524b345c3cf040a1d05848596428184248584428184244",
+   "new": "0000e803dc05d007c409ac0d881300000a000b000d000e00100012001400160019001c002000230028002d00320038003f00470050005a0064006e0082008c00a000b400c800dc00fa0022014001",
+   "_addr": "0x7EE3CF4C",
+   "_note": "tables: the row's distances (mm) and the f-number x 10 per third stop (78 B at 0x7EE3CF4C, 72 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA25EF0",
+   "expect": "c00600dff04c5c14fa24ac00f1e8f060f91490f161f00972a00ac917fa418e00f1ed592498cd4ba0f05014a000c861ca5aa016c95bf1ecf80014f230f8ec01c84ff80220a001c948985d0c581ccddfb5b010f1ec74f8000490004304f1e45d0c592cdddad20000f03014a000c8225c1070a000c81377f1ecf8000ca1c20d5c1073f00454f3e17340638001f89228580859204042082a02a4c205cc62fff8b828dff04c42184314fa60a600fad0c400421c97ddf6c50000000000f892284208581ca000c105ccc20058183d4042242130470c3d212c4720f1d38a14f15e950cf17d47105818a004c00600dff04c5c14fa24ac00f1ecf060f91490f161f00972a00ac916fa418e009d592498cd9ea0f05014a000c865ca5ea016c95ff80318f230f8ec01c855f80220a001c94e985d0c5820cdfbb4b01077f803085c0cf827044304f1e481582cdd98d20000f09c14a000c8285c1070a000c817f1e874f80310a1c2135c10f004f1e87054f3e1ca04",
+   "new": "53006e0061007000200046006f0063007500730000005700690074006800200046006e002000730065007400200074006f0020004d0046002c00200046006e000d000a0066006f0063007500730065007300200061007400200074006800690073002000640069007300740061006e00630065002e000d000a0048003a0020006800790070006500720066006f00630061006c002e0000006d0000004800000053004e00410050002000250064002e00250064006d0020002000250064002e00250064002d00250064002e00250064006d00000053004e00410050002000250064002e00250064006d0020002000250064002e00250064006d002d001e22000053004e0041005000200048002000250064002e00250064006d0020002000250064002e00250064006d002d001e22000053004e00410050002000250064002e00250064006d00000053004e004100500020006e006f007400200061007600610069006c00610062006c0065000000",
+   "_addr": "0x7EE46F10",
+   "_note": "texts of the row (written into the language table) and the label's formats, UTF-16 (366 B at 0x7EE46F10, 31 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x93FEFD",
+   "expect": "dd57cff8ff0008",
+   "new": "dd411fe5ff0008",
+   "_addr": "0x7ED60F1D",
+   "_note": "live-view panel (class 0x600A), end of the first refresh 0x7ED60A95: `call 0x7ecede74,[],8` -> `call T_INIT,[],8`"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x940357",
+   "expect": "ddfdcaf8ff0008",
+   "new": "ddfd1ae5ff0008",
+   "_addr": "0x7ED61377",
+   "_note": "live-view panel, end of the data-update refresh 0x7ED60F27: `call 0x7ecede74,[],8` -> `call T_UPD,[],8`"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x93FA25",
+   "expect": "8f01",
+   "new": "8f00",
+   "_addr": "0x7ED60A45",
+   "_note": "panel builder 0x7ED60A3E: `mov 1,d3` -> `mov 0,d3`: the child loop starts at index 0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x93FA2F",
+   "expect": "8a04",
+   "new": "8a00",
+   "_addr": "0x7ED60A4F",
+   "_note": "panel builder: `mov 4,d2` -> `mov 0,d2`: table offset of index 0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4C7EB4",
+   "expect": "00000000",
+   "new": "3c6ce47e",
+   "_addr": "0x7E8E8ED4",
+   "_note": "initial value of the RAM word 0x602B8A14, index 0 of the live-view panel's table of widget resources (a zero word the stock loop never reads) -> the label's record RES"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4268",
+   "expect": "187bcd7e",
+   "new": "182dbb7e",
+   "_addr": "0x7EED5288",
+   "_note": "Fn dispatcher 0x7ECD7A61, hash table 0x7EED5254 slot 6 {67 = code 88 (MF) - 21, handler}: the handler 0x7ECD7B18 -> T_SNAP"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "afe27672",
+   "new": "b51eb857",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id bytes 0-3 afe27672 -> b51eb857 (data/logdict/events.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "d672fc95",
+   "new": "20bb3c66",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id bytes 4-7 d672fc95 -> 20bb3c66 (data/logdict/events.json)"
+  }
+ ]
+}
