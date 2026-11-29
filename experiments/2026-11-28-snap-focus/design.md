@@ -103,6 +103,16 @@ Decisions that follow, and what they change from section 2:
 - **The touch shutter stays as in stock MF** (it shoots without AF). "Touch AF once" from section 2 is dropped from v1:
   stock MF has no such path to reuse (U). The owner agreed on 2026-11-29.
 
+**Owner decision, 2026-11-29: follow Olympus's own Preset MF.** This replaces the decisions above for the next build:
+Fn = MF goes back to stock; a new Fn Function entry **Preset MF** switches to MF and drives the lens to the preset
+distance, and a second press returns to the AF mode before; the row becomes **Preset MF distance** (1m, 1.5m, 2m,
+2.5m, 3.5m, 5m, INF, Hyperfocal; no Off, since the function does nothing until a button has it); the live-view label
+uses Olympus's short name, `PreMF 2m sharp 1.7-2.5m`, `PreMF: no lens`, `PreMF: lens not supported`. Sources:
+OM SYSTEM OM-1 Mark II manual, "Preset MF distance"
+(https://learning.omsystem.com/OM-1MarkII/zz_html_manual/en/preset_mf_distance_76.html); OM-3 manual, same item
+(https://learning.omsystem.com/OM-3/zz_html_manual/en/preset_mf_distance_75.html); Ricoh GR III firmware notes, the
+Fn function "Set SNAP". Not yet built: see 5.8.
+
 ### 5.3 Acceptance criteria (v1, what the user sees)
 
 | # | Criterion | Check |
@@ -179,3 +189,19 @@ The review of 5.6's screens asked for six changes; all are in the build (sha256 
 The check accepts a far end (-1) only for INF; for a finite distance a lens that reports only the far end shows
 `SNAP: lens not supported`. Code moved: HCM to 0x7EE53D04 and the number formatter NS to 0x7EE46F10 (segment-3 runs of
 the uncalled 3D-engine cluster, first code like the segment-2 runs).
+
+### 5.8 Preset MF: what the Fn Function list needs (research, 2026-11-29)
+
+| Fact | Evidence | Label |
+|---|---|---|
+| The Fn dispatcher 0x7ECD7A61 looks codes up in a 32-slot table {code - 21, handler} at 0x7EED5254 with linear probing; slots 22, 24, 26-30 are empty (key 0, the default handler 0x7ECD7BE8), so one more code fits | table dump | V |
+| The mode controller's value list of setting 47 (prm 0x8612) has 21 codes at 0x7E84951E (segment 1): 2246, 44, 106, 85, 2133, 88 (MF), 22, 2263-2266, 286, 15130, 2254, 15132, 34, 2267, 477, 6, 9, 2000; its record 0x7E84AA68 holds the pointer (+4) and the byte count 42 (+12). A new code needs this list moved (a segment-1 data edit) | bytes | V |
+| The Fn Function picker is a spin page with an icon, a label and a help text per code (Live Guide, Exposure, the underwater buttons, Digital Tele-converter, ... MF); the help texts come in per-button variants (MF: 1420, 1421, 1422) in the table at 0x7F01DF68 {text, 0, 1007, 0} | emulator `results/fnpicker-live-guide.png`, `-exposure.png`, `-underwater.png`, `-tele.png`; table dump | V (screens), I (variants per button) |
+| Swapping MF and RAW in the mode controller's list in RAM did not change the picker's first entries: the picker has its own code list (not found yet) | emulator | I |
+| Which buttons share the function list (Fn, REC, the arrow keys) | | U |
+
+Still to find before a build: the GUI's code list for the picker and its icon and label entries, the help table's
+index, and the buttons that share them. The probe: dump the picker page's data (its page class from the Button
+Function page's child list) in the emulator and follow it to the code list; then add a code there, in the mode
+controller's list (moved), in the help table and in a free dispatcher slot, and check the picker and a press in the
+emulator.
