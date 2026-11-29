@@ -205,3 +205,56 @@ index, and the buttons that share them. The probe: dump the picker page's data (
 Function page's child list) in the emulator and follow it to the code list; then add a code there, in the mode
 controller's list (moved), in the help table and in a free dispatcher slot, and check the picker and a press in the
 emulator.
+
+### 5.9 The Preset MF build (2026-11-29)
+
+`gen/snap-focus/mkspec.py` now makes the owner's Preset MF (5.2). Build `data/builds/snap-focus.json`, label
+2026.12.07, sha256 `f71aedaae7d8ff84a2927f0171783db18e80e1ba4eda57e28c8c550be68b173b`.
+
+**What 5.8 left open, found:**
+
+| Fact | Evidence | Label |
+|---|---|---|
+| The Fn Function picker is menu list 3 of the list table 0x7F00D710: descriptor 0x7F005E20 {setting 47, title 1086, 21 records, 0x7F00538C}. A record is 16 B {help text, 513, label text, 0, 0, icon, code, 0}; the help text is per button (Fn: 1141 "Change to the MF mode.") | table dump; the picker's screens | V |
+| The other buttons have their own lists: list 4 ◉ Function (setting 48, 23 records, right after Fn's), list 5 ▶ Function (setting 53, 6), list 6 ▼ Function (setting 51, 7), list 7 L-Fn Function (setting 56, 21). MF is in the Fn, ◉ and L-Fn lists | table dump; `results/premf-button-function-stock.png` | V |
+| All customisable keys (Fn, ◉, the four arrows, L-Fn) go through one press handler 0x7ECD7A02 (event table 0x7EEDCF20) and the Fn dispatcher 0x7ECD7A61; the key picks the setting, the setting holds the code. ◉ set to 88 or 2319 in the emulator runs the same handler as Fn | event table; emulator (◉ = CUSTOM1) | V |
+| The Button Function page shows a value from the table 0x7EFF0460 {setting, value, 1 icon / 2 text, id}, 762 records, end -15 | table dump; emulator (empty value before the record was added) | V |
+| The stock MF toggle starts the GUI's MF state. Its key-release handlers 0x7ECD8FD2 and 0x7ECD9029 end that state only when the key's code is 88; with another code the GUI stays in the state and takes no key (the first emulator build: Fn and MENU dead after one press) | GUI log; emulator | V |
+
+**How the build adds the entry** (code 2319: `(2319 - 21) & 31` = slot 26, empty; no menu or controller table holds 2319):
+
+| Part | Done with |
+|---|---|
+| Fn Function list | list 3 grows to 22 records in place; Preset MF after Magnify (label 1354, help 1769, no icon); list 4 moves 16 B (descriptor re-pointed), list 5 moves to 0x7EBF2F6C. Screens of ◉ and ▶ Function are pixel-equal to light-box-dial |
+| Mode controller | setting 47's code list (record 0x7E84AA68) moves to segment 1 at 0x7E880FB0 with 2319 after 2267. After MF, as in the menu, the list's bytes decode as a `call` for `emulator/hookcheck.py`; after Magnify they do not |
+| Fn dispatcher | slot 26 of 0x7EED5254: {2298, T_PMF}. T_PMF = the stock MF toggle, then the drive; it returns the toggle's result |
+| MF state | the 12 release words of the two event tables point at REL1 and REL2, copies of the stock handlers that read 2319 as 88 |
+| Button Function value | the record {47, 84, icon 47} of 0x7EFF0460 (84 is not in the Fn list, so no value reaches it) becomes {47, 2319, text 1354} |
+| Texts | 1354 "Preset MF" (Mode Dial Function's help; panel 651 is unreachable), 1769 (help of Release Lag-Time, no E-PM2 row), 1510 "Preset MF distance", 1474 the row's help; written into the language table at each live-view refresh as before |
+| The row | list 654: 1m, 1.5m, 2m, 2.5m, 3.5m, 5m, INF, Hyperfocal, with the stored values 6, 7, 0, 1, 2, 3, 4, 5 |
+| Fn = MF | slot 6 of the dispatcher is stock again |
+
+**Default 2m.** Value 0 is 2m, so every camera reads 2m without a change of the ROM default: setting 451 is
+dormant and holds 0 on cameras that never had this row. 2m on the owner's 17 mm keeps about 1.3 to 4.8 m sharp at f/5.6
+and 1.1 to 11.8 m at f/8 (CoC 0.015 mm): the width of a sidewalk to the far side of a street, the usual street
+distance. 1m is too close for a zone; INF and Hyperfocal are landscape settings.
+
+**Behaviour.** Fn = Preset MF: a press switches to MF and drives; a press in MF returns to the AF mode the stock toggle
+kept. While Preset MF is on, the first live-view refresh after a menu or playback drives again when the row changed.
+The state is RAM only: after power-off the camera is in MF with no label, and the next press returns to AF (I, the
+stock toggle; not checked in the emulator).
+
+**Emulator** (`scripts/premf-runs.sh`, log `results/premf-emu-runs.txt`; FAKELENS as in 5.6, 17 mm, f/2):
+
+| Screen | File |
+|---|---|
+| Row, default 2m; list at 2m, INF, Hyperfocal; row H; list and row 1m (stored value 6) | `premf-row-2m-default.png`, `premf-list-2m.png`, `premf-list-inf.png`, `premf-list-hyperfocal.png`, `premf-row-h.png`, `premf-list-1m.png`, `premf-row-1m.png` |
+| Button Function stock (Live Guide), Fn Function at Preset MF with its help, Button Function after OK; Fn = MF and the entry after Preset MF | `premf-button-function-stock.png`, `premf-fn-function-live-guide.png`, `premf-fn-function-preset-mf.png`, `premf-button-function-preset-mf.png`, `premf-button-function-mf.png`, `premf-button-function-hdr-bkt.png` |
+| Fn = Preset MF: AF, press (code 2319, DST_ABS 2000, `PreMF 2m sharp 1.7-2.5m`), press (AF, no label), press (MF again), after MENU | `premf-lv-af.png`, `premf-lv-2m.png`, `premf-lv-af-again.png`, `premf-lv-2m-after-menu.png` |
+| Fn = MF: code 88, stock toggle only, no label, back to AF | `premf-fn-function-mf.png`, `premf-fn-mf-stock-lv-mf.png`, `premf-fn-mf-stock-lv-af.png` |
+| Readouts: 1.5m, Hyperfocal 17 mm and 25 mm, INF, 3.5m on 12 mm (the longest), no lens, lens that stays | `premf-lv-1.5m.png`, `premf-lv-hyperfocal-17mm.png`, `premf-lv-hyperfocal-25mm.png`, `premf-lv-inf.png`, `premf-lv-3.5m-12mm.png`, `premf-lv-no-lens.png`, `premf-lv-not-supported.png` |
+| ◉ and ▶ Function pickers equal to light-box-dial | `premf-rec-function-as-pinned.png`, `premf-right-function-as-pinned.png` |
+
+Not added: Preset MF on ◉ and L-Fn (the same three edits on lists 4 and 7, their controller lists and two value
+records). Not checked in the emulator: other menu languages, a real power-off, the L-Fn key, the other 23 `cmp 88`
+sites of segments 2 and 3 (none ran on these paths).
