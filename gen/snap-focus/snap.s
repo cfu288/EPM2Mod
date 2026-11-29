@@ -1,20 +1,24 @@
-# Snap Focus: gen/snap-focus/mkspec.py fills the named fields. experiments/2026-11-28-snap-focus/design.md section 5.
+# Preset MF: gen/snap-focus/mkspec.py fills the named fields. experiments/2026-11-28-snap-focus/design.md section 5.
 .equ OBJDST, 0x604f6588      # lens state +12: obj_dst (mm, -1 = far end)
 .equ LENSW,  0x604f67dc      # focal_length_w, u16, mm
 .equ SB,     PST+104         # 16 bytes of the log's state block, cleared at every start:
-                             # +0 u8 0 Snap off, 1 driven (check pending), 2 at the distance, 3 not available
+                             # +0 u8 0 Preset MF off, 1 driven (check pending), 2 at the distance, 3 no lens,
+                             # 4 lens not supported
                              # +1 u8 refreshes left before the check; +2 u8 the row value driven
                              # +4 u16 setting 3001 when driven; +8 u32 the target (mm); +12 u32 obj_dst at the reply
                              # (-2 before it)
 
 .section .sn,"ax"
-# The MF entry of the Fn dispatcher 0x7ECD7A61 jumps here, in that function's frame, as to the stock stub.
-T_SNAP:
+# The Preset MF entry of the Fn dispatcher 0x7ECD7A61 jumps here, in that function's frame, as to the stock MF stub:
+# the stock MF toggle (to MF, or back to the AF mode before), then the drive (DRIVE does nothing outside MF).
+T_PMF:
     mov a3,a1
     mov a2,a0
     call 0x7ecd8f7d,[a2],8       # the stock MF toggle
+    mov d0,d2                    # its result is the event function's result (the GUI's next state)
     mov 1,d0
     call DRIVE,[d2,d3,a2,a3],32
+    mov d2,d0
     ret [d2,d3,a2,a3],24
 
 PRM:                             # d0 = prm tag -> d0 = its value, low byte
@@ -24,17 +28,15 @@ PRM:                             # d0 = prm tag -> d0 = its value, low byte
     extbu d0
     ret [],4
 
-# DRIVE(d0 = 1: always): with Snap Focus not Off and the camera in MF, send the lens to the row's distance (or the
-# hyperfocal distance). Without d0, a drive to the value already reached is skipped.
+# DRIVE(d0 = 1: always): with the camera in MF, send the lens to the Preset MF distance (or the hyperfocal distance).
+# Without d0, a drive to the value already reached is skipped.
 DRIVE:
     mov d0,d3
     mov SB,a3
     mov %(tag)d,d0
     call PRM,[],4
     mov d0,d2
-    cmp 0,d2
-    beq 7f
-    cmp 8,d2
+    cmp %(vmax)d,d2
     bhi 7f
     mov 0xc021,d0                # the focus mode in use: 1 = MF
     call PRM,[],4
@@ -52,7 +54,7 @@ DRIVE:
     mov 3001,d0                  # the aperture set, Av x 256
     call 0x7e67f822,[],4
     movhu d0,(4,a3)
-    cmp 8,d2
+    cmp %(vh)d,d2
     bne 2f
     call HCM,[],4                # H: the hyperfocal distance, cm
     bra 3f
@@ -139,6 +141,9 @@ T_INIT:                          # end of the first refresh 0x7ED60A95: the pane
     add -112,sp                  # (4) format, (8..16) three strings, (20..71) text, (72..83) (84..95) two numbers,
     call 0x7ecede74,[],8         # (96) H, (100) s, (104) H s, (108) the replaced call's result
     mov d0,(108,sp)
+    movbu (SB),d0                # a drive again only while Preset MF is on (after playback or a menu)
+    cmp 0,d0
+    beq C
     clr d0
     call DRIVE,[d2,d3,a2,a3],32
     bra C
@@ -172,7 +177,7 @@ C:  call TXT,[],4
     call HCM,[],4
     mov d0,(96,sp)               # H, cm (0: no focal length)
     movbu (SB+2),d0
-    cmp 8,d0
+    cmp %(vh)d,d0
     bne 1f
     mov (96,sp),d0               # H: s = H, sharp from H/2 to infinity
     mov sp,a0
@@ -277,7 +282,7 @@ HRD:
     cmp 2,d2
     bne 9f
     movbu (2,a2),d0
-    cmp 8,d0
+    cmp %(vh)d,d0
     bne 9f
     mov 3001,d0
     call 0x7e67f822,[],4
@@ -329,7 +334,7 @@ HCM:
     ret [],4
 
 .section .sc,"ax"
-# STATE: leave Snap when MF ends; the check of A6 once the lens replied; a new drive in H when the aperture moved.
+# STATE: leave Preset MF when MF ends; the check of A6 once the lens replied; a new drive in H when the aperture moved.
 # -> d0 = the state byte
 STATE:
     mov SB,a2
@@ -442,3 +447,44 @@ NS:
     mov (16,sp),a0
     call 0x7ed37429,[d2,d3,a2,a3],116
     ret [],24
+
+.section .sn,"ax"
+# K88: the code of the pressed key's function (0x7ecd14f9, d0 = the key), with Preset MF read as MF (88).
+K88:
+    call 0x7ecd14f9,[d2,d3,a2],16
+    cmp %(code_pmf)d,d0
+    bne 1f
+    mov 88,d0
+1:  ret [],4
+
+.section .se,"ax"
+# The stock MF toggle starts the GUI's MF state. Its key-release handlers end that state only for the function MF
+# (88): REL1 and REL2 are copies of them (0x7ECD8FD2, 0x7ECD9029) that read Preset MF as MF, so the GUI leaves the
+# state and takes keys again. Entered by `calls` from the state's event table: a0 = the state, a1 = the event.
+REL1:
+    movm [a2,a3],(sp)
+    add -4,sp
+    mov a0,a3
+    mov a1,a2
+    mov (a2),d0
+    call K88,[],4
+    cmp 88,d0
+    bne 9f
+    mov 8,d0
+    mov a2,a1
+    mov a3,a0
+    call 0x7ecd5270,[d2,d3,a2,a3],80
+9:  ret [a2,a3],12
+
+.section .sf,"ax"
+REL2:
+    movm [a2],(sp)
+    add -4,sp
+    mov a1,a2
+    mov (a2),d0
+    call K88,[],4
+    cmp 88,d0
+    bne 9f
+    mov 139,d0
+    mov d0,(28,a2)
+9:  ret [a2],8

@@ -1,25 +1,28 @@
-"""Write Snap Focus (experiments/2026-11-28-snap-focus/design.md, section 5): three specs and the build description.
+"""Write Preset MF (experiments/2026-11-28-snap-focus/design.md, section 5): three specs and the build description.
 
     uv run python gen/snap-focus/mkspec.py WORKDIR [LISTING.txt]
     WORKDIR  scratch folder for the assembler files (outside the repository)
 
 data/specs/custom-menu-rows-6.json takes the place of custom-menu-rows-4 in data/builds/light-box-dial.json. It is
-custom-menu-rows-4 with one row more: "Snap Focus" in group A after Peaking (setting 451, list 654).
+custom-menu-rows-4 with one row more: "Preset MF distance" in group A after Peaking (setting 451, list 654).
   item table: 85 rows + the end group at 0x7EBF1FC0 (16 B earlier, so it still ends at 0x7EBF2512);
   child list: 86 entries in place at 0x7EE3CBF4 (8 B longer); Debug Log's value -> text list moves to the free run
     0x7EE3CF04 (in place it would reach page 594's child list at 0x7EE3CEE4, spot-menu);
   row constants: last index 84, count 85, row-state array 170 B; rows in group A 11 -> 12.
 
-data/specs/snap-menu.json: the row's picker. Setting 451 (prm tag 0xD7D1, u8, full-reset default 0; no stock code
-reads it, experiments/2026-11-18-look-editor/settings.md tier 1). List 654 (panel 651's Myset3 list; no menu reaches
-panel 651) gets its descriptor re-keyed to 451 and its nine item records rewritten in place with eight: Off, 1m, 1.5m,
-2m, 2.5m, 3.5m, 5m, INF, Hyperfocal (stock numeric kinds 4 and 11 with the unit text 1768, kind 2 for Off, INF and
-Hyperfocal; the row shows H for Hyperfocal). Its value -> text
-list goes into the free run 0x7EE40760.
+data/specs/snap-menu.json: the row's picker and the Fn Function entry. Setting 451 (prm tag 0xD7D1, u8, full-reset
+default 0; no stock code reads it, experiments/2026-11-18-look-editor/settings.md tier 1). List 654 (panel 651's
+Myset3 list; no menu reaches panel 651) gets its descriptor re-keyed to 451 and its nine item records rewritten in
+place with eight: 1m, 1.5m, 2m, 2.5m, 3.5m, 5m, INF, Hyperfocal (stock numeric kinds 4 and 11 with the unit text 1768,
+kind 2 for INF and Hyperfocal; the row shows H for Hyperfocal). Value 0, the stored value of the dormant setting, is
+2m. Its value -> text list goes into the free run 0x7EE40760. The Fn Function list (menu list 3, setting 47) gets a
+22nd record, Preset MF (code 2319), after Magnify: the lists of the buttons after it (O Function, setting 48) move 16 B,
+the > Function list (setting 53) moves to a free run, and the mode controller's code list of setting 47 moves to a
+free run of segment 1 with the code added.
 
-data/specs/snap-focus.json goes last: the code. The texts of the row (1510 label, 1474 help, 1768 "m", 1954 "H": E-M5
-texts no E-PM2 screen shows) are written into the loaded language's pointer array at each refresh of the live-view
-panel, as the film loader writes its own, so they read the same in every menu language.
+data/specs/snap-focus.json goes last: the code, and the Fn dispatcher's slot for code 2319. The texts of the row and
+of the Fn Function entry (texts no E-PM2 screen shows) are written into the loaded language's pointer array at each
+refresh of the live-view panel, as the film loader writes its own, so they read the same in every menu language.
 """
 
 import hashlib
@@ -34,7 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
 sys.path.insert(0, os.path.join(ROOT, "cli", "src"))
-from mkspec import Ops, image, spec  # noqa: E402  (gen/lss-menu)
+from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 sys.path.insert(0, os.path.join(ROOT, "gen", "log-menu"))
 import mkspec_log as L  # noqa: E402
 from epm2mod.container import parse  # noqa: E402
@@ -42,13 +45,14 @@ from epm2mod.spec import BytesOp, load_spec  # noqa: E402
 
 BUILD = "light-box-dial"
 OLD, ROWS6, MENU, CODE = "custom-menu-rows-4", "custom-menu-rows-6", "snap-menu", "snap-focus"
-LABEL_DATE = "2026.12.06"
+LABEL_DATE = "2026.12.07"
 
 # custom-menu-rows-6
 OLD_ITEMS, ITEMS_TABLE, KIDS = 0x7EBF1FD0, 0x7EBF1FC0, 0x7EE3CBF4
 OLD_ROWS, ROWS = 84, 85
 SETTING, LIST, T_LABEL, T_HELP, T_M, T_H = 451, 654, 1510, 1474, 1768, 1954
 T_INF, T_HYP = 1353, 1476                         # 'Mode Dial Function' (panel 651, unreachable), 'LV Close Up Mode'
+T_PMF, T_PMF_HELP = 1354, 1769                   # panel 651's help; the help of Release Lag-Time (no E-PM2 row)
 TAG = 0xD7D1                                     # prm tag of setting 451
 AT = 8                                           # after Peaking (index 7 of group A)
 ROW = struct.pack("<HHIHHHH", 0, T_LABEL, SETTING, 10, T_HELP, LIST, 0)   # order 10: unused in group A
@@ -67,12 +71,32 @@ CONSTS = {
 # snap-menu
 DESC, ITEMS, VT_WORD = 0x7F00C77C, 0x7F00B9EC, 0x7F014614 + 4 * LIST
 NAMES = 0x7EE40760                               # free run 0x7EE40760-0x7EE40877 (reclaim-space row 8)
-T_OFF = 1371
-VALUES = [(2, T_OFF, 0, 0, 0), (4, 1, T_M, 0, 0), (11, 1, 5, T_M, 0), (4, 2, T_M, 0, 0), (11, 2, 5, T_M, 0),
-          (11, 3, 5, T_M, 0), (4, 5, T_M, 0, 0), (2, T_INF, 0, 0, 0), (2, T_HYP, 0, 0, 0)]   # the list
-ROWVALS = VALUES[:-1] + [(2, T_H, 0, 0, 0)]       # the row's value: H in place of Hyperfocal
-SHOWN = ["Off", "1m", "1.5m", "2m", "2.5m", "3.5m", "5m", "INF", "Hyperfocal"]
-DIST = [0, 100, 150, 200, 250, 350, 500, 10000, 0]   # cm; INF = 100 m; index 8 = H
+# The list in the order shown; the value of each item is what setting 451 stores (0, the dormant setting's value, is
+# 2m, the default).
+SHOWN = ["1m", "1.5m", "2m", "2.5m", "3.5m", "5m", "INF", "Hyperfocal"]
+VAL = [6, 7, 0, 1, 2, 3, 4, 5]
+KINDS = [(4, 1, T_M, 0, 0), (11, 1, 5, T_M, 0), (4, 2, T_M, 0, 0), (11, 2, 5, T_M, 0), (11, 3, 5, T_M, 0),
+         (4, 5, T_M, 0, 0), (2, T_INF, 0, 0, 0), (2, T_HYP, 0, 0, 0)]
+CM = [100, 150, 200, 250, 350, 500, 10000, 0]    # cm; INF = 100 m; Hyperfocal = 0 (computed)
+BYVAL = sorted(range(8), key=lambda i: VAL[i])   # item index of each value
+DIST = [CM[i] for i in BYVAL]
+VH = VAL[SHOWN.index("Hyperfocal")]
+LABELS = [SHOWN[i] if i != SHOWN.index("Hyperfocal") else "H" for i in BYVAL]   # the row's value in the label
+
+# The Fn Function entry Preset MF (design.md section 5.8)
+CODE_PMF = 2319                                  # (2319 - 21) & 31 = 26: an empty slot of the Fn dispatcher's table
+FN_DESC, FN_ITEMS, FN_N = 0x7F005E20, 0x7F00538C, 21          # menu list 3: setting 47, Fn Function
+REC_DESC, REC_ITEMS, REC_N = 0x7F005E2C, 0x7F0054DC, 23       # menu list 4: setting 48, O Function
+RT_DESC, RT_ITEMS, RT_N = 0x7F005E38, 0x7F00564C, 6           # menu list 5: setting 53, > Function
+RT_NEW = (0x7EBF2F6C, 0x7EBF3000)                # segment 2, reclaim-space row 1: free after the specs of this build
+MC_REC, MC_LIST, MC_N = 0x7E84AA68, 0x7E84951E, 21           # mode controller: setting 47's record and code list
+MC_NEW = (0x7E880FB0, 0x7E880FE4)                # segment 1, free (0xFF run after the static-constructor table), after
+                                                 # the text of .dy (here the load-order check decodes it as no transfer)
+AREA_E = (0x7EBF2FCC, 0x7EBF3000)                # segment 2, after the moved > Function list: REL1
+AREA_F = (0x7ECB0B81, 0x7ECB0BA0)                # segment 2, after peaking-mf's code (free in this build): REL2
+REL_WORDS = {"REL1": (0x7EEE3460, 0x7ECD8FD2), "REL2": (0x7EEE35D0, 0x7ECD9029)}   # 6 release events each
+AFTER = 2267                                     # Magnify: in the mode controller's list the code after it decodes as no
+                                                 # transfer for emulator/hookcheck.py (after MF, 477 would decode as a call)
 
 # snap-focus
 AREA = (0x7EBB2D18, 0x7EBB2FEC)                  # segment 2, code (the probes' run)
@@ -85,17 +109,20 @@ TABS = (DLOG_VT + 72, 0x7EE3CFE2)                # after Debug Log's moved list:
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 OLD_ID = "afe27672d672fc95"
 EVENTS = ["snap_check", "snap_drive", "snap_reply"]
-FN_SLOT, FN_STUB = 0x7EED5288, 0x7ECD7B18
+FN_TABLE, FN_DEFAULT = 0x7EED5254, 0x7ECD7BE8   # the Fn dispatcher's table {code - 21, handler} and its empty slots' handler
+FN_SLOT = FN_TABLE + 8 * ((CODE_PMF - 21) & 31)
 LABEL_RECT = (8, 8, 520, 32)
 LANG, LANG_SPAN = 0xBFF3D000, 0x43000
 CHECKN = 3                                       # refreshes after the reply before the check
-TEXTS = {T_LABEL: "Snap Focus", T_HELP: "Fn set to MF focuses\r\nat this distance.", T_M: "m", T_H: "H",
-         T_INF: "INF", T_HYP: "Hyperfocal"}
-FMTS = {"F_STD": "SNAP %s sharp %s-%sm", "F_FAR": "SNAP %s sharp %sm+", "F_H": "SNAP H %sm sharp %sm+",
-        "F_NOZ": "SNAP %s", "F_NS": "SNAP: lens not supported"}
+TEXTS = {T_LABEL: "Preset MF distance", T_HELP: "Distance for the Fn\r\nfunction Preset MF.", T_M: "m",
+         T_H: "H", T_INF: "INF", T_HYP: "Hyperfocal", T_PMF: "Preset MF",
+         T_PMF_HELP: "@A01E@: Switch to MF at the\r\nPreset MF distance; press\r\nagain to return."}
+FMTS = {"F_STD": "PreMF %s sharp %s-%sm", "F_FAR": "PreMF %s sharp %sm+", "F_H": "PreMF H %sm sharp %sm+",
+        "F_NOZ": "PreMF %s", "F_NS": "PreMF: lens not supported"}
+MORE = {T_PMF_HELP: (".dx", (0x7EBF2556, 0x7EBF2600)),   # segment 2, reclaim-space row 1: free after this build's specs
+        T_HELP: (".dy", (0x7E880F5C, 0x7E880FB0))}       # segment 1, before the mode controller's moved list
 NUMFMTS = {"F_N1": "%d.%d", "F_N0": "%d"}
-NL = {"F_NL": "SNAP: no lens"}
-LABELS = ["", "1m", "1.5m", "2m", "2.5m", "3.5m", "5m", "INF"]   # the row's value in the label, as the menu shows it
+NL = {"F_NL": "PreMF: no lens"}
 SH = (0x7EE53D04, 0x7EE53D6A)                    # segment 3, free run (reclaim-space row 5): HCM
 DN = (0x7EE54860, 0x7EE548B1)                    # segment 3, free run (reclaim-space row 3): the label's value texts
 DL = (NAMES + 10 * 24, 0x7EE40877)               # after the row's value list: the no-lens text
@@ -117,8 +144,10 @@ DATA_OPS = [
     (0x7ED60A4F, "8a04", "8a00", "panel builder: `mov 4,d2` -> `mov 0,d2`: table offset of index 0"),
     (0x7E8E8ED4, "00000000", "RES", "initial value of the RAM word 0x602B8A14, index 0 of the live-view panel's table "
      "of widget resources (a zero word the stock loop never reads) -> the label's record RES"),
-    (FN_SLOT, struct.pack("<I", FN_STUB).hex(), "T_SNAP", "Fn dispatcher 0x7ECD7A61, hash table 0x7EED5254 slot 6 "
-     "{67 = code 88 (MF) - 21, handler}: the handler 0x7ECD7B18 -> T_SNAP"),
+    (FN_SLOT, "00000000", struct.pack("<I", CODE_PMF - 21).hex(), "Fn dispatcher 0x7ECD7A61, hash table 0x%08X "
+     "slot %d (empty): key 0 -> %d = code %d (Preset MF) - 21" % (FN_TABLE, (CODE_PMF - 21) & 31, CODE_PMF - 21, CODE_PMF)),
+    (FN_SLOT + 4, struct.pack("<I", FN_DEFAULT).hex(), "T_PMF", "Fn dispatcher table, slot %d: the empty slots' "
+     "handler 0x%08X -> T_PMF (the stock MF toggle, then the drive)" % ((CODE_PMF - 21) & 31, FN_DEFAULT)),
 ]
 
 
@@ -139,7 +168,7 @@ def rows6(specs):
             assert struct.unpack_from("<HHI", t, AT * 16) == (0, 47, 238), "row 8 is not AF Illuminator"
             cut = AT * 16
             o.add(ITEMS_TABLE, t[:cut] + ROW + t[cut:], "Custom Menu item table, 85 rows + the end group 98: the 84 "
-                  "rows of custom-menu-rows-4 and {group 0, text %d 'Snap Focus', setting %d, order 10, help %d, value "
+                  "rows of custom-menu-rows-4 and {group 0, text %d 'Preset MF distance', setting %d, order 10, help %d, value "
                   "list %d, 0} at index %d, after Peaking" % (T_LABEL, SETTING, T_HELP, LIST, AT))
         elif a == "0x%08X" % KIDS:
             k = bytes.fromhex(x["new"])
@@ -160,7 +189,7 @@ def rows6(specs):
         elif a == "0x%08X" % GROUP_A:
             assert x["new"] == "0b00"
             o.add(GROUP_A, struct.pack("<H", 12), ".data image (RAM 0x602BE390): rows in group 0 (A), 10 -> 12 "
-                  "(Peaking, Snap Focus)")
+                  "(Peaking, Preset MF distance)")
         elif x["new"] in CONSTS:
             new, what = CONSTS[x["new"]]
             o.add(int(a, 16), bytes.fromhex(new), "%s: %s" % (note.split(":")[0], what))
@@ -176,7 +205,7 @@ def rows6(specs):
     assert len(o.ops) == len(old["ops"])
     spec(ROWS6, "The Custom Menu with six added rows: Peaking in A after MF Assist, Load Looks and Debug Log in J, "
          "Lowest S/S Setting and Spot Metering in E (all five as data/specs/custom-menu-rows-4.json, whose place this "
-         "spec takes) and Snap Focus in A after Peaking (setting %d, list %d; the list is in data/specs/snap-menu.json, "
+         "spec takes) and Preset MF distance in A after Peaking (setting %d, list %d; the list is in data/specs/snap-menu.json, "
          "which a build with this spec needs). No stock row is changed. An 85-row copy of the item table at 0x%08X (10 "
          "address loads re-pointed), the 86-entry child list in place at 0x%08X, Debug Log's value -> text list moved "
          "to the free run 0x%08X, 9 row constants (last index 84, count 85, row-state array 170 B), the group sizes of "
@@ -195,28 +224,80 @@ def name(kind, a, b, c, d, value):
     return struct.pack("<iiHHIIi", value, kind, a, b, c, d, 0)
 
 
+def fnrec(help_, label, icon, code):
+    return struct.pack("<8H", help_, 513, label, 0, 0, icon, code, 0)
+
+
 def menu(specs):
     o = Ops(*image(specs))
     assert struct.unpack("<HHIII", o.get(DESC, 16)) == (492, 9, 0, 1, ITEMS)
     assert o.b0.count(struct.pack("<I", ITEMS)) == 1 and o.b0.count(struct.pack("<I", DESC)) == 1
     assert o.get(VT_WORD, 4) == bytes(4)
-    items = b"".join(item(*f, i) for i, f in enumerate(VALUES))
+    items = b"".join(item(*KINDS[i], VAL[i]) for i in range(len(SHOWN)))
     o.add(ITEMS, items, "list items of %d, in place of its nine Myset3 records (no menu reaches panel 651): %s; 28 B "
-          "each, value = index" % (LIST, ", ".join(SHOWN)))
-    names = b"".join(name(*f, i) for i, f in enumerate(ROWVALS)) + name(0, 0, 0, 0, 0, -15)
-    assert NAMES + len(names) <= 0x7EE40877
-    o.add(NAMES, names, "value -> text list of the row Snap Focus: %s, end mark -15 (24 B each)" % ", ".join(SHOWN[:-1] + ["H"]))
-    o.add(DESC, struct.pack("<HHIII", SETTING, len(VALUES), 0, 1, ITEMS), "list descriptor of %d: setting 492, 9 items "
-          "-> setting %d, %d items" % (LIST, SETTING, len(VALUES)))
+          "each, values %s" % (LIST, ", ".join(SHOWN), ", ".join(map(str, VAL))))
+    rowkinds = [KINDS[i] if SHOWN[i] != "Hyperfocal" else (2, T_H, 0, 0, 0) for i in range(len(SHOWN))]
+    names = b"".join(name(*rowkinds[i], VAL[i]) for i in BYVAL) + name(0, 0, 0, 0, 0, -15)
+    assert NAMES + len(names) <= DL[0]
+    o.add(NAMES, names, "value -> text list of the row Preset MF distance, by value: %s, end mark -15 (24 B each)"
+          % ", ".join(LABELS))
+    o.add(DESC, struct.pack("<HHIII", SETTING, len(SHOWN), 0, 1, ITEMS), "list descriptor of %d: setting 492, 9 items "
+          "-> setting %d, %d items" % (LIST, SETTING, len(SHOWN)))
     o.add(VT_WORD, struct.pack("<I", NAMES), "value -> text list %d: null -> 0x%08X" % (LIST, NAMES))
-    spec(MENU, "Snap Focus, the menu part: the picker of the row that data/specs/custom-menu-rows-6.json adds to Custom "
-         "Menu A after Peaking. Setting %d (prm tag 0x%04X, u8, full-reset default 0 = Off; no stock code reads it, "
-         "experiments/2026-11-18-look-editor/settings.md tier 1) holds the index: %s. List %d (the Myset3 list of "
-         "panel 651, which no menu reaches) gets its descriptor re-keyed to %d and its item records rewritten in "
-         "place: kind 2 for Off (text 1371), INF (text %d) and Hyperfocal (text %d; the row's value list shows H, text %d), kinds 4 and 11 (the stock '5min' and '3.5fps' records) "
-         "with the unit text %d 'm'. Its value -> text list goes into the free run 0x%08X. The row's texts (%d, %d, "
-         "%d, %d, %d, %d) are written by data/specs/snap-focus.json. No code." % (SETTING, TAG, ", ".join(
-             "%d %s" % (i, s) for i, s in enumerate(SHOWN)), LIST, SETTING, T_INF, T_HYP, T_H, T_M, NAMES, T_LABEL, T_HELP, T_M, T_H, T_INF, T_HYP),
+
+    # The Fn Function entry: menu list 3 grows by one record in place; list 4 moves 16 B; list 5 moves to a free run.
+    for d, it, n, st in ((FN_DESC, FN_ITEMS, FN_N, 47), (REC_DESC, REC_ITEMS, REC_N, 48), (RT_DESC, RT_ITEMS, RT_N, 53)):
+        sd, _, cnt, ptr = struct.unpack("<HHII", o.get(d, 12))
+        assert (sd, cnt, ptr) == (st, n, it), hex(d)
+        assert o.b0.count(struct.pack("<I", it)) == 1
+    assert FN_ITEMS + 16 * FN_N == REC_ITEMS and REC_ITEMS + 16 * REC_N == RT_ITEMS
+    fn = [o.get(FN_ITEMS + 16 * k, 16) for k in range(FN_N)]
+    at = [struct.unpack("<8H", r)[6] for r in fn].index(AFTER) + 1
+    new = fn[:at] + [fnrec(T_PMF_HELP, T_PMF, 0, CODE_PMF)] + fn[at:]
+    rec = o.get(REC_ITEMS, 16 * REC_N)
+    rt = o.get(RT_ITEMS, 16 * RT_N)
+    stock = image([])[0]
+    unused = lambda a, n: o.get(a, n) == stock[a - BASE:a - BASE + n]  # noqa: E731  (no spec before writes there)
+    assert RT_NEW[0] + len(rt) <= RT_NEW[1] and unused(RT_NEW[0], len(rt))
+    o.add(RT_NEW[0], rt, "the 6 records of menu list 5 (setting 53, > Function), moved from 0x%08X to the free run "
+          "0x%08X" % (RT_ITEMS, RT_NEW[0]))
+    o.add(FN_ITEMS + 16 * at, b"".join(new[at:]) + rec, "menu list 3 (setting 47, Fn Function) from index %d: "
+          "{help %d, 513, label %d 'Preset MF', 0, 0, icon 0, code %d, 0} after Magnify and the %d records after it; then "
+          "the 23 records of menu list 4 (setting 48, O Function), 16 B later (into the first record of list 5, "
+          "which moved)" % (at, T_PMF_HELP, T_PMF, CODE_PMF, FN_N - at))
+    o.add(FN_DESC + 4, struct.pack("<I", FN_N + 1), "menu list 3 (Fn Function): %d records -> %d" % (FN_N, FN_N + 1))
+    o.add(REC_DESC + 8, struct.pack("<I", REC_ITEMS + 16), "menu list 4 (O Function): items 0x%08X -> 0x%08X"
+          % (REC_ITEMS, REC_ITEMS + 16))
+    o.add(RT_DESC + 8, struct.pack("<I", RT_NEW[0]), "menu list 5 (> Function): items 0x%08X -> 0x%08X"
+          % (RT_ITEMS, RT_NEW[0]))
+
+    # The mode controller's code list of setting 47 (prm 0x8612): moved to segment 1's free run, with the code added.
+    flag, ptr, _, size = struct.unpack("<IIII", o.get(MC_REC, 16))
+    assert (flag, ptr, size) == (0x80002F, MC_LIST, 0x20000 | 2 * MC_N)
+    codes = list(struct.unpack("<%dH" % MC_N, o.get(MC_LIST, 2 * MC_N)))
+    assert codes == [struct.unpack("<8H", r)[6] for r in fn]
+    codes.insert(codes.index(AFTER) + 1, CODE_PMF)
+    lst = struct.pack("<%dH" % len(codes), *codes)
+    assert MC_NEW[0] + len(lst) <= MC_NEW[1] and unused(MC_NEW[0], len(lst))
+    o.add(MC_NEW[0], lst, "the mode controller's code list of setting 47 (Fn Function), %d codes: the %d of 0x%08X "
+          "and %d (Preset MF) after %d (Magnify)" % (len(codes), MC_N, MC_LIST, CODE_PMF, AFTER))
+    o.add(MC_REC + 4, struct.pack("<I", MC_NEW[0]), "mode controller record of setting 47: list 0x%08X -> 0x%08X"
+          % (MC_LIST, MC_NEW[0]))
+    o.add(MC_REC + 12, struct.pack("<I", 0x20000 | len(lst)), "mode controller record of setting 47: %d bytes -> %d"
+          % (2 * MC_N, len(lst)))
+    spec(MENU, "Preset MF, the menu part. (1) The picker of the row Preset MF distance that "
+         "data/specs/custom-menu-rows-6.json adds to Custom Menu A after Peaking. Setting %d (prm tag 0x%04X, u8, "
+         "full-reset default 0; no stock code reads it, experiments/2026-11-18-look-editor/settings.md tier 1) holds "
+         "the value: %s; 0, the value of the dormant setting on every camera, is 2m. List %d (the Myset3 list of panel "
+         "651, which no menu reaches) gets its descriptor re-keyed to %d and its item records rewritten in place: kind "
+         "2 for INF (text %d) and Hyperfocal (text %d; the row's value list shows H, text %d), kinds 4 and 11 (the "
+         "stock '5min' and '3.5fps' records) with the unit text %d 'm'. Its value -> text list goes into the free run "
+         "0x%08X. (2) The Fn Function entry Preset MF, code %d, after Magnify: a record in menu list 3 (setting 47; the "
+         "list grows in place, menu list 4 moves 16 B and menu list 5 moves to 0x%08X) and the code in the mode "
+         "controller's list of setting 47 (moved to 0x%08X in segment 1). The texts (%s) are written by "
+         "data/specs/snap-focus.json, which also adds the code to the Fn dispatcher. No code." % (
+             SETTING, TAG, ", ".join("%d %s" % (VAL[i], SHOWN[i]) for i in BYVAL), LIST, SETTING, T_INF, T_HYP, T_H,
+             T_M, NAMES, CODE_PMF, RT_NEW[0], MC_NEW[0], ", ".join(map(str, TEXTS))),
          o.ops)
 
 
@@ -244,10 +325,14 @@ def code(specs, work, listing):
     at = [lo + i for i in range(0x40) if get(lo + i, 4) == head]
     assert len(at) == 3 and at[0] == lo and get(at[2] + 4, 6) == bytes.fromhex("fcab42d04fbe"), at
 
-    strings = "".join(wide("S_%d" % t, s) for t, s in TEXTS.items()) + "".join(wide(k, s) for k, s in FMTS.items())
+    strings = "".join(wide("S_%d" % t, s) for t, s in TEXTS.items() if t not in MORE) + "".join(
+        wide(k, s) for k, s in FMTS.items())
+    for t, (sec, _) in MORE.items():
+        strings += '\n.section %s,"a"\n    .balign 2\n%s' % (sec, wide("S_%d" % t, TEXTS[t]))
+    strings += '\n.section .dt,"a"\n'                 # NS follows in .dt
     stores = "".join("    mov S_%d,d0\n    mov d0,(%d,a0)\n" % (t, 4 * t) for t in TEXTS)
     x, y, w, h = LABEL_RECT
-    asm = L.SYMS + ASM % dict(ids, tag=TAG, checkn=CHECKN, x=x, y=y, w=w, h=h, lang=LANG,
+    asm = L.SYMS + ASM % dict(ids, tag=TAG, checkn=CHECKN, vmax=len(SHOWN) - 1, vh=VH, code_pmf=CODE_PMF, x=x, y=y, w=w, h=h, lang=LANG,
                               lang_neg=(-LANG) & 0xFFFFFFFF, lang_span=LANG_SPAN, txt_stores=stores.rstrip("\n"),
                               dist=", ".join(map(str, DIST)), nt=", ".join(map(str, NT)), strings=strings,
                               namep=", ".join("L_%d" % i for i in range(len(LABELS))),
@@ -261,11 +346,13 @@ def code(specs, work, listing):
     for addr, _, text, _ in CALLS:
         asm += '\n.section .s%x,"ax"\n    %s\n' % (addr, text)
         args.append("--section-start=.s%x=%#x" % (addr, addr))
+    args += ["--section-start=.se=%#x" % AREA_E[0], "--section-start=.sf=%#x" % AREA_F[0]]
     args += ["--section-start=.sb=%#x" % AREA_B[0], "--section-start=.sc=%#x" % AREA_C[0], "--section-start=.sd=%#x" % AREA_D[0], "--section-start=.sh=%#x" % SH[0],
              "--section-start=.dn=%#x" % DN[0], "--section-start=.dl=%#x" % DL[0],
              "--section-start=.rs=%#x" % RS[0]]
     args += ["--section-start=.sn=%#x" % AREA[0], "--section-start=.tb=%#x" % TABS[0],
              "--section-start=.dt=%#x" % DATA[0]]
+    args += ["--section-start=%s=%#x" % (sec, area[0]) for sec, area in MORE.values()]
     s, o, e, sb = (os.path.join(work, "snap." + k) for k in ("s", "o", "elf", "bin"))
     open(s, "w").write(asm)
     L.run(L.BIN + "/mn10300-elf-as", "-o", o, s)
@@ -288,7 +375,11 @@ def code(specs, work, listing):
         ops.append({"type": "bytes", "block": 0, "offset": "0x%X" % (addr - L.BASE), "expect": old.hex(),
                     "new": new.hex(), "_addr": "0x%08X" % addr, "_note": note})
 
-    for nm, (lo_, hi_), what in ((".sn", AREA, "code: T_SNAP, PRM, DRIVE, TXT, T_INIT, T_UPD"),
+    for nm, (lo_, hi_), what in ((".sn", AREA, "code: T_PMF, PRM, DRIVE, TXT, T_INIT, T_UPD, K88"),
+                                 (".se", AREA_E, "code: REL1 (an MF state's key-release handler, with Preset MF "
+                                  "read as MF)"),
+                                 (".sf", AREA_F, "code: REL2 (the other MF state's key-release handler, with Preset "
+                                  "MF read as MF)"),
                                  (".sb", AREA_B, "code: CB (the lens's reply), HRD (the drive in H when the aperture moves)"),
                                  (".sd", AREA_D, "code: DM (cm to metres and tenths)"),
                                  (".sc", AREA_C, "code: STATE (the check and the H drive)"),
@@ -297,17 +388,23 @@ def code(specs, work, listing):
                                  (".sh", SH, "code: HCM (the hyperfocal distance)"),
                                  (".dn", DN, "the row's values as the label writes them, UTF-16"),
                                  (".dl", DL, "the label's no-lens text, UTF-16"),
+                                 *((sec, area, "the text %d, UTF-16 (written into the language table)" % t)
+                                   for t, (sec, area) in MORE.items()),
                                  (".dt", DATA, "texts of the row (written into the language table) and the label's "
                                   "formats, UTF-16")):
         b = sect(nm)
         assert lo_ + len(b) <= hi_, "%s: %d B, %d free" % (nm, len(b), hi_ - lo_)
         assert get(lo_, len(b)) == stock[lo_ - L.BASE:lo_ - L.BASE + len(b)] or nm == ".tb", "%s is in use" % nm
         if b[-1] == get(lo_ + len(b) - 1, 1)[0]:
-            b += b"\xcb" if nm in (".sn", ".sb", ".sc", ".sd", ".sh") else b"\x00"
+            b += b"\xcb" if nm in (".sn", ".sb", ".sc", ".sd", ".sh", ".se", ".sf") else b"\x00"
         op(lo_, b, "%s (%d B at 0x%08X, %d B free after)" % (what, len(b), lo_, hi_ - lo_ - len(b)))
         print("%s: %d B, %d free" % (nm, len(b), hi_ - lo_ - len(b)))
     for addr, oldb, _, note in CALLS:
         op(addr, sect(".s%x" % addr), note, bytes.fromhex(oldb))
+    for nm, (first, old) in REL_WORDS.items():
+        for k in range(6):
+            op(first + 16 * k, struct.pack("<I", syms[nm]), "the GUI's MF state, event table: key-release handler "
+               "0x%08X -> %s (also ends the state for Preset MF)" % (old, nm), struct.pack("<I", old))
     for addr, oldb, new, note in DATA_OPS:
         val = struct.pack("<I", syms[new]) if new in syms else bytes.fromhex(new)
         op(addr, val, note, bytes.fromhex(oldb))
@@ -322,20 +419,21 @@ def code(specs, work, listing):
     out = os.path.join(ROOT, "data", "specs", CODE + ".json")
     json.dump({
         "name": CODE,
-        "description": "Snap Focus (experiments/2026-11-28-snap-focus/design.md, section 5). With the Custom Menu A "
-        "row Snap Focus (setting %d, data/specs/custom-menu-rows-6.json and snap-menu.json) not Off and the camera in "
-        "MF, the lens goes to the row's distance, or for H to the hyperfocal distance of the aperture set (setting "
-        "3001, Av x 256) and the lens's focal length (0x604F67DC) with a circle of confusion of 0.015 mm, through "
-        "LENS_FOCUS_MODE_DST_ABS and the async lens call 0x7E531C9F (the probes' request). The drive runs when the Fn "
-        "function MF switches to MF (slot 6 of the Fn dispatcher's table 0x7EED5254 points at T_SNAP after the stock "
-        "toggle), at the first refresh of the live-view panel (after power-on, playback or a menu, unless the lens "
-        "is already at that value), and in H when the aperture moves a quarter stop. A label at the top left of "
-        "live view shows the distance and the zone of sharpness (SNAP 2m sharp 1.4-3.5m, SNAP H 2.4m sharp 1.2m+) while "
-        "Snap is on; with no lens it shows SNAP: no lens, and when the lens refuses or the focus distance it then reports is more than a quarter off (INF: under 10 m), SNAP: lens not supported; the camera stays in MF. At each refresh the row's texts "
-        "(label %d, help %d, unit %d 'm', %d 'H', %d 'INF', %d 'Hyperfocal') go into the loaded language's pointer array. Events snap_drive, "
-        "snap_reply, snap_check. State in 16 bytes of the log's state block (cleared at every start). Needs the specs "
-        "of data/builds/snap-focus.json before it. It puts the build id %s of data/logdict/events.json into the block "
-        "header." % (SETTING, T_LABEL, T_HELP, T_M, T_H, T_INF, T_HYP, bid.hex()),
+        "description": "Preset MF (experiments/2026-11-28-snap-focus/design.md, section 5). The Fn Function entry "
+        "Preset MF (code %d; data/specs/snap-menu.json) runs T_PMF from the Fn dispatcher's table 0x%08X: the stock MF "
+        "toggle, then in MF the lens goes to the Custom Menu A row Preset MF distance (setting %d), or for Hyperfocal "
+        "to the hyperfocal distance of the aperture set (setting 3001, Av x 256) and the lens's focal length "
+        "(0x604F67DC) with a circle of confusion of 0.015 mm, through LENS_FOCUS_MODE_DST_ABS and the async lens call "
+        "0x7E531C9F (the probes' request). A second press returns to the AF mode before. While Preset MF is on, the "
+        "lens goes there again at the first refresh of the live-view panel (after playback or a menu, unless it is "
+        "already there) and in Hyperfocal when the aperture moves a quarter stop. A label at the top left of live "
+        "view shows the distance and the zone of sharpness (PreMF 2m sharp 1.7-2.5m, PreMF H 2.4m sharp 1.2m+); with "
+        "no lens it shows PreMF: no lens, and when the lens refuses or the focus distance it then reports is more "
+        "than a quarter off (INF: under 10 m), PreMF: lens not supported; the camera stays in MF. At each refresh the "
+        "texts %s go into the loaded language's pointer array. Events snap_drive, snap_reply, snap_check. State in "
+        "16 bytes of the log's state block (cleared at every start). Needs the specs of data/builds/snap-focus.json "
+        "before it. It puts the build id %s of data/logdict/events.json into the block header." % (
+            CODE_PMF, FN_TABLE, SETTING, ", ".join("%d %r" % kv for kv in TEXTS.items()), bid.hex()),
         "base": L.STOCK,
         "base_sha256": hashlib.sha256(open(os.path.join(ROOT, L.STOCK), "rb").read()).hexdigest(),
         "_build_id": bid.hex(),
@@ -343,7 +441,7 @@ def code(specs, work, listing):
                 "T_BOOT; a 104-byte request per drive from the lens message pool, freed by its callback; child slot 0 "
                 "of the live-view panel object holds the label; four words of the loaded language's pointer array",
         "_symbols": {k: "0x%08X" % v for k, v in sorted(syms.items())
-                     if k in ("T_SNAP", "DRIVE", "LG", "CB", "HCM", "STATE", "T_INIT", "T_UPD", "TXT", "RES")},
+                     if k in ("T_PMF", "K88", "REL1", "REL2", "DRIVE", "LG", "CB", "HCM", "STATE", "T_INIT", "T_UPD", "TXT", "RES")},
         "ops": ops}, open(out, "w"), indent=1)
     open(out, "a").write("\n")
     print("wrote", os.path.relpath(out, ROOT), len(ops), "ops; build id", bid.hex())
@@ -362,10 +460,11 @@ def main():
     specs = [s.replace(OLD, ROWS6) for s in specs] + ["data/specs/%s.json" % MENU]
     menu(specs[:-1])
     code(specs, work, listing)
-    desc = {"what": "Snap Focus test build (experiments/2026-11-28-snap-focus/design.md, section 5): light-box-dial "
-                    "with a Custom Menu A row Snap Focus (Off by default; 1m, 1.5m, 2m, 2.5m, 3.5m, 5m, INF, Hyperfocal): with it "
-                    "not Off and Fn set to MF, Fn switches to MF and the lens goes to that distance, and the top left "
-                    "of live view shows the distance and the zone of sharpness. Everything else as light-box-dial",
+    desc = {"what": "Preset MF test build (experiments/2026-11-28-snap-focus/design.md, section 5): light-box-dial "
+                    "with a Fn Function entry Preset MF and a Custom Menu A row Preset MF distance (1m, 1.5m, 2m "
+                    "(default), 2.5m, 3.5m, 5m, INF, Hyperfocal): Fn switches to MF and the lens goes to that "
+                    "distance, the top left of live view shows the distance and the zone of sharpness, and Fn again "
+                    "returns to the AF mode before. Fn = MF as stock. Everything else as light-box-dial",
             "stock": build["stock"], "specs": specs + ["data/specs/%s.json" % CODE], "first_code": True,
             "label": LABEL_DATE}
     if "boot_differs" in build:
