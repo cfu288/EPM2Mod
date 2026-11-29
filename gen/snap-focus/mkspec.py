@@ -95,6 +95,8 @@ MC_NEW = (0x7E880FB0, 0x7E880FE4)                # segment 1, free (0xFF run aft
 AREA_E = (0x7EBF2FCC, 0x7EBF3000)                # segment 2, after the moved > Function list: REL1
 AREA_F = (0x7ECB0B81, 0x7ECB0BA0)                # segment 2, after peaking-mf's code (free in this build): REL2
 REL_WORDS = {"REL1": (0x7EEE3460, 0x7ECD8FD2), "REL2": (0x7EEE35D0, 0x7ECD9029)}   # 6 release events each
+SHOWREC = 0x7EFF0620                             # value display table 0x7EFF0460 {setting, value, 1 icon / 2 text, id}:
+                                                 # (47, 84, icon 47), unreachable: 84 is not in the Fn Function list
 AFTER = 2267                                     # Magnify: in the mode controller's list the code after it decodes as no
                                                  # transfer for emulator/hookcheck.py (after MF, 477 would decode as a call)
 
@@ -270,6 +272,13 @@ def menu(specs):
           % (REC_ITEMS, REC_ITEMS + 16))
     o.add(RT_DESC + 8, struct.pack("<I", RT_NEW[0]), "menu list 5 (> Function): items 0x%08X -> 0x%08X"
           % (RT_ITEMS, RT_NEW[0]))
+
+    # The value the Button Function page shows for Fn Function = Preset MF: an unreachable record of setting 47.
+    assert struct.unpack("<5I", o.get(SHOWREC, 20)) == (47, 84, 1, 47, 0)
+    assert 84 not in [struct.unpack("<8H", r)[6] for r in fn]
+    o.add(SHOWREC, struct.pack("<4I", 47, CODE_PMF, 2, T_PMF), "value display table 0x7EFF0460 (the value of a "
+          "setting as a page shows it): the record {setting 47, value 84, icon 47}, which no Fn Function value reaches "
+          "(84 is not in its list), -> {47, %d, text, %d 'Preset MF'}" % (CODE_PMF, T_PMF))
 
     # The mode controller's code list of setting 47 (prm 0x8612): moved to segment 1's free run, with the code added.
     flag, ptr, _, size = struct.unpack("<IIII", o.get(MC_REC, 16))

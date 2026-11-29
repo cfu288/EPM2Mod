@@ -88,6 +88,15 @@
   {
    "type": "bytes",
    "block": 0,
+   "offset": "0xBCF600",
+   "expect": "2f00000054000000010000002f000000",
+   "new": "2f0000000f090000020000004a050000",
+   "_addr": "0x7EFF0620",
+   "_note": "value display table 0x7EFF0460 (the value of a setting as a page shows it): the record {setting 47, value 84, icon 47}, which no Fn Function value reaches (84 is not in its list), -> {47, 2319, text, 1354 'Preset MF'}"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
    "offset": "0x45FF90",
    "expect": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
    "new": "c6082c006a005500550858001600d708d808d908da081e011a3bce081c3b2200db080f09dd0106000900d007",
