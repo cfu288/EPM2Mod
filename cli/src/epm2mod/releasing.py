@@ -8,9 +8,12 @@ which version comes next, and what the notes say.
 
 The version is a calendar version: the day of the release in UTC, and a
 number. ``2026.11.25-rc.N`` is a test release, N one more than the highest
-existing tag of that day (1 for the first); ``2026.11.25`` is a final release.
-A test release of another camera-tested build (``--build NAME``) is
-``2026.11.25-NAME.N``.
+existing tag of that day (1 for the first). A test release of another
+camera-tested build (``--build NAME``) is ``2026.11.25-NAME.N``. A final
+release promotes a tested rc (``--final --from v2026.11.25-rc.N``): it is made
+from the rc's commit, keeps the rc's date as its version (``2026.11.25``) on
+any day, and installs the same firmware, which the plan checks against the
+sha256 in the rc's notes.
 
 The camera's Firmware screen shows the same date: the release holds the
 camera-tested build with its label set to the day of the release
@@ -22,6 +25,7 @@ and it passes the free-space and start-up checks. The notes give both sha256.
 from __future__ import annotations
 
 import datetime
+import json
 import re
 import subprocess
 import tempfile
@@ -39,6 +43,12 @@ from .release import check_version, stamp
 #: The tags of the pinned build's releases (final, second of a day, rc), as git globs. A test release of a named
 #: build (``vLABEL-NAME.N``) matches none, so the next release's changes are counted from the last of these.
 RELEASE_TAGS = ("v????.??.??", "v????.??.??.*", "v????.??.??-rc.*")
+
+#: An rc of the pinned build, which a final release promotes; group 1 is its date.
+_RC = re.compile(r"v(\d{4}\.\d{2}\.\d{2})-rc\.[1-9]\d*")
+
+#: The firmware line of the release notes (``release_notes``); group 1 is the sha256 that the release installs.
+_FIRMWARE = re.compile(r"^Firmware: EPM2Mod [^,]+, sha256 `([0-9a-f]{64})`", re.M)
 
 #: The type and scope of a commit subject, which the notes leave out: "fix(films): x (#13)" becomes "x (#13)".
 _TYPE = re.compile(r"^[a-z]+(\([^)]*\))?!?: ")
@@ -127,6 +137,53 @@ def _git(paths: RepoPaths, *args: str) -> str:
     return done.stdout.strip()
 
 
+def _gh(paths: RepoPaths, *args: str) -> str:
+    """Run gh in the repository and return its output."""
+    try:
+        done = subprocess.run(
+            ["gh", *args],
+            cwd=paths.root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as error:
+        raise BuildError(f"gh cannot run: {error}") from error
+    if done.returncode:
+        raise BuildError(f"gh {' '.join(args)}: {done.stderr.strip()}")
+    return done.stdout
+
+
+def promoted(paths: RepoPaths, rc: str, tags: list[str]) -> tuple[str, str]:
+    """Return the date and the firmware sha256 of the rc that a final release promotes.
+
+    Args:
+        paths: the checkout.
+        rc: the rc's tag, like ``v2026.11.29-rc.1``.
+        tags: the existing tag names.
+
+    Raises:
+        BuildError: if ``rc`` is not an rc of the pinned build, is not tagged, its GitHub release is not a published
+            pre-release, or its notes give no firmware sha256.
+    """
+    match = _RC.fullmatch(rc)
+    if match is None:
+        raise BuildError(
+            f"{rc} is not a test release of the pinned build, like v2026.11.29-rc.1"
+        )
+    if rc not in tags:
+        raise BuildError(f"{rc} is not tagged")
+    view = json.loads(
+        _gh(paths, "release", "view", rc, "--json", "isPrerelease,isDraft,body")
+    )
+    if not view["isPrerelease"] or view["isDraft"]:
+        raise BuildError(f"the GitHub release {rc} is not a published pre-release")
+    firmware = _FIRMWARE.search(view["body"])
+    if firmware is None:
+        raise BuildError(f"the notes of {rc} give no firmware sha256")
+    return match.group(1), firmware.group(1)
+
+
 @dataclass(frozen=True)
 class Plan:
     """A release that is ready to make.
@@ -136,12 +193,14 @@ class Plan:
         commit: the commit to tag.
         notes: the release notes.
         sha256: the sha256 of the firmware that the release installs.
+        rc_sha256: the firmware sha256 in the notes of the rc that a final release promotes, or None.
     """
 
     tag: str
     commit: str
     notes: str
     sha256: str
+    rc_sha256: str | None = None
 
     @property
     def title(self) -> str:
@@ -151,15 +210,16 @@ class Plan:
 
 def plan(
     paths: RepoPaths,
-    final: bool,
+    rc: str | None = None,
     build: str | None = None,
     day: str | None = None,
     summary: str = "",
 ) -> tuple[Plan | None, list[str]]:
     """Check the repository and return the release to make, or the problems.
 
+    ``rc`` is the tag of the tested rc that a final release promotes; None makes a test release.
     ``build`` names the build of a test release in place of the pinned build.
-    ``day`` is the day of the release, like ``2026.11.25`` (default: today in UTC).
+    ``day`` is the day of a test release, like ``2026.11.25`` (default: today in UTC). A final release has the rc's.
     ``summary`` is what is new, in sentences that a person writes. The notes show it under the title.
     """
     if day is None:
@@ -176,17 +236,25 @@ def plan(
     if _git(paths, "status", "--porcelain", "--untracked-files=no"):
         problems.append("the working tree has changes: commit or stash them")
     _git(paths, "fetch", "--quiet", "--tags", "origin")
+    tags = _git(paths, "tag", "--list", "v*").split()
+    rc_sha256 = None
+    if rc is not None:
+        try:
+            day, rc_sha256 = promoted(paths, rc, tags)
+        except BuildError as error:
+            return None, problems + [str(error)]
     commit = _git(paths, "rev-parse", "HEAD")
-    if commit != _git(paths, "rev-parse", "origin/main"):
+    if rc is None and commit != _git(paths, "rev-parse", "origin/main"):
         problems.append("HEAD is not origin/main: push, or check out main")
+    if rc is not None and commit != _git(paths, "rev-parse", f"{rc}^{{commit}}"):
+        problems.append(f"HEAD is not {rc}: check it out")
     if not readme.is_current(paths):
         problems.append(
             "the generated documents are out of date: run 'epm2mod generate'"
         )
     problems += [f"feature list: {p}" for p in readme.feature_problems(paths)]
-    tags = _git(paths, "tag", "--list", "v*").split()
     try:
-        version = next_version(day, tags, final, build)
+        version = next_version(day, tags, rc is not None, build)
         check_version(version)
     except BuildError as error:
         return None, problems + [str(error)]
@@ -211,18 +279,24 @@ def plan(
                 tested = (chosen.sha256, chosen.label)
         except Epm2ModError as error:
             problems.append(f"the build with the label {day}: {error}")
+        else:
+            if rc_sha256 is not None and released.sha256 != rc_sha256:
+                problems.append(
+                    f"the firmware {released.sha256} is not the firmware of {rc} ({rc_sha256})"
+                )
     if problems or released.sha256 is None or released.label is None:
         return None, problems
-    try:
-        matches = [arg for pattern in RELEASE_TAGS for arg in ("--match", pattern)]
-        previous: str | None = _git(
-            paths, "describe", "--tags", "--abbrev=0", *matches, "HEAD"
-        )
-    except BuildError:
-        previous = None
-    since = f"{previous}..HEAD" if previous else "HEAD"
-    subjects = _git(paths, "log", "--format=%s", since).splitlines()
-    changes = [s for s in subjects if re.match(r"(feat|fix)\b", s)]
+    previous: str | None = rc
+    changes: list[str] = []  # a final release is the rc: no commits since it
+    if rc is None:
+        try:
+            matches = [arg for pattern in RELEASE_TAGS for arg in ("--match", pattern)]
+            previous = _git(paths, "describe", "--tags", "--abbrev=0", *matches, "HEAD")
+        except BuildError:
+            previous = None
+        since = f"{previous}..HEAD" if previous else "HEAD"
+        subjects = _git(paths, "log", "--format=%s", since).splitlines()
+        changes = [s for s in subjects if re.match(r"(feat|fix)\b", s)]
     notes = release_notes(
         released.label,
         released.sha256,
@@ -232,4 +306,4 @@ def plan(
         summary,
         read_text(paths.release_notes, BuildError),
     )
-    return Plan(f"v{version}", commit, notes, released.sha256), []
+    return Plan(f"v{version}", commit, notes, released.sha256, rc_sha256), []

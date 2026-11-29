@@ -582,7 +582,7 @@ COMMANDS: dict[str, Command] = {
             "the network, for the tags and main of origin",
             (
                 "epm2mod release",
-                "epm2mod release --final",
+                "epm2mod release --final --from v2026.11.29-rc.1",
                 "epm2mod release --build NAME",
             ),
             {
@@ -595,6 +595,8 @@ COMMANDS: dict[str, Command] = {
                 "commit": "the commit that the release is made from (null if not ready)",
                 "notes": "the release notes (null if not ready)",
                 "sha256": "the sha256 of the firmware that the release installs (null if not ready)",
+                "rc_sha256": "the firmware sha256 in the notes of the rc that a final release promotes "
+                "(null for a test release or if not ready)",
             },
             {1: "the repository is not ready for a release"},
         ),
@@ -1186,8 +1188,12 @@ def _release(args: argparse.Namespace, ctx: Context) -> int:
         raise UsageError(
             "--build makes a test release: a final release holds the pinned build"
         )
+    if args.final != (args.rc is not None):
+        raise UsageError(
+            "a final release promotes a tested rc: give --final with --from TAG"
+        )
     release, problems = plan(
-        checkout, final=args.final, build=args.build, summary=args.summary
+        checkout, rc=args.rc, build=args.build, summary=args.summary
     )
     if args.json:
         _document(
@@ -1202,6 +1208,7 @@ def _release(args: argparse.Namespace, ctx: Context) -> int:
             commit=release and release.commit,
             notes=release and release.notes,
             sha256=release and release.sha256,
+            rc_sha256=release and release.rc_sha256,
         )
     elif release is None:
         for problem in problems:
@@ -1212,6 +1219,7 @@ def _release(args: argparse.Namespace, ctx: Context) -> int:
         _hint(
             f"ready: {release.tag} on {release.commit[:7]}. To release it: "
             f"gh workflow run release -f kind={'final' if args.final else 'rc'} "
+            + (f"-f from={args.rc} " if args.rc else "")
             + (f"-f build={args.build} " if args.build else "")
             + (f"-f summary={shlex.quote(args.summary)} " if args.summary else "")
             + "-f dry_run=false"
@@ -1562,7 +1570,15 @@ def _arguments(
         parser.add_argument(
             "--final",
             action="store_true",
-            help="a release for everyone (vYYYY.MM.DD); default: a test release (-rc.N)",
+            help="a release for everyone (vYYYY.MM.DD), made from the rc --from names; "
+            "default: a test release (-rc.N)",
+        )
+        parser.add_argument(
+            "--from",
+            dest="rc",
+            metavar="TAG",
+            help="the tested rc that a final release promotes, like v2026.11.29-rc.1: "
+            "its commit, its date and its firmware",
         )
         parser.add_argument(
             "--build",
