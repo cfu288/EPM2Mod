@@ -48,10 +48,12 @@ class PublishTests(unittest.TestCase):
         self.env = {**os.environ, "PATH": f"{bin_folder}{os.pathsep}{os.environ['PATH']}", "GH_LOG": str(self.log)}
         self.env["GITHUB_REPOSITORY"] = "owner/repo"
 
-    def publish(self, view: str, checked: str = "ab", packaged: str = "ab") -> tuple[int, list[str]]:
+    def publish(
+        self, view: str, checked: str = "ab", packaged: str = "ab", prerelease: str = "true", rc: str = ""
+    ) -> tuple[int, list[str]]:
         """Run the script with ``release view`` answering ``view``; return its exit status and the gh calls."""
         done = subprocess.run(
-            ["sh", str(SCRIPT), "v1", "EPM2Mod 1", "true", "c0ffee", checked, packaged],
+            ["sh", str(SCRIPT), "v1", "EPM2Mod 1", prerelease, "c0ffee", checked, packaged, rc],
             cwd=self.folder,
             env={**self.env, "GH_VIEW": view},
             capture_output=True,
@@ -80,6 +82,18 @@ class PublishTests(unittest.TestCase):
 
     def test_a_zip_with_other_firmware_is_not_published(self) -> None:
         self.assertEqual(self.publish("none", checked="ab", packaged="cd"), (1, []))
+
+    def test_a_final_release_with_the_rc_firmware_is_published(self) -> None:
+        self.assertEqual(
+            self.publish("none", prerelease="false", rc="ab"), (0, ["release view", "release create", "release edit"])
+        )
+        self.assertIn("--prerelease=false", self.log.read_text(encoding="utf-8").splitlines()[1])
+
+    def test_a_final_release_with_other_firmware_than_the_rc_is_not_published(self) -> None:
+        self.assertEqual(self.publish("none", prerelease="false", rc="cd"), (1, []))
+
+    def test_a_final_release_without_the_rc_firmware_is_not_published(self) -> None:
+        self.assertEqual(self.publish("none", prerelease="false", rc=""), (1, []))
 
     def test_a_plan_without_a_sha256_is_not_published(self) -> None:
         self.assertEqual(self.publish("none", checked="", packaged=""), (1, []))
@@ -136,7 +150,7 @@ class PlanScriptTests(unittest.TestCase):
         self.assertEqual(
             self.output.read_text(encoding="utf-8").splitlines(),
             ["tag=v1-rc.1", "release_version=1-rc.1", "title=EPM2Mod 1-rc.1", "prerelease=true", "commit=c0ffee",
-             "sha256=ab"],
+             "sha256=ab", "rc_sha256="],
         )  # fmt: skip
         self.assertEqual((self.folder / "notes.md").read_text(encoding="utf-8"), "New dial.\n\nFirmware: x.\n")
         self.assertEqual(
@@ -146,6 +160,13 @@ class PlanScriptTests(unittest.TestCase):
     def test_the_kind_and_the_build_become_flags(self) -> None:
         self.plan(READY, KIND="final", BUILD="probe")
         self.assertIn("--final --build probe", (self.folder / "uv.log").read_text(encoding="utf-8"))
+
+    def test_a_final_release_passes_the_rc_and_gives_its_firmware(self) -> None:
+        final = {**READY, "tag": "v1", "prerelease": False, "rc_sha256": "ab"}
+        done = self.plan(final, KIND="final", FROM="v1-rc.1")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("--final --from v1-rc.1\n", (self.folder / "uv.log").read_text(encoding="utf-8"))
+        self.assertIn("rc_sha256=ab", self.output.read_text(encoding="utf-8").splitlines())
 
     def test_a_plan_that_is_not_ready_keeps_its_exit_status_and_names_the_reasons(self) -> None:
         done = self.plan({"ready": False, "problems": ["the tree has changes"]}, status=1)

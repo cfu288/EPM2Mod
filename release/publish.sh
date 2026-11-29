@@ -1,16 +1,17 @@
 #!/bin/sh
 # Publish a GitHub release from the files that the release workflow downloaded (release.yml, job "Publish the
 # release").
-#   publish.sh TAG TITLE PRERELEASE COMMIT CHECKED PACKAGED
+#   publish.sh TAG TITLE PRERELEASE COMMIT CHECKED PACKAGED RC
 # TITLE is the title of the release page, which epm2mod release names. PRERELEASE is true or false. CHECKED is the
-# firmware sha256 that the plan checked, and PACKAGED is the one that the zip installs. The current folder holds
+# firmware sha256 that the plan checked, and PACKAGED is the one that the zip installs. RC is the firmware sha256 in
+# the notes of the rc that a final release promotes, and empty for a test release. The current folder holds
 # release-zip/*.zip, release-dmg/*.dmg and release-notes/notes.md. gh needs GH_TOKEN, and GITHUB_REPOSITORY names
 # the repository.
 # The files go to a draft first. A draft creates no tag, so a failed upload leaves only a draft, and publishing the
 # draft creates the tag on COMMIT. A draft with the same tag that a failed run left is deleted first.
 set -eu
-if [ $# -ne 6 ]; then
-  echo "usage: publish.sh TAG TITLE PRERELEASE COMMIT CHECKED PACKAGED" >&2
+if [ $# -ne 7 ]; then
+  echo "usage: publish.sh TAG TITLE PRERELEASE COMMIT CHECKED PACKAGED RC" >&2
   exit 2
 fi
 TAG=$1
@@ -19,6 +20,7 @@ PRERELEASE=$3
 COMMIT=$4
 CHECKED=$5
 PACKAGED=$6
+RC=$7
 REPO=${GITHUB_REPOSITORY:?GITHUB_REPOSITORY names the repository}
 
 if [ -z "$CHECKED" ]; then
@@ -27,6 +29,14 @@ if [ -z "$CHECKED" ]; then
 fi
 if [ "$CHECKED" != "$PACKAGED" ]; then
   echo "The zip installs the firmware $PACKAGED, but the plan checked $CHECKED." >&2
+  exit 1
+fi
+if [ "$PRERELEASE" = false ] && [ -z "$RC" ]; then
+  echo "A final release promotes an rc, but the plan gave no rc firmware sha256." >&2
+  exit 1
+fi
+if [ -n "$RC" ] && [ "$RC" != "$PACKAGED" ]; then
+  echo "The zip installs the firmware $PACKAGED, but the rc installs $RC." >&2
   exit 1
 fi
 

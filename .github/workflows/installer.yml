@@ -26,6 +26,10 @@ on:
         description: The version of the release, like 2026.11.19-rc.1. A check leaves it empty and gets the commit's date with -dev.
         type: string
         default: ''
+      ref:
+        description: The commit to build the installer from. A check leaves it empty and builds the commit of the run.
+        type: string
+        default: ''
       sign:
         description: Sign the Mac disk image with the Developer ID certificate and have Apple notarize it.
         type: boolean
@@ -59,6 +63,7 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -111,6 +116,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/scripts
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -151,6 +157,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: release/mac
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Download the zip
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
