@@ -69,3 +69,68 @@ and 9 can be built:
 3. Does the value follow the focus ring, and does the live-view panel refresh by itself while it changes?
 
 Its build, checks and test sheet are in [NOTES.md](NOTES.md).
+
+## 5. The feature, after probes 1-3 (2026-11-29)
+
+### 5.1 What the probes settled
+
+| Input | Source | Label |
+|---|---|---|
+| Drive the lens to a distance | `LENS_FOCUS_MODE_DST_ABS` through 0x7E531C9F: 1000 mm gives obj_dst 1005, status 0, from any start (M.Zuiko 17 mm, 5 jumps in 3 sessions) | V |
+| The focus distance | obj_dst 0x604F6588, about mm from the sensor; -1 or a large value at the far end | V |
+| The live aperture | setting 3001 of the getter 0x7E67F822 = Av x 256 (1536 f/8, 761 f/2.8), follows the dial without a half-press | V |
+| The focal length | focal_length_w 0x604F67DC, mm (17 on the 17 mm) | V |
+| Other lenses | stock code never sends DST_ABS (only the lens shell and the factory module), so each lens's own firmware decides | V (code), U (each lens) |
+
+### 5.2 Comparison with other cameras (rule 17)
+
+| Camera | How the user sets the distance | How the user switches it on | What the screen shows |
+|---|---|---|---|
+| Ricoh GR III | a menu setting, Snap Focus Distance: 1, 1.5, 2, 2.5, 5 m, ∞ | Snap is one of the focus modes; an Fn button can toggle it | the snap distance and a depth-of-field bar |
+| Fujifilm X100 series | the focus ring in MF | the focus-mode switch | a distance scale with a depth-of-field bar |
+| Leica Q | the focus ring (with a distance scale on the lens) | the ring's AF lock | the distance in MF |
+
+Decisions that follow, and what they change from section 2:
+
+- **The distance is a menu setting, not a ◀ picker.** On the E-PM2, ◀ selects the AF target, so taking it in live view
+  breaks a stock control. The GR also sets the distance in the menu. (Changes the owner's 2026-11-28 design: the owner
+  decides.)
+- **One row switches Snap on and holds the distance.** Custom Menu A. AF/MF, a new row **Snap Focus**: Off (default),
+  1 m, 1.5 m, 2 m, 2.5 m, 3.5 m, 5 m, ∞, H. With a value other than Off, Fn assigned to MF toggles Snap in place of
+  plain MF. No new Fn function entry, so Fn's stock list stays as it is.
+- **No m / ft and no display setting in v1.** The GR has neither switch on its snap row (I); the distance shows only
+  while Snap is on.
+- **The touch shutter stays as in stock MF** (it shoots without AF). "Touch AF once" from section 2 is dropped from v1:
+  stock MF has no such path to reuse (U).
+
+### 5.3 Acceptance criteria (v1, what the user sees)
+
+| # | Criterion | Check |
+|---|---|---|
+| A1 | Out of the box nothing changes: Snap Focus reads Off, Fn = MF behaves as stock | E: screenshot comparison with light-box-dial; C |
+| A2 | Custom Menu A shows the row Snap Focus with Off, 1 m, 1.5 m, 2 m, 2.5 m, 3.5 m, 5 m, ∞, H; the value is kept after power-off; the names read the same in every menu language | E; C |
+| A3 | Snap Focus 2 m and Fn = MF: Fn switches to MF, the lens goes to 2 m, and the top left of live view reads `SNAP 2 m` with the zone of sharpness (for example `1.4 m–3.5 m`); Fn again returns to AF and the text goes | E (FAKELENS); C |
+| A4 | H: the lens goes to the hyperfocal distance for the aperture and focal length in use (CoC 0.015 mm; f/8 on 17 mm: 2.4 m) and the screen reads `SNAP H 2.4 m · 1.2 m–∞`; turning the aperture dial in Snap H moves the lens to the new hyperfocal distance | E (computed values); C |
+| A5 | In Snap a half-press does not refocus; a full press shoots at once | C (stock MF) |
+| A6 | A lens that does not answer, refuses the request, or ends more than 25 % from the target: the screen reads `SNAP not available`, the camera stays in MF where the lens is, and shooting works | E (no lens); C |
+| A7 | After power-off and on, and after playback, with Snap on: the lens goes back to the snap distance | C |
+| A8 | Everything else as on light-box-dial: boot, update path, MF, peaking, Debug Log | E: boot-test, update-path-test, hookcheck; C |
+
+### 5.4 What building it needs (not done)
+
+| Part | Work | Blocker |
+|---|---|---|
+| The row | custom-menu-rows-6: 85 rows, the item table 16 B earlier (0x7EBF1FC0), the child list 8 B longer in place | Debug Log's value -> text list would move from 0x7EE3CE9C to 0x7EE3CEA4-0x7EE3CEEC and overlap page 594's child list at 0x7EE3CEE4 (spot-menu). One of the two lists has to move to a free run in segment 3 first (U: which run; `docs/reference/code-space-map.md`) |
+| The setting | a dormant u8 setting: 442 (0x6901), 451 (0xD7D1) or 37 (0x8461) (`experiments/2026-11-18-look-editor/settings.md`, tier 1) | none (R + E) |
+| The picker | its own list panel and descriptor: the dormant pairs 450/595, 285/107, 273/203 (`rows.md`), dynamic check not done | U |
+| The texts | 9 value texts, the label and the help in every language blob (the method of lss-menu, `gen/lss-menu/mkspec.py`) | the free text ids (U) |
+| The code | the probe's T_SNAP (read the setting, the distance or H, send DST_ABS), the probe's label method (text and zone), the check of A6, and a re-drive at live-view start for A7: about 600-700 B | the free run 0x7EBB2D18-0x7EBB2FEC holds 724 B (V); tight |
+| H | N from setting 3001 (a 1/3-stop table of f-numbers, f/1 to f/32, 62 B) and H = f² / (N · 0.015 mm) with one division | none |
+
+### 5.5 Draft guide text (after the camera test, rule 15)
+
+> **Snap Focus.** Shoot street pictures without waiting for AF: the lens goes to a distance you choose, and
+> everything from about half that distance to about twice it is sharp. Custom Menu A, Snap Focus, choose a distance
+> (or H for the widest zone at the aperture you use). Set the Fn button to MF. In live view, press Fn: the lens moves
+> and the screen shows the distance and the zone. Press Fn again to go back to AF. Some lenses cannot do this; the
+> screen then says so and the camera stays in MF.
