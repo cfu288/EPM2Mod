@@ -13,7 +13,8 @@ custom-menu-rows-4 with one row more: "Snap Focus" in group A after Peaking (set
 data/specs/snap-menu.json: the row's picker. Setting 451 (prm tag 0xD7D1, u8, full-reset default 0; no stock code
 reads it, experiments/2026-11-18-look-editor/settings.md tier 1). List 654 (panel 651's Myset3 list; no menu reaches
 panel 651) gets its descriptor re-keyed to 451 and its nine item records rewritten in place with eight: Off, 1m, 1.5m,
-2m, 2.5m, 3.5m, 5m, H (stock numeric kinds 4 and 11 with the unit text 1768, kind 2 for Off and H). Its value -> text
+2m, 2.5m, 3.5m, 5m, INF, Hyperfocal (stock numeric kinds 4 and 11 with the unit text 1768, kind 2 for Off, INF and
+Hyperfocal; the row shows H for Hyperfocal). Its value -> text
 list goes into the free run 0x7EE40760.
 
 data/specs/snap-focus.json goes last: the code. The texts of the row (1510 label, 1474 help, 1768 "m", 1954 "H": E-M5
@@ -47,6 +48,7 @@ LABEL_DATE = "2026.12.06"
 OLD_ITEMS, ITEMS_TABLE, KIDS = 0x7EBF1FD0, 0x7EBF1FC0, 0x7EE3CBF4
 OLD_ROWS, ROWS = 84, 85
 SETTING, LIST, T_LABEL, T_HELP, T_M, T_H = 451, 654, 1510, 1474, 1768, 1954
+T_INF, T_HYP = 1353, 1476                         # 'Mode Dial Function' (panel 651, unreachable), 'LV Close Up Mode'
 TAG = 0xD7D1                                     # prm tag of setting 451
 AT = 8                                           # after Peaking (index 7 of group A)
 ROW = struct.pack("<HHIHHHH", 0, T_LABEL, SETTING, 10, T_HELP, LIST, 0)   # order 10: unused in group A
@@ -67,16 +69,17 @@ DESC, ITEMS, VT_WORD = 0x7F00C77C, 0x7F00B9EC, 0x7F014614 + 4 * LIST
 NAMES = 0x7EE40760                               # free run 0x7EE40760-0x7EE40877 (reclaim-space row 8)
 T_OFF = 1371
 VALUES = [(2, T_OFF, 0, 0, 0), (4, 1, T_M, 0, 0), (11, 1, 5, T_M, 0), (4, 2, T_M, 0, 0), (11, 2, 5, T_M, 0),
-          (11, 3, 5, T_M, 0), (4, 5, T_M, 0, 0), (2, T_H, 0, 0, 0)]
-SHOWN = ["Off", "1m", "1.5m", "2m", "2.5m", "3.5m", "5m", "H"]
-DIST = [0, 1000, 1500, 2000, 2500, 3500, 5000, 0]  # mm; index 7 = H
+          (11, 3, 5, T_M, 0), (4, 5, T_M, 0, 0), (2, T_INF, 0, 0, 0), (2, T_HYP, 0, 0, 0)]   # the list
+ROWVALS = VALUES[:-1] + [(2, T_H, 0, 0, 0)]       # the row's value: H in place of Hyperfocal
+SHOWN = ["Off", "1m", "1.5m", "2m", "2.5m", "3.5m", "5m", "INF", "Hyperfocal"]
+DIST = [0, 100, 150, 200, 250, 350, 500, 10000, 0]   # cm; INF = 100 m; index 8 = H
 
 # snap-focus
-AREA = (0x7EBB2D18, 0x7EBB2FEC)
+AREA = (0x7EBB2D18, 0x7EBB2FEC)                  # segment 2, code (the probes' run)
 AREA_B = (0x7EBF1F50, 0x7EBF1FC0)                # segment 2, reclaim-space row 1: after peaking-direct-4, before the item table
 AREA_C = (0x7EBF2E98, 0x7EBF2F20)                # segment 2, reclaim-space row 1
 AREA_D = (0x7ECB0FD8, 0x7ECB1000)                # segment 2, after card-looks-9
-RS = (0x7EE46C3C, 0x7EE46CB0)                    # segment 3, free run (reclaim-space row 8): the label's record                  # segment 2, code (the probes' run)
+RS = (0x7EE46C3C, 0x7EE46CB0)                    # segment 3, free run (reclaim-space row 8): the label's record
 DATA = (0x7EE46F10, 0x7EE4709D)                  # segment 3, free run (reclaim-space row 7): texts and formats
 TABS = (DLOG_VT + 72, 0x7EE3CFE2)                # after Debug Log's moved list: the distance and f-number tables
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
@@ -86,10 +89,16 @@ FN_SLOT, FN_STUB = 0x7EED5288, 0x7ECD7B18
 LABEL_RECT = (8, 8, 520, 32)
 LANG, LANG_SPAN = 0xBFF3D000, 0x43000
 CHECKN = 3                                       # refreshes after the reply before the check
-TEXTS = {T_LABEL: "Snap Focus", T_HELP: "With Fn set to MF, Fn\r\nfocuses at this distance.\r\nH: hyperfocal.",
-         T_M: "m", T_H: "H"}
-FMTS = {"F_STD": "SNAP %d.%dm  %d.%d-%d.%dm", "F_INF": "SNAP %d.%dm  %d.%dm-inf",
-        "F_H": "SNAP H %d.%dm  %d.%dm-inf", "F_NOZ": "SNAP %d.%dm", "F_NA": "SNAP not available"}
+TEXTS = {T_LABEL: "Snap Focus", T_HELP: "Fn set to MF focuses\r\nat this distance.", T_M: "m", T_H: "H",
+         T_INF: "INF", T_HYP: "Hyperfocal"}
+FMTS = {"F_STD": "SNAP %s sharp %s-%sm", "F_FAR": "SNAP %s sharp %sm+", "F_H": "SNAP H %sm sharp %sm+",
+        "F_NOZ": "SNAP %s", "F_NS": "SNAP: lens not supported"}
+NUMFMTS = {"F_N1": "%d.%d", "F_N0": "%d"}
+NL = {"F_NL": "SNAP: no lens"}
+LABELS = ["", "1m", "1.5m", "2m", "2.5m", "3.5m", "5m", "INF"]   # the row's value in the label, as the menu shows it
+SH = (0x7EE53D04, 0x7EE53D6A)                    # segment 3, free run (reclaim-space row 5): HCM
+DN = (0x7EE54860, 0x7EE548B1)                    # segment 3, free run (reclaim-space row 3): the label's value texts
+DL = (NAMES + 10 * 24, 0x7EE40877)               # after the row's value list: the no-lens text
 # f-number x 10 for each third of a stop from f/1 (Av 0): index k = Av x 3, Av = setting 3001 / 256
 NT = [10, 11, 13, 14, 16, 18, 20, 22, 25, 28, 32, 35, 40, 45, 50, 56, 63, 71, 80, 90, 100, 110, 130, 140, 160, 180,
       200, 220, 250, 290, 320]
@@ -194,9 +203,9 @@ def menu(specs):
     items = b"".join(item(*f, i) for i, f in enumerate(VALUES))
     o.add(ITEMS, items, "list items of %d, in place of its nine Myset3 records (no menu reaches panel 651): %s; 28 B "
           "each, value = index" % (LIST, ", ".join(SHOWN)))
-    names = b"".join(name(*f, i) for i, f in enumerate(VALUES)) + name(0, 0, 0, 0, 0, -15)
+    names = b"".join(name(*f, i) for i, f in enumerate(ROWVALS)) + name(0, 0, 0, 0, 0, -15)
     assert NAMES + len(names) <= 0x7EE40877
-    o.add(NAMES, names, "value -> text list of the row Snap Focus: %s, end mark -15 (24 B each)" % ", ".join(SHOWN))
+    o.add(NAMES, names, "value -> text list of the row Snap Focus: %s, end mark -15 (24 B each)" % ", ".join(SHOWN[:-1] + ["H"]))
     o.add(DESC, struct.pack("<HHIII", SETTING, len(VALUES), 0, 1, ITEMS), "list descriptor of %d: setting 492, 9 items "
           "-> setting %d, %d items" % (LIST, SETTING, len(VALUES)))
     o.add(VT_WORD, struct.pack("<I", NAMES), "value -> text list %d: null -> 0x%08X" % (LIST, NAMES))
@@ -204,10 +213,10 @@ def menu(specs):
          "Menu A after Peaking. Setting %d (prm tag 0x%04X, u8, full-reset default 0 = Off; no stock code reads it, "
          "experiments/2026-11-18-look-editor/settings.md tier 1) holds the index: %s. List %d (the Myset3 list of "
          "panel 651, which no menu reaches) gets its descriptor re-keyed to %d and its item records rewritten in "
-         "place: kind 2 for Off (text 1371) and H (text %d), kinds 4 and 11 (the stock '5min' and '3.5fps' records) "
+         "place: kind 2 for Off (text 1371), INF (text %d) and Hyperfocal (text %d; the row's value list shows H, text %d), kinds 4 and 11 (the stock '5min' and '3.5fps' records) "
          "with the unit text %d 'm'. Its value -> text list goes into the free run 0x%08X. The row's texts (%d, %d, "
-         "%d, %d) are written by data/specs/snap-focus.json. No code." % (SETTING, TAG, ", ".join(
-             "%d %s" % (i, s) for i, s in enumerate(SHOWN)), LIST, SETTING, T_H, T_M, NAMES, T_LABEL, T_HELP, T_M, T_H),
+         "%d, %d, %d, %d) are written by data/specs/snap-focus.json. No code." % (SETTING, TAG, ", ".join(
+             "%d %s" % (i, s) for i, s in enumerate(SHOWN)), LIST, SETTING, T_INF, T_HYP, T_H, T_M, NAMES, T_LABEL, T_HELP, T_M, T_H, T_INF, T_HYP),
          o.ops)
 
 
@@ -240,7 +249,11 @@ def code(specs, work, listing):
     x, y, w, h = LABEL_RECT
     asm = L.SYMS + ASM % dict(ids, tag=TAG, checkn=CHECKN, x=x, y=y, w=w, h=h, lang=LANG,
                               lang_neg=(-LANG) & 0xFFFFFFFF, lang_span=LANG_SPAN, txt_stores=stores.rstrip("\n"),
-                              dist=", ".join(map(str, DIST)), nt=", ".join(map(str, NT)), strings=strings)
+                              dist=", ".join(map(str, DIST)), nt=", ".join(map(str, NT)), strings=strings,
+                              namep=", ".join("L_%d" % i for i in range(len(LABELS))),
+                              names="".join(wide("L_%d" % i, t) for i, t in enumerate(LABELS)),
+                              nl="".join(wide(k, t) for k, t in NL.items()),
+                              numfmts="".join(wide(k, t) for k, t in NUMFMTS.items()))
     args = ["--defsym=log_chg=%#x" % at[0], "--defsym=log_put=%#x" % at[2]]
     targets = sorted(set(re.findall(r"call\s+0x([0-9a-f]{8})", asm)))
     args += ["--defsym=s_%s=0x%s" % (t, t) for t in targets]
@@ -248,7 +261,8 @@ def code(specs, work, listing):
     for addr, _, text, _ in CALLS:
         asm += '\n.section .s%x,"ax"\n    %s\n' % (addr, text)
         args.append("--section-start=.s%x=%#x" % (addr, addr))
-    args += ["--section-start=.sb=%#x" % AREA_B[0], "--section-start=.sc=%#x" % AREA_C[0], "--section-start=.sd=%#x" % AREA_D[0],
+    args += ["--section-start=.sb=%#x" % AREA_B[0], "--section-start=.sc=%#x" % AREA_C[0], "--section-start=.sd=%#x" % AREA_D[0], "--section-start=.sh=%#x" % SH[0],
+             "--section-start=.dn=%#x" % DN[0], "--section-start=.dl=%#x" % DL[0],
              "--section-start=.rs=%#x" % RS[0]]
     args += ["--section-start=.sn=%#x" % AREA[0], "--section-start=.tb=%#x" % TABS[0],
              "--section-start=.dt=%#x" % DATA[0]]
@@ -274,19 +288,22 @@ def code(specs, work, listing):
         ops.append({"type": "bytes", "block": 0, "offset": "0x%X" % (addr - L.BASE), "expect": old.hex(),
                     "new": new.hex(), "_addr": "0x%08X" % addr, "_note": note})
 
-    for nm, (lo_, hi_), what in ((".sn", AREA, "code: T_SNAP, PRM, DRIVE, TXT, T_INIT, T_UPD, HCM"),
+    for nm, (lo_, hi_), what in ((".sn", AREA, "code: T_SNAP, PRM, DRIVE, TXT, T_INIT, T_UPD"),
                                  (".sb", AREA_B, "code: CB (the lens's reply), HRD (the drive in H when the aperture moves)"),
                                  (".sd", AREA_D, "code: DM (cm to metres and tenths)"),
                                  (".sc", AREA_C, "code: STATE (the check and the H drive)"),
                                  (".rs", RS, "the label's resource record and rectangles"),
                                  (".tb", TABS, "tables: the row's distances (mm) and the f-number x 10 per third stop"),
+                                 (".sh", SH, "code: HCM (the hyperfocal distance)"),
+                                 (".dn", DN, "the row's values as the label writes them, UTF-16"),
+                                 (".dl", DL, "the label's no-lens text, UTF-16"),
                                  (".dt", DATA, "texts of the row (written into the language table) and the label's "
                                   "formats, UTF-16")):
         b = sect(nm)
         assert lo_ + len(b) <= hi_, "%s: %d B, %d free" % (nm, len(b), hi_ - lo_)
         assert get(lo_, len(b)) == stock[lo_ - L.BASE:lo_ - L.BASE + len(b)] or nm == ".tb", "%s is in use" % nm
         if b[-1] == get(lo_ + len(b) - 1, 1)[0]:
-            b += b"\xcb" if nm in (".sn", ".sb", ".sc", ".sd") else b"\x00"
+            b += b"\xcb" if nm in (".sn", ".sb", ".sc", ".sd", ".sh") else b"\x00"
         op(lo_, b, "%s (%d B at 0x%08X, %d B free after)" % (what, len(b), lo_, hi_ - lo_ - len(b)))
         print("%s: %d B, %d free" % (nm, len(b), hi_ - lo_ - len(b)))
     for addr, oldb, _, note in CALLS:
@@ -313,13 +330,12 @@ def code(specs, work, listing):
         "function MF switches to MF (slot 6 of the Fn dispatcher's table 0x7EED5254 points at T_SNAP after the stock "
         "toggle), at the first refresh of the live-view panel (after power-on, playback or a menu, unless the lens "
         "is already at that value), and in H when the aperture moves a quarter stop. A label at the top left of "
-        "live view shows the distance and the zone of sharpness (SNAP 2.0m  1.4-3.5m, SNAP H 2.4m  1.2m-inf) while "
-        "Snap is on; when no lens answers, the lens refuses, or the focus distance it then reports is more than a "
-        "quarter off, it shows SNAP not available and the camera stays in MF. At each refresh the row's texts "
-        "(label %d, help %d, unit %d 'm', %d 'H') go into the loaded language's pointer array. Events snap_drive, "
+        "live view shows the distance and the zone of sharpness (SNAP 2m sharp 1.4-3.5m, SNAP H 2.4m sharp 1.2m+) while "
+        "Snap is on; with no lens it shows SNAP: no lens, and when the lens refuses or the focus distance it then reports is more than a quarter off (INF: under 10 m), SNAP: lens not supported; the camera stays in MF. At each refresh the row's texts "
+        "(label %d, help %d, unit %d 'm', %d 'H', %d 'INF', %d 'Hyperfocal') go into the loaded language's pointer array. Events snap_drive, "
         "snap_reply, snap_check. State in 16 bytes of the log's state block (cleared at every start). Needs the specs "
         "of data/builds/snap-focus.json before it. It puts the build id %s of data/logdict/events.json into the block "
-        "header." % (SETTING, T_LABEL, T_HELP, T_M, T_H, bid.hex()),
+        "header." % (SETTING, T_LABEL, T_HELP, T_M, T_H, T_INF, T_HYP, bid.hex()),
         "base": L.STOCK,
         "base_sha256": hashlib.sha256(open(os.path.join(ROOT, L.STOCK), "rb").read()).hexdigest(),
         "_build_id": bid.hex(),
@@ -327,7 +343,7 @@ def code(specs, work, listing):
                 "T_BOOT; a 104-byte request per drive from the lens message pool, freed by its callback; child slot 0 "
                 "of the live-view panel object holds the label; four words of the loaded language's pointer array",
         "_symbols": {k: "0x%08X" % v for k, v in sorted(syms.items())
-                     if k in ("T_SNAP", "DRIVE", "CB", "HCM", "STATE", "T_INIT", "T_UPD", "TXT", "RES")},
+                     if k in ("T_SNAP", "DRIVE", "LG", "CB", "HCM", "STATE", "T_INIT", "T_UPD", "TXT", "RES")},
         "ops": ops}, open(out, "w"), indent=1)
     open(out, "a").write("\n")
     print("wrote", os.path.relpath(out, ROOT), len(ops), "ops; build id", bid.hex())
@@ -347,7 +363,7 @@ def main():
     menu(specs[:-1])
     code(specs, work, listing)
     desc = {"what": "Snap Focus test build (experiments/2026-11-28-snap-focus/design.md, section 5): light-box-dial "
-                    "with a Custom Menu A row Snap Focus (Off by default; 1m, 1.5m, 2m, 2.5m, 3.5m, 5m, H): with it "
+                    "with a Custom Menu A row Snap Focus (Off by default; 1m, 1.5m, 2m, 2.5m, 3.5m, 5m, INF, Hyperfocal): with it "
                     "not Off and Fn set to MF, Fn switches to MF and the lens goes to that distance, and the top left "
                     "of live view shows the distance and the zone of sharpness. Everything else as light-box-dial",
             "stock": build["stock"], "specs": specs + ["data/specs/%s.json" % CODE], "first_code": True,

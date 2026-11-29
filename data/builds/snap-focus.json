@@ -1,5 +1,5 @@
 {
- "what": "Snap Focus test build (experiments/2026-11-28-snap-focus/design.md, section 5): light-box-dial with a Custom Menu A row Snap Focus (Off by default; 1m, 1.5m, 2m, 2.5m, 3.5m, 5m, H): with it not Off and Fn set to MF, Fn switches to MF and the lens goes to that distance, and the top left of live view shows the distance and the zone of sharpness. Everything else as light-box-dial",
+ "what": "Snap Focus test build (experiments/2026-11-28-snap-focus/design.md, section 5): light-box-dial with a Custom Menu A row Snap Focus (Off by default; 1m, 1.5m, 2m, 2.5m, 3.5m, 5m, INF, Hyperfocal): with it not Off and Fn set to MF, Fn switches to MF and the lens goes to that distance, and the top left of live view shows the distance and the zone of sharpness. Everything else as light-box-dial",
  "stock": "OLY_E_101_1600_0000_0000.BIN",
  "specs": [
   "data/specs/interval-timelapse-v2.json",

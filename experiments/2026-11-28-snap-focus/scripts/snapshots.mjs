@@ -4,7 +4,8 @@
 // Env: FAKELENS=1: lens_info_get(0) in DRIVE returns the lens state 0x604F657C, the lens reports focal length 17 mm,
 // and after the request's callback obj_dst becomes the target (a lens that does what it is asked). FAKELENS=refuse:
 // the same, but obj_dst stays where it was (a lens that lands elsewhere). Without FAKELENS the lab has no lens.
-// Steps: w:MS, key:NAME, hold:NAME:MS, shot:NAME, tag:HEX[:I] (print a u8 prm value), set:HEX:V (write a u8 prm value).
+// FOCAL=MM: the focal length the fake lens reports (default 17).
+// Steps: w:MS, key:NAME, hold:NAME:MS, shot:NAME, tag:HEX[:I] (print a u8 prm value), set:HEX:V (write a u8 prm value), w32:ADDR:VAL (write a word, hex).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -33,8 +34,8 @@ const SB = 0xBE4FD0A8;
 const FAKE = process.env.FAKELENS;
 e.hook(0x7ECD7A76, 'fn-code', () => probes.push(`Fn code ${R[3] >>> 0}`));
 e.hook(at('T_SNAP'), 'T_SNAP', () => probes.push('T_SNAP'));
-e.hook(at('DRIVE') + 0x80, 'lens', () => {
-  if (FAKE) { R[A0] = 0x604F657C; e.w16(0x604F67DC, 17); }
+e.hook(at('LG'), 'lens', () => {
+  if (FAKE) { R[A0] = 0x604F657C; e.w16(0x604F67DC, Number(process.env.FOCAL ?? 17)); }
   probes.push(`lens_info_get(0) = ${h(R[A0])}`);
 });
 e.hook(0x7E531C9F, 'lens-focus', () => {
@@ -56,7 +57,7 @@ e.hook(0x7ED2D510, 'setText', () => {
 const run = (ms) => { const r = e.run({ maxLabMs: ms, maxMs: Number(process.env.MAXMS ?? 600000) }); if (r.why !== 'labtime') { console.log('STOP', JSON.stringify(r)); process.exit(2); } };
 fs.mkdirSync(out, { recursive: true });
 run(1500);
-if (FAKE) e.w16(0x604F67DC, 17);
+if (FAKE) e.w16(0x604F67DC, Number(process.env.FOCAL ?? 17));
 for (const step of steps) {
   const f = step.split(':');
   if (f[0] === 'w') run(Number(f[1]));
@@ -65,6 +66,7 @@ for (const step of steps) {
     press(e, f[1]); run(f[0] === 'hold' ? Number(f[2]) : 120); release(e, f[1]); run(400);
   } else if (f[0] === 'shot') host.writePng(path.join(out, f[1] + '.png'), compose(e));
   else if (f[0] === 'tag') { const p = tagPtr(f[1], f[2]); console.log(`tag 0x${f[1]}[${f[2] ?? 0}] = ${(e.r32(p & ~3) >>> (8 * (p & 3))) & 0xff}`); }
+  else if (f[0] === 'w32') e.w32(parseInt(f[1], 16), parseInt(f[2], 16));
   else if (f[0] === 'set') { const p = tagPtr(f[1]); const w = e.r32(p & ~3), s = 8 * (p & 3); e.w32(p & ~3, (w & ~(0xff << s)) | (Number(f[2]) << s)); }
   else { console.log('unknown step', step); process.exit(2); }
   const lbl = probes.filter((p) => p.startsWith('label')), rest = probes.filter((p) => !p.startsWith('label'));

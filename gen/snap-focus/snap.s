@@ -34,7 +34,7 @@ DRIVE:
     mov d0,d2
     cmp 0,d2
     beq 7f
-    cmp 7,d2
+    cmp 8,d2
     bhi 7f
     mov 0xc021,d0                # the focus mode in use: 1 = MF
     call PRM,[],4
@@ -52,28 +52,28 @@ DRIVE:
     mov 3001,d0                  # the aperture set, Av x 256
     call 0x7e67f822,[],4
     movhu d0,(4,a3)
-    cmp 7,d2
+    cmp 8,d2
     bne 2f
     call HCM,[],4                # H: the hyperfocal distance, cm
-    mov 10,d1
-    mulu d1,d0
     bra 3f
-2:  mov DIST,a0
+2:  mov DIST,a0                  # the row's distance, cm (INF: 100 m)
     mov d2,d0
     add d0,d0
     movhu (d0,a0),d0
-3:  mov d0,(8,a3)
+3:  mov 10,d1
+    mulu d1,d0
+    mov d0,(8,a3)
     mov -1,d3                    # for the event: no request
     cmp 0,d0
-    beq 6f
+    beq 5f
     clr d0
     call 0x7e51fd09,[d2],8       # lens_info_get(0): 0 when no lens answers
-    cmp 0,a0
+LG: cmp 0,a0                     # (LG: the emulator script's hook)
     beq 6f
     mov 104,d0
     call 0x7e533ab3,[d2,d3,a2],16    # a request from the lens message pool
     cmp 0,a0
-    beq 6f
+    beq 5f
     mov a0,a2
     mov CB,d0
     mov d0,(a2)                  # +0 the callback
@@ -94,8 +94,10 @@ DRIVE:
     mov a2,a0
     call 0x7e531c9f,[a2,a3],12   # post it to the lens task
     bra 8f
-6:  mov 3,d0                     # no lens, no request, or no focal length for H
-    movbu d0,(a3)
+5:  mov 4,d0                     # no request, or no focal length for H: not supported
+    bra 61f
+6:  mov 3,d0                     # no lens
+61: movbu d0,(a3)
 8:  mov (8,a3),d1
     mov d3,a0
     mov %(snap_drive)d,d0
@@ -134,8 +136,8 @@ TXT:
 # The label: the end of the live-view panel's two refresh functions, in place of their last call.
 T_INIT:                          # end of the first refresh 0x7ED60A95: the panel is in d2
     mov d2,a2
-    add -112,sp                  # (4) format, (8..28) six values, (32..103) text, (108) the replaced call's result
-    call 0x7ecede74,[],8
+    add -112,sp                  # (4) format, (8..16) three strings, (20..71) text, (72..83) (84..95) two numbers,
+    call 0x7ecede74,[],8         # (96) H, (100) s, (104) H s, (108) the replaced call's result
     mov d0,(108,sp)
     clr d0
     call DRIVE,[d2,d3,a2,a3],32
@@ -161,73 +163,82 @@ C:  call TXT,[],4
     exth d3
     cmp 0,d3
     beq 8f
-    mov F_NA,d0
+    mov F_NL,d0
     cmp 3,d2
     beq 7f
+    mov F_NS,d0
+    cmp 4,d2
+    beq 7f
+    call HCM,[],4
+    mov d0,(96,sp)               # H, cm (0: no focal length)
     movbu (SB+2),d0
-    cmp 7,d0
+    cmp 8,d0
     bne 1f
-    call HCM,[],4                # H: s = H, the zone from H/2 to infinity
-    mov d0,(32,sp)
-    call DM,[],4
-    mov d0,(8,sp)
-    mov d1,(12,sp)
-    mov (32,sp),d0
+    mov (96,sp),d0               # H: s = H, sharp from H/2 to infinity
+    mov sp,a0
+    add 72,a0
+    mov a0,(8,sp)
+    call NS,[],8
+    mov (96,sp),d0
     lsr 1,d0
-    call DM,[],4
-    mov d0,(16,sp)
-    mov d1,(20,sp)
+    mov sp,a0
+    add 84,a0
+    mov a0,(12,sp)
+    call NS,[],8
     mov F_H,d0
     bra 7f
-1:  mov (SB+8),d0
+1:  mov NAMEP,a0                 # the row's value as the menu shows it
+    asl2 d0
+    mov (d0,a0),d0
+    mov d0,(8,sp)
+    mov F_NOZ,d0
+    mov (96,sp),d1
+    cmp 0,d1
+    beq 7f
+    mov (SB+8),d0
     clr d1
     mov d1,mdr
     mov 10,d1
     divu d1,d0                   # s, cm
     mov d0,(100,sp)
-    call DM,[],4
-    mov d0,(8,sp)
-    mov d1,(12,sp)
-    call HCM,[],4
-    mov d0,(96,sp)               # H, cm
-    mov F_NOZ,d0
     mov (96,sp),d1
-    cmp 0,d1
-    beq 7f
-    mov (100,sp),d0
     mulu d1,d0                   # H s
-    mov d0,(92,sp)
+    mov d0,(104,sp)
     clr d0
     mov d0,mdr
     mov (96,sp),d1
     mov (100,sp),d0
     add d0,d1                    # H + s
-    mov (92,sp),d0
+    mov (104,sp),d0
     divu d1,d0                   # near
-    call DM,[],4
-    mov d0,(16,sp)
-    mov d1,(20,sp)
+    mov sp,a0
+    add 72,a0
+    mov a0,(12,sp)
+    call NS,[],8
     mov (96,sp),d1
     mov (100,sp),d0
     cmp d1,d0
-    bcc 2f                       # s >= H: far = infinity
+    bcc 2f                       # s >= H: sharp to infinity
     sub d0,d1                    # H - s
     clr d0
     mov d0,mdr
-    mov (92,sp),d0
+    mov (104,sp),d0
     divu d1,d0                   # far
-    call DM,[],4
-    mov d0,(24,sp)
-    mov d1,(28,sp)
+    cmp 10000,d0
+    bcc 2f                       # 100 m or more: written as +
+    mov sp,a0
+    add 84,a0
+    mov a0,(16,sp)
+    call NS,[],8
     mov F_STD,d0
     bra 7f
-2:  mov F_INF,d0
+2:  mov F_FAR,d0
 7:  mov d0,(4,sp)
     mov sp,a0
-    add 32,a0
+    add 20,a0
     call 0x7ed37429,[d2,d3,a2,a3],116    # wide-character sprintf(a0 = text, (4,sp) = format, ...)
     mov sp,a1
-    add 32,a1
+    add 20,a1
     mov a3,a0
     call 0x7ed2d510,[d2,d3,a2,a3],24     # setText(label, text)
 8:  mov a3,a0
@@ -247,7 +258,7 @@ CB:
     mov d0,d2
     cmp 0,d2
     beq 1f
-    mov 3,d1
+    mov 4,d1
     movbu d1,(a2)
     bra 2f
 1:  mov (OBJDST),d1
@@ -266,7 +277,7 @@ HRD:
     cmp 2,d2
     bne 9f
     movbu (2,a2),d0
-    cmp 7,d0
+    cmp 8,d0
     bne 9f
     mov 3001,d0
     call 0x7e67f822,[],4
@@ -282,7 +293,7 @@ HRD:
     call DRIVE,[d2,d3,a2,a3],32
 9:  ret [],4
 
-.section .sn,"ax"
+.section .sh,"ax"
 # HCM: the hyperfocal distance in cm for the aperture set and the lens's focal length (CoC 0.015 mm):
 # f^2 x 1000 / (15 x N10); 0 when the lens gives no focal length.
 HCM:
@@ -344,13 +355,12 @@ STATE:
     mov (OBJDST),d3
     mov (8,a2),d1
     mov 2,d2
-    cmp -1,d3
-    bne 3f
-    cmp 3500,d1                  # the far end: right for a far target only
+    cmp 20000,d1
+    bcs 32f
+    cmp 10000,d3                 # INF: 10 m or more, or the far end (-1, unsigned)
     bcc 41f
-    mov 3,d2
-    bra 41f
-3:  mov d3,d0
+    bra 40f
+32: mov d3,d0
     sub d1,d0
     bge 31f
     not d0
@@ -358,7 +368,7 @@ STATE:
 31: asl2 d0
     cmp d1,d0                    # off by more than a quarter
     bls 41f
-    mov 3,d2
+40: mov 4,d2
 41: mov d2,d0
     asl 28,d0
     or d1,d0
@@ -394,7 +404,41 @@ DIST:
     .short %(dist)s
 NT:
     .short %(nt)s
+    .balign 4
+NAMEP:
+    .long %(namep)s
+
+.section .dn,"a"
+    .balign 2
+%(names)s
+%(numfmts)s
+
+.section .dl,"a"
+    .balign 2
+%(nl)s
 
 .section .dt,"a"
     .balign 2
 %(strings)s
+
+# NS(d0 = cm, a0 = buffer): the distance in metres as text, "%%d.%%d" below 10 m and "%%d" from 10 m (the label must
+# clear the face-detection icon).
+NS:
+    add -16,sp
+    mov a0,(16,sp)
+    call DM,[],4
+    mov d0,(8,sp)
+    mov d1,(12,sp)
+    mov F_N1,d1
+    cmp 10,d0
+    bcs 1f
+    mov (12,sp),d1               # from 10 m: whole metres, rounded
+    cmp 5,d1
+    bcs 2f
+    inc d0
+    mov d0,(8,sp)
+2:  mov F_N0,d1
+1:  mov d1,(4,sp)
+    mov (16,sp),a0
+    call 0x7ed37429,[d2,d3,a2,a3],116
+    ret [],24

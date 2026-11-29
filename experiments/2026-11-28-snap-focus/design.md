@@ -138,7 +138,7 @@ Decisions that follow, and what they change from section 2:
 ### 5.6 The build snap-focus (2026-11-29)
 
 `gen/snap-focus/mkspec.py` (assembly in `gen/snap-focus/snap.s`) writes three specs and `data/builds/snap-focus.json`
-(light-box-dial with them; sha256 `4b7aa434bd04244fa33fbaaf6cea19e67610a79c138c4dea7ef3358797c9e070`). How 5.4's
+(light-box-dial with them; sha256 `6f3de3b8aaf03b9436659c769910e08bcdb1bfc0e4f8954e2a11783d1e5e3f26`, after the review of 5.7). How 5.4's
 open parts were settled:
 
 | Part | Done with | Label |
@@ -162,3 +162,20 @@ path). Log lines: `results/feature-emu-runs.txt`. The camera font has no "∞" (
 
 Not checked in the emulator: the help text, the H item at the bottom of the list (it scrolls), another menu language,
 A7 after a real power-off, the timing of the check on the camera (the lab refreshes the panel about once a second).
+
+### 5.7 After the blind UX review (2026-11-29)
+
+The review of 5.6's screens asked for six changes; all are in the build (sha256 above):
+
+| # | Change | How |
+|---|---|---|
+| 1 | Stock indicators lost after Fn | Not ours: light-box-dial, with no Snap code, shows the same in the emulator. The full set (flash, metering, S-AF, WB, frame, 4:3, ---) is drawn right after a menu closes and the short set after the Fn MF toggle, in AF and MF alike (`results/feature-lightbox-dial-lv-af.png`, `-lv-mf.png`, `-lv-af-again.png`). The label is a separate child of the panel and only sets its own text and visibility |
+| 2 | Two error texts | `SNAP: no lens` (state 3: lens_info_get gives no lens) and `SNAP: lens not supported` (state 4: the lens refuses, or the reported distance is more than a quarter off; INF: under 10 m). Fn still toggles MF and AF |
+| 3 | The chosen value as in the menu | the label prints the row's value from a string table with `%s` (`SNAP 2m`, `SNAP 1.5m`, `SNAP INF`); the firmware's wide sprintf 0x7ED37429 takes `%s` (V, emulator) |
+| 4 | No "inf" | a far limit at infinity, or at 100 m or more, is written `4.8m+`; the list has `INF` (text 1353), which drives the lens to 100 m |
+| 5 | The zone labelled | `SNAP 2m sharp 1.7-2.5m`, `SNAP H 9.6m sharp 4.8m+`, `SNAP INF sharp 8.8m+`. One space before "sharp", and whole metres from 10 m (`2.0-13m`, `SNAP H 20m sharp 10m+`), so the longest case clears the face-detection icon: 12 mm at f/2 and 3.5 m gives `SNAP 3.5m sharp 2.0-13m`. The stock text styles differ in colour only, not width (tried 0x0A-0x20) |
+| 6 | Hyperfocal in the list | the list item reads `Hyperfocal` (text 1476); the row's value list and the label keep `H` |
+
+The check accepts a far end (-1) only for INF; for a finite distance a lens that reports only the far end shows
+`SNAP: lens not supported`. Code moved: HCM to 0x7EE53D04 and the number formatter NS to 0x7EE46F10 (segment-3 runs of
+the uncalled 3D-engine cluster, first code like the segment-2 runs).
