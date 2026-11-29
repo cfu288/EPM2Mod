@@ -10,7 +10,7 @@ In the installer, on **Choose what to install**, select **EPM2Mod**, open **Othe
 
 <img src="../images/installer/other-options-stabilizer.png" width="560" alt="The installer's EPM2Mod choice with Other options open and Disable IBIS selected">
 
-From the command line: `epm2mod install --card /path/to/card --disable-ibis`.
+From the command line: `uv run epm2mod install --card /path/to/card --disable-ibis`.
 
 ## Usage
 

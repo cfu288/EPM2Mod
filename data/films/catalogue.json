@@ -4,7 +4,7 @@
    "id": "portra-400",
    "name": "Portra 400",
    "film": "Kodak Portra 400",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/portra-n2.npz",
    "note": "camera-corrected"
@@ -22,7 +22,7 @@
    "id": "pro-400h",
    "name": "Pro 400H",
    "film": "Fujifilm Pro 400H",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/pro400h-n2.npz",
    "note": "camera-corrected"
@@ -67,7 +67,7 @@
    "id": "superia-400",
    "name": "Superia 400",
    "film": "Fujifilm Superia X-tra 400",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/superia400-n2.npz",
    "note": "camera-corrected"
@@ -85,7 +85,7 @@
    "id": "portra-160",
    "name": "Portra 160",
    "film": "Kodak Portra 160",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/portra160-n2.npz",
    "note": "camera-corrected"
@@ -94,7 +94,7 @@
    "id": "gold-200",
    "name": "Gold 200",
    "film": "Kodak Gold 200",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/gold200-n2.npz",
    "note": "camera-corrected"
@@ -112,7 +112,7 @@
    "id": "ektar-100",
    "name": "Ektar 100",
    "film": "Kodak Ektar 100",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/ektar100-n2.npz",
    "note": "camera-corrected"
@@ -121,7 +121,7 @@
    "id": "portra-800",
    "name": "Portra 800",
    "film": "Kodak Portra 800",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/portra800-n2.npz",
    "note": "camera-corrected"
@@ -130,7 +130,7 @@
    "id": "portra-800-push1",
    "name": "Portra 800 +1",
    "film": "Kodak Portra 800, pushed 1 stop",
-   "kind": "Colour negative, approximate colours",
+   "kind": "Color negative, approximate colors",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/portra800push1-n2.npz",
    "note": "less accurate than the others"
@@ -139,7 +139,7 @@
    "id": "portra-800-push2",
    "name": "Portra 800 +2",
    "film": "Kodak Portra 800, pushed 2 stops",
-   "kind": "Colour negative, approximate colours",
+   "kind": "Color negative, approximate colors",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/portra800push2-n2.npz",
    "note": "less accurate than the others"
@@ -157,7 +157,7 @@
    "id": "c200",
    "name": "C200",
    "film": "Fujifilm C200",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/c200-n2.npz",
    "note": "camera-corrected"
@@ -166,7 +166,7 @@
    "id": "ultramax-400",
    "name": "UltraMax 400",
    "film": "Kodak UltraMax 400",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/ultramax400-n2.npz",
    "note": "camera-corrected"
@@ -211,7 +211,7 @@
    "id": "natura-1600",
    "name": "Natura 1600",
    "film": "Fuji Natura 1600",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/natura-1600-n2.npz",
    "note": "simulated with Spectral Film LUT; camera-corrected"
@@ -220,7 +220,7 @@
    "id": "pro-160s",
    "name": "Pro 160S",
    "film": "Fuji Pro 160S",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/pro-160s-n2.npz",
    "note": "simulated with Spectral Film LUT; camera-corrected"
@@ -229,7 +229,7 @@
    "id": "superia-reala",
    "name": "Superia Reala",
    "film": "Fuji Superia Reala",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/superia-reala-n2.npz",
    "note": "simulated with Spectral Film LUT; camera-corrected"
@@ -238,7 +238,7 @@
    "id": "agfa-vista-100",
    "name": "Agfa Vista 100",
    "film": "Agfa Vista 100",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/agfa-vista-100-n2.npz",
    "note": "simulated with Spectral Film LUT; camera-corrected"
@@ -247,7 +247,7 @@
    "id": "vericolor-iii",
    "name": "Vericolor III",
    "film": "Kodak Vericolor III",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/vericolor-iii-n2.npz",
    "note": "simulated with Spectral Film LUT; camera-corrected"
@@ -256,7 +256,7 @@
    "id": "aerocolor-iv",
    "name": "Aerocolor IV",
    "film": "Kodak Aerocolor IV 2460",
-   "kind": "Colour negative",
+   "kind": "Color negative",
    "medium": "aerial negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/aerocolor-iv-n2.npz",
    "note": "simulated with Spectral Film LUT; camera-corrected"
