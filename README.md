@@ -32,7 +32,7 @@ This firmware is only for an E-PM2. The firmware is unofficial, use it at your o
 
 ### Using the installer
 
-Download from [Releases](https://github.com/cfu288/EPM2Mod/releases): the `.dmg` for a Mac, the zip for Windows and Linux. On a Mac, open the `.dmg` and double-click **EPM2Mod** (drag it to Applications to keep it), then select **Open** when macOS asks. On Windows, unzip and double-click **Start (Windows).bat** (Linux: `./start.sh`). Follow the page that opens.
+Download from the [latest release](https://github.com/cfu288/EPM2Mod/releases/latest): the `.dmg` for a Mac, the zip for Windows and Linux. On a Mac, open the `.dmg` and double-click **EPM2Mod** (drag it to Applications to keep it), then select **Open** when macOS asks. On Windows, unzip and double-click **Start (Windows).bat** (Linux: `./start.sh`). Follow the page that opens.
 
 ### Using the command line
 

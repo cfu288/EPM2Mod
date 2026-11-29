@@ -4,8 +4,7 @@ import { REPO } from '@epm2mod/ui'
 import { Link } from '../Link'
 import { href } from '../router'
 
-// No release yet: /releases/latest would send people to an empty list. Point it there once one exists.
-const DOWNLOAD = `${REPO}/releases`
+const DOWNLOAD = `${REPO}/releases/latest`
 const UV = 'https://docs.astral.sh/uv/getting-started/installation/'
 
 type Way = 'installer' | 'cli'
