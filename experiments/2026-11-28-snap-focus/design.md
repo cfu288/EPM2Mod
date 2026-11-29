@@ -93,15 +93,15 @@ Its build, checks and test sheet are in [NOTES.md](NOTES.md).
 Decisions that follow, and what they change from section 2:
 
 - **The distance is a menu setting, not a ◀ picker.** On the E-PM2, ◀ selects the AF target, so taking it in live view
-  breaks a stock control. The GR also sets the distance in the menu. (Changes the owner's 2026-11-28 design: the owner
-  decides.)
+  breaks a stock control. The GR also sets the distance in the menu. (Changes the owner's 2026-11-28 design; the owner
+  agreed on 2026-11-29.)
 - **One row switches Snap on and holds the distance.** Custom Menu A. AF/MF, a new row **Snap Focus**: Off (default),
   1 m, 1.5 m, 2 m, 2.5 m, 3.5 m, 5 m, ∞, H. With a value other than Off, Fn assigned to MF toggles Snap in place of
   plain MF. No new Fn function entry, so Fn's stock list stays as it is.
 - **No m / ft and no display setting in v1.** The GR has neither switch on its snap row (I); the distance shows only
   while Snap is on.
 - **The touch shutter stays as in stock MF** (it shoots without AF). "Touch AF once" from section 2 is dropped from v1:
-  stock MF has no such path to reuse (U).
+  stock MF has no such path to reuse (U). The owner agreed on 2026-11-29.
 
 ### 5.3 Acceptance criteria (v1, what the user sees)
 
