@@ -98,6 +98,13 @@ candidate `osd-battery` are kept.
 - **Find the 0.3 s.** The owner's earlier build (log build id 8bf70fea) reached the first screen at 1.47 s; the
   builds since then take 1.77 s on the same body.
 
+## Myset
+
+- **Save the shooting rows in a Myset.** Olympus's Myset stores the settings that change how a shot is taken
+  (manual, menu directory, p. 111–114). Four added rows are of that kind: Snap Focus (like AF Mode), Lowest S/S
+  Setting (like ISO-Auto Set), Spot Metering (like Metering) and the interval shooting settings. Check each on the
+  camera (set the row, save a Myset, change the row, load the Myset); make the ones that are not restored saved.
+
 ## Foundations
 
 - From the firmware review of 2026-11-21 (`experiments/2026-11-21-firmware-dive/NOTES.md`). The owner's rule
