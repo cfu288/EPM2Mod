@@ -27,7 +27,7 @@ const e = createE101({
 const probes = [];
 const h = (v) => '0x' + (v >>> 0).toString(16);
 const tagPtr = (hex, i = 0) => (e.r32(0x603A0E38 + 8 * (parseInt(hex, 16) >> 4) + 4) + Number(i)) >>> 0;
-const EV = { 2310: 'snap_fn', 2311: 'snap_done', 2312: 'snap_obj', 2313: 'snap_lens' };
+const EV = { 2310: 'snap_fn', 2311: 'snap_done', 2312: 'snap_obj', 2313: 'snap_lens', 2314: 'snap_av', 2315: 'snap_id' };
 // TRACE=addr,addr,...: print each address when it runs (d0, a0)
 for (const a of (process.env.TRACE ?? '').split(',').filter(Boolean)) {
   e.hook(parseInt(a, 16), 'trace', () => probes.push(`at ${a} d0 ${h(R[D0])} a0 ${h(R[A0])}`));
@@ -55,7 +55,7 @@ for (const [name, addr] of [['log_put', 0x7E4C9531], ['log_chg', 0x7E4C9514]]) {
 e.hook(0x7ED2D510, 'setText', () => {
   const lbl = R[A0] >>> 0, t = R[A1] >>> 0;
   let s = ''; for (let i = 0; i < 40; i++) { const c = e.r16(t + 2 * i); if (!c) break; s += String.fromCharCode(c); }
-  if (/^D-?\d+ F/.test(s)) probes.push(`label "${s}"`);
+  if (/^D-?\d+ [FL]/.test(s)) probes.push(`label "${s}"`);
 });
 const run = (ms) => { const r = e.run({ maxLabMs: ms, maxMs: 600000 }); if (r.why !== 'labtime') { console.log('STOP', JSON.stringify(r)); process.exit(2); } };
 fs.mkdirSync(out, { recursive: true });

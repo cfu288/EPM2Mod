@@ -1,4 +1,4 @@
-"""Write data/specs/snap-probe-2.json: the second camera probe of Snap Focus (experiments/2026-11-28-snap-focus/design.md).
+"""Write data/specs/snap-probe-3.json: the third camera probe of Snap Focus (experiments/2026-11-28-snap-focus/design.md).
 
     uv run python gen/snap-probe/mkspec.py WORKDIR [LISTING.txt]
     WORKDIR  scratch folder for the assembler files (outside the repository)
@@ -10,10 +10,10 @@ A delta on data/builds/light-box-dial.json: every `expect` is a byte string of t
      on a 104-byte request from the lens message pool, as the lens shell's `lens focus 3 1000` does (0x7E525A26).
      Its callback CB logs the reply and frees the request.
   2. A text label on the live-view panel (the method of experiments/2026-11-17-osd-info, osd-battery): the raw
-     obj_dst and four candidates for the set aperture and the focal length as "D%d F%d L%d Z%d W%d", set at each
-     refresh of the panel (NOTES.md, "Probe 2").
-  3. Events snap_fn, snap_done, snap_obj and snap_lens (data/logdict/events.json) through log-menu-3's log_put and
-     log_chg; the build id of the dictionary goes into log-menu-3's flush task.
+     obj_dst, the focal length and three candidates for the set aperture as "D%d L%d A%d B%d F%d", set at each
+     refresh of the panel (NOTES.md, "Probe 3").
+  3. Events snap_fn, snap_done, snap_obj, snap_av and snap_id (data/logdict/events.json) through log-menu-3's log_put
+     and log_chg; the build id of the dictionary goes into log-menu-3's flush task.
 Code and data in the free run 0x7EBB2D18-0x7EBB2FEC (segment 2); hooks in segment 3; calls into segment 1 and the
 kernel range.
 """
@@ -34,14 +34,27 @@ import mkspec_log as L  # noqa: E402
 from epm2mod.container import parse  # noqa: E402
 from epm2mod.spec import BytesOp, load_spec  # noqa: E402
 
-SPEC = "snap-probe-2"
+SPEC = "snap-probe-3"
 EVENT_SPEC = "snap-probe"  # the events keep the spec name of probe 1
 BUILD = "light-box-dial"  # the pinned build this spec is a delta on
 BASE = L.BASE
-AREA = (0x7EBB2D18, 0x7EBB2FEC)  # segment 2, free after raw-edit-art-bkt-3 and light-box-dial (tools/freespace.py area 0x7EBB2D18)
-FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)  # log-menu-3's flush task: the two words of the build id
+AREA = (
+    0x7EBB2D18,
+    0x7EBB2FEC,
+)  # segment 2, free after raw-edit-art-bkt-3 and light-box-dial (tools/freespace.py area 0x7EBB2D18)
+FLUSH = (
+    0x7EBF2BE4,
+    0x7EBF2DF8,
+)  # log-menu-3's flush task: the two words of the build id
 OLD_ID = "afe27672d672fc95"  # data/specs/log-menu-3.json
-EVENTS = ["snap_done", "snap_fn", "snap_lens", "snap_obj"]
+EVENTS = [
+    "snap_av",
+    "snap_done",
+    "snap_fn",
+    "snap_id",
+    "snap_lens",
+    "snap_obj",
+]  # snap_lens: probe 2 only
 SNAP_MM = 1000  # the probe's distance
 
 FN_SLOT = 0x7EED5288  # handler word of slot 6 {code 88 - 21, handler} of the Fn dispatcher's table 0x7EED5254
@@ -53,7 +66,10 @@ ASM = r"""
 .equ AVEFF,  0x604f658c      # lens state +16: av_effect, u16
 .equ FOCAL,  0x60503968      # focal_length_official.current, u32 (dump 0x7E538B0C)
 .equ G_OBJ,  PST+104         # gate of snap_obj {u32 last arg0, u8 budget}; PST+104..119 free in this build
-.equ G_LNS,  PST+112         # gate of snap_lens
+.equ G_AV,   PST+112         # gate of snap_av
+.equ G_ID,   PST+120         # gate of snap_id (PST+120..127, the end of the 128-byte block)
+.equ LENSID, 0x604f67b0      # lens state + 564: the 6-byte lens ID, byte 0 = maker (pana-ring-survey NOTES 3.5)
+.equ LENSCAP, 0x604f67ac     # lens capability word (pana-ring-survey findings/epm2map.md)
 .equ GFNUM,  0x602b6098      # the GUI's shooting condition: Fnumber, u16 (copied by 0x7ED100EA, printed as Fnumber)
 .equ GFOC,   0x602b61bc      # the GUI's shooting condition: focalLength, u16
 .equ LENSW,  0x604f67dc      # LENS_INFO_CHARACTER (lens state + 560) + 48: focal_length_w, u16 (dump 0x7E526A4E)
@@ -160,23 +176,39 @@ T_UPD:                           # end of the data-update refresh 0x7ED60F27: th
     mov %(snap_obj)d,d0
     call log_chg,[],0            # a record when obj_dst changed since the last one
     mov d1,(8,sp)                # D: obj_dst
-    call 0x7e53840b,[a2],8       # Z: the getter of api_rec_Get_FocalLength
-    mov d0,(20,sp)
-    exthu d0
-    movhu (LENSW),d1             # W: focal_length_w of the lens
-    mov d1,(24,sp)
-    asl 16,d1
-    or d1,d0
-    mov d0,a0                    # arg1: Z | W << 16
-    movhu (GFNUM),d0             # F: the GUI's Fnumber
+    movhu (GFOC),d0              # L: the GUI's focalLength (17 on the 17 mm, probe 2)
     mov d0,(12,sp)
-    movhu (GFOC),d1              # L: the GUI's focalLength
-    mov d1,(16,sp)
+    mov 3001,d0                  # A: setting 3001, the now_value of OlyHfwLowApiWrap::getFnumberLimit 0x7E975296
+    call 0x7e67f822,[],4
+    exthu d0
+    mov d0,(16,sp)
+    mov 3000,d0                  # B: setting 3000, its neighbour
+    call 0x7e67f822,[],4
+    exthu d0
+    mov d0,(20,sp)
+    movhu (GFNUM),d0             # F: the GUI's Fnumber (follows the half-press, probe 2)
+    mov d0,(24,sp)
+    mov (12,sp),d1
     asl 16,d1
-    or d0,d1                     # arg0: F | L << 16
-    mov G_LNS,a1
-    mov %(snap_lens)d,d0
-    call log_chg,[],0            # a record when F or L changed since the last one
+    mov (16,sp),d0
+    or d0,d1                     # arg0: A | L << 16
+    mov (24,sp),d0
+    asl 16,d0
+    mov (20,sp),d2
+    or d2,d0
+    mov d0,a0                    # arg1: B | F << 16
+    mov G_AV,a1
+    mov %(snap_av)d,d0
+    call log_chg,[],0            # a record when A or L changed: the first refresh, each aperture and each lens
+    mov (LENSID),d1              # arg0: lens ID bytes 0-3
+    movhu (LENSID+4),d0
+    movhu (LENSCAP),d2
+    asl 16,d2
+    or d2,d0
+    mov d0,a0                    # arg1: lens ID bytes 4-5 | capability << 16
+    mov G_ID,a1
+    mov %(snap_id)d,d0
+    call log_chg,[],0            # a record at the first refresh after a start and at each lens change
     mov FMT,d0
     mov d0,(4,sp)
     mov sp,a0
@@ -207,8 +239,8 @@ RECT:                            # two rectangles, as every stock record has
     .short %(x)d, %(y)d, %(w)d, %(h)d
 ZERO8:
     .long 0, 0
-FMT:                             # L"D%%d F%%d L%%d Z%%d W%%d"
-    .short 'D', '%%', 'd', 32, 'F', '%%', 'd', 32, 'L', '%%', 'd', 32, 'Z', '%%', 'd', 32, 'W', '%%', 'd', 0
+FMT:                             # L"D%%d L%%d A%%d B%%d F%%d"
+    .short 'D', '%%', 'd', 32, 'L', '%%', 'd', 32, 'A', '%%', 'd', 32, 'B', '%%', 'd', 32, 'F', '%%', 'd', 0
 """
 
 # (address, stock bytes, the replacement, note)
@@ -228,8 +260,18 @@ CALLS = [
     ),
 ]
 DATA = [  # (address, stock bytes, new bytes or a symbol, note)
-    (0x7ED60A45, "8f01", "8f00", "panel builder 0x7ED60A3E: `mov 1,d3` -> `mov 0,d3`: the child loop starts at index 0"),
-    (0x7ED60A4F, "8a04", "8a00", "panel builder: `mov 4,d2` -> `mov 0,d2`: table offset of index 0"),
+    (
+        0x7ED60A45,
+        "8f01",
+        "8f00",
+        "panel builder 0x7ED60A3E: `mov 1,d3` -> `mov 0,d3`: the child loop starts at index 0",
+    ),
+    (
+        0x7ED60A4F,
+        "8a04",
+        "8a00",
+        "panel builder: `mov 4,d2` -> `mov 0,d2`: table offset of index 0",
+    ),
     (
         0x7E8E8ED4,
         "00000000",
@@ -249,8 +291,12 @@ DATA = [  # (address, stock bytes, new bytes or a symbol, note)
 
 def base_image(work):
     """Block 0 of the pinned build, written to WORK/block0_0100.bin."""
-    specs = json.load(open(os.path.join(ROOT, "data", "builds", BUILD + ".json")))["specs"]
-    blk = bytearray(parse(open(os.path.join(ROOT, L.STOCK), "rb").read()).blocks[0].payload)
+    specs = json.load(open(os.path.join(ROOT, "data", "builds", BUILD + ".json")))[
+        "specs"
+    ]
+    blk = bytearray(
+        parse(open(os.path.join(ROOT, L.STOCK), "rb").read()).blocks[0].payload
+    )
     for s in specs:
         for o in load_spec(Path(ROOT, s)).ops:
             if isinstance(o, BytesOp) and o.block == 0:
@@ -278,7 +324,11 @@ def main():
     lo = 0x7E4C9514
     head = bytes.fromhex("cff0f2e6")
     at = [lo + i for i in range(0x40) if get(lo + i, 4) == head]
-    assert len(at) == 3 and at[0] == lo and get(at[2] + 4, 6) == bytes.fromhex("fcab42d04fbe"), at
+    assert (
+        len(at) == 3
+        and at[0] == lo
+        and get(at[2] + 4, 6) == bytes.fromhex("fcab42d04fbe")
+    ), at
 
     x, y, w, h = LABEL_RECT
     asm = L.SYMS + ASM % dict(ids, snap_mm=SNAP_MM, x=x, y=y, w=w, h=h)
@@ -307,7 +357,11 @@ def main():
 
     def op(addr, new, note, expect=None):
         old = get(addr, len(new))
-        assert expect is None or old == expect, "0x%X: the base has %s, expected %s" % (addr, old.hex(), expect.hex())
+        assert expect is None or old == expect, "0x%X: the base has %s, expected %s" % (
+            addr,
+            old.hex(),
+            expect.hex(),
+        )
         assert old != new, note
         ops.append(
             {
@@ -327,7 +381,12 @@ def main():
     assert get(a, hi - a) == stock[a - BASE : hi - BASE], "the area is in use"
     if code[-1] == get(a + len(code) - 1, 1)[0]:
         code += b"\xcb"  # the free-space ledger counts only changed bytes: end on a nop
-    op(a, code, "new code and data, segment 2: T_SNAP, SNAP, CB, OBJARGS, T_INIT, T_UPD, RES, RECT, FMT (%d B)" % len(code))
+    op(
+        a,
+        code,
+        "new code and data, segment 2: T_SNAP, SNAP, CB, OBJARGS, T_INIT, T_UPD, RES, RECT, FMT (%d B)"
+        % len(code),
+    )
     for addr, old, _, note in CALLS:
         op(addr, sect(".s%x" % addr), note, bytes.fromhex(old))
     for addr, old, new, note in DATA:
@@ -335,45 +394,67 @@ def main():
         op(addr, val, note, bytes.fromhex(old))
     old = bytes.fromhex(OLD_ID)
     assert bid != old
-    for half in (0, 4):  # the two `mov imm32,d0` of the flush task that hold the build id
+    for half in (
+        0,
+        4,
+    ):  # the two `mov imm32,d0` of the flush task that hold the build id
         word = b"\xfc\xcc" + old[half : half + 4]
         i = blk.find(word)
-        assert i >= 0 and blk.find(word, i + 1) < 0 and FLUSH[0] <= BASE + i < FLUSH[1], half
+        assert (
+            i >= 0 and blk.find(word, i + 1) < 0 and FLUSH[0] <= BASE + i < FLUSH[1]
+        ), half
         op(
             BASE + i + 2,
             bid[half : half + 4],
             "flush task, block header: build id bytes %d-%d %s -> %s (data/logdict/events.json)"
             % (half, half + 3, old[half : half + 4].hex(), bid[half : half + 4].hex()),
         )
-    print("code and data: %d B at 0x%X-0x%X, %d B free after" % (len(code), a, a + len(code), hi - a - len(code)))
+    print(
+        "code and data: %d B at 0x%X-0x%X, %d B free after"
+        % (len(code), a, a + len(code), hi - a - len(code))
+    )
     out = os.path.join(ROOT, "data", "specs", SPEC + ".json")
     json.dump(
         {
             "name": SPEC,
-            "description": "Second camera probe of Snap Focus. The Fn function MF (slot 6 of the Fn dispatcher's "
+            "description": "Third camera probe of Snap Focus. The Fn function MF (slot 6 of the Fn dispatcher's "
             "table 0x7EED5254) runs the stock MF toggle and then, when the lens answers, sends "
             "LENS_FOCUS_MODE_DST_ABS %d mm through the async lens call 0x7E531C9F; events snap_fn (before), "
             "snap_done and snap_obj (the reply, from the request's callback). A text label at the top left of the "
-            "live-view panel shows D = obj_dst (0x604F6588) and four candidates for the set aperture and the focal "
-            "length: F = the GUI's Fnumber (0x602B6098), L = the GUI's focalLength (0x602B61BC), Z = the getter "
-            "0x7E53840B of api_rec_Get_FocalLength, W = the lens's focal_length_w (0x604F67DC); set at each refresh "
-            "of the panel (events snap_obj when obj_dst changes and snap_lens when F or L changes; gates at "
-            "0x7E4FD0A8 and 0x7E4FD0B0). Needs the specs of data/builds/light-box-dial.json before it: every expect "
-            "is a byte string of that build. It puts the build id %s of data/logdict/events.json into the block "
-            "header. Probe builds only. See experiments/2026-11-28-snap-focus/NOTES.md." % (SNAP_MM, bid.hex()),
+            "live-view panel shows D = obj_dst (0x604F6588), L = the GUI's focalLength (0x602B61BC) and three "
+            "candidates for the set aperture: A = setting 3001 and B = setting 3000 of the setting getter 0x7E67F822, "
+            "F = the GUI's Fnumber (0x602B6098); set at each refresh of the panel. Events: snap_obj when obj_dst "
+            "changes, snap_av when A or L changes, snap_id (the lens ID 0x604F67B0 and capability word 0x604F67AC) "
+            "when the lens changes; gates at 0x7E4FD0A8, 0x7E4FD0B0 and 0x7E4FD0B8. Needs the specs of "
+            "data/builds/light-box-dial.json before it: every expect is a byte string of that build. It puts the "
+            "build id %s of data/logdict/events.json into the block header. Probe builds only. See "
+            "experiments/2026-11-28-snap-focus/NOTES.md." % (SNAP_MM, bid.hex()),
             "base": L.STOCK,
-            "base_sha256": hashlib.sha256(open(os.path.join(ROOT, L.STOCK), "rb").read()).hexdigest(),
+            "base_sha256": hashlib.sha256(
+                open(os.path.join(ROOT, L.STOCK), "rb").read()
+            ).hexdigest(),
             "status": "candidate: emulator-checked, not flashed",
             "_delta_on": "data/builds/light-box-dial.json",
             "_build_id": bid.hex(),
-            "_ram": "16 bytes at 0x7E4FD0A8 (uncached 0xBE4FD0A8, PST+104): the gates of snap_obj and snap_lens in "
+            "_ram": "24 bytes at 0x7E4FD0A8 (uncached 0xBE4FD0A8, PST+104..127): the gates of snap_obj, snap_av and snap_id in "
             "the log's state block, cleared at every start by log-menu-3's T_BOOT; a 104-byte request per Fn press from the lens "
             "message pool (0x7E533AB3), freed by its callback; child slot 0 of the live-view panel object holds the "
             "label",
             "_symbols": {
                 k: "0x%08X" % v
                 for k, v in sorted(syms.items())
-                if k in ("T_SNAP", "SNAP", "CB", "OBJARGS", "T_INIT", "T_UPD", "RES", "RECT", "FMT")
+                if k
+                in (
+                    "T_SNAP",
+                    "SNAP",
+                    "CB",
+                    "OBJARGS",
+                    "T_INIT",
+                    "T_UPD",
+                    "RES",
+                    "RECT",
+                    "FMT",
+                )
             },
             "ops": ops,
         },

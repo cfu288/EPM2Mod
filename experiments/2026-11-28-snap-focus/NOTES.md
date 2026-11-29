@@ -154,3 +154,37 @@ The label's rectangle is 420 px wide; a long text can reach the face-detection i
 | `uv run epm2mod lint snap-probe-2` | 1 warning: first code |
 | `uv run python -m unittest cli.tests.test_eventlog` | OK |
 | `scripts/fnprobe.mjs` with `SPEC=data/specs/snap-probe-2.json FAKELENS=1`, Fn Function set to MF through the menus, Fn twice | as probe 1: code 88 → T_SNAP → request posted (command 3, 1000) → CB status 0 → `snap_done`, `snap_obj`, `snap_fn`; `snap_lens` at the panel refreshes; label `D0 F0 L0 Z0 W40` (`results/probe2-emu-fn-fakelens.txt`, `results/probe2-lv-mf.png`) |
+
+## 7. Probe 3
+
+Probe 2 on the camera (camera log `docs/camera-log/2026-11-28-snap-probe-2.md`): the jump works (obj_dst 535 → 1005,
+status 0); F, the GUI's Fnumber, takes the aperture at a half-press and does not follow the dial (0 before the
+first half-press, 28 after it, 28 at f/8); L and W read 17 on the 17 mm. `snap_lens` was gated on F or L, which stay 0
+until a half-press, so the first session logged none.
+
+Build `data/builds/snap-probe-3.json` = light-box-dial + `data/specs/snap-probe-3.json` (the same generator), label
+2026.12.05. The Fn jump is unchanged. The label is `D<obj_dst> L<focal> A<..> B<..> F<..>`:
+
+| Label | Source | Why a candidate | Label |
+|---|---|---|---|
+| A | setting 3001 of the setting getter 0x7E67F822 (1763 callers; ids 6000 and up read a RAM table, the rest go through 0x7E67F971) | `OlyHfwLowApiWrap::getFnumberLimit` 0x7E975296 reads it as `now_value` and compares it with the range of `api_rec_Get_ApertureRange` 0x7E688B79 | V (code), U (unit, whether it follows the dial in live view) |
+| B | setting 3000 of the same getter | its neighbour, read by 7 callers like 3001 | V (code), U (meaning) |
+| F | the GUI's Fnumber 0x602B6098 | kept for comparison: f-number x 10 at a half-press (probe 2) | V |
+
+Rejected: `EXP Av` 0x6054B84C (printed by 0x7E5EA414 with Tv and Sv) has one static writer, the initial value 1024
+at 0x7E5E9D13 (V); the lens shell's AV_TARGET is a field of a reply message, not of the lens state (V).
+
+Events: `snap_av` (2314) records A | L << 16 and B | F << 16 when A or L changes, so also at the first refresh after a
+start (A is not 0 there; the emulator reads 512); `snap_id` (2315) records lens ID bytes 0-3 (0x604F67B0) and bytes 4-5
+| the capability word 0x604F67AC << 16 when bytes 0-3 change: once per start and at each lens change. Gates PST+112
+and PST+120. The dictionary of probe 2 is kept as `data/logdict/events-ec531f512c9b98cd.json`. Code and data: 612 B at
+0x7EBB2D18, 112 B free after. No separate check event after the jump: `snap_obj` already records each new obj_dst at
+the panel refreshes (probe 2: 1005 about 70 ms after `snap_done`).
+
+| Check | Result |
+|---|---|
+| `uv run epm2mod make snap-probe-3` | sha256 `9f6a3362c8523f579666a72f71b93a56ee8975c9332f127f262d6ca42ff5c74f`; free-space check PASS (first code); boot-test PASS; update-path-test PASS |
+| `uv run python emulator/hookcheck.py data/builds/snap-probe-3.json` | exit 0: 62 transfers from early-loaded to late-loaded code, 0 not in the pinned build |
+| `uv run epm2mod lint snap-probe-3` | 1 warning: first code |
+| `uv run python -m unittest cli.tests.test_eventlog` | OK |
+| `scripts/fnprobe.mjs` with `SPEC=data/specs/snap-probe-3.json FAKELENS=1` | label `D0 L0 A512 B1536 F0`, clear of the face-detection icon; `snap_av` 512 / 0x600 and `snap_id` 0 at the refreshes (the lab has no lens ID) (`results/probe3-emu-label.txt`, `results/probe3-lv.png`) |
