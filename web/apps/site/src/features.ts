@@ -14,7 +14,7 @@ export const features: Feature[] = [
   {
     id: 'film-simulations',
     name: 'Film simulations',
-    summary: 'Load film simulations such as Portra 400 and Ektachrome in place of the Olympus art filters.',
+    summary: 'Film simulations replace the Olympus art filters with film looks like Portra and Ektachrome.',
     steps: [
       'Install EPM2Mod with the installer. It puts the film simulations on the SD card.',
       'MENU → SETUP → Custom Menu → J → Load Looks → Load. Until then the camera has the Olympus art filters.',
