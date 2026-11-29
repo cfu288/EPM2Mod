@@ -258,3 +258,26 @@ stock toggle; not checked in the emulator).
 Not added: Preset MF on ◉ and L-Fn (the same three edits on lists 4 and 7, their controller lists and two value
 records). Not checked in the emulator: other menu languages, a real power-off, the L-Fn key, the other 23 `cmp 88`
 sites of segments 2 and 3 (none ran on these paths).
+
+### 5.10 After the blind UX review of Preset MF (2026-11-29)
+
+Build sha256 `e7268aa7859002901999c4e7db7e80deeec5f235171c3bf3c23123a0bd265a02` (label 2026.12.07). It replaces 5.9's
+build, which was not flashed.
+
+| # | Review point | Change | Emulator |
+|---|---|---|---|
+| 1 | An error left the camera in MF | A press that switched to MF switches back when the drive fails: at once for no lens or no request (T_PMF: the stock toggle again), and at the next refresh for a refusal or a distance more than a quarter off (MFX: 0x7ECD9042(0), the call the stock toggle makes to return to AF). The error text stays in AF until the next press, a menu or playback | no lens: C021 1 → 0 in the same press, `PreMF: no lens`; a lens that stays: C021 0 after the check, `PreMF: lens not supported` (`premf-lv-no-lens.png`, `premf-lv-no-lens-again.png`, `premf-lv-not-supported.png`, `-later.png`) |
+| 2 | After a power-off the camera is in MF with no label, and the next press went to AF | The label means Preset MF is on. In MF without the label a press applies the preset without the toggle (the toggle's GUI update 0x7ECD8659 only); in MF with the label (or its error) a press returns to AF | MF with the state cleared (as after a restart): press → no toggle, `PreMF 2m 1.7-2.5m`; press → AF (`premf-lv-restart-apply.png`, `premf-lv-restart-af.png`) |
+| 3 | The row showed H | The row shows Hyperfocal (text 1476, as the list); the label keeps H. Text 1954 is no longer written | `premf-row-hyperfocal.png` |
+| 4 | Help text | "Fn: Switch to MF at the Preset MF distance; press again for AF." | `premf-fn-function-preset-mf.png` |
+| 5 | Label width | Every label over the row values, f/1.2-f/22 and 7-300 mm (`scripts/premf-widest.py`): the longest with "sharp" was `PreMF H 4615m sharp 2308m+`, 26 characters, one more than the label's 25-character text buffer, and drawn it runs into the face-priority icon (x 359; `premf-width-with-sharp.png`). "sharp" is dropped: the widest real label `PreMF H 4615m 2308m+` ends at x 307, the bound `PreMF H 8888m 8888m+` at 317, `PreMF 3.5m 8.8-8.8m` at 277, `PreMF: lens not supported` at 334 (`premf-width-*.png`, `results/premf-emu-runs.txt`, `scripts/premf-label-columns.py`) | V (emulator) |
+
+Preset MF stays after Magnify in the Fn Function list (`premf-fn-function-magnify.png`, `-preset-mf.png`,
+`-hdr-bkt.png`): after MF, the mode controller's moved code list decodes as a `call` to late-loaded space in
+`emulator/hookcheck.py`, a false transfer the hard check refuses (5.9).
+
+Code moved for space: T_PMF to 0x7EE3CEA4 (after the Custom Menu child list), its drive and error check PMF2 to
+0x7EE3CFBC (after the tables), PMF3-PMF5, TOG and MFX into the `.dt` run, and the text 1476 to the `.dx` run.
+Not checked in the emulator: a real restart (the state was cleared by hand), whether 0x7ECD9042(0) from a live-view
+refresh redraws the AF indicator on the camera (in the emulator the short indicator set shows after it, as after the
+stock toggle).
