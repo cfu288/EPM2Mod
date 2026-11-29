@@ -57,7 +57,7 @@ feature needs, the evidence and a link for each cell.
 | Focus stacking with any lens | No | Some bodies | No + em1x-mod, Caduceus port | No + E-M1 III Mod Builder | No |
 | Film simulations | No + EPM2Mod | No + om10mi-mods | No + Caduceus | No + Caduceus, OMKit | No + Caduceus, Nostalgia-OM |
 | Looks or code from the card | No + EPM2Mod, fenykl (E-PL3) | No + fenykl (E-M10 II) | No + Caduceus | No + OMKit, Caduceus | No + Caduceus |
-| Aperture ring (Panasonic lenses) | No + db firmware (E-PL5, E-PL6, E-P5) | No + db firmware | No + db firmware | No + db firmware | No + db firmware |
+| Aperture ring (Panasonic lenses) | No | No + db firmware | No + db firmware | No + db firmware | No + db firmware |
 | Star tracking | No | No | No | No | No + OM Startrack |
 | Disable IBIS | No + EPM2Mod | No | No | No | No |
 
