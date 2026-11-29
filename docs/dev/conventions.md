@@ -171,13 +171,23 @@ uv run epm2mod release --summary "TEXT"
 gh workflow run release.yml -f kind=rc -f summary="TEXT"
 # The release.
 gh workflow run release.yml -f kind=rc -f summary="TEXT" -f dry_run=false
+# The final release of a tested rc: the preview runs on the rc's commit.
+git checkout v2026.11.29-rc.1 && uv run epm2mod release --final --from v2026.11.29-rc.1 --summary "TEXT"
+gh workflow run release.yml -f kind=final -f from=v2026.11.29-rc.1 -f summary="TEXT" -f dry_run=false
 ```
 
-1. **The version is the day of the release** (UTC): `vYYYY.MM.DD-rc.N`. N is 1 for the first release of a day and
-   one more than the highest existing tag of that day after that. Every release is a pre-release (`-rc.N`) for now;
-   `kind=final` (`epm2mod release --final`) gives a plain `vYYYY.MM.DD`. A test release of a camera-tested build that
+1. **The version is the day the rc is cut** (UTC): `vYYYY.MM.DD-rc.N`. N is 1 for the first release of a day and
+   one more than the highest existing tag of that day after that. A test release of a camera-tested build that
    is not pinned (`-f build=NAME`, `epm2mod release --build NAME`) is `vYYYY.MM.DD-NAME.N`; record its test first
    with `uv run epm2mod pin NAME --no-pin --date YYYY-MM-DD --sha256 HEX`.
+   **A final release promotes a tested rc** (`-f kind=final -f from=TAG`, `epm2mod release --final --from TAG`). It
+   keeps the rc's version without the suffix, `vYYYY.MM.DD`, on whatever day it is published. The workflow checks out
+   the rc's commit, plans and builds from it, and stamps the rc's date, so the firmware is byte-identical to the rc's.
+   The command refuses an rc that is not `vYYYY.MM.DD-rc.N`, is not tagged, or whose GitHub release is not a published
+   pre-release, and a final release that is already tagged. It reads the rc's firmware sha256 from the rc's notes
+   (the firmware line) and refuses other firmware; `release/publish.sh` compares the zip's firmware with it again. Its
+   notes are the summary, the firmware line and the install steps, with no list of changes. An rc cut before
+   `--from` existed has no such command on its commit, so it cannot be promoted: cut a new rc.
 2. **The Firmware screen shows the same date.** A build's `"label"` (with the spec `data/specs/build-label.json`) is
    the date on its Firmware screen ("Body : 1.6  EPM2Mod 2026.11.19"). The release holds the pinned, camera-tested
    build with the label set to the day of the release (`release.stamp`). So the label of the description does not
@@ -193,8 +203,8 @@ gh workflow run release.yml -f kind=rc -f summary="TEXT" -f dry_run=false
    `camera_tested_as`, and the zip's build description holds the released sha256, which the installer checks.
    The description in `data/builds/` is not changed.
 4. **`epm2mod release` checks** that the build has a camera test (`epm2mod pin` recorded it), the tree is clean and at
-   `origin/main`, and the generated documents and the feature lists are current. It writes the whole notes. The text of
-   `--summary` comes first. The release workflow passes its `summary` input to `--summary`. Write it in plain sentences
+   `origin/main` (at the rc's commit for a final release), and the generated documents and the feature lists are
+   current. It writes the whole notes. The text of `--summary` comes first. The release workflow passes its `summary` input to `--summary`. Write it in plain sentences
    for users. The feat and fix commits since the last release follow, then the firmware line, and then the install steps
    from `release/NOTES.md`. The command also names the title of the release page, `EPM2Mod VERSION` (`title` in its
    JSON). The release page shows the title above the notes, so the notes do not repeat it. The local preview prints the
@@ -206,7 +216,8 @@ gh workflow run release.yml -f kind=rc -f summary="TEXT" -f dry_run=false
    plan checked. It then uploads the files to a draft release and publishes the draft. A draft creates no tag, so a
    failed upload leaves only a draft. The next run deletes a draft with the same tag before it uploads again. Publishing
    the draft creates the tag on the checked commit. The job "Publish the release" runs in the environment `release`. The
-   job "Plan the release" runs only from main, so a run from another branch stops at once.
+   job "Plan the release" runs only from main, so a run from another branch stops at once. For a final release the
+   workflow file and `release/publish.sh` come from main, and everything else from the rc's commit.
 
 `uv run epm2mod package --release-version V` makes the same zip locally, without publishing. `installer.yml` also runs
 for pull requests and main, as a check, with the version `DATE-dev` (the commit's date): a `-dev` zip holds the tested

@@ -1,9 +1,10 @@
 #!/bin/sh
 # Plan a release with epm2mod release, for the release workflow (release.yml, job "Plan the release").
 #   plan.sh NOTES_FILE
-# KIND is rc or final, BUILD is the name of a build that is not pinned or empty, and SUMMARY is the text that comes
-# first in the notes. The script writes tag, release_version, title, prerelease, commit and sha256 to GITHUB_OUTPUT
-# and the notes to NOTES_FILE. When the release is not ready, it prints each reason and exits with the status of
+# KIND is rc or final, FROM is the tag of the rc that a final release promotes or empty, BUILD is the name of a build
+# that is not pinned or empty, and SUMMARY is the text that comes first in the notes. The script writes tag,
+# release_version, title, prerelease, commit, sha256 and rc_sha256 (empty for a test release) to GITHUB_OUTPUT and the
+# notes to NOTES_FILE. When the release is not ready, it prints each reason and exits with the status of
 # epm2mod release.
 set -eu
 if [ $# -ne 1 ]; then
@@ -15,6 +16,7 @@ OUTPUT=${GITHUB_OUTPUT:?GITHUB_OUTPUT names the file for the step outputs}
 
 set -- --json --summary "${SUMMARY:-}"
 if [ "${KIND:-rc}" = final ]; then set -- "$@" --final; fi
+if [ -n "${FROM:-}" ]; then set -- "$@" --from "$FROM"; fi
 if [ -n "${BUILD:-}" ]; then set -- "$@" --build "$BUILD"; fi
 
 PLAN=$(mktemp)
@@ -26,6 +28,6 @@ if [ "$status" -ne 0 ]; then
   exit "$status"
 fi
 jq -r '"tag=\(.tag)", "release_version=\(.release_version)", "title=\(.title)", "prerelease=\(.prerelease)",
-  "commit=\(.commit)", "sha256=\(.sha256)"' "$PLAN" >> "$OUTPUT"
+  "commit=\(.commit)", "sha256=\(.sha256)", "rc_sha256=\(.rc_sha256 // "")"' "$PLAN" >> "$OUTPUT"
 jq -r .notes "$PLAN" > "$NOTES_FILE"
 cat "$NOTES_FILE"
