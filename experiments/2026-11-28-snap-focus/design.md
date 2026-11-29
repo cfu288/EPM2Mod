@@ -134,3 +134,31 @@ Decisions that follow, and what they change from section 2:
 > (or H for the widest zone at the aperture you use). Set the Fn button to MF. In live view, press Fn: the lens moves
 > and the screen shows the distance and the zone. Press Fn again to go back to AF. Some lenses cannot do this; the
 > screen then says so and the camera stays in MF.
+
+### 5.6 The build snap-focus (2026-11-29)
+
+`gen/snap-focus/mkspec.py` (assembly in `gen/snap-focus/snap.s`) writes three specs and `data/builds/snap-focus.json`
+(light-box-dial with them; sha256 `4b7aa434bd04244fa33fbaaf6cea19e67610a79c138c4dea7ef3358797c9e070`). How 5.4's
+open parts were settled:
+
+| Part | Done with | Label |
+|---|---|---|
+| The row | `custom-menu-rows-6`: custom-menu-rows-4 plus Snap Focus at index 8 of group A (after Peaking), in the layout of `custom-menu-rows-5` (light-box build, camera-tested): item table at 0x7EBF1FC0, Debug Log's value list at the free run 0x7EE3CF04, so nothing reaches page 594's child list | V (emulator), layout V (camera, light-box) |
+| The setting | 451 (prm 0xD7D1, default 0 = Off) | V (emulator) |
+| The picker | list 654 (panel 651's Myset3 list, unreachable): descriptor re-keyed, its 9 records rewritten in place with 8; value -> text list at 0x7EE40760 | V (emulator) |
+| The value texts | stock numeric kinds: kind 4 `{n, unit}` (the stock "5min") and kind 11 `{a, b, unit}` (the stock "3.5fps"), unit text 1768 "m"; Off is text 1371, H text 1954 | V (emulator: Off, 1m, 1.5m, 2m, 2.5m, 3.5m, 5m) |
+| The texts in every language | 1510 label, 1474 help, 1768 "m", 1954 "H" (E-M5 texts: Multi Function, Half Way Rls With IS, Release Lag-Time, ISO LOW; in no E-PM2 row): T_UPD writes them into the loaded language's pointer array at each refresh, as the film loader writes its own (the EVF texts 1494-1509 are all in use) | V (emulator, English) |
+| The code | 1,153 B in four segment-2 runs (0x7EBB2D18, 0x7EBF1F50, 0x7EBF2E98, 0x7ECB0FD8), tables at 0x7EE3CF4C, texts and formats at 0x7EE46F10, the label's record at 0x7EE46C3C | V (free space, boot-test, update-path-test, hookcheck 0 new transfers) |
+
+Emulator (`scripts/snapshots.mjs`; FAKELENS=1 is a lens that goes where it is asked, FAKELENS=refuse one that stays,
+no FAKELENS no lens; focal length 17 mm, the lab's aperture setting 3001 = 512, f/2): the row and its list
+(`results/feature-row-off.png`, `feature-list.png`, `feature-list-2m.png`, `feature-row-2m.png`); Fn Function = MF
+(`feature-fn-mf.png`); in AF no label (`feature-lv-af.png`); Fn: code 88, T_SNAP, DST_ABS 2000 mm, reply status 0,
+check result 2, label `SNAP 2.0m  1.7-2.5m` (`feature-lv-snap-2m.png`); Fn again: AF, no label
+(`feature-lv-af-again.png`); H: DST_ABS 9630 mm, `SNAP H 9.6m  4.8m-inf` (`feature-lv-snap-h.png`); a lens that stays:
+`SNAP not available` three refreshes after the reply (`feature-lv-not-available-refused.png`); no lens:
+`SNAP not available` at once (`feature-lv-not-available-nolens.png`, made with the first build bf5f2ecd, same code
+path). Log lines: `results/feature-emu-runs.txt`. The camera font has no "∞" (it drew "a"), so the label writes "inf".
+
+Not checked in the emulator: the help text, the H item at the bottom of the list (it scrolls), another menu language,
+A7 after a real power-off, the timing of the check on the camera (the lab refreshes the panel about once a second).

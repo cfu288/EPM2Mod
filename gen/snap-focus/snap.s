@@ -339,12 +339,10 @@ STATE:
     movbu (1,a2),d1
     add -1,d1
     movbu d1,(1,a2)
-    mov (OBJDST),d3
-    cmp d3,d0
-    bne 2f                       # the lens moved
     cmp 0,d1
-    bne 9f
-2:  mov (8,a2),d1
+    bne 9f                       # the lens settles in well under one refresh (probes 1-3)
+    mov (OBJDST),d3
+    mov (8,a2),d1
     mov 2,d2
     cmp -1,d3
     bne 3f

@@ -1,0 +1,21 @@
+[key:MENU] lab 4040 lens_info_get(0) = 0x604f657c | request: cmd 3 value 2000 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 2000 0x0 | snap_check 2000 0x200007d0 | label "SNAP 2.0m  1.7-2.5m" (x3)
+[w:6000] lab 12540 label "SNAP 2.0m  1.7-2.5m" (x2)
+state 2 0 3 target 2000
+done at lab ms 12540 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0
+[key:MENU] lab 4040 lens_info_get(0) = 0x604f657c | request: cmd 3 value 9630 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 9630 0x0 | snap_check 9630 0x2000259e | label "SNAP H 9.6m  4.8m-inf" (x3)
+[w:6000] lab 12540 label "SNAP H 9.6m  4.8m-inf" (x2)
+state 2 0 7 target 9630
+done at lab ms 12540 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0
+[key:MENU] lab 4040 lens_info_get(0) = 0x604f657c | request: cmd 3 value 2000 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 2000 0x0 | snap_check 0 0x300007d0 | label "SNAP not available" (x3)
+[w:6000] lab 12540 label "SNAP not available" (x2)
+state 3 0 3 target 2000
+done at lab ms 12540 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0
+[key:CUSTOM2] lab 21600 Fn code 88 | T_SNAP | lens_info_get(0) = 0x604f657c | request: cmd 3 value 2000 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 2000 0x0 | snap_check 2000 0x200007d0 | label "SNAP 2.0m  1.7-2.5m" (x4)
+[w:4000] lab 25600 label "SNAP 2.0m  1.7-2.5m" (x2)
+[key:CUSTOM2] lab 26120 Fn code 88 | T_SNAP
+state 0 0 3 target 2000
+done at lab ms 29120 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0

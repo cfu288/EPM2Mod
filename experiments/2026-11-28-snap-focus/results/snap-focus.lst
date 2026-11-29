@@ -109,7 +109,7 @@ Disassembly of section .sn:
 7ebb2de1:	f8 12 0c    	mov	d0,(12,a2)
 7ebb2de4:	80 01       	mov	1,d0
 7ebb2de6:	f0 53       	movbu	d0,(a3)
-7ebb2de8:	80 14       	mov	20,d0
+7ebb2de8:	80 03       	mov	3,d0
 7ebb2dea:	f8 53 01    	movbu	d0,(1,a3)
 7ebb2ded:	80 fe       	mov	-2,d0
 7ebb2def:	f8 13 0c    	mov	d0,(12,a3)
@@ -210,7 +210,7 @@ Disassembly of section .sn:
 7ebb2eb1:	cc ce 00    	jmp	7ebb2f7f <.L8^B2>
 
 7ebb2eb4 <.L0^A_6>:
-7ebb2eb4:	fc cc 58 70 	mov	2128900184,d0
+7ebb2eb4:	fc cc 60 70 	mov	2128900192,d0
 7ebb2eb8:	e4 7e 
 7ebb2eba:	aa 03       	cmp	3,d2
 7ebb2ebc:	c9 05       	bne	7ebb2ec1 <.L0^A_7>
@@ -234,7 +234,7 @@ Disassembly of section .sn:
 7ebb2ee6:	00 00 04 
 7ebb2ee9:	42 10       	mov	d0,(16,sp)
 7ebb2eeb:	46 14       	mov	d1,(20,sp)
-7ebb2eed:	fc cc 10 70 	mov	2128900112,d0
+7ebb2eed:	fc cc 14 70 	mov	2128900116,d0
 7ebb2ef1:	e4 7e 
 7ebb2ef3:	ca 75       	bra	7ebb2f68 <.L7^B2>
 
@@ -253,7 +253,7 @@ Disassembly of section .sn:
 7ebb2f0f:	cd 7e 00 00 	call	7ebb2f8d <HCM>,[],4
 7ebb2f13:	04 
 7ebb2f14:	42 60       	mov	d0,(96,sp)
-7ebb2f16:	fc cc 40 70 	mov	2128900160,d0
+7ebb2f16:	fc cc 48 70 	mov	2128900168,d0
 7ebb2f1a:	e4 7e 
 7ebb2f1c:	59 60       	mov	(96,sp),d1
 7ebb2f1e:	a5 00       	cmp	0,d1

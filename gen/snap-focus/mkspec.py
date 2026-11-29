@@ -85,11 +85,11 @@ EVENTS = ["snap_check", "snap_drive", "snap_reply"]
 FN_SLOT, FN_STUB = 0x7EED5288, 0x7ECD7B18
 LABEL_RECT = (8, 8, 520, 32)
 LANG, LANG_SPAN = 0xBFF3D000, 0x43000
-CHECKN = 20                                      # refreshes to wait for the lens before the check
+CHECKN = 3                                       # refreshes after the reply before the check
 TEXTS = {T_LABEL: "Snap Focus", T_HELP: "With Fn set to MF, Fn\r\nfocuses at this distance.\r\nH: hyperfocal.",
          T_M: "m", T_H: "H"}
-FMTS = {"F_STD": "SNAP %d.%dm  %d.%d-%d.%dm", "F_INF": "SNAP %d.%dm  %d.%dm-\u221e",
-        "F_H": "SNAP H %d.%dm  %d.%dm-\u221e", "F_NOZ": "SNAP %d.%dm", "F_NA": "SNAP not available"}
+FMTS = {"F_STD": "SNAP %d.%dm  %d.%d-%d.%dm", "F_INF": "SNAP %d.%dm  %d.%dm-inf",
+        "F_H": "SNAP H %d.%dm  %d.%dm-inf", "F_NOZ": "SNAP %d.%dm", "F_NA": "SNAP not available"}
 # f-number x 10 for each third of a stop from f/1 (Av 0): index k = Av x 3, Av = setting 3001 / 256
 NT = [10, 11, 13, 14, 16, 18, 20, 22, 25, 28, 32, 35, 40, 45, 50, 56, 63, 71, 80, 90, 100, 110, 130, 140, 160, 180,
       200, 220, 250, 290, 320]
