@@ -42,7 +42,7 @@ Format the card in the camera and put it in the computer (`uv run epm2mod cards`
 
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
-uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=ektachrome --film ART3=pro-400h --film ART4=kodachrome --film ART5=double-x --film ART6=vision3-250d --film ART7=velvia --film ART8=superia-400 --film ART9=provia --film ART10=portra-160 --film ART11=gold-200 --film ART12=vision3-500t
+uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=gold-200 --film ART3=superia-400 --film ART4=superia-reala --film ART5=natura-1600 --film ART6=kodachrome --film ART7=ektachrome --film ART8=velvia-50 --film ART9=vision3-500t --film ART10=fp-100c --film ART11=tri-x --film ART12=double-x
 ```
 
 Do the steps that `install` prints. To use other film simulations, change the names ([film table](docs/guide/film-looks.md#available-film-simulations)). To disable IBIS, add `--disable-ibis`.

@@ -52,7 +52,7 @@ describe('Films', () => {
 
     pressed('Film simulation').focus()
     await user.keyboard('{ArrowRight}')
-    expect(pressed('Film simulation')).toHaveTextContent('Ektachrome')
+    expect(pressed('Film simulation')).toHaveTextContent('Gold 200')
     await user.keyboard('{ArrowLeft}{ArrowLeft}')
     expect(pressed('Film simulation')).toHaveTextContent('Natural')
     await user.keyboard('{ArrowDown}')

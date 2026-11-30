@@ -5,17 +5,17 @@ import { lookFile, type SlotItem } from './selection'
 /** Twelve rows: the films of `data/films/card-looks.json`, the look list whose file docs/reference/look-file-format.md gives. */
 const TWELVE = [
   'portra-400',
-  'ektachrome',
-  'pro-400h',
-  'kodachrome',
-  'double-x',
-  'vision3-250d',
-  'velvia',
-  'superia-400',
-  'provia',
-  'portra-160',
   'gold-200',
+  'superia-400',
+  'superia-reala',
+  'natura-1600',
+  'kodachrome',
+  'ektachrome',
+  'velvia-50',
   'vision3-500t',
+  'fp-100c',
+  'tri-x',
+  'double-x',
 ]
 const twelve = (): SlotItem[] => TWELVE.map((filmId) => ({ key: filmId, filmId }))
 
@@ -26,13 +26,13 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 
 describe('the look file', () => {
   it('packs twelve films to the bytes of `epm2mod films pack data/films/card-looks.json` (docs/reference/look-file-format.md)', async () => {
-    expect(await sha256(lookFile(twelve()))).toBe('f0e433aed9ca93a143582aa06decf57b6c172a8ac6ed77b2da9f92669d3b93e4')
+    expect(await sha256(lookFile(twelve()))).toBe('d566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598')
   })
 
   it('packs a mix of films as `epm2mod films set` does with the same choices', async () => {
-    const mix: Record<number, string> = { 1: 'velvia', 5: 'double-x', 11: 'vision3-500t' }
+    const mix: Record<number, string> = { 1: 'velvia', 5: 'double-x', 11: 'vision3-250d' }
     const items = twelve().map((item, i) => ({ ...item, filmId: mix[i] ?? item.filmId }))
-    expect(await sha256(lookFile(items))).toBe('695f7352b2176bed677e3becef2a60e333f2d3c85fac6ca27e39bf0123c23559')
+    expect(await sha256(lookFile(items))).toBe('dd61569e89fedb75659793ee2dee0f469cc15693a0ce5bd8d2ba1578f6097734')
   })
 
   it('writes the header fields and a CRC-32 of bytes 16 to the end', () => {

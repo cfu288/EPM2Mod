@@ -29,37 +29,37 @@ Lightroom) and its art filter as Off. RAW Data Edit keeps the name that the RAW 
 | Menu name | Command-line name | Film | Type |
 |---|---|---|---|
 | Portra 400 | `portra-400` | Kodak Portra 400 (negative, on Kodak Portra Endura paper) | Color negative |
-| Ektachrome | `ektachrome` | Kodak Ektachrome 100 (slide) | Slide |
-| Pro 400H | `pro-400h` | Fujifilm Pro 400H (negative, on Fuji Crystal Archive paper) | Color negative |
-| Kodachrome | `kodachrome` | Kodak Kodachrome 64 (slide) | Slide |
-| Double-X | `double-x` | Kodak Double-X 5222 (black-and-white negative, on Kodak 2302 print film) | Black and white |
-| Vis 250D | `vision3-250d` | Kodak Vision3 250D (cinema negative, on Kodak 2383 print film) | Cinema, daylight |
-| Velvia | `velvia` | Fujifilm Velvia 100 (slide) | Slide |
-| Superia 400 | `superia-400` | Fujifilm Superia X-tra 400 (negative, on Fuji Crystal Archive paper) | Color negative |
-| Provia | `provia` | Fujifilm Provia 100F (slide) | Slide |
-| Portra 160 | `portra-160` | Kodak Portra 160 (negative, on Kodak Portra Endura paper) | Color negative |
 | Gold 200 | `gold-200` | Kodak Gold 200 (negative, on Fuji Crystal Archive paper) | Color negative |
-| Vis 500T | `vision3-500t` | Kodak Vision3 500T (cinema negative, on Kodak 2383 print film) | Cinema, tungsten light |
-| Ektar 100 | `ektar-100` | Kodak Ektar 100 (negative, on Kodak Portra Endura paper) | Color negative |
-| Portra 800 | `portra-800` | Kodak Portra 800 (negative, on Kodak Portra Endura paper) | Color negative |
-| Portra 800 +1 | `portra-800-push1` | Kodak Portra 800, pushed 1 stop (negative, on Kodak Portra Endura paper) | Color negative, approximate colors |
-| Portra 800 +2 | `portra-800-push2` | Kodak Portra 800, pushed 2 stops (negative, on Kodak Portra Endura paper) | Color negative, approximate colors |
-| Tri-X | `tri-x` | Kodak Tri-X Reversal 7266 (black-and-white reversal film) | Black and white |
-| C200 | `c200` | Fujifilm C200 (negative, on Fuji Crystal Archive paper) | Color negative |
-| UltraMax 400 | `ultramax-400` | Kodak UltraMax 400 (negative, on Kodak Portra Endura paper) | Color negative |
-| Verita 200D | `verita-200d` | Kodak Verita 200D (cinema negative, on Kodak 2383 print film) | Cinema, daylight |
-| Vis 50D | `vision3-50d` | Kodak Vision3 50D (cinema negative, on Kodak 2383 print film) | Cinema, daylight |
-| Vis 200T | `vision3-200t` | Kodak Vision3 200T (cinema negative, on Kodak 2383 print film) | Cinema, tungsten light |
-| Velvia 50 | `velvia-50` | Fuji Velvia 50 (slide) | Slide |
-| Natura 1600 | `natura-1600` | Fuji Natura 1600 (negative, on Fuji Crystal Archive paper) | Color negative |
-| Pro 160S | `pro-160s` | Fuji Pro 160S (negative, on Fuji Crystal Archive paper) | Color negative |
+| Superia 400 | `superia-400` | Fujifilm Superia X-tra 400 (negative, on Fuji Crystal Archive paper) | Color negative |
 | Superia Reala | `superia-reala` | Fuji Superia Reala (negative, on Fuji Crystal Archive paper) | Color negative |
+| Natura 1600 | `natura-1600` | Fuji Natura 1600 (negative, on Fuji Crystal Archive paper) | Color negative |
+| Kodachrome | `kodachrome` | Kodak Kodachrome 64 (slide) | Slide |
+| Ektachrome | `ektachrome` | Kodak Ektachrome 100 (slide) | Slide |
+| Velvia 50 | `velvia-50` | Fuji Velvia 50 (slide) | Slide |
+| Vis 500T | `vision3-500t` | Kodak Vision3 500T (cinema negative, on Kodak 2383 print film) | Cinema, tungsten light |
+| FP-100C | `fp-100c` | Fuji FP-100C (instant peel-apart film) | Instant |
+| Tri-X | `tri-x` | Kodak Tri-X Reversal 7266 (black-and-white reversal film) | Black and white |
+| Double-X | `double-x` | Kodak Double-X 5222 (black-and-white negative, on Kodak 2302 print film) | Black and white |
+| Portra 800 | `portra-800` | Kodak Portra 800 (negative, on Kodak Portra Endura paper) | Color negative |
+| Ektar 100 | `ektar-100` | Kodak Ektar 100 (negative, on Kodak Portra Endura paper) | Color negative |
+| UltraMax 400 | `ultramax-400` | Kodak UltraMax 400 (negative, on Kodak Portra Endura paper) | Color negative |
+| Pro 400H | `pro-400h` | Fujifilm Pro 400H (negative, on Fuji Crystal Archive paper) | Color negative |
+| Portra 160 | `portra-160` | Kodak Portra 160 (negative, on Kodak Portra Endura paper) | Color negative |
+| Pro 160S | `pro-160s` | Fuji Pro 160S (negative, on Fuji Crystal Archive paper) | Color negative |
+| C200 | `c200` | Fujifilm C200 (negative, on Fuji Crystal Archive paper) | Color negative |
 | Agfa Vista 100 | `agfa-vista-100` | Agfa Vista 100 (negative, on Kodak Portra Endura paper) | Color negative |
 | Vericolor III | `vericolor-iii` | Kodak Vericolor III (negative, on Kodak Portra Endura paper) | Color negative |
 | Aerocolor IV | `aerocolor-iv` | Kodak Aerocolor IV 2460 (aerial negative, on Kodak Portra Endura paper) | Color negative |
-| Eterna 500 | `eterna-500` | Fuji Eterna 500 (cinema negative, on Fuji Eterna-CP 3513DI print film) | Cinema, tungsten light |
+| Portra 800 +1 | `portra-800-push1` | Kodak Portra 800, pushed 1 stop (negative, on Kodak Portra Endura paper) | Color negative, approximate colors |
+| Portra 800 +2 | `portra-800-push2` | Kodak Portra 800, pushed 2 stops (negative, on Kodak Portra Endura paper) | Color negative, approximate colors |
+| Velvia | `velvia` | Fujifilm Velvia 100 (slide) | Slide |
+| Provia | `provia` | Fujifilm Provia 100F (slide) | Slide |
+| Vis 250D | `vision3-250d` | Kodak Vision3 250D (cinema negative, on Kodak 2383 print film) | Cinema, daylight |
+| Vis 200T | `vision3-200t` | Kodak Vision3 200T (cinema negative, on Kodak 2383 print film) | Cinema, tungsten light |
+| Vis 50D | `vision3-50d` | Kodak Vision3 50D (cinema negative, on Kodak 2383 print film) | Cinema, daylight |
+| Verita 200D | `verita-200d` | Kodak Verita 200D (cinema negative, on Kodak 2383 print film) | Cinema, daylight |
 | EXR 200T | `exr-200t` | Kodak EXR 200T 5293 (cinema negative, on Kodak 2383 print film) | Cinema, tungsten light |
-| FP-100C | `fp-100c` | Fuji FP-100C (instant peel-apart film) | Instant |
+| Eterna 500 | `eterna-500` | Fuji Eterna 500 (cinema negative, on Fuji Eterna-CP 3513DI print film) | Cinema, tungsten light |
 <!-- END GENERATED: films -->
 
 ## Limits

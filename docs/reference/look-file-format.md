@@ -75,17 +75,17 @@ The slot is the place of the entry in the art-filter menu. Each slot takes the k
 | Slot | Menu entry | Look in `data/films/card-looks.json` |
 |---|---|---|
 | 0 | Pop Art | Portra 400 |
-| 1 | Soft Focus | Ektachrome |
-| 2 | Pale&Light Color | Pro 400H |
-| 3 | Light Tone | Kodachrome |
-| 4 | Grainy Film | Double-X (a colour look with saturation 0, `data/films/fits/doublex3.npz`) |
-| 5 | Pin Hole | Vis 250D |
-| 6 | Diorama | Velvia |
-| 7 | Cross Process | Superia 400 |
-| 8 | Gentle Sepia | Provia |
-| 9 | Dramatic Tone | Portra 160 |
-| 10 | Key Line | Gold 200 |
-| 11 | Watercolor | Vis 500T |
+| 1 | Soft Focus | Gold 200 |
+| 2 | Pale&Light Color | Superia 400 |
+| 3 | Light Tone | Superia Reala |
+| 4 | Grainy Film | Natura 1600 |
+| 5 | Pin Hole | Kodachrome |
+| 6 | Diorama | Ektachrome |
+| 7 | Cross Process | Velvia 50 |
+| 8 | Gentle Sepia | Vis 500T |
+| 9 | Dramatic Tone | FP-100C |
+| 10 | Key Line | Tri-X |
+| 11 | Watercolor | Double-X (a colour look with saturation 0, `data/films/fits/doublex3.npz`) |
 
 A file may hold fewer looks: an entry the file leaves out has its Olympus art filter again (`card-looks-5` writes
 its stock words).
@@ -119,10 +119,10 @@ function crc32(bytes) {
 ## Test vector
 
 `uv run epm2mod films pack data/films/card-looks.json -o FILE` gives 20,528 bytes with sha256
-`f0e433aed9ca93a143582aa06decf57b6c172a8ac6ed77b2da9f92669d3b93e4`. Its first 32 bytes:
+`d566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598`. Its first 32 bytes:
 
 ```
-00000000: 45 50 4c 4b 01 0c ac 06 30 50 00 00 30 01 d0 72
+00000000: 45 50 4c 4b 01 0c ac 06 30 50 00 00 a5 e2 95 74
 00000010: 01 01 60 01 00 00 00 00 00 00 00 00 00 00 00 00
 ```
 

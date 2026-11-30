@@ -10,57 +10,12 @@
    "note": "camera-corrected"
   },
   {
-   "id": "ektachrome",
-   "name": "Ektachrome",
-   "film": "Kodak Ektachrome 100",
-   "kind": "Slide",
-   "medium": "slide",
-   "fit": "data/films/fits/ektachrome-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "pro-400h",
-   "name": "Pro 400H",
-   "film": "Fujifilm Pro 400H",
+   "id": "gold-200",
+   "name": "Gold 200",
+   "film": "Kodak Gold 200",
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
-   "fit": "data/films/fits/pro400h-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "kodachrome",
-   "name": "Kodachrome",
-   "film": "Kodak Kodachrome 64",
-   "kind": "Slide",
-   "medium": "slide",
-   "fit": "data/films/fits/kodachrome64-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "double-x",
-   "name": "Double-X",
-   "film": "Kodak Double-X 5222",
-   "kind": "Black and white",
-   "medium": "black-and-white negative, on Kodak 2302 print film",
-   "fit": "data/films/fits/doublex3.npz",
-   "note": "no grain"
-  },
-  {
-   "id": "vision3-250d",
-   "name": "Vis 250D",
-   "film": "Kodak Vision3 250D",
-   "kind": "Cinema, daylight",
-   "medium": "cinema negative, on Kodak 2383 print film",
-   "fit": "data/films/fits/vision3250d-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "velvia",
-   "name": "Velvia",
-   "film": "Fujifilm Velvia 100",
-   "kind": "Slide",
-   "medium": "slide",
-   "fit": "data/films/fits/velvia100-n2.npz",
+   "fit": "data/films/fits/gold200-n2.npz",
    "note": "camera-corrected"
   },
   {
@@ -73,138 +28,12 @@
    "note": "camera-corrected"
   },
   {
-   "id": "provia",
-   "name": "Provia",
-   "film": "Fujifilm Provia 100F",
-   "kind": "Slide",
-   "medium": "slide",
-   "fit": "data/films/fits/provia100f-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "portra-160",
-   "name": "Portra 160",
-   "film": "Kodak Portra 160",
-   "kind": "Color negative",
-   "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/portra160-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "gold-200",
-   "name": "Gold 200",
-   "film": "Kodak Gold 200",
+   "id": "superia-reala",
+   "name": "Superia Reala",
+   "film": "Fuji Superia Reala",
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
-   "fit": "data/films/fits/gold200-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "vision3-500t",
-   "name": "Vis 500T",
-   "film": "Kodak Vision3 500T",
-   "kind": "Cinema, tungsten light",
-   "medium": "cinema negative, on Kodak 2383 print film",
-   "fit": "data/films/fits/vision3500t-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "ektar-100",
-   "name": "Ektar 100",
-   "film": "Kodak Ektar 100",
-   "kind": "Color negative",
-   "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/ektar100-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "portra-800",
-   "name": "Portra 800",
-   "film": "Kodak Portra 800",
-   "kind": "Color negative",
-   "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/portra800-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "portra-800-push1",
-   "name": "Portra 800 +1",
-   "film": "Kodak Portra 800, pushed 1 stop",
-   "kind": "Color negative, approximate colors",
-   "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/portra800push1-n2.npz",
-   "note": "less accurate than the others"
-  },
-  {
-   "id": "portra-800-push2",
-   "name": "Portra 800 +2",
-   "film": "Kodak Portra 800, pushed 2 stops",
-   "kind": "Color negative, approximate colors",
-   "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/portra800push2-n2.npz",
-   "note": "less accurate than the others"
-  },
-  {
-   "id": "tri-x",
-   "name": "Tri-X",
-   "film": "Kodak Tri-X Reversal 7266",
-   "kind": "Black and white",
-   "medium": "black-and-white reversal film",
-   "fit": "data/films/fits/trix-n3.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "c200",
-   "name": "C200",
-   "film": "Fujifilm C200",
-   "kind": "Color negative",
-   "medium": "negative, on Fuji Crystal Archive paper",
-   "fit": "data/films/fits/c200-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "ultramax-400",
-   "name": "UltraMax 400",
-   "film": "Kodak UltraMax 400",
-   "kind": "Color negative",
-   "medium": "negative, on Kodak Portra Endura paper",
-   "fit": "data/films/fits/ultramax400-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "verita-200d",
-   "name": "Verita 200D",
-   "film": "Kodak Verita 200D",
-   "kind": "Cinema, daylight",
-   "medium": "cinema negative, on Kodak 2383 print film",
-   "fit": "data/films/fits/verita200d-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "vision3-50d",
-   "name": "Vis 50D",
-   "film": "Kodak Vision3 50D",
-   "kind": "Cinema, daylight",
-   "medium": "cinema negative, on Kodak 2383 print film",
-   "fit": "data/films/fits/vision350d-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "vision3-200t",
-   "name": "Vis 200T",
-   "film": "Kodak Vision3 200T",
-   "kind": "Cinema, tungsten light",
-   "medium": "cinema negative, on Kodak 2383 print film",
-   "fit": "data/films/fits/vision3200t-n2.npz",
-   "note": "camera-corrected"
-  },
-  {
-   "id": "velvia-50",
-   "name": "Velvia 50",
-   "film": "Fuji Velvia 50",
-   "kind": "Slide",
-   "medium": "slide",
-   "fit": "data/films/fits/velvia-50-n2.npz",
+   "fit": "data/films/fits/superia-reala-n2.npz",
    "note": "simulated with Spectral Film LUT; camera-corrected"
   },
   {
@@ -217,6 +46,114 @@
    "note": "simulated with Spectral Film LUT; camera-corrected"
   },
   {
+   "id": "kodachrome",
+   "name": "Kodachrome",
+   "film": "Kodak Kodachrome 64",
+   "kind": "Slide",
+   "medium": "slide",
+   "fit": "data/films/fits/kodachrome64-n2.npz",
+   "note": "camera-corrected"
+  },
+  {
+   "id": "ektachrome",
+   "name": "Ektachrome",
+   "film": "Kodak Ektachrome 100",
+   "kind": "Slide",
+   "medium": "slide",
+   "fit": "data/films/fits/ektachrome-n2.npz",
+   "note": "camera-corrected"
+  },
+  {
+   "id": "velvia-50",
+   "name": "Velvia 50",
+   "film": "Fuji Velvia 50",
+   "kind": "Slide",
+   "medium": "slide",
+   "fit": "data/films/fits/velvia-50-n2.npz",
+   "note": "simulated with Spectral Film LUT; camera-corrected"
+  },
+  {
+   "id": "vision3-500t",
+   "name": "Vis 500T",
+   "film": "Kodak Vision3 500T",
+   "kind": "Cinema, tungsten light",
+   "medium": "cinema negative, on Kodak 2383 print film",
+   "fit": "data/films/fits/vision3500t-n2.npz",
+   "note": "camera-corrected"
+  },
+  {
+   "id": "fp-100c",
+   "name": "FP-100C",
+   "film": "Fuji FP-100C",
+   "kind": "Instant",
+   "medium": "instant peel-apart film",
+   "fit": "data/films/fits/fp-100c-n2.npz",
+   "note": "simulated with Spectral Film LUT; camera-corrected"
+  },
+  {
+   "id": "tri-x",
+   "name": "Tri-X",
+   "film": "Kodak Tri-X Reversal 7266",
+   "kind": "Black and white",
+   "medium": "black-and-white reversal film",
+   "fit": "data/films/fits/trix-n3.npz",
+   "note": "camera-corrected"
+  },
+  {
+   "id": "double-x",
+   "name": "Double-X",
+   "film": "Kodak Double-X 5222",
+   "kind": "Black and white",
+   "medium": "black-and-white negative, on Kodak 2302 print film",
+   "fit": "data/films/fits/doublex3.npz",
+   "note": "no grain"
+  },
+  {
+   "id": "portra-800",
+   "name": "Portra 800",
+   "film": "Kodak Portra 800",
+   "kind": "Color negative",
+   "medium": "negative, on Kodak Portra Endura paper",
+   "fit": "data/films/fits/portra800-n2.npz",
+   "note": "camera-corrected"
+  },
+  {
+   "id": "ektar-100",
+   "name": "Ektar 100",
+   "film": "Kodak Ektar 100",
+   "kind": "Color negative",
+   "medium": "negative, on Kodak Portra Endura paper",
+   "fit": "data/films/fits/ektar100-n2.npz",
+   "note": "camera-corrected"
+  },
+  {
+   "id": "ultramax-400",
+   "name": "UltraMax 400",
+   "film": "Kodak UltraMax 400",
+   "kind": "Color negative",
+   "medium": "negative, on Kodak Portra Endura paper",
+   "fit": "data/films/fits/ultramax400-n2.npz",
+   "note": "camera-corrected"
+  },
+  {
+   "id": "pro-400h",
+   "name": "Pro 400H",
+   "film": "Fujifilm Pro 400H",
+   "kind": "Color negative",
+   "medium": "negative, on Fuji Crystal Archive paper",
+   "fit": "data/films/fits/pro400h-n2.npz",
+   "note": "camera-corrected"
+  },
+  {
+   "id": "portra-160",
+   "name": "Portra 160",
+   "film": "Kodak Portra 160",
+   "kind": "Color negative",
+   "medium": "negative, on Kodak Portra Endura paper",
+   "fit": "data/films/fits/portra160-n2.npz",
+   "note": "camera-corrected"
+  },
+  {
    "id": "pro-160s",
    "name": "Pro 160S",
    "film": "Fuji Pro 160S",
@@ -226,13 +163,13 @@
    "note": "simulated with Spectral Film LUT; camera-corrected"
   },
   {
-   "id": "superia-reala",
-   "name": "Superia Reala",
-   "film": "Fuji Superia Reala",
+   "id": "c200",
+   "name": "C200",
+   "film": "Fujifilm C200",
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
-   "fit": "data/films/fits/superia-reala-n2.npz",
-   "note": "simulated with Spectral Film LUT; camera-corrected"
+   "fit": "data/films/fits/c200-n2.npz",
+   "note": "camera-corrected"
   },
   {
    "id": "agfa-vista-100",
@@ -262,13 +199,76 @@
    "note": "simulated with Spectral Film LUT; camera-corrected"
   },
   {
-   "id": "eterna-500",
-   "name": "Eterna 500",
-   "film": "Fuji Eterna 500",
+   "id": "portra-800-push1",
+   "name": "Portra 800 +1",
+   "film": "Kodak Portra 800, pushed 1 stop",
+   "kind": "Color negative, approximate colors",
+   "medium": "negative, on Kodak Portra Endura paper",
+   "fit": "data/films/fits/portra800push1-n2.npz",
+   "note": "less accurate than the others"
+  },
+  {
+   "id": "portra-800-push2",
+   "name": "Portra 800 +2",
+   "film": "Kodak Portra 800, pushed 2 stops",
+   "kind": "Color negative, approximate colors",
+   "medium": "negative, on Kodak Portra Endura paper",
+   "fit": "data/films/fits/portra800push2-n2.npz",
+   "note": "less accurate than the others"
+  },
+  {
+   "id": "velvia",
+   "name": "Velvia",
+   "film": "Fujifilm Velvia 100",
+   "kind": "Slide",
+   "medium": "slide",
+   "fit": "data/films/fits/velvia100-n2.npz",
+   "note": "camera-corrected"
+  },
+  {
+   "id": "provia",
+   "name": "Provia",
+   "film": "Fujifilm Provia 100F",
+   "kind": "Slide",
+   "medium": "slide",
+   "fit": "data/films/fits/provia100f-n2.npz",
+   "note": "camera-corrected"
+  },
+  {
+   "id": "vision3-250d",
+   "name": "Vis 250D",
+   "film": "Kodak Vision3 250D",
+   "kind": "Cinema, daylight",
+   "medium": "cinema negative, on Kodak 2383 print film",
+   "fit": "data/films/fits/vision3250d-n2.npz",
+   "note": "camera-corrected"
+  },
+  {
+   "id": "vision3-200t",
+   "name": "Vis 200T",
+   "film": "Kodak Vision3 200T",
    "kind": "Cinema, tungsten light",
-   "medium": "cinema negative, on Fuji Eterna-CP 3513DI print film",
-   "fit": "data/films/fits/eterna-500-n2.npz",
-   "note": "simulated with Spectral Film LUT; camera-corrected"
+   "medium": "cinema negative, on Kodak 2383 print film",
+   "fit": "data/films/fits/vision3200t-n2.npz",
+   "note": "camera-corrected"
+  },
+  {
+   "id": "vision3-50d",
+   "name": "Vis 50D",
+   "film": "Kodak Vision3 50D",
+   "kind": "Cinema, daylight",
+   "medium": "cinema negative, on Kodak 2383 print film",
+   "fit": "data/films/fits/vision350d-n2.npz",
+   "note": "camera-corrected"
+  },
+  {
+   "id": "verita-200d",
+   "name": "Verita 200D",
+   "film": "Kodak Verita 200D",
+   "kind": "Cinema, daylight",
+   "medium": "cinema negative, on Kodak 2383 print film",
+   "fit": "data/films/fits/verita200d-n2.npz",
+   "note": "camera-corrected"
   },
   {
    "id": "exr-200t",
@@ -280,12 +280,12 @@
    "note": "simulated with Spectral Film LUT; camera-corrected"
   },
   {
-   "id": "fp-100c",
-   "name": "FP-100C",
-   "film": "Fuji FP-100C",
-   "kind": "Instant",
-   "medium": "instant peel-apart film",
-   "fit": "data/films/fits/fp-100c-n2.npz",
+   "id": "eterna-500",
+   "name": "Eterna 500",
+   "film": "Fuji Eterna 500",
+   "kind": "Cinema, tungsten light",
+   "medium": "cinema negative, on Fuji Eterna-CP 3513DI print film",
+   "fit": "data/films/fits/eterna-500-n2.npz",
    "note": "simulated with Spectral Film LUT; camera-corrected"
   }
  ]

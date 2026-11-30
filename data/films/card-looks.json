@@ -7,58 +7,58 @@
   },
   {
    "entry": "Soft Focus",
-   "name": "Ektachrome",
-   "fit": "data/films/fits/ektachrome-n2.npz"
-  },
-  {
-   "entry": "Pale&Light Color",
-   "name": "Pro 400H",
-   "fit": "data/films/fits/pro400h-n2.npz"
-  },
-  {
-   "entry": "Light Tone",
-   "name": "Kodachrome",
-   "fit": "data/films/fits/kodachrome64-n2.npz"
-  },
-  {
-   "entry": "Grainy Film",
-   "name": "Double-X",
-   "fit": "data/films/fits/doublex3.npz"
-  },
-  {
-   "entry": "Pin Hole",
-   "name": "Vis 250D",
-   "fit": "data/films/fits/vision3250d-n2.npz"
-  },
-  {
-   "entry": "Diorama",
-   "name": "Velvia",
-   "fit": "data/films/fits/velvia100-n2.npz"
-  },
-  {
-   "entry": "Cross Process",
-   "name": "Superia 400",
-   "fit": "data/films/fits/superia400-n2.npz"
-  },
-  {
-   "entry": "Gentle Sepia",
-   "name": "Provia",
-   "fit": "data/films/fits/provia100f-n2.npz"
-  },
-  {
-   "entry": "Dramatic Tone",
-   "name": "Portra 160",
-   "fit": "data/films/fits/portra160-n2.npz"
-  },
-  {
-   "entry": "Key Line",
    "name": "Gold 200",
    "fit": "data/films/fits/gold200-n2.npz"
   },
   {
-   "entry": "Watercolor",
+   "entry": "Pale&Light Color",
+   "name": "Superia 400",
+   "fit": "data/films/fits/superia400-n2.npz"
+  },
+  {
+   "entry": "Light Tone",
+   "name": "Superia Reala",
+   "fit": "data/films/fits/superia-reala-n2.npz"
+  },
+  {
+   "entry": "Grainy Film",
+   "name": "Natura 1600",
+   "fit": "data/films/fits/natura-1600-n2.npz"
+  },
+  {
+   "entry": "Pin Hole",
+   "name": "Kodachrome",
+   "fit": "data/films/fits/kodachrome64-n2.npz"
+  },
+  {
+   "entry": "Diorama",
+   "name": "Ektachrome",
+   "fit": "data/films/fits/ektachrome-n2.npz"
+  },
+  {
+   "entry": "Cross Process",
+   "name": "Velvia 50",
+   "fit": "data/films/fits/velvia-50-n2.npz"
+  },
+  {
+   "entry": "Gentle Sepia",
    "name": "Vis 500T",
    "fit": "data/films/fits/vision3500t-n2.npz"
+  },
+  {
+   "entry": "Dramatic Tone",
+   "name": "FP-100C",
+   "fit": "data/films/fits/fp-100c-n2.npz"
+  },
+  {
+   "entry": "Key Line",
+   "name": "Tri-X",
+   "fit": "data/films/fits/trix-n3.npz"
+  },
+  {
+   "entry": "Watercolor",
+   "name": "Double-X",
+   "fit": "data/films/fits/doublex3.npz"
   }
  ]
 }
