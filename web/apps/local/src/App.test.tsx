@@ -154,7 +154,7 @@ describe('the local app', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByRole('heading', { name: 'Choose the film simulations' })).toBeInTheDocument()
     expect(screen.getByText('This list replaces the film simulations on the camera.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Remove Kodak Ektachrome 100 from ART 2' }))
+    await user.click(screen.getByRole('button', { name: 'Remove Kodak Gold 200 from ART 2' }))
     await user.click(screen.getByRole('button', { name: 'Add Fujifilm C200' }))
     await user.click(screen.getByRole('button', { name: 'Write to the card' }))
     await waitFor(() => {
@@ -229,7 +229,7 @@ describe('the local app', () => {
   it('keeps its default film simulations: the look file of the repository tool', async () => {
     expect(PRESET).toHaveLength(12)
     expect(await sha256(lookFile(presetSlots()))).toBe(
-      'f0e433aed9ca93a143582aa06decf57b6c172a8ac6ed77b2da9f92669d3b93e4',
+      'd566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598',
     )
   })
 
@@ -279,7 +279,7 @@ describe('the local app', () => {
     await next(user)
     await next(user)
     await user.click(screen.getByRole('button', { name: 'Customize' }))
-    await user.click(screen.getByRole('button', { name: 'Remove Kodak Ektachrome 100 from ART 2' }))
+    await user.click(screen.getByRole('button', { name: 'Remove Kodak Gold 200 from ART 2' }))
     expect(screen.getByText(/11 of 12 film simulations/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add Fujifilm C200' }))
     await user.click(screen.getByRole('button', { name: 'Make the zip' }))
@@ -288,7 +288,7 @@ describe('the local app', () => {
     })
     const [first] = made as { choices: string[]; card: null }[]
     expect(first?.card).toBeNull()
-    expect(first?.choices.slice(0, 3)).toEqual(['ART1=portra-400', 'ART2=c200', 'ART3=pro-400h'])
+    expect(first?.choices.slice(0, 3)).toEqual(['ART1=portra-400', 'ART2=c200', 'ART3=superia-400'])
     expect(await screen.findByRole('button', { name: 'Download EPM2Mod-card.zip' })).toBeInTheDocument()
     const steps = screen.getByRole('list', { name: 'Install steps' })
     expect(steps).toHaveTextContent('Copy DCOLYMP and EPM2LOOK.BIN to the top of the SD card.')

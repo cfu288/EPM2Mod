@@ -85,7 +85,7 @@ test('customizes the films and downloads the zip', async ({ page }) => {
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Customize' }).click()
-  await page.getByRole('button', { name: /^Remove Kodak Ektachrome 100/ }).click()
+  await page.getByRole('button', { name: /^Remove Kodak Gold 200/ }).click()
   await page.getByRole('button', { name: 'Add Fujifilm C200' }).click()
   await expect(page.getByRole('img', { name: /ART 2, C200, selected/ })).toBeVisible()
   await page.getByRole('button', { name: 'Make the zip' }).click()

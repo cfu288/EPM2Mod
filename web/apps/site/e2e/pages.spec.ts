@@ -21,5 +21,5 @@ test('the film carousel shows a loaded photo and follows the arrow keys', async 
   await carousel.getByRole('button', { name: 'Portra 400', exact: true }).focus()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowDown')
-  await expect(carousel.getByRole('img', { name: 'Scene 2 in Ektachrome' })).toBeVisible()
+  await expect(carousel.getByRole('img', { name: 'Scene 2 in Gold 200' })).toBeVisible()
 })
