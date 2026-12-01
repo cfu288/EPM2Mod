@@ -3,7 +3,7 @@ import { ArrowUpTrayIcon } from '@heroicons/react/20/solid'
 import {
   applyCube,
   applyGrid,
-  FIT_EVALUATIONS,
+  FIT_STEPS,
   fitInWorker,
   misses,
   NAME_BYTES,
@@ -288,8 +288,15 @@ export function Lut() {
         </button>
         {done !== null && (
           <div className="mt-6 max-w-2xl">
-            <p>Fitting… This takes up to a minute.</p>
-            <progress className="mt-2 w-full" max={FIT_EVALUATIONS} value={done} aria-label="Fit progress" />
+            <p>
+              Fitting, step {Math.max(done, 1)} of {FIT_STEPS}. This takes one to two minutes.
+            </p>
+            <progress
+              className="accent-ink mt-2 w-full"
+              max={FIT_STEPS}
+              value={Math.max(done - 1, 0)}
+              aria-label="Fit progress"
+            />
           </div>
         )}
       </section>

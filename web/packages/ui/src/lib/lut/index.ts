@@ -19,22 +19,22 @@ export type FitReply =
 
 export type FitDone = Extract<FitReply, { type: 'done' }>
 
-/** The most residual evaluations of a fit (two starts of 300, a polish of 100): the progress bar's end. */
-export const FIT_EVALUATIONS = 700
+/** The steps of a fit: two starts, then the polish with the rounded values. */
+export const FIT_STEPS = 3
 
-/** Fit a .cube text; `onProgress` gets the evaluations done so far. Rejects with the reason the LUT cannot be fitted. */
+/** Fit a .cube text; `onProgress` gets the step it is on, 1 to FIT_STEPS. Rejects with the reason the LUT cannot be fitted. */
 export function fitInWorker(
   cube: string,
   firmware: FirmwareTables,
-  onProgress: (done: number) => void,
+  onProgress: (step: number) => void,
 ): Promise<FitDone> {
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-  const offsets: Record<string, number> = { 'start neutral': 0, 'start Portra': 300, polish: 600 }
+  const steps: Record<string, number> = { 'start neutral': 1, 'start Portra': 2, polish: 3 }
   return new Promise<FitDone>((resolve, reject) => {
     worker.onmessage = (event: MessageEvent<FitReply>) => {
       const reply = event.data
       if (reply.type === 'progress') {
-        onProgress((offsets[reply.stage] ?? 0) + reply.nfev)
+        onProgress(steps[reply.stage] ?? 1)
         return
       }
       worker.terminate()

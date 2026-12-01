@@ -12,7 +12,7 @@ export { CARD_NAME, nameProblem, NAME_BYTES, packLooks } from './lib/lookfile'
 export {
   applyCube,
   applyGrid,
-  FIT_EVALUATIONS,
+  FIT_STEPS,
   fitInWorker,
   misses,
   parseCube,
