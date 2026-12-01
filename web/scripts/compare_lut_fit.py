@@ -29,6 +29,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--checkout", type=Path, default=ROOT)
 ap.add_argument("luts", nargs="+", type=Path)
 args = ap.parse_args()
+sys.stdout.reconfigure(line_buffering=True)  # each LUT shows as soon as it is compared
 FILM = args.checkout.resolve() / "experiments" / "2026-11-09-film-portra"
 LUTDIR = FILM.parent / "2026-11-22-lut-import"
 FIT_LUT = LUTDIR / "scripts" / "fit_lut.py"
