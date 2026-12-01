@@ -1,4 +1,5 @@
 import { films } from '../films'
+import { cautions } from './accuracy'
 import { decodeBase64 } from '../lookfile'
 import { applyCube, parseCube } from './cube'
 import * as d from './dmath'
@@ -104,6 +105,16 @@ describe('score', () => {
     const s = score([50, 0, 0, 50, 60, 10, 50, 0, 60], [5, 7, 10], [1, 6, 99])
     const by = Object.fromEntries(s.groups.map((g) => [g.id, g.mean]))
     expect(by).toEqual({ all: 3.5, neutrals: 1, reds: 6, saturated: 6 })
+  })
+})
+
+describe('cautions', () => {
+  it('warns of split tone curves past the measured range and of moved deep shadows', () => {
+    expect(cautions(10, 0)).toEqual([])
+    const [split, shadows] = cautions(69, -4)
+    expect(split).toMatch(/far apart \(69 levels; the camera was checked up to 25\)/)
+    expect(shadows).toMatch(/crushes the deepest shadows/)
+    expect(cautions(0, 3)[0]).toMatch(/lifts/)
   })
 })
 

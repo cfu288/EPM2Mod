@@ -11,7 +11,9 @@ export { filmById, films, registerFilm, slots, type Film, type Slot } from './li
 export { CARD_NAME, nameProblem, NAME_BYTES, packLooks } from './lib/lookfile'
 export {
   applyCube,
+  accuracy,
   applyGrid,
+  cautions,
   FIT_STEPS,
   fitInWorker,
   misses,

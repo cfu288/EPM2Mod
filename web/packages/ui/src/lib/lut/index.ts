@@ -4,6 +4,7 @@ import type { Score } from './groups'
 
 export { applyCube, parseCube, type Cube } from './cube'
 export { misses, type Grade, type Score } from './groups'
+export { accuracy, cautions } from './accuracy'
 export { applyGrid } from './preview'
 export type { FirmwareTables } from './model'
 
@@ -14,7 +15,18 @@ export interface FitRequest {
 
 export type FitReply =
   | { type: 'progress'; stage: string; nfev: number }
-  | { type: 'done'; seconds: number; record: Uint8Array; score: Score; mono: boolean; grid: Float32Array }
+  | {
+      type: 'done'
+      seconds: number
+      record: Uint8Array
+      score: Score
+      mono: boolean
+      grid: Float32Array
+      /** The largest gap between the look's three tone curves, in 8-bit codes. */
+      spread: number
+      /** How much the look moves Natural's darkest grays (L* below 15), in L*. */
+      shadowShift: number
+    }
   | { type: 'error'; message: string }
 
 export type FitDone = Extract<FitReply, { type: 'done' }>

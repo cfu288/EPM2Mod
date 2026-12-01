@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowUpTrayIcon } from '@heroicons/react/20/solid'
 import {
+  accuracy,
   applyCube,
   applyGrid,
+  cautions,
   FIT_STEPS,
   fitInWorker,
   misses,
@@ -109,6 +111,7 @@ function Preview({ cube, fit, scene }: { cube: Cube; fit: FitDone; scene: string
 function Result({ fit }: { fit: FitDone }) {
   const grade = GRADES[fit.score.grade]
   const lines = misses(fit.score)
+  const warnings = cautions(fit.spread, fit.shadowShift)
   const top = Math.max(6, ...fit.score.groups.map((g) => g.p95))
   return (
     <div className="space-y-5">
@@ -123,6 +126,11 @@ function Result({ fit }: { fit: FitDone }) {
           ))}
         </ul>
       )}
+      {warnings.map((line) => (
+        <p key={line} className="border-ink max-w-2xl border-l-4 pl-4">
+          {line}
+        </p>
+      ))}
       <table className="w-full max-w-2xl text-sm">
         <caption className="text-muted mb-2 text-left">
           Color difference ΔE2000 from your LUT: below 1 is invisible, 2 to 3 shows side by side, 5 and up is a
@@ -133,6 +141,7 @@ function Result({ fit }: { fit: FitDone }) {
             <th className="py-1 font-bold">Colors</th>
             <th className="py-1 text-right font-bold">Average</th>
             <th className="py-1 text-right font-bold">Worst 5%</th>
+            <th className="py-1 pl-3 text-right font-bold">Camera may differ by about</th>
             <th className="w-2/5 py-1">
               <span className="sr-only">Bar</span>
             </th>
@@ -144,6 +153,7 @@ function Result({ fit }: { fit: FitDone }) {
               <td className={`py-1 ${g.id === 'all' ? 'font-bold' : ''}`}>{g.label}</td>
               <td className="py-1 text-right tabular-nums">{g.mean.toFixed(1)}</td>
               <td className="py-1 text-right tabular-nums">{g.p95.toFixed(1)}</td>
+              <td className="text-muted py-1 text-right tabular-nums">{accuracy.groups[g.id]?.p95.toFixed(1) ?? ''}</td>
               <td className="py-1 pl-3" aria-hidden="true">
                 <div className="relative h-3">
                   <div
@@ -161,7 +171,9 @@ function Result({ fit }: { fit: FitDone }) {
         </tbody>
       </table>
       <p className="text-muted text-sm">
-        Computed with a model of the camera, not checked on a camera. Fitted in {fit.seconds.toFixed(0)} s
+        Computed with a model of the camera, not checked on a camera. On film simulations it was not fitted to, the
+        camera came within {accuracy.heldout.mean.toFixed(1)} of the model on average, and within{' '}
+        {accuracy.heldout.p95.toFixed(1)} for 95% of colors. Fitted in {fit.seconds.toFixed(0)} s
         {fit.mono ? ', as black and white' : ''}.
       </p>
     </div>
