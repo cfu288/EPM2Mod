@@ -1,14 +1,21 @@
-"""Compare the two LUT fitters: Python (experiments/2026-11-22-lut-import/scripts/fit_lut.py) and TypeScript
-(web/packages/ui/src/lib/lut, through web/scripts/lut_fit.mjs). A local tool, not a CI check.
+"""Compare the LUT fitters. A local tool, not a CI check.
 
     uv run --group research --with colour-science python web/scripts/compare_lut_fit.py \\
         [--checkout /path/to/epm2-tools] LUT.cube [LUT.cube ...]
 
-For each LUT it fits with both (a Python fit already made under the name cmp-NAME is reused, with the run time from
-its report) and prints: the parameter differences, ΔE2000 between the two fits' predictions (both rendered by the
-Python model), each fit's grade and its ΔE per colour group (one grouping module, groups.ts, scores both), the bytes
-in which the two look records differ, and the run times. --checkout is the checkout with the files git does not keep
-(build/blocks/, the experiment's out/, fit_lut.py); default: this one. Run export_lut_model.py first.
+Three fits of each LUT:
+  TS      the browser's fitter (web/packages/ui/src/lib/lut, through web/scripts/lut_fit.mjs, in Node);
+  Py-LM   the same algorithm in Python (web/scripts/fit_lut_lm.py): it should give the same record, byte for byte;
+  scipy   experiments/2026-11-22-lut-import/scripts/fit_lut.py (scipy's least_squares), for reference; a fit already
+          made under the name cmp-NAME is reused, with the run time from its report.
+It prints, per LUT:
+  - model parity: every fit rendered by model.ts (TS) and by model2.py on all test patches, ΔE2000 between the two
+    renders (mean, max): the two camera models must agree to floating-point noise;
+  - target parity: the LUT applied by cube.ts against colour-science's reading of it, ΔE (mean, max);
+  - for each fit: the grade and ΔE per colour group (groups.ts scores every fit; target: colour-science's), time;
+  - TS against Py-LM: the record bytes that differ and ΔE between their predictions; TS against scipy the same.
+--checkout is the checkout with the files git does not keep (build/blocks/, the experiment's out/, fit_lut.py);
+default: this one. Run export_lut_model.py first.
 """
 
 import argparse
@@ -39,10 +46,12 @@ sys.argv = ["x"]
 os.chdir(FILM)
 sys.path.insert(0, str(FILM))
 sys.path.insert(0, str(ROOT / "cli" / "src"))
+sys.path.insert(0, str(ROOT / "web" / "scripts"))
 import chroma as C  # noqa: E402
 import colour  # noqa: E402
-from fit_xp9 import renormalise  # noqa: E402
+import fit_lut_lm as LM  # noqa: E402
 import model2 as M2  # noqa: E402
+from fit_xp9 import renormalise  # noqa: E402
 from mocklib import de, lab, load  # noqa: E402
 
 from epm2mod.looks.lookfile import encode_record  # noqa: E402
@@ -56,20 +65,40 @@ subprocess.run(node + ["npx", "rolldown", "scripts/lut_fit.mjs", "--format", "es
 Am = load("A_natural")
 ok = np.isfinite(Am["u"][:, 0]) & np.isfinite(Am["jpg"]).all(1)
 u, jpg, kind = Am["u"][ok], Am["jpg"][ok], Am["kind"][ok]
+nat = kind == 5
 FIELDS = [(0, 4, "slot, kind"), (4, 20, "name"), (20, 22, "gain"), (22, 34, "six-axis S"), (34, 46, "six-axis H"),
           (46, 64, "art matrix"), (64, 161, "chroma curves"), (164, 678, "red curve"), (678, 1192, "green curve"),
           (1192, 1706, "blue curve")]
+lm_data, lm_fw = LM.load_inputs()
+
+
+def run_node(*a):
+    out = subprocess.run(node + ["node", str(bundle), *map(str, a)], cwd=ROOT, check=True, capture_output=True, text=True)
+    return json.loads(out.stdout)
 
 
 def groups_of(target_lab, d):
     p = tmp / "patches.json"
     p.write_text(json.dumps({"lab": target_lab.ravel().tolist(), "kind": kind.tolist(), "de": d.tolist()}))
-    out = subprocess.run(node + ["node", str(bundle), "score", str(p)], cwd=ROOT, check=True, capture_output=True, text=True)
-    return json.loads(out.stdout)
+    return run_node("score", p)
+
+
+def fit_of(G, gain, S, H, A, cb, cr):
+    """A fit as model2.py and the encoders take it; cb, cr: (x, y, slope[17])."""
+    A = np.array(A).reshape(3, 3)
+    return {"G": np.asarray(G, float), "gain": int(gain), "S": np.asarray(S, float), "H": np.asarray(H, float), "A": A,
+            "P": renormalise(A) / 128.0, "cb": tuple(np.asarray(v) for v in cb), "cr": tuple(np.asarray(v) for v in cr)}
 
 
 def predict(z):
-    return np.clip(C.apply(M2.render(u, z["G"], int(z["gain"]), z["S"], z["H"], z["P"], None, clip=False), z["cb"], z["cr"], stored=True), 0, 255)
+    return np.clip(C.apply(M2.render(u, z["G"], z["gain"], z["S"], z["H"], z["P"], None, clip=False), z["cb"], z["cr"], stored=True), 0, 255)
+
+
+def predict_ts(z):
+    st = {"u": u.ravel().tolist(), "G": z["G"].tolist(), "gain": z["gain"], "S": z["S"].tolist(), "H": z["H"].tolist(),
+          "P": z["P"].ravel().tolist(), "cb": dict(zip("xys", (v.tolist() for v in z["cb"]))), "cr": dict(zip("xys", (v.tolist() for v in z["cr"])))}
+    (tmp / "stages.json").write_text(json.dumps(st))
+    return np.array(run_node("render", tmp / "stages.json")).reshape(-1, 3)
 
 
 def record_of(z):
@@ -79,46 +108,52 @@ def record_of(z):
     return encode_record(colour_look(fit, 0, "LUT", "compare"))
 
 
+def bytes_differ(a, b):
+    diff = [i for i in range(len(a)) if a[i] != b[i]]
+    fields = sorted({f for lo, hi, f in FIELDS for i in diff if lo <= i < hi})
+    return f"{len(diff)} of {len(a)} bytes" + (f" ({', '.join(fields)})" if fields else "")
+
+
+def stats(d, mask=None):
+    d = d if mask is None else d[mask]
+    return f"mean {d.mean():.4f} max {d.max():.4f}"
+
+
 for lut in args.luts:
     name = f"cmp-{lut.stem}"
     npz, report = LUTDIR / "out" / f"fit_{name}.npz", LUTDIR / "out" / f"{name}_report.txt"
     if not npz.exists():
         subprocess.run([sys.executable, "-I", str(FIT_LUT), "--lut", str(lut.resolve()), "--name", name], cwd=FILM, check=True,
                        env={**os.environ, "OMP_NUM_THREADS": "2"})
-    py_seconds = float(re.search(r"(\d+) s\n", report.read_text()).group(1))
     zp = np.load(npz)
-    py = {"G": zp["G"], "gain": int(zp["gain"]), "S": zp["S"], "H": zp["H"], "A": zp["A"], "P": zp["P"],
-          "cb": (zp["Cb"][0], zp["Cb"][1], zp["Cb_slope17"]), "cr": (zp["Cr"][0], zp["Cr"][1], zp["Cr_slope17"])}
+    fits, seconds = {}, {}
+    fits["scipy"] = fit_of(zp["G"], zp["gain"], zp["S"], zp["H"], zp["A"], (zp["Cb"][0], zp["Cb"][1], zp["Cb_slope17"]),
+                           (zp["Cr"][0], zp["Cr"][1], zp["Cr_slope17"]))
+    seconds["scipy"] = float(re.search(r"(\d+) s\n", report.read_text()).group(1))
+    t = run_node("fit", lut.resolve())
+    fits["TS"] = fit_of(t["G"], t["gain"], t["S"], t["H"], t["A"], [t["cb"][k] for k in "xys"], [t["cr"][k] for k in "xys"])
+    seconds["TS"], ts_record = t["seconds"], base64.b64decode(t["record"])
     t0 = time.time()
-    out = subprocess.run(node + ["node", str(bundle), "fit", str(lut.resolve())], cwd=ROOT, check=True, capture_output=True, text=True)
-    t = json.loads(out.stdout)
-    A = np.array(t["A"]).reshape(3, 3)
-    ts = {"G": np.array(t["G"]), "gain": t["gain"], "S": np.array(t["S"], float), "H": np.array(t["H"], float), "A": A,
-          "P": renormalise(A) / 128.0, "cb": tuple(np.array(t["cb"][k]) for k in "xys"), "cr": tuple(np.array(t["cr"][k]) for k in "xys")}
-    # the target as fit_lut.py makes it
-    table = colour.read_LUT(str(lut))
-    target = lab(np.clip(np.asarray(table.apply(np.clip(jpg / 255.0, 0, 1)), float), 0, 1) * 255)
-    pp, pt = predict(py), predict(ts)
-    between = de(lab(pp), lab(pt))
-    nat = kind == 5
-    gp, gt = groups_of(target, de(lab(pp), target)), groups_of(target, de(lab(pt), target))
-    rp, rt = record_of(py), base64.b64decode(t["record"])
-    rp_ts = record_of(ts)
-    diff = [i for i in range(len(rp)) if rp[i] != rt[i]]
-    print(f"\n== {lut.name}  (Python {py_seconds:.0f} s, TypeScript {t['seconds']:.1f} s in Node)")
-    print(f"  parameters: gain {py['gain']} vs {t['gain']}; S {py['S'].astype(int).tolist()} vs {t['S']}; H {py['H'].astype(int).tolist()} vs {t['H']}")
-    print(f"              art table {py['A'].ravel().tolist()} vs {A.ravel().tolist()}")
-    print(f"              tone curves max |difference| {np.abs(py['G'] - ts['G']).max():.1f} of 1023 (mean {np.abs(py['G'] - ts['G']).mean():.1f});"
-          f" chroma y max |difference| Cb {np.abs(py['cb'][1] - ts['cb'][1]).max():.0f} Cr {np.abs(py['cr'][1] - ts['cr'][1]).max():.0f}")
-    print(f"  ΔE between the two fits' predictions: natural mean {between[nat].mean():.2f} p95 {np.percentile(between[nat], 95):.2f};"
-          f" all mean {between.mean():.2f} max {between.max():.2f}")
-    print(f"  grade: Python {gp['grade']} (natural {gp['natural']['mean']:.2f}, p95 {gp['natural']['p95']:.2f}) |"
-          f" TypeScript {gt['grade']} (natural {gt['natural']['mean']:.2f}, p95 {gt['natural']['p95']:.2f})")
-    print(f"  {'group':22s} {'Python mean/p95':>16s} {'TS mean/p95':>14s}")
-    tsg = {g["id"]: g for g in gt["groups"]}
-    for g in gp["groups"]:
-        h = tsg.get(g["id"], {"mean": float("nan"), "p95": float("nan")})
-        print(f"  {g['label']:22s} {g['mean']:7.2f} / {g['p95']:5.2f}  {h['mean']:6.2f} / {h['p95']:5.2f}")
-    fields = sorted({f for lo, hi, f in FIELDS for i in diff if lo <= i < hi})
-    print(f"  records: {len(diff)} of {len(rp)} bytes differ ({', '.join(fields) or 'none'});"
-          f" the TS fit encoded by Python is {'byte-equal' if rp_ts == rt else 'DIFFERENT'} to the TS record")
+    f = LM.fit_lut(lm_data, lm_fw, LM.parse_cube(lut.read_text()))
+    seconds["Py-LM"] = time.time() - t0
+    fits["Py-LM"] = fit_of(f["G"], f["gain"], f["S"], f["H"], f["A"], [f["cb"][k] for k in "xys"], [f["cr"][k] for k in "xys"])
+
+    target = lab(np.clip(np.asarray(colour.read_LUT(str(lut)).apply(np.clip(jpg / 255.0, 0, 1)), float), 0, 1) * 255)
+    target_ts = np.array(run_node("target", lut.resolve())).reshape(-1, 3)
+    pred = {k: predict(z) for k, z in fits.items()}
+    print(f"\n== {lut.name}")
+    print(f"  model parity (model.ts against model2.py, all {len(u)} patches, ΔE):")
+    for k, z in fits.items():
+        print(f"    {k:6s} fit: {stats(de(lab(predict_ts(z)), lab(pred[k])))}")
+    print(f"  target parity (cube.ts against colour-science, ΔE): {stats(de(target_ts, target))}")
+    for k in ("TS", "Py-LM", "scipy"):
+        g = groups_of(target, de(lab(pred[k]), target))
+        line = ", ".join(f"{x['label'].lower()} {x['mean']:.2f}/{x['p95']:.2f}" for x in g["groups"])
+        print(f"  {k:6s} {g['grade']:11s} natural {g['natural']['mean']:.2f} (p95 {g['natural']['p95']:.2f}); {seconds[k]:.0f} s"
+              f"; gain {fits[k]['gain']} S {fits[k]['S'].astype(int).tolist()} H {fits[k]['H'].astype(int).tolist()}")
+        print(f"         groups (mean/p95): {line}")
+    for k in ("Py-LM", "scipy"):
+        d = de(lab(pred["TS"]), lab(pred[k]))
+        print(f"  TS against {k}: records differ in {bytes_differ(ts_record, record_of(fits[k]))};"
+              f" ΔE between the fits: natural {stats(d, nat)}, all {stats(d)}")
+    print(f"  the TS fit encoded by Python is {'byte-equal' if record_of(fits['TS']) == ts_record else 'DIFFERENT'} to the TS record")

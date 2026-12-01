@@ -23,13 +23,15 @@ export interface LmResult {
 }
 
 const EPS = Math.sqrt(2.220446049250313e-16)
+// web/scripts/fit_lut_lm.py is this algorithm in Python, with the same arithmetic in the same order: keep them in step
 
 function robust(raw: Float64Array, out: Float64Array, fs: number): number {
   // soft_l1: rho(z) = 2 (sqrt(1 + z) - 1), z = (r / fs)^2; out = sign(r) fs sqrt(rho), so 0.5 |out|^2 is scipy's cost
   let cost = 0
   for (let i = 0; i < raw.length; i++) {
     const r = raw[i] ?? 0
-    const z = (r / fs) ** 2
+    const q = r / fs
+    const z = q * q
     const v = Math.sign(r) * fs * Math.sqrt(2 * (Math.sqrt(1 + z) - 1))
     out[i] = v
     cost += v * v
@@ -41,7 +43,7 @@ function robust(raw: Float64Array, out: Float64Array, fs: number): number {
 function solve(A: Float64Array, b: Float64Array, n: number): boolean {
   for (let j = 0; j < n; j++) {
     let d = A[j * n + j] ?? 0
-    for (let k = 0; k < j; k++) d -= (A[j * n + k] ?? 0) ** 2
+    for (let k = 0; k < j; k++) d -= (A[j * n + k] ?? 0) * (A[j * n + k] ?? 0)
     if (!(d > 0)) return false
     d = Math.sqrt(d)
     A[j * n + j] = d
@@ -158,8 +160,9 @@ export function lm(
         let step = 0
         let size = 0
         for (let j = 0; j < n; j++) {
-          step += ((xn[j] ?? 0) - (x[j] ?? 0)) ** 2
-          size += (x[j] ?? 0) ** 2
+          const dx = (xn[j] ?? 0) - (x[j] ?? 0)
+          step += dx * dx
+          size += (x[j] ?? 0) * (x[j] ?? 0)
         }
         done = cost - cn < 1e-8 * cost || Math.sqrt(step) < 1e-8 * (1e-8 + Math.sqrt(size))
         x.set(xn)

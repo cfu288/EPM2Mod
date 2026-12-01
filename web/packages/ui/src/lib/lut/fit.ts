@@ -4,6 +4,7 @@
 // starts and rounding as the Python; the optimiser is lm.ts instead of scipy.
 
 import { de2000, srgbToLab } from './color'
+import { hypot } from './dmath'
 import { score, type Score } from './groups'
 import { lm } from './lm'
 import {
@@ -67,7 +68,10 @@ export function curvesOf(p: ArrayLike<number>): Float64Array[] {
   return [0, 1, 2].map((c) => {
     const ys: number[] = []
     let s = 0
-    for (let k = 0; k < KN; k++) ys.push(Math.min((s += (p[c * KN + k] ?? 0) ** 2), 1023))
+    for (let k = 0; k < KN; k++) {
+      const q = p[c * KN + k] ?? 0
+      ys.push(Math.min((s += q * q), 1023))
+    }
     return Float64Array.from({ length: CURVE_POINTS }, (_, n) => interp(n, KX, ys))
   })
 }
@@ -111,7 +115,7 @@ export function fitLut(
     const out = lut((jpg[3 * i] ?? 0) / 255, (jpg[3 * i + 1] ?? 0) / 255, (jpg[3 * i + 2] ?? 0) / 255)
     const [r, g, b] = out.map((v) => Math.min(Math.max(v, 0), 1) * 255) as [number, number, number]
     srgbToLab(r, g, b, target, 3 * i)
-    chroma.push(Math.hypot(target[3 * i + 1] ?? 0, target[3 * i + 2] ?? 0))
+    chroma.push(hypot(target[3 * i + 1] ?? 0, target[3 * i + 2] ?? 0))
   }
   chroma.sort((a, b) => a - b)
   const c99 = (() => {

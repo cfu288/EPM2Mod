@@ -1,6 +1,7 @@
 import { films } from '../films'
 import { decodeBase64 } from '../lookfile'
 import { applyCube, parseCube } from './cube'
+import * as d from './dmath'
 import { gradeOf, score } from './groups'
 import { renormalise } from './model'
 import { encodeColourLook } from './record'
@@ -103,5 +104,55 @@ describe('score', () => {
     const s = score([50, 0, 0, 50, 60, 10, 50, 0, 60], [5, 7, 10], [1, 6, 99])
     const by = Object.fromEntries(s.groups.map((g) => [g.id, g.mean]))
     expect(by).toEqual({ all: 3.5, neutrals: 1, reds: 6, saturated: 6 })
+  })
+})
+
+describe('dmath', () => {
+  /** The largest relative difference between f and g on 10,001 points from `from` to `to`. */
+  const worst = (f: (x: number) => number, g: (x: number) => number, from: number, to: number) => {
+    let w = 0
+    for (let i = 0; i <= 10000; i++) {
+      const x = from + ((to - from) * i) / 10000
+      w = Math.max(w, Math.abs(f(x) - g(x)) / Math.abs(g(x)))
+    }
+    return w
+  }
+
+  it('agrees with Math to a few units in the last place over the ranges the colour difference uses', () => {
+    expect(worst(d.cbrt, Math.cbrt, 0.008, 1.2)).toBeLessThan(1e-15)
+    expect(worst(d.pow24, (x) => x ** 2.4, 0.04, 1)).toBeLessThan(2e-15)
+    expect(worst(d.exp, Math.exp, -130, 0)).toBeLessThan(1e-15)
+    expect(
+      worst(
+        (x) => d.sin(x) + 2,
+        (x) => Math.sin(x) + 2,
+        -60,
+        60,
+      ),
+    ).toBeLessThan(1e-15)
+    expect(
+      worst(
+        (x) => d.cos(x) + 2,
+        (x) => Math.cos(x) + 2,
+        -60,
+        60,
+      ),
+    ).toBeLessThan(1e-15)
+    expect(
+      worst(
+        (x) => d.atan2(x, 0.7) + 4,
+        (x) => Math.atan2(x, 0.7) + 4,
+        -50,
+        50,
+      ),
+    ).toBeLessThan(1e-15)
+    expect(
+      worst(
+        (x) => d.atan2(0.7, x) + 4,
+        (x) => Math.atan2(0.7, x) + 4,
+        -50,
+        50,
+      ),
+    ).toBeLessThan(1e-15)
   })
 })
