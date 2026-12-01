@@ -131,7 +131,7 @@ function Result({ fit }: { fit: FitDone }) {
           {line}
         </p>
       ))}
-      <table className="w-full max-w-2xl text-sm">
+      <table className="w-full max-w-3xl text-sm">
         <caption className="text-muted mb-2 text-left">
           Color difference ΔE2000 from your LUT: below 1 is invisible, 2 to 3 shows side by side, 5 and up is a
           different color.
@@ -142,7 +142,7 @@ function Result({ fit }: { fit: FitDone }) {
             <th className="py-1 text-right font-bold">Average</th>
             <th className="py-1 text-right font-bold">Worst 5%</th>
             <th className="py-1 pl-3 text-right font-bold">Camera may differ by about</th>
-            <th className="w-2/5 py-1">
+            <th className="w-1/4 py-1">
               <span className="sr-only">Bar</span>
             </th>
           </tr>
@@ -170,7 +170,7 @@ function Result({ fit }: { fit: FitDone }) {
           ))}
         </tbody>
       </table>
-      <p className="text-muted text-sm">
+      <p className="text-muted max-w-3xl text-sm">
         Computed with a model of the camera, not checked on a camera. On film simulations it was not fitted to, the
         camera came within {accuracy.heldout.mean.toFixed(1)} of the model on average, and within{' '}
         {accuracy.heldout.p95.toFixed(1)} for 95% of colors. Fitted in {fit.seconds.toFixed(0)} s
