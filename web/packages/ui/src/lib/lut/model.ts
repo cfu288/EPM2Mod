@@ -1,6 +1,6 @@
 // The camera model: a port of experiments/2026-11-09-film-portra/model2.py (render), chroma.py and the matrix helpers
 // of fit_xp9.py (renormalise, find_A). Given the colour stages of a look it predicts the camera's JPEG colour of a
-// white-balanced raw value. Keep it in step with the Python: web/scripts/compare_lut_fit.py compares the two.
+// white-balanced raw value. Keep it in step with the Python: experiments/2026-12-01-lut-camera-test/scripts/compare_lut_fit.py compares the two.
 
 /** The committed model data (data/films/lut-model.json, web/scripts/export_lut_model.py). */
 export interface ModelData {

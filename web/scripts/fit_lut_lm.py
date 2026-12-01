@@ -2,7 +2,7 @@
 for line, with the same float64 arithmetic in the same order, so that the two give the same fit. Sums that decide the
 steps (the cost, Jᵀr, JᵀJ) are sequential like the TypeScript loops (np.cumsum), and the Cholesky solve is plain
 Python. What can still differ is the last bit of a transcendental function (pow, cbrt, atan2, sin, cos, exp: V8's
-against the C library's); web/scripts/compare_lut_fit.py reports how far that moves the fit.
+against the C library's); experiments/2026-12-01-lut-camera-test/scripts/compare_lut_fit.py reports how far that moves the fit.
 
     uv run python web/scripts/fit_lut_lm.py FILE.cube [--fast] [-o FIT.npz]
 

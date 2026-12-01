@@ -1,6 +1,6 @@
 // Bounded Levenberg–Marquardt with a forward-difference Jacobian and scipy's soft_l1 loss. It stands in for
 // scipy.optimize.least_squares(..., bounds, loss="soft_l1", f_scale) that fit_lut.py uses (a different algorithm:
-// the results agree to within what web/scripts/compare_lut_fit.py reports, not bit for bit).
+// the results agree to within what experiments/2026-12-01-lut-camera-test/scripts/compare_lut_fit.py reports, not bit for bit).
 
 export interface LmOptions {
   lo: ArrayLike<number>

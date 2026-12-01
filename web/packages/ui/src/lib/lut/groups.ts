@@ -1,5 +1,5 @@
 // The fit's score: the grade (from natural colours) and ΔE2000 per colour group. One module for the page and for
-// web/scripts/compare_lut_fit.py (through web/scripts/lut_fit.mjs), so both implementations are scored the same way.
+// experiments/2026-12-01-lut-camera-test/scripts/compare_lut_fit.py (through web/scripts/lut_fit.mjs), so both implementations are scored the same way.
 
 /** Patch kinds of the test RAW (read_mock.py): the ones a photographer's colours stand for. */
 export const KIND = { grayRamp: 2, nearNeutral: 3, natural: 5, grays: 6, colorChecker: 7, skin: 8, holdOut: 9 }

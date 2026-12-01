@@ -1,6 +1,6 @@
 """Compare the LUT fitters. A local tool, not a CI check.
 
-    uv run --group research --with colour-science python web/scripts/compare_lut_fit.py \\
+    uv run --group research --with colour-science python experiments/2026-12-01-lut-camera-test/scripts/compare_lut_fit.py \\
         [--checkout /path/to/epm2-tools] LUT.cube [LUT.cube ...]
 
 Three fits of each LUT:
@@ -31,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 ap = argparse.ArgumentParser()
 ap.add_argument("--checkout", type=Path, default=ROOT)
 ap.add_argument("luts", nargs="+", type=Path)

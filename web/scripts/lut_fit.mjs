@@ -1,4 +1,4 @@
-// The TypeScript LUT fitter (packages/ui/src/lib/lut) from the command line, for web/scripts/compare_lut_fit.py.
+// The TypeScript LUT fitter (packages/ui/src/lib/lut) from the command line, for experiments/2026-12-01-lut-camera-test/scripts/compare_lut_fit.py.
 // Node cannot load the package's TypeScript directly, so bundle this file first:
 //
 //   cd web && npx rolldown scripts/lut_fit.mjs --format esm --platform node -o OUT.mjs

@@ -26,7 +26,7 @@ tables, so it stays out of git.
 | 11 | X shadow crush | the identity fit, curves (x − 120) · 1023/903, clipped | crushed shadows |
 | 12 | X max gain | the identity fit, gain 393 (1.5 / sat_per_gain) | saturation gain at the fitter's bound |
 
-The LUT slots' values equal those of `web/scripts/compare_lut_fit.py` for the same LUTs (V).
+The LUT slots' values equal those of `experiments/2026-12-01-lut-camera-test/scripts/compare_lut_fit.py` for the same LUTs (V).
 
 ## 3. Camera sheet
 
