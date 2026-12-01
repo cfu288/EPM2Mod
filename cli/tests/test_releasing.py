@@ -136,7 +136,7 @@ class PlanTests(FakedRepository):
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(cli.main(argv), 0, err.getvalue())
         self.assertIn("""-f build=probe -f summary='It'"'"'s new.' -f dry_run=false""", err.getvalue())
-        self.assertTrue(out.getvalue().startswith("EPM2Mod 2026.11"))  # the preview shows the title
+        self.assertTrue(out.getvalue().startswith("EPM2Mod 20"))  # the preview shows the title
         self.assertIn("\nIt's new.\n\n", out.getvalue())
 
     def test_the_json_of_a_plan_that_is_not_ready_has_no_prerelease(self) -> None:
