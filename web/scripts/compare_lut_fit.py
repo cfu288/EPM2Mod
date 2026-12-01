@@ -116,7 +116,7 @@ def bytes_differ(a, b):
 
 def stats(d, mask=None):
     d = d if mask is None else d[mask]
-    return f"mean {d.mean():.4f} max {d.max():.4f}"
+    return f"mean {d.mean():.3g} max {d.max():.3g}"
 
 
 for lut in args.luts:
