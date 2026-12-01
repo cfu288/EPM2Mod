@@ -25,6 +25,11 @@ export const slots: readonly Slot[] = data.slots
 
 const byId = new Map(films.map((film) => [film.id, film]))
 
+/** Add a film that is not in the catalogue (a fitted LUT), so the ART-menu editor and the look pack can hold it. */
+export function registerFilm(film: Film) {
+  byId.set(film.id, film)
+}
+
 /** The film of an id; throws for an unknown id (the data is generated, so this is a programming error). */
 export function filmById(id: string): Film {
   const film = byId.get(id)

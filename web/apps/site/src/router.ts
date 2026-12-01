@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react'
 
 /** The site's pages. GitHub Pages serves every path from index.html (public/404.html), so each page has a real URL. */
-export type Page = 'home' | 'features' | 'films' | 'install'
+export type Page = 'home' | 'features' | 'films' | 'lut' | 'install'
 
 const BASE = import.meta.env.BASE_URL
-const PATHS: Record<Page, string> = { home: '', features: 'features', films: 'films', install: 'install' }
+const PATHS: Record<Page, string> = { home: '', features: 'features', films: 'films', lut: 'lut', install: 'install' }
 
 export const href = (page: Page, hash = '') => BASE + PATHS[page] + hash
 

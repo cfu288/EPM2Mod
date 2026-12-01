@@ -4,12 +4,14 @@ import { Features } from './pages/Features'
 import { Films } from './pages/Films'
 import { Home } from './pages/Home'
 import { Install } from './pages/Install'
+import { Lut } from './pages/Lut'
 import { usePage, type Page } from './router'
 
 const PAGES: Record<Page, { title: string; view: () => React.JSX.Element }> = {
   home: { title: 'EPM2Mod: firmware for the Olympus PEN E-PM2', view: Home },
   features: { title: 'Features · EPM2Mod', view: Features },
   films: { title: 'Film Simulations · EPM2Mod', view: Films },
+  lut: { title: 'Bring Your Own LUT · EPM2Mod', view: Lut },
   install: { title: 'Install · EPM2Mod', view: Install },
 }
 

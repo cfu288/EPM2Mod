@@ -34,11 +34,11 @@ export function useLikes(): [string[], (id: string) => void] {
 
 /**
  * The 12 ART entries of a look pack: the liked film simulations first, in the order the site lists them, then the
- * defaults that are not liked. A like pushes the last default out; with 12 or more likes, the first 12 liked fill it.
+ * defaults that are not liked; `extra` (a fitted LUT) comes before them all. A like pushes the last default out; with 12 or more likes, the first 12 liked fill it.
  */
-export function packSlots(liked: readonly string[]): SlotItem[] {
+export function packSlots(liked: readonly string[], extra?: string): SlotItem[] {
   const first = films.map((film) => film.id).filter((id) => liked.includes(id))
-  return [...first, ...PRESET.filter((id) => !liked.includes(id))]
+  return [...(extra ? [extra] : []), ...first, ...PRESET.filter((id) => !liked.includes(id))]
     .slice(0, SLOT_COUNT)
     .map((filmId) => ({ key: filmId, filmId }))
 }

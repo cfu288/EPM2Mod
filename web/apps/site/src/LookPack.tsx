@@ -5,8 +5,8 @@ import { packSlots } from './likes'
 import { href } from './router'
 
 /** The ART-menu editor of the installer, started from the liked film simulations, with a download of the look pack. */
-export function LookPack({ liked }: { liked: readonly string[] }) {
-  const looks = useLooks(() => packSlots(liked))
+export function LookPack({ liked, first }: { liked: readonly string[]; first?: string }) {
+  const looks = useLooks(() => packSlots(liked, first))
   return (
     <div className="mt-6 grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
       <div className="space-y-5 lg:sticky lg:top-20">

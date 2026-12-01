@@ -7,6 +7,7 @@ import { href, type Page } from './router'
 const NAV: { page: Page; label: string }[] = [
   { page: 'features', label: 'Features' },
   { page: 'films', label: 'Film Simulations' },
+  { page: 'lut', label: 'Your LUT' },
   { page: 'install', label: 'Install' },
 ]
 

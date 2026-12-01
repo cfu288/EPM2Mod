@@ -1,5 +1,5 @@
 import { filmById, slots } from '../lib/films'
-import { previewUrl } from '../lib/previews'
+import { hasPreview, previewUrl } from '../lib/previews'
 
 interface Props {
   art: number
@@ -39,7 +39,7 @@ export function StripPreview({ art, filmId }: Props) {
           height={STRIP.height}
           className="block w-full [image-rendering:pixelated]"
         />
-        {film ? (
+        {film && hasPreview(`name/${film.id}`) ? (
           <img
             src={previewUrl(`name/${film.id}`)}
             alt=""

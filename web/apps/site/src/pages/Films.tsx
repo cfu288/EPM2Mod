@@ -1,6 +1,8 @@
 import { lazy, Suspense, useState } from 'react'
 import { FilmCarousel } from '../FilmCarousel'
 import { useLikes } from '../likes'
+import { Link } from '../Link'
+import { href } from '../router'
 
 // the editor and its drag and drop load on the first click
 const LookPack = lazy(() => import('../LookPack').then((module) => ({ default: module.LookPack })))
@@ -39,6 +41,13 @@ export function Films() {
             >
               Choose film simulations
             </button>
+            <p className="text-ink-soft max-w-2xl">
+              Have a LUT you like?{' '}
+              <Link href={href('lut')} className="hover:text-ink font-bold underline">
+                Bring your own LUT
+              </Link>{' '}
+              and turn it into a film simulation.
+            </p>
           </div>
         )}
       </section>
