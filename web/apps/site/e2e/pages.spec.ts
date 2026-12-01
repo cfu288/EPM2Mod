@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 test('every page loads from its own URL', async ({ page }) => {
   for (const [path, heading] of [
@@ -46,27 +47,91 @@ test('making a film simulation from a LUT says when the site cannot', async ({ p
   await expect(page.getByRole('button', { name: 'Generate film simulation from LUT' })).toBeDisabled()
 })
 
-test('a film simulation saved from a LUT reaches the look pack builder through storage, in every tab', async ({
+/** Whether this site has the camera's stock tables (a local file, never committed): a fit needs them. A missing file
+ * comes back as the page's HTML with status 200, so the test reads it as JSON. */
+async function hasFirmwareTables(request: APIRequestContext) {
+  try {
+    const tables = (await (await request.get('./lut/firmware-tables.json')).json()) as { base?: unknown }
+    return Array.isArray(tables.base)
+  } catch {
+    return false
+  }
+}
+
+const openBuilder = async (tab: Page) => {
+  await tab.getByRole('button', { name: 'Choose film simulations' }).click()
+  return tab.getByRole('region', { name: 'More film simulations' })
+}
+
+/** A custom look as the LUT section stores it (lib/customLooks.ts), with the look record of a catalogue film. */
+const FIXTURE = {
+  id: 'e2e-1',
+  name: 'Plain',
+  record: (
+    JSON.parse(readFileSync(new URL('../../../../data/films/film-records.json', import.meta.url), 'utf8')) as {
+      films: { record: string }[]
+    }
+  ).films[0]?.record,
+  source: 'Plain.cube',
+  date: '2026-12-01T00:00:00.000Z',
+}
+
+/**
+ * Browser code (a string: this project has no DOM types) that stores a look in IndexedDB "epm2mod", store
+ * "custom-looks", as lib/customLooks.ts does, and posts on its BroadcastChannel.
+ */
+const SEED = `async (look) => {
+  const db = await new Promise((resolve, reject) => {
+    const open = indexedDB.open('epm2mod', 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('custom-looks', { keyPath: 'id' })
+    open.onsuccess = () => resolve(open.result)
+    open.onerror = () => reject(open.error)
+  })
+  const record = Uint8Array.from(atob(look.record), (c) => c.charCodeAt(0))
+  await new Promise((resolve, reject) => {
+    const put = db.transaction('custom-looks', 'readwrite').objectStore('custom-looks')
+      .put({ ...look, record, summary: { grade: 'close', groups: [] } })
+    put.onsuccess = () => resolve()
+    put.onerror = () => reject(put.error)
+  })
+  new BroadcastChannel('epm2mod-custom-looks').postMessage('changed')
+}`
+
+test('a custom look in storage reaches the look pack builder, in every tab, and its deletion too', async ({
   page,
   context,
-  request,
 }) => {
-  // the camera's stock tables are not committed: this runs only where export_lut_model.py has written them
-  test.skip(
-    !(await request.get('./lut/firmware-tables.json')).ok(),
-    'no firmware tables (web/scripts/export_lut_model.py)',
-  )
-  test.setTimeout(240_000)
-  const openBuilder = async (tab: typeof page) => {
-    await tab.getByRole('button', { name: 'Choose film simulations' }).click()
-    return tab.getByRole('region', { name: 'More film simulations' })
-  }
   await page.goto('./films')
   const library = await openBuilder(page)
   const other = await context.newPage()
   await other.goto('./films')
   const otherLibrary = await openBuilder(other)
 
+  // store it as the LUT section does, then send the change message the tabs listen for
+  await page.evaluate(`(${SEED})(${JSON.stringify(FIXTURE)})`)
+
+  // no reload: both builders list it last, marked Custom
+  await expect(library.getByRole('listitem').last()).toContainText('PlainCustom')
+  await expect(otherLibrary.getByRole('listitem').last()).toContainText('PlainCustom')
+  // it fills an ART row like any other film simulation
+  await page.getByRole('button', { name: /^Remove .* from ART 12$/ }).click()
+  await library.getByRole('button', { name: 'Add Plain' }).click()
+  await expect(page.getByRole('button', { name: 'Move ART 12, Plain' })).toBeVisible()
+
+  // deleted in the LUT section's saved list: gone from both builders, and its row is empty
+  await page.getByRole('button', { name: 'Create from a LUT' }).click()
+  page.once('dialog', (dialog) => void dialog.accept())
+  await page.getByRole('button', { name: 'Delete Plain' }).click()
+  await expect(page.getByRole('button', { name: 'Move ART 12, empty' })).toBeVisible()
+  await expect(library.getByText('Plain', { exact: true })).toHaveCount(0)
+  await expect(otherLibrary.getByText('Plain', { exact: true })).toHaveCount(0)
+})
+
+test('a LUT is fitted, scored and saved, and the builder lists it', async ({ page, request }) => {
+  test.skip(!(await hasFirmwareTables(request)), 'no firmware tables (web/scripts/export_lut_model.py)')
+  test.setTimeout(240_000)
+  await page.goto('./films')
+  const library = await openBuilder(page)
   await page.getByRole('button', { name: 'Create from a LUT' }).click()
   const rows = ['0 0 0', '1 0 0', '0 1 0', '1 1 0', '0 0 1', '1 0 1', '0 1 1', '1 1 1']
   await page.locator('input[type=file]').setInputFiles({
@@ -81,19 +146,6 @@ test('a film simulation saved from a LUT reaches the look pack builder through s
   await page.getByText('Show the numbers').click()
   await expect(page.getByRole('cell', { name: 'All colors', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Save the film simulation' }).click()
-
-  // no reload: the builder in this tab and in the other tab list it last, marked Custom
+  await expect(page.getByRole('heading', { name: 'Saved film simulations' })).toBeVisible()
   await expect(library.getByRole('listitem').last()).toContainText('PlainCustom')
-  await expect(otherLibrary.getByRole('listitem').last()).toContainText('PlainCustom')
-  // it fills an ART row like any other film simulation
-  await page.getByRole('button', { name: /^Remove .* from ART 12$/ }).click()
-  await library.getByRole('button', { name: 'Add Plain' }).click()
-  await expect(page.getByRole('button', { name: 'Move ART 12, Plain' })).toBeVisible()
-
-  // deleted in the LUT section: gone from both builders, and its row is empty
-  page.once('dialog', (dialog) => void dialog.accept())
-  await page.getByRole('button', { name: 'Delete Plain' }).click()
-  await expect(page.getByRole('button', { name: 'Move ART 12, empty' })).toBeVisible()
-  await expect(library.getByText('Plain', { exact: true })).toHaveCount(0)
-  await expect(otherLibrary.getByText('Plain', { exact: true })).toHaveCount(0)
 })
