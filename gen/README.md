@@ -15,6 +15,7 @@ generator makes. A generator makes only the current version of its specs; a vers
 | `log-menu/` | `data/specs/log-menu-3.json` | The Debug Log row and the log's code, for `data/builds/films-start-texts.json`. It runs last: it reads the film loader's labels from `_symbols` of the build's `card-looks` spec, and the bytes it hooks from the build's other specs. Its `BUILD_ID` names the event list of `data/logdict/events.json` (`afe27672d672fc95`). The earlier version `log-menu-2.json` is a committed spec file that a camera-tested build names; this script made it at an earlier commit and no longer does. `experiments/2026-11-18-log-menu/` |
 | `lss-menu/` | `data/specs/custom-menu-rows-3.json`, `data/specs/lss-menu.json` | The Custom Menu table with the four added rows, and the Lowest S/S Setting row's list and texts. `experiments/2026-11-17-auto-iso-min-shutter/NOTES.md` section 11 |
 | `gauge-info/` | `data/specs/gauge-info.json`, `data/specs/gauge-bar-left-2.json` | Shooting information on the level gauge screen. `experiments/2026-11-19-gauge-info/NOTES.md` |
+| `raw-edit-name/` | `data/specs/raw-edit-film-name.json` | RAW Data Edit records the film simulation it develops with: `rawname.s` (MN103) after the source RAW's tag copy. It finds FILMNAME in the pinned build's card-looks spec by its bytes. `experiments/2026-12-01-raw-edit-film-name/design.md` |
 
 Run them all: `gen/run.sh`. It needs the MN103 binutils (`tools/setup.sh --binutils`) and Olympus's firmware
 (`uv run epm2mod fetch-stock`).

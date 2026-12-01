@@ -1,0 +1,32 @@
+{
+ "name": "raw-edit-film-name",
+ "description": "RAW Data Edit records the film simulation it develops with: after the edit copies the source RAW's tags (ImageDescription too), RAWNAME writes the name for the work area's Picture Mode value (+0x405F) with card-looks' FILMNAME lookup, then puts the template back to the selected Picture Mode's name. See experiments/2026-12-01-raw-edit-film-name/design.md.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_symbols": {
+  "RAWNAME": "0X7EBB2F00",
+  "RN_FILL": "0X7EBB2F3B",
+  "FILMNAME": "0X7EE53C11",
+  "FN_PM": "0X7EE53C26"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x791ee0",
+   "expect": "74612053657373696f6e202a2a2a2a2a2a2a2a2a2a0a002a2a2a2a2a2a2a2a2a2a2069506f64446174615472616e73666572202a2a2a2a2a2a2a2a2a2a0a002a2a2a2a2a2a",
+   "new": "dd1aecd8fff014cff0f8fef8fa435f40faff2b00fcdcc0ae5b609dfad1a805850870612004210429ffc9f8fcffe60c2a00f8fe08cef0dc9cf1d8ffcff0f8fef4dce60c2a00",
+   "_addr": "0X7EBB2F00",
+   "_note": "new code, 69 B of 236 (reclaim-space row 2, segment 2, after ART BKT's free run start)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x5210ad",
+   "expect": "cd4dfaf014",
+   "new": "dc330e2700",
+   "_addr": "0X7E9420CD",
+   "_note": "play_exif_get_default_raw 0x7E941BC6: the call of play_exif_get_exif_prm 0x7E941B1A (the source RAW's tags) -> jmp RAWNAME, which makes that call and comes back at 0x7E9420D2"
+  }
+ ]
+}
