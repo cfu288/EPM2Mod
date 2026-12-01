@@ -1,5 +1,5 @@
 import { films, PRESET } from '@epm2mod/ui'
-import { packSlots } from './likes'
+import { packSlots } from './packSlots'
 
 const ids = (liked: string[]) => packSlots(liked).map((slot) => slot.filmId)
 

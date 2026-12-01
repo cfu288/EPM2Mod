@@ -19,6 +19,12 @@ goes into `packages/ui` and is exported from its `src/index.ts`. Each app keeps 
 - `../data/films/film-records.json`: the film simulations and their look records, the same file that `epm2mod films set` reads. Made
   by `uv run python web/scripts/export_films.py` from `data/films/catalogue.json` (a test of the Python suite fails when it
   is out of date).
+- `packages/ui/src/lib/lut/`: the "Bring Your Own LUT" page's fitter, a TypeScript port of the camera model
+  (`experiments/2026-11-09-film-portra/model2.py`), the LUT fitter (`experiments/2026-11-22-lut-import/scripts/fit_lut.py`)
+  and the record encoder (`cli/src/epm2mod/looks/`); it runs in a Web Worker. Its data: `../data/films/lut-model.json`
+  and the camera's two stock tone tables in `apps/site/public/lut/firmware-tables.json`, which git ignores (both made by
+  `uv run python web/scripts/export_lut_model.py`; without the tables the page says that it cannot fit).
+  `web/scripts/compare_lut_fit.py` compares the TypeScript fit with the Python one (a local tool, not in CI).
 - `packages/ui/src/previews/`: the camera's Picture Mode strip, drawn by the emulator, in two layers: `menu/art<N>.png`
   (the strip at ART N, name box empty) and `name/<film>.png` (the film's name). The preview stacks the name of a row's
   film on the strip of the row's position. The pictures are bundled as assets, so each app serves them under its own

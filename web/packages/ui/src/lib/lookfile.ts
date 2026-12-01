@@ -39,11 +39,10 @@ export function crc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0
 }
 
-/** Why a name cannot be used, or null when it can: 1 to 16 printable ASCII characters. */
+/** Why a name cannot be used, or null when it can: printable ASCII. Its field keeps it to NAME_BYTES characters. */
 export function nameProblem(name: string): string | null {
-  if (name.length === 0) return 'Give the look a name.'
-  if (name.length > NAME_BYTES) return `At most ${String(NAME_BYTES)} characters.`
-  if (!/^[\x20-\x7e]+$/.test(name)) return 'Letters, digits and plain symbols only.'
+  if (name.length === 0) return 'Give the film simulation a name.'
+  if (!/^[\x20-\x7e]+$/.test(name)) return 'Use only letters, digits and the symbols on a US keyboard.'
   return null
 }
 
@@ -64,6 +63,7 @@ export function packLooks(looks: readonly LookChoice[]): Uint8Array {
     if (look.art < 1 || look.art > 12) throw new Error('ART 1 to 12')
     const problem = nameProblem(look.name)
     if (problem) throw new Error(problem)
+    if (look.name.length > NAME_BYTES) throw new Error(`a name has at most ${String(NAME_BYTES)} characters`)
     const at = HEADER_BYTES + index * RECORD_BYTES
     file.set(look.record, at)
     file[at] = look.art - 1

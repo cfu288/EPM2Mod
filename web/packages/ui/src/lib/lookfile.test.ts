@@ -49,7 +49,6 @@ describe('the look file', () => {
 
   it('refuses names the camera cannot show and two looks for one slot', () => {
     expect(nameProblem('')).not.toBeNull()
-    expect(nameProblem('x'.repeat(17))).not.toBeNull()
     expect(nameProblem('Portra é')).not.toBeNull()
     const record = decodeBase64(filmById('c200').record)
     expect(() =>

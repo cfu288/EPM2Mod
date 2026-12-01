@@ -11,6 +11,8 @@ export interface Film {
   note: string
   /** The 1,708-byte look record for slot 0 under `name`, base64. */
   record: string
+  /** Made from the reader's own LUT (lib/customLooks.ts), not from the catalogue. */
+  custom?: boolean
 }
 
 /** An art-filter entry of the camera: ART 1 to 12. */
@@ -24,6 +26,11 @@ export const films: readonly Film[] = data.films
 export const slots: readonly Slot[] = data.slots
 
 const byId = new Map(films.map((film) => [film.id, film]))
+
+/** Add a film that is not in the catalogue (a custom look), so the ART-menu editor and the look pack can hold it. */
+export function registerFilm(film: Film) {
+  byId.set(film.id, film)
+}
 
 /** The film of an id; throws for an unknown id (the data is generated, so this is a programming error). */
 export function filmById(id: string): Film {
