@@ -5,7 +5,7 @@ Open work. When an item is done, move its result to the camera log or the README
 ## Myset
 
 - **Save the shooting rows in a Myset.** Olympus's Myset stores the settings that change how a shot is taken
-  (manual, menu directory, p. 111–114). Four added rows are of that kind: Snap Focus (like AF Mode), Lowest S/S
+  (manual, menu directory, p. 111–114). Four added rows are of that kind: Preset MF distance (like AF Mode), Lowest S/S
   Setting (like ISO-Auto Set), Spot Metering (like Metering) and the interval shooting settings. Check each on the
   camera (set the row, save a Myset, change the row, load the Myset); make the ones that are not restored saved.
 
