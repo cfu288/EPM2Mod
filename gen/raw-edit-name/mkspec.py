@@ -7,7 +7,7 @@ rawname.s is assembled into the free run of reclaim-space row 2 after ART BKT's 
   1. the code (RAWNAME, RN_FILL);
   2. 0x7E9420CD in play_exif_get_default_raw 0x7E941BC6: `call 0x7E941B1A,[d2,d3,a2,a3],20` -> `jmp RAWNAME`.
 FILMNAME and its point after the setting read (FN_PM) are card-looks' code; they are found by their bytes in the
-pinned build's specs, because their address moves with the loader's versions (a fixed address crashed ART BKT,
+specs of its base, because their address moves with the loader's versions (a fixed address crashed ART BKT,
 camera log 2026-11-21-films-start-texts-artbkt). Design: experiments/2026-12-01-raw-edit-film-name/design.md.
 """
 
@@ -27,7 +27,7 @@ SPEC = "raw-edit-film-name"
 BASE = 0x7E421020
 STOCK = "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN"
 AREA, AREA_END = 0x7EBB2F00, 0x7EBB2FEC    # the end of reclaim-space row 2's free run; raw-edit-art-bkt-3's code
-# ends at 0x7EBB2D18, and main() checks that no spec of the pinned build changes these bytes
+# ends at 0x7EBB2D18, and main() checks that no other spec of the build changes these bytes
 HOOK, HOOK_STOCK = 0x7E9420CD, "cd4dfaf014"   # call 0x7E941B1A,[d2,d3,a2,a3],20
 BACK_STOCK = "244610f17c"                     # 0x7E9420D2: mov 4166,a0; add a3,a0
 EXIF_DESC = 0x605BAEC0                        # the EXIF template's ImageDescription (template 0x605BA918 + 0x5A8)
@@ -36,17 +36,17 @@ EXIF_PRM = 0x7E941B1A                         # play_exif_get_exif_prm: the sour
 FILMNAME_HEAD = bytes.fromhex("cff0f8fef4fccc81940000")  # movm [d2,d3,a2,a3],(sp); add -12,sp; mov 0x9481,d0
 
 
-def pinned_specs():
-    """The spec files of the pinned build."""
-    build = json.load(open(os.path.join(ROOT, "data", "pinned-build.json")))["build"]
-    return json.load(open(os.path.join(ROOT, build)))["specs"]
+def base_specs():
+    """The other spec files of data/builds/raw-edit-film-name-2.json (its base, the camera-tested light-box-dial)."""
+    specs = json.load(open(os.path.join(ROOT, "data", "builds", "raw-edit-film-name-2.json")))["specs"]
+    return [s for s in specs if s != "data/specs/%s.json" % SPEC]
 
 
 def find_filmname():
-    """(FILMNAME, FN_PM, the op's bytes): FILMNAME is the one place in the pinned specs' block-0 ops that starts with
+    """(FILMNAME, FN_PM, the op's bytes): FILMNAME is the one place in the base specs' block-0 ops that starts with
     FILMNAME_HEAD; FN_PM is the instruction after its call of prm_get."""
     hits = []
-    for path in pinned_specs():
+    for path in base_specs():
         for op in json.load(open(os.path.join(ROOT, path)))["ops"]:
             new = bytes.fromhex(op["new"])
             i = new.find(FILMNAME_HEAD)
@@ -111,7 +111,7 @@ def main():
     targets = {int(t, 16) for t in re.findall(r"\t(?:call|calls|jmp)\t0x([0-9a-f]+)", objdump(code, AREA))}
     assert targets == {EXIF_PRM, syms["RN_FILL"], filmname, HOOK + 5, fn_pm}, sorted(map(hex, targets))
     assert re.search(r"\tjmp\t0x%08x" % syms["RAWNAME"], objdump(hook, HOOK)), objdump(hook, HOOK)
-    for path in pinned_specs():                 # no spec of the pinned build changes these bytes
+    for path in base_specs():                 # no other spec of the build changes these bytes
         for op in json.load(open(os.path.join(ROOT, path)))["ops"]:
             a, n = BASE + int(op["offset"], 16), len(bytes.fromhex(op["new"]))
             if op.get("block", 0) == 0:

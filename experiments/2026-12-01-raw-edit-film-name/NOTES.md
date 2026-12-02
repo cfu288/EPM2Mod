@@ -110,3 +110,14 @@ save of that run got the emulator's save error after the JPEG was written (a sta
 
 Not shown in the emulator: the pictures (the stand-ins leave them empty), JPEG edits (A5), a RAW taken with a film
 simulation on the camera.
+
+## 7. Camera test and pin (2026-12-02)
+
+`raw-edit-film-name-2` (`777205e1…`) on the working body, the hand-over's sheet: one RAW shot with ART 1, Picture Mode
+ART 2 (Ektachrome). Current → Ektachrome, Custom1 with ART 3 → Pro 400H, Custom2 with ART 4 → Double-X, ART BKT →
+Ektachrome first and one JPEG per film that is On with its own name, the next photo → Ektachrome. The Custom JPEGs look
+like their films. V camera (camera log 2026-12-02-raw-edit-film-name-2). A1, A3, A4 and A7 (smoke) pass on the camera;
+A2 (no film) and A6 are emulator only; A5 (JPEG edits) not tested. RAW alone is not offered with an ART Picture Mode,
+so the RAW was shot RAW+JPEG. Pinned on 2026-12-02 with light-box-dial's no-stabilizer variant specs (variant made:
+boot-test and update-path-test PASS, sha256 `2b5dc80b…`, not camera-tested). The generator's base is now the build's
+other specs. The first candidate's description moved to `raw-edit-film-name.json` in this folder (a record; the load-order check refuses its peaking-mf specs against the pinned build).
