@@ -1,0 +1,266 @@
+
+snap.elf:     file format elf32-mn10300
+
+
+Disassembly of section .sn:
+
+7ebb2d18 <T_SNAP>:
+7ebb2d18:	9d          	mov	a3,a1
+7ebb2d19:	98          	mov	a2,a0
+7ebb2d1a:	dd 63 62 12 	call	7ecd8f7d <s_7ecd8f7d>,[a2],8
+7ebb2d1e:	00 20 08 
+7ebb2d21:	cd 08 00 f0 	call	7ebb2d29 <SNAP>,[d2,d3,a2,a3],32
+7ebb2d25:	20 
+7ebb2d26:	df f0 18    	ret	[d2,d3,a2,a3],24
+
+7ebb2d29 <SNAP>:
+7ebb2d29:	00          	clr	d0
+7ebb2d2a:	dd df cf 96 	call	7e51fd09 <s_7e51fd09>,[d2],8
+7ebb2d2e:	ff 80 08 
+7ebb2d31:	f1 d3       	mov	a0,d3
+7ebb2d33:	fc cc 21 c0 	mov	49185,d0
+7ebb2d37:	00 00 
+7ebb2d39:	90 00       	mov	0,a0
+7ebb2d3b:	04          	clr	d1
+7ebb2d3c:	dd 39 4f 8a 	call	7e457c75 <s_7e457c75>,[d2,d3],12
+7ebb2d40:	ff c0 0c 
+7ebb2d43:	14          	extbu	d0
+7ebb2d44:	82          	mov	d0,d2
+7ebb2d45:	2c 21 50    	mov	20513,d0
+7ebb2d48:	90 00       	mov	0,a0
+7ebb2d4a:	04          	clr	d1
+7ebb2d4b:	dd 2a 4f 8a 	call	7e457c75 <s_7e457c75>,[d2,d3],12
+7ebb2d4f:	ff c0 0c 
+7ebb2d52:	14          	extbu	d0
+7ebb2d53:	f8 c0 08    	asl	8,d0
+7ebb2d56:	f2 12       	or	d0,d2
+7ebb2d58:	af 00       	cmp	0,d3
+7ebb2d5a:	c8 3d       	beq	7ebb2d97 <.L8^B1>
+7ebb2d5c:	fc e6 00 00 	or	65536,d2
+7ebb2d60:	01 00 
+7ebb2d62:	80 68       	mov	104,d0
+7ebb2d64:	dd 4f 0d 98 	call	7e533ab3 <s_7e533ab3>,[d2,d3,a2],16
+7ebb2d68:	ff e0 10 
+7ebb2d6b:	b0 00       	cmp	0,a0
+7ebb2d6d:	c8 2a       	beq	7ebb2d97 <.L8^B1>
+7ebb2d6f:	92          	mov	a0,a2
+7ebb2d70:	fc cc ac 2d 	mov	2126196140,d0
+7ebb2d74:	bb 7e 
+7ebb2d76:	62          	mov	d0,(a2)
+7ebb2d77:	00          	clr	d0
+7ebb2d78:	f8 12 04    	mov	d0,(4,a2)
+7ebb2d7b:	f8 12 34    	mov	d0,(52,a2)
+7ebb2d7e:	80 03       	mov	3,d0
+7ebb2d80:	f8 72 08    	movhu	d0,(8,a2)
+7ebb2d83:	2c e8 03    	mov	1000,d0
+7ebb2d86:	f8 12 0c    	mov	d0,(12,a2)
+7ebb2d89:	98          	mov	a2,a0
+7ebb2d8a:	dd 15 ef 97 	call	7e531c9f <s_7e531c9f>,[a2,a3],12
+7ebb2d8e:	ff 30 0c 
+7ebb2d91:	fc e6 00 00 	or	131072,d2
+7ebb2d95:	02 00 
+
+7ebb2d97 <.L8^B1>:
+7ebb2d97:	fc a5 88 65 	mov	(604f6588 <OBJDST>),d1
+7ebb2d9b:	4f 60 
+7ebb2d9d:	f1 e8       	mov	d2,a0
+7ebb2d9f:	2c 06 09    	mov	2310,d0
+7ebb2da2:	dd 8f 67 91 	call	7e4c9531 <log_put>,[],0
+7ebb2da6:	ff 00 00 
+7ebb2da9:	df f0 20    	ret	[d2,d3,a2,a3],32
+
+7ebb2dac <CB>:
+7ebb2dac:	cf b0       	movm	[d2,a2,a3],(sp)
+7ebb2dae:	f8 fe fc    	add	-4,sp
+7ebb2db1:	93          	mov	a0,a3
+7ebb2db2:	1c          	exthu	d0
+7ebb2db3:	f1 e0       	mov	d0,a0
+7ebb2db5:	f8 07 34    	mov	(52,a3),d1
+7ebb2db8:	2c 07 09    	mov	2311,d0
+7ebb2dbb:	dd 76 67 91 	call	7e4c9531 <log_put>,[],0
+7ebb2dbf:	ff 00 00 
+7ebb2dc2:	cd 1a 00 00 	call	7ebb2ddc <OBJARGS>,[],4
+7ebb2dc6:	04 
+7ebb2dc7:	2c 08 09    	mov	2312,d0
+7ebb2dca:	dd 67 67 91 	call	7e4c9531 <log_put>,[],0
+7ebb2dce:	ff 00 00 
+7ebb2dd1:	9c          	mov	a3,a0
+7ebb2dd2:	dd b2 0d 98 	call	7e533b84 <s_7e533b84>,[d2,a2],12
+7ebb2dd6:	ff a0 0c 
+7ebb2dd9:	df b0 10    	ret	[d2,a2,a3],16
+
+7ebb2ddc <OBJARGS>:
+7ebb2ddc:	fc a4 68 39 	mov	(60503968 <FOCAL>),d0
+7ebb2de0:	50 60 
+7ebb2de2:	f8 c0 10    	asl	16,d0
+7ebb2de5:	fc ad 8c 65 	movhu	(604f658c <AVEFF>),d1
+7ebb2de9:	4f 60 
+7ebb2deb:	f2 14       	or	d1,d0
+7ebb2ded:	f1 e0       	mov	d0,a0
+7ebb2def:	fc a5 88 65 	mov	(604f6588 <OBJDST>),d1
+7ebb2df3:	4f 60 
+7ebb2df5:	df 00 04    	ret	[],4
+
+7ebb2df8 <T_INIT>:
+7ebb2df8:	f1 ea       	mov	d2,a2
+
+7ebb2dfa <T_UPD>:
+7ebb2dfa:	f8 fe 90    	add	-112,sp
+7ebb2dfd:	dd 77 b0 13 	call	7ecede74 <s_7ecede74>,[],8
+7ebb2e01:	00 00 08 
+7ebb2e04:	42 6c       	mov	d0,(108,sp)
+7ebb2e06:	fa 2e 18 03 	mov	(792,a2),a3
+7ebb2e0a:	bf 00       	cmp	0,a3
+7ebb2e0c:	c9 05       	bne	7ebb2e11 <.L0^A_0>
+7ebb2e0e:	cc 8f 00    	jmp	7ebb2e9d <.L9^B1>
+
+7ebb2e11 <.L0^A_0>:
+7ebb2e11:	fa 22 34 04 	mov	(1076,a2),a0
+7ebb2e15:	f0 04       	mov	(a0),a1
+7ebb2e17:	f8 25 50    	mov	(80,a1),a1
+7ebb2e1a:	f0 f1       	calls	(a1)
+7ebb2e1c:	83          	mov	d0,d3
+7ebb2e1d:	1b          	exth	d3
+7ebb2e1e:	af 00       	cmp	0,d3
+7ebb2e20:	c8 74       	beq	7ebb2e94 <.L8^B2>
+7ebb2e22:	cd ba ff 00 	call	7ebb2ddc <OBJARGS>,[],4
+7ebb2e26:	04 
+7ebb2e27:	fc dd a8 d0 	mov	-1102065496,a1
+7ebb2e2b:	4f be 
+7ebb2e2d:	2c 08 09    	mov	2312,d0
+7ebb2e30:	dd e4 66 91 	call	7e4c9514 <log_chg>,[],0
+7ebb2e34:	ff 00 00 
+7ebb2e37:	46 08       	mov	d1,(8,sp)
+7ebb2e39:	dd d2 55 98 	call	7e53840b <s_7e53840b>,[a2],8
+7ebb2e3d:	ff 20 08 
+7ebb2e40:	42 14       	mov	d0,(20,sp)
+7ebb2e42:	1c          	exthu	d0
+7ebb2e43:	fc ad dc 67 	movhu	(604f67dc <LENSW>),d1
+7ebb2e47:	4f 60 
+7ebb2e49:	46 18       	mov	d1,(24,sp)
+7ebb2e4b:	f8 c1 10    	asl	16,d1
+7ebb2e4e:	f2 14       	or	d1,d0
+7ebb2e50:	f1 e0       	mov	d0,a0
+7ebb2e52:	fc ac 98 60 	movhu	(602b6098 <GFNUM>),d0
+7ebb2e56:	2b 60 
+7ebb2e58:	42 0c       	mov	d0,(12,sp)
+7ebb2e5a:	fc ad bc 61 	movhu	(602b61bc <GFOC>),d1
+7ebb2e5e:	2b 60 
+7ebb2e60:	46 10       	mov	d1,(16,sp)
+7ebb2e62:	f8 c1 10    	asl	16,d1
+7ebb2e65:	f2 11       	or	d0,d1
+7ebb2e67:	fc dd b0 d0 	mov	-1102065488,a1
+7ebb2e6b:	4f be 
+7ebb2e6d:	2c 09 09    	mov	2313,d0
+7ebb2e70:	dd a4 66 91 	call	7e4c9514 <log_chg>,[],0
+7ebb2e74:	ff 00 00 
+7ebb2e77:	fc cc 18 2f 	mov	2126196504,d0
+7ebb2e7b:	bb 7e 
+7ebb2e7d:	42 04       	mov	d0,(4,sp)
+7ebb2e7f:	3c          	mov	sp,a0
+7ebb2e80:	20 1c       	add	28,a0
+7ebb2e82:	dd a7 45 18 	call	7ed37429 <s_7ed37429>,[d2,d3,a2,a3],116
+7ebb2e86:	00 f0 74 
+7ebb2e89:	3d          	mov	sp,a1
+7ebb2e8a:	21 1c       	add	28,a1
+7ebb2e8c:	9c          	mov	a3,a0
+7ebb2e8d:	dd 83 a6 17 	call	7ed2d510 <s_7ed2d510>,[d2,d3,a2,a3],24
+7ebb2e91:	00 f0 18 
+
+7ebb2e94 <.L8^B2>:
+7ebb2e94:	9c          	mov	a3,a0
+7ebb2e95:	8c          	mov	d3,d0
+7ebb2e96:	dd bb e9 20 	call	7edc1851 <s_7edc1851>,[d2,d3,a2],16
+7ebb2e9a:	00 e0 10 
+
+7ebb2e9d <.L9^B1>:
+7ebb2e9d:	58 6c       	mov	(108,sp),d0
+7ebb2e9f:	df 00 78    	ret	[],120
+	...
+
+7ebb2ea4 <RES>:
+7ebb2ea4:	10          	extb	d0
+7ebb2ea5:	80 d3       	mov	-45,d0
+7ebb2ea7:	00          	clr	d0
+7ebb2ea8:	00          	clr	d0
+7ebb2ea9:	2f bb 7e    	mov	32443,d3
+7ebb2eac:	09 00 00    	mov	d2,(0 <___ctors>)
+7ebb2eaf:	00          	clr	d0
+7ebb2eb0:	10          	extb	d0
+7ebb2eb1:	2f bb 7e    	mov	32443,d3
+7ebb2eb4:	02 00 00    	movbu	d0,(0 <___ctors>)
+7ebb2eb7:	00          	clr	d0
+7ebb2eb8:	00          	clr	d0
+7ebb2eb9:	00          	clr	d0
+7ebb2eba:	00          	clr	d0
+7ebb2ebb:	00          	clr	d0
+7ebb2ebc:	16          	extbu	d2
+7ebb2ebd:	00          	clr	d0
+7ebb2ebe:	00          	clr	d0
+7ebb2ebf:	00          	clr	d0
+7ebb2ec0:	0f 00 00    	movhu	d3,(0 <___ctors>)
+7ebb2ec3:	00          	clr	d0
+7ebb2ec4:	0f 00 00    	movhu	d3,(0 <___ctors>)
+7ebb2ec7:	00          	clr	d0
+7ebb2ec8:	00          	clr	d0
+7ebb2ec9:	01 00 00    	mov	d0,(0 <___ctors>)
+	...
+7ebb2ed4:	01 00 00    	mov	d0,(0 <___ctors>)
+7ebb2ed7:	00          	clr	d0
+7ebb2ed8:	ff          	break	
+7ebb2ed9:	ff          	break	
+7ebb2eda:	00          	clr	d0
+7ebb2edb:	00          	clr	d0
+7ebb2edc:	07 00 00    	movhu	d1,(0 <___ctors>)
+7ebb2edf:	00          	clr	d0
+7ebb2ee0:	01 00 00    	mov	d0,(0 <___ctors>)
+	...
+7ebb2eef:	00          	clr	d0
+7ebb2ef0:	64          	mov	d1,(a0)
+7ebb2ef1:	00          	clr	d0
+7ebb2ef2:	00          	clr	d0
+7ebb2ef3:	00          	clr	d0
+7ebb2ef4:	01 00 00    	mov	d0,(0 <___ctors>)
+	...
+
+7ebb2f00 <RECT>:
+7ebb2f00:	08          	clr	d2
+7ebb2f01:	00          	clr	d0
+7ebb2f02:	08          	clr	d2
+7ebb2f03:	00          	clr	d0
+7ebb2f04:	a4          	cmp	d1,d0
+7ebb2f05:	01 20 00    	mov	d0,(20 <___ctors+0x20>)
+7ebb2f08:	08          	clr	d2
+7ebb2f09:	00          	clr	d0
+7ebb2f0a:	08          	clr	d2
+7ebb2f0b:	00          	clr	d0
+7ebb2f0c:	a4          	cmp	d1,d0
+7ebb2f0d:	01 20 00    	mov	d0,(20 <___ctors+0x20>)
+
+7ebb2f10 <ZERO8>:
+	...
+
+7ebb2f18 <FMT>:
+7ebb2f18:	44          	inc	d1
+7ebb2f19:	00          	clr	d0
+7ebb2f1a:	25 00 64    	mov	25600,a1
+7ebb2f1d:	00          	clr	d0
+7ebb2f1e:	20 00       	add	0,a0
+7ebb2f20:	46 00       	mov	d1,(sp)
+7ebb2f22:	25 00 64    	mov	25600,a1
+7ebb2f25:	00          	clr	d0
+7ebb2f26:	20 00       	add	0,a0
+7ebb2f28:	4c          	inc	d3
+7ebb2f29:	00          	clr	d0
+7ebb2f2a:	25 00 64    	mov	25600,a1
+7ebb2f2d:	00          	clr	d0
+7ebb2f2e:	20 00       	add	0,a0
+7ebb2f30:	5a 00       	mov	(sp),d2
+7ebb2f32:	25 00 64    	mov	25600,a1
+7ebb2f35:	00          	clr	d0
+7ebb2f36:	20 00       	add	0,a0
+7ebb2f38:	57          	asl2	d3
+7ebb2f39:	00          	clr	d0
+7ebb2f3a:	25 00 64    	mov	25600,a1
+7ebb2f3d:	00          	clr	d0
+	...

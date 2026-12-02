@@ -1,0 +1,100 @@
+## m1
+tag 0xD7D1[0] = 6
+state 0 0 0 target 0
+done at lab ms 24841 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0
+## f1
+tag 0x8612 = 15132
+tag 0x8612 = 2319
+[key:CUSTOM2] lab 20420 Fn code 2319 | T_PMF | stock MF toggle | lens_info_get(0) = 0x604f657c | request: cmd 3 value 2000 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 2000 0x0 | snap_check 2000 0x200007d0 | label "PreMF 2m 1.7-2.5m" (x4)
+[w:4000] lab 24420 label "PreMF 2m 1.7-2.5m" (x2)
+[key:CUSTOM2] lab 24940 Fn code 2319 | T_PMF | stock MF toggle
+tag 0xC021[0] = 0
+[key:CUSTOM2] lab 28460 Fn code 2319 | T_PMF | stock MF toggle | lens_info_get(0) = 0x604f657c | request: cmd 3 value 2000 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 2000 0x7d0 | snap_check 2000 0x200007d0 | label "PreMF 2m 1.7-2.5m" (x4)
+[w:3000] lab 31460 label "PreMF 2m 1.7-2.5m" (x2)
+tag 0xC021[0] = 1
+[key:MENU] lab 34000 label "PreMF 2m 1.7-2.5m" (x3)
+state 2 0 0 target 2000
+done at lab ms 36500 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0
+## f2
+tag 0x8612 = 88
+[key:CUSTOM2] lab 21600 Fn code 88 | stock MF toggle
+tag 0xC021[0] = 1
+[key:CUSTOM2] lab 25120 Fn code 88 | stock MF toggle
+tag 0xC021[0] = 0
+state 0 0 0 target 0
+done at lab ms 28120 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0
+## v7
+[key:CUSTOM2] lab 7060 Fn code 2319 | T_PMF | stock MF toggle | lens_info_get(0) = 0x604f657c | request: cmd 3 value 1500 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 1500 0x0 | snap_check 1500 0x200005dc | label "PreMF 1.5m 1.3-1.8m" (x4)
+[w:4000] lab 11060 label "PreMF 1.5m 1.3-1.8m" (x2)
+state 2 0 7 target 1500
+done at lab ms 11060 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0
+## v5
+[key:CUSTOM2] lab 7060 Fn code 2319 | T_PMF | stock MF toggle | lens_info_get(0) = 0x604f657c | request: cmd 3 value 9630 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 9630 0x0 | snap_check 9630 0x2000259e | label "PreMF H 9.6m 4.8m+" (x4)
+[w:4000] lab 11060 label "PreMF H 9.6m 4.8m+" (x2)
+state 2 0 5 target 9630
+done at lab ms 11060 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0
+## v5b
+[key:CUSTOM2] lab 7060 Fn code 2319 | T_PMF | stock MF toggle | lens_info_get(0) = 0x604f657c | request: cmd 3 value 20830 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 20830 0x0 | snap_check 20830 0x2000515e | label "PreMF H 21m 10m+" (x4)
+[w:4000] lab 11060 label "PreMF H 21m 10m+" (x2)
+state 2 0 5 target 20830
+done at lab ms 11060 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0
+## v4
+[key:CUSTOM2] lab 7060 Fn code 2319 | T_PMF | stock MF toggle | lens_info_get(0) = 0x604f657c | request: cmd 3 value 100000 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 100000 0x0 | snap_check 100000 0x200186a0 | label "PreMF INF 8.8m+" (x4)
+[w:4000] lab 11060 label "PreMF INF 8.8m+" (x2)
+state 2 0 4 target 100000
+done at lab ms 11060 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0
+## v2
+[key:CUSTOM2] lab 7060 Fn code 2319 | T_PMF | stock MF toggle | lens_info_get(0) = 0x604f657c | request: cmd 3 value 3500 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 3500 0x0 | snap_check 3500 0x20000dac | label "PreMF 3.5m 2.0-13m" (x4)
+[w:4000] lab 11060 label "PreMF 3.5m 2.0-13m" (x2)
+state 2 0 2 target 3500
+done at lab ms 11060 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0
+## v0n
+[key:CUSTOM2] lab 7060 Fn code 2319 | T_PMF | stock MF toggle | lens_info_get(0) = 0x0 | snap_drive 2000 0xffffffff | stock MF toggle | label "PreMF: no lens" (x4)
+[w:4000] lab 11060 label "PreMF: no lens" (x2)
+tag 0xC021[0] = 0
+[key:CUSTOM2] lab 11580 Fn code 2319 | T_PMF | stock MF toggle | lens_info_get(0) = 0x0 | snap_drive 2000 0xffffffff | stock MF toggle | label "PreMF: no lens" (x4)
+[w:3000] lab 14580 label "PreMF: no lens" (x2)
+tag 0xC021[0] = 0
+state 3 0 0 target 2000
+done at lab ms 14580 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0
+## v0r
+[key:CUSTOM2] lab 7060 Fn code 2319 | T_PMF | stock MF toggle | lens_info_get(0) = 0x604f657c | request: cmd 3 value 2000 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 2000 0x0 | snap_check 0 0x400007d0 | label "PreMF: lens not supported" (x4)
+[w:4000] lab 11060 label "PreMF: lens not supported" (x2)
+tag 0xC021[0] = 0
+tag 0xC021[0] = 0
+state 4 0 0 target 2000
+done at lab ms 14060 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+exit 0
+## r0
+[key:CUSTOM2] lab 7060 Fn code 2319 | T_PMF | stock MF toggle | lens_info_get(0) = 0x604f657c | request: cmd 3 value 2000 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 2000 0x0 | snap_check 2000 0x200007d0 | label "PreMF 2m 1.7-2.5m" (x4)
+[w:3000] lab 10060 label "PreMF 2m 1.7-2.5m" (x2)
+tag 0xC021[0] = 1
+[key:CUSTOM2] lab 13580 Fn code 2319 | T_PMF | lens_info_get(0) = 0x604f657c | request: cmd 3 value 2000 | CB status 0x0 | snap_reply 0 0x0 | snap_drive 2000 0x7d0 | label "PreMF 2m 1.7-2.5m" (x2)
+tag 0xC021[0] = 1
+[key:CUSTOM2] lab 17100 Fn code 2319 | T_PMF | stock MF toggle
+tag 0xC021[0] = 0
+state 0 1 0 target 2000
+done at lab ms 20100 | errors 2 40.3 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9 ; 41.8 0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9
+## screenshot comparison with light-box-dial (Button Function, Fn, O and > Function pickers)
+equal bf.png
+equal fn-picker.png
+equal rec-picker.png
+equal rec-picker-up.png
+equal right-picker.png
+equal right-picker-up.png
+## label width (LABEL=TEXT, FAKELENS=1): bright columns in rows 4-43; the face-priority icon is at x 359-386
+PreMF H 4615m 2308m+ (widest real H) [(8, 109), (122, 197), (210, 307), (359, 386)]
+PreMF H 8888m 8888m+ (bound) [(8, 109), (122, 205), (218, 317), (359, 386)]
+PreMF 3.5m 8.8-8.8m (bound) [(8, 84), (97, 152), (165, 277), (359, 386)]
+PreMF INF 88m+ (bound) [(8, 130), (143, 208), (359, 386), (400, 416)]
+PreMF H 4615m sharp 2308m+ (with sharp) [(8, 109), (122, 277), (290, 386), (400, 416)]
+PreMF: lens not supported (real) [(8, 334), (359, 386), (400, 416)]

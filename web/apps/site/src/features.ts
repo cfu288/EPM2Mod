@@ -116,6 +116,21 @@ export const features: Feature[] = [
     ],
   },
   {
+    id: 'preset-mf',
+    name: 'Preset MF',
+    summary:
+      'Preset MF focuses at a distance you set in advance with one press of Fn, so you shoot without waiting for AF. Experimental: tested with some success on three Olympus M.Zuiko lenses (17 mm f/2.8, 45 mm f/1.8 and 40-150 mm).',
+    steps: [
+      'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Preset MF.',
+      'To change the distance (2m by default): MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance.',
+      'Press Fn: the lens goes to the distance in MF. Press Fn again for AF.',
+    ],
+    screens: [
+      { src: 'ui/preset-mf-fn-function.png', alt: 'The Fn Function picker at Preset MF with its help text' },
+      { src: 'ui/preset-mf-live-view.png', alt: 'Live view in MF with PreMF 2m 1.7-2.5m at the top left' },
+    ],
+  },
+  {
     id: 'disable-ibis',
     name: 'Disable IBIS',
     summary: 'Turn off a broken IBIS so the camera starts faster and without the blinking IS icon.',
