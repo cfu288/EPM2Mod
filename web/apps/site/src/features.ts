@@ -117,9 +117,9 @@ export const features: Feature[] = [
   },
   {
     id: 'snap-focus',
-    name: 'Snap focus',
+    name: 'Snap focus (experimental)',
     summary:
-      'Snap focus sets the lens to a distance you choose in advance with one press of Fn, so you shoot without waiting for AF. Experimental: tested with some success on three Olympus M.Zuiko lenses (17 mm f/2.8, 45 mm f/1.8 and 40-150 mm).',
+      'Snap focus sets the lens to a distance you choose in advance with one press of Fn, so you shoot without waiting for AF.',
     steps: [
       'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Preset MF.',
       'To change the distance (2m by default): MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance.',
