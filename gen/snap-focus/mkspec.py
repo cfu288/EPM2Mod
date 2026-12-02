@@ -3,8 +3,9 @@
     uv run python gen/snap-focus/mkspec.py WORKDIR [LISTING.txt]
     WORKDIR  scratch folder for the assembler files (outside the repository)
 
-data/specs/custom-menu-rows-6.json takes the place of custom-menu-rows-4 in data/builds/light-box-dial.json. It is
-custom-menu-rows-4 with one row more: "Preset MF distance" in group A after Peaking (setting 451, list 654).
+data/specs/custom-menu-rows-6.json takes the place of custom-menu-rows-4 in data/builds/raw-edit-film-name-2.json. It
+is custom-menu-rows-4 with one row more: "Preset MF distance" in group A right after AF Mode (setting 451, list
+654).
   item table: 85 rows + the end group at 0x7EBF1FC0 (16 B earlier, so it still ends at 0x7EBF2512);
   child list: 86 entries in place at 0x7EE3CBF4 (8 B longer); Debug Log's value -> text list moves to the free run
     0x7EE3CF04 (in place it would reach page 594's child list at 0x7EE3CEE4, spot-menu);
@@ -16,11 +17,11 @@ Myset3 list; no menu reaches panel 651) gets its descriptor re-keyed to 451 and 
 place with eight: 1m, 1.5m, 2m, 2.5m, 3.5m, 5m, INF, Hyperfocal (stock numeric kinds 4 and 11 with the unit text 1768,
 kind 2 for INF and Hyperfocal). Value 0, the stored value of the dormant setting, is
 2m. Its value -> text list goes into the free run 0x7EE40760. The Fn Function list (menu list 3, setting 47) gets a
-22nd record, Preset MF (code 2319), after Magnify: the lists of the buttons after it (O Function, setting 48) move 16 B,
+22nd record, Preset MF (code 621), right after Live Guide: the lists of the buttons after it (O Function, setting 48) move 16 B,
 the > Function list (setting 53) moves to a free run, and the mode controller's code list of setting 47 moves to a
 free run of segment 1 with the code added.
 
-data/specs/snap-focus.json goes last: the code, and the Fn dispatcher's slot for code 2319. The texts of the row and
+data/specs/snap-focus.json goes last: the code, and the Fn dispatcher's slot for code 621. The texts of the row and
 of the Fn Function entry (texts no E-PM2 screen shows) are written into the loaded language's pointer array at each
 refresh of the live-view panel, as the film loader writes its own, so they read the same in every menu language.
 """
@@ -43,9 +44,9 @@ import mkspec_log as L  # noqa: E402
 from epm2mod.container import parse  # noqa: E402
 from epm2mod.spec import BytesOp, load_spec  # noqa: E402
 
-BUILD = "light-box-dial"
+BUILD = "raw-edit-film-name-2"
 OLD, ROWS6, MENU, CODE = "custom-menu-rows-4", "custom-menu-rows-6", "snap-menu", "snap-focus"
-LABEL_DATE = "2026.12.07"
+LABEL_DATE = "2026.12.08"
 
 # custom-menu-rows-6
 OLD_ITEMS, ITEMS_TABLE, KIDS = 0x7EBF1FD0, 0x7EBF1FC0, 0x7EE3CBF4
@@ -54,7 +55,7 @@ SETTING, LIST, T_LABEL, T_HELP, T_M = 451, 654, 1510, 1474, 1768
 T_INF, T_HYP = 1353, 1476                         # 'Mode Dial Function' (panel 651, unreachable), 'LV Close Up Mode'
 T_PMF, T_PMF_HELP = 1354, 1769                   # panel 651's help; the help of Release Lag-Time (no E-PM2 row)
 TAG = 0xD7D1                                     # prm tag of setting 451
-AT = 8                                           # after Peaking (index 7 of group A)
+AT = 1                                           # right after AF Mode (index 0 of group A)
 ROW = struct.pack("<HHIHHHH", 0, T_LABEL, SETTING, 10, T_HELP, LIST, 0)   # order 10: unused in group A
 KID = struct.pack("<II", LIST, SETTING)
 OLD_DLOG_VT, DLOG_VT, DLOG_WORD = 0x7EE3CE9C, 0x7EE3CF04, 0x7F014F94
@@ -84,7 +85,11 @@ VH = VAL[SHOWN.index("Hyperfocal")]
 LABELS = [SHOWN[i] if i != SHOWN.index("Hyperfocal") else "H" for i in BYVAL]   # the row's value in the label
 
 # The Fn Function entry Preset MF (design.md section 5.8)
-CODE_PMF = 2319                                  # (2319 - 21) & 31 = 26: an empty slot of the Fn dispatcher's table
+# 621: a code the mode controller's 25 rules of setting 47 already list and treat exactly as MF (88), so Preset MF
+# is selectable wherever MF is; no stock Fn Function list, dispatcher slot or value record has it (design.md 5.11).
+# (621 - 21) & 31 = 24: an empty slot of the Fn dispatcher's table. 2319 was in no rule, and a rule that does not
+# list a value makes it unselectable: the camera hid it.
+CODE_PMF = 621
 FN_DESC, FN_ITEMS, FN_N = 0x7F005E20, 0x7F00538C, 21          # menu list 3: setting 47, Fn Function
 REC_DESC, REC_ITEMS, REC_N = 0x7F005E2C, 0x7F0054DC, 23       # menu list 4: setting 48, O Function
 RT_DESC, RT_ITEMS, RT_N = 0x7F005E38, 0x7F00564C, 6           # menu list 5: setting 53, > Function
@@ -100,11 +105,16 @@ AREA_F = (0x7ECB0B81, 0x7ECB0BA0)                # segment 2, after peaking-mf's
 REL_WORDS = {"REL1": (0x7EEE3460, 0x7ECD8FD2), "REL2": (0x7EEE35D0, 0x7ECD9029)}   # 6 release events each
 SHOWREC = 0x7EFF0620                             # value display table 0x7EFF0460 {setting, value, 1 icon / 2 text, id}:
                                                  # (47, 84, icon 47), unreachable: 84 is not in the Fn Function list
+AFTER_GUI = 15132                                # Live Guide, the Fn Function a camera starts with: Preset MF is one
+                                                 # press away in the picker, which shows one entry at a time (5.11)
 AFTER = 2267                                     # Magnify: in the mode controller's list the code after it decodes as no
                                                  # transfer for emulator/hookcheck.py (after MF, 477 would decode as a call)
 
 # snap-focus
-AREA = (0x7EBB2D18, 0x7EBB2FEC)                  # segment 2, code (the probes' run)
+AREA = (0x7EBB2D18, 0x7EBB2F00)                  # segment 2, code (the probes' run, up to raw-edit-film-name's code)
+AREA_O = (0x7EBB2F45, 0x7EBB2FEC)                # segment 2, the rest of that run after raw-edit-film-name's code
+AREA_T = (0x7E69ECB8, 0x7E69ED8B)                # segment 1, the exp debug printers (code-space ledger): TXT, a leaf
+                                                 # that only late code calls (segments 2 and 3 have no run left for it)
 AREA_B = (0x7EBF1F50, 0x7EBF1FC0)                # segment 2, reclaim-space row 1: after peaking-direct-4, before the item table
 AREA_C = (0x7EBF2E98, 0x7EBF2F20)                # segment 2, reclaim-space row 1
 AREA_D = (0x7ECB0FD8, 0x7ECB1000)                # segment 2, after card-looks-9
@@ -170,12 +180,12 @@ def rows6(specs):
         if a == "0x%08X" % OLD_ITEMS:
             t = bytes.fromhex(x["new"])
             assert len(t) == OLD_ROWS * 16 + 2
-            assert struct.unpack_from("<HHI", t, (AT - 1) * 16) == (0, 1505, 458), "row 7 is not Peaking"
-            assert struct.unpack_from("<HHI", t, AT * 16) == (0, 47, 238), "row 8 is not AF Illuminator"
+            assert struct.unpack_from("<HHI", t, (AT - 1) * 16) == (0, 51, 2000), "row 0 is not AF Mode"
+            assert struct.unpack_from("<HHI", t, AT * 16) == (0, 539, 98), "row 1 is not Full-time AF"
             cut = AT * 16
             o.add(ITEMS_TABLE, t[:cut] + ROW + t[cut:], "Custom Menu item table, 85 rows + the end group 98: the 84 "
                   "rows of custom-menu-rows-4 and {group 0, text %d 'Preset MF distance', setting %d, order 10, help %d, value "
-                  "list %d, 0} at index %d, after Peaking" % (T_LABEL, SETTING, T_HELP, LIST, AT))
+                  "list %d, 0} at index %d, right after AF Mode" % (T_LABEL, SETTING, T_HELP, LIST, AT))
         elif a == "0x%08X" % KIDS:
             k = bytes.fromhex(x["new"])
             assert len(k) == (OLD_ROWS + 1) * 8 and k[-8:] == bytes(8)
@@ -211,7 +221,7 @@ def rows6(specs):
     assert len(o.ops) == len(old["ops"])
     spec(ROWS6, "The Custom Menu with six added rows: Peaking in A after MF Assist, Load Looks and Debug Log in J, "
          "Lowest S/S Setting and Spot Metering in E (all five as data/specs/custom-menu-rows-4.json, whose place this "
-         "spec takes) and Preset MF distance in A after Peaking (setting %d, list %d; the list is in data/specs/snap-menu.json, "
+         "spec takes) and Preset MF distance in A right after AF Mode (setting %d, list %d; the list is in data/specs/snap-menu.json, "
          "which a build with this spec needs). No stock row is changed. An 85-row copy of the item table at 0x%08X (10 "
          "address loads re-pointed), the 86-entry child list in place at 0x%08X, Debug Log's value -> text list moved "
          "to the free run 0x%08X, 9 row constants (last index 84, count 85, row-state array 170 B), the group sizes of "
@@ -257,7 +267,7 @@ def menu(specs):
         assert o.b0.count(struct.pack("<I", it)) == 1
     assert FN_ITEMS + 16 * FN_N == REC_ITEMS and REC_ITEMS + 16 * REC_N == RT_ITEMS
     fn = [o.get(FN_ITEMS + 16 * k, 16) for k in range(FN_N)]
-    at = [struct.unpack("<8H", r)[6] for r in fn].index(AFTER) + 1
+    at = [struct.unpack("<8H", r)[6] for r in fn].index(AFTER_GUI) + 1
     new = fn[:at] + [fnrec(T_PMF_HELP, T_PMF, 0, CODE_PMF)] + fn[at:]
     rec = o.get(REC_ITEMS, 16 * REC_N)
     rt = o.get(RT_ITEMS, 16 * RT_N)
@@ -267,7 +277,7 @@ def menu(specs):
     o.add(RT_NEW[0], rt, "the 6 records of menu list 5 (setting 53, > Function), moved from 0x%08X to the free run "
           "0x%08X" % (RT_ITEMS, RT_NEW[0]))
     o.add(FN_ITEMS + 16 * at, b"".join(new[at:]) + rec, "menu list 3 (setting 47, Fn Function) from index %d: "
-          "{help %d, 513, label %d 'Preset MF', 0, 0, icon 0, code %d, 0} after Magnify and the %d records after it; then "
+          "{help %d, 513, label %d 'Preset MF', 0, 0, icon 0, code %d, 0} right after Live Guide and the %d records after it; then "
           "the 23 records of menu list 4 (setting 48, O Function), 16 B later (into the first record of list 5, "
           "which moved)" % (at, T_PMF_HELP, T_PMF, CODE_PMF, FN_N - at))
     o.add(FN_DESC + 4, struct.pack("<I", FN_N + 1), "menu list 3 (Fn Function): %d records -> %d" % (FN_N, FN_N + 1))
@@ -298,13 +308,13 @@ def menu(specs):
     o.add(MC_REC + 12, struct.pack("<I", 0x20000 | len(lst)), "mode controller record of setting 47: %d bytes -> %d"
           % (2 * MC_N, len(lst)))
     spec(MENU, "Preset MF, the menu part. (1) The picker of the row Preset MF distance that "
-         "data/specs/custom-menu-rows-6.json adds to Custom Menu A after Peaking. Setting %d (prm tag 0x%04X, u8, "
+         "data/specs/custom-menu-rows-6.json adds to Custom Menu A right after AF Mode. Setting %d (prm tag 0x%04X, u8, "
          "full-reset default 0; no stock code reads it, experiments/2026-11-18-look-editor/settings.md tier 1) holds "
          "the value: %s; 0, the value of the dormant setting on every camera, is 2m. List %d (the Myset3 list of panel "
          "651, which no menu reaches) gets its descriptor re-keyed to %d and its item records rewritten in place: kind "
          "2 for INF (text %d) and Hyperfocal (text %d, also in the row), kinds 4 and 11 (the "
          "stock '5min' and '3.5fps' records) with the unit text %d 'm'. Its value -> text list goes into the free run "
-         "0x%08X. (2) The Fn Function entry Preset MF, code %d, after Magnify: a record in menu list 3 (setting 47; the "
+         "0x%08X. (2) The Fn Function entry Preset MF, code %d, right after Live Guide: a record in menu list 3 (setting 47; the "
          "list grows in place, menu list 4 moves 16 B and menu list 5 moves to 0x%08X) and the code in the mode "
          "controller's list of setting 47 (moved to 0x%08X in segment 1). The texts (%s) are written by "
          "data/specs/snap-focus.json, which also adds the code to the Fn dispatcher. No code." % (
@@ -363,7 +373,8 @@ def code(specs, work, listing):
     args += ["--section-start=.sb=%#x" % AREA_B[0], "--section-start=.sc=%#x" % AREA_C[0], "--section-start=.sd=%#x" % AREA_D[0], "--section-start=.sh=%#x" % SH[0],
              "--section-start=.dn=%#x" % DN[0], "--section-start=.dl=%#x" % DL[0],
              "--section-start=.rs=%#x" % RS[0]]
-    args += ["--section-start=.sn=%#x" % AREA[0], "--section-start=.tb=%#x" % TABS[0],
+    args += ["--section-start=.sn=%#x" % AREA[0], "--section-start=.so=%#x" % AREA_O[0],
+             "--section-start=.st=%#x" % AREA_T[0], "--section-start=.tb=%#x" % TABS[0],
              "--section-start=.dt=%#x" % DATA[0]]
     args += ["--section-start=%s=%#x" % (sec, area[0]) for sec, area in (DX, DY)]
     s, o, e, sb = (os.path.join(work, "snap." + k) for k in ("s", "o", "elf", "bin"))
@@ -388,7 +399,9 @@ def code(specs, work, listing):
         ops.append({"type": "bytes", "block": 0, "offset": "0x%X" % (addr - L.BASE), "expect": old.hex(),
                     "new": new.hex(), "_addr": "0x%08X" % addr, "_note": note})
 
-    for nm, (lo_, hi_), what in ((".sn", AREA, "code: PRM, DRIVE, TXT, T_INIT, T_UPD, K88"),
+    for nm, (lo_, hi_), what in ((".sn", AREA, "code: PRM, T_INIT, T_UPD, K88, DRV2 (the end of DRIVE)"),
+                                 (".so", AREA_O, "code: DRIVE (to its lens request)"),
+                                 (".st", AREA_T, "code: TXT (the row's texts into the language table)"),
                                  (".se", AREA_E, "code: REL1 (an MF state's key-release handler, with Preset MF "
                                   "read as MF)"),
                                  (".sg", AREA_G, "code: T_PMF (the Fn function Preset MF)"),
@@ -411,7 +424,7 @@ def code(specs, work, listing):
         assert lo_ + len(b) <= hi_, "%s: %d B, %d free" % (nm, len(b), hi_ - lo_)
         assert get(lo_, len(b)) == stock[lo_ - L.BASE:lo_ - L.BASE + len(b)] or nm == ".tb", "%s is in use" % nm
         if b[-1] == get(lo_ + len(b) - 1, 1)[0]:
-            b += b"\xcb" if nm in (".sn", ".sb", ".sc", ".sd", ".sh", ".se", ".sf", ".sg", ".si") else b"\x00"
+            b += b"\xcb" if nm in (".sn", ".so", ".st", ".sb", ".sc", ".sd", ".sh", ".se", ".sf", ".sg", ".si") else b"\x00"
         op(lo_, b, "%s (%d B at 0x%08X, %d B free after)" % (what, len(b), lo_, hi_ - lo_ - len(b)))
         print("%s: %d B, %d free" % (nm, len(b), hi_ - lo_ - len(b)))
     for addr, oldb, _, note in CALLS:
@@ -475,11 +488,12 @@ def main():
     specs = [s.replace(OLD, ROWS6) for s in specs] + ["data/specs/%s.json" % MENU]
     menu(specs[:-1])
     code(specs, work, listing)
-    desc = {"what": "Preset MF test build (experiments/2026-11-28-snap-focus/design.md, section 5): light-box-dial "
-                    "with a Fn Function entry Preset MF and a Custom Menu A row Preset MF distance (1m, 1.5m, 2m "
+    desc = {"what": "Preset MF test build (experiments/2026-11-28-snap-focus/design.md, section 5): raw-edit-film-name-2 "
+                    "with a Fn Function entry Preset MF right after Live Guide and a Custom Menu A row Preset MF distance right "
+                    "after AF Mode (1m, 1.5m, 2m "
                     "(default), 2.5m, 3.5m, 5m, INF, Hyperfocal): Fn switches to MF and the lens goes to that "
                     "distance, the top left of live view shows the distance and the zone of sharpness, and Fn again "
-                    "returns to the AF mode before. Fn = MF as stock. Everything else as light-box-dial",
+                    "returns to the AF mode before. Fn = MF as stock. Everything else as raw-edit-film-name-2",
             "stock": build["stock"], "specs": specs + ["data/specs/%s.json" % CODE], "first_code": True,
             "label": LABEL_DATE}
     if "boot_differs" in build:

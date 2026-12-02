@@ -1,5 +1,5 @@
 {
- "what": "Preset MF test build (experiments/2026-11-28-snap-focus/design.md, section 5): light-box-dial with a Fn Function entry Preset MF and a Custom Menu A row Preset MF distance (1m, 1.5m, 2m (default), 2.5m, 3.5m, 5m, INF, Hyperfocal): Fn switches to MF and the lens goes to that distance, the top left of live view shows the distance and the zone of sharpness, and Fn again returns to the AF mode before. Fn = MF as stock. Everything else as light-box-dial",
+ "what": "Preset MF test build (experiments/2026-11-28-snap-focus/design.md, section 5): raw-edit-film-name-2 with a Fn Function entry Preset MF right after Live Guide and a Custom Menu A row Preset MF distance right after AF Mode (1m, 1.5m, 2m (default), 2.5m, 3.5m, 5m, INF, Hyperfocal): Fn switches to MF and the lens goes to that distance, the top left of live view shows the distance and the zone of sharpness, and Fn again returns to the AF mode before. Fn = MF as stock. Everything else as raw-edit-film-name-2",
  "stock": "OLY_E_101_1600_0000_0000.BIN",
  "specs": [
   "data/specs/interval-timelapse-v2.json",
@@ -28,9 +28,10 @@
   "data/specs/light-box-switch.json",
   "data/specs/raw-edit-art-bkt-3.json",
   "data/specs/light-box-dial.json",
+  "data/specs/raw-edit-film-name.json",
   "data/specs/snap-menu.json",
   "data/specs/snap-focus.json"
  ],
  "first_code": true,
- "label": "2026.12.07"
+ "label": "2026.12.08"
 }

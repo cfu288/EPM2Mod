@@ -1,41 +1,59 @@
 {
  "name": "snap-focus",
- "description": "Preset MF (experiments/2026-11-28-snap-focus/design.md, section 5). The Fn Function entry Preset MF (code 2319; data/specs/snap-menu.json) runs T_PMF from the Fn dispatcher's table 0x7EED5254: the stock MF toggle, then in MF the lens goes to the Custom Menu A row Preset MF distance (setting 451), or for Hyperfocal to the hyperfocal distance of the aperture set (setting 3001, Av x 256) and the lens's focal length (0x604F67DC) with a circle of confusion of 0.015 mm, through LENS_FOCUS_MODE_DST_ABS and the async lens call 0x7E531C9F (the probes' request). A second press returns to the AF mode before. While Preset MF is on, the lens goes there again at the first refresh of the live-view panel (after playback or a menu, unless it is already there) and in Hyperfocal when the aperture moves a quarter stop. A label at the top left of live view shows the distance and the zone of sharpness (PreMF 2m 1.7-2.5m, PreMF H 2.4m 1.2m+); with no lens it shows PreMF: no lens, and when the lens refuses or the focus distance it then reports is more than a quarter off (INF: under 10 m), PreMF: lens not supported, and a press that switched to MF switches back to AF. In MF without the label (after a restart) a press applies the preset without the toggle. At each refresh the texts 1510 'Preset MF distance', 1474 'Distance for the Fn\\r\\nfunction Preset MF.', 1768 'm', 1353 'INF', 1476 'Hyperfocal', 1354 'Preset MF', 1769 '@A01E@: Switch to MF at the\\r\\nPreset MF distance; press\\r\\nagain for AF.' go into the loaded language's pointer array. Events snap_drive, snap_reply, snap_check. State in 16 bytes of the log's state block (cleared at every start). Needs the specs of data/builds/snap-focus.json before it. It puts the build id b51eb85720bb3c66 of data/logdict/events.json into the block header.",
+ "description": "Preset MF (experiments/2026-11-28-snap-focus/design.md, section 5). The Fn Function entry Preset MF (code 621; data/specs/snap-menu.json) runs T_PMF from the Fn dispatcher's table 0x7EED5254: the stock MF toggle, then in MF the lens goes to the Custom Menu A row Preset MF distance (setting 451), or for Hyperfocal to the hyperfocal distance of the aperture set (setting 3001, Av x 256) and the lens's focal length (0x604F67DC) with a circle of confusion of 0.015 mm, through LENS_FOCUS_MODE_DST_ABS and the async lens call 0x7E531C9F (the probes' request). A second press returns to the AF mode before. While Preset MF is on, the lens goes there again at the first refresh of the live-view panel (after playback or a menu, unless it is already there) and in Hyperfocal when the aperture moves a quarter stop. A label at the top left of live view shows the distance and the zone of sharpness (PreMF 2m 1.7-2.5m, PreMF H 2.4m 1.2m+); with no lens it shows PreMF: no lens, and when the lens refuses or the focus distance it then reports is more than a quarter off (INF: under 10 m), PreMF: lens not supported, and a press that switched to MF switches back to AF. In MF without the label (after a restart) a press applies the preset without the toggle. At each refresh the texts 1510 'Preset MF distance', 1474 'Distance for the Fn\\r\\nfunction Preset MF.', 1768 'm', 1353 'INF', 1476 'Hyperfocal', 1354 'Preset MF', 1769 '@A01E@: Switch to MF at the\\r\\nPreset MF distance; press\\r\\nagain for AF.' go into the loaded language's pointer array. Events snap_drive, snap_reply, snap_check. State in 16 bytes of the log's state block (cleared at every start). Needs the specs of data/builds/snap-focus.json before it. It puts the build id b51eb85720bb3c66 of data/logdict/events.json into the block header.",
  "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
  "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
  "_build_id": "b51eb85720bb3c66",
  "_ram": "16 bytes at 0x7E4FD0A8 (uncached 0xBE4FD0A8, PST+104..119), cleared at every start by log-menu-3's T_BOOT; a 104-byte request per drive from the lens message pool, freed by its callback; child slot 0 of the live-view panel object holds the label; four words of the loaded language's pointer array",
  "_symbols": {
   "CB": "0x7EBF1F50",
-  "DRIVE": "0x7EBB2D26",
+  "DRIVE": "0x7EBB2F45",
   "HCM": "0x7EE53D04",
-  "K88": "0x7EBB2FC2",
-  "LG": "0x7EBB2DA1",
+  "K88": "0x7EBB2ED6",
+  "LG": "0x7EBB2FBB",
   "REL1": "0x7EBF2FCC",
   "REL2": "0x7ECB0B81",
   "RES": "0x7EE46C3C",
   "STATE": "0x7EBF2E98",
-  "TXT": "0x7EBB2E09",
-  "T_INIT": "0x7EBB2E68",
+  "TXT": "0x7E69ECB8",
+  "T_INIT": "0x7EBB2D78",
   "T_PMF": "0x7EE3CEA4",
-  "T_UPD": "0x7EBB2E95"
+  "T_UPD": "0x7EBB2DA7"
  },
  "ops": [
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x791CF8",
-   "expect": "200063705f456e644944505320726574203d2020004e6f7420726563656976652047657444657641757468656e7469636174696f6e496e666f0a0063705f4765744365727444617461282920737461747573203d20004e6f7420726563656976652041636b0a004e6f7420726563656976652041636b44657641757468656e7469636174696f6e496e666f0a004e6f7420726563656976652047657444657641757468656e7469636174696f6e5369676e61747572650a0063705f4765745369676e44617461282920737461747573203d20004e6f7420726563656976652041636b44657641757468656e7469636174696f6e5374617475730a004e6f7420726563656976652052657469506f6441757468656e7469636174696f6e496e666f0a0063705f56616c69646174654365727444617461282920737461747573203d200063705f4765744368616c6c656e676544617461282920737461747573203d20004e6f7420726563656976652052657469506f6441757468656e7469636174696f6e5369676e61747572650a0063705f5665726966795369676e44617461282920737461747573203d20002a2a2a2a2a2a2a2a2a2a20537461727420446174612053657373696f6e202a2a2a2a2a2a2a2a2a2a0a002a2a2a2a2a2a2a2a2a2a204f70656e20446174612053657373696f6e202a2a2a2a2a2a2a2a2a2a0a002a2a2a2a2a2a2a2a2a2a2069506f64446174615472616e73666572202a2a2a2a2a2a2a2a2a2a0a002a2a2a2a2a2a2a2a2a2a20436c6f736520446174612053657373696f6e202a2a2a2a2a2a2a2a2a2a0a002a2a2a2a2a2a2a2a2a2a20537461727420446576446174615472616e73666572202a2a2a2a2a2a2a2a2a2a200a00446576446174615472616e736665722073656e6420646174612073697a65203d2000446576446174615472616e736665722073656e6420646174612063",
-   "new": "900004dd5a4f8affc00c14df000483fcdfa8d04fbefcccd1d70000cde5ff000482aa07c705ccc600fccc21c00000cdd2ff0004a001c805ccb400af00c911f043a002c90bf84302a8c905cca400f85b022cb90bddb7caacff0004f87304aa05c90bdd8b0f2a000004ca0cfcdc4ccfe37e88e0f480850af254f813088fffa000c85300dd6fcf96ff8008b000c84b8068dd0c0d98ffe010b000c83a92fccc501fbf7e6200f81204f812348003f87208f80308f8120c8001f0538003f8530180fef8130cfca788654f6098ddbeee97ff300cca0a8004ca048003f053f80708f1ec2c0c09dd376791ff0000ca0500f053dff020fca000d0f3bff1d0fcc000300c40fcc800300400c648fccc106fe47efa109817fccc5c0f887efa100817fccc366fe47efa10a01bfccc3a6fe47efa102415fccce225bf7efa101017fccc426fe47efa102815fccc5625bf7efa10a41bdf0004f1eaf8fe90dd07b013000008426cfca8a8d04fbea000c823a003c40b00fc82a8d04fbeca1600cd98fef020ca0ef8fe90dddcaf13000008426ccd68ff0004fa2e1803bf00c905cc0f01dde7ff0300f020820caa00c905ccf600fa223404f004f82550f0f1831baf00c905cce200fccc5008e47eaa03c905ccbe00fcccc66fe47eaa04c905ccb100dd150e2a0000044260fca8aad04fbea005c92958603c20484308ddf140290000085860f8c4013c2054430cdde04029000008fccc926fe47eca76fcdc9ccfe37e54f3004208fcccb46fe47e5960a500c85ffca4b0d04fbe04f2f6850af27442645960f254426800f2f259605864e15868f2743c2048430cdd94402900000859605864a4c625f10100f2f25868f274fac81027c6163c20544310dd724029000008fccc566fe47eca08fccc766fe47e42043c2014dd87441800f0743d21149cdd63a51700f0189c8cdd9be82000e010586cdf0078dd37e51100e010fac80f09c9048058df0004",
+   "expect": "200063705f456e644944505320726574203d2020004e6f7420726563656976652047657444657641757468656e7469636174696f6e496e666f0a0063705f4765744365727444617461282920737461747573203d20004e6f7420726563656976652041636b0a004e6f7420726563656976652041636b44657641757468656e7469636174696f6e496e666f0a004e6f7420726563656976652047657444657641757468656e7469636174696f6e5369676e61747572650a0063705f4765745369676e44617461282920737461747573203d20004e6f7420726563656976652041636b44657641757468656e7469636174696f6e5374617475730a004e6f7420726563656976652052657469506f6441757468656e7469636174696f6e496e666f0a0063705f56616c69646174654365727444617461282920737461747573203d200063705f4765744368616c6c656e676544617461282920737461747573203d20004e6f7420726563656976652052657469506f6441757468656e7469636174696f6e5369676e61747572650a0063705f5665726966795369676e44617461282920737461747573203d20002a2a2a2a2a2a2a2a2a2a20537461727420446174612053657373696f6e202a2a2a2a2a2a",
+   "new": "900004dd5a4f8affc00c14df0004b000c83a92fccc501fbf7e6200f81204f812348003f87208f80308f8120c8001f0538003f8530180fef8130cfca788654f6098dd46ef97ff300cca068004f053f80708f1ec2c0c09ddc36791ff0000dff020f1eaf8fe90ddf7b013000008426cfca8a8d04fbea000c817a003c40b00fc82a8d04fbeca0a00dda7010000f020ca0ef8fe90ddcab013000008426cdd05bfaeff0004fa2e1803bf00c905cc0f01ddd3000400f020820caa00c905ccf600fa223404f004f82550f0f1831baf00c905cce200fccc5008e47eaa03c905ccbe00fcccc66fe47eaa04c905ccb100dd010f2a0000044260fca8aad04fbea005c92958603c20484308dddd41290000085860f8c4013c2054430cddcc4129000008fccc926fe47eca76fcdc9ccfe37e54f3004208fcccb46fe47e5960a500c85ffca4b0d04fbe04f2f6850af27442645960f254426800f2f259605864e15868f2743c2048430cdd80412900000859605864a4c625f10100f2f25868f274fac81027c6163c20544310dd5e4129000008fccc566fe47eca08fccc766fe47e42043c2014dd73451800f0743d21149cdd4fa61700f0189c8cdd87e92000e010586cdf0078dd23e61100e010fac86d02c9048058df0004",
    "_addr": "0x7EBB2D18",
-   "_note": "code: PRM, DRIVE, TXT, T_INIT, T_UPD, K88 (700 B at 0x7EBB2D18, 24 B free after)"
+   "_note": "code: PRM, T_INIT, T_UPD, K88, DRV2 (the end of DRIVE) (464 B at 0x7EBB2D18, 24 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x791F25",
+   "expect": "2a2a2a2a20436c6f736520446174612053657373696f6e202a2a2a2a2a2a2a2a2a2a0a002a2a2a2a2a2a2a2a2a2a20537461727420446576446174615472616e73666572202a2a2a2a2a2a2a2a2a2a200a00446576446174615472616e736665722073656e6420646174612073697a65203d2000446576446174615472616e736665722073656e64206461746120637263203d200044657644617461",
+   "new": "83fcdfa8d04fbefcccd1d70000ddc6fdffff000482aa07c57ffccc21c00000ddb4fdffff0004a001c96eaf00c90ef043a002c908f84302a8c861f85b022cb90bdd9dc8acff0004f87304aa05c90bdd710d2a000004ca0cfcdc4ccfe37e88e0f480850af254f813088fffa000c81c00dd55cd96ff8008b000c8178068ddf20a98ffe010dc5efdffff8004dc95fdffff8003dc8efdffff00f053dff020",
+   "_addr": "0x7EBB2F45",
+   "_note": "code: DRIVE (to its lens request) (156 B at 0x7EBB2F45, 11 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x27DC98",
+   "expect": "29fb7d7e18dd7278e6ffa028f8620afcdc3bfb7d7e18dd6178e6ffa028f8620cfcdc4dfb7d7e18dd5078e6ffa028f8620efcdc5ffb7d7e18dd3f78e6ffa028f86212fcdc71fb7d7e18dd2e78e6ffa028f86210fcdc83fb7d7e18dd1d78e6ff",
+   "new": "fca000d0f3bff1d0fcc000300c40fcc800300400c648fccc106fe47efa109817fccc5c0f887efa100817fccc366fe47efa10a01bfccc3a6fe47efa102415fccce225bf7efa101017fccc426fe47efa102815fccc5625bf7efa10a41bdf0004",
+   "_addr": "0x7E69ECB8",
+   "_note": "code: TXT (the row's texts into the language table) (95 B at 0x7E69ECB8, 116 B free after)"
   },
   {
    "type": "bytes",
    "block": 0,
    "offset": "0x7D1FAC",
    "expect": "006765744e756d6265724f6653797374656d4e616d65006c303300676574537973",
-   "new": "cf30f8fefc939672ddeefffbff0004a058c90d8008999cdd8d220e00f050df300c",
+   "new": "cf30f8fefc939672dd02fffbff0004a058c90d8008999cdd8d220e00f050df300c",
    "_addr": "0x7EBF2FCC",
    "_note": "code: REL1 (an MF state's key-release handler, with Preset MF read as MF) (33 B at 0x7EBF2FCC, 19 B free after)"
   },
@@ -53,7 +71,7 @@
    "block": 0,
    "offset": "0xA1BF9C",
    "expect": "f040a000c9068001f0505c58f850015c508001fad00002f050f0505c5cf0405c60f050dff078",
-   "new": "8001dd685dd7fff020fcdda8d04fbef041a003c40ef84103a000c807dc60a00000dc61a00000",
+   "new": "8001dd875fd7fff020fcdda8d04fbef041a003c40ef84103a000c807dc60a00000dc61a00000",
    "_addr": "0x7EE3CFBC",
    "_note": "code: PMF2 (T_PMF's drive and its error check) (38 B at 0x7EE3CFBC, 0 B free after)"
   },
@@ -62,7 +80,7 @@
    "block": 0,
    "offset": "0x88FB61",
    "expect": "ffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-   "new": "cf20f8fefc9672dd3a24f0ff0004a058c9082c8b00f8121cdf2008",
+   "new": "cf20f8fefc9672dd4e23f0ff0004a058c9082c8b00f8121cdf2008",
    "_addr": "0x7ECB0B81",
    "_note": "code: REL2 (the other MF state's key-release handler, with Preset MF read as MF) (27 B at 0x7ECB0B81, 4 B free after)"
   },
@@ -71,7 +89,7 @@
    "block": 0,
    "offset": "0x7D0F30",
    "expect": "35007365744d756c74695468726f7567684d6f6465004d32360073746172744d756c74695468726f756768004d3237006765744d756c74695468726f756768437572736f72004d3238006170657274757265446f776e004d3239006368616e6765446972656374696f6e00",
-   "new": "cfb0f8fefc93fcdea8d04fbe1c82aa00c8088504f056ca0bfca588654f60f8160cf1e8f807342c0d09ddb8758dff00009cdd031c94ffa00cdfb010aa02c92bf84202a005c9242cb90bdd89d8a8ff00041cf86604f104c205f23040a040c40b8001dd750dfcfff020df0004",
+   "new": "cfb0f8fefc93fcdea8d04fbe1c82aa00c8088504f056ca0bfca588654f60f8160cf1e8f807342c0d09ddb8758dff00009cdd031c94ffa00cdfb010aa02c92bf84202a005c9242cb90bdd89d8a8ff00041cf86604f104c205f23040a040c40b8001dd940ffcfff020df0004",
    "_addr": "0x7EBF1F50",
    "_note": "code: CB (the lens's reply), HRD (the drive in H when the aperture moves) (107 B at 0x7EBF1F50, 5 B free after)"
   },
@@ -170,7 +188,7 @@
    "block": 0,
    "offset": "0x93FEFD",
    "expect": "dd57cff8ff0008",
-   "new": "dd4b1fe5ff0008",
+   "new": "dd5b1ee5ff0008",
    "_addr": "0x7ED60F1D",
    "_note": "live-view panel (class 0x600A), end of the first refresh 0x7ED60A95: `call 0x7ecede74,[],8` -> `call T_INIT,[],8`"
   },
@@ -179,7 +197,7 @@
    "block": 0,
    "offset": "0x940357",
    "expect": "ddfdcaf8ff0008",
-   "new": "dd1e1be5ff0008",
+   "new": "dd301ae5ff0008",
    "_addr": "0x7ED61377",
    "_note": "live-view panel, end of the data-update refresh 0x7ED60F27: `call 0x7ecede74,[],8` -> `call T_UPD,[],8`"
   },
@@ -321,20 +339,20 @@
   {
    "type": "bytes",
    "block": 0,
-   "offset": "0xAB4304",
+   "offset": "0xAB42F4",
    "expect": "00000000",
-   "new": "fa080000",
-   "_addr": "0x7EED5324",
-   "_note": "Fn dispatcher 0x7ECD7A61, hash table 0x7EED5254 slot 26 (empty): key 0 -> 2298 = code 2319 (Preset MF) - 21"
+   "new": "58020000",
+   "_addr": "0x7EED5314",
+   "_note": "Fn dispatcher 0x7ECD7A61, hash table 0x7EED5254 slot 24 (empty): key 0 -> 600 = code 621 (Preset MF) - 21"
   },
   {
    "type": "bytes",
    "block": 0,
-   "offset": "0xAB4308",
+   "offset": "0xAB42F8",
    "expect": "e87bcd7e",
    "new": "a4cee37e",
-   "_addr": "0x7EED5328",
-   "_note": "Fn dispatcher table, slot 26: the empty slots' handler 0x7ECD7BE8 -> T_PMF (the stock MF toggle, then the drive)"
+   "_addr": "0x7EED5318",
+   "_note": "Fn dispatcher table, slot 24: the empty slots' handler 0x7ECD7BE8 -> T_PMF (the stock MF toggle, then the drive)"
   },
   {
    "type": "bytes",

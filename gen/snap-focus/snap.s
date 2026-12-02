@@ -17,6 +17,7 @@ PRM:                             # d0 = prm tag -> d0 = its value, low byte
     extbu d0
     ret [],4
 
+.section .so,"ax"
 # DRIVE(d0 = 1: always): with the camera in MF, send the lens to the Preset MF distance (or the hyperfocal distance).
 # Without d0, a drive to the value already reached is skipped.
 DRIVE:
@@ -63,6 +64,17 @@ LG: cmp 0,a0                     # (LG: the emulator script's hook)
     beq 6f
     mov 104,d0
     call 0x7e533ab3,[d2,d3,a2],16    # a request from the lens message pool
+    jmp DRV2                     # the rest is in .sn (no room here)
+5:  mov 4,d0                     # no focal length for H: not supported
+    jmp DRV61
+6:  mov 3,d0                     # no lens
+    jmp DRV61
+7:  clr d0
+    movbu d0,(a3)
+9:  ret [d2,d3,a2,a3],32
+
+.section .sn,"ax"
+DRV2:                            # DRIVE, continued: a0 = the request, or 0
     cmp 0,a0
     beq 5f
     mov a0,a2
@@ -85,18 +97,14 @@ LG: cmp 0,a0                     # (LG: the emulator script's hook)
     mov a2,a0
     call 0x7e531c9f,[a2,a3],12   # post it to the lens task
     bra 8f
-5:  mov 4,d0                     # no request, or no focal length for H: not supported
-    bra 61f
-6:  mov 3,d0                     # no lens
-61: movbu d0,(a3)
+5:  mov 4,d0                     # no request: not supported
+DRV61:
+    movbu d0,(a3)
 8:  mov (8,a3),d1
     mov d3,a0
     mov %(snap_drive)d,d0
     call log_put,[],0            # keeps every register
-    bra 9f
-7:  clr d0
-    movbu d0,(a3)
-9:  ret [d2,d3,a2,a3],32
+    ret [d2,d3,a2,a3],32
 
 .section .sd,"ax"
 # DM: d0 = cm -> d0 = whole metres, d1 = tenths
@@ -114,7 +122,10 @@ DM:
     ret [],4
 
 .section .sn,"ax"
-# TXT: the row's texts into the loaded language's pointer array (as the film loader writes its own)
+
+# The label: the end of the live-view panel's two refresh functions, in place of their last call.
+.section .st,"ax"
+# TXT (segment 1: a leaf, called only from T_UPD): the row's texts into the loaded language's pointer array (as the film loader writes its own)
 TXT:
     mov (%(lang)#x),a0
     mov a0,d0
@@ -124,7 +135,7 @@ TXT:
 %(txt_stores)s
 9:  ret [],4
 
-# The label: the end of the live-view panel's two refresh functions, in place of their last call.
+.section .sn,"ax"
 T_INIT:                          # end of the first refresh 0x7ED60A95: the panel is in d2
     mov d2,a2
     add -112,sp                  # (4) format, (8..16) three strings, (20..71) text, (72..83) (84..95) two numbers,
@@ -132,15 +143,17 @@ T_INIT:                          # end of the first refresh 0x7ED60A95: the pane
     mov d0,(108,sp)
     movbu (SB),d0                # a drive again only while Preset MF is on (after playback or a menu)
     cmp 0,d0
-    beq C
+    beq 8f
     cmp 3,d0
     bcs 1f
     clr d0                       # an error ends here
     movbu d0,(SB)
-    bra C
+    bra 8f
 1:  clr d0
     call DRIVE,[d2,d3,a2,a3],32
-    bra C
+8:  jmp C                        # T_UPD's label, in .sn
+
+.section .sn,"ax"
 T_UPD:                           # end of the data-update refresh 0x7ED60F27: the panel is in a2
     add -112,sp
     call 0x7ecede74,[],8
