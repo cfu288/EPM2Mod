@@ -131,7 +131,7 @@ LANG, LANG_SPAN = 0xBFF3D000, 0x43000
 CHECKN = 3                                       # refreshes after the reply before the check
 TEXTS = {T_LABEL: "Preset MF distance", T_HELP: "Distance for the Fn\r\nfunction Preset MF.", T_M: "m",
          T_INF: "INF", T_HYP: "Hyperfocal", T_PMF: "Preset MF",
-         T_PMF_HELP: "@A01E@: Snap focus: MF at\r\nCustom Menu A > Preset MF\r\ndistance. Press again for AF."}
+         T_PMF_HELP: "@A01E@ snaps focus to the\r\nPreset MF distance in\r\nCustom Menu A."}
 FMTS = {"F_STD": "PreMF %s %s-%sm", "F_FAR": "PreMF %s %sm+", "F_H": "PreMF H %sm %sm+",
         "F_NOZ": "PreMF %s", "F_NS": "PreMF: lens not supported"}
 DX, DY = (".dx", (0x7EBF2556, 0x7EBF2600)), (".dy", (0x7E880F5C, 0x7E880FB0))   # segment 2, reclaim-space row 1:

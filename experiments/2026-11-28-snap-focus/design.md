@@ -365,3 +365,9 @@ distance. Press again for AF." (`results/path2/fn-function-preset-mf-help-3.png`
 from `.dx` to `.du`, after TXT in segment 1's free run (`results/path2/distance-list-hyperfocal-3.png`). Build sha256
 `ee619a20a70c2de8979ed6b09c656cf8ca4c9bd555c8ea7de063518bdeb9d6b2`: free space PASS, boot-test PASS,
 update-path-test PASS, hookcheck 0 new transfers.
+
+**Help text, owner's choice** (2026-12-02): one sentence, "Fn snaps focus to the Preset MF distance in Custom Menu
+A.", in three lines that keep the names whole ("Fn snaps focus to the / Preset MF distance in / Custom Menu A.";
+`results/path2/fn-function-preset-mf-help-4.png`). It replaces the help above. Build sha256
+`0a4ba87533e60d40125da6657f194ba74c83da7318e8f50f4f138c5caba38a2a`: free space PASS, boot-test PASS,
+update-path-test PASS, hookcheck 0 new transfers.

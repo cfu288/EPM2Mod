@@ -53,7 +53,7 @@ The screenshots come from an emulator of the camera. Two limits: on screens A01 
 
 > **Preset MF (snap focus)**: press Fn and the lens goes to a distance you set before, so the camera shoots at once without waiting for AF.
 >
-> The Fn Function picker says: "Fn: Snap focus: MF at Custom Menu A > Preset MF distance. Press again for AF."
+> The Fn Function picker says: "Fn snaps focus to the Preset MF distance in Custom Menu A."
 >
 > 1. Press MENU, then ▶ and OK: the full menu opens. Press ▼ three times to the gear tab (Custom Menu), then ▶.
 >    If there is no gear tab, show it first: wrench tab (Setup Menu) → Menu Display → Custom Menu → On.
