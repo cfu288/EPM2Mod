@@ -20,9 +20,6 @@ Open work. When an item is done, move its result to the camera log or the README
 
 ## Film simulations
 
-- RAW Data Edit → Custom1 and Custom2 keep the source RAW's ImageDescription, so a RAW re-developed with another
-  film carries the old name. Current and ART BKT record the current film's name
-  (`experiments/2026-11-24-artbkt-production/NOTES.md`).
 - One more correction round from the 2026-11-21 readings, weighted for skin and grays: 12 films lost 0.07–0.24 on skin
   against films-look-exif, and grays improved less than model3 predicted (0.75 against 0.63)
   (`experiments/2026-11-20-model-calibration/NOTES.md` §11).
