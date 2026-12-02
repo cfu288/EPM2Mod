@@ -59,14 +59,23 @@ def pinned_block(paths: RepoPaths, folder: Path) -> str:
     """Return the text that names the pinned build and gives the two SHA-256 values."""
     pinned = pinned_description(paths)
     stock = pinned.stock_firmware
-    what = cell(pinned.what[:1].lower() + pinned.what[1:]).rstrip(".")
+    released = ""
+    if pinned.label is not None:
+        # a release shows its own day on the Firmware screen (release.stamp), so its sha256 is another one
+        released = (
+            "\nA release holds this build with the day of the release on the Firmware screen. "
+            "Its sha256 is then another one: the release notes give both.\n"
+        )
+    # the build's description is written for developers; users get the feature list
+    features = f"{link(paths.readme, folder)}#added-features"
     return (
-        f"The installer and `install` write the firmware **`{pinned.name}`**: {what}. "
-        f"We tested this build on a real E-PM2 on {pinned.camera_tested} "
+        f"The installer and `install` write the firmware **`{pinned.name}`**, with every feature in the "
+        f"[feature list]({features}). "
+        f"We tested this build on a camera on {pinned.camera_tested} "
         f"([camera log]({link(paths.camera_log, folder)}/)).\n\n"
         "| | sha256 |\n|---|---|\n"
         f"| Stock firmware, `{stock.file_name}` | `{stock.sha256}` |\n"
-        f"| Pinned build, `{pinned.name}` | `{pinned.sha256}` |\n"
+        f"| Pinned build as tested, `{pinned.name}` | `{pinned.sha256}` |\n" + released
     )
 
 
@@ -351,11 +360,15 @@ def rewrite(paths: RepoPaths) -> list[Path]:
 #: The site's id (in the site's feature list) of each feature guide (by its
 #: file name, without the suffix); None for a guide that is deliberately not on the site.
 SITE_IDS: dict[str, str | None] = {
-    "film-looks": "film-looks",
-    "interval-shooting": "interval",
-    "level-gauge": "level",
-    "focus-peaking": "peaking",
-    "lowest-shutter-speed": "lowest-ss",
+    "film-looks": "film-simulations",
+    "interval-shooting": "interval-shooting",
+    "level-gauge": "level-gauge",
+    "focus-peaking": "focus-peaking",
+    "lowest-shutter-speed": "lowest-shutter-speed",
+    "spot-metering": "spot-metering",
+    "light-box": "light-box",
+    "art-bkt": "art-bkt",
+    "disable-ibis": "disable-ibis",
 }
 
 

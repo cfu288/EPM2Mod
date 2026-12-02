@@ -39,3 +39,4 @@ cli/src/epm2mod/app/
 /.local/
 
 
+web/apps/site/public/lut/

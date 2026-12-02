@@ -1,0 +1,29 @@
+# Disable IBIS
+
+Some E-PM2 cameras have a broken IBIS: the IS icon blinks when you turn the camera on. Disable IBIS turns IBIS off
+everywhere on the camera. The camera then starts without the blinking icon and about 0.5 s faster.
+
+## Setup
+
+In the installer, on **Choose what to install**, select **EPM2Mod**, open **Other options**, and select
+**Disable IBIS**. Then go on as for a normal install.
+
+<img src="../images/installer/other-options-stabilizer.png" width="560" alt="The installer's EPM2Mod choice with Other options open and Disable IBIS selected">
+
+From the command line: `uv run epm2mod install --card /path/to/card --disable-ibis`.
+
+## Usage
+
+There is nothing to switch on. **MENU → SETUP → Shooting Menu 2 → Image Stabilizer** is grayed out, and so is the
+stabilizer item of the live control.
+
+<img src="../images/ui/image-stabilizer-gray.png" width="320" alt="Shooting Menu 2 with Image Stabilizer grayed out">
+
+## Limits
+
+- The camera has no image stabilization, for photos or for movies.
+- The camera still makes a short noise when you turn it on.
+- On a camera whose stabilizer works, this version turns stabilization off. To turn it back on, install EPM2Mod
+  again without the option.
+
+For implementation details, see the [notes](../../experiments/2026-11-27-no-ibis/NOTES.md).

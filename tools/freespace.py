@@ -3,6 +3,8 @@
 
     python3 tools/freespace.py map                    # regenerate docs/reference/code-space-map.md and .tsv
     python3 tools/freespace.py check SPEC [SPEC ...]  # verify the bytes that specs add in free areas
+    python3 tools/freespace.py check --build FILE     # the same for the specs of the build description FILE
+    python3 tools/freespace.py check --build FILE --no-stabilizer   # ... with its no_stabilizer variant's specs
     python3 tools/freespace.py area 0x7E4C9100        # all checks for the area that holds an address
     python3 tools/freespace.py selftest               # known facts; a few seconds
 
@@ -36,7 +38,7 @@ SUPERSEDED = "tools/space-ledger/superseded.tsv"
 CAMERA_LOG = "docs/camera-log/"
 MAP_MD = "docs/reference/code-space-map.md"
 MAP_TSV = "docs/reference/code-space-map.tsv"
-SPEC_GLOBS = ["data/specs/*.json", "experiments/*/patches/*.json",
+SPEC_GLOBS = ["data/specs/*.json", "tools/space-ledger/specs/*.json",
               "emulator/specs/*.json"]
 
 BASE = 0x7E421020            # runtime address of block-0 file offset 0
@@ -1142,10 +1144,13 @@ def check_sram_callers(specs, out=print):
     """FAIL for each constant call or jump of the code that runs in SRAM whose target is inside an op that changes
     bytes. The function map decodes that code at its flash address, so it does not see these callers, and a function
     that only SRAM code calls looks dead (peaking-direct-3 put code over the sleep routine 0x7E53A55C this way).
-    The decode is in emulator/opcheck.py."""
+    The code is decoded at its SRAM address: its calls are pc-relative to that address."""
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "emulator"))
-    import opcheck
-    calls, _src, _dst = opcheck.sram_calls()
+    import bootmem
+    import hookcheck
+    m = bootmem.model()
+    load = next(x for x in m.loads if x.name == "sram-image")
+    calls = [c for c in hookcheck.transfers(m.f["boot_sram_copy"]["dst"], m.b[load.lo - BASE:load.hi - BASE]) if c[1] in ("jmp", "call")]
     fails = 0
     for ia, mn, tgt in calls:
         for s in specs:
@@ -1159,18 +1164,16 @@ def check_sram_callers(specs, out=print):
 
 
 def check_load_order(specs, out=print):
-    """FAIL for each jump or call from code that is loaded early (kernel, segment 1) to code that is loaded later.
-    The check is emulator/hookcheck.py; the accepted hooks are in emulator/hookcheck-allow.tsv."""
+    """FAIL for each jump or call from code that is loaded early (kernel, segment 1) to code that is loaded later, when
+    the pinned build does not have it. The check is emulator/hookcheck.py."""
     here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "emulator")
     sys.path.insert(0, here)
     import hookcheck
-    allow = {int(r[0], 16): "%s, %s" % (r[1], r[2]) for r in read_tsv(os.path.join(here, "hookcheck-allow.tsv"), 3)}
     lines = []
-    ok = hookcheck.check([rel(s.path) for s in specs], allow, lines.append)
+    ok = hookcheck.check([rel(s.path) for s in specs], lines.append)
     for line in lines[:-1]:
-        if not line.startswith("ok"):
-            out(line[:200])
-    out("%s  load order: %s" % ("PASS" if ok else "FAIL", lines[-1]))
+        out(line[:200])
+    out("%s  %s" % ("PASS" if ok else "FAIL", lines[-1]))
     return 0 if ok else 1
 
 
@@ -1483,9 +1486,13 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("map")
     c = sub.add_parser("check")
-    c.add_argument("specs", nargs="+")
+    c.add_argument("specs", nargs="*")
+    c.add_argument("--build", metavar="FILE",
+                   help="check the specs of the build description FILE, with --first-code if it sets first_code")
     c.add_argument("--first-code", action="store_true",
                    help="accept code in an area that passes every static check but has never run code (the flash is the test)")
+    c.add_argument("--no-stabilizer", action="store_true",
+                   help="with --build: add the specs of the build's no_stabilizer variant")
     c = sub.add_parser("area")
     c.add_argument("addr")
     sub.add_parser("selftest")
@@ -1506,11 +1513,20 @@ def main():
             return 1
         show_area(sp, ar)
         return 0
+    if bool(a.specs) == bool(a.build):
+        ap.error("check needs either SPEC arguments or --build FILE")
+    paths, first_code = list(a.specs), a.first_code
+    if a.build:
+        with open(a.build, encoding="utf-8") as f:
+            build = json.load(f)
+        extra = build["no_stabilizer"]["specs"] if a.no_stabilizer else []
+        paths = [os.path.join(ROOT, spec) for spec in build["specs"] + extra]
+        first_code = first_code or bool(build.get("first_code"))
     specs = []
-    for p in a.specs:
+    for p in paths:
         ap_ = os.path.abspath(p)
         specs.append(Spec(os.path.relpath(ap_, ROOT)))
-    fails = check_specs(sp, specs, first_code=a.first_code)
+    fails = check_specs(sp, specs, first_code=first_code)
     fails += check_sram_callers(specs)
     fails += check_load_order(specs)
     print("check: %s (%d FAIL)" % ("FAIL" if fails else "PASS", fails))

@@ -26,7 +26,9 @@ import contextlib
 import io
 import json
 import os
+import shlex
 import signal
+import subprocess
 import sys
 import traceback
 from collections.abc import Callable, Iterator, Sequence
@@ -35,7 +37,12 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from . import __version__, camera_steps, catalogue, readme
-from .builds import BuildDescription, check_test_date
+from .builds import (
+    NO_STABILIZER,
+    BuildDescription,
+    check_test_date,
+    description_path,
+)
 from .cardio import Planned, output_path
 from .catalogue import Locator
 from .errors import (
@@ -190,7 +197,7 @@ EXIT_STATUSES: dict[int, tuple[str, str]] = {
     0: ("done (also: an empty cards list)", ""),
     1: (
         'a check found a difference or a problem (generate --check, inspect "will not work", '
-        "release --dry-run not ready)",
+        "release not ready)",
         "show it; like diff and grep",
     ),
     2: ("wrong usage", "fix the command"),
@@ -449,6 +456,32 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
+            "init",
+            DEVELOPERS,
+            "Set up a checkout: the MN103 binutils, Node, the emulator, Olympus's firmware, "
+            "the firmware map, the commit hooks.",
+            "a line per item; with --check, what is present and what is missing, and nothing is changed",
+            True,
+            "for what is missing: Olympus's firmware, the git submodules, a Node version through nvm",
+            ("epm2mod init", "epm2mod init --check"),
+            {},
+            {1: "with --check: an item is missing"},
+        ),
+        Command(
+            "lint",
+            DEVELOPERS,
+            "Print what in a build may be harmful and is not proven safe.",
+            "WARN lines: jumps from early-loaded to late-loaded code, first code. "
+            "Warnings do not change the exit status",
+            True,
+            "",
+            ("epm2mod lint NAME",),
+            {},
+            {
+                6: "the report cannot be made (Olympus's firmware or the MN103 objdump is missing)"
+            },
+        ),
+        Command(
             "pin",
             DEVELOPERS,
             "Record a passed camera test and pin the build.",
@@ -535,22 +568,36 @@ COMMANDS: dict[str, Command] = {
                 "dry_run": "true if nothing was written",
                 "zip": "the zip's path",
                 "sha256": "the zip's sha256 (null for a dry run)",
+                "firmware_sha256": "the sha256 of the firmware that the zip installs",
                 "contents": "the files in the zip",
             },
         ),
         Command(
             "release",
             RELEASES,
-            "Check and tag the next release; with --dry-run, only check.",
-            "the release notes and a tag; with --dry-run, the release notes",
+            "Check that the repository is ready for the next release, and name it.",
+            "the release notes and the tag's name. It creates no tag: the release workflow on GitHub "
+            "runs this command, then makes, tests, tags and publishes the release",
             True,
-            "the network for the checks of CI and with --push",
+            "the network, for the tags and main of origin",
             (
-                "epm2mod release --dry-run",
-                "epm2mod release --final --push",
-                "epm2mod release --build NAME --push",
+                "epm2mod release",
+                "epm2mod release --final --from v2026.11.29-rc.1",
+                "epm2mod release --build NAME",
             ),
-            {},
+            {
+                "ready": "true if the release can be made",
+                "problems": "why not, if it cannot",
+                "tag": "the tag of the release, like v2026.11.19-rc.1 (null if not ready)",
+                "release_version": "the release's version: the tag without its v (null if not ready)",
+                "title": "the title of the release page, like EPM2Mod 2026.11.19-rc.1 (null if not ready)",
+                "prerelease": "true for a test release, false for a release for everyone (null if not ready)",
+                "commit": "the commit that the release is made from (null if not ready)",
+                "notes": "the release notes (null if not ready)",
+                "sha256": "the sha256 of the firmware that the release installs (null if not ready)",
+                "rc_sha256": "the firmware sha256 in the notes of the rc that a final release promotes "
+                "(null for a test release or if not ready)",
+            },
             {1: "the repository is not ready for a release"},
         ),
     )
@@ -717,6 +764,7 @@ def _install(args: argparse.Namespace, ctx: Context) -> int:
         dry_run=args.dry_run,
         eject=args.eject,
         log=_progress,
+        no_stabilizer=args.no_stabilizer,
     )
     return _report_outcome(args, outcome)
 
@@ -871,10 +919,13 @@ def _make(args: argparse.Namespace, ctx: Context) -> int:
     the build.
     """
     checkout = ctx.checkout()
+    name = args.build + (NO_STABILIZER if args.no_stabilizer else "")
     if not args.dry_run:
         clear_outputs(checkout, None)
-        clear_outputs(checkout, args.build)
+        clear_outputs(checkout, name)
     description = checkout.build(args.build)
+    if args.no_stabilizer:  # a candidate, so that make runs the checks on it
+        description = description.with_no_stabilizer()
     result: MakeResult = make(
         checkout,
         description,
@@ -894,9 +945,11 @@ def _make(args: argparse.Namespace, ctx: Context) -> int:
     else:
         print("\n".join(_file_lines(result.files, args.dry_run)))
     if not args.dry_run:
+        tested = checkout.build(args.build).tested
         _hint(
-            f"To write a card: epm2mod install --card DIR --build {description.name}"
-            + ("" if description.tested else " --allow-untested")
+            f"To write a card: epm2mod install --card DIR --build {args.build}"
+            + (" --disable-ibis" if args.no_stabilizer else "")
+            + ("" if tested else " --allow-untested")
         )
     return 0
 
@@ -921,6 +974,42 @@ def _builds(args: argparse.Namespace, ctx: Context) -> int:
         state = f"tested {build.camera_tested}" if build.tested else "candidate"
         mark = " (pinned)" if build.name == pinned else ""
         print(f"{build.name}{mark}: {build.what} [{state}, {len(build.specs)} specs]")
+    return 0
+
+
+def _init(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod init``: set up the checkout, or with ``--check`` report what is missing."""
+    from .init import init
+
+    missing = init(ctx.checkout(), args.check, print)
+    if missing:
+        _hint("missing: " + ", ".join(missing) + ". To set them up: epm2mod init")
+    return DIFFERS if missing else 0
+
+
+def _lint(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod lint``: the project's lint tool, ``TOOL DESCRIPTION``.
+
+    Warnings do not fail the command. A report that cannot be made does (exit status 6): no warning is not the
+    same as no report.
+    """
+    checkout = ctx.checkout()
+    checkout.build(
+        args.build
+    )  # an unknown or malformed build is an error, not a warning
+    tool = checkout.lint_tool
+    path = description_path(checkout, args.build)
+    try:
+        done = subprocess.run(
+            [sys.executable, str(tool), str(path)], cwd=checkout.root, check=False
+        )
+    except OSError as error:
+        raise UnavailableError(f"the lint cannot run: {error}") from None
+    if done.returncode != 0:
+        raise UnavailableError(
+            f"{args.build} is not linted: {checkout.relative(tool)} could not make its report "
+            "(run 'epm2mod init --check')"
+        )
     return 0
 
 
@@ -1061,21 +1150,11 @@ def _log(args: argparse.Namespace, ctx: Context) -> int:
 
 def _package(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod package``: write the release zip."""
-    from .release import make_release, release_build, release_files, zip_path
+    from .release import make_release, release_description, release_files, zip_path
 
     checkout = ctx.checkout()
     version = args.release_version
-    build = release_build(checkout, version)
-    label = build.label
-    if (
-        label is not None
-        and not version.startswith(label)
-        and not version.endswith("-dev")
-    ):
-        raise BuildError(
-            f"the version {version} does not match the label {label} of {build.name}: "
-            "start the release with 'epm2mod release'"
-        )
+    firmware = release_description(checkout, version)  # refuses a bad version
     folder = Path(args.out_dir) if args.out_dir else checkout.output_folder()
     contents = [name for name, _ in release_files(checkout, version)]
     if args.dry_run:
@@ -1090,6 +1169,7 @@ def _package(args: argparse.Namespace, ctx: Context) -> int:
             dry_run=args.dry_run,
             zip=str(out),
             sha256=digest,
+            firmware_sha256=firmware.sha256,
             contents=contents,
         )
     elif args.dry_run:
@@ -1100,33 +1180,51 @@ def _package(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _release(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod release``: check the repository, then tag the next release (``--dry-run``: only check)."""
-    from .releasing import plan, tag
+    """Run ``epm2mod release``: check the repository and show the next release. The release workflow makes it."""
+    from .releasing import plan
 
     checkout = ctx.checkout()
     if args.build is not None and args.final:
         raise UsageError(
             "--build makes a test release: a final release holds the pinned build"
         )
-    release, problems = plan(checkout, final=args.final, build=args.build)
-    if release is None:
+    if args.final != (args.rc is not None):
+        raise UsageError(
+            "a final release promotes a tested rc: give --final with --from TAG"
+        )
+    release, problems = plan(
+        checkout, rc=args.rc, build=args.build, summary=args.summary
+    )
+    if args.json:
+        _document(
+            args.command_name,
+            True,
+            ready=release is not None,
+            problems=problems,
+            tag=release and release.tag,
+            release_version=release and release.tag[1:],
+            title=release and release.title,
+            prerelease=release and not args.final,
+            commit=release and release.commit,
+            notes=release and release.notes,
+            sha256=release and release.sha256,
+            rc_sha256=release and release.rc_sha256,
+        )
+    elif release is None:
         for problem in problems:
             print(f"not ready: {problem}")
-        return DIFFERS
-    print(release.notes)
-    if args.dry_run:
-        _hint(f"ready: {release.tag} on {release.commit[:7]}.")
-        return 0
-    tag(checkout, release, push=args.push)
-    print(
-        f"tagged {release.tag}"
-        + (
-            " and pushed it"
-            if args.push
-            else "; push it with: git push origin " + release.tag
+    else:
+        print(f"{release.title}\n")  # the release page shows this title above the notes
+        print(release.notes)
+        _hint(
+            f"ready: {release.tag} on {release.commit[:7]}. To release it: "
+            f"gh workflow run release -f kind={'final' if args.final else 'rc'} "
+            + (f"-f from={args.rc} " if args.rc else "")
+            + (f"-f build={args.build} " if args.build else "")
+            + (f"-f summary={shlex.quote(args.summary)} " if args.summary else "")
+            + "-f dry_run=false"
         )
-    )
-    return 0
+    return DIFFERS if release is None else 0
 
 
 #: The handler of each command.
@@ -1139,6 +1237,8 @@ HANDLERS: dict[str, Handler] = {
     "serve": _serve,
     "make": _make,
     "builds": _builds,
+    "init": _init,
+    "lint": _lint,
     "pin": _pin,
     "apply": _apply,
     "fetch-stock": _fetch_stock,
@@ -1240,6 +1340,16 @@ def _add_films(parser: argparse.ArgumentParser, name: str, required: bool) -> No
     )
 
 
+def _add_no_stabilizer(parser: argparse.ArgumentParser) -> None:
+    """Add ``--disable-ibis``: the build's variant for a camera whose image stabilizer is broken."""
+    parser.add_argument(
+        "--disable-ibis",
+        dest="no_stabilizer",
+        action="store_true",
+        help="for a camera whose IBIS is broken: turns IBIS off everywhere on the camera",
+    )
+
+
 def _add_stock(parser: argparse.ArgumentParser) -> None:
     """Add ``--cache DIR`` and ``--stock FILE``: where Olympus's firmware is."""
     parser.add_argument(
@@ -1303,6 +1413,7 @@ def _arguments(
             action="store_true",
             help="allow a build that has no passed camera test",
         )
+        _add_no_stabilizer(parser)
         _add_stock(parser)
         _add_dry_run(parser)
         _add_eject(parser)
@@ -1361,11 +1472,20 @@ def _arguments(
             metavar="DIR",
             help="the output folder; default: the project's output folder",
         )
+        _add_no_stabilizer(parser)
         _add_stock(parser)
         _add_dry_run(parser)
         _add_json(parser)
     elif command == "builds":
         _add_json(parser)
+    elif command == "init":
+        parser.add_argument(
+            "--check",
+            action="store_true",
+            help="change nothing; say what is present and what is missing, and exit 1 if an item is missing",
+        )
+    elif command == "lint":
+        parser.add_argument("build", metavar="BUILD", help="the name of a build")
     elif command == "pin":
         parser.add_argument(
             "build", metavar="BUILD", help="the name of the tested build"
@@ -1450,7 +1570,15 @@ def _arguments(
         parser.add_argument(
             "--final",
             action="store_true",
-            help="a release for everyone (vYYYY.MM.DD); default: a test release (-rc.N)",
+            help="a release for everyone (vYYYY.MM.DD), made from the rc --from names; "
+            "default: a test release (-rc.N)",
+        )
+        parser.add_argument(
+            "--from",
+            dest="rc",
+            metavar="TAG",
+            help="the tested rc that a final release promotes, like v2026.11.29-rc.1: "
+            "its commit, its date and its firmware",
         )
         parser.add_argument(
             "--build",
@@ -1458,15 +1586,12 @@ def _arguments(
             help="a test release of this camera-tested build in place of the pinned one (-NAME.N)",
         )
         parser.add_argument(
-            "--dry-run",
-            action="store_true",
-            help="only check and show; create no tag",
+            "--summary",
+            default="",
+            metavar="TEXT",
+            help="what is new in this release, in plain sentences for users; the notes show it under the title",
         )
-        parser.add_argument(
-            "--push",
-            action="store_true",
-            help="push the tag, which starts the publishing",
-        )
+        _add_json(parser)
 
 
 def build_parser(name: str, developer: bool) -> argparse.ArgumentParser:

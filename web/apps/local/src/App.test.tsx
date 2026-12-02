@@ -127,7 +127,7 @@ describe('the local app', () => {
     expect(screen.getByRole('heading', { name: 'Film simulations' })).toBeInTheDocument()
     expect(screen.getByText(/derived from/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Use the default film simulations' }))
-    expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path }])
+    expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: false }])
     expect(await screen.findByRole('heading', { name: 'Install on the camera' })).toBeInTheDocument()
     const steps = screen.getByRole('list', { name: 'Install steps' })
     expect(steps).toHaveTextContent(
@@ -154,7 +154,7 @@ describe('the local app', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByRole('heading', { name: 'Choose the film simulations' })).toBeInTheDocument()
     expect(screen.getByText('This list replaces the film simulations on the camera.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Remove Kodak Ektachrome 100 from ART 2' }))
+    await user.click(screen.getByRole('button', { name: 'Remove Kodak Gold 200 from ART 2' }))
     await user.click(screen.getByRole('button', { name: 'Add Fujifilm C200' }))
     await user.click(screen.getByRole('button', { name: 'Write to the card' }))
     await waitFor(() => {
@@ -174,6 +174,45 @@ describe('the local app', () => {
     expect(screen.getByRole('heading', { name: 'Choose what to install' })).toBeInTheDocument()
   })
 
+  it('writes EPM2Mod for a broken image stabilizer from Other options', async () => {
+    const made = server()
+    const user = userEvent.setup()
+    render(<App />)
+    await next(user)
+    const option = screen.getByRole('checkbox', { name: 'Disable IBIS' })
+    expect(option).not.toBeVisible() // Other options is closed
+    expect(screen.getByText('Disable IBIS', { selector: 'p' })).toBeInTheDocument()
+    await user.click(screen.getByText('Other options'))
+    await user.click(option)
+    // collapsed again, the summary still says the option is on
+    await user.click(screen.getByText('Other options: IBIS disabled'))
+    expect(screen.getByRole('checkbox', { name: 'Disable IBIS' })).not.toBeVisible()
+    // another firmware and back: the tick stays
+    await user.click(screen.getByRole('radio', { name: 'Film simulations only' }))
+    await user.click(screen.getByRole('radio', { name: 'EPM2Mod' }))
+    expect(screen.getByRole('checkbox', { name: 'Disable IBIS' })).toBeChecked()
+    await next(user)
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    // back on the step, the chosen option is in view
+    expect(screen.getByRole('checkbox', { name: 'Disable IBIS' })).toBeVisible()
+    await next(user)
+    await user.click(screen.getByRole('button', { name: 'Use the default film simulations' }))
+    expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: true }])
+    expect(await screen.findByText('EPM2Mod with IBIS disabled is on the SD card CARD.')).toBeInTheDocument()
+  })
+
+  it('sends the tick only with the EPM2Mod firmware', async () => {
+    const made = server()
+    const user = userEvent.setup()
+    render(<App />)
+    await next(user)
+    await user.click(screen.getByText('Other options'))
+    await user.click(screen.getByRole('checkbox', { name: 'Disable IBIS' }))
+    await user.click(screen.getByRole('radio', { name: 'Olympus original' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(made).toEqual([{ firmware: 'original', choices: [], card: CARD.path, no_stabilizer: false }])
+  })
+
   it('restores the original firmware without the film step', async () => {
     const made = server()
     const user = userEvent.setup()
@@ -182,7 +221,7 @@ describe('the local app', () => {
     await user.click(screen.getByRole('radio', { name: 'Olympus original' }))
     expect(screen.getByRole('navigation', { name: 'Steps' })).not.toHaveTextContent('Film simulations')
     await user.click(screen.getByRole('button', { name: 'Next' }))
-    expect(made).toEqual([{ firmware: 'original', choices: [], card: CARD.path }])
+    expect(made).toEqual([{ firmware: 'original', choices: [], card: CARD.path, no_stabilizer: false }])
     expect(await screen.findByRole('heading', { name: 'Install on the camera' })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Install steps' })).toHaveTextContent('such as Pop Art')
   })
@@ -190,7 +229,7 @@ describe('the local app', () => {
   it('keeps its default film simulations: the look file of the repository tool', async () => {
     expect(PRESET).toHaveLength(12)
     expect(await sha256(lookFile(presetSlots()))).toBe(
-      'f0e433aed9ca93a143582aa06decf57b6c172a8ac6ed77b2da9f92669d3b93e4',
+      'd566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598',
     )
   })
 
@@ -205,7 +244,7 @@ describe('the local app', () => {
     await next(user)
     await next(user)
     await user.click(screen.getByRole('button', { name: 'Use the default film simulations' }))
-    expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: OTHER.path }])
+    expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: OTHER.path, no_stabilizer: false }])
   })
 
   it('asks for a card when none is plugged in', async () => {
@@ -228,7 +267,7 @@ describe('the local app', () => {
     expect(screen.getByText('The menu is full. Remove a film simulation (×) to add one.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Write to the card' }))
     await waitFor(() => {
-      expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path }])
+      expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: false }])
     })
   })
 
@@ -240,7 +279,7 @@ describe('the local app', () => {
     await next(user)
     await next(user)
     await user.click(screen.getByRole('button', { name: 'Customize' }))
-    await user.click(screen.getByRole('button', { name: 'Remove Kodak Ektachrome 100 from ART 2' }))
+    await user.click(screen.getByRole('button', { name: 'Remove Kodak Gold 200 from ART 2' }))
     expect(screen.getByText(/11 of 12 film simulations/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add Fujifilm C200' }))
     await user.click(screen.getByRole('button', { name: 'Make the zip' }))
@@ -249,7 +288,7 @@ describe('the local app', () => {
     })
     const [first] = made as { choices: string[]; card: null }[]
     expect(first?.card).toBeNull()
-    expect(first?.choices.slice(0, 3)).toEqual(['ART1=portra-400', 'ART2=c200', 'ART3=pro-400h'])
+    expect(first?.choices.slice(0, 3)).toEqual(['ART1=portra-400', 'ART2=c200', 'ART3=superia-400'])
     expect(await screen.findByRole('button', { name: 'Download EPM2Mod-card.zip' })).toBeInTheDocument()
     const steps = screen.getByRole('list', { name: 'Install steps' })
     expect(steps).toHaveTextContent('Copy DCOLYMP and EPM2LOOK.BIN to the top of the SD card.')

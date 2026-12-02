@@ -16,6 +16,9 @@
   --color-ink-soft: #444;
   --color-muted: #787878;
   --color-rule: #ccc;
+  /* the bars of the LUT result: the empty track and the worst colours' extension */
+  --color-track: #ececec;
+  --color-worst: #8f8f8f;
   --color-like: #a8473f;
 }
 

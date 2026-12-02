@@ -1,12 +1,25 @@
+import { useMemo } from 'react'
 import { ArrowDownTrayIcon } from '@heroicons/react/20/solid'
-import { CARD_NAME, lookFile, MenuEditor, save, StripPreview, useLooks } from '@epm2mod/ui'
+import {
+  CARD_NAME,
+  lookFile,
+  MenuEditor,
+  openCustomLooks,
+  save,
+  StripPreview,
+  useCustomLooks,
+  useLooks,
+} from '@epm2mod/ui'
 import { Link } from './Link'
-import { packSlots } from './likes'
+import { packSlots } from './packSlots'
 import { href } from './router'
 
 /** The ART-menu editor of the installer, started from the liked film simulations, with a download of the look pack. */
 export function LookPack({ liked }: { liked: readonly string[] }) {
-  const looks = useLooks(() => packSlots(liked))
+  // the custom looks come from the browser's storage only (the LUT section writes them), and follow its changes
+  const repo = useMemo(() => openCustomLooks(), [])
+  const looks = useLooks(() => packSlots(liked), useCustomLooks(repo))
+
   return (
     <div className="mt-6 grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
       <div className="space-y-5 lg:sticky lg:top-20">

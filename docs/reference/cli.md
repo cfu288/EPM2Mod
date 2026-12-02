@@ -18,7 +18,7 @@ Run a command with `uv run epm2mod COMMAND` in a checkout, or with the launcher 
 | Exit status | Means | What a caller does |
 |---|---|---|
 | 0 | done (also: an empty cards list) |  |
-| 1 | a check found a difference or a problem (generate --check, inspect "will not work", release --dry-run not ready) | show it; like diff and grep |
+| 1 | a check found a difference or a problem (generate --check, inspect "will not work", release not ready) | show it; like diff and grep |
 | 2 | wrong usage | fix the command |
 | 3 | not found: no such path, file not recognised, unknown build | fix the name or path |
 | 4 | refused; a named flag overrides it (--allow-untested) | ask the user, then pass the flag |
@@ -81,7 +81,7 @@ epm2mod cards
 Write EPM2Mod to the SD card, and the look pack if --film is given.
 
 ```
-epm2mod install [-h] --card DIR [--film ARTn=FILM] [--build BUILD] [--allow-untested] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
+epm2mod install [-h] --card DIR [--film ARTn=FILM] [--build BUILD] [--allow-untested] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
 ```
 
 - Output: the firmware on the card, and the look pack if --film is given; then the camera steps.
@@ -93,6 +93,7 @@ epm2mod install [-h] --card DIR [--film ARTn=FILM] [--build BUILD] [--allow-unte
 | `--film ARTn=FILM` | a film simulation for an ART slot: ART1 (Pop Art) to ART12 (Watercolor), names from 'epm2mod films'. Give it once per slot. The slots that are not named keep their Olympus art filter |  |
 | `--build BUILD` | the name of another build; default: the pinned build |  |
 | `--allow-untested` | allow a build that has no passed camera test |  |
+| `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 | `--cache DIR` | the folder that keeps Olympus's firmware; default: the project's cache folder |  |
 | `--stock FILE` | use this copy of Olympus's firmware (checked by its sha256); download nothing |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
@@ -349,7 +350,7 @@ These commands need a checkout.
 Make a build into the output folder.
 
 ```
-epm2mod make [-h] [-o FILE] [--out-dir DIR] [--cache DIR] [--stock FILE] [--dry-run] [--json] BUILD
+epm2mod make [-h] [-o FILE] [--out-dir DIR] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--json] BUILD
 ```
 
 - Output: NAME.BIN, and DCOLYMP with the firmware as on the card, in the output folder.
@@ -360,6 +361,7 @@ epm2mod make [-h] [-o FILE] [--out-dir DIR] [--cache DIR] [--stock FILE] [--dry-
 | `BUILD` | the name of a build |  |
 | `-o, --out FILE` | also write the firmware to FILE; not on an SD card |  |
 | `--out-dir DIR` | the output folder; default: the project's output folder |  |
+| `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 | `--cache DIR` | the folder that keeps Olympus's firmware; default: the project's cache folder |  |
 | `--stock FILE` | use this copy of Olympus's firmware (checked by its sha256); download nothing |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
@@ -425,6 +427,53 @@ Examples:
 
 ```sh
 epm2mod builds
+```
+
+### epm2mod init
+
+Set up a checkout: the MN103 binutils, Node, the emulator, Olympus's firmware, the firmware map, the commit hooks.
+
+```
+epm2mod init [-h] [--check]
+```
+
+- Output: a line per item; with --check, what is present and what is missing, and nothing is changed.
+- Needs: a checkout. Network: for what is missing: Olympus's firmware, the git submodules, a Node version through nvm.
+
+| Argument | What | Default |
+|---|---|---|
+| `--check` | change nothing; say what is present and what is missing, and exit 1 if an item is missing |  |
+
+- Exit 1: with --check: an item is missing.
+
+Examples:
+
+```sh
+epm2mod init
+epm2mod init --check
+```
+
+### epm2mod lint
+
+Print what in a build may be harmful and is not proven safe.
+
+```
+epm2mod lint [-h] BUILD
+```
+
+- Output: WARN lines: jumps from early-loaded to late-loaded code, first code. Warnings do not change the exit status.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `BUILD` | the name of a build |  |
+
+- Exit 6: the report cannot be made (Olympus's firmware or the MN103 objdump is missing).
+
+Examples:
+
+```sh
+epm2mod lint NAME
 ```
 
 ### epm2mod pin
@@ -645,6 +694,7 @@ epm2mod package [-h] [--out-dir DIR] --release-version V [--dry-run] [--json]
 - `dry_run`: true if nothing was written
 - `zip`: the zip's path
 - `sha256`: the zip's sha256 (null for a dry run)
+- `firmware_sha256`: the sha256 of the firmware that the zip installs
 - `contents`: the files in the zip
 
 Examples:
@@ -655,28 +705,42 @@ epm2mod package --release-version 2026.11.19-dev
 
 ### epm2mod release
 
-Check and tag the next release; with --dry-run, only check.
+Check that the repository is ready for the next release, and name it.
 
 ```
-epm2mod release [-h] [--final] [--build NAME] [--dry-run] [--push]
+epm2mod release [-h] [--final] [--from TAG] [--build NAME] [--summary TEXT] [--json]
 ```
 
-- Output: the release notes and a tag; with --dry-run, the release notes.
-- Needs: a checkout. Network: the network for the checks of CI and with --push.
+- Output: the release notes and the tag's name. It creates no tag: the release workflow on GitHub runs this command, then makes, tests, tags and publishes the release.
+- Needs: a checkout. Network: the network, for the tags and main of origin.
 
 | Argument | What | Default |
 |---|---|---|
-| `--final` | a release for everyone (vYYYY.MM.DD); default: a test release (-rc.N) |  |
+| `--final` | a release for everyone (vYYYY.MM.DD), made from the rc --from names; default: a test release (-rc.N) |  |
+| `--from TAG` | the tested rc that a final release promotes, like v2026.11.29-rc.1: its commit, its date and its firmware |  |
 | `--build NAME` | a test release of this camera-tested build in place of the pinned one (-NAME.N) |  |
-| `--dry-run` | only check and show; create no tag |  |
-| `--push` | push the tag, which starts the publishing |  |
+| `--summary TEXT` | what is new in this release, in plain sentences for users; the notes show it under the title |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `ready`: true if the release can be made
+- `problems`: why not, if it cannot
+- `tag`: the tag of the release, like v2026.11.19-rc.1 (null if not ready)
+- `release_version`: the release's version: the tag without its v (null if not ready)
+- `title`: the title of the release page, like EPM2Mod 2026.11.19-rc.1 (null if not ready)
+- `prerelease`: true for a test release, false for a release for everyone (null if not ready)
+- `commit`: the commit that the release is made from (null if not ready)
+- `notes`: the release notes (null if not ready)
+- `sha256`: the sha256 of the firmware that the release installs (null if not ready)
+- `rc_sha256`: the firmware sha256 in the notes of the rc that a final release promotes (null for a test release or if not ready)
 
 - Exit 1: the repository is not ready for a release.
 
 Examples:
 
 ```sh
-epm2mod release --dry-run
-epm2mod release --final --push
-epm2mod release --build NAME --push
+epm2mod release
+epm2mod release --final --from v2026.11.29-rc.1
+epm2mod release --build NAME
 ```

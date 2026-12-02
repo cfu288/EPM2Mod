@@ -14,9 +14,9 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
 - **A bad flash has always been recoverable here.** Five builds failed (three froze live view: `slots7-code`,
   `slots7-kind`, `remap7-code`, and two crashed: `peaking-direct-1`, `peaking-direct-3`). A normal card update
   recovered each.
-- **New code works.** Nine patch specs with new machine code are in the pinned build and passed
+- **New code works.** Ten patch specs with new machine code are in the pinned build and passed
   camera tests (`interval-timelapse-v2`, `peaking-direct-4`, `peaking-colours`, `peaking-fast`,
-  `peaking-save-guard`, `stock-films-structure`, `card-looks-5`, `log-menu-2`, `lss-core`).
+  `peaking-save-guard`, `stock-films-structure`, `card-looks-5`, `log-menu-2`, `lss-core`, `spot-core-2`).
 - **Others went much further on the same family.** The Caduceus mods for the OM-3 and the E-P7 add an
   on-camera editor, files loaded from the card and new menu entries. Their first camera-tested
   editor was 8.2 KB of code. They report one boot loop on each body, both recovered by a normal card
@@ -47,7 +47,8 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
 | Processor | Two MN103 cores, uITRON; hardware face detector; GPU | Verified from the firmware |
 | RAM | 512 MiB | Inferred from address use |
 | Accelerometer | 3-axis, with a driver task and a roll/pitch interface | Verified |
-| Code space proven on the camera | 320 bytes, and since 2026-11-14 the area at 0x7EBF1F00 (the first area that had only passed the static checks: code ran there at the first attempt), and the blank run in the kernel range at 0x7E4C9200 (420 bytes of focus-peaking code; 0x7E4C90CA–0x7E4C9800 is the area) | Verified |
+| Code space proven on the camera | 320 bytes, and since 2026-11-14 the area at 0x7EBF1F00 (the first area that had only passed the static checks: code ran there at the first attempt), and the blank run in the kernel range at 0x7E4C9200 (420 bytes of focus-peaking code; 0x7E4C90CA–0x7E4C9800 is the area). In segment 1, the reclaimed `exp` debug printers: `lss-core` (641 B) and since 2026-11-24 `spot-core-2` (291 B at 0x7E69ED8B–0x7E69EEAE; 1 B of that free area is left) | Verified |
+| Spot metering window | The spot BV is a fixed 4×4 window of the 18×18 BV grid. A 5-byte hook moves the grid pointer so the window lies under the AF point: the selected AF target (prm 0x88B2) or the touch frame (the special AF frame of TAKE_FOCUS, x and y −100..+100). The grid covers the middle 93.75 % of the AF frame | Camera-tested 2026-11-24 (`spot-af-2`: touched points on bright and dark areas, the four corners, the smallest and largest touch frame, the arrow-key targets, the bottom-left target) |
 | Code space that passes every static check | [code-space-map.md §4](../reference/code-space-map.md#4-totals-bytes) | Verified by scan; needs a camera probe |
 | More candidates | 7.2 KB dead 3D helpers; 124 KB debug handlers; 579 KB 3D and slideshow stack; 1.59 MB of the main block that is never loaded | Static only |
 | Data space | Blank tails in blocks 1, 2 and 3: 11.1 MB, 130 KB, 677 KB (flash only) | Verified bytes; updater behaviour unknown |
@@ -67,12 +68,25 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
 
 **Low effort: data edits, one camera check each**
 
+- Light Box, as one switch, as on the E-M10 and later bodies: camera-tested and pinned on 2026-11-26 (`light-box-2`:
+  `light-box-row-2`, and `light-box-switch`, 4 bytes, the INFO key's rule without the ▶ Close Up Mode test). The display
+  and its code were in the firmware; the menu row was missing. The E-PL5's form (rows Light Box and ▶ Close Up Mode,
+  display only with mode2) passed too (`light-box`). The ▶ Info row re-uses a sub-item record and a picker
+  list of panel 651 (Mode Dial Function), which no menu reaches on this body. Fn set to Magnify does not zoom in
+  playback; the control dial does, and sometimes it changes the picture instead, as on `light-box` (U why)
+  (`experiments/2026-11-19-light-box/NOTES.md`).
 - Add Effects on a film simulation (glow, vignette, white edge, frame).
 - Higher video bitrate and no 29-minute limit (`experiments/2026-11-12-hardware/`, patches written,
   not flashed).
 
 **Medium effort: new code, method known**
 
+- ~~RAW Data Edit with ART BKT~~ **Done on 2026-11-27** (`artbkt`, `raw-edit-art-bkt-3`; `docs/guide/art-bkt.md`):
+  a fifth row in RAW Data Edit's list runs one stock Current edit per frame of the camera's ART BKT selection, with
+  the stored Picture Mode set before each, in 596 B of segment 2. Each JPEG records its frame's film name. Camera:
+  13 JPEGs in menu order with the right names, no fault in the Debug Log. Not camera-tested: keys and power-off
+  during the run, a full card. Dramatic Tone, Key Line and Watercolor frames have Natural's brightness and colour
+  (2026-11-22) (`experiments/2026-11-24-artbkt-production/NOTES.md`).
 - ~~Looks loaded from a file on the card~~ **Done on 2026-11-17** (`docs/guide/film-looks.md`): our own task
   reads the file when Load Looks → Load runs, keeps it in the EEROM settings bank's unused tail (53,680 bytes,
   empty on this camera, saved by the firmware) and writes each listed entry's tables into its RAM block. Every
@@ -96,6 +110,9 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
   issue #1). Data edits only: eleven layout lists of the live-view producers get the gauge's layout, and the bar's
   position when the camera is held vertically moves inward, as the PEN-F places it
   (`experiments/2026-11-19-gauge-info/NOTES.md`).
+- ~~Spot metering at the AF target~~ **Done on 2026-11-24** (`spot-core-2`, `spot-menu`), as the E-M5 II does it: a
+  5-byte hook in segment 1 and 291 B of code move the spot window to the touched point or the selected AF target
+  (`experiments/2026-11-24-af-spot-metering/NOTES.md`).
 - The other E-PL6 additions (small AF target, ISO LOW), ported as interval shooting was.
 - A simple on-camera editor made from existing menu lists.
 
@@ -160,7 +177,8 @@ movies. The stage, its table and Natural's values in detail: [colour-pipeline.md
 ## Where code may go
 
 The firmware loads in steps. The kernel and segment 1 are in RAM first. Segments 2 and 3 are copied
-later, by the task Usr1, and on the update path they are not copied at all.
+later, by the task Usr1, and on the update path they are not copied at all. The full account, the exact rule,
+the space left and the open risks: [load-order.md](load-order.md).
 
 **A hook in the kernel or in segment 1 must jump only to code in the kernel or in segment 1**, unless
 you have proof that the hooked function runs only after Usr1. The build `peaking-direct-2` broke this
@@ -176,7 +194,7 @@ Check every build that adds a hook with the boot test of the emulator before a f
 om-emu boots the E-PM2 firmware, stock or patched, from its reset vector on both cores. om-emu is
 the git submodule `emulator/om-emu`: our fork ([github.com/cfu288/om-emu](https://github.com/cfu288/om-emu),
 branch `e101`, MIT licence) of upstream om-emu, with the E-PM2's boot lab added in upstream's layout
-(`emu/src/boot/`, `emu/bin/boot.mjs`). Set up once with `emulator/setup.sh`. How it works, the
+(`emu/src/boot/`, `emu/bin/boot.mjs`). Set up once with `uv run epm2mod init`. How it works, the
 stand-ins and the limits are in
 [emulator/om-emu/docs/e101-boot-spec.md](../../emulator/om-emu/docs/e101-boot-spec.md); our checks
 and scripts in [emulator/boot/README.md](../../emulator/boot/README.md). Upstream lists this camera
@@ -186,7 +204,7 @@ IMAGE is `stock`, `data/builds/NAME.json` or a `.BIN` file. No firmware is in th
 
 | Check | Command (from the repository root) | What it proves |
 |---|---|---|
-| Boot test | `emulator/boot-test IMAGE` | The image starts like stock: loader copies, both kernels, all tasks, the application. Exit status 0 = pass, or the same start with moved time stamps (the tool lists them). It caught a build that would have crashed at every start |
+| Boot test | `emulator/boot-test IMAGE` | The image starts like stock: loader copies, both kernels, all tasks, the application. Exit status 0 = pass; a start with moved time stamps fails (the tool lists them). It caught a build that would have crashed at every start |
 | Update path | `emulator/update-path-test IMAGE` | With OK held and an update file on the card, the image finds the file as stock does |
 | Menu screenshots | `emulator/emu-run IMAGE play.mjs OUTDIR STEP...` | The firmware's own menus, drawn by its own code, in English, as PNG files |
 | Screenshot comparison | `emulator/boot/shotdiff.sh IMAGE_A IMAGE_B OUTDIR STEP...` | Which screens a patch changes |

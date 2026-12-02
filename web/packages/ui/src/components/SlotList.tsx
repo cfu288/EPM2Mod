@@ -19,6 +19,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { Bars3Icon, XMarkIcon } from '@heroicons/react/20/solid'
 import { filmById, slots } from '../lib/films'
 import type { SlotItem } from '../lib/selection'
+import { CustomMark } from './CustomMark'
 import { LikedMark } from './LikedMark'
 
 interface RowProps {
@@ -64,6 +65,7 @@ function SlotRow({ item, index, selected, liked, onSelect, onRemove }: RowProps)
             <span className="block truncate">
               {film.film}
               {liked && <LikedMark />}
+              {film.custom && <CustomMark inverted={selected} />}
             </span>
             <span className={`block truncate text-xs ${sub}`}>{film.kind}</span>
           </span>

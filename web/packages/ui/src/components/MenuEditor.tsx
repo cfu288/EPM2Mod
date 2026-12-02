@@ -3,8 +3,13 @@ import { SLOT_COUNT } from '../lib/selection'
 import { FilmLibrary } from './FilmLibrary'
 import { SlotList } from './SlotList'
 
+interface Props {
+  looks: Looks
+  liked?: readonly string[]
+}
+
 /** The two sections that choose the films of the ART menu: the twelve rows in order, and the films to add. */
-export function MenuEditor({ looks, liked }: { looks: Looks; liked?: readonly string[] }) {
+export function MenuEditor({ looks, liked }: Props) {
   const filled = looks.items.filter((item) => item.filmId !== null).length
   return (
     <div className="space-y-14">

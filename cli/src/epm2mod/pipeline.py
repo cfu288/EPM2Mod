@@ -52,7 +52,15 @@ from pathlib import Path
 from typing import Any
 
 from . import cardio, catalogue
-from .builds import BuildDescription, check_test_date, pin, save_description
+from .builds import (
+    NO_STABILIZER,
+    BootDiffers,
+    BuildDescription,
+    check_test_date,
+    description_path,
+    pin,
+    save_description,
+)
 from .camera_steps import Step, copy_text, film_steps, firmware_reads, flash_steps
 from .cardio import FILMS, FIRMWARE, Content, Planned, planned_file
 from .catalogue import Locator
@@ -64,12 +72,21 @@ from .errors import (
     ContainerError,
     LookFileError,
     NotFoundError,
+    UnavailableError,
 )
-from .fileio import Log, describe_os_error, part_path, read_bytes, silent, write_bytes
+from .fileio import (
+    Log,
+    describe_os_error,
+    part_path,
+    read_bytes,
+    silent,
+    write_bytes,
+    write_json,
+)
 from .hashing import sha256_bytes
 from .label import with_label
 from .looks import lookfile
-from .paths import RepoPaths
+from .paths import TESTED_KEY, RepoPaths
 from .spec import Applied, PatchSpec, apply_specs, load_spec
 from .stock import CARD_FOLDER, obtain_stock, read_stock
 
@@ -134,7 +151,9 @@ def build_image(
 def check_free_space(paths: RepoPaths, description: BuildDescription) -> str:
     """Run the free-space check on a build's spec list.
 
-    The check is the project's free-space tool: ``TOOL check SPEC...``. It fails if two specs
+    The check is the project's free-space tool: ``TOOL check --build FILE``, with the build's description file, so
+    that the tool reads the specs and ``first_code`` from the same file as the hard checks. A stamped release build
+    has the specs of its file. A description whose specs differ from its file is refused. The check fails if two specs
     put bytes in the same place, or a spec puts bytes where the camera does
     not load the firmware, or a spec puts code in an area where no
     camera-tested build runs code yet. The last rule is waived for a
@@ -148,9 +167,23 @@ def check_free_space(paths: RepoPaths, description: BuildDescription) -> str:
     Raises:
         BuildError: if the check fails or cannot run.
     """
-    command = [sys.executable, str(paths.free_space_tool), "check", *description.specs]
-    if description.first_code:
-        command.append("--first-code")
+    name = description.name.removesuffix(NO_STABILIZER)
+    saved = paths.build(name)
+    variant = name != description.name  # the tool adds the variant's specs itself
+    if variant:
+        saved = saved.with_no_stabilizer()
+    if (saved.specs, saved.first_code) != (description.specs, description.first_code):
+        raise BuildError(
+            f"{description.name}: the specs differ from its description file, which the free-space check reads"
+        )
+    path = description_path(paths, name)
+    command = [
+        sys.executable,
+        str(paths.free_space_tool),
+        "check",
+        "--build",
+        str(path),
+    ] + (["--no-stabilizer"] if variant else [])
     try:
         done = subprocess.run(
             command,
@@ -168,8 +201,7 @@ def check_free_space(paths: RepoPaths, description: BuildDescription) -> str:
         if not paths.firmware_map.exists():
             hint = (
                 f"\nThe firmware map ({paths.relative(paths.firmware_map)}) is "
-                "missing. A new build needs it: see "
-                f"{paths.relative(paths.free_space_tool)}."
+                "missing. A new build needs it: run 'epm2mod init'."
             )
         # The failures can be anywhere in a long report: show them, then the summary.
         lines = output.splitlines()
@@ -185,33 +217,50 @@ def check_free_space(paths: RepoPaths, description: BuildDescription) -> str:
 _EMULATOR_NOT_SET_UP = 3
 
 
-def check_in_emulator(paths: RepoPaths, image: Path) -> list[str]:
+def check_in_emulator(
+    paths: RepoPaths, image: Path, boot_differs: BootDiffers = ()
+) -> list[str]:
     """Start a firmware image in the emulator: the normal start and the update path.
 
     The checks are the project's emulator checks, each run as ``CHECK IMAGE``: the
     normal start and the update path. An image that does not start as the
     stock firmware does, or does not find an update file with OK held, could
-    leave the camera with no way back.
+    leave the camera with no way back. ``boot_differs``, the boot report lines
+    that the image changes on purpose, go to each check as ``--declared FILE``.
 
     Returns:
-        One line for each check: its result, or that it was skipped because
-        the emulator is not set up on this computer.
+        One line for each check: its result.
 
     Raises:
+        UnavailableError: if a check cannot run (the emulator is not set up).
+            A build that was not started in the emulator is not made.
         BuildError: if a check fails.
     """
+    with tempfile.TemporaryDirectory() as folder:
+        declared = []
+        if boot_differs:
+            declared = ["--declared", str(Path(folder) / "declared")]
+            keys = ("reference", "image", "why")
+            entries = [dict(zip(keys, line)) for line in boot_differs]
+            write_json(Path(declared[1]), entries, BuildError)
+        return _run_emulator_checks(paths, image, declared)
+
+
+def _run_emulator_checks(
+    paths: RepoPaths, image: Path, declared: list[str]
+) -> list[str]:
+    """Run each emulator check as ``CHECK IMAGE [--declared FILE]``; see ``check_in_emulator``."""
     lines = []
     for tool in paths.emulator_checks:
-        skipped = (
-            f"{tool.name}: SKIPPED, the emulator is not set up (see {paths.relative(tool.parent)}). "
-            "Do not flash this build before the check has passed."
+        not_run = UnavailableError(
+            f"{tool.name} cannot run: the emulator is not set up "
+            "(run 'epm2mod init'). The build was not made."
         )
         if not tool.exists():
-            lines.append(skipped)
-            continue
+            raise not_run
         try:
             done = subprocess.run(
-                [sys.executable, str(tool), str(image)],
+                [sys.executable, str(tool), str(image), *declared],
                 cwd=paths.root,
                 capture_output=True,
                 text=True,
@@ -222,14 +271,13 @@ def check_in_emulator(paths: RepoPaths, image: Path) -> list[str]:
             raise BuildError(f"{tool.name} cannot run: {error}") from None
         output = (done.stdout + done.stderr).strip()
         if done.returncode == _EMULATOR_NOT_SET_UP:
-            lines.append(skipped)
-        elif done.returncode != 0:
+            raise UnavailableError(f"{output[-_CHECK_OUTPUT_LIMIT:]}\n{not_run}")
+        if done.returncode != 0:
             raise BuildError(
                 f"{output[-_CHECK_OUTPUT_LIMIT:]}\n"
                 f"{tool.name} failed: the build was removed. Do not flash it."
             )
-        else:
-            lines.append(output.splitlines()[-1] if output else f"{tool.name}: PASS")
+        lines.append(output.splitlines()[-1] if output else f"{tool.name}: PASS")
     return lines
 
 
@@ -276,25 +324,55 @@ def firmware(
     )
     step(3)
     if checkout is None:
-        log(
-            f"4/5 sha256 {digest}: this is the build that was tested on "
-            f"{description.camera_tested}"
-        )
+        tested_as = getattr(paths, "manifest", {}).get(TESTED_KEY)
+        if isinstance(
+            tested_as, dict
+        ):  # a release that holds the tested build with the release's date
+            log(
+                f"4/5 sha256 {digest}: this is the build of this release. It is the build that "
+                f"was tested on {description.camera_tested} (sha256 {tested_as.get('sha256')}, "
+                f"label {tested_as.get('label')}) with another date on the Firmware screen; "
+                "nothing else differs"
+            )
+        else:
+            log(
+                f"4/5 sha256 {digest}: this is the build that was tested on "
+                f"{description.camera_tested}"
+            )
     else:
         log(
             f"4/5 sha256 {digest}\n    CANDIDATE: this build is NOT camera-tested. "
             "Write the sha256 in the camera log before you flash it."
         )
+        differs = description.boot_differs
         if emulator_image is not None:
-            lines = check_in_emulator(checkout, emulator_image)
+            lines = check_in_emulator(checkout, emulator_image, differs)
         else:
             with tempfile.TemporaryDirectory() as folder:
                 image = Path(folder) / f"{description.name}.BIN"
                 write_bytes(image, applied.image, BuildError)
-                lines = check_in_emulator(checkout, image)
+                lines = check_in_emulator(checkout, image, differs)
         for line in lines:
             log("    " + line)
     step(4)
+    return applied.image, digest
+
+
+def no_stabilizer_image(
+    paths: Locator, description: BuildDescription
+) -> tuple[bytes, str]:
+    """Return the image of a build's no-stabilizer variant, and its SHA-256, with no checks.
+
+    The caller has made the build itself with ``firmware``, so the stock firmware is on this computer and the build
+    gives its recorded SHA-256. The variant's emulator checks run with ``make`` and when a release is planned.
+
+    Raises:
+        BuildError: if the build has no variant (``BuildDescription.with_no_stabilizer``).
+        SpecError: if a spec of the variant does not fit the firmware.
+    """
+    variant = description.with_no_stabilizer()
+    stock_data = read_stock(paths, variant.stock_firmware)
+    applied, digest = build_image(variant, load_specs(paths, variant), stock_data)
     return applied.image, digest
 
 
@@ -402,6 +480,7 @@ def install(
     log: Log = silent,
     step: Callable[[int], None] = no_step,
     is_card: Callable[[Path], bool] = cardio.is_card,
+    no_stabilizer: bool = False,
 ) -> Outcome:
     """Make the firmware and write it, and the film file of the choices, to a card (``epm2mod install``).
 
@@ -417,19 +496,22 @@ def install(
         log: where progress lines go.
         step: called with 1 to ``STEPS`` as each step ends.
         is_card: says whether a folder is an SD card (``cardio.is_card``).
+        no_stabilizer: True for the build's variant for a body whose image stabilizer is broken
+            (``no_stabilizer_image``).
 
     Raises:
         Epm2ModError: with a message for the user, if a step fails. The card then holds the files it had before,
             except a file that a failed write had already replaced in full.
     """
     description = catalogue.build_to_install(paths, build, allow_untested)
-    load_specs(paths, description)
+    written = description.with_no_stabilizer() if no_stabilizer else description
+    load_specs(paths, written)
     stock = description.stock_firmware
     films: bytes | None = None
     looks: list[lookfile.Look] = []
     if choices:
         films, looks = _film_file(paths, choices)
-    expected = Content(stock.size, description.sha256)
+    expected = Content(stock.size, written.sha256)
     planned_files: dict[str, Content] = {FIRMWARE: expected}
     if films is not None:
         planned_files[FILMS] = Content.of(films)
@@ -437,6 +519,9 @@ def install(
         cardio.plan(card, planned_files, is_card)
     if not dry_run:
         image, _ = firmware(paths, description, log, step)
+        if no_stabilizer:
+            image, digest = no_stabilizer_image(paths, description)
+            log(f"    sha256 {digest}: this build with the image stabilizer off")
         cardio.check_model(image)
         planned_files[FIRMWARE] = Content.of(image)
     eject_error = None
@@ -468,7 +553,7 @@ def install(
         dry_run,
         card,
         ejected,
-        description,
+        written,
         tuple(looks),
         eject_error,
     )

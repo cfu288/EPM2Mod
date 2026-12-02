@@ -24,6 +24,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import support  # noqa: E402
 from support import ROOT, write_manifest  # noqa: E402
 
 from epm2mod import cards, cli, stock  # noqa: E402
@@ -47,7 +48,7 @@ except ImportError:  # pragma: no cover
 
 #: The look file of ``data/films/card-looks.json`` (the twelve looks of the pinned
 #: films, all colour looks): the test vector of docs/reference/look-file-format.md.
-CARD_LOOKS_SHA256 = "f0e433aed9ca93a143582aa06decf57b6c172a8ac6ed77b2da9f92669d3b93e4"
+CARD_LOOKS_SHA256 = "d566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598"
 
 CURVE = tuple(min(1023, k + k // 2) for k in range(1024))
 GREY = (77, 150, 29) * 3
@@ -187,13 +188,13 @@ class FileTests(unittest.TestCase):
             lookfile.pack([colour(slot) for slot in range(12)] + [mono(4)])
 
 
-@unittest.skipUnless(HAVE_NUMPY, "numpy is not installed")
+@support.needs(HAVE_NUMPY, "needs numpy (uv sync)")
 class PackTests(unittest.TestCase):
     def test_the_look_list_of_the_pinned_build(self) -> None:
         looks = lookpack.load_list(PATHS, PATHS.card_looks)
         self.assertEqual([look.slot for look in looks], list(range(12)))
         self.assertTrue(all(isinstance(look, ColourLook) for look in looks))
-        double_x = looks[4]
+        double_x = looks[11]
         assert isinstance(double_x, ColourLook)
         self.assertEqual(double_x.gain, 0)  # black and white
         self.assertEqual(double_x.curves[0], double_x.curves[2])
@@ -367,7 +368,8 @@ class ChoiceTests(unittest.TestCase):
             self.assertIn("ART12     Watercolor", out.getvalue())
 
 
-@unittest.skipUnless(HAVE_NUMPY and HAVE_STOCK, "needs numpy and the stock firmware")
+@support.needs(HAVE_NUMPY, "needs numpy (uv sync)")
+@support.needs(HAVE_STOCK, support.STOCK_NEEDED)
 class RealFirmwareLookTests(unittest.TestCase):
     def test_the_camera_makes_the_tables_of_the_built_in_looks(self) -> None:
         payload = parse(stock.read_stock(PATHS, stock.EPM2_V16)).blocks[0].payload

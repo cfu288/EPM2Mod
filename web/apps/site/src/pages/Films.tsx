@@ -2,12 +2,14 @@ import { lazy, Suspense, useState } from 'react'
 import { FilmCarousel } from '../FilmCarousel'
 import { useLikes } from '../likes'
 
-// the editor and its drag and drop load on the first click
+// each tool loads on its first click: the editor with its drag and drop, the LUT fit with its model and worker
 const LookPack = lazy(() => import('../LookPack').then((module) => ({ default: module.LookPack })))
+const LutSection = lazy(() => import('../LutSection').then((module) => ({ default: module.LutSection })))
 
 export function Films() {
   const [liked, like] = useLikes()
   const [packOpen, setPackOpen] = useState(false)
+  const [lutOpen, setLutOpen] = useState(false)
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
       <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Film Simulations</h1>
@@ -38,6 +40,32 @@ export function Films() {
               className="btn bg-ink hover:text-ink justify-center px-6 py-3 text-base text-white hover:bg-white"
             >
               Choose film simulations
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="lut" className="mt-20">
+        <h2 id="lut" className="section-title">
+          Create a film simulation from a LUT
+        </h2>
+        {lutOpen ? (
+          <Suspense fallback={<p className="text-muted mt-6">Loading…</p>}>
+            <LutSection />
+          </Suspense>
+        ) : (
+          <div className="mt-6 space-y-5">
+            <p className="text-ink-soft max-w-2xl">
+              Turn a .cube LUT into a film simulation. It then appears at the end of the film list of your look pack.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setLutOpen(true)
+              }}
+              className="btn bg-ink hover:text-ink justify-center px-6 py-3 text-base text-white hover:bg-white"
+            >
+              Create from a LUT
             </button>
           </div>
         )}

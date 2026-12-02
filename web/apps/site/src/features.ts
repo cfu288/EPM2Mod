@@ -12,9 +12,9 @@ export interface Feature {
 
 export const features: Feature[] = [
   {
-    id: 'film-looks',
+    id: 'film-simulations',
     name: 'Film simulations',
-    summary: 'Film colours straight out of the camera.',
+    summary: 'Film simulations replace the Olympus art filters with film looks like Portra and Ektachrome.',
     steps: [
       'Install EPM2Mod with the installer. It puts the film simulations on the SD card.',
       'MENU → SETUP → Custom Menu → J → Load Looks → Load. Until then the camera has the Olympus art filters.',
@@ -23,9 +23,9 @@ export const features: Feature[] = [
     screens: [{ src: 'ui/quick-menu-portra.png', alt: 'The quick menu with Picture Mode on Portra 400' }],
   },
   {
-    id: 'interval',
+    id: 'interval-shooting',
     name: 'Interval shooting',
-    summary: 'Time-lapses without a remote.',
+    summary: 'Interval shooting takes up to 240 photos for a time-lapse without a remote.',
     steps: [
       'Press MENU, select P on the first screen, and press OK. Set the camera clock.',
       'MENU → SETUP → Shooting Menu 2 → Time Lapse Settings → On. Set the frames and the interval.',
@@ -38,9 +38,9 @@ export const features: Feature[] = [
     ],
   },
   {
-    id: 'level',
+    id: 'level-gauge',
     name: 'Level gauge',
-    summary: 'Keep horizons straight.',
+    summary: 'A level gauge helps you keep horizons straight by showing you when you are tilted.',
     steps: [
       'MENU → SETUP → Custom Menu → D → Info Settings → LV-Info → Level Gauge.',
       'In live view, press INFO until the bars appear.',
@@ -52,20 +52,20 @@ export const features: Feature[] = [
     ],
   },
   {
-    id: 'peaking',
+    id: 'focus-peaking',
     name: 'Focus peaking',
-    summary: 'Easier manual focus, with any lens.',
+    summary: 'Focus peaking outlines what is in focus so manual focus is easier with any lens.',
     steps: [
       'Set the focus mode to MF: the lines show in live view.',
-      'To change the colour: MENU → SETUP → Custom Menu → A → Peaking.',
+      'To change the color: MENU → SETUP → Custom Menu → A → Peaking.',
       'To also zoom in when you turn the focus ring: MENU → SETUP → Custom Menu → A → MF Assist → On.',
     ],
     screens: [{ src: 'ui/peaking-list.png', alt: 'Custom Menu A with the Peaking list' }],
   },
   {
-    id: 'lowest-ss',
+    id: 'lowest-shutter-speed',
     name: 'Lowest shutter speed',
-    summary: 'Sharp moving subjects, or less noise on still ones, in dim light.',
+    summary: 'Lowest shutter speed sets how slow Auto ISO lets the shutter go before it raises the ISO.',
     steps: [
       'Set the shooting mode to P or A, and ISO to Auto.',
       'MENU → SETUP → Custom Menu → E. Exp/▣/ISO → Lowest S/S Setting.',
@@ -75,5 +75,55 @@ export const features: Feature[] = [
       { src: 'ui/lowest-ss-row.png', alt: 'Custom Menu E with the Lowest S/S Setting row' },
       { src: 'ui/lowest-ss-list.png', alt: 'Lowest S/S Setting set to 1/15' },
     ],
+  },
+  {
+    id: 'spot-metering',
+    name: 'Spot metering at the AF point',
+    summary: 'Spot metering measures the light at your AF point so an off-center subject is exposed correctly.',
+    steps: [
+      'MENU → SETUP → Custom Menu → E. Exp/▣/ISO → Spot Metering.',
+      'Select Spot, Spot Hilight or Spot Shadow, press RIGHT, choose On, and press OK.',
+      'Set metering to that spot mode, then tap the subject or move a single AF target.',
+    ],
+    screens: [
+      { src: 'ui/spot-metering-row.png', alt: 'Custom Menu E with the Spot Metering row' },
+      { src: 'ui/spot-metering-page.png', alt: 'The Spot Metering page with Spot, Spot Hilight and Spot Shadow' },
+    ],
+  },
+  {
+    id: 'light-box',
+    name: 'Light Box',
+    summary: 'Light Box shows two photos side by side so you can compare them.',
+    steps: [
+      'MENU → SETUP → Custom Menu → D → Info Settings → ▶ Info → Light Box → On.',
+      'In playback, press INFO until two pictures show. RIGHT or LEFT changes the right picture, OK moves it to the left.',
+      'Turn the control dial to zoom in on both pictures.',
+    ],
+    screens: [{ src: 'ui/light-box-info.png', alt: 'The ▶ Info list with Light Box set to On' }],
+  },
+  {
+    id: 'art-bkt',
+    name: 'ART BKT in RAW Data Edit',
+    summary: 'ART BKT develops one RAW in each film simulation you choose so you can compare them in the camera.',
+    steps: [
+      'MENU → SETUP → Shooting Menu 2 → Bracketing → ART BKT. Highlight On without pressing OK, and press RIGHT.',
+      'Set each film simulation you want to On.',
+      'In playback, show a RAW photo, press OK, and select RAW Data Edit → ART BKT → Yes.',
+    ],
+    screens: [
+      { src: 'ui/art-bkt-rows.png', alt: 'The ART BKT screen with Portra 400 and Velvia set to On' },
+      { src: 'ui/art-bkt-raw-edit.png', alt: 'RAW Data Edit with Current, Custom1, Custom2, ART BKT and No' },
+    ],
+  },
+  {
+    id: 'disable-ibis',
+    name: 'Disable IBIS',
+    summary: 'Turn off a broken IBIS so the camera starts faster and without the blinking IS icon.',
+    steps: [
+      'In the installer, select EPM2Mod and open Other options.',
+      'Select Disable IBIS and install as usual.',
+      'MENU → SETUP → Shooting Menu 2 → Image Stabilizer is then grayed out.',
+    ],
+    screens: [{ src: 'ui/image-stabilizer-gray.png', alt: 'Shooting Menu 2 with Image Stabilizer grayed out' }],
   },
 ]

@@ -6,14 +6,14 @@ too.
 ## Setup
 
 1. Set the focus mode to **MF**: press **OK**, then in the right column choose **AF Mode** → **MF**.
-2. To choose the line colour, go to **MENU → SETUP → Custom Menu → A → Peaking** and select **White**, **Red**, **Yellow** or **Blue**. Select **Off** to disable the lines.
+2. To choose the line color, go to **MENU → SETUP → Custom Menu → A → Peaking** and select **White**, **Red**, **Yellow** or **Blue**. Select **Off** to disable the lines.
 3. To also zoom in when you turn the focus ring, go to **MENU → SETUP → Custom Menu → A → MF Assist** and select **On**.
 
 <img src="../images/ui/peaking-list.png" width="320" alt="Custom Menu A with the Peaking list">
 
 ## Usage
 
-- In **MF** the lines show in live view the whole time. They pause while you half-press the shutter and in the
+- In **MF** the lines show in live view. They pause while you half-press the shutter and in the
   preview after a shot. They are not saved in the photo.
 - In **S-AF+MF** the lines show only with **MF Assist** set to **On**: half-press, then turn the focus ring. The view
   zooms in with the lines.

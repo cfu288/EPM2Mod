@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import dataclasses
 import datetime
 import errno
 import http.client
@@ -31,6 +32,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import support  # noqa: E402
 from support import ROOT, make_container, write_manifest  # noqa: E402
 
 import epm2mod  # noqa: E402
@@ -54,6 +56,7 @@ from epm2mod.errors import (  # noqa: E402
     RepositoryError,
     SpecError,
     StockError,
+    UnavailableError,
 )
 from epm2mod.hashing import is_sha256, sha256_bytes  # noqa: E402
 from epm2mod.paths import MANIFEST, RepoPaths, is_repo_relative  # noqa: E402
@@ -138,6 +141,15 @@ class TinyRepo:
             f"sys.exit({status})\n"
         )
         self.write("tools/freespace.py", script.encode())
+        if status == 0:  # a candidate that passes it is then started in the emulator
+            for tool in self.paths.emulator_checks:
+                if not tool.exists():
+                    self.emulator_check(tool.name, 0)
+
+    def emulator_check(self, name: str, status: int) -> None:
+        """Install a stand-in for emulator/NAME that exits with ``status``."""
+        script = f"import sys\nprint('{name}: stand-in', *sys.argv[1:])\nsys.exit({status})\n"
+        self.write(f"emulator/{name}", script.encode())
 
     def outputs(self) -> list[str]:
         """Return the files under build/, relative to it."""
@@ -764,6 +776,35 @@ class BuildDescriptionTests(unittest.TestCase):
             builds.description_from_json("my-build", tested.to_json()), tested
         )
 
+    def test_the_no_stabilizer_variant_round_trips_and_adds_its_specs(self) -> None:
+        line = {"reference": "BC 9", "image": "BC 0", "why": "no stabilizer"}
+        variant = {"specs": ["data/specs/b.json"], "boot_differs": [line]}
+        raw = {**self.GOOD, "no_stabilizer": variant}
+        described = builds.description_from_json("b", raw)
+        self.assertEqual(described.to_json(), raw)
+        made = described.with_no_stabilizer()
+        self.assertEqual(made.name, "b-no-stabilizer")
+        self.assertEqual(made.specs, ("data/specs/a.json", "data/specs/b.json"))
+        self.assertEqual(made.boot_differs, (("BC 9", "BC 0", "no stabilizer"),))
+        self.assertFalse(made.tested)
+        self.assertEqual(described.boot_differs, ())  # the build's own check gets none
+        with self.assertRaises(BuildError):
+            builds.description_from_json("b", self.GOOD).with_no_stabilizer()
+        with self.assertRaises(BuildError):
+            builds.description_from_json("b-no-stabilizer", self.GOOD)
+        bads: list[dict[str, Any]] = [
+            {"specs": []},
+            {"specs": ["data/specs/b.json"]},
+            {**variant, "boot_differs": [{"reference": "a", "image": "b"}]},
+            {**variant, "boot_differs": [{**line, "why": ""}]},
+            {**variant, "specs": ["data/specs/a.json"]},  # named twice in the variant
+        ]
+        for bad in bads:
+            with self.subTest(bad=bad), self.assertRaises(BuildError):
+                builds.description_from_json(
+                    "b", {**self.GOOD, "no_stabilizer": bad}
+                ).with_no_stabilizer()
+
     def test_first_code_is_true_or_absent(self) -> None:
         marked = builds.description_from_json("b", {**self.GOOD, "first_code": True})
         self.assertTrue(marked.first_code)
@@ -1063,11 +1104,24 @@ class MakeTests(RepoCase):
         result = self.make(self.repo.candidate, log=lines.append)
         self.assertEqual(result.sha256, self.repo.sha256)
         text = "\n".join(lines)
-        self.assertIn("check: stand-in", text)
+        # the tool reads the specs from the description file, as tools/ci.sh has it do
+        self.assertIn(
+            f"check: stand-in check --build {builds.description_path(self.repo.paths, 'new')}",
+            text,
+        )
         self.assertIn("NOT camera-tested", text)
         self.repo.paths.free_space_tool.unlink()
         with self.assertRaises(BuildError):
             self.make(self.repo.candidate)
+
+    def test_the_free_space_check_refuses_specs_that_its_file_does_not_hold(
+        self,
+    ) -> None:
+        self.repo.free_space_tool(0)
+        other = dataclasses.replace(self.repo.candidate, specs=("data/specs/b.json",))
+        with self.assertRaises(BuildError) as caught:
+            pipeline.check_free_space(self.repo.paths, other)
+        self.assertIn("differ from its description file", str(caught.exception))
 
     def test_make_downloads_the_stock_firmware_if_it_is_absent(self) -> None:
         stock.stock_path(self.repo.paths, TINY_STOCK).unlink()
@@ -1090,37 +1144,38 @@ class MakeTests(RepoCase):
         self.assertFalse(card.is_symlink())
         self.assertEqual([p.name for p in elsewhere.iterdir()], ["keep.txt"])
 
-    def emulator_check(self, name: str, status: int) -> None:
-        """Install a stand-in for emulator/NAME that exits with ``status``."""
-        script = (
-            f"import sys\nprint('{name}: stand-in', sys.argv[1])\nsys.exit({status})\n"
-        )
-        self.repo.write(f"emulator/{name}", script.encode())
-
     def test_a_candidate_is_started_in_the_emulator(self) -> None:
         self.repo.free_space_tool(0)
         lines: list[str] = []
         self.make(self.repo.candidate, log=lines.append)
-        self.assertIn("boot-test: SKIPPED", "\n".join(lines))  # no emulator here
-        self.emulator_check("boot-test", 0)
-        self.emulator_check("update-path-test", 3)
-        lines.clear()
-        self.make(self.repo.candidate, log=lines.append)
         text = "\n".join(lines)
         self.assertIn("boot-test: stand-in", text)
+        self.assertIn("update-path-test: stand-in", text)
         self.assertIn("new.BIN", text)
-        self.assertIn("update-path-test: SKIPPED", text)
+
+    def test_a_candidate_is_not_made_when_a_start_up_check_cannot_run(self) -> None:
+        self.repo.free_space_tool(0)
+        self.repo.emulator_check("update-path-test", 3)  # 3: not set up
+        with self.assertRaises(UnavailableError) as caught:
+            self.make(self.repo.candidate)
+        self.assertIn("update-path-test cannot run", str(caught.exception))
+        self.assertEqual(self.repo.outputs(), [])
+        self.repo.paths.emulator_checks[0].unlink()  # no emulator folder at all
+        with self.assertRaises(UnavailableError) as caught:
+            self.make(self.repo.candidate)
+        self.assertIn("boot-test cannot run", str(caught.exception))
+        self.assertEqual(self.repo.outputs(), [])
 
     def test_a_candidate_that_fails_in_the_emulator_is_removed(self) -> None:
         self.repo.free_space_tool(0)
-        self.emulator_check("boot-test", 1)
+        self.repo.emulator_check("boot-test", 1)
         with self.assertRaises(BuildError) as caught:
             self.make(self.repo.candidate)
         self.assertIn("boot-test failed", str(caught.exception))
         self.assertEqual(self.repo.outputs(), [])
 
     def test_a_tested_build_is_not_started_in_the_emulator(self) -> None:
-        self.emulator_check("boot-test", 1)
+        self.repo.emulator_check("boot-test", 1)
         self.make(self.repo.tested)  # no error: its sha256 is the check
 
     def test_a_first_code_build_tells_the_free_space_check_so(self) -> None:
@@ -1135,11 +1190,41 @@ class MakeTests(RepoCase):
             first_code=True,
             stock=TINY_STOCK.file_name,
         )
+        path = builds.save_description(self.repo.paths, first)
         lines.clear()
         self.make(first, log=lines.append)
         text = "\n".join(lines)
-        self.assertIn("check data/specs/a.json --first-code", text)
+        # the tool reads first_code from the file that it is given
+        self.assertIn(f"check --build {path}", text)
+        self.assertTrue(json.loads(path.read_text(encoding="utf-8"))["first_code"])
         self.assertIn("FIRST CODE", text)
+
+    def test_only_the_variant_checks_get_the_variant_lines(self) -> None:
+        self.repo.free_space_tool(0)
+        self.repo.write_json(
+            "data/specs/b.json",
+            spec_json("b", [{**BYTE_OP, "offset": "0x12", "expect": "1213"}]),
+        )
+        line = ("BC transactions 9", "BC transactions 0", "no stabilizer")
+        candidate = dataclasses.replace(
+            self.repo.candidate,
+            no_stabilizer=builds.Variant(("data/specs/b.json",), (line,)),
+        )
+        path = builds.save_description(self.repo.paths, candidate)
+        lines: list[str] = []
+        self.make(candidate, log=lines.append)
+        text = "\n".join(lines)
+        self.assertIn("new.BIN", text)
+        self.assertNotIn(
+            "--declared", text
+        )  # the build's own check: the stabilizer starts
+        self.assertNotIn("--no-stabilizer", text)
+        lines.clear()
+        result = self.make(candidate.with_no_stabilizer(), log=lines.append)
+        text = "\n".join(lines)
+        self.assertIn(f"check --build {path} --no-stabilizer", text)
+        self.assertIn("new-no-stabilizer.BIN --declared", text)
+        self.assertEqual(result.image.name, "new-no-stabilizer.BIN")
 
     def test_a_missing_spec_is_found_before_the_free_space_check(self) -> None:
         self.repo.free_space_tool(1)
@@ -1281,6 +1366,55 @@ class CommandLineTests(RepoCase):
         self.assertIn("NOT camera-tested", text)
         self.assertIn("install --card DIR --build new --allow-untested", text)
         self.assertEqual(out.read_bytes(), self.repo.image)
+
+    def test_lint_warnings_do_not_fail_and_a_report_that_cannot_be_made_does(
+        self,
+    ) -> None:
+        for status, expected in (
+            (0, 0),
+            (2, 6),
+        ):  # 2: the tool could not make its report
+            script = f"import sys\nsys.exit({status})"  # silent: its output would go to the test run's log
+            self.repo.write("tools/buildlint.py", script.encode())
+            code, text = self.run_cli("lint", "new")
+            self.assertEqual(code, expected, text)
+        self.assertIn("new is not linted", text)
+        self.assertEqual(self.run_cli("lint", "none")[0], 3)
+
+    def test_init_check_reports_an_incomplete_map_and_a_toolchain_of_another_source(
+        self,
+    ) -> None:
+        from epm2mod import init
+
+        paths = self.repo.paths
+        objdump = init._objdump(paths)
+        objdump.parent.mkdir(parents=True)
+        objdump.write_text("#!/bin/sh\necho 'GNU objdump (stand-in)'\n")
+        objdump.chmod(0o755)
+        paths.firmware_map.parent.mkdir(parents=True, exist_ok=True)
+        paths.firmware_map.write_text("x")  # the first file of the map only
+
+        def missing(map_status: int, built_from: str) -> list[str]:
+            self.repo.write(
+                "tools/fwmap.py", f"import sys\nsys.exit({map_status})".encode()
+            )
+            init._source_record(paths).write_text(built_from + "\n")
+            lines: list[str] = []
+            with mock.patch.object(init, "_pinned_commit", return_value="abc"):
+                return init.init(paths, True, lines.append)
+
+        both = missing(1, "def")
+        self.assertIn("the firmware map", both)
+        self.assertIn("MN103 binutils", both)
+        neither = missing(0, "abc")
+        self.assertNotIn("the firmware map", neither)
+        self.assertNotIn("MN103 binutils", neither)
+        # the commit hooks are off here (no git checkout): reported, and not counted as missing
+        self.assertNotIn(init.HOOKS, both + neither)
+        said: list[str] = []
+        with mock.patch.object(init, "_pinned_commit", return_value="abc"):
+            init.init(paths, True, said.append)
+        self.assertIn(f"{init.HOOKS}: off (to switch them on: epm2mod init)", said)
 
     def test_a_build_is_named_not_given_as_a_path(self) -> None:
         for argv in (
@@ -1784,7 +1918,7 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(missing, [])
 
 
-@unittest.skipUnless(HAVE_STOCK, "stock firmware not present")
+@support.needs(HAVE_STOCK, support.STOCK_NEEDED)
 class RealFirmwareTests(unittest.TestCase):
     def test_the_stock_file_round_trips(self) -> None:
         data = stock.read_stock(PATHS, stock.EPM2_V16)

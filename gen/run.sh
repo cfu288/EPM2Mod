@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # gen/run.sh [--check]: run every generator of gen/, in order. They write their patch specs into data/specs/.
 # --check: then fail if a committed spec differs from what its generator makes (CI runs this).
-# Needs: the MN103 binutils (tools/setup.sh --binutils) and Olympus's firmware (uv run epm2mod fetch-stock).
+# Needs: the MN103 binutils (uv run epm2mod init) and Olympus's firmware (uv run epm2mod fetch-stock).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
@@ -22,10 +22,16 @@ uv run python gen/peaking/mkspec_guard.py "$work/peaking-guard"
 uv run python gen/peaking/mkspec_mf.py "$work/peaking-mf"
 uv run python gen/gauge-info/mkspec_gauge_info.py
 uv run python gen/gauge-info/mkspec_gauge_bar_left.py
-# reads FILMNAME from the pinned build's card-looks spec
-uv run python gen/raw-edit-name/mkspec.py "$work/raw-edit-name"
-# last: it reads the film loader's labels from the loader's spec, and the bytes it hooks from the build's other specs
+uv run python gen/spot-core/mkspec.py "$work/spot-core"
+uv run python gen/spot-menu/mkspec.py
+# then log-menu: it reads the film loader's labels from the loader's spec, and the bytes it hooks from the build's other specs
 uv run python gen/log-menu/mkspec.py "$work/log-menu"
+# after log-menu and spot-menu: it reads the bytes of every spec before its own in data/builds/light-box-2.json
+uv run python gen/light-box/mkspec.py
+# then raw-edit-art-bkt: its base is the other specs of data/builds/artbkt.json (FILMNAME's address, the bytes it must find stock)
+uv run python gen/raw-edit-art-bkt/mkspec.py "$work/raw-edit-art-bkt"
+# last: it reads FILMNAME and the bytes it must find stock from the pinned build's specs
+uv run python gen/raw-edit-name/mkspec.py "$work/raw-edit-name"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ || { echo "gen/run.sh: a committed spec differs from its generator's output" >&2; exit 1; }
   echo "gen/run.sh: every generated spec is as committed"
