@@ -335,3 +335,24 @@ the probes used, so DRIVE is split (its start in the run after it, `.so`; its en
 no calls that only T_UPD calls, moved to segment 1's free run 0x7E69ECB8 (the exp debug printers, where lss-core and
 spot-core-2 run): segments 2 and 3 have no free run left that the code-space ledger allows. The mode controller's list
 keeps 621 after Magnify (the order of that list is not what the picker shows).
+
+sha256 `1807774cf951584fc4df7db7f15a466ea89cb686ffb9f9940a2da0511aa0c4ba`. Checks: free space PASS (first code),
+boot-test PASS, update-path-test PASS, hookcheck 0 new transfers; screenshot comparison with raw-edit-film-name-2:
+only Custom Menu A differs (the new row); Custom Menu, B. Button/Dial, Button Function and the ◉, ▶ and L-Fn Function
+pickers are equal. Every screen of the path: `results/path2/` (setup-*, distance-*; the whole Fn Function list in an
+ART entry: `fn-function-list-art-entry.png`).
+
+**Blind review** (a novice persona, the task "set up snap focus at 2 m from a fresh camera and take a picture, then go
+back to normal AF", the screens of the path in order and the user text; `results/path2/review-steps.md`).
+Round 1: yes with changes. Its counts: setup to a picture 18 presses and 8 screens, on 1, back 1, distance 14 presses
+and 7 screens (as the table). Changes made: the Fn help names where the distance is set ("Fn: MF at the distance set
+in Custom Menu A. Press again for AF."); the user text names the full menu and the gear tab instead of "SETUP", says
+"snap focus", says how to show the Custom Menu, how to leave the menu, and what the two numbers of the label are.
+Kept: the label `PreMF 2m 1.7-2.5m` (the owner's choice of Olympus's short name, 5.2; "sharp" does not fit, 5.10) and
+the row name "Preset MF distance" (Olympus's).
+Round 2 (the new help and guide): yes with changes. Its counts: setup 18 presses (16 when the menu is left with a
+half-press), 8 screens; on 1; back 1; distance 14 presses, 7 screens. One point slowed: step 2 of the guide named
+menus where step 1 had given presses; it now gives presses (▼ once, ▶ three times, ▼ once, OK). Round 3: converged;
+left cosmetic: the distance line should say it starts from the gear tab of step 1 without its last ▶, and the picker
+shows one entry, not a list. Draft guide text for after the camera test: `results/path2/review-steps.md`, last section.
+Not reviewed: the Menu Display step on a camera that hides the Custom Menu (no emulator state for it).

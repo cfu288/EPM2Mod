@@ -55,8 +55,8 @@ The screenshots come from an emulator of the camera. Two limits: on screens A01 
 >
 > 1. Press MENU, then ▶ and OK: the full menu opens. Press ▼ three times to the gear tab (Custom Menu), then ▶.
 >    If there is no gear tab, show it first: wrench tab (Setup Menu) → Menu Display → Custom Menu → On.
-> 2. B. Button/Dial → Button Function → Fn Function: press ▶, then ▼ once to **Preset MF**, and OK. Press MENU three times (or the shutter button halfway) to go back to shooting.
-> 3. Press Fn: MF shows on the left, and the top left reads `PreMF 2m 1.7-2.5m`: the lens is at 2 m, and everything from 1.7 m to 2.5 m is sharp. Take the picture.
+> 2. Press ▼ once to B. Button/Dial, then ▶ three times: the Fn Function list opens. Press ▼ once to **Preset MF**, and OK. Press MENU three times (or the shutter button halfway) to go back to shooting.
+> 3. Press Fn: MF shows on the left, and the top left reads `PreMF 2m 1.7-2.5m`: the lens is at 2m, and everything from 1.7m to 2.5m is sharp. Take the picture.
 > 4. Press Fn again: S-AF comes back and the text goes.
 >
-> The distance is 2m unless you change it: Custom Menu → A. AF/MF → Preset MF distance, the second row.
+> The distance is 2m unless you change it: in the gear tab, press ▶ twice (A. AF/MF), ▼ once to Preset MF distance, ▶, choose, OK.
