@@ -57,3 +57,56 @@ Yes → (Reset / No). The saved JPEG's EXIF block (APP1) is read with exiftool.
 ## 5. Camera test
 
 The test sheet is in the hand-over; the result goes into `docs/camera-log/2026-12-01-raw-edit-film-name.md`.
+
+## 6. The candidate made again on light-box-dial (2026-12-02)
+
+The pinned build is now light-box-dial, which has ART BKT (`raw-edit-art-bkt-3`). Its FIXDESC already gives a RAW Data
+Edit → Current JPEG, and each ART BKT frame, the current film's name; Custom1 and Custom2 kept the RAW's text
+(`../2026-11-24-artbkt-production/NOTES.md` §1). Build `data/builds/raw-edit-film-name-2.json` = light-box-dial's 26
+specs + `raw-edit-film-name`, label 2026.12.02, sha256 `777205e16a8e97be3707b702215b30a536b030f0ab396ee02a94c6dc20c1dfca`.
+`data/builds/raw-edit-film-name.json` (on peaking-mf, never flashed) stays as a record.
+
+### 6.1 Overlap with ART BKT
+
+| Item | Finding | Label |
+|---|---|---|
+| The spec on the new base | `gen/raw-edit-name/mkspec.py` writes `raw-edit-film-name.json` byte for byte as committed: card-looks-9 keeps FILMNAME at 0x7EE53C11 and FN_PM at 0x7EE53C26 | V |
+| Bytes | No byte in common with any light-box-dial spec (the generator's check). ART BKT's code is 0x7EBB2AC4-0x7EBB2D18, RAWNAME 0x7EBB2F00-0x7EBB2F45; ART BKT's H3 is 0x7E9411AD, this hook 0x7E9420CD. All in segment 2 | V |
+| Order | play_edit_raw_set_exif_default 0x7E94113F calls 0x7E941378 at 0x7E9411A8, which calls play_exif_get_default_raw 0x7E941BC6 (RAWNAME's hook) at 0x7E941389; FIXDESC (H3, 0x7E9411AD) runs after that call returns | V call graph (`build/map/calls.tsv`) |
+| Double write | For command 146 (Current, and every ART BKT frame) RAWNAME writes the name for the developer's value (+0x405F), then FIXDESC writes the template's text, the name for the selected Picture Mode. Both are the same film: the developer's value is the selected Picture Mode (`developer: ... mode byte` in each run). FIXDESC's write is the last, so Current and ART BKT are as on light-box-dial. For Custom1 and Custom2 (147, 148) FIXDESC does nothing and RAWNAME's write stays | V emulator (6.2) |
+| Change to the spec | None: the overlap is a second write of the same text, and the EXIF blocks of Current and ART BKT are byte-equal to light-box-dial's | V |
+
+### 6.2 Emulator runs
+
+Card of `emulator/artbkt-test` (PB130001.ORF with the ImageDescription marker "RAW IMAGE DESCRIPTION", look pack ART 1
+Portra 400, ART 2 Velvia, Load Looks), P mode, Picture Mode Natural unless named. Custom1 and Custom2 settings: on the
+list RAW Data Edit, the row → RIGHT opens the settings column; DOWN to the Picture Mode item, RIGHT through Natural,
+Muted, Portrait, Monotone, Custom, ART 1 (the strip shows "Portra 400"), ART 2 ("Velvia"); then OK, Yes. The EXIF block
+(APP1) is compared with exiftool (`-a -u -G1`, 385 tags).
+
+| Run | light-box-dial | raw-edit-film-name-2 | Other tags |
+|---|---|---|---|
+| Current, Picture Mode ART 2 (value 101) | Velvia | Velvia | equal |
+| Custom1, its Picture Mode ART 1 (100) | RAW IMAGE DESCRIPTION | **Portra 400** | equal |
+| Custom2, its Picture Mode ART 2 (101) | RAW IMAGE DESCRIPTION | **Velvia** | equal |
+| Custom1, its Picture Mode Natural (2) | RAW IMAGE DESCRIPTION | **OLYMPUS DIGITAL CAMERA** | equal |
+| ART BKT, 12 entries (`emulator/artbkt-test`) | PASS: OLYMPUS DIGITAL CAMERA, Portra 400, Velvia | PASS: the same | whole EXIF block byte-equal |
+| Custom1 with ART 1, Reset, then Current (Natural) | — | Portra 400, then OLYMPUS DIGITAL CAMERA (the template at the save: OLYMPUS DIGITAL CAMERA) | — |
+
+The last run shows that after a Custom edit the name for photos is again the selected Picture Mode's (A4). The second
+save of that run got the emulator's save error after the JPEG was written (a stand-in limit, section 8.3 of
+`../2026-11-20-raw-edit-art-bkt/NOTES.md`).
+
+### 6.3 Checks
+
+| Check | Result |
+|---|---|
+| `uv run epm2mod make raw-edit-film-name-2` | free space PASS (FIRST CODE: 0x7EBB2F00 has not run code on a camera), boot-test PASS, update-path-test PASS |
+| `emulator/hookcheck.py` on the spec and on the build | exit 0; build: 62 transfers, 0 not in the pinned build |
+| `emulator/boot-test`, `emulator/update-path-test` on the image | exit 0, exit 0 |
+| `uv run python emulator/artbkt-test data/builds/raw-edit-film-name-2.json` | PASS |
+| `uv run epm2mod lint raw-edit-film-name-2` | 1 warning: first code |
+| `gen/run.sh --check`; `epm2mod generate --check` | as committed; up to date |
+
+Not shown in the emulator: the pictures (the stand-ins leave them empty), JPEG edits (A5), a RAW taken with a film
+simulation on the camera.
