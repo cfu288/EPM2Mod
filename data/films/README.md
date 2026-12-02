@@ -31,3 +31,13 @@ reversal film with no print (`experiments/2026-11-18-more-films/NOTES.md`). Modi
 Jan Lohse (version 0.18.14), MIT License, Copyright (c) 2026 Jan Lohse (`third_party/spectral_film_lut/LICENSE`).
 Modified: fitted to this camera (`experiments/2026-11-19-film-sources/NOTES.md`). Their catalogue entries say
 "simulated with Spectral Film LUT".
+
+`lut-model.json`: the camera model that the site's "Bring your own LUT" page fits with: the constants of
+`experiments/2026-11-09-film-portra/calib/model3.npz`, the patches of the test RAW as stock Natural develops them, and the
+second start of the fit (a Portra 400 fit, derived from spektrafilm, CC BY-SA 4.0). Made by
+`uv run python web/scripts/export_lut_model.py`. The model also needs two stock tone tables of the firmware; the same
+script writes them to `web/apps/site/public/lut/firmware-tables.json`, which git ignores.
+
+`lut-model-accuracy.json`: how far the camera was from that model, measured on camera JPEGs of the test RAWs
+(ΔE2000 on looks the model was not fitted to, overall, per colour group, by lightness and by the gap between the
+tone curves; 2026-12-01). The page shows it next to each fit's computed numbers.

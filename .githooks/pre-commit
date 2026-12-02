@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks before a commit. Enable once per clone: git config core.hooksPath .githooks (uv run epm2mod init does it).
-# Needs uv. Parts 1 to 4 refuse the commit. Part 5 only warns.
+# Needs uv. Parts 1 to 4 refuse the commit. Parts 5 and 6 only warn.
 #
 # 1. Machine-specific details in the staged changes: home folders, session scratch paths, user@host targets. Use
 #    placeholders (/path/to/..., USER@HOST, /tmp/scratch). It is a reminder, not a proof: CI does not run it.
@@ -14,6 +14,8 @@
 # 5. Soft, never refuses: for each staged build description, the report of `epm2mod lint` (what in the build may
 #    be harmful and is not proven safe). It makes the build in memory from Olympus's firmware and the specs. When
 #    it cannot (the firmware or the objdump is missing), it says "not linted" and the commit goes on.
+# 6. Soft, never refuses: the comments that the staged .py, .sh, .ts, .tsx, .mjs and .js lines add, against the
+#    writing rules (.githooks/writing.py): context first, then the action in the imperative.
 root=$(git rev-parse --show-toplevel) || exit 1
 cd "$root" || exit 1
 pattern='(^|[^A-Za-z0-9._-])(/home|/Users)/[A-Za-z0-9._-]+|/tmp/claude-[0-9]+|-home-[a-z0-9]+-|[A-Za-z0-9._-]+@[A-Za-z0-9-]+:[/~]|(ssh|scp|rsync|sftp)( -[^ ]+)* [A-Za-z0-9._-]+@[A-Za-z0-9.-]+'
@@ -68,4 +70,5 @@ for description in $(git diff --cached --name-only --no-renames --diff-filter=AM
   name=$(basename "$description" .json)
   uv run --quiet epm2mod lint "$name" >&2 || true
 done
+uv run --quiet --no-project python .githooks/writing.py comments || true
 exit 0

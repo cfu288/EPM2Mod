@@ -30,6 +30,11 @@ export function removeFilm(items: readonly SlotItem[], index: number): SlotItem[
   return items.map((item, i) => (i === index ? emptySlot() : item))
 }
 
+/** The films of `all` that are in no slot, in the order of `all`. */
+export function unusedFilms<F extends { id: string }>(items: readonly SlotItem[], all: readonly F[]): F[] {
+  return all.filter((film) => !items.some((item) => item.filmId === film.id))
+}
+
 /** The first empty slot, or -1. */
 export function firstEmpty(items: readonly SlotItem[]): number {
   return items.findIndex((item) => item.filmId === null)

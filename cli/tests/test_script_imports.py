@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 FOLDERS = ("tools/", "emulator/", "gen/", "web/scripts/", ".github/scripts/", ".githooks/")
 #: The folders the scripts put on sys.path.
-PATH = [ROOT / "tools", ROOT / "emulator", ROOT / "cli" / "src", ROOT / "gen" / "log-menu"]
+PATH = [ROOT / "tools", ROOT / "emulator", ROOT / "cli" / "src", ROOT / "gen" / "log-menu", ROOT / ".githooks"]
 #: The import names of the workspace's dependencies (pyproject.toml).
 DEPENDENCIES = {"numpy", "scipy", "numba", "PIL", "rawpy", "matplotlib", "pyflakes", "cv2", "spektrafilm"}
 

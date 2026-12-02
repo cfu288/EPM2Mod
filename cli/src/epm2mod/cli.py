@@ -37,7 +37,12 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from . import __version__, camera_steps, catalogue, readme
-from .builds import BuildDescription, check_test_date, description_path
+from .builds import (
+    NO_STABILIZER,
+    BuildDescription,
+    check_test_date,
+    description_path,
+)
 from .cardio import Planned, output_path
 from .catalogue import Locator
 from .errors import (
@@ -577,7 +582,7 @@ COMMANDS: dict[str, Command] = {
             "the network, for the tags and main of origin",
             (
                 "epm2mod release",
-                "epm2mod release --final",
+                "epm2mod release --final --from v2026.11.29-rc.1",
                 "epm2mod release --build NAME",
             ),
             {
@@ -590,6 +595,8 @@ COMMANDS: dict[str, Command] = {
                 "commit": "the commit that the release is made from (null if not ready)",
                 "notes": "the release notes (null if not ready)",
                 "sha256": "the sha256 of the firmware that the release installs (null if not ready)",
+                "rc_sha256": "the firmware sha256 in the notes of the rc that a final release promotes "
+                "(null for a test release or if not ready)",
             },
             {1: "the repository is not ready for a release"},
         ),
@@ -757,6 +764,7 @@ def _install(args: argparse.Namespace, ctx: Context) -> int:
         dry_run=args.dry_run,
         eject=args.eject,
         log=_progress,
+        no_stabilizer=args.no_stabilizer,
     )
     return _report_outcome(args, outcome)
 
@@ -911,10 +919,13 @@ def _make(args: argparse.Namespace, ctx: Context) -> int:
     the build.
     """
     checkout = ctx.checkout()
+    name = args.build + (NO_STABILIZER if args.no_stabilizer else "")
     if not args.dry_run:
         clear_outputs(checkout, None)
-        clear_outputs(checkout, args.build)
+        clear_outputs(checkout, name)
     description = checkout.build(args.build)
+    if args.no_stabilizer:  # a candidate, so that make runs the checks on it
+        description = description.with_no_stabilizer()
     result: MakeResult = make(
         checkout,
         description,
@@ -934,9 +945,11 @@ def _make(args: argparse.Namespace, ctx: Context) -> int:
     else:
         print("\n".join(_file_lines(result.files, args.dry_run)))
     if not args.dry_run:
+        tested = checkout.build(args.build).tested
         _hint(
-            f"To write a card: epm2mod install --card DIR --build {description.name}"
-            + ("" if description.tested else " --allow-untested")
+            f"To write a card: epm2mod install --card DIR --build {args.build}"
+            + (" --disable-ibis" if args.no_stabilizer else "")
+            + ("" if tested else " --allow-untested")
         )
     return 0
 
@@ -1175,8 +1188,12 @@ def _release(args: argparse.Namespace, ctx: Context) -> int:
         raise UsageError(
             "--build makes a test release: a final release holds the pinned build"
         )
+    if args.final != (args.rc is not None):
+        raise UsageError(
+            "a final release promotes a tested rc: give --final with --from TAG"
+        )
     release, problems = plan(
-        checkout, final=args.final, build=args.build, summary=args.summary
+        checkout, rc=args.rc, build=args.build, summary=args.summary
     )
     if args.json:
         _document(
@@ -1191,6 +1208,7 @@ def _release(args: argparse.Namespace, ctx: Context) -> int:
             commit=release and release.commit,
             notes=release and release.notes,
             sha256=release and release.sha256,
+            rc_sha256=release and release.rc_sha256,
         )
     elif release is None:
         for problem in problems:
@@ -1201,6 +1219,7 @@ def _release(args: argparse.Namespace, ctx: Context) -> int:
         _hint(
             f"ready: {release.tag} on {release.commit[:7]}. To release it: "
             f"gh workflow run release -f kind={'final' if args.final else 'rc'} "
+            + (f"-f from={args.rc} " if args.rc else "")
             + (f"-f build={args.build} " if args.build else "")
             + (f"-f summary={shlex.quote(args.summary)} " if args.summary else "")
             + "-f dry_run=false"
@@ -1321,6 +1340,16 @@ def _add_films(parser: argparse.ArgumentParser, name: str, required: bool) -> No
     )
 
 
+def _add_no_stabilizer(parser: argparse.ArgumentParser) -> None:
+    """Add ``--disable-ibis``: the build's variant for a camera whose image stabilizer is broken."""
+    parser.add_argument(
+        "--disable-ibis",
+        dest="no_stabilizer",
+        action="store_true",
+        help="for a camera whose IBIS is broken: turns IBIS off everywhere on the camera",
+    )
+
+
 def _add_stock(parser: argparse.ArgumentParser) -> None:
     """Add ``--cache DIR`` and ``--stock FILE``: where Olympus's firmware is."""
     parser.add_argument(
@@ -1384,6 +1413,7 @@ def _arguments(
             action="store_true",
             help="allow a build that has no passed camera test",
         )
+        _add_no_stabilizer(parser)
         _add_stock(parser)
         _add_dry_run(parser)
         _add_eject(parser)
@@ -1442,6 +1472,7 @@ def _arguments(
             metavar="DIR",
             help="the output folder; default: the project's output folder",
         )
+        _add_no_stabilizer(parser)
         _add_stock(parser)
         _add_dry_run(parser)
         _add_json(parser)
@@ -1539,7 +1570,15 @@ def _arguments(
         parser.add_argument(
             "--final",
             action="store_true",
-            help="a release for everyone (vYYYY.MM.DD); default: a test release (-rc.N)",
+            help="a release for everyone (vYYYY.MM.DD), made from the rc --from names; "
+            "default: a test release (-rc.N)",
+        )
+        parser.add_argument(
+            "--from",
+            dest="rc",
+            metavar="TAG",
+            help="the tested rc that a final release promotes, like v2026.11.29-rc.1: "
+            "its commit, its date and its firmware",
         )
         parser.add_argument(
             "--build",

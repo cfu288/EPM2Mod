@@ -1,7 +1,8 @@
 #!/bin/sh
 # Commit-message checks. Enable: git config core.hooksPath .githooks
 # 1. Remove AI attribution lines (Claude co-author trailers, session links, "Generated with" footers).
-# 2. Enforce Conventional Commits on the subject line.
+# 2. The subject: Conventional Commits and a verb in the imperative; refuses the commit (.githooks/writing.py).
+# 3. The body: context first, then the action in the imperative; only warns.
 msg="$1"
 tmp="$msg.tmp.$$"
 grep -v -i -E '^[[:space:]]*(co-authored-by:.*(claude|anthropic)|claude-session:|.*generated with \[?claude)' "$msg" > "$tmp" || true
@@ -12,13 +13,8 @@ if grep -q -i -E 'co-authored-by:.*(claude|anthropic)|claude-session:' "$msg"; t
   echo "commit-msg: AI attribution lines are not allowed" >&2
   exit 1
 fi
-
-subject=$(head -n1 "$msg")
-pattern='^(feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert|exp)(\([a-z0-9._/-]+\))?!?: .+'
-case "$subject" in Merge\ *|fixup!\ *|squash!\ *) exit 0 ;; esac
-if ! printf '%s' "$subject" | grep -Eq "$pattern"; then
-  echo "commit-msg: subject must follow Conventional Commits, e.g. 'feat(patch/movie-limit): raise cap'" >&2
-  echo "  got: $subject" >&2
-  echo "  types: feat fix docs test refactor chore build ci perf style revert exp" >&2
+if ! command -v uv >/dev/null 2>&1; then
+  echo "commit-msg: uv not found (https://docs.astral.sh/uv/); commit refused" >&2
   exit 1
 fi
+exec uv run --quiet --no-project python "$(dirname "$0")/writing.py" commit-msg "$msg"

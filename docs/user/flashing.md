@@ -16,7 +16,7 @@ This procedure is confirmed on the E-PM2 with stock and modified firmware since 
 6. Power off, then on normally. Check MENU → SETUP → wrench tab → Firmware: an EPM2Mod build reads `Body : 1.6  EPM2Mod YYYY.MM.DD`.
 7. **Recovery:** flash the stock BIN the same way. Proven on 2026-11-08: it went from modified back to stock.
 
-If the camera boots straight to live view at step 4, the file wasn't recognised and nothing was written. The fallback name is `E1011600.BIN`, but it may be ignored as an equal version.
+If the camera boots straight to live view at step 4, the file wasn't recognized and nothing was written. The fallback name is `E1011600.BIN`, but it may be ignored as an equal version.
 
 **Never** put an E-PL5 file (`E100…`) on the card. The E-PM2 updater searches for `E100????BIN` and accepts the E-PL5 model id 0x1000 for main packages (verified in code, see [firmware-map.md](../reference/firmware-map.md) §2), so it would not reject one. Check that header bytes 2–3 read `10 10` before every flash.
 

@@ -1,0 +1,202 @@
+# verdict	human	subject: the last 200 subjects of origin/main on 2026-12-02 and what the title check says.
+# human is the reviewer's reading: imperative, or noun (a noun phrase or a statement).
+fail	noun	test(web): the custom-look storage test seeds a look instead of fitting one, and the fit test skips without the firmware tables
+fail	noun	chore(web): the LUT comparison tool lives with the LUT experiment, next to the research code it imports
+fail	noun	test(release): the preview title test does not depend on the month
+pass	imperative	feat(web): create film simulations from your own LUTs
+fail	noun	docs(site): the home page and search description list every feature
+pass	noun	docs: download links point to the latest release (#32)
+fail	noun	feat(films): new default film simulations and one order everywhere (#34)
+pass	imperative	feat(release): promote a tested rc to a final release (#33)
+pass	imperative	docs: prepare the user documents for the first final release (#31)
+fail	noun	docs(todo): a Myset item, and a clean-up of the list (#30)
+fail	noun	docs(landscape): no working aperture-ring mod on TruePic VI
+fail	noun	docs(landscape): defaults are Yes, Some bodies or No; Unknown only where no source says
+pass	imperative	fix(release): sign the Mac disk image again, and a summary replaces the change list (#29)
+pass	imperative	feat(cli): name the option Disable IBIS everywhere, with the flag --disable-ibis (#28)
+fail	noun	feat(no-stabilizer): a version of the pinned build for a broken image stabilizer (#26)
+pass	imperative	ci: clean up the workflows after review (#25)
+fail	noun	docs(site): plain feature summaries and readable anchors (#23)
+fail	noun	fix(light-box): the control dial zooms one step per click (#24)
+fail	noun	feat(artbkt): RAW Data Edit ART BKT as a release feature (#11)
+fail	noun	feat(light-box): Light Box playback compare (#9)
+fail	noun	docs(landscape): hardware generations, and the timeline's arrow (#19)
+pass	imperative	chore(lint): drop the cold-start reminder (#16)
+pass	noun	docs: spot metering in American spelling, and the README summary in one sentence (#17)
+pass	imperative	docs(landscape): refresh the Olympus custom firmware landscape (#18)
+pass	imperative	fix(films): pin film-tables-fix (#15)
+fail	noun	fix(films): film simulation tables no longer jump into unloaded code (#13)
+pass	imperative	chore!: clean up setup, CI and releases (#14)
+pass	noun	fix(peaking): slow cold start (#6)
+fail	noun	fix(peaking): camera run of cold-start-fix passes; pin cold-start-fix
+fail	noun	docs(camera-log): cold-start-fix is a candidate; the audit, the checks and the test sheet in the slow-boot notes
+fail	noun	fix(peaking): the MF test of the peaking latch is in segment 1 (peaking-mf-2)
+fail	noun	fix(emulator): hookcheck checks the built bytes of a build
+fail	noun	exp(slow-boot): the investigation of the slow cold start, from feat/slow-boot
+pass	noun	feat(spot-af): spot metering at the AF target - #8
+pass	noun	feat(site): spot metering at the AF point on the Features page
+fail	noun	docs(spot-af): the guide's limits keep only camera-tested behaviour; the build description uses the camera's names Spot Hilight and Spot Shadow
+pass	noun	docs(feasibility): spot metering at the AF point is done and camera-tested; spot-core-2 uses the rest of the reclaimed exp printer area
+pass	noun	docs(spot-af): guide Spot Metering with emulator screens, and a line in the README feature list
+fail	noun	docs(spot-af): camera run 2 of spot-af-2 passes (owner: "everything seems to work"); pin spot-af-2
+fail	noun	feat(spot-af): the spot also follows a touched AF point (the special AF frame of TAKE_FOCUS) and stays in the grid; camera-test build spot-af-2, not flashed; the asked Debug Log events do not fit in segment 1
+fail	noun	docs(spot-af): camera run 1 of spot-af: the arrow-key AF target, HI/SH, ESP and face priority pass; a touched AF point does not move the spot
+pass	imperative	feat(spot-af): spot metering at the AF target, as on the E-M5 II: Custom Menu E, Spot Metering, an On/Off row each for Spot, Spot HI and Spot SH; camera-test build spot-af, not flashed
+fail	noun	docs(todo): the final release v2026.11.20 is published
+fail	noun	docs(camera-log): the installer works (owner: several installs through it)
+fail	noun	feat(site): L likes the film simulation in the carousel
+fail	imperative	feat(site): Create a Look Pack section on the Films page
+pass	imperative	feat(site): like film simulations in the carousel
+fail	noun	exp(pana-ring): a Debug Log probe of what a Panasonic lens sends (GitHub issue #3, aperture ring), camera-tested for normal use with an Olympus lens
+pass	noun	feat(release): test releases of a named camera-tested build (release --build NAME, version LABEL-NAME.N, a pre-release), and pin --no-pin to record a test without pinning
+pass	imperative	docs: call EPM2LOOK.BIN the look pack (the film simulations for the 12 ART entries, loaded with Load Looks)
+fail	noun	docs(readme): comparison sheet with all 32 film simulations, made by web/scripts/readme_sheet.mjs
+fail	noun	feat(site): the carousel's key hint shows the arrow keys as keycaps
+fail	noun	docs(conventions): the signed Mac disk image of a release, its secrets in the environment release, and what to do when the certificate expires
+fail	noun	feat(site): the film comparison shows all 32 film simulations in all 9 scenes
+fail	noun	fix(films): Tri-X two stops dark; its corrections were fitted to a target without the dev bundle's input gain
+fail	noun	ci: npm ci --ignore-scripts in the release and site builds, so no dependency runs code at install time (none needs it)
+pass	imperative	ci(release): run the smoke step in bash on Windows too (PowerShell read $NAME as its own empty variable)
+pass	imperative	ci: pin actions by commit, keep the Mac signing secrets to tags, delete the keychain before the app runs
+fail	noun	feat(release): a signed, notarized Mac disk image (EPM2Mod.app) next to the zip, so a Mac opens the installer without Open Anyway
+fail	noun	feat(restore): the restore steps reset the camera's settings
+pass	imperative	docs(readme): remove the Contributing section; GitHub links CONTRIBUTING.md itself
+pass	imperative	docs(agents): remove the rule to commit and push to origin main without asking
+pass	imperative	feat(peaking): pin peaking-mf: in MF the peaking lines show in the normal live view the whole time, with any lens (issue #4); the generator moves to gen/peaking/mkspec_mf.py
+fail	noun	exp(peaking-mf): the record-view fix works on the camera
+fail	noun	exp(peaking-mf): checks of the record-view fix
+fail	noun	exp(peaking-mf): no MF peaking from the half-press to the end of the record view (GUI state 0x5101, copied at the setter's hook)
+pass	imperative	fix(peaking-mf): move T_MF out of the run that log-menu-3 now uses (the pinned build's free-space check failed); camera result of the first probe
+fail	noun	build(dev): the research packages are opt-in; CI runs black
+pass	noun	exp(peaking-mf): test build where focus peaking shows whenever the focus mode is MF, without the magnified view (issue #4)
+fail	noun	fix(dev): a fresh clone's checks say what failed; CONTRIBUTING.md
+pass	imperative	feat(films): pin films-start-texts
+fail	noun	docs(camera-log): films-start-texts flashed: the stored film simulations are applied 1.2 s before the first colour stage job; the film hooks' margin is 1.28 s
+fail	noun	exp(firmware-dive): an open question from the block check: the look word of a film code at a high P+62
+fail	noun	feat(films): candidate films-start-texts: stored film simulations applied after the segment copies; Peaking and Lowest S/S texts in every language; two start-up log events
+fail	noun	test(emulator): filmcheck compares the builders' whole output blocks, not seven named stages
+fail	noun	test(emulator): boot-test reports moved time stamps as their own result; the film hooks' waivers say what is known
+fail	noun	exp(firmware-dive): the plan: six accidents addressed, acceptance criteria for the one flash
+fail	noun	docs(todo): the firmware review's findings as two work items and rules for new work; what works is not moved
+pass	imperative	exp(firmware-dive): rank the space findings by what a mistake costs; the kernel range is a last resort
+fail	noun	exp(firmware-dive): what in the firmware we had not explored: space, start-up, hooks, film mechanism, menus, state, debug
+fail	noun	docs(todo): film codes 185 to 255 with a range test per stage, to consider
+pass	imperative	chore(gen): trim two generator helpers to what is used
+fail	noun	refactor(gen): the film loader's assembly is one file
+pass	imperative	chore(specs): drop the status field from specs and generators; nothing reads it, and the camera log is the record
+pass	imperative	chore(films): remove the 33 fit files nothing names (earlier fits and their -c1 corrections; in git history)
+pass	imperative	refactor(looks): remove the generators of the film-in-firmware builds
+fail	noun	chore(hooks): the pre-commit list of production files loses test_looks.py
+fail	noun	chore(gen): the loader generator's copies lose what the loader never calls
+pass	imperative	chore(specs): delete 41 specs and 4 builds that nothing uses
+fail	noun	docs(films): the catalogue's fits are the -n2 files
+pass	imperative	feat(films): pin films-twelve-off; the 31 colour film simulations corrected and measured on it (per-film numbers in film-emulation.md), model3 the default camera model
+fail	noun	exp(model-calibration): convergence round: every film better than pinned on natural, hold-out and ColorChecker, within 0.02 of its prediction
+fail	noun	exp(model-calibration): corrections with model3 and the convergence-round film files
+pass	noun	exp(model-calibration): round script scores a later round against an earlier one
+fail	noun	chore(freespace): the self-test checks the current film loader in the segment-3 tail; TODO: test releases up to v2026.11.20-rc.1
+fail	noun	exp(film-portra): model2 can load another calibration (MODEL2_CALIB); calib/model3.npz, refit for the camera without the 12-region table
+fail	noun	docs(todo): a loader from the card, to explore
+fail	noun	docs(landscape): OMKit for the OM-5 Mark II
+fail	noun	build(gen): generators for 14 more specs of the pinned build
+fail	noun	test(emulator): filmcheck, one check of every colour stage for every art code
+fail	noun	exp(model-calibration): model2 refit on the table-off readings, two-fold check on unseen films
+fail	noun	exp(model-calibration): S6 of films-twelve-off passes against the pinned build
+fail	noun	exp(model-calibration): 31 corrections from the no-table round and the convergence film files; camera matches model2 better without the 12-region table
+fail	noun	docs(todo): film-simulation items after the calibration run
+fail	noun	docs(camera-log): films-twelve-off-artbkt round complete
+fail	noun	feat(stock-films): film simulations get no 12-region table (structure 3, loader 7, build films-twelve-off); generators make only the current version; free-space check lets a later version stand beside the earlier one
+fail	noun	docs(camera-log): calib-probe run complete
+fail	noun	exp(model-calibration): camera results: model2 holds on 24 calibration films; the fitted tables gain as predicted for Portra; Natural's table costs every film 0.07-0.10
+fail	noun	fix(inspect): a film's kind says what the picture is: a colour record with saturation gain 0 (Double-X) is black-and-white
+fail	noun	exp(model-calibration): notes table fixed
+fail	noun	exp(model-calibration): calib-probe test build (data only) and four film files: 12-region tables on four films and 24 calibration films, one flash with ART BKT
+fail	noun	docs(landscape): why EPM2Mod is not a fork of the other projects
+fail	noun	exp(twelve-region): per-film 12-region tables fitted on the computer; gains mostly in hue, within the rules' uncertainty
+fail	noun	exp(twelve-region): hue shift is linear up to 30 degrees once ART 6's global colour offset is removed
+fail	noun	exp(twelve-region): parts 2-5 dropped; the test ends after the RAW Data Edit developments
+fail	noun	exp(twelve-region): ART BKT's developments of PB130001 arrived; the stage has no scene-adaptive part
+fail	noun	exp(twelve-region): camera run 1, PB200002 developed with ART BKT: the stage's units, windows, mask and order measured; ART BKT marked a developer tool
+fail	noun	exp(twelve-region): the two RAWs shared DCF number 0001; the new one goes on the card as PB200002
+fail	noun	fix(installer): the firmware choices say what each one installs, in plain words
+fail	noun	exp(twelve-region): one-flash camera probe of the 12-region stage (test build twelve-region-probe, data only, on top of the ART BKT candidate); colour-pipeline.md corrected from the firmware
+fail	noun	docs: the installer's Film simulations only, in the film guide and the site's install page
+fail	noun	feat(installer): Film simulations only writes just the film file for a camera that runs EPM2Mod; the screens move through one reducer, and the step bar goes forward to steps already reached
+fail	noun	fix(installer): the zip copy step names the zip for films set and restore; Load Looks says the row reads Loaded; Close the installer closes the tab and stops the server, and the Mac start window closes after a clean end
+fail	noun	feat(serve): a films job that writes only the film file, as films set does (to a card or the page's zip)
+fail	noun	feat: candidate films-look-exif-artbkt: RAW Data Edit gets an ART BKT row that develops the RAW in every ART entry switched on in ART BKT
+fail	noun	docs(dev): one current account of films and the colour pipeline; remove the compiled-slot docs of 2026-11-12
+fail	noun	docs(dev): colour-pipeline.md: every stage of a still with its data, the 12-region stage and Natural's table decoded
+pass	imperative	feat: pin films-look-exif: films use the identity look and record their name; all 32 films camera-confirmed, 24 with corrected fits
+fail	noun	exp(raw-edit-art-bkt): desk study: an ART BKT row in RAW Data Edit, reusing the capture bracket's entry list (two segment-3 hooks, about 300 B)
+fail	noun	exp(film-camera-round): corrections of the 24 films from readings with Cross Process I's look (fit_film2 --anchor-look)
+fail	noun	docs(camera-log): candidate films-look-exif before the flash
+fail	noun	feat(films): candidate films-look-exif: films use the identity look (not Cross Process I's), and a photo with a film records ArtFilter Off and the film's name in ImageDescription
+fail	noun	exp(film-camera-round): 24 films developed on the camera; card-loaded films get Cross Process I's look curve
+fail	noun	docs(todo): v2026.11.19 is a test release again (rc.4); the film contrast fault
+fail	noun	feat(films): ten more film simulations as choices, fitted to Spectral Film LUT (MIT); the preset is unchanged
+fail	noun	exp(film-sources): spectral_film_lut, spektrafilm's papers, t3mujinpack and Film-Luts as sources of film simulations; licences, distinctness, camera fits
+fail	noun	docs(todo): the installer's first final release v2026.11.19 is published
+fail	noun	docs(todo): owner reports: level calibration kept after power-off; interval runs past 100 frames
+fail	noun	exp(movie-sampling): the pinned build to go back to is gauge-info-3
+fail	noun	docs: the owner stops the video work and ships none of it; the camera goes back to the pinned build
+fail	noun	exp(movie-sampling): the stop is a recommendation, not the owner's decision yet
+fail	noun	exp(movie-sampling): second A/B: no measurable detail gain from the 1920-wide frame; work stops
+fail	noun	exp(movie-sampling): A/B run: clean after a restart, garbled after a live-control mode change; soft scene shows no difference
+pass	imperative	feat: pin gauge-info-3, the level gauge screen keeps the shooting information as the PEN-F does (issue #1)
+pass	imperative	docs: restore the landscape sentence in the README
+pass	imperative	feat: update readme
+fail	noun	feat(movie): candidate debug-log-movie-ab: the 1920-wide 1080 frame for Full HD Fine, the stock frame otherwise; freespace accepts an in-place edit of an in-place edit
+fail	noun	exp(gauge-info): the PEN-F's gauge positions; gauge-bar-left moves the vertical-hold bar past the ISO and touch icons; candidate gauge-info-2
+fail	noun	docs(camera-log): gauge-info on the camera: portrait bar behind the ISO and touch icons
+fail	noun	exp(gauge-info): the Level Gauge screen keeps the histogram screen's shooting information (issue #1); candidate build, emulator-checked
+fail	noun	exp(movie-sampling): wide-2 works on the camera: clean 1920-wide 1080 at 30 fps, 23.7 ms per frame
+fail	noun	feat(movie): candidate debug-log-movie-wide-2: the writer side of the 1920-wide frame (1960-px lines at a 1.2 resize, TAKE request table record 517)
+fail	noun	docs: the landscape states facts, not a ranking
+fail	noun	exp(movie-sampling): wide-frame run: reader at stride 1960, writer still 1680; timing and encoder fine
+fail	noun	fix(emulator): patchblock applies specs with the package (tools/build.py is gone); a test checks the scripts' local imports; remove dead code and stale docs
+fail	noun	feat(movie): candidate debug-log-movie-wide: 1080 movie Bayer frame 1938x1296 (1920 effective) in place of 1662x1296, sensor window unchanged
+fail	noun	exp(movie-sampling): bit-rate run: accepted and playable, but the encoder stays near QP 22 at under 20 Mb/s
+fail	noun	feat(movie): bit-rate candidate debug-log-movie-bitrate: 1080 Fine 32 Mb/s, encoder cap and playback check 50 Mb/s
+fail	noun	exp(movie-sampling): camera run: 22 ms of 33 ms per frame, IS crop is faster, busy clips hit the 20 Mb/s target
+pass	noun	exp(movie-sampling): test sheet names the OK and movie buttons as the camera does
+fail	noun	exp(movie-sampling): desk checks for a 1920-wide 1080 Bayer frame; timing probe build debug-log-movie-time (events mv_frame, mv_enc) and its test sheet
+fail	noun	refactor: cli/ is the Python project of the epm2mod package (cli/src, cli/tests, cli/pyproject.toml); the root pyproject.toml is the uv workspace
+fail	noun	exp(light-box): criteria agreed, work deferred
+fail	noun	exp(light-box): the E-PM2 has Light Box's code; it needs two menu rows; plan and acceptance criteria
+fail	noun	exp(modern-features): newer bodies' features sorted into done, software, software after a probe, and hardware
+fail	noun	docs: 'research only' in the landscape; uv and git under the command-line install
+fail	noun	fix(installer): plain sentences for the user-facing text; one 'Check that' form in the camera steps
+fail	noun	docs: a landscape page with a timeline of Olympus custom firmware; README section links it
+fail	noun	fix(installer): the last screen says the installer is finished and what to close
+fail	noun	fix(installer): no filler lines under the output options; the card tip as a plain sentence
+fail	noun	feat(cli): a project manifest names every location; --project, --cache, --stock, make --out-dir
+fail	noun	chore: .gitattributes comment names data/films/films.json
+fail	noun	refactor: one data root: data/specs, data/builds, data/pinned-build.json, data/films, data/logdict
+fail	noun	docs(logs): the event dictionary's note names docs/reference/logging.md
+fail	noun	refactor: docs by reader, one camera-log file per flash, ledgers beside their tool
+fail	noun	chore: .gitignore and NOTICE.md name emulator/om-emu
+fail	noun	refactor: emulator/ holds the om-emu submodule and its harness (was third_party/om-emu and tools/emu)
+pass	imperative	chore: remove the old stand-alone wrappers tools/build.py, make_firmware.py, fetch_stock.py
+fail	noun	fix(gen): the stock-films generators read block 0 from Olympus's firmware, not from a file in build/
+fail	noun	refactor: gen/ for the generators whose specs ship; CI checks them
+fail	noun	refactor: doc plumbing out of tools/
+fail	noun	chore: local-only files in one ignored folder, .local/ (reference manuals, raw photos, drafts)
+fail	noun	refactor: history specs back in patches/; the superseded ledger marks them
+fail	noun	exp(cli-redesign): revision 4, no folder in the code: a project manifest and location arguments
+pass	noun	ci(python): make names the pinned build
+fail	noun	ci: a Python job: tests, mypy, and a cold make of the pinned build
+fail	noun	docs: one film simulations guide; the debug log is not a feature
+fail	noun	docs: one install command with the film simulations; the CLI section in three lines
+fail	noun	docs: --film examples name only the slots that change; drop the troubleshooting lists
+fail	noun	docs: the last stale lines from the audit (debug log row, free kernel space, film files from the card)
+pass	merge	Merge the documentation staleness fixes
+pass	noun	fix(cli): exit 7 for a wrong input; specific codes for missing files, dates, numpy and the page
+fail	noun	docs(looks): film simulation data, older builds, doublex3 and fit sources; site pages in web README
+fail	noun	docs(flashing): confirmed since 2026-11-08; the Firmware menu path; drop the PoC notes
+pass	imperative	docs(guide): say film simulations; no colour wheel in live view or movies
+fail	noun	docs(model-matrix): film simulations, focus peaking rebuilt, code space from the map
+fail	noun	docs(conventions): current package, tools, web apps, looks, hooks and scopes
+fail	noun	docs(look-file-format): the pinned build loads colour looks; left-out entries get the art filter
+fail	noun	docs(logging): the pinned build's log, ring RAM at power-off, current build id
+fail	noun	docs(art-slots): status lines; dated assignment, links for free space and method

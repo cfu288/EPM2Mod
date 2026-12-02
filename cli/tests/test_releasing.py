@@ -47,8 +47,8 @@ class NextVersionTests(unittest.TestCase):
         self.assertEqual(next_version("2026.11.20", tags, final=False), "2026.11.20-rc.6")
 
 
-class PlanTests(unittest.TestCase):
-    """``release --build``: the checks and the notes for a named build, with git and the documents faked."""
+class FakedRepository(unittest.TestCase):
+    """A checkout with two builds, and git, the stamp, the checks and the documents faked."""
 
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
@@ -62,12 +62,12 @@ class PlanTests(unittest.TestCase):
                 name, f"The {name} build", ("data/specs/a.json", label_spec), sha, date,
                 label="2026.11.20", stock=stock.EPM2_V16.file_name,
             ))  # fmt: skip
-        answers = {
+        self.answers = {
             "status": "", "fetch": "", "rev-parse": "c0ffee", "describe": "v2026.11.20-rc.5",
             "tag": "v2026.11.20-rc.5 v2026.11.20-probe.9 v2026.11.25-probe.1", "log": "feat: a probe\nchore: x",
         }  # fmt: skip
         for fake in (
-            mock.patch.object(releasing, "_git", lambda paths, *args: answers[args[0]]),
+            mock.patch.object(releasing, "_git", lambda paths, *args: self.answers[args[0]]),
             mock.patch.object(releasing, "stamp", self.stamp),
             mock.patch.object(releasing, "check_free_space", lambda paths, build: self.checked.append(build.label)),
             mock.patch.object(releasing, "check_in_emulator", lambda paths, image: self.checked.append(image.name)),
@@ -81,10 +81,14 @@ class PlanTests(unittest.TestCase):
         """Stand in for ``release.stamp``: the build with the label ``day`` and another sha256."""
         return dataclasses.replace(build, label=day, sha256="cd" * 32), b"image"
 
+
+class PlanTests(FakedRepository):
+    """``release --build``: the checks and the notes for a named build."""
+
     def test_a_named_build_is_a_test_release_with_its_notes(self) -> None:
         self.checked: list[str] = []
         self.assertFalse(self.paths.pinned.exists())  # the pinned build is not needed
-        release, problems = releasing.plan(self.paths, final=False, build="probe", day="2026.11.25")
+        release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
         self.assertEqual(problems, [])
         assert release is not None
         self.assertEqual((release.tag, release.commit), ("v2026.11.25-probe.2", "c0ffee"))
@@ -100,7 +104,7 @@ class PlanTests(unittest.TestCase):
         self.checked = []
         with mock.patch.object(releasing, "stamp", lambda paths, build, day: (build, b"image")):
             release, problems = releasing.plan(
-                self.paths, final=False, build="probe", day="2026.11.25"
+                self.paths, build="probe", day="2026.11.25"
             )
         self.assertEqual(problems, [])
         assert release is not None
@@ -114,7 +118,7 @@ class PlanTests(unittest.TestCase):
 
         self.checked = []
         with mock.patch.object(releasing, "check_in_emulator", failed):
-            release, problems = releasing.plan(self.paths, final=False, build="probe", day="2026.11.25")
+            release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
         self.assertIsNone(release)
         self.assertEqual(len(problems), 1)
         self.assertIn("TIMES MOVED", problems[0])
@@ -132,7 +136,7 @@ class PlanTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(cli.main(argv), 0, err.getvalue())
         self.assertIn("""-f build=probe -f summary='It'"'"'s new.' -f dry_run=false""", err.getvalue())
-        self.assertTrue(out.getvalue().startswith("EPM2Mod 2026.11"))  # the preview shows the title
+        self.assertTrue(out.getvalue().startswith("EPM2Mod 20"))  # the preview shows the title
         self.assertIn("\nIt's new.\n\n", out.getvalue())
 
     def test_the_json_of_a_plan_that_is_not_ready_has_no_prerelease(self) -> None:
@@ -155,7 +159,7 @@ class PlanTests(unittest.TestCase):
 
     def test_an_untested_build_is_not_released(self) -> None:
         self.assertEqual(
-            releasing.plan(self.paths, final=False, build="untested"),
+            releasing.plan(self.paths, build="untested"),
             (None, ["the build untested has no camera test"]),
         )
 
@@ -165,6 +169,101 @@ class PlanTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
             self.assertEqual(cli.main(argv), 2)
         self.assertIn("--build makes a test release", err.getvalue())
+
+
+RC_SHA = "cd" * 32
+
+
+class PromoteTests(FakedRepository):
+    """``release --final --from TAG``: a final release is the tested rc, with its commit, date and firmware."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.checked = []
+        self.answers["tag"] = "v2026.11.29-rc.1 v2026.11.29-rc.2 v2026.11.28"
+        self.view = {
+            "isPrerelease": True, "isDraft": False,
+            "body": f"New dial.\n\nFirmware: EPM2Mod 2026.11.29, sha256 `{RC_SHA}`. It is the camera-tested ...\n",
+        }  # fmt: skip
+        for fake in (
+            mock.patch.object(releasing, "_gh", lambda paths, *args: json.dumps(self.view)),
+            mock.patch.object(releasing, "pinned_description", lambda paths: paths.build("probe")),
+        ):
+            fake.start()
+            self.addCleanup(fake.stop)
+
+    def promote(self, rc: str = "v2026.11.29-rc.1") -> tuple[releasing.Plan | None, list[str]]:
+        """Plan the final release of ``rc`` on a later day than the rc's."""
+        return releasing.plan(self.paths, rc=rc, day="2026.12.03", summary="New dial.")
+
+    def test_a_final_release_keeps_the_rc_date_commit_and_firmware(self) -> None:
+        release, problems = self.promote()
+        self.assertEqual(problems, [])
+        assert release is not None
+        self.assertEqual((release.tag, release.commit, release.sha256, release.rc_sha256),
+                         ("v2026.11.29", "c0ffee", RC_SHA, RC_SHA))  # fmt: skip
+        self.assertEqual(self.checked[0], "2026.11.29")  # stamped with the rc's date, not the day of the release
+        self.assertTrue(release.notes.startswith("New dial.\n\nFirmware: EPM2Mod 2026.11.29, sha256 `" + RC_SHA))
+        self.assertNotIn("Changes", release.notes)
+        self.assertTrue(release.notes.endswith("\n**Install**\n"))
+
+    def test_only_a_tagged_rc_of_the_pinned_build_is_promoted(self) -> None:
+        for rc, problem in (
+            ("v2026.11.29-rc.3", "v2026.11.29-rc.3 is not tagged"),
+            ("v2026.11.28", "v2026.11.28 is not a test release of the pinned build, like v2026.11.29-rc.1"),
+            ("v2026.11.29-probe.1", "v2026.11.29-probe.1 is not a test release of the pinned build, like "
+             "v2026.11.29-rc.1"),
+            ("main", "main is not a test release of the pinned build, like v2026.11.29-rc.1"),
+        ):  # fmt: skip
+            self.assertEqual(self.promote(rc), (None, [problem]))
+
+    def test_an_rc_whose_release_is_not_a_published_pre_release_is_refused(self) -> None:
+        for field, value in (("isPrerelease", False), ("isDraft", True)):
+            self.view = {**self.view, field: value}
+            self.assertEqual(
+                self.promote(), (None, ["the GitHub release v2026.11.29-rc.1 is not a published pre-release"])
+            )
+            self.view = {**self.view, "isPrerelease": True, "isDraft": False}
+
+    def test_an_rc_whose_notes_give_no_firmware_is_refused(self) -> None:
+        self.view["body"] = "New dial.\n"
+        self.assertEqual(self.promote(), (None, ["the notes of v2026.11.29-rc.1 give no firmware sha256"]))
+
+    def test_a_final_release_is_made_once(self) -> None:
+        self.answers["tag"] += " v2026.11.29"
+        self.assertEqual(self.promote(), (None, ["v2026.11.29 is already tagged"]))
+
+    def test_other_firmware_than_the_rc_is_refused(self) -> None:
+        self.view["body"] = self.view["body"].replace(RC_SHA, "ef" * 32)
+        release, problems = self.promote()
+        self.assertIsNone(release)
+        self.assertEqual(problems, [f"the firmware {RC_SHA} is not the firmware of v2026.11.29-rc.1 ({'ef' * 32})"])
+
+    def test_the_rc_commit_must_be_checked_out(self) -> None:
+        commits = {"HEAD": "c0ffee", "v2026.11.29-rc.1^{commit}": "decade"}
+        with mock.patch.object(
+            releasing, "_git", lambda paths, *args: commits[args[1]] if args[0] == "rev-parse" else self.answers[args[0]]
+        ):
+            release, problems = self.promote()
+        self.assertIsNone(release)
+        self.assertEqual(problems, ["HEAD is not v2026.11.29-rc.1: check it out"])
+
+    def test_a_final_release_needs_from_and_from_needs_final(self) -> None:
+        for flags in (["--final"], ["--from", "v2026.11.29-rc.1"]):
+            argv = ["--project", str(self.paths.root), "release", *flags]
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(cli.main(argv), 2)
+            self.assertIn("give --final with --from TAG", err.getvalue())
+
+    def test_the_json_and_the_hint_name_the_rc(self) -> None:
+        argv = ["--project", str(self.paths.root), "release", "--final", "--from", "v2026.11.29-rc.1"]
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main([*argv, "--json"]), 0)
+        document = json.loads(out.getvalue())
+        self.assertEqual((document["tag"], document["prerelease"], document["rc_sha256"]), ("v2026.11.29", False, RC_SHA))
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(cli.main(argv), 0)
+        self.assertIn("-f kind=final -f from=v2026.11.29-rc.1 -f dry_run=false", err.getvalue())
 
 
 class ReleaseNotesTests(unittest.TestCase):
@@ -183,11 +282,12 @@ class ReleaseNotesTests(unittest.TestCase):
             notes,
         )
 
-    def test_the_summary_comes_first_and_the_install_steps_last(self) -> None:
+    def test_the_summary_replaces_the_changes_and_the_install_steps_come_last(self) -> None:
         notes = release_notes(
             "2026.11.28", "ab" * 32, None, ["feat: x"], summary=" New dial. \n", install="**Install**\n"
         )
-        self.assertTrue(notes.startswith("New dial.\n\nChanges:\n"))
+        self.assertTrue(notes.startswith("New dial.\n\nFirmware: "))
+        self.assertNotIn("Changes", notes)
         self.assertTrue(notes.endswith("`.\n\n**Install**\n"))
 
     def test_no_summary_no_empty_paragraph(self) -> None:

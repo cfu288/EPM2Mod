@@ -9,12 +9,16 @@ on:
         type: choice
         options: [rc, final]
         default: rc
+      from:
+        description: For a final release, the tag of the tested rc to promote, like v2026.11.29-rc.1. Leave it empty for an rc.
+        type: string
+        default: ''
       build:
         description: For a test release of a build that is not pinned, give its name. Leave it empty for the pinned build.
         type: string
         default: ''
       summary:
-        description: Describe what is new in this release in plain sentences for users. The text appears under the title.
+        description: Describe what is new in this release in plain sentences for users. The text appears under the title, in place of the list of changes.
         type: string
         default: ''
       dry_run:
@@ -42,10 +46,13 @@ jobs:
       prerelease: ${{ steps.plan.outputs.prerelease }}
       commit: ${{ steps.plan.outputs.commit }}
       sha256: ${{ steps.plan.outputs.sha256 }}
+      rc_sha256: ${{ steps.plan.outputs.rc_sha256 }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # A final release is made from the commit of the rc it promotes.
+          ref: ${{ inputs.kind == 'final' && inputs.from || '' }}
           persist-credentials: false
           fetch-depth: 0 # The plan needs the tags and the commits since the last release.
       - name: Set up the tools
@@ -54,14 +61,17 @@ jobs:
         run: uv run epm2mod init
       - name: Run the checks
         env:
-          CI_BASE: ${{ github.sha }} # Nothing has changed since the base, so the checks make the pinned build only.
+          CI_BASE: HEAD # Nothing has changed since the base, so the checks make the pinned build only.
           PLAYWRIGHT_INSTALL: --with-deps
         run: tools/ci.sh
       - name: Plan the release
         id: plan
         env:
           KIND: ${{ inputs.kind }}
+          FROM: ${{ inputs.from }}
           BUILD: ${{ inputs.build }}
+          GH_TOKEN: ${{ github.token }} # A final release reads the rc's GitHub release.
+          GH_REPO: ${{ github.repository }}
           SUMMARY: ${{ inputs.summary }}
         run: release/plan.sh notes.md
       - name: Upload the notes
@@ -77,7 +87,10 @@ jobs:
     uses: ./.github/workflows/installer.yml
     with:
       release_version: ${{ needs.plan.outputs.release_version }}
+      ref: ${{ needs.plan.outputs.commit }}
       sign: true
+    # A called workflow sees no secrets unless they are passed, even in a job with the environment that holds them.
+    secrets: inherit
 
   publish:
     name: Publish the release
@@ -107,4 +120,5 @@ jobs:
           COMMIT: ${{ needs.plan.outputs.commit }}
           CHECKED: ${{ needs.plan.outputs.sha256 }}
           PACKAGED: ${{ needs.package.outputs.sha256 }}
-        run: release/publish.sh "$TAG" "$TITLE" "$PRERELEASE" "$COMMIT" "$CHECKED" "$PACKAGED"
+          RC: ${{ needs.plan.outputs.rc_sha256 }}
+        run: release/publish.sh "$TAG" "$TITLE" "$PRERELEASE" "$COMMIT" "$CHECKED" "$PACKAGED" "$RC"

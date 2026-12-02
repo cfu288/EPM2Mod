@@ -81,7 +81,7 @@ epm2mod cards
 Write EPM2Mod to the SD card, and the look pack if --film is given.
 
 ```
-epm2mod install [-h] --card DIR [--film ARTn=FILM] [--build BUILD] [--allow-untested] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
+epm2mod install [-h] --card DIR [--film ARTn=FILM] [--build BUILD] [--allow-untested] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
 ```
 
 - Output: the firmware on the card, and the look pack if --film is given; then the camera steps.
@@ -93,6 +93,7 @@ epm2mod install [-h] --card DIR [--film ARTn=FILM] [--build BUILD] [--allow-unte
 | `--film ARTn=FILM` | a film simulation for an ART slot: ART1 (Pop Art) to ART12 (Watercolor), names from 'epm2mod films'. Give it once per slot. The slots that are not named keep their Olympus art filter |  |
 | `--build BUILD` | the name of another build; default: the pinned build |  |
 | `--allow-untested` | allow a build that has no passed camera test |  |
+| `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 | `--cache DIR` | the folder that keeps Olympus's firmware; default: the project's cache folder |  |
 | `--stock FILE` | use this copy of Olympus's firmware (checked by its sha256); download nothing |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
@@ -349,7 +350,7 @@ These commands need a checkout.
 Make a build into the output folder.
 
 ```
-epm2mod make [-h] [-o FILE] [--out-dir DIR] [--cache DIR] [--stock FILE] [--dry-run] [--json] BUILD
+epm2mod make [-h] [-o FILE] [--out-dir DIR] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--json] BUILD
 ```
 
 - Output: NAME.BIN, and DCOLYMP with the firmware as on the card, in the output folder.
@@ -360,6 +361,7 @@ epm2mod make [-h] [-o FILE] [--out-dir DIR] [--cache DIR] [--stock FILE] [--dry-
 | `BUILD` | the name of a build |  |
 | `-o, --out FILE` | also write the firmware to FILE; not on an SD card |  |
 | `--out-dir DIR` | the output folder; default: the project's output folder |  |
+| `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 | `--cache DIR` | the folder that keeps Olympus's firmware; default: the project's cache folder |  |
 | `--stock FILE` | use this copy of Olympus's firmware (checked by its sha256); download nothing |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
@@ -706,7 +708,7 @@ epm2mod package --release-version 2026.11.19-dev
 Check that the repository is ready for the next release, and name it.
 
 ```
-epm2mod release [-h] [--final] [--build NAME] [--summary TEXT] [--json]
+epm2mod release [-h] [--final] [--from TAG] [--build NAME] [--summary TEXT] [--json]
 ```
 
 - Output: the release notes and the tag's name. It creates no tag: the release workflow on GitHub runs this command, then makes, tests, tags and publishes the release.
@@ -714,7 +716,8 @@ epm2mod release [-h] [--final] [--build NAME] [--summary TEXT] [--json]
 
 | Argument | What | Default |
 |---|---|---|
-| `--final` | a release for everyone (vYYYY.MM.DD); default: a test release (-rc.N) |  |
+| `--final` | a release for everyone (vYYYY.MM.DD), made from the rc --from names; default: a test release (-rc.N) |  |
+| `--from TAG` | the tested rc that a final release promotes, like v2026.11.29-rc.1: its commit, its date and its firmware |  |
 | `--build NAME` | a test release of this camera-tested build in place of the pinned one (-NAME.N) |  |
 | `--summary TEXT` | what is new in this release, in plain sentences for users; the notes show it under the title |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
@@ -730,6 +733,7 @@ epm2mod release [-h] [--final] [--build NAME] [--summary TEXT] [--json]
 - `commit`: the commit that the release is made from (null if not ready)
 - `notes`: the release notes (null if not ready)
 - `sha256`: the sha256 of the firmware that the release installs (null if not ready)
+- `rc_sha256`: the firmware sha256 in the notes of the rc that a final release promotes (null for a test release or if not ready)
 
 - Exit 1: the repository is not ready for a release.
 
@@ -737,6 +741,6 @@ Examples:
 
 ```sh
 epm2mod release
-epm2mod release --final
+epm2mod release --final --from v2026.11.29-rc.1
 epm2mod release --build NAME
 ```

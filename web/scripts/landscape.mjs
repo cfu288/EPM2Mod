@@ -190,7 +190,7 @@ td.feature { font-weight: 700; font-size: 21px; padding-top: 8px; }
 <h1>Features by Generation</h1>
 <table><tr><th class="feature"></th>${featureGens.map((g) => `<th>TruePic ${g}</th>`).join('')}</tr>
 ${features.map((f) => `<tr><td class="feature">${f.name}</td>${f.cells.map(featureCell).join('')}</tr>`).join('\n')}</table>
-<div class="legend"><div><span class="chip yes">Yes</span>by default</div><div><span class="chip some">Some bodies</span>by default on some bodies of the generation</div><div><span class="chip no">No</span></div><div><span class="chip unknown">Unknown</span></div><div><span class="chip mod" style="border-top: 3px solid #000">+ Mod</span>a mod adds it</div></div>
+<div class="legend"><div><span class="chip yes">Yes</span>by default</div><div><span class="chip some">Some bodies</span>by default on some bodies of the generation</div><div><span class="chip no">No</span></div>${features.some((f) => f.cells.some((c) => c.startsWith('Unknown'))) ? '<div><span class="chip unknown">Unknown</span></div>' : ''}<div><span class="chip mod" style="border-top: 3px solid #000">+ Mod</span>a mod adds it</div></div>
 </main></body></html>`
 const FEATURES_OUT = path.join(ROOT, 'docs/images/features-by-generation.png')
 const featuresFile = path.join(ROOT, 'build/features-by-generation.html')

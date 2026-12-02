@@ -3,12 +3,21 @@
 export { Chevron } from './components/Chevron'
 export { FilmCredit } from './components/FilmCredit'
 export { FilmLibrary } from './components/FilmLibrary'
+export { LutCreator } from './components/LutCreator'
 export { MenuEditor } from './components/MenuEditor'
 export { PageFrame, REPO } from './components/PageFrame'
 export { SlotList } from './components/SlotList'
 export { StripPreview } from './components/StripPreview'
+export {
+  filmOfLook,
+  memoryRepository,
+  openCustomLooks,
+  type CustomLook,
+  type CustomLookRepository,
+} from './lib/customLooks'
 export { filmById, films, slots, type Film, type Slot } from './lib/films'
 export { CARD_NAME, packLooks } from './lib/lookfile'
+export type { FirmwareTables } from './lib/lut'
 export {
   addFilm,
   choicesOf,
@@ -21,4 +30,5 @@ export {
 } from './lib/selection'
 export { PRESET, presetSlots } from './lib/preset'
 export { save } from './lib/save'
+export { lookIdOf, useCustomLooks } from './lib/useCustomLooks'
 export { useLooks, type Looks } from './lib/useLooks'

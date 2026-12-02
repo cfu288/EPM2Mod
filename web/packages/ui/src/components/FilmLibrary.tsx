@@ -1,5 +1,6 @@
 import { PlusIcon } from '@heroicons/react/20/solid'
 import type { Film } from '../lib/films'
+import { CustomMark } from './CustomMark'
 import { LikedMark } from './LikedMark'
 
 interface Props {
@@ -21,6 +22,7 @@ export function FilmLibrary({ films, canAdd, onAdd, liked = [] }: Props) {
             <span className="block truncate">
               {film.film}
               {liked.includes(film.id) && <LikedMark />}
+              {film.custom && <CustomMark />}
             </span>
             <span className="text-muted block truncate text-xs">{film.kind}</span>
           </span>
