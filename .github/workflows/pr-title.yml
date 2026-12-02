@@ -1,9 +1,10 @@
 # This workflow makes sure a pull request's title can become the commit message of its merge.
+# It runs on draft pull requests too: it has no draft condition.
 name: PR title
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -23,7 +24,11 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: .githooks
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
       - name: Check the title
         env:
           TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$TITLE" > "$RUNNER_TEMP/title" && .githooks/commit-msg "$RUNNER_TEMP/title"
+        run: python .githooks/writing.py title "$TITLE"
