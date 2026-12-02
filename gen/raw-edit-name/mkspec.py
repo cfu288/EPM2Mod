@@ -26,8 +26,8 @@ import disasm, oetool  # noqa: E402,E401
 SPEC = "raw-edit-film-name"
 BASE = 0x7E421020
 STOCK = "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN"
-AREA, AREA_END = 0x7EBB2F00, 0x7EBB2FEC    # the end of reclaim-space row 2's free run 0x7EBB2CEC-0x7EBB2FEC (ART BKT
-# ends at 0x7EBB2CEC and keeps the rest)
+AREA, AREA_END = 0x7EBB2F00, 0x7EBB2FEC    # the end of reclaim-space row 2's free run; raw-edit-art-bkt-3's code
+# ends at 0x7EBB2D18, and main() checks that no spec of the pinned build changes these bytes
 HOOK, HOOK_STOCK = 0x7E9420CD, "cd4dfaf014"   # call 0x7E941B1A,[d2,d3,a2,a3],20
 BACK_STOCK = "244610f17c"                     # 0x7E9420D2: mov 4166,a0; add a3,a0
 EXIF_DESC = 0x605BAEC0                        # the EXIF template's ImageDescription (template 0x605BA918 + 0x5A8)
