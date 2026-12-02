@@ -356,3 +356,12 @@ menus where step 1 had given presses; it now gives presses (▼ once, ▶ three 
 left cosmetic: the distance line should say it starts from the gear tab of step 1 without its last ▶, and the picker
 shows one entry, not a list. Draft guide text for after the camera test: `results/path2/review-steps.md`, last section.
 Not reviewed: the Menu Display step on a camera that hides the Custom Menu (no emulator state for it).
+
+**Camera test of 1807774c** (owner, working body, 2026-12-02): "Seems to work"; the log is in
+`build/fw-test/snap-focus-2/` on the build machine (not yet read). The owner keeps the name Preset MF and asked for
+the help to say snap focus and exactly where the distance is set. Help text now, three lines as stock help texts wrap
+(the longest stock line, Live Guide's, is 32 characters): "Fn: Snap focus: MF at / Custom Menu A > Preset MF /
+distance. Press again for AF." (`results/path2/fn-function-preset-mf-help-3.png`). For room, the text Hyperfocal moved
+from `.dx` to `.du`, after TXT in segment 1's free run (`results/path2/distance-list-hyperfocal-3.png`). Build sha256
+`ee619a20a70c2de8979ed6b09c656cf8ca4c9bd555c8ea7de063518bdeb9d6b2`: free space PASS, boot-test PASS,
+update-path-test PASS, hookcheck 0 new transfers.

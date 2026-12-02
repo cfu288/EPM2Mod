@@ -113,7 +113,7 @@ AFTER = 2267                                     # Magnify: in the mode controll
 # snap-focus
 AREA = (0x7EBB2D18, 0x7EBB2F00)                  # segment 2, code (the probes' run, up to raw-edit-film-name's code)
 AREA_O = (0x7EBB2F45, 0x7EBB2FEC)                # segment 2, the rest of that run after raw-edit-film-name's code
-AREA_T = (0x7E69ECB8, 0x7E69ED8B)                # segment 1, the exp debug printers (code-space ledger): TXT, a leaf
+AREA_T = (0x7E69ECB8, 0x7E69ED1C)                # segment 1, the exp debug printers (code-space ledger): TXT, a leaf
                                                  # that only late code calls (segments 2 and 3 have no run left for it)
 AREA_B = (0x7EBF1F50, 0x7EBF1FC0)                # segment 2, reclaim-space row 1: after peaking-direct-4, before the item table
 AREA_C = (0x7EBF2E98, 0x7EBF2F20)                # segment 2, reclaim-space row 1
@@ -131,12 +131,13 @@ LANG, LANG_SPAN = 0xBFF3D000, 0x43000
 CHECKN = 3                                       # refreshes after the reply before the check
 TEXTS = {T_LABEL: "Preset MF distance", T_HELP: "Distance for the Fn\r\nfunction Preset MF.", T_M: "m",
          T_INF: "INF", T_HYP: "Hyperfocal", T_PMF: "Preset MF",
-         T_PMF_HELP: "@A01E@: MF at the distance\r\nset in Custom Menu A.\r\nPress again for AF."}
+         T_PMF_HELP: "@A01E@: Snap focus: MF at\r\nCustom Menu A > Preset MF\r\ndistance. Press again for AF."}
 FMTS = {"F_STD": "PreMF %s %s-%sm", "F_FAR": "PreMF %s %sm+", "F_H": "PreMF H %sm %sm+",
         "F_NOZ": "PreMF %s", "F_NS": "PreMF: lens not supported"}
 DX, DY = (".dx", (0x7EBF2556, 0x7EBF2600)), (".dy", (0x7E880F5C, 0x7E880FB0))   # segment 2, reclaim-space row 1:
                                                  # free after this build's specs; segment 1, before the moved list
-MORE = {T_PMF_HELP: DX, T_HYP: DX, T_HELP: DY}   # texts outside .dt
+DU = (".du", (0x7E69ED1C, 0x7E69ED8B))            # segment 1, after TXT in the same free run: the text Hyperfocal
+MORE = {T_PMF_HELP: DX, T_HYP: DU, T_HELP: DY}   # texts outside .dt
 NUMFMTS = {"F_N1": "%d.%d", "F_N0": "%d"}
 NL = {"F_NL": "PreMF: no lens"}
 SH = (0x7EE53D04, 0x7EE53D6A)                    # segment 3, free run (reclaim-space row 5): HCM
@@ -376,7 +377,7 @@ def code(specs, work, listing):
     args += ["--section-start=.sn=%#x" % AREA[0], "--section-start=.so=%#x" % AREA_O[0],
              "--section-start=.st=%#x" % AREA_T[0], "--section-start=.tb=%#x" % TABS[0],
              "--section-start=.dt=%#x" % DATA[0]]
-    args += ["--section-start=%s=%#x" % (sec, area[0]) for sec, area in (DX, DY)]
+    args += ["--section-start=%s=%#x" % (sec, area[0]) for sec, area in (DX, DY, DU)]
     s, o, e, sb = (os.path.join(work, "snap." + k) for k in ("s", "o", "elf", "bin"))
     open(s, "w").write(asm)
     L.run(L.BIN + "/mn10300-elf-as", "-o", o, s)
@@ -417,7 +418,7 @@ def code(specs, work, listing):
                                  (".dn", DN, "the row's values as the label writes them, UTF-16"),
                                  (".dl", DL, "the label's no-lens text, UTF-16"),
                                  *((sec, area, "the texts %s, UTF-16 (written into the language table)" % ", ".join(
-                                     str(t) for t in MORE if MORE[t] == (sec, area))) for sec, area in (DX, DY)),
+                                     str(t) for t in MORE if MORE[t] == (sec, area))) for sec, area in (DX, DY, DU)),
                                  (".dt", DATA, "PMF3-PMF5, TOG, MFX, NS and the texts of the row (written into the language table) and the label's "
                                   "formats, UTF-16")):
         b = sect(nm)
