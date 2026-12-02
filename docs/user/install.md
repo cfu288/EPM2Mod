@@ -1,12 +1,12 @@
 # Install
 
 <!-- BEGIN GENERATED: pinned-build -->
-The installer and `install` write the firmware **`light-box-dial`**, with every feature in the [feature list](../../README.md#added-features). We tested this build on a camera on 2026-11-28 ([camera log](../camera-log/)).
+The installer and `install` write the firmware **`raw-edit-film-name-2`**, with every feature in the [feature list](../../README.md#added-features). We tested this build on a camera on 2026-12-02 ([camera log](../camera-log/)).
 
 | | sha256 |
 |---|---|
 | Stock firmware, `OLY_E_101_1600_0000_0000.BIN` | `34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300` |
-| Pinned build as tested, `light-box-dial` | `1b45771d883b80ec66d5cf79aa00665e714846c68ad473c9c548b2975f45c770` |
+| Pinned build as tested, `raw-edit-film-name-2` | `777205e16a8e97be3707b702215b30a536b030f0ab396ee02a94c6dc20c1dfca` |
 
 A release holds this build with the day of the release on the Firmware screen. Its sha256 is then another one: the release notes give both.
 <!-- END GENERATED: pinned-build -->

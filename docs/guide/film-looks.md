@@ -21,7 +21,8 @@ view.
 Each Load replaces the last one: an ART entry the file leaves out goes back to its Olympus art filter.
 
 A photo taken with a film simulation records the film's name in its metadata (EXIF Image Description, the caption in
-Lightroom) and its art filter as Off. RAW Data Edit keeps the name that the RAW file has.
+Lightroom) and its art filter as Off. A JPEG made with RAW Data Edit records the name of the film simulation it is
+developed with (Current, Custom1, Custom2 or ART BKT), not the name in the RAW file.
 
 ## Available Film Simulations
 

@@ -87,6 +87,11 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
   13 JPEGs in menu order with the right names, no fault in the Debug Log. Not camera-tested: keys and power-off
   during the run, a full card. Dramatic Tone, Key Line and Watercolor frames have Natural's brightness and colour
   (2026-11-22) (`experiments/2026-11-24-artbkt-production/NOTES.md`).
+- ~~RAW Data Edit → Custom1 / Custom2 film name~~ **Done on 2026-12-02** (`raw-edit-film-name-2`, `raw-edit-film-name`):
+  69 B of segment 2 after the source RAW's tag copy write the name of the film simulation the JPEG is developed with
+  into ImageDescription. Camera: Current, Custom1 (ART 3) and Custom2 (ART 4) JPEGs of one RAW each carry their own
+  film's name, ART BKT as before, and the next photo the selected Picture Mode's name
+  (`experiments/2026-12-01-raw-edit-film-name/NOTES.md` §6).
 - ~~Looks loaded from a file on the card~~ **Done on 2026-11-17** (`docs/guide/film-looks.md`): our own task
   reads the file when Load Looks → Load runs, keeps it in the EEROM settings bank's unused tail (53,680 bytes,
   empty on this camera, saved by the firmware) and writes each listed entry's tables into its RAM block. Every
