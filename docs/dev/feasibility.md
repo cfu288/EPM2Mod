@@ -93,7 +93,7 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
   film's name, ART BKT as before, and the next photo the selected Picture Mode's name
   (`experiments/2026-12-01-raw-edit-film-name/NOTES.md` §6).
 - ~~Preset MF (snap focus)~~ **Pinned on 2026-12-02 as experimental** (`snap-focus`: `custom-menu-rows-6`,
-  `snap-menu`, `snap-focus`; `docs/guide/preset-mf.md`). An Fn Function entry (code 621, which the mode controller's
+  `snap-menu`, `snap-focus`; `docs/guide/snap-focus.md`). An Fn Function entry (code 621, which the mode controller's
   rules treat as MF) switches to MF and sends the lens LENS_FOCUS_MODE_DST_ABS with the distance of a Custom Menu A
   row; a live-view label shows the distance and the zone of sharpness. The lens reaches the distance it reports
   (verified, Debug Log `snap_check`): 17mm F2.8 2045 mm for 2 m; 40-150 5065, 1000, 2010 mm; 45mm F1.8 2020 and

@@ -1,7 +1,7 @@
-# Preset MF
+# Snap focus
 
-Preset MF focuses at a distance you set in advance, with one press of **Fn**, so the camera shoots at once without
-waiting for AF. This is often called snap focus. Preset MF is experimental: it is only as accurate as the distance
+Snap focus sets the lens to a distance you choose in advance, with one press of **Fn**, so the camera shoots at once
+without waiting for AF. The camera's menus call it **Preset MF**. Snap focus is experimental: it is only as accurate as the distance
 the lens reports, and it is tested on three lenses ([Tested lenses](#tested-lenses)).
 
 ## Setup

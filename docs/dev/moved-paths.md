@@ -45,3 +45,4 @@ path that moved. A folder row covers every file in it.
 | `data/builds/snap-probe-2.json` | `experiments/2026-11-28-snap-focus/snap-probe-2.json` (a record of the probe on light-box-dial: the free-space check refuses its specs against raw-edit-film-name, so it is not a build to make again) | 2026-12-02 |
 | `data/builds/snap-probe-3.json` | `experiments/2026-11-28-snap-focus/snap-probe-3.json` (a record of the probe on light-box-dial: the free-space check refuses its specs against raw-edit-film-name, so it is not a build to make again) | 2026-12-02 |
 | `gen/snap-probe/mkspec.py` | `experiments/2026-11-28-snap-focus/scripts/mkspec_snap_probe.py` (a record: the probes do not ship, and the generator writes the current event dictionary's build id, so it no longer makes the flashed probe specs) | 2026-12-02 |
+| `docs/guide/preset-mf.md` | `docs/guide/snap-focus.md` (the feature is called snap focus; the camera menus keep Preset MF) | 2026-12-02 |
