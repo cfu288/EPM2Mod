@@ -281,3 +281,57 @@ Code moved for space: T_PMF to 0x7EE3CEA4 (after the Custom Menu child list), it
 Not checked in the emulator: a real restart (the state was cleared by hand), whether 0x7ECD9042(0) from a live-view
 refresh redraws the AF indicator on the camera (in the emulator the short indicator set shows after it, as after the
 stock toggle).
+
+### 5.11 The camera test of 5.10, the cause of the missing entry, and a shorter path (2026-12-02)
+
+**Camera result** (owner, working body, Firmware screen 1.6 EPM2Mod 2026.12.07, build e7268aa7): Fn = MF works as
+stock (PASS). The Fn Function list has no Preset MF: Magnify is followed by HDR BKT (FAIL). The owner: the setup path
+fails as UX even if it worked. Debug Log `build/fw-test/snap-focus/EPM2LOG.BIN` (on the build machine), session 81
+(build id b51eb857): boot, live control, menus, 4 pictures, power-off; no firmware error from the build; the pictures
+went through art filter 75, a film simulation in an ART entry.
+
+**Cause.** The picker shows an entry only when the mode controller lets the setting take its value:
+
+| Fact | Evidence | Label |
+|---|---|---|
+| The picker (0x7EDC8F19) asks for each record `0x7EE01F3E(47, code)` and stores the answer per index (0x7EDCDD5C); ▲ and ▼ (0x7EDC8D04, 0x7EDC8DF2) skip each index whose answer is not 1 | disassembly | V |
+| The answer comes from the mode controller's rule resolver (0x7E9C9F24 → 0x7E9E778F → 0x7E6FCC32 → 0x7E7007F4). Setting 47 has 25 rules (index 0x7E825DA8, rules 0x7E81BFB0): each is a condition on other settings and a map {value → value}; a value mapped to 2000, or missing from the map of a rule that applies, is not selectable | `scripts/rules47.py`, `results/rules47.txt`; emulator below | V |
+| Code 2319 is in no map. Rules 13-24 apply when Picture Mode (setting 111) is one of the 12 ART entries (100-109, 119, 120) and hide only RAW (22) and 2337 | `results/rules47.txt` | V |
+| Emulator, build e7268aa7: the lab state has Picture Mode 2 (no rule applies): every entry selectable (`results/fnavail-a.txt`). With Picture Mode 101 (an ART entry): 2319 and 22 not selectable, the rest selectable (`results/fnavail-b.txt`) | `scripts/fnavail.mjs`, hooks at 0x7EE01F51/53 | V |
+| The owner's camera was in an ART entry (a film simulation), so a rule applied and the entry was hidden | Debug Log: pictures through art 75 | I |
+
+**Fix.** Preset MF takes code 621 in place of 2319. 621 is in all 25 maps and each rule treats it exactly as MF (88):
+selectable where MF is, hidden where MF is (iAUTO, SCN, movie rules). No stock Fn Function list, dispatcher slot (its
+slot 24 is empty) or value record has 621; the only stock `cmp 621` sites compare GUI page ids (0x7EDF77DE and the
+page factory 0x7EDCBE97), not setting 47. Emulator, new build, Picture Mode 101: 621 selectable, RAW hidden as stock
+(`results/fnavail-c.txt`). Label V for the emulator; the camera test settles it.
+
+**The path, counted.** Presses and distinct menu screens, measured in the emulator from live view (P, S-AF); exits
+with MENU. The menu opens on its top screen, ▶ selects SETUP, OK opens Shooting Menu 1; ▼▼▼ reaches the Custom Menu
+tab: 6 presses and 5 screens before any Custom Menu page. The Fn Function picker shows one entry at a time and opens
+at the current function; a camera starts with Live Guide (the emulator's first-boot state, I). Live control: OK opens
+it at the last item (WB in the lab), AF Mode is 8 × ▼ further, its list is S-AF, C-AF, MF, S-AF+MF, C-AF+TR. The
+Custom Menu must be shown (Setup Menu → Menu Display) for every design but (a); that step is not counted (U: its
+count on a camera that hides it).
+
+| Design | First setup to a picture at 2 m | Preset MF on | Back to AF | Change the distance (to 1.5m) | Risk |
+|---|---|---|---|---|---|
+| 5.10, flashed (Preset MF after Magnify, distance row 9th in A) | 18 presses, 8 screens (hidden in ART entries: not possible) | 1 (Fn) | 1 (Fn) | 21 presses, 7 screens | as built |
+| (a) PreMF as an AF Mode value (OM-1 style) | 13 presses, 1 screen (live control), no setup | 13 the first time, then 5 (OK ▶▶▶ OK) | 5 | 14 presses, 7 screens | a new value of AF Mode (setting 291): 38 constant references in segments 1-3 and the derived focus mode 0xC021 that the AF and lens tasks read; the mode controller's list and rules of 291 (segment 1 data); a new live-control icon. Not feasible at an acceptable risk now |
+| (b) Preset MF next to MF, distance row under AF Mode | 24 presses (▲ × 9 from Live Guide), 8 screens; 16 from Fn = MF | 1 | 1 | 14 presses, 7 screens | data edits as built |
+| **(b2) Preset MF next to Live Guide, distance row under AF Mode (chosen)** | **16 presses + Fn + shutter, 8 screens** | **1** | **1** | **14 presses, 7 screens** | data edits as built |
+| (c) the distance row with Off turns Fn into Preset MF | 14 presses, 7 screens | 1 | 1 | 14 presses, 7 screens | changes what Fn does from another menu; the owner chose Olympus's explicit Fn entry over this on 2026-11-29 (5.2) |
+
+Chosen: (b2). It has the fewest presses for everything a user repeats (1 to switch on, 1 to switch back, as the GR's
+Fn = Snap), the same first setup as (a) within 3 presses plus Fn, the shortest distance path, and only data edits in
+segments 2 and 3 and one moved segment-1 list, as the build that ran on the camera. Live Guide is the neighbour
+because the picker shows one entry at a time: an entry is found by how far it is from where the picker opens, and a
+camera opens it at Live Guide. The distance row is the second row of A, right under AF Mode, so the user who looks
+for focus settings finds it.
+
+**Build** `data/builds/snap-focus.json`, label 2026.12.08, on the pinned build raw-edit-film-name-2 (custom-menu-rows-6
+in place of -4, then snap-menu and snap-focus). raw-edit-film-name's code took 0x7EBB2F00-0x7EBB2F45 out of the run
+the probes used, so DRIVE is split (its start in the run after it, `.so`; its end DRV2 in `.sn`), and TXT, a leaf with
+no calls that only T_UPD calls, moved to segment 1's free run 0x7E69ECB8 (the exp debug printers, where lss-core and
+spot-core-2 run): segments 2 and 3 have no free run left that the code-space ledger allows. The mode controller's list
+keeps 621 after Magnify (the order of that list is not what the picker shows).
