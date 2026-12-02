@@ -1,7 +1,8 @@
 # Preset MF
 
 Preset MF focuses at a distance you set in advance, with one press of **Fn**, so the camera shoots at once without
-waiting for AF. This is often called snap focus.
+waiting for AF. This is often called snap focus. Preset MF is experimental: it is only as accurate as the distance
+the lens reports, and it is tested on three lenses ([Tested lenses](#tested-lenses)).
 
 ## Setup
 
@@ -28,10 +29,20 @@ The distances are 1m, 1.5m, 2m, 2.5m, 3.5m, 5m, INF and Hyperfocal. Hyperfocal i
 sharp zone reaches infinity, for the aperture and focal length in use. A sharp zone that reaches infinity ends with
 `+`, for example `PreMF H 9.6m 4.8m+`.
 
+## Tested lenses
+
+| Lens | Setting | Sharpest at |
+|---|---|---|
+| M.Zuiko 17 mm f/2.8 | 2m | about 2 m (the sharp zone is deep, so hard to judge) |
+| M.Zuiko 40-150 mm at 40 mm | 1m | 1.02 m |
+| M.Zuiko 45 mm f/1.8 | 2m | 2.0 m |
+| M.Zuiko 45 mm f/1.8 | 1m | about 0.76 m |
+
+Lenses from other makers are not tested.
+
 ## Limits
 
 - Only the **Fn** button has **Preset MF**.
-- Tested only with Olympus M.Zuiko lenses (17 mm f/2.8, 40-150 mm). Not tested with lenses from other makers.
 - With a lens that cannot go to the distance, live view shows `PreMF: lens not supported`, and the camera goes back to
   AF.
 - After you turn the camera on in MF, the first press of **Fn** goes to the preset distance, and the next press

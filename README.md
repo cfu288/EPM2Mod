@@ -16,7 +16,7 @@ Repository containing the current work for creating a custom firmware mod for th
 | [Spot metering at the AF point](docs/guide/spot-metering.md) | <img src="docs/images/ui/spot-metering-page.png" width="240" alt="The Spot Metering page with Spot, Spot Hilight and Spot Shadow"> |
 | [Light Box](docs/guide/light-box.md) | <img src="docs/images/ui/light-box-info.png" width="240" alt="The ▶ Info list with Light Box set to On"> |
 | [ART BKT in RAW Data Edit](docs/guide/art-bkt.md) | <img src="docs/images/ui/art-bkt-raw-edit.png" width="240" alt="RAW Data Edit with Current, Custom1, Custom2, ART BKT and No"> |
-| [Preset MF](docs/guide/preset-mf.md)<br>Tested only with Olympus M.Zuiko lenses (17 mm f/2.8, 40-150 mm). Not tested with lenses from other makers. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
+| [Preset MF](docs/guide/preset-mf.md) (experimental)<br>Tested with some success on three Olympus M.Zuiko lenses: 17 mm f/2.8, 45 mm f/1.8 and 40-150 mm. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
 | [Disable IBIS](docs/guide/disable-ibis.md) | <img src="docs/images/ui/image-stabilizer-gray.png" width="240" alt="Shooting Menu 2 with Image Stabilizer grayed out"> |
 
 [![Nine photos, each developed in the camera with Natural and the film simulations](docs/images/film-sim-comparison.jpg)](https://cfu288.github.io/EPM2Mod/films)

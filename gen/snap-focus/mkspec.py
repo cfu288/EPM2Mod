@@ -47,6 +47,10 @@ from epm2mod.spec import BytesOp, load_spec  # noqa: E402
 BUILD = "raw-edit-film-name-2"
 OLD, ROWS6, MENU, CODE = "custom-menu-rows-4", "custom-menu-rows-6", "snap-menu", "snap-focus"
 LABEL_DATE = "2026.12.08"
+# the pin: 1807774c, the build of the camera tests, with only the Fn Function help text and the place of the text
+# Hyperfocal changed (docs/camera-log/2026-12-02-snap-focus.md)
+PINNED_SHA256 = "0a4ba87533e60d40125da6657f194ba74c83da7318e8f50f4f138c5caba38a2a"
+CAMERA_TESTED = "2026-12-02"
 
 # custom-menu-rows-6
 OLD_ITEMS, ITEMS_TABLE, KIDS = 0x7EBF1FD0, 0x7EBF1FC0, 0x7EE3CBF4
@@ -489,16 +493,19 @@ def main():
     specs = [s.replace(OLD, ROWS6) for s in specs] + ["data/specs/%s.json" % MENU]
     menu(specs[:-1])
     code(specs, work, listing)
-    desc = {"what": "Preset MF test build (experiments/2026-11-28-snap-focus/design.md, section 5): raw-edit-film-name-2 "
-                    "with a Fn Function entry Preset MF right after Live Guide and a Custom Menu A row Preset MF distance right "
-                    "after AF Mode (1m, 1.5m, 2m "
-                    "(default), 2.5m, 3.5m, 5m, INF, Hyperfocal): Fn switches to MF and the lens goes to that "
-                    "distance, the top left of live view shows the distance and the zone of sharpness, and Fn again "
-                    "returns to the AF mode before. Fn = MF as stock. Everything else as raw-edit-film-name-2",
-            "stock": build["stock"], "specs": specs + ["data/specs/%s.json" % CODE], "first_code": True,
-            "label": LABEL_DATE}
-    if "boot_differs" in build:
-        desc["boot_differs"] = build["boot_differs"]
+    what = build["what"].replace(
+        "; the names of the added menu rows",
+        "; Preset MF (experimental, snap focus): Fn Function has a Preset MF entry right after Live Guide, and Custom "
+        "Menu A a Preset MF distance row right after AF Mode (1m, 1.5m, 2m (default), 2.5m, 3.5m, 5m, INF, "
+        "Hyperfocal); Fn switches to MF and the lens goes to that distance, the top left of live view shows the "
+        "distance and the zone of sharpness, and Fn again returns to the AF mode before; the names of the added "
+        "menu rows").replace("EPM2Mod %s)" % build["label"], "EPM2Mod %s)" % LABEL_DATE)
+    assert "Preset MF" in what and LABEL_DATE in what, "the base build's description has changed"
+    desc = {"what": what, "stock": build["stock"], "specs": specs + ["data/specs/%s.json" % CODE],
+            "sha256": PINNED_SHA256, "camera_tested": CAMERA_TESTED, "first_code": True, "label": LABEL_DATE}
+    for key in ("boot_differs", "no_stabilizer"):
+        if key in build:
+            desc[key] = build[key]
     path = os.path.join(ROOT, "data", "builds", CODE + ".json")
     json.dump(desc, open(path, "w"), indent=1)
     open(path, "a").write("\n")
