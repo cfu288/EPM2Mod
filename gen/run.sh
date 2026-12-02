@@ -32,8 +32,6 @@ uv run python gen/light-box/mkspec.py
 uv run python gen/raw-edit-art-bkt/mkspec.py "$work/raw-edit-art-bkt"
 # then raw-edit-name: its base is the other specs of data/builds/raw-edit-film-name-2.json (FILMNAME, the bytes it must find stock)
 uv run python gen/raw-edit-name/mkspec.py "$work/raw-edit-name"
-# the Snap Focus probe: its base is data/builds/artbkt.json
-uv run python gen/snap-probe/mkspec.py "$work/snap-probe"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ || { echo "gen/run.sh: a committed spec differs from its generator's output" >&2; exit 1; }
   echo "gen/run.sh: every generated spec is as committed"
