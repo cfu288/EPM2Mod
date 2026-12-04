@@ -71,6 +71,7 @@ const legend = [
 
 // the lanes, oldest first (docs/reference/model-matrix.md, section 1)
 const GENS = [
+  ['V', '2009–10'],
   ['VI', '2011–13'],
   ['VII', '2013–16'],
   ['VIII', '2016–21'],

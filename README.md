@@ -23,9 +23,9 @@ Repository containing the current work for creating a custom firmware mod for th
 
 ## Landscape of Olympus Custom Firmware
 
-The E-PM2 came out in 2012. The [landscape page](docs/reference/landscape.md) lists the other Olympus custom firmware projects we know of.
+The E-PM2 came out in 2012. The [landscape page](docs/reference/landscape.md) lists the other Olympus custom firmware projects we know of. Two of them port EPM2Mod to older PENs: [pen-ep-mods](https://github.com/Ilia/pen-ep-mods) (E-P1, E-P2, E-P3) and [ep1-no-ibis-mod](https://github.com/MrJoshMurray/ep1-no-ibis-mod) (E-P1).
 
-[![A timeline of Olympus and OM SYSTEM cameras that have custom firmware projects, one lane per TruePic generation, from the E-PL3 in 2011 to the OM-5 Mark II in 2025](docs/images/landscape.png)](docs/reference/landscape.md)
+[![A timeline of Olympus and OM SYSTEM cameras that have custom firmware projects, one lane per TruePic generation, from the E-P1 in 2009 to the OM-5 Mark II in 2025](docs/images/landscape.png)](docs/reference/landscape.md)
 
 ## Install
 
