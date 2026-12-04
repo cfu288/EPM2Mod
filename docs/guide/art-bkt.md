@@ -30,7 +30,7 @@ Each JPEG records the name of its film simulation in its Image Description, so a
 
 ## Limits
 
-- A row set to the Olympus art filter Dramatic Tone, Key Line or Watercolor gives a JPEG with Natural's brightness and
-  colors.
+- ART BKT cannot apply three of Olympus's art filters: **Dramatic Tone**, **Key Line** and **Watercolor**. If an ART
+  entry still holds one of them and its row is On, that JPEG comes out looking like Natural.
 
 For implementation details, see the [notes](../../experiments/2026-11-24-artbkt-production/NOTES.md).
