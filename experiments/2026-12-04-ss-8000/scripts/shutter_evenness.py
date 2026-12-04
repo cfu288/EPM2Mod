@@ -9,7 +9,8 @@ per sensor row, over the centre half of the width. Per body and speed: the rows'
 1/1000 s set's (this removes the scene and the lens), then by the nominal ratio. The result, in stops, is the
 exposure error of that speed against 1/1000 s at each height of the picture.
 
-Writes OUT_DIR/shutter-evenness.png and OUT_DIR/shutter-evenness.csv.
+Writes OUT_DIR/shutter-wall.png (a grey wall as each speed renders it), OUT_DIR/shutter-evenness.png (the same
+as curves, in stops) and OUT_DIR/shutter-evenness.csv.
 """
 
 import csv
@@ -54,6 +55,54 @@ def profiles(frames_dir):
     return {k: (np.mean(v, axis=0), len(v)) for k, v in sets.items()}
 
 
+def srgb(linear):
+    """sRGB value 0..1 of a linear value 0..1."""
+    linear = np.clip(linear, 0, 1)
+    return np.where(linear <= 0.0031308, 12.92 * linear, 1.055 * linear ** (1 / 2.4) - 0.055)
+
+
+def tiles(prof, out):
+    """Draw what a plain mid-grey wall looks like at each speed on each body, with the speed it really got."""
+    bodies = (("BGC508243", "Body 1"), ("BG5512246", "Body 2"))
+    fig, axes = plt.subplots(2, 4, figsize=(11, 6.3), facecolor=SURFACE)
+    for r, (serial, name) in enumerate(bodies):
+        ref = prof[(serial, 1000)][0]
+        for c, speed in enumerate((1000, 2000, 4000, 8000)):
+            ax = axes[r][c]
+            ratio = prof[(serial, speed)][0] / ref          # light against the 1/1000 s frames, per band
+            got = ratio * 1000                              # microseconds, if 1/1000 s is exact
+            if serial == "BGC508243":                       # the scene changed in body 1's top eighth
+                got[:2] = got[2]
+            want = 1e6 / speed
+            grey = srgb(0.18 * got / want)                  # 18 % grey when the exposure is right
+            ax.imshow(np.repeat(grey[:, None], 4, axis=1), cmap="gray", vmin=0, vmax=1, aspect="auto",
+                      extent=(0, 4, 3, 0), interpolation="bicubic")
+            ax.set_xticks([])
+            ax.set_yticks([])
+            for side in ax.spines.values():
+                side.set_color(GRID)
+            if speed == 1000:
+                ax.text(2, 1.5, "reference", color="white", ha="center", va="center", fontsize=10)
+            else:
+                for y, t, va in ((0.12, got[0], "top"), (2.88, got[-1], "bottom")):
+                    ax.text(0.12, y, f"got 1/{round(1e6 / t, -2):.0f} s", color="white", fontsize=10, va=va,
+                            fontweight="bold")
+                dark = np.log2(got.mean() / want)
+                ax.set_xlabel(f"{abs(dark):.1f} stop too dark on average", color=MUTED, fontsize=9)
+            if r == 0:
+                ax.set_title(f"Set to 1/{speed} s", color=INK, fontsize=11, loc="left")
+            if c == 0:
+                ax.set_ylabel(name, color=INK, fontsize=11)
+    fig.suptitle("A plain grey wall at each shutter speed: what the E-PM2's shutter really gives",
+                 x=0.045, ha="left", color=INK, fontsize=13, fontweight="bold")
+    fig.text(0.045, 0.012, "Each tile is drawn from the measured light at 16 heights of the frame, against the "
+             "1/1000 s frames of the same body (taken as exact).\nA correct exposure is the grey of the reference "
+             "tile, the same from top to bottom. 1/8000 s is the candidate build ss-8000; the other speeds are stock.",
+             color=MUTED, fontsize=8.5)
+    fig.subplots_adjust(left=0.045, right=0.985, top=0.87, bottom=0.14, wspace=0.06, hspace=0.22)
+    fig.savefig(out / "shutter-wall.png", dpi=160, facecolor=SURFACE)
+
+
 def main():
     frames_dir, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
@@ -95,6 +144,7 @@ def main():
              color=MUTED, fontsize=8.5)
     fig.subplots_adjust(left=0.06, right=0.93, top=0.86, bottom=0.17, wspace=0.16)
     fig.savefig(out / "shutter-evenness.png", dpi=160, facecolor=SURFACE)
+    tiles(prof, out)
     with open(out / "shutter-evenness.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["serial", "speed", "frames", "height_percent", "error_stops_against_1_1000"])

@@ -224,6 +224,11 @@ Two bodies ran the candidate (`docs/camera-log/2026-12-04-ss-8000.md`). Each sho
 with the M.Zuiko 45mm F1.8, at 1/1000, 1/2000, 1/4000 and 1/8000 s. `scripts/shutter_evenness.py` divides each set's
 row means by the 1/1000 s set of the same body, which removes the scene and the lens.
 
+![A plain grey wall as each shutter speed renders it on two bodies, with the speed each edge really got](results/shutter-wall.png)
+
+The tiles take 1/1000 s as exact, so their speeds are a little faster than the fitted ones in the table below. The
+same data as curves, in stops:
+
 ![Exposure error across the frame at 1/2000, 1/4000 and 1/8000 s on two bodies](results/shutter-evenness.png)
 
 Numbers: `results/shutter-evenness.csv` (exposure error in stops against 1/1000 s, in 16 bands of the picture's
