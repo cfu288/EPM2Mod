@@ -68,7 +68,7 @@ feature needs, the evidence and a link for each cell.
 
 ## Why EPM2Mod Is Not a Fork
 
-The projects that came before EPM2Mod change newer bodies. Their edits do not carry over to the E-PM2
+Most of the other projects change newer bodies. Their edits do not carry over to the E-PM2
 ([Caduceus review](../../experiments/2026-11-11-caduceus-review/01-methods-safety.md#2-what-applies-to-the-e-pm2)):
 
 - **Different code.** The E-PM2's code is about 14 MB and runs at 0x7E421020. The E-P7's code is about 26 MB and
