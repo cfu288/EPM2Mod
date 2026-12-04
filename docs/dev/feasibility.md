@@ -29,7 +29,7 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
 
 | Limit | Kind | Basis |
 |---|---|---|
-| 1/4000 s shutter, 1/250 s flash sync | Hardware | Manual |
+| 1/4000 s shutter, 1/250 s flash sync | Hardware | Measured for the shutter speed (2026-12-04, two bodies): a build with the limit raised to 1/8000 s gives about 1/13500 s and 0.8 to 1.4 stop less light at one edge of the frame than at the other; the stock 1/4000 s is already about a third of a stop short and 0.3 to 0.5 stop uneven. Every speed loses a fixed 20 to 90 µs that grows across the frame, and the driver sets one delay for the whole frame (`experiments/2026-12-04-ss-8000/NOTES.md` section 11, `docs/camera-log/2026-12-04-ss-8000.md`). Flash sync: manual |
 | 2-axis stabiliser: no 5-axis, no high-res shot | Hardware | Manual, firmware strings |
 | No radio, no viewfinder, no microphone jack | Hardware | Manual |
 | No 4K, no RAW video | Hardware | Sensor modes in the firmware (table 0x7E7BA370); card path about 25 to 28 MB/s (measured on the E-M5) |
