@@ -1,6 +1,6 @@
 {
  "name": "iso-low",
- "description": "ISO LOW (about ISO 100) for stills, as the E-PL6 1.4 has it: the ISO lists of both ISO Step settings get the value Sv 0x0500 between Auto and 200, shown as LOW (text 1955, which the stock label table already maps from the number 2); the live control's ISO picker gets the longer lists; and the floor of ISO 200 becomes ISO 100 in the exposure program's ISO clamp, ISO bracketing, Spot Hilight and Spot Shadow, flash exposure and the still pipeline's ISO terms, at the 14 immediates where the E-PL6 differs from the E-PM2. Not taken from the E-PL6: the third ISO corner of 44 exposure program records (0x0600 -> 0x0500), with which ISO Auto falls to LOW in very bright light; the fallback Default at 0x7E69449E; the LOW state of two information displays (0x7ED9DF71, 0x7ED0C58C), so they show 100. 40 new bytes in segment 1's data (0x7E7DF7EC-0x7E7DF814, dead debug strings); the rest edits existing bytes. Needs data/specs/lss-core.json, which removes the only readers of those strings. See experiments/2026-12-04-iso-low/NOTES.md.",
+ "description": "ISO LOW (about ISO 100) for stills, as the E-PL6 1.4 has it: the ISO lists of both ISO Step settings get the value Sv 0x0500 between Auto and 200, shown as LOW (text 1955, which the stock label table already maps from the number 2); the live control's ISO picker gets the longer lists; and the floor of ISO 200 becomes ISO 100 in the exposure program's ISO clamp, ISO bracketing, flash exposure and the still pipeline's ISO terms, at the 12 immediates where the E-PL6 differs from the E-PM2. Not taken from the E-PL6: the Spot Hilight and Spot Shadow immediates (0x7E6A3033, 0x7E6A30E3); the third ISO corner of 44 exposure program records (0x0600 -> 0x0500), with which ISO Auto falls to LOW in very bright light; the fallback Default at 0x7E69449E; the LOW state of two information displays (0x7ED9DF71, 0x7ED0C58C), so they show 100. 40 new bytes in segment 1's data (0x7E7DF7EC-0x7E7DF814, dead debug strings); the rest edits existing bytes. Needs data/specs/lss-core.json, which removes the only readers of those strings. See experiments/2026-12-04-iso-low/NOTES.md.",
  "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
  "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
  "ops": [
@@ -147,24 +147,6 @@
    "new": "2c0005",
    "_addr": "0X7E6972EC",
    "_note": "the same helper, mov (E-PL6 0x7E697AC7)"
-  },
-  {
-   "type": "bytes",
-   "block": 0,
-   "offset": "0X282013",
-   "expect": "2c00fa",
-   "new": "2c00f9",
-   "_addr": "0X7E6A3033",
-   "_note": "Spot Hilight target 0x7E6A302D: `mov -1536,d0` -> -1792, as the E-PL6 1.4 (0x7E6A380C) and the E-M5 2.3 have it; the E-PL5 1.6, without LOW, has -1536"
-  },
-  {
-   "type": "bytes",
-   "block": 0,
-   "offset": "0X2820C3",
-   "expect": "2e0006",
-   "new": "2e0005",
-   "_addr": "0X7E6A30E3",
-   "_note": "Spot Shadow target 0x7E6A30CA: the lowest ISO in its shutter term (E-PL6 0x7E6A38BC; E-M5 2.3 the same)"
   },
   {
    "type": "bytes",
