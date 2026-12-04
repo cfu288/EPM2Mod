@@ -4,7 +4,7 @@
     uv run python experiments/2026-12-04-iso-low/scripts/mkspec_iso_low.py
 
 Research code (NOTES.md in this folder). Every edit changes existing bytes of block 0, except one new list of 40
-bytes over dead debug strings in segment 1's data (0x7E7DF7EC-0x7E7DF814). Each edit asserts the stock bytes it replaces. No new code.
+bytes and one new list of 672 bytes over dead debug strings in segment 1's data (0x7E7DF7EC-0x7E7DFAB4). Each edit asserts the stock bytes it replaces. No new code.
 
 Sv is the firmware's ISO value, 256 * log2(ISO / 3.125): ISO 200 = 0x0600, ISO 100 = 0x0500.
 """
@@ -36,6 +36,9 @@ NUM_THIRD_AT = 0x7E83FB68    # the stock 1/3 EV numbers (23 words); the new list
 NUM_FULL_OLD = 0x7E83FBC4    # the stock 1 EV numbers (9 words): its last 32 bytes take the new 1 EV Sv list
 SV_FULL_AT = 0x7E83FBC8      # new 1 EV Sv list, 20 bytes, inside the old 1 EV numbers
 NUM_FULL_AT = 0x7E7DF7EC     # new 1 EV numbers, 40 bytes, in the dead strings 0x7E7DF7EA-0x7E7DFD18 (segment 1 data)
+MENU_ITEMS_OLD = 0x7F006B9C  # the stock picker items of the ISO list of Custom Menu E (23 items of 28 bytes)
+MENU_ITEMS_AT = 0x7E7DF814   # the new 24 items, 672 bytes, in the same dead strings, up to 0x7E7DFAB4
+MENU_DESC = 0x7F00BF4C       # list descriptor of list 6: {u16 6, u16 items, u32 0, u32 1, items address}
 REC_THIRD, REC_FULL = 0x7E84A710, 0x7E84A724   # list records: {values, numbers, u16 bytes, u16 2, ...}
 
 
@@ -94,6 +97,21 @@ def main():
     op(0x7EE004C1, "8a17fcde20fa007f", bytes.fromhex("8a18") + bytes.fromhex("fcde") + u32([NUM_THIRD_AT]),
        "ISO picker, ISO Step 1/3 EV: `mov 23,d2` -> 24 items, and its number list -> the list above (E-PL6 0x7F011154)")
 
+    # --- the ISO list of Custom Menu E (list 6): its 28-byte picker items, one per number ------------------------------
+    # The page takes each row's text from the item whose value is the row's number. Stock has 23 items (Auto, 200 ...)
+    # at 0x7F006B9C, with other lists before and after. The E-PL6 has 24 (0x7F0082B0), with LOW after Auto.
+    old_items = b0[MENU_ITEMS_OLD - BASE:MENU_ITEMS_OLD - BASE + 23 * 28]
+    auto = old_items[:28]
+    assert struct.unpack("<BBHHHIIiII", auto) == (0, 2, 71, 0, 0, 0, 2000, 0, 0xC0, 0xC5), "the Auto item"
+    low = auto[:2] + u16([1955]) + auto[4:16] + struct.pack("<i", 2) + auto[20:]   # text 1955 "LOW", value 2
+    op(MENU_ITEMS_AT, stock(MENU_ITEMS_AT, 24 * 28), auto + low + old_items[28:],
+       "picker items of the ISO list of Custom Menu E: Auto, LOW (text 1955, value 2), 200 ... 25600: the 23 stock "
+       "items of 0x7F006B9C with the E-PL6's LOW item after Auto (E-PL6 0x7F0082B0). 672 bytes over dead format "
+       "strings of the exp debug printers, after the 1 EV numbers")
+    op(MENU_DESC, "06001700" + "00000000" + "01000000" + u32([MENU_ITEMS_OLD]).hex(),
+       u16([6, 24]) + u32([0, 1, MENU_ITEMS_AT]),
+       "list descriptor of list 6 (ISO): 23 -> 24 items, at the new place (E-PL6 0x7F00D67C)")
+
     # --- the floor of ISO 200 becomes ISO 100, where the E-PL6 has it so --------------------------------------------
     def floor(addr, old_hex, new_hex, note):
         op(addr, old_hex, bytes.fromhex(new_hex), note)
@@ -129,8 +147,9 @@ def main():
                        "immediates (0x7E6A3033, 0x7E6A30E3); the "
                        "third ISO corner of 44 exposure program records (0x0600 -> 0x0500), with which ISO Auto falls "
                        "to LOW in very bright light; the fallback Default at 0x7E69449E; the LOW state of two "
-                       "information displays (0x7ED9DF71, 0x7ED0C58C), so they show 100. 40 new bytes in segment 1's data "
-                       "(0x7E7DF7EC-0x7E7DF814, dead debug strings); the rest edits existing bytes. Needs data/specs/lss-core.json, "
+                       "information displays (0x7ED9DF71, 0x7ED0C58C), so they show 100. The ISO list of Custom Menu E gets "
+                       "the E-PL6's LOW item. 712 new bytes in segment 1's data "
+                       "(0x7E7DF7EC-0x7E7DFAB4, dead debug strings); the rest edits existing bytes. Needs data/specs/lss-core.json, "
                        "which removes the only readers of those strings. See experiments/2026-12-04-iso-low/NOTES.md.",
         "base": STOCK,
         "base_sha256": STOCK_SHA,
