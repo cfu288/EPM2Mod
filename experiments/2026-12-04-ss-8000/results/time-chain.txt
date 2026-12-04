@@ -1,0 +1,86 @@
+# stock 1.6
+Tv 0b00 -> cap 0b00 -> 488 us
+    offset     0: delay   488: steps 2 output word 0x8c times 1, 488 us step codes 1,2
+    offset  -100: delay   388: steps 2 output word 0x8c times 1, 388 us step codes 1,2
+    offset  -122: delay   366: steps 2 output word 0x8c times 1, 366 us step codes 1,2
+    offset  -200: delay   288: steps 2 output word 0x8c times 1, 288 us step codes 1,2
+    offset   100: delay   588: steps 2 output word 0x8c times 1, 588 us step codes 1,2
+Tv 0baa -> cap 0baa -> 308 us
+    offset     0: delay   308: steps 2 output word 0x8c times 1, 308 us step codes 1,2
+    offset  -100: delay   208: steps 2 output word 0x8c times 1, 208 us step codes 1,2
+    offset  -122: delay   186: steps 2 output word 0x8c times 1, 186 us step codes 1,2
+    offset  -200: delay   108: steps 2 output word 0x8c times 1, 108 us step codes 1,2
+    offset   100: delay   408: steps 2 output word 0x8c times 1, 408 us step codes 1,2
+Tv 0c00 -> cap 0c00 -> 244 us
+    offset     0: delay   244: steps 2 output word 0x8c times 1, 244 us step codes 1,2
+    offset  -100: delay   144: steps 2 output word 0x8c times 1, 144 us step codes 1,2
+    offset  -122: delay   122: steps 2 output word 0x8c times 1, 122 us step codes 1,2
+    offset  -200: delay    44: steps 2 output word 0x8c times 1, 44 us step codes 1,2
+    offset   100: delay   344: steps 2 output word 0x8c times 1, 344 us step codes 1,2
+Tv 0c55 -> cap 0c00 -> 244 us
+    offset     0: delay   244: steps 2 output word 0x8c times 1, 244 us step codes 1,2
+    offset  -100: delay   144: steps 2 output word 0x8c times 1, 144 us step codes 1,2
+    offset  -122: delay   122: steps 2 output word 0x8c times 1, 122 us step codes 1,2
+    offset  -200: delay    44: steps 2 output word 0x8c times 1, 44 us step codes 1,2
+    offset   100: delay   344: steps 2 output word 0x8c times 1, 344 us step codes 1,2
+Tv 0caa -> cap 0c00 -> 244 us
+    offset     0: delay   244: steps 2 output word 0x8c times 1, 244 us step codes 1,2
+    offset  -100: delay   144: steps 2 output word 0x8c times 1, 144 us step codes 1,2
+    offset  -122: delay   122: steps 2 output word 0x8c times 1, 122 us step codes 1,2
+    offset  -200: delay    44: steps 2 output word 0x8c times 1, 44 us step codes 1,2
+    offset   100: delay   344: steps 2 output word 0x8c times 1, 344 us step codes 1,2
+Tv 0d00 -> cap 0c00 -> 244 us
+    offset     0: delay   244: steps 2 output word 0x8c times 1, 244 us step codes 1,2
+    offset  -100: delay   144: steps 2 output word 0x8c times 1, 144 us step codes 1,2
+    offset  -122: delay   122: steps 2 output word 0x8c times 1, 122 us step codes 1,2
+    offset  -200: delay    44: steps 2 output word 0x8c times 1, 44 us step codes 1,2
+    offset   100: delay   344: steps 2 output word 0x8c times 1, 344 us step codes 1,2
+Tv 0e00 -> cap 0c00 -> 244 us
+    offset     0: delay   244: steps 2 output word 0x8c times 1, 244 us step codes 1,2
+    offset  -100: delay   144: steps 2 output word 0x8c times 1, 144 us step codes 1,2
+    offset  -122: delay   122: steps 2 output word 0x8c times 1, 122 us step codes 1,2
+    offset  -200: delay    44: steps 2 output word 0x8c times 1, 44 us step codes 1,2
+    offset   100: delay   344: steps 2 output word 0x8c times 1, 344 us step codes 1,2
+# stock 1.6 + data/specs/ss-8000.json
+Tv 0b00 -> cap 0b00 -> 488 us
+    offset     0: delay   488: steps 2 output word 0x8c times 1, 488 us step codes 1,2
+    offset  -100: delay   388: steps 2 output word 0x8c times 1, 388 us step codes 1,2
+    offset  -122: delay   366: steps 2 output word 0x8c times 1, 366 us step codes 1,2
+    offset  -200: delay   288: steps 2 output word 0x8c times 1, 288 us step codes 1,2
+    offset   100: delay   588: steps 2 output word 0x8c times 1, 588 us step codes 1,2
+Tv 0baa -> cap 0baa -> 308 us
+    offset     0: delay   308: steps 2 output word 0x8c times 1, 308 us step codes 1,2
+    offset  -100: delay   208: steps 2 output word 0x8c times 1, 208 us step codes 1,2
+    offset  -122: delay   186: steps 2 output word 0x8c times 1, 186 us step codes 1,2
+    offset  -200: delay   108: steps 2 output word 0x8c times 1, 108 us step codes 1,2
+    offset   100: delay   408: steps 2 output word 0x8c times 1, 408 us step codes 1,2
+Tv 0c00 -> cap 0c00 -> 244 us
+    offset     0: delay   244: steps 2 output word 0x8c times 1, 244 us step codes 1,2
+    offset  -100: delay   144: steps 2 output word 0x8c times 1, 144 us step codes 1,2
+    offset  -122: delay   122: steps 2 output word 0x8c times 1, 122 us step codes 1,2
+    offset  -200: delay    44: steps 2 output word 0x8c times 1, 44 us step codes 1,2
+    offset   100: delay   344: steps 2 output word 0x8c times 1, 344 us step codes 1,2
+Tv 0c55 -> cap 0c55 -> 193 us
+    offset     0: delay   193: steps 2 output word 0x8c times 1, 193 us step codes 1,2
+    offset  -100: delay    93: steps 2 output word 0x8c times 1, 93 us step codes 1,2
+    offset  -122: delay    71: steps 2 output word 0x8c times 1, 71 us step codes 1,2
+    offset  -200: delay    -7: steps 2 output word 0x4c times 1, 7 us step codes 1,2
+    offset   100: delay   293: steps 2 output word 0x8c times 1, 293 us step codes 1,2
+Tv 0caa -> cap 0caa -> 154 us
+    offset     0: delay   154: steps 2 output word 0x8c times 1, 154 us step codes 1,2
+    offset  -100: delay    54: steps 2 output word 0x8c times 1, 54 us step codes 1,2
+    offset  -122: delay    32: steps 2 output word 0x8c times 1, 32 us step codes 1,2
+    offset  -200: delay   -46: steps 2 output word 0x4c times 1, 46 us step codes 1,2
+    offset   100: delay   254: steps 2 output word 0x8c times 1, 254 us step codes 1,2
+Tv 0d00 -> cap 0d00 -> 122 us
+    offset     0: delay   122: steps 2 output word 0x8c times 1, 122 us step codes 1,2
+    offset  -100: delay    22: steps 2 output word 0x8c times 1, 22 us step codes 1,2
+    offset  -122: delay     0: steps 1 output word 0x0c times 1, 0 us step codes 1,0
+    offset  -200: delay   -78: steps 2 output word 0x4c times 1, 78 us step codes 1,2
+    offset   100: delay   222: steps 2 output word 0x8c times 1, 222 us step codes 1,2
+Tv 0e00 -> cap 0d00 -> 122 us
+    offset     0: delay   122: steps 2 output word 0x8c times 1, 122 us step codes 1,2
+    offset  -100: delay    22: steps 2 output word 0x8c times 1, 22 us step codes 1,2
+    offset  -122: delay     0: steps 1 output word 0x0c times 1, 0 us step codes 1,0
+    offset  -200: delay   -78: steps 2 output word 0x4c times 1, 78 us step codes 1,2
+    offset   100: delay   222: steps 2 output word 0x8c times 1, 222 us step codes 1,2
