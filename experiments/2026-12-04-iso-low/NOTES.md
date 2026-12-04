@@ -1,7 +1,7 @@
 # ISO LOW (ISO 100) on the E-PM2: the E-PL6 difference, the candidate `iso-low`, and its open defect
 
 Date: 2026-12-04. Body: E-PM2 1.6. Donor: E-PL6 1.4, read in a scratch folder only. Controls: E-PL5 1.6 (no LOW)
-and E-M5 2.3 (LOW since firmware 2.0). **Candidate, not flashed. Do not flash it yet: sections 5.1 and 7.**
+and E-M5 2.3 (LOW since firmware 2.0). **Candidate, not flashed.** The menu defect of 5.1 is fixed: the current state is section 8.
 
 Labels: **V** read in the bytes or seen in the emulator in this work, **I** inferred, **U** unknown.
 Sv is the firmware's ISO value, 256 × log2(ISO / 3.125): ISO 200 = 0x0600, ISO 100 = 0x0500.
@@ -286,3 +286,61 @@ takes everything from fields of the RAW being developed (**V** code; that this i
 Sites compared with the project's hooks on this path: `raw-edit-art-bkt-3` (code 0x7EBB2AC4 +596, data 0x7F00D564
 +8, hooks 0x7EDF7DF3, 0x7EDF812C, 0x7E9411AD) and `raw-edit-film-name` (code 0x7EBB2F00 +69, hook 0x7E9420CD)
 against all 22 `iso-low` edits (on this path 0x7E7106DC, 0x7E7106E2, 0x7E710828): no byte in common (**V**).
+
+### 8.5 Menu crawl against the pinned build
+
+`emulator/boot/crawl-all.sh p-nocard-full data/builds/snap-focus.json data/builds/iso-low.json`, then
+`crawldiff.py`: 3,225 screens of the pinned build; 3,179 equal; 46 differ; 2 only in `iso-low`. (The units `acc` and
+`setup` were run a second time for both images, 91 screens, all equal: in the first run a rebuild had removed the
+image under them.) All 48 are one list, which the crawl reaches twice because the Custom Menu's rows wrap:
+
+- `custrows05.02` and `custrows15.06`, Custom Menu E → ISO: 23 cursor positions each with LOW in the list, and one
+  more position each. Intended.
+
+The crawl never presses OK and does not open the live control or the Firmware screen. Firmware screen by hand:
+"EPM2Mod 2026.12.13" (`results/final/firmware-label.png`).
+
+### 8.6 The final build and its checks
+
+`data/builds/iso-low.json`, label **2026.12.13**, sha256
+`7b410def550a7d5d6204d99d62160b28a7b25933d438102c50261b48af08f2a6`; with `--disable-ibis`
+`86ba9a8a2b919879bf059b862af5e70a548e62eb5d976161eb27f7d6126606c5`. Every screenshot of `results/final/` is of this
+image. Exit status 0 for each: `uv run epm2mod make iso-low`, the same with `--disable-ibis`,
+`tools/freespace.py check --build` (and with `--no-stabilizer`), `emulator/hookcheck.py` (62 transfers, none new),
+`emulator/boot-test`, `emulator/update-path-test` (both also on the no-stabilizer image),
+`uv run python -m unittest discover -s cli/tests`, `uv run epm2mod generate --check`, `gen/run.sh --check` (on the
+committed tree: "every generated spec is as committed").
+
+### 8.7 Defects and doubts that remain
+
+1. Playback information shows "ISO 100" for a file whose EXIF ISO is 100, where the E-PL6 has an own state
+   (needs code in two viewers; not done).
+2. The ISO class of 0x7E710828 moves for ISO 200 to 400 (8.4), as in the E-PL6; its reader is **U**.
+3. Spot Hilight and Spot Shadow keep the stock terms (7.1); their exposure at LOW is **U**.
+4. The E-PL6's extra gain term in RAW Data Edit is not ported (8.4): zero for LOW by the code read (**I**).
+5. The ISO number in the EXIF of a LOW photo, and the picture itself: **U** (the emulator takes no picture).
+6. Touch control of the ISO: not testable in the emulator.
+7. The emulator's Firmware screen reads "Body : 0.0" before the label; the version number comes from a stand-in.
+
+### 8.8 The camera test
+
+Paths to LOW, each run in the emulator on this image:
+
+- Live control: mode P → OK → UP or DOWN until ISO is selected (DOWN ×9 from WB) → RIGHT from AUTO to LOW → OK.
+  Live view then shows "ISO LOW".
+- Menu: MENU → DOWN ×3 to the Custom Menu tab → RIGHT → DOWN ×4 to E → RIGHT → DOWN ×3 to ISO → RIGHT → DOWN to LOW
+  → OK. The row ISO then shows LOW. (The emulator's P state first shows the mode screen: RIGHT, OK.)
+
+What the test must produce (tripod, one scene, RAW + JPEG unless said):
+
+1. A mode, ISO 200 then LOW: the shutter time doubles. From the files: EXIF ISO of the LOW frame; the raw mean of the
+   LOW ORF is about twice that of ISO 200; `exiftool -a -G1 -s` of both ORF files, compared.
+2. M mode, the same shutter and aperture, ISO 200 and LOW, an evenly lit wall: equal raw means show the same gain.
+3. A scene with a lamp or a window at ISO 200 and LOW: where the JPEG and the ORF clip.
+4. ISO 200, 250 and 400 on this build and on the pinned build, the same exposure: the maker notes compared, and the
+   JPEGs side by side (doubt 2).
+5. ISO BKT 3f 1.0EV with ISO 200: the EXIF ISO of the three frames (the low frame can be below 200).
+6. One flash photo at LOW. One movie in movie mode M after LOW was set in P: the screen shows ISO 200.
+7. RAW Data Edit of the LOW ORF: its JPEG against the camera's JPEG of the same shot.
+8. Playback, INFO, of the LOW photo: what stands at ISO. Custom Menu E → ISO and the touch control: LOW shown and set.
+9. Spot Hilight and Spot Shadow at LOW and at ISO 200: the exposure against the pinned build at ISO 200.
