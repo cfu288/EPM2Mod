@@ -201,3 +201,88 @@ code (641 bytes) and which `peaking-mf-2`, `stock-films-structure-4`, `snap-focu
 `tools/freespace.py area 0x7E7DF7EC`: pointers PASS (72 windows in block 0 hold an address of the range, all of them
 in that listed area), operands PASS, written PASS. Limit: a pointer computed at run time is invisible to the tool.
 The row was not checked against blocks 1 to 3 by hand; the tool's pointer scan covers block 0.
+
+## 8. Third pass, 2026-12-04: the menu defect fixed, the other screens, the state proofs
+
+Firmware label of the build from here on: **2026.12.13**. Screenshots of this pass: `results/final/`.
+
+### 8.1 The ISO list of Custom Menu E: cause and fix
+
+**Cause (V).** The page of list 6 (ISO) does not use the value-to-text list of 7.2. It takes each row from a list of
+28-byte picker items {kind, text or number, …, value}, one item per number of the setting's number list, and finds
+the item by its value. The list descriptor is at 0x7F00BF4C: {u16 list 6, u16 23 items, 0, 1, address 0x7F006B9C}.
+The 23 stock items are Auto (text 71, value 0), 200 … 25600; no item has the value 2, so the row of LOW had no
+text, no cursor position and no value to store. The E-PL6's descriptor 0x7F00D67C has 24 items at 0x7F0082B0, with
+{kind 2, text 1955, value 2} after Auto; that is why every table behind it lies 28 bytes further in the E-PL6. Found
+by searching both images for the word 1955: the E-PL6 has one more than the E-PM2. The descriptors of the 44 lists
+before and the 136 after this one are equal in both bodies (id, count and item address by the same offset).
+
+**Fix (data, as the E-PL6).** The stock list has other lists directly before and after it, so the 24 items
+(672 bytes) are a new copy at **0x7E7DF814–0x7E7DFAB4**, directly after the 1 EV numbers of section 4, in the same
+dead debug strings (ledger row 0x7E7DF7EA–0x7E7DFD18; 612 bytes of it stay free). The descriptor gets 24 and the new
+address. The spec is now 22 edits, 961 bytes, 712 of them new, no code.
+
+**Emulator (V), `results/final/menu-e-iso-list.png`** (nine screens, left to right, top to bottom): the list opens
+on Auto with the rows Auto, LOW, 200 …; DOWN: cursor on LOW; OK: the row ISO shows LOW; RIGHT: opens on LOW; DOWN:
+200; OK: the row shows 200; RIGHT: opens on 200; UP, UP: Auto; OK: the row shows Auto.
+
+### 8.2 Every screen that shows or sets ISO (emulator, **V** unless marked)
+
+States: `emulator/mkstate`, mode P, then LOW set with the live control. Each file is a sheet of the screens in the
+order of the keys.
+
+| Screen | Keys | File in `results/final/` | Verdict |
+|---|---|---|---|
+| Live control, ISO Step 1/3EV | OK, DOWN ×9 (from WB), RIGHT, RIGHT, LEFT, OK | `live-control-and-info.png` (screens 3 to 6) | good: AUTO, LOW, 200, 250 …; LOW "Extension", 200 "Recommend"; shutter 8 at LOW, 15 at 200 |
+| Live view information | INFO ×3 after that | the same file, screens 6 to 9 | good: "ISO LOW" on each display that shows ISO |
+| Custom Menu E → ISO, 1/3EV | section 8.1 | `menu-e-iso-list.png` | good |
+| ISO Step 1EV: menu list and live control | Custom Menu E, DOWN ×4, RIGHT, DOWN, OK; UP, RIGHT; MENU ×5, OK, LEFT, RIGHT ×2 | `iso-step-1ev.png` | good: Auto, LOW, 200, 400 … in both |
+| Super Control Panel | Custom Menu D → Control Settings → P/A/S/M → Live SCP → On; in live view OK, INFO, OK, RIGHT, LEFT ×2 | `super-control-panel.png` | good: cell "ISO LOW", title "ISO Extension", its strip as the live control's |
+| ISO-Auto Set | Custom Menu E, DOWN ×6, RIGHT; DOWN to the lowest value and once more, for both fields | `iso-auto-set.png` | good: High Limit and Default end at 200 and wrap to 25600; no LOW (intended: ISO Auto does not use it) |
+| ▶ Function = ISO (arrow pad) | Custom Menu B → Button Function → ▶ Function → DOWN ×2 (ISO), OK; in live view RIGHT | `arrow-pad-iso.png` | good: the same strip, LOW selectable |
+| Bracketing → ISO BKT | Shooting Menu 2 → Bracketing → DOWN ×3, RIGHT, DOWN, OK with LOW selected | `iso-bkt.png` | good: Off, 3f 0.3EV, 0.7EV, 1.0EV, sets; the frames themselves: **U** (camera) |
+| Playback information | the test RAW with its EXIF ISO set to 100 (scratch copy, exiftool), PLAY, INFO | `playback-info-iso-100.png` | **defect, needs code**: shows "ISO 100". The E-PL6's viewers give a third display state for a number below 200 (0x7ED9E58C, 0x7ED0CA51; what it draws: **I** "LOW"); the E-PM2's 0x7ED9DF71 and 0x7ED0C58C have no such test. Also **U**: the ISO number this body writes into a LOW photo |
+| Touch control | – | – | not tested: the emulator has no touch panel |
+
+### 8.3 State proofs (emulator, **V**)
+
+| Proof | Result | File |
+|---|---|---|
+| Myset | LOW saved in Myset1 (Reset/Myset → Myset1 → Set); ISO changed to 200; Myset1 → OK → Yes; after a restart live view shows ISO LOW | `myset-save-load.png`, `myset-after-load.png` |
+| Reset, Basic | from LOW: Reset → OK → Yes; after a restart P shows ISO-A (Auto) | `reset-basic-full.png` (screens 1 to 3) |
+| Reset, Full | the same with Full: mode iAUTO, ISO Auto | the same file (screens 4 to 7) |
+| Power cycle | every restart above starts from the saved state: LOW is kept | `power-cycle.png` |
+| Movie mode, P | with LOW selected for stills: live view shows ISO AUTO | `movie-p.png` |
+| Movie mode, M | the ISO strip shows AUTO and LOW grey, the cursor is on 200, LEFT from 200 wraps to 3200; live view shows ISO 200. Back in P the still ISO is LOW again | `movie-m-iso.png`, `p-after-movie.png` |
+| ISO Auto, very bright scene | the still exposure routine in the function harness, `experiments/2026-11-17-auto-iso-min-shutter/scripts/expcal.py --patch data/specs/lss-core.json data/specs/iso-low.json --row mode=3 focal=34 bv=N sv_set=0`: Sv 0x0600 (ISO 200) at BV 5, 10, 12, 14, 16 and 20; at BV 16 and 20 the shutter and aperture are at their ends and the routine reports over-exposure, the ISO stays 200 | – |
+| Manual LOW in the same harness | `sv_set=0x500`: Sv 0x0500 and one stop more exposure (BV 5: 1/101 f/3.2 against 1/143 f/3.8); without `iso-low.json` the same input gives Sv 0x0600 | – |
+
+**Movies: how the E-PL6 refuses LOW.** It needs no edit of its own. The movie M range of ISO 200 to 3200 is stock code
+in both bodies: the strip greys what is outside it (emulator, above), and the exposure module clamps to
+0x0600…0x0A00 in 0x7E694780 (second value) and 0x7E69614C; both functions are byte-equal in the E-PL6 (0x7E694F6F,
+0x7E69692E) (**V** bytes; that these two are the movie path: **I**). What a movie recorded in M after LOW looks like:
+**U** (camera, one clip).
+
+### 8.4 RAW Data Edit
+
+The function is 0x7E71053B (E-PL6 0x7E710D93). With the byte at context +16496 = 1 and record type 4099 or 4111 it
+takes everything from fields of the RAW being developed (**V** code; that this is RAW Data Edit: **I**):
+
+- frame ISO (record +122) = context +16560; digital gain (record +120) = 256 × 2^(v/256), v = context +16458;
+- none of the ISO 200 floors is on this branch: 0x7E7106DC and 0x7E7106E2 are in 0x7E7106B9, which only the capture
+  branch calls. So nothing here turns a LOW RAW into ISO 200.
+- The E-PL6 adds one term: gain = 256 × 2^(v/256) + (w − 256), w = context +4358 (0x7E5010EA is add, 0x7E5010DE
+  subtract). w is the capture's digital gain, written at 0x7E710774 as 256 × 2^(d/256) with d = frame Sv − sensor
+  Sv (− f when d ≥ f − 1). For a LOW frame d = 0, so w = 256 and the term is zero. So for a LOW ORF the E-PM2's
+  branch gives the E-PL6's gain (**I**: who fills +4358 during RAW Data Edit, 0x7E7091BE or 0x7E717D7F, was not
+  read). The term is not about LOW: it is non-zero whenever w ≠ 256. Not ported.
+- Both branches end in 0x7E7107C9, which holds the one `iso-low` edit on this path, 0x7E710828: the ISO class at
+  context +2436 is 0 when the frame's ISO number equals the base, 1 up to twice the base, 2 above. The base was 200
+  and is now 100, as in the E-PL6. So LOW gets class 0, **ISO 200 gets 1 (stock 0) and ISO 250 to 400 get 2
+  (stock 1)**, in capture and in RAW Data Edit (**V** code). What reads the class: not found (no code operand
+  names +2436 besides two writers): **U**. This is the edit to watch in the camera test at ISO 200 to 400.
+- In-camera brightness of a developed LOW ORF: right as far as the code shows (**I**); **U** until the camera test.
+
+Sites compared with the project's hooks on this path: `raw-edit-art-bkt-3` (code 0x7EBB2AC4 +596, data 0x7F00D564
++8, hooks 0x7EDF7DF3, 0x7EDF812C, 0x7E9411AD) and `raw-edit-film-name` (code 0x7EBB2F00 +69, hook 0x7E9420CD)
+against all 22 `iso-low` edits (on this path 0x7E7106DC, 0x7E7106E2, 0x7E710828): no byte in common (**V**).
