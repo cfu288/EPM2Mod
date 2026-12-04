@@ -83,7 +83,7 @@ The projects that came before EPM2Mod change newer bodies. Their edits do not ca
 - **No colour wheel in live view or movies.** The E-PM2's 12-colour stage works on photos only
   ([feasibility](../dev/feasibility.md#colour-wheel-and-twelve-colour-editors)).
 
-## Ports of EPM2Mod
+## Projects That Use EPM2Mod
 
-- [pen-ep-mods](https://github.com/Ilia/pen-ep-mods) ports Disable IBIS to the E-P1, E-P2 and E-P3, and one film simulation to the E-P3. Its E-P1 build runs on two cameras; the others are not camera-tested.
-- [ep1-no-ibis-mod](https://github.com/MrJoshMurray/ep1-no-ibis-mod) is a Disable IBIS builder for the E-P1. It uses EPM2Mod's container code.
+- [pen-ep-mods](https://github.com/Ilia/pen-ep-mods) calls itself a port of EPM2Mod to the E-P line. It has Disable IBIS builds for the E-P1, E-P2 and E-P3, and one film simulation for the E-P3. By its own report its E-P1 build runs on two cameras, and the others are not camera-tested.
+- [ep1-no-ibis-mod](https://github.com/MrJoshMurray/ep1-no-ibis-mod) is its author's own Disable IBIS mod for the E-P1. It uses EPM2Mod's container code.
