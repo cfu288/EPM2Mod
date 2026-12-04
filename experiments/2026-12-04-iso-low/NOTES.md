@@ -1,7 +1,7 @@
 # ISO LOW (ISO 100) on the E-PM2: the E-PL6 difference, the candidate `iso-low`, and its open defect
 
 Date: 2026-12-04. Body: E-PM2 1.6. Donor: E-PL6 1.4, read in a scratch folder only. Controls: E-PL5 1.6 (no LOW)
-and E-M5 2.3 (LOW since firmware 2.0). **Candidate, not flashed. Do not flash it yet: section 5.1.**
+and E-M5 2.3 (LOW since firmware 2.0). **Candidate, not flashed. Do not flash it yet: sections 5.1 and 7.**
 
 Labels: **V** read in the bytes or seen in the emulator in this work, **I** inferred, **U** unknown.
 Sv is the firmware's ISO value, 256 × log2(ISO / 3.125): ISO 200 = 0x0600, ISO 100 = 0x0500.
@@ -165,3 +165,39 @@ the exposure function harness; the menu crawl against the pinned build.
 5. ISO bracketing 3 frames at ISO 200: the low frame's ISO.
 6. Flash at LOW; movie mode with LOW set before; a LOW ORF developed with RAW Data Edit against the camera's JPEG.
 7. Playback information of a LOW photo: "LOW", "100" or blank.
+
+## 7. Second pass, 2026-12-04: decisions, and the state of the menu defect
+
+**This pass is not finished.** Done: the two decisions below, a rebuild, and all the checks again. Not done: the fix
+of 5.1, the other ISO screens, the proofs of 5.2, the RAW Data Edit branch.
+
+### 7.1 Decisions
+
+- **Spot Hilight and Spot Shadow stay stock** (0x7E6A3033 and 0x7E6A30E3 are no longer in the spec; 20 edits,
+  273 bytes). The E-PL6 moves one term of each target by one stop (−0x0600 → −0x0700 and 0x0600 → 0x0500, in
+  256 per EV). The Spot Shadow term is "the lowest ISO" in a shutter value; why the Spot Hilight term moves the
+  other way is **U**. Nothing read shows that manual LOW needs either, and spot metering at the AF target is
+  camera-tested on the stock values. Cost: at LOW these two metering modes may differ from the E-PL6 (**U**).
+- **ISO bracketing matches the E-PL6**: the floor of the low frame is ISO 100 (0x7E695492, 0x7E695498), so a
+  bracket around ISO 200 can hold a frame below 200, as on the E-PL6 (**V** bytes, **I** behaviour).
+
+### 7.2 The ISO list of Custom Menu E: what was found
+
+- The pointer table of value-to-text lists is equal in both bodies: E-PM2 0x7F014848, E-PL6 0x7F015F80.
+- The ISO list in it is 25 records of 24 bytes {value, type, argument} at 0x7F012C64 (E-PL6 0x7F01439C), equal in
+  both: 0 → text 71 "Auto", 2 → text 1955 "LOW", 200 → number … (**V**). No pinned spec reuses text 1955.
+- So the data for LOW is there, and the page still shows no text, opens on Auto and stores Auto. The page code
+  must turn the stored Sv into the number it looks up, and back (**I**). A function that gives 100 for Sv 0x0500
+  (as 0x7E6A8F41 does) finds no record. The E-PL6's page code for this was not located. Candidates: the second
+  viewer of 2.2 (0x7ED0C58C against E-PL6 0x7ED0CA51, states 0, 2, 3), and the GUI functions of segment 3 that
+  differ between the bodies (995 of them; the list was not narrowed).
+- The live control does not use this path: it reads the number lists directly and works.
+
+### 7.3 The ledger row 0x7E7DF7EA–0x7E7DFD18
+
+Evidence that it is dead in the pinned build: `build/map/strrefs.tsv` lists 75 strings in the range, and every
+function that loads one starts in 0x7E69E9EA–0x7E69EEAF, which `data/specs/lss-core.json` overwrites with its own
+code (641 bytes) and which `peaking-mf-2`, `stock-films-structure-4`, `snap-focus` and `spot-core-2` fill further.
+`tools/freespace.py area 0x7E7DF7EC`: pointers PASS (72 windows in block 0 hold an address of the range, all of them
+in that listed area), operands PASS, written PASS. Limit: a pointer computed at run time is invisible to the tool.
+The row was not checked against blocks 1 to 3 by hand; the tool's pointer scan covers block 0.

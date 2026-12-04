@@ -108,10 +108,8 @@ def main():
     floor(0x7E6972D0, "faca0006", "faca0005", "exposure helper 0x7E697278: Sv floor, cmp (E-PL6 0x7E697AAB)")
     floor(0x7E6972E6, "fac90006", "fac90005", "the same helper, second cmp (E-PL6 0x7E697AC1)")
     floor(0x7E6972EC, "2c0006", "2c0005", "the same helper, mov (E-PL6 0x7E697AC7)")
-    floor(0x7E6A3033, "2c00fa", "2c00f9", "Spot Hilight target 0x7E6A302D: `mov -1536,d0` -> -1792, as the E-PL6 1.4 "
-          "(0x7E6A380C) and the E-M5 2.3 have it; the E-PL5 1.6, without LOW, has -1536")
-    floor(0x7E6A30E3, "2e0006", "2e0005", "Spot Shadow target 0x7E6A30CA: the lowest ISO in its shutter term "
-          "(E-PL6 0x7E6A38BC; E-M5 2.3 the same)")
+    # Spot Hilight 0x7E6A3033 (-1536 -> -1792 in the E-PL6) and Spot Shadow 0x7E6A30E3 (1536 -> 1280) stay stock:
+    # spot metering at the AF target (data/specs/spot-core-2.json) is camera-tested on the stock values.
     floor(0x7E7106DC, "fac80006", "fac80005", "still recording 0x7E7106B9: the floor of the low ISO-bracketing frame, cmp "
           "(E-PL6 0x7E710F94)")
     floor(0x7E7106E2, "2c0006", "2c0005", "the same floor, mov (E-PL6 0x7E710F9A)")
@@ -126,8 +124,9 @@ def main():
                        "settings get the value Sv 0x0500 between Auto and 200, shown as LOW (text 1955, which the stock "
                        "label table already maps from the number 2); the live control's ISO picker gets the longer "
                        "lists; and the floor of ISO 200 becomes ISO 100 in the exposure program's ISO clamp, ISO "
-                       "bracketing, Spot Hilight and Spot Shadow, flash exposure and the still pipeline's ISO terms, "
-                       "at the 14 immediates where the E-PL6 differs from the E-PM2. Not taken from the E-PL6: the "
+                       "bracketing, flash exposure and the still pipeline's ISO terms, "
+                       "at the 12 immediates where the E-PL6 differs from the E-PM2. Not taken from the E-PL6: the Spot Hilight and Spot Shadow "
+                       "immediates (0x7E6A3033, 0x7E6A30E3); the "
                        "third ISO corner of 44 exposure program records (0x0600 -> 0x0500), with which ISO Auto falls "
                        "to LOW in very bright light; the fallback Default at 0x7E69449E; the LOW state of two "
                        "information displays (0x7ED9DF71, 0x7ED0C58C), so they show 100. 40 new bytes in segment 1's data "
