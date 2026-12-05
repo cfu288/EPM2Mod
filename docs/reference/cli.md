@@ -12,7 +12,7 @@ Run a command with `uv run epm2mod COMMAND` in a checkout, or with the launcher 
 - `--json` prints one document on stdout, on success and on failure (usage errors included). A file whose sha256 on the card is already right is not written again (`unchanged`).
 - `--dry-run` prints what would be written and replaced, and writes nothing.
 - No command asks a question. A refusal names the flag that overrides it (`--allow-untested`).
-- `--film ARTn=FILM` puts one film simulation in one ART slot: ART1 to ART12, as in the camera's ART menu (ART1 Pop Art ... ART12 Watercolor). A slot named twice is an error. A slot that is not named keeps its Olympus art filter. With no `--film`, `install` writes the firmware only.
+- `--film ARTn=FILM` puts one film simulation in one ART slot: ART1 to ART12, as in the camera's ART menu (ART1 Pop Art ... ART12 Watercolor). A slot named twice is an error. A slot that is not named keeps its Olympus art filter, and so does a slot named `ARTn=olympus`. `--olympus-filters`, in place of `--film`, puts the Olympus art filter back in each of the 12 slots. With neither, `install` writes the firmware only.
 - In the release folder, the launcher's name takes the place of `epm2mod` in usage lines, examples and hints, and `--help` lists the commands for camera owners only.
 
 | Exit status | Means | What a caller does |
@@ -78,19 +78,20 @@ epm2mod cards
 
 ### epm2mod install
 
-Write EPM2Mod to the SD card, and the look pack if --film is given.
+Write EPM2Mod to the SD card, and the look pack if --film or --olympus-filters is given.
 
 ```
-epm2mod install [-h] --card DIR [--film ARTn=FILM] [--build BUILD] [--allow-untested] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
+epm2mod install [-h] --card DIR [--film ARTn=FILM | --olympus-filters] [--build BUILD] [--allow-untested] [--disable-ibis] [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
 ```
 
-- Output: the firmware on the card, and the look pack if --film is given; then the camera steps.
+- Output: the firmware on the card, the look pack if one is asked for, and what each of the 12 ART slots will hold; then the camera steps.
 - Needs: no checkout. Network: when Olympus's firmware is not downloaded yet.
 
 | Argument | What | Default |
 |---|---|---|
 | `--card DIR` | the top folder of the SD card |  |
-| `--film ARTn=FILM` | a film simulation for an ART slot: ART1 (Pop Art) to ART12 (Watercolor), names from 'epm2mod films'. Give it once per slot. The slots that are not named keep their Olympus art filter |  |
+| `--film ARTn=FILM` | a film simulation for an ART slot: ART1 (Pop Art) to ART12 (Watercolor), names from 'epm2mod films'. Give it once per slot. ARTn=olympus keeps the slot's Olympus art filter, and so does a slot that is not named |  |
+| `--olympus-filters` | put the Olympus art filter back in each of the 12 ART slots |  |
 | `--build BUILD` | the name of another build; default: the pinned build |  |
 | `--allow-untested` | allow a build that has no passed camera test |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
@@ -122,6 +123,10 @@ epm2mod install [-h] --card DIR [--film ARTn=FILM] [--build BUILD] [--allow-unte
 - `films`: the films of the look pack
 - `films[].art`: the ART slot, 1 to 12
 - `films[].name`: the name the camera shows
+- `slots`: the 12 ART slots after Load Looks (an empty list if no look pack is written)
+- `slots[].art`: the slot, 1 to 12
+- `slots[].entry`: its Olympus art filter
+- `slots[].film`: the name of its film simulation, or null if it keeps its Olympus art filter
 - `ejected`: true if the card was ejected
 - `eject_error`: why the card was not ejected after --eject (the files are written), else null
 - `camera_steps`: the steps on the camera
@@ -138,6 +143,7 @@ Examples:
 ```sh
 epm2mod install --card /path/to/card
 epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=velvia
+epm2mod install --card /path/to/card --olympus-filters
 ```
 
 ### epm2mod films
@@ -179,17 +185,18 @@ epm2mod films
 Write only the look pack.
 
 ```
-epm2mod films set [-h] (--card DIR | -o FILE) --film ARTn=FILM [--dry-run] [--eject] [--json]
+epm2mod films set [-h] (--card DIR | -o FILE) (--film ARTn=FILM | --olympus-filters) [--dry-run] [--eject] [--json]
 ```
 
-- Output: the look pack on the card or at FILE; then the camera steps.
+- Output: the look pack on the card or at FILE, and what each of the 12 ART slots will hold; then the camera steps.
 - Needs: no checkout. Network: never.
 
 | Argument | What | Default |
 |---|---|---|
 | `--card DIR` | the top folder of the SD card |  |
 | `-o, --out FILE` | the file to write; not on an SD card (use --card) |  |
-| `--film ARTn=FILM` | a film simulation for an ART slot: ART1 (Pop Art) to ART12 (Watercolor), names from 'epm2mod films'. Give it once per slot. The slots that are not named keep their Olympus art filter |  |
+| `--film ARTn=FILM` | a film simulation for an ART slot: ART1 (Pop Art) to ART12 (Watercolor), names from 'epm2mod films'. Give it once per slot. ARTn=olympus keeps the slot's Olympus art filter, and so does a slot that is not named |  |
+| `--olympus-filters` | put the Olympus art filter back in each of the 12 ART slots |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
 | `--eject` | eject the card after the write |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
@@ -208,6 +215,10 @@ epm2mod films set [-h] (--card DIR | -o FILE) --film ARTn=FILM [--dry-run] [--ej
 - `films`: the films of the look pack
 - `films[].art`: the ART slot, 1 to 12
 - `films[].name`: the name the camera shows
+- `slots`: the 12 ART slots after Load Looks (an empty list if no look pack is written)
+- `slots[].art`: the slot, 1 to 12
+- `slots[].entry`: its Olympus art filter
+- `slots[].film`: the name of its film simulation, or null if it keeps its Olympus art filter
 - `ejected`: true if the card was ejected
 - `eject_error`: why the card was not ejected after --eject (the files are written), else null
 - `camera_steps`: the steps on the camera
@@ -221,6 +232,7 @@ Examples:
 ```sh
 epm2mod films set --card /path/to/card --film ART2=velvia --film ART6=double-x
 epm2mod films set -o EPM2LOOK.BIN --film ART1=portra-400
+epm2mod films set --card /path/to/card --olympus-filters
 ```
 
 ### epm2mod restore
@@ -601,6 +613,10 @@ epm2mod films pack [-h] (--card DIR | -o FILE) [--dry-run] [--eject] [--json] LI
 - `films`: the films of the look pack
 - `films[].art`: the ART slot, 1 to 12
 - `films[].name`: the name the camera shows
+- `slots`: the 12 ART slots after Load Looks (an empty list if no look pack is written)
+- `slots[].art`: the slot, 1 to 12
+- `slots[].entry`: its Olympus art filter
+- `slots[].film`: the name of its film simulation, or null if it keeps its Olympus art filter
 - `ejected`: true if the card was ejected
 - `eject_error`: why the card was not ejected after --eject (the files are written), else null
 - `camera_steps`: the steps on the camera

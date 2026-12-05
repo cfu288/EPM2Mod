@@ -84,6 +84,7 @@ class Job:
         card: the card the files went to, or None.
         files: the files for the card, by their path on the card.
         camera_steps: the steps on the camera, when the job is done.
+        slots: what each of the 12 ART slots holds after Load Looks (``Outcome.slots``), when the job is done.
     """
 
     number: int
@@ -97,6 +98,7 @@ class Job:
     card: str | None = None
     files: dict[str, bytes] = field(default_factory=dict)
     camera_steps: list[dict[str, Any]] = field(default_factory=list)
+    slots: list[dict[str, Any]] = field(default_factory=list)
 
     def state(self) -> dict[str, Any]:
         """Return what the page shows of the job."""
@@ -112,6 +114,7 @@ class Job:
             "card": self.card,
             "files": sorted(self.files),
             "camera_steps": list(self.camera_steps),
+            "slots": list(self.slots),
         }
 
 
@@ -332,6 +335,7 @@ class App:
             job.sha256 = outcome.files[0].content.sha256
             job.files = outcome.file_data()
             job.camera_steps = [item.to_json() for item in outcome.steps]
+            job.slots = outcome.slots()
         except Epm2ModError as error:
             job.error = plain_message(error)
             print(f"error: {error}", flush=True)

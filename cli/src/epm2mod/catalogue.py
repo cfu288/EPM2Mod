@@ -14,7 +14,7 @@ source:
 A third source, such as an installed package (data from ``importlib.resources`` and a cache folder for the user), is
 one more class with the methods of ``Locator`` and one more case in ``locate``. No command changes.
 
-The catalogue functions below (``films``, ``build_to_install``, ``art_check``) are what user commands, the installer
+The catalogue functions below (``films``, ``build_to_install``, ``art_check``, ``art_menu``) are what user commands, the installer
 page and the document generator read.
 """
 
@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from .builds import BuildDescription
 from .errors import RefusedError, RepositoryError
@@ -169,9 +169,22 @@ def art_check(looks: Sequence[Look]) -> str:
     """Return what the camera's ART menu shows after a write, for the last camera step.
 
     The first film by slot names the change ("C200 in ART 2."), so a user sees that the file was loaded; with no
-    films, the ART menu shows the art filters.
+    films, the ART menu shows the Olympus art filters.
     """
     if not looks:
-        return "the art filters, such as Pop Art."
+        return "the Olympus art filters, such as Pop Art."
     first = min(looks, key=lambda look: look.slot)
     return f"{first.name} in ART {first.slot + 1}."
+
+
+def art_menu(looks: Sequence[Look]) -> list[dict[str, Any]]:
+    """Return what each of the 12 ART slots holds after Load Looks of a look pack with ``looks``, for ``--json`` and
+    the installer page: ``art`` (1 to 12), ``entry`` (the slot's Olympus art filter) and ``film`` (the name of its
+    film simulation, or None for a slot that keeps its Olympus art filter)."""
+    from .looks.lookfile import MENU_ENTRIES
+
+    names = {look.slot: look.name for look in looks}
+    return [
+        {"art": slot + 1, "entry": entry, "film": names.get(slot)}
+        for slot, entry in enumerate(MENU_ENTRIES)
+    ]

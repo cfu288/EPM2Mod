@@ -415,6 +415,13 @@ class Outcome:
             if planned.content.data is not None
         }
 
+    def slots(self) -> list[dict[str, Any]]:
+        """Return what each of the 12 ART slots holds after Load Looks (``catalogue.art_menu``), or an empty list
+        if no film file is written."""
+        if not any(planned.role == "films" for planned in self.files):
+            return []
+        return catalogue.art_menu(self.looks)
+
 
 def _film_file(
     paths: Locator, choices: Sequence[str]

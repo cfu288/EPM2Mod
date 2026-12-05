@@ -61,6 +61,7 @@ from .eventlog import Dictionary, decode, load_dictionary
 from .fileio import read_bytes, read_json, write_bytes
 from .hashing import sha256_bytes
 from .logsummary import summarize
+from .looks import records
 from .paths import MANIFEST, RepoPaths
 from .pipeline import (
     FileReport,
@@ -264,6 +265,10 @@ _FILMS = {
     "films": "the films of the look pack",
     "films[].art": "the ART slot, 1 to 12",
     "films[].name": "the name the camera shows",
+    "slots": "the 12 ART slots after Load Looks (an empty list if no look pack is written)",
+    "slots[].art": "the slot, 1 to 12",
+    "slots[].entry": "its Olympus art filter",
+    "slots[].film": "the name of its film simulation, or null if it keeps its Olympus art filter",
 }
 _CARD_WRITE = {
     "dry_run": "true if nothing was written",
@@ -300,13 +305,15 @@ COMMANDS: dict[str, Command] = {
         Command(
             "install",
             OWNERS,
-            "Write EPM2Mod to the SD card, and the look pack if --film is given.",
-            "the firmware on the card, and the look pack if --film is given; then the camera steps",
+            "Write EPM2Mod to the SD card, and the look pack if --film or --olympus-filters is given.",
+            "the firmware on the card, the look pack if one is asked for, and what each of the 12 ART slots will "
+            "hold; then the camera steps",
             False,
             _DOWNLOAD,
             (
                 "epm2mod install --card /path/to/card",
                 "epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=velvia",
+                "epm2mod install --card /path/to/card --olympus-filters",
             ),
             {
                 **_CARD_WRITE,
@@ -350,12 +357,14 @@ COMMANDS: dict[str, Command] = {
             "films set",
             OWNERS,
             "Write only the look pack.",
-            "the look pack on the card or at FILE; then the camera steps",
+            "the look pack on the card or at FILE, and what each of the 12 ART slots will hold; then the camera "
+            "steps",
             False,
             "",
             (
                 "epm2mod films set --card /path/to/card --film ART2=velvia --film ART6=double-x",
                 "epm2mod films set -o EPM2LOOK.BIN --film ART1=portra-400",
+                "epm2mod films set --card /path/to/card --olympus-filters",
             ),
             _FILMS_SET_JSON,
             _SET_EXITS,
@@ -700,6 +709,7 @@ def _report_outcome(args: argparse.Namespace, outcome: Outcome) -> int:
             "films": [
                 {"art": look.slot + 1, "name": look.name} for look in outcome.looks
             ],
+            "slots": outcome.slots(),
             "ejected": outcome.ejected,
             "eject_error": outcome.eject_error,
             "camera_steps": [item.to_json() for item in outcome.steps],
@@ -714,7 +724,10 @@ def _report_outcome(args: argparse.Namespace, outcome: Outcome) -> int:
         verb = "would remove" if outcome.dry_run else "removed"
         lines = [f"{verb} {path}" for path in outcome.removed]
         lines += _file_lines(outcome.files, outcome.dry_run)
-        lines += [f"  ART{look.slot + 1:<2} {look.name}" for look in outcome.looks]
+        lines += [
+            f"  ART{slot['art']:<2} {slot['film'] or slot['entry'] + ' (Olympus art filter)'}"
+            for slot in outcome.slots()
+        ]
         print("\n".join(lines))
     if outcome.ejected:
         _hint(f"ejected {outcome.card}")
@@ -758,7 +771,7 @@ def _install(args: argparse.Namespace, ctx: Context) -> int:
     outcome = install(
         ctx.locator,
         _card(args.card),
-        args.films or [],
+        _choices(args),
         build=args.build,
         allow_untested=args.allow_untested,
         dry_run=args.dry_run,
@@ -830,7 +843,7 @@ def _films_set(args: argparse.Namespace, ctx: Context) -> int:
     args.command_name = "films set"
     outcome = set_films(
         ctx.locator,
-        args.films,
+        _choices(args),
         card=_card(args.card),
         out=_out(args.out),
         dry_run=args.dry_run,
@@ -1328,16 +1341,29 @@ def _add_eject(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_films(parser: argparse.ArgumentParser, name: str, required: bool) -> None:
-    """Add ``--film ARTn=FILM``, which can be given more than once."""
-    parser.add_argument(
+    """Add ``--film ARTn=FILM``, which can be given more than once, and ``--olympus-filters`` in its place."""
+    group = parser.add_mutually_exclusive_group(required=required)
+    group.add_argument(
         "--film",
         dest="films",
         action="append",
-        required=required,
         metavar="ARTn=FILM",
         help="a film simulation for an ART slot: ART1 (Pop Art) to ART12 (Watercolor), names from "
-        f"'{name} films'. Give it once per slot. The slots that are not named keep their Olympus art filter",
+        f"'{name} films'. Give it once per slot. ARTn=olympus keeps the slot's Olympus art filter, and so does a "
+        "slot that is not named",
     )
+    group.add_argument(
+        "--olympus-filters",
+        action="store_true",
+        help="put the Olympus art filter back in each of the 12 ART slots",
+    )
+
+
+def _choices(args: argparse.Namespace) -> list[str]:
+    """Return the choices of ``--film``; ``--olympus-filters`` is ``ARTn=olympus`` for each of the 12 slots."""
+    if args.olympus_filters:
+        return [f"ART{art}={records.OLYMPUS}" for art in range(1, 13)]
+    return args.films or []
 
 
 def _add_no_stabilizer(parser: argparse.ArgumentParser) -> None:
