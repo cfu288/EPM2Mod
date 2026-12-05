@@ -30,7 +30,8 @@ export function Films() {
         ) : (
           <div className="mt-6 space-y-5">
             <p className="text-ink-soft max-w-2xl">
-              Choose the film simulations for your camera&apos;s ART menu and download them as a look pack.
+              Choose the film simulations for your camera&apos;s ART menu and download them as a look pack. A look pack
+              can also put the Olympus art filters back.
             </p>
             <button
               type="button"

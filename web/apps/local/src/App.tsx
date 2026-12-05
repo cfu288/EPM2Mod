@@ -299,7 +299,7 @@ function FirmwareStep(props: {
         <Choice
           group="firmware"
           title="Film simulations only"
-          line="Install film simulations (only if EPM2Mod is already installed)."
+          line="Change the film simulations or put the Olympus art filters back (only if EPM2Mod is already installed)."
           checked={props.firmware === 'films'}
           onChoose={() => {
             props.onFirmware('films')

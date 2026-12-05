@@ -38,6 +38,9 @@ export function LookPack({ liked }: { liked: readonly string[] }) {
             Download {CARD_NAME}
           </button>
         </div>
+        {looks.items.every((item) => item.filmId === null) && (
+          <p className="text-sm font-bold">This look pack puts the 12 Olympus art filters back.</p>
+        )}
         <ol className="text-ink-soft list-decimal space-y-1 pl-5 text-sm">
           <li>Copy {CARD_NAME} to the top of the SD card.</li>
           <li>On the camera: MENU → SETUP → Custom Menu → J → Load Looks → Load.</li>

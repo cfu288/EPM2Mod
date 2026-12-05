@@ -27,8 +27,8 @@ export function MenuEditor({ looks, liked }: Props) {
           </span>
         </div>
         <p className="text-ink-soft mt-2 text-sm">
-          Drag ☰ to reorder. Remove a film simulation (×) to keep the Olympus art filter of its row. Select a row to
-          see its name on the camera.
+          Drag ☰ to reorder. Remove a film simulation (×) to get the Olympus art filter of its row back. Select a row
+          to see its name on the camera.
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <span id="set-all" className="w-full text-sm sm:w-auto">
