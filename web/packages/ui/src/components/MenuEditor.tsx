@@ -27,11 +27,11 @@ export function MenuEditor({ looks, liked }: Props) {
           </span>
         </div>
         <p className="text-ink-soft mt-2 text-sm">
-          Drag ☰ to reorder. Press × to keep a row&apos;s Olympus art filter. Select a row to see its name on the
-          camera.
+          Drag ☰ to reorder. Remove a film simulation (×) to keep the Olympus art filter of its row. Select a row to
+          see its name on the camera.
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span id="set-all" className="text-sm">
+          <span id="set-all" className="w-full text-sm sm:w-auto">
             Set all {SLOT_COUNT} to
           </span>
           <button
@@ -40,7 +40,7 @@ export function MenuEditor({ looks, liked }: Props) {
             onClick={() => {
               if (window.confirm('Discard your changes and use the default film simulations?')) looks.reset()
             }}
-            className="btn"
+            className="btn px-3"
           >
             Default film simulations
           </button>
@@ -51,7 +51,7 @@ export function MenuEditor({ looks, liked }: Props) {
             onClick={() => {
               if (window.confirm('Remove all film simulations from the menu?')) looks.clear()
             }}
-            className="btn"
+            className="btn px-3"
           >
             Olympus art filters
           </button>

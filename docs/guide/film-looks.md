@@ -20,6 +20,12 @@ view.
 
 Each Load replaces the last one: an ART entry the file leaves out goes back to its Olympus art filter.
 
+To keep an Olympus art filter, remove the film simulation from its row (×) in the installer, or write
+`--film ART6=olympus` on the command line.
+
+To get all 12 Olympus art filters back, choose **Film simulations only** in the installer and set all 12 to
+**Olympus art filters**, or run `uv run epm2mod films set --card /path/to/card --olympus-filters`. Then do step 2.
+
 A photo taken with a film simulation records the film's name in its metadata (EXIF Image Description, the caption in
 Lightroom) and its art filter as Off. A JPEG made with RAW Data Edit records the name of the film simulation it is
 developed with (Current, Custom1, Custom2 or ART BKT), not the name in the RAW file.

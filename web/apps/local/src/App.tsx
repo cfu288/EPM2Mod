@@ -82,7 +82,11 @@ function ArtMenu({ title, slots }: { title: string; slots: ArtSlot[] }) {
         {slots.map((slot) => (
           <li key={slot.art} className="flex gap-x-3">
             <span className="w-14 shrink-0 font-bold">ART {slot.art}</span>
-            {slot.film ?? <span className="text-muted">{slot.entry} · Olympus art filter</span>}
+            {slot.film ?? (
+              <span>
+                {slot.entry} <span className="text-muted">· Olympus art filter</span>
+              </span>
+            )}
           </li>
         ))}
       </ol>
@@ -385,7 +389,7 @@ function FilmsStep(props: {
         </>
       }
     >
-      {props.only && <p>This list replaces the film simulations on the camera.</p>}
+      {props.only && <p>This list replaces the camera&apos;s ART menu.</p>}
       <div className="sticky top-0 z-10 -mx-4 bg-white px-4 py-2">
         <div className="max-w-md">
           <StripPreview art={looks.selected + 1} filmId={looks.items[looks.selected]?.filmId ?? null} />
@@ -480,9 +484,13 @@ function InstallStep(props: {
   const films = job.firmware === 'films'
   const what = props.noStabilizer
     ? `${NO_STABILIZER} is`
-    : { original: "Olympus's original firmware is", epm2mod: 'EPM2Mod is', films: 'The film simulations are' }[
-        job.firmware
-      ]
+    : {
+        original: "Olympus's original firmware is",
+        epm2mod: 'EPM2Mod is',
+        films: job.slots.some((slot) => slot.film !== null)
+          ? 'The film simulations are'
+          : 'The Olympus art filters are',
+      }[job.firmware]
   const flash = job.camera_steps.findIndex((step) => step.id === 'flash') + 1
   return (
     <Step

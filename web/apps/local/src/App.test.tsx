@@ -160,7 +160,7 @@ describe('the local app', () => {
     expect(screen.getByRole('navigation', { name: 'Steps' })).toHaveTextContent('Load')
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByRole('heading', { name: 'Choose the film simulations' })).toBeInTheDocument()
-    expect(screen.getByText('This list replaces the film simulations on the camera.')).toBeInTheDocument()
+    expect(screen.getByText("This list replaces the camera's ART menu.")).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove Kodak Gold 200 from ART 2' }))
     await user.click(screen.getByRole('button', { name: 'Add Fujifilm C200' }))
     await user.click(screen.getByRole('button', { name: 'Write to the card' }))

@@ -69,7 +69,7 @@ function SlotRow({ item, index, selected, liked, onSelect, onRemove }: RowProps)
               {film.custom && <CustomMark inverted={selected} />}
             </span>
             <span className={`block text-xs ${sub}`}>
-              {film.kind} · replaces {olympus}
+              Replaces {olympus} · {film.kind}
             </span>
           </span>
           <button
@@ -84,9 +84,9 @@ function SlotRow({ item, index, selected, liked, onSelect, onRemove }: RowProps)
         </>
       ) : (
         <span className="min-w-0 flex-auto">
-          {olympus}
+          <span className="block truncate">{olympus}</span>
           <span
-            className={`ml-2 inline-block border px-1 align-[1px] text-[10px] leading-4 font-bold tracking-wide whitespace-nowrap uppercase ${selected ? 'border-white' : 'border-ink'}`}
+            className={`mt-0.5 inline-block border px-1 text-[10px] leading-4 font-bold tracking-wide whitespace-nowrap uppercase ${selected ? 'border-white' : 'border-ink'}`}
           >
             Olympus art filter
           </span>
