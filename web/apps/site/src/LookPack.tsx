@@ -37,15 +37,6 @@ export function LookPack({ liked }: { liked: readonly string[] }) {
             <ArrowDownTrayIcon aria-hidden="true" className="-ml-1 size-5" />
             Download {CARD_NAME}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm('Discard your changes?')) looks.reset()
-            }}
-            className="btn justify-center px-4 py-3 text-base sm:px-6"
-          >
-            Reset
-          </button>
         </div>
         <ol className="text-ink-soft list-decimal space-y-1 pl-5 text-sm">
           <li>Copy {CARD_NAME} to the top of the SD card.</li>

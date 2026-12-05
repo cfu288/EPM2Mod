@@ -155,7 +155,7 @@ def looks_of_choices(records: Records, choices: Sequence[str]) -> list[Look]:
 
     Raises:
         UsageError: if a choice is malformed, names an unknown film or an ART number twice. The message of an
-            unknown film lists the valid names.
+            unknown film lists the valid names and ``olympus``.
     """
     looks: list[Look] = []
     seen: set[int] = set()
@@ -175,7 +175,9 @@ def looks_of_choices(records: Records, choices: Sequence[str]) -> list[Look]:
             continue
         if film_id not in records.films:
             raise UsageError(
-                f"'{text}': no film '{film_id}'. The films: " + ", ".join(records.films)
+                f"'{text}': no film '{film_id}'. The films: "
+                + ", ".join(records.films)
+                + f". Write {OLYMPUS} to keep the slot's Olympus art filter"
             )
         looks.append(dataclasses.replace(records.films[film_id].look, slot=number - 1))
     return looks

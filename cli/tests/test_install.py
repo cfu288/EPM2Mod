@@ -333,6 +333,7 @@ class InstallTests(CardCase):
             (["ART2=velvia", "ART2=olympus"], "named twice"),
             (["ART13=velvia"], "1 to 12"),
             (["ART2=nofilm"], "portra-400"),
+            (["ART2=nofilm"], "Write olympus to keep"),
             (["velvia"], "ART<1-12>"),
         ):
             with self.subTest(choices=choices):

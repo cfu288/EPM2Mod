@@ -270,7 +270,7 @@ describe('the local app', () => {
     await next(user)
     await next(user)
     await user.click(screen.getByRole('button', { name: 'Customize' }))
-    expect(screen.getByText(/12 of 12 film simulations/)).toBeInTheDocument()
+    expect(screen.getByText('12 film simulations · 0 Olympus art filters')).toBeInTheDocument()
     expect(screen.getByText('The menu is full. Remove a film simulation (×) to add one.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Write to the card' }))
     await waitFor(() => {
@@ -289,10 +289,14 @@ describe('the local app', () => {
     await user.click(screen.getByRole('button', { name: 'Remove Kodak Kodachrome 64 from ART 6' }))
     const row = screen.getByRole('button', { name: 'Move ART 6, Pin Hole' }).closest('li')
     expect(row).toHaveTextContent('Pin HoleOlympus art filter')
+    expect(row?.querySelector('button[title]')).toBeNull() // no ×: nothing to remove
     expect(screen.getByText('Add puts a film simulation into ART 6, in place of Pin Hole.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Use all 12 Olympus art filters' }))
-    expect(screen.getByText(/0 of 12 film simulations/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Use all 12 Olympus art filters' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Olympus art filters' }))
+    expect(screen.getByText('0 film simulations · 12 Olympus art filters')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Olympus art filters' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Default film simulations' }))
+    expect(screen.getByText('12 film simulations · 0 Olympus art filters')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Olympus art filters' }))
     await user.click(screen.getByRole('button', { name: 'Write to the card' }))
     await waitFor(() => {
       expect(made).toHaveLength(1)
@@ -312,7 +316,7 @@ describe('the local app', () => {
     await next(user)
     await user.click(screen.getByRole('button', { name: 'Customize' }))
     await user.click(screen.getByRole('button', { name: 'Remove Kodak Gold 200 from ART 2' }))
-    expect(screen.getByText(/11 of 12 film simulations/)).toBeInTheDocument()
+    expect(screen.getByText('11 film simulations · 1 Olympus art filter')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add Fujifilm C200' }))
     await user.click(screen.getByRole('button', { name: 'Make the zip' }))
     await waitFor(() => {

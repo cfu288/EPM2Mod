@@ -84,8 +84,12 @@ function SlotRow({ item, index, selected, liked, onSelect, onRemove }: RowProps)
         </>
       ) : (
         <span className="min-w-0 flex-auto">
-          <span className={`block truncate ${sub}`}>{olympus}</span>
-          <span className={`block truncate text-xs ${sub}`}>Olympus art filter</span>
+          {olympus}
+          <span
+            className={`ml-2 inline-block border px-1 align-[1px] text-[10px] leading-4 font-bold tracking-wide whitespace-nowrap uppercase ${selected ? 'border-white' : 'border-ink'}`}
+          >
+            Olympus art filter
+          </span>
         </span>
       )}
     </li>
