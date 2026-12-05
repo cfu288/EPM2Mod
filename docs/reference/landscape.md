@@ -72,7 +72,7 @@ feature needs, the evidence and a link for each cell.
 | Looks or code from the card | No + EPM2Mod, fovea (E-PL3) | No + fenykl (E-M10 II) | No + Caduceus | No + OMKit, Caduceus | No + Caduceus |
 | Aperture ring (Panasonic lenses) | No | No + db firmware | No + db firmware | No + db firmware | No + db firmware |
 | Star tracking | No | No | No | No | No + OM Startrack |
-| Disable IBIS | No + EPM2Mod | No | No | No | No |
+| Start-up with a broken stabilizer (Disable IBIS) | No + EPM2Mod | No | No | No | No |
 
 ## Why EPM2Mod Is Not a Fork
 
