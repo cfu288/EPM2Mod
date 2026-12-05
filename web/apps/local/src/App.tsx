@@ -308,7 +308,7 @@ function FirmwareStep(props: {
         <Choice
           group="firmware"
           title="Olympus original"
-          line="Revert to the stock firmware."
+          line="Remove EPM2Mod and revert to the stock firmware."
           checked={props.firmware === 'original'}
           onChoose={() => {
             props.onFirmware('original')
