@@ -47,12 +47,20 @@ feature needs, the evidence and a link for each cell.
 |---|---|---|---|---|---|
 | Focus peaking | No + EPM2Mod | Yes | Yes | Yes | Yes |
 | Wi-Fi | No | Yes | Yes | Yes | Yes |
+| Interval shooting | No + EPM2Mod | Yes | Yes | Yes | Yes |
+| Level gauge | No + EPM2Mod | Yes | Yes | Yes | Yes |
+| ART BKT in RAW Data Edit | No + EPM2Mod | Yes | Yes | Yes | Yes |
+| ISO LOW (about ISO 100) | No | Yes | Yes | Yes | Yes |
 | Silent shutter | No | Some bodies | Yes | Yes | Yes |
 | High Res Shot | No | Some bodies | Some bodies | Yes | Yes |
+| Spot metering at the AF point | No + EPM2Mod | Some bodies | Some bodies | Yes | Yes |
+| 1/8000 s mechanical shutter | No | Some bodies | Some bodies | Yes | Yes |
 | Log or flat movie profile | No | No + em10-fw | Some bodies + Caduceus | Yes | Yes |
 | Live ND | No | No | Some bodies + Caduceus | Yes | Yes |
 | Pro Capture | No | No + fenykl (E-M10 II) | Some bodies | Yes | Yes |
+| Snap focus (Preset MF) | No + EPM2Mod (experimental) | No | Some bodies | Yes | Yes |
 | Tethering | No | Some bodies | Some bodies | Yes | Some bodies |
+| Light Box | No + EPM2Mod | Yes | Some bodies | Some bodies | No |
 | Lowest shutter speed for Auto ISO | No + EPM2Mod | Some bodies + db firmware | No + db firmware, Caduceus | Yes | Yes |
 | 12-color editing, photos | No | Some bodies + PEN-F HSL | Some bodies + Caduceus | No + Caduceus, OMKit | Some bodies + Caduceus |
 | 12-color editing, live view and movie | No | Some bodies | Some bodies + Caduceus | No + OMKit | Some bodies + Caduceus |
