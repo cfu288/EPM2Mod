@@ -25,6 +25,16 @@ export interface CameraStep {
   text: string
 }
 
+/** What an ART slot holds after Load Looks (`Outcome.slots` in cli/src/epm2mod/pipeline.py). */
+export interface ArtSlot {
+  /** The slot, 1 to 12. */
+  art: number
+  /** Its Olympus art filter. */
+  entry: string
+  /** The name of its film simulation, or null if it keeps its Olympus art filter. */
+  film: string | null
+}
+
 export interface Job {
   job: number
   firmware: Firmware
@@ -41,6 +51,8 @@ export interface Job {
   files: string[]
   /** The steps on the camera, when the job is done. */
   camera_steps: CameraStep[]
+  /** The 12 ART slots, when the job is done and wrote a look pack; else none. */
+  slots: ArtSlot[]
 }
 
 const token = () => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''

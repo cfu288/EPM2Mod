@@ -1,9 +1,9 @@
 import { filmById } from './films'
 import { decodeBase64, packLooks } from './lookfile'
 
-/** One of the twelve ART slots in order: a film, or empty (the camera keeps its own look there). */
+/** One of the twelve ART slots in order: a film, or none (the slot keeps its Olympus art filter). */
 export interface SlotItem {
-  /** Stable key for drag and drop: the film's id, or a key of its own for an empty slot. */
+  /** Stable key for drag and drop: the film's id, or a key of its own for a slot without a film. */
   key: string
   filmId: string | null
 }
@@ -25,9 +25,14 @@ export function moveSlot(items: readonly SlotItem[], from: number, to: number): 
   return next
 }
 
-/** Empty the slot at `index`. */
+/** Take the film out of the slot at `index`. */
 export function removeFilm(items: readonly SlotItem[], index: number): SlotItem[] {
   return items.map((item, i) => (i === index ? emptySlot() : item))
+}
+
+/** The twelve slots with no film: each keeps its Olympus art filter. */
+export function olympusSlots(): SlotItem[] {
+  return Array.from({ length: SLOT_COUNT }, emptySlot)
 }
 
 /** The films of `all` that are in no slot, in the order of `all`. */
@@ -57,7 +62,11 @@ export function lookFile(items: readonly SlotItem[]): Uint8Array {
   )
 }
 
-/** The choices of the filled slots, for example `ART2=velvia` (`epm2mod install --film`, `epm2mod films set --film`, `epm2mod serve`). */
+/**
+ * The choice of each slot, for example `ART2=velvia`, or `ART6=olympus` for a slot without a film (`epm2mod install
+ * --film`, `epm2mod films set --film`, `epm2mod serve`). Every slot is named, so twelve slots without a film still
+ * make a look pack: the one that puts the Olympus art filters back.
+ */
 export function choicesOf(items: readonly SlotItem[]): string[] {
-  return items.flatMap((item, index) => (item.filmId ? [`ART${String(index + 1)}=${item.filmId}`] : []))
+  return items.map((item, index) => `ART${String(index + 1)}=${item.filmId ?? 'olympus'}`)
 }

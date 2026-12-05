@@ -15,6 +15,7 @@ const job = (over: Partial<Job>): Job => ({
   card: CARD.path,
   files: [],
   camera_steps: [],
+  slots: [],
   ...over,
 })
 const atFilms: State = run(

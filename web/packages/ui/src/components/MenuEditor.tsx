@@ -1,4 +1,5 @@
 import type { Looks } from '../lib/useLooks'
+import { slots } from '../lib/films'
 import { SLOT_COUNT } from '../lib/selection'
 import { FilmLibrary } from './FilmLibrary'
 import { SlotList } from './SlotList'
@@ -31,6 +32,18 @@ export function MenuEditor({ looks, liked }: Props) {
             liked={liked}
           />
         </div>
+        <div className="mt-4 flex justify-end">
+          <button
+            type="button"
+            disabled={filled === 0}
+            onClick={() => {
+              if (window.confirm('Remove all film simulations from the menu?')) looks.clear()
+            }}
+            className="btn"
+          >
+            Use all {SLOT_COUNT} Olympus art filters
+          </button>
+        </div>
       </section>
 
       <section aria-labelledby="more-heading">
@@ -40,7 +53,9 @@ export function MenuEditor({ looks, liked }: Props) {
         {looks.empty < 0 ? (
           <p className="mt-2 text-sm font-bold">The menu is full. Remove a film simulation (×) to add one.</p>
         ) : (
-          <p className="text-ink-soft mt-2 text-sm">Add puts a film simulation into ART {looks.empty + 1}.</p>
+          <p className="text-ink-soft mt-2 text-sm">
+            Add puts a film simulation into ART {looks.empty + 1}, in place of {slots[looks.empty]?.entry}.
+          </p>
         )}
         <div className="mt-4">
           <FilmLibrary films={looks.unused} canAdd={looks.empty >= 0} onAdd={looks.add} liked={liked} />

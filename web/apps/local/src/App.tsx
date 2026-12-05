@@ -323,7 +323,10 @@ function FilmsStep(props: {
           </>
         }
       >
-        <p>EPM2Mod replaces the 12 art filters with film simulations.</p>
+        <p>
+          The default film simulations replace the 12 Olympus art filters. Customize to choose others or to keep Olympus
+          art filters.
+        </p>
         <FilmCredit />
       </Step>
     )
@@ -491,6 +494,21 @@ function InstallStep(props: {
           <li key={step.id}>{step.text}</li>
         ))}
       </ol>
+      {job.slots.length > 0 && (
+        <section aria-labelledby="art-menu-heading">
+          <h2 id="art-menu-heading" className="font-bold">
+            The ART menu after Load Looks
+          </h2>
+          <ol className="mt-2 grid gap-x-8 gap-y-1 text-sm sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-6">
+            {job.slots.map((slot) => (
+              <li key={slot.art} className="flex gap-x-3">
+                <span className="w-14 shrink-0 font-bold">ART {slot.art}</span>
+                {slot.film ?? <span className="text-muted">{slot.entry} · Olympus art filter</span>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <p className="text-ink-soft text-sm">
         {films
           ? 'If there is no Load Looks row, install EPM2Mod first.'
@@ -570,7 +588,8 @@ export default function App() {
   }, [running])
 
   const startBuild = (custom: boolean) => {
-    // the firmware has Olympus's art filters: every EPM2Mod install gets a look file, loaded with Load Looks
+    // the firmware has Olympus's art filters: every EPM2Mod install gets a look file, loaded with Load Looks; it
+    // names all 12 slots, so 12 Olympus art filters are a look file too
     const wanted = firmware === 'original' ? [] : custom ? choicesOf(looks.items) : DEFAULT_CHOICES
     dispatch({ type: 'make', custom })
     api.make(firmware, wanted, zip ? null : card, noStabilizer(state)).then(

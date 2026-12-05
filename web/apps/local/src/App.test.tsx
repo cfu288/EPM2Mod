@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { choicesOf, lookFile, PRESET, presetSlots } from '@epm2mod/ui'
+import { choicesOf, lookFile, PRESET, presetSlots, slots } from '@epm2mod/ui'
 import App from './App'
 import type { Job } from './api'
 
@@ -30,7 +30,9 @@ interface MakeBody {
 function cameraSteps(body: MakeBody) {
   const films = body.choices.length > 0
   const first = body.choices[0]?.split('=')
-  const art = first ? `${first[1] ?? ''} in ART ${(first[0] ?? '').slice(3)}.` : 'the art filters, such as Pop Art.'
+  const art = first
+    ? `${first[1] ?? ''} in ART ${(first[0] ?? '').slice(3)}.`
+    : 'the Olympus art filters, such as Pop Art.'
   if (body.firmware === 'films')
     return [
       ...(body.card === null
@@ -89,6 +91,11 @@ function server(cards = [CARD]) {
           card: body.card,
           files,
           camera_steps: cameraSteps(body),
+          slots: body.choices.map((choice, index) => ({
+            art: index + 1,
+            entry: slots[index]?.entry ?? '',
+            film: choice.endsWith('=olympus') ? null : (choice.split('=')[1] ?? null),
+          })),
         }
         return reply(job)
       }
@@ -269,6 +276,31 @@ describe('the local app', () => {
     await waitFor(() => {
       expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: false }])
     })
+  })
+
+  it('keeps Olympus art filters, and puts all 12 back', async () => {
+    const made = server()
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<App />)
+    await next(user)
+    await next(user)
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: 'Remove Kodak Kodachrome 64 from ART 6' }))
+    const row = screen.getByRole('button', { name: 'Move ART 6, Pin Hole' }).closest('li')
+    expect(row).toHaveTextContent('Pin HoleOlympus art filter')
+    expect(screen.getByText('Add puts a film simulation into ART 6, in place of Pin Hole.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Use all 12 Olympus art filters' }))
+    expect(screen.getByText(/0 of 12 film simulations/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Use all 12 Olympus art filters' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Write to the card' }))
+    await waitFor(() => {
+      expect(made).toHaveLength(1)
+    })
+    const [first] = made as { choices: string[] }[]
+    expect(first?.choices).toEqual(Array.from({ length: 12 }, (_, index) => `ART${String(index + 1)}=olympus`))
+    const menu = await screen.findByRole('region', { name: 'The ART menu after Load Looks' })
+    expect(menu).toHaveTextContent('ART 6Pin Hole · Olympus art filter')
   })
 
   it('customizes the films and gives a zip', async () => {

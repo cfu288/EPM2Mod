@@ -118,11 +118,11 @@ test('a custom look in storage reaches the look pack builder, in every tab, and 
   await library.getByRole('button', { name: 'Add Plain' }).click()
   await expect(page.getByRole('button', { name: 'Move ART 12, Plain' })).toBeVisible()
 
-  // deleted in the LUT section's saved list: gone from both builders, and its row is empty
+  // deleted in the LUT section's saved list: gone from both builders, and its row has its Olympus art filter again
   await page.getByRole('button', { name: 'Create from a LUT' }).click()
   page.once('dialog', (dialog) => void dialog.accept())
   await page.getByRole('button', { name: 'Delete Plain' }).click()
-  await expect(page.getByRole('button', { name: 'Move ART 12, empty' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Move ART 12, Watercolor' })).toBeVisible()
   await expect(library.getByText('Plain', { exact: true })).toHaveCount(0)
   await expect(otherLibrary.getByText('Plain', { exact: true })).toHaveCount(0)
 })

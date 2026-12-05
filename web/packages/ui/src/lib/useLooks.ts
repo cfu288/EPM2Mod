@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { films, type Film } from './films'
-import { addFilm, firstEmpty, moveSlot, removeFilm, unusedFilms, type SlotItem } from './selection'
+import { addFilm, firstEmpty, moveSlot, olympusSlots, removeFilm, unusedFilms, type SlotItem } from './selection'
 
 /** The films chosen for ART 1 to 12 and the selected row: the state of the ART-menu editor. */
 export interface Looks {
@@ -14,6 +14,8 @@ export interface Looks {
   add: (film: Film) => void
   /** Go back to the rows the editor started with. */
   reset: () => void
+  /** Take the film out of every row: all twelve keep their Olympus art filter. */
+  clear: () => void
   /** The row that Add fills: the selected row if it is empty, else the first empty row, or -1. */
   empty: number
   /** The films that are in no row: the catalogue's, then the custom looks. */
@@ -52,6 +54,10 @@ export function useLooks(initial: () => SlotItem[], custom: readonly Film[] = []
     },
     reset: () => {
       setItems(initial())
+      setSelected(0)
+    },
+    clear: () => {
+      setItems(olympusSlots())
       setSelected(0)
     },
     empty,

@@ -24,6 +24,7 @@ export {
   firstEmpty,
   lookFile,
   moveSlot,
+  olympusSlots,
   removeFilm,
   SLOT_COUNT,
   type SlotItem,
