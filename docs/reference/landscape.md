@@ -76,20 +76,9 @@ feature needs, the evidence and a link for each cell.
 
 ## Why EPM2Mod Is Not a Fork
 
-The projects that came before EPM2Mod change newer bodies. Their edits do not carry over to the E-PM2
-([Caduceus review](../../experiments/2026-11-11-caduceus-review/01-methods-safety.md#2-what-applies-to-the-e-pm2)):
-
-- **Different code.** The E-PM2's code is about 14 MB and runs at 0x7E421020. The E-P7's code is about 26 MB and
-  runs at 0x60020020. An edit is made at an address in one firmware, so no edit is at the same place in the other
-  ([model matrix](model-matrix.md)).
-- **Edits from newer bodies do not carry over.** Caduceus's own byte-pattern check finds 36 % of its E-P7 edits
-  in the E-M5 Mark III, which has the same processor generation (TruePic VIII). The E-PM2 is two generations older
-  (TruePic VI).
-- **No Colour Profiles.** Caduceus's looks and its colour editor change the COLOR 1–4 Colour Profiles. The E-PM2
-  has no Colour Profiles, so EPM2Mod puts each film simulation in an ART entry
-  ([colour pipeline](../dev/colour-pipeline.md#2-from-a-menu-entry-to-the-stages)).
-- **No colour wheel in live view or movies.** The E-PM2's 12-colour stage works on photos only
-  ([feasibility](../dev/feasibility.md#colour-wheel-and-twelve-colour-editors)).
+While EPM2Mod is not a fork of other custom firmware, it definitely gets influences from others. However, when
+exploring a port versus new custom firmware, we found it more straightforward to write a new one due to color engine
+differences.
 
 ## Projects That Use EPM2Mod
 
