@@ -1,0 +1,14 @@
+session 1
+   54.393 s  start of the log: mode P | now: Peaking Yellow, Lowest S/S 20", Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 5m
+   57.321 s  key 0x22 pressed: Myset2 refused: this Myset holds no settings (No Data) (P -> P) | now: Peaking Yellow, Lowest S/S 20", Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 5m
+                 Myset2 holds: Peaking value 0, Lowest S/S Auto, Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 2m
+   58.735 s    write: Spot Hilight (402), menu value := Off (0), by 0x7E706B59 in function 0x7E706B10 (list walker: a bank's values go to the menu values (a mode change, the end of a Myset))
+   58.739 s    write: Spot Hilight (402), menu value := On (1), by 0x7E706C88 in function 0x7E706BDB (list walker: a Myset's values go to the menu values (lists A and B))
+   58.758 s  Fn pressed: Myset1 ON (P -> Myset1) | now: Peaking Red, Lowest S/S 40", Spot On, Spot Hilight On, Spot Shadow On, Preset MF 3.5m
+                 Myset1 holds: Peaking Red, Lowest S/S 40", Spot On, Spot Hilight On, Spot Shadow On, Preset MF 3.5m
+                 from before the Myset (comes back at off): Peaking Yellow, Lowest S/S 20", Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 5m
+   60.153 s  key 0x22 pressed: Myset2 refused: the mode is not P, A, S or M, or another Myset is on (Myset1 -> Myset1) | now: Peaking Red, Lowest S/S 40", Spot On, Spot Hilight On, Spot Shadow On, Preset MF 3.5m
+                 Myset2 holds: Peaking value 0, Lowest S/S Auto, Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 2m
+                 from before the Myset (comes back at off): Peaking Yellow, Lowest S/S 20", Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 5m
+   61.575 s    write: Spot Hilight (402), menu value := Off (0), by 0x7E706B59 in function 0x7E706B10 (list walker: a bank's values go to the menu values (a mode change, the end of a Myset))
+   61.593 s  Fn pressed: Myset1 OFF (Myset1 -> P) | now: Peaking Yellow, Lowest S/S 20", Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 5m
