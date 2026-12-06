@@ -1,0 +1,16 @@
+press, press, long press 2.5 s, press, press; menus; playback; power off base build: 53 1 53 1 53 53 53       this image: 53 1 53 1 53 53 53
+start with My1 on; press                                         base build: 53 1                     this image: 53 1
+My1 on: Myset1 -> Reset; press; press; power off                 base build: 53 1 1                   this image: 53 1 1
+start after that                                                 base build: 1                        this image: 1
+two buttons: Fn, ◉, Fn, ◉, Fn, ◉                           base build: 53 53 1 54 54 1          this image: 53 53 1 54 54 1
+My1 on: MENU, OK; Fn; MENU, ▼ (A), OK; Fn; MENU, ◀ (movie), OK base build: 1 53 2 53 10             this image: 1 53 2 53 10
+My1 on: Reset -> Basic -> Yes, back to live view; power off      base build: 1                        this image: 1
+start after that                                                 base build: 1                        this image: 1
+My1 on: Reset -> Full -> Yes, back to live view                  base build: 49                       this image: 49
+My1 on: Fn Function -> Live Guide, back to live view; Fn         base build: 1 1                      this image: 1 1
+Myset1 saved before Fn was set: Fn; menu recall (in the menu); live view base build: 53 53 1                  this image: 53 53 1
+  (first candidate, My1 on, Fn = Live Guide: dial 53)
+the first candidate's stranded state started on this image       base build: 1                        this image: 1
+never-saved Myset2 on Fn: press, press, MENU, OK, press; power off base build: 1 1 1                    this image: 1 1 1
+start after that; press                                          base build: 1 1                      this image: 1 1
+dial forced to 54 in RAM (never saved): MENU, MENU               base build: 1                        this image: 1
