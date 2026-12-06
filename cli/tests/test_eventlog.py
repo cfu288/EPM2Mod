@@ -993,6 +993,83 @@ class CommandTests(unittest.TestCase):
             )
             self.assertEqual(json.loads(out)["events"][0]["args"]["ring_found"], 1)
 
+    def test_log_reads_the_records_of_the_myset_log(self) -> None:
+        # The build myset-button-4 has its own dictionary beside the pinned one
+        # (experiments/2026-12-06-myset-button-4/NOTES.md). Its spec names it.
+        spec = json.loads(
+            (ROOT / "data" / "specs" / "myset-log.json").read_text(encoding="utf-8")
+        )
+        path = ROOT / "data" / "logdict" / f"events-{spec['_build_id']}.json"
+        ids = {
+            event["name"]: event["id"]
+            for event in json.loads(path.read_text(encoding="utf-8"))["events"]
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder, "EPM2LOG.BIN")
+            log.write_bytes(
+                block(
+                    0,
+                    [
+                        record(ids["set_write"], 0, 10, 0x0002_0192, 0x7E70_6C88),
+                        record(ids["set_write"], 1, 11, 0x0001_0192, 0x7E6F_EA4B),
+                        record(ids["myset_mode"], 2, 12, 0x0135, 0),
+                        record(ids["myset_rows"], 3, 13, 0x0101_0302, 0x1500_0201),
+                        record(ids["myset_press"], 4, 14, 0x3535, 0x2E35_0111),
+                        record(ids["myset_press"], 5, 15, 0x0101, 0x2E01_0132),
+                        record(ids["myset_recall"], 6, 16, 0x3535, 0x0000_0035),
+                        record(ids["myset_save"], 7, 17, 0x0101, 0x0000_0036),
+                        record(ids["myset_start"], 8, 18, 0x0035, 0),
+                        record(ids["myset_check"], 9, 19, 0x3535, 9),
+                    ],
+                    build=bytes.fromhex(spec["_build_id"]),
+                )
+            )
+            status, out, err = self.run_cli(
+                "--project", str(ROOT), "log", str(log), "--json"
+            )
+            self.assertEqual((status, err), (0, ""))
+            got = json.loads(out)["events"]
+            self.assertEqual([line.get("marker") for line in got], [None] * 10)
+            self.assertEqual(
+                got[0]["args"],
+                {
+                    "what": {"raw": "0x00020192", "id": 402, "store": "user", "value": 1},
+                    "caller": "0x7E706C88",
+                },
+            )
+            self.assertEqual(
+                got[1]["args"]["what"],
+                {"raw": "0x00010192", "id": 402, "store": "active", "value": 0},
+            )
+            self.assertEqual(got[2]["event"], "myset_mode")
+            self.assertEqual(
+                got[2]["names"], {"mode.dial": "Myset1", "mode.last": "P"}
+            )
+            rows = got[3]["args"]
+            self.assertEqual(
+                (rows["a"]["peaking"], rows["a"]["lss"], rows["a"]["spot"]), (2, 3, 1)
+            )
+            self.assertEqual(
+                (rows["a"]["hilight"], rows["b"]["shadow"], rows["b"]["distance"]),
+                (1, 1, 2),
+            )
+            self.assertEqual(got[3]["names"], {"b.store": "Myset1's bank"})
+            press = got[4]["args"]["press"]
+            self.assertEqual(
+                (press["myset"], press["outcome"], press["before"], press["after"]),
+                (1, "on", 1, 53),
+            )
+            self.assertEqual(got[4]["names"]["press.key"], "Fn")
+            self.assertEqual(got[4]["names"]["press.after"], "Myset1")
+            self.assertEqual(
+                got[5]["args"]["press"]["outcome"], "refused_never_saved"
+            )
+            self.assertEqual(got[5]["args"]["press"]["myset"], 2)
+            self.assertEqual(got[6]["names"]["loaded.myset"], "Myset1")
+            self.assertEqual(got[7]["names"]["saved.myset"], "Myset2")
+            self.assertEqual(got[8]["event"], "myset_start")
+            self.assertEqual(got[9]["names"]["to_mode"], "P")
+
 
 if __name__ == "__main__":
     unittest.main()
