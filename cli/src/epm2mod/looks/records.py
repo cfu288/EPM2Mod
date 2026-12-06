@@ -117,6 +117,8 @@ def load(paths: Locator) -> Records:
         film = _film(item, f"{path}, film {number}")
         if film.id in films:
             raise BuildError(f"{path}: film '{film.id}' twice")
+        if film.id == OLYMPUS:
+            raise BuildError(f"{path}: '{OLYMPUS}' is not a film's name")
         films[film.id] = film
     slots = []
     for number, item in enumerate(raw["slots"], start=1):
@@ -132,7 +134,10 @@ def load(paths: Locator) -> Records:
     return Records(films, tuple(slots))
 
 
-#: A choice on the command line: ART<n>=<film id>.
+#: In a choice, in place of a film id: the slot keeps its Olympus art filter (``ART6=olympus``).
+OLYMPUS = "olympus"
+
+#: A choice on the command line: ART<n>=<film id>, or ART<n>=olympus.
 _CHOICE = re.compile(r"^ART(\d{1,2})=([a-z0-9-]+)$", re.IGNORECASE)
 
 
@@ -145,11 +150,12 @@ def looks_of_choices(records: Records, choices: Sequence[str]) -> list[Look]:
     """Return the looks of choices like ``ART2=velvia``, in the order given.
 
     ART<n> is the art filter's number in the camera's menus (1 to 12); the film is an id of the records. The camera
-    shows the film's own name.
+    shows the film's own name. A choice like ``ART6=olympus`` gives no look: the slot keeps its Olympus art filter,
+    as a slot that no choice names does.
 
     Raises:
         UsageError: if a choice is malformed, names an unknown film or an ART number twice. The message of an
-            unknown film lists the valid names.
+            unknown film lists the valid names and ``olympus``.
     """
     looks: list[Look] = []
     seen: set[int] = set()
@@ -164,11 +170,15 @@ def looks_of_choices(records: Records, choices: Sequence[str]) -> list[Look]:
             raise UsageError(f"'{text}': the ART number is 1 to {len(MENU_ENTRIES)}")
         if number in seen:
             raise UsageError(f"'{text}': ART{number} is named twice")
+        seen.add(number)
+        if film_id == OLYMPUS:
+            continue
         if film_id not in records.films:
             raise UsageError(
-                f"'{text}': no film '{film_id}'. The films: " + ", ".join(records.films)
+                f"'{text}': no film '{film_id}'. The films: "
+                + ", ".join(records.films)
+                + f". Write {OLYMPUS} to keep the slot's Olympus art filter"
             )
-        seen.add(number)
         looks.append(dataclasses.replace(records.films[film_id].look, slot=number - 1))
     return looks
 

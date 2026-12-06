@@ -2,16 +2,19 @@ import { useCallback, useEffect, useId, useReducer, useState, type ReactNode } f
 import { ArrowDownTrayIcon, ArrowPathIcon } from '@heroicons/react/20/solid'
 import {
   choicesOf,
+  filmById,
   FilmCredit,
   MenuEditor,
   PageFrame,
+  PRESET,
   presetSlots,
   save,
+  slots,
   StripPreview,
   useLooks,
   type Looks,
 } from '@epm2mod/ui'
-import { api, type Build, type Card, type Firmware, type Job } from './api'
+import { api, type ArtSlot, type Build, type Card, type Firmware, type Job } from './api'
 import { FLOWS, initial, labels, noStabilizer, onTimeline, reduce, startReady } from './flow'
 import { Timeline } from './Timeline'
 
@@ -66,6 +69,37 @@ function BackButton({ onClick }: { onClick: () => void }) {
     </button>
   )
 }
+
+/** What each of the 12 ART entries holds, in two columns: a film simulation by the name the camera shows, or its Olympus art filter. */
+function ArtMenu({ title, slots }: { title: string; slots: ArtSlot[] }) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id} className="font-bold">
+        {title}
+      </h2>
+      <ol className="mt-2 grid gap-x-8 gap-y-1 text-sm sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-6">
+        {slots.map((slot) => (
+          <li key={slot.art} className="flex gap-x-3">
+            <span className="w-14 shrink-0 font-bold">ART {slot.art}</span>
+            {slot.film ?? (
+              <span>
+                {slot.entry} <span className="text-muted">· Olympus art filter</span>
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+/** The default film simulations as the ART menu will show them. */
+const DEFAULT_MENU: ArtSlot[] = PRESET.map((id, index) => ({
+  art: index + 1,
+  entry: slots[index]?.entry ?? '',
+  film: filmById(id).name,
+}))
 
 /** One choice: a large radio with a title and one line under it, and more content when chosen. */
 function Choice(props: {
@@ -265,7 +299,7 @@ function FirmwareStep(props: {
         <Choice
           group="firmware"
           title="Film simulations only"
-          line="Install film simulations (only if EPM2Mod is already installed)."
+          line="Change the film simulations or put the Olympus art filters back (only if EPM2Mod is already installed)."
           checked={props.firmware === 'films'}
           onChoose={() => {
             props.onFirmware('films')
@@ -274,7 +308,7 @@ function FirmwareStep(props: {
         <Choice
           group="firmware"
           title="Olympus original"
-          line="Revert to the stock firmware."
+          line="Remove EPM2Mod and revert to the stock firmware."
           checked={props.firmware === 'original'}
           onChoose={() => {
             props.onFirmware('original')
@@ -323,7 +357,11 @@ function FilmsStep(props: {
           </>
         }
       >
-        <p>EPM2Mod replaces the 12 art filters with film simulations.</p>
+        <p>
+          The default film simulations replace the 12 Olympus art filters. Customize to choose others or to keep Olympus
+          art filters.
+        </p>
+        <ArtMenu title="The default film simulations" slots={DEFAULT_MENU} />
         <FilmCredit />
       </Step>
     )
@@ -342,15 +380,6 @@ function FilmsStep(props: {
           <button
             type="button"
             onClick={() => {
-              if (window.confirm('Discard your changes and use the default film simulations?')) looks.reset()
-            }}
-            className={secondary}
-          >
-            Reset to the default film simulations
-          </button>
-          <button
-            type="button"
-            onClick={() => {
               props.onBuild(true)
             }}
             className={primary}
@@ -360,7 +389,7 @@ function FilmsStep(props: {
         </>
       }
     >
-      {props.only && <p>This list replaces the film simulations on the camera.</p>}
+      {props.only && <p>This list replaces the camera&apos;s ART menu.</p>}
       <div className="sticky top-0 z-10 -mx-4 bg-white px-4 py-2">
         <div className="max-w-md">
           <StripPreview art={looks.selected + 1} filmId={looks.items[looks.selected]?.filmId ?? null} />
@@ -455,9 +484,13 @@ function InstallStep(props: {
   const films = job.firmware === 'films'
   const what = props.noStabilizer
     ? `${NO_STABILIZER} is`
-    : { original: "Olympus's original firmware is", epm2mod: 'EPM2Mod is', films: 'The film simulations are' }[
-        job.firmware
-      ]
+    : {
+        original: "Olympus's original firmware is",
+        epm2mod: 'EPM2Mod is',
+        films: job.slots.some((slot) => slot.film !== null)
+          ? 'The film simulations are'
+          : 'The Olympus art filters are',
+      }[job.firmware]
   const flash = job.camera_steps.findIndex((step) => step.id === 'flash') + 1
   return (
     <Step
@@ -491,6 +524,7 @@ function InstallStep(props: {
           <li key={step.id}>{step.text}</li>
         ))}
       </ol>
+      {job.slots.length > 0 && <ArtMenu title="The ART menu after Load Looks" slots={job.slots} />}
       <p className="text-ink-soft text-sm">
         {films
           ? 'If there is no Load Looks row, install EPM2Mod first.'
@@ -570,7 +604,8 @@ export default function App() {
   }, [running])
 
   const startBuild = (custom: boolean) => {
-    // the firmware has Olympus's art filters: every EPM2Mod install gets a look file, loaded with Load Looks
+    // the firmware has Olympus's art filters: every EPM2Mod install gets a look file, loaded with Load Looks; it
+    // names all 12 slots, so 12 Olympus art filters are a look file too
     const wanted = firmware === 'original' ? [] : custom ? choicesOf(looks.items) : DEFAULT_CHOICES
     dispatch({ type: 'make', custom })
     api.make(firmware, wanted, zip ? null : card, noStabilizer(state)).then(

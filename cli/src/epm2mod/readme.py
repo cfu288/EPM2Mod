@@ -164,7 +164,9 @@ def cli_reference(paths: RepoPaths) -> str:
         "- No command asks a question. A refusal names the flag that overrides it (`--allow-untested`).",
         "- `--film ARTn=FILM` puts one film simulation in one ART slot: ART1 to ART12, as in the camera's ART menu "
         "(ART1 Pop Art ... ART12 Watercolor). A slot named twice is an error. A slot that is not named keeps its "
-        "Olympus art filter. With no `--film`, `install` writes the firmware only.",
+        "Olympus art filter, and so does a slot named `ARTn=olympus`. `--olympus-filters`, in place of `--film`, "
+        "puts the Olympus art filter back in each of the 12 slots. With neither, `install` writes the firmware "
+        "only.",
         "- In the release folder, the launcher's name takes the place of `epm2mod` "
         "in usage lines, examples and hints, and `--help` lists the commands for camera owners only.",
         "",

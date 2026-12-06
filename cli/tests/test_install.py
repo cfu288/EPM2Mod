@@ -292,7 +292,7 @@ class InstallTests(CardCase):
         self.assertNotIn("load-films", ids)
         self.assertEqual(
             outcome.steps[-1].text,
-            "Check that MENU → ART shows the art filters, such as Pop Art.",
+            "Check that MENU → ART shows the Olympus art filters, such as Pop Art.",
         )
         self.assertEqual(self.repo.outputs(), [])  # install writes no output folder
 
@@ -307,11 +307,33 @@ class InstallTests(CardCase):
             outcome.steps[-1].text, "Check that MENU → ART shows C200 in ART 2."
         )
 
+    def test_olympus_keeps_the_art_filter_of_a_slot(self) -> None:
+        self.install(choices=["ART5=velvia", "ART6=olympus", "ART2=c200"])
+        named = (self.card / "EPM2LOOK.BIN").read_bytes()
+        outcome = self.install(choices=["ART5=velvia", "ART2=c200"])
+        self.assertEqual((self.card / "EPM2LOOK.BIN").read_bytes(), named)
+        self.assertEqual(
+            [slot["film"] or slot["entry"] for slot in outcome.slots()][:6],
+            ["Pop Art", "C200", "Pale&Light Color", "Light Tone", "Velvia", "Pin Hole"],
+        )
+
+    def test_only_olympus_choices_write_a_look_pack_with_no_film(self) -> None:
+        outcome = self.install(choices=["ART1=olympus"])
+        self.assertEqual(lookfile.unpack((self.card / "EPM2LOOK.BIN").read_bytes()), [])
+        self.assertIn("load-films", [step.id for step in outcome.steps])
+        self.assertEqual(
+            outcome.steps[-1].text,
+            "Check that MENU → ART shows the Olympus art filters, such as Pop Art.",
+        )
+        self.assertEqual([slot["film"] for slot in outcome.slots()], [None] * 12)
+
     def test_wrong_choices_are_usage_errors(self) -> None:
         for choices, words in (
             (["ART2=velvia", "ART2=c200"], "named twice"),
+            (["ART2=velvia", "ART2=olympus"], "named twice"),
             (["ART13=velvia"], "1 to 12"),
             (["ART2=nofilm"], "portra-400"),
+            (["ART2=nofilm"], "Write olympus to keep"),
             (["velvia"], "ART<1-12>"),
         ):
             with self.subTest(choices=choices):
@@ -502,7 +524,7 @@ class CommandTests(CardCase):
         document = self.json_of("install", "--card", str(self.card))
         self.assertEqual(self.card_files(), [FIRMWARE])
         self.assertEqual([f["role"] for f in document["files"]], ["firmware"])
-        self.assertEqual(document["films"], [])
+        self.assertEqual((document["films"], document["slots"]), ([], []))
         ids = [step["id"] for step in document["camera_steps"]]
         self.assertNotIn("load-films", ids)
         self.assertNotIn("reset-settings", ids)
@@ -511,6 +533,42 @@ class CommandTests(CardCase):
         )
         self.assertEqual(self.card_files(), [FIRMWARE, "EPM2LOOK.BIN"])
         self.assertEqual(document["films"], [{"art": 1, "name": "Velvia"}])
+        self.assertEqual(
+            document["slots"][:2],
+            [
+                {"art": 1, "entry": "Pop Art", "film": "Velvia"},
+                {"art": 2, "entry": "Soft Focus", "film": None},
+            ],
+        )
+        self.assertEqual(len(document["slots"]), 12)
+
+    def test_the_text_output_lists_what_each_of_the_12_slots_will_hold(self) -> None:
+        status, out, err = self.run_cli(
+            "films", "set", "--card", str(self.card), "--film", "ART2=velvia"
+        )
+        self.assertEqual(status, 0, err)
+        self.assertEqual(
+            out.splitlines()[1:4],
+            [
+                "  ART1  Pop Art (Olympus art filter)",
+                "  ART2  Velvia",
+                "  ART3  Pale&Light Color (Olympus art filter)",
+            ],
+        )
+        self.assertEqual(len(out.splitlines()), 13)
+
+    def test_olympus_filters_writes_a_look_pack_with_no_film(self) -> None:
+        document = self.json_of("install", "--card", str(self.card), "--olympus-filters")
+        self.assertEqual(self.card_files(), [FIRMWARE, "EPM2LOOK.BIN"])
+        self.assertEqual(lookfile.unpack((self.card / "EPM2LOOK.BIN").read_bytes()), [])
+        self.assertEqual(document["films"], [])
+        self.assertEqual([slot["film"] for slot in document["slots"]], [None] * 12)
+        self.assertIn("load-films", [step["id"] for step in document["camera_steps"]])
+        with self.assertRaises(SystemExit) as raised:  # not with --film
+            self.run_cli(
+                "films", "set", "--card", str(self.card), "--olympus-filters", "--film", "ART1=velvia"
+            )
+        self.assertEqual(raised.exception.code, 2)
 
     def test_films_set_with_no_film_is_a_usage_error(self) -> None:
         with self.assertRaises(SystemExit) as raised:
@@ -781,7 +839,7 @@ class CameraStepsTests(unittest.TestCase):
         films = records.load(RepoPaths(ROOT))
         looks = records.looks_of_choices(films, ["ART9=velvia", "ART3=c200"])
         self.assertEqual(catalogue.art_check(looks), "C200 in ART 3.")
-        self.assertEqual(catalogue.art_check([]), "the art filters, such as Pop Art.")
+        self.assertEqual(catalogue.art_check([]), "the Olympus art filters, such as Pop Art.")
 
 
 def flatten(value: Any, prefix: str = "") -> Iterator[str]:

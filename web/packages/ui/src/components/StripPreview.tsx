@@ -13,8 +13,8 @@ const percent = (part: number, whole: number) => `${String((100 * part) / whole)
 
 /**
  * The camera's Picture Mode strip at one ART position with the film of that row, as the emulator draws it: the
- * strip of the position (previews/menu) with the film's name (previews/name) over its name box. An empty row shows
- * the Olympus art filter of that position.
+ * strip of the position (previews/menu) with the film's name (previews/name) over its name box. A row without a film
+ * shows the Olympus art filter of that position.
  */
 export function StripPreview({ art, filmId }: Props) {
   const film = filmId === null ? null : filmById(filmId)

@@ -37,6 +37,7 @@ function SlotRow({ item, index, selected, liked, onSelect, onRemove }: RowProps)
   })
   const art = index + 1
   const film = item.filmId ? filmById(item.filmId) : null
+  const olympus = slots[index]?.entry ?? ''
   // The selected row is filled like the active tab of the OM SYSTEM gallery; its secondary texts turn light.
   const sub = selected ? 'text-rule' : 'text-muted'
   const icon = `p-1 focus-visible:outline-2 ${selected ? 'text-rule hover:text-white focus-visible:outline-white' : 'text-muted hover:text-ink focus-visible:outline-ink'}`
@@ -53,7 +54,7 @@ function SlotRow({ item, index, selected, liked, onSelect, onRemove }: RowProps)
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
-        aria-label={`Move ART ${String(art)}${film ? `, ${film.film}` : ', empty'}`}
+        aria-label={`Move ART ${String(art)}, ${film ? film.film : olympus}`}
         className={`cursor-grab touch-none ${icon}`}
       >
         <Bars3Icon aria-hidden="true" className="size-5" />
@@ -67,13 +68,15 @@ function SlotRow({ item, index, selected, liked, onSelect, onRemove }: RowProps)
               {liked && <LikedMark />}
               {film.custom && <CustomMark inverted={selected} />}
             </span>
-            <span className={`block truncate text-xs ${sub}`}>{film.kind}</span>
+            <span className={`block text-xs ${sub}`}>
+              Replaces {olympus} · {film.kind}
+            </span>
           </span>
           <button
             type="button"
             onClick={onRemove}
             aria-label={`Remove ${film.film} from ART ${String(art)}`}
-            title="Remove"
+            title={`Remove: ART ${String(art)} is ${olympus} again`}
             className={icon}
           >
             <XMarkIcon aria-hidden="true" className="size-5" />
@@ -81,8 +84,12 @@ function SlotRow({ item, index, selected, liked, onSelect, onRemove }: RowProps)
         </>
       ) : (
         <span className="min-w-0 flex-auto">
-          <span className={`block truncate ${sub}`}>Empty</span>
-          <span className={`block truncate text-xs ${sub}`}>{slots[index]?.entry}</span>
+          <span className="block truncate">{olympus}</span>
+          <span
+            className={`mt-0.5 inline-block border px-1 text-[10px] leading-4 font-bold tracking-wide whitespace-nowrap uppercase ${selected ? 'border-white' : 'border-ink'}`}
+          >
+            Olympus art filter
+          </span>
         </span>
       )}
     </li>
@@ -99,7 +106,7 @@ interface Props {
   liked?: readonly string[]
 }
 
-/** The camera's ART menu, ART 1 to 12: drag (or the keyboard) to reorder, remove a film. */
+/** The camera's ART menu, ART 1 to 12: drag (or the keyboard) to reorder, remove a film. A row without a film shows its Olympus art filter. */
 export function SlotList({ items, selected, onMove, onRemove, onSelect, liked = [] }: Props) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -108,7 +115,7 @@ export function SlotList({ items, selected, onMove, onRemove, onSelect, liked = 
   const place = (id: UniqueIdentifier | undefined) => {
     const index = items.findIndex((item) => item.key === id)
     const filmId = items[index]?.filmId
-    return { art: `ART ${String(index + 1)}`, name: filmId ? filmById(filmId).film : 'The empty row' }
+    return { art: `ART ${String(index + 1)}`, name: filmId ? filmById(filmId).film : (slots[index]?.entry ?? '') }
   }
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Picked up ${place(active.id).name} from ${place(active.id).art}.`,

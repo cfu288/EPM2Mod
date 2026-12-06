@@ -203,6 +203,10 @@ class ServerTests(unittest.TestCase):
             [step["id"] for step in state["camera_steps"]][-2:],
             ["load-films", "check-art"],
         )
+        self.assertEqual(len(state["slots"]), 12)  # the fake job's look pack has no film
+        self.assertEqual(
+            state["slots"][5], {"art": 6, "entry": "Pin Hole", "film": None}
+        )
         self.assertEqual(state["lines"], ["1/5 stock firmware: ok"])
         self.assertEqual((state["step"], state["steps"]), (1, 5))
         self.assertEqual(self.runner.calls, [(["ART2=velvia"], None)])

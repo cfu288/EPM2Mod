@@ -35,6 +35,14 @@ async function fakeServer(page: Page) {
             { id: 'load-films', text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK.' },
           ]
         : [],
+      // as Outcome.slots of cli/src/epm2mod/pipeline.py makes them
+      slots: done
+        ? (body?.choices ?? []).map((choice, index) => ({
+            art: index + 1,
+            entry: 'Pop Art',
+            film: choice.endsWith('=olympus') ? null : choice.split('=')[1],
+          }))
+        : [],
     }
   }
   await page.route('/api/**', async (route) => {
