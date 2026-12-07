@@ -867,3 +867,25 @@ camera question is whether a posted full press takes a picture (U).
 | `scripts/camera-2.txt`, `results/camera-2-lab.txt` | The camera script and its lab run |
 | `scripts/labreplay.py` | Runs an `epm2usb.py` script in one lab boot and writes the transcript the camera would give (no echo, no CR, 16,383 bytes per answer) |
 | `CARD-RUNNER.md` | The card-file runner plan |
+
+## 11. Camera result of `camera-2` (2026-12-07)
+
+First try: the session timed out at `app show modeinfo` (about 36 KB of output) after 21 lines that all answered;
+the line was removed (commit 01c5d14). Second try, after a power cycle, the camera of sections 7 and 9 in USB mode
+Storage: 37 lines, `# exit 0`. Transcripts kept locally, not in the repository.
+
+| What | Camera's answer |
+|---|---|
+| Versions (`sdk api l05`) | BOOT 0x1001, USER 0x1600 (firmware 1.6), LENS_DRIVER 0x1400, SUB_CPU2_1 0x1393; lens CPU, accessory and strobe: API_ERROR_FAIL (none read in this state) |
+| USB and card | API_CONNECTED; MOUNT_STATE_UNMOUNTED; not writing; 0 shots available (as section 9) |
+| Power | `pwr level` 0x64 (100), `vbat16` 0x334, `tmp` 0x1E0 (raw ADC values), source 0x200; CAMERA_TEMP_SAFE |
+| Lens and adapter | ids 0, NO CONNECTED DEVICE, lens power 1, polling 0: in USB Storage the lens data is not read (whether a lens was mounted: unknown) |
+| Settings | `app tool getmodeinfo`: all 736 ids, ending `@E` |
+| Memory pools (`cam mem`) | small pool 136 blocks of 128 B in use of an area of 29,440 B; large pool 4 blocks of 512 B, 6,144 B used |
+| Card root | as section 9, `status = 0x0000` |
+| Memory read | `file memdump EPM2MEM.BIN 7E47B368 256`: status 0x0000; the file's sector read back with `file rawread` starts `45 2d 50 4d 32` ("E-PM2"), the bytes of the firmware image at that address |
+| Shutter count | 0x339E at the start, before and after the memory read |
+
+Verified on the camera: a memory range can be copied to a card file and read back over USB in one session while the
+camera is in USB Storage mode. The card now holds EPM2MEM.BIN (256 B, harmless). Not shown: the state of a shooting
+camera (USB Storage stops the application), and the lens data (not read in this state).
