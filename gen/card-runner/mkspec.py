@@ -91,7 +91,8 @@ EVENTS = [
     ("cmd_line", "A line of EPM2CMD.TXT before it runs: line = its number, verdict = 0 runs, 256 wait, else the "
      "refusal (1 never-send, 2 not in the allow-list, 3 setting value, 4 longer than 127, 5 not printable ASCII "
      "or a NUL byte, "
-     "6 more than 64 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera); ms = the wait. A "
+     "6 more than 64 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera, 10 magnify after "
+     "playback); ms = the wait. A "
      "refusal comes from the check of every line before the run: nothing has run",
      [{"name": "line", "format": "hex", "fields": [{"name": "line", "shift": 0, "bits": 16, "format": "dec"},
                                                    {"name": "verdict", "shift": 16, "bits": 16, "format": "dec"}]},
@@ -344,6 +345,7 @@ def code(specs, blk, hs, kids_new, work):
     data += table("STEPS", A.prefix_table(list(A.COMPUTER_STEPS)))
     data += table("NEVERT", A.prefix_table(never)) + table("RNEVER", A.prefix_table(list(A.RUNNER_NEVER)))
     data += table("REASONS", b"".join(A.REASONS[k].encode() + b"\0" for k in sorted(A.REASONS)))
+    data += '\n.section .rp,"ax"\n' + table("MAGT", A.prefix_table(A.MAGNIFY)) + table("PLAYT", A.prefix_table(A.PLAYBACK))
     data += '\n.section .ra,"a"\n' + table("ALLOWT", tab)
     for lab, s in (("S_NOFILE", "# EPM2CMD.TXT is not in the card's root: nothing runs\n"),
                    ("S_TOOBIG", "# EPM2CMD.TXT has more than 4096 bytes: nothing runs\n"),
@@ -351,7 +353,7 @@ def code(specs, blk, hs, kids_new, work):
                    ("S_NOLV", "# live view did not show within 120 s: nothing runs\n"),
                    ("S_NOCAP", "# the console capture is in use or has no memory: nothing runs\n")):
         data += cstr(lab, s)
-    assert sorted(A.REASONS) == list(range(1, 10))
+    assert sorted(A.REASONS) == list(range(1, 11))
     asm = open(os.path.join(HERE, "runner.s")).read() % dict(
         ids, lang=LANG, lang_neg=(-LANG) & 0xFFFFFFFF, lang_span=LANG_SPAN, off_label=4 * T_LABEL,
         off_help=4 * T_HELP, tag=TAG, setting=SETTING, cl_tgui=cl_tgui, flush5=FLUSH[0] + 5,

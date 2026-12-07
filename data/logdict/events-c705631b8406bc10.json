@@ -1833,7 +1833,7 @@
      "format": "dec"
     }
    ],
-   "doc": "A line of EPM2CMD.TXT before it runs: line = its number, verdict = 0 runs, 256 wait, else the refusal (1 never-send, 2 not in the allow-list, 3 setting value, 4 longer than 127, 5 not printable ASCII or a NUL byte, 6 more than 64 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera); ms = the wait. A refusal comes from the check of every line before the run: nothing has run",
+   "doc": "A line of EPM2CMD.TXT before it runs: line = its number, verdict = 0 runs, 256 wait, else the refusal (1 never-send, 2 not in the allow-list, 3 setting value, 4 longer than 127, 5 not printable ASCII or a NUL byte, 6 more than 64 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera, 10 magnify after playback); ms = the wait. A refusal comes from the check of every line before the run: nothing has run",
    "spec": "card-runner",
    "feature": "card runner"
   },

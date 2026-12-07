@@ -6,7 +6,8 @@ A line is checked as the camera checks it (runner.s, CHECK):
   2. `send ` in front is dropped; `wait S` is a step (0..60 s, else code 7); `expect`, `save`, `until` are code 8;
   3. a never-send prefix: camshell.NEVER expanded to literal prefixes (code 1), then the runner's own (code 9);
   4. the allow patterns: tokens split at single spaces; a setting pattern also checks the value (code 3);
-     no pattern: code 2.
+     no pattern: code 2;
+  5. a magnify line after a line that opens playback earlier in the file (code 10), as camshell.Guard.
 """
 
 from __future__ import annotations
@@ -23,10 +24,9 @@ from epm2mod import camshell  # noqa: E402
 
 ALLOW_JSON = os.path.join(ROOT, "data", "cam", "allow.json")
 LINE_MAX, LINES_MAX, WAIT_MAX_MS = 127, 64, 60000
-# Refused on the camera although the USB tool sends them: `lens data` timed out the USB session with a lens mounted
-# (family.tsv class HANG); `app show modeinfo` timed out the USB session (36 KB of output, sdk-api NOTES 11);
-# `file memdump` writes the card, and a second card write in one boot sometimes failed in the lab (NOTES 10.2).
-RUNNER_NEVER = ("lens data", "file memdump", "app show modeinfo")
+# Refused on the camera although the USB tool sends it after `file cd /`: `file memdump` writes the card, and a second
+# card write in one boot sometimes failed in the lab (sdk-api NOTES 10.2).
+RUNNER_NEVER = ("file memdump",)
 COMPUTER_STEPS = ("expect", "save", "until")
 REASONS = {
     1: "on the never-send list",
@@ -37,7 +37,8 @@ REASONS = {
     6: "more than 64 lines",
     7: "wait takes 0 to 60 seconds",
     8: "expect, save and until run only on a computer",
-    9: "refused on the camera: it hung a camera or it writes the card",
+    9: "refused on the camera: it writes the card",
+    10: "magnify after playback stopped the lab's shell",
 }
 # token kinds of the compiled patterns
 LIT, DEC, NUM, ALT, WORD, DIR, SETV, OPTDEC = 1, 2, 3, 4, 5, 6, 7, 8
@@ -88,6 +89,16 @@ def expand(rx: str) -> list[str]:
     got = seq("")
     assert pos == len(rx)
     return got
+
+
+def whole_lines(rx: str) -> list[str]:
+    """Return the lines a camshell MAGNIFY or PLAYBACK expression matches whole (alternatives at the top level)."""
+    out = [p for alt in rx.split("|") for p in expand("^" + alt)]
+    assert all(re.fullmatch(rx, p) for p in out), rx
+    return out
+
+
+MAGNIFY, PLAYBACK = whole_lines(camshell.MAGNIFY), whole_lines(camshell.PLAYBACK)
 
 
 def never_prefixes() -> list[str]:
@@ -205,7 +216,10 @@ def _pattern(tab: bytes, p: int, end: int, toks: list[str]) -> int | None:
     while p < end:
         kind = tab[p]
         if kind == SETV:  # the id token and the value token, always last
-            if i + 2 != len(toks) or not (toks[i + 1].isdigit() and len(toks[i + 1]) <= 5):
+            if i + 2 != len(toks):
+                return None
+            v = toks[i + 1]
+            if not (v.isdigit() and len(v) <= 5) or (v[0] == "0" and v != "0"):
                 return None
             n, q = tab[p + 1], p + 2
             for _ in range(n):
@@ -243,9 +257,10 @@ def match(tab: bytes, line: str) -> int:
         at += size
 
 
-def check(tab: bytes, never: list[str], line: str) -> tuple[int, str, int]:
+def check(tab: bytes, never: list[str], line: str, state: dict[str, bool] | None = None) -> tuple[int, str, int]:
     """Return (code, the shell line, wait ms) for one stripped line of EPM2CMD.TXT: code 0 runs the shell line,
-    code 0x100 waits ms, else a refusal code of REASONS."""
+    code 0x100 waits ms, else a refusal code of REASONS. ``state`` follows the earlier lines of the file (a new dict
+    for each file); None checks the line alone."""
     if len(line) > LINE_MAX:
         return 4, line, 0
     if not all(0x20 <= ord(c) <= 0x7E for c in line):
@@ -264,7 +279,12 @@ def check(tab: bytes, never: list[str], line: str) -> tuple[int, str, int]:
         return 1, line, 0
     if any(line.startswith(p) for p in RUNNER_NEVER):
         return 9, line, 0
-    return match(tab, line), line, 0
+    code = match(tab, line)
+    if code == 0 and state is not None:
+        if state.get("played") and line in MAGNIFY:
+            return 10, line, 0
+        state["played"] = state.get("played", False) or line in PLAYBACK
+    return code, line, 0
 
 
 SAMPLES = {
@@ -276,7 +296,7 @@ SAMPLES = {
     "<lba>": ["0", "1234567890", "12345678901"],
     "<keyword>": ["2000101", "2010100", "3000101", "200010"],
     "<skey>": ["256", "257", "4617", "999"],
-    "<setting>": ["6 1536", "6 1537", "447 1", "447 2", "9 1", "06 1536", "6 01536", "6 123456", "6"],
+    "<setting>": ["6 1536", "6 1537", "447 1", "447 2", "9 1", "06 1536", "6 01536", "6 00", "6 0", "6 123456", "6"],
     "<query>": ["M17", "M17 3", "M17 123456", "q01", "F07", "XYZ", "l06"],
     "<memaddr>": ["7e47b368", "7E47B368"],
     "<memlen>": ["256", "99999"],

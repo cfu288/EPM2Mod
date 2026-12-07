@@ -47,17 +47,28 @@ class CardRunnerAllowTests(unittest.TestCase):
             out.append((line, code, camshell.Guard(self.allow).check(line)))
         return out
 
-    def test_camera_allows_only_what_usb_allows(self) -> None:
-        """Every line the camera runs, the USB guard sends."""
-        for line, code, why in self.verdicts():
-            if code == 0:
-                self.assertIsNone(why, line)
+    def test_camera_and_usb_accept_the_same_lines(self) -> None:
+        """The lines the camera runs and the lines a new USB guard sends are the same set."""
+        verdicts = self.verdicts()
+        camera = {line for line, code, _ in verdicts if code == 0}
+        usb = {line for line, _, why in verdicts if why is None}
+        self.assertEqual(camera, usb)
+        self.assertGreater(len(camera), 90)
 
-    def test_camera_runs_what_usb_runs_but_the_runner_refusals(self) -> None:
-        """Every line the USB guard sends, the camera runs, except the runner's own refusals."""
-        for line, code, why in self.verdicts():
-            if why is None and not line.startswith(A.RUNNER_NEVER):
-                self.assertEqual(code, 0, line)
+    def test_magnify_after_playback(self) -> None:
+        """A magnify line after a playback line is refused by both, and allowed before it."""
+        for play in A.PLAYBACK:
+            for zoom in A.MAGNIFY:
+                state: dict[str, bool] = {}
+                guard = camshell.Guard(self.allow)
+                self.assertEqual(A.check(self.tab, self.never, zoom, state)[0], 0)
+                self.assertIsNone(guard.check(zoom))
+                guard.learn(zoom)
+                self.assertEqual(A.check(self.tab, self.never, play, state)[0], 0)
+                self.assertIsNone(guard.check(play))
+                guard.learn(play)
+                self.assertEqual(A.check(self.tab, self.never, zoom, state)[0], 10, (play, zoom))
+                self.assertIsNotNone(guard.check(zoom))
 
     def test_never_send_comes_first(self) -> None:
         """A line on camshell.NEVER is refused as never-send, whatever the allow-list says."""
@@ -77,7 +88,8 @@ class CardRunnerAllowTests(unittest.TestCase):
         self.assertEqual(A.check(self.tab, self.never, "wait 60.001")[0], 7)
         self.assertEqual(A.check(self.tab, self.never, "expect /x/")[0], 8)
         self.assertEqual(A.check(self.tab, self.never, "x" * 128)[0], 4)
-        self.assertEqual(A.check(self.tab, self.never, "lens data lens 255")[0], 9)
+        self.assertEqual(A.check(self.tab, self.never, "lens data lens 255")[0], 2)
+        self.assertEqual(A.check(self.tab, self.never, "app Set_CameraInfo 6 01536")[0], 2)
 
 
 class CardRunnerExpandTests(unittest.TestCase):

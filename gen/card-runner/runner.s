@@ -30,6 +30,7 @@
 .equ SIZE,    ST + 20            # u32: bytes read
 .equ NL,      ST + 24            # u32: lines in the file
 .equ RET,     ST + 28            # u32: the parser's return value
+.equ PLAYED,  ST + 32            # u8: a line that opens playback passed the check (camshell.PLAYBACK)
 .equ CAPW,    0x602a9b64         # the console capture's pointer (ADJ: 0x7e506460 sets it, 0x7e506488 frees it)
 .equ PST,     0xbe4fd040         # the log's state block, cleared at every start by log-menu's T_BOOT
 .equ LBUSY,   PST + 0            # u8: task USRTEST_B runs (the log flush, or this runner)
@@ -135,8 +136,8 @@ F_ORIG:                          # the flush's first two instructions, then the 
 RUNNER:
     clr d0
     movbu d0,(ARMED)
-    mov ST,a0                    # the state: 32 bytes of 0
-    mov 8,d1
+    mov ST,a0                    # the state: 36 bytes of 0
+    mov 9,d1
 0:  mov d0,(a0)
     inc4 a0
     add -1,d1
@@ -271,6 +272,7 @@ R_LINE:                          # a2 = the next line in SCR; two passes: the ch
     movbu d0,(PASS)
     clr d0
     mov d0,(LNO)
+    movbu d0,(PLAYED)
     mov SCR,a2
     bra R_LINE
 10: mov (LNO),d0
@@ -673,7 +675,7 @@ PUTD:
 # ---------------------------------------------------------------------------------------------------------------
 # CHECK: a0 = a stripped line, d0 = its length -> d0 = 0 run (a0 = the shell line), 0x100 wait (d1 = ms), else a
 # refusal code (1 never-send, 2 not allowed, 3 setting value, 4 long, 5 not printable, 7 wait, 8 computer step,
-# 9 refused on the camera). allow.py has the model of this routine.
+# 9 refused on the camera, 10 magnify after playback). allow.py has the model of this routine.
 CHECK:
     mov a0,a2
     mov 4,d1
@@ -744,6 +746,22 @@ CHECK:
 8:  mov a2,a0
     call MATCH,[d2,d3,a2,a3],32
     mov d0,d1
+    cmp 0,d1
+    bne C_RET
+    mov a2,a0                    # magnify after playback (camshell.MAGNIFY, PLAYBACK): code 10
+    mov MAGT,a1
+    call INLIST,[d2,d3,a2,a3],32
+    movbu (PLAYED),d1
+    and d0,d1
+    beq 81f
+    mov 10,d1
+    bra C_RET
+81: mov a2,a0
+    mov PLAYT,a1
+    call INLIST,[d2,d3,a2,a3],32
+    cmp 0,d0
+    beq C_RET
+    movbu d0,(PLAYED)
 C_RET:
     mov d1,d0
     mov a2,a0
@@ -810,6 +828,28 @@ C_WAIT:                          # wait N or N.F (F 1 to 3 digits), 0 to 60 s ->
 C_BADW:
     mov 7,d1
     bra C_RET
+
+# INLIST: a0 = a text, a1 = {u8 length, characters} ... 0 -> d0 = 1 if the text equals one of them
+INLIST:
+    mov a0,a2
+    mov a1,a3
+1:  movbu (a3),d2
+    cmp 0,d2
+    beq 9f
+    mov a2,a0
+    mov a3,a1
+    call PFX,[d2,d3],12          # a0 ends after the prefix when it fits
+    add d2,a3
+    inc a3
+    cmp 0,d0
+    beq 1b
+    movbu (a0),d0
+    cmp 0,d0
+    bne 1b
+    mov 1,d0
+    ret [d2,d3,a2,a3],32
+9:  clr d0
+    ret [d2,d3,a2,a3],32
 
 # PFX: a0 = a text, a1 = {u8 length, characters} -> d0 = 1 if the text starts with those characters (d1 kept)
 PFX:
@@ -1066,8 +1106,14 @@ M_SETV:                          # the last two tokens: a setting id (exactly as
     movbu (a0),d0
     cmp 32,d0
     bne M_FAIL
-    inc a0                       # the value
-    clr d1
+    inc a0                       # the value: no leading zero (camshell: 0|[1-9]...)
+    movbu (a0),d0
+    cmp 48,d0
+    bne 21f
+    movbu (1,a0),d0
+    cmp 0,d0
+    bne M_FAIL
+21: clr d1
     mov d1,(12,sp)
     clr d3
 3:  movbu (a0),d0
