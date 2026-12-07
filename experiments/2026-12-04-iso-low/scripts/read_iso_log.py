@@ -4,9 +4,10 @@
     uv run epm2mod log /path/to/EPM2LOG.BIN --json > /path/to/log.json
     uv run python experiments/2026-12-04-iso-low/scripts/read_iso_log.py /path/to/log.json [--session N]
 
-Research code for the build iso-low-2 (NOTES.md section 9). The events: iso_set, iso_exposure with
-iso_exposure_gain, iso_frame with iso_frame_tone. `frames(doc)` returns the frame lines as records for
-analyse_iso_frames.py. Self-check: `read_iso_log.py --selftest`.
+Research code for the builds iso-low-3 (NOTES.md section 10) and iso-low-2 (section 9): it reads the fields of
+either dictionary. The events: iso_set, iso_exposure with iso_exposure_gain, iso_frame with iso_frame_tone.
+A line "LOST" stands where the ring lost records (a burst longer than the ring holds between two flushes).
+`frames(doc)` returns the frame lines as records for analyse_iso_frames.py. Self-check: `read_iso_log.py --selftest`.
 """
 import json
 import sys
@@ -22,7 +23,8 @@ FNOS = ["1.0", "1.1", "1.2", "1.4", "1.6", "1.8", "2.0", "2.2", "2.5", "2.8", "3
 PROGRAMS = {3: "P", 4: "A", 5: "S", 6: "M", 76: "movie P"}
 CLASSES = {0: "0 (EXIF GainControl None)", 1: "1 (Low gain up)", 2: "2 (High gain up)"}
 TYPES = {4099: "RAW Data Edit, preview", 4111: "RAW Data Edit, saved JPEG"}
-SETTERS = {"0x7E6FEA4B": "one setting written", "0x7E68010D": "a set of settings loaded"}
+SETTERS = {"0x7E6FEA4B": "one setting written", "0x7E67F896": "one setting written",
+           "0x7E68010D": "a set of settings loaded"}
 LIVE = ("0x00005000", "0x00005100")              # GUI states of the plain live view
 
 
@@ -67,15 +69,71 @@ def stops(q8):
     return "%.2f stop" % (q8 / 256)
 
 
+def exposure(a, g):
+    """One exposure calculation of either dictionary as tv, av, used, setting, sensor, f, program, over, bv."""
+    x, i = a["exposure"], a["iso"]
+    if "sensor" in i:                            # iso-low-3
+        out = dict(tv=x["tv"], bv=x["bv"], used=num(i["used"]), sensor=num(i["sensor"]))
+        if g:
+            out.update(setting=num(g["iso"]["setting"]), f=g["iso"]["headroom"], av=g["state"]["av"],
+                       program=g["state"]["program"], over=g["state"]["over_exp"])
+        return out
+    out = dict(tv=x["tv"], av=x["av"], used=num(i["used"]), setting=num(i["setting"]))
+    if g:                                        # iso-low-2: no f in these records
+        out.update(sensor=num(g["gain"]["sensor_iso"]), program=g["state"]["program"], over=g["state"]["over_exp"],
+                   bv=g["state"]["bv"], value=g["gain"]["value"])
+    return out
+
+
+def frame(a, g):
+    """One frame of either dictionary as iso, sensor, digital, and with g: offset, tone, cls, from_raw, type, f."""
+    if "frame" in a:                             # iso-low-3
+        out = dict(iso=num(a["frame"]["iso"]), sensor=num(a["sensor"]["iso"]), digital=a["frame"]["digital"])
+        if g:
+            r = g["record"]
+            out.update(offset=g["tone"]["offset"], tone=g["tone"]["flag"], cls=r["gain_control"],
+                       from_raw=r["from_raw"], type=r["type"])
+        return out
+    out = dict(iso=num(a["iso"]["frame"]), sensor=num(a["iso"]["sensor"]), digital=a["gain"]["digital"],
+               offset=a["gain"]["offset"])
+    if g:
+        f = g["flags"]
+        out.update(tone=f["tone"], cls=f["gain_control"], from_raw=f["from_raw"], type=g["record"]["type"],
+                   f=g["record"]["headroom"])
+    return out
+
+
+def sensor_text(iso_sv, sensor, f):
+    """What the sensor ISO value says about the offset rule, in words."""
+    text = "sensor ISO value 0x%04X" % sensor
+    if f is None:
+        return text + " (%s under the ISO; f not in this log)" % stops(iso_sv - sensor)
+    text += ", f = %d (%s)" % (f, stops(f))
+    if iso_sv >= 0x05FF:
+        return text + (": f taken off" if iso_sv - sensor == f else ": NOT the ISO less f")
+    if sensor == 0x0600 - f:
+        return text + ": ISO 200's value (0x0600 - f), %d units (%s) under the ISO" % (iso_sv - sensor,
+                                                                                       stops(iso_sv - sensor))
+    if sensor == iso_sv and f < 0x0600 - iso_sv:
+        return text + ": LIMIT, f is under the distance to ISO 200, so nothing is taken off"
+    if sensor == iso_sv:
+        return text + ": nothing taken off, %s OVER ISO 200's value 0x%04X" % (stops(sensor - 0x0600 + f), 0x0600 - f)
+    return text + ": not ISO 200's value 0x%04X" % (0x0600 - f)
+
+
 def lines(doc, session=None):
     """Yield (kind, session, seconds, text, record) for the ISO events of a decoded log."""
-    events = [e for e in doc["events"] if not e.get("marker")]
-    screen, calc = {}, {}
+    events = doc["events"]
+    screen, calc, fs = {}, {}, {}
     for i, e in enumerate(events):
+        if e.get("marker"):
+            yield "lost", None, 0.0, "LOST: %s" % {k: v for k, v in e.items() if k != "marker"}, {}
+            continue
         s, name, a = e.get("session"), e.get("event"), e.get("args", {})
         if session is not None and s != session:
             continue
         t = e.get("time_us", 0) / 1e6
+        nxt = events[i + 1] if i + 1 < len(events) else {}
         if name == "boot":
             yield "start", s, t, "the camera starts", {}
         elif name == "gui_state":
@@ -86,42 +144,52 @@ def lines(doc, session=None):
             yield "set", s, t, "ISO setting %s -> %s (%s; screen: %s)" % (
                 iso(a["change"]["old"]), iso(a["change"]["new"]), who, screen.get(s, "live view")), {}
         elif name == "iso_exposure":
-            g = events[i + 1].get("args", {}) if i + 1 < len(events) and events[i + 1].get("event") == "iso_exposure_gain" else None
-            x, used, setting = a["exposure"], num(a["iso"]["used"]), num(a["iso"]["setting"])
-            text = "%s %s, ISO %s (setting %s)" % (shutter(x["tv"]), aperture(x["av"]), iso(used), iso(setting))
-            if g:
-                st, sensor = g["state"], num(g["gain"]["sensor_iso"])
-                text = "program %s: %s; offset %s (%s), sensor gain %s, value %d; bv %.2f%s" % (
-                    PROGRAMS.get(st["program"], st["program"]), text, stops(used - sensor),
-                    "taken off" if st["offset_applied"] else "none", row(sensor), g["gain"]["value"], st["bv"] / 256,
-                    "; OVER the range of shutter speed and aperture" if st["over_exp"] == 2 else "")
-                if setting == 0 and used == 0x0600 and st["over_exp"] == 2:
+            x = exposure(a, nxt.get("args") if nxt.get("event") == "iso_exposure_gain" else None)
+            if "f" in x:
+                fs[s] = x["f"]
+            text = shutter(x["tv"]) + (" " + aperture(x["av"]) if "av" in x else "") + ", ISO " + iso(x["used"])
+            if "setting" in x:
+                text += " (setting %s)" % iso(x["setting"])
+            if "program" in x:
+                text = "program %s: %s; %s; bv %.2f%s" % (
+                    PROGRAMS.get(x["program"], x["program"]), text, sensor_text(x["used"], x["sensor"], x.get("f")),
+                    x["bv"] / 256, "; OVER the range of shutter speed and aperture" if x["over"] == 2 else "")
+                if x["setting"] == 0 and x["used"] == 0x0600 and x["over"] == 2:
                     text += " (ISO Auto is at its lowest, 200)"
-            calc[s] = (t, x["tv"], x["av"])
+            calc[s] = (t, x["tv"], x.get("av"))
             yield "calc", s, t, "exposure calculation, " + text, {}
         elif name == "iso_frame":
-            g = events[i + 1].get("args", {}) if i + 1 < len(events) and events[i + 1].get("event") == "iso_frame_tone" else None
-            frame, sensor, gain = num(a["iso"]["frame"]), num(a["iso"]["sensor"]), a["gain"]
-            rec = {"session": s, "time_s": t, "iso": iso(frame), "sensor": sensor, "row": row(sensor),
-                   "offset_stops": gain["offset"] / 256, "digital": gain["digital"] / 256, "kind": "captured"}
-            text = "ISO %s, sensor gain %s (ISO value 0x%04X), offset %s, digital gain %.2f" % (
-                iso(frame), row(sensor), sensor, stops(gain["offset"]), gain["digital"] / 256)
-            if g:
-                f = g["flags"]
-                if f["from_raw"]:
-                    rec["kind"] = TYPES.get(g["record"]["type"], "from a RAW, type %d" % g["record"]["type"])
-                rec.update(cls=f["gain_control"], tone=f["tone"], headroom_stops=g["record"]["headroom"] / 256)
-                text += ", tone flag %d, class %s; this body's headroom %s" % (
-                    f["tone"], CLASSES.get(f["gain_control"], f["gain_control"]), stops(g["record"]["headroom"]))
+            x = frame(a, nxt.get("args") if nxt.get("event") == "iso_frame_tone" else None)
+            if x.get("tone") and x.get("offset"):
+                fs.setdefault(s, x["offset"])
+            f = x.get("f", fs.get(s))
+            rec = {"session": s, "time_s": t, "iso": iso(x["iso"]), "sv": x["iso"], "sensor": x["sensor"], "f": f,
+                   "digital": x["digital"] / 256, "kind": "captured"}
+            text = "ISO %s, %s, digital gain %.2f" % (iso(x["iso"]), sensor_text(x["iso"], x["sensor"], f),
+                                                      x["digital"] / 256)
+            if "tone" in x:
+                if x["from_raw"] and x["type"] in TYPES:
+                    rec["kind"] = TYPES[x["type"]]
+                rec.update(cls=x["cls"], tone=x["tone"], offset=x["offset"])
+                text += ", tone flag %d, offset before the digital gain %s, class %s" % (
+                    x["tone"], stops(x["offset"]), CLASSES.get(x["cls"], x["cls"]))
             if rec["kind"] == "captured" and s in calc:
-                text += "; last calculation logged %.1f s before: %s %s" % (t - calc[s][0], shutter(calc[s][1]),
-                                                                           aperture(calc[s][2]))
+                text += "; last calculation logged %.1f s before: %s%s" % (
+                    t - calc[s][0], shutter(calc[s][1]), " " + aperture(calc[s][2]) if calc[s][2] is not None else "")
             yield "frame", s, t, "FRAME (%s): %s" % (rec["kind"], text), rec
 
 
 def frames(doc):
-    """The frame records of a decoded log, in the log's order."""
-    return [rec for kind, _, _, _, rec in lines(doc) if kind == "frame"]
+    """The frame records of a decoded log, in the log's order. Two equal records within 1.5 s are one photo."""
+    out = []
+    for kind, _, _, _, rec in lines(doc):
+        if kind != "frame" or rec["kind"] != "captured":
+            continue
+        last = out[-1] if out else None
+        same = last and all(last[k] == rec[k] for k in ("session", "sv", "sensor", "digital"))
+        if not (same and rec["time_s"] - last["time_s"] < 0.15):
+            out.append(rec)
+    return out
 
 
 def selftest():
@@ -130,7 +198,7 @@ def selftest():
     assert iso(0x0612).startswith("21") and shutter(768) == "1/8 s" and shutter(1024) == "1/15 s"
     assert shutter(-256) == "2 s" and aperture(512) == "f/2.0" and aperture(435) == "f/1.8"
     assert row(0x04AB) == "row 0" and row(0x0556) == "row 1 + 2/256" and row(0x0600) == "row 3"
-    doc = {"events": [
+    old = {"events": [
         {"session": 1, "time_us": 1000000, "event": "gui_state", "args": {"state": "0x00005705"},
          "names": {"state": "ShootingMenu: live control (OK)"}},
         {"session": 1, "time_us": 2000000, "event": "iso_set",
@@ -140,18 +208,36 @@ def selftest():
         {"session": 1, "time_us": 2000101, "event": "iso_exposure_gain",
          "args": {"gain": {"sensor_iso": "0x0500", "value": 0},
                   "state": {"program": 3, "offset_applied": 0, "over_exp": 0, "bv": 0}}},
+        {"marker": "gap", "cpu": 0, "seq": 9, "lost": 4},
         {"session": 1, "time_us": 5000000, "event": "iso_frame",
          "args": {"iso": {"frame": "0x0600", "sensor": "0x04AB"}, "gain": {"digital": 256, "offset": 341}}},
         {"session": 1, "time_us": 5000001, "event": "iso_frame_tone",
-         "args": {"record": {"type": 4097, "headroom": 341}, "flags": {"gain_control": 1, "tone": 1, "from_raw": 0}}}]}
-    out = [text for _, _, _, text, _ in lines(doc)]
+         "args": {"record": {"type": 4097, "headroom": 341}, "flags": {"gain_control": 1, "tone": 1, "from_raw": 1}}}]}
+    out = [text for _, _, _, text, _ in lines(old)]
     assert out[0] == "ISO setting 200 -> LOW (one setting written; screen: ShootingMenu: live control (OK))", out[0]
-    assert out[1].startswith("exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); offset 0.00 stop "
-                             "(none), sensor gain row 0, value 0"), out[1]
-    assert out[2].startswith("FRAME (captured): ISO 200, sensor gain row 0 (ISO value 0x04AB), offset 1.33 stop, "
-                             "digital gain 1.00, tone flag 1, class 1 (Low gain up); this body's headroom 1.33 stop; "
-                             "last calculation logged 3.0 s before: 1/8 s f/2.0"), out[2]
-    assert frames(doc)[0]["cls"] == 1
+    assert out[1].startswith("exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value "
+                             "0x0500 (0.00 stop under the ISO; f not in this log)"), out[1]
+    assert out[2].startswith("LOST") and "'lost': 4" in out[2], out[2]
+    assert out[3].startswith("FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, "
+                             "digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low "
+                             "gain up); last calculation logged 3.0 s before: 1/8 s f/2.0"), out[3]
+    assert frames(old)[0]["cls"] == 1
+    new = {"events": [
+        {"session": 1, "time_us": 100, "event": "iso_exposure",
+         "args": {"exposure": {"bv": 768, "tv": 1536}, "iso": {"sensor": "0x04AB", "used": "0x0500"}}},
+        {"session": 1, "time_us": 101, "event": "iso_exposure_gain",
+         "args": {"iso": {"setting": "0x0500", "headroom": 341}, "state": {"program": 4, "over_exp": 0, "av": 512}}},
+        {"session": 1, "time_us": 5000000, "event": "iso_frame",
+         "args": {"frame": {"digital": 322, "iso": "0x0500"}, "sensor": {"iso": "0x04AB", "next": "0x0000"}}},
+        {"session": 1, "time_us": 5000001, "event": "iso_frame_tone",
+         "args": {"tone": {"flag": 0, "offset": 0}, "record": {"gain_control": 0, "from_raw": 1, "type": 4097}}}]}
+    out = [text for _, _, _, text, _ in lines(new)]
+    assert out[0] == ("exposure calculation, program A: 1/60 s f/2.0, ISO LOW (setting LOW); sensor ISO value 0x04AB, "
+                      "f = 341 (1.33 stop): ISO 200's value (0x0600 - f), 85 units (0.33 stop) under the ISO; bv 3.00"), out[0]
+    assert out[1].startswith("FRAME (captured): ISO LOW, sensor ISO value 0x04AB, f = 341 (1.33 stop): ISO 200's "
+                             "value (0x0600 - f), 85 units (0.33 stop) under the ISO, digital gain 1.26, tone flag 0, "
+                             "offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None)"), out[1]
+    assert "LIMIT" in sensor_text(0x0500, 0x0500, 200) and "OVER ISO 200's value" in sensor_text(0x0500, 0x0500, 341)
     print("selftest: pass")
 
 
@@ -163,10 +249,8 @@ def main(argv):
         return 2
     session = int(argv[2]) if len(argv) == 3 and argv[1] == "--session" else None
     doc = json.load(open(argv[0]))
-    for m in [e for e in doc["events"] if e.get("marker")]:
-        print("MARKER %s: %s" % (m["marker"], {k: v for k, v in m.items() if k != "marker"}))
     for kind, s, t, text, _ in lines(doc, session):
-        print("session %d %8.2f s  %s" % (s or 0, t, text))
+        print(text if kind == "lost" else "session %d %8.2f s  %s" % (s or 0, t, text))
     return 0
 
 

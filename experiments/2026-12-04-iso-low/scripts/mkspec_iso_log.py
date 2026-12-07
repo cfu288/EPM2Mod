@@ -54,6 +54,27 @@ SITES = {
               "when the value changes)"),
 }
 SYMBOLS = ("ISOEXP", "EXPREC", "ISOFRM", "ISOSET", "LP")
+# What scripts/mkspec_iso_low3.py replaces to write the third candidate with this script's main()
+DESC = (
+    "ISO LOW, second candidate (%s section 9): the Debug Log records what the ISO setting does. "
+    "Events iso_exposure and iso_exposure_gain (each still exposure calculation, at most three after a start, a "
+    "frame or an ISO change: shutter speed, aperture, the ISO setting, the ISO the program gives, the ISO after "
+    "the headroom offset, the sensor gain value, the program), iso_frame and iso_frame_tone "
+    "(each frame that still recording takes or RAW Data Edit develops: the frame's ISO, the sensor gain, the "
+    "digital gain, the offset, the body's headroom offset, the ISO class, the tone flag, the record type) and iso_set (each change of the "
+    "active ISO setting, with the caller): %d B of code in segment 1 in place of the exposure module's debug "
+    "capture 0x7E69E86F and its still printer 0x7E69E96F, which a camera never runs past the capture's first "
+    "test, and a 5-byte jump in the free bytes at 0x7E69ED17; two call sites in segment 1 (exp_cal_still calls "
+    "the capture's entry already). The code calls log_put in the kernel range and segment 1's own functions. "
+    "The build id %s of data/logdict/events-%s.json in the log's block header. With Debug Log Off nothing is "
+    "written; the exposure and frame routines read nothing, and iso_set's routine reads the ISO setting. Needs "
+    "the specs of data/builds/%s.json before it.")
+ASM, SECTION, GEN = "isolog.s", "section 9", "mkspec_iso_log.py"
+EDITS = []                                       # (address, the base build's bytes, new bytes, note): plain byte edits
+RAMNOTE = ("1 byte at 0x7E4FD0BA (uncached 0xBE4FD0BA, PST+122 of the log's state block, cleared at every "
+           "start): a count of the exposure calculations logged since the last frame or ISO change")
+WHAT = ("; with Debug Log On the log records each still exposure, each recorded or developed frame and each change "
+        "of the ISO setting with the ISO, the sensor gain and the digital gain it used")
 
 Q8 = "in 1/256 EV"
 SV = "an ISO value in 1/256 EV: 0x0500 = ISO 100 (LOW), 0x0600 = ISO 200, 0x0700 = ISO 400"
@@ -163,7 +184,7 @@ def dictionary():
     out = os.path.join(ROOT, "data", "logdict", "events-%s.json" % bid.hex())
     json.dump({"format": d["format"], "record_size": d["record_size"], "time": d["time"], "levels": d["levels"],
                "note": "The dictionary of data/builds/%s.json: the events of events.json and those of data/specs/%s.json "
-               "(%s section 9). Written by scripts/mkspec_iso_log.py there." % (NAME, SPEC, NOTES),
+               "(%s %s). Written by scripts/%s there." % (NAME, SPEC, NOTES, SECTION, GEN),
                "tables": {**d["tables"], **TABLES}, "events": events},
               open(out, "w"), indent=1, ensure_ascii=False)
     open(out, "a").write("\n")
@@ -204,7 +225,7 @@ def main():
         for alias in (a, a - 0x40000000):
             assert blk.find(struct.pack("<I", alias)) < 0, "RAM 0x%08X is named in the base build" % alias
 
-    asm = open(os.path.join(HERE, "isolog.s")).read()
+    asm = open(os.path.join(HERE, ASM)).read()
     targets = sorted(set(re.findall(r"(?:call|jmp|C16)\s+(?:0x|s_)([0-9a-f]{8})", asm)))
     asm = re.sub(r"(call\s+)0x([0-9a-f]{8})", r"\1s_\2", asm)
     ids = {e["name"]: e["id"] for e in EVENTS}
@@ -244,6 +265,9 @@ def main():
         assert len(b) == len(was) // 2, (nm, len(b), b.hex())
         op(addr, b, "%s (%d B in place)" % (what, len(b)), bytes.fromhex(was))
 
+    for addr, was, new, what in EDITS:
+        op(addr, bytes.fromhex(new), what, bytes.fromhex(was))
+
     for half in (0, 4):
         word = b"\xfc\xcc" + old_id[half:half + 4]
         i = blk.find(word)
@@ -254,24 +278,11 @@ def main():
     out = os.path.join(ROOT, "data", "specs", SPEC + ".json")
     json.dump({
         "name": SPEC,
-        "description": "ISO LOW, second candidate (%s section 9): the Debug Log records what the ISO setting does. "
-        "Events iso_exposure and iso_exposure_gain (each still exposure calculation, at most three after a start, a "
-        "frame or an ISO change: shutter speed, aperture, the ISO setting, the ISO the program gives, the ISO after "
-        "the headroom offset, the sensor gain value, the program), iso_frame and iso_frame_tone "
-        "(each frame that still recording takes or RAW Data Edit develops: the frame's ISO, the sensor gain, the "
-        "digital gain, the offset, the body's headroom offset, the ISO class, the tone flag, the record type) and iso_set (each change of the "
-        "active ISO setting, with the caller): %d B of code in segment 1 in place of the exposure module's debug "
-        "capture 0x7E69E86F and its still printer 0x7E69E96F, which a camera never runs past the capture's first "
-        "test, and a 5-byte jump in the free bytes at 0x7E69ED17; two call sites in segment 1 (exp_cal_still calls "
-        "the capture's entry already). The code calls log_put in the kernel range and segment 1's own functions. "
-        "The build id %s of data/logdict/events-%s.json in the log's block header. With Debug Log Off nothing is "
-        "written; the exposure and frame routines read nothing, and iso_set's routine reads the ISO setting. Needs "
-        "the specs of data/builds/%s.json before it." % (NOTES, total, bid.hex(), bid.hex(), BASE_BUILD),
+        "description": DESC % (NOTES, total, bid.hex(), bid.hex(), BASE_BUILD),
         "base": L.STOCK,
         "base_sha256": hashlib.sha256(open(os.path.join(ROOT, L.STOCK), "rb").read()).hexdigest(),
         "_build_id": bid.hex(),
-        "_ram": "1 byte at 0x7E4FD0BA (uncached 0xBE4FD0BA, PST+122 of the log's state block, cleared at every "
-        "start): a count of the exposure calculations logged since the last frame or ISO change",
+        "_ram": RAMNOTE,
         "_symbols": {k: "0x%08X" % v for k, v in sorted(syms.items()) if k in SYMBOLS},
         "ops": ops}, open(out, "w"), indent=1)
     open(out, "a").write("\n")
@@ -280,9 +291,7 @@ def main():
     for key in ("sha256", "camera_tested"):
         build.pop(key, None)
     assert build["label"] in build["what"] and build["label"] != LABEL
-    build["what"] = build["what"].replace(build["label"], LABEL) + (
-        "; with Debug Log On the log records each still exposure, each recorded or developed frame and each change "
-        "of the ISO setting with the ISO, the sensor gain and the digital gain it used")
+    build["what"] = build["what"].replace(build["label"], LABEL) + WHAT
     build["label"] = LABEL
     build["specs"] = build["specs"] + ["data/specs/%s.json" % SPEC]
     bout = os.path.join(ROOT, "data", "builds", NAME + ".json")

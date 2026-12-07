@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
-"""Run the still exposure routine and still recording of a build in the function harness with the Debug Log on, and
-write the ISO events they give as a log file (NOTES.md section 9.6).
+"""Run the still exposure routine, still recording and the stage routine that writes SensorCalibration of a build in
+the function harness, with a chosen headroom offset f, and write the ISO events they give as a log file (NOTES.md
+section 10.5).
 
-    uv run python experiments/2026-12-04-iso-low/scripts/isoharness.py OUT.BIN [--base]
+    uv run python experiments/2026-12-04-iso-low/scripts/isoharness.py OUT.BIN
 
 Research code, after experiments/2026-11-17-auto-iso-min-shutter/scripts/expcal.py (the same stand-ins). It runs
-block 0 of data/builds/iso-low-2.json, and with --base also data/builds/iso-low.json, and prints one line per case
-with the routine's results; with --base it stops when a result differs between the two builds.
-OUT.BIN is a log file of the records: decode it with `epm2mod log OUT.BIN --json`.
+block 0 of data/builds/iso-low-3.json and of data/builds/snap-focus.json (the pinned build, stock for the ISO path)
+for each f of FS. It prints one table per f, and it fails (exit 1) when
+  - LOW's sensor ISO value is not ISO 200's (f of one stop or more) or not 0x0500 (f under one stop),
+  - LOW in A does not get one stop more exposure than ISO 200, or the JPEG terms do not add up,
+  - SensorCalibration's second number at LOW is not one stop over ISO 200's 256 (f of one stop or more),
+  - any result at ISO 200 or above differs from the pinned build's.
+OUT.BIN is a log file of the records of the run with f = 341: decode it with `epm2mod log OUT.BIN --json`.
 
-Stand-ins, not camera values: the headroom offset f (0x7E550957) is 341, the value the owner's RAW files carry; the
-sensor gain table (tags 0x193A and 0x1A4A) is 0, as in the boot lab; the frame context of still recording holds
-only the fields named below; the lens is f/1.8 to f/22 at 90 mm.
+Stand-ins, not camera values: f (0x7E550957) is the chosen value, and the curve position of set 0 that goes with
+it, 256 x 2^(f/256), is put where the stage routine keeps it (RAM 0x6050E088; set 1 is 256); the sensor gain
+correction (tags 0x193A and 0x1A4A) is 0; the frame context holds only the fields named below; the lens is f/1.8
+to f/22 at 90 mm.
 """
 import json
+import math
 import os
 import struct
 import sys
@@ -26,12 +33,14 @@ import omemu  # noqa: E402
 import patchblock  # noqa: E402
 from omemu import DATA  # noqa: E402
 
-EXP, REC = 0x7E693D00, 0x7E71053B
+EXP, REC, TAGFN = 0x7E693D00, 0x7E71053B, 0x7E562715
+STAGE, FLAGS = DATA + 0x8000, DATA + 0x9000     # the stage routine's two argument blocks
 ARG, MODE, SET, BV, P16, STILL, P24, LENS, AVLIM, CTX, FRAME = (DATA + o for o in (
     0, 0x100, 0x200, 0x300, 0x500, 0x600, 0x700, 0x800, 0x900, 0x2000, 0x1000))
 STATE = 0x605A7C50               # 18 halfwords that 0x7E692BF3 copies (the live-view exposure state)
 PST = 0xBE4FD040                 # the log's state block: +2 LOGON, +122 the count of logged calculations
-F = 341
+FS = (341, 256, 300, 400, 512, 200)
+BUILD, STOCK, SPEC = "iso-low-3", "snap-focus", "iso-low-gain.json"
 
 
 def s16(v):
@@ -41,7 +50,7 @@ def s16(v):
 
 class Run:
     def __init__(self, emu, spec):
-        self.emu, self.records = emu, []
+        self.emu, self.records, self.f = emu, [], 341
         self.lp = int(spec["_symbols"]["LP"], 16) if spec else None
 
     def stubs(self, extra):
@@ -50,7 +59,7 @@ class Run:
             0x7E51FD09: lambda e, g: {"a0": LENS}, 0x7E53840B: lambda e, g: {"d0": 90},
             0x7E51F366: lambda e, g: {"a0": AVLIM}, 0x7E5224D5: lambda e, g: {"d0": 0},
             0x7E5E2976: lambda e, g: {"d0": 0x0800}, 0x7E426D4B: lambda e, g: {"d0": 0},
-            0x7E550957: lambda e, g: {"d0": F},
+            0x7E550957: lambda e, g: {"d0": self.f},
             0x7E507E4B: lambda e, g: {"d0": g["d0"].bit_length() - 1 if g["d0"] else 32},
         }
         if self.lp:
@@ -80,6 +89,17 @@ class Run:
         f = struct.unpack_from("<6h", st, 0)
         return dict(tv=f[1], av=f[4], sv=f[3], sensor=f[2], over_exp=st[22], applied=st[40])
 
+    def tag(self, tone):
+        """The stage routine 0x7E562715 on the context that frame() left: SensorCalibration's second number."""
+        e = self.emu
+        e.write(0x6050E084, struct.pack("<IHH", 1, min(1023, round(256 * 2 ** (self.f / 256))), 256))
+        e.write(STAGE, bytes(0x400)); e.write(FLAGS, bytes(0x80))
+        e.write(STAGE + 96, struct.pack("<I", FLAGS)); e.write(FLAGS, struct.pack("<I", CTX))
+        e.write(FLAGS + 20, struct.pack("<I", tone))        # bit 0: the frame has the tone flag (seen in the files)
+        e.write(CTX + 16384, struct.pack("<H", 2)); e.write(CTX + 16432, struct.pack("<H", 0))
+        e.call(TAGFN, {"a0": STAGE + 0x200, "a1": STAGE}, stubs={0x7E562830: lambda e, g: {"d0": 0}}, trace=False)
+        return struct.unpack("<H", e.read(CTX + 4490, 2))[0]
+
     def frame(self, sv, sensor, raw=None):
         """Still recording 0x7E71053B for a captured frame, or with raw=(type, digital exponent) for a RAW's values.
         Returns the frame record's ISO and gain and the context's class, tone flag, digital gain and offset."""
@@ -102,29 +122,44 @@ class Run:
                     offset=h(cx, 4486), level=h(cx, 5730))
 
 
-CASES = [("exposure", dict(mode=4, sv_set=0x0600, bv=0x0300)), ("exposure", dict(mode=4, sv_set=0x0500, bv=0x0300)),
-         ("exposure", dict(mode=6, sv_set=0x0600, bv=0x0300)), ("exposure", dict(mode=6, sv_set=0x0500, bv=0x0300)),
-         ("exposure", dict(mode=3, sv_set=0x0655, bv=0x0300)), ("exposure", dict(mode=3, sv_set=0x0700, bv=0x0300))] + [
-    ("exposure", dict(mode=3, sv_set=0, bv=bv)) for bv in (0x0300, 0x0500, 0x0A00, 0x0E00, 0x1000, 0x1400)] + [
-    ("frame", dict(sv=0x0600, sensor=0x0600 - F)), ("frame", dict(sv=0x0500, sensor=0x0500)),
-    ("frame", dict(sv=0x0655, sensor=0x0655 - F)), ("frame", dict(sv=0x0700, sensor=0x0700 - F)),
-    ("frame", dict(sv=0x0800, sensor=0x0800 - F)),
-    ("frame", dict(sv=0x0500, sensor=0x0500, raw=(4111, 0))), ("frame", dict(sv=0x0600, sensor=0x0600 - F, raw=(4111, 0)))]
+ISOS = (("LOW", 0x0500), ("200", 0x0600), ("250", 0x0655), ("400", 0x0700), ("800", 0x0800), ("25600", 0x0D00))
+AUTO_BV = (0x0300, 0x0500, 0x0A00, 0x0E00, 0x1000, 0x1400)
+
+
+def one_f(run, f, low):
+    """Every case with the headroom offset f. Returns {case: result}. low: the build has LOW."""
+    run.f, out = f, {}
+    for name, sv in ISOS:
+        if name == "LOW" and not low:
+            continue
+        for mode, key in ((4, "A"), (6, "M")):
+            out[key, name] = run.exposure(mode, sv, 0x0300)
+        fr = run.frame(sv, out["A", name]["sensor"] & 0xFFFF)
+        fr["tag"] = run.tag(fr["tone"])
+        out["frame", name] = fr
+    for bv in AUTO_BV:
+        out["P auto", "bv %#x" % bv] = run.exposure(3, 0, bv)
+    return out
 
 
 def run_build(name):
-    """Return (results, records) of every case on block 0 of the build `name`."""
+    """Return ({f: results}, records of f = 341, build id) for block 0 of the build `name`."""
     build = json.load(open(os.path.join(ROOT, "data", "builds", name + ".json")))
     specs = [os.path.join(ROOT, s) for s in build["specs"]]
-    log = [s for s in specs if s.endswith("iso-low-log.json")]
+    log = [s for s in specs if s.endswith(SPEC)]
     tmp = tempfile.NamedTemporaryFile(suffix=".block0.bin", dir="/dev/shm", delete=False).name
     open(tmp, "wb").write(patchblock.patched_block0(specs)[1])
     try:
         with omemu.Emu() as emu:
             emu.load(tmp)
             run = Run(emu, json.load(open(log[0])) if log else None)
-            results = [getattr(run, kind)(**args) for kind, args in CASES]
-            return results, run.records, json.load(open(log[0]))["_build_id"] if log else None
+            res = {}
+            for f in FS:
+                run.records = []
+                res[f] = one_f(run, f, bool(log))
+                if f == FS[0]:
+                    first = list(run.records)
+            return res, first, json.load(open(log[0]))["_build_id"] if log else None
     finally:
         os.unlink(tmp)
 
@@ -145,18 +180,49 @@ def main(argv):
     if not argv or argv[0].startswith("-"):
         print(__doc__)
         return 2
-    results, records, build_id = run_build("iso-low-2")
-    for (kind, args), r in zip(CASES, results):
-        print(kind, " ".join("%s=%s" % (k, hex(v) if isinstance(v, int) else v) for k, v in args.items()), "->",
-              " ".join("%s=%#x" % kv for kv in r.items()))
+    new, records, build_id = run_build(BUILD)
+    old = run_build(STOCK)[0]
+    bad = []
+    for f in FS:
+        r = new[f]
+        print("\nf = %d (%.2f stop): sensor ISO value, digital gain, tone flag, level, offset, GainControl class, "
+              "SensorCalibration" % (f, f / 256))
+        for name, _ in ISOS:
+            a, m, fr = r["A", name], r["M", name], r["frame", name]
+            print("  ISO %-5s A: tv %#06x av %#06x sensor %#06x | M: sensor %#06x | frame: digital %d tone %d level "
+                  "%d offset %d class %d tag %d" % (name, a["tv"] & 0xFFFF, a["av"] & 0xFFFF, a["sensor"] & 0xFFFF,
+                                                    m["sensor"] & 0xFFFF, fr["digital"], fr["tone"], fr["level"],
+                                                    fr["offset"], fr["cls"], fr["tag"]))
+        print("  ISO Auto, P, bv %s: ISO %s" % (" ".join("%#x" % b for b in AUTO_BV), " ".join(
+            "%#06x" % r["P auto", "bv %#x" % b]["sv"] for b in AUTO_BV)))
+        low, i200, lf, f200 = r["A", "LOW"], r["A", "200"], r["frame", "LOW"], r["frame", "200"]
+        want = 0x0600 - f if f >= 256 else 0x0500
+        for mode in "AM":
+            if r[mode, "LOW"]["sensor"] & 0xFFFF != want:
+                bad.append("f %d %s: LOW's sensor value is %#x, not %#x" % (f, mode, r[mode, "LOW"]["sensor"], want))
+            if f >= 256 and r[mode, "LOW"]["sensor"] != r[mode, "200"]["sensor"]:
+                bad.append("f %d %s: LOW's sensor value is not ISO 200's" % (f, mode))
+        if (low["tv"] + low["av"]) - (i200["tv"] + i200["av"]) != -256:
+            bad.append("f %d: LOW in A is not one stop more exposure than ISO 200" % f)
+        # JPEG side: sensor gain + digital gain + the lift of the curve set (f with the tone flag) is the frame ISO
+        for name, sv in ISOS:
+            fr, sensor = r["frame", name], r["A", name]["sensor"]
+            total = sensor + round(256 * math.log2(fr["digital"] / 256)) + (f if fr["tone"] else 0)
+            if abs(total - sv) > 1:
+                bad.append("f %d ISO %s: sensor + digital + lift = %#x, not %#x" % (f, name, total, sv))
+        if lf["tone"] != 0 or lf["cls"] != 0 or lf["offset"] != 0:
+            bad.append("f %d: LOW frame tone %d class %d offset %d" % (f, lf["tone"], lf["cls"], lf["offset"]))
+        p0 = min(1023, round(256 * 2 ** (f / 256)))
+        if abs(lf["tag"] - (512 if f >= 256 else p0)) > (2 if f < 512 else 3) or f200["tag"] != 256:
+            bad.append("f %d: SensorCalibration LOW %d, ISO 200 %d" % (f, lf["tag"], f200["tag"]))
+        diff = [k for k in old[f] if old[f][k] != r[k]]
+        print("  against data/builds/%s.json, ISO 200 and above and ISO Auto: %d of %d results differ %s"
+              % (STOCK, len(diff), len(old[f]), diff or ""))
+        bad += ["f %d: %s differs from the pinned build" % (f, k) for k in diff]
     open(argv[0], "wb").write(log_file(records, build_id))
-    print("wrote %s: %d records" % (argv[0], len(records)))
-    if "--base" in argv:
-        base = run_build("iso-low")[0]
-        diff = [(c, a, b) for c, a, b in zip(CASES, base, results) if a != b]
-        print("against data/builds/iso-low.json: %d of %d cases differ" % (len(diff), len(CASES)), *diff, sep="\n")
-        return 1 if diff else 0
-    return 0
+    print("\nwrote %s: %d records (f = %d)" % (argv[0], len(records), FS[0]))
+    print("FAIL:" if bad else "PASS: every check holds for f = %s" % ", ".join(map(str, FS)), *bad, sep="\n")
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
