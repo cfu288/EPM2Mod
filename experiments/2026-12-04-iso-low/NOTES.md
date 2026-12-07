@@ -809,3 +809,144 @@ frames by their ISO order, so a hole does not shift the rest.
 
 Not added (no room: 10 B left in proven segment-1 space): the event for the live view and movie exposure (64 B),
 and the playback text "LOW" (code in two viewers of segment 3).
+
+### 10.5 Harness and emulator results (T4)
+
+All on the images of 10.6. Files are in `results/gain/`.
+
+| Run | Result | File |
+|---|---|---|
+| `scripts/isoharness.py OUT.BIN` (harness): `exp_cal_still`, still recording 0x7E71053B and the stage routine 0x7E562715 on block 0 of this build and of the pinned build `snap-focus`, for f = 341, 256, 300, 400, 512 and 200; ISO LOW, 200, 250, 400, 800, 25600 in A and M, and ISO Auto in P at six brightness values | exit 0, "PASS: every check holds" | `harness-timeline.txt`, `harness-EPM2LOG.BIN` (f = 341) |
+| LOW's sensor value against ISO 200's | f 341: 0x04AB both. 256: 0x0500 both. 300: 0x04D4 both. 400: 0x0470 both. 512: 0x0400 both. 200: LOW 0x0500, ISO 200 0x0538 (the limit: nothing taken off) | printed by the harness |
+| LOW in A against ISO 200 in A | one stop more exposure for every f (tv 0x0600 against 0x0700) | the same |
+| LOW's frame | digital gain 322, 256, 288, 378, 512, 256 for the six f; tone flag 0, offset 0, class 0; level +5730 = f − 256 (0 at the limit); sensor value + digital gain = the frame's ISO | the same |
+| SensorCalibration's second number, LOW | 512, 512, 512, 512, 511 and, at the limit, 440 (= p0, as stock). The harness's p0 for f = 341 is 645; the camera's 646 gives 513 | the same |
+| ISO 200 and above, and ISO Auto, against the pinned build with the same f | 0 of 21 results differ for each f: shutter speed, aperture, ISO, sensor value, digital gain, tone flag, level, offset, class (0 at 200, 1 at 250 and 400, 2 above), SensorCalibration 256 | the same |
+| ISO Auto, P, BV 3 to 20 | ISO 200 in every case | the same |
+| `scripts/proof.sh build/iso-low-3.BIN iso3proof` (emulator, Debug Log On, a card): the session of 9.6 | The decoded log, read end to end, tells it without a note: 3 sessions, no lost record. ISO changes from the live control, Custom Menu E, the Super Control Panel, a Myset recall, Reset, movie mode and back; a power cycle keeps LOW; each change is followed by its exposure calculation; RAW Data Edit of the test RAW gives two frames with the RAW's own values (sensor value 0x04AB, offset 1.33 stop, class 0) | `proof-timeline.txt`, `proof-EPM2LOG.BIN` |
+| The limit in the booted firmware | The lab's f is 170 (why it is not 341 there: U). ISO 200 gets 0x0556 = 0x0600 − 170, and LOW keeps 0x0500: the reader prints "LIMIT, f is under the distance to ISO 200". LOW 1/8 s against 1/15 s at ISO 200 | `proof-timeline.txt` |
+| The rule in the booted firmware with f = 341 (`SETD0=7e55095e:341` makes 0x7E550957 return 341): live control AUTO → LOW → 200 → LOW | LOW: sensor value 0x04AB, "ISO 200's value (0x0600 - f), 85 units (0.33 stop) under the ISO", 1/8 s. ISO 200: 0x04AB, 1/15 s | `lab-f341-timeline.txt` |
+| The 35 screens of the four runs of `proof.sh` against the same keys on `build/iso-low-2.BIN` | every one equal byte for byte | none kept |
+| Block 0 of `build/iso-low-3.BIN` against `build/iso-low-2.BIN`, and every other block | the bytes of 10.3 and no other. So the proofs of sections 8 and 9 for the lists, the menu page, Myset, Reset, the power cycle and movie M hold for this image | – |
+| Menu crawl `p-nocard-full` against `iso-low-2` (`crawldiff.py`) | see 10.6 | none kept |
+| Firmware screen, the Disable IBIS image: MENU, ▶, OK, ▼ ×5 to the wrench tab, ▶, ▲ to Firmware, OK | "Body : 0.0  EPM2Mod 2026.12.19" (the lab's body version is 0.0) | `firmware-label.png` |
+| The top menu's arrows: MENU in P, then ▼, ▼, ▲, ▲, ▲, ▶, ◀, ◀ | ▼ goes P → A → S (→ M), ▲ back and from P to M; ▶ is the full menu, ◀ the movie mode. Texts: "Set the Aperture Manually" (A), "Set the Aperture and Shutter Speed Manually" (M), "Start Movie Rec" | `top-menu-arrows.png` |
+| `scripts/read_iso_log.py` on the camera log of 2026-12-07 (the second candidate's dictionary) | 72 frames, two LOST lines (109 and 287 records); LOW frames read "nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB" | `timeline-2026-12-07-log.txt` |
+| `scripts/analyse_iso_frames.py` on the 75 ORF files of 2026-12-07 with that log | 9 sets; RAW at equal exposure, LOW over ISO 200: +0.33, +0.34, +0.33 stop, "LOW has a third of a stop MORE sensor gain than ISO 200"; ISO 250 +0.34 and 320 +0.68, "the stock gain step"; JPEG and highlights "NOT MEASURED" (no JPEG, no A pair); tags: LOW SensorCalibration 646, ISO 200 and above "NOT stock" (the GainControl of `iso-low-2`); 72 of 75 files have their log frame and the sensor value of file and log agrees for all 72 | `analyse-2026-12-07-files.txt` |
+
+Not run anywhere: a capture (the lab has no sensor), the stage routine's write of SensorCalibration in the booted
+firmware (in the lab's RAW Data Edit the routine runs but does not pass the write: 0x7E562783 was not reached), a
+movie recording, a lens.
+
+### 10.7 Camera test sheet
+
+Build `iso-low-3`, the Disable IBIS variant `build/iso-low-3-no-stabilizer.BIN`, sha256
+`260fdcd0a8abe8800796f68d5a2a929ceebf2ab3a23169d8dbe30a06b2b0b87e` (standard build:
+`d82cdc4bbe3c545a7903b436d7652eb3c9f2a04eab42713770d211cf873057ed`). A card, a lens whose aperture the camera sets,
+LED light, about 15 minutes. Nothing is read or written down: the files and the log hold every value.
+
+Each step names what must be on the card after it. Change the scene, the aperture or the number of frames as you
+like, with three rules, because the lamps flicker and the log holds about 10 frames per burst:
+
+- every photo at **1/60 s or slower** (shutter speed number 60 or lower);
+- every photo in a **burst of 5 to 10** on one scene, the camera resting or held still;
+- **set the ISO directly before each burst**, also when it is already right (it saves the log).
+
+Keys: ▲ ▼ ◀ ▶ are the arrow pad, OK its center button. "To live view": press **MENU** until the monitor shows the
+live picture. "**Set ISO to X**": **OK**, ▲ or ▼ until the ISO item is selected (its strip reads AUTO LOW 200 250 …),
+◀ or ▶ to X, **OK**. If the Super Control Panel opens instead: arrows to the ISO cell, **OK**, then the same strip.
+
+Before the flash, card in the computer (the first line empties the photo folder and removes the old log):
+
+```sh
+rm -f /Volumes/Untitled/DCIM/100OLYMP/* /Volumes/Untitled/EPM2LOG.BIN
+epm2flash iso-low-3-no-stabilizer 260fdcd0a8abe8800796f68d5a2a929ceebf2ab3a23169d8dbe30a06b2b0b87e
+```
+
+| # | On the card after the step | Shortest way | Expected | Another result means |
+|---|---|---|---|---|
+| 1 | Nothing yet: RAW+JPEG, bursts and the log are switched on | **Image quality first: the JPEG check needs JPEGs.** **OK**, ▲ or ▼ to the image quality item (its strip reads RAW LF LN MN SN …), ▶ to **LF+RAW**, **OK**. Then **OK**, ▲ or ▼ to the drive item (its text reads Single), ▶ to **Sequential H**, **OK**. Then **MENU**, ▶ (SETUP), **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Debug Log**, ▶, ▲ or ▼ to **On**, **OK**; to live view. Then **MENU**, ▶, **OK**, ▼ to the wrench tab (**Setup Menu**), ▶, ▲ to **Firmware**, **OK**; to live view | Debug Log shows **On**. Firmware reads **Body : 1.6  EPM2Mod 2026.12.19** | Another date: the flash did not take. Stop |
+| 2 | Four bursts in M at one shutter speed and aperture, on one scene with no lamp in it: at **LOW**, **200**, **250** and **400** | **MENU**, ▲ or ▼ until the text reads **Set the Aperture and Shutter Speed Manually**, **OK**. Shutter speed **60** and an aperture at which the picture at ISO 200 is neither black nor white (1/60 s F5 was right in the last run). Set ISO to **LOW**: burst. Set ISO to **200**: burst. **250**: burst. **400**: burst. Leave the shutter speed and the aperture alone between them | In the strip **LOW** stands between AUTO and 200, and live view shows **ISO LOW**. On the monitor the LOW pictures are the darkest and the 400 ones the brightest | No LOW in the strip: stop. The 400 pictures are white all over: a higher F number, and the four bursts again |
+| 3 | Two bursts in A at one aperture on that scene: at **200** and at **LOW** | **MENU**, ▲ or ▼ until the text reads **Set the Aperture Manually**, **OK**. An aperture at which the shutter speed number at ISO 200 is 60 or lower. Set ISO to **200**: burst. Set ISO to **LOW**: burst | The shutter speed number at LOW is about half of the one at 200 (60 and 30). The LOW and the 200 pictures look equally bright | A number above 60 at ISO 200: a higher F number or a darker place, and both bursts again. LOW looks darker or brighter than 200: go on, the files say by how much |
+| 4 | Two bursts in A with a lamp that is on in about a quarter of the picture: at **200** and at **LOW** | Stay in A. Aim at the lamp. Set ISO to **200**: burst. Set ISO to **LOW**: burst | The shutter speed number is 60 or lower in both | Above 60: a higher F number or a step back, and both again |
+| 5 (may be skipped) | One JPEG that the camera develops from a LOW photo | Press the playback button: the last LOW photo shows. **OK**, ▲ or ▼ to **RAW Data Edit**, **OK**, **Current**, **OK**, **Yes**, **OK**. Wait for the question **Reset / No**, ▼ to **No**, **OK**. Press the shutter button halfway | The camera works for some seconds and then asks Reset / No | An error message in place of the question: the development failed. Go on |
+| 6 (may be skipped) | Nothing: the menu list is seen, and the ISO is Auto | **MENU**, ▶ (SETUP), **OK**, ▼ to the gears tab, ▶, ▼ to **E. Exp/ISO**, ▶, ▼ to **ISO**, ▶. Look at the list. ▲ or ▼ to **Auto**, **OK**. To live view | The list reads Auto, LOW, 200, 250 … and opens with **LOW** selected. After OK the row ISO shows **Auto** | A row without text, or the list opens on Auto: the menu defect of section 5.1 is back |
+| 7 (may be skipped) | One photo with ISO Auto, the lamp filling the picture | The ISO is Auto from step 6 (else set ISO to **AUTO**). The lowest F number, a hand's width from the lamp. One photo | Live view shows **ISO-A** with **200** under it | A number below 200, or LOW: ISO Auto uses LOW, which this build must not do |
+| 8 (may be skipped) | A movie of five seconds, and one photo after a restart, both with LOW set | Set ISO to **LOW**. **MENU**, ◀ until the text reads **Start Movie Rec**, **OK**. Press the red record button, count to five, press it again. **MENU**, ▶ until the text reads **Set the Aperture Manually**, **OK**. **ON/OFF**, wait five seconds, **ON/OFF**. One photo. Then **MENU**, and to live view | In movie mode live view shows **ISO AUTO**. After the restart it shows **ISO LOW** | ISO LOW in movie mode: go on, the log and the movie show what it used. Another ISO after the restart: the setting was not kept |
+| 9 | The files on the host | **ON/OFF**. Card into the computer, then the two lines below | | |
+
+```sh
+scp /Volumes/Untitled/EPM2LOG.BIN /Volumes/Untitled/DCIM/100OLYMP/* USER@HOST:/path/to/epm2-tools/build/fw-test/iso-low-3/
+diskutil eject /Volumes/Untitled
+```
+
+Go back: `epm2flash snap-focus-no-stabilizer 8815ec188343e6f8de99e13e2fc810b22c8890eb755d4e7db4389763e9b820c6` (the
+pinned build), or the second candidate: `epm2flash iso-low-2-no-stabilizer
+2ff97f0b0369a0f82ddb3dfae6639018d6cea809e853d22d75d0792a29dcd88e`.
+
+Then, on the host:
+
+```sh
+uv run epm2mod log build/fw-test/iso-low-3/EPM2LOG.BIN --json > build/fw-test/iso-low-3/log.json
+uv run python experiments/2026-12-04-iso-low/scripts/read_iso_log.py build/fw-test/iso-low-3/log.json
+uv run --group research python experiments/2026-12-04-iso-low/scripts/analyse_iso_frames.py build/fw-test/iso-low-3 build/fw-test/iso-low-3/log.json
+```
+
+| Question | Step | The analysis prints |
+|---|---|---|
+| Does LOW's RAW equal ISO 200's at one exposure? (aim: 0.00 ± 0.03 stop) | 2 | "RAW, LOW over ISO 200 at equal exposure: … LOW has ISO 200's sensor gain" |
+| Are ISO 250 and 400 the stock gain steps? | 2 | section 1: "the stock gain step" for each (+0.32 and +1.00 stop) |
+| Does LOW meter one stop more, and is its JPEG as bright as ISO 200's? | 3 | "Exposure, LOW against ISO 200 in A: +1.00 stop", "JPEG, LOW against ISO 200 in A: … as bright as ISO 200's" |
+| How much highlight room does LOW give up? | 4 | "Highlights with a lamp in A": the clipped fraction of the RAW at LOW and at ISO 200 |
+| Are the tags right? | all | "Tags at LOW": SensorCalibration 513, GainControl 0, the sensor value of LOW equal to ISO 200's; "Tags at ISO 200 and above: as on the stock firmware" |
+| What did the camera compute? | all | the log reader: for each LOW calculation and frame "ISO 200's value (0x0600 - f), 85 units (0.33 stop) under the ISO", digital gain 1.26 |
+| Does RAW Data Edit develop a LOW RAW as the camera did? | 5 | "RAW Data Edit of …: its JPEG is … against the camera's own" |
+| Menu list, ISO Auto, movie, restart | 6 to 8 | the reader's lines `ISO setting … (screen: ShootingMenu: menu)`, the calculation with "ISO Auto is at its lowest, 200", "program movie P", and the first calculations of the last start with ISO LOW |
+
+Paths are from emulator runs: the image quality and drive items and the ISO strip (`results/log/sheet-dry-run.png`,
+on `iso-low-2`, whose screens are this build's, 10.3), the top menu's texts and arrows and the Firmware row
+(`results/gain/top-menu-arrows.png`, `firmware-label.png`, on this image), the Debug Log row, Custom Menu E's list and
+RAW Data Edit's screens (9.10). Not from the emulator: how the shutter speed and the aperture are set (the lab has no
+lens; the owner set both in the last run), the record button, the playback button, holding the shutter button for a
+burst, and what the photos look like.
+
+### 10.8 Known defects and doubts
+
+1. **The rule is not the E-PL6's.** The E-PL6's code and curves give its LOW the same 0.33 stop more gain (10.1). This
+   build leaves the sister cameras' design at that one point, on the owner's wish for a RAW with ISO 200's gain.
+2. Whether the RAW is stored before the digital gain is I, not V. If it is stored after it, LOW's RAW stays 0.33
+   stop over ISO 200's and clips 0.33 stop earlier than now. Step 2 of the sheet settles it.
+3. Whether the JPEG gets the digital gain 1.26 as an ISO BKT frame does is I. If not, LOW's JPEG is 0.33 stop
+   darker than ISO 200's. Step 3 settles it.
+4. SensorCalibration: the stage routine must run after still recording has made the digital gain (seen for RAW
+   Data Edit in the lab; for a capture I). If it runs before, the first LOW frame after another ISO keeps 646. The
+   write itself has not run in the lab. The analysis prints the tag of every file.
+5. RAW Data Edit of a LOW RAW of this build: its digital gain comes from a field of the RAW (8.4), and the E-PL6's
+   extra term for the capture's digital gain is not ported. If the field does not carry the 85 units, the developed
+   JPEG is 0.33 stop darker than the camera's own (U). Step 5 measures it.
+6. A RAW converter may use the sensor value or SensorCalibration, or neither (U). LOW's file now says: EXIF ISO 100,
+   SensorCalibration 513, GainControl None, sensor value 0x04AB.
+7. LOW with ISO BKT on is as on `iso-low-2`: the bracketing routine 0x7E695483 sets the sensor value (U on the camera).
+8. What the level at context +5730 does is U; LOW's is 85 higher than on `iso-low-2`, by stock code.
+9. ISOOFF and SCAL run with Debug Log Off too: at every still exposure calculation and for every frame without the
+   tone flag. ISOOFF runs at every start in a still mode: in the lab the first calculation is 0.2 s after the start, and
+   the boot-test and every lab session above ran it there. The update path does not run it (`update-path-test`).
+10. SCAL divides by the frame's digital gain; a gain of 0 is skipped. The MDR register is changed there; the stock
+    routine has no instruction that reads it between the call and its return, nor has the one function it calls there,
+    0x7E562830 (V listing).
+11. The records load two 16-bit fields with one 32-bit load at offsets that are a multiple of 4 from their block. If
+    a block does not start on a multiple of 4, the load is unaligned; stock code has such loads (249 found), and the
+    lab runs them.
+12. The lab's f is 170, not 341 (U why: the harness cannot run the float code of 0x7E550D48). The camera's is 341
+    (log of 2026-12-07, both bodies' files).
+13. Log capacity: a burst of more than about 10 frames, or a burst after a long time in live view, can lose records
+    (10.4). The loss is counted and printed.
+14. Not in the build: playback information still shows "ISO 100" for a LOW photo; the live view and movie exposure
+    is not logged; SensorCalibration's value is not logged (10.4).
+15. The camera log's row of 2026-12-07 names the body BGC5…; the files' serial is BG55… (10.1). The row is a dated
+    record and is not changed.
+16. The build description has `first_code` (as `iso-low-2`), although the two code areas ran `iso-low-2`'s code on
+    the camera; the sites 0x7E69553A and 0x7E562778 are new.
+17. Defects 3 to 12 of 9.9 that are about the events' routines stand (stack room, ISOSET's frame offsets, the debug
+    shell); 9.9's number 15 (GainControl) is fixed here, and its number 7 is answered in 10.1.
+18. The commit hooks print style warnings for the comments of the scripts.

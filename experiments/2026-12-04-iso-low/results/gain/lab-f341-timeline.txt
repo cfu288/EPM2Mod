@@ -1,0 +1,10 @@
+session 1     0.00 s  the camera starts
+session 1     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x06AB, f = 341 (1.33 stop): f taken off; bv 0.00
+session 1     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x06AB, f = 341 (1.33 stop): f taken off; bv 0.00
+session 1     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x06AB, f = 341 (1.33 stop): f taken off; bv 0.00
+session 1    14.26 s  ISO setting AUTO -> LOW (one setting written; screen: ShootingMenu: live control (OK))
+session 1    14.26 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value 0x04AB, f = 341 (1.33 stop): ISO 200's value (0x0600 - f), 85 units (0.33 stop) under the ISO; bv 0.00
+session 1    17.93 s  ISO setting LOW -> 200 (one setting written; screen: ShootingMenu: live control (OK))
+session 1    17.93 s  exposure calculation, program P: 1/15 s f/2.0, ISO 200 (setting 200); sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off; bv 0.00
+session 1    21.57 s  ISO setting 200 -> LOW (one setting written; screen: ShootingMenu: live control (OK))
+session 1    21.57 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value 0x04AB, f = 341 (1.33 stop): ISO 200's value (0x0600 - f), 85 units (0.33 stop) under the ISO; bv 0.00

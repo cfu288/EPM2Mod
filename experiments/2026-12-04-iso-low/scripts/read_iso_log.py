@@ -127,7 +127,8 @@ def lines(doc, session=None):
     screen, calc, fs = {}, {}, {}
     for i, e in enumerate(events):
         if e.get("marker"):
-            yield "lost", None, 0.0, "LOST: %s" % {k: v for k, v in e.items() if k != "marker"}, {}
+            if e["marker"] == "gap":
+                yield "lost", None, 0.0, "LOST: %s records of CPU %s at record %s" % (e.get("lost"), e.get("cpu"), e.get("seq")), {}
             continue
         s, name, a = e.get("session"), e.get("event"), e.get("args", {})
         if session is not None and s != session:
@@ -160,9 +161,10 @@ def lines(doc, session=None):
             yield "calc", s, t, "exposure calculation, " + text, {}
         elif name == "iso_frame":
             x = frame(a, nxt.get("args") if nxt.get("event") == "iso_frame_tone" else None)
-            if x.get("tone") and x.get("offset"):
-                fs.setdefault(s, x["offset"])
             f = x.get("f", fs.get(s))
+            if x.get("tone") and x.get("offset"):            # the offset this frame had (a RAW carries its own)
+                f = x["offset"]
+                fs.setdefault(s, f)
             rec = {"session": s, "time_s": t, "iso": iso(x["iso"]), "sv": x["iso"], "sensor": x["sensor"], "f": f,
                    "digital": x["digital"] / 256, "kind": "captured"}
             text = "ISO %s, %s, digital gain %.2f" % (iso(x["iso"]), sensor_text(x["iso"], x["sensor"], f),
@@ -218,7 +220,7 @@ def selftest():
     assert out[0] == "ISO setting 200 -> LOW (one setting written; screen: ShootingMenu: live control (OK))", out[0]
     assert out[1].startswith("exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value "
                              "0x0500 (0.00 stop under the ISO; f not in this log)"), out[1]
-    assert out[2].startswith("LOST") and "'lost': 4" in out[2], out[2]
+    assert out[2] == "LOST: 4 records of CPU 0 at record 9", out[2]
     assert out[3].startswith("FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, "
                              "digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low "
                              "gain up); last calculation logged 3.0 s before: 1/8 s f/2.0"), out[3]
