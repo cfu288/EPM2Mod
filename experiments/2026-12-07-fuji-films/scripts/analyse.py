@@ -15,7 +15,9 @@ JPEGs with one capture time (RAW Data Edit keeps the RAW's).
      camera vs target  the target is the LUT applied to this run's own Natural frame, patch by patch
      model vs target   what the fit promised
    then the acceptance criteria of NOTES.md §3 with PASS or FAIL. Per film it picks a variant: the one that passes
-   every criterion with the lowest camera-vs-target natural colours, else the one with the fewest failures.
+   every criterion with the lowest camera-vs-target natural colours, else the one with the fewest failures. A frame
+   that the camera developed with another white balance than the Natural frame (read_mock.py's `wb`; the ART 6 entry,
+   NOTES.md §9) has no valid target: it is scored, marked, and never picked.
 3. The nine site RAWs: per scene and variant, mean ΔE2000 of the camera frame against the LUT applied to the same run's
    Natural frame (both at 400 px), and this Natural frame against the scene's Natural of the earlier batches.
 --checkout holds what git does not keep (the experiment's out/, build/blocks/, .local/site-photos/).
@@ -117,6 +119,9 @@ if SYNTHETIC in runs and len(runs[SYNTHETIC]) == 13:
     results["synthetic"]["natural_vs_fit_reading"] = float(d0.mean())
     for (fid, cam_name, fit), d in zip(SLOTS, readings[1:]):
         z = np.load(CK / fit)
+        other_wb = not np.allclose(d["wb"], nat["wb"])
+        if other_wb:
+            print(f"\n{cam_name}: white balance {d['wb'].tolist()}, Natural {nat['wb'].tolist()}: the target does not apply")
         okk = d["ok"] & nat["ok"]
         cam = np.full((len(okk), 3), np.nan)
         cam[okk] = lab(d["jpg"][okk])
@@ -140,6 +145,7 @@ if SYNTHETIC in runs and len(runs[SYNTHETIC]) == 13:
             v = row[label]["kinds"][kind]
             verdict[crit] = {"value": v, "limit": limit, "pass": bool(v <= limit)}
             print(f"  {'PASS' if v <= limit else 'FAIL'} {crit} {v:.2f} (limit {limit})")
+        row["other white balance"] = bool(other_wb)
         results["synthetic"][cam_name] = row
         results["criteria"][cam_name] = verdict
 else:
@@ -178,7 +184,8 @@ for time, frames in runs.items():
 # 4. the variant of each film
 batch = []
 for fid in LUTS:
-    mine = [name for f, name, _ in SLOTS if f == fid and name in results["criteria"]]
+    mine = [name for f, name, _ in SLOTS if f == fid and name in results["criteria"]
+            and not results["synthetic"][name]["other white balance"]]
     if not mine:
         continue
     fails = {n: sum(not c["pass"] for c in results["criteria"][n].values()) for n in mine}

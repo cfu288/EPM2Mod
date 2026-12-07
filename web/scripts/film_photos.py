@@ -39,6 +39,9 @@ SCENES = ["2026:03:29 14:45:20", "2026:03:25 21:24:32", "2026:03:26 14:45:35", "
           "2026:10:30 19:33:23"]
 # folder -> the film file whose ART order its runs follow (None: every frame is Tri-X)
 RUNS = {"batch-1": "1", "batch-1b": "1", "batch-2": "2", "batch-3": "3", "trix-n3": None, "batch-4": "4"}
+# Runs left out, so their scene lacks the run's films. batch 4's run of scene 1 had WB Auto with Keep Warm Color On, the
+# earlier batches Off, and that scene's light is warm, so its colours do not compare (fuji-films NOTES.md §9).
+LEFT_OUT = {("batch-4", "2026:03:29 14:45:20")}
 ORDER = ["natural"] + [f["id"] for f in json.loads((ROOT / "data/films/catalogue.json").read_text())["films"]]
 
 
@@ -65,7 +68,7 @@ def scenes() -> list[dict[str, Path]]:
     looks: dict[str, dict[str, Path]] = {t: {} for t in SCENES}
     for folder, batch in RUNS.items():
         for time, frames in capture_times(SHOTS / folder).items():
-            if time not in looks:
+            if time not in looks or (folder, time) in LEFT_OUT:
                 continue
             if batch is None:
                 looks[time]["tri-x"] = frames[0]          # replaces batch 2's Tri-X (the old fit); repeats are equal
@@ -77,7 +80,8 @@ def scenes() -> list[dict[str, Path]]:
                 if film in ORDER:  # batch 4 names the variants it does not publish "skip: NAME"
                     looks[time].setdefault(film, frame)
     for time, scene in looks.items():
-        assert set(scene) == set(ORDER), f"{time}: missing {set(ORDER) - set(scene)}"
+        allowed = {f for folder, t in LEFT_OUT if t == time for f in batches[RUNS[folder] or ""] if f in ORDER}
+        assert set(ORDER) - allowed <= set(scene), f"{time}: missing {set(ORDER) - allowed - set(scene)}"
         assert monochrome(scene["double-x"]) and monochrome(scene["tri-x"]), f"{time}: a black-and-white film in colour"
     return [looks[t] for t in SCENES]
 
@@ -93,7 +97,7 @@ def main() -> None:
     for i, looks in enumerate(scenes(), 1):
         scene = f"scene-{i}"
         if args.dry_run:
-            print(scene, len(looks), "looks:", ", ".join(f"{look}={looks[look].parent.name}/{looks[look].name}" for look in ORDER))
+            print(scene, len(looks), "looks:", ", ".join(f"{look}={looks[look].parent.name}/{looks[look].name}" for look in ORDER if look in looks))
             continue
         (OUT / scene).mkdir(parents=True, exist_ok=True)
         entry = {"id": scene, "looks": {}}

@@ -200,7 +200,7 @@ against target equals §3 for all 12 variants; every criterion fails, as it must
 `.local/site-photos/` with a fake 13-frame `batch-4/` took ART 3, 5 and 9 as picked: all nine scenes with 36 looks (V).
 Until the photos exist, the carousel shows only the films that have photos.
 
-## 7. After the run (not done yet)
+## 7. After the run (done 2026-12-08, §9; publishing is the merge)
 
 1. `mkdir -p .local/site-photos/batch-4 && cp build/fw-test/fuji-films/*.JPG .local/site-photos/batch-4/`, then the
    analysis (§6).
@@ -212,7 +212,57 @@ Until the photos exist, the carousel shows only the films that have photos.
 
 ## 8. Site and installer (before the run)
 
-`results/`: the site's look pack editor (`site-library-*`), its footer credit (`site-credit-*`), the carousel without
-the three films (`site-carousel-*`: no photos yet, no broken image) and the installer's Customize step
+`results/`: the site's look pack editor (`site-library-*`), its footer credit (`site-credit-*`), the carousel with each
+of the three on scene 3 and its credit (`site-carousel-*`, after §9) and the installer's Customize step
 (`installer-library-*`, `installer-credit-*`) at 1280 and 390 px, from the built site (`vite preview`) and
 `uv run epm2mod serve` (V, Playwright, no page error).
+
+## 9. Camera run (2026-12-08)
+
+The owner ran §5 on the camera (no flash, `snap-focus`): 130 JPEGs, 13 per RAW, each variant with its name in
+ImageDescription; files in `build/fw-test/fuji-films/` and `.local/site-photos/batch-4/` (local only). [C]
+
+Camera against model, natural colours: 0.60 to 0.65 for all 12 variants (criterion 2 passes). Camera against target,
+natural / ColorChecker × 5 / skin / grays (limits 1.36 / 2.53 / 1.78 / 0.92):
+
+| ART | Variant | Camera vs target | Fails |
+|---|---|---|---|
+| 1 | Nostalgic Neg. 1 | 1.48 / 2.11 / 2.03 / 0.86 | natural, skin |
+| 2 | Nostalgic Neg. 2 | 1.44 / 2.15 / 2.02 / 0.86 | natural, skin |
+| 3 | **Nostalgic Neg. 3** | 1.49 / 2.15 / 1.74 / 0.87 | natural (0.13 over) |
+| 4 | Nostalgic Neg. 4 | 1.59 / 2.13 / 1.57 / 0.82 | natural |
+| 5 | **Classic Neg. 1** | 1.28 / 2.07 / 2.27 / 0.79 | skin (0.49 over) |
+| 6 | Classic Neg. 2 | another white balance: not scored | |
+| 7 | Classic Neg. 3 | 1.29 / 2.09 / 2.18 / 0.88 | skin |
+| 8 | Classic Neg. 4 | 1.44 / 2.18 / 2.10 / 0.79 | natural, skin |
+| 9 | Bleach Bypass 1 | 1.14 / 1.99 / 1.89 / 0.60 | skin |
+| 10 | **Bleach Bypass 2** | 1.22 / 2.09 / 1.72 / 0.60 | none |
+| 11 | Bleach Bypass 3 | 1.14 / 1.99 / 1.74 / 1.00 | grays |
+| 12 | Bleach Bypass 4 | 1.22 / 2.05 / 1.82 / 0.95 | skin, grays |
+
+Picked (bold): the catalogue's
+fits are now those (`data/films/fits/nostalgic-neg.npz` = ART 3, `classic-neg.npz` = ART 5, the site fit,
+`bleach-bypass.npz` = ART 10). The camera added 0.1 to 0.2 to the model's natural colours and moved grays from 0.4 to
+0.6–0.9, as for the shipped films before correction. Owner's decision: publish all three; Nostalgic Neg. and Classic
+Neg. carry kind "approximate colors" and note "less accurate than the others", as Portra 800 +1 and +2 do; Bleach Bypass
+"camera-checked".
+
+**ART 6 has another white balance (V).** In all ten runs the ART 6 frame was developed with WB gains R 0.97 ×, B 0.90 ×
+those of the other 12 frames (EXIF WB_RBLevels, for example 506 424 against 520 470), whatever its fit. The earlier site
+batches show the same in their ART 6 frame (564 358 against 578 398 in batches 1, 2 and 3). So it belongs to the ART 6
+entry (Olympus's Pin Hole), not to the fit: the model, given that frame's own white balance, matches the camera (0.63),
+and the target, made from the Natural frame, does not apply. `scripts/analyse.py` now marks such a frame and never picks
+it. Open [I]: whether a photo taken in ART 6 (not only ART BKT) gets the same shift, and the films shown on the site from
+ART 6 (batches 1 to 3: the films at position 6 of `batches.json`); probe: one photo of a gray card in Natural and in
+ART 6 with the same WB preset.
+
+**Scene 1 (P3290068) Natural differs by 6.0 from the earlier batches (V).** This run had WB Auto with Keep Warm Color On
+(EXIF WhiteBalance2 "Auto", gains 416 696), the earlier batches Off ("Auto (Keep Warm Color Off)", 386 840). Under the
+warm light of that scene the setting changes the picture; in the other eight scenes both give the same gains (0.16 to
+0.47 is JPEG noise). Batch 4's photos of scene 1 cannot stand beside the other films there, so `film_photos.py` leaves
+that run out and scene 1 has no Nostalgic Neg., Classic Neg. or Bleach Bypass. To add them: develop P3290068 again with
+Keep Warm Color Off (a setting of WB Auto; menu path to be taken from the emulator) and the three picked fits in ART BKT.
+Future sheets set Keep Warm Color Off.
+
+Site photos: `uv run python web/scripts/film_photos.py --shots /path/to/.local/site-photos` wrote scenes 2 to 9 with
+the three films (V).
