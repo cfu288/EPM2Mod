@@ -80,7 +80,8 @@ def expand(rx: str) -> list[str]:
                     out = [a + nxt for a in out]
                 pos += 2
             else:
-                assert c not in "*+?{}$.", "NEVER rule %r has a construct the runner cannot expand" % rx
+                # a top-level `|` (a group's `|` ends seq) or a later `^` would become a literal character
+                assert c not in "*+?{}$.|^", "NEVER rule %r has a construct the runner cannot expand" % rx
                 out, pos = [a + c for a in out], pos + 1
         return out
 

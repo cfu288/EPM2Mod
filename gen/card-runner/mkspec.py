@@ -22,6 +22,7 @@ does not.
 """
 
 import copy
+import functools
 import hashlib
 import json
 import os
@@ -43,7 +44,7 @@ sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
 _s.loader.exec_module(_m)
 BASE, Ops, image, spec = _m.BASE, _m.Ops, _m.image, _m.spec
 
-BUILD, NAME, LABEL = "snap-focus", "card-runner", "2026.12.22"
+BUILD, NAME, LABEL = "snap-focus", "card-runner", "2026.12.24"
 OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-7", "card-runner"
 NOTES = "experiments/2026-12-07-card-runner/NOTES.md"
 
@@ -70,8 +71,8 @@ STUB = 0x7E611AE7                                # stock `clr d0; retf` (segment
 N_FIRST = "n13"                                  # the item table: n13.. (n27 is iso-low-4's, M06 space-proof's)
 # Runs of the take-first handlers that pass the strict test (each asserted below): the code, the allow table, the
 # other tables and texts. n27 (iso-low-4) and M06 (space-proof) are not taken.
-AREAS = ((".rp", "p13", "p33", "code and the texts"), (".ra", "r05", "r15", "the allow-list table"),
-         (".rn", "n28", "o03", "the never-send prefixes and the refusal reasons"))
+AREAS = ((".rp", "p13", "p33", "code and the texts"), (".ra", "r05", "r15", "the allow-list table and texts"),
+         (".rn", "n28", "o03", "the never-send prefixes, the refusal reasons and texts"))
 ALIASES = (0, 0x40000000, (0x402C0020 - BASE) & 0xFFFFFFFF, (0x402C0020 - BASE + 0x40000000) & 0xFFFFFFFF)
 
 # card-runner
@@ -88,8 +89,10 @@ EVENTS = [
     ("cmd_start", "The runner read EPM2CMD.TXT: size in bytes (0xFFFFFFFF: no file), lines in it",
      [{"name": "size", "format": "dec"}, {"name": "lines", "format": "dec"}]),
     ("cmd_line", "A line of EPM2CMD.TXT before it runs: line = its number, verdict = 0 runs, 256 wait, else the "
-     "refusal (1 never-send, 2 not in the allow-list, 3 setting value, 4 longer than 127, 5 not printable ASCII, "
-     "6 more than 64 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera); ms = the wait",
+     "refusal (1 never-send, 2 not in the allow-list, 3 setting value, 4 longer than 127, 5 not printable ASCII "
+     "or a NUL byte, "
+     "6 more than 64 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera); ms = the wait. A "
+     "refusal comes from the check of every line before the run: nothing has run",
      [{"name": "line", "format": "hex", "fields": [{"name": "line", "shift": 0, "bits": 16, "format": "dec"},
                                                    {"name": "verdict", "shift": 16, "bits": 16, "format": "dec"}]},
       {"name": "ms", "format": "dec"}]),
@@ -98,19 +101,24 @@ EVENTS = [
      [{"name": "ret", "format": "sdec"}, {"name": "out", "format": "hex", "fields": [
          {"name": "bytes", "shift": 0, "bits": 16, "format": "dec"}, {"name": "line", "shift": 16, "bits": 16,
                                                                     "format": "dec"}]}]),
-    ("cmd_end", "The run ended: counts.run shell lines run, counts.refused, counts.status (0 passed, 2 stopped at a "
-     "refused line, 3 no EPM2CMD.TXT, 4 longer than 4096 B, 5 no live view in 120 s, 6 no capture memory), "
-     "counts.errors (card errors); bytes = EPM2CMD.LOG's size written (0: not written)",
+    ("cmd_end", "The run ended: counts.run shell lines run, counts.refused, counts.status (0 passed, 2 a line was "
+     "refused: nothing ran, 3 no EPM2CMD.TXT, 4 longer than 4096 B, 5 no live view in 120 s, 6 no capture memory, "
+     "7 EPM2CMD.TXT does not read), counts.errors (card errors); log.bytes = EPM2CMD.LOG's size written (0: not "
+     "written), log.cut = 1 when the log text was cut at 20480 bytes",
      [{"name": "counts", "format": "hex", "fields": [
          {"name": "run", "shift": 0, "bits": 8, "format": "dec"}, {"name": "refused", "shift": 8, "bits": 8,
                                                                    "format": "dec"},
          {"name": "status", "shift": 16, "bits": 8, "format": "dec"}, {"name": "errors", "shift": 24, "bits": 8,
                                                                        "format": "dec"}]},
-      {"name": "bytes", "format": "dec"}]),
+      {"name": "log", "format": "hex", "fields": [
+          {"name": "bytes", "shift": 0, "bits": 24, "format": "dec"}, {"name": "cut", "shift": 24, "bits": 8,
+                                                                     "format": "dec"}]}]),
     ("cmd_card", "A card or memory error of the runner: what = 1 EPM2CMD.TXT does not open, 2 no console capture "
      "block, 3 EPM2CMD.LOG does not open, 4 a sector of EPM2CMD.LOG was not written, 5 the card stayed busy for "
-     "30 s; value = the capture pointer (2) or the bytes written before (4)",
-     [{"name": "value", "format": "hex"}, {"name": "what", "format": "dec"}]),
+     "30 s (before a shell line, which then runs, or before the log is written), 6 EPM2CMD.TXT does not read; "
+     "value = the capture pointer (2), the bytes written before (4), the line number (5; 0: the log), the read's "
+     "return value (6)",
+     [{"name": "what", "format": "dec"}, {"name": "value", "format": "hex"}]),
 ]
 FIRST_ID = 13 * 256                              # ranges 10, 11, 12 are taken on other branches
 TEXTS = {T_LABEL: "Run EPM2CMD.TXT",
@@ -148,7 +156,8 @@ def run_of(hs, first, last=None, need=None):
 def strict(blk, hs, names, work):
     """The strict reference test (free-area notes of exp/combined-probe, section 3): every byte offset of the run,
     in all four address aliases, over the whole base image, is found only as each handler's own table word; no
-    word points inside a handler but at its first byte; no call or branch from outside lands inside."""
+    word points inside a handler but at its first byte; no call, jump or branch of the stock code from outside lands
+    inside (build/map/linear.txt)."""
     lo, hi = hs[names[0]][0], hs[names[-1]][1]
     want = sorted((hs[n][2], hs[n][0], 0) for n in names)
     for n in names:
@@ -169,12 +178,21 @@ def strict(blk, hs, names, work):
         [(hex(x), hex(y), hex(z)) for x, y, z in sorted(set(wins)) if (x, y, z) not in want])
     hits = L.branch_targets_inside([(hs[n][0], hs[n][1] - hs[n][0]) for n in names], blk, work)
     assert not hits, hits
-    calls = os.path.join(ROOT, "build", "map", "calls.tsv")
-    if os.path.exists(calls):                    # the firmware map of `epm2mod init` (not committed)
-        for row in open(calls).read().splitlines()[1:]:
-            fn, site, callee = (int(x, 16) for x in row.split("\t"))
-            assert not (lo <= callee < hi and not lo <= site < hi), "a call into the run: %s" % row
+    into = [(hex(site), op, hex(t)) for site, op, t in transfers() if lo <= t < hi and not lo <= site < hi]
+    assert not into, "a call, jump or branch into the run: %s" % into
     return lo, hi
+
+
+@functools.cache
+def transfers():
+    """Return (site, mnemonic, target) of every direct call, jump and branch of the stock image's linear disassembly
+    build/map/linear.txt (the firmware map of `uv run epm2mod init`, not committed)."""
+    path = os.path.join(ROOT, "build", "map", "linear.txt")
+    assert os.path.exists(path), "%s is missing: make it with `uv run python tools/fwmap.py build`" % path
+    rx = re.compile(r"^\s*([0-9a-f]+):\t[^\t]*\t(call|calls|jmp|b[a-z]+)\t0x([0-9a-f]+)\b", re.M)
+    out = [(int(a, 16), op, int(t, 16)) for a, op, t in rx.findall(open(path).read())]
+    assert len(out) > 300000, "build/map/linear.txt has %d transfers: rebuild it with tools/fwmap.py" % len(out)
+    return out
 
 
 def rows7(specs, blk, hs, work):
@@ -310,25 +328,29 @@ def code(specs, blk, hs, kids_new, work):
     never = A.never_prefixes()
     data = '\n.section .rp,"ax"\n'
     data += wide("S_LABEL", TEXTS[T_LABEL]) + wide("S_HELP", TEXTS[T_HELP])
-    for lab, s in (("S_HEAD", "# EPM2CMD.LOG of the EPM2Mod card runner (test build %s)\n" % LABEL),
-                   ("S_FILE", "# EPM2CMD.TXT: "), ("S_BYTES", " bytes, "), ("S_LINES", " lines\n"),
-                   ("S_NOFILE", "# EPM2CMD.TXT is not in the card's root: nothing runs\n"),
-                   ("S_TOOBIG", "# EPM2CMD.TXT has more than 4096 bytes: nothing runs\n"),
-                   ("S_NOLV", "# live view did not show within 120 s: nothing runs\n"),
-                   ("S_NOCAP", "# the console capture is in use or has no memory: nothing runs\n"),
-                   ("S_CUT", "# the log is cut: it keeps 20480 bytes\n"),
+    for lab, s in (("S_FILE", "# EPM2CMD.TXT: "), ("S_BYTES", " bytes, "), ("S_LINES", " lines\n"),
                    ("S_EXIT", "# exit "), ("S_RAN", ": ran "), ("S_REFD", ", refused "), ("S_NL", "\n"),
-                   ("S_GT", "> "), ("S_REF1", "REFUSED '"), ("S_REF2", "': "),
-                   ("S_PTXT", "C:\\EPM2CMD.TXT"), ("S_PLOG", "C:\\EPM2CMD.LOG"), ("S_RMODE", "r"), ("S_WMODE", "w"),
+                   ("S_GT", "> "), ("S_REF1", "REFUSED line "), ("S_REF1B", " '"), ("S_REF2", "': "),
+                   ("S_PTXT", "C:\\EPM2CMD.TXT"), ("S_PLOG", "C:\\EPM2CMD.LOG"), ("S_RMODE", "r"), ("S_WMODE", "w")):
+        data += cstr(lab, s)
+    data += '\n.section .rn,"a"\n'
+    for lab, s in (("S_HEAD", "# EPM2CMD.LOG of the EPM2Mod card runner (test build %s)\n" % LABEL),
+                   ("S_CUT", "# the log is cut: it keeps 20480 bytes\n"),
                    ("HEXCH", "0123456789abcdefABCDEF"),
                    ("WORDCH", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-"),
                    ("DIRCH", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")):
         data += cstr(lab, s)
-    data += '\n.section .rn,"a"\n' + table("S_SEND", A.prefix_table(["send "])[:-1]) + table("S_WAIT", A.prefix_table(["wait "])[:-1])
+    data += table("S_SEND", A.prefix_table(["send "])[:-1]) + table("S_WAIT", A.prefix_table(["wait "])[:-1])
     data += table("STEPS", A.prefix_table(list(A.COMPUTER_STEPS)))
     data += table("NEVERT", A.prefix_table(never)) + table("RNEVER", A.prefix_table(list(A.RUNNER_NEVER)))
     data += table("REASONS", b"".join(A.REASONS[k].encode() + b"\0" for k in sorted(A.REASONS)))
     data += '\n.section .ra,"a"\n' + table("ALLOWT", tab)
+    for lab, s in (("S_NOFILE", "# EPM2CMD.TXT is not in the card's root: nothing runs\n"),
+                   ("S_TOOBIG", "# EPM2CMD.TXT has more than 4096 bytes: nothing runs\n"),
+                   ("S_NOREAD", "# EPM2CMD.TXT does not read: nothing runs\n"),
+                   ("S_NOLV", "# live view did not show within 120 s: nothing runs\n"),
+                   ("S_NOCAP", "# the console capture is in use or has no memory: nothing runs\n")):
+        data += cstr(lab, s)
     assert sorted(A.REASONS) == list(range(1, 10))
     asm = open(os.path.join(HERE, "runner.s")).read() % dict(
         ids, lang=LANG, lang_neg=(-LANG) & 0xFFFFFFFF, lang_span=LANG_SPAN, off_label=4 * T_LABEL,
@@ -418,8 +440,10 @@ def code(specs, blk, hs, kids_new, work):
          "R_TASK, which runs the flush when no run is armed) waits for still-shooting live view (GUI state 0x51xx, "
          "at most 120 s), reads C:\\EPM2CMD.TXT (at most 4096 B), checks each line against the allow-list compiled "
          "from data/cam/allow.json and the never-send prefixes of camshell.NEVER (and its own: %s), runs each "
-         "allowed line through the U_SHELL parser 0x7E503CB7 with the console capture of ADJ sub-op 15 (a 16 KiB "
-         "block from 0x7E507325, pointer 0x602A9B64), stops at the first refused line, and writes C:\\EPM2CMD.LOG "
+         "line through the U_SHELL parser 0x7E503CB7 with the console capture of ADJ sub-op 15 (a 16 KiB "
+         "block from 0x7E507325, pointer 0x602A9B64) when every line passed the check (one refused line, or a NUL "
+         "byte, runs nothing), waits before each shell line while the camera writes the card (at most 30 s), and "
+         "writes C:\\EPM2CMD.LOG "
          "(replaced; whole sectors, padded). Steps: send LINE or a bare line, wait S (0-60 s), # comments. Events "
          "%s. RAM: 0x7E4CA000-0x7E4CF000 and 0x7E4F6800-0x7E4F7A40 (uncached alias), PST+84..87. Code and table %d B in the bytes of the "
          "`sdk api` handlers %s (their table words point at a stock stub). The build id %s of "

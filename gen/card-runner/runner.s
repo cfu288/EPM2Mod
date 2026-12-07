@@ -21,8 +21,11 @@
 .equ FULL,    ST + 8             # u8: text was cut
 .equ NRUN,    ST + 9             # u8: shell lines run
 .equ NREF,    ST + 10            # u8: lines refused
-.equ STAT,    ST + 11            # u8: exit status (0 passed, 2 refused, 3 no file, 4 too long, 5 no live view, 6 no capture memory)
+.equ STAT,    ST + 11            # u8: exit status (0 passed, 2 refused, 3 no file, 4 too long, 5 no live view, 6 no capture
+                                 # memory, 7 the file does not read)
 .equ ERRS,    ST + 12            # u8: card errors
+.equ PASS,    ST + 13            # u8: 0 the check of every line (nothing runs), 1 the run
+.equ NULN,    ST + 14            # u16: the number of a line with a NUL byte (0: none)
 .equ LNO,     ST + 16            # u32: line number
 .equ SIZE,    ST + 20            # u32: bytes read
 .equ NL,      ST + 24            # u32: lines in the file
@@ -180,6 +183,15 @@ RUNNER:
     mov a3,a0
     call 0x7e5c5308,[],12        # fileif_fclose
     mov d2,(SIZE)
+    cmp 0,d2
+    bge 31f
+    mov 6,d1                     # card error 6: EPM2CMD.TXT does not read; d0 = fread's return value
+    mov d2,d0
+    call CARDERR,[d2,d3,a2,a3],32
+    mov S_NOREAD,a0
+    mov 7,d0
+    bra R_STOP
+31:
     mov S_TOOBIG,a0
     mov 4,d0
     cmp SCRMAX,d2
@@ -193,8 +205,17 @@ RUNNER:
     clr d3                       # the last byte
 4:  movbu (a0),d0
     cmp 0,d0
+    bne 41f
+    mov SCR,d0                   # the NUL at the end, or a NUL in the file
+    add d2,d0
+    cmp a0,d0
     beq 5f
-    mov d0,d3
+    mov d1,d0                    # in the file: its line is refused (code 5), the NUL becomes a 1
+    inc d0
+    movhu d0,(NULN)
+    mov 1,d0
+    movbu d0,(a0)
+41: mov d0,d3
     inc a0
     cmp 10,d0
     bne 4b
@@ -239,11 +260,20 @@ R_STOP:                          # a0 = the text of why nothing (more) runs, d0 
     call PUTS,[d2,d3,a2,a3],32
     bra R_FIN
 
-R_LINE:                          # a2 = the next line in SCR
+R_LINE:                          # a2 = the next line in SCR; two passes: the check of every line, then the run
     movbu (a2),d0
     cmp 0,d0
-    beq R_DONE
-    mov (LNO),d0
+    bne 10f
+    movbu (PASS),d0
+    cmp 0,d0
+    bne R_DONE
+    inc d0                       # every line passed the check: run them from the first
+    movbu d0,(PASS)
+    clr d0
+    mov d0,(LNO)
+    mov SCR,a2
+    bra R_LINE
+10: mov (LNO),d0
     inc d0
     mov d0,(LNO)
     mov a2,a3                    # a3 = the line's end ('\n' or NUL)
@@ -301,9 +331,15 @@ R_LINE:                          # a2 = the next line in SCR
     mov (LNO),d0
     cmp %(lines_max)d,d0
     bhi R_MANY
+    movhu (NULN),d1
+    cmp d1,d0
+    beq R_NUL
     movbu (LINE),d0
-    cmp 35,d0                    # '#': a comment, copied
+    cmp 35,d0                    # '#': a comment, copied in the run
     bne 9f
+    movbu (PASS),d0
+    cmp 0,d0
+    beq R_LINE
     mov LINE,a0
     call PUTS,[d2,d3,a2,a3],32
     mov S_NL,a0
@@ -315,12 +351,21 @@ R_LINE:                          # a2 = the next line in SCR
     mov a0,a3
     mov d1,(RET)
     bra R_VERD
+R_NUL:
+    mov 5,d0
+    bra 1f
 R_MANY:
     mov 6,d0
-    mov LINE,a3
+1:  mov LINE,a3
 R_VERD:                          # d0 = the verdict, a3 = the shell line
     mov d0,d3
-    mov d0,d1
+    movbu (PASS),d0              # the check: only a refusal goes on (it is logged; nothing has run)
+    cmp 0,d0
+    bne 1f
+    mov d3,d0
+    and 255,d0                   # 0 runs, 0x100 waits
+    beq R_LINE
+1:  mov d3,d1
     asl 16,d1
     mov (LNO),d0
     add d0,d1
@@ -341,7 +386,11 @@ R_VERD:                          # d0 = the verdict, a3 = the shell line
     call 0x7e449605,[d2],8       # OlyTaDl(ms)
     bra R_LINE
 R_REF:
-    mov S_REF1,a0                # REFUSED 'LINE': reason
+    mov S_REF1,a0                # REFUSED line N 'LINE': reason
+    call PUTS,[d2,d3,a2,a3],32
+    mov (LNO),d0
+    call PUTD,[d2,d3,a2,a3],32
+    mov S_REF1B,a0
     call PUTS,[d2,d3,a2,a3],32
     mov LINE,a0
     call PUTS,[d2,d3,a2,a3],32
@@ -365,7 +414,13 @@ R_REF:
     movbu d0,(STAT)
     bra R_DONE
 R_RUN:
-    mov S_GT,a0                  # > LINE
+    call CARDWAIT,[d2,d3,a2,a3],32   # the camera's own card writes (a picture) end before each shell line
+    cmp 0,d0
+    beq 10f
+    mov 5,d1                     # card error 5: the card stayed busy for 30 s; d0 = the line number (it runs)
+    mov (LNO),d0
+    call CARDERR,[d2,d3,a2,a3],32
+10: mov S_GT,a0                  # > LINE
     call PUTS,[d2,d3,a2,a3],32
     mov a3,a0
     call PUTS,[d2,d3,a2,a3],32
@@ -452,6 +507,9 @@ R_FIN:
     mov S_NL,a0
     call PUTS,[d2,d3,a2,a3],32
     call WRITE,[d2,d3,a2,a3],32  # -> d0 = bytes written
+    movbu (FULL),d1              # bit 24: the log was cut
+    asl 24,d1
+    add d1,d0
     mov d0,a0
     movbu (ERRS),d1              # cmd_end: {run, refused, status, card errors}, log bytes
     asl 8,d1
@@ -550,7 +608,8 @@ CARDWAIT:
     mov 1,d0
 9:  ret [d2,d3,a2,a3],32
 
-# CARDERR: d1 = what (1 open EPM2CMD.TXT, 2 no capture memory, 3 open EPM2CMD.LOG, 4 write, 5 card busy), d0 = value
+# CARDERR: d1 = what (1 open EPM2CMD.TXT, 2 no capture memory, 3 open EPM2CMD.LOG, 4 write, 5 card busy, 6 read
+# EPM2CMD.TXT), d0 = value -> cmd_card(what, value)
 CARDERR:
     mov d0,a0
     mov %(cmd_card)d,d0

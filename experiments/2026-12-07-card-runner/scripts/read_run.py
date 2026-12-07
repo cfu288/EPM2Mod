@@ -18,12 +18,13 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "gen", "card-runner"))
 import allow as A  # noqa: E402
 
-STATUS = {0: "passed", 2: "stopped at a refused line", 3: "no EPM2CMD.TXT", 4: "file longer than 4096 B",
-          5: "no live view in 120 s", 6: "no capture memory"}
+STATUS = {0: "passed", 2: "a line was refused: nothing ran", 3: "no EPM2CMD.TXT", 4: "file longer than 4096 B",
+          5: "no live view in 120 s", 6: "no capture memory", 7: "EPM2CMD.TXT does not read"}
 
 
 def expected(txt):
-    """Return the steps the runner must take: ('run', line), ('wait', ms), ('#', text) or ('refused', line, code)."""
+    """Return the steps the runner must take: ('run', line), ('wait', ms), ('#', text); or only ('refused', line, code,
+    number) when a line is refused (the runner checks every line before it runs one)."""
     tab, _ = A.compile_allow(A.load())
     never = A.never_prefixes()
     out = []
@@ -31,12 +32,13 @@ def expected(txt):
     if raw and raw[-1] == b"":
         raw.pop()
     for n, b in enumerate(raw, 1):
-        line = b.decode("latin1").strip(" \r")
+        line = b.replace(b"\0", b"\1").decode("latin1").strip(" \r")  # the runner turns a NUL into a 1
         if not line:
             continue
         if n > A.LINES_MAX:
-            out.append(("refused", line[:127], 6))
-            break
+            return [("refused", line[:127], 6, n)]
+        if b"\0" in b:
+            return [("refused", line[:127], 5, n)]
         if line.startswith("#"):
             out.append(("#", line[:127]))
             continue
@@ -44,11 +46,15 @@ def expected(txt):
         if code == 0x100:
             out.append(("wait", ms))
         elif code:
-            out.append(("refused", line[:127], code))
-            break
+            return [("refused", line[:127], code, n)]
         else:
             out.append(("run", shell))
     return out
+
+
+def counts_differ(cut, want, ran, refused):
+    """Return whether the exit line's counts differ from the expected steps (a cut log is not compared)."""
+    return not cut and (sum(1 for x in want if x[0] == "run") != ran or sum(1 for x in want if x[0] == "refused") != refused)
 
 
 def main():
@@ -77,12 +83,12 @@ def main():
         ln = body[i]
         if ln.startswith("> "):
             j = i + 1
-            while j < len(body) and not (body[j].startswith("> ") or body[j].startswith("REFUSED '")
+            while j < len(body) and not (body[j].startswith("> ") or body[j].startswith("REFUSED line ")
                                          or (body[j].startswith("# ") and j == len(body) - 1)):
                 j += 1
             got.append(("run", ln[2:], "\n".join(body[i + 1:j])))
             i = j
-        elif ln.startswith("REFUSED '"):
+        elif ln.startswith("REFUSED line "):
             got.append(("refused", ln))
             i += 1
         else:
@@ -100,12 +106,12 @@ def main():
         for a, b in zip(g, want):
             if a[0] != b[0] or (a[0] == "run" and a[1] != b[1]):
                 ok = False
-            elif a[0] == "refused" and a[1] != "REFUSED '%s': %s" % (b[1], A.REASONS[b[2]]):
+            elif a[0] == "refused" and a[1] != "REFUSED line %d '%s': %s" % (b[3], b[1], A.REASONS[b[2]]):
                 ok = False
         say(f"steps: {len(g)} in the log, {len(want)} expected from EPM2CMD.TXT and the allow-list: {'equal' if ok else 'DIFFER'}")
         if not ok:
             fails.append("the log's steps differ from what EPM2CMD.TXT asks")
-        if not cut and sum(1 for x in want if x[0] == 'run') != ran or sum(1 for x in want if x[0] == 'refused') != refused:
+        if counts_differ(cut, want, ran, refused):
             fails.append("the counts of the exit line differ")
     answers = {x[1]: x[2] for x in got if x[0] == "run"}
     runs = [x for x in got if x[0] == "run"]
@@ -143,8 +149,10 @@ def main():
             c = ends[-1]["args"]["counts"]
             if (c["run"], c["refused"], c["status"]) != (ran, refused, status):
                 fails.append("cmd_end differs from the exit line")
-            if ends[-1]["args"]["bytes"] != len(raw):
+            if ends[-1]["args"]["log"]["bytes"] != len(raw):
                 fails.append("cmd_end's bytes differ from EPM2CMD.LOG's size")
+            if ends[-1]["args"]["log"]["cut"] != ("# the log is cut" in text):
+                fails.append("cmd_end's cut differs from the log")
         if any(e["event"] == "cmd_card" for e in ev):
             say("card errors were logged (cmd_card)")
     say("VERDICT: " + ("the run is as EPM2CMD.TXT asks" if not fails else "FAILED: " + "; ".join(fails)))

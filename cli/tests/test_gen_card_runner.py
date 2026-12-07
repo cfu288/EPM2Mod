@@ -5,19 +5,19 @@ firmware does (runner.s CHECK); the lab run of experiments/2026-12-07-card-runne
 """
 
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 from types import ModuleType
 
-from epm2mod import camshell
+from epm2mod import camshell, eventlog
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def load() -> ModuleType:
-    """Import the generator's module from its file (gen/ is not a package)."""
-    path = ROOT / "gen" / "card-runner" / "allow.py"
-    spec = importlib.util.spec_from_file_location("card_runner_allow", path)
+def load(path: Path = ROOT / "gen" / "card-runner" / "allow.py") -> ModuleType:
+    """Import a module from its file (gen/ and experiments/ are not packages)."""
+    spec = importlib.util.spec_from_file_location("card_runner_" + path.stem, path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -78,6 +78,53 @@ class CardRunnerAllowTests(unittest.TestCase):
         self.assertEqual(A.check(self.tab, self.never, "expect /x/")[0], 8)
         self.assertEqual(A.check(self.tab, self.never, "x" * 128)[0], 4)
         self.assertEqual(A.check(self.tab, self.never, "lens data lens 255")[0], 9)
+
+
+class CardRunnerExpandTests(unittest.TestCase):
+    """A NEVER rule the runner cannot turn into literal prefixes stops the generator."""
+
+    def test_top_level_bar_and_later_caret(self) -> None:
+        """A top-level `|` or a `^` after the first would become a literal character."""
+        for rule in ("^a|^b", "^a^b"):
+            with self.assertRaises(AssertionError, msg=rule):
+                A.expand(rule)
+        self.assertEqual(A.expand("^(a|b) c"), ["a c", "b c"])
+
+
+class CardRunnerEventTests(unittest.TestCase):
+    """The runner's events decode as the firmware writes their arguments (runner.s, CARDERR and cmd_end)."""
+
+    def setUp(self) -> None:
+        """Load the dictionary named in data/specs/card-runner.json."""
+        spec = json.loads((ROOT / "data" / "specs" / "card-runner.json").read_text())
+        raw = json.loads((ROOT / "data" / "logdict" / f"events-{spec['_build_id']}.json").read_text())
+        self.events = {e.name: e for e in eventlog.load_dictionary(raw).events.values()}
+
+    def args(self, name: str, arg0: int, arg1: int) -> dict[str, object]:
+        """Return the decoded arguments of a record (d1 = arg0, a0 = arg1 of log_put)."""
+        a, b = self.events[name].args
+        return {a.name: a.value(arg0), b.name: b.value(arg1)}
+
+    def test_cmd_card(self) -> None:
+        """CARDERR passes what in d1 (arg0) and the value in a0 (arg1)."""
+        self.assertEqual(self.args("cmd_card", 1, 0), {"what": 1, "value": "0x00000000"})
+
+    def test_cmd_end(self) -> None:
+        """cmd_end's second argument holds the bytes written and, in bit 24, a cut log."""
+        log = self.args("cmd_end", 0x00020016, 0x01005000)["log"]
+        self.assertEqual((log["bytes"], log["cut"]), (20480, 1))  # type: ignore[index]
+
+
+class ReadRunTests(unittest.TestCase):
+    """The reader of a run (experiments/2026-12-07-card-runner/scripts/read_run.py)."""
+
+    def test_counts_not_compared_in_a_cut_log(self) -> None:
+        """A cut log skips the count check, also when the refused count differs."""
+        r = load(ROOT / "experiments" / "2026-12-07-card-runner" / "scripts" / "read_run.py")
+        want = [("run", "x"), ("refused", "y", 2, 2)]
+        self.assertFalse(r.counts_differ(True, want, 0, 0))
+        self.assertTrue(r.counts_differ(False, want, 1, 0))
+        self.assertFalse(r.counts_differ(False, want, 1, 1))
 
 
 if __name__ == "__main__":
