@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import epm2usb  # noqa: E402
@@ -169,6 +170,112 @@ class Runner(unittest.TestCase):
 
     def test_camera_script_dry_run(self):
         self.assertEqual(epm2usb.main([SCRIPT, "--dry-run"]), 0)
+
+
+class Fixes(unittest.TestCase):
+    """The faults the review of epm2mod cam found, fixed here too (NOTES 15, 16)."""
+
+    def test_bad_steps(self):
+        for text in ["send help\nsave x API", "send help\nsave x (", "send echo {nope}", "send help\nexpect (",
+                     "until 5 /(/ sdk api F20 2", "send help\nsave a {nope}(x)"]:
+            with self.assertRaises(ValueError, msg=text):
+                epm2usb.parse(text)
+
+    def test_a_quantifier_is_not_a_name(self):
+        steps = epm2usb.parse("send sdk api l06\nexpect 0x[0-9A-F]{8}\nsave r RELEASE +0x([0-9A-F]{8})\n"
+                              "expect 0x{r}\nuntil 1 /0x[0-9A-F]{8}/ sdk api l06\n")
+        answer = "API_MAINTENANCE_RELEASE   0x0000339E"
+        said = []
+        self.assertEqual(epm2usb.execute(steps, epm2usb.Guard(epm2usb.load_patterns()), lambda line: answer,
+                                         said.append), 0, said)
+
+    def test_until_says_the_line_before_sending(self):
+        said = []
+
+        def hang(line):
+            raise TimeoutError
+
+        with self.assertRaises(TimeoutError):
+            epm2usb.execute(epm2usb.parse("until 5 /OLY_FALSE/ sdk api F20 2"),
+                            epm2usb.Guard(epm2usb.load_patterns()), hang, said.append)
+        self.assertEqual(said, ["> sdk api F20 2"])
+
+    def test_refusals_before_the_run(self):
+        for text in ["send file cd /\nuntil 1 /never/ file memdump EPM2MEM.BIN 7e47b368 256",
+                     "send help\nsave k (q)\nsend app key {k}\nsend app key zu",
+                     "send help\nsave x (\\w+)\nsend file format {x}"]:
+            self.assertNotEqual(epm2usb.refusals(epm2usb.parse(text), epm2usb.load_patterns()), [], text)
+
+    def test_an_error_answer_is_read_back(self):
+        text = b"usage: x\n\0"
+        error = struct.pack("<IHHII", 16, 3, 0x2001, 0, 1)
+        head = struct.pack("<IHHI", 12 + len(text), 2, 0x902A, 1)
+        ok = struct.pack("<IHHI", 12, 3, 0x2001, 1)
+        inn = Ep([csw(1), csw(2), error, csw(3), csw(4), head + struct.pack("<I", 12 + len(text)), csw(5),
+                  head + text, csw(6), ok, csw(7)])
+        with self.assertRaises(RuntimeError) as caught:
+            epm2usb.Session(Wrap(None, None, Ep(), inn)).run("x")
+        self.assertIn("usage: x", str(caught.exception))
+        self.assertEqual(inn.reads, [])
+
+    def test_a_failed_open_session_gives_the_interface_back(self):
+        intf = mock.MagicMock(bInterfaceNumber=0)
+        intf.__iter__.return_value = [mock.Mock(bEndpointAddress=0x01), mock.Mock(bEndpointAddress=0x81)]
+        dev = mock.Mock()
+        dev.get_active_configuration.return_value = {(0, 0): intf}
+        dev.is_kernel_driver_active.return_value = True
+        util = mock.Mock(ENDPOINT_OUT=0, ENDPOINT_IN=0x80)
+        util.endpoint_direction = lambda address: address & 0x80
+        core = mock.Mock()
+        core.find.return_value = dev
+        modules = {"usb": mock.Mock(core=core, util=util), "usb.core": core, "usb.util": util,
+                   "libusb_package": mock.Mock()}
+        wrap = mock.Mock()
+        wrap.return_value.request.side_effect = TimeoutError
+        with mock.patch.dict(sys.modules, modules), mock.patch.object(epm2usb, "Wrap", wrap):
+            with self.assertRaises(TimeoutError):
+                epm2usb.open_camera()
+        util.release_interface.assert_called_once_with(dev, 0)
+        dev.attach_kernel_driver.assert_called_once_with(0)
+
+
+class SameRulesAsTheCli(unittest.TestCase):
+    """The POC's guard holds the rules of epm2mod cam (cli/src/epm2mod/camshell.py, data/cam/allow.json)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import json
+
+        from epm2mod import camshell
+
+        cls.camshell = camshell
+        with open(os.path.join(os.path.dirname(epm2usb.FAMILY_TSV), "allow.json")) as f:
+            cls.data = json.load(f)
+
+    def test_the_lines(self):
+        import csv
+
+        with open(epm2usb.FAMILY_TSV, newline="") as f:
+            rows = [r for r in csv.DictReader(f, delimiter="\t") if r["tool_line"].strip()]
+        allowed = sorted(r["tool_line"].strip() for r in rows if r["class"] in epm2usb.ALLOWED_CLASSES)
+        self.assertEqual(allowed, sorted(entry["line"] for entry in self.data["lines"]))
+
+    def test_the_placeholders_and_values(self):
+        self.assertEqual(epm2usb.PLACEHOLDERS, self.camshell.placeholders(self.data))
+        self.assertEqual({str(k): v for k, v in epm2usb.KEYS.items()}, self.data["keys"])
+        self.assertEqual(epm2usb.SDK_QUERIES, self.data["sdk_queries"])
+        self.assertEqual(epm2usb.SDK_QUERY_ARGS, self.data["sdk_query_args"])
+        self.assertEqual({str(k): sorted(v) for k, v in epm2usb.SETTINGS.items()},
+                         {k: sorted(v["values"]) for k, v in self.data["settings"].items() if "values" in v})
+        dump = self.data["memdump"]
+        self.assertEqual((epm2usb.MEMDUMP_FILE, epm2usb.MEMDUMP_RANGE, epm2usb.MEMDUMP_MAX),
+                         (dump["file"], (int(dump["start"], 16), int(dump["end"], 16)), dump["max"]))
+        self.assertEqual(dump["file"], self.camshell.DUMP_FILE)
+
+    def test_the_never_list_and_playback(self):
+        self.assertEqual(sorted(epm2usb.NEVER), sorted(self.camshell.NEVER))
+        self.assertEqual((epm2usb.MAGNIFY, epm2usb.PLAYBACK, epm2usb.NAME),
+                         (self.camshell.MAGNIFY, self.camshell.PLAYBACK, self.camshell.NAME))
 
 
 if __name__ == "__main__":

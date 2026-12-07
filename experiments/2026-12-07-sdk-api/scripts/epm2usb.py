@@ -53,6 +53,9 @@ KEYS = {0x04: "OK", 0x05: "up", 0x06: "down", 0x07: "left", 0x08: "right", 0x89:
         0x87: "playback", 0x0A: "magnify", 0x0B: "Fn", 0x1209: "movie", 0x100: "shutter half", 0x101: "shutter full"}
 ISO = {0} | {1536 + 256 * k // 3 for k in range(22)}  # AUTO, ISO 200 ... 25600 (lab: 1536 = 200, 1621 = 250 ...)
 SETTINGS = {6: ISO, 447: {0, 1}}  # info id -> values the lab showed; 6 ISO, 447 Debug Log
+# the arguments each query ran with in the lab (no entry: no argument); data/cam/allow.json sdk_query_args
+SDK_QUERY_ARGS = {"A06": ["1 1"], "A22": ["1"], "B02": ["1"], "B08": ["1"], "B22": ["0", "1"], "F06": ["1"],
+                  "F13": ["1 1"], "F19": ["1", "2"], "F20": ["1", "2"], "M09": ["1"], "M12": ["1"]}
 SDK_QUERIES = ("l01 l04 l05 l06 l07 l08 A06 A07 A08 A12 A13 A20 A21 A22 A27 A29 A34 B02 B08 B22 B27 E01 F01 F02 F03 "
                "F06 F13 F19 F20 M03 M09 M12 M16 M17 M30 M35 M37 M39 M57 M71 M75 M77").split()
 PLACEHOLDERS = {
@@ -61,7 +64,9 @@ PLACEHOLDERS = {
     "<bit>": r"[01]",
     "<word>": r"[A-Za-z0-9_.-]{1,32}",
     "<dir>": r"(?:/|\.\.|[A-Z0-9_]{1,8})",
-    "<query>": r"(?:%s)(?: \d{1,5})?" % "|".join(SDK_QUERIES),
+    "<info>": r"(?:0|[1-9]\d{0,2}|10[0-2]\d|103[0-4])",
+    "<query>": "(?:%s)" % "|".join(n + "(?: (?:%s))?" % "|".join(map(re.escape, SDK_QUERY_ARGS[n]))
+                                   if n in SDK_QUERY_ARGS else n for n in SDK_QUERIES),
     "<keyword>": r"(?:%s)" % "|".join(f"{0x02000000 | s | k:x}" for k in KEYS for s in (0, 0x10000)),
     "<skey>": r"(?:%s)" % "|".join(str(k) for k in KEYS),
     "<setting>": r"(?:6|447) (?:0|[1-9]\d{0,4})",  # one spelling per value: no leading zeros
@@ -70,15 +75,17 @@ PLACEHOLDERS = {
     "<memlen>": r"[1-9]\d{0,3}",
 }
 # Magnify after playback did not give the lab's shell back (NOTES 13, 14): refused after a playback line in the run
-MAGNIFY = r"app key zu|ui key skey 10 0|app evstat 20[01]000a"
+MAGNIFY = r"app key zu|ui key skey 10 [01]|app evstat 20[01]000a"
 PLAYBACK = r"app key q|ui key skey 135 0|app evstat 2000087"
 # file memdump: block 0's runtime span (base 0x7E421020, 0xD7FFC0 bytes); the lab read its first, middle and last bytes
-MEMDUMP_RANGE, MEMDUMP_MAX = (0x7E421020, 0x7F1A0FE0), 4096
+MEMDUMP_RANGE, MEMDUMP_MAX, MEMDUMP_FILE = (0x7E421020, 0x7F1A0FE0), 4096, "EPM2MEM.BIN"
+NAME = r"\{([A-Za-z_]\w*)\}"  # {NAME}: a name starts with a letter, so {8} stays a regex quantifier
 # NOTES 4.5 and 10: never sent, whatever a pattern says
-NEVER = [r"^file (memload|mount|umount|mkdir|chmod|perf|chdev)", r"^file memdump(?! EPM2MEM\.BIN [0-9a-f]{8} \d{1,4}\Z)",
+NEVER = [r"^file (memload|mount|umount|format|rm|rmdir|mkdir|chmod|perf|chdev)\b",
+         rf"^file memdump(?! {re.escape(MEMDUMP_FILE)} [0-9a-f]{{8}} \d{{1,4}}\Z)",
          r"^(rec (write|dump)|play (yc|load))\b",
          r"^sdk api (F07|F10|N10|O14|B12|B13|B19|B20|G01|J05|i0[12]|j01|k0[12]|l09|l1[01]|A0[12]|q)",
-         r"^prm (setval|setstr|set_def|clear|psave|pload|erase|fmem)", r"^flash", r"^:", r"^file (format|rm|rmdir)",
+         r"^prm (setval|setstr|set_def|clear|psave|pload|erase|fmem)", r"^flash", r"^:",
          r"^(bas|shell|pwr off|pwr standby)\b", r"^mcon if (standard_reset|full_reset|save_|clear_)"]
 
 
@@ -118,7 +125,7 @@ class Guard:
             info, value = int(m[1]), int(m[2])
             if value not in SETTINGS.get(info, set()) | self.seen.get(info, set()):
                 return f"value {value} for info {info} was neither seen in the lab nor read from this camera"
-        m = re.fullmatch(r"file memdump EPM2MEM\.BIN ([0-9a-f]{8}) (\d+)", line)
+        m = re.fullmatch(r"file memdump \S+ ([0-9a-f]{8}) (\d+)", line)
         if m:
             start, size = int(m[1], 16), int(m[2])
             if self.cwd != "/":
@@ -128,6 +135,13 @@ class Guard:
             if not (0 < size <= MEMDUMP_MAX and MEMDUMP_RANGE[0] <= start and start + size <= MEMDUMP_RANGE[1]):
                 return f"memdump range outside 0x{MEMDUMP_RANGE[0]:X}-0x{MEMDUMP_RANGE[1]:X} or longer than {MEMDUMP_MAX}"
         return None
+
+    def learn_template(self, template):
+        """Note a line with {NAME} that the pre-check cannot fill: assume the worst it may do."""
+        self.played = True
+        if template.startswith("file cd "):
+            self.cwd = None
+        self.dumps += template.startswith("file memdump ")
 
     def learn(self, line, answer=""):
         """Note a line that was sent: the shell's folder, the memdump count, and after `app Get_Camera(User)Info ID`
@@ -145,7 +159,7 @@ class Guard:
 
 def parse(text):
     """Return the steps of a script as (line number, verb, rest); raise ValueError on a bad line."""
-    steps = []
+    steps, saved = [], set()
     for n, raw in enumerate(text.splitlines(), 1):
         s = raw.strip()
         if not s:
@@ -156,14 +170,53 @@ def parse(text):
         verb, _, rest = s.partition(" ")
         if verb not in ("send", "expect", "save", "wait", "until") or not rest:
             raise ValueError(f"line {n}: unknown step {s!r}")
-        if verb == "save" and not re.fullmatch(r"\w+ .+", rest):
+        if verb == "save" and not re.fullmatch(r"[A-Za-z_]\w* .+", rest):
             raise ValueError(f"line {n}: save NAME REGEX")
         if verb == "wait" and not (rest.replace(".", "", 1).isdigit() and float(rest) <= 60):
             raise ValueError(f"line {n}: wait SECONDS (at most 60)")
-        if verb == "until" and not re.fullmatch(r"\d{1,3} /.+/ .+", rest):
+        if verb == "until" and not split_until(rest):
             raise ValueError(f"line {n}: until SECONDS /REGEX/ LINE")
+        unset = sorted(set(re.findall(NAME, rest)) - saved)
+        if unset and verb != "wait":
+            raise ValueError(f"line {n}: {unset} not set by an earlier save step")
+        rx = {"save": rest.partition(" ")[2], "expect": rest, "until": (split_until(rest) or ("", "", ""))[1]}.get(verb)
+        if rx is not None:
+            try:
+                groups = re.compile(rx).groups
+            except re.error as e:
+                raise ValueError(f"line {n}: /{rx}/ is not a regular expression ({e})") from None
+            if verb == "save" and not groups:
+                raise ValueError(f"line {n}: /{rx}/ has no group ( ) to save")
+        if verb == "save":
+            saved.add(rest.partition(" ")[0])
         steps.append((n, verb, rest))
     return steps
+
+
+def split_until(rest):
+    """Return (seconds, regex, line) of an until step, or None."""
+    m = re.fullmatch(r"(\d{1,3}) /(.+)/ (.+)", rest)
+    return m.groups() if m else None
+
+
+def refusals(steps, patterns):
+    """Return (line number, line, why) for each line that the guard refuses before the session opens."""
+    guard, bad = Guard(patterns), []
+    repeated = {n for n, verb, _ in steps if verb == "until"}
+    for n, line in lines_of(steps):  # in order: the folder and the memdump count depend on the lines before
+        why = None
+        if n in repeated and line.startswith("file memdump"):
+            why = "until repeats its line, and memdump is sent once per run"
+        elif re.search(NAME, line):
+            why = "on the never-send list" if any(re.search(r, line) for r in NEVER) else None
+            guard.learn_template(line)
+        else:
+            why = guard.check(line)
+        if why:
+            bad.append((n, line, why))
+        else:
+            guard.learn(line)
+    return bad
 
 
 def lines_of(steps):
@@ -173,7 +226,7 @@ def lines_of(steps):
         if verb == "send":
             out.append((n, rest))
         elif verb == "until":
-            out.append((n, re.fullmatch(r"\d+ /.+/ (.+)", rest)[1]))
+            out.append((n, split_until(rest)[2]))
     return out
 
 
@@ -195,20 +248,21 @@ class Session:
     def run(self, line):
         """Run one shell line, return its captured console text."""
         rc, rp, _ = self.request(SHELL, [15, 1], send=line.encode("ascii"))
+        back, _, data = self.request(READBACK, [47], receive=True)  # always: it frees the capture block (NOTES 4.2)
+        text = data.rstrip(b"\0").decode("latin-1")
         if rc != 0x2001 or (rp and rp[0] != 0):
-            raise RuntimeError(f"0x902B/15 {line!r} -> 0x{rc:04X} params {rp}")
-        rc, _, text = self.request(READBACK, [47], receive=True)
-        if rc != 0x2001:
-            raise RuntimeError(f"0x902A/47 -> 0x{rc:04X}")
-        return text.rstrip(b"\0").decode("latin-1")
+            raise RuntimeError(f"0x902B/15 {line!r} -> 0x{rc:04X} params {rp}; its text: {text.rstrip()!r}")
+        if back != 0x2001:
+            raise RuntimeError(f"0x902A/47 -> 0x{back:04X}")
+        return text
 
 
 def execute(steps, guard, shell, say):
     """Run STEPS; SHELL(line) returns the answer. Return 0 if all passed, 1 on a failed expect/until, 2 if refused."""
     env, last = {}, ""
 
-    def fill(s):
-        return re.sub(r"\{(\w+)\}", lambda m: env[m[1]], s)
+    def fill(s, regex=False):
+        return re.sub(NAME, lambda m: re.escape(env[m[1]]) if regex else env[m[1]], s)
 
     def send(line):
         why = guard.check(line)
@@ -230,13 +284,13 @@ def execute(steps, guard, shell, say):
                 return 2
             say(last.rstrip())
         elif verb == "expect":
-            ok = re.search(fill(rest), last) is not None
+            ok = re.search(fill(rest, regex=True), last) is not None
             say(f"  expect /{rest}/: {'ok' if ok else 'FAILED'}")
             if not ok:
                 return 1
         elif verb == "save":
             name, rx = rest.split(" ", 1)
-            m = re.search(rx, last)
+            m = re.search(fill(rx, regex=True), last)
             if not m:
                 say(f"  save {name}: /{rx}/ not found: FAILED")
                 return 1
@@ -245,17 +299,18 @@ def execute(steps, guard, shell, say):
         elif verb == "wait":
             time.sleep(float(rest))
         elif verb == "until":
-            secs, rx, line = re.fullmatch(r"(\d+) /(.+)/ (.+)", rest).groups()
-            line, end = fill(line), time.monotonic() + int(secs)
+            secs, rx, line = split_until(rest)
+            rx, line, end = fill(rx, regex=True), fill(line), time.monotonic() + int(secs)
+            say(f"> {line}")  # before the first send: a hang leaves it as the last line
             while True:
                 last = send(line)
                 if last is None:
                     return 2
                 if re.search(rx, last):
-                    say(f"> {line}\n{last.rstrip()}\n  until /{rx}/: ok")
+                    say(f"{last.rstrip()}\n  until /{rx}/: ok")
                     break
                 if time.monotonic() > end:
-                    say(f"> {line}\n{last.rstrip()}\n  until /{rx}/: FAILED after {secs} s")
+                    say(f"{last.rstrip()}\n  until /{rx}/: FAILED after {secs} s")
                     return 1
                 time.sleep(0.5)
     return 0
@@ -275,30 +330,46 @@ def open_camera():
     dev = usb.core.find(idVendor=VID, idProduct=PID, backend=backend)
     if dev is None:
         raise RuntimeError("no camera 07b4:012e: choose Storage on the camera's USB screen")
-    intf = dev.get_active_configuration()[(0, 0)]
-    detached = dev.is_kernel_driver_active(intf.bInterfaceNumber)
-    if detached:
-        dev.detach_kernel_driver(intf.bInterfaceNumber)
-    usb.util.claim_interface(dev, intf.bInterfaceNumber)
-    eps = {usb.util.endpoint_direction(e.bEndpointAddress): e for e in intf}
-    s = Session(Wrap(dev, intf, eps[usb.util.ENDPOINT_OUT], eps[usb.util.ENDPOINT_IN]))
+    taken, detached = [], []
+
+    def release():
+        for number in taken:
+            try:
+                usb.util.release_interface(dev, number)
+            except Exception:  # noqa: BLE001 - after a hang, keep the error that says what to do
+                pass
+        for number in detached:  # give the card's disk back to the computer
+            try:
+                dev.attach_kernel_driver(number)
+            except Exception:  # noqa: BLE001 - not every libusb build can re-attach; unplugging also does
+                pass
+        usb.util.dispose_resources(dev)
+
+    try:
+        intf = dev.get_active_configuration()[(0, 0)]
+        number = intf.bInterfaceNumber
+        if dev.is_kernel_driver_active(number):
+            dev.detach_kernel_driver(number)
+            detached.append(number)
+        usb.util.claim_interface(dev, number)
+        taken.append(number)
+        eps = {usb.util.endpoint_direction(e.bEndpointAddress): e for e in intf}
+        s = Session(Wrap(dev, intf, eps[usb.util.ENDPOINT_OUT], eps[usb.util.ENDPOINT_IN]))
+        rc, _, _ = s.request(OPEN, [1])
+        if rc != 0x2001:
+            raise RuntimeError(f"OpenSession -> 0x{rc:04X}")
+    except BaseException:
+        release()
+        raise
 
     def close():
         try:
             s.request(CLOSE, [])
+        except Exception:  # noqa: BLE001 - a hung camera does not close; the cable must come out anyway
+            pass
         finally:
-            usb.util.release_interface(dev, intf.bInterfaceNumber)
-            if detached:  # give the card's disk back to the computer
-                try:
-                    dev.attach_kernel_driver(intf.bInterfaceNumber)
-                except Exception:  # noqa: BLE001 - not every libusb build can re-attach; unplugging also does
-                    pass
-            usb.util.dispose_resources(dev)
+            release()
 
-    rc, _, _ = s.request(OPEN, [1])
-    if rc != 0x2001:
-        close()
-        raise RuntimeError(f"OpenSession -> 0x{rc:04X}")
     return s, close
 
 
@@ -315,13 +386,7 @@ def main(argv=None):
         print(f"refused: {e}")
         return 2
     patterns = load_patterns()
-    guard, bad = Guard(patterns), []
-    for n, line in lines_of(steps):  # in order: the folder and the memdump count depend on the lines before
-        why = None if "{" in line else guard.check(line)
-        if why:
-            bad.append((n, line, why))
-        else:
-            guard.learn(line)
+    bad = refusals(steps, patterns)
     guard = Guard(patterns)
     for n, line, why in bad:
         print(f"refused: line {n} {line!r}: {why}")
