@@ -163,6 +163,15 @@ How to read this:
 ## 5. Limits and open points
 
 - The films match a **simulation**; nobody has compared them with real film here.
+- **Nostalgic Neg. and Classic Neg. ship at their best fit, outside the limits the other films meet.** Their looks
+  change a colour differently in shadows and in highlights. The six-axis stage moves a hue the same way at every
+  brightness, so the fitter trades ordinary colours against skin: 21 fits lay on one line between the two. The camera
+  matched the model to 0.60–0.65 on all twelve test fits, so the gap is the stages, not the measurement
+  (`experiments/2026-12-07-fuji-films/NOTES.md` §3 and §9). The look curve on luma (stage 5) is predicted to bring
+  both inside the limits (Nostalgic Neg. natural 1.29, Classic Neg. skin 1.70), but a look pack cannot set it yet
+  (`experiments/2026-12-07-fuji-accuracy/NOTES.md`).
+- **The Fujifilm Camera Profiles targets** are the LUTs applied to the camera's Natural development. The LUTs are made
+  for a Provia picture, so the target is the look on an Olympus picture, not a Fujifilm camera's own rendering.
 - No grain or halation.
 - Live view and movies show the film (camera-tested 2026-11-18) through stages 1 to 6, as the photo now does (no
   12-region table for the films); how close they are to the photo is not measured.
