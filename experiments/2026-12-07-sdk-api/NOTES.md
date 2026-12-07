@@ -905,3 +905,6 @@ use the session; after an eject the second try ran.
 So the lens identity, serial and firmware are read over USB Storage. `lens data lens|adapter <n>` is taken off the
 allow-lists (`family.tsv` class HANG, `data/cam/allow.json`, the snapshot lines, camera-2 and camera-3) and added to the
 refused lines of both test suites. Why it hangs (a long print, or a call to the lens) is unknown.
+
+Third try, with the lens data lines removed: `# exit 0`. The lens identity as above; adapter id `0 0 0 0 0 0` (no
+adapter); `lens pow` 0, `lens polling` 1 (both read 1 and 0 the other way round without a lens, section 11).
