@@ -323,6 +323,15 @@ class PrTextTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("body: warning: line 1: say the context first", done.stderr)
 
+    def test_a_body_over_500_words_warns(self) -> None:
+        done = self.run_script("feat(web): add the LUT tool", "When the site loads, show the tool. " * 80)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("body: warning: the body has 560 words, over 500", done.stderr)
+
+    def test_a_body_of_500_words_does_not_warn_on_length(self) -> None:
+        self.assertIsNone(writing.length_problem("word " * 500))
+        self.assertIsNotNone(writing.length_problem("word " * 501))
+
     def test_a_bad_title_fails(self) -> None:
         done = self.run_script("feat(web): the LUT tool", "Add the check.")
         self.assertEqual(done.returncode, 1)
