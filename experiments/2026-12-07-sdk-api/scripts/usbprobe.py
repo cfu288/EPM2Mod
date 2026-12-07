@@ -2,9 +2,8 @@
 
 Untested on a camera. Run it on a computer with the camera connected in USB mode Storage:
 
-    brew install libusb                                   # macOS, once
-    sudo uv run --with pyusb python usbprobe.py           # the line `help`
-    sudo uv run --with pyusb python usbprobe.py --line "sdk api l01"
+    sudo "$(command -v uv)" run --with pyusb --with libusb-package python usbprobe.py           # the line `help`
+    sudo "$(command -v uv)" run --with pyusb --with libusb-package python usbprobe.py --line "sdk api l01"
 
 Steps, each stops the run when it fails:
   1. find the camera: Olympus vendor id 0x07B4, product id 0x012E (the id the firmware gives USB types 0 and 5)
@@ -85,9 +84,16 @@ def main():
     import usb.core  # pyusb
     import usb.util
 
-    dev = usb.core.find(idVendor=VID, idProduct=PID)
+    try:  # a bundled libusb: pyusb does not search Homebrew's folder on Apple silicon
+        import libusb_package
+
+        backend = libusb_package.get_libusb1_backend()
+    except ImportError:
+        backend = None
+    dev = usb.core.find(idVendor=VID, idProduct=PID, backend=backend)
     if dev is None:
-        found = [f"{d.idVendor:04x}:{d.idProduct:04x}" for d in usb.core.find(find_all=True) if d.idVendor == VID]
+        everything = usb.core.find(find_all=True, backend=backend)
+        found = [f"{d.idVendor:04x}:{d.idProduct:04x}" for d in everything if d.idVendor == VID]
         sys.exit(f"step 1: no camera 07b4:012e (Olympus devices seen: {found or 'none'}). Choose Storage on the camera")
     print("step 1: camera found", f"{dev.idVendor:04x}:{dev.idProduct:04x}")
     intf = dev.get_active_configuration()[(0, 0)]
