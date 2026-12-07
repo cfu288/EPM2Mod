@@ -88,13 +88,16 @@ guards apply, in this order.
 
 1. **The never-send list** in `cli/src/epm2mod/camshell.py` (`NEVER`). It wins over the allow-list.
 2. **The allow-list** in [data/cam/allow.json](../../data/cam/allow.json). A line must match one of its patterns.
-   A setting may only take a value that the lab showed or that this camera answered earlier in the same run.
-   An `sdk api` query takes only the arguments it ran with in the lab (`sdk_query_args`).
-   `file memdump` has one fixed form (see the reference). Magnify (`app key zu`, key 10) is refused after the
-   run opened playback (`app key q`, key 135), because that pair stopped the lab's shell. A line with a
-   `{NAME}` value counts as one that may open playback.
+   Each pattern ran in the lab with each argument value it allows, with two exceptions. A setting may also take
+   a value that this camera answered to the Get of the same store earlier in the run. The cluster number of
+   `file rawread -c` and the sector of `file rawread <lba>` take any number; the lab ran only a few. The lab lists
+   are `sdk_query_args`, `info_ids` and `memdump.lengths`. `file memdump` has one fixed form (see the reference).
 3. **The PTP guard** sends only OpenSession, CloseSession, op 0x902B with 15 and 1 and op 0x902A with 47.
    Every other operation raises an error before a byte goes out.
+
+The guard keeps its state per run: the shell's folder, the memdump and the values read. So two runs in one camera
+boot can each write a memdump, which one run refuses. Magnify (`app key zu`, key 10) is on the never-send list,
+because after playback it stopped the lab's shell, and playback may still be open from an earlier run.
 
 The never-send list is generated from `NEVER`.
 
@@ -110,6 +113,7 @@ The never-send list is generated from `NEVER`.
 | `^:` | a bare colon switches the console to the S_SHELL pass-through, outside the guarded shell |
 | `^(bas\|shell\|pwr off\|pwr standby)\b` | bas stores BASIC programs in flash; shell enters the memory monitor and does not give the prompt back; pwr off and pwr standby stop the camera |
 | `^mcon if (standard_reset\|full_reset\|save_\|clear_)` | resets all settings, or writes or clears a Myset bank |
+| `^(app key zu\|ui key skey 10 [01]\|app evstat 20[01]000a)\Z` | magnify (key 10) after playback stopped the lab's shell, and playback may still be open from an earlier run in the same camera boot |
 <!-- END GENERATED: cam-never -->
 
 ### Adding a command
@@ -303,8 +307,8 @@ Send `cam mem`. It prints the camera task's small and large pools. Compare it be
 
 ### Dump a memory range
 
-The camera-2 recipe. The range must lie in block 0's RAM (0x7E421020 to 0x7F1A0FE0) and be at most 4096 bytes.
-The tool allows one dump per run, in the card's root.
+The camera-2 recipe. The range must lie in block 0's RAM (0x7E421020 to 0x7F1A0FE0). Its length is one that ran
+in the lab: 16, 82, 256, or 512 to 4096 in steps of 512. The tool allows one dump per run, in the card's root.
 
 ```text
 send file cd /
@@ -315,7 +319,8 @@ save cls (\d+) +256 [^\n]*EPM2MEM\.BIN
 send file rawread -c {cls} 0
 ```
 
-`file rawread` prints 512 bytes, so a range longer than 512 bytes needs `file rawread -c {cls} 1` and on. The file
+`file rawread` prints 512 bytes, so a range longer than 512 bytes needs `file rawread -c {cls} 1` up to 7. In the
+lab, sectors 0 to 7 of the file's cluster held the 4096 bytes. The file
 EPM2MEM.BIN stays on the card. A second card write in one lab boot once failed with status 0x1418 and removed the
 file. That is why the tool allows one dump per run.
 
@@ -342,8 +347,8 @@ is one, else from the lab.
 | `app show imdfunc` | none | unknown | unknown | the last request index, 127 slots (`flag`, `req_qname`, `com`, `packet_addr`), then the semaphore states | none | V lab |
 | `app show hist` | none | Shows the application's debug history | unknown | a header line; it was empty on the camera and in the lab | none | V lab |
 | `app show evque` | none | Shows the application's event queue: 300 slots and the last event words | See which events the application received last, after a key or a setting change | the queue's addresses, size and count, then each slot's event word (about 5 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0 |
-| `app Get_CameraInfo <info>` | `info` (decimal): an info id, 0 to 1034 (the ids that `app tool getmodeinfo` lists) | Reads a setting's current value through the getter the GUI uses (0x7E67F822) | Read one setting by its info id before and after an action | `value:` and the value in decimal | none | V lab; V camera none yet |
-| `app Get_CameraUserInfo <info>` | `info` (decimal): an info id, 0 to 1034 (the ids that `app tool getmodeinfo` lists) | Reads a setting's stored (user) value, the one a mode change brings back | Check that a setting will survive a mode change | `value:` and the value in decimal | none | V lab |
+| `app Get_CameraInfo <info>` | `info` (decimal): one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | Reads a setting's current value through the getter the GUI uses (0x7E67F822) | Read one setting by its info id before and after an action | `value:` and the value in decimal | none | V lab; V camera 2026-12-07 (camera-1: info 6) |
+| `app Get_CameraUserInfo <info>` | `info` (decimal): one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | Reads a setting's stored (user) value, the one a mode change brings back | Check that a setting will survive a mode change | `value:` and the value in decimal | none | V lab |
 | `app Set_CameraInfo <setting>` | `info` (decimal): 6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`; `value` (decimal): a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros | Writes a setting's current value through the setter the GUI calls (0x7E67F882) | Set ISO or Debug Log for a test, then set it back. Alone the value is lost at the next mode change | `value:` and the new value | RAM only: the setting's value; after power-off: no (alone); with Set_CameraUserInfo as a menu change (I) | V lab for 6, 447; I for other ids |
 | `app Set_CameraUserInfo <setting>` | `info` (decimal): 6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`; `value` (decimal): a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros | Writes a setting's stored (user) value; the GUI writes both values on a change | Together with `app Set_CameraInfo`, to make a change act like a menu change | `value:` and the new value | RAM only: the setting's value; after power-off: power-off save (I) | V lab for 6 |
 | `app key o` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key and the same screen |
@@ -541,11 +546,11 @@ value:1
 
 | Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|
-| `prm getval <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)): a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits | Reads a prm tag, the firmware's store of parameters | Read a parameter the project knows by tag, for example 0x0db1 (the ship flag) | the tag's count and address, then each element in hex | none | V lab |
-| `prm getstr <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)): a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits | Reads a prm tag as a string | unknown | `str = [` the string `]` | none | V lab |
-| `prm getval_def <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)): a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits | Reads a prm tag's default value | Compare a tag with its default | `DV =` and the default in hex | none | V lab |
-| `prm getstr_def <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)): a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits | Reads a prm tag's default string | unknown | `DS = [` the string `]` | none | V lab |
-| `prm getdevice <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)): a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits | Reads which store holds a prm tag (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE) | Find out whether a tag is kept over power-off before relying on it | `device =` and the store's number | none | V lab |
+| `prm getval <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag, the firmware's store of parameters | Read a parameter the project knows by tag, for example 0x0db1 (the ship flag) | the tag's count and address, then each element in hex | none | V lab |
+| `prm getstr <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag as a string | unknown | `str = [` the string `]` | none | V lab |
+| `prm getval_def <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag's default value | Compare a tag with its default | `DV =` and the default in hex | none | V lab |
+| `prm getstr_def <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag's default string | unknown | `DS = [` the string `]` | none | V lab |
+| `prm getdevice <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads which store holds a prm tag (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE) | Find out whether a tag is kept over power-off before relying on it | `device =` and the store's number | none | V lab |
 | `prm chkload` | none | Prints the load state of each prm store | unknown | one short line per store | none | V lab |
 
 `prm getval <num>`, lab 2026-12-07:
@@ -881,8 +886,8 @@ Level : 00000064
 | `file ls -l` | none | Lists the shell's folder through the camera's file system | Read the card's files and the newest file name; find EPM2MEM.BIN's cluster after a memdump | one row per entry (attributes, cluster, size, date, name), then `status = 0x0000` | none | V lab |
 | `file dbginfo` | none | Prints the file system's queues, memory blocks and the SD controller's registers | Check whether the card is busy (`fileclbk`: `no job`) | blocks `fileclbk`, `filemem_*`, `logsec_sem`, `sdphy` (about 1.7 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 1,773 B of console text, card writes 0 |
 | `file rawread <lba>` | `lba` (decimal): a sector number of the card, up to 10 digits | Prints one 512-byte card sector in hex | Read a card sector without the computer, for example sector 0 | `status =`, then 32 rows of 16 bytes in hex and as characters | none | V lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0 |
-| `file rawread -c <lba> <n>` | `cluster` (decimal): a cluster number, up to 10 digits (from `file ls -l`); `sector` (decimal): the sector in that cluster, up to 5 digits | Prints one sector of a cluster in hex | Read back the file `file memdump` wrote, so the transcript holds the bytes | `LBA:`, `status =`, then 32 rows of 16 bytes | none | V lab 2026-12-07 s10 |
-| `file memdump EPM2MEM.BIN <memaddr> <memlen>` | `file` (fixed): EPM2MEM.BIN, in the card's root after `file cd /`; `address` (hex, 8 lower-case digits, no 0x): the range must lie in block 0's RAM, 0x7E421020 to 0x7F1A0FE0; `length` (decimal): 1 to 4096 bytes, no leading zeros | Writes a range of memory to a card file, for factory debugging | Read memory on the camera: dump, then `file ls -l` and `file rawread -c` to bring the bytes back over USB. Once per run | `status = 0x0000` when the file was written | one card file; after power-off: yes | V code 0x7E5C3415; V lab 2026-12-07 s10: 256 B of 0x7E47B368 equal the image and lab RAM; a failed write (status 0x1418, seen on a second card write in one boot) removed the file of that name |
+| `file rawread -c <lba> <sector>` | `cluster` (decimal): a cluster number, up to 10 digits (from `file ls -l`); `sector` (decimal): 0 to 7: the sectors of a 4096-byte memdump in its cluster (lab: 0 to 7 of EPM2MEM.BIN's cluster equal the image) | Prints one sector of a cluster in hex | Read back the file `file memdump` wrote, so the transcript holds the bytes | `LBA:`, `status =`, then 32 rows of 16 bytes | none | V lab 2026-12-07 s10 |
+| `file memdump EPM2MEM.BIN <memaddr> <memlen>` | `file` (fixed): EPM2MEM.BIN, in the card's root after `file cd /`; `address` (hex, 8 lower-case digits, no 0x): the range must lie in block 0's RAM, 0x7E421020 to 0x7F1A0FE0; `length` (decimal): 16, 82, 256, or 512 to 4096 in steps of 512 (`memdump.lengths`, the lengths that ran in the lab) | Writes a range of memory to a card file, for factory debugging | Read memory on the camera: dump, then `file ls -l` and `file rawread -c` to bring the bytes back over USB. Once per run | `status = 0x0000` when the file was written | one card file; after power-off: yes | V code 0x7E5C3415; V lab 2026-12-07 s10: 256 B of 0x7E47B368 equal the image and lab RAM; a failed write (status 0x1418, seen on a second card write in one boot) removed the file of that name |
 
 `file pwd`, lab 2026-12-07:
 
@@ -931,7 +936,7 @@ status = 0x0000
 ...
 ```
 
-`file rawread -c <lba> <n>`, camera 2026-12-07:
+`file rawread -c <lba> <sector>`, camera 2026-12-07:
 
 ```text
 > file rawread -c 46273 0
@@ -1029,7 +1034,7 @@ marker
 
 | Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|
-| `mcon Get_CameraInfo <info>` | `info` (decimal): an info id, 0 to 1034 (the ids that `app tool getmodeinfo` lists) | Reads a setting through the mode controller | The same reading as `app Get_CameraInfo` | `value:` and the value | none | V lab |
+| `mcon Get_CameraInfo <info>` | `info` (decimal): one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | Reads a setting through the mode controller | The same reading as `app Get_CameraInfo` | `value:` and the value | none | V lab |
 | `mcon if camera_get` | none | Prints the mode controller's camera state | unknown | `value:` (0 in P, 1 after a mode change in the lab) | none | V lab |
 | `mcon if camera_get2` | none | Prints the shooting mode as the mode controller numbers it | Read the shooting mode (1 P, 2 A, 4 M in the lab); `sdk api A21` reads it in the SDK's numbers | `value:` and the mode | none | V lab |
 
@@ -1105,7 +1110,7 @@ Method, usage text, lab run and lab answer come from [sdk-api.tsv](../../data/ca
 | `F20` | isMediaWriting | media API_MEDIA_INTERNAL = 0x01 API_MEDIA_SD_CARD = 0x02 API_MEDIA_EXTERNAL = 0x04 | no argument, `1`, `2` | Whether the card is being written (argument 2: the SD card) | F20 1 | MediaCtrl::isMediaWriting, 0 / OLY_FALSE |
 | `M03` | canEndShootingService | none | no argument | unknown | M03 after M01 9 | Shooting::canEndShootingService, 1 / OLY_TRUE |
 | `M09` | getCondition | pattern pattern pattern NULL : 0 pattern NORMAL : 1 | no argument, `1` | The exposure and focus the camera chose (argument 1: a normal structure) | M09 1 after M01 9 | Shooting::getCondition, 0 / API_SUCCESS / result , 0 / API_SUCCESS / aeLock , 0 / afLock , 0 / isFocus , 0 / indicator , 0 / INDICATOR_OFF … |
-| `M12` | getRecViewInfo | pattern pattern pattern NULL : 0 pattern NORMAL : 1 | no argument, `1` | unknown | M12 1 after M01 9 | Shooting::getRecViewInfo, 0 / API_SUCCESS / pictureSize.width , 0 / pictureSize.height , 0 / driveMode , 0 / DRIVE_MODE_INFO_SINGLE / ma… |
+| `M12` | getRecViewInfo | pattern pattern pattern NULL : 0 pattern NORMAL : 1 | no argument | unknown | M12 1 after M01 9 | Shooting::getRecViewInfo, 0 / API_SUCCESS / pictureSize.width , 0 / pictureSize.height , 0 / driveMode , 0 / DRIVE_MODE_INFO_SINGLE / ma… |
 | `M16` | getProgress | none | no argument | unknown | M16 after M01 9 | Shooting::getProgress, 0 / API_SUCCESS |
 | `M17` | getAvailableShootCount | none | no argument | Shots left and frames waiting to be saved | M17 after M01 9 | Shooting::getAvailableShootCount / available, 13 / waitSave , 0 / cardFull, 0 / cardWarning , 2124024788 |
 | `M30` | getDirection | none | no argument | unknown | M30 after M01 9 | Shooting::getDirection, 1 |

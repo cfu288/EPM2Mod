@@ -56,6 +56,63 @@ LAB = {
     "app tool getmodeinfo": "@S\n@D0,0,0,0,0,0\n@D3,1280,1280,1280,1280,0\n@D6,0,0,0,0,0\n@D447,0,0,0,0,0\n@D1034,0,0,0,0,0\n@E\n",
 }
 
+# Lines the guard allows at the start of a run (also fed to epm2usb.py's guard).
+ALLOWED_LINES = [
+    "help",
+    "sdk api l06",
+    "sdk api F20 2",
+    "app tool getmodeinfo",
+    "app Set_CameraInfo 6 1536",
+    "app Set_CameraInfo 447 1",
+    "app key m",
+    "ui key skey 257 0",
+    "app evstat 2000100",
+    "cam mem",
+    "lens confdata adapter",
+    "file rawread 0",
+    "file rawread -c 1234567 0",
+    "file cd /",
+]
+# Lines the guard refuses at the start of a run (also fed to epm2usb.py's guard).
+REFUSED_LINES = [
+    "sdk api F07",
+    "sdk api A01",
+    "sdk api q20 1 2 3",
+    "prm setval 3505 0",
+    "flash addr",
+    ":help",
+    "file format",
+    "file rm X",
+    "file memload EPM2MEM.BIN 7e47b368",
+    "file cat EPM2MEM.BIN",
+    "rec write 7e47b368 16",
+    "play load 1 7e47b368",
+    "pwr off",
+    "app key p",
+    "app Set_CameraInfo 6 1537",
+    "app Set_CameraInfo 6 01536",
+    "app Set_CameraInfo 447 01",
+    "app Set_CameraUserInfo 6 00",
+    "app Set_CameraInfo 10 5",
+    "help; sdk api F07",
+    "help\nsdk api F07",
+    "x" * 128,
+    "exp call x",
+    "lens data lens 255",
+    "app show modeinfo",
+    "sdk dbgfunc 1 1",
+    "sdk api M09 0",
+    "sdk api M12 0",
+    "sdk api M12 1",
+    "sdk api A06 0",
+    "sdk api A06 1",
+    "sdk api l06 1",
+    "app Get_CameraInfo 99999",
+    "app Get_CameraInfo 1035",
+    "app Get_CameraUserInfo 01",
+    "mcon Get_CameraInfo 2000",
+]
+
 
 class Ep:
     """A fake bulk endpoint: records the writes, returns the queued reads."""
@@ -115,6 +172,19 @@ class FramingTests(unittest.TestCase):
         with self.assertRaises(UnavailableError):
             camshell.Wrap(Ep(), Ep([csw(0x42424242, status=1)])).scsi(0, True, b"x")
 
+    def test_a_refused_command_says_what_to_do(self) -> None:
+        with self.assertRaises(UnavailableError) as caught:
+            camshell.Wrap(Ep(), Ep([csw(0x42424242, status=1)])).scsi(0, True, b"x")
+        self.assertIn("switch the camera off and on", str(caught.exception))
+
+    def test_a_data_length_over_the_capture_is_refused(self) -> None:
+        tag = 0x42424242
+        head = struct.pack("<IHHII", 16, 2, 0x902A, 0, 16384 + 13)
+        inn = Ep([csw(tag), head, csw(tag + 1)])
+        with self.assertRaises(UnavailableError):
+            camshell.Wrap(Ep(), inn).request(0x902A, [47], receive=True)
+        self.assertEqual(inn.reads, [])
+
     def test_a_status_block_of_another_command(self) -> None:
         with self.assertRaises(UnavailableError) as caught:
             camshell.Wrap(Ep(), Ep([csw(0x42424241)])).scsi(0, True, b"x")
@@ -162,78 +232,53 @@ class FramingTests(unittest.TestCase):
 class GuardTests(unittest.TestCase):
     def test_allowed(self) -> None:
         guard = camshell.Guard(ALLOW)
-        for line in [
-            "help",
-            "sdk api l06",
-            "sdk api F20 2",
-            "app tool getmodeinfo",
-            "app Set_CameraInfo 6 1536",
-            "app Set_CameraInfo 447 1",
-            "app key m",
-            "ui key skey 257 0",
-            "app evstat 2000100",
-            "cam mem",
-            "lens confdata adapter",
-            "file rawread 0",
-            "file rawread -c 1234567 0",
-            "file cd /",
-        ]:
+        for line in ALLOWED_LINES:
             self.assertIsNone(guard.check(line), line)
 
     def test_refused(self) -> None:
         guard = camshell.Guard(ALLOW)
-        for line in [
-            "sdk api F07",
-            "sdk api A01",
-            "sdk api q20 1 2 3",
-            "prm setval 3505 0",
-            "flash addr",
-            ":help",
-            "file format",
-            "file rm X",
-            "file memload EPM2MEM.BIN 7e47b368",
-            "file cat EPM2MEM.BIN",
-            "rec write 7e47b368 16",
-            "play load 1 7e47b368",
-            "pwr off",
-            "app key p",
-            "app Set_CameraInfo 6 1537",
-            "app Set_CameraInfo 6 01536",
-            "app Set_CameraInfo 447 01",
-            "app Set_CameraUserInfo 6 00",
-            "app Set_CameraInfo 10 5",
-            "help; sdk api F07",
-            "help\nsdk api F07",
-            "x" * 128,
-            "exp call x",
-            "lens data lens 255",
-            "app show modeinfo",
-            "sdk dbgfunc 1 1",
-            "sdk api M09 0",
-            "sdk api M12 0",
-            "sdk api A06 0",
-            "sdk api A06 1",
-            "sdk api l06 1",
-            "app Get_CameraInfo 99999",
-            "app Get_CameraInfo 1035",
-            "app Get_CameraUserInfo 01",
-            "mcon Get_CameraInfo 2000",
-        ]:
+        for line in REFUSED_LINES:
             self.assertIsNotNone(guard.check(line), line)
 
     def test_the_lab_arguments_of_the_queries(self) -> None:
         guard = camshell.Guard(ALLOW)
-        for line in ["sdk api M09 1", "sdk api A06 1 1", "sdk api F20 2", "sdk api B22 0", "app Get_CameraInfo 1034",
+        for line in ["sdk api M09 1", "sdk api M12", "sdk api A06 1 1", "sdk api F20 2", "sdk api B22 0", "app Get_CameraInfo 1034",
                      "app Get_CameraInfo 0", "mcon Get_CameraInfo 447"]:
             self.assertIsNone(guard.check(line), line)
 
-    def test_magnify_after_playback(self) -> None:
+    def test_magnify_is_never_sent(self) -> None:
+        # Playback may be open from an earlier run in the same camera boot, so magnify is refused always.
         guard = camshell.Guard(ALLOW)
-        self.assertIsNone(guard.check("app key zu"))
-        guard.learn("app key q")
         for line in ["app key zu", "ui key skey 10 0", "ui key skey 10 1", "app evstat 200000a", "app evstat 201000a"]:
-            self.assertIn("after playback", guard.check(line) or "", line)
+            self.assertEqual(guard.check(line), "on the never-send list", line)
         self.assertIsNone(guard.check("app key m"))
+
+    def test_only_the_ids_the_settings_table_lists(self) -> None:
+        guard = camshell.Guard(ALLOW)
+        ids = set(DATA["info_ids"])
+        self.assertEqual(len(ids), 736)
+        missing = next(i for i in range(1035) if i not in ids)
+        for line in ["app Get_CameraInfo", "app Get_CameraUserInfo", "mcon Get_CameraInfo"]:
+            self.assertIsNone(guard.check(f"{line} 1034"), line)
+            self.assertIsNotNone(guard.check(f"{line} {missing}"), line)
+
+    def test_the_lab_values_of_prm_rawread_and_memdump(self) -> None:
+        guard = camshell.Guard(ALLOW)
+        for line in ["prm getval 3505", "prm getdevice 0x0db1", "file rawread -c 3333 7"]:
+            self.assertIsNone(guard.check(line), line)
+        for line in ["prm getval 3506", "prm getval 0x0db2", "prm getstr 0x0DB1", "file rawread -c 3333 8"]:
+            self.assertIsNotNone(guard.check(line), line)
+        guard.learn("file cd /")
+        for size in [16, 82, 256, 512, 1024, 4096]:
+            self.assertIsNone(guard.check(f"file memdump EPM2MEM.BIN 7e47b368 {size}"), size)
+        for size in [17, 100, 4000]:
+            self.assertIsNotNone(guard.check(f"file memdump EPM2MEM.BIN 7e47b368 {size}"), size)
+
+    def test_a_value_is_restored_only_to_its_store(self) -> None:
+        guard = camshell.Guard(ALLOW)
+        guard.learn("app Get_CameraUserInfo 6", "value:1280\n")
+        self.assertIsNotNone(guard.check("app Set_CameraInfo 6 1280"))
+        self.assertIsNone(guard.check("app Set_CameraUserInfo 6 1280"))
 
     def test_never_is_checked_first(self) -> None:
         data = json.loads(json.dumps(DATA))
@@ -557,6 +602,16 @@ class CommandTests(unittest.TestCase):
                 status, text = self.run_cli("cam", "run", str(script))
         self.assertEqual(status, 7, text)
         self.assertIn("refused during the run; the lines before it were sent", text)
+
+    def test_a_snapshot_timeout_does_not_mention_a_script(self) -> None:
+        session = camshell.Session(camshell.Wrap(Ep(), Silent()))
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+            camshell, "open_camera", lambda: (session, lambda: None)
+        ):
+            status, text = self.run_cli("cam", "snapshot", str(Path(tmp, "a.json")))
+        self.assertEqual(status, 6, text)
+        self.assertIn("pull the USB cable", text)
+        self.assertNotIn("script", text)
 
     def test_snapshot_dry_run(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

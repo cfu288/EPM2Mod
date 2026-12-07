@@ -35,6 +35,8 @@ from .errors import Epm2ModError, UnavailableError
 VID, PID = 0x07B4, 0x012E
 #: The four PTP operations that may be sent.
 OPEN, CLOSE, SHELL, READBACK = 0x1002, 0x1003, 0x902B, 0x902A
+#: The capture block that op 0x902A sub-op 47 reads back (16 KiB).
+CAPTURE = 16384
 #: The longest shell line that op 0x902B copies.
 LINE_MAX = 127
 #: The one card file that ``file memdump`` may write, in the card's root.
@@ -63,15 +65,14 @@ NEVER = {
     r"^(bas|shell|pwr off|pwr standby)\b": "bas stores BASIC programs in flash; shell enters the memory monitor "
     "and does not give the prompt back; pwr off and pwr standby stop the camera",
     r"^mcon if (standard_reset|full_reset|save_|clear_)": "resets all settings, or writes or clears a Myset bank",
+    r"^(app key zu|ui key skey 10 [01]|app evstat 20[01]000a)\Z": "magnify (key 10) after playback stopped the "
+    "lab's shell, and playback may still be open from an earlier run in the same camera boot",
 }
-#: The lines that magnify (``app key zu``, key 10 by ``ui key skey`` or ``app evstat``) and the lines that open
-#: playback (key 135). In the lab, magnify after playback did not give the shell's prompt back (2026-12-07).
-MAGNIFY = r"app key zu|ui key skey 10 [01]|app evstat 20[01]000a"
-PLAYBACK = r"app key q|ui key skey 135 0|app evstat 2000087"
-#: What to do when the camera stops answering; pyusb raises an OSError on a timeout or a lost device.
-HUNG = (
-    "the camera did not answer within 5 s: pull the USB cable, switch the camera off and on, then take the "
-    "last line out of the script"
+#: When the camera stops answering (pyusb raises an OSError on a timeout or a lost device), do this.
+HUNG = "the camera did not answer within 5 s: pull the USB cable and switch the camera off and on"
+#: When a script's line hung, add this to ``HUNG``.
+HUNG_SCRIPT = (
+    "; the last > LINE in the transcript is the cause: take it out of the script"
 )
 #: When the camera's answers stop making sense (a status block of another command, a short answer), do this.
 RESET = (
@@ -115,14 +116,15 @@ def placeholders(data: dict[str, Any]) -> dict[str, str]:
     # A value that is written has one spelling (no leading zeros), so the guard reads it as the camera does.
     return {
         "<n>": r"\d{1,5}",
-        "<num>": r"(?:\d{1,5}|0x[0-9a-fA-F]{1,4})",
+        "<num>": r"(?:3505|0x0db1)",
         "<bit>": r"[01]",
         "<word>": r"[A-Za-z0-9_.-]{1,32}",
         "<dir>": r"(?:/|\.\.|[A-Z0-9_]{1,8})",
         "<lba>": r"\d{1,10}",
         "<memaddr>": r"[0-9a-f]{8}",
-        "<memlen>": r"[1-9]\d{0,3}",
-        "<info>": r"(?:0|[1-9]\d{0,2}|10[0-2]\d|103[0-4])",
+        "<memlen>": "(?:%s)" % "|".join(map(str, data["memdump"]["lengths"])),
+        "<sector>": r"[0-7]",
+        "<info>": "(?:%s)" % "|".join(map(str, data["info_ids"])),
         "<query>": "(?:%s)" % "|".join(query_patterns(data)),
         "<keyword>": "(?:%s)"
         % "|".join(f"{0x02000000 | s | k:x}" for k in keys for s in (0, 0x10000)),
@@ -170,17 +172,17 @@ class AllowList:
 class Guard:
     """Decide whether a shell line may be sent, and follow what the lines sent so far changed.
 
-    It keeps the shell's folder (``file cd``), the number of memdumps, whether playback was opened, and the
-    setting values that this camera answered to ``app Get_Camera(User)Info``, which a later Set may restore.
+    It keeps the shell's folder (``file cd``), the number of memdumps, and the setting values that this camera
+    answered to ``app Get_CameraInfo`` or ``app Get_CameraUserInfo``, which a later Set of the same store may
+    restore. This state is per run: two runs in one camera boot can each write a memdump.
     """
 
     def __init__(self, allow: AllowList) -> None:
         """Start a run: folder unknown, no memdump, no values read."""
         self.allow = allow
-        self.seen: dict[int, set[int]] = {}
+        self.seen: dict[tuple[str, int], set[int]] = {}
         self.folder: str | None = None
         self.dumps = 0
-        self.played = False
 
     def check(self, line: str) -> str | None:
         """Return None if ``line`` may be sent now, else why it is refused."""
@@ -190,13 +192,11 @@ class Guard:
             return "on the never-send list"
         if not any(p.match(line) for p in self.allow.patterns):
             return "not in the allow-list"
-        if self.played and re.fullmatch(MAGNIFY, line):
-            return "magnify after playback stopped the lab's shell (2026-12-07)"
-        setting = re.fullmatch(r"app Set_Camera(?:User)?Info (\d+) (\d+)", line)
+        setting = re.fullmatch(r"app Set_Camera(User)?Info (\d+) (\d+)", line)
         if setting:
-            info, value = int(setting[1]), int(setting[2])
+            store, info, value = setting[1] or "", int(setting[2]), int(setting[3])
             known = self.allow.values.get(info, frozenset()) | self.seen.get(
-                info, set()
+                (store, info), set()
             )
             if value not in known:
                 return f"value {value} for info {info} was neither seen in the lab nor read from this camera"
@@ -218,7 +218,6 @@ class Guard:
 
     def learn_template(self, template: str) -> None:
         """Note a line with ``{NAME}`` that the pre-check cannot fill: assume the worst it may do."""
-        self.played = True
         if template.startswith("file cd "):
             self.folder = None
         if template.startswith("file memdump "):
@@ -231,12 +230,11 @@ class Guard:
             self.folder = folder[1]
         if line.startswith("file memdump "):
             self.dumps += 1
-        if re.fullmatch(PLAYBACK, line):
-            self.played = True
-        read = re.fullmatch(r"(?:app|mcon) Get_Camera(?:User)?Info (\d+)", line)
+        read = re.fullmatch(r"(?:app|mcon) Get_Camera(User)?Info (\d+)", line)
         value = re.search(r"value:(-?\d+)", answer)
         if read and value:
-            self.seen.setdefault(int(read[1]), set()).add(int(value[1]))
+            key = (read[1] or "", int(read[2]))
+            self.seen.setdefault(key, set()).add(int(value[1]))
 
 
 @dataclass(frozen=True)
@@ -327,7 +325,7 @@ def refusals(steps: Sequence[Step], allow: AllowList) -> list[str]:
     """Return why each line of a script would be refused, in order (an empty list: all may be sent).
 
     A line with ``{NAME}`` is checked against the never-send list now, assumed to do the worst a line of its form
-    may do (open playback, change the folder, write the memdump), and checked in full when it is filled in.
+    may do (change the folder, write the memdump), and checked in full when it is filled in.
     """
     guard, found = Guard(allow), []
     repeated = {step.number for step in steps if step.verb == "until"}
@@ -473,7 +471,7 @@ class Wrap:
         csw = bytes(self.inn.read(13, timeout=5000))
         if len(csw) != 13 or csw[:4] != b"USBS" or csw[12] != 0:
             raise UnavailableError(
-                f"SCSI 0x{0xC0 | n:02X}: the camera refused the command (status {csw.hex()})"
+                f"SCSI 0x{0xC0 | n:02X}: the camera refused the command (status {csw.hex()}): {RESET}"
             )
         if csw[4:8] != struct.pack("<I", tag):  # not yet seen on the camera (NOTES 16)
             raise UnavailableError(
@@ -511,6 +509,8 @@ class Wrap:
             )
         if receive:
             size = struct.unpack_from("<I", self.scsi(4, False, length=64), 12)[0]
+            if size > CAPTURE + 12:  # the capture block and the data phase's header
+                raise UnavailableError(f"a data length of {size} bytes: {RESET}")
             data = self.scsi(2, False, length=size)[12:]
         response = self.scsi(3, False, length=64)
         length, _, rcode, _ = struct.unpack_from("<IHHI", response)

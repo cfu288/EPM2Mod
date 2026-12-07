@@ -1289,6 +1289,12 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
                 status = camshell.run_script(
                     steps, camshell.Guard(allow), session.run, say
                 )
+            except UnavailableError as error:
+                if str(error) == camshell.HUNG:
+                    raise UnavailableError(
+                        camshell.HUNG + camshell.HUNG_SCRIPT
+                    ) from None
+                raise
             finally:
                 close()
         except Epm2ModError as error:

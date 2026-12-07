@@ -9,7 +9,7 @@ app	show imdfunc		prints app state	no	READ	V lab	app show imdfunc
 app	show hist		prints app state	no	READ	V lab	app show hist
 app	show evque		prints app state	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0	app show evque
 app	show modeinfo		prints every info id: current and bank values (about 37 KiB; USB capture keeps the first 16 KiB)	no	HANG	V lab; V lab 2026-12-07 s10 (fresh boot): 36,518 B, more than the 16 KiB capture: over USB only the first part comes back of console text, card writes 0; V camera 2026-12-07 (camera-2, first try): it timed out the USB session	app show modeinfo
-app	Get_CameraInfo	<info>	reads a setting by the project info id (0x7E67F822)	no	READ	V lab; V camera none yet	app Get_CameraInfo <info>
+app	Get_CameraInfo	<info>	reads a setting by the project info id (0x7E67F822)	no	READ	V lab; V camera 2026-12-07 (camera-1: info 6)	app Get_CameraInfo <info>
 app	Get_CameraUserInfo	<info>	reads the user-bank value of an info id	no	READ	V lab	app Get_CameraUserInfo <info>
 app	Get_CameraInfo_Simple	<info>	listed in the help; the parser does not accept it and prints the help	no	READ	V lab	
 app	Set_CameraInfo	<info> <val>	writes the current value of a setting by info id through 0x7E67F882; no range check (V code). Lab: 6 (ISO) and 447 (Debug Log) read back at once; the GUI shows the value when it next draws the item; 447=1 then MENU wrote EPM2LOG.BIN on iso-low-3. Alone it is lost at the next mode change (lab: P→A→P gave the old ISO back)	no (alone); with Set_CameraUserInfo as a menu change (I)	SETTING	V lab for 6, 447; I for other ids	app Set_CameraInfo <setting>
@@ -183,7 +183,7 @@ file	ls	[-l]	lists the folder (name, cluster, size, date): the card file count a
 file	dbginfo		prints file system queues (fileclbk jobs: card write busy), memory blocks, the SD controller	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 1,773 B of console text, card writes 0	file dbginfo
 file	cat	<NAME>	prints a file raw (cls, len, the bytes as characters): a NUL ends the captured text, and the print takes as long as the file	no	READ	V lab 2026-12-07 s10: TEST.TXT 29 B printed; card writes 0. Not in the tool: its output length is the file length	
 file	rawread	<LBA> | -c <CLS> <SCT>	prints one 512-byte sector in hex, by LBA or by cluster and sector (prints the LBA)	no	READ	V lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0	file rawread <lba>
-file	rawread -c	<CLS> <SCT>	prints sector SCT of cluster CLS in hex	no	READ	V lab 2026-12-07 s10	file rawread -c <lba> <n>
+file	rawread -c	<CLS> <SCT>	prints sector SCT of cluster CLS in hex	no	READ	V lab 2026-12-07 s10; sectors 0-7 of a memdump cluster s17	file rawread -c <lba> <sector>
 file	mount	...	mounts FAT	yes	CARD	I help text	
 file	umount	...	unmounts (help: power off)	yes	CARD	I help text	
 file	format	...	formats the card	yes	CARD	I help text	
