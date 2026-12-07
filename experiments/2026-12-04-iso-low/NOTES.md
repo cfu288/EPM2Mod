@@ -344,3 +344,325 @@ What the test must produce (tripod, one scene, RAW + JPEG unless said):
 7. RAW Data Edit of the LOW ORF: its JPEG against the camera's JPEG of the same shot.
 8. Playback, INFO, of the LOW photo: what stands at ISO. Custom Menu E → ISO and the touch control: LOW shown and set.
 9. Spot Hilight and Spot Shadow at LOW and at ISO 200: the exposure against the pinned build at ISO 200.
+
+## 9. Second candidate `iso-low-2`, 2026-12-07: the Debug Log records what the ISO setting does
+
+**Candidate, not flashed.** Build `data/builds/iso-low-2.json` = `data/builds/iso-low.json` +
+`data/specs/iso-low-log.json`, log dictionary `data/logdict/events-b4fbb8bacc5e9fcb.json`, Firmware label
+**2026.12.18**. sha256 `66cbd82a2c6bf9e6402cae7898f340f7d07912a3f0c679cf4a7a0a0bad66aad8`; with `--disable-ibis`
+(the variant for the owner's bodies) `2ff97f0b0369a0f82ddb3dfae6639018d6cea809e853d22d75d0792a29dcd88e`.
+The 22 edits of `iso-low` are unchanged. "Emulator" is the boot lab with the built image (no lens, no sensor, no
+picture); "harness" is the function harness, which runs one firmware function with stand-ins. Nothing here was run
+on a camera.
+
+The camera run of 2026-12-05 (`docs/camera-log/2026-12-04-iso-low.md`) left the gain question open: nobody had read
+the headroom offset f, the sensor gain or the digital gain from a running camera, and the two frames were handheld
+under LED light. The owner's rule since 2026-12-06: a feature is handed over with its Debug Log events, and a test
+does not depend on notes. This candidate adds the events and one camera sheet whose answers are in the log.
+
+### 9.1 What the owner's files say (2026-12-07, read-only, exiftool 12 and the emulator)
+
+Files: every `.ORF` under the main checkout's `build/fw-test/`: 312 files, 137 different frames by serial number
+and time (the folders hold copies), two bodies (serial BG55…, 173 files; BGC5…, 138 files).
+
+| Finding | Evidence | Label |
+|---|---|---|
+| The maker note `SensorCalibration` is two numbers. The second is 256 in all 309 files at ISO 200 to 3200 (ISO 200: 145 files, 320: 4, 400: 31, 500: 9, 640: 6, 800: 18, 1000: 2, 1250: 3, 1600: 76, 2000: 5, 2500: 4, 3200: 6) and 646 in the 3 files at ISO 100. The first is 3992 to 4094 (8 values) | `exiftool -j -n -a -G1` of all files, grouped by `ExifIFD:ISO` | V |
+| The 3 ISO 100 files are one frame: `PC040449.ORF` of the 2026-12-05 run, with the same sha256 in the folders `iso-low`, `myset-button` and `myset-button-3`. So LOW has one camera frame so far | `sha256sum` | V |
+| 646 / 256 = 2.52 = 1.34 stop | log2 | V |
+| **The "ISO class" of 8.4 is the photo's EXIF `GainControl`** (0 None, 1 Low gain up, 2 High gain up). In the 308 files of the other builds: ISO 200 → 0 (130 files), ISO 250 to 400 → 1 (35), above → 2 (123), with no exception. In the two frames of `iso-low`: LOW → 0, ISO 200 → 1 | the same dump, `ExifIFD:GainControl` against the ISO | V |
+| So the edit at 0x7E710828 changes this tag: ISO 200 now records "Low gain up" (stock: None) and ISO 250 to 400 "High gain up" (stock: Low gain up), as the E-PL6 must do. The reader is the EXIF writer: context +2436 lies in a run of 16-bit fields (+2378 to +2438) that segment 1 only writes, among them the ones `rec_art_set_exif_data` 0x7E70DC24 writes; no instruction reads one of them by its offset, so the block goes out through a table (I). No other reader was found in segment 1 (every operand 2300 to 2440 looked at); segments 2 and 3 were not searched | `build/map/functions.txt` | V files; I reader |
+| The RAW carries the values of its capture, and RAW Data Edit loads them: the owner's ISO 200 frame `PC040450.ORF` gives sensor gain value 0x04AB, offset 341, tone flag 1; the LOW frame `PC040449.ORF` gives 0x0500, offset 0, tone flag 0; both digital gain 256 | RAW Data Edit of each file in the emulator on this build, events `iso_frame` and `iso_frame_tone` (9.6) | V emulator, from camera files |
+| **f = 341 / 256 = 1.33 stop on body BGC5…**: 0x0600 − 0x04AB = 341, and 256 × log2(646 / 256) = 342. The test RAW `emulator/testraw/PB130001.ORF` (ISO 200) gives the same 341 | the row above | V for the files; that 0x7E550957 gives 341 on the camera: I (the log's `record.headroom` says) |
+
+What follows for LOW (I, the camera sheet settles it): ISO 200 asks the sensor for the gain of "ISO value" 0x04AB,
+which is below the first row of the gain table (0x0500), and 0x7E695262 clamps to that row. LOW asks for 0x0500, the
+same row. ISO 250 asks for 0x0655 − 341 = 0x0500, again the same row. The digital gain is 1.0 for all three. If that
+is what the camera does, a LOW RAW differs from an ISO 200 RAW by the exposure alone (one stop in A, nothing in M at
+the same shutter speed and aperture), and the 1.42 stop of 2026-12-05 was one stop plus the flicker of the lamps at
+1/100 s. The M pairs of the sheet answer this at 1/4 s.
+
+### 9.2 The events
+
+Ids 3072 to 3076, level info, written only with Debug Log On. The field names are the keys of `args` in
+`uv run epm2mod log FILE --json`. ISO values are the firmware's, in 1/256 EV: 0 = Auto, 0x0500 = LOW,
+0x0600 = 200, 0x0700 = 400. Tv and Av are in 1/256 EV (tv 0x0600 = 1/64 s, av 0x0400 = f/4).
+
+| Event | `args` | When |
+|---|---|---|
+| `iso_exposure` | `exposure.tv`, `exposure.av`; `iso.used` (the ISO the program gives), `iso.setting` (0 = Auto: then ISO Auto chose `used`) | The still exposure routine `exp_cal_still` 0x7E693D00 is done (its last call, 0x7E693E2E). At most three are logged after a start, a frame or an ISO change |
+| `iso_exposure_gain` | `gain.sensor_iso` (the ISO after the headroom offset: `used` − f for ISO 200 and up), `gain.value` (the sensor gain value 0x7E695262 gives for it); `state.program` (3 P, 4 A, 5 S, 6 M, 76 movie P), `state.offset_applied`, `state.over_exp` (2 = the light is over the range of shutter speed and aperture), `state.bv` | Directly after `iso_exposure` |
+| `iso_frame` | `iso.frame` (the frame's ISO), `iso.sensor` (the sensor gain as an ISO value); `gain.digital` (256 = 1.0), `gain.offset` (the offset taken off before the digital gain) | Still recording 0x7E7107C9 stores the frame's ISO class (0x7E71084C): a captured frame, or a RAW that RAW Data Edit develops |
+| `iso_frame_tone` | `record.type` (4099 = RAW Data Edit preview, 4111 = its saved JPEG), `record.headroom` (f of this body now, from 0x7E550957); `flags.gain_control` (the class), `flags.tone` (the tone flag of 0x7E7106B9), `flags.from_raw` | Directly after `iso_frame` |
+| `iso_set` | `change.old`, `change.new`; `caller` | The active ISO setting gets another value (the body of Set_CameraInfo 0x7E67F899, the branch of setting 6) |
+
+What was asked, and where it is:
+
+| Asked | Where | Label |
+|---|---|---|
+| At each still exposure: the stored ISO setting and whether ISO Auto chose it | `iso_exposure`: `iso.setting`, `iso.used` | V emulator, harness |
+| The Sv the program used; f applied or not | `iso.used`; `gain.sensor_iso`, `state.offset_applied`; at the frame `gain.offset` and `record.headroom` | V emulator, harness |
+| The sensor gain code or row (0x7E695262: verified, table tag 0x193A, row (3 × (ISO value − 0x0500)) / 256, plus tag 0x1A4A) | `gain.value`; the row follows from `gain.sensor_iso`. At the frame `iso.sensor` is context +16556, which 0x7E7106B9 subtracts from the frame's ISO | V code; the lab's table is all zero, so `gain.value` is 0 there |
+| The digital gain and the tone flag (0x7E7106B9: verified; the gain is 256 × 2^(d/256) with d = frame ISO − sensor value − f, the flag is 1 from ISO 0x05FF up) | `gain.digital` (frame record +120), `flags.tone` (context +4484), `gain.offset` (context +4486 = frame ISO − sensor value − d) | V harness |
+| Tv, Av, the shooting mode | `exposure.tv`, `exposure.av`, `state.program` | V emulator, harness |
+| The ISO class, and one value that depends on it | `flags.gain_control`; the value is the photo's EXIF GainControl (9.1), which `scripts/analyse_iso_frames.py` prints beside it | V |
+| An ISO change: old, new, which screen | `iso_set`. The caller does not name the screen: the live control, the Super Control Panel and the menu list all write through the mode controller (caller 0x7E6FEA4B); a Myset recall, Reset and a change to or from movie mode load a set of settings (caller 0x7E68010D). The screen is the `gui_state` record before it: `ShootingMenu: live control (OK)` (the live control and the Super Control Panel have this one state) or `ShootingMenu: menu`. `scripts/read_iso_log.py` prints both | V emulator |
+| ISO Auto held at 200 | No clamp runs: the program records end at 200 (2.4). The record shows it: `iso.setting` 0, `iso.used` 0x0600 and `state.over_exp` 2 | V harness |
+| Movie mode with LOW selected | Movie mode has its own ISO setting: at the change `iso_set` LOW → Auto (a set of settings loaded), then `iso_exposure` with `state.program` 76 and `iso.setting` 0. Not logged: the exposure of the live view picture and of the movie frames, 0x7E69614C with its clamp to ISO 200–3200 (9.7) | V emulator; the frames: U |
+| RAW Data Edit of a LOW file | `iso_frame` and `iso_frame_tone` with `flags.from_raw` 1: the frame ISO, the sensor value, the digital gain, the offset, the tone flag and the class the development works with | V emulator with the owner's LOW frame |
+
+Limits. The three calculations logged after a frame are the next three, not the ones of the next photo, when the
+camera recalculates while the light changes (how often it does: U; the lab runs the routine five times at a start
+and once per changed setting). `iso_set` does not see a write of the menu value alone (SetUser), and a write of the
+same value leaves no record. With Debug Log Off nothing is written; the routine of `iso_set` still reads the
+setting once per ISO write.
+
+### 9.3 Reading a log, and the frames
+
+```sh
+uv run epm2mod log /path/to/EPM2LOG.BIN --json > /path/to/log.json
+uv run python experiments/2026-12-04-iso-low/scripts/read_iso_log.py /path/to/log.json
+uv run --group research python experiments/2026-12-04-iso-low/scripts/analyse_iso_frames.py /path/to/photos /path/to/log.json
+```
+
+`read_iso_log.py` prints one line per start, ISO change, exposure calculation and frame: the ISO as the camera
+shows it (AUTO, LOW, 200 …), the shutter speed and the aperture as 1/3 EV names, the offset in stops, the row of
+the gain table, the class. `--session N` takes one session; `--selftest` checks the conversions.
+
+`analyse_iso_frames.py` needs exiftool and rawpy. For each ORF of the folder it prints the EXIF ISO, shutter speed,
+aperture, GainControl, SensorCalibration, the mean of the green RAW values above black and the clipped fraction,
+and under it the log's frame. It matches files and log frames by order (files by EXIF time; the shift with the most
+equal ISO values) and says how many agree. For each two photos in a row with different ISO it prints the RAW ratio
+in stops, the exposure difference, and the rest, beside the log's offset and gain row. It was run on the two frames
+of 2026-12-05 with a log made in the harness (9.6); the first real log comes from the sheet.
+
+### 9.4 Where the code went, and what it replaced
+
+Segment 1's proven free space is 95 B here (`tools/freespace.py area 0x7E69E9EA`: 0x7E69ED17–1B, 0x7E69ED32–8A,
+0x7E69EEAE), and the 89 B run is the one `exp/myset-button-4` fills with `set_write`. The hooks are in segment 1,
+so their code must be in segment 1 or the kernel range (`docs/dev/load-order.md`). The code went where the Myset
+notes put theirs: into stock debug code that a camera does not run.
+
+| Bytes | Was | Why it is dead | Now |
+|---|---|---|---|
+| 0x7E69E86F–0x7E69E929 (187 B) | The exposure module's debug capture: `exp_cal_still` calls it at 0x7E693E2E after every calculation; it tests RAM byte 0x605A7374 and returns | The byte is set only by the debug shell's `exp still on` (0x7E69E772). On a camera the function's first three instructions run at every calculation, so the address is loaded and runs code (V: `lss-core`'s notes, section 2; that the shell is never used on a camera: I) | ISOEXP, EXPREC, ISOSET, 186 B. The entry keeps its address and its frame (`ret [a2],8`) |
+| 0x7E69E96F–0x7E69E9E9 (123 B) | The capture's still printer | Its one caller is 0x7E69E922, inside the capture (V: both listings of `build/map/` searched for a branch, call or word into the two ranges; the one other hit is the dispatcher call below) | ISOFRM, 113 B |
+| 0x7E69ED17–0x7E69ED1B (5 B) | Free bytes of the reclaimed printers, between two pieces of `snap-focus` | ledger row 0x7E69E9EA, verdict USABLE-CODE | LP: `jmp log_put`, so that each record costs a 5-byte call |
+
+Not used: the 69 B of the printers' dispatcher 0x7E69E92A–0x7E69E96E between the two. It is a ledger row with the
+verdict NEEDS-DECISION (the tool counts the stock call at 0x7E69E858, which `lss-core` replaces with nops), and
+`freespace.py check` refuses new bytes there. It stays stock. 1 B and 10 B are left in the two functions.
+
+Call sites, in place:
+
+| Site | Was | Now |
+|---|---|---|
+| 0x7E693E2E, `exp_cal_still` | `call 0x7E69E86F,[a2],8` | unchanged: the target is ISOEXP |
+| 0x7E71084C, still recording 0x7E7107C9 (9 B) | `movhu d0,(2436,a2); mov 16580,a0; add a2,a0` | `call ISOFRM; nop; nop`: the same three instructions around two records |
+| 0x7E67F8A7, the body of Set_CameraInfo (7 B) | `call 0x7E6A9359`, which is `exth d0; retf` | `call ISOSET`. Only setting 6 reaches this branch, so no other setting pays for it |
+| 0x7EBF2D0A and 0x7EBF2D13 (4 B each) | the build id of the pinned dictionary in the flush task | the build id b4fbb8bacc5e9fcb |
+
+RAM: one byte, PST+122 of the log's state block (0x7E4FD0BA, cleared at every start): the count of calculations
+logged. No instruction of the base build names it (the generator checks both aliases).
+
+**Clear of `exp/myset-button-4`.** Every block-0 edit of that branch's specs that this branch does not have
+(`myset-button-2`, `myset-coverage`, `myset-log`: 211 edits) was compared with the 7 edits of `iso-low-log`. The
+only bytes in common are the 8 bytes of the build id, which a joint build writes once, with a joint dictionary.
+Its segment-1 bytes are 0x7E69ED32–0x7E69ED89 and the hooks 0x7E67FC78 (6 B) and 0x7E67F88E (8 B); mine are in the
+table above. Its RAM is PST+120 and +121. Both hook the settings setters: its hook 0x7E67F88E jumps to its own copy
+of `call 0x7E67F899`, and mine is inside 0x7E67F899, so the two work together (I: not built together).
+
+### 9.5 Capacity
+
+- One ring of 512 records per CPU. It goes to the card when the GUI enters the menu, the live control or the Super
+  Control Panel, playback, or power off (emulator: `flush` records started by `ShootingMenu: MENU opens`,
+  `ShootingMenu: live control (OK)`, `Play` and `Misc: power off starts`). A photo does not write it: in the
+  owner's log `build/fw-test/snap-focus/EPM2LOG.BIN` 12 of 47 captures have a flush within 6 s, each from a key.
+- The same log has a median of 17 records between two captures of a session (`shoot_cbs`, `gui_state`,
+  `film_stage`).
+- New records: 2 per frame that still recording handles (4 per photo if it handles the RAW and the JPEG of one
+  photo separately: U), at most 6 for the three calculations after it, and 1 + at most 6 per ISO change.
+- **Limit: 12 photos between two flushes**, each with an ISO change before it (512 / (17 + 4 + 6 + 7) = 15). An ISO
+  change through the live control, the Super Control Panel or the menu is itself a flush, so the sheet never has
+  more than four photos between two flushes.
+- The exposure routine cannot flood the ring: three calculations are logged, then none until the next frame or ISO
+  change.
+- The file stops at 4 MiB. The sheet's first card trip deletes the old file; one run of the sheet adds about
+  20 KiB (I).
+
+### 9.6 Emulator and harness results on the built image
+
+All on sha256 `66cbd82a…`. Files are in `results/log/`.
+
+| Run | Result | File |
+|---|---|---|
+| `scripts/isoharness.py OUT.BIN --base` (harness): `exp_cal_still` and still recording 0x7E71053B on block 0 of this build and of `iso-low`, 19 cases, with f = 341 as a stand-in and the gain table 0 | Every result of the 19 cases is the same on both builds (shutter speed, aperture, ISO, the ISO after the offset, the frame's ISO, digital gain, class, tone flag, level). 38 records, decoded below | `harness-timeline.txt`, `harness-EPM2LOG.BIN` |
+| A, the same light (BV 3), ISO 200 against LOW | 1/125 s against 1/60 s at f/2: one stop more exposure. ISO 200: offset 1.33 stop taken off, sensor value 0x04AB. LOW: no offset, 0x0500. Both row 0 | the same |
+| M, 1/8 s f/2, ISO 200 against LOW | the same shutter speed and aperture; ISO 200 has `over_exp` 0 and the routine's `over` 1 (not logged), LOW neither | the same |
+| P, ISO 250 and 400 | sensor values 0x0500 (row 0) and 0x05AB (row 2 + 1/256) | the same |
+| P, ISO Auto, BV 3, 5, 10, 14, 16, 20 | ISO 200 in every case; at BV 16 and 20 the routine is at 1/4000 s f/22 with `over_exp` 2, and the reader prints "ISO Auto is at its lowest, 200" | the same |
+| Frames: ISO 200, LOW, 250, 400, 800 captured; LOW and 200 from a RAW | class 1, 0, 2, 2, 2; tone flag 1, 0, 1, 1, 1; digital gain 1.00; offset 1.33 stop for ISO 200 and up, 0 for LOW. For the two RAW cases the harness's context is empty apart from the ISO, so tone and offset read 0 | the same |
+| `scripts/proof.sh` (emulator, Debug Log On, a card): the session below | The decoded log tells the session without a note: 3 sessions, no gap | `proof-timeline.txt`, `proof-EPM2LOG.BIN`, `proof-screens-1.png`, `proof-screens-2.png` |
+| Session 1, live control: Auto → LOW → 200 | `iso_set` AUTO → LOW and LOW → 200, each "one setting written", screen `ShootingMenu: live control (OK)`; after each, one calculation: LOW 1/8 s, no offset; 200 1/15 s, offset 0.66 stop (the lab's f is 170) | the same |
+| Custom Menu E → ISO → LOW | `iso_set` 200 → LOW, screen `ShootingMenu: menu` | the same |
+| Super Control Panel: LOW → 200 → 250 | two `iso_set` (each step of the strip writes), screen `ShootingMenu: live control (OK)` | the same |
+| Reset/Myset → Myset1 → Set (ISO 250); Custom Menu E → Auto; Myset1 → Yes | `iso_set` 250 → AUTO (one setting written), then AUTO → 250 "a set of settings loaded" | the same |
+| Reset/Myset → Reset → Yes | `iso_set` 250 → AUTO, a set of settings loaded | the same |
+| Session 2 (a power cycle): Custom Menu E → LOW; top menu → movie; back to P | `iso_set` AUTO → LOW; at the change to movie LOW → AUTO (a set loaded) and calculations with program 76 "movie P", setting AUTO; back in P AUTO → LOW (a set loaded) | the same |
+| Session 3: RAW Data Edit of `emulator/testraw/PB130001.ORF` (ISO 200), Current, Yes (`scripts/rawedit.mjs`, the stand-ins of `emulator/artbkt-test`) | still recording runs twice; two frames "RAW Data Edit, preview" and "saved JPEG": ISO 200, sensor value 0x04AB, offset 1.33 stop, digital gain 1.00, tone flag 1, class 1; the lab's headroom 0.66 stop; a JPEG is on the card | the same |
+| RAW Data Edit of the owner's two frames of 2026-12-05 (local files, not in the repository) | LOW frame: ISO LOW, sensor value 0x0500, offset 0, digital gain 1.00, tone flag 0, class 0. ISO 200 frame: 0x04AB, offset 1.33 stop, tone flag 1, class 1 | 9.1 |
+| Every screenshot of sessions 1 and 2 against the same keys on `build/iso-low.BIN` | 35 screens of the four runs of `proof.sh` on each build: every one is equal byte for byte (the Firmware screen is not among them) | none kept |
+| `scripts/analyse_iso_frames.py` on the two frames of 2026-12-05 with the harness log | Green mean above black 566.7 (LOW) and 211.1 (ISO 200), the camera log's numbers; no clipped value; from the LOW frame to the ISO 200 frame: RAW −1.42 stop, exposure −1.00 stop, rest −0.42 stop. The harness log is not of these photos, and the script says so: the ISO agrees for 1 of the 2 files | none kept |
+| The sheet's paths: top menu to A and M, the live control's items, RAW Data Edit's screens | as the sheet says. The lab has no lens: the aperture shows `-.-`, and the shutter speed in M did not move with the arrow pad | `sheet-dry-run.png`, `sheet-raw-data-edit.png` |
+| Menu crawl `p-nocard-full`, `iso-low` against this build (`crawldiff.py`) | exit 0: 3,227 screens of each build, none differs. The crawl does not open the Firmware screen, the one screen that differs (`firmware-label.png`: EPM2Mod 2026.12.18) | none kept |
+
+What the lab cannot run: a capture (no sensor: `still recording` runs only for RAW Data Edit there, and in the
+harness with a made-up context), a movie recording, the live view exposure, a lens, the real gain table and f.
+
+### 9.7 Left out, and what each needs
+
+- **The live view and movie exposure's ISO** (0x7E69614C, where the clamp to ISO 200–3200 is). A routine for it was
+  written (64 B, one record when the setting or the ISO used for it changes) and taken out: with the dispatcher's
+  69 B refused (9.4) the two dead functions hold 310 B and the four other routines need 299. It needs 64 B more of
+  segment-1 space: a decision on the ledger row 0x7E69E92A, or the 89 B run if `set_write` of the Myset branch moves.
+  The function does not run in the lab (0 calls in P and in movie mode), so a hook there would go to the camera
+  without an emulator run; only the harness could check it.
+- **Playback information "LOW"** (L2). Not done: the camera still shows "ISO 100" for a LOW photo (emulator, with
+  the owner's LOW frame, as in `results/final/playback-info-iso-100.png`). It needs new code in the two viewers
+  0x7ED9DF71 and 0x7ED0C58C (the E-PL6's test `cmp 200` and a third state), which means code space in segment 2 or
+  3 that `exp/myset-button-4` does not use (its notes: 184 B of the proven area left, longest run 10 B), and a look at
+  what the E-PM2's screen data draw for state 3 (U: the E-PL6's item was not compared).
+- **`iso_frame`'s shutter speed and aperture.** A third record read RAM 0x60515DB0, which section 2 of the Lowest
+  S/S notes calls the copy of the result. It is not: in the lab it holds other values (0x00ED, 0x0109 …) than the
+  routine's result. The record was removed. The EXIF of each photo has the two values, and
+  `analyse_iso_frames.py` puts them beside the log's frame.
+
+### 9.8 Checks (2026-12-07)
+
+| Check | Exit |
+|---|---|
+| `uv run epm2mod make iso-low-2` | 0 |
+| `uv run epm2mod make iso-low-2 --disable-ibis` | 0 |
+| `uv run python tools/freespace.py check --build data/builds/iso-low-2.json` (and `--no-stabilizer`) | 0, 0 |
+| `uv run python emulator/hookcheck.py data/builds/iso-low-2.json` | 0 (62 transfers, none new) |
+| `emulator/boot-test data/builds/iso-low-2.json` | 0 |
+| `emulator/boot-test build/iso-low-2-no-stabilizer.BIN --declared FILE` (FILE = the build description's `boot_differs`) | 0 (4 declared lines) |
+| `emulator/update-path-test` on both images | 0, 0 |
+| `uv run python -m unittest discover -s cli/tests` (354 tests, with `test_log_reads_the_records_of_the_iso_log`) | 0 |
+| `uv run epm2mod generate --check` | 0 |
+| `gen/run.sh --check` | 0 |
+| `scripts/read_iso_log.py --selftest`, `scripts/analyse_iso_frames.py --selftest` | 0, 0 |
+| Menu crawl `p-nocard-full`, `iso-low` against this build (`crawldiff.py`) | 0: 3,227 screens, none differs |
+| `scripts/isoharness.py OUT.BIN --base` | 0: 19 cases, none differs |
+
+The first build of this pass failed `hookcheck.py`: a call written with an `.equ` address was assembled as a call
+to 0xFCAF65ED. The check found it before any run. Calls to firmware addresses are written as numbers now, which the
+generator turns into linker symbols.
+
+### 9.9 Known defects and doubts
+
+1. Playback information shows "ISO 100" for a LOW photo (9.7). Not fixed.
+2. The exposure of the live view picture and of movie frames is not logged (9.7).
+3. `iso_frame` has never run for a capture: the lab takes no picture. It ran for RAW Data Edit in the lab and for
+   made-up captures in the harness. If still recording does not pass 0x7E71084C at a capture on the camera, the log
+   has `iso_exposure` and `iso_set` only, and the gain question stays with the RAW files.
+4. Whether still recording handles one photo once or once per file (RAW and JPEG) is U; the reader of the frames
+   counts two equal frames within 1.5 s as one photo.
+5. How often the camera runs `exp_cal_still` in live view is U. If it runs with every change of the light, the
+   three logged calculations are not the photo's; the photo's shutter speed and aperture then come from its EXIF.
+6. `gain.value` is 0 in every lab and harness record: the lab's gain table is empty. Its camera values are U.
+7. `record.headroom` is 170 in the lab (its stand-in calibration) and 341 in the owner's RAW files.
+8. The debug capture is gone: `exp still on` in the debug shell would now do nothing, and `exp still info` would
+   print through code that is no longer there (the dispatcher still calls the printers' area, as since `lss-core`).
+   Whether anything on a camera can reach that shell: U.
+9. ISOSET reads two words of the caller's stack frames ((32,sp) and (44,sp)) to find the caller. The frames are
+   the ones of Set_CameraInfo and its body in this build; the lab's callers fit (0x7E6FEA4B, 0x7E68010D).
+10. The routines add about 40 B of stack in the exposure task and the recording task, and ISOFRM calls the
+    float routine behind 0x7E550957 one level deeper than stock does for a RAW Data Edit frame. No fault in the
+    lab; the tasks' stack room was not measured.
+11. With Debug Log Off the three hooks still run a few instructions each, and ISOSET one settings read per ISO
+    write. An empty settings store (first start) was not tested with the log on.
+12. The emulator showed a "Card Error" screen twice in earlier runs of the proof session, at a return to live view.
+    The final run shows it once, after the return from movie mode to P (`proof-screens-2.png`, the last screen), and
+    `build/iso-low.BIN` shows the same screen at the same step: it is not this build's. On a camera: U.
+13. The build description has `first_code`: the bytes of the debug capture have not held the mod's code on a
+    camera before. The 5 bytes at 0x7E69ED17 are in the area where `lss-core` runs.
+14. The sheet does not say how to set the aperture and the shutter speed: the lab has no lens, and the manual PDF
+    (`.local/references/manual_epm2_ENU.pdf` in the main checkout) could not be read on this host (no PDF tool).
+15. EXIF GainControl is "Low gain up" at ISO 200 and "High gain up" at ISO 250 to 400 on this build, as on
+    `iso-low` (9.1). A raw converter that reads the tag: U.
+16. Every defect and doubt of 8.7 stands, except number 2, whose reader is found (9.1).
+17. The commit hooks print style warnings for the comments of the scripts.
+
+### 9.10 Camera test sheet
+
+Build `iso-low-2`, the Disable IBIS variant `build/iso-low-2-no-stabilizer.BIN`, sha256
+`2ff97f0b0369a0f82ddb3dfae6639018d6cea809e853d22d75d0792a29dcd88e` (standard build: `66cbd82a…aad8`). A card, a
+lens whose aperture the camera sets, a table, a room lit by LED lamps, about 20 minutes.
+
+The lamps flicker. A photo at 1/10 s or slower holds many flicker cycles, so its brightness can be compared; a
+faster one cannot. **Steps 2, 3 and 4 are taken with the camera resting on the table** (it stands or lies there and
+is not held; press the shutter button gently), and their shutter speed number is 10 or lower. Sharpness does not
+matter anywhere. Nothing is written down: the log and the files hold every value.
+
+Keys: ▲ ▼ ◀ ▶ are the arrow pad, OK its center button. "To live view": press **MENU** until the monitor shows the
+live picture. "**Set ISO to X**": **OK**, ▲ or ▼ until the ISO item is selected (its strip reads AUTO LOW 200 250 …),
+◀ or ▶ to X, **OK**. If the Super Control Panel opens instead: arrows to the ISO cell, **OK**, then the same strip.
+
+Before the flash, card in the computer (the first line empties the photo folder and removes the old log):
+
+```sh
+rm -f /Volumes/Untitled/DCIM/100OLYMP/* /Volumes/Untitled/EPM2LOG.BIN
+epm2flash iso-low-2-no-stabilizer 2ff97f0b0369a0f82ddb3dfae6639018d6cea809e853d22d75d0792a29dcd88e
+```
+
+| # | Do | Expected | Another result means |
+|---|---|---|---|
+| 1 | **MENU**, ▶ (SETUP), **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Debug Log**, ▶, ▲ or ▼ to **On**, **OK**. To live view. Then **MENU**, ▶, **OK**, ▼ to the wrench tab (**Setup Menu**), ▶, ▼ to **Firmware**, **OK**. To live view. Then **OK**, ▲ or ▼ to the image quality item (its strip reads RAW LF LN …), ◀ or ▶ to an entry with **+RAW**, **OK** | Debug Log shows **On**. Firmware reads **Body : 1.6  EPM2Mod 2026.12.18** | Another date: the flash did not take. Stop |
+| 2 | **Resting**, aimed at a wall or floor with no lamp and no window in the picture. **MENU**, ▲ or ▼ until the text reads **Set the Aperture Manually** (mode A), **OK**. Set the aperture to **F8**. Set ISO to **200**: photo. Set ISO to **LOW**: photo | In the strip **LOW** stands between AUTO and 200, and its text reads **Extension**. Live view shows **ISO LOW**. The shutter speed number is 10 or lower with 200, and about half of that with LOW | No LOW: stop. A number above 10 with ISO 200: too bright for the comparison. Raise the F number or aim at a darker place, and take both photos again |
+| 3 | **Resting**, the same picture. **MENU**, ▼ until the text reads **Set the Aperture and Shutter Speed Manually** (mode M), **OK**. Set the shutter speed to **4** (1/4 s) and the aperture to **F8**, and leave them. Set ISO to **LOW**: photo. **200**: photo. **250**: photo. **400**: photo | Four photos. On the monitor the one at LOW is the darkest and the one at 400 the brightest | The photo at 400 is white all over: set the shutter speed to **8** and take the four again |
+| 4 | **Resting**. **MENU**, ▲ until the text reads **Set the Aperture Manually**, **OK**. Turn the camera so that a lamp that is on fills about a quarter of the picture. Set the highest F number (F22). Set ISO to **200**: photo. Set ISO to **LOW**: photo | The shutter speed number is 10 or lower for both | Above 10: move back so that the lamp is smaller, and take both again |
+| 5 | Press the playback button: the LOW photo of step 4 shows. **OK**, ▲ or ▼ to **RAW Data Edit**, **OK**, **Current**, **OK**, **Yes**, **OK**. Wait for the question **Reset / No**, ▼ to **No**, **OK**. Press **INFO** until the photo's data show. Then press the shutter button halfway | The camera works for some seconds and then asks Reset / No. The data read **ISO 100** (the known defect: the E-PL6 shows LOW here) | An error message in place of the question: the development failed. Go on: the log has what it took from the RAW |
+| 6 | **MENU**, ▶ (SETUP), **OK**, ▼ to the gears tab, ▶, ▼ to **E. Exp/ISO**, ▶, ▼ to **ISO**, ▶. Look at the list. ▲ or ▼ to **Auto**, **OK**. To live view | The list reads Auto, LOW, 200, 250 … and opens with **LOW** selected. After OK the row ISO shows **Auto** | A row without text, or the list opens on Auto: the menu defect of section 5.1 is back |
+| 7 | In the hand. Set the lowest F number. Hold the camera a hand's width from the lamp so that the lamp fills the picture. Photo | Live view shows **ISO-A** with **200** under it | A number below 200, or LOW: ISO Auto uses LOW, which this build must not do |
+| 8 | Set ISO to **LOW**. **MENU**, ◀ until the text reads **Start Movie Rec** (movie mode), **OK**. Press the red record button, count to five, press it again. **MENU**, ▶ until the text reads **Set the Aperture Manually**, **OK** | In movie mode live view shows **ISO AUTO**. Back in A it shows **ISO LOW** | ISO LOW in movie mode: note that it was so; the movie file and the log show what it used |
+| 9 | **ON/OFF**, wait five seconds, **ON/OFF**. Photo, in the hand. Then **MENU**, and to live view | After the start live view shows **ISO LOW** | Another ISO: the setting was not kept |
+| 10 | **ON/OFF**. Card into the computer, then the two lines below | | |
+
+```sh
+scp /Volumes/Untitled/EPM2LOG.BIN /Volumes/Untitled/DCIM/100OLYMP/* USER@HOST:/path/to/epm2-tools/build/fw-test/iso-low-2/
+diskutil eject /Volumes/Untitled
+```
+
+Go back: `epm2flash snap-focus-no-stabilizer 8815ec188343e6f8de99e13e2fc810b22c8890eb755d4e7db4389763e9b820c6` (the
+pinned build), or the first candidate: `epm2flash iso-low-no-stabilizer
+86ba9a8a2b919879bf059b862af5e70a548e62eb5d976161eb27f7d6126606c5`.
+
+What the run gives: 10 RAW files with their JPEGs (2 in A, 4 in M, 2 with the lamp, 1 with ISO Auto, 1 after the
+start), one developed JPEG, one movie, and the log. Then, on the host:
+
+```sh
+uv run epm2mod log build/fw-test/iso-low-2/EPM2LOG.BIN --json > build/fw-test/iso-low-2/log.json
+uv run python experiments/2026-12-04-iso-low/scripts/read_iso_log.py build/fw-test/iso-low-2/log.json
+uv run --group research python experiments/2026-12-04-iso-low/scripts/analyse_iso_frames.py build/fw-test/iso-low-2 build/fw-test/iso-low-2/log.json
+```
+
+| Question | Answered by |
+|---|---|
+| Is LOW the same sensor gain as ISO 200, with one stop more exposure? | Step 3: the RAW of LOW against 200 at the same shutter speed and aperture ("rest"), and the log's `iso.sensor`, `gain.value`, `gain.digital` of the two frames. Step 2: the same with the camera's own exposure |
+| What is f on this body? | `record.headroom` and `gain.offset` of any frame at ISO 200 or more (the RAW files say 341) |
+| What do ISO 250 and 400 do (the class change)? | Step 3: their frames' class, tone flag and gain; the files' GainControl |
+| Where do the highlights clip at LOW? | Step 4: the clipped fraction of the two RAW files and their JPEGs |
+| Does Custom Menu E's list work on the camera? | Step 6: the screen, and `iso_set` LOW → AUTO with the screen `ShootingMenu: menu` |
+| Does ISO Auto stay at 200? | Step 7: `iso_exposure` with setting AUTO, and the frame's ISO |
+| What does RAW Data Edit take from a LOW RAW? | Step 5: the two frames "RAW Data Edit" in the log; the developed JPEG against the camera's JPEG of the same photo |
+| What does movie mode do with LOW selected? | Step 8: `iso_set` at the two mode changes, `iso_exposure` with program "movie P"; the movie file |
+| Is LOW kept over a power cycle? | Step 9: the screen, the start's `iso_exposure` records, the frame |
+
+Paths are from emulator runs on this image: the Debug Log and Firmware rows, the top menu's texts for A, M and movie
+mode, the ISO strip, Custom Menu E's list, RAW Data Edit's screens and the question after it
+(`results/log/sheet-dry-run.png`, `sheet-raw-data-edit.png`, `proof-screens-1.png`, `proof-screens-2.png`; the
+Firmware screen is `results/log/firmware-label.png`, where the lab shows Body : 0.0). The lab's top menu draws
+only the text of the selected mode, not its icons. Not from the emulator: setting the aperture and the shutter speed
+(defect 14), the record button, the playback button, and what the photos look like. The RAW Data Edit menu is named
+by its row because a photo with a JPEG has more rows than the lab's RAW.

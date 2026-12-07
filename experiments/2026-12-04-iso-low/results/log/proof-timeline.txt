@@ -1,0 +1,50 @@
+MARKER ring_restart: {'cpu': 0, 'seq': 0}
+MARKER ring_restart: {'cpu': 0, 'seq': 0}
+session 1     0.00 s  the camera starts
+session 1     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 1     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 1     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 1    14.26 s  ISO setting AUTO -> LOW (one setting written; screen: ShootingMenu: live control (OK))
+session 1    14.26 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); offset 0.00 stop (none), sensor gain row 0, value 0; bv 0.00
+session 1    17.93 s  ISO setting LOW -> 200 (one setting written; screen: ShootingMenu: live control (OK))
+session 1    17.93 s  exposure calculation, program P: 1/15 s f/2.0, ISO 200 (setting 200); offset 0.66 stop (taken off), sensor gain row 1 + 2/256, value 0; bv 0.00
+session 1    41.07 s  ISO setting 200 -> LOW (one setting written; screen: ShootingMenu: menu)
+session 1    41.07 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); offset 0.00 stop (none), sensor gain row 0, value 0; bv 0.00
+session 1    50.81 s  ISO setting LOW -> 200 (one setting written; screen: ShootingMenu: live control (OK))
+session 1    50.81 s  exposure calculation, program P: 1/15 s f/2.0, ISO 200 (setting 200); offset 0.66 stop (taken off), sensor gain row 1 + 2/256, value 0; bv 0.00
+session 1    52.03 s  ISO setting 200 -> 250 (one setting written; screen: ShootingMenu: live control (OK))
+session 1    52.03 s  exposure calculation, program P: 1/20 s f/2.0, ISO 250 (setting 250); offset 0.66 stop (taken off), sensor gain row 2 + 1/256, value 0; bv 0.00
+session 1    91.09 s  ISO setting 250 -> AUTO (one setting written; screen: ShootingMenu: menu)
+session 1    91.09 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 1   108.17 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 1   108.18 s  ISO setting AUTO -> 250 (a set of settings loaded; screen: ShootingMenu: menu)
+session 1   108.19 s  exposure calculation, program P: 1/20 s f/2.0, ISO 250 (setting 250); offset 0.66 stop (taken off), sensor gain row 2 + 1/256, value 0; bv 0.00
+session 1   108.19 s  exposure calculation, program P: 1/20 s f/2.0, ISO 250 (setting 250); offset 0.66 stop (taken off), sensor gain row 2 + 1/256, value 0; bv 0.00
+session 1   108.19 s  exposure calculation, program P: 1/20 s f/2.0, ISO 250 (setting 250); offset 0.66 stop (taken off), sensor gain row 2 + 1/256, value 0; bv 0.00
+session 1   120.38 s  ISO setting 250 -> AUTO (a set of settings loaded; screen: ShootingMenu: menu)
+session 1   120.38 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 1   120.38 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 1   120.39 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 2     0.00 s  the camera starts
+session 2     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 2     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 2     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 2    23.77 s  ISO setting AUTO -> LOW (one setting written; screen: ShootingMenu: menu)
+session 2    23.77 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); offset 0.00 stop (none), sensor gain row 0, value 0; bv 0.00
+session 2    32.62 s  ISO setting LOW -> AUTO (a set of settings loaded; screen: ShootingMenu: menu)
+session 2    32.62 s  exposure calculation, program movie P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 2    32.62 s  exposure calculation, program movie P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 2    32.62 s  exposure calculation, program movie P: 1/60 s f/2.0, ISO 800 (setting AUTO); offset 0.66 stop (taken off), sensor gain row 7 + 2/256, value 0; bv 0.00
+session 2    38.99 s  ISO setting AUTO -> LOW (a set of settings loaded; screen: ShootingMenu: menu)
+session 2    38.99 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); offset 0.00 stop (none), sensor gain row 0, value 0; bv 0.00
+session 2    38.99 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); offset 0.00 stop (none), sensor gain row 0, value 0; bv 0.00
+session 2    38.99 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); offset 0.00 stop (none), sensor gain row 0, value 0; bv 0.00
+session 3     0.00 s  the camera starts
+session 3     0.22 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); offset 0.00 stop (none), sensor gain row 0, value 0; bv 0.00
+session 3     0.22 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); offset 0.00 stop (none), sensor gain row 0, value 0; bv 0.00
+session 3     0.22 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); offset 0.00 stop (none), sensor gain row 0, value 0; bv 0.00
+session 3     7.40 s  FRAME (RAW Data Edit, preview): ISO 200, sensor gain row 0 (ISO value 0x04AB), offset 1.33 stop, digital gain 1.00, tone flag 1, class 1 (Low gain up); this body's headroom 0.66 stop
+session 3    15.91 s  FRAME (RAW Data Edit, saved JPEG): ISO 200, sensor gain row 0 (ISO value 0x04AB), offset 1.33 stop, digital gain 1.00, tone flag 1, class 1 (Low gain up); this body's headroom 0.66 stop
+session 3    33.45 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); offset 0.00 stop (none), sensor gain row 0, value 0; bv 0.00
+session 3    33.45 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); offset 0.00 stop (none), sensor gain row 0, value 0; bv 0.00
+session 3    33.45 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); offset 0.00 stop (none), sensor gain row 0, value 0; bv 0.00
