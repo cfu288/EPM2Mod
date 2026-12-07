@@ -744,3 +744,126 @@ So, while connected in Storage mode: settings are set and read; keys do not reac
 no card, so the camera cannot shoot (I, strong: available 0, unmounted). A test therefore cannot shoot over a
 Storage connection. The routes left are the card-file runner of section 6 (a Custom Menu row, never a start-up
 hook) and, untested, the other USB modes.
+
+## 10. Runtime reads, memdump, camera-2, `epm2mod cam` and the card runner (2026-12-07)
+
+Lab = the boot lab as in section 8 (stock v1.6, P-mode state, the test card plus a 29-byte `TEST.TXT`), each read in
+a fresh boot. Byte counts are console text with CR, so a little more than the camera's capture holds.
+
+### 10.1 The runtime reads in the lab
+
+| Line | Lab answer | Bytes | Tool |
+|---|---|---|---|
+| `app tool getmodeinfo` | `@S`, 736 rows `@D<id>,<current>,<stored>,…` (ids 0–1034), `@E` | 13,115 | allowed (V lab) |
+| `app show modeinfo` | ids 0–700, columns def, cur, user and 7 more | 36,518 | allowed; over USB the capture keeps ids 0–320 |
+| `lens data lens` / `adapter` | without a value: the list of data blocks (0–33, 255 all); with a value: NO CONNECTED DEVICE | 1,414 / 493 | allowed with a value (I code: the printers read the RAM copy that 0x7E51FD09 returns; no lens call seen) |
+| `lens confdata lens` / `adapter` | id 0 0 0 0 0 0, serial empty, firm_version 0 | 113 | allowed |
+| `pwr vbat` / `pwr level` / `pwr tmp` | vbat16 0x200, vbat8 0x80 / Level 0x64 / tmp 0x200 (lab constants) | 55 / 36 / 32 | allowed |
+| `take dbginfo` | take sequence state 0, mask 7, history, take-ready, take-pic, rec-view blocks, all idle | 1,066 | allowed |
+| `rec dbginfo` | 27 record threads, all zero | 1,937 | allowed |
+| `cam dbginfo` | cam.c IDLE, still and live-bulb phases empty, cam_set lists NULL | 7,161 | allowed |
+| `cam mem` | small pool 136 blocks of 128 B (29,440 B area), large pool 4 of 512 B (6,144 B used) | 361 | **added** (V lab; was I) |
+| `exp info` | take_expose state 1, live_view 0, clip 0 | 359 | allowed |
+| `file dbginfo` | fileclbk no job, file memory pools, logsec tickets, SD controller registers | 1,773 | allowed |
+| `app show evque` | event queue at 0x605A01F8, 300 slots, count 0, the last 9 event words | 5,276 | allowed |
+| `file cat TEST.TXT` | cls 2, len 29, the text | 126 | **not** allowed: it prints the file raw (a NUL ends the capture) for as long as the file is |
+| `file rawread 0` | status 0, sector 0 in hex (the lab card's MBR, 0x55AA at the end) | 2,440 | **added** with `-c CLS SCT` (V lab) |
+
+Every read: prompt back, card writes 0, no lab fault. `cam mem` and both `rawread` forms are new in the allow-list;
+`lens data lens|adapter <n>` and `lens confdata adapter` too.
+
+### 10.2 `file memdump`, `file memload` and calling an address
+
+`file memdump NAME ADR LEN` (handler 0x7E5C3415, V code): argc ≥ 4; NAME becomes an 8.3 name in the shell's
+folder (0x7E5C3BDB upper-cases it; there is no path); ADR is parsed `%x`, LEN `%d`; the source is
+`(ADR & 0x1FFFFFFF) | 0xA0000000`, the uncached alias of the same RAM; it posts one write request to the file
+system (0x7E5BCD9D, request type 0) with LEN and LEN/512 rounded up sectors. It writes one file and nothing else.
+
+Lab (V): `file cd /`, `file memdump EPM2MEM.BIN 7e47b368 256` → status 0, a 256-byte file at cluster 3334;
+`file rawread -c 3334 0` printed the sector: its 512 bytes equal block 0 at 0x7E47B368 in the image, lab RAM at
+0x7E47B368 and lab RAM at 0xBE47B368 (the alias). Bytes 256–511 of the sector are the next RAM bytes: the write is
+whole sectors, the file size is LEN. Block 0's first bytes (0x7E421020) and its last 256 bytes (0x7F1A0EE0) dumped
+too. A memdump onto an existing name replaced that file (TEST.TXT, 29 → 16 bytes). A second or third card write in
+one boot sometimes failed with status 0x1418 (`DOSMEM_WRITE`), and the file of that name was then gone; once a
+later `file ls -l` failed too. Whether this is the lab's SD model or the camera's file system is U; the tool
+therefore allows one memdump per run.
+
+`file memload NAME ADR [LEN]` (0x7E5C3701, V code): opens NAME (it must exist), LEN defaults to and is capped at
+the file size, then reads whole 512-byte sectors into `(ADR & 0x1FFFFFFF) | 0xA0000000`. No address check: it can
+overwrite any RAM, up to 511 bytes past LEN. It calls nothing. Never sent.
+
+No shell command that calls a given address was found (I: a search of the help and usage texts for call, exec,
+jump with an address or function argument). The candidates read: `exp call` prints its usage on both branches
+(0x7E69EEBF → 0x7E69EEAF, V code); `app evexec` posts an event word; `sdk dbgfunc ID 0|1` sets a function-enable
+flag (0x7E99ABD6 → 0x7E987D3C, V code). Raw memory writes are `file memload`, `sdk api q20` scMemcpy and `q21`
+scMemset, `rec write`, `play load` / `play yc`; all are on the never-send list.
+
+Tool rule (`epm2usb.py` and `epm2mod cam`): `file memdump` only as `file memdump EPM2MEM.BIN <8 hex digits>
+<1–4096>`, only after `file cd /` with no other `cd` since, once per run, with ADR..ADR+LEN inside block 0's RAM
+0x7E421020–0x7F1A0FE0 (read in the lab at its start, middle and end). Any other memdump form is on the never-send
+list. Classes in `family.tsv`: memdump CARD (the one row with a tool_line), memload RAM, `exp call` READ (usage
+only), `sdk dbgfunc` RAM, `file cat` READ without a tool_line.
+
+### 10.3 camera-2
+
+`scripts/camera-2.txt`, 38 lines in one session, nothing changed but one card file:
+
+1. `sdk api l06` (shutter count saved), `l05` versions, A12 USB state, F19/F20 card, M17 shots left.
+2. Battery and temperature: `pwr vbat`, `level`, `tmp`, `pbhtmp`, `get_src`, `vac`, `sdk api A27`.
+3. Lens and adapter: `lens confdata lens|adapter`, `lens data lens|adapter 255`, `lens pow`, `lens polling`.
+4. Settings: `app tool getmodeinfo` (expect `@E`: the whole table came back), `getmodeconf`, `app show modeinfo`
+   (cut at 16 KiB).
+5. Task state: `take`, `rec`, `cam dbginfo`, `cam mem`, `exp info`, `file dbginfo`, `app show evque|exec|hist`.
+6. `file cd /`, `file ls -l`; the shutter count again (expect equal).
+7. `file memdump EPM2MEM.BIN 7e47b368 256` (expect status 0), `file ls -l` (save the cluster), `file rawread -c
+   {cls} 0` (expect the first row `45 2d 50 4d 32 20…`, "E-PM2" and spaces), the shutter count a third time.
+
+Every answer fits the 16,383-byte capture except `app show modeinfo`, which has no range argument. The memdump
+section is last, so a failure there loses no other answer.
+
+Lab (`scripts/labreplay.py`, `results/camera-2-lab.txt`): exit 0, every expect ok, the card afterwards holds
+`EPM2MEM.BIN` (256 B). The lab cannot answer: lens and adapter data (no lens: NO CONNECTED DEVICE), battery, power
+source and temperature (constants), USB state (DISCONNECTED) and mount state (MOUNTED), shots left (13), the
+counters (0), the versions of parts it does not model (API_ERROR_FAIL), and the task states after real use. It
+does answer the memdump path, the card listing and the settings table's shape.
+
+Expected on the camera, and what each other result means:
+
+| Result | Meaning |
+|---|---|
+| `# exit 0`; RELEASE equal three times; `rawread` row 0 starts `45 2d 50 4d 32` | Every read works in Storage mode, and a memory read comes back over the shell (the transcript holds the 512 bytes) |
+| `expect /@E/: FAILED` | getmodeinfo was cut: the camera's table is longer than the lab's. Nothing changed on the camera; split it in the CLI |
+| `expect /status = 0x0000/: FAILED` after memdump | The shell's file system cannot write while the computer holds the disk (status code in the line before). No file, or a removed EPM2MEM.BIN |
+| `save cls ... FAILED` | The file is not in the listing (as above) |
+| The rawread row differs | The camera's RAM at 0x7E47B368 differs from the image (an EPM2Mod build with code there, or the alias reads differently): compare with the image |
+| A `USB:` timeout | A line hung: cable out, camera off and on; the line before it in the transcript is the cause |
+
+### 10.4 `epm2mod cam` (production CLI)
+
+`cli/src/epm2mod/camshell.py` with `epm2mod cam run SCRIPT`, `cam snapshot OUT`, `cam diff A B` (group "For
+developers", needs a checkout). The engine is the one of `epm2usb.py`: never-send list first, the allow-list from
+`data/cam/allow.json` (manifest key `cam_allow`; the 70 tool lines of `family.tsv`, the setting values and names,
+the memdump limits), the four PTP operations, the transcript. `snapshot` sends 8 lines (battery, `l06`, lens and
+adapter, getmodeinfo) and writes `settings`, `counters`, `battery`, `lens`, `adapter` and the raw `answers`;
+`diff` prints each changed setting with the project's name where it has one (ISO, WB, Image quality, Fn
+Function, Debug Log, Load Looks, Peaking, Drive) and each changed value, exit 1 when they differ. `--dry-run` on run
+and snapshot. pyusb and libusb-package are the optional group `usb` (`uv run --extra usb`); without them, or
+without root on macOS, it exits 6 with the reason. 21 unit tests without a camera (`cli/tests/test_camshell.py`).
+`epm2usb.py` stays a stand-alone proof of concept: it is what the owner's Mac runs from a copied folder, so it
+cannot import the package; the two guards hold the same rules.
+
+### 10.5 The card runner
+
+Plan only: `CARD-RUNNER.md`. A Custom Menu row runs the allow-listed lines of `EPM2CMD.TXT` through the ADJ
+capture path and writes `EPM2CMD.LOG`; the allow-list is compiled into the firmware; the code goes into a run of
+take-first handlers (p group) after the strict reference test; five Debug Log events. No start-up hook, so the
+worst case of a mistake is a battery pull. About two days with the emulator proof, then one flash; its first
+camera question is whether a posted full press takes a picture (U).
+
+### 10.6 Files
+
+| File | What |
+|---|---|
+| `scripts/camera-2.txt`, `results/camera-2-lab.txt` | The camera script and its lab run |
+| `scripts/labreplay.py` | Runs an `epm2usb.py` script in one lab boot and writes the transcript the camera would give (no echo, no CR, 16,383 bytes per answer) |
+| `CARD-RUNNER.md` | The card-file runner plan |

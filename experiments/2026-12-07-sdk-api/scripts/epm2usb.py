@@ -307,7 +307,8 @@ def main(argv=None):
         why = None if "{" in line else guard.check(line)
         if why:
             bad.append((n, line, why))
-        guard.learn(line)
+        else:
+            guard.learn(line)
     guard = Guard(patterns)
     for n, line, why in bad:
         print(f"refused: line {n} {line!r}: {why}")
