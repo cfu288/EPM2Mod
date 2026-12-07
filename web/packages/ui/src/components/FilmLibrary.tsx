@@ -1,6 +1,7 @@
 import { PlusIcon } from '@heroicons/react/20/solid'
 import type { Film } from '../lib/films'
 import { CustomMark } from './CustomMark'
+import { FilmLicense } from './FilmCredit'
 import { LikedMark } from './LikedMark'
 
 interface Props {
@@ -26,6 +27,7 @@ export function FilmLibrary({ films, target, onAdd, liked = [] }: Props) {
               {film.custom && <CustomMark />}
             </span>
             <span className="text-muted block truncate text-xs">{film.kind}</span>
+            <FilmLicense film={film} />
           </span>
           <button
             type="button"

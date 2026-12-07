@@ -246,6 +246,7 @@ class CatalogueFilm:
         medium: how the film was simulated.
         fit: path of the fit file, relative to the repository root.
         note: a remark for the list (its accuracy, or how it was fitted), or "".
+        license: the license of a film whose source has its own terms, or "" when the general credit covers it.
     """
 
     id: str
@@ -255,6 +256,7 @@ class CatalogueFilm:
     medium: str
     fit: str
     note: str
+    license: str
 
 
 def load_catalogue(paths: RepoPaths) -> dict[str, CatalogueFilm]:
@@ -268,7 +270,7 @@ def load_catalogue(paths: RepoPaths) -> dict[str, CatalogueFilm]:
     if not isinstance(films, list):
         raise BuildError(f"{paths.catalogue}: an object with a list 'films'")
     out: dict[str, CatalogueFilm] = {}
-    keys = {"id", "name", "film", "kind", "medium", "fit", "note"}
+    keys = {"id", "name", "film", "kind", "medium", "fit", "note", "license"}
     for item in films:
         if not isinstance(item, dict) or set(item) != keys:
             raise BuildError(f"{paths.catalogue}: each film has exactly {sorted(keys)}")
@@ -306,6 +308,7 @@ def web_data(paths: RepoPaths) -> dict[str, Any]:
                 "kind": film.kind,
                 "medium": film.medium,
                 "note": film.note,
+                "license": film.license,
                 "record": base64.b64encode(record).decode("ascii"),
             }
         )

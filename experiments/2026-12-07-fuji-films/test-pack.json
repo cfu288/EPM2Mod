@@ -1,0 +1,64 @@
+{
+ "looks": [
+  {
+   "entry": "Pop Art",
+   "name": "Nostalgic Neg. 1",
+   "fit": "build/fuji-films/fits/nostalgic-neg-v1.npz"
+  },
+  {
+   "entry": "Soft Focus",
+   "name": "Nostalgic Neg. 2",
+   "fit": "build/fuji-films/fits/nostalgic-neg-v2.npz"
+  },
+  {
+   "entry": "Pale&Light Color",
+   "name": "Nostalgic Neg. 3",
+   "fit": "build/fuji-films/fits/nostalgic-neg-v3.npz"
+  },
+  {
+   "entry": "Light Tone",
+   "name": "Nostalgic Neg. 4",
+   "fit": "build/fuji-films/fits/nostalgic-neg-v4.npz"
+  },
+  {
+   "entry": "Grainy Film",
+   "name": "Classic Neg. 1",
+   "fit": "build/fuji-films/fits/classic-neg-v1.npz"
+  },
+  {
+   "entry": "Pin Hole",
+   "name": "Classic Neg. 2",
+   "fit": "build/fuji-films/fits/classic-neg-v2.npz"
+  },
+  {
+   "entry": "Diorama",
+   "name": "Classic Neg. 3",
+   "fit": "build/fuji-films/fits/classic-neg-v3.npz"
+  },
+  {
+   "entry": "Cross Process",
+   "name": "Classic Neg. 4",
+   "fit": "build/fuji-films/fits/classic-neg-v4.npz"
+  },
+  {
+   "entry": "Gentle Sepia",
+   "name": "Bleach Bypass 1",
+   "fit": "build/fuji-films/fits/bleach-bypass-v1.npz"
+  },
+  {
+   "entry": "Dramatic Tone",
+   "name": "Bleach Bypass 2",
+   "fit": "build/fuji-films/fits/bleach-bypass-v2.npz"
+  },
+  {
+   "entry": "Key Line",
+   "name": "Bleach Bypass 3",
+   "fit": "build/fuji-films/fits/bleach-bypass-v3.npz"
+  },
+  {
+   "entry": "Watercolor",
+   "name": "Bleach Bypass 4",
+   "fit": "build/fuji-films/fits/bleach-bypass-v4.npz"
+  }
+ ]
+}

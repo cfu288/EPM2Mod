@@ -8,7 +8,11 @@ export interface Film {
   film: string
   /** What kind of film it is, in a few words, for example "Slide". */
   kind: string
+  /** How the film was simulated; for a film with its own license, its source (FilmLicense shows it). */
+  medium: string
   note: string
+  /** The license of a film whose source has its own terms, for example "CC BY-NC-SA 4.0"; empty when the general credit (FilmCredit) covers it. */
+  license: string
   /** The 1,708-byte look record for slot 0 under `name`, base64. */
   record: string
   /** Made from the reader's own LUT (lib/customLooks.ts), not from the catalogue. */

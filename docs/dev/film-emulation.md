@@ -8,9 +8,13 @@ The lab notes: `experiments/2026-11-09-film-portra/NOTES.md` (method, model) and
 `experiments/2026-11-20-film-camera-round/NOTES.md` (the latest round); every flash is in the
 [camera log](../camera-log/README.md).
 
-The catalogue has 32 films (`data/films/catalogue.json`). 22 are fitted to simulations of **spektrafilm**
+The catalogue has 35 films (`data/films/catalogue.json`). 22 are fitted to simulations of **spektrafilm**
 (CC BY-SA 4.0), 10 to **Spectral Film LUT** (MIT); the second simulator renders the same film differently (ΔE 5–9),
 so its films carry the note "simulated with Spectral Film LUT" (`experiments/2026-11-19-film-sources/NOTES.md`).
+Three more (Nostalgic Neg., Classic Neg., Bleach Bypass, added 2026-12-07) are fitted to LUTs of **Fujifilm Camera
+Profiles** by abpy (CC BY-NC-SA 4.0: no commercial use) that convert a finished picture; their target is the LUT applied
+to stock Natural. Each was fitted four ways and all twelve fits were developed on the camera on 2026-12-07; the catalogue
+holds the best of each (`experiments/2026-12-07-fuji-films/NOTES.md`).
 No grain, halation or other texture: only colour and tone.
 
 ## 1. What "accurate" means
@@ -82,7 +86,7 @@ processing of real scenes (flat patches: no noise reduction, sharpening or local
 One correction is normally enough: in the round of 2026-11-21 every film landed within 0.02 of its prediction on natural
 colours.
 
-## 4. Results (2026-11-21, all 32 films on `films-twelve-off`)
+## 4. Results (2026-11-21, all 32 films on `films-twelve-off`; 2026-12-07, three more)
 
 Each film's camera development of `PB130001.ORF` against its target, ΔE2000, mean over the group
 (`experiments/2026-11-20-model-calibration/NOTES.md` §11). The film simulations get no 12-region table on this build
@@ -123,8 +127,14 @@ Each film's camera development of `PB130001.ORF` against its target, ΔE2000, me
 | Eterna 500 | Spectral Film LUT | 0.92 | 1.52 | 0.80 | 0.63 |
 | EXR 200T | Spectral Film LUT | 0.99 | 2.03 | 1.17 | 0.56 |
 | FP-100C | Spectral Film LUT | 1.04 | 2.31 | 1.05 | 0.79 |
+| Nostalgic Neg. | Fujifilm Camera Profiles | 1.49 | 2.15 | 1.74 | 0.87 |
+| Classic Neg. | Fujifilm Camera Profiles | 1.28 | 2.07 | 2.27 | 0.79 |
+| Bleach Bypass | Fujifilm Camera Profiles | 1.22 | 2.09 | 1.72 | 0.60 |
 
-Median over the 31 colour films: natural colours 1.04 (0.89–1.36), hold-out colours 1.06, ColorChecker 1.72
+The last three rows: measured on 2026-12-07 on `snap-focus` (RAW Data Edit → ART BKT), first fits with no camera
+correction; their target is the LUT applied to the camera's own Natural development of the same RAW.
+
+Median over the 31 colour films of 2026-11-21: natural colours 1.04 (0.89–1.36), hold-out colours 1.06, ColorChecker 1.72
 (1.28–2.53), skin 1.08, grays 0.75. On `films-look-exif` (Natural's 12-region table on every film) the same films gave
 1.19, 1.23, 1.82, 1.14 and 0.84; every film is closer to its target on natural colours, hold-out colours and the
 ColorChecker. Stock Natural against the same targets: 3.9–6.0 on natural colours. Double-X is scored in black and white: the camera
@@ -146,11 +156,22 @@ How to read this:
   Ektachrome, Pro 400H, 2026-11-12).
 - **Weakest:** Portra 800 +2 (ColorChecker 2.53, skin 1.78) and Portra 800 +1 (2.11; their catalogue note says
   "less accurate"), and among the Spectral Film LUT films Natura 1600, FP-100C, Vericolor III and Agfa Vista 100
-  (ColorChecker 2.0–2.3).
+  (ColorChecker 2.0–2.3). Nostalgic Neg. (natural colours 1.49) and Classic Neg. (skin 2.27) are outside the range of
+  the others (section 5); for Classic Neg. no fit of the camera's stages reached skin 1.78
+  (`experiments/2026-12-07-fuji-films/NOTES.md` §3).
 
 ## 5. Limits and open points
 
 - The films match a **simulation**; nobody has compared them with real film here.
+- **Nostalgic Neg. and Classic Neg. ship at their best fit, outside the limits the other films meet.** Their looks
+  change a colour differently in shadows and in highlights. The six-axis stage moves a hue the same way at every
+  brightness, so the fitter trades ordinary colours against skin: 21 fits lay on one line between the two. The camera
+  matched the model to 0.60–0.65 on all twelve test fits, so the gap is the stages, not the measurement
+  (`experiments/2026-12-07-fuji-films/NOTES.md` §3 and §9). The look curve on luma (stage 5) is predicted to bring
+  both inside the limits (Nostalgic Neg. natural 1.29, Classic Neg. skin 1.70), but a look pack cannot set it yet
+  (`experiments/2026-12-07-fuji-accuracy/NOTES.md`).
+- **The Fujifilm Camera Profiles targets** are the LUTs applied to the camera's Natural development. The LUTs are made
+  for a Provia picture, so the target is the look on an Olympus picture, not a Fujifilm camera's own rendering.
 - No grain or halation.
 - Live view and movies show the film (camera-tested 2026-11-18) through stages 1 to 6, as the photo now does (no
   12-region table for the films); how close they are to the photo is not measured.

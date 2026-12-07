@@ -20,6 +20,7 @@ import { Bars3Icon, XMarkIcon } from '@heroicons/react/20/solid'
 import { filmById, slots } from '../lib/films'
 import type { SlotItem } from '../lib/selection'
 import { CustomMark } from './CustomMark'
+import { FilmLicense } from './FilmCredit'
 import { LikedMark } from './LikedMark'
 
 interface RowProps {
@@ -71,6 +72,7 @@ function SlotRow({ item, index, selected, liked, onSelect, onRemove }: RowProps)
             <span className={`block text-xs ${sub}`}>
               Replaces {olympus} · {film.kind}
             </span>
+            <FilmLicense film={film} className={sub} />
           </span>
           <button
             type="button"
