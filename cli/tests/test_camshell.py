@@ -114,6 +114,13 @@ REFUSED_LINES = [
     "app Get_CameraInfo 1035",
     "app Get_CameraUserInfo 01",
     "mcon Get_CameraInfo 2000",
+    "file cd DCIM",
+    "file cd ..",
+    "app key q",
+    "ui key skey 135 0",
+    "ui key skey 135 1",
+    "app evstat 2000087",
+    "app evstat 2010087",
 ]
 
 
@@ -616,6 +623,19 @@ class CommandTests(unittest.TestCase):
         self.assertIn("pull the USB cable", text)
         self.assertNotIn("script", text)
 
+    def test_diff_of_a_json_that_is_not_a_snapshot(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pa, pb = Path(tmp, "a.json"), Path(tmp, "b.json")
+            pa.write_text("[1, 2]")
+            pb.write_text("{}")
+            status, text = self.run_cli("cam", "diff", str(pa), str(pb))
+        self.assertEqual(status, 2, text)
+        self.assertNotIn("Traceback", text)
+
+    def test_the_set_up_keeps_root_out_of_the_checkout(self) -> None:
+        for text in (camshell.SETUP, camshell.NO_INTERFACE):
+            self.assertIn("sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync", text)
+
     def test_snapshot_dry_run(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp, "a.json")
@@ -694,7 +714,7 @@ class CommandTests(unittest.TestCase):
         ):
             with self.assertRaises(UnavailableError) as caught:
                 camshell.open_camera()
-        self.assertIn("sudo uv run --no-sync", str(caught.exception))
+        self.assertIn("sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync", str(caught.exception))
         self.assertIn("uv sync --extra usb", str(caught.exception))
 
 

@@ -5,7 +5,7 @@
    "line": "app evstat <keyword>",
    "class": "KEY",
    "what": "posts any event word through 0x7E880EFF(d1=0) to the app event entry 0x7E880F0C, as `app key` does; key words are 0x0200xxxx press, 0x0201xxxx release",
-   "evidence": "V code; V lab: identical call to a hand key at 0x7E880F0C",
+   "evidence": "V code; V lab 2026-12-07: the press and release word of every key of `keys` reached 0x7E880F0C and gave the prompt back (results/uses/app_evstat_press_release.json)",
    "args": [
     {
      "name": "keyword",
@@ -119,7 +119,7 @@
    "line": "app Set_CameraInfo <setting>",
    "class": "SETTING",
    "what": "writes the current value of a setting by info id through 0x7E67F882; no range check (V code). Lab: 6 (ISO) and 447 (Debug Log) read back at once; the GUI shows the value when it next draws the item; 447=1 then MENU wrote EPM2LOG.BIN on iso-low-3. Alone it is lost at the next mode change (lab: P→A→P gave the old ISO back)",
-   "evidence": "V lab for 6, 447; I for other ids",
+   "evidence": "V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back in both stores (results/uses/app_Set_CameraInfo_all_values.json); V camera 2026-12-07 for Set_CameraInfo 6 1536 (camera-1)",
    "args": [
     {
      "name": "info",
@@ -142,7 +142,7 @@
    "line": "app Set_CameraUserInfo <setting>",
    "class": "SETTING",
    "what": "writes the stored (user) value of the setting; the GUI writes both values (lab diff of a live control ISO change), and with both set the ISO survived a mode change",
-   "evidence": "V lab for 6",
+   "evidence": "V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back (results/uses/app_Set_CameraInfo_all_values.json)",
    "args": [
     {
      "name": "info",
@@ -243,30 +243,6 @@
    "use": "Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor)",
    "output": "nothing (an empty answer)",
    "example": "> app key i\n(an empty answer)",
-   "example_source": "lab 2026-12-07"
-  },
-  {
-   "line": "app key q",
-   "class": "KEY",
-   "what": "posts the playback (help: QUICKVIEW) key press and release (key 0x87) through 0x7E880EFF",
-   "evidence": "V lab: same call at 0x7E880F0C as the hand key and the same screen",
-   "args": [],
-   "why": "Factory and developer testing of the GUI without hands; the letters are named in the `app` help text",
-   "use": "Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor)",
-   "output": "nothing (an empty answer)",
-   "example": "> app key q\n(an empty answer)",
-   "example_source": "lab 2026-12-07"
-  },
-  {
-   "line": "app key zu",
-   "class": "KEY",
-   "what": "posts the magnify (help: ZOOMUP) key press and release (key 0x0A) through 0x7E880EFF",
-   "evidence": "V lab: same call at 0x7E880F0C as the hand key and the same screen",
-   "args": [],
-   "why": "Factory and developer testing of the GUI without hands; the letters are named in the `app` help text",
-   "use": "Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor)",
-   "output": "nothing (an empty answer)",
-   "example": "> app key zu\n(an empty answer)",
    "example_source": "lab 2026-12-07"
   },
   {
@@ -483,7 +459,7 @@
    "line": "lens data lens",
    "class": "READ",
    "what": "no value: prints the list of values; value 0-255 prints that block of the lens or adapter data from the driver's RAM copy (255 all)",
-   "evidence": "V lab 2026-12-07 s10: no lens: usage, then NO CONNECTED DEVICE; I code: the printers read the struct 0x7E51FD09 returns, no lens call",
+   "evidence": "V lab 2026-12-07 s10 (results/reference-lens-lab.txt): without a value it prints the usage text and the block list; card writes 0",
    "args": [],
    "why": "Without a value, lists the lens data blocks the driver keeps",
    "use": "Only to see the block list. With a value the line is refused: `lens data lens 255` timed out the USB session with a lens mounted (camera-3, 2026-12-07)",
@@ -579,12 +555,12 @@
    "line": "ui key skey <skey> <bit>",
    "class": "KEY",
    "what": "sets a key level in UI_IN (0 = pressed): UI_IN then posts the key event through its own emitter 0x7E50A7AC, as for a hand press (256 = shutter half, 257 = full, 11 = Fn, 137 = MENU, 12 = power)",
-   "evidence": "V lab: MENU opened the menu; 256/257 posted 0x02000100/0x02000101 at 0x7E880F0C",
+   "evidence": "V lab 2026-12-07: every key of `keys`, pressed (0) and released (1), reached 0x7E880F0C with its event word and gave the prompt back (results/uses/ui_key_skey_press_release.json)",
    "args": [
     {
      "name": "skey",
      "type": "decimal",
-     "range": "a key code of `keys` (4 OK ... 137 MENU, 256 shutter half, 257 shutter full)"
+     "range": "a key code of `keys` (4 OK ... 137 MENU, 256 shutter half, 257 shutter full); not magnify (10) or playback (135)"
     },
     {
      "name": "bit",
@@ -707,19 +683,13 @@
    "example_source": "lab 2026-12-07"
   },
   {
-   "line": "file cd <dir>",
+   "line": "file cd /",
    "class": "SHELL",
-   "what": "changes the shell working folder",
-   "evidence": "V lab",
-   "args": [
-    {
-     "name": "dir",
-     "type": "folder",
-     "range": "`/`, `..`, or a folder name of 1 to 8 capital letters, digits or `_`"
-    }
-   ],
+   "what": "changes the shell working folder to the card's root",
+   "evidence": "V lab; V camera 2026-12-07 (camera-2); only `/` ran, and memdump writes into this folder",
+   "args": [],
    "why": "Changes the shell's working folder",
-   "use": "`file cd /` before `file memdump`, which writes into this folder",
+   "use": "Before `file memdump`, which writes into this folder",
    "output": "the new folder",
    "example": "> file cd /\nsd: /",
    "example_source": "camera 2026-12-07"
@@ -1014,8 +984,6 @@
   "8": "right",
   "137": "MENU",
   "4613": "INFO",
-  "135": "playback",
-  "10": "magnify",
   "11": "Fn",
   "4617": "movie",
   "256": "shutter half",

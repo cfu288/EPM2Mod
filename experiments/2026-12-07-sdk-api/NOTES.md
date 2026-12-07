@@ -1035,3 +1035,27 @@ line gave the prompt back and the lab counted 0 card writes:
 So both forms keep any number up to 10 digits, as a read-only exception to the premise; the guide says so.
 `scripts/reference-keys.txt` no longer sends `app key zu` (on the never-send list since section 17); its lab
 answer stays in `results/reference-keys-lab.txt`. A test now checks that every script passes the pre-check.
+
+## 19. Fourth review: reads and writes, playback, the macOS set-up (2026-12-07)
+
+Decision (coordinator, 2026-12-07), applied in `data/cam/allow.json` and the guide's Safety section: READ and SHELL
+lines may take any argument their pattern accepts, as a read-only exception, when a sample ran in the lab.
+SETTING, KEY and CARD lines take only values that ran in the lab; each line's evidence names the record.
+
+Lab runs for it (stock state P, the test card, V lab, `results/uses/`):
+
+- `app_Set_CameraInfo_all_values.json`: every ISO value of `settings` (0 and 1536 to 3328) and Debug Log 0 and 1,
+  set with `Set_CameraInfo` and `Set_CameraUserInfo` and read back with the Get of the same store: all 100 lines
+  gave the prompt back and read back the value; card writes 0.
+- `ui_key_skey_press_release.json`, `app_evstat_press_release.json` (WATCH 0x7E880F0C): each key of `keys`
+  pressed and released reached 0x7E880F0C with its event word. `ui key skey 256 0` also posted 0x02021901.
+- `playback_*.json`: after a playback press by any route (`app key q`, `ui key skey 135 0`, `app evstat
+  2000087`) the lab faulted (pc 0x7E557770) and the next line got no prompt. Playback (135) leaves `keys`, `app key
+  q` and `app key zu` go to class HANG in `family.tsv`, and the never-send list covers both keys by every route.
+  Whether the camera faults the same way is U; the lab's playback of the test RAW is a known weak spot (section 3d).
+
+`file cd` takes only `/` (only that ran, and memdump writes into the shell's folder). Magnify (10) also leaves
+`keys`. The macOS commands now run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync ...`: the first `import
+usb` under sudo wrote root-owned `__pycache__` into `.venv`, and a later `uv sync` failed (reviewer's finding on
+the owner's set-up; not run here). `epm2mod cam` itself has not run on a camera; the guide says so until the
+owner's run.

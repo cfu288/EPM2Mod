@@ -1,9 +1,12 @@
 """Ask an E-PM2 over USB whether its factory PTP responder (ADJ) answers. Sends one harmless shell line, reads its output.
 
-Untested on a camera. Run it on a computer with the camera connected in USB mode Storage:
+Ran on the owner's camera on 2026-12-07 (NOTES section 7). Run it on a computer with the camera connected in USB
+mode Storage (--no-project and PYTHONDONTWRITEBYTECODE: root writes nothing into the checkout):
 
-    sudo "$(command -v uv)" run --with pyusb --with libusb-package python usbprobe.py           # the line `help`
-    sudo "$(command -v uv)" run --with pyusb --with libusb-package python usbprobe.py --line "sdk api l01"
+    sudo env PYTHONDONTWRITEBYTECODE=1 "$(command -v uv)" run --no-project --with pyusb --with libusb-package \
+        python usbprobe.py                                  # the line `help`
+    sudo env PYTHONDONTWRITEBYTECODE=1 "$(command -v uv)" run --no-project --with pyusb --with libusb-package \
+        python usbprobe.py --line "sdk api l01"
 
 Steps, each stops the run when it fails:
   1. find the camera: Olympus vendor id 0x07B4, product id 0x012E (the id the firmware gives USB types 0 and 5)

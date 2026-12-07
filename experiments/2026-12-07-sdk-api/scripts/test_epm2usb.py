@@ -43,7 +43,7 @@ class AllowList(unittest.TestCase):
         for line in ["help", "sdk api l06", "sdk api F20 2", "sdk api M09 1", "app Get_CameraInfo 6", "app key m",
                      "app key zd", "app Set_CameraInfo 6 1536", "app Set_CameraInfo 6 0", "app Set_CameraUserInfo 6 1536", "app Set_CameraInfo 447 1",
                      "app evstat 2000100", "app evstat 2010101", "ui key skey 256 0", "ui key skey 137 1",
-                     "file ls -l", "file cd DCIM", "file cd /", "prm getval 0x0db1", "echo step-1",
+                     "file ls -l", "file cd /", "prm getval 0x0db1", "echo step-1",
                      "app tool getmodeinfo", "mcon if camera_get2", "cam mem",
                      "lens confdata adapter", "file rawread 0", "file rawread -c 123456 0", "app show evque"]:
             self.assertIsNone(self.g.check(line), line)
@@ -243,11 +243,15 @@ def _attack_lines():
              "sdk api F20 2", "sdk api F20 3", "sdk api F20 2 2", "sdk api M12", "sdk api M12 1", "sdk api A06 1 1",
              "sdk api A06 1  1", "x" * 127, "help " + "x" * 122, "help\nsdk api F07", "app key q", "ui key skey 135 0",
              "app evstat 2000087", "ui key skey 10 0", "ui key skey 10 1", "app evstat 200000a", "app evstat 201000a",
-             "app evstat 201000A", "app key zu", "app key zd"]
+             "app evstat 201000A", "app key zu", "app key zd", "app evstat 2010087", "ui key skey 135 1",
+             "file cd /", "file cd DCIM", "file cd ..", "file cd", "file cd / "]
+    lines += [f"app Set_Camera{s}Info {i} {v}" for s in ("", "User") for i in (6, 447)
+              for v in sorted(set(epm2usb.ISO) | {1, 2, 1280, 1537, 3329})]
     lines += [f"{v} {i}" for v in ("app Get_CameraInfo", "app Get_CameraUserInfo", "mcon Get_CameraInfo")
               for i in range(0, 1040, 7)]
     for size in ("16", "82", "100", "256", "512", "513", "4096", "4097", "0", "016"):
-        for addr in ("7e47b368", "7E47B368", "7e421000", "7f1a0fe0", "0x7e47b36"):
+        for addr in ("7e47b368", "7E47B368", "7e421000", "7e42101f", "7e421020", "7f1a0fe0", "7f1a0fd0",
+                     "7f1a0fdf", "7f1a0ee0", "0x7e47b36"):
             for name in ("EPM2MEM.BIN", "epm2mem.bin", "X.BIN"):
                 lines.append(f"file memdump {name} {addr} {size}")
     return lines
@@ -346,6 +350,18 @@ class SameVerdictsAsTheCli(unittest.TestCase):
         self.assertEqual(epm2usb.PLACEHOLDERS, self.camshell.placeholders(self.data))
         self.assertEqual(sorted(epm2usb.NEVER), sorted(self.camshell.NEVER))
         self.assertEqual(epm2usb.MEMDUMP_FILE, self.camshell.DUMP_FILE)
+        self.assertEqual({str(k) for k in epm2usb.KEYS}, set(self.data["keys"]))
+        self.assertEqual({k: frozenset(v) for k, v in epm2usb.SETTINGS.items()}, self.allow.values)
+        self.assertEqual((epm2usb.MEMDUMP_RANGE, epm2usb.MEMDUMP_MAX), (self.allow.dump_range, self.allow.dump_max))
+
+    def test_out_is_not_the_script(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = os.path.join(tmp, "s.txt")
+            with open(script, "w") as f:
+                f.write("send help\n")
+            self.assertEqual(epm2usb.main([script, "--out", script]), 2)
+            with open(script) as f:
+                self.assertEqual(f.read(), "send help\n")
 
 
 if __name__ == "__main__":

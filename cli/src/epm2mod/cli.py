@@ -594,7 +594,7 @@ COMMANDS: dict[str, Command] = {
             (
                 "epm2mod cam run SCRIPT --dry-run",
                 "uv sync --extra usb",
-                "sudo uv run --no-sync epm2mod cam run SCRIPT",
+                "sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam run SCRIPT",
             ),
             {},
             {
@@ -615,7 +615,7 @@ COMMANDS: dict[str, Command] = {
             (
                 "epm2mod cam snapshot BEFORE --dry-run",
                 "uv sync --extra usb",
-                "sudo uv run --no-sync epm2mod cam snapshot BEFORE",
+                "sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam snapshot BEFORE",
             ),
             {},
             {
@@ -1237,9 +1237,11 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
 
     allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
     if args.action == "diff":
-        lines = camshell.diff(
-            read_json(Path(args.a)), read_json(Path(args.b)), allow.names
-        )
+        snapshots = [read_json(Path(args.a)), read_json(Path(args.b))]
+        for path, doc in zip((args.a, args.b), snapshots):
+            if not isinstance(doc, dict):
+                raise UsageError(f"{path}: not a snapshot (a JSON object)")
+        lines = camshell.diff(snapshots[0], snapshots[1], allow.names)
         for line in lines:
             print(line)
         return DIFFERS if lines else 0

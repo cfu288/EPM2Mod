@@ -88,18 +88,22 @@ guards apply, in this order.
 
 1. **The never-send list** in `cli/src/epm2mod/camshell.py` (`NEVER`). It wins over the allow-list.
 2. **The allow-list** in [data/cam/allow.json](../../data/cam/allow.json). A line must match one of its patterns.
-   Each pattern ran in the lab with each argument value it allows, with two exceptions. A setting may also take
-   a value that this camera answered to the Get of the same store earlier in the run. The cluster number of
-   `file rawread -c` and the sector of `file rawread <lba>` take any number up to 10 digits. This is a
-   read-only exception. In the lab, sectors and clusters past the card's end gave the prompt back with a status
-   code and wrote nothing. The lab lists
-   are `sdk_query_args`, `info_ids` and `memdump.lengths`. `file memdump` has one fixed form (see the reference).
+   The rule depends on the line's class, which the reference's Class column shows.
+   - **READ and SHELL** lines only read. As a read-only exception they may take any argument their pattern
+     accepts, and a sample of the arguments ran in the lab. For example, `app Get_CameraInfo` takes the 736 ids
+     of `info_ids`, and `file rawread` takes any sector or cluster: past the card's end the lab answered a status
+     code and wrote nothing. `file cd` takes only `/`, because memdump writes into the shell's folder.
+   - **SETTING, KEY and CARD** lines write or press. They take only values that ran in the lab, and each line's
+     evidence names the lab record. A setting may also go back to a value that this camera answered to the Get of
+     the same store earlier in the run. `file memdump` has one fixed form, its lengths are `memdump.lengths`, and
+     its range lies in the RAM the lab read.
 3. **The PTP guard** sends only OpenSession, CloseSession, op 0x902B with 15 and 1 and op 0x902A with 47.
    Every other operation raises an error before a byte goes out.
 
 The guard keeps its state per run: the shell's folder, the memdump and the values read. So two runs in one camera
-boot can each write a memdump, which one run refuses. Magnify (`app key zu`, key 10) is on the never-send list,
-because after playback it stopped the lab's shell, and playback may still be open from an earlier run.
+boot can each write a memdump, which one run refuses. Playback (key 135) and magnify (key 10) are on the
+never-send list. After a playback press the lab faulted and answered no further line, and magnify after playback
+stopped the lab's shell.
 
 The never-send list is generated from `NEVER`.
 
@@ -115,7 +119,7 @@ The never-send list is generated from `NEVER`.
 | `^:` | a bare colon switches the console to the S_SHELL pass-through, outside the guarded shell |
 | `^(bas\|shell\|pwr off\|pwr standby)\b` | bas stores BASIC programs in flash; shell enters the memory monitor and does not give the prompt back; pwr off and pwr standby stop the camera |
 | `^mcon if (standard_reset\|full_reset\|save_\|clear_)` | resets all settings, or writes or clears a Myset bank |
-| `^(app key zu\|ui key skey 10 [01]\|app evstat 20[01]000a)\Z` | magnify (key 10) after playback stopped the lab's shell, and playback may still be open from an earlier run in the same camera boot |
+| `^(app key (zu\|q)\|ui key skey (10\|135) [01]\|app evstat 20[01]00(0a\|87))\Z` | playback (key 135) faulted the lab, so the next line got no prompt; magnify (key 10) after playback stopped the lab's shell |
 <!-- END GENERATED: cam-never -->
 
 ### Adding a command
@@ -134,7 +138,7 @@ Each entry of `lines` has these fields. A test checks that every entry has them.
 
 | Field | What it holds |
 |---|---|
-| `line` | The pattern. Placeholders such as `<n>` are defined in `camshell.placeholders` |
+| `line` | The pattern. Placeholders such as `<info>` are defined in `camshell.placeholders` |
 | `class` | READ, SHELL, SETTING, KEY or CARD |
 | `what`, `evidence` | The effect and its evidence, as in `family.tsv` |
 | `args` | Each argument: `name`, `type` and `range` |
@@ -147,15 +151,22 @@ Each entry of `lines` has these fields. A test checks that every entry has them.
 
 ## Set up
 
+`epm2mod cam` has not yet run on a camera. The USB route and the lines ran on the camera through the proof of
+concept `epm2usb.py`; the steps below are untested until the owner's first run.
+
 1. In the checkout's root folder, run `uv sync --extra usb` once, as yourself and without `sudo`. It installs the
    USB backend (pyusb with a bundled libusb) next to the dev tools.
 2. Connect the camera and switch it on. On its USB screen choose **Storage**.
 3. Eject the card's disk on the computer (in Finder on a Mac). Otherwise OpenSession answers 0xA000 and the tool
    cannot use the session (camera-3, first try).
-4. On macOS run the command as `sudo uv run --no-sync epm2mod cam ...`. Only root may take the mass-storage
-   interface from macOS. `--no-sync` keeps root from changing the environment, so no file in the checkout becomes
-   root's. When `sudo` cannot find `uv`, write `sudo "$(command -v uv)" run --no-sync ...`. The transcript and
-   the snapshot file then belong to root. To make them yours, run `sudo chown "$USER" FILE`.
+4. On macOS run the command as `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam ...`. Only root
+   may take the mass-storage interface from macOS. `--no-sync` keeps root from changing the environment, and
+   `PYTHONDONTWRITEBYTECODE=1` keeps root from writing `__pycache__` folders into it. Without them a later
+   `uv sync` fails with Permission denied. When `sudo` cannot find `uv`, write
+   `sudo env PYTHONDONTWRITEBYTECODE=1 "$(command -v uv)" run --no-sync ...`. The transcript and the snapshot file
+   belong to root. To make them yours, run `sudo chown "$USER" FILE`.
+5. If an earlier sudo run already left root's files in the environment, run `sudo chown -R "$USER" .venv` in the
+   checkout's root folder.
 
 Linux was not tried with the camera.
 
@@ -171,13 +182,13 @@ To run it on the camera, leave out `--dry-run`. The transcript goes to `/path/to
 `--out FILE`.
 
 ```sh
-sudo uv run --no-sync epm2mod cam run /path/to/script.txt
+sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam run /path/to/script.txt
 ```
 
 To save the settings, counters, battery, lens and adapter, take a snapshot.
 
 ```sh
-sudo uv run --no-sync epm2mod cam snapshot /path/to/before.json
+sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam snapshot /path/to/before.json
 ```
 
 To compare two snapshots, use `diff`. Each changed value prints on one line, with the setting's name where
@@ -259,11 +270,13 @@ script's lines and its card writes before a camera run.
 
 ## Recipes
 
+These recipes use `epm2mod cam`, which has not yet run on a camera (see Set up).
+
 ### Snapshot the camera before and after a flash
 
-1. Before the flash, run `sudo uv run --no-sync epm2mod cam snapshot /path/to/before.json`.
+1. Before the flash, run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam snapshot /path/to/before.json`.
 2. Flash the build and start the camera.
-3. After the flash, run `sudo uv run --no-sync epm2mod cam snapshot /path/to/after.json`.
+3. After the flash, run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam snapshot /path/to/after.json`.
 4. Compare them with `uv run epm2mod cam diff /path/to/before.json /path/to/after.json`.
 
 A setting that changed is a setting the flash reset or the build touched. Expect `counters.USF` to go up. It rose
@@ -341,30 +354,28 @@ is one, else from the lab.
 <!-- BEGIN GENERATED: cam-reference -->
 ### app
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `app evstat <keyword>` | `keyword` (hex, no 0x): 0x0200xxxx (press) or 0x0201xxxx (release) of a key in `keys` | Posts any event word to the application's event entry; the GUI's key path uses the same entry | Press or release one key by its event word, for keys `app key` has no letter for (the movie key, the shutter halves) | nothing (an empty answer) | RAM only: a key event | V code; V lab: identical call to a hand key at 0x7E880F0C |
-| `app show dbglvl` | none | Shows the application's serial debug level (`app dbglvl` sets it) | Check the debug level before reading a trace | `debuglevel=` and the level in hex | none | V lab |
-| `app show exec` | none | Shows the application's function-execution slots and their semaphores | See whether the application is busy with a request after an action | 127 slots (`flag`, `funcno`, `packet_addr`), then the semaphore states | none | V lab |
-| `app show imdfunc` | none | unknown | unknown | the last request index, 127 slots (`flag`, `req_qname`, `com`, `packet_addr`), then the semaphore states | none | V lab |
-| `app show hist` | none | Shows the application's debug history | unknown | a header line; it was empty on the camera and in the lab | none | V lab |
-| `app show evque` | none | Shows the application's event queue: 300 slots and the last event words | See which events the application received last, after a key or a setting change | the queue's addresses, size and count, then each slot's event word (about 5 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0 |
-| `app Get_CameraInfo <info>` | `info` (decimal): one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | Reads a setting's current value through the getter the GUI uses (0x7E67F822) | Read one setting by its info id before and after an action | `value:` and the value in decimal | none | V lab; V camera 2026-12-07 (camera-1: info 6) |
-| `app Get_CameraUserInfo <info>` | `info` (decimal): one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | Reads a setting's stored (user) value, the one a mode change brings back | Check that a setting will survive a mode change | `value:` and the value in decimal | none | V lab |
-| `app Set_CameraInfo <setting>` | `info` (decimal): 6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`; `value` (decimal): a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros | Writes a setting's current value through the setter the GUI calls (0x7E67F882) | Set ISO or Debug Log for a test, then set it back. Alone the value is lost at the next mode change | `value:` and the new value | RAM only: the setting's value; after power-off: no (alone); with Set_CameraUserInfo as a menu change (I) | V lab for 6, 447; I for other ids |
-| `app Set_CameraUserInfo <setting>` | `info` (decimal): 6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`; `value` (decimal): a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros | Writes a setting's stored (user) value; the GUI writes both values on a change | Together with `app Set_CameraInfo`, to make a change act like a menu change | `value:` and the new value | RAM only: the setting's value; after power-off: power-off save (I) | V lab for 6 |
-| `app key o` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key and the same screen |
-| `app key u` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key |
-| `app key d` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key |
-| `app key l` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key |
-| `app key r` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key |
-| `app key m` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key and the same screen |
-| `app key i` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key and the same screen |
-| `app key q` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key and the same screen |
-| `app key zu` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key and the same screen |
-| `app key zd` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key |
-| `app tool getmodeinfo` | none | Dumps every info id as one `@D` row: the id, the current value, the stored value and three more | The settings snapshot: `epm2mod cam snapshot` sends it. A diff of two dumps names the id a menu action changed | `@S`, 736 `@D` rows, `@E` (about 13 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0 |
-| `app tool getmodeconf` | none | Prints the mode configuration in the same `@D` form | unknown | `@S`, a few `@D` rows, `@E` | none | V lab |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `app evstat <keyword>` | KEY | `keyword` (hex, no 0x): 0x0200xxxx (press) or 0x0201xxxx (release) of a key in `keys` | Posts any event word to the application's event entry; the GUI's key path uses the same entry | Press or release one key by its event word, for keys `app key` has no letter for (the movie key, the shutter halves) | nothing (an empty answer) | RAM only: a key event | V code; V lab 2026-12-07: the press and release word of every key of `keys` reached 0x7E880F0C and gave the prompt back (results/uses/app_evstat_press_release.json) |
+| `app show dbglvl` | READ | none | Shows the application's serial debug level (`app dbglvl` sets it) | Check the debug level before reading a trace | `debuglevel=` and the level in hex | none | V lab |
+| `app show exec` | READ | none | Shows the application's function-execution slots and their semaphores | See whether the application is busy with a request after an action | 127 slots (`flag`, `funcno`, `packet_addr`), then the semaphore states | none | V lab |
+| `app show imdfunc` | READ | none | unknown | unknown | the last request index, 127 slots (`flag`, `req_qname`, `com`, `packet_addr`), then the semaphore states | none | V lab |
+| `app show hist` | READ | none | Shows the application's debug history | unknown | a header line; it was empty on the camera and in the lab | none | V lab |
+| `app show evque` | READ | none | Shows the application's event queue: 300 slots and the last event words | See which events the application received last, after a key or a setting change | the queue's addresses, size and count, then each slot's event word (about 5 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0 |
+| `app Get_CameraInfo <info>` | READ | `info` (decimal): one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | Reads a setting's current value through the getter the GUI uses (0x7E67F822) | Read one setting by its info id before and after an action | `value:` and the value in decimal | none | V lab; V camera 2026-12-07 (camera-1: info 6) |
+| `app Get_CameraUserInfo <info>` | READ | `info` (decimal): one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | Reads a setting's stored (user) value, the one a mode change brings back | Check that a setting will survive a mode change | `value:` and the value in decimal | none | V lab |
+| `app Set_CameraInfo <setting>` | SETTING | `info` (decimal): 6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`; `value` (decimal): a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros | Writes a setting's current value through the setter the GUI calls (0x7E67F882) | Set ISO or Debug Log for a test, then set it back. Alone the value is lost at the next mode change | `value:` and the new value | RAM only: the setting's value; after power-off: no (alone); with Set_CameraUserInfo as a menu change (I) | V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back in both stores (results/uses/app_Set_CameraInfo_all_values.json); V camera 2026-12-07 for Set_CameraInfo 6 1536 (camera-1) |
+| `app Set_CameraUserInfo <setting>` | SETTING | `info` (decimal): 6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`; `value` (decimal): a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros | Writes a setting's stored (user) value; the GUI writes both values on a change | Together with `app Set_CameraInfo`, to make a change act like a menu change | `value:` and the new value | RAM only: the setting's value; after power-off: power-off save (I) | V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back (results/uses/app_Set_CameraInfo_all_values.json) |
+| `app key o` | KEY | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key and the same screen |
+| `app key u` | KEY | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key |
+| `app key d` | KEY | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key |
+| `app key l` | KEY | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key |
+| `app key r` | KEY | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key |
+| `app key m` | KEY | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key and the same screen |
+| `app key i` | KEY | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key and the same screen |
+| `app key zd` | KEY | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key |
+| `app tool getmodeinfo` | READ | none | Dumps every info id as one `@D` row: the id, the current value, the stored value and three more | The settings snapshot: `epm2mod cam snapshot` sends it. A diff of two dumps names the id a menu action changed | `@S`, 736 `@D` rows, `@E` (about 13 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0 |
+| `app tool getmodeconf` | READ | none | Prints the mode configuration in the same `@D` form | unknown | `@S`, a few `@D` rows, `@E` | none | V lab |
 
 `app evstat <keyword>`, lab 2026-12-07:
 
@@ -502,20 +513,6 @@ value:1
 (an empty answer)
 ```
 
-`app key q`, lab 2026-12-07:
-
-```text
-> app key q
-(an empty answer)
-```
-
-`app key zu`, lab 2026-12-07:
-
-```text
-> app key zu
-(an empty answer)
-```
-
 `app key zd`, lab 2026-12-07:
 
 ```text
@@ -546,14 +543,14 @@ value:1
 
 ### prm
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `prm getval <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag, the firmware's store of parameters | Read a parameter the project knows by tag, for example 0x0db1 (the ship flag) | the tag's count and address, then each element in hex | none | V lab |
-| `prm getstr <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag as a string | unknown | `str = [` the string `]` | none | V lab |
-| `prm getval_def <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag's default value | Compare a tag with its default | `DV =` and the default in hex | none | V lab |
-| `prm getstr_def <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag's default string | unknown | `DS = [` the string `]` | none | V lab |
-| `prm getdevice <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads which store holds a prm tag (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE) | Find out whether a tag is kept over power-off before relying on it | `device =` and the store's number | none | V lab |
-| `prm chkload` | none | Prints the load state of each prm store | unknown | one short line per store | none | V lab |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `prm getval <num>` | READ | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag, the firmware's store of parameters | Read a parameter the project knows by tag, for example 0x0db1 (the ship flag) | the tag's count and address, then each element in hex | none | V lab |
+| `prm getstr <num>` | READ | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag as a string | unknown | `str = [` the string `]` | none | V lab |
+| `prm getval_def <num>` | READ | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag's default value | Compare a tag with its default | `DV =` and the default in hex | none | V lab |
+| `prm getstr_def <num>` | READ | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag's default string | unknown | `DS = [` the string `]` | none | V lab |
+| `prm getdevice <num>` | READ | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads which store holds a prm tag (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE) | Find out whether a tag is kept over power-off before relying on it | `device =` and the store's number | none | V lab |
+| `prm chkload` | READ | none | Prints the load state of each prm store | unknown | one short line per store | none | V lab |
 
 `prm getval <num>`, lab 2026-12-07:
 
@@ -603,9 +600,9 @@ MlR
 
 ### take
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `take dbginfo` | none | Prints the take (capture) sequence's state for the factory | Read the capture sequence's state and history after an action | blocks `--takeseq--`, `--takerdy--`, `--takepic--`, the record view and live bulb, each a list of hex fields (about 1 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 1,066 B of console text, card writes 0 |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `take dbginfo` | READ | none | Prints the take (capture) sequence's state for the factory | Read the capture sequence's state and history after an action | blocks `--takeseq--`, `--takerdy--`, `--takepic--`, the record view and live bulb, each a list of hex fields (about 1 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 1,066 B of console text, card writes 0 |
 
 `take dbginfo`, camera 2026-12-07:
 
@@ -621,10 +618,10 @@ history		<14 >14 <19 >19 <26 >26 <01 [01 ]01 >01 <14 >14 <19 >19 <26 >26
 
 ### cam
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `cam dbginfo` | none | Prints the camera (imaging) module's state: status, power count, still phases, frame sync, events and semaphores | Read the imaging chain's state after an action | one block per source file of the module (`-[cam.c]-`, `-[cam_ev.c]-` ...), about 7 KiB | none | V lab; V lab 2026-12-07 s10 (fresh boot): 7,161 B of console text, card writes 0 |
-| `cam mem` | none | Prints the camera task's memory pools | Read memory-pool use before and after a test | the small and the large pool: blocks used, block size, area or bytes used | none | V lab 2026-12-07 s10: 361 B, card writes 0 |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `cam dbginfo` | READ | none | Prints the camera (imaging) module's state: status, power count, still phases, frame sync, events and semaphores | Read the imaging chain's state after an action | one block per source file of the module (`-[cam.c]-`, `-[cam_ev.c]-` ...), about 7 KiB | none | V lab; V lab 2026-12-07 s10 (fresh boot): 7,161 B of console text, card writes 0 |
+| `cam mem` | READ | none | Prints the camera task's memory pools | Read memory-pool use before and after a test | the small and the large pool: blocks used, block size, area or bytes used | none | V lab 2026-12-07 s10: 361 B, card writes 0 |
 
 `cam dbginfo`, camera 2026-12-07:
 
@@ -657,9 +654,9 @@ Packet Count [00]
 
 ### rec
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `rec dbginfo` | none | Prints the record threads and the record task's sub-states | Read whether a picture is still being recorded | 30 thread rows (id, address, state), then the main, prepro, image, view, ext, file and sound states | none | V lab; V lab 2026-12-07 s10 (fresh boot): 1,937 B of console text, card writes 0 |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `rec dbginfo` | READ | none | Prints the record threads and the record task's sub-states | Read whether a picture is still being recorded | 30 thread rows (id, address, state), then the main, prepro, image, view, ext, file and sound states | none | V lab; V lab 2026-12-07 s10 (fresh boot): 1,937 B of console text, card writes 0 |
 
 `rec dbginfo`, camera 2026-12-07:
 
@@ -673,10 +670,10 @@ TH       id     addr     spf1      cid pv fr   resobj ps
 
 ### play
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `play info` | none | Prints the playback frame table | unknown | a header and one row per frame (id, position, flag, picture number, names) | none | V lab |
-| `play dbglv` | none | Shows the playback debug and dump levels (with arguments it sets them; the tool sends it without) | unknown | `DbgLv:` and `DumpLv:` in hex | RAM only: a shell or debug state | V lab |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `play info` | READ | none | Prints the playback frame table | unknown | a header and one row per frame (id, position, flag, picture number, names) | none | V lab |
+| `play dbglv` | SHELL | none | Shows the playback debug and dump levels (with arguments it sets them; the tool sends it without) | unknown | `DbgLv:` and `DumpLv:` in hex | RAM only: a shell or debug state | V lab |
 
 `play info`, lab 2026-12-07:
 
@@ -698,15 +695,15 @@ DumpLv: 00000000
 
 ### lens
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `lens data lens` | none | Without a value, lists the lens data blocks the driver keeps | Only to see the block list. With a value the line is refused: `lens data lens 255` timed out the USB session with a lens mounted (camera-3, 2026-12-07) | the usage text with the list of block numbers (0 to 33, 255 all) | none | V lab 2026-12-07 s10: no lens: usage, then NO CONNECTED DEVICE; I code: the printers read the struct 0x7E51FD09 returns, no lens call |
-| `lens confdata lens` | none | Prints the mounted lens's identity from the lens driver | Read which lens is mounted: id, serial number and lens firmware | `LENS_INFO_CONFDATA`, then `id`, `serial_number`, `firm_version`; all 0 and empty with no lens | none | V lab; V lab 2026-12-07 s10 adapter too |
-| `lens confdata adapter` | none | Prints the lens adapter's identity | Read whether an adapter is mounted, and which | `ADAP_INFO_CONFDATA`, then `id`, `serial_number`, `firm_version` | none | V lab 2026-12-07 s10 |
-| `lens fcslimitsw` | none | Prints the focus limit switch state | unknown | `FOCUS LIMIT SW :` and the state in hex | none | V lab |
-| `lens llpsw` | none | Prints the LLPSW state (meaning not known) | unknown | `LLPSW :` and the state in hex | none | V lab |
-| `lens pow` | none | Prints the lens power state | Read whether the lens is powered. On the camera it read 0 with a lens and 1 without | `LENS POW :` and the state in hex | none | V lab |
-| `lens polling` | none | Prints the lens polling state | Read whether the driver polls the lens. On the camera it read 1 with a lens and 0 without | `LENS POLLING :` and the state in hex | none | V lab |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `lens data lens` | READ | none | Without a value, lists the lens data blocks the driver keeps | Only to see the block list. With a value the line is refused: `lens data lens 255` timed out the USB session with a lens mounted (camera-3, 2026-12-07) | the usage text with the list of block numbers (0 to 33, 255 all) | none | V lab 2026-12-07 s10 (results/reference-lens-lab.txt): without a value it prints the usage text and the block list; card writes 0 |
+| `lens confdata lens` | READ | none | Prints the mounted lens's identity from the lens driver | Read which lens is mounted: id, serial number and lens firmware | `LENS_INFO_CONFDATA`, then `id`, `serial_number`, `firm_version`; all 0 and empty with no lens | none | V lab; V lab 2026-12-07 s10 adapter too |
+| `lens confdata adapter` | READ | none | Prints the lens adapter's identity | Read whether an adapter is mounted, and which | `ADAP_INFO_CONFDATA`, then `id`, `serial_number`, `firm_version` | none | V lab 2026-12-07 s10 |
+| `lens fcslimitsw` | READ | none | Prints the focus limit switch state | unknown | `FOCUS LIMIT SW :` and the state in hex | none | V lab |
+| `lens llpsw` | READ | none | Prints the LLPSW state (meaning not known) | unknown | `LLPSW :` and the state in hex | none | V lab |
+| `lens pow` | READ | none | Prints the lens power state | Read whether the lens is powered. On the camera it read 0 with a lens and 1 without | `LENS POW :` and the state in hex | none | V lab |
+| `lens polling` | READ | none | Prints the lens polling state | Read whether the driver polls the lens. On the camera it read 1 with a lens and 0 without | `LENS POLLING :` and the state in hex | none | V lab |
 
 `lens data lens`, lab 2026-12-07:
 
@@ -771,9 +768,9 @@ LENS POLLING : 00000001
 
 ### exp
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `exp info` | none | Prints the exposure task's state | Read the exposure state after an action | `--take_expose--` and `--g_take_expose--` blocks of hex fields | none | V lab; V lab 2026-12-07 s10 (fresh boot): 359 B of console text, card writes 0 |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `exp info` | READ | none | Prints the exposure task's state | Read the exposure state after an action | `--take_expose--` and `--g_take_expose--` blocks of hex fields | none | V lab; V lab 2026-12-07 s10 (fresh boot): 359 B of console text, card writes 0 |
 
 `exp info`, camera 2026-12-07:
 
@@ -791,11 +788,11 @@ through_state 00000000
 
 ### ui
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `ui key skey <skey> <bit>` | `skey` (decimal): a key code of `keys` (4 OK ... 137 MENU, 256 shutter half, 257 shutter full); `bit` (0 or 1): 0 pressed, 1 released | Sets a key's level inside the key task UI_IN, which then posts the event as for a hand press | The most hand-like key route. Send 0 then 1 for a press and release. Over USB Storage keys did not reach the screen (camera-1) | `event =` the key's event word, `state =` the level | RAM only: a key event | V lab: MENU opened the menu; 256/257 posted 0x02000100/0x02000101 at 0x7E880F0C |
-| `ui key okey` | none | Prints the key matrix state | Read the raw key and switch levels | the event state of a few switches, then the matrix registers in hex | none | V lab |
-| `ui key pwr_fact` | none | Prints why the camera powered on | unknown | `key_poweron_factor =` and the factor in hex | none | V lab |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `ui key skey <skey> <bit>` | KEY | `skey` (decimal): a key code of `keys` (4 OK ... 137 MENU, 256 shutter half, 257 shutter full); not magnify (10) or playback (135); `bit` (0 or 1): 0 pressed, 1 released | Sets a key's level inside the key task UI_IN, which then posts the event as for a hand press | The most hand-like key route. Send 0 then 1 for a press and release. Over USB Storage keys did not reach the screen (camera-1) | `event =` the key's event word, `state =` the level | RAM only: a key event | V lab 2026-12-07: every key of `keys`, pressed (0) and released (1), reached 0x7E880F0C with its event word and gave the prompt back (results/uses/ui_key_skey_press_release.json) |
+| `ui key okey` | READ | none | Prints the key matrix state | Read the raw key and switch levels | the event state of a few switches, then the matrix registers in hex | none | V lab |
+| `ui key pwr_fact` | READ | none | Prints why the camera powered on | unknown | `key_poweron_factor =` and the factor in hex | none | V lab |
 
 `ui key skey <skey> <bit>`, lab 2026-12-07:
 
@@ -827,14 +824,14 @@ key_poweron_factor = 0000000C
 
 ### pwr
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `pwr vbat` | none | Prints the battery voltage as raw ADC values | Note the battery before a long test | `vbat16` and `vbat8` in hex (raw ADC, not volts) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 55 B of console text, card writes 0 |
-| `pwr vac` | none | Prints the AC (external power) voltage as a raw ADC value | unknown | `vac :` in hex | none | V lab |
-| `pwr tmp` | none | Prints the temperature sensor's raw ADC value | Note the temperature during a long test; `sdk api A27` gives the state the firmware derives | `tmp :` in hex | none | V lab; V lab 2026-12-07 s10 (fresh boot): 32 B of console text, card writes 0 |
-| `pwr pbhtmp` | none | Prints the battery holder temperature | unknown | `no tmp` on this body | none | V lab |
-| `pwr get_src` | none | Prints the power source | unknown | `src :` in hex (0x200 on the camera on battery, 0x100 in the lab) | none | V lab |
-| `pwr level` | none | Prints the battery level | Note the battery before a long test | `Level :` in hex (0x64 = 100) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 36 B of console text, card writes 0 |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `pwr vbat` | READ | none | Prints the battery voltage as raw ADC values | Note the battery before a long test | `vbat16` and `vbat8` in hex (raw ADC, not volts) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 55 B of console text, card writes 0 |
+| `pwr vac` | READ | none | Prints the AC (external power) voltage as a raw ADC value | unknown | `vac :` in hex | none | V lab |
+| `pwr tmp` | READ | none | Prints the temperature sensor's raw ADC value | Note the temperature during a long test; `sdk api A27` gives the state the firmware derives | `tmp :` in hex | none | V lab; V lab 2026-12-07 s10 (fresh boot): 32 B of console text, card writes 0 |
+| `pwr pbhtmp` | READ | none | Prints the battery holder temperature | unknown | `no tmp` on this body | none | V lab |
+| `pwr get_src` | READ | none | Prints the power source | unknown | `src :` in hex (0x200 on the camera on battery, 0x100 in the lab) | none | V lab |
+| `pwr level` | READ | none | Prints the battery level | Note the battery before a long test | `Level :` in hex (0x64 = 100) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 36 B of console text, card writes 0 |
 
 `pwr vbat`, camera 2026-12-07:
 
@@ -881,15 +878,15 @@ Level : 00000064
 
 ### file
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `file pwd` | none | Prints the shell's working folder | Check the folder before `file memdump` | the device and folder, for example `sd:` | none | V lab |
-| `file cd <dir>` | `dir` (folder): `/`, `..`, or a folder name of 1 to 8 capital letters, digits or `_` | Changes the shell's working folder | `file cd /` before `file memdump`, which writes into this folder | the new folder | RAM only: a shell or debug state | V lab |
-| `file ls -l` | none | Lists the shell's folder through the camera's file system | Read the card's files and the newest file name; find EPM2MEM.BIN's cluster after a memdump | one row per entry (attributes, cluster, size, date, name), then `status = 0x0000` | none | V lab |
-| `file dbginfo` | none | Prints the file system's queues, memory blocks and the SD controller's registers | Check whether the card is busy (`fileclbk`: `no job`) | blocks `fileclbk`, `filemem_*`, `logsec_sem`, `sdphy` (about 1.7 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 1,773 B of console text, card writes 0 |
-| `file rawread <lba>` | `lba` (decimal): a sector number of the card, up to 10 digits; past the card's end the lab answered a status code and wrote nothing | Prints one 512-byte card sector in hex | Read a card sector without the computer, for example sector 0 | `status =`, then 32 rows of 16 bytes in hex and as characters | none | V lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0 |
-| `file rawread -c <lba> <sector>` | `cluster` (decimal): a cluster number, up to 10 digits (from `file ls -l`); past the card's end the lab answered a status code or read a sector of the file system, and wrote nothing; `sector` (decimal): 0 to 7: the sectors of a 4096-byte memdump in its cluster (lab: 0 to 7 of EPM2MEM.BIN's cluster equal the image) | Prints one sector of a cluster in hex | Read back the file `file memdump` wrote, so the transcript holds the bytes | `LBA:`, `status =`, then 32 rows of 16 bytes | none | V lab 2026-12-07 s10 |
-| `file memdump EPM2MEM.BIN <memaddr> <memlen>` | `file` (fixed): EPM2MEM.BIN, in the card's root after `file cd /`; `address` (hex, 8 lower-case digits, no 0x): the range must lie in block 0's RAM, 0x7E421020 to 0x7F1A0FE0; `length` (decimal): 16, 82, 256, or 512 to 4096 in steps of 512 (`memdump.lengths`, the lengths that ran in the lab) | Writes a range of memory to a card file, for factory debugging | Read memory on the camera: dump, then `file ls -l` and `file rawread -c` to bring the bytes back over USB. Once per run | `status = 0x0000` when the file was written | one card file; after power-off: yes | V code 0x7E5C3415; V lab 2026-12-07 s10: 256 B of 0x7E47B368 equal the image and lab RAM; a failed write (status 0x1418, seen on a second card write in one boot) removed the file of that name |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `file pwd` | READ | none | Prints the shell's working folder | Check the folder before `file memdump` | the device and folder, for example `sd:` | none | V lab |
+| `file cd /` | SHELL | none | Changes the shell's working folder | Before `file memdump`, which writes into this folder | the new folder | RAM only: a shell or debug state | V lab; V camera 2026-12-07 (camera-2); only `/` ran, and memdump writes into this folder |
+| `file ls -l` | READ | none | Lists the shell's folder through the camera's file system | Read the card's files and the newest file name; find EPM2MEM.BIN's cluster after a memdump | one row per entry (attributes, cluster, size, date, name), then `status = 0x0000` | none | V lab |
+| `file dbginfo` | READ | none | Prints the file system's queues, memory blocks and the SD controller's registers | Check whether the card is busy (`fileclbk`: `no job`) | blocks `fileclbk`, `filemem_*`, `logsec_sem`, `sdphy` (about 1.7 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 1,773 B of console text, card writes 0 |
+| `file rawread <lba>` | READ | `lba` (decimal): a sector number of the card, up to 10 digits; past the card's end the lab answered a status code and wrote nothing | Prints one 512-byte card sector in hex | Read a card sector without the computer, for example sector 0 | `status =`, then 32 rows of 16 bytes in hex and as characters | none | V lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0 |
+| `file rawread -c <lba> <sector>` | READ | `cluster` (decimal): a cluster number, up to 10 digits (from `file ls -l`); past the card's end the lab answered a status code or read a sector of the file system, and wrote nothing; `sector` (decimal): 0 to 7: the sectors of a 4096-byte memdump in its cluster (lab: 0 to 7 of EPM2MEM.BIN's cluster equal the image) | Prints one sector of a cluster in hex | Read back the file `file memdump` wrote, so the transcript holds the bytes | `LBA:`, `status =`, then 32 rows of 16 bytes | none | V lab 2026-12-07 s10 |
+| `file memdump EPM2MEM.BIN <memaddr> <memlen>` | CARD | `file` (fixed): EPM2MEM.BIN, in the card's root after `file cd /`; `address` (hex, 8 lower-case digits, no 0x): the range must lie in block 0's RAM, 0x7E421020 to 0x7F1A0FE0; `length` (decimal): 16, 82, 256, or 512 to 4096 in steps of 512 (`memdump.lengths`, the lengths that ran in the lab) | Writes a range of memory to a card file, for factory debugging | Read memory on the camera: dump, then `file ls -l` and `file rawread -c` to bring the bytes back over USB. Once per run | `status = 0x0000` when the file was written | one card file; after power-off: yes | V code 0x7E5C3415; V lab 2026-12-07 s10: 256 B of 0x7E47B368 equal the image and lab RAM; a failed write (status 0x1418, seen on a second card write in one boot) removed the file of that name |
 
 `file pwd`, lab 2026-12-07:
 
@@ -898,7 +895,7 @@ Level : 00000064
 sd:
 ```
 
-`file cd <dir>`, camera 2026-12-07:
+`file cd /`, camera 2026-12-07:
 
 ```text
 > file cd /
@@ -959,9 +956,9 @@ status = 0x0000
 
 ### mec
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `mec info` | none | Prints the shutter mechanism's client, counters and event semaphores | unknown | blocks `--MEC SHUTTER--`, `--MEC PCNT--`, `--MEC SEM--`, `--MEC MONITOR--` (long) | none | V lab |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `mec info` | READ | none | Prints the shutter mechanism's client, counters and event semaphores | unknown | blocks `--MEC SHUTTER--`, `--MEC PCNT--`, `--MEC SEM--`, `--MEC MONITOR--` (long) | none | V lab |
 
 `mec info`, lab 2026-12-07:
 
@@ -976,9 +973,9 @@ Shutter Client [0x00]
 
 ### damage
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `damage get` | none | Prints the number of damage records the firmware keeps | Check whether the camera recorded a fault | `damage num:` in hex | none | V lab |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `damage get` | READ | none | Prints the number of damage records the firmware keeps | Check whether the camera recorded a fault | `damage num:` in hex | none | V lab |
 
 `damage get`, lab 2026-12-07:
 
@@ -989,9 +986,9 @@ damage num: 00000000
 
 ### res
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `res` | none | Prints the resource modes | unknown | one row per resource mode and its number | none | V lab |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `res` | READ | none | Prints the resource modes | unknown | one row per resource mode and its number | none | V lab |
 
 `res`, lab 2026-12-07:
 
@@ -1005,9 +1002,9 @@ RES_MODE_SOUND     00000002
 
 ### help
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `help` | none | Lists the 54 command families of the shell | The harmless first line: it proves the USB route works | `Usr commands:` and the family names | none | V camera |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `help` | READ | none | Lists the 54 command families of the shell | The harmless first line: it proves the USB route works | `Usr commands:` and the family names | none | V camera |
 
 `help`, camera 2026-12-07:
 
@@ -1021,9 +1018,9 @@ Usr commands:
 
 ### echo
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `echo <word>` | `word` (text): 1 to 32 letters, digits, `_`, `.` or `-` | Prints its argument | Put a marker into a transcript | the word | none | V lab |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `echo <word>` | READ | `word` (text): 1 to 32 letters, digits, `_`, `.` or `-` | Prints its argument | Put a marker into a transcript | the word | none | V lab |
 
 `echo <word>`, lab 2026-12-07:
 
@@ -1034,11 +1031,11 @@ marker
 
 ### mcon
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `mcon Get_CameraInfo <info>` | `info` (decimal): one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | Reads a setting through the mode controller | The same reading as `app Get_CameraInfo` | `value:` and the value | none | V lab |
-| `mcon if camera_get` | none | Prints the mode controller's camera state | unknown | `value:` (0 in P, 1 after a mode change in the lab) | none | V lab |
-| `mcon if camera_get2` | none | Prints the shooting mode as the mode controller numbers it | Read the shooting mode (1 P, 2 A, 4 M in the lab); `sdk api A21` reads it in the SDK's numbers | `value:` and the mode | none | V lab |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `mcon Get_CameraInfo <info>` | READ | `info` (decimal): one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | Reads a setting through the mode controller | The same reading as `app Get_CameraInfo` | `value:` and the value | none | V lab |
+| `mcon if camera_get` | READ | none | Prints the mode controller's camera state | unknown | `value:` (0 in P, 1 after a mode change in the lab) | none | V lab |
+| `mcon if camera_get2` | READ | none | Prints the shooting mode as the mode controller numbers it | Read the shooting mode (1 P, 2 A, 4 M in the lab); `sdk api A21` reads it in the SDK's numbers | `value:` and the mode | none | V lab |
 
 `mcon Get_CameraInfo <info>`, lab 2026-12-07:
 
@@ -1063,9 +1060,9 @@ value:1
 
 ### sdk
 
-| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
-|---|---|---|---|---|---|---|
-| `sdk api <query>` | `query` (name): one of `sdk_queries` (the table below); `arguments` (decimal, optional): only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none | The SDK test wrappers: each calls one method of the camera's API objects and prints the result | Read state through the camera's API; see the table of queries | the method's name, its result code, the values it returns | none | V lab (NOTES 2) |
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `sdk api <query>` | READ | `query` (name): one of `sdk_queries` (the table below); `arguments` (decimal, optional): only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none | The SDK test wrappers: each calls one method of the camera's API objects and prints the result | Read state through the camera's API; see the table of queries | the method's name, its result code, the values it returns | none | V lab (NOTES 2) |
 
 `sdk api <query>`, camera 2026-12-07:
 
@@ -1302,7 +1299,7 @@ the following.
 | U | Not read |
 
 <!-- BEGIN GENERATED: cam-others -->
-269 rows by class: CARD 13, ERRLOG 3, FLASH 12, HANG 3, HW 59, KEY 5, RAM 36, READ 53, SETTING 4, SHELL 30, STOP 11, U 40.
+271 rows by class: CARD 13, ERRLOG 3, FLASH 12, HANG 5, HW 59, KEY 5, RAM 36, READ 53, SETTING 4, SHELL 30, STOP 11, U 40.
 
 | Family | Sub-command | Arguments | Class | Effect | Evidence |
 |---|---|---|---|---|---|
@@ -1311,6 +1308,8 @@ the following.
 | `app` | evexec | &lt;hex&gt; | RAM | as evstat with d1=1 (exec event) | V code |
 | `app` | show modeinfo |  | HANG | prints every info id: current and bank values (about 37 KiB; USB capture keeps the first 16 KiB) | V lab; V lab 2026-12-07 s10 (fresh boot): 36,518 B, more than the 16 KiB capture: over USB only the first part comes back of console text, card writes 0; V camera 2026-12-07 (camera-2, first try): it timed out the USB session |
 | `app` | Get_CameraInfo_Simple | &lt;info&gt; | READ | listed in the help; the parser does not accept it and prints the help | V lab |
+| `app` | key q |  | HANG | posts the playback (help: QUICKVIEW) key press and release (key 0x87) through 0x7E880EFF | V lab: same call at 0x7E880F0C as the hand key and the same screen; V lab 2026-12-07 s19: after a playback press (app key q, ui key skey 135 0, app evstat 2000087) the lab faulted and the next line got no prompt (results/uses/playback_*.json) |
+| `app` | key zu |  | HANG | posts the magnify (help: ZOOMUP) key press and release (key 0x0A) through 0x7E880EFF | V lab: same call at 0x7E880F0C as the hand key and the same screen; V lab 2026-12-07 s13-14: after playback, magnify did not give the prompt back |
 | `app` | key e |  | KEY | posts the erase key (0x84) press and release | V lab: same call as the hand key |
 | `app` | key mv |  | KEY | posts key 0x160A, which the SDK key table does not list (another model's movie key); no effect in the lab | V lab |
 | `app` | key p |  | STOP | posts 0x01000000 then the power key 0x0C press and release | V code |
@@ -1642,8 +1641,8 @@ table counts them by group (generated). The API class is the name that the group
 - Why `lens data lens <n>` hangs is unknown. It may be a long print or a call to the lens.
 - `app show modeinfo` prints about 36 KB, more than the 16 KiB capture, and it timed out the USB session. It is
   refused (class HANG).
-- Magnify after playback (`app key q`, then `app key zu`) stopped the lab's shell twice. Whether the camera does
-  the same is unknown. The tool refuses the pair.
+- In the lab, a playback press faulted the emulator, and magnify after playback stopped the shell. Whether the
+  camera does the same is unknown. The tool sends neither key.
 - A setting set with `app Set_CameraInfo` alone is lost at the next mode change (lab). Whether a value set with
   both Set commands survives power-off is inferred.
 - The asynchronous SDK calls (Myset load, mode change, one shot) answer API_ERROR_UNRESPONSIVE in the lab. They

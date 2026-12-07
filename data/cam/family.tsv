@@ -1,7 +1,7 @@
 family	sub_command	arguments	effect	persists_power_off	class	evidence	tool_line
 app	dbglvl	<hex>	sets the app serial debug level	no	SHELL	I help text	
 app	evtset	<hex>	passes an event word to 0x7E67D2C7 (app event set)	no	RAM	V code; lab: no visible effect for 2c/30	
-app	evstat	<hex>	posts any event word through 0x7E880EFF(d1=0) to the app event entry 0x7E880F0C, as `app key` does; key words are 0x0200xxxx press, 0x0201xxxx release	no	KEY	V code; V lab: identical call to a hand key at 0x7E880F0C	app evstat <keyword>
+app	evstat	<hex>	posts any event word through 0x7E880EFF(d1=0) to the app event entry 0x7E880F0C, as `app key` does; key words are 0x0200xxxx press, 0x0201xxxx release	no	KEY	V code; V lab 2026-12-07 s19: each key word of allow.json keys reached 0x7E880F0C	app evstat <keyword>
 app	evexec	<hex>	as evstat with d1=1 (exec event)	no	RAM	V code	
 app	show dbglvl		prints app state	no	READ	V lab	app show dbglvl
 app	show exec		prints app state	no	READ	V lab	app show exec
@@ -21,8 +21,8 @@ app	key l		posts the left key press and release (key 0x07) through 0x7E880EFF	no
 app	key r		posts the right key press and release (key 0x08) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key	app key r
 app	key m		posts the MENU key press and release (key 0x89) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key and the same screen	app key m
 app	key i		posts the INFO key press and release (key 0x1205) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key and the same screen	app key i
-app	key q		posts the playback (help: QUICKVIEW) key press and release (key 0x87) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key and the same screen	app key q
-app	key zu		posts the magnify (help: ZOOMUP) key press and release (key 0x0A) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key and the same screen	app key zu
+app	key q		posts the playback (help: QUICKVIEW) key press and release (key 0x87) through 0x7E880EFF	no	HANG	V lab: same call at 0x7E880F0C as the hand key and the same screen; V lab 2026-12-07 s19: after a playback press (app key q, ui key skey 135 0, app evstat 2000087) the lab faulted and the next line got no prompt (results/uses/playback_*.json)	app key q
+app	key zu		posts the magnify (help: ZOOMUP) key press and release (key 0x0A) through 0x7E880EFF	no	HANG	V lab: same call at 0x7E880F0C as the hand key and the same screen; V lab 2026-12-07 s13-14: after playback, magnify did not give the prompt back	app key zu
 app	key zd		posts the Fn (help: ZOOMDOWN; the SDK table names key 0x0B CUSTOM_KEY) key press and release (key 0x0B) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key	app key zd
 app	key e		posts the erase key (0x84) press and release	no	KEY	V lab: same call as the hand key	
 app	key mv		posts key 0x160A, which the SDK key table does not list (another model's movie key); no effect in the lab	no	KEY	V lab	
@@ -78,7 +78,7 @@ play	info		prints the play frame table (id, picture number, names)	no	READ	V lab
 play	dbglv	[mode] [LV]	without arguments prints the levels; with them sets them	no	SHELL	V lab	play dbglv
 play	yc	<NO> <work> <dst>	decodes a picture into memory at given addresses	no (memory)	RAM	I help: raw addresses	
 play	load	<NO> <dst>	loads a picture into memory at an address	no (memory)	RAM	I help: raw address	
-lens	data lens|adapter	[value]	no value: prints the list of values; value 0-255 prints that block of the lens or adapter data from the driver's RAM copy (255 all)	no	READ	V lab 2026-12-07 s10: no lens: usage, then NO CONNECTED DEVICE; I code: the printers read the struct 0x7E51FD09 returns, no lens call	lens data lens
+lens	data lens|adapter	[value]	no value: prints the list of values; value 0-255 prints that block of the lens or adapter data from the driver's RAM copy (255 all)	no	READ	V lab 2026-12-07 s10: without a value, the usage text and the block list	lens data lens
 lens	data lens <value>	<0-255>	prints one block of the lens data (255 all)	no	HANG	V lab 2026-12-07 s10: 255 and 0 without a lens: NO CONNECTED DEVICE; V camera 2026-12-07: lens data lens 255 with a lens mounted timed out the USB session	lens data lens <n>
 lens	data adapter <value>	<0-255>	prints one block of the adapter data (255 all)	no	HANG	V lab 2026-12-07 s10: 255 without an adapter: NO CONNECTED DEVICE; V camera 2026-12-07: lens data lens 255 with a lens mounted timed out the USB session	lens data adapter <n>
 lens	confdata lens|adapter		prints configuration data	no	READ	V lab; V lab 2026-12-07 s10 adapter too	lens confdata lens
@@ -138,7 +138,7 @@ exp	call	[function]	prints its usage line only: both branches of 0x7E69EEBF end 
 exp	120fps	...	not read	U	U	I help text	
 exp	zoom	...	not read	U	U	I help text	
 exp	aperture	...	not read	U	U	I help text	
-ui	key skey	<key dec> <0|1>	sets a key level in UI_IN (0 = pressed): UI_IN then posts the key event through its own emitter 0x7E50A7AC, as for a hand press (256 = shutter half, 257 = full, 11 = Fn, 137 = MENU, 12 = power)	no	KEY	V lab: MENU opened the menu; 256/257 posted 0x02000100/0x02000101 at 0x7E880F0C	ui key skey <skey> <bit>
+ui	key skey	<key dec> <0|1>	sets a key level in UI_IN (0 = pressed): UI_IN then posts the key event through its own emitter 0x7E50A7AC, as for a hand press (256 = shutter half, 257 = full, 11 = Fn, 137 = MENU, 12 = power)	no	KEY	V lab 2026-12-07 s19: each key of allow.json keys pressed and released reached 0x7E880F0C	ui key skey <skey> <bit>
 ui	key okey		prints key matrix state	no	READ	V lab	ui key okey
 ui	key pwr_fact		prints the power-on factor	no	READ	V lab	ui key pwr_fact
 ui	key debug	<0-3>	key debug log	no	SHELL	V lab	
@@ -178,7 +178,7 @@ dbg	show		prints the dbg module state; also writes an error record (lab)	no	ERRL
 dbg	start / stop		starts or stops the stock debug logger	no	SHELL	V lab	
 dbg	flush		flushes the stock debug logger (DOSMEM_WRITE record; no card write in the lab); not our Debug Log	U	RAM	V lab	
 file	pwd		prints the shell working folder	no	READ	V lab	file pwd
-file	cd	<DIR>	changes the shell working folder	no	SHELL	V lab	file cd <dir>
+file	cd	<DIR>	changes the shell working folder	no	SHELL	V lab; V camera 2026-12-07; the tool sends only file cd /	file cd /
 file	ls	[-l]	lists the folder (name, cluster, size, date): the card file count and the last file name	no	READ	V lab	file ls -l
 file	dbginfo		prints file system queues (fileclbk jobs: card write busy), memory blocks, the SD controller	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 1,773 B of console text, card writes 0	file dbginfo
 file	cat	<NAME>	prints a file raw (cls, len, the bytes as characters): a NUL ends the captured text, and the print takes as long as the file	no	READ	V lab 2026-12-07 s10: TEST.TXT 29 B printed; card writes 0. Not in the tool: its output length is the file length	

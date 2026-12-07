@@ -727,7 +727,7 @@ Examples:
 ```sh
 epm2mod cam run SCRIPT --dry-run
 uv sync --extra usb
-sudo uv run --no-sync epm2mod cam run SCRIPT
+sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam run SCRIPT
 ```
 
 ### epm2mod cam snapshot
@@ -754,7 +754,7 @@ Examples:
 ```sh
 epm2mod cam snapshot BEFORE --dry-run
 uv sync --extra usb
-sudo uv run --no-sync epm2mod cam snapshot BEFORE
+sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam snapshot BEFORE
 ```
 
 ### epm2mod cam diff

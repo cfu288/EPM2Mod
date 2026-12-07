@@ -322,8 +322,8 @@ def cam_reference_block(paths: RepoPaths, folder: Path) -> str:
     for entry in entries:
         families.setdefault(entry["line"].split()[0], []).append(entry)
     head = (
-        "| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |\n"
-        "|---|---|---|---|---|---|---|"
+        "| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |\n"
+        "|---|---|---|---|---|---|---|---|"
     )
     out: list[str] = []
     for family, group in families.items():
@@ -337,6 +337,7 @@ def cam_reference_block(paths: RepoPaths, folder: Path) -> str:
             if persists != "no" and not persists.startswith("see "):
                 effect += f"; after power-off: {persists}"
             cells = [
+                entry["class"],
                 args or "none",
                 entry["why"],
                 entry["use"],

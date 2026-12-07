@@ -2,9 +2,10 @@
 
 The camera must be in USB mode Storage. Run with root on macOS (it takes the mass-storage interface):
 
-    sudo "$(command -v uv)" run --no-project --with pyusb --with libusb-package python epm2usb.py SCRIPT [--out TRANSCRIPT]
+    sudo env PYTHONDONTWRITEBYTECODE=1 "$(command -v uv)" run --no-project --with pyusb --with libusb-package \
+        python epm2usb.py SCRIPT [--out TRANSCRIPT]
 
-(--no-project: root does not touch the checkout's .venv.) It runs in a checkout, or from a folder that holds a copy of
+(--no-project and PYTHONDONTWRITEBYTECODE: root writes nothing into the checkout.) It runs in a checkout, or from a folder that holds a copy of
 epm2usb.py, usbprobe.py, data/cam/family.tsv and data/cam/allow.json.
     uv run python epm2usb.py SCRIPT --dry-run        # check the script and print what it would send; no USB
 
@@ -57,7 +58,7 @@ ALLOWED_CLASSES = {"READ", "SHELL", "SETTING", "KEY", "CARD", "see sdk-api.tsv"}
 # Key ids (UI_IN and app event words 0x0200xxxx press / 0x0201xxxx release); the lab posted each of these through
 # 0x7E880F0C exactly as the hand key. Left out: 0x0C power, 0x84 erase, 0x160A (no such key on this body).
 KEYS = {0x04: "OK", 0x05: "up", 0x06: "down", 0x07: "left", 0x08: "right", 0x89: "MENU", 0x1205: "INFO",
-        0x87: "playback", 0x0A: "magnify", 0x0B: "Fn", 0x1209: "movie", 0x100: "shutter half", 0x101: "shutter full"}
+        0x0B: "Fn", 0x1209: "movie", 0x100: "shutter half", 0x101: "shutter full"}
 ISO = {0} | {1536 + 256 * k // 3 for k in range(22)}  # AUTO, ISO 200 ... 25600 (lab: 1536 = 200, 1621 = 250 ...)
 SETTINGS = {6: ISO, 447: {0, 1}}  # info id -> values the lab showed; 6 ISO, 447 Debug Log
 # the arguments each query ran with in the lab (no entry: no argument); data/cam/allow.json sdk_query_args
@@ -70,7 +71,6 @@ PLACEHOLDERS = {
     "<num>": r"(?:3505|0x0db1)",
     "<bit>": r"[01]",
     "<word>": r"[A-Za-z0-9_.-]{1,32}",
-    "<dir>": r"(?:/|\.\.|[A-Z0-9_]{1,8})",
     "<info>": "(?:%s)" % "|".join(map(str, INFO_IDS)),
     "<query>": "(?:%s)" % "|".join(n + "(?: (?:%s))?" % "|".join(map(re.escape, SDK_QUERY_ARGS[n]))
                                    if n in SDK_QUERY_ARGS else n for n in SDK_QUERIES),
@@ -93,7 +93,7 @@ NEVER = [r"^file (memload|mount|umount|format|rm|rmdir|mkdir|chmod|perf|chdev)\b
          r"^sdk api (F07|F10|N10|O14|B12|B13|B19|B20|G01|J05|i0[12]|j01|k0[12]|l09|l1[01]|A0[12]|q)",
          r"^prm (setval|setstr|set_def|clear|psave|pload|erase|fmem)", r"^flash", r"^:",
          r"^(bas|shell|pwr off|pwr standby)\b", r"^mcon if (standard_reset|full_reset|save_|clear_)",
-         r"^(app key zu|ui key skey 10 [01]|app evstat 20[01]000a)\Z"]  # magnify: playback may be open (NOTES 14, 17)
+         r"^(app key (zu|q)|ui key skey (10|135) [01]|app evstat 20[01]00(0a|87))\Z"]  # playback, magnify (NOTES 19)
 
 
 def load_patterns(path=FAMILY_TSV):
@@ -401,7 +401,11 @@ def main(argv=None):
             print(f"line {n}: 0x902B sub-op 15 flag 1 {line!r}, then 0x902A sub-op 47{note}")
         print(f"{len(lines_of(steps))} lines in one session (OpenSession ... CloseSession); nothing sent")
         return 0
-    out = open(a.out or os.path.splitext(a.script)[0] + ".log", "w")
+    out_path = a.out or os.path.splitext(a.script)[0] + ".log"
+    if os.path.abspath(out_path) == os.path.abspath(a.script):
+        print("refused: the transcript would overwrite the script")
+        return 2
+    out = open(out_path, "w")
 
     def say(s):
         print(s)

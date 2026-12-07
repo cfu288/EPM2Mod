@@ -7,4 +7,4 @@ send app key o
 send app key d
 send app key r
 send app key m
-send app key q
+# app key q left out: after playback the lab faulted (NOTES 19)

@@ -65,8 +65,8 @@ NEVER = {
     r"^(bas|shell|pwr off|pwr standby)\b": "bas stores BASIC programs in flash; shell enters the memory monitor "
     "and does not give the prompt back; pwr off and pwr standby stop the camera",
     r"^mcon if (standard_reset|full_reset|save_|clear_)": "resets all settings, or writes or clears a Myset bank",
-    r"^(app key zu|ui key skey 10 [01]|app evstat 20[01]000a)\Z": "magnify (key 10) after playback stopped the "
-    "lab's shell, and playback may still be open from an earlier run in the same camera boot",
+    r"^(app key (zu|q)|ui key skey (10|135) [01]|app evstat 20[01]00(0a|87))\Z": "playback (key 135) faulted the "
+    "lab, so the next line got no prompt; magnify (key 10) after playback stopped the lab's shell",
 }
 #: When the camera stops answering (pyusb raises an OSError on a timeout or a lost device), do this.
 HUNG = "the camera did not answer within 5 s: pull the USB cable and switch the camera off and on"
@@ -82,12 +82,12 @@ RESET = (
 #: When the computer does not give up the camera's interface, do this.
 NO_INTERFACE = (
     "eject the card's disk, unplug and plug in the USB cable, then run again (on macOS with sudo, after "
-    "'uv sync --extra usb' in the checkout: sudo uv run --no-sync epm2mod cam ...)"
+    "'uv sync --extra usb' in the checkout: sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam ...)"
 )
 #: When the USB backend is missing or macOS needs root, set up this way: no root-owned files in the checkout.
 SETUP = (
     "run 'uv sync --extra usb' in the checkout without sudo, then the command with 'uv run --no-sync' "
-    "(on macOS 'sudo uv run --no-sync epm2mod cam ...')"
+    "(on macOS 'sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam ...')"
 )
 #: A shell variable in a script: ``{NAME}``, a name that starts with a letter or ``_`` (``{8}`` is a quantifier).
 NAME = r"\{([A-Za-z_]\w*)\}"
@@ -119,7 +119,6 @@ def placeholders(data: dict[str, Any]) -> dict[str, str]:
         "<num>": r"(?:3505|0x0db1)",
         "<bit>": r"[01]",
         "<word>": r"[A-Za-z0-9_.-]{1,32}",
-        "<dir>": r"(?:/|\.\.|[A-Z0-9_]{1,8})",
         "<lba>": r"\d{1,10}",
         "<memaddr>": r"[0-9a-f]{8}",
         "<memlen>": "(?:%s)" % "|".join(map(str, data["memdump"]["lengths"])),
