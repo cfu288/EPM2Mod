@@ -1080,3 +1080,247 @@ a stage routine, a hook at one of them):
 4. What the tools cannot run (a capture, a burst, a card write) is named as untested on the hand-over's first line.
 
 The harness check would not have caught this hang. Points 3 and 4 would have limited it to one cause.
+
+## 12. Fourth candidate `iso-low-4`, 2026-12-07: `iso-low-2` with "ISO LOW" in playback
+
+**Candidate, not flashed.** Build `data/builds/iso-low-4.json` = `data/builds/iso-low.json` +
+`data/specs/iso-low-play.json`, log dictionary `data/logdict/events-3ad11fb97713be8b.json`, Firmware label
+**2026.12.21** (no build description on a local branch had it). sha256 `9f77312a9591208d6dbd4ceb29348f9990afc92c5c842100bc35cbfd98d09a2b`; with `--disable-ibis` (the variant for
+the owner's bodies) `979437983b7359d4d8c5698c1405f98b4c6b6b7cfa2b851c202cfbacd37feb40`. Generator: `scripts/mkspec_iso_play.py` (source `scripts/isoplay.s`).
+
+What only the camera can run, and so is **not tested** by anything below: a capture, a burst, the card write after
+it, Rec View, a movie. This build changes none of the bytes those run (12.6); it changes playback.
+
+The design is `iso-low-2`'s (section 9, camera log of 2026-12-07): LOW is one stop more exposure and 0.33 stop more
+sensor gain than ISO 200, as on the E-P5 and E-PL6 (BODIES.md). `iso-low-3`'s gain rule, SCAL, its GainControl edit and
+its log routines are not in this build. EXIF GainControl stays as `iso-low-2` writes it (LOW None, ISO 200 Low gain
+up, 250 to 400 High gain up), which is what the E-P5 writes and differs from the stock E-PM2 (200 None, 250 to 400
+Low gain up).
+
+### 12.1 The space: `sdk api` handler n27
+
+| Point | Evidence | Label |
+|---|---|---|
+| Group `n` (CustomPrint, a PictBridge print test) is on the sdk-api study's take-first list, not on its keep-list | `exp/sdk-api`: `experiments/2026-12-07-sdk-api/NOTES.md` section 5; `sdk-api.tsv` row n27: 148 B, `sole_ref` yes, class NEEDS-HARDWARE (printer) | V |
+| n27 `changeSize` is one function, 0x7E9B9BF4–0x7E9B9C88 (148 B): it starts after the `ret` of n26 at 0x7E9B9BF1, ends with `ret [d2,a2],8` at 0x7E9B9C85, and n28 starts at 0x7E9B9C88 | `build/map/functions.txt` | V |
+| Its only reference in block 0 is its own word in the `sdk api` table, 0x7EBF9904 (entry 501): the strict test of the 2026-12-03 free-area notes (section 3): every byte offset of the area, in all four address aliases, over the whole base image, and no call or branch into it from outside | asserted by `mkspec_iso_play.py` at each run (the window list is exactly `[0x7EBF9904]`; `branch_targets_inside` finds nothing) | V |
+| Not read as data: an instruction that reads the area would carry its address in its bytes, which the window scan would find; no switch-table word (0x7EC0CC7C–0x7EC0E8C8) points into it | the same scan | V (a run-time computed address: I, as for M06) |
+| The class of space runs code on this body: M06 of the same table, re-pointed in the same way, ran code in 12 of 12 starts with the bytes as flashed | `exp/space-proof`, `docs/camera-log/2026-12-07-space-proof.md`, last row | V for M06; n27 itself: not camera-tested |
+| The table word is pointed at the stock `clr d0` / `retf` 0x7E611AE7, as M06's was; `sdk api n27` now returns 0 and does nothing (only a serial cable or a factory USB tool reaches the shell) | spec op 6 | V |
+
+Ledger (shared files, changed here): `tools/space-ledger/candidates.tsv` row 0x7E9B9BF4–0x7E9B9C88 (code, checked);
+`pointer-waivers.tsv` the table word 0x7EBF9904; `superseded.tsv` `iso-low-gain` → `iso-low-play`.
+`tools/freespace.py check` passes the 64 B "as data" (verdict USABLE-DATA): like `space-proof`'s, the area is
+entered through a changed instruction in segment 3 that the tool does not count as an entry. The bytes are code.
+
+**Load order.** The area is in segment 2 and the only jump into it is in segment 3 (0x7ED0C5A4). Usr1 copies segment
+2 about 0.3 s after power-on and segment 3 after it; the update path copies neither (`docs/dev/load-order.md`). A
+segment-3 site that jumps into segment 2 is in the class "always safe": late code runs only after its own copy, and
+segment 2 is copied first. The site runs only in the playback state handlers (12.2), long after both copies.
+`emulator/hookcheck.py`: 62 transfers from early-loaded to late-loaded code, none new, so no early code reaches
+the area. PLAYISO's one call goes to `log_put` 0x7E4C9531 in the kernel range, which is loaded before both.
+
+### 12.2 The playback text
+
+**Where an ISO text appears in playback (V emulator on this image, the owner's LOW and ISO 200 photos, every row of
+Custom Menu D → ▶/Info Settings → ▶ Info On):** only in the overall layout (the two columns of shooting data). The
+simplified layout, the histogram, highlight & shadow, Light Box and the image-only screens show none
+(`results/play/layouts-iso-low-4.png`). The firmware formats the ISO display state in three places only, each named by
+its debug string: `CPlaySingleFrame::showDispDetail_Entry` 0x7ED0C0FD (playback, writes the state),
+`GCPnl_Play_Overall::UpdateISOMode` 0x7ED5EC16 (the overall panel, reads it) and `Rec_View_Viewer::Iso` 0x7ED9DF71
+(V `build/map/strrefs.tsv`). RAW Data Edit's screens (the RAW/JPEG menu, Current/Custom1/Custom2/ART BKT/No, Yes/No,
+Reset/No) and JPEG Edit's (its list, Shadow Adj's preview and Yes/No) show no ISO and are equal on both builds
+(`results/play/edit-screens.png`). The index and calendar views: not opened in the lab (the lab has no control
+dial); they draw thumbnails and none of the three routines above (I).
+
+**The change.** The viewer 0x7ED0C0FD chooses the display state at 0x7ED0C5A4: 0 for ISO number 0 (Auto), else 2 (a
+number). The E-PL6 1.4 (0x7ED0CA38, read in the scratch copy) adds: if the file has the camera's own details
+((292,sp) ≠ 0) and its ISO number is under 200, state 3. State 3 is drawn by the stock overall panel of the E-PM2 as
+"ISO LOW" (V emulator). PLAYISO does the same, with one narrowing: it tests the number **100** (what LOW writes), not
+"under 200", so that every other number keeps its text, also ISO 64, 80, 125 or 160 of other cameras' files, which
+the E-PL6 would show as LOW. The 13 site bytes become `jmp PLAYISO` and 8 `nop`; PLAYISO returns to 0x7ED0C5B1.
+
+| Photo | Overall layout on `iso-low-2` | On `iso-low-4` |
+|---|---|---|
+| LOW (EXIF ISO 100, this camera) | ISO 100 | **ISO LOW** |
+| ISO 200 to 25600, this camera | ISO n | ISO n (unchanged) |
+| ISO Auto in the file's ISO field 0 | as stock | unchanged |
+| Another camera's photo at ISO 100 with Olympus details | ISO 100 | ISO LOW (as the E-PL6) |
+| Any other number, any camera; a movie (this body records 200 to 3200 or Auto) | ISO n | unchanged |
+
+**Not changed: Rec View.** `Rec_View_Viewer::Iso` 0x7ED9DF71 has the E-PL6's test too (0x7ED9E58C) and was left
+stock. It runs while a photo is shown after the shutter press, which is the capture path this build must not touch
+(12.6). If Rec View shows the ISO for a LOW photo, it shows "ISO 100" there (U whether this body's Rec View shows the
+ISO at all). It did not run in any lab session (count 0 in playback, RAW Data Edit and JPEG Edit).
+
+**The site, per section 11.6 point 2.** 0x7ED0C5A4, segment 3, in `CPlaySingleFrame::showDispDetail_Entry`, called
+from the playback state handler 0x7EDB8ACC on CPU 0 (`WHO` in the lab; the GUI's state handlers run in the GUI task:
+I). PLAYISO reads (264,sp) and (292,sp), and the byte LOGON (PST+2). It leaves d0 = the state (0, 2 or 3), which the
+stock code stores at (483,sp) and passes to the overall panel; d1 and the flags are dead at 0x7ED0C5B1 (the stock
+code loads d1 at 0x7ED0C5B9 before it reads it); a0 is saved and restored around `log_put`; sp is restored; a1, d2,
+d3, a2, a3 are not touched. The stack below sp grows by 8 B plus `log_put`'s 16 B while it logs.
+
+### 12.3 The event
+
+`iso_playback`, id 3077, level info, written only with Debug Log On: `args` `iso` (the ISO number read, 100) and
+`viewer` (1 = playback information). One record each time the viewer reads a LOW photo's data for the overall layout:
+when the overall layout is entered for the photo or the photo is paged to in it; not per redraw of the panel. A
+viewed LOW photo makes **1 record**, a viewed ISO 200 photo none. Paging through 40 photos in the overall layout
+writes at most 40 records of 512; the ring is flushed when playback is entered and at every menu. `read_iso_log.py`
+prints it as "playback information shows LOW for a photo with the ISO number 100".
+
+### 12.4 Proofs in the lab (V emulator, unless marked)
+
+All on the two images above. Files in `results/play/`. The card holds the owner's LOW photo `PC040449` (EXIF ISO
+100) and ISO 200 photo `PC040450` of 2026-12-05, RAW+JPEG each (copies; the originals are not in the repository).
+`scripts/playproof.sh`: Debug Log On, every ▶ Info layout On.
+
+| Run | Result | File |
+|---|---|---|
+| Every playback layout of the ISO 200 photo and of the LOW photo, `iso-low-4` against `iso-low-2` (12 screens each) | 11 screens equal; the LOW photo's overall layout differs in 676 pixels, all in x 497–553, y 263–282: "ISO 100" → "ISO LOW". The ISO 200 photo's overall layout is equal ("ISO 200") | `layouts-iso-low-2.png`, `layouts-iso-low-4.png` (top row ISO 200, bottom row LOW), `layouts-compare.txt`, `overall-low-photo.png` |
+| The same on the two Disable IBIS images | the same result, the same two screens differ in the same box | none kept |
+| Twenty times ▶ then ◀ in the overall layout, then ▶ once more | no fault (the lab's two boot-time `0x2a001001` records only, as on `iso-low-2`); the viewer ran 44 times, PLAYISO wrote 22 records: one per view of the LOW photo, none for the ISO 200 photo; the overall panel's own ISO routine ran 47 times (it redraws), `Rec_View_Viewer::Iso` 0 times; the last screens equal `iso-low-2`'s but the ISO text | `paging-run.txt`, `paging-EPM2LOG.BIN`, `paging-timeline.txt` |
+| The decoded log of that run | 22 lines "playback information shows LOW for a photo with the ISO number 100"; VERDICTS "Playback text: the viewer showed LOW 22 times (ISO number 100)", "Log: no record lost" | `paging-timeline.txt` |
+| RAW Data Edit of the LOW ORF (RAW+JPEG: ▶, ◀, OK, RAW Data Edit, Current, Yes) on both builds | the same screens on both; a JPEG `PB140451.JPG` is saved; still recording ran twice; the log has the frames "RAW Data Edit, preview" and "saved JPEG": ISO LOW, sensor value 0x0500, digital gain 1.00, tone flag 0, class 0, as section 9.6; the viewer did not run. The lab shows "Picture Error" for the saved JPEG on both builds (its JPEG is a stand-in) | `edit-screens.png` (first row), `rawedit-EPM2LOG.BIN`, `rawedit-timeline.txt` |
+| JPEG Edit of the LOW photo (OK, ▼, JPEG Edit, Shadow Adj, ▶, MENU) on both builds | the same 8 screens; no ISO on any; the viewer did not run | `edit-screens.png` (second row) |
+| `scripts/proof.sh` (the session of section 9.6: the ISO from every screen, Myset, Reset, movie mode, a restart, RAW Data Edit of the test RAW) on both builds | the 35 screens equal byte for byte; the decoded timelines equal line for line (56 lines); exit 0 both | none kept |
+| The live control's items from WB down, the top menu | the strips as on `iso-low-2`; ISO strip AUTO LOW 200 250 …, image quality RAW LF LN MN SN LF+RAW | `live-control.png` |
+| Firmware screen | "EPM2Mod 2026.12.21" (the lab shows Body : 0.0) | `firmware-label.png` |
+| `scripts/isoharness.py --burst iso-low-4` (section 11.6 point 1): 24 frames, LOW and ISO 200 in turn, Debug Log On, state kept | PASS, 8 records per frame, 192 records; the same on `iso-low-2` (`--burst iso-low-2`, PASS, 192) | none kept |
+
+### 12.5 Checks (2026-12-07)
+
+| Check | Exit |
+|---|---|
+| `uv run epm2mod make iso-low-4`, the same with `--disable-ibis` | 0, 0 |
+| `uv run python tools/freespace.py check --build data/builds/iso-low-4.json` (and `--no-stabilizer`) | 0, 0 |
+| `uv run python emulator/hookcheck.py data/builds/iso-low-4.json` | 0 (62 transfers, none new) |
+| `emulator/boot-test data/builds/iso-low-4.json` | 0 |
+| `emulator/boot-test build/iso-low-4-no-stabilizer.BIN --declared FILE` (the build description's `boot_differs`) | 0 |
+| `emulator/update-path-test` on both images | 0, 0 (segment 2 not loaded) |
+| `uv run python -m unittest discover -s cli/tests` (355 tests, with `test_log_reads_the_playback_record_of_iso_low_4`) | 0 |
+| `uv run epm2mod generate --check` | 0 |
+| `gen/run.sh --check` | 0 |
+| `scripts/read_iso_log.py --selftest`, `scripts/analyse_iso_frames.py --selftest` | 0, 0 |
+| `scripts/isoharness.py --burst iso-low-4` | 0 |
+| `scripts/playproof.sh` on the four images, `scripts/proof.sh` on both builds | 0 each |
+| Menu crawl `p-nocard-full`, `iso-low-2` against this build (`crawldiff.py`) | 0: 3,227 screens of each, none differs (the crawl does not open the Firmware screen) |
+
+### 12.6 Byte difference against `iso-low-2`
+
+`scripts/bindiff.py build/iso-low-2.BIN build/iso-low-4.BIN` (the same for the two Disable IBIS images; blocks 1 to 3
+are equal):
+
+| Block 0 range | Bytes | What | Runs |
+|---|---|---|---|
+| 0x7E9B9BF4–0x7E9B9C34 | 64 | PLAYISO, in n27's bytes | from the playback viewer only |
+| 0x7EBB301A–0x7EBB301D | 3 | the label 2026.12.18 → 2026.12.21 | the Firmware screen |
+| 0x7EBF2D0A–0x7EBF2D0E, 0x7EBF2D13–0x7EBF2D17 | 4 + 4 | the dictionary's build id in the flush task's block header | at a flush: the menu, the live control, playback, power off |
+| 0x7EBF9904–0x7EBF9907 | 3 | n27's table word → 0x7E611AE7 | `sdk api n27` only |
+| 0x7ED0C5A4–0x7ED0C5B1 | 13 | the jump to PLAYISO | the playback viewer only |
+
+**No byte that runs between the shutter press and the end of the card write differs from `iso-low-2`.** The
+exposure routine, still recording, the stage routines, the Debug Log's ISO events (ISOEXP, EXPREC, ISOFRM, ISOSET
+and their sites) and GainControl are `iso-low-2`'s bytes at `iso-low-2`'s addresses. The flush, whose header holds
+the build id, does not run at a capture (9.5; a flush comes from a key). The playback viewer runs in the playback
+state handlers, not in Rec View (12.2).
+
+### 12.7 Known defects and doubts
+
+1. **Capture, burst, card write, Rec View and movie are not tested by any tool** (11.6 point 4). This build has
+   `iso-low-2`'s bytes on that path (12.6), and `iso-low-2` has never taken a JPEG in a burst on the camera: its 75
+   frames of 2026-12-07 were RAW only, and `iso-low-3` hung at its first LOW burst (cause not found, 11.4). The sheet
+   takes one LOW photo with RAW+JPEG first and looks at it before any burst.
+2. Rec View is stock: if it shows the ISO, a LOW photo reads "ISO 100" there (12.2). Changing it would put a byte on
+   the capture path.
+3. n27's bytes have not held code on a camera. M06 of the same table has (12.1).
+4. A photo of another camera at ISO 100 with Olympus details also reads LOW, as on the E-PL6. ISO 64, 80, 125 and 160
+   keep their numbers, where the E-PL6 would show LOW (12.2).
+5. `iso_playback` names one viewer (1). The record comes each time the photo is entered in the overall layout; a
+   photo watched for a long time without paging writes nothing more (V lab: 1 per view).
+6. The index and calendar views were not opened in the lab (I: no ISO there).
+7. `tools/freespace.py` reports the 64 B as data, not code (12.1); `first_code` stays set in the build description.
+8. EXIF GainControl is `iso-low-2`'s: ISO 200 "Low gain up", 250 to 400 "High gain up", LOW "None", as the E-P5
+   writes; the stock E-PM2 writes None at 200 and Low gain up at 250 to 400. A raw converter that reads the tag: U.
+9. Defects 2 to 14 and 17 of section 9.9 about the event routines (stack room, ISOSET's frame offsets, the debug
+   shell, the log capacity of a long burst) stand unchanged.
+10. The analysis matches files and log frames by order; with RAW+JPEG a frame may be logged once or twice per photo
+    (9.9 number 4), which the reader counts as one photo within 1.5 s.
+11. The commit hooks print style warnings for the comments of the scripts.
+
+### 12.8 Camera test sheet
+
+Build `iso-low-4`, the Disable IBIS variant `build/iso-low-4-no-stabilizer.BIN`, sha256
+`979437983b7359d4d8c5698c1405f98b4c6b6b7cfa2b851c202cfbacd37feb40` (standard build: `9f77312a9591208d6dbd4ceb29348f9990afc92c5c842100bc35cbfd98d09a2b`). A card, a lens whose aperture the camera sets, LED light, a lamp you can aim at,
+about 20 minutes. Nothing is read or written down: the files and the log hold every value.
+
+Rules for every photo, because the lamps flicker: the shutter speed number is **60 or lower** (1/60 s or slower); the
+camera rests on a table or is held still. **Set the ISO directly before each burst**, also when it is already right
+(it saves the log). A burst is **5 frames**: hold the shutter button down for five shutter sounds.
+
+Keys: ▲ ▼ ◀ ▶ are the arrow pad, OK its center button. "To live view": press **MENU** until the monitor shows the
+live picture. "**Set ISO to X**": **OK**, ▲ or ▼ until the ISO item is selected (its strip reads AUTO LOW 200 250 …),
+◀ or ▶ to X, **OK**. If the Super Control Panel opens instead: arrows to the ISO cell, **OK**, then the same strip.
+
+**If the camera hangs** (the card lamp stays on for more than 30 seconds, or ON/OFF does nothing): take the battery
+out and put it back, copy the card (step 11), and flash the pinned build (the line "Go back" below). Stop there.
+
+Before the flash, card in the computer (the first line empties the photo folder and removes the old log):
+
+```sh
+rm -f /Volumes/Untitled/DCIM/100OLYMP/* /Volumes/Untitled/EPM2LOG.BIN
+epm2flash iso-low-4-no-stabilizer 979437983b7359d4d8c5698c1405f98b4c6b6b7cfa2b851c202cfbacd37feb40
+```
+
+| # | On the card after the step | Do | Expected | Another result means |
+|---|---|---|---|---|
+| 1 | Nothing yet: the log is On, RAW+JPEG and single frames are set | **MENU**, ▶ (SETUP), **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Debug Log**, ▶, ▲ or ▼ to **On**, **OK**; to live view. **MENU**, ▶, **OK**, ▼ to the wrench tab (**Setup Menu**), ▶, ▲ to **Firmware**, **OK**; to live view. **OK**, ▼ to the image quality item (its strip reads RAW LF LN MN SN …), ▶ to **LF+RAW**, **OK**. **OK**, ▲ or ▼ to the drive item (its text reads Single), ◀ or ▶ to **Single**, **OK** | Debug Log shows **On**. Firmware reads **Body : 1.6  EPM2Mod 2026.12.21** | Another date: the flash did not take. Stop |
+| 2 | One LOW photo, its ORF and its JPEG | **MENU**, ▲ or ▼ until the text reads **Set the Aperture and Shutter Speed Manually** (mode M), **OK**. Shutter speed **60**, aperture **F5**, on a scene with no lamp in it. Set ISO to **LOW**: **one photo**. Wait until the card lamp is off | Live view shows **ISO LOW**. The card lamp goes off within a few seconds and live view comes back | The card lamp stays on: a hang, see above |
+| 3 | Nothing new: the photo of step 2 is seen | Press the playback button. Press **INFO** again and again until the first screen comes back, looking at each. Press the playback button again | One screen shows the photo's data in two columns; its ISO reads **ISO LOW** | It reads ISO 100: the playback text does not work. Go on |
+| 4 | A burst at **LOW** and a burst at **200**, both in M at 1/60 s F5, on the scene of step 2 | **OK**, ▲ or ▼ to the drive item, ▶ to **Sequential H** (the second icon), **OK**. Set ISO to **LOW**: burst. Wait until the card lamp is off. Set ISO to **200**: burst. Wait | The card lamp goes off and live view comes back after each burst | The card lamp stays on: a hang, see above. The pictures are white or black: another F number, and both bursts again |
+| 5 | A burst at **200** and a burst at **LOW** in A, one scene, one aperture | **MENU**, ▲ or ▼ until the text reads **Set the Aperture Manually** (mode A), **OK**. An aperture at which the shutter speed number at ISO 200 is 60 or lower. Set ISO to **200**: burst. Wait. Set ISO to **LOW**: burst. Wait | The shutter speed number at LOW is about half of the one at 200 (60 and 30). Both look equally bright | A number above 60 at ISO 200: a higher F number or a darker place, and both bursts again |
+| 6 | A burst at **200** and a burst at **LOW** in A with a lamp that is on in about a quarter of the picture | Stay in A. Aim so that the lamp fills about a quarter of the picture. Set ISO to **200**: burst. Wait. Set ISO to **LOW**: burst. Wait | The shutter speed number is 60 or lower in both | Above 60: a higher F number or a step back, and both again |
+| 7 | Nothing new: a LOW and a 200 photo are seen in every display | Press the playback button: the last photo (LOW) shows. Press **INFO** again and again until the first screen comes back. Press ◀ five times: a 200 photo. **INFO** through every screen again | The two-column screen reads **ISO LOW** for the LOW photo and **ISO 200** for the 200 photo. The other screens show no ISO | ISO 100 for the LOW photo: the playback text does not work. Go on |
+| 8 | One JPEG more, developed from the LOW photo | Press ▶ five times: the LOW photo again. **OK**, **RAW Data Edit** (first row), **OK**, **Current**, **OK**, **Yes**, **OK**. Wait for the question **Reset / No**, ▼ to **No**, **OK**. Press the shutter button halfway | The camera works for some seconds and then asks Reset / No | An error message in place of the question: the development failed. Go on |
+| 9 | One photo with ISO Auto, the lamp filling the picture | **MENU**, ▶ (SETUP), **OK**, ▼ to the gears tab, ▶, ▼ to **E. Exp/ISO**, ▶, ▼ to **ISO**, ▶. Look at the list. ▲ to **Auto**, **OK**. To live view. The lowest F number, a hand's width from the lamp: **one photo** (a short press) | The list reads Auto, LOW, 200, 250 … and opens with **LOW** selected. Live view shows **ISO-A** with **200** under it | A row without text, or the list opens on Auto: the menu defect of section 5.1 is back. A number below 200, or LOW: ISO Auto uses LOW, which it must not |
+| 10 | A movie of five seconds, and one photo after a restart, both with LOW set | Set ISO to **LOW**. **MENU**, ◀ until the text reads **Start Movie Rec**, **OK**. Press the red record button, count to five, press it again. Wait for the card lamp. **MENU**, ▶ until the text reads **Set the Aperture Manually**, **OK**. **ON/OFF**, wait five seconds, **ON/OFF**. **One photo** (a short press). Wait. **MENU**, and to live view | In movie mode live view shows **ISO AUTO**. After the restart it shows **ISO LOW** | ISO LOW in movie mode: go on, the log and the movie show what it used. Another ISO after the restart: the setting was not kept |
+| 11 | The files on the host | **ON/OFF**. Card into the computer, then the two lines below | | |
+
+```sh
+scp /Volumes/Untitled/EPM2LOG.BIN /Volumes/Untitled/DCIM/100OLYMP/* USER@HOST:/path/to/epm2-tools/build/fw-test/iso-low-4/
+diskutil eject /Volumes/Untitled
+```
+
+Go back: `epm2flash snap-focus-no-stabilizer 8815ec188343e6f8de99e13e2fc810b22c8890eb755d4e7db4389763e9b820c6` (the
+pinned build).
+
+### 12.9 Reading the run
+
+```sh
+uv run epm2mod log build/fw-test/iso-low-4/EPM2LOG.BIN --json > build/fw-test/iso-low-4/log.json
+uv run python experiments/2026-12-04-iso-low/scripts/read_iso_log.py build/fw-test/iso-low-4/log.json
+uv run --group research python experiments/2026-12-04-iso-low/scripts/analyse_iso_frames.py build/fw-test/iso-low-4 build/fw-test/iso-low-4/log.json
+```
+
+The last lines of each, VERDICTS, are what the pin needs, one line each:
+
+| Pin question | Step | Verdict line |
+|---|---|---|
+| No hang | all | analysis: "Files: no hang seen: each of the N photos has its ORF and its JPEG. Sets: …" (the sizes of the bursts) |
+| Exposure, LOW against 200 in A: +1 stop | 5 | analysis: "Exposure, LOW against ISO 200 in A: +1.00 stop" |
+| JPEG brightness, LOW against 200 in A: equal | 5 | analysis: "JPEG, LOW against ISO 200 in A: … as bright" |
+| RAW gain, LOW against 200 in M: +0.33 stop | 4 | analysis: "RAW, LOW over ISO 200 at equal exposure: … as expected: … a third of a stop MORE" |
+| Clipped fraction with the lamp | 6 | analysis: "Highlights with a lamp in A" |
+| Tags | all | analysis: "Tags at LOW" (646, GainControl 0, 0x0500), "Tags at ISO 200 and above" |
+| ISO Auto never under 200 | 9 | log: "ISO Auto: never under 200" |
+| Movie | 10 | analysis: "Movie file"; log: "Movie mode: LOW is not used" |
+| Power cycle | 10 | log: "Power cycle: LOW is kept" |
+| Playback event | 3, 7 | log: "Playback text: the viewer showed LOW N times" |
+| RAW Data Edit | 8 | analysis: the developed JPEG against the camera's; log: "RAW Data Edit of a LOW RAW" |
+
+Paths are from emulator runs on this image: the live control's items from WB down (drive, aspect, image quality with
+RAW LF LN MN SN LF+RAW, movie quality, flash, …, ISO with AUTO LOW 200 …) (`results/play/live-control.png`); the
+RAW/JPEG menu with RAW Data Edit first and JPEG Edit second; RAW Data Edit's screens; INFO in playback; every menu
+screen equals `iso-low-2`'s (crawl, 12.5), so the Debug Log row, the Firmware row, Custom Menu E's list and the top
+menu's texts are those of the runs of 9.10 and 10.7. Not from the emulator: setting the shutter speed and the
+aperture (no lens in the lab), the record button, the playback button, a burst, and what the photos look like.
