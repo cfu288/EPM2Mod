@@ -30,7 +30,7 @@ for n in test2 mixok long many toobig empty comments none full refpress nul nulc
   jobs4; one $n cr-p-log -- & done
 jobs4; one test2+logoff cr-p -- &
 jobs4; one mixok+twice cr-p-log -- w:2000 $NAV w:12000 &
-jobs4; one cardbusy cr-p-log "SETD0=$cw:1" -- w:70000 &
+jobs4; one cardbusy cr-p-log "SETD0=$cw:1" -- w:150000 &
 jobs4; one readerr cr-p-log "SETD0=$rd:4294967295" -- &
 jobs4; one picfile+trace cr-p-log "TRACE=$(sym CARDWAIT):CARDWAIT,$(sym R_RUN):R_RUN,$cw:isMediaWriting" -- &
 wait

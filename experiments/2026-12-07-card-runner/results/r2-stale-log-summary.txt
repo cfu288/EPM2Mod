@@ -9,3 +9,4 @@ events: gui_state 22, shoot_cbs 10, flush 4, fw_error 2, fw_error_args 2, boot 1
 screens entered: ShootingCommon: live view starts [0x00005000]: 5, ShootingStill: live view [0x00005100]: 5, ShootingMenu: MENU opens [0x00005700]: 3, ShootingMenu: menu [0x00005701]: 3, Boot [0x00001001]: 1, Boot [0x00001002]: 1, Boot [0x00001003]: 1, leaves shooting for power off [0x00000002]: 1, Misc: power off starts [0x00002000]: 1, Misc: power off [0x00002001]: 1
 shooting: 0 captures (callback 136), 0 times CBS_START_SHOOTING_PICTURE (callback 210: the shutter button goes down), 10 callbacks in all
 level gauge: working set x 0, y 1000, z 0 (length 1000; 1000 = 1 g) at session 1, 0.0 s
+0.03 1 cmd_arm {"state": "0x00001001", "what": 3}
