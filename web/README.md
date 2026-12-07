@@ -25,7 +25,8 @@ goes into `packages/ui` and is exported from its `src/index.ts`. Each app keeps 
   and the camera's two stock tone tables, which are Olympus's data and never published. On the public site the page
   asks the reader once for a firmware file (Olympus's 1.6 file or EPM2Mod's `DCOLYMP/E1019999.BIN`), reads the tables
   from it in the browser (`firmwareFile.ts`; the file is not sent anywhere), checks their SHA-256 and keeps them in
-  IndexedDB (database `epm2mod-camera`). For development, `apps/site/public/lut/firmware-tables.json` holds them
+  IndexedDB (database `epm2mod-camera`). The fit reads every LUT as one for finished sRGB pictures, so the page
+  refuses a LUT whose grays show that it is made for linear or log input (`forFinishedPictures` in `cube.ts`). For development, `apps/site/public/lut/firmware-tables.json` holds them
   instead; git ignores it (it and the model data are made by `uv run python web/scripts/export_lut_model.py`).
   `experiments/2026-12-01-lut-camera-test/scripts/compare_lut_fit.py` compares the TypeScript fit with the Python one (a local tool, not in CI).
 - `packages/ui/src/previews/`: the camera's Picture Mode strip, drawn by the emulator, in two layers: `menu/art<N>.png`

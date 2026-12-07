@@ -4,7 +4,15 @@ import type { CustomLook } from '../lib/customLooks'
 import { nameProblem, NAME_BYTES } from '../lib/lookfile'
 import { FIT_STEPS, fitInWorker, type FitDone } from '../lib/lut'
 import { accuracy, lessMeasured } from '../lib/lut/accuracy'
-import { applyCube, cubeProblem, defaultName, parseCube, type Cube } from '../lib/lut/cube'
+import {
+  applyCube,
+  cubeAdvice,
+  cubeProblem,
+  defaultName,
+  forFinishedPictures,
+  parseCube,
+  type Cube,
+} from '../lib/lut/cube'
 import type { FirmwareTables } from '../lib/lut/model'
 import { BAND_EDGES, BANDS, bandOf, ROW_GROUPS, type Band } from '../lib/lut/groups'
 import { applyGrid } from '../lib/lut/preview'
@@ -258,6 +266,8 @@ interface Props {
 export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSave }: Props) {
   const [file, setFile] = useState<{ name: string; text: string; cube: Cube } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /** Advice about the chosen LUT that does not stop the fit. */
+  const [note, setNote] = useState<string | null>(null)
   const [step, setStep] = useState<number | null>(null)
   const [fit, setFit] = useState<FitDone | null>(null)
   const [photo, setPhoto] = useState(photos[0] ?? '')
@@ -285,10 +295,14 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
       setFit(null)
       setStep(null)
       try {
-        setFile({ name: picked.name, text, cube: parseCube(text) })
-        setError(null)
+        const cube = parseCube(text)
+        const advice = cubeAdvice(picked.name, forFinishedPictures(cube))
+        setFile(advice?.stop ? null : { name: picked.name, text, cube })
+        setError(advice?.stop ? advice.text : null)
+        setNote(advice && !advice.stop ? advice.text : null)
         setName(defaultName(picked.name))
       } catch (reason) {
+        setNote(null)
         setFile(null)
         setError(cubeProblem(picked.name, text, reason instanceof Error ? reason.message : ''))
       }
@@ -297,7 +311,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
 
   const start = () => {
     if (!file || !firmware || missing) return
-    setStep(1)
+    setStep(0)
     setError(null)
     fitInWorker(file.text, firmware, setStep).then(
       (result) => {
@@ -324,6 +338,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
       // ready for the next LUT
       setFile(null)
       setFit(null)
+      setNote(null)
       setName('')
     })
   }
@@ -406,6 +421,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
                 {error}
               </p>
             )}
+            {note && <p className="border-ink max-w-2xl border-l-4 pl-4">{note}</p>}
             <button
               type="button"
               disabled={!file || fit !== null || step !== null}
@@ -420,12 +436,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
       {step !== null && (
         <div className="max-w-2xl">
           <p>Generating your film simulation. This takes one to two minutes.</p>
-          <progress
-            className="accent-ink mt-2 w-full"
-            max={FIT_STEPS}
-            value={Math.max(step - 1, 0)}
-            aria-label="Fit progress"
-          />
+          <progress className="accent-ink mt-2 w-full" max={FIT_STEPS} value={step} aria-label="Fit progress" />
         </div>
       )}
       {fit && file && (

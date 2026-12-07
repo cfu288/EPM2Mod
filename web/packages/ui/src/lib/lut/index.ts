@@ -30,22 +30,28 @@ export type FitReply =
 
 export type FitDone = Extract<FitReply, { type: 'done' }>
 
-/** The steps of a fit: two starts, then the polish with the rounded values. */
-export const FIT_STEPS = 3
+/** The most evaluations each stage of a fit makes (fit.ts, maxNfev): two starts, then the polish with the rounded values. */
+const STAGES: Record<string, [before: number, most: number]> = {
+  'start neutral': [0, 300],
+  'start Portra': [300, 300],
+  polish: [600, 100],
+}
+/** The most evaluations a fit makes. A stage that ends early moves the count on to the next stage's start. */
+export const FIT_STEPS = 700
 
-/** Fit a .cube text; `onProgress` gets the step it is on, 1 to FIT_STEPS. Rejects with the reason the LUT cannot be fitted. */
+/** Fit a .cube text; `onProgress` gets the evaluations done, 0 to FIT_STEPS. Rejects with the reason the LUT cannot be fitted. */
 export function fitInWorker(
   cube: string,
   firmware: FirmwareTables,
   onProgress: (step: number) => void,
 ): Promise<FitDone> {
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-  const steps: Record<string, number> = { 'start neutral': 1, 'start Portra': 2, polish: 3 }
   return new Promise<FitDone>((resolve, reject) => {
     worker.onmessage = (event: MessageEvent<FitReply>) => {
       const reply = event.data
       if (reply.type === 'progress') {
-        onProgress(steps[reply.stage] ?? 1)
+        const [before, most] = STAGES[reply.stage] ?? [0, 0]
+        onProgress(before + Math.min(reply.nfev, most))
         return
       }
       worker.terminate()
