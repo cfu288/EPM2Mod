@@ -710,3 +710,102 @@ Why the JPEGs matched and the RAWs did not: at LOW the sensor gets one stop more
 more gain, so the RAW is 1.33 stop higher. The JPEG of ISO 200 is made with curve set 1, which lifts by f = 1.33
 stop against set 0 (646 against 256); LOW uses set 0. 1.33 stop more in the RAW and 1.33 stop less lift give the
 same JPEG. A lower sensor gain than ISO 200's is not used by any ISO (0x04AB is the lowest value the program makes).
+
+### 10.2 The rule (T2)
+
+Build `data/builds/iso-low-3.json` = the specs of `data/builds/iso-low.json` + `data/specs/iso-low-gain.json`
+(generator `scripts/mkspec_iso_low3.py`, source `scripts/isolow3.s`; it takes the place of `iso-low-log`), log
+dictionary `data/logdict/events-5e18ed247995c45e.json`, Firmware label **2026.12.19**.
+
+**Sensor value.** off = f − max(0, 0x0600 − Sv), and 0 when that is negative; sensor ISO value = Sv − off.
+
+| Sv | f = 341 (the firmware's) | any f of one stop or more | f under one stop |
+|---|---|---|---|
+| 0x0600 and above | Sv − f, as stock | as stock | as stock |
+| 0x0500, LOW | 0x04AB, ISO 200's value | 0x0600 − f, ISO 200's value | 0x0500, nothing taken off: LOW then has less gain than ISO 200 by itself. The log shows it (the reader prints LIMIT) |
+| settings tag 0xC222 = 2 | nothing taken off at any ISO, as stock | | |
+
+Everything after that is stock code, which already handles a sensor value under the frame's ISO (ISO BKT uses it):
+
+- 0x7E7106B9 gives LOW the digital gain 2^((f − 256)/256) = 322/256 = 1.26, tone flag 0, offset 0, and the level
+  +5730 = level +5728 + 85.
+- The JPEG: 0.33 stop less sensor gain and 0.33 stop more digital gain, with the same curve set as before. So the
+  JPEG is as bright as on `iso-low-2` (I: the digital gain is applied to the JPEG as it is for an ISO BKT frame; the
+  camera sheet measures it).
+- The RAW: at one exposure it is ISO 200's RAW (I: the RAW is stored before the digital gain. Support: RAW Data
+  Edit takes its digital gain from a field of the RAW, 8.4. The camera sheet measures it). At the camera's own
+  exposure it is one stop over ISO 200's, where it was 1.33.
+- Metering is unchanged: one stop more light than ISO 200.
+
+**SensorCalibration.** For a frame without the tone flag the second number is p0 × 256 / digital gain (SCAL):
+646 × 256 / 322 = 513 at LOW, one stop over ISO 200's 256, and 646 as stock whenever the digital gain is 1.0 (so
+with f under one stop). With the tone flag it is 256, stock code. No constant of this body is in the code: f, p0 and
+the digital gain are read.
+
+**GainControl.** The base ISO of the class is 200 again (the stock bytes at 0x7E710828), and the test after it is
+`bhi` in place of `bne` (0x7E71083D, 1 byte): a frame at or below ISO 200 is None, up to 400 Low gain up, above
+High gain up. ISO 200 and above are as stock. LOW is **None**: it has the base sensor gain, and None is what the
+E-PL6 writes for LOW. With the stock test alone LOW would be Low gain up, which is false.
+
+**Not changed:** the 22 edits of `iso-low` except 0x7E710828 (lists, menu page, ISO Auto never below 200, movie M,
+Spot Hilight and Spot Shadow, ISO bracketing as on the E-PL6). With ISO BKT on, the sensor value comes from
+0x7E695483, which this build does not touch: LOW with ISO BKT is as on `iso-low-2` (U on the camera).
+
+### 10.3 Bytes changed against `iso-low-2` (block 0 of the two images compared)
+
+| Bytes | Segment | Was (`iso-low-2`) | Now |
+|---|---|---|---|
+| 0x7E69553A, 5 B | 1 | the first instructions of the offset function `mov a0,a2; movhu (a2),d0; exth d0; call …` | `jmp ISOOFF`. The function's other 27 B stay and do not run |
+| 0x7E562778, 15 B | 1 | `btst 1,d1; bne +8; movhu (0x6050E088),d0; movhu d0,(4490,a3)` in the stage routine 0x7E562715 | `call SCAL; movhu d0,(4490,a3); nop ×4` |
+| 0x7E710828, 3 B (1 differs) | 1 | `mov 1280,d0` | `mov 1536,d0`, the stock bytes |
+| 0x7E71083D, 1 B | 1 | `bne` | `bhi` |
+| 0x7E69E86F–0x7E69E922, 180 B of 187 | 1 | ISOEXP, EXPREC, ISOSET of `iso-low-2` (ran on the camera 2026-12-07) | ISOEXP, EXPREC, ISOSET, SCAL (32 B) |
+| 0x7E69E96F–0x7E69E9E6, 120 B of 123 | 1 | ISOFRM of `iso-low-2` (ran on the camera) | ISOFRM, ISOOFF (48 B) |
+| 0x7E67F8A8, 1 B | 1 | the displacement of `call ISOSET` | ISOSET's new address |
+| 0x7EBF2D0A and 0x7EBF2D13, 4 B each | 2 | build id b4fbb8bacc5e9fcb | build id 5e18ed247995c45e |
+| 0x7EBB301C, 1 B | 2 | the label's 8 | 9 |
+
+Unchanged: `jmp log_put` at 0x7E69ED17 and `call ISOFRM` at 0x7E71084C. No other byte of any block differs, so
+every screen of `iso-low-2` but the Firmware screen is this build's (V bytes). The dispatcher 0x7E69E92A (69 B) is
+still not used, and the bytes of `exp/myset-button-4` (9.4) are not touched: the two new sites 0x7E69553A and
+0x7E562778 are not among its edits (its segment-1 bytes are 0x7E69ED32–0x7E69ED89, 0x7E67FC78 and 0x7E67F88E).
+10 B are left in the two areas. New code runs at every still exposure calculation (ISOOFF) and for every frame
+without the tone flag (SCAL) with Debug Log Off too. `tools/space-ledger/superseded.tsv` (a shared file) has one new
+row: `iso-low-log` is superseded by `iso-low-gain`.
+
+### 10.4 The events and the capacity (T3)
+
+The five events of `iso-low-2` with other fields (the reader `scripts/read_iso_log.py` takes both dictionaries):
+
+| Event | `args` | Change |
+|---|---|---|
+| `iso_exposure` | `exposure.bv`, `exposure.tv`; `iso.sensor` (the sensor ISO value the rule gives), `iso.used` | the sensor value is here now |
+| `iso_exposure_gain` | `iso.setting`, `iso.headroom` (f as read); `state.program`, `state.over_exp`, `state.av` | f in place of the gain correction (−15 … −18 on body BG55…, 10.1); `offset_applied` is gone: it is `used` ≥ 0x0600 |
+| `iso_frame` | `frame.digital`, `frame.iso`; `sensor.iso`, `sensor.next` (the context's next field, taken along) | f is no longer read per frame |
+| `iso_frame_tone` | `tone.flag`, `tone.offset`; `record.gain_control` (the value written for EXIF GainControl), `record.from_raw`, `record.type` | |
+| `iso_set` | `change.old`, `change.new`; `caller` (the caller of the body: 0x7E67F896 = one setting written, 0x7E68010D = a set loaded) | one level of caller less |
+
+What the rule needs to be seen, and where: f as read = `iso.headroom`; the amount taken off for LOW = `iso.used` −
+`iso.sensor`; the result beside ISO 200's = `iso.sensor` against 0x0600 − `iso.headroom` (the reader prints "ISO
+200's value" or "LIMIT"); the limit for f under one stop = `iso.sensor` equal to `iso.used` at LOW; at the frame
+`sensor.iso` and `frame.digital` (322 = the 85 units given back). GainControl as written = `record.gain_control`.
+**Not logged: the value written for SensorCalibration.** The stage routine that writes it runs after the frame
+record (lab, RAW Data Edit: 0x7E71084C first, then 0x7E562715 twice), and a record there could fill the ring if the
+routine also runs for other frames (U). `scripts/analyse_iso_frames.py` reads the tag from each file.
+
+Capacity. Between two flushes the ring holds 512 records. In the run of 2026-12-07 the five stretches with a
+burst had 326, 410, 539, 795 and 798 records for 14, 15, 13, 15 and 13 frames: 6 per frame were this feature's, and
+166 to 593 per stretch were `film_stage` (another feature's), which also come in live view before the burst. Now
+one exposure calculation is logged after a frame, not three: 4 records per frame fewer (two per calculation). With
+that the first three stretches fit and the last two still do not (735 and 746). **New limit: a burst of 10 frames
+that starts right after a flush fits in every stretch seen** (the worst had 61 records per frame, now 57: 570 for
+10, of which the part before the burst falls away when the flush is directly before it); a burst after a long time
+in live view can still lose records. An ISO change with the live control is a flush, so the sheet changes the ISO
+directly before each burst. A flush from the recording task is not
+safe: the flush refuses while the card is written, and a burst writes it. A lost record already leaves a count: the
+log's block header counts the records lost from the ring, `epm2mod log --json` gives a `gap` marker with `lost`, and
+the reader prints `LOST` at that place (2026-12-07: 109 and 287 records). The frame analysis aligns files and log
+frames by their ISO order, so a hole does not shift the rest.
+
+Not added (no room: 10 B left in proven segment-1 space): the event for the live view and movie exposure (64 B),
+and the playback text "LOW" (code in two viewers of segment 3).

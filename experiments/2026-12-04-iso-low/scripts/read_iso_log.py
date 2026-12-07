@@ -41,7 +41,7 @@ def iso(sv):
     if sv == 0x0500:
         return "LOW"
     step = round((sv - 0x0600) * 3 / 256)
-    exact = sv == 0x0600 + (step * 256 + (1 if step > 0 else -1)) // 3 if step % 3 else sv == 0x0600 + step * 256 // 3
+    exact = abs(sv - 0x0600 - step * 256 / 3) < 1      # the camera has 0x0655 for 250 and 0x06AA for 320
     if 0 <= step < len(ISOS) and exact:
         return str(ISOS[step])
     return "%.0f (0x%04X)" % (100 * 2 ** ((sv - 0x0500) / 256), sv)
@@ -195,6 +195,7 @@ def frames(doc):
 def selftest():
     assert [iso(v) for v in (0, 0x500, 0x600, 0x655, 0x6AB, 0x700, 0x755, 0xD00)] == \
         ["AUTO", "LOW", "200", "250", "320", "400", "500", "25600"], [iso(v) for v in (0x655, 0x6AB)]
+    assert iso(0x06AA) == "320" and iso(0x0656) == "250"
     assert iso(0x0612).startswith("21") and shutter(768) == "1/8 s" and shutter(1024) == "1/15 s"
     assert shutter(-256) == "2 s" and aperture(512) == "f/2.0" and aperture(435) == "f/1.8"
     assert row(0x04AB) == "row 0" and row(0x0556) == "row 1 + 2/256" and row(0x0600) == "row 3"
