@@ -934,3 +934,34 @@ and production code reads nothing under `experiments/`. `scripts/epm2usb.py` rea
   and left `data/cam/allow.json`, as `lens data` did in section 12.
 - `epm2mod cam` exits 7 on a bad script step (it exited 2) and 6 with one line on a USB timeout (it ended with a
   traceback and exit 70), as its help says.
+
+## 15. Review fixes to `epm2mod cam` and `epm2usb.py` (2026-12-07)
+
+An independent code review of `epm2mod cam` found these faults; each now has a test in `cli/tests/test_camshell.py`
+(or `scripts/test_epm2usb.py`).
+
+- **A step could crash after lines were sent.** `expect 0x[0-9A-F]{8}` read `{8}` as a variable, `send echo
+  {nope}` and `save x API` (no group) raised, and all three passed `--dry-run`. Now a `save` needs a group, a
+  `{NAME}` must be set by an earlier `save`, and a name starts with a letter; the script is refused (exit 7) before
+  the session opens. `until` is read by one function for the dry run and the run.
+- **USB errors after the camera is found.** A failed detach or claim exited 70; it now exits 6 with what to do. Any
+  failure after the claim, an OpenSession timeout included, releases the interface and re-attaches the disk driver.
+- **`prm getval` reads the tag as hex digits** (V lab, `results/uses/prm_getval_3505_prm_getval_0x0db1.json`:
+  `3505` gave a tag of 11 elements at 0x7E479F04, `0x0db1` one element at 0x603B4740). The ship flag is
+  `prm getval 0x0db1`, not `3505` (section 3a's table says "decimal or 0x"; that was wrong). `dbgall` sends
+  `prm getval c082` (hex without 0x) too. The other `prm get*` lines use the same placeholder; that they parse alike
+  is I.
+- **Leading zeros.** The shell parses a setting value with `%d` (0x7E7C2B4F, V code; read by the firmware-side
+  reviewer). Lab (V, stock state, `results/uses/app_Set_CameraInfo_6_010.json`): `app Set_CameraInfo 6 010` then
+  `app Get_CameraInfo 6` answered `value:10`; `01536` gave `value:1536`. So the guard's integer compare matched the
+  camera, but each written value now has one spelling: `<setting>` values are `0|[1-9]\d{0,4}` and `<memlen>` is
+  `[1-9]\d{0,3}` in both tools.
+- **A line with a non-zero result** now reads back with 0x902A/47 before the tool stops, so the 16 KiB capture block
+  is freed (I, from 4.2) and the shell's text is in the error and the transcript.
+- **A snapshot whose settings table lacks `@E`** is refused (exit 6) instead of written partly.
+- **The transcript** is written and flushed line by line; `> LINE` goes in before the line is sent, for `until` too.
+- **The CSW tag** is checked against the CBW's tag (USB mass-storage rule; not yet seen on the camera).
+- **`epm2usb.py`** now refuses magnify after playback as `epm2mod cam` does (section 14), and finds `family.tsv`
+  next to itself (a copied folder: `epm2usb.py`, `usbprobe.py`, `family.tsv`) or in the checkout. The macOS command
+  uses `uv run --no-project`, and `epm2mod cam` is run with `uv sync --extra usb` as the user and then
+  `sudo uv run --no-sync`, so root writes no file into the checkout.
