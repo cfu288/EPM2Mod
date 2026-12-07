@@ -974,3 +974,109 @@ burst, and what the photos look like.
 17. Defects 3 to 12 of 9.9 that are about the events' routines stand (stack room, ISOSET's frame offsets, the debug
     shell); 9.9's number 15 (GainControl) is fixed here, and its number 7 is answered in 10.1.
 18. The commit hooks print style warnings for the comments of the scripts.
+
+## 11. `iso-low-3` hung the camera, 2026-12-07: diagnosis
+
+**The cause is not found.** This section says what the files show, what each changed byte does at a capture, the
+two most likely causes, and the camera steps that separate them. No build was made.
+
+### 11.1 What happened, and what the six files say
+
+The owner flashed the Disable IBIS image (`260fdcd0…`), did the sheet's set-up, and shot the first burst: M, 1/60 s
+f/2.8, ISO LOW. The card-write sign blinked for more than a minute, ON/OFF did nothing, and he took the battery out.
+No `EPM2LOG.BIN` is on the card, so no flush completed in that session. Six ORF files of two seconds are complete
+(`build/fw-test/iso-low-3/PC070001`–`006`, main checkout). No JPG file. Whether LF+RAW was set is not known, and no
+tag of the ORF says it.
+
+| Finding | Evidence | Label |
+|---|---|---|
+| The rule ran: the sensor ISO value is ISO 200's | `Olympus_FocusInfo_0x0201` = `1195 1180 1180` in all six (1195 = 0x04AB; `iso-low-2`'s LOW files have `1280 1265 1265`) | V |
+| GainControl is None | EXIF, all six. This is also the field's value before still recording writes it, so it does not prove that still recording passed 0x7E71084C | V; I |
+| SensorCalibration is `3992 646`, not 513 | SCAL gives 646 when the digital gain it reads (context +4358) is 0 or 256. So either the stage routine runs before 0x7E7106B9 makes the gain, or the gain was 256. Doubt 4 of 10.8 was right to doubt. SCAL did not write a wrong number | V files; I which |
+| **The embedded preview was developed without the 1.26 digital gain** | preview's linear green mean ÷ RAW green mean: 0.2766 in these files (RAW 606) against 0.2708 to 0.2725 in three LOW files of `iso-low-2` at the same RAW level (596 to 603), +1.6 %. The tone curve's slope there is about 1.57, so a gain of 1.26 would give about +44 % | I (two scenes; one RAW level) |
+| So with this rule the JPEG would be about 0.33 stop darker than ISO 200's (doubt 3 of 10.8), also without the hang | the row above, if the JPEG is developed as the preview is | I |
+| Whether the RAW is stored before the digital gain | **not answered**: there is no ISO 200 frame of this scene, and the scene is not the one of 2026-12-07 (RAW 606 at f/2.8 here, 1744 there) | U |
+| Each ORF has a valid preview (570 KB) | so a development ran to its end for each of the six frames | V |
+
+### 11.2 Every changed byte that runs between the shutter press and the end of the card write
+
+| Bytes (10.3) | Runs in | Calls, loops, waits | Verdict |
+|---|---|---|---|
+| ISOOFF (0x7E69553A → 48 B) | the exposure task, in `exp_cal_still`, where stock runs the offset function | 0x7E69555A (one settings read) and 0x7E550957, both as stock calls them here for ISO 200 and above; no loop. It ran: the files have 0x04AB | not the hang by itself; **its result is new data for stock code** (below) |
+| The stock code after it, with data it never has outside ISO BKT: a frame whose sensor value is 85 under its ISO | still recording 0x7E7106B9 (digital gain 322, level +85) and whatever reads frame record +120 and context +4358, which go on through block copies and were not followed | **not read to the end** | **first suspect** |
+| SCAL (0x7E562778 → 32 B) | the stage routine 0x7E562715, a handler of the stage table 0x7E789604 (image task) | no call, no loop; one `div`, skipped for 0; changes d0, d1 (restored) and MDR. It returned 646 for these files, the path without the division or with gain 256 | second suspect only because it is new code in a new task |
+| ISOFRM (same site as `iso-low-2`, new body) | still recording 0x7E7107C9 | two `log_put`; three 32-bit loads in place of 16-bit ones; uses a1, which the stock code after the site does not read (V listing); no call of 0x7E550957 any more | third suspect |
+| ISOEXP, EXPREC | the exposure task after each calculation | as `iso-low-2`, and now one call of 0x7E550957 (float code) about 40 B deeper on the stack than stock's own call | ran at every start before the burst |
+| GainControl (0x7E710828, 0x7E71083D) | still recording | one immediate and one branch condition | no |
+| ISOSET, build id, label | not at a capture | | no |
+
+Nothing in the changed bytes writes the card, waits, takes a lock or flushes the ring. The flush runs only from the
+GUI's menu, playback and power-off states, as before. The lost-record count is the log's own, unchanged since
+`log-menu`. No counter of this build can overflow after N frames: the one counter is set to 2 per frame.
+
+A hang with the write sign on and no restart is a task that waits, not a fault with a restart. The six files were
+written; what did not end is something after them: a seventh frame, the JPEGs if LF+RAW was on, or the return to live view.
+
+### 11.3 What the lab can run
+
+- A capture and a burst: nothing. The lab has no sensor; still recording runs there only for RAW Data Edit, and the
+  stage routine runs but does not reach the SensorCalibration write (0 calls of SCAL in every run).
+- RAW Data Edit of `PC070001.ORF` of this run against a LOW file of `iso-low-2`, on `build/iso-low-3.BIN`
+  (`scripts/rawedit.mjs`): the same events at the same times, a JPEG saved in both. The hang is **not reproduced**.
+- `scripts/isoharness.py --burst` (new): 24 frames in a row, LOW and ISO 200 in turn, Debug Log On with its state
+  kept, each with the exposure routine, still recording and the stage routine on block 0 of `iso-low-3`: every
+  frame gives the results of the first, 4 records per frame, exit 0. So the new code does not drift or loop by
+  itself. It cannot show a wait: `log_put`, the card, the flush and the other tasks are stand-ins or absent.
+
+### 11.4 The two most likely causes
+
+1. **The gain rule's data (first).** For: it is the only change that gives the capture pipeline values that stock
+   code has only in ISO BKT; the preview shows that the pipeline did not apply the gain, so it treats such a frame
+   differently from what 10.2 assumed; the hang is a wait after frames were saved, which fits a development or a
+   bookkeeping step that never ends. Against: no code that waits on the gain was found; six files and their previews
+   are complete.
+2. **SCAL in the stage routine (second).** For: new code in the image task, at a site the lab never ran; if LF+RAW
+   was on, the JPEG development is where this routine works, and `iso-low-2` never made a JPEG in a burst. Against:
+   11 instructions without loop or call; the files show it returned the stock number.
+
+Third, the changed log routines (32-bit loads, deeper stack): they ran at the start and nothing failed before the burst.
+
+`iso-low-2` has neither the rule nor SCAL. It has the same latent fault only if the cause is the logging with a
+JPEG in a burst, which that build never did on the camera (its 75 frames were RAW only): U.
+
+### 11.5 Camera steps that separate them, least risk first
+
+1. No new build: `iso-low-2` again (`2ff97f0b…`, it ran 75 frames), Debug Log On, **LF+RAW**, one burst of 6 at LOW.
+   A hang: the fault is older than `iso-low-3` (logging with JPEG in a burst). No hang: go on.
+2. A build of `iso-low-3` with the five bytes at 0x7E69553A stock (the rule off; SCAL, the events and GainControl
+   as they are): one single LOW photo, then a burst of 6, RAW only and then LF+RAW. No hang: the cause is the rule's
+   data. A hang: SCAL or the log routines, and the next build has the SCAL site stock.
+
+Each step needs the owner's word on the image quality and on single frame or burst, since the log may again be missing.
+
+**If the rule is the cause, it is not worth repairing:** the preview says that LOW's JPEG would be a third of a stop
+dark with it. The way back is the E-PL6's LOW as in `iso-low-2`, with this build's GainControl edit (2 sites, 4
+bytes) and no SCAL: LOW's RAW keeps 0.33 stop more gain than ISO 200's. A LOW with ISO 200's gain needs the place
+where the JPEG's gain is applied, which is not known.
+
+### 11.6 Why no check caught it, and the check that is now required
+
+No check runs a capture. The boot-test, the update-path-test and the crawl do not take a picture; the harness ran
+each routine once per case with stand-ins; the lab's one path through still recording is RAW Data Edit. The log's
+burst capacity of 10.4 was computed from the camera log of `iso-low-2`; **no burst was run with the log On, in any
+tool**. 10.5 said "not run anywhere: a capture", and the build went out with two inferences about the capture path
+(doubts 2 and 3 of 10.8) and new code at a site that had never run (doubt 4). That was too much unproven at once
+for one flash.
+
+Required from now on for a build that changes code or data on the capture path (exposure result, still recording,
+a stage routine, a hook at one of them):
+
+1. `scripts/isoharness.py --burst` or its like for the feature: at least 20 frames in a row with the Debug Log On,
+   two ISO values, state kept between frames; exit 0.
+2. A statement, per changed site, of the task it runs in and of every register and field the stock code reads after
+   it, from the listing.
+3. The first camera step is **one single frame**, then playback of it, before any burst; and the first flash of
+   such a build changes one thing on the capture path, not three (rule 8).
+4. What the tools cannot run (a capture, a burst, a card write) is named as untested on the hand-over's first line.
+
+The harness check would not have caught this hang. Points 3 and 4 would have limited it to one cause.
