@@ -40,12 +40,12 @@ class AllowList(unittest.TestCase):
                      "app key zd", "app Set_CameraInfo 6 1536", "app Set_CameraInfo 6 0", "app Set_CameraUserInfo 6 1536", "app Set_CameraInfo 447 1",
                      "app evstat 2000100", "app evstat 2010101", "ui key skey 256 0", "ui key skey 137 1",
                      "file ls -l", "file cd DCIM", "file cd /", "prm getval 0x0db1", "echo step-1",
-                     "app tool getmodeinfo", "mcon if camera_get2", "cam mem", "lens data lens 255",
+                     "app tool getmodeinfo", "mcon if camera_get2", "cam mem",
                      "lens confdata adapter", "file rawread 0", "file rawread -c 123456 0", "app show evque"]:
             self.assertIsNone(self.g.check(line), line)
 
     def test_refused(self):
-        for line in ["sdk api F07", "sdk api A01", "sdk api A02 1", "sdk api l09", "sdk api q01", "sdk api B19 0",
+        for line in ["lens data lens 255", "sdk api F07", "sdk api A01", "sdk api A02 1", "sdk api l09", "sdk api q01", "sdk api B19 0",
                      "prm setval 3505 0", "prm psave 2", "flash addr", ":help", "file format", "file rm X",
                      "bas 10 print", "shell", "pwr off", "mcon if full_reset", "app key p", "app key e",
                      "app evstat 200000c", "ui key skey 12 0", "app Set_CameraInfo 6 1280",

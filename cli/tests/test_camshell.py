@@ -53,7 +53,6 @@ LAB = {
     "sdk api l06": CAMERA_L06,
     "lens confdata lens": "LENS_INFO_CONFDATA\nid            = 0 0 0 0 0 0\nserial_number = \nfirm_version  = 0\n",
     "lens confdata adapter": "ADAP_INFO_CONFDATA\nid            = 0 0 0 0 0 0\nserial_number = \nfirm_version  = 0\n",
-    "lens data lens 255": "NO CONNECTED DEVICE\n",
     "app tool getmodeinfo": "@S\n@D0,0,0,0,0,0\n@D3,1280,1280,1280,1280,0\n@D6,0,0,0,0,0\n@D447,0,0,0,0,0\n@D1034,0,0,0,0,0\n@E\n",
 }
 
@@ -137,7 +136,6 @@ class GuardTests(unittest.TestCase):
             "ui key skey 257 0",
             "app evstat 2000100",
             "cam mem",
-            "lens data lens 255",
             "lens confdata adapter",
             "file rawread 0",
             "file rawread -c 1234567 0",
@@ -168,6 +166,7 @@ class GuardTests(unittest.TestCase):
             "help\nsdk api F07",
             "x" * 128,
             "exp call x",
+            "lens data lens 255",
             "sdk dbgfunc 1 1",
         ]:
             self.assertIsNotNone(guard.check(line), line)
@@ -272,7 +271,7 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(doc["battery"], {"vbat16": "00000200", "vbat8": "00000080", "Level": "00000064", "tmp": "00000200"})
         self.assertEqual(doc["lens"]["firm_version"], "0")
         self.assertEqual(doc["lens"]["serial_number"], "")
-        self.assertEqual(doc["answers"]["lens data lens 255"], "NO CONNECTED DEVICE\n")
+        self.assertNotIn("lens data lens 255", doc["answers"])
 
     def test_diff(self) -> None:
         a = camshell.take_snapshot(LAB.__getitem__, ALLOW)

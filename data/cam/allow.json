@@ -218,18 +218,6 @@
    "evidence": "V lab 2026-12-07 s10: no lens: usage, then NO CONNECTED DEVICE; I code: the printers read the struct 0x7E51FD09 returns, no lens call"
   },
   {
-   "line": "lens data lens <n>",
-   "class": "READ",
-   "what": "prints one block of the lens data (255 all)",
-   "evidence": "V lab 2026-12-07 s10: 255 and 0 without a lens: NO CONNECTED DEVICE"
-  },
-  {
-   "line": "lens data adapter <n>",
-   "class": "READ",
-   "what": "prints one block of the adapter data (255 all)",
-   "evidence": "V lab 2026-12-07 s10: 255 without an adapter: NO CONNECTED DEVICE"
-  },
-  {
    "line": "lens confdata lens",
    "class": "READ",
    "what": "prints configuration data",

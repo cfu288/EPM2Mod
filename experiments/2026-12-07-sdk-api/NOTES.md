@@ -889,3 +889,19 @@ Storage: 37 lines, `# exit 0`. Transcripts kept locally, not in the repository.
 Verified on the camera: a memory range can be copied to a card file and read back over USB in one session while the
 camera is in USB Storage mode. The card now holds EPM2MEM.BIN (256 B, harmless). Not shown: the state of a shooting
 camera (USB Storage stops the application), and the lens data (not read in this state).
+
+## 12. Camera result of `camera-3`, a lens mounted (2026-12-07)
+
+The owner mounted a lens and ran `camera-3` (the version read and the lens lines of camera-2). The first try got
+OpenSession → 0xA000: the card's disk was mounted on the Mac again (the run had no eject), so the tool could not
+use the session; after an eject the second try ran.
+
+| What | Camera's answer |
+|---|---|
+| Versions | as section 11, plus LENS_CPU 0x1004 and LENS_CPU_COMM 0x101A |
+| `lens confdata lens` | id `0 0 14 10 0 0`, serial ABJG27304, firmware 1004 |
+| `lens data lens 255` | the USB session timed out (no answer within 5 s) |
+
+So the lens identity, serial and firmware are read over USB Storage. `lens data lens|adapter <n>` is taken off the
+allow-lists (`family.tsv` class HANG, `data/cam/allow.json`, the snapshot lines, camera-2 and camera-3) and added to the
+refused lines of both test suites. Why it hangs (a long print, or a call to the lens) is unknown.

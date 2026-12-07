@@ -19,9 +19,7 @@ send pwr vac
 send sdk api A27
 # 4. Lens and adapter: configuration, all data blocks, power and polling state
 send lens confdata lens
-send lens data lens 255
 send lens confdata adapter
-send lens data adapter 255
 send lens pow
 send lens polling
 # 5. Settings: all 736 info ids (current, stored and three more values each); then the first part of the table

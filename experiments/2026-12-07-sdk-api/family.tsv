@@ -79,8 +79,8 @@ play	dbglv	[mode] [LV]	without arguments prints the levels; with them sets them	
 play	yc	<NO> <work> <dst>	decodes a picture into memory at given addresses	no (memory)	RAM	I help: raw addresses	
 play	load	<NO> <dst>	loads a picture into memory at an address	no (memory)	RAM	I help: raw address	
 lens	data lens|adapter	[value]	no value: prints the list of values; value 0-255 prints that block of the lens or adapter data from the driver's RAM copy (255 all)	no	READ	V lab 2026-12-07 s10: no lens: usage, then NO CONNECTED DEVICE; I code: the printers read the struct 0x7E51FD09 returns, no lens call	lens data lens
-lens	data lens <value>	<0-255>	prints one block of the lens data (255 all)	no	READ	V lab 2026-12-07 s10: 255 and 0 without a lens: NO CONNECTED DEVICE	lens data lens <n>
-lens	data adapter <value>	<0-255>	prints one block of the adapter data (255 all)	no	READ	V lab 2026-12-07 s10: 255 without an adapter: NO CONNECTED DEVICE	lens data adapter <n>
+lens	data lens <value>	<0-255>	prints one block of the lens data (255 all)	no	HANG	V lab 2026-12-07 s10: 255 and 0 without a lens: NO CONNECTED DEVICE; V camera 2026-12-07: lens data lens 255 with a lens mounted timed out the USB session	lens data lens <n>
+lens	data adapter <value>	<0-255>	prints one block of the adapter data (255 all)	no	HANG	V lab 2026-12-07 s10: 255 without an adapter: NO CONNECTED DEVICE; V camera 2026-12-07: lens data lens 255 with a lens mounted timed out the USB session	lens data adapter <n>
 lens	confdata lens|adapter		prints configuration data	no	READ	V lab; V lab 2026-12-07 s10 adapter too	lens confdata lens
 lens	confdata adapter		prints the adapter configuration data	no	READ	V lab 2026-12-07 s10	lens confdata adapter
 lens	fcslimitsw		focus limit switch	no	READ	V lab	lens fcslimitsw

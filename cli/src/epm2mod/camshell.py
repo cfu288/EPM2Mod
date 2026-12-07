@@ -501,7 +501,6 @@ SNAPSHOT_LINES = (
     "sdk api l06",
     "lens confdata lens",
     "lens confdata adapter",
-    "lens data lens 255",
     "app tool getmodeinfo",
 )
 
