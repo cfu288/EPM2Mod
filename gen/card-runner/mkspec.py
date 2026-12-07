@@ -333,13 +333,13 @@ def code(specs, blk, hs, kids_new, work):
                    ("S_FILE", "# EPM2CMD.TXT: "), ("S_BYTES", " bytes, "), ("S_LINES", " lines\n"),
                    ("S_EXIT", "# exit "), ("S_RAN", ": ran "), ("S_REFD", ", refused "), ("S_NL", "\n"),
                    ("S_GT", "> "), ("S_REF1", "REFUSED line "), ("S_REF1B", " '"), ("S_REF2", "': "),
-                   ("S_PTXT", "C:\\EPM2CMD.TXT"), ("S_PLOG", "C:\\EPM2CMD.LOG"), ("S_RMODE", "r"), ("S_WMODE", "w")):
+                   ("S_PTXT", "C:\\EPM2CMD.TXT"), ("S_PLOG", "C:\\EPM2CMD.LOG"), ("S_RMODE", "r"), ("S_WMODE", "w"),
+                   ("WORDCH", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-"),
+                   ("DIRCH", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")):
         data += cstr(lab, s)
     data += '\n.section .rn,"a"\n'
     for lab, s in (("S_HEAD", "# EPM2CMD.LOG of the EPM2Mod card runner (test build %s)\n" % LABEL),
-                   ("S_CUT", "# the log is cut: it keeps 20480 bytes\n"),
-                   ("WORDCH", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-"),
-                   ("DIRCH", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")):
+                   ("S_CUT", "# the log is cut: it keeps 20480 bytes\n")):
         data += cstr(lab, s)
     data += table("S_SEND", A.prefix_table(["send "])[:-1]) + table("S_WAIT", A.prefix_table(["wait "])[:-1])
     data += table("STEPS", A.prefix_table(list(A.COMPUTER_STEPS)))
