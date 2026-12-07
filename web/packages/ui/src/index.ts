@@ -17,7 +17,7 @@ export {
 } from './lib/customLooks'
 export { filmById, films, slots, type Film, type Slot } from './lib/films'
 export { CARD_NAME, packLooks } from './lib/lookfile'
-export type { FirmwareTables } from './lib/lut'
+export { storedTables, storeTables, tablesOfFirmware, type FirmwareTables } from './lib/lut'
 export {
   addFilm,
   choicesOf,

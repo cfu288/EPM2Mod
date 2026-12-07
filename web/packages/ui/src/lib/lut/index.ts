@@ -3,6 +3,7 @@ import type { FirmwareTables } from './model'
 import type { Score } from './groups'
 
 export type { FirmwareTables } from './model'
+export { storedTables, storeTables, tablesOfFirmware } from './firmwareFile'
 
 export interface FitRequest {
   cube: string

@@ -12,7 +12,7 @@ export interface ModelData {
   portraStart: { G: number[]; gain: number; S: number[]; H: number[]; P: number[]; cb: number[]; cr: number[] }
 }
 
-/** The two stock tone tables of the firmware (never committed: web/apps/site/public/lut/firmware-tables.json). */
+/** The two stock tone tables of the firmware (never committed: firmwareFile.ts reads them from the reader's file). */
 export interface FirmwareTables {
   base: number[]
   identity: number[]

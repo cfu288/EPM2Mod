@@ -69,7 +69,7 @@ export function memoryRepository(initial: readonly CustomLook[] = []): CustomLoo
 const DB = 'epm2mod'
 const STORE = 'custom-looks'
 
-function request<T>(r: IDBRequest<T>): Promise<T> {
+export function request<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     r.onsuccess = () => {
       resolve(r.result)
