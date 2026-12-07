@@ -285,3 +285,128 @@ Known defects and doubts:
 12. Setting 448 restored to 1 in the lab before the first GUI state when it was poked to 0 earlier or saved as 0 at
     power-off (U why); the guard of A2 was shown with a poke after that point.
 13. The commit hooks print style warnings for comments of the scripts.
+
+## 10. Review fixes, rebase and rebuild (2026-12-07, label 2026.12.24)
+
+An independent firmware review of the runner found the faults below. Each was reproduced first (the old image,
+`build/emu/old/`, or the old code), then fixed and shown fixed. Labels as in section 1. The new build is
+`card-runner`, Firmware label **2026.12.24** (2026.12.23 is myset-issue40's; every build description on every local
+branch was searched). The branch is rebased onto `exp/sdk-api` a45adce (its second review round); no conflicts.
+
+### 10.1 The fixes
+
+| # | Fault (how it was reproduced) | Fix | Shown fixed |
+|---|---|---|---|
+| 1 | A refused line stopped the run after the lines before it had run: `ui key skey 256 0` / `wiat 1` / `ui key skey 256 1` ran line 1, refused line 2 and left the half press held (V lab, old image) | Two passes: CHECK over every line first (CHECK changes nothing but the playback flag of 10.2); one refused line runs nothing; then the run from line 1. The log line is now `REFUSED line N 'LINE': reason`, and `cmd_line` carries the line number | V lab `refpress`: `REFUSED line 2 'wiat 1': not in the allow-list`, exit 2, ran 0; `cmd_line` line 2 verdict 2, no `cmd_done` |
+| 2 | `cmd_card` decoded as (value, what), while CARDERR writes what in arg0: `results/none-reader.txt` shows `"value": 1, "what": 0` for "EPM2CMD.TXT does not open" (V) | The dictionary's order is (what, value); a unit test decodes a record as CARDERR writes it. **The reading of section 5's `none` row ("cmd_card what 1") was right in meaning, but the decoded record said what 0 value 1** | V lab `none`: `{"what": 1, "value": "0x00000000"}`; `test_cmd_card` |
+| 3 | Shell lines ran while the camera could still write a picture (CARDWAIT ran only before the file read and the log write; I) | CARDWAIT before each shell line: one `isMediaWriting()` call when the card is idle. A 30 s timeout is logged as `cmd_card` what 5 with the line number, and the line then runs | V lab `picfile` (trace): CARDWAIT and one `isMediaWriting()` before each of the 8 shell lines; `cardbusy` (isMediaWriting forced to 1): `cmd_card` 5 value 1 at 89.3 s, the line ran, `cmd_card` 5 value 0 at 119.6 s, no EPM2CMD.LOG (`results/r2-cardbusy-log.txt`). The lab has no capture path: that a capture now ends before the next line is U (camera) |
+| 4 | A NUL byte ended the file and the run passed: a 46-byte file with a NUL in line 2 ran 2 lines, exit 0 (V lab, old image) | The count loop goes to SIZE bytes; a NUL becomes a 1 and its line is refused with code 5, a comment line too | V lab `nul`: `REFUSED line 2 ...: not printable ASCII`, ran 0; `nulcomment`: line 1 refused |
+| 5 | `strict()` skipped the call check without `build/map/calls.tsv`, and checked only calls | It reads `build/map/linear.txt` (the map of `epm2mod init`), fails when it is missing, and checks every direct call, jump and branch (641,441) for a target in the run from outside | V: no map: the assertion with `tools/fwmap.py build`; a planted `jmp` into p13-p33 is caught; 0 real ones |
+| 6 | `expand()` read `^a|^b` as the prefix `a|^b` and `^a^b` as `a^b` (V, old allow.py) | Both raise | `test_top_level_bar_and_later_caret` |
+| 7 | `gen/run.sh --check` compared only `data/specs/` | It also fails on a changed or new `data/logdict/events-*.json` or `data/builds/card-runner.json` | `gen/run.sh --check` 0 |
+| 8 | Section 3.1 and defect 3 say 69 handlers | **56 handlers** (the 56 table words of section 7). The ledger rows (`tools/space-ledger/candidates.tsv`) now say that the handlers held the runner's code and tables on the camera on 2026-12-07 (one run) | |
+| 9 | `read_run.py`: `not cut and A != ran or B != refused` | `counts_differ()`, parenthesised | `test_counts_not_compared_in_a_cut_log` |
+| 10 | A cut log and an fread error were in no event; the error (−1) was reported as "more than 4096 bytes" | `cmd_end`'s second argument is `log` {bytes, cut}; a negative fread result is `cmd_card` what 6 and exit 7 "EPM2CMD.TXT does not read" | V lab `full`: `cut 1`, 20,480 B; `readerr` (fread forced to −1): `cmd_card` 6, exit 7 |
+
+**Flush between lines: not done.** The flush clears the task's busy byte (PST+0) when it returns, so between that
+store and the runner's own, log-menu's T_GUI could start task USRTEST_B again while the run holds it (what
+`OlyTaSt` does with a running task is U). Each flush is also a card write between key lines, which could meet the
+camera's own picture write. It is not needed for room: a ring holds 512 records, and a run writes at most
+2 + 2 × 64 + 1 = 131, so a run of 64 lines and its arm fit with 381 records for other events. The run's records
+reach the card at the next menu or start, as before (the ring RAM is kept across a power-off: feasibility).
+
+### 10.2 The rebase: the camera accepts the host's lines
+
+`exp/sdk-api` changed the guard twice. The runner now accepts the same line set as a new `camshell.Guard`
+(`test_camera_and_usb_accept_the_same_lines` compares the two sets over allow.py's corpus, 585 lines with right and
+wrong fills, `sdk api` queries with and without their lab arguments, info ids at and past the limit):
+
+- `sdk_query_args`: every query alone, then per argument (`1`, `0`, `2`, `1 1`) the queries that ran with it;
+  `sdk api M09 1` and `sdk api A06 1 1` run, `sdk api M09 2`, `sdk api B02 10` and `sdk api M17 3` are refused.
+- `<info>` (0-1034, no leading zero): a new token (8) with its upper limit; the old optional number (OPTDEC) is gone.
+- Setting values with a leading zero are refused (as no pattern), as the host's `(?:0|[1-9]\d{0,4})`.
+- Magnify after playback (camshell.MAGNIFY, PLAYBACK): refusal code 10. The flag is set by CHECK and cleared before
+  the run pass (V lab `playzoom`: `REFUSED line 4 'app key zu': magnify after playback stopped the lab's shell`).
+- The runner's own refusals are now only `file memdump`, which never-send already refuses (the NEVER rule's
+  negative look-ahead is dropped by `expand()`), so code 9 is unused. `lens data lens 255` and `app show modeinfo`
+  are refused by the allow-list (code 2); `lens data lens` without a value runs, as over USB.
+- Stricter than the host, by design: no setting value read earlier in the run, no `file memdump`.
+
+### 10.3 Space
+
+| Run | Used | Left |
+|---|---|---|
+| p13-p33 (code and texts) | 3,586 B of 3,608 | 22 B |
+| r05-r15 (the allow table, 1,830 B, 70 patterns, and five texts) | 2,035 B of 2,078 | 43 B |
+| n28-o03 (never-send prefixes, reasons, texts, character sets) | 1,208 B of 1,258 | 50 B |
+
+The same 56 handlers, the same hooks and RAM (state 36 B of its 64 B). Events 3328-3333, dictionary
+`data/logdict/events-c705631b8406bc10.json`.
+
+### 10.4 Lab and checks (V emulator; `scripts/round2.sh`, `results/r2-*`)
+
+| Card | Result |
+|---|---|
+| test2 (the camera file of 10.5), Debug Log On; and Off (`test2+logoff`) | 22 lines run, exit 0; ISO 0, 1536, 0; the steps equal what the file asks; Off: the same log, no EPM2LOG.BIN. The shutter count stays 0 (no capture in the lab) |
+| mixok; mixok run twice | 4 run; twice: two arm, start and end triples, the log replaced |
+| mix (`sdk api F07` at line 6), long (line 2), many (300 lines) | nothing runs: `REFUSED line 6 ... never-send`, `line 2 ... longer than 127`, `line 65 ... more than 64 lines` |
+| toobig, none, empty, comments | exit 4, 3 (`cmd_card` what 1), 0, 0 |
+| full | 4 run, the log cut at 20,480 B, `cmd_end` cut 1 |
+| refpress, nul, nulcomment, picfile, playzoom, cardbusy, readerr | 10.1 and 10.2 |
+| busy (`wait 60`, the row chosen again during the run) | `cmd_arm` what 2, one run, `cmd_end` 60 s after the wait began |
+| power off during a run; stale On at a start | no EPM2CMD.LOG, no `cmd_*` in the next session; `cmd_arm` state 0x1001 what 3, no run |
+| CHECK against the model (`checklab.sh`, now with `OM_EMU_MODEL=E101`, which lab.sh always set) | 596 lines, 0 differ (`results/r2-check-lab.tsv`) |
+
+`scripts/checks.sh` (`results/r2-checks.txt`), both variants: make 0, freespace PASS, hookcheck 62 transfers, 0 new,
+boot-test PASS, update-path-test PASS; unit tests OK; `epm2mod generate --check` 0; `gen/run.sh --check` 0. Menu crawl
+`p-nocard-full` against snap-focus (`results/r2-crawl-report.txt`): 3,225 screens each, outside the Custom Menu's
+rows 820 equal and 0 differ, in the rows only J page 2 differs (the new row and its picker), as in section 6.
+
+### 10.5 Camera test sheet (card-runner 2026.12.24)
+
+Build `card-runner-no-stabilizer`, sha256 `cae24920cb3cf772ac5dda336ae146c47f143c353cc935dfb91c277f267f179f`
+(standard: `88a58c92d49e28185a090b81a0e1d013cd5d4741ba31ba597803225935712559`). The steps are section 9's. The test
+file has section 9's reads, ISO set and the shutter lines, without the refused lines at its end (a refused line now
+runs nothing). The runner has no `save` step, so the file cannot put back an unknown ISO: ISO ends at Auto (0).
+A card, a lens, a lit object with detail (a book spine, a plant) about 1 m away, the camera resting on a table aimed
+at it. About five minutes. Keys: ▲ ▼ ◀ ▶ are the arrow pad, OK its center button.
+
+Card in the computer (the first line puts the test file on the card and removes the old logs and photos):
+
+```sh
+scp USER@HOST:/path/to/epm2-tools/build/fw-test/card-runner-2/EPM2CMD.TXT /Volumes/Untitled/ && rm -f /Volumes/Untitled/EPM2CMD.LOG /Volumes/Untitled/EPM2LOG.BIN /Volumes/Untitled/DCIM/100OLYMP/*
+epm2flash card-runner-no-stabilizer cae24920cb3cf772ac5dda336ae146c47f143c353cc935dfb91c277f267f179f
+```
+
+**If the camera hangs** (the card lamp stays on for more than 30 seconds, or ON/OFF does nothing): take the battery
+out and put it back, copy the card (step 6), then flash the pinned build:
+`epm2flash snap-focus-no-stabilizer 8815ec188343e6f8de99e13e2fc810b22c8890eb755d4e7db4389763e9b820c6`. Stop there.
+
+| # | Do | Expected | Another result means |
+|---|---|---|---|
+| 1 | **MENU**, ▶, **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Debug Log**, ▶, ▼ to **On**, **OK**. **MENU** until live view. **MENU**, ▶, **OK**, ▼ to the wrench tab (**Setup Menu**), ▶, ▼ to **Firmware**, **OK** | Debug Log shows **On**. Firmware reads **Body : 1.6  EPM2Mod 2026.12.24**. **MENU** until live view | Another date: the flash did not take. Stop |
+| 2 | **MENU**, ▲ or ▼ until the text reads **Sets the Aperture and Shutter Speed Automatically**, **OK** | Live view shows **P** | |
+| 3 | **MENU**, ▶, **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Run EPM2CMD.TXT** (the row after Debug Log), ▶, ▼ to **On**, **OK** | The row reads **Off** again | It stays On: the row does not work. Go on to step 6 |
+| 4 | **MENU** until live view. Leave the camera on the table and wait 30 seconds | Within about 15 seconds the camera focuses, takes one picture (the shutter sound, the picture shows) and returns to live view; the card lamp goes off | No picture: the log says why. Go on. A hang: the text above the table |
+| 5 | **MENU** (a menu shows), **MENU** until live view | Each press changes the screen | |
+| 6 | **ON/OFF**. Card into the computer, then the two lines below | | No EPM2CMD.LOG on the card: the run did not end (or did not start); the Debug Log says where it stopped |
+
+```sh
+scp /Volumes/Untitled/EPM2CMD.LOG /Volumes/Untitled/EPM2LOG.BIN /Volumes/Untitled/DCIM/100OLYMP/* USER@HOST:/path/to/epm2-tools/build/fw-test/card-runner-2/
+diskutil eject /Volumes/Untitled
+```
+
+Go back: `epm2flash snap-focus-no-stabilizer 8815ec188343e6f8de99e13e2fc810b22c8890eb755d4e7db4389763e9b820c6`.
+
+Reading: `uv run python experiments/2026-12-07-card-runner/scripts/read_run.py build/fw-test/card-runner-2 --test1`,
+as section 9.1 (the rows about the refused line no longer apply). New on the camera: a CARDWAIT before each line (the
+`cmd_line` after the shutter lines comes after the photo's card write; a `cmd_card` what 5 means the card stayed busy
+30 s), and the photo of step 4.
+
+### 10.6 Known defects and doubts (in addition to section 8)
+
+1. The CARDWAIT before the file read ignores a timeout (as before); only the per-line and the log-write waits log it.
+2. CARDWAIT reads `isMediaWriting()`; a capture that has not yet started its card write when the next line runs is
+   not waited for (U: the camera run shows the order of the photo's write and the next `cmd_line`).
+3. Refusal code 9 is unreachable (10.2); its text is kept.
+4. The lab's checklab and probe need `OM_EMU_MODEL=E101`; without it the boot faults at 0x7E421020 (lab.sh sets it).

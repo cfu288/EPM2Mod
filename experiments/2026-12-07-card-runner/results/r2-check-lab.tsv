@@ -1,0 +1,598 @@
+0	0	0	app evstat 2000101
+0	0	0	app evstat 2010100
+2	0	0	app evstat 3000101
+2	0	0	app evstat 200010
+2	0	0	app evstat 2000101 x
+2	0	0	app evstat
+2	0	0	APP EVSTAT 2000101
+2	0	0	app  evstat  2000101
+0	0	0	app show dbglvl
+2	0	0	app show dbglvl x
+2	0	0	app show
+2	0	0	APP SHOW DBGLVL
+2	0	0	app  show  dbglvl
+0	0	0	app show exec
+2	0	0	app show exec x
+2	0	0	APP SHOW EXEC
+2	0	0	app  show  exec
+0	0	0	app show imdfunc
+2	0	0	app show imdfunc x
+2	0	0	APP SHOW IMDFUNC
+2	0	0	app  show  imdfunc
+0	0	0	app show hist
+2	0	0	app show hist x
+2	0	0	APP SHOW HIST
+2	0	0	app  show  hist
+0	0	0	app show evque
+2	0	0	app show evque x
+2	0	0	APP SHOW EVQUE
+2	0	0	app  show  evque
+0	0	0	app Get_CameraInfo 447
+0	0	0	app Get_CameraInfo 0
+0	0	0	app Get_CameraInfo 1034
+2	0	0	app Get_CameraInfo 1035
+2	0	0	app Get_CameraInfo 0447
+2	0	0	app Get_CameraInfo 00
+2	0	0	app Get_CameraInfo 12345
+2	0	0	app Get_CameraInfo x
+0	0	0	app Get_CameraInfo 6
+2	0	0	app Get_CameraInfo 447 x
+2	0	0	app Get_CameraInfo
+2	0	0	APP GET_CAMERAINFO 447
+2	0	0	app  Get_CameraInfo  447
+0	0	0	app Get_CameraUserInfo 447
+0	0	0	app Get_CameraUserInfo 0
+0	0	0	app Get_CameraUserInfo 1034
+2	0	0	app Get_CameraUserInfo 1035
+2	0	0	app Get_CameraUserInfo 0447
+2	0	0	app Get_CameraUserInfo 00
+2	0	0	app Get_CameraUserInfo 12345
+2	0	0	app Get_CameraUserInfo x
+0	0	0	app Get_CameraUserInfo 6
+2	0	0	app Get_CameraUserInfo 447 x
+2	0	0	app Get_CameraUserInfo
+2	0	0	APP GET_CAMERAUSERINFO 447
+2	0	0	app  Get_CameraUserInfo  447
+0	0	0	app Set_CameraInfo 6 1536
+3	0	0	app Set_CameraInfo 6 1537
+0	0	0	app Set_CameraInfo 447 1
+3	0	0	app Set_CameraInfo 447 2
+2	0	0	app Set_CameraInfo 9 1
+2	0	0	app Set_CameraInfo 06 1536
+2	0	0	app Set_CameraInfo 6 01536
+2	0	0	app Set_CameraInfo 6 00
+0	0	0	app Set_CameraInfo 6 0
+2	0	0	app Set_CameraInfo 6 123456
+2	0	0	app Set_CameraInfo 6
+2	0	0	app Set_CameraInfo 6 1536 x
+2	0	0	app Set_CameraInfo
+2	0	0	APP SET_CAMERAINFO 6 1536
+2	0	0	app  Set_CameraInfo  6 1536
+0	0	0	app Set_CameraUserInfo 6 1536
+3	0	0	app Set_CameraUserInfo 6 1537
+0	0	0	app Set_CameraUserInfo 447 1
+3	0	0	app Set_CameraUserInfo 447 2
+2	0	0	app Set_CameraUserInfo 9 1
+2	0	0	app Set_CameraUserInfo 06 1536
+2	0	0	app Set_CameraUserInfo 6 01536
+2	0	0	app Set_CameraUserInfo 6 00
+0	0	0	app Set_CameraUserInfo 6 0
+2	0	0	app Set_CameraUserInfo 6 123456
+2	0	0	app Set_CameraUserInfo 6
+2	0	0	app Set_CameraUserInfo 6 1536 x
+2	0	0	app Set_CameraUserInfo
+2	0	0	APP SET_CAMERAUSERINFO 6 1536
+2	0	0	app  Set_CameraUserInfo  6 1536
+0	0	0	app key o
+2	0	0	app key o x
+2	0	0	app key
+2	0	0	APP KEY O
+2	0	0	app  key  o
+0	0	0	app key u
+2	0	0	app key u x
+2	0	0	APP KEY U
+2	0	0	app  key  u
+0	0	0	app key d
+2	0	0	app key d x
+2	0	0	APP KEY D
+2	0	0	app  key  d
+0	0	0	app key l
+2	0	0	app key l x
+2	0	0	APP KEY L
+2	0	0	app  key  l
+0	0	0	app key r
+2	0	0	app key r x
+2	0	0	APP KEY R
+2	0	0	app  key  r
+0	0	0	app key m
+2	0	0	app key m x
+2	0	0	APP KEY M
+2	0	0	app  key  m
+0	0	0	app key i
+2	0	0	app key i x
+2	0	0	APP KEY I
+2	0	0	app  key  i
+0	0	0	app key q
+2	0	0	app key q x
+2	0	0	APP KEY Q
+2	0	0	app  key  q
+0	0	0	app key zu
+2	0	0	app key zu x
+2	0	0	APP KEY ZU
+2	0	0	app  key  zu
+0	0	0	app key zd
+2	0	0	app key zd x
+2	0	0	APP KEY ZD
+2	0	0	app  key  zd
+0	0	0	app tool getmodeinfo
+2	0	0	app tool getmodeinfo x
+2	0	0	app tool
+2	0	0	APP TOOL GETMODEINFO
+2	0	0	app  tool  getmodeinfo
+0	0	0	app tool getmodeconf
+2	0	0	app tool getmodeconf x
+2	0	0	APP TOOL GETMODECONF
+2	0	0	app  tool  getmodeconf
+0	0	0	prm getval 0x0db1
+0	0	0	prm getval 3505
+2	0	0	prm getval 0x12345
+2	0	0	prm getval 0xg1
+2	0	0	prm getval 0X1F
+2	0	0	prm getval 0x0db1 x
+2	0	0	prm getval
+2	0	0	PRM GETVAL 0X0DB1
+2	0	0	prm  getval  0x0db1
+0	0	0	prm getstr 0x0db1
+0	0	0	prm getstr 3505
+2	0	0	prm getstr 0x12345
+2	0	0	prm getstr 0xg1
+2	0	0	prm getstr 0X1F
+2	0	0	prm getstr 0x0db1 x
+2	0	0	prm getstr
+2	0	0	PRM GETSTR 0X0DB1
+2	0	0	prm  getstr  0x0db1
+0	0	0	prm getval_def 0x0db1
+0	0	0	prm getval_def 3505
+2	0	0	prm getval_def 0x12345
+2	0	0	prm getval_def 0xg1
+2	0	0	prm getval_def 0X1F
+2	0	0	prm getval_def 0x0db1 x
+2	0	0	prm getval_def
+2	0	0	PRM GETVAL_DEF 0X0DB1
+2	0	0	prm  getval_def  0x0db1
+0	0	0	prm getstr_def 0x0db1
+0	0	0	prm getstr_def 3505
+2	0	0	prm getstr_def 0x12345
+2	0	0	prm getstr_def 0xg1
+2	0	0	prm getstr_def 0X1F
+2	0	0	prm getstr_def 0x0db1 x
+2	0	0	prm getstr_def
+2	0	0	PRM GETSTR_DEF 0X0DB1
+2	0	0	prm  getstr_def  0x0db1
+0	0	0	prm getdevice 0x0db1
+0	0	0	prm getdevice 3505
+2	0	0	prm getdevice 0x12345
+2	0	0	prm getdevice 0xg1
+2	0	0	prm getdevice 0X1F
+2	0	0	prm getdevice 0x0db1 x
+2	0	0	prm getdevice
+2	0	0	PRM GETDEVICE 0X0DB1
+2	0	0	prm  getdevice  0x0db1
+0	0	0	prm chkload
+2	0	0	prm chkload x
+2	0	0	prm
+2	0	0	PRM CHKLOAD
+2	0	0	prm  chkload
+0	0	0	take dbginfo
+2	0	0	take dbginfo x
+2	0	0	take
+2	0	0	TAKE DBGINFO
+2	0	0	take  dbginfo
+0	0	0	cam dbginfo
+2	0	0	cam dbginfo x
+2	0	0	cam
+2	0	0	CAM DBGINFO
+2	0	0	cam  dbginfo
+0	0	0	cam mem
+2	0	0	cam mem x
+2	0	0	CAM MEM
+2	0	0	cam  mem
+0	0	0	rec dbginfo
+2	0	0	rec dbginfo x
+2	0	0	rec
+2	0	0	REC DBGINFO
+2	0	0	rec  dbginfo
+0	0	0	play info
+2	0	0	play info x
+2	0	0	play
+2	0	0	PLAY INFO
+2	0	0	play  info
+0	0	0	play dbglv
+2	0	0	play dbglv x
+2	0	0	PLAY DBGLV
+2	0	0	play  dbglv
+0	0	0	lens data lens
+2	0	0	lens data lens x
+2	0	0	lens data
+2	0	0	LENS DATA LENS
+2	0	0	lens  data  lens
+0	0	0	lens confdata lens
+2	0	0	lens confdata lens x
+2	0	0	lens confdata
+2	0	0	LENS CONFDATA LENS
+2	0	0	lens  confdata  lens
+0	0	0	lens confdata adapter
+2	0	0	lens confdata adapter x
+2	0	0	LENS CONFDATA ADAPTER
+2	0	0	lens  confdata  adapter
+0	0	0	lens fcslimitsw
+2	0	0	lens fcslimitsw x
+2	0	0	lens
+2	0	0	LENS FCSLIMITSW
+2	0	0	lens  fcslimitsw
+0	0	0	lens llpsw
+2	0	0	lens llpsw x
+2	0	0	LENS LLPSW
+2	0	0	lens  llpsw
+0	0	0	lens pow
+2	0	0	lens pow x
+2	0	0	LENS POW
+2	0	0	lens  pow
+0	0	0	lens polling
+2	0	0	lens polling x
+2	0	0	LENS POLLING
+2	0	0	lens  polling
+0	0	0	exp info
+2	0	0	exp info x
+2	0	0	exp
+2	0	0	EXP INFO
+2	0	0	exp  info
+0	0	0	ui key skey 256 0
+0	0	0	ui key skey 257 0
+0	0	0	ui key skey 4617 0
+2	0	0	ui key skey 999 0
+0	0	0	ui key skey 256 1
+2	0	0	ui key skey 256 2
+2	0	0	ui key skey 256 0 x
+2	0	0	ui key skey 256
+2	0	0	UI KEY SKEY 256 0
+2	0	0	ui  key  skey  256  0
+0	0	0	ui key okey
+2	0	0	ui key okey x
+2	0	0	ui key
+2	0	0	UI KEY OKEY
+2	0	0	ui  key  okey
+0	0	0	ui key pwr_fact
+2	0	0	ui key pwr_fact x
+2	0	0	UI KEY PWR_FACT
+2	0	0	ui  key  pwr_fact
+0	0	0	pwr vbat
+2	0	0	pwr vbat x
+2	0	0	pwr
+2	0	0	PWR VBAT
+2	0	0	pwr  vbat
+0	0	0	pwr vac
+2	0	0	pwr vac x
+2	0	0	PWR VAC
+2	0	0	pwr  vac
+0	0	0	pwr tmp
+2	0	0	pwr tmp x
+2	0	0	PWR TMP
+2	0	0	pwr  tmp
+0	0	0	pwr pbhtmp
+2	0	0	pwr pbhtmp x
+2	0	0	PWR PBHTMP
+2	0	0	pwr  pbhtmp
+0	0	0	pwr get_src
+2	0	0	pwr get_src x
+2	0	0	PWR GET_SRC
+2	0	0	pwr  get_src
+0	0	0	pwr level
+2	0	0	pwr level x
+2	0	0	PWR LEVEL
+2	0	0	pwr  level
+0	0	0	file pwd
+2	0	0	file pwd x
+2	0	0	file
+2	0	0	FILE PWD
+2	0	0	file  pwd
+0	0	0	file cd /
+0	0	0	file cd ..
+0	0	0	file cd DCIM
+2	0	0	file cd dcim
+2	0	0	file cd ABCDEFGHI
+2	0	0	file cd .
+2	0	0	file cd / x
+2	0	0	file cd
+2	0	0	FILE CD /
+2	0	0	file  cd  /
+0	0	0	file ls -l
+2	0	0	file ls -l x
+2	0	0	file ls
+2	0	0	FILE LS -L
+2	0	0	file  ls  -l
+0	0	0	file dbginfo
+2	0	0	file dbginfo x
+2	0	0	FILE DBGINFO
+2	0	0	file  dbginfo
+0	0	0	file rawread 0
+0	0	0	file rawread 1234567890
+2	0	0	file rawread 12345678901
+2	0	0	file rawread 0 x
+2	0	0	file rawread
+2	0	0	FILE RAWREAD 0
+2	0	0	file  rawread  0
+0	0	0	file rawread -c 0 447
+0	0	0	file rawread -c 1234567890 447
+2	0	0	file rawread -c 12345678901 447
+0	0	0	file rawread -c 0 0
+0	0	0	file rawread -c 0 12345
+2	0	0	file rawread -c 0 123456
+2	0	0	file rawread -c 0 x1
+2	0	0	file rawread -c 0 447 x
+2	0	0	file rawread -c 0
+2	0	0	FILE RAWREAD -C 0 447
+2	0	0	file  rawread  -c  0  447
+1	0	0	file memdump EPM2MEM.BIN 7e47b368 256
+1	0	0	file memdump EPM2MEM.BIN 7E47B368 256
+1	0	0	file memdump EPM2MEM.BIN 7e47b368 99999
+1	0	0	file memdump EPM2MEM.BIN 7e47b368 256 x
+1	0	0	file memdump EPM2MEM.BIN 7e47b368
+2	0	0	FILE MEMDUMP EPM2MEM.BIN 7E47B368 256
+2	0	0	file  memdump  EPM2MEM.BIN  7e47b368  256
+0	0	0	mec info
+2	0	0	mec info x
+2	0	0	mec
+2	0	0	MEC INFO
+2	0	0	mec  info
+0	0	0	damage get
+2	0	0	damage get x
+2	0	0	damage
+2	0	0	DAMAGE GET
+2	0	0	damage  get
+0	0	0	res
+2	0	0	res x
+2	0	0	
+2	0	0	RES
+0	0	0	help
+2	0	0	help x
+2	0	0	HELP
+0	0	0	echo abc
+0	0	0	echo a.b-c_d
+2	0	0	echo xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+2	0	0	echo a/b
+2	0	0	echo abc x
+2	0	0	echo
+2	0	0	ECHO ABC
+2	0	0	echo  abc
+0	0	0	mcon Get_CameraInfo 447
+0	0	0	mcon Get_CameraInfo 0
+0	0	0	mcon Get_CameraInfo 1034
+2	0	0	mcon Get_CameraInfo 1035
+2	0	0	mcon Get_CameraInfo 0447
+2	0	0	mcon Get_CameraInfo 00
+2	0	0	mcon Get_CameraInfo 12345
+2	0	0	mcon Get_CameraInfo x
+0	0	0	mcon Get_CameraInfo 6
+2	0	0	mcon Get_CameraInfo 447 x
+2	0	0	mcon Get_CameraInfo
+2	0	0	MCON GET_CAMERAINFO 447
+2	0	0	mcon  Get_CameraInfo  447
+0	0	0	mcon if camera_get
+2	0	0	mcon if camera_get x
+2	0	0	mcon if
+2	0	0	MCON IF CAMERA_GET
+2	0	0	mcon  if  camera_get
+0	0	0	mcon if camera_get2
+2	0	0	mcon if camera_get2 x
+2	0	0	MCON IF CAMERA_GET2
+2	0	0	mcon  if  camera_get2
+0	0	0	sdk api M17
+2	0	0	sdk api M17 3
+2	0	0	sdk api M17 123456
+1	0	0	sdk api q01
+1	0	0	sdk api F07
+2	0	0	sdk api XYZ
+0	0	0	sdk api l06
+0	0	0	sdk api M09 1
+2	0	0	sdk api M09 2
+2	0	0	sdk api M09 01
+0	0	0	sdk api F20 2
+2	0	0	sdk api F20 3
+0	0	0	sdk api A06 1 1
+2	0	0	sdk api A06 1
+2	0	0	sdk api A06 1 2
+0	0	0	sdk api B22 0
+0	0	0	sdk api B22 1
+0	0	0	sdk api B02 1
+2	0	0	sdk api B02 10
+0	0	0	sdk api F13 1 1
+2	0	0	sdk api l06 1
+2	0	0	sdk api M17 x
+2	0	0	sdk api
+2	0	0	SDK API M17
+2	0	0	sdk  api  M17
+1	0	0	file memload
+1	0	0	file memload x
+1	0	0	file memloadx 1
+1	0	0	file mount
+1	0	0	file mount x
+1	0	0	file mountx 1
+1	0	0	file umount
+1	0	0	file umount x
+1	0	0	file umountx 1
+1	0	0	file format
+1	0	0	file format x
+1	0	0	file formatx 1
+1	0	0	file rm
+1	0	0	file rm x
+1	0	0	file rmx 1
+1	0	0	file rmdir
+1	0	0	file rmdir x
+1	0	0	file rmdirx 1
+1	0	0	file mkdir
+1	0	0	file mkdir x
+1	0	0	file mkdirx 1
+1	0	0	file chmod
+1	0	0	file chmod x
+1	0	0	file chmodx 1
+1	0	0	file perf
+1	0	0	file perf x
+1	0	0	file perfx 1
+1	0	0	file chdev
+1	0	0	file chdev x
+1	0	0	file chdevx 1
+1	0	0	file memdump
+1	0	0	file memdump x
+1	0	0	file memdumpx 1
+1	0	0	rec write
+1	0	0	rec write x
+1	0	0	rec writex 1
+1	0	0	rec dump
+1	0	0	rec dump x
+1	0	0	rec dumpx 1
+1	0	0	play yc
+1	0	0	play yc x
+1	0	0	play ycx 1
+1	0	0	play load
+1	0	0	play load x
+1	0	0	play loadx 1
+1	0	0	sdk api F07 x
+1	0	0	sdk api F07x 1
+1	0	0	sdk api F10
+1	0	0	sdk api F10 x
+1	0	0	sdk api F10x 1
+1	0	0	sdk api N10
+1	0	0	sdk api N10 x
+1	0	0	sdk api N10x 1
+1	0	0	sdk api O14
+1	0	0	sdk api O14 x
+1	0	0	sdk api O14x 1
+1	0	0	sdk api B12
+1	0	0	sdk api B12 x
+1	0	0	sdk api B12x 1
+1	0	0	sdk api B13
+1	0	0	sdk api B13 x
+1	0	0	sdk api B13x 1
+1	0	0	sdk api B19
+1	0	0	sdk api B19 x
+1	0	0	sdk api B19x 1
+1	0	0	sdk api B20
+1	0	0	sdk api B20 x
+1	0	0	sdk api B20x 1
+1	0	0	sdk api G01
+1	0	0	sdk api G01 x
+1	0	0	sdk api G01x 1
+1	0	0	sdk api J05
+1	0	0	sdk api J05 x
+1	0	0	sdk api J05x 1
+1	0	0	sdk api i01
+1	0	0	sdk api i01 x
+1	0	0	sdk api i01x 1
+1	0	0	sdk api i02
+1	0	0	sdk api i02 x
+1	0	0	sdk api i02x 1
+1	0	0	sdk api j01
+1	0	0	sdk api j01 x
+1	0	0	sdk api j01x 1
+1	0	0	sdk api k01
+1	0	0	sdk api k01 x
+1	0	0	sdk api k01x 1
+1	0	0	sdk api k02
+1	0	0	sdk api k02 x
+1	0	0	sdk api k02x 1
+1	0	0	sdk api l09
+1	0	0	sdk api l09 x
+1	0	0	sdk api l09x 1
+1	0	0	sdk api l10
+1	0	0	sdk api l10 x
+1	0	0	sdk api l10x 1
+1	0	0	sdk api l11
+1	0	0	sdk api l11 x
+1	0	0	sdk api l11x 1
+1	0	0	sdk api A01
+1	0	0	sdk api A01 x
+1	0	0	sdk api A01x 1
+1	0	0	sdk api A02
+1	0	0	sdk api A02 x
+1	0	0	sdk api A02x 1
+1	0	0	sdk api q
+1	0	0	sdk api q x
+1	0	0	sdk api qx 1
+1	0	0	prm setval
+1	0	0	prm setval x
+1	0	0	prm setvalx 1
+1	0	0	prm setstr
+1	0	0	prm setstr x
+1	0	0	prm setstrx 1
+1	0	0	prm set_def
+1	0	0	prm set_def x
+1	0	0	prm set_defx 1
+1	0	0	prm clear
+1	0	0	prm clear x
+1	0	0	prm clearx 1
+1	0	0	prm psave
+1	0	0	prm psave x
+1	0	0	prm psavex 1
+1	0	0	prm pload
+1	0	0	prm pload x
+1	0	0	prm ploadx 1
+1	0	0	prm erase
+1	0	0	prm erase x
+1	0	0	prm erasex 1
+1	0	0	prm fmem
+1	0	0	prm fmem x
+1	0	0	prm fmemx 1
+1	0	0	flash
+1	0	0	flash x
+1	0	0	flashx 1
+1	0	0	:
+1	0	0	: x
+1	0	0	:x 1
+1	0	0	bas
+1	0	0	bas x
+1	0	0	basx 1
+1	0	0	shell
+1	0	0	shell x
+1	0	0	shellx 1
+1	0	0	pwr off
+1	0	0	pwr off x
+1	0	0	pwr offx 1
+1	0	0	pwr standby
+1	0	0	pwr standby x
+1	0	0	pwr standbyx 1
+1	0	0	mcon if standard_reset
+1	0	0	mcon if standard_reset x
+1	0	0	mcon if standard_resetx 1
+1	0	0	mcon if full_reset
+1	0	0	mcon if full_reset x
+1	0	0	mcon if full_resetx 1
+1	0	0	mcon if save_
+1	0	0	mcon if save_ x
+1	0	0	mcon if save_x 1
+1	0	0	mcon if clear_
+1	0	0	mcon if clear_ x
+1	0	0	mcon if clear_x 1
+4	0	0	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+5	0	0	app key m	
+2	0	0	sdk api M
+0	0	0	echo hello
+0	0	0	app Set_CameraInfo 447 0
+2	0	0	ui key skey 12 0
+2	0	0	app key p
+2	0	0	app key e
+2	0	0	file cd /DCIM
+2	0	0	lens data lens 255
+0	5	0	send app key m
+256	0	1500	wait 1.5
+256	0	60000	wait 60
+7	0	0	wait 60.001
+256	0	250	wait 0.25
+7	0	0	wait 1.
+7	0	0	wait 1.2345
+7	0	0	wait x
+8	0	0	expect /x/
+8	0	0	until 3 /x/ help
+8	0	0	save a /b/
+2	0	0	  
+2	0	0	# c

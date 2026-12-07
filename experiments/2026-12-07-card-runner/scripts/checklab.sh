@@ -13,7 +13,7 @@ done=$("$BIN/mn10300-elf-nm" "$work/tramp.elf" | awk '$3=="done"{print $1}')
 uv run python -c "
 import sys; sys.path.insert(0,'gen/card-runner'); import allow as A
 open('$work/corpus.txt','w').write('\n'.join(A.corpus(A.load()) + ['send app key m','wait 1.5','wait 60','wait 60.001','wait 0.25','wait 1.','wait 1.2345','wait x','expect /x/','until 3 /x/ help','save a /b/','  ','# c']))"
-TRAMP=$(xxd -p "$work/tramp.bin" | tr -d '\n') DONE=0x$done "$ROOT/tools/node.sh" node $H/checklab.mjs "$bin" x "$work/corpus.txt" > "$out" || { cat "$out"; exit 1; }
+OM_EMU_MODEL=E101 TRAMP=$(xxd -p "$work/tramp.bin" | tr -d '\n') DONE=0x$done "$ROOT/tools/node.sh" node $H/checklab.mjs "$bin" x "$work/corpus.txt" > "$out" || { cat "$out"; exit 1; }
 uv run python - "$work/corpus.txt" "$out" <<'PY'
 import sys; sys.path.insert(0, 'gen/card-runner'); import allow as A
 tab, _ = A.compile_allow(A.load()); never = A.never_prefixes()

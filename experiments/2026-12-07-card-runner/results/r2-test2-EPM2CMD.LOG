@@ -1,0 +1,158 @@
+# EPM2CMD.LOG of the EPM2Mod card runner (test build 2026.12.24)
+# EPM2CMD.TXT: 772 bytes, 30 lines
+# card runner, camera test 2 (experiments/2026-12-07-card-runner/NOTES.md): a refused line would run nothing,
+# so the refusals are in the lab cards only
+# reads
+> sdk api l01
+Maintenance::getApiVersion, 0
+major   , 0
+minor   , 0
+revision, 0
+> sdk api A21
+CameraCommon::getModeDialState, 9
+API_MODE_DIAL_P
+> sdk api l06
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE   0x00000000
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_STROBE    0x00000000
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_CLEANING  0x00000000
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_USF       0x00000003
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_LIVEVIEW  0x00000000
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_LIFE_TEST 0x00000000
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_BLUR      0x00000000
+> app Get_CameraInfo 447
+value:1
+# a setting: ISO (id 6) read, set to 200, read, set to Auto, read (the runner has no save: ISO ends at Auto)
+> app Get_CameraInfo 6
+value:0
+> app Get_CameraUserInfo 6
+value:0
+> app Set_CameraInfo 6 1536
+value:1536
+> app Get_CameraInfo 6
+value:1536
+> app Set_CameraInfo 6 0
+value:0
+> app Get_CameraInfo 6
+value:0
+> app Get_CameraUserInfo 6
+value:0
+# one picture: half press, focus, full press, release; the shutter count before (above) and after
+> sdk api M17
+Shooting::getAvailableShootCount
+available, 16
+waitSave , 0
+cardFull, 2126485240
+cardWarning , 1615102188
+> ui key skey 256 0
+event = 00000100
+state = 00000000
+> sdk api M09 1
+Shooting::getCondition, 0
+API_SUCCESS
+result      , 0
+API_SUCCESS
+aeLock      , 0
+afLock      , 0
+isFocus	   , 0
+indicator   , 0
+INDICATOR_OFF
+flashNotice , 0
+OLY_FALSE
+exposeOver  , 0
+OLY_FALSE
+meteringOver  , 0
+OLY_FALSE
+wbMode      , 0
+Iso         , 800
+Fnumber     , 0
+shutterSpeed, 1536
+expBias[0]  , 0
+expBias[1]  , 10
+focusCount  , 0
+focusID     , 17
+face        , 0
+OLY_FALSE
+lensSpec    , 0
+OLY_FALSE
+focusCount 0. focusPosition is nothing
+tracking      , 0
+OLY_FALSE
+isSuperImpose , 0
+bktNumMax     , 1
+bktNumDone    , 0
+expTable.clip       , 0
+expTable.expBias[0] , 0
+expTable.expBias[1] , 10
+flashExpTable.clip       , 0
+flashExpTable.expBias[0] , 0
+flashExpTable.expBias[1] , 10
+expTable.clip       , 2118326825
+expTable.expBias[0] , 30391
+expTable.expBias[1] , 32336
+flashExpTable.clip       , 7
+flashExpTable.expBias[0] , 29558
+flashExpTable.expBias[1] , 32336
+shutterSpeedLimit[0] , 0
+shutterSpeedLimit[1] , 0
+FnumberLimit[0]      , 1
+FnumberLimit[1]      , 1
+is3DLensSeq          , 0
+size3D.width         , 1824
+size3D.height        , 1024
+minimumFnumber       , 0
+isBulb               , 0
+focalLength          , 0
+superMacro           , 0
+FPflash              , 0
+isTime               , 0
+intervalRemainCount  , 99
+> ui key skey 257 0
+event = 00000101
+state = 00000000
+> ui key skey 257 1
+event = 00000101
+state = 00000001
+> ui key skey 256 1
+event = 00000100
+state = 00000001
+> sdk api F20 2
+MediaCtrl::isMediaWriting, 0
+OLY_FALSE
+> sdk api M17
+Shooting::getAvailableShootCount
+available, 16
+waitSave , 0
+cardFull, 2126481460
+cardWarning , 1615102188
+> sdk api l06
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE   0x00000000
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_STROBE    0x00000000
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_CLEANING  0x00000000
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_USF       0x00000003
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_LIVEVIEW  0x00000000
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_LIFE_TEST 0x00000000
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_BLUR      0x00000000
+> file cd /
+sd: /
+> file ls -l
+attr cluster  size     YYYY/MM/DD HH:MM:SS  name
+0x20        2      772 2026/11/14 12: 0: 0  EPM2CMD.TXT
+0x20        3      512 2026/12/ 3 12: 0: 0  EPM2LOG.BIN
+
+status = 0x0000
+# exit 0: ran 22, refused 0
+                                                                                                                                                                                                                                                                                                                                                                                                                          
