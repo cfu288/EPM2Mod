@@ -1,0 +1,60 @@
+{
+ "name": "artbkt-names",
+ "description": "ART BKT while shooting: each JPEG records the name of the film simulation it is developed with (EXIF ImageDescription), and an Olympus art filter frame Olympus's text, as a single photo does. The bracket frame copy 0x7E71099C (segment 1) gives each frame its Picture Mode value (+0x405F) but left the take's ImageDescription (+0x5A8) at the selected Picture Mode's name; BKNAME (segment 1, 219 B) runs card-looks' FILMNAME lookup on the frame's value and writes the name there. Events bkt_name, bkt_name_text; the build id 74b462f0a246a54f of data/logdict/events-74b462f0a246a54f.json in the log's block header. See experiments/2026-12-07-artbkt-capture-names/NOTES.md. Needs the specs of data/builds/iso-low-4.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "74b462f0a246a54f",
+ "_symbols": {
+  "BKNAME": "0x7E69E299",
+  "SLOTS": "0x7E69E361",
+  "STOREOK": "0xBECB0FBE",
+  "STORE": "0x603F8000"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x27D279",
+   "expect": "fcdc39f17d7edd0282e6ff0010fcdc59f17d7eddf581e6ff0010fcdc86f17d7edde881e6ff0010fcdcb3f17d7edddb81e6ff0010fcdce0f17d7eddce81e6ff0010fcdc0df27d7eddc181e6ff0010fcdc35f27d7eddb481e6ff0010fcdc56f27d7edda781e6ff0010fcdc77f27d7edd9a81e6ff0010fcdc98f27d7edd8d81e6ff0010fcdcb9f27d7edd8081e6ff0010fcdcdaf27d7edd7381e6ff0010fcdcfbf27d7edd6681e6ff0010fcdc1cf37d7edd5981e6ff0010fcdc3df37d7edd4c81e6ff0010fcdc5ef37d7edd3f81e6ff0010fcdc7ff37d7edd3281e6ff",
+   "new": "f84111fa50f842cf50f8fefc9286fa465f4084f8c108f216289c2dff00a013c60afcdc61e3697ef41084f8c110f216a00cc63bfca9be0fcbbea500c831fcdc00803f60f844052020a500c822f04ca3c80afad0ac0629ffcaf1f84c04af00c80ef1d32b04fcdfd817857eca090cfcdfc217857e98fad0a8059d80208501dde0cd0600f014af00c81998fad0a805f1ed801004ddcbcd0600f014fce60000000189fa22a8052c0305ddd70900000000fa06ac05fa22b0052c0405ddc50900000000f8fe04ce50dfa00800010203ff050607ffffff0408ff090affff0b",
+   "_addr": "0x7E69E299",
+   "_note": "code: BKNAME (events bkt_name, bkt_name_text), 219 B of 237 in segment 1, in place of the exp shell's help printer 0x7E69E299 (`exp movie aeprm` with no argument; its one call is made nops below)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x27B487",
+   "expect": "cdf21d0004",
+   "new": "cbcbcbcbcb",
+   "_addr": "0x7E69C4A7",
+   "_note": "the exp shell 0x7E69C056: `call 0x7E69E299,[],4` -> 5 nops (the help text of a debug shell command; the printer's bytes hold BKNAME now)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x2EF9F3",
+   "expect": "f84111fa50f842ca11",
+   "new": "dc86d8f8ffcbcbcbcb",
+   "_addr": "0x7E710A13",
+   "_note": "the bracket frame copy 0x7E71099C, its frame's last field: `movbu (17,a1),d0; movbu d0,(17144,a0); bra 0x7E710A2B` -> `jmp BKNAME` and 4 nops; BKNAME makes the two moves, writes the frame's ImageDescription and returns for the function"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "3ad11fb9",
+   "new": "74b462f0",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id bytes 0-3 3ad11fb9 -> 74b462f0 (data/logdict/events-74b462f0a246a54f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "7713be8b",
+   "new": "a246a54f",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id bytes 4-7 7713be8b -> a246a54f (data/logdict/events-74b462f0a246a54f.json)"
+  }
+ ]
+}

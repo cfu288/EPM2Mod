@@ -34,6 +34,8 @@ uv run python gen/raw-edit-art-bkt/mkspec.py "$work/raw-edit-art-bkt"
 uv run python gen/raw-edit-name/mkspec.py "$work/raw-edit-name"
 # then snap-focus: its base is data/builds/raw-edit-film-name-2.json; it writes data/builds/snap-focus.json
 uv run python gen/snap-focus/mkspec.py "$work/snap-focus"
+# then artbkt-names: its base is data/builds/iso-low-4.json (FILMNAME's table and store, the build id); it writes data/builds/artbkt-names.json
+uv run python gen/artbkt-names/mkspec.py "$work/artbkt-names"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ || { echo "gen/run.sh: a committed spec differs from its generator's output" >&2; exit 1; }
   echo "gen/run.sh: every generated spec is as committed"
