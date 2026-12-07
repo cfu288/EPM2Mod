@@ -1,0 +1,107 @@
+{
+ "name": "iso-low-play",
+ "description": "ISO LOW, fourth candidate (experiments/2026-12-04-iso-low/NOTES.md section 12). The Debug Log's ISO events of data/specs/iso-low-log.json, its five code and site ops byte for byte (section 9), and playback: playback information shows ISO LOW for a photo taken at LOW, where it showed ISO 100. The viewer CPlaySingleFrame::showDispDetail_Entry 0x7ED0C0FD (segment 3) gives the display state 3, which the overall panel already draws as ISO LOW, for a photo with the camera's own details and the ISO number 100 (the E-PL6 1.4 takes every number under 200); 64 B of code in segment 2 in the bytes of the `sdk api` handler n27 (0x7E9B9BF4), whose table word points at a stock stub. Event iso_playback; the build id 3ad11fb97713be8b of data/logdict/events-3ad11fb97713be8b.json in the log's block header. The Rec View viewer 0x7ED9DF71 is not changed. Needs the specs of data/builds/iso-low.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "3ad11fb97713be8b",
+ "_symbols": {
+  "EXPREC": "0x7E69E88F",
+  "ISOEXP": "0x7E69E86F",
+  "ISOFRM": "0x7E69E96F",
+  "ISOSET": "0x7E69E8EF",
+  "LP": "0x7E69ED17",
+  "PLAYISO": "0x7E9B9BF4"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x27D84F",
+   "expect": "fca874735a60a001c805df200870fca170735a60f1e285eadbf0622202f071210244d9f82404fca470735a609a2cf16285f8dbf0612102f072220244d9f82408fca470735a609a3cf16285ccdb7151625244d9f82410fca470735a60260c01f16285efdb7151625244d9f82414fca470735a60265401f16285f2db7151625244d9f82418fca470735a60268c01f16285f3dbf0612102f072220244d9f8400cfca070735a60fa505001fca875735a60a001c907cd4d000004df20",
+   "new": "fcdd40d04fbef84102a001c912f8417aa003c60b40f8517acd0800f014df2008f82814f82c04f000f84c03f86608f8c110f86202f211f86b02f8c210f86206f212f1e82c000ccd62040000f86a0488dda469ffffe010f8c010f212f062f8c004f84616f214f8c004f84628f214f8c008f21cf1e0892c010ccd30040000dff014fccc0a810000900004dd7d93dbffc00c18acc82404fc86bad04fbe8df8c1101cf2115c20fcd896f8677ec9045c2c2c040ccdf70300008cdfc00c",
+   "_addr": "0x7E69E86F",
+   "_note": "as data/specs/iso-low-log.json: code: ISOEXP and EXPREC (iso_exposure, iso_exposure_gain; the entry is the address that exp_cal_still 0x7E693D00 calls at 0x7E693E2E), ISOSET (iso_set), in segment 1 in place of the exposure module's debug capture 0x7E69E86F (186 B at 0x7E69E86F, 1 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x27D94F",
+   "expect": "fca070735a60fa608401fcdcb9f77d7e18ddaf7be6ffa028fca070735a60fa605c01fcdcc2f77d7e18dd977be6ffa028fca070735a60fa605601fcdccbf77d7e18dd7f7be6ffa028fca070735a60fa605801fcdcd4f77d7e18dd677be6ffa028fca070735a60fa608a01fcdcddf77d7e18",
+   "new": "fa728409fca942d04fbea501c95d04fc86bad04fbef1ebfa66ac40f8c110f8637af211fa6a8611f8c210f86378f212f1e82c020ccd74030000fa427040f8c004fa668411f214f8c004fa668409f21482dd981febff0004f8c010f86758f211f1e82c030ccd4403000024c440f178dff014",
+   "_addr": "0x7E69E96F",
+   "_note": "as data/specs/iso-low-log.json: code: ISOFRM (iso_frame, iso_frame_tone), in segment 1 in place of the debug capture's still printer 0x7E69E96F (113 B at 0x7E69E96F, 10 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x27DCF7",
+   "expect": "a028f84214",
+   "new": "dc1aa8e2ff",
+   "_addr": "0x7E69ED17",
+   "_note": "as data/specs/iso-low-log.json: code: LP, `jmp log_put` (kernel range), which the routines call with a 5-byte call; in the 5 free bytes 0x7E69ED17-0x7E69ED1B of the reclaimed exp debug printers, between two pieces of snap-focus"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x2EF82C",
+   "expect": "fa72840924c440f178",
+   "new": "dd23e1f8fff014cbcb",
+   "_addr": "0x7E71084C",
+   "_note": "as data/specs/iso-low-log.json: still recording 0x7E7107C9, where it stores the frame's ISO class: `movhu d0,(2436,a2); mov 16580,a0; add a2,a0` -> `call ISOFRM; nop; nop` (the same three instructions, and iso_frame, iso_frame_tone) (9 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x25E887",
+   "expect": "ddb29a02000000",
+   "new": "dd48f00100c00c",
+   "_addr": "0x7E67F8A7",
+   "_note": "as data/specs/iso-low-log.json: the body of Set_CameraInfo 0x7E67F899, the branch of setting 6 (ISO): `call 0x7E6A9359` (which is `exth d0`; the body has its own `exth d0` next) -> `call ISOSET` (iso_set when the value changes) (7 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598BD4",
+   "expect": "cfa0fafef0fea004c2413e2210fcccb636c07e4204fccc4478bf7e420898ddd161b4ff000c98dd0c34feff3014fcdc02b0c07eddff33feff3014fcdc12b0c07e",
+   "new": "fabc0801a000c835fab52401a500c82ba064c927fca942d04fbea501c919f8fef843048190012c050cdd14f9b0ff00005c04f8fe088003ca048002dc82293500",
+   "_addr": "0x7E9B9BF4",
+   "_note": "code: PLAYISO, the ISO display state of playback information (0 Auto, 2 a number, 3 LOW for a photo with the camera's own details and the ISO number 100; the E-PL6 1.4 at 0x7ED0CA38 takes every number under 200) and the event iso_playback; in segment 2 in the bytes of the `sdk api` handler n27 changeSize (0x7E9B9BF4-0x7E9B9C88, 148 B, 84 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88E4",
+   "expect": "f49b9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9904",
+   "_note": "`sdk api` table 0x7EBF8180, entry 501 (n27 changeSize), handler word: 0x7E9B9BF4 -> 0x7E611AE7, a stock `clr d0` / `retf`: the shell command cannot enter the bytes above"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8EB584",
+   "expect": "fabc0801a000c90500ca048002",
+   "new": "dc50d6caffcbcbcbcbcbcbcbcb",
+   "_addr": "0x7ED0C5A4",
+   "_note": "CPlaySingleFrame::showDispDetail_Entry 0x7ED0C0FD (segment 3): `movhu (264,sp),d0; cmp 0,d0; bne +5; clr d0; bra +4; mov 2,d0` -> `jmp PLAYISO` and 8 nop; PLAYISO returns to 0x7ED0C5B1 (13 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "b51eb857",
+   "new": "3ad11fb9",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id bytes 0-3 b51eb857 -> 3ad11fb9 (data/logdict/events-3ad11fb97713be8b.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "20bb3c66",
+   "new": "7713be8b",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id bytes 4-7 20bb3c66 -> 7713be8b (data/logdict/events-3ad11fb97713be8b.json)"
+  }
+ ]
+}

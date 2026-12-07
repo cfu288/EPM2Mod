@@ -4,8 +4,10 @@
     uv run epm2mod log /path/to/EPM2LOG.BIN --json > /path/to/log.json
     uv run python experiments/2026-12-04-iso-low/scripts/read_iso_log.py /path/to/log.json [--session N]
 
-Research code for the builds iso-low-3 (NOTES.md section 10) and iso-low-2 (section 9): it reads the fields of
-either dictionary. The events: iso_set, iso_exposure with iso_exposure_gain, iso_frame with iso_frame_tone.
+Research code for the builds iso-low-4 (NOTES.md section 12), iso-low-3 (section 10) and iso-low-2 (section 9): it
+reads the fields of each dictionary. The events: iso_set, iso_exposure with iso_exposure_gain, iso_frame with
+iso_frame_tone, and iso_playback (iso-low-4). After the lines it prints VERDICTS: what the log says about ISO Auto,
+movie mode, a power cycle, the playback text, RAW Data Edit of a LOW RAW and lost records, one line each.
 A line "LOST" stands where the ring lost records (a burst longer than the ring holds between two flushes).
 `frames(doc)` returns the frame lines as records for analyse_iso_frames.py. Self-check: `read_iso_log.py --selftest`.
 """
@@ -143,7 +145,11 @@ def lines(doc, session=None):
         elif name == "iso_set":
             who = SETTERS.get(a["caller"], "caller " + a["caller"])
             yield "set", s, t, "ISO setting %s -> %s (%s; screen: %s)" % (
-                iso(a["change"]["old"]), iso(a["change"]["new"]), who, screen.get(s, "live view")), {}
+                iso(a["change"]["old"]), iso(a["change"]["new"]), who, screen.get(s, "live view")), {
+                    "new": num(a["change"]["new"])}
+        elif name == "iso_playback":
+            yield "play", s, t, "playback information shows LOW for a photo with the ISO number %s" % a["iso"], {
+                "iso": a["iso"]}
         elif name == "iso_exposure":
             x = exposure(a, nxt.get("args") if nxt.get("event") == "iso_exposure_gain" else None)
             if "f" in x:
@@ -158,7 +164,7 @@ def lines(doc, session=None):
                 if x["setting"] == 0 and x["used"] == 0x0600 and x["over"] == 2:
                     text += " (ISO Auto is at its lowest, 200)"
             calc[s] = (t, x["tv"], x.get("av"))
-            yield "calc", s, t, "exposure calculation, " + text, {}
+            yield "calc", s, t, "exposure calculation, " + text, x
         elif name == "iso_frame":
             x = frame(a, nxt.get("args") if nxt.get("event") == "iso_frame_tone" else None)
             f = x.get("f", fs.get(s))
@@ -179,6 +185,56 @@ def lines(doc, session=None):
                 text += "; last calculation logged %.1f s before: %s%s" % (
                     t - calc[s][0], shutter(calc[s][1]), " " + aperture(calc[s][2]) if calc[s][2] is not None else "")
             yield "frame", s, t, "FRAME (%s): %s" % (rec["kind"], text), rec
+
+
+def verdicts(doc):
+    """What the pin needs from the log, one plain line each."""
+    recs = list(lines(doc))
+    out, auto, movie, plays, lost = [], [], [], [], [r for r in recs if r[0] == "lost"]
+    setting, started, kept = {}, set(), []       # per session: the ISO setting last seen; sessions that start at LOW
+    for kind, s, _, _, r in recs:
+        if kind == "calc" and "setting" in r:
+            if r.get("program") == 76:
+                movie.append(r)
+            elif r["setting"] == 0:
+                auto.append(r)
+            if s not in started:
+                started.add(s)
+                if r["setting"] == 0x0500 and setting.get(s - 1) == 0x0500:
+                    kept.append(s)
+            setting[s] = r["setting"]
+        elif kind == "set":
+            started.add(s)
+            setting[s] = r["new"]
+        elif kind == "play":
+            plays.append(r["iso"])
+    if auto:
+        low = min(r["used"] for r in auto)
+        out.append("ISO Auto: %s (%d calculations with ISO Auto, the lowest ISO %s; %d at the top of the light range)" % (
+            "never under 200" if low >= 0x0600 else "WENT UNDER 200", len(auto), iso(low),
+            sum(1 for r in auto if r.get("over") == 2)))
+    else:
+        out.append("ISO Auto: NOT SEEN (no still exposure calculation with the setting Auto in the log)")
+    if movie:
+        ok = all(r["setting"] != 0x0500 and r["used"] >= 0x0600 for r in movie)
+        out.append("Movie mode: %s (%d calculations in movie mode, settings %s, the lowest ISO %s)" % (
+            "LOW is not used" if ok else "LOW IS USED", len(movie), "/".join(sorted({iso(r["setting"]) for r in movie})),
+            iso(min(r["used"] for r in movie))))
+    else:
+        out.append("Movie mode: NOT SEEN (no exposure calculation in movie mode in the log)")
+    out.append("Power cycle: %s" % ("LOW is kept: session %s starts with the setting LOW after a session that ended "
+                                    "with it" % ", ".join(str(s) for s in kept) if kept else
+                                    "NOT SEEN (no session starts with LOW after a session that ended with LOW)"))
+    out.append("Playback text: %s" % ("the viewer showed LOW %d times (ISO number %s)" % (
+        len(plays), "/".join(str(v) for v in sorted(set(plays)))) if plays else
+        "NOT SEEN (no iso_playback record: a LOW photo was not viewed with the overall display and Debug Log On)"))
+    edit = [r for kind, _, _, _, r in recs if kind == "frame" and r["kind"] != "captured" and r["iso"] == "LOW"]
+    out.append("RAW Data Edit of a LOW RAW: %s" % ("%d records (%s): sensor ISO value %s, digital gain %s, class %s" % (
+        len(edit), ", ".join(sorted({r["kind"] for r in edit})), "/".join(sorted({"0x%04X" % r["sensor"] for r in edit})),
+        "/".join(sorted({"%.2f" % r["digital"] for r in edit})), "/".join(sorted({str(r.get("cls")) for r in edit})))
+        if edit else "NOT SEEN in the log"))
+    out.append("Log: %s" % ("no record lost" if not lost else "%d places with LOST records" % len(lost)))
+    return out
 
 
 def frames(doc):
@@ -225,6 +281,17 @@ def selftest():
                              "digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low "
                              "gain up); last calculation logged 3.0 s before: 1/8 s f/2.0"), out[3]
     assert frames(old)[0]["cls"] == 1
+    v = verdicts({"events": old["events"] + [
+        {"session": 2, "time_us": 100, "event": "iso_exposure",
+         "args": {"exposure": {"tv": 768, "av": 512}, "iso": {"used": "0x0500", "setting": "0x0500"}}},
+        {"session": 2, "time_us": 101, "event": "iso_exposure_gain",
+         "args": {"gain": {"sensor_iso": "0x0500", "value": 0},
+                  "state": {"program": 4, "offset_applied": 0, "over_exp": 0, "bv": 0}}},
+        {"session": 2, "time_us": 200, "event": "iso_playback", "args": {"iso": 100, "viewer": 1}}]})
+    assert v[0].startswith("ISO Auto: NOT SEEN") and v[1].startswith("Movie mode: NOT SEEN"), v
+    assert v[2].startswith("Power cycle: LOW is kept: session 2"), v[2]
+    assert v[3] == "Playback text: the viewer showed LOW 1 times (ISO number 100)", v[3]
+    assert v[5] == "Log: 1 places with LOST records", v[5]
     new = {"events": [
         {"session": 1, "time_us": 100, "event": "iso_exposure",
          "args": {"exposure": {"bv": 768, "tv": 1536}, "iso": {"sensor": "0x04AB", "used": "0x0500"}}},
@@ -254,6 +321,10 @@ def main(argv):
     doc = json.load(open(argv[0]))
     for kind, s, t, text, _ in lines(doc, session):
         print(text if kind == "lost" else "session %d %8.2f s  %s" % (s or 0, t, text))
+    if session is None:
+        print("\nVERDICTS")
+        for v in verdicts(doc):
+            print("  " + v)
     return 0
 
 

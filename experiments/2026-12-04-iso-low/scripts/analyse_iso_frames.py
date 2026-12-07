@@ -5,7 +5,11 @@
     uv run --group research python experiments/2026-12-04-iso-low/scripts/analyse_iso_frames.py \
         /path/to/folder-with-photos [/path/to/log.json]
 
-Research code for the builds iso-low-3 and iso-low-2 (NOTES.md sections 10 and 9). Needs exiftool, rawpy and Pillow.
+Research code for the build iso-low-4 (NOTES.md section 12; it also reads the runs of iso-low-2 and iso-low-3).
+Needs exiftool, rawpy and Pillow. The last part, VERDICTS, is what the pin needs, one line each: no hang (every
+photo has its ORF and its JPEG, the size of each burst), the RAW gain of LOW against ISO 200 in M (+0.33 stop is
+the 2013 design), the JPEG brightness and the exposure of LOW against ISO 200 in A, the clipped fraction with a lamp,
+the tags, RAW Data Edit, the movie file, and from the log: ISO Auto, movie mode, the power cycle, the playback text.
   * Sets. The ORF files are sorted by time and name. Files in a row with the same ISO, shutter speed, aperture and
     mode are one set (a burst, or photos one by one). A set's value is the median of its frames, so one frame that
     caught the lamps' flicker does not move it; the spread of the frames is printed, and a set with more than 5 %
@@ -124,20 +128,21 @@ def key_iso(s):
 
 
 def nearest(s, sets, test):
-    """The set nearest in time to s (at most NEAR_S away) for which test(other) holds, or None."""
+    """The set nearest to s in the order of the sets (at most NEAR_S away in time) for which test(other) holds, or
+    None. Of two sets equally near, the one before s: the sheet takes ISO 200 first on each scene in A."""
     found = [o for o in sets if o is not s and test(o) and abs(o["t"] - s["t"]) <= NEAR_S]
-    return min(found, key=lambda o: abs(o["t"] - s["t"])) if found else None
+    return min(found, key=lambda o: (abs(o["n"] - s["n"]), o["n"] > s["n"])) if found else None
 
 
 def gain_verdict(iso, stops):
     """What a RAW ratio against ISO 200 at equal exposure means, in words."""
     stock = math.log2(iso / 200) if iso > 200 else None
     if iso == 100:
-        if abs(stops) <= 0.03:
-            return "LOW has ISO 200's sensor gain (the rule of iso-low-3 works)"
         if abs(stops - 0.33) <= 0.05:
-            return "LOW has a third of a stop MORE sensor gain than ISO 200 (as iso-low-2 and the E-PL6's code)"
-        return "LOW's sensor gain is neither ISO 200's nor a third of a stop over it"
+            return "as expected: LOW has a third of a stop MORE sensor gain than ISO 200 (the 2013 design, E-P5 and E-PL6)"
+        if abs(stops) <= 0.03:
+            return "NOT the 2013 design: LOW has ISO 200's sensor gain"
+        return "NOT as expected: LOW's sensor gain is neither a third of a stop over ISO 200's nor equal to it"
     if abs(stops - stock) <= 0.05:
         return "the stock gain step (%+.2f stop is ISO %d against 200)" % (stock, iso)
     return "NOT the stock gain step of %+.2f stop" % stock
@@ -152,10 +157,20 @@ def align(file_isos, log_isos):
     return out
 
 
-def report(frames, loose, log_frames):
+def report(frames, loose, log_frames, more=()):
     """Print the report for the frames (each with ISO, exposure, mean, clipped, jpeg) and return the verdict lines."""
-    sets = make_sets(frames)
-    verdicts = []
+    sets = make_sets([f for f in frames if not f.get("unreadable")])
+    alone = [f["name"] for f in frames if not f.get("jpeg")]
+    bad = [f["name"] for f in frames if f.get("unreadable")]
+    frames = [f for f in frames if not f.get("unreadable")]
+    sizes = ", ".join("%d x ISO %s (%s)" % (len(s["frames"]), shown(s["iso"]), s["mode"]) for s in sets)
+    if bad:
+        verdicts = ["Files: BROKEN ORF (%s): the camera did not finish writing, a hang or a pulled battery" % ", ".join(bad)]
+    elif alone:
+        verdicts = ["Files: %d of %d ORF files have NO JPEG (%s): a hang before the JPEG was written, or the image "
+                    "quality was RAW only. Sets: %s" % (len(alone), len(frames), ", ".join(alone[:6]), sizes)]
+    else:
+        verdicts = ["Files: no hang seen: each of the %d photos has its ORF and its JPEG. Sets: %s" % (len(frames), sizes)]
     serials = sorted({str(f.get("SerialNumber", "?")) for f in frames})
     print("%d ORF files (%d with a JPEG) in %d sets; body serial %s" % (
         len(frames), sum(1 for f in frames if f.get("jpeg")), len(sets), ", ".join(serials)))
@@ -238,8 +253,8 @@ def report(frames, loose, log_frames):
             text += "; JPEG at 250 or more: %.3f %% against %.3f %%" % (100 * s["jclip"], 100 * ref["jclip"])
         print(text)
         verdicts.append("Highlights with a lamp in A: the RAW has %.3f %% clipped at LOW and %.3f %% at ISO 200 "
-                        "(LOW gets one stop more light; with ISO 200's gain it gives up one stop of RAW highlight "
-                        "room, not 1.33)" % (100 * s["clipped"], 100 * ref["clipped"]))
+                        "(LOW gets one stop more light and a third of a stop more gain: 1.33 stop less RAW "
+                        "highlight room)" % (100 * s["clipped"], 100 * ref["clipped"]))
     if not lamp:
         print("  none")
         verdicts.append("Highlights with a lamp in A: NOT MEASURED (no LOW and 200 pair in A with clipped values)")
@@ -252,7 +267,7 @@ def report(frames, loose, log_frames):
     tag_bad = []
     for iso_n in sorted(by):
         for (gc, cal, sensor), fr in by[iso_n].items():
-            want_gc = 0 if iso_n <= 200 else 1 if iso_n <= 400 else 2
+            want_gc = 0 if iso_n <= 100 else 1 if iso_n <= 200 else 2     # as iso-low-2 and the E-P5 write it
             want_cal = 256 if iso_n >= 200 else None
             notes = []
             if gc != want_gc:
@@ -260,7 +275,7 @@ def report(frames, loose, log_frames):
             if want_cal and cal != str(want_cal):
                 notes.append("SensorCalibration is not %d" % want_cal)
             if iso_n == 100:
-                notes.append({"646": "SensorCalibration says 1.33 stop (646 / 256), the stock number of LOW",
+                notes.append({"646": "SensorCalibration says 1.33 stop (646 / 256), the 2013 design's number of LOW",
                               }.get(cal, "SensorCalibration says %.2f stop" % math.log2(int(cal) / 256)
                                     if cal.isdigit() else "no SensorCalibration"))
             print("  ISO %-5s %3d files: GainControl %s | %s | %s%s" % (
@@ -271,13 +286,13 @@ def report(frames, loose, log_frames):
     low_sensor = sorted({k[2] for k in by.get(100, {}) if k[2] is not None})
     s200 = sorted({k[2] for k in by.get(200, {}) if k[2] is not None})
     if low_cal:
-        verdicts.append("Tags at LOW: SensorCalibration %s (513 = one stop is the aim of iso-low-3; 646 is stock), "
-                        "GainControl %s, sensor ISO value %s against ISO 200's %s" % (
+        verdicts.append("Tags at LOW: SensorCalibration %s (646 expected), GainControl %s (0 expected), sensor ISO "
+                        "value %s (0x0500 expected) against ISO 200's %s (0x04AB expected)" % (
                             "/".join(low_cal), "/".join(str(k[0]) for k in by[100]),
                             "/".join("0x%04X" % v for v in low_sensor) or "?", "/".join("0x%04X" % v for v in s200) or "?"))
-    verdicts.append("Tags at ISO 200 and above: %s" % ("as on the stock firmware (200 None, 250 to 400 Low gain up, "
-                                                       "above High gain up; SensorCalibration 256)" if not tag_bad
-                                                       else "NOT stock: " + "; ".join(sorted(set(tag_bad)))))
+    verdicts.append("Tags at ISO 200 and above: %s" % (
+        "as expected (GainControl 1 at ISO 200 and 2 above, which is what the E-P5 writes and differs from the stock "
+        "E-PM2's 0, 1, 2; SensorCalibration 256)" if not tag_bad else "NOT as expected: " + "; ".join(sorted(set(tag_bad)))))
 
     for r in loose:
         mean = jpeg_stats(r["SourceFile"])[0]
@@ -311,6 +326,9 @@ def report(frames, loose, log_frames):
         verdicts.append("Log: %d of %d files have their frame; sensor ISO value of file and log agree for %d" % (
             len(pos), len(frames), agree))
 
+    if not loose:
+        verdicts.append("RAW Data Edit: NOT MEASURED (no JPEG without an ORF of its number in the folder)")
+    verdicts += list(more)
     print("\nVERDICTS")
     for v in verdicts:
         print("  " + v)
@@ -320,22 +338,26 @@ def report(frames, loose, log_frames):
 def selftest():
     assert align(["LOW", "LOW", "200", "200", "250"], ["LOW", "200", "200", "250"]) == {1: 0, 2: 1, 3: 2, 4: 3} or \
         align(["LOW", "LOW", "200", "200", "250"], ["LOW", "200", "200", "250"]) == {0: 0, 2: 1, 3: 2, 4: 3}
-    assert "iso-low-3 works" in gain_verdict(100, 0.01) and "MORE" in gain_verdict(100, 0.33)
+    assert gain_verdict(100, 0.01).startswith("NOT") and gain_verdict(100, 0.33).startswith("as expected")
     assert gain_verdict(250, 0.34).startswith("the stock") and gain_verdict(400, 0.6).startswith("NOT")
 
     def frame(i, iso, t, fno, mode, mean, clip=0.0, jpeg=None):
         return dict(name="P%07d.ORF" % i, ISO=iso, ExposureTime=t, FNumber=fno, ExposureProgram=mode, mean=mean,
-                    clipped=clip, jpeg=jpeg, t=10 * i, GainControl=0 if iso <= 200 else 1, sensor_tag=0x04AB,
-                    SensorCalibration="4000 %d" % (513 if iso == 100 else 256), SerialNumber="X")
-    fr = [frame(i, 100, 1 / 60, 5, 1, 480 + i) for i in range(5)] + [frame(i, 200, 1 / 60, 5, 1, 481) for i in range(5, 9)]
+                    clipped=clip, jpeg=jpeg, t=10 * i, GainControl=0 if iso <= 100 else 1, sensor_tag=0x04AB,
+                    SensorCalibration="4000 %d" % (646 if iso == 100 else 256), SerialNumber="X")
+    fr = [frame(i, 100, 1 / 60, 5, 1, 605 + i) for i in range(5)] + [frame(i, 200, 1 / 60, 5, 1, 481) for i in range(5, 9)]
     fr += [frame(9, 200, 1 / 60, 8, 3, 300, 0.0, (0.2, 0.0)), frame(10, 100, 1 / 30, 8, 3, 600, 0.0, (0.2, 0.0))]
     fr += [frame(11, 200, 1 / 60, 22, 3, 300, 0.01, (0.2, 0.01)), frame(12, 100, 1 / 30, 22, 3, 600, 0.03, (0.2, 0.02))]
     v = report(fr, [], None)
-    assert v[0].startswith("RAW, LOW over ISO 200 at equal exposure: +0.00 stop (1 pair): LOW has ISO 200's"), v[0]
-    assert v[1].startswith("JPEG, LOW against ISO 200 in A: +0.00 stop: as bright"), v[1]
-    assert v[2].startswith("Exposure, LOW against ISO 200 in A: +1.00 stop: one stop more"), v[2]
-    assert v[3].startswith("Highlights with a lamp in A: the RAW has 3.000 % clipped at LOW and 1.000 %"), v[3]
-    assert v[5].startswith("Tags at ISO 200 and above: as on the stock"), v[5]
+    assert v[0].startswith("Files: 9 of 13 ORF files have NO JPEG"), v[0]
+    assert v[1].startswith("RAW, LOW over ISO 200 at equal exposure: +0.34 stop (1 pair): as expected"), v[1]
+    assert v[2].startswith("JPEG, LOW against ISO 200 in A: +0.00 stop: as bright"), v[2]
+    assert v[3].startswith("Exposure, LOW against ISO 200 in A: +1.00 stop: one stop more"), v[3]
+    assert v[4].startswith("Highlights with a lamp in A: the RAW has 3.000 % clipped at LOW and 1.000 %"), v[4]
+    assert v[6].startswith("Tags at ISO 200 and above: as expected"), v[6]
+    for f in fr:
+        f["jpeg"] = f["jpeg"] or (0.2, 0.0)
+    assert report(fr, [], None)[0].startswith("Files: no hang seen: each of the 13 photos"), "files"
     print("selftest: pass")
 
 
@@ -348,14 +370,22 @@ def main(argv):
     raws, jpegs, stem = exif(argv[0])
     frames = []
     for r in raws:
-        mean, clipped = raw_stats(r["SourceFile"])
         j = jpegs.pop(stem(r), None)
+        try:
+            mean, clipped = raw_stats(r["SourceFile"])
+        except Exception:  # noqa: BLE001  a file the camera did not finish
+            frames.append(dict(r, name=os.path.basename(r["SourceFile"]), unreadable=True, jpeg=j))
+            continue
         tag = str(r.get("Olympus_FocusInfo_0x0201", "")).split()
         frames.append(dict(r, name=os.path.basename(r["SourceFile"]), mean=mean, clipped=clipped, t=seconds(r),
                            jpeg=jpeg_stats(j["SourceFile"]) if j else None,
                            sensor_tag=int(tag[0]) if tag and tag[0].isdigit() else None))
-    log_frames = read_iso_log.frames(json.load(open(argv[1]))) if len(argv) == 2 else None
-    report(frames, sorted(jpegs.values(), key=lambda r: r["SourceFile"]), log_frames)
+    doc = json.load(open(argv[1])) if len(argv) == 2 else None
+    movies = sorted(n for n in os.listdir(argv[0]) if n.lower().endswith((".mov", ".avi")) and not n.startswith("."))
+    more = ["Movie file: %s" % (", ".join(movies) if movies else "NONE in the folder")]
+    more += read_iso_log.verdicts(doc) if doc else ["Log: NOT GIVEN (ISO Auto, movie mode, the power cycle and the "
+                                                    "playback text are read from it)"]
+    report(frames, sorted(jpegs.values(), key=lambda r: r["SourceFile"]), read_iso_log.frames(doc) if doc else None, more)
     return 0
 
 

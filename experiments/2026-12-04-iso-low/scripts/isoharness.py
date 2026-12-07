@@ -4,7 +4,7 @@ the function harness, with a chosen headroom offset f, and write the ISO events 
 section 10.5).
 
     uv run python experiments/2026-12-04-iso-low/scripts/isoharness.py OUT.BIN
-    uv run python experiments/2026-12-04-iso-low/scripts/isoharness.py --burst
+    uv run python experiments/2026-12-04-iso-low/scripts/isoharness.py --burst [iso-low-4]
 
 Research code, after experiments/2026-11-17-auto-iso-min-shutter/scripts/expcal.py (the same stand-ins). It runs
 block 0 of data/builds/iso-low-3.json and of data/builds/snap-focus.json (the pinned build, stock for the ISO path)
@@ -177,21 +177,27 @@ def log_file(records, build_id):
     return out
 
 
-def burst(n=24):
+BURSTS = {"iso-low-3": ("iso-low-gain.json", 4),   # build -> (its spec with the symbol LP, records per frame)
+          "iso-low-2": ("iso-low-log.json", 8),    # iso_frame, iso_frame_tone and three calculations (two records each)
+          "iso-low-4": ("iso-low-play.json", 8)}   # the same code as iso-low-2
+
+
+def burst(n=24, name=BUILD):
     """A burst-like sequence on the build: n frames in M, LOW and ISO 200 in turn, the Debug Log On and its state
     block kept between the frames (as on a camera, where only a start clears it). Each frame runs the exposure
     routine, still recording and the stage routine. Fails when a frame's results differ from the first frame of its
     ISO or the exposure routine logs more than one calculation after a frame. It cannot show a wait or a lock:
     log_put, the card and the other tasks are not there (NOTES.md section 11)."""
-    build = json.load(open(os.path.join(ROOT, "data", "builds", BUILD + ".json")))
+    build = json.load(open(os.path.join(ROOT, "data", "builds", name + ".json")))
     specs = [os.path.join(ROOT, s) for s in build["specs"]]
+    spec, per_frame = BURSTS[name]
     tmp = tempfile.NamedTemporaryFile(suffix=".block0.bin", dir="/dev/shm", delete=False).name
     open(tmp, "wb").write(patchblock.patched_block0(specs)[1])
     bad, first = [], {}
     try:
         with omemu.Emu() as emu:
             emu.load(tmp)
-            run = Run(emu, json.load(open([s for s in specs if s.endswith(SPEC)][0])))
+            run = Run(emu, json.load(open([s for s in specs if s.endswith(spec)][0])))
             run.log_on()
             run.log_on = lambda: None            # keep the state block from here on
             for i in range(n):
@@ -204,18 +210,18 @@ def burst(n=24):
                 got, records = (x, fr, x2), len(run.records) - before
                 if first.setdefault(sv, got) != got:
                     bad.append("frame %d (Sv %#x): results differ from the first frame's" % (i + 1, sv))
-                if i and records != 4:           # iso_frame, iso_frame_tone and one calculation (two records)
-                    bad.append("frame %d: %d records, not 4" % (i + 1, records))
+                if i and records != per_frame:
+                    bad.append("frame %d: %d records, not %d" % (i + 1, records, per_frame))
     finally:
         os.unlink(tmp)
-    print("burst: %d frames, LOW and ISO 200 in turn, %d records" % (n, len(run.records)))
-    print("FAIL:" if bad else "PASS: every frame as the first of its ISO, 4 records per frame", *bad, sep="\n")
+    print("burst on %s: %d frames, LOW and ISO 200 in turn, %d records" % (name, n, len(run.records)))
+    print("FAIL:" if bad else "PASS: every frame as the first of its ISO, %d records per frame" % per_frame, *bad, sep="\n")
     return 1 if bad else 0
 
 
 def main(argv):
-    if argv == ["--burst"]:
-        return burst()
+    if argv[:1] == ["--burst"] and len(argv) <= 2:
+        return burst(name=argv[1] if len(argv) == 2 else BUILD)
     if not argv or argv[0].startswith("-"):
         print(__doc__)
         return 2

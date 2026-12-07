@@ -1081,6 +1081,39 @@ class CommandTests(unittest.TestCase):
                 },
             )
 
+    def test_log_reads_the_playback_record_of_iso_low_4(self) -> None:
+        # The build iso-low-4 adds iso_playback to the events of iso-low-2
+        # (experiments/2026-12-04-iso-low/NOTES.md section 12). Its spec names
+        # the dictionary.
+        spec = json.loads(
+            (ROOT / "data" / "specs" / "iso-low-play.json").read_text(encoding="utf-8")
+        )
+        path = ROOT / "data" / "logdict" / f"events-{spec['_build_id']}.json"
+        ids = {
+            event["name"]: event["id"]
+            for event in json.loads(path.read_text(encoding="utf-8"))["events"]
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder, "EPM2LOG.BIN")
+            log.write_bytes(
+                block(
+                    0,
+                    [
+                        record(ids["iso_playback"], 0, 10, 100, 1),
+                        record(ids["iso_set"], 1, 11, 0x0500_0600, 0x7E6F_EA4B),
+                    ],
+                    build=bytes.fromhex(spec["_build_id"]),
+                )
+            )
+            status, out, err = self.run_cli(
+                "--project", str(ROOT), "log", str(log), "--json"
+            )
+            self.assertEqual((status, err), (0, ""))
+            got = json.loads(out)["events"]
+            self.assertEqual(got[0]["event"], "iso_playback")
+            self.assertEqual(got[0]["args"], {"iso": 100, "viewer": 1})
+            self.assertEqual(got[1]["args"]["change"]["new"], "0x0500")
+
 
 if __name__ == "__main__":
     unittest.main()
