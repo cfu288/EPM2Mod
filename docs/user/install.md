@@ -1,12 +1,12 @@
 # Install
 
 <!-- BEGIN GENERATED: pinned-build -->
-The installer and `install` write the firmware **`snap-focus`**, with every feature in the [feature list](../../README.md#added-features). We tested this build on a camera on 2026-12-02 ([camera log](../camera-log/)).
+The installer and `install` write the firmware **`iso-low-4`**, with every feature in the [feature list](../../README.md#added-features). We tested this build on a camera on 2026-12-07 ([camera log](../camera-log/)).
 
 | | sha256 |
 |---|---|
 | Stock firmware, `OLY_E_101_1600_0000_0000.BIN` | `34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300` |
-| Pinned build as tested, `snap-focus` | `0a4ba87533e60d40125da6657f194ba74c83da7318e8f50f4f138c5caba38a2a` |
+| Pinned build as tested, `iso-low-4` | `9f77312a9591208d6dbd4ceb29348f9990afc92c5c842100bc35cbfd98d09a2b` |
 
 A release holds this build with the day of the release on the Firmware screen. Its sha256 is then another one: the release notes give both.
 <!-- END GENERATED: pinned-build -->

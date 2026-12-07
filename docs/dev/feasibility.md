@@ -126,7 +126,18 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
 - ~~Spot metering at the AF target~~ **Done on 2026-11-24** (`spot-core-2`, `spot-menu`), as the E-M5 II does it: a
   5-byte hook in segment 1 and 291 B of code move the spot window to the touched point or the selected AF target
   (`experiments/2026-11-24-af-spot-metering/NOTES.md`).
-- The other E-PL6 additions (small AF target, ISO LOW), ported as interval shooting was.
+- ~~ISO LOW~~ **Pinned on 2026-12-07** (`iso-low-4`: `iso-low`, `iso-low-play`; `docs/guide/iso-low.md`). The E-PL6's
+  LOW item (Sv 0x0500) in the ISO lists for stills, in the 2013 design of the E-P5 and E-PL6: LOW meters one stop more
+  than ISO 200 and has 0.33 stop more sensor gain, so 1.33 stops less highlight room in the RAW (SensorCalibration
+  646 against 256). 64 B in segment 2 show ISO LOW in playback information. Camera (verified, files and Debug Log):
+  17 RAW+JPEG photos with bursts of 2, 6 and 6 frames, no hang; RAW LOW over ISO 200 at equal exposure +0.34 stop; in
+  A exposure +1.00 stop and JPEG +0.03 stop (one LOW frame); RAW Data Edit of a LOW RAW −0.01 stop against the
+  camera's JPEG; ISO Auto never under 200; movie mode uses ISO Auto; LOW kept through a power cycle. EXIF GainControl
+  is the E-P5's (ISO 200 Low gain up, stock None); Rec View keeps its stock code, so it shows ISO 100 (inferred).
+  The 2014 design (LOW with ISO 200's sensor gain, `iso-low-3`) hung the camera at its first LOW burst; cause
+  unknown (`experiments/2026-12-04-iso-low/NOTES.md` sections 11 and 12, `BODIES.md`). Not measured: highlights with
+  a lamp.
+- The other E-PL6 addition (small AF target), ported as interval shooting was.
 - A simple on-camera editor made from existing menu lists.
 
 **High effort: port or write**
