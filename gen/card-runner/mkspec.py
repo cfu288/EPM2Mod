@@ -91,8 +91,7 @@ EVENTS = [
     ("cmd_line", "A line of EPM2CMD.TXT before it runs: line = its number, verdict = 0 runs, 256 wait, else the "
      "refusal (1 never-send, 2 not in the allow-list, 3 setting value, 4 longer than 127, 5 not printable ASCII "
      "or a NUL byte, "
-     "6 more than 64 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera, 10 magnify after "
-     "playback); ms = the wait. A "
+     "6 more than 64 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera); ms = the wait. A "
      "refusal comes from the check of every line before the run: nothing has run",
      [{"name": "line", "format": "hex", "fields": [{"name": "line", "shift": 0, "bits": 16, "format": "dec"},
                                                    {"name": "verdict", "shift": 16, "bits": 16, "format": "dec"}]},
@@ -330,6 +329,7 @@ def code(specs, blk, hs, kids_new, work):
     data = '\n.section .rp,"ax"\n'
     data += wide("S_LABEL", TEXTS[T_LABEL]) + wide("S_HELP", TEXTS[T_HELP])
     for lab, s in (("S_NOCAP", "# the console capture is in use or has no memory: nothing runs\n"),
+                   ("S_NOREAD", "# EPM2CMD.TXT does not read: nothing runs\n"),
                    ("S_FILE", "# EPM2CMD.TXT: "), ("S_BYTES", " bytes, "), ("S_LINES", " lines\n"),
                    ("S_EXIT", "# exit "), ("S_RAN", ": ran "), ("S_REFD", ", refused "), ("S_NL", "\n"),
                    ("S_GT", "> "), ("S_REF1", "REFUSED line "), ("S_REF1B", " '"), ("S_REF2", "': "),
@@ -338,7 +338,6 @@ def code(specs, blk, hs, kids_new, work):
     data += '\n.section .rn,"a"\n'
     for lab, s in (("S_HEAD", "# EPM2CMD.LOG of the EPM2Mod card runner (test build %s)\n" % LABEL),
                    ("S_CUT", "# the log is cut: it keeps 20480 bytes\n"),
-                   ("HEXCH", "0123456789abcdefABCDEF"),
                    ("WORDCH", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-"),
                    ("DIRCH", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")):
         data += cstr(lab, s)
@@ -346,19 +345,20 @@ def code(specs, blk, hs, kids_new, work):
     data += table("STEPS", A.prefix_table(list(A.COMPUTER_STEPS)))
     data += table("NEVERT", A.prefix_table(never)) + table("RNEVER", A.prefix_table(list(A.RUNNER_NEVER)))
     data += table("REASONS", b"".join(A.REASONS[k].encode() + b"\0" for k in sorted(A.REASONS)))
-    data += '\n.section .rp,"ax"\n' + table("MAGT", A.prefix_table(A.MAGNIFY)) + table("PLAYT", A.prefix_table(A.PLAYBACK))
-    data += '\n.section .ra,"a"\n' + table("ALLOWT", tab)
+
+    k = len(tab) - (A.INFO_MAX // 8 + 1)
+    data += '\n.section .ra,"a"\n' + table("ALLOWT", tab[:k])
     for lab, s in (("S_NOFILE", "# EPM2CMD.TXT is not in the card's root: nothing runs\n"),
                    ("S_TOOBIG", "# EPM2CMD.TXT has more than 4096 bytes: nothing runs\n"),
-                   ("S_NOREAD", "# EPM2CMD.TXT does not read: nothing runs\n"),
                    ("S_NOLV", "# live view did not show within 120 s: nothing runs\n")):
         data += cstr(lab, s)
-    assert sorted(A.REASONS) == list(range(1, 11))
+    data += '\n.section .rp,"ax"\n' + table("INFOMAP", tab[k:])
+    assert sorted(A.REASONS) == list(range(1, 10))
     asm = open(os.path.join(HERE, "runner.s")).read() % dict(
         ids, lang=LANG, lang_neg=(-LANG) & 0xFFFFFFFF, lang_span=LANG_SPAN, off_label=4 * T_LABEL,
         off_help=4 * T_HELP, tag=TAG, setting=SETTING, cl_tgui=cl_tgui, flush5=FLUSH[0] + 5,
         lines_max=A.LINES_MAX, LIT=A.LIT, DEC=A.DEC, NUM=A.NUM, ALT=A.ALT, WORD=A.WORD, SETV=A.SETV,
-        INFO=A.INFO)
+        INFO=A.INFO, info_max=A.INFO_MAX)
     asm = asm.replace('.section .rg,"ax"', '.section .rp,"ax"')   # one run: R_GUI first
     asm += data
     asm += '\n.section .site1,"ax"\n    jmp R_GUI\n.section .site2,"ax"\n    jmp R_TASK\n'

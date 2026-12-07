@@ -27,7 +27,7 @@ def expected(txt):
     number) when a line is refused (the runner checks every line before it runs one)."""
     tab, _ = A.compile_allow(A.load())
     never = A.never_prefixes()
-    out, state = [], {}
+    out = []
     raw = txt.split(b"\n")
     if raw and raw[-1] == b"":
         raw.pop()
@@ -42,7 +42,7 @@ def expected(txt):
         if line.startswith("#"):
             out.append(("#", line[:127]))
             continue
-        code, shell, ms = A.check(tab, never, line, state)
+        code, shell, ms = A.check(tab, never, line)
         if code == 0x100:
             out.append(("wait", ms))
         elif code:

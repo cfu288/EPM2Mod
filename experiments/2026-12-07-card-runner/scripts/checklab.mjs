@@ -23,7 +23,6 @@ for (const line of fs.readFileSync(file, 'latin1').split('\n')) {
   const b = Buffer.from(line + '\0', 'latin1');
   e.wr(0x15100, Uint8Array.from(b));
   e.wr(0x15ff0, new Uint8Array([line.length & 255, line.length >> 8, 0, 0]));
-  e.wr(0xbe4f7a20, new Uint8Array([0]));  // PLAYED (runner.s, ST+32): each line is checked alone, as the model does
   done = false; armed = true;
   for (let i = 0; i < 50 && !done; i++) run(20);
   if (!done) { console.log('no return for', JSON.stringify(line)); process.exit(1); }

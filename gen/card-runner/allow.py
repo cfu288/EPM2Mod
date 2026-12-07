@@ -6,8 +6,7 @@ A line is checked as the camera checks it (runner.s, CHECK):
   2. `send ` in front is dropped; `wait S` is a step (0..60 s, else code 7); `expect`, `save`, `until` are code 8;
   3. a never-send prefix: camshell.NEVER expanded to literal prefixes (code 1), then the runner's own (code 9);
   4. the allow patterns: tokens split at single spaces; a setting pattern also checks the value (code 3);
-     no pattern: code 2;
-  5. a magnify line after a line that opens playback earlier in the file (code 10), as camshell.Guard.
+     no pattern: code 2.
 """
 
 from __future__ import annotations
@@ -38,10 +37,10 @@ REASONS = {
     7: "wait takes 0 to 60 seconds",
     8: "expect, save and until run only on a computer",
     9: "refused on the camera: it writes the card",
-    10: "magnify after playback stopped the lab's shell",
 }
 # token kinds of the compiled patterns
-LIT, DEC, NUM, ALT, WORD, DIR, SETV, INFO = 1, 2, 3, 4, 5, 6, 7, 8
+LIT, DEC, NUM, ALT, WORD, DIR, SETV, INFO = 1, 2, 3, 4, 5, 6, 7, 8  # NUM: no placeholder uses it now
+INFO_MAX = 1034  # the highest info id the camera's table can hold (INFOMAP after the patterns, one bit per id)
 
 
 def expand(rx: str) -> list[str]:
@@ -76,7 +75,9 @@ def expand(rx: str) -> list[str]:
                 out, pos = [a + b for a in out for b in chars], end + 1
             elif c == "\\":
                 nxt = rx[pos + 1]
-                if nxt != "b":
+                if nxt == "Z":  # the end of the line: a prefix refuses more
+                    assert pos + 2 == len(rx), rx
+                elif nxt != "b":
                     assert nxt in ".-", rx
                     out = [a + nxt for a in out]
                 pos += 2
@@ -89,16 +90,6 @@ def expand(rx: str) -> list[str]:
     got = seq("")
     assert pos == len(rx)
     return got
-
-
-def whole_lines(rx: str) -> list[str]:
-    """Return the lines a camshell MAGNIFY or PLAYBACK expression matches whole (alternatives at the top level)."""
-    out = [p for alt in rx.split("|") for p in expand("^" + alt)]
-    assert all(re.fullmatch(rx, p) for p in out), rx
-    return out
-
-
-MAGNIFY, PLAYBACK = whole_lines(camshell.MAGNIFY), whole_lines(camshell.PLAYBACK)
 
 
 def never_prefixes() -> list[str]:
@@ -128,7 +119,6 @@ def compile_allow(data: dict) -> tuple[bytes, list[str]]:
     keywords = tuple(f"{0x02000000 | s | k:x}" for k in keys for s in (0, 0x10000))
     holders = {
         "<n>": [_tok(DEC, 1, 5)],
-        "<num>": [_tok(NUM)],
         "<bit>": [_tok(ALT, words=("0", "1"))],
         "<word>": [_tok(WORD)],
         "<dir>": [_tok(DIR)],
@@ -141,9 +131,17 @@ def compile_allow(data: dict) -> tuple[bytes, list[str]]:
         struct.pack("<HB", i, len(vs)) + struct.pack("<%dH" % len(vs), *vs) for i, vs in sets
     )
     subs = camshell.placeholders(data)
+    for name in ("<num>", "<sector>"):  # an alternation of literal words
+        words = tuple(w for w in re.sub(r"^\(\?:(.*)\)$", r"\1", subs[name]).split("|")) if "|" in subs[name] else tuple(
+            str(d) for d in range(10) if re.fullmatch(subs[name], str(d)))
+        assert all(re.fullmatch(subs[name], w) for w in words), name
+        holders[name] = [_tok(ALT, words=words)]
     info = [k for k in range(100000) if re.fullmatch(subs["<info>"], str(k))]
-    assert info == list(range(len(info))) and not re.fullmatch(subs["<info>"], "01"), subs["<info>"]
-    holders["<info>"] = [bytes([INFO]) + struct.pack("<H", info[-1])]
+    assert info == sorted(data["info_ids"]) and info[-1] <= INFO_MAX and not re.fullmatch(subs["<info>"], "01")
+    holders["<info>"] = [bytes([INFO])]
+    infomap = bytearray(INFO_MAX // 8 + 1)
+    for k in info:
+        infomap[k >> 3] |= 1 << (k & 7)
     # sdk api: every query alone, then per argument the queries that ran with it (camshell.query_patterns)
     args: dict[str, list[str]] = data.get("sdk_query_args", {})
     queries = [[_tok(ALT, words=tuple(data["sdk_queries"]))]]
@@ -172,7 +170,7 @@ def compile_allow(data: dict) -> tuple[bytes, list[str]]:
             body = b"".join(v)
             out += struct.pack("<H", 2 + len(body)) + body
             src.append(line)
-    return out + b"\0\0", src
+    return out + b"\0\0" + bytes(infomap), src
 
 
 def prefix_table(prefixes: list[str]) -> bytes:
@@ -197,7 +195,7 @@ def _match_token(kind: int, tab: bytes, at: int, tok: str) -> tuple[bool, int]:
     if kind == DEC:
         lo, hi = tab[at + 1], tab[at + 2]
         return tok.isdigit() and tok.isascii() and lo <= len(tok) <= hi, at + 3
-    if kind == NUM:
+    if kind == NUM:  # pragma: no cover - not compiled since <num> became a word list
         hexd = "0123456789abcdefABCDEF"
         ok = (tok.isdigit() and 1 <= len(tok) <= 5) or (
             3 <= len(tok) <= 6 and tok[:2] == "0x" and all(c in hexd for c in tok[2:])
@@ -211,9 +209,9 @@ def _match_token(kind: int, tab: bytes, at: int, tok: str) -> tuple[bool, int]:
             p += 1 + ln
         return ok, p
     if kind == INFO:
-        (top,) = struct.unpack_from("<H", tab, at + 1)
-        ok = tok.isdigit() and len(tok) <= 4 and (tok == "0" or tok[0] != "0") and int(tok) <= top
-        return ok, at + 3
+        ok = tok.isdigit() and len(tok) <= 4 and (tok == "0" or tok[0] != "0") and int(tok) <= INFO_MAX
+        ok = ok and bool(_infomap(tab)[int(tok) >> 3] >> (int(tok) & 7) & 1)
+        return ok, at + 1
     if kind == WORD:
         return 1 <= len(tok) <= 32 and all(c.isalnum() or c in "_.-" for c in tok), at + 1
     if kind == DIR:
@@ -221,6 +219,14 @@ def _match_token(kind: int, tab: bytes, at: int, tok: str) -> tuple[bool, int]:
             1 <= len(tok) <= 8 and all(c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" for c in tok)
         ), at + 1
     raise AssertionError(kind)
+
+
+def _infomap(tab: bytes) -> bytes:
+    """Return the info-id bitmap that follows the patterns' end mark."""
+    at = 0
+    while (size := struct.unpack_from("<H", tab, at)[0]) != 0:
+        at += size
+    return tab[at + 2 :]
 
 
 def _pattern(tab: bytes, p: int, end: int, toks: list[str]) -> int | None:
@@ -264,10 +270,9 @@ def match(tab: bytes, line: str) -> int:
         at += size
 
 
-def check(tab: bytes, never: list[str], line: str, state: dict[str, bool] | None = None) -> tuple[int, str, int]:
+def check(tab: bytes, never: list[str], line: str) -> tuple[int, str, int]:
     """Return (code, the shell line, wait ms) for one stripped line of EPM2CMD.TXT: code 0 runs the shell line,
-    code 0x100 waits ms, else a refusal code of REASONS. ``state`` follows the earlier lines of the file (a new dict
-    for each file); None checks the line alone."""
+    code 0x100 waits ms, else a refusal code of REASONS."""
     if len(line) > LINE_MAX:
         return 4, line, 0
     if not all(0x20 <= ord(c) <= 0x7E for c in line):
@@ -286,17 +291,13 @@ def check(tab: bytes, never: list[str], line: str, state: dict[str, bool] | None
         return 1, line, 0
     if any(line.startswith(p) for p in RUNNER_NEVER):
         return 9, line, 0
-    code = match(tab, line)
-    if code == 0 and state is not None:
-        if state.get("played") and line in MAGNIFY:
-            return 10, line, 0
-        state["played"] = state.get("played", False) or line in PLAYBACK
-    return code, line, 0
+    return match(tab, line), line, 0
 
 
 SAMPLES = {
     "<n>": ["447", "0", "12345", "123456", "x1"],
-    "<num>": ["0x0db1", "3505", "0x12345", "0xg1", "0X1F"],
+    "<num>": ["0x0db1", "3505", "0x0db2", "3506", "0x12345", "0xg1", "0X1F"],
+    "<sector>": ["0", "7", "8", "07", "x"],
     "<bit>": ["0", "1", "2"],
     "<word>": ["abc", "a.b-c_d", "x" * 33, "a/b"],
     "<dir>": ["/", "..", "DCIM", "dcim", "ABCDEFGHI", "."],
@@ -306,7 +307,7 @@ SAMPLES = {
     "<setting>": ["6 1536", "6 1537", "447 1", "447 2", "9 1", "06 1536", "6 01536", "6 00", "6 0", "6 123456", "6"],
     "<query>": ["M17", "M17 3", "M17 123456", "q01", "F07", "XYZ", "l06", "M09 1", "M09 2", "M09 01", "F20 2",
                 "F20 3", "A06 1 1", "A06 1", "A06 1 2", "B22 0", "B22 1", "B02 1", "B02 10", "F13 1 1", "l06 1"],
-    "<info>": ["447", "0", "1034", "1035", "0447", "00", "12345", "x", "6"],
+    "<info>": ["447", "0", "1034", "1035", "0447", "00", "12345", "x", "6"] + [str(k) for k in range(1036)],
     "<memaddr>": ["7e47b368", "7E47B368"],
     "<memlen>": ["256", "99999"],
 }

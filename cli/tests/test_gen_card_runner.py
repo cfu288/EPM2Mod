@@ -55,20 +55,11 @@ class CardRunnerAllowTests(unittest.TestCase):
         self.assertEqual(camera, usb)
         self.assertGreater(len(camera), 90)
 
-    def test_magnify_after_playback(self) -> None:
-        """A magnify line after a playback line is refused by both, and allowed before it."""
-        for play in A.PLAYBACK:
-            for zoom in A.MAGNIFY:
-                state: dict[str, bool] = {}
-                guard = camshell.Guard(self.allow)
-                self.assertEqual(A.check(self.tab, self.never, zoom, state)[0], 0)
-                self.assertIsNone(guard.check(zoom))
-                guard.learn(zoom)
-                self.assertEqual(A.check(self.tab, self.never, play, state)[0], 0)
-                self.assertIsNone(guard.check(play))
-                guard.learn(play)
-                self.assertEqual(A.check(self.tab, self.never, zoom, state)[0], 10, (play, zoom))
-                self.assertIsNotNone(guard.check(zoom))
+    def test_magnify_is_never_sent(self) -> None:
+        """A magnify line is refused by both, also before any playback line."""
+        for zoom in ("app key zu", "ui key skey 10 0", "ui key skey 10 1", "app evstat 200000a", "app evstat 201000a"):
+            self.assertEqual(A.check(self.tab, self.never, zoom)[0], 1, zoom)
+            self.assertIsNotNone(camshell.Guard(self.allow).check(zoom), zoom)
 
     def test_never_send_comes_first(self) -> None:
         """A line on camshell.NEVER is refused as never-send, whatever the allow-list says."""

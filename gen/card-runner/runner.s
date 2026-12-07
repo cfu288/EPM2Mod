@@ -30,7 +30,6 @@
 .equ SIZE,    ST + 20            # u32: bytes read
 .equ NL,      ST + 24            # u32: lines in the file
 .equ RET,     ST + 28            # u32: the parser's return value
-.equ PLAYED,  ST + 32            # u8: a line that opens playback passed the check (camshell.PLAYBACK)
 .equ CAPW,    0x602a9b64         # the console capture's pointer (ADJ: 0x7e506460 sets it, 0x7e506488 frees it)
 .equ PST,     0xbe4fd040         # the log's state block, cleared at every start by log-menu's T_BOOT
 .equ LBUSY,   PST + 0            # u8: task USRTEST_B runs (the log flush, or this runner)
@@ -136,8 +135,8 @@ F_ORIG:                          # the flush's first two instructions, then the 
 RUNNER:
     clr d0
     movbu d0,(ARMED)
-    mov ST,a0                    # the state: 36 bytes of 0
-    mov 9,d1
+    mov ST,a0                    # the state: 32 bytes of 0
+    mov 8,d1
 0:  mov d0,(a0)
     inc4 a0
     add -1,d1
@@ -272,7 +271,6 @@ R_LINE:                          # a2 = the next line in SCR; two passes: the ch
     movbu d0,(PASS)
     clr d0
     mov d0,(LNO)
-    movbu d0,(PLAYED)
     mov SCR,a2
     bra R_LINE
 10: mov (LNO),d0
@@ -675,7 +673,7 @@ PUTD:
 # ---------------------------------------------------------------------------------------------------------------
 # CHECK: a0 = a stripped line, d0 = its length -> d0 = 0 run (a0 = the shell line), 0x100 wait (d1 = ms), else a
 # refusal code (1 never-send, 2 not allowed, 3 setting value, 4 long, 5 not printable, 7 wait, 8 computer step,
-# 9 refused on the camera, 10 magnify after playback). allow.py has the model of this routine.
+# 9 refused on the camera). allow.py has the model of this routine.
 CHECK:
     mov a0,a2
     mov 4,d1
@@ -746,22 +744,6 @@ CHECK:
 8:  mov a2,a0
     call MATCH,[d2,d3,a2,a3],32
     mov d0,d1
-    cmp 0,d1
-    bne C_RET
-    mov a2,a0                    # magnify after playback (camshell.MAGNIFY, PLAYBACK): code 10
-    mov MAGT,a1
-    call INLIST,[d2,d3,a2,a3],32
-    movbu (PLAYED),d1
-    and d0,d1
-    beq 81f
-    mov 10,d1
-    bra C_RET
-81: mov a2,a0
-    mov PLAYT,a1
-    call INLIST,[d2,d3,a2,a3],32
-    cmp 0,d0
-    beq C_RET
-    movbu d0,(PLAYED)
 C_RET:
     mov d1,d0
     mov a2,a0
@@ -829,28 +811,6 @@ C_BADW:
     mov 7,d1
     bra C_RET
 
-# INLIST: a0 = a text, a1 = {u8 length, characters} ... 0 -> d0 = 1 if the text equals one of them
-INLIST:
-    mov a0,a2
-    mov a1,a3
-1:  movbu (a3),d2
-    cmp 0,d2
-    beq 9f
-    mov a2,a0
-    mov a3,a1
-    call PFX,[d2,d3],12          # a0 ends after the prefix when it fits
-    add d2,a3
-    inc a3
-    cmp 0,d0
-    beq 1b
-    movbu (a0),d0
-    cmp 0,d0
-    bne 1b
-    mov 1,d0
-    ret [d2,d3,a2,a3],32
-9:  clr d0
-    ret [d2,d3,a2,a3],32
-
 # PFX: a0 = a text, a1 = {u8 length, characters} -> d0 = 1 if the text starts with those characters (d1 kept)
 PFX:
     movbu (a1),d3
@@ -910,15 +870,14 @@ M_TOK:
     beq M_LIT
     cmp %(DEC)d,d2
     beq M_DEC
-    cmp %(NUM)d,d2
-    beq M_NUM
     cmp %(ALT)d,d2
     beq M_ALT
     cmp %(WORD)d,d2
     beq M_WORD
     cmp %(INFO)d,d2
     bne M_DIR
-M_INFO:                          # 0, or 1 to 4 digits without a leading 0, at most the token's u16
+M_INFO:                          # an info id: 1 to 4 digits without a leading 0 (or 0), set in INFOMAP
+    inc a2
     cmp 4,d3
     bhi M_FAIL
     movbu (a3),d0
@@ -941,13 +900,17 @@ M_INFO:                          # 0, or 1 to 4 digits without a leading 0, at m
     inc a0
     add -1,d2
     bne 2b
-    movbu (1,a2),d0
-    movbu (2,a2),d2
-    asl 8,d2
-    add d2,d0
-    cmp d0,d1
+    cmp %(info_max)d,d1
     bhi M_FAIL
-    add 3,a2
+    mov d1,d0
+    lsr 3,d0
+    mov INFOMAP,a0
+    add d0,a0
+    movbu (a0),d0
+    and 7,d1
+    lsr d1,d0
+    btst 1,d0
+    beq M_FAIL
     bra M_NEXT
 M_LIT:
     movbu (1,a2),d0
@@ -981,39 +944,6 @@ M_DECF:                          # (13,sp) .. (14,sp) digits, all digits
     call DIGITS,[],4
     cmp 0,d0
     beq M_FAIL
-    bra M_NEXT
-M_NUM:
-    inc a2
-    mov a3,a0
-    mov d3,d0
-    call DIGITS,[],4
-    cmp 0,d0
-    beq 1f
-    cmp 5,d3
-    bls M_NEXT
-    bra M_FAIL
-1:  cmp 3,d3                     # 0x and 1 to 4 hex digits
-    bcs M_FAIL
-    cmp 6,d3
-    bhi M_FAIL
-    movbu (a3),d0
-    cmp 48,d0
-    bne M_FAIL
-    movbu (1,a3),d0
-    cmp 120,d0
-    bne M_FAIL
-    mov a3,a0
-    add 2,a0
-    mov d3,d1
-    add -2,d1
-2:  movbu (a0),d0
-    mov HEXCH,a1
-    call INSET,[d2,a2],12
-    cmp 0,d0
-    beq M_FAIL
-    inc a0
-    add -1,d1
-    bne 2b
     bra M_NEXT
 M_ALT:
     movbu (1,a2),d2              # the number of words
