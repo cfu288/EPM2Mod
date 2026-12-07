@@ -7,11 +7,19 @@ Reads the camera JPEGs in .local/site-photos/ (local only: RAW Data Edit -> ART 
 writes the Natural frame, then one frame per ART entry in menu order, so a frame is named by its place in the run: the
 EXIF says Natural for all of them. A scene is the files with one capture time (RAW Data Edit keeps the RAW's).
 batch-1b holds batch 1's run of PA280187; trix-n3 holds Tri-X alone, developed again after its fit was corrected.
+batch-4 holds the runs with only the three ART BKT rows of batch 4 On (Nostalgic Neg., Classic Neg., Bleach Bypass):
+four frames each (experiments/2026-12-07-fuji-films/NOTES.md).
 
 Writes web/apps/site/public/films/<scene>/<look>.webp (1600 px on the long side, no metadata), a 320 px thumb.webp
 of the Natural photo, and web/apps/site/src/filmPhotos.json: the scenes in order, each with its looks in catalogue
 order.
+
+    uv run python web/scripts/film_photos.py --dry-run [--shots DIR]
+
+--dry-run checks the JPEGs and prints each scene's looks, and writes nothing. --shots reads another folder laid out as
+.local/site-photos/.
 """
+import argparse
 import json
 import subprocess
 from pathlib import Path
@@ -30,7 +38,9 @@ SCENES = ["2026:03:29 14:45:20", "2026:03:25 21:24:32", "2026:03:26 14:45:35", "
           "2026:03:26 16:49:58", "2026:03:26 18:25:36", "2026:05:29 16:06:33", "2026:10:28 16:56:28",
           "2026:10:30 19:33:23"]
 # folder -> the film file whose ART order its runs follow (None: every frame is Tri-X)
-RUNS = {"batch-1": "1", "batch-1b": "1", "batch-2": "2", "batch-3": "3", "trix-n3": None}
+RUNS = {"batch-1": "1", "batch-1b": "1", "batch-2": "2", "batch-3": "3", "trix-n3": None, "batch-4": "4"}
+# frames of one ART BKT run: Natural and the rows that were On (12, or the three of batch 4)
+FRAMES = {"batch-4": 4}
 ORDER = ["natural"] + [f["id"] for f in json.loads((ROOT / "data/films/catalogue.json").read_text())["films"]]
 
 
@@ -63,7 +73,8 @@ def scenes() -> list[dict[str, Path]]:
                 looks[time]["tri-x"] = frames[0]          # replaces batch 2's Tri-X (the old fit); repeats are equal
                 continue
             films = batches[batch]
-            assert len(frames) == 13, f"{folder} {time}: {len(frames)} frames, ART BKT gives 13"
+            want = FRAMES.get(folder, 13)
+            assert len(frames) == want, f"{folder} {time}: {len(frames)} frames, ART BKT gives {want}"
             looks[time].setdefault("natural", frames[0])
             for film, frame in zip(films, frames[1:]):
                 looks[time].setdefault(film, frame)
@@ -74,9 +85,18 @@ def scenes() -> list[dict[str, Path]]:
 
 
 def main() -> None:
+    global SHOTS
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--shots", type=Path, default=SHOTS)
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args()
+    SHOTS = args.shots
     manifest = []
     for i, looks in enumerate(scenes(), 1):
         scene = f"scene-{i}"
+        if args.dry_run:
+            print(scene, len(looks), "looks:", ", ".join(f"{look}={looks[look].parent.name}/{looks[look].name}" for look in ORDER))
+            continue
         (OUT / scene).mkdir(parents=True, exist_ok=True)
         entry = {"id": scene, "looks": {}}
         for look in [l for l in ORDER if l in looks]:
@@ -91,7 +111,8 @@ def main() -> None:
                 entry["thumb"] = f"films/{scene}/thumb.webp"
         manifest.append(entry)
         print(scene, len(entry["looks"]), "looks", entry["width"], "x", entry["height"])
-    MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n")
+    if not args.dry_run:
+        MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n")
 
 
 if __name__ == "__main__":
