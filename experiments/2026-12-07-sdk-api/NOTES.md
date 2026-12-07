@@ -988,3 +988,30 @@ A second independent review found these; each has a test that failed first.
   camera off and on, eject the card's disk if it is mounted. A short PTP answer gives the same advice (it exited 70).
 - **Small fixes.** `ui key skey 10 1` counts as magnify; `snapshot --dry-run` runs the guard, and a refused snapshot
   line exits 7; a transcript path equal to the script is refused; a `{NAME}` in a `save` regex is checked and filled.
+
+## 17. Third review: the allow-list holds only what the lab ran (2026-12-07)
+
+Premise of `data/cam/allow.json` after this change: each pattern ran in the lab with each argument value it allows,
+except the values a run reads from the camera (Set back to a value a Get answered), the cluster of `file rawread
+-c` and the sector of `file rawread <lba>` (any number; the lab ran a few). Each fix has a test that failed first.
+
+- **Info ids.** `info_ids` holds the 736 ids that `app tool getmodeinfo` lists: the camera's list (camera-2,
+  transcript kept locally) equals the lab's (`results/camera-2-lab.txt`). `<info>` is built from them.
+- **Query arguments.** `sdk api M12 1` ran only after `M01 9`, which the tool cannot send: dropped.
+- **prm tags.** `<num>` is `3505` or `0x0db1`. Lab (V, `results/uses/prm_get_0x0db1.json`): `prm getstr`,
+  `getval_def`, `getstr_def` and `getdevice` with `0x0db1` all gave the prompt back (device = 4); `3505` ran before.
+- **Memdump lengths and rawread sectors.** Lab, stock state P, a card with the test RAW, a fresh boot per length
+  (V, `results/uses/memdump_*.json`): 16, 82, 256, 512, 1024, 1536, 2048, 2560, 3072, 3584 and 4096 each wrote
+  EPM2MEM.BIN with status 0 and gave the prompt back. After the 82, 512 and 4096 dumps, `file rawread -c 3333 0`
+  to `7` (the file's cluster) gave the prompt back; for 4096, all 8 sectors equal the image's bytes from
+  0x7E47B368. Sector 6 printed status 0x1418 though its bytes were right (the lab's SD model, as in 10.2; U on the
+  camera). `memdump.lengths` lists the 11 lengths; the sector of `rawread -c` is 0 to 7 (`<sector>`). That a
+  camera card's cluster holds 8 sectors is I (FAT32 cards use 32 KiB clusters).
+- **Magnify** is now on the never-send list: playback may still be open from an earlier run in the same boot. The
+  guard's state (folder, memdump, values read) is per run, so two runs in one boot can each write a memdump.
+- **The two guards** are now compared by a differential test (`scripts/test_epm2usb.py`, `SameVerdictsAsTheCli`):
+  the example lines, the allowed and refused lines of `test_camshell.py`, an attack list (case, white space, NUL,
+  leading zeros, 0x, info ids across 0 to 1039, memdump forms, magnify after playback) and script pre-checks get the
+  same verdict from both. `epm2usb.py` reads `info_ids` and `memdump.lengths` from `allow.json`.
+- **Small fixes.** A value read by Get goes back only to its own store; the timeout advice of a snapshot names no
+  script; a refused CSW status gives the recovery step; a data length over 16,396 bytes is refused before it is read.

@@ -5,7 +5,7 @@ The camera must be in USB mode Storage. Run with root on macOS (it takes the mas
     sudo "$(command -v uv)" run --no-project --with pyusb --with libusb-package python epm2usb.py SCRIPT [--out TRANSCRIPT]
 
 (--no-project: root does not touch the checkout's .venv.) It runs in a checkout, or from a folder that holds a copy of
-epm2usb.py, usbprobe.py and data/cam/family.tsv.
+epm2usb.py, usbprobe.py, data/cam/family.tsv and data/cam/allow.json.
     uv run python epm2usb.py SCRIPT --dry-run        # check the script and print what it would send; no USB
 
 A script is one step per line (`#` lines are copied into the transcript):
@@ -20,18 +20,19 @@ Guards, all checked before anything is sent, and again for each line after {NAME
   - a line must match a `tool_line` of family.tsv (next to this script, else data/cam/family.tsv; rows run in the emulator, classes READ, SHELL, SETTING, KEY);
     the placeholders are defined in PLACEHOLDERS below;
   - `app Set_CameraInfo ID VALUE` and `app Set_CameraUserInfo ID VALUE`: ID is 6 (ISO) or 447 (Debug Log), and VALUE
-    is one the lab showed for that id or one this camera answered to `app Get_Camera(User)Info ID` earlier in the run;
-  - NEVER (NOTES 4.5, 10) is checked first and refused even if a pattern would match;
-  - magnify (`app key zu`, key 10) is refused after a line that opened playback (`app key q`, key 135) in the run;
+    is one the lab showed for that id or one this camera answered to the Get of the same store earlier in the run;
+  - NEVER (NOTES 4.5, 10, 17) is checked first and refused even if a pattern would match; magnify is on it;
   - `file memdump`: only `file memdump EPM2MEM.BIN ADR LEN` after `file cd /` (the card root), once per run, with
-    ADR..ADR+LEN inside block 0's RAM (MEMDUMP_RANGE, read in the lab) and LEN at most MEMDUMP_MAX;
+    ADR..ADR+LEN inside block 0's RAM (MEMDUMP_RANGE, read in the lab) and LEN one that ran in the lab;
   - PTP: only OpenSession, CloseSession, 0x902B sub-op 15 with flag 1, 0x902A sub-op 47.
 
-Exit status: 0 every step passed, 1 an expect or until failed, 2 the script was refused (nothing sent), 3 USB error.
+Exit status: 0 every step passed, 1 an expect or until failed, 2 a line was refused (before the session: nothing
+sent; during the run, after a {NAME} was filled in: the lines before it were sent), 3 USB error.
 """
 
 import argparse
 import csv
+import json
 import os
 import re
 import sys
@@ -42,9 +43,15 @@ sys.path.insert(0, HERE)
 from usbprobe import CLOSE, OPEN, PID, READBACK, SHELL, VID, Wrap  # noqa: E402
 
 # family.tsv next to this script (a copied folder), else the checkout's data/cam/family.tsv
-FAMILY_TSV = next((p for p in (os.path.join(HERE, "family.tsv"), os.path.join(HERE, "..", "..", "..", "data", "cam",
-                                                                                 "family.tsv")) if os.path.exists(p)),
-                  os.path.join(HERE, "family.tsv"))
+def _data(name):
+    return next((p for p in (os.path.join(HERE, name), os.path.join(HERE, "..", "..", "..", "data", "cam", name))
+                 if os.path.exists(p)), os.path.join(HERE, name))
+
+
+FAMILY_TSV, ALLOW_JSON = _data("family.tsv"), _data("allow.json")
+with open(ALLOW_JSON) as _f:  # the 736 info ids and the memdump lengths that ran (too long to copy here)
+    _ALLOW = json.load(_f)
+INFO_IDS, MEMDUMP_LENGTHS = _ALLOW["info_ids"], _ALLOW["memdump"]["lengths"]
 ALLOWED_CLASSES = {"READ", "SHELL", "SETTING", "KEY", "CARD", "see sdk-api.tsv"}  # CARD: only the memdump row has a tool_line
 
 # Key ids (UI_IN and app event words 0x0200xxxx press / 0x0201xxxx release); the lab posted each of these through
@@ -55,16 +62,16 @@ ISO = {0} | {1536 + 256 * k // 3 for k in range(22)}  # AUTO, ISO 200 ... 25600 
 SETTINGS = {6: ISO, 447: {0, 1}}  # info id -> values the lab showed; 6 ISO, 447 Debug Log
 # the arguments each query ran with in the lab (no entry: no argument); data/cam/allow.json sdk_query_args
 SDK_QUERY_ARGS = {"A06": ["1 1"], "A22": ["1"], "B02": ["1"], "B08": ["1"], "B22": ["0", "1"], "F06": ["1"],
-                  "F13": ["1 1"], "F19": ["1", "2"], "F20": ["1", "2"], "M09": ["1"], "M12": ["1"]}
+                  "F13": ["1 1"], "F19": ["1", "2"], "F20": ["1", "2"], "M09": ["1"]}
 SDK_QUERIES = ("l01 l04 l05 l06 l07 l08 A06 A07 A08 A12 A13 A20 A21 A22 A27 A29 A34 B02 B08 B22 B27 E01 F01 F02 F03 "
                "F06 F13 F19 F20 M03 M09 M12 M16 M17 M30 M35 M37 M39 M57 M71 M75 M77").split()
 PLACEHOLDERS = {
     "<n>": r"\d{1,5}",
-    "<num>": r"(?:\d{1,5}|0x[0-9a-fA-F]{1,4})",
+    "<num>": r"(?:3505|0x0db1)",
     "<bit>": r"[01]",
     "<word>": r"[A-Za-z0-9_.-]{1,32}",
     "<dir>": r"(?:/|\.\.|[A-Z0-9_]{1,8})",
-    "<info>": r"(?:0|[1-9]\d{0,2}|10[0-2]\d|103[0-4])",
+    "<info>": "(?:%s)" % "|".join(map(str, INFO_IDS)),
     "<query>": "(?:%s)" % "|".join(n + "(?: (?:%s))?" % "|".join(map(re.escape, SDK_QUERY_ARGS[n]))
                                    if n in SDK_QUERY_ARGS else n for n in SDK_QUERIES),
     "<keyword>": r"(?:%s)" % "|".join(f"{0x02000000 | s | k:x}" for k in KEYS for s in (0, 0x10000)),
@@ -72,11 +79,10 @@ PLACEHOLDERS = {
     "<setting>": r"(?:6|447) (?:0|[1-9]\d{0,4})",  # one spelling per value: no leading zeros
     "<lba>": r"\d{1,10}",
     "<memaddr>": r"[0-9a-f]{8}",
-    "<memlen>": r"[1-9]\d{0,3}",
+    "<memlen>": "(?:%s)" % "|".join(map(str, MEMDUMP_LENGTHS)),
+    "<sector>": r"[0-7]",
 }
 # Magnify after playback did not give the lab's shell back (NOTES 13, 14): refused after a playback line in the run
-MAGNIFY = r"app key zu|ui key skey 10 [01]|app evstat 20[01]000a"
-PLAYBACK = r"app key q|ui key skey 135 0|app evstat 2000087"
 # file memdump: block 0's runtime span (base 0x7E421020, 0xD7FFC0 bytes); the lab read its first, middle and last bytes
 MEMDUMP_RANGE, MEMDUMP_MAX, MEMDUMP_FILE = (0x7E421020, 0x7F1A0FE0), 4096, "EPM2MEM.BIN"
 NAME = r"\{([A-Za-z_]\w*)\}"  # {NAME}: a name starts with a letter, so {8} stays a regex quantifier
@@ -86,7 +92,8 @@ NEVER = [r"^file (memload|mount|umount|format|rm|rmdir|mkdir|chmod|perf|chdev)\b
          r"^(rec (write|dump)|play (yc|load))\b",
          r"^sdk api (F07|F10|N10|O14|B12|B13|B19|B20|G01|J05|i0[12]|j01|k0[12]|l09|l1[01]|A0[12]|q)",
          r"^prm (setval|setstr|set_def|clear|psave|pload|erase|fmem)", r"^flash", r"^:",
-         r"^(bas|shell|pwr off|pwr standby)\b", r"^mcon if (standard_reset|full_reset|save_|clear_)"]
+         r"^(bas|shell|pwr off|pwr standby)\b", r"^mcon if (standard_reset|full_reset|save_|clear_)",
+         r"^(app key zu|ui key skey 10 [01]|app evstat 20[01]000a)\Z"]  # magnify: playback may be open (NOTES 14, 17)
 
 
 def load_patterns(path=FAMILY_TSV):
@@ -108,7 +115,7 @@ class Guard:
     """Decide whether a shell line may go to the camera; remember the values the camera reported."""
 
     def __init__(self, patterns):
-        self.patterns, self.seen, self.cwd, self.dumps, self.played = patterns, {}, None, 0, False
+        self.patterns, self.seen, self.cwd, self.dumps = patterns, {}, None, 0
 
     def check(self, line):
         """Return None if LINE may be sent, else the reason it is refused."""
@@ -118,12 +125,10 @@ class Guard:
             return "on the never-send list (NOTES 4.5)"
         if not any(p.match(line) for p in self.patterns):
             return "not in the allow-list (family.tsv tool_line)"
-        if self.played and re.fullmatch(MAGNIFY, line):
-            return "magnify after playback stopped the lab's shell (2026-12-07)"
-        m = re.fullmatch(r"app Set_Camera(?:User)?Info (\d+) (\d+)", line)
+        m = re.fullmatch(r"app Set_Camera(User)?Info (\d+) (\d+)", line)
         if m:
-            info, value = int(m[1]), int(m[2])
-            if value not in SETTINGS.get(info, set()) | self.seen.get(info, set()):
+            info, value = int(m[2]), int(m[3])
+            if value not in SETTINGS.get(info, set()) | self.seen.get((m[1] or "", info), set()):
                 return f"value {value} for info {info} was neither seen in the lab nor read from this camera"
         m = re.fullmatch(r"file memdump \S+ ([0-9a-f]{8}) (\d+)", line)
         if m:
@@ -138,7 +143,6 @@ class Guard:
 
     def learn_template(self, template):
         """Note a line with {NAME} that the pre-check cannot fill: assume the worst it may do."""
-        self.played = True
         if template.startswith("file cd "):
             self.cwd = None
         self.dumps += template.startswith("file memdump ")
@@ -150,11 +154,10 @@ class Guard:
         if cd:
             self.cwd = cd[1]
         self.dumps += line.startswith("file memdump ")
-        self.played = self.played or bool(re.fullmatch(PLAYBACK, line))
-        m = re.fullmatch(r"(?:app|mcon) Get_Camera(?:User)?Info (\d+)", line)
+        m = re.fullmatch(r"(?:app|mcon) Get_Camera(User)?Info (\d+)", line)
         v = re.search(r"value:(-?\d+)", answer)
-        if m and v:
-            self.seen.setdefault(int(m[1]), set()).add(int(v[1]))
+        if m and v:  # keyed by store ("" or "User") and id: a value goes back only to the store it came from
+            self.seen.setdefault((m[1] or "", int(m[2])), set()).add(int(v[1]))
 
 
 def parse(text):
@@ -172,7 +175,7 @@ def parse(text):
             raise ValueError(f"line {n}: unknown step {s!r}")
         if verb == "save" and not re.fullmatch(r"[A-Za-z_]\w* .+", rest):
             raise ValueError(f"line {n}: save NAME REGEX")
-        if verb == "wait" and not (rest.replace(".", "", 1).isdigit() and float(rest) <= 60):
+        if verb == "wait" and not (re.fullmatch(r"\d+(\.\d+)?", rest) and float(rest) <= 60):
             raise ValueError(f"line {n}: wait SECONDS (at most 60)")
         if verb == "until" and not split_until(rest):
             raise ValueError(f"line {n}: until SECONDS /REGEX/ LINE")

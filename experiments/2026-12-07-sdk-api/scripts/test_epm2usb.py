@@ -63,20 +63,13 @@ class AllowList(unittest.TestCase):
         for line in ["app Set_CameraInfo 6 01536", "app Set_CameraInfo 447 01", "file memdump EPM2MEM.BIN 7e47b368 0256"]:
             self.assertIsNotNone(epm2usb.Guard(epm2usb.load_patterns()).check(line), line)
 
-    def test_magnify_after_playback(self):
-        g = epm2usb.Guard(epm2usb.load_patterns())
-        self.assertIsNone(g.check("app key zu"))
-        g.learn("app key q")
-        for line in ["app key zu", "ui key skey 10 0", "app evstat 200000a"]:
-            self.assertIn("after playback", g.check(line) or "", line)
-        self.assertIsNone(g.check("app key m"))
-
     def test_runs_from_a_copied_folder(self):
         here = os.path.dirname(os.path.abspath(__file__))
         with tempfile.TemporaryDirectory() as tmp:
             for name in ("epm2usb.py", "usbprobe.py", "camera-1.txt"):
                 shutil.copy(os.path.join(here, name), tmp)
             shutil.copy(epm2usb.FAMILY_TSV, tmp)
+            shutil.copy(epm2usb.ALLOW_JSON, tmp)
             run = subprocess.run([sys.executable, "epm2usb.py", "camera-1.txt", "--dry-run"], cwd=tmp,
                                  capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
@@ -239,8 +232,29 @@ class Fixes(unittest.TestCase):
         dev.attach_kernel_driver.assert_called_once_with(0)
 
 
-class SameRulesAsTheCli(unittest.TestCase):
-    """The POC's guard holds the rules of epm2mod cam (cli/src/epm2mod/camshell.py, data/cam/allow.json)."""
+def _attack_lines():
+    """Return lines that probe the guards' edges: case, white space, NUL, leading zeros, 0x, id edges, memdump."""
+    lines = ["HELP", "help ", " help", "help\0", "help\t", "sdk api l06 ", "sdk api L06", "app key ZU",
+             "app Get_CameraInfo 6 ", "app Get_CameraInfo 06", "app Get_CameraInfo 0x6", "app Get_CameraInfo -1",
+             "app Get_CameraInfo 0", "app Get_CameraInfo 1034", "app Get_CameraInfo 1035", "prm getval 3505",
+             "prm getval 03505", "prm getval 0x0DB1", "prm getval 0xdb1", "prm getval 0x0db1", "file rawread -c 3333 7",
+             "file rawread -c 3333 8", "file rawread -c 3333 07", "file cd /", "file cd DCIM", "file cd ..",
+             "app Set_CameraInfo 6 1536", "app Set_CameraInfo 6 +1536", "app Set_CameraUserInfo 447 1",
+             "sdk api F20 2", "sdk api F20 3", "sdk api F20 2 2", "sdk api M12", "sdk api M12 1", "sdk api A06 1 1",
+             "sdk api A06 1  1", "x" * 127, "help " + "x" * 122, "help\nsdk api F07", "app key q", "ui key skey 135 0",
+             "app evstat 2000087", "ui key skey 10 0", "ui key skey 10 1", "app evstat 200000a", "app evstat 201000a",
+             "app evstat 201000A", "app key zu", "app key zd"]
+    lines += [f"{v} {i}" for v in ("app Get_CameraInfo", "app Get_CameraUserInfo", "mcon Get_CameraInfo")
+              for i in range(0, 1040, 7)]
+    for size in ("16", "82", "100", "256", "512", "513", "4096", "4097", "0", "016"):
+        for addr in ("7e47b368", "7E47B368", "7e421000", "7f1a0fe0", "0x7e47b36"):
+            for name in ("EPM2MEM.BIN", "epm2mem.bin", "X.BIN"):
+                lines.append(f"file memdump {name} {addr} {size}")
+    return lines
+
+
+class SameVerdictsAsTheCli(unittest.TestCase):
+    """Feed the same lines and scripts to the guard of epm2mod cam and to this one: each verdict must agree."""
 
     @classmethod
     def setUpClass(cls):
@@ -248,34 +262,82 @@ class SameRulesAsTheCli(unittest.TestCase):
 
         from epm2mod import camshell
 
-        cls.camshell = camshell
-        with open(os.path.join(os.path.dirname(epm2usb.FAMILY_TSV), "allow.json")) as f:
+        sys.path.insert(0, os.path.join(os.path.dirname(epm2usb.FAMILY_TSV), "..", "..", "cli", "tests"))
+        import test_camshell
+
+        cls.camshell, cls.tests = camshell, test_camshell
+        with open(epm2usb.ALLOW_JSON) as f:
             cls.data = json.load(f)
+        cls.allow = camshell.AllowList.load(cls.data)
 
-    def test_the_lines(self):
-        import csv
+    def verdicts(self, sequence):
+        """Return (CLI allows, POC allows) for each (line, answer) of ``sequence``, learning each line sent."""
+        cli, poc, out = self.camshell.Guard(self.allow), epm2usb.Guard(epm2usb.load_patterns()), []
+        for line, answer in sequence:
+            pair = (cli.check(line) is None, poc.check(line) is None)
+            out.append((line, pair))
+            if pair[0]:
+                cli.learn(line, answer)
+            if pair[1]:
+                poc.learn(line, answer)
+        return out
 
-        with open(epm2usb.FAMILY_TSV, newline="") as f:
-            rows = [r for r in csv.DictReader(f, delimiter="\t") if r["tool_line"].strip()]
-        allowed = sorted(r["tool_line"].strip() for r in rows if r["class"] in epm2usb.ALLOWED_CLASSES)
-        self.assertEqual(allowed, sorted(entry["line"] for entry in self.data["lines"]))
+    def assert_same(self, sequence):
+        for line, (cli, poc) in self.verdicts(sequence):
+            self.assertEqual(cli, poc, f"{line!r} in {[l for l, _ in sequence][:4]}...")
 
-    def test_the_placeholders_and_values(self):
+    def test_single_lines(self):
+        examples = [l[2:] for e in self.data["lines"] for l in e["example"].splitlines() if l.startswith("> ")]
+        lines = examples + self.tests.ALLOWED_LINES + self.tests.REFUSED_LINES + _attack_lines()
+        for line in lines:
+            self.assert_same([(line, "")])
+
+    def test_sequences(self):
+        memdump = [l for l in _attack_lines() if l.startswith("file memdump")]
+        for line in memdump:
+            self.assert_same([("file cd /", ""), (line, ""), (line, "")])
+            self.assert_same([("file cd DCIM", ""), (line, "")])
+        for get, sets in [("app Get_CameraInfo 6", ["app Set_CameraInfo 6 1280", "app Set_CameraUserInfo 6 1280"]),
+                          ("app Get_CameraUserInfo 6", ["app Set_CameraInfo 6 1280", "app Set_CameraUserInfo 6 1280"]),
+                          ("mcon Get_CameraInfo 447", ["app Set_CameraInfo 447 1280", "app Set_CameraInfo 447 2"])]:
+            self.assert_same([(get, "value:1280\n")] + [(s, "") for s in sets])
+        for opener in ["app key q", "ui key skey 135 0", "app evstat 2000087"]:
+            self.assert_same([(opener, "")] + [(m, "") for m in ["app key zu", "ui key skey 10 0", "ui key skey 10 1",
+                                                                 "app evstat 200000a", "app evstat 201000a"]])
+
+    def test_scripts(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        scripts = [os.path.join(here, f) for f in sorted(os.listdir(here))
+                   if f.endswith(".txt") and f not in ("uses.txt", "isites.txt")]
+        texts = [open(f).read() for f in scripts] + [
+            "send file cd /\nuntil 1 /never/ file memdump EPM2MEM.BIN 7e47b368 256",
+            "send help\nsave k (q)\nsend app key {k}\nsend app key zu",
+            "send help\nsave x (\\w+)\nsend file format {x}",
+            "send help\nsave x (\\w+)\nsend file cd {x}\nsend file memdump EPM2MEM.BIN 7e47b368 256",
+            "send file cd /\nsend help\nsave x (\\w+)\nsend file memdump EPM2MEM.BIN 7e47b368 {x}\n"
+            "send file memdump EPM2MEM.BIN 7e47b368 256",
+        ]
+        for text in texts:
+            cli_steps = self.camshell.parse_script(text)
+            poc_steps = epm2usb.parse(text)
+            self.assertEqual(bool(self.camshell.refusals(cli_steps, self.allow)),
+                             bool(epm2usb.refusals(poc_steps, epm2usb.load_patterns())), text[:60])
+        for text in ["wait .5", "wait 5.", "wait 60.0", "wait 61", "save 8 (x)", "expect ("]:
+            cli_ok = poc_ok = True
+            try:
+                self.camshell.parse_script("send help\n" + text)
+            except Exception:
+                cli_ok = False
+            try:
+                epm2usb.parse("send help\n" + text)
+            except ValueError:
+                poc_ok = False
+            self.assertEqual(cli_ok, poc_ok, text)
+
+    def test_the_tables(self):
         self.assertEqual(epm2usb.PLACEHOLDERS, self.camshell.placeholders(self.data))
-        self.assertEqual({str(k): v for k, v in epm2usb.KEYS.items()}, self.data["keys"])
-        self.assertEqual(epm2usb.SDK_QUERIES, self.data["sdk_queries"])
-        self.assertEqual(epm2usb.SDK_QUERY_ARGS, self.data["sdk_query_args"])
-        self.assertEqual({str(k): sorted(v) for k, v in epm2usb.SETTINGS.items()},
-                         {k: sorted(v["values"]) for k, v in self.data["settings"].items() if "values" in v})
-        dump = self.data["memdump"]
-        self.assertEqual((epm2usb.MEMDUMP_FILE, epm2usb.MEMDUMP_RANGE, epm2usb.MEMDUMP_MAX),
-                         (dump["file"], (int(dump["start"], 16), int(dump["end"], 16)), dump["max"]))
-        self.assertEqual(dump["file"], self.camshell.DUMP_FILE)
-
-    def test_the_never_list_and_playback(self):
         self.assertEqual(sorted(epm2usb.NEVER), sorted(self.camshell.NEVER))
-        self.assertEqual((epm2usb.MAGNIFY, epm2usb.PLAYBACK, epm2usb.NAME),
-                         (self.camshell.MAGNIFY, self.camshell.PLAYBACK, self.camshell.NAME))
+        self.assertEqual(epm2usb.MEMDUMP_FILE, self.camshell.DUMP_FILE)
 
 
 if __name__ == "__main__":
