@@ -4,7 +4,8 @@
     uv run python tools/check_pr_text.py --title "feat(web): add the LUT tool" --body-file body.md
 
 The title gets the hard check of CI's PR title workflow: exit status 1 when it fails. The body gets the warnings of
-the commit-msg hook and never changes the exit status. `--body-file -` reads the body from standard input.
+the commit-msg hook and a warning when it is over 500 words; neither changes the exit status.
+`--body-file -` reads the body from standard input.
 The rules: .githooks/writing.py.
 """
 import argparse
@@ -27,6 +28,9 @@ def main() -> int:
     if args.body_file:
         body = sys.stdin.read() if args.body_file == "-" else Path(args.body_file).read_text(encoding="utf-8")
         writing.print_body("body", body)
+        too_long = writing.length_problem(body)
+        if too_long:
+            print(f"body: warning: {too_long}", file=sys.stderr)
     return 1 if problems else 0
 
 

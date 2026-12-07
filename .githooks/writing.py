@@ -444,6 +444,21 @@ def message_parts(text: str) -> tuple[str, str]:
     return subject, "\n".join(lines[1:]).strip("\n")
 
 
+#: A PR body longer than this gets a warning: a reviewer reads the summary, and the details belong in linked notes.
+PR_BODY_MAX_WORDS = 500
+
+
+def length_problem(body: str) -> str | None:
+    """Return a warning when a PR body is longer than PR_BODY_MAX_WORDS words, else None."""
+    count = len(body.split())
+    if count <= PR_BODY_MAX_WORDS:
+        return None
+    return (
+        f"the body has {count} words, over {PR_BODY_MAX_WORDS}: say what changed and why in a few paragraphs, "
+        "and link the notes for the details"
+    )
+
+
 def print_body(label: str, body: str) -> None:
     """Print the warnings for a body."""
     for number, problem, sentence in body_problems(body):
