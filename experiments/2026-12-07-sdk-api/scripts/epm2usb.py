@@ -1,0 +1,320 @@
+"""Run a test script on an E-PM2 over USB: shell lines through the factory PTP responder (ADJ), one session.
+
+The camera must be in USB mode Storage. Run with root on macOS (it takes the mass-storage interface):
+
+    sudo "$(command -v uv)" run --with pyusb --with libusb-package python epm2usb.py SCRIPT [--out TRANSCRIPT]
+    uv run python epm2usb.py SCRIPT --dry-run        # check the script and print what it would send; no USB
+
+A script is one step per line (`#` lines are copied into the transcript):
+
+    send LINE                   run LINE, print its answer
+    expect REGEX                the last answer must contain REGEX, else stop (exit 1)
+    save NAME REGEX             keep group 1 of REGEX in the last answer as {NAME}; later lines may use {NAME}
+    wait SECONDS                sleep (at most 60)
+    until SECONDS /REGEX/ LINE  send LINE every 0.5 s until its answer contains REGEX; stop after SECONDS (exit 1)
+
+Guards, all checked before anything is sent, and again for each line after {NAME} is filled in:
+  - a line must match a `tool_line` of ../family.tsv (rows run in the emulator, classes READ, SHELL, SETTING, KEY);
+    the placeholders are defined in PLACEHOLDERS below;
+  - `app Set_CameraInfo ID VALUE` and `app Set_CameraUserInfo ID VALUE`: ID is 6 (ISO) or 447 (Debug Log), and VALUE
+    is one the lab showed for that id or one this camera answered to `app Get_Camera(User)Info ID` earlier in the run;
+  - NEVER (NOTES 4.5) is refused even if a pattern would match;
+  - PTP: only OpenSession, CloseSession, 0x902B sub-op 15 with flag 1, 0x902A sub-op 47.
+
+Exit status: 0 every step passed, 1 an expect or until failed, 2 the script was refused (nothing sent), 3 USB error.
+"""
+
+import argparse
+import csv
+import os
+import re
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from usbprobe import CLOSE, OPEN, PID, READBACK, SHELL, VID, Wrap  # noqa: E402
+
+FAMILY_TSV = os.path.join(HERE, "..", "family.tsv")
+ALLOWED_CLASSES = {"READ", "SHELL", "SETTING", "KEY", "see sdk-api.tsv"}
+
+# Key ids (UI_IN and app event words 0x0200xxxx press / 0x0201xxxx release); the lab posted each of these through
+# 0x7E880F0C exactly as the hand key. Left out: 0x0C power, 0x84 erase, 0x160A (no such key on this body).
+KEYS = {0x04: "OK", 0x05: "up", 0x06: "down", 0x07: "left", 0x08: "right", 0x89: "MENU", 0x1205: "INFO",
+        0x87: "playback", 0x0A: "magnify", 0x0B: "Fn", 0x1209: "movie", 0x100: "shutter half", 0x101: "shutter full"}
+ISO = {0} | {1536 + 256 * k // 3 for k in range(22)}  # AUTO, ISO 200 ... 25600 (lab: 1536 = 200, 1621 = 250 ...)
+SETTINGS = {6: ISO, 447: {0, 1}}  # info id -> values the lab showed; 6 ISO, 447 Debug Log
+SDK_QUERIES = ("l01 l04 l05 l06 l07 l08 A06 A07 A08 A12 A13 A20 A21 A22 A27 A29 A34 B02 B08 B22 B27 E01 F01 F02 F03 "
+               "F06 F13 F19 F20 M03 M09 M12 M16 M17 M30 M35 M37 M39 M57 M71 M75 M77").split()
+PLACEHOLDERS = {
+    "<n>": r"\d{1,5}",
+    "<num>": r"(?:\d{1,5}|0x[0-9a-fA-F]{1,4})",
+    "<bit>": r"[01]",
+    "<word>": r"[A-Za-z0-9_.-]{1,32}",
+    "<dir>": r"(?:/|\.\.|[A-Z0-9_]{1,8})",
+    "<query>": r"(?:%s)(?: \d{1,5})?" % "|".join(SDK_QUERIES),
+    "<keyword>": r"(?:%s)" % "|".join(f"{0x02000000 | s | k:x}" for k in KEYS for s in (0, 0x10000)),
+    "<skey>": r"(?:%s)" % "|".join(str(k) for k in KEYS),
+    "<setting>": r"(?:6|447) \d{1,5}",
+}
+# NOTES 4.5: never sent, whatever a pattern says
+NEVER = [r"^sdk api (F07|F10|N10|O14|B12|B13|B19|B20|G01|J05|i0[12]|j01|k0[12]|l09|l1[01]|A0[12]|q)",
+         r"^prm (setval|setstr|set_def|clear|psave|pload|erase|fmem)", r"^flash", r"^:", r"^file (format|rm|rmdir)",
+         r"^(bas|shell|pwr off|pwr standby)\b", r"^mcon if (standard_reset|full_reset|save_|clear_)"]
+
+
+def load_patterns(path=FAMILY_TSV):
+    """Return the compiled allow-list: one full-match regex per tool_line of family.tsv whose class is allowed."""
+    pats = []
+    with open(path, newline="") as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            line = row["tool_line"].strip()
+            if not line or row["class"] not in ALLOWED_CLASSES:
+                continue
+            rx = re.escape(line)
+            for name, sub in PLACEHOLDERS.items():
+                rx = rx.replace(re.escape(name), sub)
+            pats.append(re.compile(rx + r"\Z"))
+    return pats
+
+
+class Guard:
+    """Decide whether a shell line may go to the camera; remember the values the camera reported."""
+
+    def __init__(self, patterns):
+        self.patterns, self.seen = patterns, {}
+
+    def check(self, line):
+        """Return None if LINE may be sent, else the reason it is refused."""
+        if len(line) > 127 or not line.isascii() or not line.isprintable():
+            return "longer than 127 characters or not printable ASCII"
+        if any(re.search(n, line) for n in NEVER):
+            return "on the never-send list (NOTES 4.5)"
+        if not any(p.match(line) for p in self.patterns):
+            return "not in the allow-list (family.tsv tool_line)"
+        m = re.fullmatch(r"app Set_Camera(?:User)?Info (\d+) (\d+)", line)
+        if m:
+            info, value = int(m[1]), int(m[2])
+            if value not in SETTINGS.get(info, set()) | self.seen.get(info, set()):
+                return f"value {value} for info {info} was neither seen in the lab nor read from this camera"
+        return None
+
+    def learn(self, line, answer):
+        """After `app Get_Camera(User)Info ID`, accept the answered value as a value to restore later."""
+        m = re.fullmatch(r"(?:app|mcon) Get_Camera(?:User)?Info (\d+)", line)
+        v = re.search(r"value:(-?\d+)", answer)
+        if m and v:
+            self.seen.setdefault(int(m[1]), set()).add(int(v[1]))
+
+
+def parse(text):
+    """Return the steps of a script as (line number, verb, rest); raise ValueError on a bad line."""
+    steps = []
+    for n, raw in enumerate(text.splitlines(), 1):
+        s = raw.strip()
+        if not s:
+            continue
+        if s.startswith("#"):
+            steps.append((n, "#", s))
+            continue
+        verb, _, rest = s.partition(" ")
+        if verb not in ("send", "expect", "save", "wait", "until") or not rest:
+            raise ValueError(f"line {n}: unknown step {s!r}")
+        if verb == "save" and not re.fullmatch(r"\w+ .+", rest):
+            raise ValueError(f"line {n}: save NAME REGEX")
+        if verb == "wait" and not (rest.replace(".", "", 1).isdigit() and float(rest) <= 60):
+            raise ValueError(f"line {n}: wait SECONDS (at most 60)")
+        if verb == "until" and not re.fullmatch(r"\d{1,3} /.+/ .+", rest):
+            raise ValueError(f"line {n}: until SECONDS /REGEX/ LINE")
+        steps.append((n, verb, rest))
+    return steps
+
+
+def lines_of(steps):
+    """Return (line number, shell line) for every line a script sends."""
+    out = []
+    for n, verb, rest in steps:
+        if verb == "send":
+            out.append((n, rest))
+        elif verb == "until":
+            out.append((n, re.fullmatch(r"\d+ /.+/ (.+)", rest)[1]))
+    return out
+
+
+class Session:
+    """One ADJ session. `request` sends only the operations listed in OPS."""
+
+    OPS = {OPEN: None, CLOSE: None, SHELL: (15, 1), READBACK: (47,)}
+
+    def __init__(self, wrap):
+        self.w = wrap
+
+    def request(self, code, params, send=None, receive=False):
+        """Send one PTP operation after checking it against OPS."""
+        want = self.OPS.get(code, "refused")
+        if want == "refused" or (want is not None and tuple(params) != want):
+            raise PermissionError(f"op 0x{code:04X} params {params} is not allowed")
+        return self.w.request(code, params, send=send, receive=receive)
+
+    def run(self, line):
+        """Run one shell line, return its captured console text."""
+        rc, rp, _ = self.request(SHELL, [15, 1], send=line.encode("ascii"))
+        if rc != 0x2001 or (rp and rp[0] != 0):
+            raise RuntimeError(f"0x902B/15 {line!r} -> 0x{rc:04X} params {rp}")
+        rc, _, text = self.request(READBACK, [47], receive=True)
+        if rc != 0x2001:
+            raise RuntimeError(f"0x902A/47 -> 0x{rc:04X}")
+        return text.rstrip(b"\0").decode("latin-1")
+
+
+def execute(steps, guard, shell, say):
+    """Run STEPS; SHELL(line) returns the answer. Return 0 if all passed, 1 on a failed expect/until, 2 if refused."""
+    env, last = {}, ""
+
+    def fill(s):
+        return re.sub(r"\{(\w+)\}", lambda m: env[m[1]], s)
+
+    def send(line):
+        why = guard.check(line)
+        if why:
+            say(f"REFUSED {line!r}: {why}")
+            return None
+        answer = shell(line)
+        guard.learn(line, answer)
+        return answer
+
+    for n, verb, rest in steps:
+        if verb == "#":
+            say(rest)
+        elif verb == "send":
+            line = fill(rest)
+            say(f"> {line}")
+            last = send(line)
+            if last is None:
+                return 2
+            say(last.rstrip())
+        elif verb == "expect":
+            ok = re.search(fill(rest), last) is not None
+            say(f"  expect /{rest}/: {'ok' if ok else 'FAILED'}")
+            if not ok:
+                return 1
+        elif verb == "save":
+            name, rx = rest.split(" ", 1)
+            m = re.search(rx, last)
+            if not m:
+                say(f"  save {name}: /{rx}/ not found: FAILED")
+                return 1
+            env[name] = m[1]
+            say(f"  save {name} = {m[1]}")
+        elif verb == "wait":
+            time.sleep(float(rest))
+        elif verb == "until":
+            secs, rx, line = re.fullmatch(r"(\d+) /(.+)/ (.+)", rest).groups()
+            line, end = fill(line), time.monotonic() + int(secs)
+            while True:
+                last = send(line)
+                if last is None:
+                    return 2
+                if re.search(rx, last):
+                    say(f"> {line}\n{last.rstrip()}\n  until /{rx}/: ok")
+                    break
+                if time.monotonic() > end:
+                    say(f"> {line}\n{last.rstrip()}\n  until /{rx}/: FAILED after {secs} s")
+                    return 1
+                time.sleep(0.5)
+    return 0
+
+
+def open_camera():
+    """Find the camera, take its interface, return (Session, closer)."""
+    import usb.core  # pyusb
+    import usb.util
+
+    try:  # a bundled libusb: pyusb does not search Homebrew's folder on Apple silicon
+        import libusb_package
+
+        backend = libusb_package.get_libusb1_backend()
+    except ImportError:
+        backend = None
+    dev = usb.core.find(idVendor=VID, idProduct=PID, backend=backend)
+    if dev is None:
+        raise RuntimeError("no camera 07b4:012e: choose Storage on the camera's USB screen")
+    intf = dev.get_active_configuration()[(0, 0)]
+    detached = dev.is_kernel_driver_active(intf.bInterfaceNumber)
+    if detached:
+        dev.detach_kernel_driver(intf.bInterfaceNumber)
+    usb.util.claim_interface(dev, intf.bInterfaceNumber)
+    eps = {usb.util.endpoint_direction(e.bEndpointAddress): e for e in intf}
+    s = Session(Wrap(dev, intf, eps[usb.util.ENDPOINT_OUT], eps[usb.util.ENDPOINT_IN]))
+
+    def close():
+        try:
+            s.request(CLOSE, [])
+        finally:
+            usb.util.release_interface(dev, intf.bInterfaceNumber)
+            if detached:  # give the card's disk back to the computer
+                try:
+                    dev.attach_kernel_driver(intf.bInterfaceNumber)
+                except Exception:  # noqa: BLE001 - not every libusb build can re-attach; unplugging also does
+                    pass
+            usb.util.dispose_resources(dev)
+
+    rc, _, _ = s.request(OPEN, [1])
+    if rc != 0x2001:
+        close()
+        raise RuntimeError(f"OpenSession -> 0x{rc:04X}")
+    return s, close
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("script")
+    ap.add_argument("--out", help="transcript file (default: SCRIPT with .log)")
+    ap.add_argument("--dry-run", action="store_true", help="check the script, print what would be sent, send nothing")
+    a = ap.parse_args(argv)
+    try:
+        with open(a.script) as f:
+            steps = parse(f.read())
+    except ValueError as e:
+        print(f"refused: {e}")
+        return 2
+    guard = Guard(load_patterns())
+    bad = [(n, line, guard.check(line)) for n, line in lines_of(steps) if "{" not in line]
+    bad = [b for b in bad if b[2]]
+    for n, line, why in bad:
+        print(f"refused: line {n} {line!r}: {why}")
+    if bad:
+        return 2
+    if a.dry_run:
+        for n, line in lines_of(steps):
+            note = " (checked again when {NAME} is filled in)" if "{" in line else ""
+            print(f"line {n}: 0x902B sub-op 15 flag 1 {line!r}, then 0x902A sub-op 47{note}")
+        print(f"{len(lines_of(steps))} lines in one session (OpenSession ... CloseSession); nothing sent")
+        return 0
+    out = open(a.out or os.path.splitext(a.script)[0] + ".log", "w")
+
+    def say(s):
+        print(s)
+        out.write(s + "\n")
+        out.flush()
+
+    say(f"# {os.path.basename(a.script)} {time.strftime('%Y-%m-%d %H:%M:%S')}")
+    try:
+        s, close = open_camera()
+    except Exception as e:  # noqa: BLE001 - report any USB failure as one line
+        say(f"USB: {e}")
+        return 3
+    try:
+        status = execute(steps, guard, s.run, say)
+    except Exception as e:  # noqa: BLE001
+        say(f"USB: {e}")
+        status = 3
+    finally:
+        close()
+    say(f"# exit {status}")
+    out.close()
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())
