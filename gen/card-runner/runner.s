@@ -894,14 +894,6 @@ M_TOK:
     movbu (a2),d2                # the kind
     cmp %(SETV)d,d2
     beq M_SETV
-    cmp %(OPTDEC)d,d2            # an optional number: nothing more in the line, or a token of 1 to 5 digits
-    bne 1f
-    movbu (a3),d0
-    cmp 0,d0
-    bne 1f
-    inc a2
-    bra M_TOK
-1:
     mov a3,a0                    # d3 = the token's length
     clr d3
 2:  movbu (a0),d0
@@ -924,16 +916,39 @@ M_TOK:
     beq M_ALT
     cmp %(WORD)d,d2
     beq M_WORD
-    cmp %(OPTDEC)d,d2
-    beq M_OPT
-    bra M_DIR
-M_OPT:
-    mov 1,d0
-    movbu d0,(13,sp)
-    mov 5,d0
-    movbu d0,(14,sp)
-    inc a2
-    bra M_DECF
+    cmp %(INFO)d,d2
+    bne M_DIR
+M_INFO:                          # 0, or 1 to 4 digits without a leading 0, at most the token's u16
+    cmp 4,d3
+    bhi M_FAIL
+    movbu (a3),d0
+    cmp 48,d0
+    bne 1f
+    cmp 1,d3
+    bne M_FAIL
+1:  clr d1
+    mov a3,a0
+    mov d3,d2
+2:  movbu (a0),d0
+    add -48,d0
+    cmp 9,d0
+    bhi M_FAIL
+    mov d1,a1
+    asl 2,d1
+    add a1,d1
+    add d1,d1
+    add d0,d1
+    inc a0
+    add -1,d2
+    bne 2b
+    movbu (1,a2),d0
+    movbu (2,a2),d2
+    asl 8,d2
+    add d2,d0
+    cmp d0,d1
+    bhi M_FAIL
+    add 3,a2
+    bra M_NEXT
 M_LIT:
     movbu (1,a2),d0
     cmp d3,d0

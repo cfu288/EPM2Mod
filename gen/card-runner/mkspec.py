@@ -329,7 +329,8 @@ def code(specs, blk, hs, kids_new, work):
     never = A.never_prefixes()
     data = '\n.section .rp,"ax"\n'
     data += wide("S_LABEL", TEXTS[T_LABEL]) + wide("S_HELP", TEXTS[T_HELP])
-    for lab, s in (("S_FILE", "# EPM2CMD.TXT: "), ("S_BYTES", " bytes, "), ("S_LINES", " lines\n"),
+    for lab, s in (("S_NOCAP", "# the console capture is in use or has no memory: nothing runs\n"),
+                   ("S_FILE", "# EPM2CMD.TXT: "), ("S_BYTES", " bytes, "), ("S_LINES", " lines\n"),
                    ("S_EXIT", "# exit "), ("S_RAN", ": ran "), ("S_REFD", ", refused "), ("S_NL", "\n"),
                    ("S_GT", "> "), ("S_REF1", "REFUSED line "), ("S_REF1B", " '"), ("S_REF2", "': "),
                    ("S_PTXT", "C:\\EPM2CMD.TXT"), ("S_PLOG", "C:\\EPM2CMD.LOG"), ("S_RMODE", "r"), ("S_WMODE", "w")):
@@ -350,15 +351,14 @@ def code(specs, blk, hs, kids_new, work):
     for lab, s in (("S_NOFILE", "# EPM2CMD.TXT is not in the card's root: nothing runs\n"),
                    ("S_TOOBIG", "# EPM2CMD.TXT has more than 4096 bytes: nothing runs\n"),
                    ("S_NOREAD", "# EPM2CMD.TXT does not read: nothing runs\n"),
-                   ("S_NOLV", "# live view did not show within 120 s: nothing runs\n"),
-                   ("S_NOCAP", "# the console capture is in use or has no memory: nothing runs\n")):
+                   ("S_NOLV", "# live view did not show within 120 s: nothing runs\n")):
         data += cstr(lab, s)
     assert sorted(A.REASONS) == list(range(1, 11))
     asm = open(os.path.join(HERE, "runner.s")).read() % dict(
         ids, lang=LANG, lang_neg=(-LANG) & 0xFFFFFFFF, lang_span=LANG_SPAN, off_label=4 * T_LABEL,
         off_help=4 * T_HELP, tag=TAG, setting=SETTING, cl_tgui=cl_tgui, flush5=FLUSH[0] + 5,
         lines_max=A.LINES_MAX, LIT=A.LIT, DEC=A.DEC, NUM=A.NUM, ALT=A.ALT, WORD=A.WORD, SETV=A.SETV,
-        OPTDEC=A.OPTDEC)
+        INFO=A.INFO)
     asm = asm.replace('.section .rg,"ax"', '.section .rp,"ax"')   # one run: R_GUI first
     asm += data
     asm += '\n.section .site1,"ax"\n    jmp R_GUI\n.section .site2,"ax"\n    jmp R_TASK\n'

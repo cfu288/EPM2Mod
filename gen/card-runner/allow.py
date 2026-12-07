@@ -41,7 +41,7 @@ REASONS = {
     10: "magnify after playback stopped the lab's shell",
 }
 # token kinds of the compiled patterns
-LIT, DEC, NUM, ALT, WORD, DIR, SETV, OPTDEC = 1, 2, 3, 4, 5, 6, 7, 8
+LIT, DEC, NUM, ALT, WORD, DIR, SETV, INFO = 1, 2, 3, 4, 5, 6, 7, 8
 
 
 def expand(rx: str) -> list[str]:
@@ -140,7 +140,16 @@ def compile_allow(data: dict) -> tuple[bytes, list[str]]:
     setv = bytes([SETV, len(sets)]) + b"".join(
         struct.pack("<HB", i, len(vs)) + struct.pack("<%dH" % len(vs), *vs) for i, vs in sets
     )
-    queries = _tok(ALT, words=tuple(data["sdk_queries"]))
+    subs = camshell.placeholders(data)
+    info = [k for k in range(100000) if re.fullmatch(subs["<info>"], str(k))]
+    assert info == list(range(len(info))) and not re.fullmatch(subs["<info>"], "01"), subs["<info>"]
+    holders["<info>"] = [bytes([INFO]) + struct.pack("<H", info[-1])]
+    # sdk api: every query alone, then per argument the queries that ran with it (camshell.query_patterns)
+    args: dict[str, list[str]] = data.get("sdk_query_args", {})
+    queries = [[_tok(ALT, words=tuple(data["sdk_queries"]))]]
+    for arg in sorted({a for v in args.values() for a in v}):
+        names = tuple(q for q in data["sdk_queries"] if arg in args.get(q, ()))
+        queries.append([_tok(ALT, words=names)] + [_tok(LIT, words=(w,)) for w in arg.split(" ")])
     out, src = b"", []
     for entry in data["lines"]:
         line = entry["line"]
@@ -150,7 +159,7 @@ def compile_allow(data: dict) -> tuple[bytes, list[str]]:
         for word in line.split(" "):
             assert word, line
             if word == "<query>":
-                variants = [v + [queries, bytes([OPTDEC])] for v in variants]
+                variants = [v + q for v in variants for q in queries]
             elif word == "<setting>":
                 variants = [v + [setv] for v in variants]
             elif word.startswith("<"):
@@ -201,6 +210,10 @@ def _match_token(kind: int, tab: bytes, at: int, tok: str) -> tuple[bool, int]:
             ok = ok or tok == tab[p + 1 : p + 1 + ln].decode()
             p += 1 + ln
         return ok, p
+    if kind == INFO:
+        (top,) = struct.unpack_from("<H", tab, at + 1)
+        ok = tok.isdigit() and len(tok) <= 4 and (tok == "0" or tok[0] != "0") and int(tok) <= top
+        return ok, at + 3
     if kind == WORD:
         return 1 <= len(tok) <= 32 and all(c.isalnum() or c in "_.-" for c in tok), at + 1
     if kind == DIR:
@@ -228,15 +241,9 @@ def _pattern(tab: bytes, p: int, end: int, toks: list[str]) -> int | None:
                     return 0 if int(toks[i + 1]) in struct.unpack_from("<%dH" % nv, tab, q + 3) else 3
                 q += 3 + 2 * nv
             return None
-        if kind == OPTDEC and i == len(toks):
-            p += 1
-            continue
         if i >= len(toks):
             return None
-        if kind == OPTDEC:
-            ok, p = _match_token(DEC, bytes([DEC, 1, 5]), 0, toks[i])[0], p + 1
-        else:
-            ok, p = _match_token(kind, tab, p, toks[i])
+        ok, p = _match_token(kind, tab, p, toks[i])
         if not ok:
             return None
         i += 1
@@ -297,7 +304,9 @@ SAMPLES = {
     "<keyword>": ["2000101", "2010100", "3000101", "200010"],
     "<skey>": ["256", "257", "4617", "999"],
     "<setting>": ["6 1536", "6 1537", "447 1", "447 2", "9 1", "06 1536", "6 01536", "6 00", "6 0", "6 123456", "6"],
-    "<query>": ["M17", "M17 3", "M17 123456", "q01", "F07", "XYZ", "l06"],
+    "<query>": ["M17", "M17 3", "M17 123456", "q01", "F07", "XYZ", "l06", "M09 1", "M09 2", "M09 01", "F20 2",
+                "F20 3", "A06 1 1", "A06 1", "A06 1 2", "B22 0", "B22 1", "B02 1", "B02 10", "F13 1 1", "l06 1"],
+    "<info>": ["447", "0", "1034", "1035", "0447", "00", "12345", "x", "6"],
     "<memaddr>": ["7e47b368", "7E47B368"],
     "<memlen>": ["256", "99999"],
 }
