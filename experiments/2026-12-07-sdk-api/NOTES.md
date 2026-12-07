@@ -725,3 +725,22 @@ Doubts: a menu change may update related ids (the drive change moved 549 and 625
 was the panel cursor, other settings need a `getmodeinfo` diff before a script sets them. A21 and
 `mcon if camera_set` disagree (8.1). The power-off save of a shell-set value is inferred. Whether macOS re-mounts the
 disk after the tool releases it is unknown.
+
+## 9. Camera result of `camera-1` (2026-12-07)
+
+`scripts/epm2usb.py camera-1.txt` from the owner's Mac, the camera (shutter count 0x339E, the body of section 7) in USB
+mode Storage. The transcript is kept locally, not in the repository. It ended `# exit 0`.
+
+| Question | Camera's answer |
+|---|---|
+| USB state | `getUsbState` API_CONNECTED |
+| Card, for the application | `getMountState` MOUNT_STATE_UNMOUNTED; `isMediaWriting` false; `getAvailableShootCount` available 0 |
+| Card, for the shell | `file ls -l` lists the card's root (DCIM, DCOLYMP, EPM2LOG.BIN, EPM2LOOK.BIN, …) |
+| A setting | ISO (id 6) read 0 (Auto), set 1536, read 1536, set back 0, read 0 |
+| Keys | `app key m` twice: the owner saw no change on the monitor; the mode read P before and after |
+| Shutter count | 0x339E before and after; USF (dust reduction) 0x705, one more than in section 7 |
+
+So, while connected in Storage mode: settings are set and read; keys do not reach the screen; the application has
+no card, so the camera cannot shoot (I, strong: available 0, unmounted). A test therefore cannot shoot over a
+Storage connection. The routes left are the card-file runner of section 6 (a Custom Menu row, never a start-up
+hook) and, untested, the other USB modes.
