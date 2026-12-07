@@ -965,3 +965,26 @@ An independent code review of `epm2mod cam` found these faults; each now has a t
   next to itself (a copied folder: `epm2usb.py`, `usbprobe.py`, `family.tsv`) or in the checkout. The macOS command
   uses `uv run --no-project`, and `epm2mod cam` is run with `uv sync --extra usb` as the user and then
   `sudo uv run --no-sync`, so root writes no file into the checkout.
+
+## 16. Second review of `epm2mod cam` (2026-12-07)
+
+A second independent review found these; each has a test that failed first.
+
+- **Set-up.** `uv sync --extra usb` failed at the checkout's root (the extra was only in `cli/`). The root
+  `pyproject.toml` now has `usb = ["epm2mod[usb]"]`. Run in a scratch copy of the checkout (V, Linux, no root):
+  `uv sync --extra usb` installed pyusb and libusb-package next to the dev group, `uv run --no-sync epm2mod cam run
+  --help` ran, and a later plain `uv run` kept pyusb. `sudo uv run --no-sync` itself was not run here (U).
+- **The allow-list follows the lab more closely.** Each `sdk api` query takes only the arguments it ran with in the
+  lab (`results/runs.jsonl`, the prompt back) or in a lab replay (F19 2, F20 2): `sdk_query_args` in
+  `data/cam/allow.json`. `B02 10` is left out (one of its two runs lost the prompt). Info ids are 0 to 1034, the
+  range of `app tool getmodeinfo` (placeholder `<info>`).
+- **Fewer refusals during a run.** The pre-check refuses an `until` that repeats a memdump, checks a `{NAME}` line
+  against the never-send list before filling it, and counts such a line as one that may open playback, change the
+  folder or write the memdump. A refusal that still happens during the run now says the lines before it were sent.
+- **The two guards are tied by a test** (`scripts/test_epm2usb.py`, `SameRulesAsTheCli`): the allow-list lines equal
+  the allowed `tool_line`s, and the placeholders, keys, values, memdump limits, never-send list and magnify rule of
+  `epm2usb.py` equal those of `epm2mod cam`. `epm2usb.py` now has the script fixes of section 15 too.
+- **The CSW tag check** (section 15) is not yet seen on the camera (U). Its error now says what to do: cable out,
+  camera off and on, eject the card's disk if it is mounted. A short PTP answer gives the same advice (it exited 70).
+- **Small fixes.** `ui key skey 10 1` counts as magnify; `snapshot --dry-run` runs the guard, and a refused snapshot
+  line exits 7; a transcript path equal to the script is refused; a `{NAME}` in a `save` regex is checked and filled.
