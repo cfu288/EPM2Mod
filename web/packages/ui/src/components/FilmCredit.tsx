@@ -31,7 +31,7 @@ export function FilmLicense({ film, className = 'text-muted' }: { film: Film; cl
   if (!film.license) return null
   return (
     <span className={`block text-xs ${className}`}>
-      {film.note} · {film.license}
+      From {film.medium} · {film.license}
     </span>
   )
 }

@@ -182,6 +182,7 @@ export function filmOfLook(look: CustomLook): Film {
     name: look.name,
     film: look.name,
     kind: look.source,
+    medium: '',
     note: '',
     license: '',
     record: btoa(String.fromCharCode(...look.record)),

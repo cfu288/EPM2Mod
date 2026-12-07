@@ -2,7 +2,7 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon } from '@heroicons/react/20/solid'
 import { HeartIcon } from '@heroicons/react/24/solid'
 import { HeartIcon as HeartOutlineIcon } from '@heroicons/react/24/outline'
-import { filmById } from '@epm2mod/ui'
+import { FilmLicense, filmById } from '@epm2mod/ui'
 import photos from './filmPhotos.json'
 import { asset } from './router'
 import './like.css'
@@ -208,6 +208,7 @@ export function FilmCarousel({ liked, onLike }: Props) {
         <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1" aria-live="polite">
           <p>
             <span className="font-display text-2xl font-extrabold">{lookFilm(look)}</span>
+            {look !== NATURAL && <FilmLicense film={filmById(look)} />}
           </p>
           <p className="text-muted hidden items-center gap-1 text-sm sm:flex">
             <Key>←</Key>

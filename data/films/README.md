@@ -37,7 +37,8 @@ Modified: fitted to this camera (`experiments/2026-11-19-film-sources/NOTES.md`)
 `provia conversion luts/`) of [Fujifilm Camera Profiles](https://github.com/abpy/FujifilmCameraProfiles) by abpy
 (commit `b5a1f16abfb2759b337c83d69d9dc49470e7e518`), licensed
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): no commercial use, and adaptations under the
-same license. Modified: fitted to this camera with `web/scripts/fit_lut_lm.py` (`experiments/2026-12-07-fuji-films/NOTES.md`).
+same license. Modified: fitted to this camera with `web/scripts/fit_lut_lm.py`, with the patch weights that did best on the camera
+(`experiments/2026-12-07-fuji-films/NOTES.md` §9).
 These three fits are licensed CC BY-NC-SA 4.0, not MIT. Their catalogue entries carry `"license": "CC BY-NC-SA 4.0"`.
 They are not made or endorsed by Fujifilm.
 

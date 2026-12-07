@@ -324,20 +324,20 @@
    "id": "nostalgic-neg",
    "name": "Nostalgic Neg.",
    "film": "Fujifilm Nostalgic Neg.",
-   "kind": "Color negative",
-   "medium": "digital camera profile",
+   "kind": "Color negative, approximate colors",
+   "medium": "Fujifilm Camera Profiles by abpy",
    "fit": "data/films/fits/nostalgic-neg.npz",
-   "note": "From Fujifilm Camera Profiles by abpy",
+   "note": "less accurate than the others",
    "license": "CC BY-NC-SA 4.0"
   },
   {
    "id": "classic-neg",
    "name": "Classic Neg.",
    "film": "Fujifilm Classic Neg.",
-   "kind": "Color negative",
-   "medium": "digital camera profile",
+   "kind": "Color negative, approximate colors",
+   "medium": "Fujifilm Camera Profiles by abpy",
    "fit": "data/films/fits/classic-neg.npz",
-   "note": "From Fujifilm Camera Profiles by abpy",
+   "note": "less accurate than the others",
    "license": "CC BY-NC-SA 4.0"
   },
   {
@@ -345,9 +345,9 @@
    "name": "Bleach Bypass",
    "film": "Fujifilm Eterna Bleach Bypass",
    "kind": "Cinema, bleach bypass",
-   "medium": "digital camera profile",
+   "medium": "Fujifilm Camera Profiles by abpy",
    "fit": "data/films/fits/bleach-bypass.npz",
-   "note": "From Fujifilm Camera Profiles by abpy",
+   "note": "camera-checked",
    "license": "CC BY-NC-SA 4.0"
   }
  ]
