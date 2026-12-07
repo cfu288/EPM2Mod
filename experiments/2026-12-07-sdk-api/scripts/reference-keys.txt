@@ -1,0 +1,10 @@
+# the key letters without an example
+send app key zu
+send app key zd
+send app key u
+send app key l
+send app key o
+send app key d
+send app key r
+send app key m
+send app key q
