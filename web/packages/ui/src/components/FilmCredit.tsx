@@ -1,4 +1,6 @@
-/** The credit for the film looks: fitted to film simulations of spektrafilm (CC BY-SA 4.0) and Spectral Film LUT (MIT). */
+import type { Film } from '../lib/films'
+
+/** The credit for the film looks: fitted to film simulations of spektrafilm (CC BY-SA 4.0), Spectral Film LUT (MIT) and Fujifilm Camera Profiles (CC BY-NC-SA 4.0). */
 export function FilmCredit() {
   return (
     <p className="text-muted text-xs">
@@ -6,11 +8,30 @@ export function FilmCredit() {
       <a className="hover:text-ink underline" href="https://github.com/andreavolpato/spektrafilm">
         spektrafilm
       </a>{' '}
-      by Andrea Volpato (CC BY-SA 4.0) and from{' '}
+      by Andrea Volpato (CC BY-SA 4.0), from{' '}
       <a className="hover:text-ink underline" href="https://github.com/JanLohse/spectral_film_lut">
         Spectral Film LUT
       </a>{' '}
-      by Jan Lohse (MIT).
+      by Jan Lohse (MIT) and from{' '}
+      <a className="hover:text-ink underline" href="https://github.com/abpy/FujifilmCameraProfiles">
+        Fujifilm Camera Profiles
+      </a>{' '}
+      by abpy (
+      <a className="hover:text-ink underline" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">
+        CC BY-NC-SA 4.0
+      </a>
+      ). Nostalgic Neg., Classic Neg. and Bleach Bypass are for non-commercial use only. They come from abpy&apos;s
+      profiles and are not made or endorsed by Fujifilm.
     </p>
+  )
+}
+
+/** The credit of a film whose source has its own license, under its name in a list; nothing for the others. */
+export function FilmLicense({ film, className = 'text-muted' }: { film: Film; className?: string }) {
+  if (!film.license) return null
+  return (
+    <span className={`block text-xs ${className}`}>
+      {film.note} · {film.license}
+    </span>
   )
 }

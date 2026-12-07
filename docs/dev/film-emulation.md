@@ -8,9 +8,12 @@ The lab notes: `experiments/2026-11-09-film-portra/NOTES.md` (method, model) and
 `experiments/2026-11-20-film-camera-round/NOTES.md` (the latest round); every flash is in the
 [camera log](../camera-log/README.md).
 
-The catalogue has 32 films (`data/films/catalogue.json`). 22 are fitted to simulations of **spektrafilm**
+The catalogue has 35 films (`data/films/catalogue.json`). 22 are fitted to simulations of **spektrafilm**
 (CC BY-SA 4.0), 10 to **Spectral Film LUT** (MIT); the second simulator renders the same film differently (ΔE 5–9),
 so its films carry the note "simulated with Spectral Film LUT" (`experiments/2026-11-19-film-sources/NOTES.md`).
+Three more (Nostalgic Neg., Classic Neg., Bleach Bypass, added 2026-12-07) are fitted to LUTs of **Fujifilm Camera
+Profiles** by abpy (CC BY-NC-SA 4.0: no commercial use) that convert a finished picture; their target is the LUT applied
+to stock Natural, and they are not camera-tested yet (`experiments/2026-12-07-fuji-films/NOTES.md`).
 No grain, halation or other texture: only colour and tone.
 
 ## 1. What "accurate" means

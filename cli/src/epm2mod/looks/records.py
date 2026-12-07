@@ -38,6 +38,8 @@ class Film:
         kind: what kind of film it is, in a few words (for example "Slide").
         medium: how the film was simulated.
         note: a remark for the list (its accuracy, or how it was fitted), or "".
+        license: the license of a film whose source has its own terms, for example "CC BY-NC-SA 4.0"; "" when the
+            general credit covers it.
         look: the film's look, in slot 0 under ``name``.
     """
 
@@ -47,6 +49,7 @@ class Film:
     kind: str
     medium: str
     note: str
+    license: str
     look: Look
 
 
@@ -76,7 +79,7 @@ class Records:
     slots: tuple[Slot, ...]
 
 
-_TEXTS = ("id", "name", "film", "kind", "medium", "note")
+_TEXTS = ("id", "name", "film", "kind", "medium", "note", "license")
 
 
 def _film(item: Any, where: str) -> Film:

@@ -7,7 +7,8 @@
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/portra-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "gold-200",
@@ -16,7 +17,8 @@
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/gold200-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "superia-400",
@@ -25,7 +27,8 @@
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/superia400-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "superia-reala",
@@ -34,7 +37,8 @@
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/superia-reala-n2.npz",
-   "note": "simulated with Spectral Film LUT; camera-corrected"
+   "note": "simulated with Spectral Film LUT; camera-corrected",
+   "license": ""
   },
   {
    "id": "natura-1600",
@@ -43,7 +47,8 @@
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/natura-1600-n2.npz",
-   "note": "simulated with Spectral Film LUT; camera-corrected"
+   "note": "simulated with Spectral Film LUT; camera-corrected",
+   "license": ""
   },
   {
    "id": "kodachrome",
@@ -52,7 +57,8 @@
    "kind": "Slide",
    "medium": "slide",
    "fit": "data/films/fits/kodachrome64-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "ektachrome",
@@ -61,7 +67,8 @@
    "kind": "Slide",
    "medium": "slide",
    "fit": "data/films/fits/ektachrome-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "velvia-50",
@@ -70,7 +77,8 @@
    "kind": "Slide",
    "medium": "slide",
    "fit": "data/films/fits/velvia-50-n2.npz",
-   "note": "simulated with Spectral Film LUT; camera-corrected"
+   "note": "simulated with Spectral Film LUT; camera-corrected",
+   "license": ""
   },
   {
    "id": "vision3-500t",
@@ -79,7 +87,8 @@
    "kind": "Cinema, tungsten light",
    "medium": "cinema negative, on Kodak 2383 print film",
    "fit": "data/films/fits/vision3500t-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "fp-100c",
@@ -88,7 +97,8 @@
    "kind": "Instant",
    "medium": "instant peel-apart film",
    "fit": "data/films/fits/fp-100c-n2.npz",
-   "note": "simulated with Spectral Film LUT; camera-corrected"
+   "note": "simulated with Spectral Film LUT; camera-corrected",
+   "license": ""
   },
   {
    "id": "tri-x",
@@ -97,7 +107,8 @@
    "kind": "Black and white",
    "medium": "black-and-white reversal film",
    "fit": "data/films/fits/trix-n3.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "double-x",
@@ -106,7 +117,8 @@
    "kind": "Black and white",
    "medium": "black-and-white negative, on Kodak 2302 print film",
    "fit": "data/films/fits/doublex3.npz",
-   "note": "no grain"
+   "note": "no grain",
+   "license": ""
   },
   {
    "id": "portra-800",
@@ -115,7 +127,8 @@
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/portra800-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "ektar-100",
@@ -124,7 +137,8 @@
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/ektar100-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "ultramax-400",
@@ -133,7 +147,8 @@
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/ultramax400-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "pro-400h",
@@ -142,7 +157,8 @@
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/pro400h-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "portra-160",
@@ -151,7 +167,8 @@
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/portra160-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "pro-160s",
@@ -160,7 +177,8 @@
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/pro-160s-n2.npz",
-   "note": "simulated with Spectral Film LUT; camera-corrected"
+   "note": "simulated with Spectral Film LUT; camera-corrected",
+   "license": ""
   },
   {
    "id": "c200",
@@ -169,7 +187,8 @@
    "kind": "Color negative",
    "medium": "negative, on Fuji Crystal Archive paper",
    "fit": "data/films/fits/c200-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "agfa-vista-100",
@@ -178,7 +197,8 @@
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/agfa-vista-100-n2.npz",
-   "note": "simulated with Spectral Film LUT; camera-corrected"
+   "note": "simulated with Spectral Film LUT; camera-corrected",
+   "license": ""
   },
   {
    "id": "vericolor-iii",
@@ -187,7 +207,8 @@
    "kind": "Color negative",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/vericolor-iii-n2.npz",
-   "note": "simulated with Spectral Film LUT; camera-corrected"
+   "note": "simulated with Spectral Film LUT; camera-corrected",
+   "license": ""
   },
   {
    "id": "aerocolor-iv",
@@ -196,7 +217,8 @@
    "kind": "Color negative",
    "medium": "aerial negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/aerocolor-iv-n2.npz",
-   "note": "simulated with Spectral Film LUT; camera-corrected"
+   "note": "simulated with Spectral Film LUT; camera-corrected",
+   "license": ""
   },
   {
    "id": "portra-800-push1",
@@ -205,7 +227,8 @@
    "kind": "Color negative, approximate colors",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/portra800push1-n2.npz",
-   "note": "less accurate than the others"
+   "note": "less accurate than the others",
+   "license": ""
   },
   {
    "id": "portra-800-push2",
@@ -214,7 +237,8 @@
    "kind": "Color negative, approximate colors",
    "medium": "negative, on Kodak Portra Endura paper",
    "fit": "data/films/fits/portra800push2-n2.npz",
-   "note": "less accurate than the others"
+   "note": "less accurate than the others",
+   "license": ""
   },
   {
    "id": "velvia",
@@ -223,7 +247,8 @@
    "kind": "Slide",
    "medium": "slide",
    "fit": "data/films/fits/velvia100-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "provia",
@@ -232,7 +257,8 @@
    "kind": "Slide",
    "medium": "slide",
    "fit": "data/films/fits/provia100f-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "vision3-250d",
@@ -241,7 +267,8 @@
    "kind": "Cinema, daylight",
    "medium": "cinema negative, on Kodak 2383 print film",
    "fit": "data/films/fits/vision3250d-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "vision3-200t",
@@ -250,7 +277,8 @@
    "kind": "Cinema, tungsten light",
    "medium": "cinema negative, on Kodak 2383 print film",
    "fit": "data/films/fits/vision3200t-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "vision3-50d",
@@ -259,7 +287,8 @@
    "kind": "Cinema, daylight",
    "medium": "cinema negative, on Kodak 2383 print film",
    "fit": "data/films/fits/vision350d-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "verita-200d",
@@ -268,7 +297,8 @@
    "kind": "Cinema, daylight",
    "medium": "cinema negative, on Kodak 2383 print film",
    "fit": "data/films/fits/verita200d-n2.npz",
-   "note": "camera-corrected"
+   "note": "camera-corrected",
+   "license": ""
   },
   {
    "id": "exr-200t",
@@ -277,7 +307,8 @@
    "kind": "Cinema, tungsten light",
    "medium": "cinema negative, on Kodak 2383 print film",
    "fit": "data/films/fits/exr-200t-n2.npz",
-   "note": "simulated with Spectral Film LUT; camera-corrected"
+   "note": "simulated with Spectral Film LUT; camera-corrected",
+   "license": ""
   },
   {
    "id": "eterna-500",
@@ -286,7 +317,38 @@
    "kind": "Cinema, tungsten light",
    "medium": "cinema negative, on Fuji Eterna-CP 3513DI print film",
    "fit": "data/films/fits/eterna-500-n2.npz",
-   "note": "simulated with Spectral Film LUT; camera-corrected"
+   "note": "simulated with Spectral Film LUT; camera-corrected",
+   "license": ""
+  },
+  {
+   "id": "nostalgic-neg",
+   "name": "Nostalgic Neg.",
+   "film": "Fujifilm Nostalgic Neg.",
+   "kind": "Color negative",
+   "medium": "digital camera profile",
+   "fit": "data/films/fits/nostalgic-neg.npz",
+   "note": "From Fujifilm Camera Profiles by abpy",
+   "license": "CC BY-NC-SA 4.0"
+  },
+  {
+   "id": "classic-neg",
+   "name": "Classic Neg.",
+   "film": "Fujifilm Classic Neg.",
+   "kind": "Color negative",
+   "medium": "digital camera profile",
+   "fit": "data/films/fits/classic-neg.npz",
+   "note": "From Fujifilm Camera Profiles by abpy",
+   "license": "CC BY-NC-SA 4.0"
+  },
+  {
+   "id": "bleach-bypass",
+   "name": "Bleach Bypass",
+   "film": "Fujifilm Eterna Bleach Bypass",
+   "kind": "Cinema, bleach bypass",
+   "medium": "digital camera profile",
+   "fit": "data/films/fits/bleach-bypass.npz",
+   "note": "From Fujifilm Camera Profiles by abpy",
+   "license": "CC BY-NC-SA 4.0"
   }
  ]
 }

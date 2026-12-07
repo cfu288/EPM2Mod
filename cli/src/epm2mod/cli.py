@@ -335,8 +335,8 @@ COMMANDS: dict[str, Command] = {
             "films",
             OWNERS,
             "List the film simulations and the 12 ART slots.",
-            "a line per film: menu name, command-line name, film, type; then a line per ART slot with its Olympus "
-            "art filter",
+            "a line per film: menu name, command-line name, film, type, and the license of a film with its own "
+            "terms; then a line per ART slot with its Olympus art filter",
             False,
             "",
             ("epm2mod films",),
@@ -348,6 +348,7 @@ COMMANDS: dict[str, Command] = {
                 "films[].kind": "the type",
                 "films[].medium": "how the film was simulated",
                 "films[].note": "a remark, or an empty text",
+                "films[].license": "the license of a film with its own terms, or an empty text",
                 "slots": "the 12 ART slots",
                 "slots[].art": "the slot, 1 to 12",
                 "slots[].entry": "its Olympus art filter",
@@ -801,6 +802,7 @@ def _films(args: argparse.Namespace, ctx: Context) -> int:
                     "kind": film.kind,
                     "medium": film.medium,
                     "note": film.note,
+                    "license": film.license,
                 }
                 for film in films.films.values()
             ],
@@ -809,7 +811,8 @@ def _films(args: argparse.Namespace, ctx: Context) -> int:
         return 0
     print(f"{'Menu name':<17} {'Command-line name':<18} {'Film':<34} Type")
     for film in films.films.values():
-        print(f"{film.name:<17} {film.id:<18} {film.film:<34} {film.kind}")
+        terms = f" ({film.license})" if film.license else ""
+        print(f"{film.name:<17} {film.id:<18} {film.film:<34} {film.kind}{terms}")
     print()
     print(f"{'ART slot':<9} Olympus art filter")
     for slot in films.slots:

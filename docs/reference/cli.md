@@ -154,7 +154,7 @@ List the film simulations and the 12 ART slots.
 epm2mod films [-h] [--json] [ACTION] ...
 ```
 
-- Output: a line per film: menu name, command-line name, film, type; then a line per ART slot with its Olympus art filter.
+- Output: a line per film: menu name, command-line name, film, type, and the license of a film with its own terms; then a line per ART slot with its Olympus art filter.
 - Needs: no checkout. Network: never.
 
 | Argument | What | Default |
@@ -170,6 +170,7 @@ epm2mod films [-h] [--json] [ACTION] ...
 - `films[].kind`: the type
 - `films[].medium`: how the film was simulated
 - `films[].note`: a remark, or an empty text
+- `films[].license`: the license of a film with its own terms, or an empty text
 - `slots`: the 12 ART slots
 - `slots[].art`: the slot, 1 to 12
 - `slots[].entry`: its Olympus art filter
