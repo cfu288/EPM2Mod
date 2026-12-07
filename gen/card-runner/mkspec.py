@@ -421,7 +421,7 @@ def code(specs, blk, hs, kids_new, work):
          "allowed line through the U_SHELL parser 0x7E503CB7 with the console capture of ADJ sub-op 15 (a 16 KiB "
          "block from 0x7E507325, pointer 0x602A9B64), stops at the first refused line, and writes C:\\EPM2CMD.LOG "
          "(replaced; whole sectors, padded). Steps: send LINE or a bare line, wait S (0-60 s), # comments. Events "
-         "%s. RAM: 0x7E4C9800-0x7E4CFA40 (uncached alias), PST+84..87. Code and table %d B in the bytes of the "
+         "%s. RAM: 0x7E4CA000-0x7E4CF000 and 0x7E4F6800-0x7E4F7A40 (uncached alias), PST+84..87. Code and table %d B in the bytes of the "
          "`sdk api` handlers %s (their table words point at a stock stub). The build id %s of "
          "data/logdict/events-%s.json goes into the flush's block header. Needs the specs of data/builds/%s.json "
          "with custom-menu-rows-7 in place of custom-menu-rows-6." % (
@@ -429,8 +429,8 @@ def code(specs, blk, hs, kids_new, work):
                                                                            ids.items()),
              len(body), ", ".join("%s-%s" % (f, l) for _, f, l, _ in AREAS), bid.hex(), bid.hex(), NAME), o.ops,
          _build_id=bid.hex(),
-         _ram="0x7E4C9800-0x7E4CFA40 (uncached 0xBE4C9800): the log text 20 KiB, EPM2CMD.TXT 4 KiB, two line "
-              "buffers, 64 B of state; PST+84 armed, +85 running, +86 the last GUI state (cleared at every start by "
+         _ram="0x7E4CA000-0x7E4CF000 (uncached 0xBE4CA000): the log text 20 KiB; 0x7E4F6800-0x7E4F7A40 (uncached "
+              "0xBE4F6800): EPM2CMD.TXT 4 KiB, two line buffers, 64 B of state; PST+84 armed, +85 running, +86 the last GUI state (cleared at every start by "
               "log-menu-3's T_BOOT); a 16 KiB block of the stock pool for the console capture during a run",
          _symbols={k: "0x%08X" % v for k, v in sorted(syms.items()) if re.fullmatch(r"[A-Z][A-Z_0-9]+", k)
                    and k in ("R_GUI", "R_TASK", "F_ORIG", "RUNNER", "CHECK", "MATCH", "WRITE", "ALLOWT", "NEVERT")})

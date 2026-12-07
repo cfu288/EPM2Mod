@@ -6,15 +6,16 @@
 # Calls of stock code use the [regs],frame of a stock caller (the call instruction makes the callee's frame).
 # Own routines: `call X,[d2,d3,a2,a3],F` and `ret [d2,d3,a2,a3],F`; (0,sp) stays free as the return slot.
 
-.equ RU,      0xbe4c9800         # RAM gap after the kernel range, uncached alias (26,624 B, unused: NOTES 3.4)
-.equ OUT,     RU                 # the log text, 20,480 B (40 sectors)
+.equ OUT,     0xbe4ca000         # the log text, 20,480 B, in the RAM gap after the kernel range (uncached alias); the
+                                 # gap's only other user is stock-films' MATPTR, 0x7E4C9FC0-0x7E4C9FD0 (NOTES 3.4)
 .equ OUTCAP,  20480
 .equ OUTSOFT, 20480 - 256        # lines' text stops here; the end lines may use the rest
-.equ SCR,     RU + 0x5000        # EPM2CMD.TXT, at most 4,096 B (4,097 read to see a longer file)
+.equ RU,      0xbe4f6800         # after the film blocks (0x7E4D1000-0x7E4F6800), before the log's rings (0x7E4F9000)
+.equ SCR,     RU                 # EPM2CMD.TXT, at most 4,096 B (4,097 read to see a longer file)
 .equ SCRMAX,  4096
-.equ LINE,    RU + 0x6100        # the stripped line (128 B)
-.equ PBUF,    RU + 0x6180        # the copy the parser gets (it may change it)
-.equ ST,      RU + 0x6200
+.equ LINE,    RU + 0x1100        # the stripped line (128 B)
+.equ PBUF,    RU + 0x1180        # the copy the parser gets (it may change it)
+.equ ST,      RU + 0x1200
 .equ POS,     ST + 0             # u32: bytes in OUT
 .equ LIMIT,   ST + 4             # u32: OUTSOFT, then OUTCAP for the end lines
 .equ FULL,    ST + 8             # u8: text was cut
@@ -632,13 +633,13 @@ CHECK:
     bra 1b
 2:  mov a2,a0
     mov S_SEND,a1
-    call PFX,[d2],8
+    call PFX,[d2,d3],12
     cmp 0,d0
     beq 3f
     add 5,a2
 3:  mov a2,a0
     mov S_WAIT,a1
-    call PFX,[d2],8
+    call PFX,[d2,d3],12
     cmp 0,d0
     bne C_WAIT
     mov STEPS,a3                 # expect, save, until: a word, then a space or the end
@@ -648,7 +649,7 @@ CHECK:
     beq 5f
     mov a2,a0
     mov a3,a1
-    call PFX,[d2],8
+    call PFX,[d2,d3],12
     movbu (a3),d2
     add d2,a3
     inc a3
@@ -669,7 +670,7 @@ CHECK:
     beq 7f
     mov a2,a0
     mov a3,a1
-    call PFX,[d2],8
+    call PFX,[d2,d3],12
     movbu (a3),d2
     add d2,a3
     inc a3
@@ -751,11 +752,11 @@ C_BADW:
     mov 7,d1
     bra C_RET
 
-# PFX: a0 = a text, a1 = {u8 length, characters} -> d0 = 1 if the text starts with those characters
+# PFX: a0 = a text, a1 = {u8 length, characters} -> d0 = 1 if the text starts with those characters (d1 kept)
 PFX:
-    movbu (a1),d1
+    movbu (a1),d3
     inc a1
-1:  cmp 0,d1
+1:  cmp 0,d3
     beq 8f
     movbu (a0),d0
     movbu (a1),d2
@@ -763,12 +764,12 @@ PFX:
     bne 9f
     inc a0
     inc a1
-    add -1,d1
+    add -1,d3
     bra 1b
 8:  mov 1,d0
-    ret [d2],8
+    ret [d2,d3],12
 9:  clr d0
-    ret [d2],8
+    ret [d2,d3],12
 
 # MATCH: a0 = a shell line -> d0 = 0 (a pattern fits), 2 (none), 3 (a setting value the list does not name)
 # Patterns: {u16 size, tokens}, size 0 ends. a2 = the token in the pattern, a3 = the token in the line, d3 = its length

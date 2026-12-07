@@ -1,0 +1,32 @@
+# card runner, camera test 1 (experiments/2026-12-07-card-runner/NOTES.md)
+# reads
+sdk api l01
+sdk api A21
+sdk api l06
+app Get_CameraInfo 447
+# a setting: ISO (id 6) read, set to 200, read, set back to Auto, read
+app Get_CameraInfo 6
+app Get_CameraUserInfo 6
+app Set_CameraInfo 6 1536
+app Get_CameraInfo 6
+app Set_CameraInfo 6 0
+app Get_CameraInfo 6
+app Get_CameraUserInfo 6
+# one picture: half press, focus, full press, release; the shutter count before (above) and after
+sdk api M17
+ui key skey 256 0
+wait 1.5
+sdk api M09 1
+ui key skey 257 0
+wait 0.5
+ui key skey 257 1
+ui key skey 256 1
+wait 5
+sdk api F20 2
+sdk api M17
+sdk api l06
+file cd /
+file ls -l
+# refused on the camera (it hung a camera over USB): the run stops here
+lens data lens 255
+sdk api l07

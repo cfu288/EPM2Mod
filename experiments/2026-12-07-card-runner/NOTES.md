@@ -26,3 +26,99 @@ Each criterion is what the owner sees or finds on the card. Section 8 gives the 
 | A13 | Everything else is `snap-focus`: the menu crawl differs only in the new row and the Firmware label; no byte between the shutter press and the end of the card write differs |
 
 ## 2. Decisions
+
+| Question | Decision | Why (label) |
+|---|---|---|
+| Base | `data/builds/snap-focus.json` (pinned) with `custom-menu-rows-7` in place of `-6`, then `card-runner`. The branch is `origin/main` fast-forwarded to `exp/sdk-api` | `data/cam/allow.json` and `camshell.py` are on `exp/sdk-api` only; the generator reads them. `exp/sdk-api` is `origin/main` plus 15 commits (V git) |
+| Where a run starts | The row only arms. The run starts in task USRTEST_B, which waits until the GUI state is still-shooting live view (0x51xx), at most 120 s; so a run never runs while a menu is open, and key lines act on live view | The menu that started it is not under the runner's keys; the GUI keeps running while the task waits and runs (I: a run inside the GUI's call would block the events its key lines post) |
+| Which task | USRTEST_B, the log flush's task: its first instruction jumps to R_TASK, which runs the flush as before when no run is armed, and after the flush runs an armed run | A new task (USRTEST_C) needs its entry word in the kernel's task table to point at segment-2 code: a new early-to-late transfer that `hookcheck.py` refuses. USRTEST_B's word already points at segment 2 (V `hookcheck.py`: 0 new transfers). The flush and the runner exclude each other through the flush's busy byte (PST+0) |
+| Stack | The task's 0x800 B, as the flush | Over USB the same lines ran on the camera in PTPCOM, also 0x800 B, under deeper frames (V camera, sdk-api NOTES 7-12; tasks from `build/map/tasks.tsv`) |
+| The row | Setting 448 (tier 1 dormant, no stock reference, look-editor `settings.md`), list page 595 (no table names it, `menu_free_lists.py` of spot-af on snap-focus), Off = 1 and On = 0 as Load Looks | The stored value 1 (the firmware default, also after Setup → Reset) is Off, so a reset never arms a run. On at a session's first GUI state (a value left from before) is set back without a run |
+| Texts | 1475 and 1477 (helps of E-M5 rows this body lacks), pointed at English texts at each GUI state | The EVF texts 1494-1510 are all in use; the crawl shows no other screen with them (section 6) |
+| Replace or append | Replace: `fopen "w"`, the log written once after the run | One run, one file: the owner copies it after each run; the Debug Log keeps the history of all runs |
+| Whole sectors | The log is padded with spaces to a multiple of 512 B, ending in a newline | `fileif_fwrite` reads a sector before it changes a part of it, and that read fails past the end of the file (logging reference); the flush writes whole sectors for that reason |
+| Refusals | Stop at the first refused line (lines before it have run) | As the plan and the USB tool (which checks a whole script first); a test file can then show a refusal last |
+| Settings | Only the values `allow.json` names (ISO 0, 1536 ... 3328; Debug Log 0, 1) | The USB tool also takes a value the camera answered earlier in the run; the runner has no variables, so it cannot set back an unknown value. Stricter, not looser |
+| Runner refusals | `lens data` (HANG), `app show modeinfo` (timed out the USB session; the second try needed a power cycle), `file memdump` (a card write; a second card write in one lab boot sometimes failed) | Notes of sdk-api 10.2, 11, 12 |
+| Shutter and keys | Allowed: `ui key skey 256/257`, `app evstat` with the shutter words, `app key ...`, and `wait` | Section 4 |
+| Limits | 127 characters a line, 64 lines, 4,096 B a file, 20,480 B of log text, `wait` 0-60 s | 127 = the USB line limit (`LINE_MAX`); the rest fit the RAM area; a line cannot be stopped once it runs, so the allow-list is the only guard |
+
+## 3. Space and RAM
+
+### 3.1 Handlers (the strict reference test)
+
+The generator `gen/card-runner/mkspec.py` asserts, for each run below, at each run: every byte offset of the run, in
+the four address aliases of `tools/freespace.py`, appears in block 0 of the base image only as each handler's own
+word in the `sdk api` table (V); no call of `build/map/calls.tsv` lands inside from outside (V, when the map is
+there); the bytes are stock in the base (V). A scan of all 636 handlers with the same test (`scripts/` not kept: the
+test is the generator's) gave the runs that pass, longest first: p13-p33 (3,608 B), n13-o03 (3,086 B, with n27),
+q04-q13, r05-r15 (2,078 B), ... p02, p04, p12 and p34 fail (a window in another alias). n01-n12 fail too, so the
+plan's "p group, 5,380 B" does not pass the strict test as a whole.
+
+| Run | Bytes | Holds | Spec |
+|---|---|---|---|
+| n13-n26, 0x7E9B9564-0x7E9B9BF4 | 1,680 | the Custom Menu item table, 86 rows (1,378 B) | custom-menu-rows-7 |
+| p13-p33, 0x7E9BA8A2-0x7E9BB6BA | 3,608 | the code and the texts (3,498 B) | card-runner |
+| r05-r15, 0x7E9BE46D-0x7E9BEC8B | 2,078 | the allow-list table (1,684 B, 65 patterns) | card-runner |
+| n28-o03, 0x7E9B9C88-0x7E9BA172 | 1,258 | the never-send prefixes (54 of camshell.NEVER, 3 of the runner), the steps, the refusal reasons (976 B) | card-runner |
+
+n27 (iso-low-4) and M06 (space-proof) are not used. Every handler of a run has its table word pointed at the stock
+`clr d0; retf` 0x7E611AE7, as space-proof did for M06 (V camera: M06's area ran code in 12 of 13 starts). The class
+of space is camera-proven for one handler; these 66 handlers are not (I). The ledger has them as candidates under
+test, with one pointer waiver per table word (`scripts/ledger_rows.py`).
+
+Other bytes: the child list moved to 0x7EBF1FC0 (custom-menu-rows-6's item table was there; segment 2, the `sdk`
+name list), the row's list items and value list after it (128 B). Nothing in the kernel range or segment 1.
+
+### 3.2 Hooks
+
+| Site | Was | Now | Load order |
+|---|---|---|---|
+| 0x7EBF2753, the last instruction of log-menu's T_GUI | `jmp 0x7ECB0EE8` (card-looks' T_GUI) | `jmp R_GUI`, which ends with that jump | segment 2 to segment 2: always safe |
+| 0x7EBF2BE4, the log flush's first two instructions (task USRTEST_B's entry) | `movm [d2,d3,a2,a3],(sp); add -64,sp` | `jmp R_TASK` | segment 2 to segment 2; the task is started only by T_GUI and R_GUI (segment 2) |
+
+`emulator/hookcheck.py` finds no new transfer from early-loaded code (section 6).
+
+### 3.3 Events
+
+Ids 3328-3333 (ranges 10, 11 and 12 are taken on other branches), dictionary `data/logdict/events-248b932aa48c8ffd.json`
+(snap-focus's events and these), its build id in the flush's block header.
+
+| Event | arg0 | arg1 |
+|---|---|---|
+| `cmd_arm` | GUI state | 1 armed, 2 not: a run is armed or under way, 3 not: On at a session's first GUI state |
+| `cmd_start` | EPM2CMD.TXT's size (0xFFFFFFFF: none) | lines |
+| `cmd_line` | line number, verdict (0 runs, 256 wait, else the refusal code) | wait ms |
+| `cmd_done` | the parser's return value | output bytes, line number |
+| `cmd_end` | lines run, refused, status, card errors | EPM2CMD.LOG bytes written |
+| `cmd_card` | value | 1 EPM2CMD.TXT does not open, 2 no capture block, 3 EPM2CMD.LOG does not open, 4 a sector not written, 5 card busy 30 s |
+
+A line that never returns shows as a `cmd_line` without its `cmd_done`. With Debug Log On the flush cannot run while
+the runner holds the task, so a run's records reach the card at the next menu after the run, or at the next start
+(the ring is kept in RAM, `recovered`).
+
+### 3.4 RAM
+
+The log text (20 KiB) at 0x7E4CA000-0x7E4CF000, in the gap after the kernel range; the file, the two line buffers and
+64 B of state at 0x7E4F6800-0x7E4F7A40, after the film blocks and before the log's rings. A scan of every word of the
+base image whose low 29 bits point into the gap 0x7E4C9800-0x7E4D0000 (150 hits, nearly all code bytes) found one
+user: stock-films' MATPTR, 0x7E4C9FC0-0x7E4C9FD0 (`gen/stock-films/structure.py`); the first build put the log text
+over it, the build here starts after it (V). The armed, running and last-state bytes are PST+84..87, which no spec on
+any local branch names (V, a search of `PST+`), cleared at every start by T_BOOT. The console capture is a 16 KiB
+block of the stock pool (0x7E507325), as ADJ takes it, freed at the run's end.
+
+## 4. The shutter: allowed, by the code
+
+| Step | Evidence | Label |
+|---|---|---|
+| `ui key skey 257 0` (handler 0x7E50AD9C) calls 0x7E509D8F(key, level): it finds the key's group in UI_IN's tables, copies the group's last sample, sets or clears the key's bit, and passes the sample to 0x7E50AA27, UI_IN's routine for a group sample | disassembly here | V code |
+| A hand press reaches UI_IN as a sample of its group too, and UI_IN posts the key event from the change; the lab watched the posted words 0x02000100 / 0x02000101 arrive at the app's event entry 0x7E880F0C as for a hand press | sdk-api NOTES 8.2 a | V lab |
+| The app's handler compares exactly these four words (0x7E67D6B4) | sdk-api NOTES 8.2 a | V code |
+| No code reads the shutter's GIO pins 0x72 / 0x74 directly: of the 28 calls of the GIO read 0x7E46144E, none passes 114 or 116; the pins are read only through UI_IN's tables | `build/map/calls.tsv`, the instruction before each call | V static |
+| So the take path sees for a posted press what it sees for a hand press: the same events and the same UI_IN state | the rows above | I, strong |
+| That a picture is taken | the lab has no capture path | U: the camera run |
+
+Decision: the shutter lines stay allowed (they are in `allow.json`), and the camera sheet takes one picture with the
+shutter count before and after. A half press runs AF: with Release Priority S Off (the default) a picture comes only
+when AF finds focus, so the sheet aims at a lit, detailed object and the script reads `sdk api M09 1` (isFocus) after
+the half press.
