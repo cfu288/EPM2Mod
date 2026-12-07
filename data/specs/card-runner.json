@@ -1,0 +1,498 @@
+{
+ "name": "card-runner",
+ "description": "The card runner, a developer test tool (experiments/2026-12-07-card-runner/NOTES.md): never in a release build. Custom Menu J, Run EPM2CMD.TXT (setting 448, prm tag 0xD7A1; data/specs/custom-menu-rows-7.json adds the row; its picker is list 595, re-keyed here): when the row is set to On, R_GUI (from the end of log-menu's T_GUI, task CA_MAIN) sets it back to Off and arms the run; task USRTEST_B (the log flush's task: its first instruction jumps to R_TASK, which runs the flush when no run is armed) waits for still-shooting live view (GUI state 0x51xx, at most 120 s), reads C:\\EPM2CMD.TXT (at most 4096 B), checks each line against the allow-list compiled from data/cam/allow.json and the never-send prefixes of camshell.NEVER (and its own: lens data, file memdump, app show modeinfo), runs each allowed line through the U_SHELL parser 0x7E503CB7 with the console capture of ADJ sub-op 15 (a 16 KiB block from 0x7E507325, pointer 0x602A9B64), stops at the first refused line, and writes C:\\EPM2CMD.LOG (replaced; whole sectors, padded). Steps: send LINE or a bare line, wait S (0-60 s), # comments. Events cmd_arm 3328, cmd_start 3329, cmd_line 3330, cmd_done 3331, cmd_end 3332, cmd_card 3333. RAM: 0x7E4C9800-0x7E4CFA40 (uncached alias), PST+84..87. Code and table 6158 B in the bytes of the `sdk api` handlers p13-p33, r05-r15, n28-o03 (their table words point at a stock stub). The build id 248b932aa48c8ffd of data/logdict/events-248b932aa48c8ffd.json goes into the flush's block header. Needs the specs of data/builds/card-runner.json with custom-menu-rows-7 in place of custom-menu-rows-6.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "248b932aa48c8ffd",
+ "_ram": "0x7E4C9800-0x7E4CFA40 (uncached 0xBE4C9800): the log text 20 KiB, EPM2CMD.TXT 4 KiB, two line buffers, 64 B of state; PST+84 armed, +85 running, +86 the last GUI state (cleared at every start by log-menu-3's T_BOOT); a 16 KiB block of the stock pool for the console capture during a run",
+ "_symbols": {
+  "ALLOWT": "0x7E9BE46D",
+  "CHECK": "0x7E9BAF5E",
+  "F_ORIG": "0x7E9BA9A6",
+  "MATCH": "0x7E9BB094",
+  "NEVERT": "0x7E9B9CA7",
+  "RUNNER": "0x7E9BA9B0",
+  "R_GUI": "0x7E9BA8A2",
+  "R_TASK": "0x7E9BA971",
+  "WRITE": "0x7E9BAE0A"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x599882",
+   "expect": "cfa0fafe54fea004c2483e2210fccce0cbbf7e4204fcccaf79bf7e420898dd2355b4ff000c98dd5e27feff3014fcdc50c1bf7edd5127feff3014fcdccab2c07edd4427feff3014fcdcdab2c07eccb2003df8200c210cfccc39b4bf7e42044708ddfc54b4ff000c580ca001c9443cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540dd3d64b4ff2004fcdd4fb2c07e800b98dded63b4ff30088001ca46a002c9483cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540ddf763b4ff2004fcdd5ab2c07e800b98dda763b4ff30088002fa919801ca11fcdc5d0fc07edd8526feff3014ca35cdf9530004f008f1e9f82a30fcccc30f9a7e04f0f282fccc0d040500dd2a3cfbff800488dd9026feffb01c88ddb560feff800800fafeac01dfa008cfa0f8fefccdb9530004f008fcddc30f9a7ef82a3400f0f282fccc0e040500ddec3bfbff800488dd5226feffb01c88dd7760feff800800dfa00ccfa0f8fefccd7f530004f008fcddc30f9a7ef82a3800f0f282fccc0f040500ddb23bfbff800488dd1826feffb01c88dd3d60feff800800dfa00ccfa0f8fefccd45530004f008fcddc30f9a7ef82a3c00f0f282fccc10040500dd783bfbff800488ddde25feffb01c88dd0360feff800800dfa00ccfa0fafe54fea004c2483e2210fccce0cbbf7e4204fcccfd79bf7e420898dd3253b4ff000c98dd6d25feff3014fcdc50c1bf7edd6025feff3014fcdccab2c07edd5325feff3014fcdcdab2c07eccb2003df8200c210cfccc39b4bf7e42044708dd0b53b4ff000c580ca001c9443cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540dd4c62b4ff2004fcdd4fb2c07e800b98ddfc61b4ff30088001ca46a002c9483cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540dd0662b4ff2004fcdd4fb2c07e800b98ddb661b4ff30088002fa919801ca11fcdc5d0fc07edd9424feff3014ca35cd08520004f008f1e9f82a40fcccc30f9a7e04f0f282fccc11040500dd393afbff800488dd9f24feffb01c88ddc45efeff800800fafeac01dfa008cfa0f8fefccdc8510004f008fcddc30f9a7ef82a4400f0f282fccc12040500ddfb39fbff800488dd6124feffb01c88dd865efeff800800dfa00ccfa0fafe54fea004c23a3e2210fccceab2c07e4204fccc257abf7e420898ddb551b4ff000c98ddf023feff3014fcdcc473bf7edde323feff3014fcdc02b3c07eca293df8200c210cfccc39b4bf7e42044708dd9c51b4ff000c580ca000c806a010c711fcdc11b3c07eddad23feff3014ca398501f104fa919c01cd19510004f0083df82a48fad11001f0f282fccc13040500dd4e39fbff800488ddb423feffb01c88ddd95dfeff800800fafeac01dfa008cfa0fafeecfea004c2473e2210fccce0cbbf7e4204fccc3d7abf7e420898dd0451b4ff000c98dd3f23feff3014fcdc50c1bf7edd3223feff3014fcdccab2c07edd2523feff3014fcdcdab2c07eca633df8200c210cfccc39b4bf7e42044708ddde50b4ff000c580ca001c91d3efad21001800afa9210018014fa9211018028fa9212018050ca1fa002c9213efad21001800cfa9210018017fa921101802cfa9212018055fa921301ca11fcdc5d0fc07eddb522feff3014ca2dcd2950000499f008f82a4cf0f282fccc14040500dd6238fbff800488ddc822feffb01c88dded5cfeff800800fafe1401dfa008cf80f8fefccdf14f0004f004f82550f0f182fccc15040500dd2b38fbff800488dd9122feffb01c88ddb65cfeff800800df8008cfa0f8fef8cdbe4f0004f0083df82a5451f0f282fccc16040500ddf637fbff800488dd5c22feffb01c88dd815cfeff8008f8bc04fcdcce45c07edd4422feffb01c00dfa010cfb0fafe30f5a004c2423e2210fccc1eb3c07e4204fccc7a7abf7e420898dda04fb4ff000c98dddb21feff3014fcdc38b3c07eddce21feff3014fcdc40b3c07eddc121feff3014cc8b003df8200c210cfccc42babf7e42044708dd7f4fb4ff000ccd1d4f0004f8bc0c3ef1d9290ef0083ff82a58fad310019df0f2f1e2fccc17040500dd4837fbff8004f1d8ddad21feffb01cf1d8ddd15bfeff8008f8bc0efcdc5eb3c07edd9421feffb01cf8bc0e08a8c32188fcdc68b3c07edd7f21feffb01c9ccdd5f2b00cf8bc0e48fad39c00a2c0e300fafed00adfb00ccfa0f8fef8cd9f4e0004f0083df82a5c51f0f282fccc18040500ddd736fbff800488dd3d21feffb01c88dd625bfeff8008f8bc04fcdcce45c07edd2521feffb01c00dfa010cfb0fafe30f5a004c2423e2210fccc1eb3c07e4204fcccac7abf7e420898dd814eb4ff000c98ddbc20feff3014fcdc38b3c07eddaf20feff3014fcdc40b3c07edda220feff3014cc8b003df8200c210cfccc42babf7e42044708dd604eb4ff000ccdfe4d0004f8bc0c3ef1d9290ef0083ff82a60fad310019df0f2f1e2fccc19040500dd2936fbff8004f1d8dd8e20feffb01cf1d8ddb25afeff8008f8bc0efcdc5eb3c07edd7520feffb01cf8bc0e08a8c32188fcdc68b3c07edd6020feffb01c9ccdb6f1b00cf8bc0e48fad39c00a2c0e300fafed00adfb00ccfa0fafe60ffcd7f4d0004f0083df82a64f1d62a04f1e9f0f2f1e2fccc1a040500ddb135fbff8004f1d8dd1620feffb01cf1d8dd3a5afeff8008f1e8cd62f1b00c00dfa0a8cfa0fafe60ffcd3a4d0004f0083df82a68f1d62a04f1e9f0f2f1e2fccc1b040500dd6c35fbff8004f1d8ddd11ffeffb01cf1d8ddf559feff8008f1e8cd1df1b00c00dfa0a8cfa0fafef0fea004c25b3e2210fccc44d7bf7e4204fcccf37abf7e420898dd1d4db4ff000c98dd581ffeff3014fcdcf2d7bf7edd4b1ffeff3014fcdc6eb3c07edd3e1ffeff3014fcdc8ab3c07edd311ffeff3014fcdca6b3c07edd241ffeff3014ca453df8200c210cfccc39b4bf7e42044708dde34cb4ff000ccd814c0004f004580cf8256cf0f182fccc1c040500ddb934fbff800488dd1f1ffeffb01c88dd4459feff800800fafe1001dfa008cfa0fafe60ffcd474c0004f0083df82a70f1d62a04f1e9f0f2f1e2fccc1d040500dd7934fbff8004f1d8ddde1efeffb01cf1d8dd0259feff8008f1e8cd2af0b00c00dfa0a8cfa0fafe70fea004c2483e2210fccce0cbbf7e4204fccc1e7bbf7e420898dd2a4cb4ff000c98dd651efeff3014fcdc50c1bf7edd581efeff3014fcdccab2c07edd4b1efeff3014fcdcdab2c07ecc9f003df8200c210cfccc39b4bf7e42044708dd034cb4ff000c580ca001c9383efad2100198002d8000dd615bb4ff20048041fa92100100fa9211018042fa92120100fa9213018043fa92140100fa9215018044ca3aa002c9413efad2100198002d8000dd275bb4ff2004804ffa92100100fa9211018050fa92120100fa9213018051fa92140100fa9215018052fa92160100fa921701ca11fcdc5d0fc07edd9f1dfeff3014ca2dcd134b000499f008f82a74f0f282fccc1e040500dd4c33fbff800488ddb21dfeffb01c88ddd757feff800800fafe9001dfa008cfb0fafe6cfe93a005c2483e2214fcccc2b3c07e4204fccc327bbf7e420898dd014bb4ff000c98dd3c1dfeff3014fcdc50c1bf7edd2f1dfeff3014fcdccab2c07edd221dfeff3014fcdcdab2c07eccb0003df82310210cfcde39b4bf7e4b044708ddda4ab4ff000cf8230c4b043d21104708ddc94ab4ff000c580ca001c9383efad2140198002d8000dd275ab4ff2004805afa92140100fa9215018059fa92160100fa9217018058fa92180100fa9219018057ca3aa002c9413efad2140198002d8000dded59b4ff20048054fa92140100fa9215018045fa92160100fa9217018053fa92180100fa9219018054fa921a0100fa921b01ca11fcdc5d0fc07edd651cfeff3014ca2fcdd9490004581099f008f82a78f0f282fccc1f040500dd1032fbff800488dd761cfeffb01c88dd9b56feff800800fafe9401dfb00ccff0fafec4fe93a005c26f3e2214fccce2b3c07e4204fccc4b7bbf7e420898ddc549b4ff000c98dd001cfeff3014fcdc07c1bf7eddf31bfeff3014fcdc03b4c07edde61bfeff3014fcdc50c1bf7eddd91bfeff3014fcdc10b4c07eddcc1bfeff3014fcdc2ab4c07eddbf1bfeff3014fcdc44b4c07ecc8e003df8230c210cfcde39b4bf7e4b044708dd7749b4ff000cf823104b043d21104708dd6649b4ff000c580c3ffa9314018001fa9118015810fad31401a000c90b3efad21c018016ca34a001c9253efad21c01801698dd1061feffc0103cf1d3fac32c018015f1ecddfe60feffc010ca27a002c9143efad21c01801798dde960feffc0100cca11fcdc5d0fc07edd241bfeff3014ca4bcd98480004f1d8f0088df82a7c9df0f282fccc20040500ddce30fbff800488dd341bfeffb01caa00c80cfcca010000f0c80cca17fcdce4a1bf7eca08fcdcf0a1bf7eddd91afeff301400fafe3c01dff010cff0fafec4fe93a005c26f3e2214fccce2b3c07e4204fccc5d7bbf7e420898dd6848b4ff000c98dda31afeff3014fcdc07c1bf7edd961afeff3014fcdc03b4c07edd891afeff3014fcdc50c1bf7edd7c1afeff3014fcdc10b4c07edd6f1afeff3014fcdc2ab4c07edd621afeff3014fcdc44b4c07ecc8e003df8230c210cfcde39b4bf7e4b044708dd1a48b4ff000cf823104b043d21104708dd0948b4ff000c580c3ffa9314018001fa9118015810fad31401a000c90b3efad21c018016ca34a001c9253efad21c01801698ddb35ffeffc0103cf1d3fac32c018015f1ecdda15ffeffc010ca27a002c9143efad21c01",
+   "new": "cfc8f2e683fc8f96d04fbefca000d0f3bff1d0fcc000300c40fcc800300400c622fa000c17fcc846b39b7ec816fccc46b39b7efa100c17fccc66b39b7efa1014178cf8c40ca002c87dfccca1d70000900004dd81d3a9ffc00ca000c9432cc0018501dd4a744400e02090038cf8c40ca001c8229002fca895d04fbea000c916fca894d04fbea000c90c8001fc8294d04fbe90018d2c000dddf8ebb0ff0000fca894d04fbea000c81efca840d04fbea000c9148001fc8240d04fbe2c9100dde2eba8ffc00cf2fbcbcbcec8dc7c652f00cff0f8fef0fca894d04fbea000c907cd26000000fca894d04fbea000c8168001fc8240d04fbecd1900f03000fc8240d04fbedff020cff0f8fec0dc3e82230000fc8294d04fbefcdc00fa4cbe8508605029ffc9fc2c004ffc8104fa4cbe8001fc8295d04fbe2eb004fcac96d04fbef8c408a051c81a8064dd1deca8ff80082affc9e8fcdce0b49b7e8005cc2c01fcdc10b49b7ecdf404f020cdb304f020fcdcaab59b7efcddc8b59b7eddc2a8c0ff001493bf00c91d850100cdb304f02080fffc8114fa4cbefcdc73b49b7e8003cce900fcdc00e84cbe80012d01109ddd22a9c0ff0018829cddb2a8c0ff000cfc8914fa4cbefcdcaab49b7e8004faca0010c705ccb600fcdc00e84cbef16800f050fcdc00e84cbe040cf040a000c80b8341a00ac9f644caf3af00c807af0ac80344fc8518fa4cbefcdc52b49b7ecd4d04f020fca414fa4cbecd8704f020fcdc62b49b7ecd3704f020fca418fa4cbecd7104f020fcdc6bb49b7ecd2104f020fca514fa4cbefca018fa4cbe2c010ddd46eab0ff0000dd89b9b4ff0000b000c91bdd28c8b4ff0004b000c810fc80649b2a60fcde00e84cbeca218502f1d0cdc203f020fcdc15b59b7e8006fc820bfa4cbecdcb03f020cc2e02f042a000c905cc1e02fca410fa4cbe40fc8110fa4cbe9bf043a000c809a00ac8054dcaf59db9c811f841ffa020c806a00dc90621ffcaf0f042a020c806a00dc908b6c80549caf2f1d6f11afcdc00f94cbe9989a57fc704857fa500c80cf041f050414529ffcaf400f0509ef042a000c80349aa00c88cfca410fa4cbea040c53afca800f94cbea023c91bfcdc00f94cbecd3303f020fcdc97b59b7ecd2803f020cc60fffcdc00f94cbe88cd7f03f02093fc851cfa4cbeca0a8006fcdf00f94cbe8381f8c110fca410fa4cbee1fca01cfa4cbefacb0001c80500f1e02c020ddd1ee9b0ff0000af00c87bfacb0001c919fca41cfa4cbea000c905cc07ffddd4e9a8ff8008ccfdfefcdc9cb59b7ecdb702f020fcdc00f94cbecdac02f020fcdca6b59b7ecda102f020fcdc2c9f9b7e2bffc80bf04041a000c9fbcaf5cd8902f020fcdc97b59b7ecd7e02f020fca80afa4cbe40fc820afa4cbe8002fc820bfa4cbeccc500fcdc99b59b7ecd5b02f0209ccd5502f020fcdc97b59b7ecd4a02f020fcdc80f94cbe008520605029ffc9fcfcdc80f94cbef043f050414da000c9f8fca0649b2a6000f050fcdc80f94cbeddd68fb4ff2048fc811cfa4cbefca0649b2a6008f040a000c80a4148facaff3fc4f4fca1649b2a60aa00c81094f168f840ffa020c5062affcaf09488cde701f020fcdc97b59b7ecdd001f020fca809fa4cbe40fc8209fa4cbefca510fa4cbef8c110e9f1e4fca51cfa4cbe2c030ddde2e7b0ff0000ccdffddd2fb7b4ff00042c0050fc8104fa4cbefca808fa4cbea000c80dfcdc55b59b7ecd7f01f020fcdc7db59b7ecd7401f020fca80bfa4cbecdae01f020fcdc85b59b7ecd5e01f020fca809fa4cbecd9801f020fcdc8cb59b7ecd4801f020fca80afa4cbecd8201f020fcdc97b59b7ecd3201f020cd3f00f020f1e0fca90cfa4cbef8c108fca80bfa4cbee1f8c108fca80afa4cbee1f8c108fca809fa4cbee12c040ddd38e7b0ff000000fc8295d04fbedff030fca600fa4cbe88fae0ff01c81cfcdc00984cbef1688020f050414888fae0ff01c9f5800af850ffcd8b00f020a000c978fcdcb9b59b7efcddcab59b7edd96a4c0ff001493bf00c907850300ca5e0cabc64b80034204fcdc00984cbef16c80012d00029dddcca4c0ff0018fac80002c826590429ff4604c811a000c90d8064dd7de7a8ff8008cad09cdd76a4c0ff000c85048cca17fac30002cab69cdd63a4c0ff000c8cdff020850500cd2900f02000dff0202f2c01dd4b8731008008a000c8118064dd39e7a8ff80082bffc9ea8001dff020f1e02c050ddd50e6b0ff0000fca80cfa4cbe40fc820cfa4cbedff0209100f045a500c8064540caf8fca600fa4cbefca704fa4cbefcdd00984cbef169a000c81aaec40c8501fc8608fa4cbeca0df044f05541454828ffcae6fc8900fa4cbedff0203c200f04f05404f2f6850af274f2e1293020fff054a000c9efcda2fff020dff020928504a07fc705cca10099f041a000c815458505a020c605cc9000a07ec705cc8900cae998fcdd889c9b7ecdee008008a000c804220598fcdd8e9c9b7ecddc008008a000c969fcdf949c9b7e8508f043a000c821989dcdc3008008f04bf16b4da000c8ec98f168f040a020c83da000c839caddfcdfa79c9b7e8501f043a000c814989dcd96008008f04bf16b4da000c919caeaa509c80c8509fcdf029f9b7ecadc98cd9400f020818498dff020982005080cf04028d0a009c50e89f8c102e9e5e186414ccaeeaf00c84daf02c5492de80388f24482f040a000c82ca02ec938418f64f040a000c81b28d0a009c529af00c825f24ce28c04f2f6850af2748341cae3af64c812fcca60ea0000c50a892c000198dff0208507ca91f04545a500c80ff040f049a8c90d414529ffcaf18001df800800df80084304fcde6de49b7ef042f84601f8c108e4a000c905ccb201f1d9e1460822025f045808f198c905cc9101f04aaa07c905cc9c01aa08c90bf043a000c90549cae39c0cf040a000c80aa020c806414ccaf4af00c905cc6e01aa01c82caa02c84baa03c878aa04c905ccca00aa05c905ccf800aa08c805ccfe008001f8920d8005f8920e49ca33f84201acc805cc37019921029ccdd4018008a000c905cc2701f842012802f162cc0401f84201f8920df84202f8920e2203f8b80da3c605cc0601f8b80ea3c705ccfd009c8ccdb7010004a000c905ccef00ccd300499c8ccda5010004a000c80caf05c505ccc000ccd600af03c605cccf00af06c705ccc800f043a030c805ccbf00f84301a078c805ccb5009c20028d29fef040fcddccb59b7ecd7e01a00ca000c905cc9b004129ffc9e9ca7af84a01220200f8920caa00c821f042acc91399459ccd20018008a000c8078001f8920cf04240f1622affcadff8b80ca000c860ca4549af20c559fcdde3b59b7eca2649f043af01c906a02fc82daf02c90da02ec909f84301a02ec81eaf08c533fcdd25b69b7e9c8df040cd0101a00ca000c8204129ffc9f2f16ff043a020c805cc70fe4dcc6cfef043a000c90600dff0205e08cc44fe8002dff0209c080cf04028d0a009c50e89f8c102e9e5e186414ccaeeaf00c8ddaf05c5d9f043a030c8d3f040a020c9cd4104460c0cf04028d0a009c513590cf1e5f8c102f155e5e1460c414ccae9af00c8abaf05c5a7f040a000c9a1f84e012202af00c898f042f84601f8c108e4f846022203a8c80af166f1662bffcae5a500c81af042f84a01f8c208e85a0ca8c808220229ffcaea00dff0208003dff0208da500c80ff040f049a8c90d414529ffcaf18001df800800df800881a500c80ff04028d0a009c50c4129ffcaf18001df000400df000496f04aaa00c80da8c80549caf68001dfa00c00dfa00c520075006e002000450050004d00320043004d0044002e0054005800540000004f006e002c0020007400680065006e0020006c00690076006500200076006900650077003a002000720075006e0073000d000a00450050004d00320043004d0044002e005400580054002000660072006f006d002000740068006500200063006100720064002c000d000a007700720069007400650073002000450050004d00320043004d0044002e004c004f0047002e0020005400650073007400200074006f006f006c002e000000232045504d32434d442e4c4f47206f66207468652045504d324d6f6420636172642072756e6e6572202874657374206275696c6420323032362e31322e3232290a00232045504d32434d442e5458543a20002062797465732c2000206c696e65730a00232045504d32434d442e545854206973206e6f7420696e207468652063617264277320726f6f743a206e6f7468696e672072756e730a00232045504d32434d442e54585420686173206d6f7265207468616e20343039362062797465733a206e6f7468696e672072756e730a0023206c697665207669657720646964206e6f742073686f772077697468696e2031323020733a206e6f7468696e672072756e730a00232074686520636f6e736f6c65206361707475726520697320696e20757365206f7220686173206e6f206d656d6f72793a206e6f7468696e672072756e730a002320746865206c6f67206973206375743a206974206b656570732032303438302062797465730a0023206578697420003a2072616e20002c207265667573656420000a003e200052454655534544202700273a2000433a5c45504d32434d442e54585400433a5c45504d32434d442e4c4f47007200770030313233343536373839616263646566414243444546004142434445464748494a4b4c4d4e4f505152535455565758595a6162636465666768696a6b6c6d6e6f707172737475767778797a303132333435363738395f2e2d004142434445464748494a4b4c4d4e4f505152535455565758595a303132333435363738395f0000",
+   "_addr": "0x7E9BA8A2",
+   "_note": "code and the texts, in the bytes of the `sdk api` handlers p13-p33 (0x7E9BA8A2-0x7E9BB6BA, 3608 B; 3498 B used, 110 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x59D44D",
+   "expect": "cfa0fafee8fea004c24f3e2210fccce0cbbf7e4204fccc8a7fbf7e420898dd5819b4ff000c98dd93ebfdff3014fcdc50c1bf7edd86ebfdff3014fcdccab2c07edd79ebfdff3014fcdcdab2c07edd6cebfdff3014cc9b003df8200c210cfccc39b4bf7e42044708dd2a19b4ff000c580ca001c9228564fa9710012cc800fa9312013cf1d0fac01001f1e0508032f070f87402ca33a002c9222cc800fa9310018564fa9712013cf1d0fac01001f1e050f0748032f87002ca0ffcdcaac2c07eddfbeafdff30143cfad01001ddf3e6fcffa01482fccc05110100ddab00fbff800488dd11ebfdffb01c88dd3625feff800800fafe1801dfa008cfa0fafee0fea004c24e3e2210fccce0cbbf7e4204fccc9b7fbf7e420898dd6118b4ff000c98dd9ceafdff3014fcdc50c1bf7edd8feafdff3014fcdccab2c07edd82eafdff3014fcdcdab2c07edd75eafdff3014ca5a3df8200c210cfccc39b4bf7e42044708dd3418b4ff000c580ca001c813a002c80ffcdcaac2c07edd45eafdff30143cfad01001dda2d6fcffe03482fccc06110100ddf5fffaff800488dd5beafdffb01c88dd8024feff800800fafe2001dfa008cfa0fafedcfea004c24e3e2210fccce0cbbf7e4204fccca77fbf7e420898ddab17b4ff000c98dde6e9fdff3014fcdc50c1bf7eddd9e9fdff3014fcdccab2c07eddcce9fdff3014fcdcdab2c07eddbfe9fdff3014ca5a3df8200c210cfccc39b4bf7e42044708dd7e17b4ff000c580ca001c813a002c80ffcdcaac2c07edd8fe9fdff30143cfad01001ddadd7fcffe03882fccc07110100dd3ffffaff800488dda5e9fdffb01c88ddca23feff800800fafe2401dfa008cfa0fafed8fea004c24e3e2210fccce0cbbf7e4204fcccb47fbf7e420898ddf516b4ff000c98dd30e9fdff3014fcdc50c1bf7edd23e9fdff3014fcdccab2c07edd16e9fdff3014fcdcdab2c07edd09e9fdff3014ca5a3df8200c210cfccc39b4bf7e42044708ddc816b4ff000c580ca001c813a002c80ffcdcaac2c07eddd9e8fdff30143cfad01001ddcad7fcffe03c82fccc08110100dd89fefaff800488ddefe8fdffb01c88dd1423feff800800fafe2801dfa008cfa0fafed4fea004c24e3e2210fccce0cbbf7e4204fcccc17fbf7e420898dd3f16b4ff000c98dd7ae8fdff3014fcdc50c1bf7edd6de8fdff3014fcdccab2c07edd60e8fdff3014fcdcdab2c07edd53e8fdff3014ca5a3df8200c210cfccc39b4bf7e42044708dd1216b4ff000c580ca001c813a002c80ffcdcaac2c07edd23e8fdff30143cfad01001dd47d5fcfff04882fccc09110100ddd3fdfaff800488dd39e8fdffb01c88dd5e22feff800800fafe2c01dfa008cfa0fafed8fea004c24e3e2210fccce0cbbf7e4204fcccce7fbf7e420898dd8915b4ff000c98ddc4e7fdff3014fcdc50c1bf7eddb7e7fdff3014fcdccab2c07eddaae7fdff3014fcdcdab2c07edd9de7fdff3014ca5a3df8200c210cfccc39b4bf7e42044708dd5c15b4ff000c580ca001c813a002c80ffcdcaac2c07edd6de7fdff30143cfad01001ddead2fcfff04482fccc0a110100dd1dfdfaff800488dd83e7fdffb01c88dda821feff800800fafe2801dfa008cfa0fafec0fea004c24e3e2210fccce0cbbf7e4204fcccdd7fbf7e420898ddd314b4ff000c98dd0ee7fdff3014fcdc50c1bf7edd01e7fdff3014fcdccab2c07eddf4e6fdff3014fcdcdab2c07edde7e6fdff3014ca5f3df8200c210cfccc39b4bf7e42044708dda614b4ff000c580ca001c813a002c80ffcdcaac2c07eddb7e6fdff30143cfad010013dfad12801dd54d1fcfff04882fccc0b110100dd62fcfaff800488ddc8e6fdffb01c88dded20feff800800fafe4001dfa008cfa0fafed8fea004c24e3e2210fccce0cbbf7e4204fccceb7fbf7e420898dd1814b4ff000c98dd53e6fdff3014fcdc50c1bf7edd46e6fdff3014fcdccab2c07edd39e6fdff3014fcdcdab2c07edd2ce6fdff3014ca5a3df8200c210cfccc39b4bf7e42044708ddeb13b4ff000c580ca001c813a002c80ffcdcaac2c07eddfce5fdff30143cfad01001dd76cffcfff05c82fccc0c110100ddacfbfaff800488dd12e6fdffb01c88dd3720feff800800fafe2801dfa008cfa0fafec0fea004c24e3e2210fccce0cbbf7e4204fcccfd7fbf7e420898dd6213b4ff000c98dd9de5fdff3014fcdc50c1bf7edd90e5fdff3014fcdccab2c07edd83e5fdff3014fcdcdab2c07edd76e5fdff3014ca5a3df8200c210cfccc39b4bf7e42044708dd3513b4ff000c580ca001c813a002c80ffcdcaac2c07edd46e5fdff30143cfad01001dda6dbfcfff03882fccc0d110100ddf6fafaff8004",
+   "new": "e10001036170700106657673746174041a0732303030303034073230313030303407323030303030350732303130303035073230303030303607323031303030360732303030303037073230313030303707323030303030380732303130303038073230303030383907323031303038390732303031323035073230313132303507323030303038370732303130303837073230303030306107323031303030610732303030303062073230313030306207323030313230390732303131323039073230303031303007323031303130300732303030313031073230313031303115000103617070010473686f7701066462676c766c13000103617070010473686f7701046578656316000103617070010473686f770107696d6466756e6313000103617070010473686f7701046869737414000103617070010473686f77010565767175651a000103617070010e4765745f43616d657261496e666f0201051e00010361707001124765745f43616d65726155736572496e666f02010551000103617070010e5365745f43616d657261496e666f0702060017000000065506aa0600075507aa0700085508aa0800095509aa09000a550aaa0a000b550baa0b000c550caa0c000dbf0102000001005500010361707001125365745f43616d65726155736572496e666f0702060017000000065506aa0600075507aa0700085508aa0800095509aa09000a550aaa0a000b550baa0b000c550caa0c000dbf0102000001000f00010361707001036b657901016f0f00010361707001036b65790101750f00010361707001036b65790101640f00010361707001036b657901016c0f00010361707001036b65790101720f00010361707001036b657901016d0f00010361707001036b65790101690f00010361707001036b65790101711000010361707001036b657901027a751000010361707001036b657901027a641a0001036170700104746f6f6c010b6765746d6f6465696e666f1a0001036170700104746f6f6c010b6765746d6f6465636f6e661000010370726d010667657476616c031000010370726d0106676574737472031400010370726d010a67657476616c5f646566031400010370726d010a6765747374725f646566031300010370726d0109676574646576696365031000010370726d010763686b6c6f61641100010474616b650107646267696e666f1000010363616d0107646267696e666f0c00010363616d01036d656d100001037265630107646267696e666f0e000104706c61790104696e666f0f000104706c617901056462676c76180001046c656e730108636f6e666461746101046c656e731b0001046c656e730108636f6e6664617461010761646170746572140001046c656e73010a6663736c696d697473770f0001046c656e7301056c6c7073770d0001046c656e730103706f77110001046c656e730107706f6c6c696e670d0001036578700104696e666f43000102756901036b65790104736b6579040d01340135013601370138033133370434363133033133350231300231310434363137033235360332353704020130013111000102756901036b657901046f6b657915000102756901036b657901087077725f666163740d0001037077720104766261740c00010370777201037661630c0001037077720103746d700f0001037077720106706268746d701000010370777201076765745f7372630e00010370777201056c6576656c0d00010466696c6501037077640d00010466696c6501026364061000010466696c6501026c7301022d6c1100010466696c650107646267696e666f1400010466696c6501077261777265616402010a1b00010466696c6501077261777265616401022d6302010a0201050d0001036d65630104696e666f0f00010664616d6167650103676574070001037265730800010468656c70090001046563686f051b0001046d636f6e010e4765745f43616d657261496e666f020105180001046d636f6e01026966010a63616d6572615f676574190001046d636f6e01026966010b63616d6572615f67657432b700010373646b0103617069042a036c3031036c3034036c3035036c3036036c3037036c30380341303603413037034130380341313203413133034132300341323103413232034132370341323903413334034230320342303803423232034232370345303103463031034630320346303303463036034631330346313903463230034d3033034d3039034d3132034d3136034d3137034d3330034d3335034d3337034d3339034d3537034d3731034d3735034d3737080000",
+   "_addr": "0x7E9BE46D",
+   "_note": "the allow-list table, in the bytes of the `sdk api` handlers r05-r15 (0x7E9BE46D-0x7E9BEC8B, 2078 B; 1684 B used, 394 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598C68",
+   "expect": "cfa0fafef0fea004c2683e2210fccc9b33c07e4204fccc4878bf7e420898dd3d61b4ff000c98dd7833feff3014fcdc151fc07edd6b33feff3014fcdcb733c07edd5e33feff3014fcdcd033c07edd5133feff3014fcdce933c07edd4433feff3014fcdc0234c07edd3733feff3014ca453df8200c210cfccc39b4bf7e42044708ddf660b4ff000ccd936e0004f004580cf82564f0f182fccc15030500ddcc48fbff800488dd3233feffb01c88dd576dfeff800800fafe1001dfa008cf80f8fefccd5a6e0004f004fa258000f0f182fccc16030500dd9448fbff800488ddfa32feffb01c88dd1f6dfeff800800df8008cfa0f8feec3e52988001dd5a78feffc010cd1a6e000499f008fa2a8400f0f282fccc22030500dd5348fbff800488ddb932feffb01c88ddde6cfeff800800dfa01ccf80f8fefccde56d0004f004f82568f0f182fccc17030500dd2048fbff800488dd8632feffb01c88ddab6cfeff800800df8008cf80f8fefccdb26d0004f004f8256cf0f182fccc1e030500dded47fbff800488dd5332feffb01c88dd786cfeff800800df8008cf80f8fefccd7f6d0004f004f82570f0f182fccc18030500ddba47fbff800488dd2032feffb01c88dd456cfeff800800df8008f8fefccd4e6d0004f004f82574f0f1fccc1a030500dd8a47fbff8004ddb931feff301400df0004cf20f8fef4cd256d00043d3ef1d8f0082808f82a5451f0f2fccc20030500dd5a47fbff8004dd8931feff30145804fcdcbf11c07eddb231feffb01c5808fcdcbe76bf7edda331feffb01c00df2010cfa0fafef0fea004c2683e2210fccc22b0c07e4204fccc8678bf7e420898ddff5eb4ff000c98dd3a31feff3014fcdc3db0c07edd2d31feff3014fcdc46b0c07edd2031feff3014fcdc65b0c07edd1331feff3014fcdc84b0c07edd0631feff3014fcdca3b0c07eddf930feff3014ca4b3df8200c210cfccc39b4bf7e42044708ddb85eb4ff000ccdeb7f0004f008580cf00afcddc30f9a7e04f0f282fccc01010500dd8846fbff800488ddee30feffb01c88dd136bfeff800800fafe1001dfa008cf80f8fefccdac7f0004f004f82504f0f182fccc02010500dd5146fbff800488ddb730feffb01c88dddc6afeff800800df8008cfa0fafee4fea004c24f3e2210fccce0cbbf7e4204fccca178bf7e420898dd0b5eb4ff000c98dd4630feff3014fcdc50c1bf7edd3930feff3014fcdc26f0bf7edd2c30feff3014fcdc3bf0bf7edd1f30feff3014cc5c013df8200c210cfccc39b4bf7e42044708dddd5db4ff000c580ca000c90bcd0a7f00049500ca0ccd017f00043dfad11001f008f82a08f0f282fccc03010500dda145fbff800488dd",
+   "new": "0573656e642005776169742006657870656374047361766505756e74696c000c66696c65206d656d6c6f61640a66696c65206d6f756e740b66696c6520756d6f756e740b66696c6520666f726d61740766696c6520726d0a66696c6520726d6469720a66696c65206d6b6469720a66696c652063686d6f640966696c6520706572660a66696c652063686465760c66696c65206d656d64756d7009726563207772697465087265632064756d7007706c617920796309706c6179206c6f61640b73646b20617069204630370b73646b20617069204631300b73646b20617069204e31300b73646b20617069204f31340b73646b20617069204231320b73646b20617069204231330b73646b20617069204231390b73646b20617069204232300b73646b20617069204730310b73646b20617069204a30350b73646b20617069206930310b73646b20617069206930320b73646b20617069206a30310b73646b20617069206b30310b73646b20617069206b30320b73646b20617069206c30390b73646b20617069206c31300b73646b20617069206c31310b73646b20617069204130310b73646b20617069204130320973646b2061706920710a70726d2073657476616c0a70726d207365747374720b70726d207365745f6465660970726d20636c6561720970726d2070736176650970726d20706c6f61640970726d2065726173650870726d20666d656d05666c617368013a03626173057368656c6c07707772206f66660b707772207374616e646279166d636f6e206966207374616e646172645f7265736574126d636f6e2069662066756c6c5f72657365740d6d636f6e20696620736176655f0e6d636f6e20696620636c6561725f00096c656e7320646174610c66696c65206d656d64756d70116170702073686f77206d6f6465696e666f006f6e20746865206e657665722d73656e64206c697374006e6f7420696e2074686520616c6c6f772d6c69737400612076616c75652074686520616c6c6f772d6c69737420646f6573206e6f74206e616d6520666f7220746869732073657474696e67006c6f6e676572207468616e203132372063686172616374657273006e6f74207072696e7461626c65204153434949006d6f7265207468616e203634206c696e657300776169742074616b6573203020746f203630207365636f6e6473006578706563742c207361766520616e6420756e74696c2072756e206f6e6c79206f6e206120636f6d70757465720072656675736564206f6e207468652063616d6572613a2069742068756e6720612063616d657261206f722069742077726974657320746865206361726400",
+   "_addr": "0x7E9B9C88",
+   "_note": "the never-send prefixes and the refusal reasons, in the bytes of the `sdk api` handlers n28-o03 (0x7E9B9C88-0x7E9BA172, 1258 B; 976 B used, 282 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A04",
+   "expect": "a2a89b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A24",
+   "_note": "`sdk api` table 0x7EBF8180, p13's handler word: 0x7E9BA8A2 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A10",
+   "expect": "e5a99b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A30",
+   "_note": "`sdk api` table 0x7EBF8180, p14's handler word: 0x7E9BA9E5 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A1C",
+   "expect": "1faa9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A3C",
+   "_note": "`sdk api` table 0x7EBF8180, p15's handler word: 0x7E9BAA1F -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A28",
+   "expect": "59aa9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A48",
+   "_note": "`sdk api` table 0x7EBF8180, p16's handler word: 0x7E9BAA59 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A34",
+   "expect": "93aa9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A54",
+   "_note": "`sdk api` table 0x7EBF8180, p17's handler word: 0x7E9BAA93 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A40",
+   "expect": "d6ab9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A60",
+   "_note": "`sdk api` table 0x7EBF8180, p18's handler word: 0x7E9BABD6 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A4C",
+   "expect": "10ac9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A6C",
+   "_note": "`sdk api` table 0x7EBF8180, p19's handler word: 0x7E9BAC10 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A58",
+   "expect": "c1ac9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A78",
+   "_note": "`sdk api` table 0x7EBF8180, p20's handler word: 0x7E9BACC1 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A64",
+   "expect": "adad9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A84",
+   "_note": "`sdk api` table 0x7EBF8180, p21's handler word: 0x7E9BADAD -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A70",
+   "expect": "e0ad9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A90",
+   "_note": "`sdk api` table 0x7EBF8180, p22's handler word: 0x7E9BADE0 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A7C",
+   "expect": "25ae9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A9C",
+   "_note": "`sdk api` table 0x7EBF8180, p23's handler word: 0x7E9BAE25 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A88",
+   "expect": "ffae9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AA8",
+   "_note": "`sdk api` table 0x7EBF8180, p24's handler word: 0x7E9BAEFF -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A94",
+   "expect": "44af9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AB4",
+   "_note": "`sdk api` table 0x7EBF8180, p25's handler word: 0x7E9BAF44 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AA0",
+   "expect": "1eb09b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AC0",
+   "_note": "`sdk api` table 0x7EBF8180, p26's handler word: 0x7E9BB01E -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AAC",
+   "expect": "63b09b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9ACC",
+   "_note": "`sdk api` table 0x7EBF8180, p27's handler word: 0x7E9BB063 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AB8",
+   "expect": "a8b09b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AD8",
+   "_note": "`sdk api` table 0x7EBF8180, p28's handler word: 0x7E9BB0A8 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AC4",
+   "expect": "56b19b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AE4",
+   "_note": "`sdk api` table 0x7EBF8180, p29's handler word: 0x7E9BB156 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AD0",
+   "expect": "9bb19b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AF0",
+   "_note": "`sdk api` table 0x7EBF8180, p30's handler word: 0x7E9BB19B -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8ADC",
+   "expect": "c3b29b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AFC",
+   "_note": "`sdk api` table 0x7EBF8180, p31's handler word: 0x7E9BB2C3 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AE8",
+   "expect": "ffb39b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9B08",
+   "_note": "`sdk api` table 0x7EBF8180, p32's handler word: 0x7E9BB3FF -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AF4",
+   "expect": "5cb59b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9B14",
+   "_note": "`sdk api` table 0x7EBF8180, p33's handler word: 0x7E9BB55C -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8DD0",
+   "expect": "6de49b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9DF0",
+   "_note": "`sdk api` table 0x7EBF8180, r05's handler word: 0x7E9BE46D -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8DDC",
+   "expect": "64e59b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9DFC",
+   "_note": "`sdk api` table 0x7EBF8180, r06's handler word: 0x7E9BE564 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8DE8",
+   "expect": "1ae69b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9E08",
+   "_note": "`sdk api` table 0x7EBF8180, r07's handler word: 0x7E9BE61A -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8DF4",
+   "expect": "d0e69b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9E14",
+   "_note": "`sdk api` table 0x7EBF8180, r08's handler word: 0x7E9BE6D0 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8E00",
+   "expect": "86e79b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9E20",
+   "_note": "`sdk api` table 0x7EBF8180, r09's handler word: 0x7E9BE786 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8E0C",
+   "expect": "3ce89b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9E2C",
+   "_note": "`sdk api` table 0x7EBF8180, r10's handler word: 0x7E9BE83C -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8E18",
+   "expect": "f2e89b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9E38",
+   "_note": "`sdk api` table 0x7EBF8180, r11's handler word: 0x7E9BE8F2 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8E24",
+   "expect": "ade99b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9E44",
+   "_note": "`sdk api` table 0x7EBF8180, r12's handler word: 0x7E9BE9AD -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8E30",
+   "expect": "63ea9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9E50",
+   "_note": "`sdk api` table 0x7EBF8180, r13's handler word: 0x7E9BEA63 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8E3C",
+   "expect": "19eb9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9E5C",
+   "_note": "`sdk api` table 0x7EBF8180, r14's handler word: 0x7E9BEB19 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8E48",
+   "expect": "cfeb9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9E68",
+   "_note": "`sdk api` table 0x7EBF8180, r15's handler word: 0x7E9BEBCF -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88F0",
+   "expect": "889c9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9910",
+   "_note": "`sdk api` table 0x7EBF8180, n28's handler word: 0x7E9B9C88 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88FC",
+   "expect": "439d9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF991C",
+   "_note": "`sdk api` table 0x7EBF8180, n29's handler word: 0x7E9B9D43 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8908",
+   "expect": "779d9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9928",
+   "_note": "`sdk api` table 0x7EBF8180, n30's handler word: 0x7E9B9D77 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8914",
+   "expect": "b89d9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9934",
+   "_note": "`sdk api` table 0x7EBF8180, n31's handler word: 0x7E9B9DB8 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8920",
+   "expect": "eb9d9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9940",
+   "_note": "`sdk api` table 0x7EBF8180, n32's handler word: 0x7E9B9DEB -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D892C",
+   "expect": "1e9e9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF994C",
+   "_note": "`sdk api` table 0x7EBF8180, n33's handler word: 0x7E9B9E1E -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8938",
+   "expect": "519e9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9958",
+   "_note": "`sdk api` table 0x7EBF8180, n34's handler word: 0x7E9B9E51 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88B4",
+   "expect": "789e9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98D4",
+   "_note": "`sdk api` table 0x7EBF8180, n23's handler word: 0x7E9B9E78 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8944",
+   "expect": "c69e9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9964",
+   "_note": "`sdk api` table 0x7EBF8180, o01's handler word: 0x7E9B9EC6 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8950",
+   "expect": "879f9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9970",
+   "_note": "`sdk api` table 0x7EBF8180, o02's handler word: 0x7E9B9F87 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D895C",
+   "expect": "ba9f9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF997C",
+   "_note": "`sdk api` table 0x7EBF8180, o03's handler word: 0x7E9B9FBA -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1733",
+   "expect": "dc95e70b00",
+   "new": "dc4f81dcff",
+   "_addr": "0x7EBF2753",
+   "_note": "log-menu's T_GUI, last instruction: `jmp 0x7ECB0EE8` (card-looks' T_GUI) -> `jmp R_GUI` 0x7E9BA8A2, which ends with that jump"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1BC4",
+   "expect": "cff0f8fec0",
+   "new": "dc8d7ddcff",
+   "_addr": "0x7EBF2BE4",
+   "_note": "the log flush (task USRTEST_B's entry), first two instructions `movm [d2,d3,a2,a3],(sp); add -64,sp` -> `jmp R_TASK` 0x7E9BA971, which runs them (F_ORIG) unless a run is armed"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1258",
+   "expect": "70646174654c69766542756c62004d3638006374726c4d6f766965456666656374004d363900737461727433444c656e7353686f6f74696e67004d373000656e6433444c656e7353686f6f74696e67004d37310067657452656c6561736553657474696e67004d37320063616e63656c52656376696577004d37330069734c69",
+   "new": "00025b050000000000000000d007000001000000c0000000c50000000002c6000000000000000000d007000000000000c0000000c500000001000000020000005b0500000000000000000000000000000000000002000000c6000000000000000000000000000000f1ffffff0000000000000000000000000000000000000000",
+   "_addr": "0x7EBF2278",
+   "_note": "the row's list items (28 B each): Off (text 1371, value 1), On (text 198, value 0), as list 200's; then its value -> text list (24 B each): 1 Off, 0 On, end mark -15, as Debug Log's. After the child list of custom-menu-rows-7, where custom-menu-rows-6's item table was"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBEAFDC",
+   "expect": "c201060000000000010000009075007f",
+   "new": "c001020000000000010000007822bf7e",
+   "_addr": "0x7F00BFFC",
+   "_note": "list descriptor of 595 (no table names the list): setting 450, 6 items at 0x7F007590 -> setting 448 (prm tag 0xD7A1: 1 Off, 0 On), 2 items at 0x7EBF2278"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBF3F40",
+   "expect": "8c40017f",
+   "new": "b022bf7e",
+   "_addr": "0x7F014F60",
+   "_note": "value -> text list 595: 0x7F01408C (its six stock values) -> 0x7EBF22B0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "b51eb857",
+   "new": "248b932a",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id bytes 0-3 b51eb857 -> 248b932a (data/logdict/events-248b932aa48c8ffd.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "20bb3c66",
+   "new": "a48c8ffd",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id bytes 4-7 20bb3c66 -> a48c8ffd (data/logdict/events-248b932aa48c8ffd.json)"
+  }
+ ]
+}
