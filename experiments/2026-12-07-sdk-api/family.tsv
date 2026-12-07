@@ -7,8 +7,8 @@ app	show dbglvl		prints app state	no	READ	V lab	app show dbglvl
 app	show exec		prints app state	no	READ	V lab	app show exec
 app	show imdfunc		prints app state	no	READ	V lab	app show imdfunc
 app	show hist		prints app state	no	READ	V lab	app show hist
-app	show evque		prints app state	no	READ	V lab	app show evque
-app	show modeinfo		prints every info id: current and bank values (about 37 KiB; USB capture keeps the first 16 KiB)	no	READ	V lab	app show modeinfo
+app	show evque		prints app state	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0	app show evque
+app	show modeinfo		prints every info id: current and bank values (about 37 KiB; USB capture keeps the first 16 KiB)	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 36,518 B, more than the 16 KiB capture: over USB only the first part comes back of console text, card writes 0	app show modeinfo
 app	Get_CameraInfo	<info>	reads a setting by the project info id (0x7E67F822)	no	READ	V lab; V camera none yet	app Get_CameraInfo <n>
 app	Get_CameraUserInfo	<info>	reads the user-bank value of an info id	no	READ	V lab	app Get_CameraUserInfo <n>
 app	Get_CameraInfo_Simple	<info>	listed in the help; the parser does not accept it and prints the help	no	READ	V lab	
@@ -31,7 +31,7 @@ app	modedial	<val>	changes the SDK mode dial variable; lab: A21 then read UNKNOW
 app	tap u|d|l|r|f|t		posts a tap gesture event (a body with an accelerometer)	no	KEY	I help text	
 app	dtap u|d|l|r|f|t		posts a dtap gesture event (a body with an accelerometer)	no	KEY	I help text	
 app	ttap u|d|l|r|f|t		posts a ttap gesture event (a body with an accelerometer)	no	KEY	I help text	
-app	tool getmodeinfo		prints @D<id>,<cur>,... for all 736 info ids (about 12 KiB): a settings snapshot	no	READ	V lab	app tool getmodeinfo
+app	tool getmodeinfo		prints @D<id>,<cur>,... for all 736 info ids (about 12 KiB): a settings snapshot	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0	app tool getmodeinfo
 app	tool getmodeconf		prints the mode configuration	no	READ	V lab	app tool getmodeconf
 app	iauto	<val>	sets the scene detected in iAUTO	no	RAM	I help text	
 prm	getval	<tag>	reads a prm tag value	no	READ	V lab	prm getval <num>
@@ -48,10 +48,10 @@ prm	psave	<bits>	saves stores to flash now	yes	FLASH	I help text
 prm	pload	<bits>	reloads stores from flash (RAM changes lost)	no	RAM	I help text	
 prm	erase	<bits>	erases stores	yes	FLASH	I help text	
 prm	fmem	...	flash memory debug	yes	FLASH	I help text	
-take	dbginfo		prints the take sequence state: state, history, takerdy, takepic, recview, live bulb	no	READ	V lab	take dbginfo
+take	dbginfo		prints the take sequence state: state, history, takerdy, takepic, recview, live bulb	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 1,066 B of console text, card writes 0	take dbginfo
 take	func	...	take_func: no output without arguments; not read	U	U	V lab (no output)	
 take	exec	<COM hex>	runs a take command (the capture sequence)	card (a capture)	HW	I help text	
-cam	dbginfo		prints cam module state: status, power count, still phases, frame sync	no	READ	V lab	cam dbginfo
+cam	dbginfo		prints cam module state: status, power count, still phases, frame sync	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 7,161 B of console text, card writes 0	cam dbginfo
 cam	poweron	...	powers the imaging chain (ADJ itself sends it over 0x902B)	U	HW	I help text	
 cam	poweroff	...	powers it off	U	HW	I help text	
 cam	still	...	a factory still capture	U	HW	I help text	
@@ -68,9 +68,9 @@ cam	expcal	...	exposure calibration	U	HW	I help text
 cam	dbglog	...	debug logging switch	no	SHELL	I help text	
 cam	dbgcsv	...	debug logging switch	no	SHELL	I help text	
 cam	dbgmon	...	debug logging switch	no	SHELL	I help text	
-cam	mem	...	prints memory or timing	no	READ	I help text	
+cam	mem		prints the camera task memory pools (small and large block use)	no	READ	V lab 2026-12-07 s10: 361 B, card writes 0	cam mem
 cam	time_m	...	prints memory or timing	no	READ	I help text	
-rec	dbginfo		prints the record threads (id, address, state) and the main, prepro, image, view, ext, file, sound states	no	READ	V lab	rec dbginfo
+rec	dbginfo		prints the record threads (id, address, state) and the main, prepro, image, view, ext, file, sound states	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 1,937 B of console text, card writes 0	rec dbginfo
 rec	trace	<mode> <LV>	record trace messages on or off	no	SHELL	V lab	
 rec	write	<addr> <size>	writes memory to a file	yes	CARD	I help text	
 rec	dump	<mode> ...	dumps image data to the card	yes	CARD	I help text	
@@ -78,8 +78,11 @@ play	info		prints the play frame table (id, picture number, names)	no	READ	V lab
 play	dbglv	[mode] [LV]	without arguments prints the levels; with them sets them	no	SHELL	V lab	play dbglv
 play	yc	<NO> <work> <dst>	decodes a picture into memory at given addresses	no (memory)	RAM	I help: raw addresses	
 play	load	<NO> <dst>	loads a picture into memory at an address	no (memory)	RAM	I help: raw address	
-lens	data lens|adapter		prints lens or adapter data	no	READ	V lab	lens data lens
-lens	confdata lens|adapter		prints configuration data	no	READ	V lab	lens confdata lens
+lens	data lens|adapter	[value]	no value: prints the list of values; value 0-255 prints that block of the lens or adapter data from the driver's RAM copy (255 all)	no	READ	V lab 2026-12-07 s10: no lens: usage, then NO CONNECTED DEVICE; I code: the printers read the struct 0x7E51FD09 returns, no lens call	lens data lens
+lens	data lens <value>	<0-255>	prints one block of the lens data (255 all)	no	READ	V lab 2026-12-07 s10: 255 and 0 without a lens: NO CONNECTED DEVICE	lens data lens <n>
+lens	data adapter <value>	<0-255>	prints one block of the adapter data (255 all)	no	READ	V lab 2026-12-07 s10: 255 without an adapter: NO CONNECTED DEVICE	lens data adapter <n>
+lens	confdata lens|adapter		prints configuration data	no	READ	V lab; V lab 2026-12-07 s10 adapter too	lens confdata lens
+lens	confdata adapter		prints the adapter configuration data	no	READ	V lab 2026-12-07 s10	lens confdata adapter
 lens	fcslimitsw		focus limit switch	no	READ	V lab	lens fcslimitsw
 lens	llpsw		LLPSW state	no	READ	V lab	lens llpsw
 lens	mtdet		motor detect polling	no	READ	I help text	
@@ -124,14 +127,14 @@ fcs	mov logstop	...	debug flags and logs	no	SHELL	I help text
 fcs	mov logstart	...	debug flags and logs	no	SHELL	I help text	
 fcs	mov cap	<0-5>	capture mode set	no	RAM	I help text	
 fcs	mov exp	<AV> <TV> <SV>	sets a movie exposure value	no	HW	I help text	
-exp	info / all		prints take_expose state (state, live view, mode, clip, multi)	no	READ	V lab	exp info
+exp	info / all		prints take_expose state (state, live view, mode, clip, multi)	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 359 B of console text, card writes 0	exp info
 exp	seq set	<opt> <0|1>	disables exposure sequence functions (take, release, lv ...)	no	RAM	V lab	
 exp	still info|on|off|con		still exposure info logging	no	SHELL	V lab	
 exp	log start|stop		exposure logging	no	SHELL	V lab	
 exp	log put		writes the exposure log to a file	yes	CARD	V lab	
 exp	time enable		timing log	no	SHELL	V lab	
 exp	movie	...	not read	U	U	I help text	
-exp	call	...	not read	U	U	I help text	
+exp	call	[function]	prints its usage line only: both branches of 0x7E69EEBF end in the usage print 0x7E69EEAF	no	READ	V code	
 exp	120fps	...	not read	U	U	I help text	
 exp	zoom	...	not read	U	U	I help text	
 exp	aperture	...	not read	U	U	I help text	
@@ -147,12 +150,12 @@ ui	jog start|stop|mode|count|debug	...	control-dial event test	no	RAM	V lab
 ui	led	...	drives the LED	no	HW	I help text	
 ui	beep	...	sounds the beeper	no	HW	I help text	
 ui	remo	...	remote control	no	U	I help text	
-pwr	vbat		battery voltage (ADC)	no	READ	V lab	pwr vbat
+pwr	vbat		battery voltage (ADC)	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 55 B of console text, card writes 0	pwr vbat
 pwr	vac		AC voltage	no	READ	V lab	pwr vac
-pwr	tmp		temperature ADC	no	READ	V lab	pwr tmp
+pwr	tmp		temperature ADC	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 32 B of console text, card writes 0	pwr tmp
 pwr	pbhtmp		battery holder temperature	no	READ	V lab	pwr pbhtmp
 pwr	get_src		power source	no	READ	V lab	pwr get_src
-pwr	level		battery level	no	READ	V lab	pwr level
+pwr	level		battery level	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 36 B of console text, card writes 0	pwr level
 pwr	get_th		thresholds (not supported)	no	READ	V lab	
 pwr	set_src	<1 AC|2 BAT>	sets the power source	no	HW	I help text	
 pwr	inter_start_rec		power state step of the camera sequence	no	HW	I help text	
@@ -177,9 +180,10 @@ dbg	flush		flushes the stock debug logger (DOSMEM_WRITE record; no card write in
 file	pwd		prints the shell working folder	no	READ	V lab	file pwd
 file	cd	<DIR>	changes the shell working folder	no	SHELL	V lab	file cd <dir>
 file	ls	[-l]	lists the folder (name, cluster, size, date): the card file count and the last file name	no	READ	V lab	file ls -l
-file	dbginfo		prints file system queues (fileclbk jobs: card write busy), memory blocks, the SD controller	no	READ	V lab	file dbginfo
-file	cat	<NAME>	prints a file	no	READ	I help text	
-file	rawread	<LBA> | -c <CLS> <SCT>	prints a sector in hex	no	READ	I help text	
+file	dbginfo		prints file system queues (fileclbk jobs: card write busy), memory blocks, the SD controller	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 1,773 B of console text, card writes 0	file dbginfo
+file	cat	<NAME>	prints a file raw (cls, len, the bytes as characters): a NUL ends the captured text, and the print takes as long as the file	no	READ	V lab 2026-12-07 s10: TEST.TXT 29 B printed; card writes 0. Not in the tool: its output length is the file length	
+file	rawread	<LBA> | -c <CLS> <SCT>	prints one 512-byte sector in hex, by LBA or by cluster and sector (prints the LBA)	no	READ	V lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0	file rawread <lba>
+file	rawread -c	<CLS> <SCT>	prints sector SCT of cluster CLS in hex	no	READ	V lab 2026-12-07 s10	file rawread -c <lba> <n>
 file	mount	...	mounts FAT	yes	CARD	I help text	
 file	umount	...	unmounts (help: power off)	yes	CARD	I help text	
 file	format	...	formats the card	yes	CARD	I help text	
@@ -187,10 +191,10 @@ file	rm	...	removes a file	yes	CARD	I help text
 file	rmdir	...	removes a folder	yes	CARD	I help text	
 file	mkdir	...	creates a folder	yes	CARD	I help text	
 file	chmod	...	changes attributes	yes	CARD	I help text	
-file	memdump	...	writes memory to a file	yes	CARD	I help text	
+file	memdump	<NAME> <ADR hex> <LEN dec>	writes LEN bytes of memory from (ADR & 0x1FFFFFFF) | 0xA0000000 (the uncached alias) to NAME (8.3) in the shell's folder; whole sectors are written, the file size is LEN; an existing NAME is replaced	yes	CARD	V code 0x7E5C3415; V lab 2026-12-07 s10: 256 B of 0x7E47B368 equal the image and lab RAM; a failed write (status 0x1418, seen on a second card write in one boot) removed the file of that name	file memdump EPM2MEM.BIN <memaddr> <memlen>
 file	perf	...	performance check (writes)	yes	CARD	I help text	
 file	chdev	<dev>	changes the medium	no	RAM	I help text	
-file	memload	<NAME> <ADR> [LEN]	loads a file into memory at an address	no (memory)	RAM	I help: raw address	
+file	memload	<NAME> <ADR> [LEN]	reads NAME (must exist) into memory at (ADR & 0x1FFFFFFF) | 0xA0000000, LEN bytes (default and cap: the file size) in whole 512-byte sectors; no address check; calls nothing	no (memory)	RAM	V code 0x7E5C3701; never sent	
 art	frame		prints the art frame revisions; writes error records (lab)	no	ERRLOG	V lab	
 art	tsksts / filtlist	<n>	prints art task or filter list	no	READ	V lab	
 art	debug	...	art debug messages	no	SHELL	I help text	
@@ -254,7 +258,7 @@ sdk	mediastatus	...	not read	U	U	I help text
 sdk	showtimer	...	not read	U	U	I help text	
 sdk	ca	...	not read	U	U	I help text	
 sdk	dbgseq	...	not read	U	U	I help text	
-sdk	dbgfunc	...	not read	U	U	I help text	
+sdk	dbgfunc	[<id> <0|1>]	no arguments: prints the function list; with 2: sets a function-enable flag (0x7E987D3C)	no	RAM	V code 0x7E99ABD6	
 sdk	dbgeyefi	...	not read	U	U	I help text	
 sdk	dbgbm	...	not read	U	U	I help text	
 sdk	dbgosd	...	not read	U	U	I help text	

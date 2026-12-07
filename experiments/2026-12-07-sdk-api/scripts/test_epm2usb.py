@@ -40,7 +40,8 @@ class AllowList(unittest.TestCase):
                      "app key zd", "app Set_CameraInfo 6 1536", "app Set_CameraInfo 6 0", "app Set_CameraUserInfo 6 1536", "app Set_CameraInfo 447 1",
                      "app evstat 2000100", "app evstat 2010101", "ui key skey 256 0", "ui key skey 137 1",
                      "file ls -l", "file cd DCIM", "file cd /", "prm getval 0x0db1", "echo step-1",
-                     "app tool getmodeinfo", "mcon if camera_get2"]:
+                     "app tool getmodeinfo", "mcon if camera_get2", "cam mem", "lens data lens 255",
+                     "lens confdata adapter", "file rawread 0", "file rawread -c 123456 0", "app show evque"]:
             self.assertIsNone(self.g.check(line), line)
 
     def test_refused(self):
@@ -50,7 +51,8 @@ class AllowList(unittest.TestCase):
                      "app evstat 200000c", "ui key skey 12 0", "app Set_CameraInfo 6 1280",
                      "app Set_CameraInfo 6 1537", "app Set_CameraInfo 10 5", "app Set_CameraUserInfo 10 5", "app Set_CameraInfo 447 2",
                      "help; sdk api F07", "help\nsdk api F07", "x" * 128, "app evtset 2c", "fcs info", "dbg show",
-                     "usb fifo0", "disp tp boot_on", "sdk api N01", "sdk api M01 9", "app show modeinfo2"]:
+                     "usb fifo0", "disp tp boot_on", "sdk api N01", "sdk api M01 9", "app show modeinfo2",
+                     "file cat EPM2MEM.BIN", "exp call x", "sdk dbgfunc 1 1", "app evexec 2c"]:
             self.assertIsNotNone(self.g.check(line), line)
 
     def test_restore_value_read_from_camera(self):
@@ -59,6 +61,30 @@ class AllowList(unittest.TestCase):
         g.learn("app Get_CameraInfo 6", "app Get_CameraInfo 6\nvalue:1280\n")
         self.assertIsNone(g.check("app Set_CameraInfo 6 1280"))
         self.assertIsNotNone(g.check("app Set_CameraInfo 447 1280"))
+
+
+class MemDump(unittest.TestCase):
+    def test_only_the_fixed_form_after_cd_root_once(self):
+        g = epm2usb.Guard(epm2usb.load_patterns())
+        line = "file memdump EPM2MEM.BIN 7e47b368 256"
+        self.assertIn("file cd /", g.check(line))
+        g.learn("file cd DCIM")
+        self.assertIsNotNone(g.check(line))
+        g.learn("file cd /")
+        self.assertIsNone(g.check(line))
+        for bad in ["file memdump EPM2MEM.BIN 7e421000 16", "file memdump EPM2MEM.BIN 7f1a0f00 256",
+                    "file memdump EPM2MEM.BIN 7e47b368 4097", "file memdump EPM2MEM.BIN 7e47b368 0",
+                    "file memdump DCIM.BIN 7e47b368 16", "file memdump EPM2MEM.BIN 0x7e47b368 16",
+                    "file memdump EPM2MEM.BIN 7E47B368 16", "file memdump EPM2MEM.BIN 7e47b368 16 1",
+                    "file memdump ../X.BIN 7e47b368 16", "file memload EPM2MEM.BIN 7e47b368",
+                    "rec write 7e47b368 16", "play load 1 7e47b368"]:
+            self.assertIsNotNone(g.check(bad), bad)
+        g.learn(line)
+        self.assertIn("one memdump", g.check(line))
+
+    def test_dry_run_checks_in_order(self):
+        path = os.path.join(os.path.dirname(SCRIPT), "camera-2.txt")
+        self.assertEqual(epm2usb.main([path, "--dry-run"]), 0)
 
 
 class Ops(unittest.TestCase):

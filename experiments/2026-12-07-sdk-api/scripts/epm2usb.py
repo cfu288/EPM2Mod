@@ -18,7 +18,9 @@ Guards, all checked before anything is sent, and again for each line after {NAME
     the placeholders are defined in PLACEHOLDERS below;
   - `app Set_CameraInfo ID VALUE` and `app Set_CameraUserInfo ID VALUE`: ID is 6 (ISO) or 447 (Debug Log), and VALUE
     is one the lab showed for that id or one this camera answered to `app Get_Camera(User)Info ID` earlier in the run;
-  - NEVER (NOTES 4.5) is refused even if a pattern would match;
+  - NEVER (NOTES 4.5, 10) is checked first and refused even if a pattern would match;
+  - `file memdump`: only `file memdump EPM2MEM.BIN ADR LEN` after `file cd /` (the card root), once per run, with
+    ADR..ADR+LEN inside block 0's RAM (MEMDUMP_RANGE, read in the lab) and LEN at most MEMDUMP_MAX;
   - PTP: only OpenSession, CloseSession, 0x902B sub-op 15 with flag 1, 0x902A sub-op 47.
 
 Exit status: 0 every step passed, 1 an expect or until failed, 2 the script was refused (nothing sent), 3 USB error.
@@ -36,7 +38,7 @@ sys.path.insert(0, HERE)
 from usbprobe import CLOSE, OPEN, PID, READBACK, SHELL, VID, Wrap  # noqa: E402
 
 FAMILY_TSV = os.path.join(HERE, "..", "family.tsv")
-ALLOWED_CLASSES = {"READ", "SHELL", "SETTING", "KEY", "see sdk-api.tsv"}
+ALLOWED_CLASSES = {"READ", "SHELL", "SETTING", "KEY", "CARD", "see sdk-api.tsv"}  # CARD: only the memdump row has a tool_line
 
 # Key ids (UI_IN and app event words 0x0200xxxx press / 0x0201xxxx release); the lab posted each of these through
 # 0x7E880F0C exactly as the hand key. Left out: 0x0C power, 0x84 erase, 0x160A (no such key on this body).
@@ -56,9 +58,16 @@ PLACEHOLDERS = {
     "<keyword>": r"(?:%s)" % "|".join(f"{0x02000000 | s | k:x}" for k in KEYS for s in (0, 0x10000)),
     "<skey>": r"(?:%s)" % "|".join(str(k) for k in KEYS),
     "<setting>": r"(?:6|447) \d{1,5}",
+    "<lba>": r"\d{1,10}",
+    "<memaddr>": r"[0-9a-f]{8}",
+    "<memlen>": r"\d{1,4}",
 }
-# NOTES 4.5: never sent, whatever a pattern says
-NEVER = [r"^sdk api (F07|F10|N10|O14|B12|B13|B19|B20|G01|J05|i0[12]|j01|k0[12]|l09|l1[01]|A0[12]|q)",
+# file memdump: block 0's runtime span (base 0x7E421020, 0xD7FFC0 bytes); the lab read its first, middle and last bytes
+MEMDUMP_RANGE, MEMDUMP_MAX = (0x7E421020, 0x7F1A0FE0), 4096
+# NOTES 4.5 and 10: never sent, whatever a pattern says
+NEVER = [r"^file (memload|mount|umount|mkdir|chmod|perf|chdev)", r"^file memdump(?! EPM2MEM\.BIN [0-9a-f]{8} \d{1,4}\Z)",
+         r"^(rec (write|dump)|play (yc|load))\b",
+         r"^sdk api (F07|F10|N10|O14|B12|B13|B19|B20|G01|J05|i0[12]|j01|k0[12]|l09|l1[01]|A0[12]|q)",
          r"^prm (setval|setstr|set_def|clear|psave|pload|erase|fmem)", r"^flash", r"^:", r"^file (format|rm|rmdir)",
          r"^(bas|shell|pwr off|pwr standby)\b", r"^mcon if (standard_reset|full_reset|save_|clear_)"]
 
@@ -82,7 +91,7 @@ class Guard:
     """Decide whether a shell line may go to the camera; remember the values the camera reported."""
 
     def __init__(self, patterns):
-        self.patterns, self.seen = patterns, {}
+        self.patterns, self.seen, self.cwd, self.dumps = patterns, {}, None, 0
 
     def check(self, line):
         """Return None if LINE may be sent, else the reason it is refused."""
@@ -97,10 +106,24 @@ class Guard:
             info, value = int(m[1]), int(m[2])
             if value not in SETTINGS.get(info, set()) | self.seen.get(info, set()):
                 return f"value {value} for info {info} was neither seen in the lab nor read from this camera"
+        m = re.fullmatch(r"file memdump EPM2MEM\.BIN ([0-9a-f]{8}) (\d+)", line)
+        if m:
+            start, size = int(m[1], 16), int(m[2])
+            if self.cwd != "/":
+                return "memdump writes into the shell's folder: send `file cd /` first"
+            if self.dumps:
+                return "one memdump per run (a second card write in one boot failed in the lab)"
+            if not (0 < size <= MEMDUMP_MAX and MEMDUMP_RANGE[0] <= start and start + size <= MEMDUMP_RANGE[1]):
+                return f"memdump range outside 0x{MEMDUMP_RANGE[0]:X}-0x{MEMDUMP_RANGE[1]:X} or longer than {MEMDUMP_MAX}"
         return None
 
-    def learn(self, line, answer):
-        """After `app Get_Camera(User)Info ID`, accept the answered value as a value to restore later."""
+    def learn(self, line, answer=""):
+        """Note a line that was sent: the shell's folder, the memdump count, and after `app Get_Camera(User)Info ID`
+        the answered value as a value to restore later."""
+        cd = re.fullmatch(r"file cd (\S+)", line)
+        if cd:
+            self.cwd = cd[1]
+        self.dumps += line.startswith("file memdump ")
         m = re.fullmatch(r"(?:app|mcon) Get_Camera(?:User)?Info (\d+)", line)
         v = re.search(r"value:(-?\d+)", answer)
         if m and v:
@@ -278,9 +301,14 @@ def main(argv=None):
     except ValueError as e:
         print(f"refused: {e}")
         return 2
-    guard = Guard(load_patterns())
-    bad = [(n, line, guard.check(line)) for n, line in lines_of(steps) if "{" not in line]
-    bad = [b for b in bad if b[2]]
+    patterns = load_patterns()
+    guard, bad = Guard(patterns), []
+    for n, line in lines_of(steps):  # in order: the folder and the memdump count depend on the lines before
+        why = None if "{" in line else guard.check(line)
+        if why:
+            bad.append((n, line, why))
+        guard.learn(line)
+    guard = Guard(patterns)
     for n, line, why in bad:
         print(f"refused: line {n} {line!r}: {why}")
     if bad:
