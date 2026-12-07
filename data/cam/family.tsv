@@ -9,8 +9,8 @@ app	show imdfunc		prints app state	no	READ	V lab	app show imdfunc
 app	show hist		prints app state	no	READ	V lab	app show hist
 app	show evque		prints app state	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0	app show evque
 app	show modeinfo		prints every info id: current and bank values (about 37 KiB; USB capture keeps the first 16 KiB)	no	HANG	V lab; V lab 2026-12-07 s10 (fresh boot): 36,518 B, more than the 16 KiB capture: over USB only the first part comes back of console text, card writes 0; V camera 2026-12-07 (camera-2, first try): it timed out the USB session	app show modeinfo
-app	Get_CameraInfo	<info>	reads a setting by the project info id (0x7E67F822)	no	READ	V lab; V camera none yet	app Get_CameraInfo <n>
-app	Get_CameraUserInfo	<info>	reads the user-bank value of an info id	no	READ	V lab	app Get_CameraUserInfo <n>
+app	Get_CameraInfo	<info>	reads a setting by the project info id (0x7E67F822)	no	READ	V lab; V camera none yet	app Get_CameraInfo <info>
+app	Get_CameraUserInfo	<info>	reads the user-bank value of an info id	no	READ	V lab	app Get_CameraUserInfo <info>
 app	Get_CameraInfo_Simple	<info>	listed in the help; the parser does not accept it and prints the help	no	READ	V lab	
 app	Set_CameraInfo	<info> <val>	writes the current value of a setting by info id through 0x7E67F882; no range check (V code). Lab: 6 (ISO) and 447 (Debug Log) read back at once; the GUI shows the value when it next draws the item; 447=1 then MENU wrote EPM2LOG.BIN on iso-low-3. Alone it is lost at the next mode change (lab: P→A→P gave the old ISO back)	no (alone); with Set_CameraUserInfo as a menu change (I)	SETTING	V lab for 6, 447; I for other ids	app Set_CameraInfo <setting>
 app	Set_CameraUserInfo	<info> <val>	writes the stored (user) value of the setting; the GUI writes both values (lab diff of a live control ISO change), and with both set the ISO survived a mode change	power-off save (I)	SETTING	V lab for 6	app Set_CameraUserInfo <setting>
@@ -233,7 +233,7 @@ mcon	show modeconftbl		prints mode-controller tables	no	READ	I help text
 mcon	modedump		prints mode-controller tables	no	READ	I help text	
 mcon	tool getmodeinfo		prints mode-controller tables	no	READ	I help text	
 mcon	tool getmodeconf		prints mode-controller tables	no	READ	I help text	
-mcon	Get_CameraInfo / Get_CameraUserInfo / *_Simple	<info>	reads a setting	no	READ	V lab	mcon Get_CameraInfo <n>
+mcon	Get_CameraInfo / Get_CameraUserInfo / *_Simple	<info>	reads a setting	no	READ	V lab	mcon Get_CameraInfo <info>
 mcon	Set_CameraInfo / Set_CameraUserInfo / *_Simple	<info> <val>	writes a setting	power-off save (I)	SETTING	I help text	
 mcon	if camera_get		prints the mcon camera state (0 P, 1 after a mode change in the lab)	no	READ	V lab	mcon if camera_get
 mcon	if camera_get2		prints the shooting mode: 1 P, 2 A, 4 M (lab)	no	READ	V lab	mcon if camera_get2

@@ -82,14 +82,17 @@ card runner is the planned route for them.
 ## Safety
 
 `epm2mod cam` checks every line of a script before it opens the USB session. A refused line stops the run before
-anything is sent. A line with a `{NAME}` value is checked again when the value is filled in. Three guards apply, in
-this order.
+anything is sent. A line with a `{NAME}` value is checked against the never-send list at once, and in full when the
+value is filled in. When that later check refuses it, the run stops there, and the lines before it were sent. Three
+guards apply, in this order.
 
 1. **The never-send list** in `cli/src/epm2mod/camshell.py` (`NEVER`). It wins over the allow-list.
 2. **The allow-list** in [data/cam/allow.json](../../data/cam/allow.json). A line must match one of its patterns.
    A setting may only take a value that the lab showed or that this camera answered earlier in the same run.
+   An `sdk api` query takes only the arguments it ran with in the lab (`sdk_query_args`).
    `file memdump` has one fixed form (see the reference). Magnify (`app key zu`, key 10) is refused after the
-   run opened playback (`app key q`, key 135), because that pair stopped the lab's shell.
+   run opened playback (`app key q`, key 135), because that pair stopped the lab's shell. A line with a
+   `{NAME}` value counts as one that may open playback.
 3. **The PTP guard** sends only OpenSession, CloseSession, op 0x902B with 15 and 1 and op 0x902A with 47.
    Every other operation raises an error before a byte goes out.
 
@@ -138,14 +141,15 @@ Each entry of `lines` has these fields. A test checks that every entry has them.
 
 ## Set up
 
-1. Run `uv sync --extra usb` once, as yourself and without `sudo`. It installs the USB backend (pyusb with a
-   bundled libusb) into the checkout's environment.
+1. In the checkout's root folder, run `uv sync --extra usb` once, as yourself and without `sudo`. It installs the
+   USB backend (pyusb with a bundled libusb) next to the dev tools.
 2. Connect the camera and switch it on. On its USB screen choose **Storage**.
 3. Eject the card's disk on the computer (in Finder on a Mac). Otherwise OpenSession answers 0xA000 and the tool
    cannot use the session (camera-3, first try).
 4. On macOS run the command as `sudo uv run --no-sync epm2mod cam ...`. Only root may take the mass-storage
    interface from macOS. `--no-sync` keeps root from changing the environment, so no file in the checkout becomes
-   root's. When `sudo` cannot find `uv`, write `sudo "$(command -v uv)" run --no-sync ...`.
+   root's. When `sudo` cannot find `uv`, write `sudo "$(command -v uv)" run --no-sync ...`. The transcript and
+   the snapshot file then belong to root. To make them yours, run `sudo chown "$USER" FILE`.
 
 Linux was not tried with the camera.
 
@@ -216,16 +220,21 @@ expect RELEASE +0x{release0}\b
 | 0 | Every step passed |
 | 1 | An `expect`, `save` or `until` step failed. The transcript says which |
 | 6 | No USB backend, not root on macOS, no camera in USB mode Storage, a refused command or session, a line the shell answered with an error (its text is in the transcript), or a camera that stopped answering |
-| 7 | A bad step or a refused line. Nothing was sent, unless the refusal came after a `{NAME}` value was filled in |
+| 7 | A bad step or a refused line. Nothing was sent, unless the line held a `{NAME}` value: then it was refused during the run, and the lines before it were sent |
 
 ### When a line hangs
 
 A line that does not answer within 5 seconds ends in a USB timeout. The command then stops with exit status 6 and
 one line that says what to do. The transcript is written as the run goes, and `> LINE` is written before the line
-is sent. So the last `> LINE` in the transcript is the cause. To recover, pull the cable and switch the camera off and on. Then take the line out of the script, or move
-it to class HANG as above.
+is sent. So the last `> LINE` in the transcript is the cause. To recover, pull the cable and switch the camera off
+and on. Then take the line out of the script, or move it to class HANG as above.
 
-OpenSession → 0xA000 means the computer still has the card's disk mounted. Eject it and run again.
+Two other errors mean the computer and the camera are out of step. Both stop with exit status 6.
+
+| Error | What to do |
+|---|---|
+| OpenSession → 0xA000 | The computer still has the card's disk mounted. Eject it and run again |
+| The status block has the tag of another command, or a PTP answer was too short | Pull the cable and switch the camera off and on. If the card's disk is mounted, eject it. Then run again |
 
 ### The same script in the emulator
 
@@ -333,8 +342,8 @@ is one, else from the lab.
 | `app show imdfunc` | none | unknown | unknown | the last request index, 127 slots (`flag`, `req_qname`, `com`, `packet_addr`), then the semaphore states | none | V lab |
 | `app show hist` | none | Shows the application's debug history | unknown | a header line; it was empty on the camera and in the lab | none | V lab |
 | `app show evque` | none | Shows the application's event queue: 300 slots and the last event words | See which events the application received last, after a key or a setting change | the queue's addresses, size and count, then each slot's event word (about 5 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0 |
-| `app Get_CameraInfo <n>` | `info` (decimal): an info id, 0 to 1034 (the ids that `app tool getmodeinfo` lists) | Reads a setting's current value through the getter the GUI uses (0x7E67F822) | Read one setting by its info id before and after an action | `value:` and the value in decimal | none | V lab; V camera none yet |
-| `app Get_CameraUserInfo <n>` | `info` (decimal): an info id, 0 to 1034 (the ids that `app tool getmodeinfo` lists) | Reads a setting's stored (user) value, the one a mode change brings back | Check that a setting will survive a mode change | `value:` and the value in decimal | none | V lab |
+| `app Get_CameraInfo <info>` | `info` (decimal): an info id, 0 to 1034 (the ids that `app tool getmodeinfo` lists) | Reads a setting's current value through the getter the GUI uses (0x7E67F822) | Read one setting by its info id before and after an action | `value:` and the value in decimal | none | V lab; V camera none yet |
+| `app Get_CameraUserInfo <info>` | `info` (decimal): an info id, 0 to 1034 (the ids that `app tool getmodeinfo` lists) | Reads a setting's stored (user) value, the one a mode change brings back | Check that a setting will survive a mode change | `value:` and the value in decimal | none | V lab |
 | `app Set_CameraInfo <setting>` | `info` (decimal): 6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`; `value` (decimal): a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros | Writes a setting's current value through the setter the GUI calls (0x7E67F882) | Set ISO or Debug Log for a test, then set it back. Alone the value is lost at the next mode change | `value:` and the new value | RAM only: the setting's value; after power-off: no (alone); with Set_CameraUserInfo as a menu change (I) | V lab for 6, 447; I for other ids |
 | `app Set_CameraUserInfo <setting>` | `info` (decimal): 6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`; `value` (decimal): a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros | Writes a setting's stored (user) value; the GUI writes both values on a change | Together with `app Set_CameraInfo`, to make a change act like a menu change | `value:` and the new value | RAM only: the setting's value; after power-off: power-off save (I) | V lab for 6 |
 | `app key o` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key and the same screen |
@@ -409,14 +418,14 @@ state event list 0x605a01f8
 ...
 ```
 
-`app Get_CameraInfo <n>`, camera 2026-12-07:
+`app Get_CameraInfo <info>`, camera 2026-12-07:
 
 ```text
 > app Get_CameraInfo 6
 value:0
 ```
 
-`app Get_CameraUserInfo <n>`, lab 2026-12-07:
+`app Get_CameraUserInfo <info>`, lab 2026-12-07:
 
 ```text
 > app Get_CameraUserInfo 6
@@ -1020,11 +1029,11 @@ marker
 
 | Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|
-| `mcon Get_CameraInfo <n>` | `info` (decimal): an info id, 0 to 1034 (the ids that `app tool getmodeinfo` lists) | Reads a setting through the mode controller | The same reading as `app Get_CameraInfo` | `value:` and the value | none | V lab |
+| `mcon Get_CameraInfo <info>` | `info` (decimal): an info id, 0 to 1034 (the ids that `app tool getmodeinfo` lists) | Reads a setting through the mode controller | The same reading as `app Get_CameraInfo` | `value:` and the value | none | V lab |
 | `mcon if camera_get` | none | Prints the mode controller's camera state | unknown | `value:` (0 in P, 1 after a mode change in the lab) | none | V lab |
 | `mcon if camera_get2` | none | Prints the shooting mode as the mode controller numbers it | Read the shooting mode (1 P, 2 A, 4 M in the lab); `sdk api A21` reads it in the SDK's numbers | `value:` and the mode | none | V lab |
 
-`mcon Get_CameraInfo <n>`, lab 2026-12-07:
+`mcon Get_CameraInfo <info>`, lab 2026-12-07:
 
 ```text
 > mcon Get_CameraInfo 6
@@ -1049,7 +1058,7 @@ value:1
 
 | Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|
-| `sdk api <query>` | `query` (name): one of `sdk_queries` (the table below); `argument` (decimal, optional): one value, up to 5 digits; queries that need two print their usage | The SDK test wrappers: each calls one method of the camera's API objects and prints the result | Read state through the camera's API; see the table of queries | the method's name, its result code, the values it returns | none | V lab (NOTES 2) |
+| `sdk api <query>` | `query` (name): one of `sdk_queries` (the table below); `arguments` (decimal, optional): only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none | The SDK test wrappers: each calls one method of the camera's API objects and prints the result | Read state through the camera's API; see the table of queries | the method's name, its result code, the values it returns | none | V lab (NOTES 2) |
 
 `sdk api <query>`, camera 2026-12-07:
 
@@ -1063,50 +1072,50 @@ API_MODE_DIAL_P
 
 Method, usage text, lab run and lab answer come from [sdk-api.tsv](../../data/cam/sdk-api.tsv). The lab answer is cut at 160 characters, and ` / ` separates its lines.
 
-| Query | Method | Arguments | When to use it | Lab run | Lab answer |
-|---|---|---|---|---|---|
-| `l01` | getApiVersion | none | The API version: a harmless sign of life | l01 | Maintenance::getApiVersion, 0 / major , 0 / minor , 0 / revision, 0 |
-| `l04` | getShippingInfo | none | Shipping info; MENU_BUTTON is the gate of the hidden debug menu | l04 | Maintenance::getShippingInfo API_SHIPPING_INFO_DEST_AREA 0x00000000 / Maintenance::getShippingInfo API_SHIPPING_INFO_FLAG 0x00000000 / Maintenance::ge… |
-| `l05` | getSystemVersion | none | Versions of the firmware parts: USER 0x1600 is firmware 1.6; LENS_CPU with a lens | l05 | API_SUCCESS / Maintenance::getSystemVersion 0x00000000 API_VERSION_BOOT 0x0000FFFF / API_SUCCESS / Maintenance::getSystemVersion 0x00000000 API_VERSI… |
-| `l06` | getMaintenanceData | none | The maintenance counters: RELEASE is the shutter count | l06 | API_SUCCESS / Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE 0x00000000 / API_SUCCESS / Maintenance::getMaintenanceData 0x00000000 API_MA… |
-| `l07` | getSerialNumber | none | unknown | l07 | Maintenance::getSerialNumber API_SERIAL_BODY / 0, 48 / 0, 48 / 0, 48 / 0, 48 / 0, 48 / 0, 48 / 0, 48 / 1, 49 / Maintenance::getSerialNumber API_SERIAL_MC / 0, … |
-| `l08` | getDamageInfo | none | unknown | l08 | Maintenance::getDamageInfo, -268435455 / id, 0 / 0000/00/00 00:00:00 / param, 0 / Maintenance::getDamageInfo, -268435455 / id, 0 / 0000/00/00 00:00:00 / param,… |
-| `A06` | getDisplayDeviceState | size aspect size NULL 0 SIZE_INFO 1 aspect NULL 0 ASPECT_INFO 1 | unknown | A06 1 1 | CameraCommon::getDisplayDeviceState, 0 / API_DISP_OUT_TFT / width = , 720 / height = , 480 / aspect = , 1 |
-| `A07` | getWakeUpIssue | none | unknown | A07 | CameraCommon::getWakeUpIssue, 1 / API_WUI_POWER_BUTTON |
-| `A08` | getSleepWakeupIssue | none | unknown | A08 | CameraCommon::getSleepWakeupIssue / issue, 0 / API_SLP_WUI_UNKNOWN / key , 23 / API_POWER_SLIDE_SW |
-| `A12` | getUsbState | none | The USB state | A12 | CameraCommon::getUsbState, 1 / API_DISCONENCTED |
-| `A13` | getCompositeState | none | unknown | A13 | CameraCommon::getCompositeState, 1 / API_DISCONENCTED |
-| `A20` | getKeyState | none | unknown | A20 | API_POWER_KEY , 0 / API_1ST_RELEASE , 1 / API_2ND_RELEASE , 1 / API_UP_KEY , 1 / API_DOWN_KEY , 1 / API_LEFT_… |
-| `A21` | getModeDialState | none | The shooting mode in the SDK's numbers (P 9, A 10, M 12) | A21 | CameraCommon::getModeDialState, 9 / API_MODE_DIAL_P |
-| `A22` | getJogDialState | line line JOG_DIAL_MAIN = 0 JOG_DIAL_SUB = 1 JOG_DIAL_GRIP1_SUB = 2 JOG_DIAL_GRIP2_MAIN = 3 JOG_DIAL_GRIP2_SUB = 4 | unknown | A22 1 | CameraCommon::getJogDialState, 0 / API_SUCCESS / JOG_DIAL_SUB: 0 |
-| `A27` | getTemperatureState | none | The temperature state | A27 | CameraCommon::getTemperatureState, 1 / CAMERA_TEMP_SAFE |
-| `A29` | getISStatus | none | unknown | A29 | CameraCommon::getISStatus, 0 / IS_STATUS_IDLE |
-| `A34` | getEyeSensorState | none | unknown | A34 | CameraCommon::getEyeSensorState, 0 / OLY_FALSE |
-| `B02` | getSetting | settingID | unknown | B02 1 | SettingController::getSetting, 0 / API_SUCCESS / value, 1 |
-| `B08` | getSettingCount | settingID | unknown | B08 1 | SettingController::getSettingCount, 5 |
-| `B22` | getCustomState | cmd bank get bank no (0-) | unknown | B22 1 | SettingController::getCustomState, 0 / OLY_FALSE |
-| `B27` | getExposeMode | none | unknown | B27 | SettingController::getExposeMode, 9 / API_MODE_DIAL_P |
-| `E01` | getCurrentDateTime | none | The camera's clock | E01 | DateCtrl::getCurrentDateTime, 0 / 2026/12/07 12:00:03 / API_SUCCESS |
-| `F01` | getExistMedia | none | Whether a card is in the camera | F01 | MediaCtrl::getExistMedia, 2 / API_MEDIA_SD_CARD |
-| `F02` | getCurrentMedia | none | unknown | F02 | MediaCtrl::getCurrentMedia, 2 / API_MEDIA_SD_CARD |
-| `F03` | getMediaStateInfo | none | unknown | F03 | MediaCtrl::getMediaStateInfo, 0 / isFormat , 0 / isMount , 0 / isProtect , 0 / mediaStatus, 0 / MediaCtrl::getMediaStateInfo, 0 / isFormat , 1 / isMoun… |
-| `F06` | isMediaAccess | media API_MEDIA_INTERNAL = 0x01 API_MEDIA_SD_CARD = 0x02 API_MEDIA_EXTERNAL = 0x04 | unknown | F06 1 | [HLS]: get UNKNOWN MEDIA ACCESS STATE! / MediaCtrl::isMediaAccess, 0 / OLY_FALSE |
-| `F13` | getAvailableShootCount | media resize media API_MEDIA_INTERNAL 1 API_MEDIA_SD_CARD 2 API_MEDIA_EXTERNAL 4 resize API_MEDIA_RESIZE_NONE 0 API_MEDIA_RESIZE_1920_1440 1 | unknown | F13 1 1 | MediaCtrl::getAvailableShootCount, 0 |
-| `F19` | getMountState | target INTERNAL 1 SDCARD 2 PENPAL 4 | Whether the application has the card mounted (argument 2: the SD card) | F19 1 | getMountState result is MOUNT_STATE_UNMOUNTED / MediaCtrl::getMountState, 0 / API_SUCCESS |
-| `F20` | isMediaWriting | media API_MEDIA_INTERNAL = 0x01 API_MEDIA_SD_CARD = 0x02 API_MEDIA_EXTERNAL = 0x04 | Whether the card is being written (argument 2: the SD card) | F20 1 | MediaCtrl::isMediaWriting, 0 / OLY_FALSE |
-| `M03` | canEndShootingService | none | unknown | M03 after M01 9 | Shooting::canEndShootingService, 1 / OLY_TRUE |
-| `M09` | getCondition | pattern pattern pattern NULL : 0 pattern NORMAL : 1 | The exposure and focus the camera chose (argument 1: a normal structure) | M09 1 after M01 9 | Shooting::getCondition, 0 / API_SUCCESS / result , 0 / API_SUCCESS / aeLock , 0 / afLock , 0 / isFocus , 0 / indicator , 0 / INDICATOR_OFF … |
-| `M12` | getRecViewInfo | pattern pattern pattern NULL : 0 pattern NORMAL : 1 | unknown | M12 1 after M01 9 | Shooting::getRecViewInfo, 0 / API_SUCCESS / pictureSize.width , 0 / pictureSize.height , 0 / driveMode , 0 / DRIVE_MODE_INFO_SINGLE / ma… |
-| `M16` | getProgress | none | unknown | M16 after M01 9 | Shooting::getProgress, 0 / API_SUCCESS |
-| `M17` | getAvailableShootCount | none | Shots left and frames waiting to be saved | M17 after M01 9 | Shooting::getAvailableShootCount / available, 13 / waitSave , 0 / cardFull, 0 / cardWarning , 2124024788 |
-| `M30` | getDirection | none | unknown | M30 after M01 9 | Shooting::getDirection, 1 |
-| `M35` | getScene | none | unknown | M35 after M01 9 | Shooting::getScene, 0 / IAUTO_UNKNOWN |
-| `M37` | getAflState | none | unknown | M37 after M01 9 | Shooting::getAflState, 1 |
-| `M39` | getAelState | none | unknown | M39 after M01 9 | Shooting::getAelState, 0 |
-| `M57` | getRecViewState | none | unknown | M57 after M01 9 | Shooting::getRecViewState, 0 / OLY_FALSE / canEnd = OLY_FALSE |
-| `M71` | getReleaseSetting | none | unknown | M71 after M01 9 | Shooting::getReleaseSetting, 0 |
-| `M75` | getShootingState | none | unknown | M75 after M01 9 | Shooting::getShootingState, 0 / API_SUCCESS |
-| `M77` | getShootingType | none | unknown | M77 after M01 9 | Shooting::getShootingType, 0 / result = IOlyApiShooting::SHOOTING_TYPE_NORMAL |
+| Query | Method | Arguments | Sent with | When to use it | Lab run | Lab answer |
+|---|---|---|---|---|---|---|
+| `l01` | getApiVersion | none | no argument | The API version: a harmless sign of life | l01 | Maintenance::getApiVersion, 0 / major , 0 / minor , 0 / revision, 0 |
+| `l04` | getShippingInfo | none | no argument | Shipping info; MENU_BUTTON is the gate of the hidden debug menu | l04 | Maintenance::getShippingInfo API_SHIPPING_INFO_DEST_AREA 0x00000000 / Maintenance::getShippingInfo API_SHIPPING_INFO_FLAG 0x00000000 / Maintenance::ge… |
+| `l05` | getSystemVersion | none | no argument | Versions of the firmware parts: USER 0x1600 is firmware 1.6; LENS_CPU with a lens | l05 | API_SUCCESS / Maintenance::getSystemVersion 0x00000000 API_VERSION_BOOT 0x0000FFFF / API_SUCCESS / Maintenance::getSystemVersion 0x00000000 API_VERSI… |
+| `l06` | getMaintenanceData | none | no argument | The maintenance counters: RELEASE is the shutter count | l06 | API_SUCCESS / Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE 0x00000000 / API_SUCCESS / Maintenance::getMaintenanceData 0x00000000 API_MA… |
+| `l07` | getSerialNumber | none | no argument | unknown | l07 | Maintenance::getSerialNumber API_SERIAL_BODY / 0, 48 / 0, 48 / 0, 48 / 0, 48 / 0, 48 / 0, 48 / 0, 48 / 1, 49 / Maintenance::getSerialNumber API_SERIAL_MC / 0, … |
+| `l08` | getDamageInfo | none | no argument | unknown | l08 | Maintenance::getDamageInfo, -268435455 / id, 0 / 0000/00/00 00:00:00 / param, 0 / Maintenance::getDamageInfo, -268435455 / id, 0 / 0000/00/00 00:00:00 / param,… |
+| `A06` | getDisplayDeviceState | size aspect size NULL 0 SIZE_INFO 1 aspect NULL 0 ASPECT_INFO 1 | no argument, `1 1` | unknown | A06 1 1 | CameraCommon::getDisplayDeviceState, 0 / API_DISP_OUT_TFT / width = , 720 / height = , 480 / aspect = , 1 |
+| `A07` | getWakeUpIssue | none | no argument | unknown | A07 | CameraCommon::getWakeUpIssue, 1 / API_WUI_POWER_BUTTON |
+| `A08` | getSleepWakeupIssue | none | no argument | unknown | A08 | CameraCommon::getSleepWakeupIssue / issue, 0 / API_SLP_WUI_UNKNOWN / key , 23 / API_POWER_SLIDE_SW |
+| `A12` | getUsbState | none | no argument | The USB state | A12 | CameraCommon::getUsbState, 1 / API_DISCONENCTED |
+| `A13` | getCompositeState | none | no argument | unknown | A13 | CameraCommon::getCompositeState, 1 / API_DISCONENCTED |
+| `A20` | getKeyState | none | no argument | unknown | A20 | API_POWER_KEY , 0 / API_1ST_RELEASE , 1 / API_2ND_RELEASE , 1 / API_UP_KEY , 1 / API_DOWN_KEY , 1 / API_LEFT_… |
+| `A21` | getModeDialState | none | no argument | The shooting mode in the SDK's numbers (P 9, A 10, M 12) | A21 | CameraCommon::getModeDialState, 9 / API_MODE_DIAL_P |
+| `A22` | getJogDialState | line line JOG_DIAL_MAIN = 0 JOG_DIAL_SUB = 1 JOG_DIAL_GRIP1_SUB = 2 JOG_DIAL_GRIP2_MAIN = 3 JOG_DIAL_GRIP2_SUB = 4 | no argument, `1` | unknown | A22 1 | CameraCommon::getJogDialState, 0 / API_SUCCESS / JOG_DIAL_SUB: 0 |
+| `A27` | getTemperatureState | none | no argument | The temperature state | A27 | CameraCommon::getTemperatureState, 1 / CAMERA_TEMP_SAFE |
+| `A29` | getISStatus | none | no argument | unknown | A29 | CameraCommon::getISStatus, 0 / IS_STATUS_IDLE |
+| `A34` | getEyeSensorState | none | no argument | unknown | A34 | CameraCommon::getEyeSensorState, 0 / OLY_FALSE |
+| `B02` | getSetting | settingID | no argument, `1` | unknown | B02 1 | SettingController::getSetting, 0 / API_SUCCESS / value, 1 |
+| `B08` | getSettingCount | settingID | no argument, `1` | unknown | B08 1 | SettingController::getSettingCount, 5 |
+| `B22` | getCustomState | cmd bank get bank no (0-) | no argument, `0`, `1` | unknown | B22 1 | SettingController::getCustomState, 0 / OLY_FALSE |
+| `B27` | getExposeMode | none | no argument | unknown | B27 | SettingController::getExposeMode, 9 / API_MODE_DIAL_P |
+| `E01` | getCurrentDateTime | none | no argument | The camera's clock | E01 | DateCtrl::getCurrentDateTime, 0 / 2026/12/07 12:00:03 / API_SUCCESS |
+| `F01` | getExistMedia | none | no argument | Whether a card is in the camera | F01 | MediaCtrl::getExistMedia, 2 / API_MEDIA_SD_CARD |
+| `F02` | getCurrentMedia | none | no argument | unknown | F02 | MediaCtrl::getCurrentMedia, 2 / API_MEDIA_SD_CARD |
+| `F03` | getMediaStateInfo | none | no argument | unknown | F03 | MediaCtrl::getMediaStateInfo, 0 / isFormat , 0 / isMount , 0 / isProtect , 0 / mediaStatus, 0 / MediaCtrl::getMediaStateInfo, 0 / isFormat , 1 / isMoun… |
+| `F06` | isMediaAccess | media API_MEDIA_INTERNAL = 0x01 API_MEDIA_SD_CARD = 0x02 API_MEDIA_EXTERNAL = 0x04 | no argument, `1` | unknown | F06 1 | [HLS]: get UNKNOWN MEDIA ACCESS STATE! / MediaCtrl::isMediaAccess, 0 / OLY_FALSE |
+| `F13` | getAvailableShootCount | media resize media API_MEDIA_INTERNAL 1 API_MEDIA_SD_CARD 2 API_MEDIA_EXTERNAL 4 resize API_MEDIA_RESIZE_NONE 0 API_MEDIA_RESIZE_1920_1440 1 | no argument, `1 1` | unknown | F13 1 1 | MediaCtrl::getAvailableShootCount, 0 |
+| `F19` | getMountState | target INTERNAL 1 SDCARD 2 PENPAL 4 | no argument, `1`, `2` | Whether the application has the card mounted (argument 2: the SD card) | F19 1 | getMountState result is MOUNT_STATE_UNMOUNTED / MediaCtrl::getMountState, 0 / API_SUCCESS |
+| `F20` | isMediaWriting | media API_MEDIA_INTERNAL = 0x01 API_MEDIA_SD_CARD = 0x02 API_MEDIA_EXTERNAL = 0x04 | no argument, `1`, `2` | Whether the card is being written (argument 2: the SD card) | F20 1 | MediaCtrl::isMediaWriting, 0 / OLY_FALSE |
+| `M03` | canEndShootingService | none | no argument | unknown | M03 after M01 9 | Shooting::canEndShootingService, 1 / OLY_TRUE |
+| `M09` | getCondition | pattern pattern pattern NULL : 0 pattern NORMAL : 1 | no argument, `1` | The exposure and focus the camera chose (argument 1: a normal structure) | M09 1 after M01 9 | Shooting::getCondition, 0 / API_SUCCESS / result , 0 / API_SUCCESS / aeLock , 0 / afLock , 0 / isFocus , 0 / indicator , 0 / INDICATOR_OFF … |
+| `M12` | getRecViewInfo | pattern pattern pattern NULL : 0 pattern NORMAL : 1 | no argument, `1` | unknown | M12 1 after M01 9 | Shooting::getRecViewInfo, 0 / API_SUCCESS / pictureSize.width , 0 / pictureSize.height , 0 / driveMode , 0 / DRIVE_MODE_INFO_SINGLE / ma… |
+| `M16` | getProgress | none | no argument | unknown | M16 after M01 9 | Shooting::getProgress, 0 / API_SUCCESS |
+| `M17` | getAvailableShootCount | none | no argument | Shots left and frames waiting to be saved | M17 after M01 9 | Shooting::getAvailableShootCount / available, 13 / waitSave , 0 / cardFull, 0 / cardWarning , 2124024788 |
+| `M30` | getDirection | none | no argument | unknown | M30 after M01 9 | Shooting::getDirection, 1 |
+| `M35` | getScene | none | no argument | unknown | M35 after M01 9 | Shooting::getScene, 0 / IAUTO_UNKNOWN |
+| `M37` | getAflState | none | no argument | unknown | M37 after M01 9 | Shooting::getAflState, 1 |
+| `M39` | getAelState | none | no argument | unknown | M39 after M01 9 | Shooting::getAelState, 0 |
+| `M57` | getRecViewState | none | no argument | unknown | M57 after M01 9 | Shooting::getRecViewState, 0 / OLY_FALSE / canEnd = OLY_FALSE |
+| `M71` | getReleaseSetting | none | no argument | unknown | M71 after M01 9 | Shooting::getReleaseSetting, 0 |
+| `M75` | getShootingState | none | no argument | unknown | M75 after M01 9 | Shooting::getShootingState, 0 / API_SUCCESS |
+| `M77` | getShootingType | none | no argument | unknown | M77 after M01 9 | Shooting::getShootingType, 0 / result = IOlyApiShooting::SHOOTING_TYPE_NORMAL |
 
 `sdk api l01`, camera 2026-12-07:
 

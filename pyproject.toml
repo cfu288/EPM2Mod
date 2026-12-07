@@ -6,6 +6,10 @@ version = "0"
 requires-python = ">=3.10"
 dependencies = ["epm2mod"]
 
+[project.optional-dependencies]
+# `uv sync --extra usb`: the USB backend of `epm2mod cam` (pyusb with a bundled libusb), next to the dev group.
+usb = ["epm2mod[usb]"]
+
 [dependency-groups]
 dev = ["black>=24", "mypy>=1.10", "numpy>=1.24", "pillow", "pyflakes"]
 # What the scripts under experiments/ import: `uv sync --group research`. Not needed to build or check firmware.

@@ -367,9 +367,10 @@ def _sdk_queries(paths: RepoPaths, data: dict[str, Any], folder: Path) -> list[s
         f"Method, usage text, lab run and lab answer come from [{paths.cam_sdk_api.name}]({source}). "
         "The lab answer is cut at 160 characters, and ` / ` separates its lines.",
         "",
-        "| Query | Method | Arguments | When to use it | Lab run | Lab answer |",
-        "|---|---|---|---|---|---|",
+        "| Query | Method | Arguments | Sent with | When to use it | Lab run | Lab answer |",
+        "|---|---|---|---|---|---|---|",
     ]
+    lab_args: dict[str, list[str]] = data.get("sdk_query_args", {})
     for name in data["sdk_queries"]:
         row = rows[name]
         usage = re.sub(rf"^usage: sdk api {name}\s*", "", row["usage"]) or "none"
@@ -377,7 +378,8 @@ def _sdk_queries(paths: RepoPaths, data: dict[str, Any], folder: Path) -> list[s
             row["result"] if len(row["result"]) <= 160 else row["result"][:159] + "…"
         )
         use = examples.get(name, {}).get("use", "unknown")
-        cells = [row["method"], usage, use, row["ran"].replace("`", ""), answer]
+        sent = ", ".join(["no argument"] + [f"`{a}`" for a in lab_args.get(name, [])])
+        cells = [row["method"], usage, sent, use, row["ran"].replace("`", ""), answer]
         out.append(f"| `{name}` | " + " | ".join(cell(c) for c in cells) + " |")
     for name, entry in examples.items():
         out += _example(f"sdk api {name}", entry)

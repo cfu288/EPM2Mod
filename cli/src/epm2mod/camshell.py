@@ -29,7 +29,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from .errors import Epm2ModError, UnavailableError, UsageError
+from .errors import Epm2ModError, UnavailableError
 
 #: The camera in USB mode Storage: Olympus's vendor id, the product id of USB connection types 0 and 5.
 VID, PID = 0x07B4, 0x012E
@@ -37,6 +37,8 @@ VID, PID = 0x07B4, 0x012E
 OPEN, CLOSE, SHELL, READBACK = 0x1002, 0x1003, 0x902B, 0x902A
 #: The longest shell line that op 0x902B copies.
 LINE_MAX = 127
+#: The one card file that ``file memdump`` may write, in the card's root.
+DUMP_FILE = "EPM2MEM.BIN"
 #: Never sent, whatever the allow-list says: each pattern and why it is dangerous. They cover data loss, flash and
 #: adjustment writes, raw memory writes, power off, the S_SHELL pass-through, and card writes other than the one
 #: memdump form.
@@ -44,7 +46,7 @@ NEVER = {
     r"^file (memload|mount|umount|format|rm|rmdir|mkdir|chmod|perf|chdev)\b": "memload copies a card file into "
     "any RAM address with no check; the others format the card, remove or change files and folders, unmount the "
     "card or switch the medium",
-    r"^file memdump(?! EPM2MEM\.BIN [0-9a-f]{8} \d{1,4}\Z)": "memdump writes a card file and replaces a file of "
+    rf"^file memdump(?! {re.escape(DUMP_FILE)} [0-9a-f]{{8}} \d{{1,4}}\Z)": "memdump writes a card file and replaces a file of "
     "the same name; only the one form of the allow-list is sent",
     r"^(rec (write|dump)|play (yc|load))\b": "rec writes memory or image data to card files; play decodes or loads "
     "a picture into raw memory addresses",
@@ -64,26 +66,47 @@ NEVER = {
 }
 #: The lines that magnify (``app key zu``, key 10 by ``ui key skey`` or ``app evstat``) and the lines that open
 #: playback (key 135). In the lab, magnify after playback did not give the shell's prompt back (2026-12-07).
-MAGNIFY = r"app key zu|ui key skey 10 0|app evstat 20[01]000a"
+MAGNIFY = r"app key zu|ui key skey 10 [01]|app evstat 20[01]000a"
 PLAYBACK = r"app key q|ui key skey 135 0|app evstat 2000087"
 #: What to do when the camera stops answering; pyusb raises an OSError on a timeout or a lost device.
 HUNG = (
     "the camera did not answer within 5 s: pull the USB cable, switch the camera off and on, then take the "
     "last line out of the script"
 )
-#: What to do when the computer does not give up the camera's interface.
+#: When the camera's answers stop making sense (a status block of another command, a short answer), do this.
+RESET = (
+    "pull the USB cable and switch the camera off and on; if the computer mounted the card's disk, eject it; "
+    "then run again"
+)
+#: When the computer does not give up the camera's interface, do this.
 NO_INTERFACE = (
     "eject the card's disk, unplug and plug in the USB cable, then run again (on macOS with sudo, after "
-    "'uv sync --extra usb': sudo uv run --no-sync epm2mod cam ...)"
+    "'uv sync --extra usb' in the checkout: sudo uv run --no-sync epm2mod cam ...)"
 )
-#: How to install the USB backend and run as root on macOS without root-owned files in the project.
-SETUP = "run 'uv sync --extra usb' without sudo, then the command with 'uv run --no-sync' (on macOS 'sudo uv run --no-sync epm2mod cam ...')"
+#: When the USB backend is missing or macOS needs root, set up this way: no root-owned files in the checkout.
+SETUP = (
+    "run 'uv sync --extra usb' in the checkout without sudo, then the command with 'uv run --no-sync' "
+    "(on macOS 'sudo uv run --no-sync epm2mod cam ...')"
+)
 #: A shell variable in a script: ``{NAME}``, a name that starts with a letter or ``_`` (``{8}`` is a quantifier).
 NAME = r"\{([A-Za-z_]\w*)\}"
 #: The steps of a script.
 VERBS = ("send", "expect", "save", "wait", "until")
-#: Exit statuses of ``run_script``: passed, an expect or until failed, a line refused (nothing more sent).
+#: Exit statuses of ``run_script``: passed, an expect or until failed, a line refused during the run.
 PASSED, FAILED, REFUSED = 0, 1, 2
+
+
+def query_patterns(data: dict[str, Any]) -> list[str]:
+    """Return a pattern per ``sdk api`` query: its name, then nothing or one of the arguments that ran in the lab."""
+    args: dict[str, list[str]] = data.get("sdk_query_args", {})
+    return [
+        (
+            name + "(?: (?:%s))?" % "|".join(map(re.escape, args[name]))
+            if name in args
+            else name
+        )
+        for name in data["sdk_queries"]
+    ]
 
 
 def placeholders(data: dict[str, Any]) -> dict[str, str]:
@@ -99,7 +122,8 @@ def placeholders(data: dict[str, Any]) -> dict[str, str]:
         "<lba>": r"\d{1,10}",
         "<memaddr>": r"[0-9a-f]{8}",
         "<memlen>": r"[1-9]\d{0,3}",
-        "<query>": r"(?:%s)(?: \d{1,5})?" % "|".join(data["sdk_queries"]),
+        "<info>": r"(?:0|[1-9]\d{0,2}|10[0-2]\d|103[0-4])",
+        "<query>": "(?:%s)" % "|".join(query_patterns(data)),
         "<keyword>": "(?:%s)"
         % "|".join(f"{0x02000000 | s | k:x}" for k in keys for s in (0, 0x10000)),
         "<skey>": "(?:%s)" % "|".join(str(k) for k in keys),
@@ -115,7 +139,6 @@ class AllowList:
     patterns: tuple[re.Pattern[str], ...]
     values: dict[int, frozenset[int]]
     names: dict[int, str]
-    dump_file: str
     dump_range: tuple[int, int]
     dump_max: int
 
@@ -139,7 +162,6 @@ class AllowList:
                 if "values" in v
             },
             {int(k): v["name"] for k, v in settings.items()},
-            dump["file"],
             (int(dump["start"], 16), int(dump["end"], 16)),
             int(dump["max"]),
         )
@@ -178,12 +200,10 @@ class Guard:
             )
             if value not in known:
                 return f"value {value} for info {info} was neither seen in the lab nor read from this camera"
-        dump = re.fullmatch(r"file memdump (\S+) ([0-9a-f]{8}) (\d+)", line)
-        if dump:
-            start, size = int(dump[2], 16), int(dump[3])
+        dump = re.fullmatch(r"file memdump \S+ ([0-9a-f]{8}) (\d+)", line)
+        if dump:  # the allow-list and NEVER hold the file name to DUMP_FILE
+            start, size = int(dump[1], 16), int(dump[2])
             low, high = self.allow.dump_range
-            if dump[1] != self.allow.dump_file:
-                return f"memdump writes only {self.allow.dump_file}"
             if self.folder != "/":
                 return "memdump writes into the shell's folder: send `file cd /` first"
             if self.dumps:
@@ -195,6 +215,14 @@ class Guard:
             ):
                 return f"memdump outside 0x{low:X}-0x{high:X} or longer than {self.allow.dump_max} bytes"
         return None
+
+    def learn_template(self, template: str) -> None:
+        """Note a line with ``{NAME}`` that the pre-check cannot fill: assume the worst it may do."""
+        self.played = True
+        if template.startswith("file cd "):
+            self.folder = None
+        if template.startswith("file memdump "):
+            self.dumps += 1
 
     def learn(self, line: str, answer: str = "") -> None:
         """Note a line that was sent (and its answer)."""
@@ -243,7 +271,8 @@ def parse_script(text: str) -> list[Step]:
             ``save`` without a group, a regular expression that does not compile, or a ``{NAME}`` that no earlier
             ``save`` sets (a wrong input: exit status 7).
     """
-    steps, saved = [], set()
+    steps: list[Step] = []
+    saved: set[str] = set()
     for number, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
         if not line:
@@ -264,22 +293,21 @@ def parse_script(text: str) -> list[Step]:
                 f"line {number}: {line!r} is not one of: send LINE, expect REGEX, save NAME REGEX, "
                 "wait SECONDS (at most 60), until SECONDS /REGEX/ LINE"
             )
+        unset = sorted(set(re.findall(NAME, rest)) - saved)
+        if unset and verb != "wait":
+            raise Epm2ModError(
+                f"line {number}: {', '.join('{%s}' % n for n in unset)} is not set by an earlier save step"
+            )
+        regex = {
+            "save": rest.partition(" ")[2],
+            "expect": rest,
+            "until": (split_until(rest) or ("", "", ""))[1],
+        }.get(verb)
+        why = None if regex is None else _regex_error(regex, group=verb == "save")
+        if why:
+            raise Epm2ModError(f"line {number}: {why}")
         if verb == "save":
-            name, rx = rest.split(" ", 1)
-            why = _regex_error(rx, group=True)
-            if why:
-                raise Epm2ModError(f"line {number}: {why}")
-            saved.add(name)
-        elif verb != "wait":
-            unset = sorted(set(re.findall(NAME, rest)) - saved)
-            if unset:
-                raise Epm2ModError(
-                    f"line {number}: {', '.join('{%s}' % n for n in unset)} is not set by an earlier save step"
-                )
-            parts = split_until(rest)
-            why = _regex_error(rest if verb == "expect" else parts[1] if parts else "")
-            if verb != "send" and why:
-                raise Epm2ModError(f"line {number}: {why}")
+            saved.add(rest.partition(" ")[0])
         steps.append(Step(number, verb, rest))
     return steps
 
@@ -298,11 +326,21 @@ def sent_lines(steps: Iterable[Step]) -> list[tuple[int, str]]:
 def refusals(steps: Sequence[Step], allow: AllowList) -> list[str]:
     """Return why each line of a script would be refused, in order (an empty list: all may be sent).
 
-    A line with ``{NAME}`` is checked again when it is filled in.
+    A line with ``{NAME}`` is checked against the never-send list now, assumed to do the worst a line of its form
+    may do (open playback, change the folder, write the memdump), and checked in full when it is filled in.
     """
     guard, found = Guard(allow), []
+    repeated = {step.number for step in steps if step.verb == "until"}
     for number, line in sent_lines(steps):
-        why = None if "{" in line else guard.check(line)
+        why = None
+        if number in repeated and line.startswith("file memdump"):
+            why = "until repeats its line, and memdump is sent once per run"
+        elif re.search(NAME, line):
+            if any(re.search(rule, line) for rule in NEVER):
+                why = "on the never-send list"
+            guard.learn_template(line)
+        else:
+            why = guard.check(line)
         if why:
             found.append(f"line {number} {line!r}: {why}")
         else:
@@ -355,7 +393,7 @@ def run_script(
                 return FAILED
         elif step.verb == "save":
             name, rx = step.rest.split(" ", 1)
-            match = re.search(rx, last)
+            match = re.search(fill(rx, regex=True), last)
             if not match:
                 say(f"  save {name}: /{rx}/ not found: FAILED")
                 return FAILED
@@ -433,13 +471,13 @@ class Wrap:
         elif not to_device and size:
             got = bytes(self.inn.read(size, timeout=5000))
         csw = bytes(self.inn.read(13, timeout=5000))
-        if csw[:4] != b"USBS" or csw[12] != 0:
+        if len(csw) != 13 or csw[:4] != b"USBS" or csw[12] != 0:
             raise UnavailableError(
                 f"SCSI 0x{0xC0 | n:02X}: the camera refused the command (status {csw.hex()})"
             )
-        if struct.unpack_from("<I", csw, 4)[0] != tag:
+        if csw[4:8] != struct.pack("<I", tag):  # not yet seen on the camera (NOTES 16)
             raise UnavailableError(
-                f"SCSI 0x{0xC0 | n:02X}: the status block has the tag of another command ({csw.hex()})"
+                f"SCSI 0x{0xC0 | n:02X}: the status block has the tag of another command ({csw.hex()}): {RESET}"
             )
         return got
 
@@ -450,7 +488,20 @@ class Wrap:
         send: bytes | None = None,
         receive: bool = False,
     ) -> tuple[int, list[int], bytes]:
-        """Make one PTP transaction; return the response code, the response parameters and the data received."""
+        """Make one PTP transaction; return the response code, the response parameters and the data received.
+
+        Raises:
+            UnavailableError: as ``scsi``, and when an answer is shorter than its header (``RESET``).
+        """
+        try:
+            return self._request(code, params, send, receive)
+        except struct.error:
+            raise UnavailableError(f"a PTP answer was too short: {RESET}") from None
+
+    def _request(
+        self, code: int, params: Sequence[int], send: bytes | None, receive: bool
+    ) -> tuple[int, list[int], bytes]:
+        """Make the transfers of ``request``; ``struct`` raises struct.error on a short answer."""
         head = struct.pack("<IHHI", 12 + 4 * len(params), 1, code, self.tid)
         self.scsi(0, True, head + b"".join(struct.pack("<I", p) for p in params))
         data = b""
@@ -560,12 +611,9 @@ def open_camera() -> tuple[Session, Callable[[], None]]:
             with contextlib.suppress(OSError):
                 usb.util.release_interface(dev, number)
         for number in detached:
-            try:
+            # When libusb cannot re-attach, unplug the cable to give the disk back.
+            with contextlib.suppress(Exception):
                 dev.attach_kernel_driver(number)
-            except (
-                Exception
-            ):  # when libusb cannot re-attach, unplug the cable to give the disk back
-                pass
         usb.util.dispose_resources(dev)
 
     try:
@@ -593,11 +641,9 @@ def open_camera() -> tuple[Session, Callable[[], None]]:
     def close() -> None:
         """Close the session and give the interface back."""
         try:
-            session.request(CLOSE, [])
-        except (
-            UnavailableError
-        ):  # a hung camera does not close; the cable must come out anyway
-            pass
+            # When the camera hung it does not close; the cable must come out anyway.
+            with contextlib.suppress(UnavailableError):
+                session.request(CLOSE, [])
         finally:
             release()
 
@@ -667,20 +713,25 @@ def snapshot(answers: dict[str, str]) -> dict[str, Any]:
     }
 
 
-def take_snapshot(shell: Callable[[str], str], allow: AllowList) -> dict[str, Any]:
-    """Send ``SNAPSHOT_LINES`` through the guard and return the snapshot.
+def take_snapshot(
+    shell: Callable[[str], str], allow: AllowList, check_only: bool = False
+) -> dict[str, Any]:
+    """Send ``SNAPSHOT_LINES`` through the guard and return the snapshot; with ``check_only`` only check the lines.
 
     Raises:
-        UsageError: if the allow-list refuses one of the lines (nothing more is sent).
+        Epm2ModError: if the guard refuses one of the lines (exit status 7; nothing more is sent).
     """
     guard, answers = Guard(allow), {}
     for line in SNAPSHOT_LINES:
         why = guard.check(line)
         if why:
-            raise UsageError(f"{line!r}: {why}")
+            raise Epm2ModError(f"{line!r}: {why}")
+        if check_only:
+            guard.learn(line)
+            continue
         answers[line] = shell(line)
         guard.learn(line, answers[line])
-    return snapshot(answers)
+    return {} if check_only else snapshot(answers)
 
 
 def diff(a: dict[str, Any], b: dict[str, Any], names: dict[int, str]) -> list[str]:

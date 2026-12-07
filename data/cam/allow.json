@@ -1,5 +1,5 @@
 {
- "about": "The shell lines that `epm2mod cam` may send to an E-PM2 over USB (ADJ op 0x902B sub-op 15). Each line ran in the emulator's boot lab with no setting change, no card write and the GUI still answering, except where its class says otherwise (SETTING, KEY, CARD). The placeholders are defined in cli/src/epm2mod/camshell.py, which also holds the lines that are never sent and checks them first. Source: data/cam/family.tsv and experiments/2026-12-07-sdk-api/NOTES.md sections 8 to 12. The fields args, why, use, output and example of each line, and sdk_examples, feed the reference in docs/dev/camera-shell.md (epm2mod generate).",
+ "about": "The shell lines that `epm2mod cam` may send to an E-PM2 over USB (ADJ op 0x902B sub-op 15). Each line ran in the emulator's boot lab with no setting change, no card write and the GUI still answering, except where its class says otherwise (SETTING, KEY, CARD). The placeholders are defined in cli/src/epm2mod/camshell.py, which also holds the lines that are never sent and checks them first. Source: data/cam/family.tsv and experiments/2026-12-07-sdk-api/NOTES.md sections 8 to 12. The fields args, why, use, output and example of each line, and sdk_examples, feed the reference in docs/dev/camera-shell.md (epm2mod generate). sdk_query_args holds the arguments each sdk api query ran with in the lab; a query without an entry is sent without one.",
  "lines": [
   {
    "line": "app evstat <keyword>",
@@ -80,7 +80,7 @@
    "example_source": "camera 2026-12-07"
   },
   {
-   "line": "app Get_CameraInfo <n>",
+   "line": "app Get_CameraInfo <info>",
    "class": "READ",
    "what": "reads a setting by the project info id (0x7E67F822)",
    "evidence": "V lab; V camera none yet",
@@ -98,7 +98,7 @@
    "example_source": "camera 2026-12-07"
   },
   {
-   "line": "app Get_CameraUserInfo <n>",
+   "line": "app Get_CameraUserInfo <info>",
    "class": "READ",
    "what": "reads the user-bank value of an info id",
    "evidence": "V lab",
@@ -884,7 +884,7 @@
    "example_source": "lab 2026-12-07"
   },
   {
-   "line": "mcon Get_CameraInfo <n>",
+   "line": "mcon Get_CameraInfo <info>",
    "class": "READ",
    "what": "reads a setting",
    "evidence": "V lab",
@@ -937,9 +937,9 @@
      "range": "one of `sdk_queries` (the table below)"
     },
     {
-     "name": "argument",
+     "name": "arguments",
      "type": "decimal, optional",
-     "range": "one value, up to 5 digits; queries that need two print their usage"
+     "range": "only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none"
     }
    ],
    "why": "The SDK test wrappers: each calls one method of the camera's API objects and prints the result",
@@ -993,6 +993,19 @@
   "M75",
   "M77"
  ],
+ "sdk_query_args": {
+  "A06": ["1 1"],
+  "A22": ["1"],
+  "B02": ["1"],
+  "B08": ["1"],
+  "B22": ["0", "1"],
+  "F06": ["1"],
+  "F13": ["1 1"],
+  "F19": ["1", "2"],
+  "F20": ["1", "2"],
+  "M09": ["1"],
+  "M12": ["1"]
+ },
  "keys": {
   "4": "OK",
   "5": "up",

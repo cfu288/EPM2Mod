@@ -913,6 +913,11 @@ dependencies = [
     { name = "epm2mod" },
 ]
 
+[package.optional-dependencies]
+usb = [
+    { name = "epm2mod", extra = ["usb"] },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "black" },
@@ -943,7 +948,11 @@ research = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "epm2mod", editable = "cli" }]
+requires-dist = [
+    { name = "epm2mod", editable = "cli" },
+    { name = "epm2mod", extras = ["usb"], marker = "extra == 'usb'", editable = "cli" },
+]
+provides-extras = ["usb"]
 
 [package.metadata.requires-dev]
 dev = [

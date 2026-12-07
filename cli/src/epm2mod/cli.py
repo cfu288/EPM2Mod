@@ -601,8 +601,8 @@ COMMANDS: dict[str, Command] = {
                 1: "an expect, save or until step failed",
                 6: "no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a "
                 "line that the shell answered with an error (its text is in the transcript)",
-                7: "the script has a bad step, or the guard refuses one of its lines: nothing is sent, unless "
-                "the refused line holds a {NAME} value filled in during the run",
+                7: "the script has a bad step, or the guard refuses one of its lines: nothing is sent; a line "
+                "with a {NAME} value can still be refused during the run, after the lines before it were sent",
             },
         ),
         Command(
@@ -620,7 +620,8 @@ COMMANDS: dict[str, Command] = {
             {},
             {
                 6: "no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a "
-                "settings table that ends before @E"
+                "settings table that ends before @E",
+                7: "the guard refuses one of the lines (with --dry-run too)",
             },
         ),
         Command(
@@ -1244,6 +1245,7 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
         return DIFFERS if lines else 0
     if args.action == "snapshot":
         if args.dry_run:
+            camshell.take_snapshot(lambda line: "", allow, check_only=True)
             for line in camshell.SNAPSHOT_LINES:
                 print(f"would send {line!r}")
             print(f"would write {args.out}")
@@ -1266,6 +1268,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
             print(f"line {number}: would send {line!r}")
         return 0
     transcript = Path(args.out) if args.out else script.with_suffix(".log")
+    if transcript.resolve() == script.resolve():
+        raise UsageError(f"{transcript}: the transcript would overwrite the script")
     try:
         log = transcript.open("w", encoding="utf-8")
     except OSError as error:
@@ -1292,7 +1296,9 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
             raise
     _hint(f"transcript: {transcript}")
     if status == camshell.REFUSED:
-        raise Epm2ModError("the guard refused a line after {NAME} was filled in")
+        raise Epm2ModError(
+            "a line was refused during the run; the lines before it were sent"
+        )
     return DIFFERS if status == camshell.FAILED else 0
 
 
