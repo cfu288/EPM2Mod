@@ -301,6 +301,7 @@ class SameVerdictsAsTheCli(unittest.TestCase):
         for line in memdump:
             self.assert_same([("file cd /", ""), (line, ""), (line, "")])
             self.assert_same([("file cd DCIM", ""), (line, "")])
+            self.assert_same([("file cd /", "status = 0x1301\n"), (line, "")])
         for get, sets in [("app Get_CameraInfo 6", ["app Set_CameraInfo 6 1280", "app Set_CameraUserInfo 6 1280"]),
                           ("app Get_CameraUserInfo 6", ["app Set_CameraInfo 6 1280", "app Set_CameraUserInfo 6 1280"]),
                           ("mcon Get_CameraInfo 447", ["app Set_CameraInfo 447 1280", "app Set_CameraInfo 447 2"])]:

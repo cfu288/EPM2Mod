@@ -19,6 +19,7 @@ The USB backend (pyusb with a bundled libusb) is the optional dependency group `
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import os
 import re
@@ -70,6 +71,10 @@ NEVER = {
 }
 #: When the camera stops answering (pyusb raises an OSError on a timeout or a lost device), do this.
 HUNG = "the camera did not answer within 5 s: pull the USB cable and switch the camera off and on"
+#: When the USB transfer failed for another reason (pyusb's USBError), do this.
+USB_FAILED = (
+    "the USB transfer failed ({}): pull the USB cable and switch the camera off and on"
+)
 #: When a script's line hung, add this to ``HUNG``.
 HUNG_SCRIPT = (
     "; the last > LINE in the transcript is the cause: take it out of the script"
@@ -225,8 +230,9 @@ class Guard:
     def learn(self, line: str, answer: str = "") -> None:
         """Note a line that was sent (and its answer)."""
         folder = re.fullmatch(r"file cd (\S+)", line)
-        if folder:
-            self.folder = folder[1]
+        if folder:  # after an error status the folder is unknown
+            failed = re.search(r"status = 0x(?!0000)", answer)
+            self.folder = None if failed else folder[1]
         if line.startswith("file memdump "):
             self.dumps += 1
         read = re.fullmatch(r"(?:app|mcon) Get_Camera(User)?Info (\d+)", line)
@@ -444,13 +450,20 @@ class Wrap:
         """Send vendor command 0xC0+n with ``data`` to the camera, or read ``length`` bytes from it.
 
         Raises:
-            UnavailableError: if the camera's status block says it refused the command, or the camera does not
-                answer (``HUNG``).
+            UnavailableError: if the camera's status block says it refused the command, the camera does not
+                answer within 5 s (``HUNG``), or the transfer fails (``USB_FAILED``).
         """
         try:
             return self._scsi(n, to_device, data, length)
-        except OSError:
-            raise UnavailableError(HUNG) from None
+        except OSError as error:
+            timeout = isinstance(error, TimeoutError) or error.errno in (
+                errno.ETIMEDOUT,
+                60,  # macOS
+                110,  # Linux
+            )
+            raise UnavailableError(
+                HUNG if timeout else USB_FAILED.format(error)
+            ) from None
 
     def _scsi(self, n: int, to_device: bool, data: bytes, length: int) -> bytes:
         """Make the transfers of ``scsi``; the endpoints raise OSError when the camera does not answer."""
@@ -632,7 +645,12 @@ def open_camera() -> tuple[Session, Callable[[], None]]:
         session = Session(Wrap(eps[usb.util.ENDPOINT_OUT], eps[usb.util.ENDPOINT_IN]))
         code, _, _ = session.request(OPEN, [1])
         if code != 0x2001:
-            raise UnavailableError(f"OpenSession: response 0x{code:04X}")
+            advice = (
+                ": the computer still has the card's disk mounted: eject it and run again"
+                if code == 0xA000
+                else ""
+            )
+            raise UnavailableError(f"OpenSession: response 0x{code:04X}{advice}")
     except BaseException:
         release()
         raise

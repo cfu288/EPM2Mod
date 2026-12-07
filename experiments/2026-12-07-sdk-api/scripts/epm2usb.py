@@ -151,8 +151,8 @@ class Guard:
         """Note a line that was sent: the shell's folder, the memdump count, and after `app Get_Camera(User)Info ID`
         the answered value as a value to restore later."""
         cd = re.fullmatch(r"file cd (\S+)", line)
-        if cd:
-            self.cwd = cd[1]
+        if cd:  # after an error status the folder is unknown
+            self.cwd = None if re.search(r"status = 0x(?!0000)", answer) else cd[1]
         self.dumps += line.startswith("file memdump ")
         m = re.fullmatch(r"(?:app|mcon) Get_Camera(User)?Info (\d+)", line)
         v = re.search(r"value:(-?\d+)", answer)

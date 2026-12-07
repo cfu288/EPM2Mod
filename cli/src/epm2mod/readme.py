@@ -253,8 +253,9 @@ def cli_reference(paths: RepoPaths) -> str:
 CAM_EFFECTS = {
     "READ": "none",
     "SHELL": "RAM only: a shell or debug state",
-    "SETTING": "RAM only: the setting's value",
-    "KEY": "RAM only: a key event",
+    "SETTING": "the setting's value; a setting can lead to a card file (lab: Debug Log 1, then MENU, wrote "
+    "EPM2LOG.BIN)",
+    "KEY": "what the hand key does: the menus may change settings or write a card file (lab)",
     "CARD": "one card file",
 }
 #: The fields that every entry of the allow-list's ``lines`` has, beside ``line``.

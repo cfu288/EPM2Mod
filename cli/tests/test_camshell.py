@@ -195,6 +195,16 @@ class FramingTests(unittest.TestCase):
             camshell.Wrap(Ep(), inn).request(0x902A, [47], receive=True)
         self.assertEqual(inn.reads, [])
 
+    def test_a_usb_error_that_is_not_a_timeout(self) -> None:
+        class Broken(Ep):
+            def read(self, size: int, timeout: int = 0) -> bytes:
+                raise OSError(32, "Pipe error")
+
+        with self.assertRaises(UnavailableError) as caught:
+            camshell.Wrap(Ep(), Broken()).scsi(0, True, b"x")
+        self.assertNotIn("5 s", str(caught.exception))
+        self.assertIn("switch the camera off and on", str(caught.exception))
+
     def test_a_status_block_of_another_command(self) -> None:
         with self.assertRaises(UnavailableError) as caught:
             camshell.Wrap(Ep(), Ep([csw(0x42424241)])).scsi(0, True, b"x")
@@ -284,6 +294,13 @@ class GuardTests(unittest.TestCase):
         for size in [17, 100, 4000]:
             self.assertIsNotNone(guard.check(f"file memdump EPM2MEM.BIN 7e47b368 {size}"), size)
 
+    def test_a_failed_cd_leaves_the_folder_unknown(self) -> None:
+        guard = camshell.Guard(ALLOW)
+        guard.learn("file cd /", "status = 0x1301\n")
+        self.assertIn("file cd /", guard.check("file memdump EPM2MEM.BIN 7e47b368 256") or "")
+        guard.learn("file cd /", "sd: /\n")
+        self.assertIsNone(guard.check("file memdump EPM2MEM.BIN 7e47b368 256"))
+
     def test_a_value_is_restored_only_to_its_store(self) -> None:
         guard = camshell.Guard(ALLOW)
         guard.learn("app Get_CameraUserInfo 6", "value:1280\n")
@@ -347,6 +364,11 @@ class DataTests(unittest.TestCase):
 
     def test_the_query_arguments_belong_to_queries(self) -> None:
         self.assertLessEqual(set(DATA["sdk_query_args"]), set(DATA["sdk_queries"]))
+
+    def test_writes_and_keys_are_not_called_ram_only(self) -> None:
+        # Debug Log 1 then MENU wrote EPM2LOG.BIN in the lab, and keys drive menus that store settings.
+        for kind in ("SETTING", "KEY"):
+            self.assertNotIn("RAM only", readme.CAM_EFFECTS[kind])
 
     def test_the_never_list_says_why(self) -> None:
         for rule, why in camshell.NEVER.items():
@@ -707,6 +729,28 @@ class CommandTests(unittest.TestCase):
                 camshell.open_camera()
         util.release_interface.assert_called_once_with(dev, 0)
         dev.attach_kernel_driver.assert_called_once_with(0)
+
+    def test_open_session_0xa000_says_eject(self) -> None:
+        dev = self.fake_camera()
+        modules, util = self.fake_usb(dev)
+        wrap = mock.Mock()
+        wrap.return_value.request.return_value = (0xA000, [], b"")
+        with mock.patch.dict(sys.modules, modules), mock.patch.object(
+            camshell.sys, "platform", "linux"
+        ), mock.patch.object(camshell, "Wrap", wrap):
+            with self.assertRaises(UnavailableError) as caught:
+                camshell.open_camera()
+        self.assertIn("eject", str(caught.exception))
+
+    def test_no_camera_keeps_the_old_transcript(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            script, log = Path(tmp, "s.txt"), Path(tmp, "s.log")
+            script.write_text("send help\n")
+            log.write_text("the last run\n")
+            with mock.patch.object(camshell, "open_camera", side_effect=UnavailableError("no camera 07b4:012e")):
+                status, text = self.run_cli("cam", "run", str(script))
+            self.assertEqual(log.read_text(), "the last run\n")
+        self.assertEqual(status, 6, text)
 
     def test_not_root_on_macos(self) -> None:
         with mock.patch.object(camshell.sys, "platform", "darwin"), mock.patch.object(

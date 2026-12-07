@@ -1272,9 +1272,12 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
     transcript = Path(args.out) if args.out else script.with_suffix(".log")
     if transcript.resolve() == script.resolve():
         raise UsageError(f"{transcript}: the transcript would overwrite the script")
+    # When no camera is found, keep the last run's transcript: open it only after the camera is.
+    session, close = camshell.open_camera()
     try:
         log = transcript.open("w", encoding="utf-8")
     except OSError as error:
+        close()
         raise FileError(f"{transcript}: {error.strerror}") from None
     with log:
 
@@ -1286,7 +1289,6 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
 
         say(f"# {script.name} {datetime.datetime.now():%Y-%m-%d %H:%M:%S}")
         try:
-            session, close = camshell.open_camera()
             try:
                 status = camshell.run_script(
                     steps, camshell.Guard(allow), session.run, say
