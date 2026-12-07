@@ -1,5 +1,5 @@
 import type { Looks } from '../lib/useLooks'
-import { slots } from '../lib/films'
+import { filmById, slots } from '../lib/films'
 import { SLOT_COUNT } from '../lib/selection'
 import { FilmLibrary } from './FilmLibrary'
 import { SlotList } from './SlotList'
@@ -17,6 +17,9 @@ const count = (n: number, noun: string) => `${String(n)} ${noun}${n === 1 ? '' :
  */
 export function MenuEditor({ looks, liked }: Props) {
   const filled = looks.items.filter((item) => item.filmId !== null).length
+  // what Add takes out of its row: the row's film simulation, or the Olympus art filter of an empty row
+  const there = looks.items[looks.target]?.filmId
+  const replaced = there ? filmById(there).film : slots[looks.target]?.entry
   return (
     <div className="space-y-14">
       <section aria-labelledby="menu-heading">
@@ -72,15 +75,17 @@ export function MenuEditor({ looks, liked }: Props) {
         <h2 id="more-heading" className="section-title">
           More film simulations
         </h2>
-        {looks.empty < 0 ? (
-          <p className="mt-2 text-sm font-bold">The menu is full. Remove a film simulation (×) to add one.</p>
-        ) : (
-          <p className="text-ink-soft mt-2 text-sm">
-            Add puts a film simulation into ART {looks.empty + 1}, in place of {slots[looks.empty]?.entry}.
-          </p>
-        )}
+        <p className="text-ink-soft mt-2 text-sm">
+          Add puts a film simulation into ART {looks.target + 1}, in place of {replaced}.
+          {looks.empty < 0 && ' Select another row of the menu to change the entry.'}
+        </p>
         <div className="mt-4">
-          <FilmLibrary films={looks.unused} canAdd={looks.empty >= 0} onAdd={looks.add} liked={liked} />
+          <FilmLibrary
+            films={looks.unused}
+            target={`ART ${String(looks.target + 1)}`}
+            onAdd={looks.add}
+            liked={liked}
+          />
         </div>
       </section>
     </div>

@@ -66,7 +66,7 @@ describe('custom looks in the look pack builder', () => {
   })
 
   it('are labelled Custom', () => {
-    render(<FilmLibrary films={[filmById('portra-400'), custom]} canAdd onAdd={vi.fn()} />)
+    render(<FilmLibrary films={[filmById('portra-400'), custom]} target="ART 1" onAdd={vi.fn()} />)
     expect(screen.getAllByText('Custom')).toHaveLength(1)
   })
 

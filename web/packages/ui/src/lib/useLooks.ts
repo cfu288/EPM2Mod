@@ -10,14 +10,16 @@ export interface Looks {
   select: (index: number) => void
   move: (from: number, to: number) => void
   remove: (index: number) => void
-  /** Put a film into the selected row if it is empty, else into the first empty row. */
+  /** Put a film into the row `target`. */
   add: (film: Film) => void
   /** Go back to the rows the editor started with. */
   reset: () => void
   /** Take the film out of every row: all twelve keep their Olympus art filter. */
   clear: () => void
-  /** The row that Add fills: the selected row if it is empty, else the first empty row, or -1. */
+  /** The selected row if it is empty, else the first empty row, or -1 when every row has a film. */
   empty: number
+  /** The row that Add fills: `empty`, or the selected row, whose film Add replaces, when no row is empty. */
+  target: number
   /** The films that are in no row: the catalogue's, then the custom looks. */
   unused: readonly Film[]
 }
@@ -35,6 +37,7 @@ export function useLooks(initial: () => SlotItem[], custom: readonly Film[] = []
   )
   const [selected, setSelected] = useState(0)
   const empty = items[selected]?.filmId === null ? selected : firstEmpty(items)
+  const target = empty < 0 ? selected : empty
   return {
     items,
     selected,
@@ -48,9 +51,8 @@ export function useLooks(initial: () => SlotItem[], custom: readonly Film[] = []
       setSelected(index)
     },
     add: (film) => {
-      if (empty < 0) return
-      setItems(() => addFilm(items, empty, film.id))
-      setSelected(empty)
+      setItems(() => addFilm(items, target, film.id))
+      setSelected(target)
     },
     reset: () => {
       setItems(initial())
@@ -61,6 +63,7 @@ export function useLooks(initial: () => SlotItem[], custom: readonly Film[] = []
       setSelected(0)
     },
     empty,
+    target,
     unused: unusedFilms(items, [...films, ...custom]),
   }
 }

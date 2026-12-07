@@ -162,7 +162,7 @@ describe('the local app', () => {
     expect(screen.getByRole('heading', { name: 'Choose the film simulations' })).toBeInTheDocument()
     expect(screen.getByText("This list replaces the camera's ART menu.")).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove Kodak Gold 200 from ART 2' }))
-    await user.click(screen.getByRole('button', { name: 'Add Fujifilm C200' }))
+    await user.click(screen.getByRole('button', { name: /^Add Fujifilm C200 to ART/ }))
     await user.click(screen.getByRole('button', { name: 'Write to the card' }))
     await waitFor(() => {
       expect(made).toHaveLength(1)
@@ -271,11 +271,27 @@ describe('the local app', () => {
     await next(user)
     await user.click(screen.getByRole('button', { name: 'Customize' }))
     expect(screen.getByText('12 film simulations · 0 Olympus art filters')).toBeInTheDocument()
-    expect(screen.getByText('The menu is full. Remove a film simulation (×) to add one.')).toBeInTheDocument()
+    expect(
+      screen.getByText(/^Add puts a film simulation into ART 1, in place of .+\. Select another row of the menu/),
+    ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Write to the card' }))
     await waitFor(() => {
       expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: false }])
     })
+  })
+
+  it('puts a film simulation in place of the selected row when the menu is full', async () => {
+    server()
+    const user = userEvent.setup()
+    render(<App />)
+    await next(user)
+    await next(user)
+    await user.click(screen.getByRole('button', { name: 'Customize' }))
+    await user.click(screen.getByRole('button', { name: /^Move ART 3, / }))
+    expect(screen.getByText(/^Add puts a film simulation into ART 3, in place of /)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add Fujifilm C200 to ART 3' }))
+    expect(screen.getByRole('button', { name: 'Move ART 3, Fujifilm C200' })).toBeInTheDocument()
+    expect(screen.getByText('12 film simulations · 0 Olympus art filters')).toBeInTheDocument()
   })
 
   it('keeps Olympus art filters, and puts all 12 back', async () => {
@@ -317,7 +333,7 @@ describe('the local app', () => {
     await user.click(screen.getByRole('button', { name: 'Customize' }))
     await user.click(screen.getByRole('button', { name: 'Remove Kodak Gold 200 from ART 2' }))
     expect(screen.getByText('11 film simulations · 1 Olympus art filter')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Add Fujifilm C200' }))
+    await user.click(screen.getByRole('button', { name: /^Add Fujifilm C200 to ART/ }))
     await user.click(screen.getByRole('button', { name: 'Make the zip' }))
     await waitFor(() => {
       expect(made).toHaveLength(1)

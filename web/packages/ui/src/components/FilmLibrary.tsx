@@ -5,14 +5,15 @@ import { LikedMark } from './LikedMark'
 
 interface Props {
   films: readonly Film[]
-  canAdd: boolean
+  /** The row that Add fills, as the menu names it: "ART 3". */
+  target: string
   onAdd: (film: Film) => void
   /** The ids of the films to mark with a heart. */
   liked?: readonly string[]
 }
 
 /** The films that are not in the menu, each with an Add button. */
-export function FilmLibrary({ films, canAdd, onAdd, liked = [] }: Props) {
+export function FilmLibrary({ films, target, onAdd, liked = [] }: Props) {
   if (films.length === 0) return <p className="text-muted text-sm">Every film simulation is in the menu.</p>
   return (
     <ul className="divide-rule border-rule divide-y border-y">
@@ -27,16 +28,16 @@ export function FilmLibrary({ films, canAdd, onAdd, liked = [] }: Props) {
             <span className="text-muted block truncate text-xs">{film.kind}</span>
           </span>
           <button
+            id={`add-${film.id}`}
             type="button"
-            disabled={!canAdd}
             onClick={() => {
               onAdd(film)
             }}
-            aria-label={`Add ${film.film}`}
+            aria-label={`Add ${film.film} to ${target}`}
             className="btn py-1.5"
           >
             <PlusIcon aria-hidden="true" className="-ml-1 size-4" />
-            Add
+            Add to {target}
           </button>
         </li>
       ))}
