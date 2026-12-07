@@ -495,3 +495,23 @@ uv run python $P/collect.py /tmp/scratch/table.tsv experiments/2026-12-07-sdk-ap
 
 `results/refs.tsv` (name, aligned entry words, switch-table words, calls into the body) came from a scan of block 0
 and `build/map/calls.tsv`; `results/argc.tsv` is the argc each handler checks first (static read).
+
+## 7. Camera result of the USB probe (2026-12-07)
+
+The owner ran `scripts/usbprobe.py` (with the libusb-package backend of commit a48a531) on a Mac with Apple silicon
+(macOS 15.7), the camera body BGC5… in USB mode Storage, through a Thunderbolt dock, with `sudo`. The camera ran a
+test build of EPM2Mod; the probe uses only stock code. Output (kept locally, not in the repository):
+
+| Step | Result |
+|---|---|
+| 1 | camera found 07b4:012e |
+| 2 | interface 0, class 8 (mass storage), taken from macOS |
+| 3 | OpenSession → 0x2001 |
+| 4 | 0x902B sub-op 15 `help` → 0x2001, parameters [0, 0, 0, 0] |
+| 5 | 0x902A sub-op 47 → 0x2001, 370 bytes: U_SHELL's 54 family names |
+| 6 | CloseSession → 0x2001 |
+
+Verified on the camera: the Olympus SCSI wrapper (0xC0–0xC4) works on the Storage product id 0x012E; ADJ answers
+there with no factory flag; a shell line runs and its output comes back; macOS lets a root process take the
+mass-storage interface. The camera kept working. So a host can run any shell line on this body over a normal USB
+cable. The allow-list stays the guard: only lines classed QUERY and run in the emulator are sent.
