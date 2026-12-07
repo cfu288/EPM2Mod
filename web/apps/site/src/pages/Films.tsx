@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { FilmCarousel } from '../FilmCarousel'
 import { useLikes } from '../likes'
 
@@ -10,6 +10,28 @@ export function Films() {
   const [liked, like] = useLikes()
   const [packOpen, setPackOpen] = useState(false)
   const [lutOpen, setLutOpen] = useState(false)
+  // When the reader wants a saved film simulation in the look pack, open the builder and go to that film's Add
+  // button. The builder loads late, so look for the button for two seconds; a film already in the menu has none.
+  const [wanted, setWanted] = useState<string | null>(null)
+  const usePack = (filmId: string) => {
+    setPackOpen(true)
+    setWanted(filmId)
+  }
+  useEffect(() => {
+    if (wanted === null) return
+    let tries = 0
+    const timer = setInterval(() => {
+      const add = document.getElementById(`add-${wanted}`)
+      if (!add && ++tries < 20) return
+      clearInterval(timer)
+      ;(add ?? document.getElementById('look-pack'))?.scrollIntoView({ block: 'center' })
+      add?.focus()
+      setWanted(null)
+    }, 100)
+    return () => {
+      clearInterval(timer)
+    }
+  }, [wanted])
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
       <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Film Simulations</h1>
@@ -52,7 +74,7 @@ export function Films() {
         </h2>
         {lutOpen ? (
           <Suspense fallback={<p className="text-muted mt-6">Loading…</p>}>
-            <LutSection />
+            <LutSection onUse={usePack} />
           </Suspense>
         ) : (
           <div className="mt-6 space-y-5">

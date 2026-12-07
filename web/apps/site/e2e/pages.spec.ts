@@ -94,18 +94,74 @@ for (const path of firmwareFiles)
   })
 
 test('a file that is not a LUT is refused with what to do', async ({ page }) => {
-  // a developer's tables file, when there is one, or the firmware file
-  const tables = (await hasFirmwareTables(page.request)) || existsSync(FIRMWARE)
-  test.skip(!tables, 'no firmware tables and no firmware file on this computer')
+  test.skip(!(await hasFirmwareTables(page.request)) && !existsSync(FIRMWARE), 'no tables and no firmware file here')
+  const cube = await openLutSectionReady(page)
+  await cube.setInputFiles({
+    name: 'saved.cube',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('<!DOCTYPE html><html></html>'),
+  })
+  await expect(page.getByRole('alert')).toHaveText('saved.cube is a web page. Download the .cube file itself.')
+})
+
+/** Open the LUT section with the tables there: a developer's tables file, or else the firmware file. */
+async function openLutSectionReady(page: Page) {
   await page.goto('./films')
   await page.getByRole('button', { name: 'Create from a LUT' }).click()
   const firmware = page.getByText('Drop E1019999.BIN here or choose it.')
   await expect(firmware.or(page.getByText('Drop a .cube file here or choose one.'))).toBeVisible()
   if (await firmware.isVisible()) await page.locator('input[type=file]').setInputFiles(FIRMWARE)
-  await page
-    .locator('input[type=file][accept=".cube"]')
-    .setInputFiles({ name: 'saved.cube', mimeType: 'text/plain', buffer: Buffer.from('<!DOCTYPE html><html></html>') })
-  await expect(page.getByRole('alert')).toHaveText('saved.cube is a web page. Download the .cube file itself.')
+  return page.locator('input[type=file][accept=".cube"]')
+}
+
+/** A made-up 1-D LUT that maps every gray through `curve`. */
+const grayLut = (curve: (v: number) => number) =>
+  Buffer.from(
+    `LUT_1D_SIZE 33\n${Array.from({ length: 33 }, (_, i) =>
+      Array(3)
+        .fill(curve(i / 32).toFixed(5))
+        .join(' '),
+    ).join('\n')}\n`,
+  )
+
+test('a LUT for linear pictures is refused, and a Display P3 file gets a note', async ({ page }) => {
+  test.skip(!(await hasFirmwareTables(page.request)) && !existsSync(FIRMWARE), 'no tables and no firmware file here')
+  const cube = await openLutSectionReady(page)
+  const generate = page.getByRole('button', { name: 'Generate film simulation from LUT' })
+  // the gray curve of a LUT for linear pictures, under a file name of github.com/abpy/FujifilmCameraProfiles
+  await cube.setInputFiles({
+    name: 'nostalgic neg_sRGB.cube',
+    mimeType: 'text/plain',
+    buffer: grayLut((v) => v ** 0.55),
+  })
+  await expect(page.getByRole('alert')).toHaveText(
+    'nostalgic neg_sRGB.cube is not made for finished pictures. It expects linear or log input, so the result would be wrong. Choose Provia to Nostalgic Neg sRGB.cube from the folder "provia conversion luts" instead.',
+  )
+  await expect(generate).toBeDisabled()
+  await cube.setInputFiles({
+    name: 'Provia to Nostalgic Neg DisplayP3.cube',
+    mimeType: 'text/plain',
+    buffer: grayLut((v) => v),
+  })
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText('is made for Display P3 screens.')).toBeVisible()
+  await expect(generate).toBeEnabled()
+})
+
+test('a .cube file dropped on the drop zone is taken', async ({ page }) => {
+  test.skip(!(await hasFirmwareTables(page.request)) && !existsSync(FIRMWARE), 'no tables and no firmware file here')
+  await openLutSectionReady(page)
+  // browser code as a string: this project has no DOM types
+  const data = await page.evaluateHandle(`(() => {
+    const data = new DataTransfer()
+    data.items.add(new File(['LUT_1D_SIZE 2\\n0 0 0\\n1 1 1\\n'], 'Provia to Dropped sRGB.cube', { type: 'text/plain' }))
+    return data
+  })()`)
+  const zone = page.locator('label', { hasText: 'Drop a .cube file here or choose one.' })
+  await zone.dispatchEvent('dragover', { dataTransfer: data })
+  await zone.dispatchEvent('drop', { dataTransfer: data })
+  await expect(page.getByText('Provia to Dropped sRGB.cube')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Generate film simulation from LUT' })).toBeEnabled()
 })
 
 /** Whether this site has the camera's stock tables (a developer's local file, never committed). A missing file
@@ -203,6 +259,13 @@ test('a LUT is fitted, scored and saved, and the builder lists it', async ({ pag
     buffer: Buffer.from(`LUT_3D_SIZE 2\n${rows.join('\n')}\n`),
   })
   await page.getByRole('button', { name: 'Generate film simulation from LUT' }).click()
+  // the progress bar moves while the fit runs
+  const progress = page.getByRole('progressbar')
+  await expect.poll(() => progress.getAttribute('value'), { timeout: 60_000 }).not.toBe('0')
+  const early = Number(await progress.getAttribute('value'))
+  await expect
+    .poll(async () => Number(await progress.getAttribute('value')), { timeout: 60_000 })
+    .toBeGreaterThan(early)
   await expect(page.getByText('Show the numbers')).toBeVisible({ timeout: 200_000 })
   await expect(page.getByRole('listitem').filter({ hasText: 'Skin tones' })).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Generate film simulation from LUT' })).toBeDisabled()
@@ -210,7 +273,13 @@ test('a LUT is fitted, scored and saved, and the builder lists it', async ({ pag
   await expect(page.getByRole('cell', { name: 'All colors', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Save the film simulation' }).click()
   await expect(page.getByRole('heading', { name: 'Saved film simulations' })).toBeVisible()
-  await page.getByRole('link', { name: 'Create a Look Pack' }).click()
-  await expect(page.getByRole('heading', { name: 'Create a Look Pack' })).toBeInViewport()
   await expect(library.getByRole('listitem').last()).toContainText('PlainCustom')
+  // the saved row leads to the film simulation's Add button in the builder, which names the ART entry it fills
+  await page.getByRole('button', { name: 'Add Plain to look pack' }).click()
+  const add = library.getByRole('button', { name: 'Add Plain to ART 1' })
+  await expect(add).toBeFocused()
+  await expect(add).toBeInViewport()
+  await page.getByRole('button', { name: /^Move ART 5, / }).click()
+  await library.getByRole('button', { name: 'Add Plain to ART 5' }).click()
+  await expect(page.getByRole('button', { name: 'Move ART 5, Plain' })).toBeVisible()
 })

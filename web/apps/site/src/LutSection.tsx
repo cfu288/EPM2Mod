@@ -49,8 +49,9 @@ const naturalPhotos = (photos as { looks: Record<string, string> }[]).flatMap((s
 /**
  * Film simulations from the reader's LUTs: make one and save it in the browser's storage, see the saved ones, delete
  * one. It shares nothing with the look pack builder but that storage, which tells the builder when it changes.
+ * `onUse`: the reader wants the saved film simulation with this id in the look pack.
  */
-export function LutSection() {
+export function LutSection({ onUse }: { onUse: (filmId: string) => void }) {
   const repo = useMemo(() => openCustomLooks(), [])
   const saved = useCustomLooks(repo)
   const [firmware, giveFirmware] = useFirmware()
@@ -68,13 +69,7 @@ export function LutSection() {
           <h3 id="saved-heading" className="font-display text-xl font-extrabold tracking-tight">
             Saved film simulations
           </h3>
-          <p className="text-ink-soft mt-2">
-            Each one is at the end of the film list in{' '}
-            <a href="#look-pack" className="hover:text-ink underline">
-              Create a Look Pack
-            </a>
-            . Add it there to put it on your camera.
-          </p>
+          <p className="text-ink-soft mt-2">Add one to your look pack to put it on your camera.</p>
           <ul className="divide-rule border-rule mt-3 divide-y border-y">
             {saved.map((film) => (
               <li key={film.id} className="flex items-center gap-x-3 py-3 pr-2 pl-2">
@@ -82,6 +77,16 @@ export function LutSection() {
                   <span className="block truncate">{film.film}</span>
                   <span className="text-muted block truncate text-xs">{film.kind}</span>
                 </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUse(film.id)
+                  }}
+                  aria-label={`Add ${film.film} to look pack`}
+                  className="btn py-1.5"
+                >
+                  Add to look pack
+                </button>
                 <button
                   type="button"
                   onClick={() => {
