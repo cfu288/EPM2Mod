@@ -62,7 +62,7 @@ uv run python tools/check_pr_text.py --title "feat(web): add the LUT tool" --bod
 | `gen/` | The generators whose specs ship, each with its sources. `gen/run.sh --check` (CI) fails when a committed spec is not what its generator makes. See [../gen/README.md](../../gen/README.md). |
 | `web/` | Two apps (React, Vite): `apps/site`, the public site (GitHub Pages, `.github/workflows/site.yml`), and `apps/local`, the installer page, served by `cli/src/epm2mod/serve.py`. `packages/ui` holds what they share. See [../web/README.md](../../web/README.md). |
 | `data/films/` | `catalogue.json` (the film simulations), `card-looks.json` (a developer look list of fit files, the input of `epm2mod films pack`), `fits/` (the fitted values) and the generated `film-records.json`. |
-| `data/cam/` | `allow.json`, the shell lines that `epm2mod cam` may send to a camera over USB, with the setting values and names it knows. The lines that are never sent are in `cli/src/epm2mod/camshell.py`. |
+| `data/cam/` | `allow.json`, the shell lines that `epm2mod cam` may send to a camera over USB, with the setting values and names it knows. `family.tsv`, every sub-command of the camera's shell with its class and evidence. `sdk-api.tsv`, the 636 `sdk api` commands. The lines that are never sent are in `cli/src/epm2mod/camshell.py`. The guide is [camera-shell.md](camera-shell.md). |
 | `data/logdict/` | The event dictionary of the Debug Log. The log's patch specs and the decoder (`epm2mod log`) read it. See [logging.md](../reference/logging.md). |
 | `docs/` | Knowledge that lasts. Each fact there must have a source or must be reproducible. |
 | `experiments/YYYY-MM-DD-slug/` | Ad-hoc scripts and `NOTES.md`. Put large files in the `out/` subfolder, which git ignores. When a result is reliable, move it into `docs/`, `tools/`, `gen/` or the package. |
@@ -89,6 +89,7 @@ descriptions, patch specs and film lists are data: they are also relative to the
 | `films`, `more_films`, `bw_films`, `card_looks`, `catalogue`, `film_records` | The film data: the film lists of older builds, the developer look list, the catalogue, the film records |
 | `events` | The event dictionary of the Debug Log. The other JSON files in its folder are the dictionaries of older builds |
 | `cam_allow` | The allow-list of `epm2mod cam`: the shell lines it may send to a camera over USB |
+| `cam_families`, `cam_sdk_api`, `cam_guide` | The shell's sub-commands and the `sdk api` commands, which the guide's tables are generated from, and the guide that the CLI reference links |
 | `readme`, `documents`, `cli_reference`, `guides`, `site_features`, `camera_log` | The documents with generated parts, the CLI reference, the feature guides and the site's feature list, the camera log |
 | `free_space_tool`, `emulator_checks`, `firmware_map` | The checks of a candidate build |
 | `lint_tool` | The soft report of a build (`epm2mod lint`) |
@@ -164,7 +165,7 @@ build.
    sha256, so a spec that changed after the flash cannot be recorded as tested. It writes the sha256
    and the date into the description and makes it the pinned build. Then:
    - run `uv run epm2mod generate`. It refreshes the generated parts of the documents
-     (`README.md`, `docs/user/install.md`, `docs/guide/film-looks.md`, `data/builds/README.md`, `docs/reference/cli.md`).
+     (`README.md`, `docs/user/install.md`, `docs/guide/film-looks.md`, `data/builds/README.md`, `docs/dev/camera-shell.md`, `docs/reference/cli.md`).
    - update what is written by hand: the feature list in `README.md` (one line and a link per
      feature), the feature's guide in `docs/guide/` (how to switch it on and use it, with
      screenshots from the emulator, and its limits).

@@ -176,6 +176,7 @@ class Command:
             the key ``path`` of each item of the list ``files``; ``build.name``: the key ``name`` of the object
             ``build``), or {} for no ``--json``.
         exits: what each exit status other than 0 and 2 means for it.
+        guide: the manifest key of its developer guide, or "" for none.
     """
 
     name: str
@@ -187,6 +188,7 @@ class Command:
     examples: tuple[str, ...]
     json: dict[str, str] = field(default_factory=dict)
     exits: dict[int, str] = field(default_factory=dict)
+    guide: str = ""
 
 
 OWNERS, DEVELOPERS, RELEASES = (
@@ -580,6 +582,7 @@ COMMANDS: dict[str, Command] = {
             True,
             "",
             ("epm2mod cam run --help",),
+            guide="cam_guide",
         ),
         Command(
             "cam run",

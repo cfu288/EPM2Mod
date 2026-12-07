@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from support import ROOT  # noqa: E402
 
-from epm2mod import camshell, cli  # noqa: E402
+from epm2mod import camshell, cli, readme  # noqa: E402
 from epm2mod.errors import UnavailableError, UsageError  # noqa: E402
 
 DATA: dict[str, Any] = json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8"))
@@ -205,6 +205,29 @@ class GuardTests(unittest.TestCase):
             self.assertIsNotNone(guard.check(bad), bad)
         guard.learn(line)
         self.assertIn("one memdump", guard.check(line) or "")
+
+
+class DataTests(unittest.TestCase):
+    def test_every_entry_has_the_reference_fields(self) -> None:
+        source = r"(camera|lab) \d{4}-\d{2}-\d{2}|unknown"
+        for entry in DATA["lines"]:
+            with self.subTest(entry["line"]):
+                self.assertEqual([key for key in readme.CAM_FIELDS if key not in entry], [])
+                self.assertIn(entry["class"], readme.CAM_EFFECTS)
+                for arg in entry["args"]:
+                    self.assertEqual(sorted(arg), ["name", "range", "type"])
+                for key in ("why", "use", "output", "example"):
+                    self.assertTrue(entry[key].strip())
+                self.assertRegex(entry["example_source"], rf"\A({source})\Z")
+        for name, entry in DATA["sdk_examples"].items():
+            with self.subTest(name):
+                self.assertIn(name, DATA["sdk_queries"])
+                self.assertEqual(sorted(entry), ["example", "example_source", "use"])
+                self.assertRegex(entry["example_source"], rf"\A({source})\Z")
+
+    def test_the_never_list_says_why(self) -> None:
+        for rule, why in camshell.NEVER.items():
+            self.assertTrue(why.strip(), rule)
 
 
 class ScriptTests(unittest.TestCase):

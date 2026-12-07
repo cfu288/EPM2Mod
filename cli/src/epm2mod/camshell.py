@@ -36,19 +36,31 @@ VID, PID = 0x07B4, 0x012E
 OPEN, CLOSE, SHELL, READBACK = 0x1002, 0x1003, 0x902B, 0x902A
 #: The longest shell line that op 0x902B copies.
 LINE_MAX = 127
-#: Never sent, whatever the allow-list says: data loss, flash and adjustment writes, raw memory writes, power off,
-#: the S_SHELL pass-through, card writes other than the one memdump form.
-NEVER = (
-    r"^file (memload|mount|umount|format|rm|rmdir|mkdir|chmod|perf|chdev)\b",
-    r"^file memdump(?! EPM2MEM\.BIN [0-9a-f]{8} \d{1,4}\Z)",
-    r"^(rec (write|dump)|play (yc|load))\b",
-    r"^sdk api (F07|F10|N10|O14|B12|B13|B19|B20|G01|J05|i0[12]|j01|k0[12]|l09|l1[01]|A0[12]|q)",
-    r"^prm (setval|setstr|set_def|clear|psave|pload|erase|fmem)",
-    r"^flash",
-    r"^:",
-    r"^(bas|shell|pwr off|pwr standby)\b",
-    r"^mcon if (standard_reset|full_reset|save_|clear_)",
-)
+#: Never sent, whatever the allow-list says: each pattern and why it is dangerous. They cover data loss, flash and
+#: adjustment writes, raw memory writes, power off, the S_SHELL pass-through, and card writes other than the one
+#: memdump form.
+NEVER = {
+    r"^file (memload|mount|umount|format|rm|rmdir|mkdir|chmod|perf|chdev)\b": "memload copies a card file into "
+    "any RAM address with no check; the others format the card, remove or change files and folders, unmount the "
+    "card or switch the medium",
+    r"^file memdump(?! EPM2MEM\.BIN [0-9a-f]{8} \d{1,4}\Z)": "memdump writes a card file and replaces a file of "
+    "the same name; only the one form of the allow-list is sent",
+    r"^(rec (write|dump)|play (yc|load))\b": "rec writes memory or image data to card files; play decodes or loads "
+    "a picture into raw memory addresses",
+    r"^sdk api (F07|F10|N10|O14|B12|B13|B19|B20|G01|J05|i0[12]|j01|k0[12]|l09|l1[01]|A0[12]|q)": "F07 formats "
+    "the card, F10, N10 and O14 erase pictures, B12 and B13 reset the settings, B19 and B20 overwrite a Myset, "
+    "G01 runs pixel mapping, J05 calibrates the level, i01 and i02 run a self adjustment, j01 starts the life "
+    "test, k01 and k02 store or erase a BASIC script in flash, l09 clears the damage record, l10 and l11 update "
+    "the firmware, A01 never gives the shell back, A02 powers off, the q group drives tasks, timers and raw "
+    "memory copies",
+    r"^prm (setval|setstr|set_def|clear|psave|pload|erase|fmem)": "writes, clears, erases or reloads the "
+    "parameter stores; some of them are kept in flash",
+    r"^flash": "reads and writes the flash memory that holds the firmware and the stored settings",
+    r"^:": "a bare colon switches the console to the S_SHELL pass-through, outside the guarded shell",
+    r"^(bas|shell|pwr off|pwr standby)\b": "bas stores BASIC programs in flash; shell enters the memory monitor "
+    "and does not give the prompt back; pwr off and pwr standby stop the camera",
+    r"^mcon if (standard_reset|full_reset|save_|clear_)": "resets all settings, or writes or clears a Myset bank",
+}
 #: The steps of a script.
 VERBS = ("send", "expect", "save", "wait", "until")
 #: Exit statuses of ``run_script``: passed, an expect or until failed, a line refused (nothing more sent).

@@ -21,14 +21,17 @@ document is not up to date.
 
 from __future__ import annotations
 
+import csv
 import os
 import re
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from .builds import all_descriptions, pinned_description
 from .errors import BuildError
-from .fileio import read_text, write_text
+from .fileio import read_json, read_text, write_text
 from .looks import records
 from .paths import MANIFEST, RepoPaths
 
@@ -207,6 +210,11 @@ def cli_reference(paths: RepoPaths) -> str:
                 f"- Output: {command.output}.",
                 f"- Needs: {needs}. Network: {command.network or 'never'}.",
             ]
+            if command.guide:
+                guide = paths.location(command.guide)
+                lines.append(
+                    f"- Guide: [{guide.name}]({link(guide, paths.cli_reference.parent)})."
+                )
             rows = []
             for action in sub._actions:
                 if action.help == argparse.SUPPRESS or isinstance(
@@ -241,6 +249,207 @@ def cli_reference(paths: RepoPaths) -> str:
     return "\n".join(lines) + "\n"
 
 
+#: What each class of the allow-list changes on the camera.
+CAM_EFFECTS = {
+    "READ": "none",
+    "SHELL": "RAM only: a shell or debug state",
+    "SETTING": "RAM only: the setting's value",
+    "KEY": "RAM only: a key event",
+    "CARD": "one card file",
+}
+#: The fields that every entry of the allow-list's ``lines`` has, beside ``line``.
+CAM_FIELDS = (
+    "class",
+    "what",
+    "evidence",
+    "args",
+    "why",
+    "use",
+    "output",
+    "example",
+    "example_source",
+)
+#: The classes of the `sdk api` commands, in the order of the summary's columns.
+SDK_CLASSES = ("QUERY", "ACTION-SAFE", "ACTION-DESTRUCTIVE", "NEEDS-HARDWARE", "DEAD")
+
+
+def _tsv(path: Path) -> list[dict[str, str]]:
+    """Return the rows of a tab-separated file with a header line, as dictionaries."""
+    rows = list(
+        csv.reader(read_text(path).splitlines(), delimiter="\t", quoting=csv.QUOTE_NONE)
+    )
+    return [dict(zip(rows[0], row)) for row in rows[1:]]
+
+
+def _cam_entries(paths: RepoPaths) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Return the allow-list and its line entries.
+
+    Raises:
+        BuildError: if an entry lacks a field of ``CAM_FIELDS`` or has a class not in ``CAM_EFFECTS``.
+    """
+    data = read_json(paths.cam_allow, BuildError)
+    entries: list[dict[str, Any]] = data["lines"]
+    for entry in entries:
+        missing = [key for key in CAM_FIELDS if key not in entry]
+        if missing or entry["class"] not in CAM_EFFECTS:
+            raise BuildError(
+                f"{paths.relative(paths.cam_allow)}: {entry.get('line')!r} lacks {missing} or has an unknown class"
+            )
+    return data, entries
+
+
+def _example(line: str, entry: dict[str, Any]) -> list[str]:
+    """Return the Markdown of one example: its source, then its text as a code block."""
+    if entry["example_source"] == "unknown":
+        return []
+    return [
+        "",
+        f"`{line}`, {entry['example_source']}:",
+        "",
+        "```text",
+        entry["example"],
+        "```",
+    ]
+
+
+def cam_reference_block(paths: RepoPaths, folder: Path) -> str:
+    """Return the reference of every line that ``epm2mod cam`` may send, grouped by family, with the SDK queries."""
+    data, entries = _cam_entries(paths)
+    kept = {
+        row["tool_line"]: row["persists_power_off"] for row in _tsv(paths.cam_families)
+    }
+    families: dict[str, list[dict[str, Any]]] = {}
+    for entry in entries:
+        families.setdefault(entry["line"].split()[0], []).append(entry)
+    head = (
+        "| Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |\n"
+        "|---|---|---|---|---|---|---|"
+    )
+    out: list[str] = []
+    for family, group in families.items():
+        out += ["", f"### {family}", "", head]
+        for entry in group:
+            args = "; ".join(
+                f"`{a['name']}` ({a['type']}): {a['range']}" for a in entry["args"]
+            )
+            effect = CAM_EFFECTS[entry["class"]]
+            persists = kept.get(entry["line"], "no")
+            if persists != "no" and not persists.startswith("see "):
+                effect += f"; after power-off: {persists}"
+            cells = [
+                args or "none",
+                entry["why"],
+                entry["use"],
+                entry["output"],
+                effect,
+                entry["evidence"],
+            ]
+            out.append(
+                f"| {_code(entry['line'])} | "
+                + " | ".join(cell(c) for c in cells)
+                + " |"
+            )
+        for entry in group:
+            out += _example(entry["line"], entry)
+    out += _sdk_queries(paths, data, folder)
+    return "\n".join(out).lstrip("\n") + "\n"
+
+
+def _sdk_queries(paths: RepoPaths, data: dict[str, Any], folder: Path) -> list[str]:
+    """Return the table of the ``sdk api`` queries that may be sent, and their camera examples."""
+    rows = {row["name"]: row for row in _tsv(paths.cam_sdk_api)}
+    examples: dict[str, dict[str, str]] = data.get("sdk_examples", {})
+    source = link(paths.cam_sdk_api, folder)
+    out = [
+        "",
+        "#### The `sdk api` queries",
+        "",
+        f"Method, usage text, lab run and lab answer come from [{paths.cam_sdk_api.name}]({source}). "
+        "The lab answer is cut at 160 characters, and ` / ` separates its lines.",
+        "",
+        "| Query | Method | Arguments | When to use it | Lab run | Lab answer |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name in data["sdk_queries"]:
+        row = rows[name]
+        usage = re.sub(rf"^usage: sdk api {name}\s*", "", row["usage"]) or "none"
+        answer = (
+            row["result"] if len(row["result"]) <= 160 else row["result"][:159] + "…"
+        )
+        use = examples.get(name, {}).get("use", "unknown")
+        cells = [row["method"], usage, use, row["ran"].replace("`", ""), answer]
+        out.append(f"| `{name}` | " + " | ".join(cell(c) for c in cells) + " |")
+    for name, entry in examples.items():
+        out += _example(f"sdk api {name}", entry)
+    return out
+
+
+def cam_never_block(paths: RepoPaths, folder: Path) -> str:
+    """Return the table of the lines that ``epm2mod cam`` never sends, and why each is dangerous."""
+    from .camshell import NEVER
+
+    rows = [f"| {_code(rule)} | {cell(why)} |" for rule, why in NEVER.items()]
+    return (
+        "| Refused lines (regular expression) | Why |\n|---|---|\n"
+        + "\n".join(rows)
+        + "\n"
+    )
+
+
+def cam_others_block(paths: RepoPaths, folder: Path) -> str:
+    """Return the table of every shell sub-command that ``epm2mod cam`` does not send, with its class and effect."""
+    _, entries = _cam_entries(paths)
+    allowed = {entry["line"] for entry in entries}
+    rows = [row for row in _tsv(paths.cam_families) if row["tool_line"] not in allowed]
+    counts = Counter(row["class"] for row in rows)
+    summary = ", ".join(f"{name} {count}" for name, count in sorted(counts.items()))
+    lines = [
+        f"{len(rows)} rows by class: {summary}.",
+        "",
+        "| Family | Sub-command | Arguments | Class | Effect | Evidence |",
+        "|---|---|---|---|---|---|",
+    ]
+    for row in rows:
+        cells = [row["arguments"], row["class"], row["effect"], row["evidence"]]
+        lines.append(
+            f"| `{row['family']}` | {cell(row['sub_command'])} | "
+            + " | ".join(cell(c) for c in cells)
+            + " |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def cam_sdk_groups_block(paths: RepoPaths, folder: Path) -> str:
+    """Return the ``sdk api`` commands counted by group and class, with the API class each group calls."""
+    data, _ = _cam_entries(paths)
+    allowed = set(data["sdk_queries"])
+    groups: dict[str, list[dict[str, str]]] = {}
+    for row in _tsv(paths.cam_sdk_api):
+        groups.setdefault(row["name"][0], []).append(row)
+    head = " | ".join(SDK_CLASSES)
+    lines = [
+        f"| Group | API class | Commands | {head} | Allowed |",
+        "|---|---|---|" + "---|" * len(SDK_CLASSES) + "---|",
+    ]
+    for letter, rows in groups.items():
+        # the class is the most frequent "Class::" prefix that the group's answers and usage texts print
+        names = Counter(
+            m[1]
+            for row in rows
+            for m in re.finditer(r"(\w+)::", row["result"] + " " + row["usage"])
+        )
+        api = names.most_common(1)[0][0] if names else "not printed"
+        counts = Counter(row["class"] for row in rows)
+        cells = [str(counts[name]) for name in SDK_CLASSES]
+        allowed_here = sum(row["name"] in allowed for row in rows)
+        lines.append(
+            f"| `{letter}` | {cell(api)} | {len(rows)} | "
+            + " | ".join(cells)
+            + f" | {allowed_here} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
 #: Text that separates the documents when they are checked as one.
 _JOIN = "\n\x00next document\x00\n"
 
@@ -249,6 +458,10 @@ BLOCKS: dict[str, Callable[[RepoPaths, Path], str]] = {
     "pinned-build": pinned_block,
     "builds": builds_block,
     "films": films_block,
+    "cam-reference": cam_reference_block,
+    "cam-never": cam_never_block,
+    "cam-others": cam_others_block,
+    "cam-sdk-groups": cam_sdk_groups_block,
 }
 
 

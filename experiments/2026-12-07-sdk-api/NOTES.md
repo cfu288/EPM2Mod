@@ -908,3 +908,19 @@ refused lines of both test suites. Why it hangs (a long print, or a call to the 
 
 Third try, with the lens data lines removed: `# exit 0`. The lens identity as above; adapter id `0 0 0 0 0 0` (no
 adapter); `lens pow` 0, `lens polling` 1 (both read 1 and 0 the other way round without a lens, section 11).
+
+## 13. Reference examples in the lab, and the developer guide (2026-12-07)
+
+The developer guide `docs/dev/camera-shell.md` gives every allowed line an example answer. Lines without a camera
+answer were run in the lab with `scripts/labreplay.py` (stock v1.6, P-mode state, the test card; V lab):
+`scripts/reference.txt` → `results/reference-lab.txt` (40 lines), `scripts/reference-keys.txt` →
+`results/reference-keys-lab.txt` (the `app key` letters), `scripts/reference-lens.txt` →
+`results/reference-lens-lab.txt` (`lens data lens` without a value: the block list). Every run: exit 0, card
+writes 0.
+
+One lab finding: `app key zu` sent after `app key q` (playback, then magnify) did not give the prompt back in one
+boot. In a fresh boot `app key zu` first answered at once. Likely the lab's unmodelled display in playback, as for
+O01 (section 3d, I).
+
+`family.tsv` and `sdk-api.tsv` moved to `data/cam/`, because `epm2mod generate` reads them for the guide's tables
+and production code reads nothing under `experiments/`. `scripts/epm2usb.py` reads `data/cam/family.tsv`.

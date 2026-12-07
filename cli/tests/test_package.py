@@ -1828,7 +1828,7 @@ class ReadmeTests(unittest.TestCase):
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)
         paths = RepoPaths(write_manifest(Path(folder)))
-        for name in ("builds", "films"):
+        for name in ("builds", "films", "cam"):
             shutil.copytree(
                 ROOT / "data" / name,
                 paths.root / "data" / name,

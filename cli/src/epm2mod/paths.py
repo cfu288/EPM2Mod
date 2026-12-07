@@ -188,6 +188,21 @@ class RepoPaths:
         return self.location("cam_allow")
 
     @property
+    def cam_families(self) -> Path:
+        """The shell's sub-commands, one row each: arguments, effect, class and evidence (a TSV file)."""
+        return self.location("cam_families")
+
+    @property
+    def cam_sdk_api(self) -> Path:
+        """The 636 ``sdk api`` commands: name, method, usage, lab answer and class (a TSV file)."""
+        return self.location("cam_sdk_api")
+
+    @property
+    def cam_guide(self) -> Path:
+        """The developer guide of the camera's shell and ``epm2mod cam``."""
+        return self.location("cam_guide")
+
+    @property
     def documents(self) -> tuple[Path, ...]:
         """The documents that may hold generated blocks."""
         return self.locations("documents")

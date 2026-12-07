@@ -693,6 +693,7 @@ epm2mod cam [-h] ACTION ...
 
 - Output: nothing by itself: give an action (run, snapshot or diff).
 - Needs: a checkout. Network: never.
+- Guide: [camera-shell.md](../dev/camera-shell.md).
 
 Examples:
 
