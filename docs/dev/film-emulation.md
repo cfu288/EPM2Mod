@@ -157,7 +157,7 @@ How to read this:
 - **Weakest:** Portra 800 +2 (ColorChecker 2.53, skin 1.78) and Portra 800 +1 (2.11; their catalogue note says
   "less accurate"), and among the Spectral Film LUT films Natura 1600, FP-100C, Vericolor III and Agfa Vista 100
   (ColorChecker 2.0–2.3). Nostalgic Neg. (natural colours 1.49) and Classic Neg. (skin 2.27) are outside the range of
-  the others and carry the same "less accurate" note; for Classic Neg. no fit of the camera's stages reached skin 1.78
+  the others (section 5); for Classic Neg. no fit of the camera's stages reached skin 1.78
   (`experiments/2026-12-07-fuji-films/NOTES.md` §3).
 
 ## 5. Limits and open points

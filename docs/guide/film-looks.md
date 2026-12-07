@@ -67,8 +67,8 @@ developed with (Current, Custom1, Custom2 or ART BKT), not the name in the RAW f
 | Verita 200D | `verita-200d` | Kodak Verita 200D (cinema negative, on Kodak 2383 print film) | Cinema, daylight |
 | EXR 200T | `exr-200t` | Kodak EXR 200T 5293 (cinema negative, on Kodak 2383 print film) | Cinema, tungsten light |
 | Eterna 500 | `eterna-500` | Fuji Eterna 500 (cinema negative, on Fuji Eterna-CP 3513DI print film) | Cinema, tungsten light |
-| Nostalgic Neg. | `nostalgic-neg` | Fujifilm Nostalgic Neg. (Fujifilm Camera Profiles by abpy) | Color negative, approximate colors |
-| Classic Neg. | `classic-neg` | Fujifilm Classic Neg. (Fujifilm Camera Profiles by abpy) | Color negative, approximate colors |
+| Nostalgic Neg. | `nostalgic-neg` | Fujifilm Nostalgic Neg. (Fujifilm Camera Profiles by abpy) | Color negative |
+| Classic Neg. | `classic-neg` | Fujifilm Classic Neg. (Fujifilm Camera Profiles by abpy) | Color negative |
 | Bleach Bypass | `bleach-bypass` | Fujifilm Eterna Bleach Bypass (Fujifilm Camera Profiles by abpy) | Cinema, bleach bypass |
 <!-- END GENERATED: films -->
 

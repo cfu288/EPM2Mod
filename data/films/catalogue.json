@@ -324,20 +324,20 @@
    "id": "nostalgic-neg",
    "name": "Nostalgic Neg.",
    "film": "Fujifilm Nostalgic Neg.",
-   "kind": "Color negative, approximate colors",
+   "kind": "Color negative",
    "medium": "Fujifilm Camera Profiles by abpy",
    "fit": "data/films/fits/nostalgic-neg.npz",
-   "note": "less accurate than the others",
+   "note": "camera-checked",
    "license": "CC BY-NC-SA 4.0"
   },
   {
    "id": "classic-neg",
    "name": "Classic Neg.",
    "film": "Fujifilm Classic Neg.",
-   "kind": "Color negative, approximate colors",
+   "kind": "Color negative",
    "medium": "Fujifilm Camera Profiles by abpy",
    "fit": "data/films/fits/classic-neg.npz",
-   "note": "less accurate than the others",
+   "note": "camera-checked",
    "license": "CC BY-NC-SA 4.0"
   },
   {
