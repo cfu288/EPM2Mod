@@ -10,6 +10,8 @@ export interface Looks {
   select: (index: number) => void
   move: (from: number, to: number) => void
   remove: (index: number) => void
+  /** Put a film into the row `index`, in place of what the row holds. */
+  put: (index: number, film: Film) => void
   /** Put a film into the row `target`. */
   add: (film: Film) => void
   /** Go back to the rows the editor started with. */
@@ -48,6 +50,10 @@ export function useLooks(initial: () => SlotItem[], custom: readonly Film[] = []
     },
     remove: (index) => {
       setItems(() => removeFilm(items, index))
+      setSelected(index)
+    },
+    put: (index, film) => {
+      setItems(() => addFilm(items, index, film.id))
       setSelected(index)
     },
     add: (film) => {

@@ -15,7 +15,16 @@ import { packSlots } from './packSlots'
 import { href } from './router'
 
 /** The ART-menu editor of the installer, started from the liked film simulations, with a download of the look pack. */
-export function LookPack({ liked }: { liked: readonly string[] }) {
+export function LookPack({
+  liked,
+  place,
+  onPlaced,
+}: {
+  liked: readonly string[]
+  /** A saved film simulation that the reader wants in the pack, and what to call when its entry is chosen. */
+  place: string | null
+  onPlaced: () => void
+}) {
   // the custom looks come from the browser's storage only (the LUT section writes them), and follow its changes
   const repo = useMemo(() => openCustomLooks(), [])
   const looks = useLooks(() => packSlots(liked), useCustomLooks(repo))
@@ -54,7 +63,7 @@ export function LookPack({ liked }: { liked: readonly string[] }) {
         </p>
       </div>
       <div className="min-w-0">
-        <MenuEditor looks={looks} liked={liked} />
+        <MenuEditor looks={looks} liked={liked} place={place} onPlaced={onPlaced} />
       </div>
     </div>
   )

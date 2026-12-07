@@ -274,12 +274,23 @@ test('a LUT is fitted, scored and saved, and the builder lists it', async ({ pag
   await page.getByRole('button', { name: 'Save the film simulation' }).click()
   await expect(page.getByRole('heading', { name: 'Saved film simulations' })).toBeVisible()
   await expect(library.getByRole('listitem').last()).toContainText('PlainCustom')
-  // the saved row leads to the film simulation's Add button in the builder, which names the ART entry it fills
+  // the saved row leads to the builder, which asks for the ART entry and puts the film simulation in place of its film
   await page.getByRole('button', { name: 'Add Plain to look pack' }).click()
-  const add = library.getByRole('button', { name: 'Add Plain to ART 1' })
-  await expect(add).toBeFocused()
-  await expect(add).toBeInViewport()
-  await page.getByRole('button', { name: /^Move ART 5, / }).click()
-  await library.getByRole('button', { name: 'Add Plain to ART 5' }).click()
+  const entry = page.getByLabel('Choose the ART entry for Plain. It replaces what the entry holds.')
+  await expect(entry).toBeFocused()
+  await expect(entry).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Put it there' })).toBeDisabled()
+  await entry.selectOption({ index: 5 })
+  await page.getByRole('button', { name: 'Put it there' }).click()
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Plain is in ART 5. Now download the look pack.' }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Move ART 5, Plain' })).toBeVisible()
+  // a full menu: Add puts another film simulation in place of the selected row's
+  await page.getByRole('button', { name: /^Move ART 2, / }).click()
+  await library
+    .getByRole('button', { name: /^Add .+ to ART 2$/ })
+    .first()
+    .click()
   await expect(page.getByRole('button', { name: 'Move ART 5, Plain' })).toBeVisible()
 })

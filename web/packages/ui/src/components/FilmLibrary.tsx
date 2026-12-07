@@ -28,7 +28,6 @@ export function FilmLibrary({ films, target, onAdd, liked = [] }: Props) {
             <span className="text-muted block truncate text-xs">{film.kind}</span>
           </span>
           <button
-            id={`add-${film.id}`}
             type="button"
             onClick={() => {
               onAdd(film)
