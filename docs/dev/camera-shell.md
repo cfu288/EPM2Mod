@@ -88,7 +88,8 @@ this order.
 1. **The never-send list** in `cli/src/epm2mod/camshell.py` (`NEVER`). It wins over the allow-list.
 2. **The allow-list** in [data/cam/allow.json](../../data/cam/allow.json). A line must match one of its patterns.
    A setting may only take a value that the lab showed or that this camera answered earlier in the same run.
-   `file memdump` has one fixed form (see the reference).
+   `file memdump` has one fixed form (see the reference). Magnify (`app key zu`, key 10) is refused after the
+   run opened playback (`app key q`, key 135), because that pair stopped the lab's shell.
 3. **The PTP guard.** Only OpenSession, CloseSession, op 0x902B with 15 and 1 and op 0x902A with 47 are sent.
    Every other operation raises an error before a byte goes out.
 
@@ -209,16 +210,15 @@ expect RELEASE +0x{release0}\b
 |---|---|
 | 0 | Every step passed |
 | 1 | An `expect`, `save` or `until` step failed. The transcript says which |
-| 2 | A bad step. Nothing was sent |
-| 6 | No USB backend, not root on macOS, no camera in USB mode Storage, or a refused command or session |
-| 7 | A refused line. Nothing was sent, unless the refusal came after a `{NAME}` value was filled in |
+| 6 | No USB backend, not root on macOS, no camera in USB mode Storage, a refused command or session, or a camera that stopped answering |
+| 7 | A bad step or a refused line. Nothing was sent, unless the refusal came after a `{NAME}` value was filled in |
 
 ### When a line hangs
 
-A line that does not answer within 5 seconds ends in a USB timeout. The command then stops with a Python
-traceback and exit status 70, and the transcript up to that line is written (code). The line before the timeout
-in the transcript is the cause. To recover, pull the cable and switch the camera off and on. Then take the line
-out of the script, or move it to class HANG as above.
+A line that does not answer within 5 seconds ends in a USB timeout. The command then stops with exit status 6 and
+one line that says what to do. The transcript up to that line is written. The last line in the transcript is the
+cause. To recover, pull the cable and switch the camera off and on. Then take the line out of the script, or move
+it to class HANG as above.
 
 OpenSession → 0xA000 means the computer still has the card's disk mounted. Eject it and run again.
 
@@ -328,7 +328,6 @@ is one, else from the lab.
 | `app show imdfunc` | none | unknown | unknown | the last request index, 127 slots (`flag`, `req_qname`, `com`, `packet_addr`), then the semaphore states | none | V lab |
 | `app show hist` | none | Shows the application's debug history | unknown | a header line; it was empty on the camera and in the lab | none | V lab |
 | `app show evque` | none | Shows the application's event queue: 300 slots and the last event words | See which events the application received last, after a key or a setting change | the queue's addresses, size and count, then each slot's event word (about 5 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0 |
-| `app show modeinfo` | none | Prints every info id with its default, current, user and bank values | Do not use over USB: on the camera it timed out the USB session (NOTES 11, 2026-12-07). Use `app tool getmodeinfo` | about 37 KiB of text, more than the 16 KiB capture | none | V lab; V lab 2026-12-07 s10 (fresh boot): 36,518 B, more than the 16 KiB capture: over USB only the first part comes back of console text, card writes 0 |
 | `app Get_CameraInfo <n>` | `info` (decimal): an info id, 0 to 1034 (the ids that `app tool getmodeinfo` lists) | Reads a setting's current value through the getter the GUI uses (0x7E67F822) | Read one setting by its info id before and after an action | `value:` and the value in decimal | none | V lab; V camera none yet |
 | `app Get_CameraUserInfo <n>` | `info` (decimal): an info id, 0 to 1034 (the ids that `app tool getmodeinfo` lists) | Reads a setting's stored (user) value, the one a mode change brings back | Check that a setting will survive a mode change | `value:` and the value in decimal | none | V lab |
 | `app Set_CameraInfo <setting>` | `info` (decimal): 6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`; `value` (decimal): a value of `settings` for that id, or one this camera answered to a Get earlier in the run | Writes a setting's current value through the setter the GUI calls (0x7E67F882) | Set ISO or Debug Log for a test, then set it back. Alone the value is lost at the next mode change | `value:` and the new value | RAM only: the setting's value; after power-off: no (alone); with Set_CameraUserInfo as a menu change (I) | V lab for 6, 447; I for other ids |
@@ -403,12 +402,6 @@ state event list 0x605a01f8
    0 0x040d00b6
    1 0x040d00b5
 ...
-```
-
-`app show modeinfo`, camera 2026-12-07:
-
-```text
-(no answer: the USB session timed out after about 36 KB of output)
 ```
 
 `app Get_CameraInfo <n>`, camera 2026-12-07:
@@ -1290,13 +1283,14 @@ the following.
 | U | Not read |
 
 <!-- BEGIN GENERATED: cam-others -->
-268 rows by class: CARD 13, ERRLOG 3, FLASH 12, HANG 2, HW 59, KEY 5, RAM 36, READ 53, SETTING 4, SHELL 30, STOP 11, U 40.
+269 rows by class: CARD 13, ERRLOG 3, FLASH 12, HANG 3, HW 59, KEY 5, RAM 36, READ 53, SETTING 4, SHELL 30, STOP 11, U 40.
 
 | Family | Sub-command | Arguments | Class | Effect | Evidence |
 |---|---|---|---|---|---|
 | `app` | dbglvl | &lt;hex&gt; | SHELL | sets the app serial debug level | I help text |
 | `app` | evtset | &lt;hex&gt; | RAM | passes an event word to 0x7E67D2C7 (app event set) | V code; lab: no visible effect for 2c/30 |
 | `app` | evexec | &lt;hex&gt; | RAM | as evstat with d1=1 (exec event) | V code |
+| `app` | show modeinfo |  | HANG | prints every info id: current and bank values (about 37 KiB; USB capture keeps the first 16 KiB) | V lab; V lab 2026-12-07 s10 (fresh boot): 36,518 B, more than the 16 KiB capture: over USB only the first part comes back of console text, card writes 0; V camera 2026-12-07 (camera-2, first try): it timed out the USB session |
 | `app` | Get_CameraInfo_Simple | &lt;info&gt; | READ | listed in the help; the parser does not accept it and prints the help | V lab |
 | `app` | key e |  | KEY | posts the erase key (0x84) press and release | V lab: same call as the hand key |
 | `app` | key mv |  | KEY | posts key 0x160A, which the SDK key table does not list (another model's movie key); no effect in the lab | V lab |
@@ -1627,6 +1621,10 @@ table counts them by group (generated). The API class is the name that the group
   ([CARD-RUNNER.md](../../experiments/2026-12-07-sdk-api/CARD-RUNNER.md)). Whether a posted full press takes a
   picture is unknown.
 - Why `lens data lens <n>` hangs is unknown. It may be a long print or a call to the lens.
+- `app show modeinfo` prints about 36 KB, more than the 16 KiB capture, and it timed out the USB session. It is
+  refused (class HANG).
+- Magnify after playback (`app key q`, then `app key zu`) stopped the lab's shell twice. Whether the camera does
+  the same is unknown. The tool refuses the pair.
 - A setting set with `app Set_CameraInfo` alone is lost at the next mode change (lab). Whether a value set with
   both Set commands survives power-off is inferred.
 - The asynchronous SDK calls (Myset load, mode change, one shot) answer API_ERROR_UNRESPONSIVE in the lab. They

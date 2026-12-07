@@ -45,7 +45,7 @@ class AllowList(unittest.TestCase):
             self.assertIsNone(self.g.check(line), line)
 
     def test_refused(self):
-        for line in ["lens data lens 255", "sdk api F07", "sdk api A01", "sdk api A02 1", "sdk api l09", "sdk api q01", "sdk api B19 0",
+        for line in ["lens data lens 255", "app show modeinfo", "sdk api F07", "sdk api A01", "sdk api A02 1", "sdk api l09", "sdk api q01", "sdk api B19 0",
                      "prm setval 3505 0", "prm psave 2", "flash addr", ":help", "file format", "file rm X",
                      "bas 10 print", "shell", "pwr off", "mcon if full_reset", "app key p", "app key e",
                      "app evstat 200000c", "ui key skey 12 0", "app Set_CameraInfo 6 1280",

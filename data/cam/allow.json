@@ -80,18 +80,6 @@
    "example_source": "camera 2026-12-07"
   },
   {
-   "line": "app show modeinfo",
-   "class": "READ",
-   "what": "prints every info id: current and bank values (about 37 KiB; USB capture keeps the first 16 KiB)",
-   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 36,518 B, more than the 16 KiB capture: over USB only the first part comes back of console text, card writes 0",
-   "args": [],
-   "why": "Prints every info id with its default, current, user and bank values",
-   "use": "Do not use over USB: on the camera it timed out the USB session (NOTES 11, 2026-12-07). Use `app tool getmodeinfo`",
-   "output": "about 37 KiB of text, more than the 16 KiB capture",
-   "example": "(no answer: the USB session timed out after about 36 KB of output)",
-   "example_source": "camera 2026-12-07"
-  },
-  {
    "line": "app Get_CameraInfo <n>",
    "class": "READ",
    "what": "reads a setting by the project info id (0x7E67F822)",

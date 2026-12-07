@@ -8,7 +8,7 @@ app	show exec		prints app state	no	READ	V lab	app show exec
 app	show imdfunc		prints app state	no	READ	V lab	app show imdfunc
 app	show hist		prints app state	no	READ	V lab	app show hist
 app	show evque		prints app state	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0	app show evque
-app	show modeinfo		prints every info id: current and bank values (about 37 KiB; USB capture keeps the first 16 KiB)	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 36,518 B, more than the 16 KiB capture: over USB only the first part comes back of console text, card writes 0	app show modeinfo
+app	show modeinfo		prints every info id: current and bank values (about 37 KiB; USB capture keeps the first 16 KiB)	no	HANG	V lab; V lab 2026-12-07 s10 (fresh boot): 36,518 B, more than the 16 KiB capture: over USB only the first part comes back of console text, card writes 0; V camera 2026-12-07 (camera-2, first try): it timed out the USB session	app show modeinfo
 app	Get_CameraInfo	<info>	reads a setting by the project info id (0x7E67F822)	no	READ	V lab; V camera none yet	app Get_CameraInfo <n>
 app	Get_CameraUserInfo	<info>	reads the user-bank value of an info id	no	READ	V lab	app Get_CameraUserInfo <n>
 app	Get_CameraInfo_Simple	<info>	listed in the help; the parser does not accept it and prints the help	no	READ	V lab	

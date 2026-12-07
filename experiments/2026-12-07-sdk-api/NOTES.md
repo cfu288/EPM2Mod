@@ -924,3 +924,13 @@ O01 (section 3d, I).
 
 `family.tsv` and `sdk-api.tsv` moved to `data/cam/`, because `epm2mod generate` reads them for the guide's tables
 and production code reads nothing under `experiments/`. `scripts/epm2usb.py` reads `data/cam/family.tsv`.
+
+## 14. Two refusals added to `epm2mod cam` (2026-12-07)
+
+- `app key q` then `app key zu` stopped the lab's shell again in a fresh boot (`q`, `zu`, `sdk api l01`: no prompt
+  after `zu`; V lab, reproduced). The guard of `epm2mod cam` now refuses magnify (`app key zu`, `ui key skey 10 0`,
+  `app evstat 200000a`/`201000a`) after a line that opens playback in the same run. `epm2usb.py` is unchanged.
+- `app show modeinfo` is class HANG in `data/cam/family.tsv` (it timed out the camera's USB session, section 11)
+  and left `data/cam/allow.json`, as `lens data` did in section 12.
+- `epm2mod cam` exits 7 on a bad script step (it exited 2) and 6 with one line on a USB timeout (it ended with a
+  traceback and exit 70), as its help says.

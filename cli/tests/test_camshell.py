@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from support import ROOT  # noqa: E402
 
 from epm2mod import camshell, cli, readme  # noqa: E402
-from epm2mod.errors import UnavailableError, UsageError  # noqa: E402
+from epm2mod.errors import Epm2ModError, UnavailableError  # noqa: E402
 
 DATA: dict[str, Any] = json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8"))
 ALLOW = camshell.AllowList.load(DATA)
@@ -75,6 +75,13 @@ class Ep:
 def csw(tag: int, status: int = 0) -> bytes:
     """Return a command status block."""
     return b"USBS" + struct.pack("<IIB", tag, 0, status)
+
+
+class Silent(Ep):
+    """A fake bulk endpoint of a camera that stopped answering: every read times out, as pyusb's does."""
+
+    def read(self, size: int, timeout: int = 0) -> bytes:
+        raise TimeoutError("[Errno 60] Operation timed out")
 
 
 class FramingTests(unittest.TestCase):
@@ -167,9 +174,18 @@ class GuardTests(unittest.TestCase):
             "x" * 128,
             "exp call x",
             "lens data lens 255",
+            "app show modeinfo",
             "sdk dbgfunc 1 1",
         ]:
             self.assertIsNotNone(guard.check(line), line)
+
+    def test_magnify_after_playback(self) -> None:
+        guard = camshell.Guard(ALLOW)
+        self.assertIsNone(guard.check("app key zu"))
+        guard.learn("app key q")
+        for line in ["app key zu", "ui key skey 10 0", "app evstat 200000a"]:
+            self.assertIn("after playback", guard.check(line) or "", line)
+        self.assertIsNone(guard.check("app key m"))
 
     def test_never_is_checked_first(self) -> None:
         data = json.loads(json.dumps(DATA))
@@ -271,7 +287,7 @@ class ScriptTests(unittest.TestCase):
 
     def test_bad_steps(self) -> None:
         for text in ["run help", "wait 100", "until 5 OLY sdk api F20 2", "save x"]:
-            with self.assertRaises(UsageError):
+            with self.assertRaises(Epm2ModError):
                 camshell.parse_script(text)
 
     def test_refusals_follow_the_folder(self) -> None:
@@ -328,6 +344,34 @@ class CommandTests(unittest.TestCase):
             status, text = self.run_cli("cam", "run", str(bad), "--dry-run")
             self.assertEqual(status, 7, text)
             self.assertIn("line 2 'sdk api F07': on the never-send list", text)
+
+    def test_a_bad_step_exits_7(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp, "bad.txt")
+            bad.write_text("bogus x\n")
+            status, text = self.run_cli("cam", "run", str(bad), "--dry-run")
+        self.assertEqual(status, 7, text)
+        self.assertIn("is not one of", text)
+
+    def test_a_timeout_exits_6_with_what_to_do(self) -> None:
+        session = camshell.Session(camshell.Wrap(Ep(), Silent()))
+        with self.assertRaises(UnavailableError) as caught:
+            session.run("help")
+        self.assertEqual(str(caught.exception), camshell.HUNG)
+        closed: list[bool] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp, "s.txt")
+            script.write_text("send help\n")
+            with mock.patch.object(
+                camshell, "open_camera", lambda: (session, lambda: closed.append(True))
+            ):
+                status, text = self.run_cli("cam", "run", str(script))
+            log = Path(tmp, "s.log").read_text()
+        self.assertEqual(status, 6, text)
+        self.assertIn("pull the USB cable", text)
+        self.assertNotIn("Traceback", text)
+        self.assertEqual(closed, [True])
+        self.assertIn("> help", log)
 
     def test_snapshot_dry_run(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

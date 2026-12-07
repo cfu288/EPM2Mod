@@ -18,6 +18,7 @@ The USB backend (pyusb with a bundled libusb) is the optional dependency group `
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -28,7 +29,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from .errors import UnavailableError, UsageError
+from .errors import Epm2ModError, UnavailableError, UsageError
 
 #: The camera in USB mode Storage: Olympus's vendor id, the product id of USB connection types 0 and 5.
 VID, PID = 0x07B4, 0x012E
@@ -61,6 +62,15 @@ NEVER = {
     "and does not give the prompt back; pwr off and pwr standby stop the camera",
     r"^mcon if (standard_reset|full_reset|save_|clear_)": "resets all settings, or writes or clears a Myset bank",
 }
+#: The lines that magnify (``app key zu``, key 10 by ``ui key skey`` or ``app evstat``) and the lines that open
+#: playback (key 135). In the lab, magnify after playback did not give the shell's prompt back (2026-12-07).
+MAGNIFY = r"app key zu|ui key skey 10 0|app evstat 20[01]000a"
+PLAYBACK = r"app key q|ui key skey 135 0|app evstat 2000087"
+#: What to do when the camera stops answering; pyusb raises an OSError on a timeout or a lost device.
+HUNG = (
+    "the camera did not answer within 5 s: pull the USB cable, switch the camera off and on, then take the "
+    "last line out of the script"
+)
 #: The steps of a script.
 VERBS = ("send", "expect", "save", "wait", "until")
 #: Exit statuses of ``run_script``: passed, an expect or until failed, a line refused (nothing more sent).
@@ -128,8 +138,8 @@ class AllowList:
 class Guard:
     """Decide whether a shell line may be sent, and follow what the lines sent so far changed.
 
-    It keeps the shell's folder (``file cd``), the number of memdumps, and the setting values that this camera
-    answered to ``app Get_Camera(User)Info``, which a later Set may restore.
+    It keeps the shell's folder (``file cd``), the number of memdumps, whether playback was opened, and the
+    setting values that this camera answered to ``app Get_Camera(User)Info``, which a later Set may restore.
     """
 
     def __init__(self, allow: AllowList) -> None:
@@ -138,6 +148,7 @@ class Guard:
         self.seen: dict[int, set[int]] = {}
         self.folder: str | None = None
         self.dumps = 0
+        self.played = False
 
     def check(self, line: str) -> str | None:
         """Return None if ``line`` may be sent now, else why it is refused."""
@@ -147,6 +158,8 @@ class Guard:
             return "on the never-send list"
         if not any(p.match(line) for p in self.allow.patterns):
             return "not in the allow-list"
+        if self.played and re.fullmatch(MAGNIFY, line):
+            return "magnify after playback stopped the lab's shell (2026-12-07)"
         setting = re.fullmatch(r"app Set_Camera(?:User)?Info (\d+) (\d+)", line)
         if setting:
             info, value = int(setting[1]), int(setting[2])
@@ -180,6 +193,8 @@ class Guard:
             self.folder = folder[1]
         if line.startswith("file memdump "):
             self.dumps += 1
+        if re.fullmatch(PLAYBACK, line):
+            self.played = True
         read = re.fullmatch(r"(?:app|mcon) Get_Camera(?:User)?Info (\d+)", line)
         value = re.search(r"value:(-?\d+)", answer)
         if read and value:
@@ -199,7 +214,8 @@ def parse_script(text: str) -> list[Step]:
     """Return the steps of a script.
 
     Raises:
-        UsageError: on a step that is not ``send``, ``expect``, ``save``, ``wait``, ``until`` or a comment.
+        Epm2ModError: on a step that is not ``send``, ``expect``, ``save``, ``wait``, ``until`` or a comment (a
+            wrong input: exit status 7).
     """
     steps = []
     for number, raw in enumerate(text.splitlines(), 1):
@@ -218,7 +234,7 @@ def parse_script(text: str) -> list[Step]:
         )
         bad = bad or (verb == "until" and not re.fullmatch(r"\d{1,3} /.+/ .+", rest))
         if bad:
-            raise UsageError(
+            raise Epm2ModError(
                 f"line {number}: {line!r} is not one of: send LINE, expect REGEX, save NAME REGEX, "
                 "wait SECONDS (at most 60), until SECONDS /REGEX/ LINE"
             )
@@ -346,8 +362,16 @@ class Wrap:
         """Send vendor command 0xC0+n with ``data`` to the camera, or read ``length`` bytes from it.
 
         Raises:
-            UnavailableError: if the camera's status block says it refused the command.
+            UnavailableError: if the camera's status block says it refused the command, or the camera does not
+                answer (``HUNG``).
         """
+        try:
+            return self._scsi(n, to_device, data, length)
+        except OSError:
+            raise UnavailableError(HUNG) from None
+
+    def _scsi(self, n: int, to_device: bool, data: bytes, length: int) -> bytes:
+        """Make the transfers of ``scsi``; the endpoints raise OSError when the camera does not answer."""
         size = len(data) if to_device else length
         cdb = bytes([0xC0 | n]) + bytes(8) + struct.pack("<I", size) + bytes(3)
         cbw = b"USBC" + struct.pack(
@@ -487,8 +511,15 @@ def open_camera() -> (
         """Close the session and give the interface (the card's disk) back to the computer."""
         try:
             session.request(CLOSE, [])
+        except (
+            UnavailableError
+        ):  # a hung camera does not close; the cable must come out anyway
+            pass
         finally:
-            usb.util.release_interface(dev, number)
+            with contextlib.suppress(
+                OSError
+            ):  # after a hang, keep the error that says what to do
+                usb.util.release_interface(dev, number)
             if detached:
                 try:
                     dev.attach_kernel_driver(number)
