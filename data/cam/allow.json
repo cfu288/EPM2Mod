@@ -757,7 +757,7 @@
     {
      "name": "lba",
      "type": "decimal",
-     "range": "a sector number of the card, up to 10 digits"
+     "range": "a sector number of the card, up to 10 digits; past the card's end the lab answered a status code and wrote nothing"
     }
    ],
    "why": "Prints one 512-byte card sector in hex",
@@ -775,7 +775,7 @@
     {
      "name": "cluster",
      "type": "decimal",
-     "range": "a cluster number, up to 10 digits (from `file ls -l`)"
+     "range": "a cluster number, up to 10 digits (from `file ls -l`); past the card's end the lab answered a status code or read a sector of the file system, and wrote nothing"
     },
     {
      "name": "sector",

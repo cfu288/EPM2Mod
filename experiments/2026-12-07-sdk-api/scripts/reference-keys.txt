@@ -1,5 +1,5 @@
 # the key letters without an example
-send app key zu
+# app key zu left out: magnify is on the never-send list (NOTES 17); its lab answer is in results/reference-keys-lab.txt
 send app key zd
 send app key u
 send app key l

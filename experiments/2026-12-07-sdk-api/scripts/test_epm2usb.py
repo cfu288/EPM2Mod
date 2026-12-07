@@ -334,6 +334,14 @@ class SameVerdictsAsTheCli(unittest.TestCase):
                 poc_ok = False
             self.assertEqual(cli_ok, poc_ok, text)
 
+    def test_every_script_passes_the_pre_check(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        for name in sorted(os.listdir(here)):
+            if name.endswith(".txt") and name not in ("uses.txt", "isites.txt"):
+                with open(os.path.join(here, name)) as f:
+                    text = f.read()
+                self.assertEqual(self.camshell.refusals(self.camshell.parse_script(text), self.allow), [], name)
+
     def test_the_tables(self):
         self.assertEqual(epm2usb.PLACEHOLDERS, self.camshell.placeholders(self.data))
         self.assertEqual(sorted(epm2usb.NEVER), sorted(self.camshell.NEVER))

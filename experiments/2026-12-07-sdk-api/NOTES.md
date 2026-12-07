@@ -1015,3 +1015,23 @@ except the values a run reads from the camera (Set back to a value a Get answere
   same verdict from both. `epm2usb.py` reads `info_ids` and `memdump.lengths` from `allow.json`.
 - **Small fixes.** A value read by Get goes back only to its own store; the timeout advice of a snapshot names no
   script; a refused CSW status gives the recovery step; a data length over 16,396 bytes is refused before it is read.
+
+## 18. `file rawread` at the card's edges (2026-12-07)
+
+To close the last gap of section 17's premise, `file rawread` ran at the edges of the lab card (64 MiB FAT16,
+8 sectors per cluster), each in a fresh boot, followed by `sdk api l01` (V lab, `results/uses/rawread_*.json`). Every
+line gave the prompt back and the lab counted 0 card writes:
+
+| Line | Status |
+|---|---|
+| `file rawread 129791` (the last sector that reads; found by a sweep) | 0x0000 |
+| `file rawread 129792` (one past it) | 0x1417 |
+| `file rawread 4294967295` | 0x1404 |
+| `file rawread 9999999999` | 0x1417 |
+| `file rawread -c 99999 0` (past the card's end) | 0x1417 (LBA 800200) |
+| `file rawread -c 4294967295 0` | 0x0000: the cluster wraps to LBA 200, a sector of the file system |
+| `file rawread -c 9999999999 7` | 0x0000 (LBA 207, wrapped) |
+
+So both forms keep any number up to 10 digits, as a read-only exception to the premise; the guide says so.
+`scripts/reference-keys.txt` no longer sends `app key zu` (on the never-send list since section 17); its lab
+answer stays in `results/reference-keys-lab.txt`. A test now checks that every script passes the pre-check.

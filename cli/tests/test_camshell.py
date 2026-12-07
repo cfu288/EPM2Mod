@@ -71,6 +71,9 @@ ALLOWED_LINES = [
     "lens confdata adapter",
     "file rawread 0",
     "file rawread -c 1234567 0",
+    "file rawread 129792",
+    "file rawread 4294967295",
+    "file rawread -c 9999999999 7",
     "file cd /",
 ]
 # Lines the guard refuses at the start of a run (also fed to epm2usb.py's guard).
