@@ -666,3 +666,47 @@ Firmware screen is `results/log/firmware-label.png`, where the lab shows Body : 
 only the text of the selected mode, not its icons. Not from the emulator: setting the aperture and the shutter speed
 (defect 14), the record button, the playback button, and what the photos look like. The RAW Data Edit menu is named
 by its row because a photo with a JPEG has more rows than the lab's RAW.
+
+## 10. Third candidate `iso-low-3`, 2026-12-07: LOW with ISO 200's sensor gain
+
+**Candidate, not flashed.** The camera run of `iso-low-2` (`docs/camera-log/2026-12-04-iso-low.md`, last row) showed
+that LOW is one stop more light and 0.33 stop more sensor gain than ISO 200. The owner's decision: keep the E-PL6's
+design and adapt it. This section says where the 0.33 stop comes from, what the build changes, and how it was
+checked. Labels as before: **V**, **I**, **U**.
+
+### 10.1 Why LOW had more sensor gain than ISO 200 (T1)
+
+**The headroom offset f is a constant of the firmware, 341, and not a value of one body.**
+
+| Finding | Evidence | Label |
+|---|---|---|
+| f = 256 × log2(p0 / p1), at most 512. p0 and p1 are where two tone curves reach the value 472 | 0x7E550D48 (float log, × 256/ln 2 = the constant 0x43B8AA3B, limit 512); p = 0x7E576180 → 0x7E5760BC, a cache at RAM 0xA0750740 that 0x7E576079 fills with 0x7E575F92: the first index, in 1/16 steps and interpolated, where a 256-entry curve reaches 472 | V code |
+| The curves are firmware data. The pointer table is RAM 0x602AC300 in the `.data` image (flash 0x7E8DC7C0), and nothing in the listing writes it. Set 0: 0x7E74E7BC, 0x7E7577BC, 0x7E7547BC, 0x7E7517BC; set 1: each + 0x200. f uses the first of each set | stock block 0 | V bytes; that nothing changes the table at run time: I |
+| p0 = 646 and p1 = 256 (my copy of 0x7E575F92 on the flash curves), so f = 256 × log2(646 / 256) = 341.9, cut to 341 | computed; the camera log's `record.headroom` 341 | V |
+| **SensorCalibration's second number is p of the frame's curve set**: 0x7E562715 writes context +4490 = p1 when bit 1 of its stage flags is set, else p0 (0x7E562772–0x7E562783). The files: 646 at LOW, 256 at every other ISO | code; 9.1 | V |
+| Both of the owner's bodies have f = 341. The maker note `Olympus_FocusInfo_0x0201` is three numbers: the sensor ISO value, that value plus the body's gain correction, and the second plus the offset. ISO 200: `1195 1180 1521` on BG55… and `1195 1197 1538` on BGC5… (1521 − 1180 = 1538 − 1197 = 341). LOW: `1280 1265 1265` and `1280 1282 1282`. ISO 250: `1280 1265 1606`. `Olympus_ImageProcessing_0x1004` is 1280 in most files and not the sensor value | `exiftool -n -U` of the ORF files of `build/fw-test/iso-low` and `iso-low-2` (main checkout) | V |
+| The per-body value is the gain correction, not f: −15 on BG55… and +2 on BGC5… at the lowest row. It is what 0x7E695262 returns (settings tags 0x193A per 1/3 stop row and 0x1A4A), and the log's `gain.value` (−15, −15, −16, −18 for the sensor values 0x04AB, 0x0500, 0x0555, 0x08AB) | files and `build/fw-test/iso-low-2/EPM2LOG.BIN` | V |
+| The files of the run of 2026-12-07 carry the serial BG55…, not BGC5… as the camera log's row says. The pair of 2026-12-05 is from BGC5…. So LOW was measured on both bodies | `exiftool -SerialNumber` | V |
+| **The E-PL6 1.4 has the same f.** Its four curve pairs give 646 and 256 too (0x7E74F1B0 …), as do the E-PL5 1.6 and the E-P5 1.8; its curve search (0x7E57654C), the end of its f function (0x7E551358), its offset function (0x7E695D1E) and its test "ISO 200 or more" with `cmp 1536` (0x7E695D35) are the E-PM2's bytes | byte search in block 0 of each | V bytes |
+
+So the working assumption "the E-PL6 expects f to be about one stop" is **wrong**. On the E-PL6 LOW asks for the
+sensor value 0x0500 and ISO 200 for 0x04AB, as here: its LOW also has 0.33 stop more sensor gain than its ISO 200
+(I: the same code and data; its sensor driver was not read). `iso-low` and `iso-low-2` were a true copy. The rule of
+10.2 is a change of the E-PL6's design, made because the owner wants LOW's RAW to have ISO 200's gain.
+
+**The path from the ISO to the picture** (stock code; addresses of the E-PM2):
+
+| Step | ISO 200 (Sv 0x0600) | LOW (Sv 0x0500), `iso-low-2` | Code | Label |
+|---|---|---|---|---|
+| (e) Metering | the program works with Sv 0x0600 | with 0x0500: one stop more light | `exp_cal_still` 0x7E693D00; result +6 = the ISO | V harness, camera |
+| (a) Sensor ISO value | 0x0600 − f = 0x04AB | 0x0500, nothing taken off | 0x7E69553A, called once (0x7E693E99): takes f off result +4 when 0x7E69555A says "Sv ≥ 0x0600 and settings tag 0xC222 ≠ 2". With ISO BKT on, 0x7E695483 does it | V code, camera log |
+| Sensor gain | 0x04AB − 15 = 1180 | 0x0500 − 15 = 1265: 85 units = 0.33 stop more | the value goes to the frame context +16556 (0x7E59FEDC) and to the sensor with the correction of 0x7E695262. That function limits only the **row of the correction table** to 0x0500…0x0D00; the gain itself goes below 0x0500 | V files (0x0201), RAW means (+0.33 stop) |
+| ISO 250 | 0x0655 − 341 = 0x0500 by arithmetic, no limit: LOW's value | | the same | V log, RAW means |
+| (b) Digital gain | d = frame ISO − sensor value = 341; d ≥ f − 1, so d − f = 0: gain 1.0 | d = 0: gain 1.0 | 0x7E7106B9: 256 × 2^(d/256) → context +4358 and frame record +120 | V code, log |
+| (c) Tone flag, level | flag 1; level +5730 = level +5728 + d + f | flag 0; level + d | 0x7E7106B9 (flag for frame ISO ≥ 0x05FF). The flag selects the curve set (readers 0x7E70AD6F and others) | V code; what the level does: U |
+| (d) Tags | SensorCalibration N 256; GainControl by 0x7E7107C9 | N 646 | above | V |
+
+Why the JPEGs matched and the RAWs did not: at LOW the sensor gets one stop more light (metering) and 0.33 stop
+more gain, so the RAW is 1.33 stop higher. The JPEG of ISO 200 is made with curve set 1, which lifts by f = 1.33
+stop against set 0 (646 against 256); LOW uses set 0. 1.33 stop more in the RAW and 1.33 stop less lift give the
+same JPEG. A lower sensor gain than ISO 200's is not used by any ISO (0x04AB is the lowest value the program makes).

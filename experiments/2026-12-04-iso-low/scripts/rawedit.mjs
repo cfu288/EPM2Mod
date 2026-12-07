@@ -21,6 +21,8 @@ if (process.env.STANDIN) {
 const N = { 0x7EAD0163: 'ERaw state_start_current_mode', 0x7EAD1AE1: 'ERaw save_current_start', 0x7EAD3430: 'ERaw end_current_mode_edit',
   0x7E94B011: 'play_save_raw', 0x7E688268: 'api_rec_Reserve_Media' };
 const desc = () => Buffer.from(e.rd(0x605BAEC0, 32)).toString('latin1').replace(/\0.*$/, '').trimEnd();  // EXIF ImageDescription
+// SAY=hex:name,...: print the time when the address runs (the order of two routines)
+for (const t of (process.env.SAY ?? '').split(',').filter(Boolean)) { const [a, n] = t.split(':'); N[parseInt(a, 16)] = n ?? a; }
 for (const [a, n] of Object.entries(N)) e.hook(Number(a), n, () => say(n, n.includes('save_current') ? `(ImageDescription "${desc()}")` : ''));
 e.hook(0x7EDF7F60, 'cb', () => { if ((R[D1] >>> 0) !== 3) say('CB cmd', R[D0] >>> 0, 'status', R[D1] >>> 0, 'result', hex(R[A1])); });
 e.hook(0x7E457CED, 'prm_set', () => { if ((R[D0] & 0xffff) === 0x9481) say('PRM_SET 0x9481 =', R[A1] >>> 0, 'from', hex(R[MDR])); });
