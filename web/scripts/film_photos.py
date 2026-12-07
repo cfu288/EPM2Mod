@@ -7,8 +7,8 @@ Reads the camera JPEGs in .local/site-photos/ (local only: RAW Data Edit -> ART 
 writes the Natural frame, then one frame per ART entry in menu order, so a frame is named by its place in the run: the
 EXIF says Natural for all of them. A scene is the files with one capture time (RAW Data Edit keeps the RAW's).
 batch-1b holds batch 1's run of PA280187; trix-n3 holds Tri-X alone, developed again after its fit was corrected.
-batch-4 holds the runs with only the three ART BKT rows of batch 4 On (Nostalgic Neg., Classic Neg., Bleach Bypass):
-four frames each (experiments/2026-12-07-fuji-films/NOTES.md).
+batch-4 holds the runs of the Fujifilm Camera Profiles test: 12 variants of three films; batches.json names the picked
+variant of each film and "skip: NAME" for the others (experiments/2026-12-07-fuji-films/NOTES.md).
 
 Writes web/apps/site/public/films/<scene>/<look>.webp (1600 px on the long side, no metadata), a 320 px thumb.webp
 of the Natural photo, and web/apps/site/src/filmPhotos.json: the scenes in order, each with its looks in catalogue
@@ -39,8 +39,6 @@ SCENES = ["2026:03:29 14:45:20", "2026:03:25 21:24:32", "2026:03:26 14:45:35", "
           "2026:10:30 19:33:23"]
 # folder -> the film file whose ART order its runs follow (None: every frame is Tri-X)
 RUNS = {"batch-1": "1", "batch-1b": "1", "batch-2": "2", "batch-3": "3", "trix-n3": None, "batch-4": "4"}
-# frames of one ART BKT run: Natural and the rows that were On (12, or the three of batch 4)
-FRAMES = {"batch-4": 4}
 ORDER = ["natural"] + [f["id"] for f in json.loads((ROOT / "data/films/catalogue.json").read_text())["films"]]
 
 
@@ -73,11 +71,11 @@ def scenes() -> list[dict[str, Path]]:
                 looks[time]["tri-x"] = frames[0]          # replaces batch 2's Tri-X (the old fit); repeats are equal
                 continue
             films = batches[batch]
-            want = FRAMES.get(folder, 13)
-            assert len(frames) == want, f"{folder} {time}: {len(frames)} frames, ART BKT gives {want}"
+            assert len(frames) == 13, f"{folder} {time}: {len(frames)} frames, ART BKT gives 13"
             looks[time].setdefault("natural", frames[0])
             for film, frame in zip(films, frames[1:]):
-                looks[time].setdefault(film, frame)
+                if film in ORDER:  # batch 4 names the variants it does not publish "skip: NAME"
+                    looks[time].setdefault(film, frame)
     for time, scene in looks.items():
         assert set(scene) == set(ORDER), f"{time}: missing {set(ORDER) - set(scene)}"
         assert monochrome(scene["double-x"]) and monochrome(scene["tri-x"]), f"{time}: a black-and-white film in colour"
