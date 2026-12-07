@@ -106,13 +106,34 @@ class FramingTests(unittest.TestCase):
         head = struct.pack("<IHHI", 12 + len(text), 2, 0x902A, 0)
         size = head + struct.pack("<I", 12 + len(text))  # 0xC4: the data phase's length at offset 12
         response = struct.pack("<IHHI", 12, 3, 0x2001, 0)
-        inn = Ep([csw(1), size, csw(2), head + text, csw(3), response, csw(4)])
+        tag = 0x42424242
+        inn = Ep([csw(tag), size, csw(tag + 1), head + text, csw(tag + 2), response, csw(tag + 3)])
         code, _, data = camshell.Wrap(Ep(), inn).request(0x902A, [47], receive=True)
         self.assertEqual((code, data), (0x2001, text))
 
     def test_a_refused_command(self) -> None:
         with self.assertRaises(UnavailableError):
-            camshell.Wrap(Ep(), Ep([csw(1, status=1)])).scsi(0, True, b"x")
+            camshell.Wrap(Ep(), Ep([csw(0x42424242, status=1)])).scsi(0, True, b"x")
+
+    def test_a_status_block_of_another_command(self) -> None:
+        with self.assertRaises(UnavailableError) as caught:
+            camshell.Wrap(Ep(), Ep([csw(0x42424241)])).scsi(0, True, b"x")
+        self.assertIn("tag", str(caught.exception))
+
+    def test_a_line_with_an_error_is_read_back(self) -> None:
+        # 0x902B answers a non-zero parameter: the text is still read back (it frees the capture block).
+        tag, text = 0x42424242, b"usage: x\n\0"
+        error = struct.pack("<IHHII", 16, 3, 0x2001, 0, 1)
+        head = struct.pack("<IHHI", 12 + len(text), 2, 0x902A, 1)
+        size = head + struct.pack("<I", 12 + len(text))
+        ok = struct.pack("<IHHI", 12, 3, 0x2001, 1)
+        reads = [csw(tag), csw(tag + 1), error, csw(tag + 2)]
+        reads += [csw(tag + 3), size, csw(tag + 4), head + text, csw(tag + 5), ok, csw(tag + 6)]
+        inn = Ep(reads)
+        with self.assertRaises(UnavailableError) as caught:
+            camshell.Session(camshell.Wrap(Ep(), inn)).run("x")
+        self.assertIn("usage: x", str(caught.exception))
+        self.assertEqual(inn.reads, [])
 
     def test_only_the_four_operations(self) -> None:
         session = camshell.Session(camshell.Wrap(Ep(), Ep()))
@@ -168,6 +189,9 @@ class GuardTests(unittest.TestCase):
             "pwr off",
             "app key p",
             "app Set_CameraInfo 6 1537",
+            "app Set_CameraInfo 6 01536",
+            "app Set_CameraInfo 447 01",
+            "app Set_CameraUserInfo 6 00",
             "app Set_CameraInfo 10 5",
             "help; sdk api F07",
             "help\nsdk api F07",
@@ -217,6 +241,7 @@ class GuardTests(unittest.TestCase):
             "file memdump EPM2MEM.BIN 0x7e47b368 16",
             "file memdump EPM2MEM.BIN 7E47B368 16",
             "file memdump EPM2MEM.BIN 7e47b368 16 1",
+            "file memdump EPM2MEM.BIN 7e47b368 0256",
         ]:
             self.assertIsNotNone(guard.check(bad), bad)
         guard.learn(line)
@@ -286,9 +311,54 @@ class ScriptTests(unittest.TestCase):
         self.assertTrue(any("REFUSED" in line for line in said))
 
     def test_bad_steps(self) -> None:
-        for text in ["run help", "wait 100", "until 5 OLY sdk api F20 2", "save x"]:
-            with self.assertRaises(Epm2ModError):
+        for text in [
+            "run help",
+            "wait 100",
+            "until 5 OLY sdk api F20 2",
+            "save x",
+            "send help\nsave x API",
+            "send help\nsave 8 (API)",
+            "send help\nsave x (",
+            "send help\nexpect (",
+            "until 5 /(/ sdk api F20 2",
+            "send echo {nope}",
+            "send help\nexpect {nope}",
+            "until 5 /OLY/ sdk api F20 {nope}",
+            "send app Set_CameraInfo 6 {iso}\nsend help\nsave iso value:(\\d+)",
+        ]:
+            with self.assertRaises(Epm2ModError, msg=text):
                 camshell.parse_script(text)
+
+    def test_a_quantifier_is_not_a_name(self) -> None:
+        steps = camshell.parse_script(
+            "send sdk api l06\nexpect 0x[0-9A-F]{8}\nsave r RELEASE +0x([0-9A-F]{8})\n"
+            "expect RELEASE +0x{r}\\b\nuntil 1 /0x[0-9A-F]{8}/ sdk api l06\n"
+        )
+        said: list[str] = []
+        status = camshell.run_script(
+            steps, camshell.Guard(ALLOW), lambda line: CAMERA_L06, said.append, sleep=lambda s: None
+        )
+        self.assertEqual(status, camshell.PASSED, said)
+
+    def test_until_is_read_one_way(self) -> None:
+        steps = camshell.parse_script("until 1 /x/y/ help\n")
+        sent: list[str] = []
+        camshell.run_script(
+            steps, camshell.Guard(ALLOW), lambda line: sent.append(line) or "x/y", sent.append
+        )
+        self.assertEqual([line for _, line in camshell.sent_lines(steps)], ["help"])
+        self.assertIn("help", sent)
+
+    def test_the_last_line_said_is_the_line_sent(self) -> None:
+        # A hang leaves `> LINE` as the last transcript line, for send and for until.
+        def hang(line: str) -> str:
+            raise UnavailableError(camshell.HUNG)
+
+        for text, line in [("send help", "help"), ("until 5 /OLY_FALSE/ sdk api F20 2", "sdk api F20 2")]:
+            said: list[str] = []
+            with self.assertRaises(UnavailableError):
+                camshell.run_script(camshell.parse_script(text), camshell.Guard(ALLOW), hang, said.append)
+            self.assertEqual(said[-1], f"> {line}")
 
     def test_refusals_follow_the_folder(self) -> None:
         steps = camshell.parse_script(
@@ -311,6 +381,13 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(doc["lens"]["firm_version"], "0")
         self.assertEqual(doc["lens"]["serial_number"], "")
         self.assertNotIn("lens data lens 255", doc["answers"])
+
+    def test_a_cut_settings_table_is_refused(self) -> None:
+        cut = dict(LAB)
+        cut["app tool getmodeinfo"] = LAB["app tool getmodeinfo"].split("@D447")[0]
+        with self.assertRaises(UnavailableError) as caught:
+            camshell.take_snapshot(cut.__getitem__, ALLOW)
+        self.assertIn("@E", str(caught.exception))
 
     def test_diff(self) -> None:
         a = camshell.take_snapshot(LAB.__getitem__, ALLOW)
@@ -372,6 +449,33 @@ class CommandTests(unittest.TestCase):
         self.assertNotIn("Traceback", text)
         self.assertEqual(closed, [True])
         self.assertIn("> help", log)
+        self.assertIn("pull the USB cable", log)
+
+    def test_the_transcript_is_written_as_it_goes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            script, log = Path(tmp, "s.txt"), Path(tmp, "s.log")
+            script.write_text("# first\nsend help\n")
+            seen: list[str] = []
+
+            class Camera:
+                def run(self, line: str) -> str:
+                    seen.append(log.read_text())
+                    return "x"
+
+            with mock.patch.object(camshell, "open_camera", lambda: (Camera(), lambda: None)):
+                status, text = self.run_cli("cam", "run", str(script))
+        self.assertEqual(status, 0, text)
+        self.assertTrue(seen[0].endswith("# first\n> help\n"), seen)
+
+    def test_an_unfilled_name_is_refused_before_the_session(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp, "s.txt")
+            script.write_text("send help\nsend echo {nope}\n")
+            with mock.patch.object(camshell, "open_camera", side_effect=AssertionError("opened")):
+                for extra in ([], ["--dry-run"]):
+                    status, text = self.run_cli("cam", "run", str(script), *extra)
+                    self.assertEqual(status, 7, text)
+                    self.assertIn("{nope}", text)
 
     def test_snapshot_dry_run(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -400,7 +504,50 @@ class CommandTests(unittest.TestCase):
         ):
             with self.assertRaises(UnavailableError) as caught:
                 camshell.open_camera()
-        self.assertIn("--extra usb", str(caught.exception))
+        self.assertIn("uv sync --extra usb", str(caught.exception))
+
+    def fake_usb(self, dev: mock.Mock) -> tuple[dict[str, Any], mock.Mock]:
+        """Return the modules of a fake pyusb whose ``find`` gives ``dev``, and its ``usb.util``."""
+        util = mock.Mock(ENDPOINT_OUT=0, ENDPOINT_IN=0x80)
+        util.endpoint_direction = lambda address: address & 0x80
+        core = mock.Mock()
+        core.find.return_value = dev
+        usb = mock.Mock(core=core, util=util)
+        package = mock.Mock()
+        return {"usb": usb, "usb.core": core, "usb.util": util, "libusb_package": package}, util
+
+    def fake_camera(self) -> mock.Mock:
+        """Return a camera whose disk driver is active, with one bulk OUT and one IN endpoint."""
+        intf = mock.MagicMock(bInterfaceNumber=0)
+        intf.__iter__.return_value = [mock.Mock(bEndpointAddress=0x01), mock.Mock(bEndpointAddress=0x81)]
+        dev = mock.Mock()
+        dev.get_active_configuration.return_value = {(0, 0): intf}
+        dev.is_kernel_driver_active.return_value = True
+        return dev
+
+    def test_a_usb_error_after_find_exits_6(self) -> None:
+        dev = self.fake_camera()
+        dev.detach_kernel_driver.side_effect = OSError("[Errno 13] Access denied")
+        modules, util = self.fake_usb(dev)
+        with mock.patch.dict(sys.modules, modules), mock.patch.object(camshell.sys, "platform", "linux"):
+            with self.assertRaises(UnavailableError) as caught:
+                camshell.open_camera()
+        self.assertIn("eject the card's disk", str(caught.exception))
+        util.claim_interface.assert_not_called()
+        util.dispose_resources.assert_called_once_with(dev)
+
+    def test_a_failed_open_session_gives_the_interface_back(self) -> None:
+        dev = self.fake_camera()
+        modules, util = self.fake_usb(dev)
+        wrap = mock.Mock()
+        wrap.return_value.request.side_effect = UnavailableError(camshell.HUNG)
+        with mock.patch.dict(sys.modules, modules), mock.patch.object(
+            camshell.sys, "platform", "linux"
+        ), mock.patch.object(camshell, "Wrap", wrap):
+            with self.assertRaises(UnavailableError):
+                camshell.open_camera()
+        util.release_interface.assert_called_once_with(dev, 0)
+        dev.attach_kernel_driver.assert_called_once_with(0)
 
     def test_not_root_on_macos(self) -> None:
         with mock.patch.object(camshell.sys, "platform", "darwin"), mock.patch.object(
@@ -408,7 +555,8 @@ class CommandTests(unittest.TestCase):
         ):
             with self.assertRaises(UnavailableError) as caught:
                 camshell.open_camera()
-        self.assertIn("sudo", str(caught.exception))
+        self.assertIn("sudo uv run --no-sync", str(caught.exception))
+        self.assertIn("uv sync --extra usb", str(caught.exception))
 
 
 if __name__ == "__main__":

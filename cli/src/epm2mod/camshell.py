@@ -71,6 +71,15 @@ HUNG = (
     "the camera did not answer within 5 s: pull the USB cable, switch the camera off and on, then take the "
     "last line out of the script"
 )
+#: What to do when the computer does not give up the camera's interface.
+NO_INTERFACE = (
+    "eject the card's disk, unplug and plug in the USB cable, then run again (on macOS with sudo, after "
+    "'uv sync --extra usb': sudo uv run --no-sync epm2mod cam ...)"
+)
+#: How to install the USB backend and run as root on macOS without root-owned files in the project.
+SETUP = "run 'uv sync --extra usb' without sudo, then the command with 'uv run --no-sync' (on macOS 'sudo uv run --no-sync epm2mod cam ...')"
+#: A shell variable in a script: ``{NAME}``, a name that starts with a letter or ``_`` (``{8}`` is a quantifier).
+NAME = r"\{([A-Za-z_]\w*)\}"
 #: The steps of a script.
 VERBS = ("send", "expect", "save", "wait", "until")
 #: Exit statuses of ``run_script``: passed, an expect or until failed, a line refused (nothing more sent).
@@ -80,6 +89,7 @@ PASSED, FAILED, REFUSED = 0, 1, 2
 def placeholders(data: dict[str, Any]) -> dict[str, str]:
     """Return the regular expression of each placeholder that the allow-list's lines use."""
     keys = [int(key) for key in data["keys"]]
+    # A value that is written has one spelling (no leading zeros), so the guard reads it as the camera does.
     return {
         "<n>": r"\d{1,5}",
         "<num>": r"(?:\d{1,5}|0x[0-9a-fA-F]{1,4})",
@@ -88,12 +98,12 @@ def placeholders(data: dict[str, Any]) -> dict[str, str]:
         "<dir>": r"(?:/|\.\.|[A-Z0-9_]{1,8})",
         "<lba>": r"\d{1,10}",
         "<memaddr>": r"[0-9a-f]{8}",
-        "<memlen>": r"\d{1,4}",
+        "<memlen>": r"[1-9]\d{0,3}",
         "<query>": r"(?:%s)(?: \d{1,5})?" % "|".join(data["sdk_queries"]),
         "<keyword>": "(?:%s)"
         % "|".join(f"{0x02000000 | s | k:x}" for k in keys for s in (0, 0x10000)),
         "<skey>": "(?:%s)" % "|".join(str(k) for k in keys),
-        "<setting>": "(?:%s) \\d{1,5}"
+        "<setting>": "(?:%s) (?:0|[1-9]\\d{0,4})"
         % "|".join(k for k, v in data["settings"].items() if "values" in v),
     }
 
@@ -210,14 +220,30 @@ class Step:
     rest: str
 
 
+def split_until(rest: str) -> tuple[str, str, str] | None:
+    """Return the seconds, the regular expression and the line of an ``until`` step, or None if it is not one."""
+    match = re.fullmatch(r"(\d{1,3}) /(.+)/ (.+)", rest)
+    return (match[1], match[2], match[3]) if match else None
+
+
+def _regex_error(rx: str, group: bool = False) -> str | None:
+    """Return why ``rx`` is not a regular expression (with a group 1 if ``group``), or None if it is one."""
+    try:
+        groups = re.compile(rx).groups
+    except re.error as error:
+        return f"/{rx}/ is not a regular expression ({error})"
+    return f"/{rx}/ has no group ( ) to save" if group and not groups else None
+
+
 def parse_script(text: str) -> list[Step]:
     """Return the steps of a script.
 
     Raises:
-        Epm2ModError: on a step that is not ``send``, ``expect``, ``save``, ``wait``, ``until`` or a comment (a
-            wrong input: exit status 7).
+        Epm2ModError: on a step that is not ``send``, ``expect``, ``save``, ``wait``, ``until`` or a comment, a
+            ``save`` without a group, a regular expression that does not compile, or a ``{NAME}`` that no earlier
+            ``save`` sets (a wrong input: exit status 7).
     """
-    steps = []
+    steps, saved = [], set()
     for number, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
         if not line:
@@ -227,17 +253,33 @@ def parse_script(text: str) -> list[Step]:
             continue
         verb, _, rest = line.partition(" ")
         bad = verb not in VERBS or not rest
-        bad = bad or (verb == "save" and not re.fullmatch(r"\w+ .+", rest))
+        bad = bad or (verb == "save" and not re.fullmatch(r"[A-Za-z_]\w* .+", rest))
         bad = bad or (
             verb == "wait"
             and not (re.fullmatch(r"\d+(\.\d+)?", rest) and float(rest) <= 60)
         )
-        bad = bad or (verb == "until" and not re.fullmatch(r"\d{1,3} /.+/ .+", rest))
+        bad = bad or (verb == "until" and not split_until(rest))
         if bad:
             raise Epm2ModError(
                 f"line {number}: {line!r} is not one of: send LINE, expect REGEX, save NAME REGEX, "
                 "wait SECONDS (at most 60), until SECONDS /REGEX/ LINE"
             )
+        if verb == "save":
+            name, rx = rest.split(" ", 1)
+            why = _regex_error(rx, group=True)
+            if why:
+                raise Epm2ModError(f"line {number}: {why}")
+            saved.add(name)
+        elif verb != "wait":
+            unset = sorted(set(re.findall(NAME, rest)) - saved)
+            if unset:
+                raise Epm2ModError(
+                    f"line {number}: {', '.join('{%s}' % n for n in unset)} is not set by an earlier save step"
+                )
+            parts = split_until(rest)
+            why = _regex_error(rest if verb == "expect" else parts[1] if parts else "")
+            if verb != "send" and why:
+                raise Epm2ModError(f"line {number}: {why}")
         steps.append(Step(number, verb, rest))
     return steps
 
@@ -249,7 +291,7 @@ def sent_lines(steps: Iterable[Step]) -> list[tuple[int, str]]:
         if step.verb == "send":
             out.append((step.number, step.rest))
         elif step.verb == "until":
-            out.append((step.number, step.rest.split("/", 2)[2].strip()))
+            out.append((step.number, split_until(step.rest)[2]))  # type: ignore[index]
     return out
 
 
@@ -279,9 +321,11 @@ def run_script(
     env: dict[str, str] = {}
     last = ""
 
-    def fill(text: str) -> str:
-        """Return ``text`` with each ``{NAME}`` replaced by its saved value."""
-        return re.sub(r"\{(\w+)\}", lambda m: env[m[1]], text)
+    def fill(text: str, regex: bool = False) -> str:
+        """Return ``text`` with each ``{NAME}`` replaced by its saved value (escaped in a regular expression)."""
+        return re.sub(
+            NAME, lambda m: re.escape(env[m[1]]) if regex else env[m[1]], text
+        )
 
     def send(line: str) -> str | None:
         """Send one line if the guard allows it; return its answer, or None if refused."""
@@ -305,7 +349,7 @@ def run_script(
             last = got
             say(last.rstrip())
         elif step.verb == "expect":
-            ok = re.search(fill(step.rest), last) is not None
+            ok = re.search(fill(step.rest, regex=True), last) is not None
             say(f"  expect /{step.rest}/: {'ok' if ok else 'FAILED'}")
             if not ok:
                 return FAILED
@@ -320,20 +364,23 @@ def run_script(
         elif step.verb == "wait":
             sleep(float(step.rest))
         else:  # until SECONDS /REGEX/ LINE
-            secs, rx, line = re.fullmatch(r"(\d+) /(.+)/ (.+)", step.rest).groups()  # type: ignore[union-attr]
-            line, end = fill(line), time.monotonic() + int(secs)
+            secs, rx, line = split_until(step.rest)  # type: ignore[misc]
+            rx, line, end = (
+                fill(rx, regex=True),
+                fill(line),
+                time.monotonic() + int(secs),
+            )
+            say(f"> {line}")  # before the first send: a hang leaves it as the last line
             while True:
                 got = send(line)
                 if got is None:
                     return REFUSED
                 last = got
                 if re.search(rx, last):
-                    say(f"> {line}\n{last.rstrip()}\n  until /{rx}/: ok")
+                    say(f"{last.rstrip()}\n  until /{rx}/: ok")
                     break
                 if time.monotonic() > end:
-                    say(
-                        f"> {line}\n{last.rstrip()}\n  until /{rx}/: FAILED after {secs} s"
-                    )
+                    say(f"{last.rstrip()}\n  until /{rx}/: FAILED after {secs} s")
                     return FAILED
                 sleep(0.5)
     return PASSED
@@ -374,8 +421,9 @@ class Wrap:
         """Make the transfers of ``scsi``; the endpoints raise OSError when the camera does not answer."""
         size = len(data) if to_device else length
         cdb = bytes([0xC0 | n]) + bytes(8) + struct.pack("<I", size) + bytes(3)
+        tag = self.tag
         cbw = b"USBC" + struct.pack(
-            "<IIBBB", self.tag, size, 0 if to_device else 0x80, 0, 12
+            "<IIBBB", tag, size, 0 if to_device else 0x80, 0, 12
         )
         self.tag += 1
         self.out.write(cbw + cdb)
@@ -388,6 +436,10 @@ class Wrap:
         if csw[:4] != b"USBS" or csw[12] != 0:
             raise UnavailableError(
                 f"SCSI 0x{0xC0 | n:02X}: the camera refused the command (status {csw.hex()})"
+            )
+        if struct.unpack_from("<I", csw, 4)[0] != tag:
+            raise UnavailableError(
+                f"SCSI 0x{0xC0 | n:02X}: the status block has the tag of another command ({csw.hex()})"
             )
         return got
 
@@ -457,32 +509,33 @@ class Session:
         """Run one shell line; return its captured console text.
 
         Raises:
-            UnavailableError: if the camera does not answer 0x2001 (OK).
+            UnavailableError: if the camera does not answer 0x2001 (OK) with result 0, after the text is read back:
+                the read-back frees the capture block (NOTES 4.2), and the message holds the text.
         """
         code, params, _ = self.request(SHELL, [15, 1], send=line.encode("ascii"))
+        back, _, data = self.request(READBACK, [47], receive=True)
+        text = data.rstrip(b"\0").decode("latin-1")
         if code != 0x2001 or (params and params[0] != 0):
             raise UnavailableError(
-                f"0x902B/15 {line!r}: response 0x{code:04X} {params}"
+                f"0x902B/15 {line!r}: response 0x{code:04X} {params}; its text: {text.rstrip()!r}"
             )
-        code, _, text = self.request(READBACK, [47], receive=True)
-        if code != 0x2001:
-            raise UnavailableError(f"0x902A/47: response 0x{code:04X}")
-        return text.rstrip(b"\0").decode("latin-1")
+        if back != 0x2001:
+            raise UnavailableError(f"0x902A/47: response 0x{back:04X}")
+        return text
 
 
-def open_camera() -> (
-    tuple[Session, Callable[[], None]]
-):  # pragma: no cover - needs a camera
+def open_camera() -> tuple[Session, Callable[[], None]]:
     """Find the camera, take its mass-storage interface and open an ADJ session; return it and its closer.
+
+    Any failure after the camera is found gives the interface and the card's disk back before it raises.
 
     Raises:
         UnavailableError: without the ``usb`` dependency group, without root on macOS, with no camera in USB mode
-            Storage, or when the camera does not open a session.
+            Storage, when the computer does not give up the interface, or when the camera does not open a session.
     """
     if sys.platform == "darwin" and os.geteuid() != 0:
         raise UnavailableError(
-            "macOS gives the camera's mass-storage interface only to root: eject the card's disk, then run "
-            "the command with sudo"
+            f"macOS gives the camera's mass-storage interface only to root: eject the card's disk, then {SETUP}"
         )
     try:
         import usb.core
@@ -490,7 +543,7 @@ def open_camera() -> (
         import libusb_package
     except ImportError as error:
         raise UnavailableError(
-            f"the USB backend is not installed ({error.name}): run with 'uv run --extra usb epm2mod cam ...'"
+            f"the USB backend is not installed ({error.name}): {SETUP}"
         ) from None
     backend = libusb_package.get_libusb1_backend()
     dev = usb.core.find(idVendor=VID, idProduct=PID, backend=backend)
@@ -498,17 +551,47 @@ def open_camera() -> (
         raise UnavailableError(
             "no camera 07b4:012e: connect it, switch it on and choose Storage on its USB screen"
         )
-    intf = dev.get_active_configuration()[(0, 0)]
-    number = intf.bInterfaceNumber
-    detached = bool(dev.is_kernel_driver_active(number))
-    if detached:
-        dev.detach_kernel_driver(number)
-    usb.util.claim_interface(dev, number)
-    eps = {usb.util.endpoint_direction(e.bEndpointAddress): e for e in intf}
-    session = Session(Wrap(eps[usb.util.ENDPOINT_OUT], eps[usb.util.ENDPOINT_IN]))
+    taken: list[int] = []
+    detached: list[int] = []
+
+    def release() -> None:
+        """Give the interface (the card's disk) back to the computer; after a hang keep the error that says what to do."""
+        for number in taken:
+            with contextlib.suppress(OSError):
+                usb.util.release_interface(dev, number)
+        for number in detached:
+            try:
+                dev.attach_kernel_driver(number)
+            except (
+                Exception
+            ):  # when libusb cannot re-attach, unplug the cable to give the disk back
+                pass
+        usb.util.dispose_resources(dev)
+
+    try:
+        try:
+            intf = dev.get_active_configuration()[(0, 0)]
+            number = intf.bInterfaceNumber
+            if dev.is_kernel_driver_active(number):
+                dev.detach_kernel_driver(number)
+                detached.append(number)
+            usb.util.claim_interface(dev, number)
+            taken.append(number)
+        except OSError as error:  # pyusb's USBError
+            raise UnavailableError(
+                f"the camera's USB interface: {error}: {NO_INTERFACE}"
+            ) from None
+        eps = {usb.util.endpoint_direction(e.bEndpointAddress): e for e in intf}
+        session = Session(Wrap(eps[usb.util.ENDPOINT_OUT], eps[usb.util.ENDPOINT_IN]))
+        code, _, _ = session.request(OPEN, [1])
+        if code != 0x2001:
+            raise UnavailableError(f"OpenSession: response 0x{code:04X}")
+    except BaseException:
+        release()
+        raise
 
     def close() -> None:
-        """Close the session and give the interface (the card's disk) back to the computer."""
+        """Close the session and give the interface back."""
         try:
             session.request(CLOSE, [])
         except (
@@ -516,23 +599,8 @@ def open_camera() -> (
         ):  # a hung camera does not close; the cable must come out anyway
             pass
         finally:
-            with contextlib.suppress(
-                OSError
-            ):  # after a hang, keep the error that says what to do
-                usb.util.release_interface(dev, number)
-            if detached:
-                try:
-                    dev.attach_kernel_driver(number)
-                except (
-                    Exception
-                ):  # when libusb cannot re-attach, unplug the cable to give the disk back
-                    pass
-            usb.util.dispose_resources(dev)
+            release()
 
-    code, _, _ = session.request(OPEN, [1])
-    if code != 0x2001:
-        close()
-        raise UnavailableError(f"OpenSession: response 0x{code:04X}")
     return session, close
 
 
@@ -577,7 +645,15 @@ def snapshot(answers: dict[str, str]) -> dict[str, Any]:
 
     Battery values are the camera's hex words as printed (``vbat16``, ``Level``, ``tmp``); ``answers`` keeps
     every answer as text.
+
+    Raises:
+        UnavailableError: if the settings table does not end with ``@E``.
     """
+    table = answers.get("app tool getmodeinfo", "")
+    if not re.search(r"^@E\s*$", table, re.M):
+        raise UnavailableError(
+            "the answer to 'app tool getmodeinfo' ends before @E (cut or incomplete): no snapshot written, run again"
+        )
     battery: dict[str, str] = {}
     for line in ("pwr vbat", "pwr level", "pwr tmp"):
         battery.update(parse_fields(answers.get(line, "")))

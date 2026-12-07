@@ -719,14 +719,15 @@ epm2mod cam run [-h] [--out FILE] [--dry-run] SCRIPT
 | `--dry-run` | check the script and print the lines it would send; send nothing |  |
 
 - Exit 1: an expect, save or until step failed.
-- Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, or a USB error.
-- Exit 7: the script has a bad step, or the guard refuses one of its lines (nothing is sent).
+- Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a line that the shell answered with an error (its text is in the transcript).
+- Exit 7: the script has a bad step, or the guard refuses one of its lines: nothing is sent, unless the refused line holds a {NAME} value filled in during the run.
 
 Examples:
 
 ```sh
 epm2mod cam run SCRIPT --dry-run
-sudo uv run --extra usb epm2mod cam run SCRIPT
+uv sync --extra usb
+sudo uv run --no-sync epm2mod cam run SCRIPT
 ```
 
 ### epm2mod cam snapshot
@@ -745,13 +746,14 @@ epm2mod cam snapshot [-h] [--dry-run] OUT
 | `OUT` | the JSON file to write |  |
 | `--dry-run` | print the lines it would send; send and write nothing |  |
 
-- Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, or a USB error.
+- Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a settings table that ends before @E.
 
 Examples:
 
 ```sh
 epm2mod cam snapshot BEFORE --dry-run
-sudo uv run --extra usb epm2mod cam snapshot BEFORE
+uv sync --extra usb
+sudo uv run --no-sync epm2mod cam snapshot BEFORE
 ```
 
 ### epm2mod cam diff

@@ -13,7 +13,7 @@
      "range": "0x0200xxxx (press) or 0x0201xxxx (release) of a key in `keys`"
     }
    ],
-   "why": "Posts any event word to the application's event entry; the GUI's own key path uses the same entry",
+   "why": "Posts any event word to the application's event entry; the GUI's key path uses the same entry",
    "use": "Press or release one key by its event word, for keys `app key` has no letter for (the movie key, the shutter halves)",
    "output": "nothing (an empty answer)",
    "example": "> app evstat 2001205\n(an empty answer)",
@@ -129,7 +129,7 @@
     {
      "name": "value",
      "type": "decimal",
-     "range": "a value of `settings` for that id, or one this camera answered to a Get earlier in the run"
+     "range": "a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros"
     }
    ],
    "why": "Writes a setting's current value through the setter the GUI calls (0x7E67F882)",
@@ -152,7 +152,7 @@
     {
      "name": "value",
      "type": "decimal",
-     "range": "a value of `settings` for that id, or one this camera answered to a Get earlier in the run"
+     "range": "a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros"
     }
    ],
    "why": "Writes a setting's stored (user) value; the GUI writes both values on a change",
@@ -313,14 +313,14 @@
    "args": [
     {
      "name": "tag",
-     "type": "decimal, or hex with 0x",
-     "range": "a prm tag, at most 5 decimal or 4 hex digits"
+     "type": "hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)",
+     "range": "a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits"
     }
    ],
    "why": "Reads a prm tag, the firmware's store of parameters",
-   "use": "Read a parameter the project knows by tag, for example 3505 (0x0DB1, the ship flag)",
+   "use": "Read a parameter the project knows by tag, for example 0x0db1 (the ship flag)",
    "output": "the tag's count and address, then each element in hex",
-   "example": "> prm getval 3505\nCnt:11(dec), Addr:7E479F04(hex)\n-- [0] = 00000000(hex)\n-- [1] = 00000000(hex)\n...",
+   "example": "> prm getval 0x0db1\nCnt:1(dec), Addr:603B4740(hex)\n-- [0] = 00000000(hex)",
    "example_source": "lab 2026-12-07"
   },
   {
@@ -331,8 +331,8 @@
    "args": [
     {
      "name": "tag",
-     "type": "decimal, or hex with 0x",
-     "range": "a prm tag, at most 5 decimal or 4 hex digits"
+     "type": "hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)",
+     "range": "a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits"
     }
    ],
    "why": "Reads a prm tag as a string",
@@ -349,8 +349,8 @@
    "args": [
     {
      "name": "tag",
-     "type": "decimal, or hex with 0x",
-     "range": "a prm tag, at most 5 decimal or 4 hex digits"
+     "type": "hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)",
+     "range": "a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits"
     }
    ],
    "why": "Reads a prm tag's default value",
@@ -367,8 +367,8 @@
    "args": [
     {
      "name": "tag",
-     "type": "decimal, or hex with 0x",
-     "range": "a prm tag, at most 5 decimal or 4 hex digits"
+     "type": "hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)",
+     "range": "a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits"
     }
    ],
    "why": "Reads a prm tag's default string",
@@ -385,8 +385,8 @@
    "args": [
     {
      "name": "tag",
-     "type": "decimal, or hex with 0x",
-     "range": "a prm tag, at most 5 decimal or 4 hex digits"
+     "type": "hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)",
+     "range": "a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits"
     }
    ],
    "why": "Reads which store holds a prm tag (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE)",
@@ -730,7 +730,7 @@
    "what": "lists the folder (name, cluster, size, date): the card file count and the last file name",
    "evidence": "V lab",
    "args": [],
-   "why": "Lists the shell's folder through the camera's own file system",
+   "why": "Lists the shell's folder through the camera's file system",
    "use": "Read the card's files and the newest file name; find EPM2MEM.BIN's cluster after a memdump",
    "output": "one row per entry (attributes, cluster, size, date, name), then `status = 0x0000`",
    "example": "> file ls -l\nattr cluster  size     YYYY/MM/DD HH:MM:SS  name\n0x10        9   262144 2026/11/12  5:59:48  DCIM/\n0x12     2317   262144 2026/ 7/ 7  3:12:24  .SPO/\n0x20        6   337920 2026/12/ 7  7:40:46  EPM2LOG.BIN\n0x12      161   262144 2026/ 8/30 23:28:50  .TRA/\n...",
@@ -808,7 +808,7 @@
     {
      "name": "length",
      "type": "decimal",
-     "range": "1 to 4096 bytes"
+     "range": "1 to 4096 bytes, no leading zeros"
     }
    ],
    "why": "Writes a range of memory to a card file, for factory debugging",
@@ -942,8 +942,8 @@
      "range": "one value, up to 5 digits; queries that need two print their usage"
     }
    ],
-   "why": "The SDK test wrappers: each calls one method of the camera's own API objects and prints the result",
-   "use": "Read state by the camera's own API; see the table of queries",
+   "why": "The SDK test wrappers: each calls one method of the camera's API objects and prints the result",
+   "use": "Read state through the camera's API; see the table of queries",
    "output": "the method's name, its result code, the values it returns",
    "example": "> sdk api A21\nCameraCommon::getModeDialState, 9\nAPI_MODE_DIAL_P",
    "example_source": "camera 2026-12-07"

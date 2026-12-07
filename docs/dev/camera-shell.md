@@ -17,7 +17,7 @@ word and runs it. It prints its answer as console text. `help` lists its 54 fami
 sub-commands. For example `app` reads and sets the application's settings and posts key events. `prm` reads the
 parameter store. `file` works on the card. `sdk` holds the SDK test commands.
 
-The family `sdk` has the sub-command `api`. Its 636 commands are thin test wrappers over the camera's own API
+The family `sdk` has the sub-command `api`. Its 636 commands are thin test wrappers over the camera's API
 objects. A wrapper parses decimal arguments, gets an API object, makes one call and prints the result by name.
 Five wrappers were read in the code, and the rest are inferred to be alike. The GUI calls the same objects. So `sdk api l06` shows the counters through the
 same function the camera uses. The commands come in 45 groups, one per API class, named by letter and number
@@ -44,14 +44,14 @@ A line reaches U_SHELL in one of four ways.
                                    16 KiB capture of the console text
 ```
 
-1. **USB (camera).** The camera must be in USB mode Storage. The computer sends PTP operations wrapped in the
+1. Over **USB** (camera), the camera must be in USB mode Storage. The computer sends PTP operations wrapped in the
    Olympus SCSI vendor commands 0xC0 to 0xC4, as libgphoto2's Olympus wrapper does. OpenSession comes first. Op
    0x902B with parameters 15 and 1 runs one line of up to 127 characters and captures its console text. Op 0x902A
    with parameter 47 sends the text back, at most 16,383 bytes. CloseSession ends the session.
-2. **The emulator (lab).** `experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs` types lines into the boot lab's
+2. In the **emulator** (lab), `experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs` types lines into the boot lab's
    serial console.
-3. **The serial console (code).** The firmware reads a console port. Which pads carry it is unknown.
-4. **A card file (planned).** A Custom Menu row would run the lines of `EPM2CMD.TXT`
+3. Through the **serial console** (code), the firmware reads a console port. Which pads carry it is unknown.
+4. From a **card file** (planned), a Custom Menu row would run the lines of `EPM2CMD.TXT`
    ([CARD-RUNNER.md](../../experiments/2026-12-07-sdk-api/CARD-RUNNER.md)).
 
 This project uses the shell for four jobs. It reads runtime state that once needed a RAM search. It takes a
@@ -90,7 +90,7 @@ this order.
    A setting may only take a value that the lab showed or that this camera answered earlier in the same run.
    `file memdump` has one fixed form (see the reference). Magnify (`app key zu`, key 10) is refused after the
    run opened playback (`app key q`, key 135), because that pair stopped the lab's shell.
-3. **The PTP guard.** Only OpenSession, CloseSession, op 0x902B with 15 and 1 and op 0x902A with 47 are sent.
+3. **The PTP guard** sends only OpenSession, CloseSession, op 0x902B with 15 and 1 and op 0x902A with 47.
    Every other operation raises an error before a byte goes out.
 
 The never-send list is generated from `NEVER`.
@@ -132,18 +132,20 @@ Each entry of `lines` has these fields. A test checks that every entry has them.
 | `why` | What the firmware has the command for, or "unknown" |
 | `use` | When to use it in this project, or "unknown" |
 | `output` | What it prints |
-| `example`, `example_source` | A short real answer, and "camera" or "lab" with the date |
+| `example`, `example_source` | A short answer from a run, and "camera" or "lab" with the date |
 
 `sdk_examples` holds the use and a camera answer of the `sdk api` queries that ran on the camera.
 
 ## Set up
 
-1. Use `uv run --extra usb`. It adds the USB backend (pyusb with a bundled libusb) when the command runs.
+1. Run `uv sync --extra usb` once, as yourself and without `sudo`. It installs the USB backend (pyusb with a
+   bundled libusb) into the checkout's environment.
 2. Connect the camera and switch it on. On its USB screen choose **Storage**.
 3. Eject the card's disk on the computer (in Finder on a Mac). Otherwise OpenSession answers 0xA000 and the tool
    cannot use the session (camera-3, first try).
-4. On macOS run the command with `sudo`. Only root may take the mass-storage interface from macOS. When `sudo`
-   cannot find `uv`, write `sudo "$(command -v uv)" run ...`.
+4. On macOS run the command as `sudo uv run --no-sync epm2mod cam ...`. Only root may take the mass-storage
+   interface from macOS. `--no-sync` keeps root from changing the environment, so no file in the checkout becomes
+   root's. When `sudo` cannot find `uv`, write `sudo "$(command -v uv)" run --no-sync ...`.
 
 Linux was not tried with the camera.
 
@@ -159,13 +161,13 @@ To run it on the camera, leave out `--dry-run`. The transcript goes to `/path/to
 `--out FILE`.
 
 ```sh
-sudo uv run --extra usb epm2mod cam run /path/to/script.txt
+sudo uv run --no-sync epm2mod cam run /path/to/script.txt
 ```
 
 To save the settings, counters, battery, lens and adapter, take a snapshot.
 
 ```sh
-sudo uv run --extra usb epm2mod cam snapshot /path/to/before.json
+sudo uv run --no-sync epm2mod cam snapshot /path/to/before.json
 ```
 
 To compare two snapshots, use `diff`. Each changed value prints on one line, with the setting's name where
@@ -177,7 +179,8 @@ uv run epm2mod cam diff /path/to/before.json /path/to/after.json
 
 A snapshot sends 7 lines. They are `pwr vbat`, `pwr level`, `pwr tmp`, `sdk api l06`, `lens confdata lens`,
 `lens confdata adapter` and `app tool getmodeinfo`. Its JSON has the keys `settings` (info id to its values),
-`counters` (from `l06`), `battery`, `lens`, `adapter` and `answers` (the raw text of each line).
+`counters` (from `l06`), `battery`, `lens`, `adapter` and `answers` (the raw text of each line). When the
+settings table comes back without its last row `@E`, the snapshot is not written and the exit status is 6.
 
 ### The script format
 
@@ -187,11 +190,13 @@ One step per line. Blank lines are skipped. A line that starts with `#` is copie
 |---|---|
 | `send LINE` | Sends one shell line and prints its answer |
 | `expect REGEX` | Stops the run with exit status 1 unless the last answer matches |
-| `save NAME REGEX` | Keeps group 1 of the match as `{NAME}`. A later line may use `{NAME}` |
+| `save NAME REGEX` | Keeps group 1 of the match as `{NAME}`. REGEX must have a group. A later line may use `{NAME}` |
 | `wait SECONDS` | Waits, at most 60 seconds |
 | `until SECONDS /REGEX/ LINE` | Sends LINE every half second until its answer matches. It fails after SECONDS |
 
-A line with `{NAME}` is checked again after the value is filled in. This is a shortened camera-1.
+`send`, `expect` and `until` may use `{NAME}` after a `save` step sets it. A `{NAME}` that no earlier `save` sets
+is a bad step. A name starts with a letter, so a quantifier such as `{8}` stays part of the regular expression. A
+line with `{NAME}` is checked again after the value is filled in. This is a shortened camera-1.
 
 ```text
 send sdk api l06
@@ -210,14 +215,14 @@ expect RELEASE +0x{release0}\b
 |---|---|
 | 0 | Every step passed |
 | 1 | An `expect`, `save` or `until` step failed. The transcript says which |
-| 6 | No USB backend, not root on macOS, no camera in USB mode Storage, a refused command or session, or a camera that stopped answering |
+| 6 | No USB backend, not root on macOS, no camera in USB mode Storage, a refused command or session, a line the shell answered with an error (its text is in the transcript), or a camera that stopped answering |
 | 7 | A bad step or a refused line. Nothing was sent, unless the refusal came after a `{NAME}` value was filled in |
 
 ### When a line hangs
 
 A line that does not answer within 5 seconds ends in a USB timeout. The command then stops with exit status 6 and
-one line that says what to do. The transcript up to that line is written. The last line in the transcript is the
-cause. To recover, pull the cable and switch the camera off and on. Then take the line out of the script, or move
+one line that says what to do. The transcript is written as the run goes, and `> LINE` is written before the line
+is sent. So the last `> LINE` in the transcript is the cause. To recover, pull the cable and switch the camera off and on. Then take the line out of the script, or move
 it to class HANG as above.
 
 OpenSession → 0xA000 means the computer still has the card's disk mounted. Eject it and run again.
@@ -241,9 +246,9 @@ script's lines and its card writes before a camera run.
 
 ### Snapshot the camera before and after a flash
 
-1. Before the flash, run `sudo uv run --extra usb epm2mod cam snapshot /path/to/before.json`.
+1. Before the flash, run `sudo uv run --no-sync epm2mod cam snapshot /path/to/before.json`.
 2. Flash the build and start the camera.
-3. After the flash, run `sudo uv run --extra usb epm2mod cam snapshot /path/to/after.json`.
+3. After the flash, run `sudo uv run --no-sync epm2mod cam snapshot /path/to/after.json`.
 4. Compare them with `uv run epm2mod cam diff /path/to/before.json /path/to/after.json`.
 
 A setting that changed is a setting the flash reset or the build touched. Expect `counters.USF` to go up. It rose
@@ -322,7 +327,7 @@ is one, else from the lab.
 
 | Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|
-| `app evstat <keyword>` | `keyword` (hex, no 0x): 0x0200xxxx (press) or 0x0201xxxx (release) of a key in `keys` | Posts any event word to the application's event entry; the GUI's own key path uses the same entry | Press or release one key by its event word, for keys `app key` has no letter for (the movie key, the shutter halves) | nothing (an empty answer) | RAM only: a key event | V code; V lab: identical call to a hand key at 0x7E880F0C |
+| `app evstat <keyword>` | `keyword` (hex, no 0x): 0x0200xxxx (press) or 0x0201xxxx (release) of a key in `keys` | Posts any event word to the application's event entry; the GUI's key path uses the same entry | Press or release one key by its event word, for keys `app key` has no letter for (the movie key, the shutter halves) | nothing (an empty answer) | RAM only: a key event | V code; V lab: identical call to a hand key at 0x7E880F0C |
 | `app show dbglvl` | none | Shows the application's serial debug level (`app dbglvl` sets it) | Check the debug level before reading a trace | `debuglevel=` and the level in hex | none | V lab |
 | `app show exec` | none | Shows the application's function-execution slots and their semaphores | See whether the application is busy with a request after an action | 127 slots (`flag`, `funcno`, `packet_addr`), then the semaphore states | none | V lab |
 | `app show imdfunc` | none | unknown | unknown | the last request index, 127 slots (`flag`, `req_qname`, `com`, `packet_addr`), then the semaphore states | none | V lab |
@@ -330,8 +335,8 @@ is one, else from the lab.
 | `app show evque` | none | Shows the application's event queue: 300 slots and the last event words | See which events the application received last, after a key or a setting change | the queue's addresses, size and count, then each slot's event word (about 5 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0 |
 | `app Get_CameraInfo <n>` | `info` (decimal): an info id, 0 to 1034 (the ids that `app tool getmodeinfo` lists) | Reads a setting's current value through the getter the GUI uses (0x7E67F822) | Read one setting by its info id before and after an action | `value:` and the value in decimal | none | V lab; V camera none yet |
 | `app Get_CameraUserInfo <n>` | `info` (decimal): an info id, 0 to 1034 (the ids that `app tool getmodeinfo` lists) | Reads a setting's stored (user) value, the one a mode change brings back | Check that a setting will survive a mode change | `value:` and the value in decimal | none | V lab |
-| `app Set_CameraInfo <setting>` | `info` (decimal): 6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`; `value` (decimal): a value of `settings` for that id, or one this camera answered to a Get earlier in the run | Writes a setting's current value through the setter the GUI calls (0x7E67F882) | Set ISO or Debug Log for a test, then set it back. Alone the value is lost at the next mode change | `value:` and the new value | RAM only: the setting's value; after power-off: no (alone); with Set_CameraUserInfo as a menu change (I) | V lab for 6, 447; I for other ids |
-| `app Set_CameraUserInfo <setting>` | `info` (decimal): 6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`; `value` (decimal): a value of `settings` for that id, or one this camera answered to a Get earlier in the run | Writes a setting's stored (user) value; the GUI writes both values on a change | Together with `app Set_CameraInfo`, to make a change act like a menu change | `value:` and the new value | RAM only: the setting's value; after power-off: power-off save (I) | V lab for 6 |
+| `app Set_CameraInfo <setting>` | `info` (decimal): 6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`; `value` (decimal): a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros | Writes a setting's current value through the setter the GUI calls (0x7E67F882) | Set ISO or Debug Log for a test, then set it back. Alone the value is lost at the next mode change | `value:` and the new value | RAM only: the setting's value; after power-off: no (alone); with Set_CameraUserInfo as a menu change (I) | V lab for 6, 447; I for other ids |
+| `app Set_CameraUserInfo <setting>` | `info` (decimal): 6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`; `value` (decimal): a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros | Writes a setting's stored (user) value; the GUI writes both values on a change | Together with `app Set_CameraInfo`, to make a change act like a menu change | `value:` and the new value | RAM only: the setting's value; after power-off: power-off save (I) | V lab for 6 |
 | `app key o` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key and the same screen |
 | `app key u` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key |
 | `app key d` | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | RAM only: a key event | V lab: same call at 0x7E880F0C as the hand key |
@@ -527,21 +532,19 @@ value:1
 
 | Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|
-| `prm getval <num>` | `tag` (decimal, or hex with 0x): a prm tag, at most 5 decimal or 4 hex digits | Reads a prm tag, the firmware's store of parameters | Read a parameter the project knows by tag, for example 3505 (0x0DB1, the ship flag) | the tag's count and address, then each element in hex | none | V lab |
-| `prm getstr <num>` | `tag` (decimal, or hex with 0x): a prm tag, at most 5 decimal or 4 hex digits | Reads a prm tag as a string | unknown | `str = [` the string `]` | none | V lab |
-| `prm getval_def <num>` | `tag` (decimal, or hex with 0x): a prm tag, at most 5 decimal or 4 hex digits | Reads a prm tag's default value | Compare a tag with its default | `DV =` and the default in hex | none | V lab |
-| `prm getstr_def <num>` | `tag` (decimal, or hex with 0x): a prm tag, at most 5 decimal or 4 hex digits | Reads a prm tag's default string | unknown | `DS = [` the string `]` | none | V lab |
-| `prm getdevice <num>` | `tag` (decimal, or hex with 0x): a prm tag, at most 5 decimal or 4 hex digits | Reads which store holds a prm tag (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE) | Find out whether a tag is kept over power-off before relying on it | `device =` and the store's number | none | V lab |
+| `prm getval <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)): a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits | Reads a prm tag, the firmware's store of parameters | Read a parameter the project knows by tag, for example 0x0db1 (the ship flag) | the tag's count and address, then each element in hex | none | V lab |
+| `prm getstr <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)): a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits | Reads a prm tag as a string | unknown | `str = [` the string `]` | none | V lab |
+| `prm getval_def <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)): a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits | Reads a prm tag's default value | Compare a tag with its default | `DV =` and the default in hex | none | V lab |
+| `prm getstr_def <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)): a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits | Reads a prm tag's default string | unknown | `DS = [` the string `]` | none | V lab |
+| `prm getdevice <num>` | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval, I for the others)): a prm tag: up to 5 digits 0-9, or 0x and up to 4 hex digits | Reads which store holds a prm tag (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE) | Find out whether a tag is kept over power-off before relying on it | `device =` and the store's number | none | V lab |
 | `prm chkload` | none | Prints the load state of each prm store | unknown | one short line per store | none | V lab |
 
 `prm getval <num>`, lab 2026-12-07:
 
 ```text
-> prm getval 3505
-Cnt:11(dec), Addr:7E479F04(hex)
+> prm getval 0x0db1
+Cnt:1(dec), Addr:603B4740(hex)
 -- [0] = 00000000(hex)
--- [1] = 00000000(hex)
-...
 ```
 
 `prm getstr <num>`, lab 2026-12-07:
@@ -866,11 +869,11 @@ Level : 00000064
 |---|---|---|---|---|---|---|
 | `file pwd` | none | Prints the shell's working folder | Check the folder before `file memdump` | the device and folder, for example `sd:` | none | V lab |
 | `file cd <dir>` | `dir` (folder): `/`, `..`, or a folder name of 1 to 8 capital letters, digits or `_` | Changes the shell's working folder | `file cd /` before `file memdump`, which writes into this folder | the new folder | RAM only: a shell or debug state | V lab |
-| `file ls -l` | none | Lists the shell's folder through the camera's own file system | Read the card's files and the newest file name; find EPM2MEM.BIN's cluster after a memdump | one row per entry (attributes, cluster, size, date, name), then `status = 0x0000` | none | V lab |
+| `file ls -l` | none | Lists the shell's folder through the camera's file system | Read the card's files and the newest file name; find EPM2MEM.BIN's cluster after a memdump | one row per entry (attributes, cluster, size, date, name), then `status = 0x0000` | none | V lab |
 | `file dbginfo` | none | Prints the file system's queues, memory blocks and the SD controller's registers | Check whether the card is busy (`fileclbk`: `no job`) | blocks `fileclbk`, `filemem_*`, `logsec_sem`, `sdphy` (about 1.7 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 1,773 B of console text, card writes 0 |
 | `file rawread <lba>` | `lba` (decimal): a sector number of the card, up to 10 digits | Prints one 512-byte card sector in hex | Read a card sector without the computer, for example sector 0 | `status =`, then 32 rows of 16 bytes in hex and as characters | none | V lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0 |
 | `file rawread -c <lba> <n>` | `cluster` (decimal): a cluster number, up to 10 digits (from `file ls -l`); `sector` (decimal): the sector in that cluster, up to 5 digits | Prints one sector of a cluster in hex | Read back the file `file memdump` wrote, so the transcript holds the bytes | `LBA:`, `status =`, then 32 rows of 16 bytes | none | V lab 2026-12-07 s10 |
-| `file memdump EPM2MEM.BIN <memaddr> <memlen>` | `file` (fixed): EPM2MEM.BIN, in the card's root after `file cd /`; `address` (hex, 8 lower-case digits, no 0x): the range must lie in block 0's RAM, 0x7E421020 to 0x7F1A0FE0; `length` (decimal): 1 to 4096 bytes | Writes a range of memory to a card file, for factory debugging | Read memory on the camera: dump, then `file ls -l` and `file rawread -c` to bring the bytes back over USB. Once per run | `status = 0x0000` when the file was written | one card file; after power-off: yes | V code 0x7E5C3415; V lab 2026-12-07 s10: 256 B of 0x7E47B368 equal the image and lab RAM; a failed write (status 0x1418, seen on a second card write in one boot) removed the file of that name |
+| `file memdump EPM2MEM.BIN <memaddr> <memlen>` | `file` (fixed): EPM2MEM.BIN, in the card's root after `file cd /`; `address` (hex, 8 lower-case digits, no 0x): the range must lie in block 0's RAM, 0x7E421020 to 0x7F1A0FE0; `length` (decimal): 1 to 4096 bytes, no leading zeros | Writes a range of memory to a card file, for factory debugging | Read memory on the camera: dump, then `file ls -l` and `file rawread -c` to bring the bytes back over USB. Once per run | `status = 0x0000` when the file was written | one card file; after power-off: yes | V code 0x7E5C3415; V lab 2026-12-07 s10: 256 B of 0x7E47B368 equal the image and lab RAM; a failed write (status 0x1418, seen on a second card write in one boot) removed the file of that name |
 
 `file pwd`, lab 2026-12-07:
 
@@ -1046,7 +1049,7 @@ value:1
 
 | Line | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|
-| `sdk api <query>` | `query` (name): one of `sdk_queries` (the table below); `argument` (decimal, optional): one value, up to 5 digits; queries that need two print their usage | The SDK test wrappers: each calls one method of the camera's own API objects and prints the result | Read state by the camera's own API; see the table of queries | the method's name, its result code, the values it returns | none | V lab (NOTES 2) |
+| `sdk api <query>` | `query` (name): one of `sdk_queries` (the table below); `argument` (decimal, optional): one value, up to 5 digits; queries that need two print their usage | The SDK test wrappers: each calls one method of the camera's API objects and prints the result | Read state through the camera's API; see the table of queries | the method's name, its result code, the values it returns | none | V lab (NOTES 2) |
 
 `sdk api <query>`, camera 2026-12-07:
 
@@ -1629,5 +1632,5 @@ table counts them by group (generated). The API class is the name that the group
   both Set commands survives power-off is inferred.
 - The asynchronous SDK calls (Myset load, mode change, one shot) answer API_ERROR_UNRESPONSIVE in the lab. They
   were not tried on the camera.
-- The SDK's own setting ids (`sdk api B02`) do not map to the info ids. The map is unknown.
+- The setting ids that the SDK uses (`sdk api B02`) do not map to the info ids. The map is unknown.
 - The other USB modes were not tried. ADJ answers only in connection types 0, 5 and 6 (code).

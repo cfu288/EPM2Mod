@@ -52,6 +52,7 @@ from .errors import (
     BuildCheckError,
     BuildError,
     Epm2ModError,
+    FileError,
     NotFoundError,
     RepositoryError,
     UnavailableError,
@@ -64,7 +65,6 @@ from .fileio import (
     read_text,
     write_bytes,
     write_json,
-    write_text,
 )
 from .hashing import sha256_bytes
 from .logsummary import summarize
@@ -593,13 +593,16 @@ COMMANDS: dict[str, Command] = {
             "",
             (
                 "epm2mod cam run SCRIPT --dry-run",
-                "sudo uv run --extra usb epm2mod cam run SCRIPT",
+                "uv sync --extra usb",
+                "sudo uv run --no-sync epm2mod cam run SCRIPT",
             ),
             {},
             {
                 1: "an expect, save or until step failed",
-                6: "no USB backend, not root on macOS, no camera in USB mode Storage, or a USB error",
-                7: "the script has a bad step, or the guard refuses one of its lines (nothing is sent)",
+                6: "no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a "
+                "line that the shell answered with an error (its text is in the transcript)",
+                7: "the script has a bad step, or the guard refuses one of its lines: nothing is sent, unless "
+                "the refused line holds a {NAME} value filled in during the run",
             },
         ),
         Command(
@@ -611,11 +614,13 @@ COMMANDS: dict[str, Command] = {
             "",
             (
                 "epm2mod cam snapshot BEFORE --dry-run",
-                "sudo uv run --extra usb epm2mod cam snapshot BEFORE",
+                "uv sync --extra usb",
+                "sudo uv run --no-sync epm2mod cam snapshot BEFORE",
             ),
             {},
             {
-                6: "no USB backend, not root on macOS, no camera in USB mode Storage, or a USB error"
+                6: "no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a "
+                "settings table that ends before @E"
             },
         ),
         Command(
@@ -1261,19 +1266,30 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
             print(f"line {number}: would send {line!r}")
         return 0
     transcript = Path(args.out) if args.out else script.with_suffix(".log")
-    said = [f"# {script.name} {datetime.datetime.now():%Y-%m-%d %H:%M:%S}"]
-
-    def say(text: str) -> None:
-        """Print a transcript line and keep it."""
-        print(text, flush=True)
-        said.append(text)
-
-    session, close = camshell.open_camera()
     try:
-        status = camshell.run_script(steps, camshell.Guard(allow), session.run, say)
-    finally:
-        close()
-        write_text(transcript, "\n".join(said) + "\n")
+        log = transcript.open("w", encoding="utf-8")
+    except OSError as error:
+        raise FileError(f"{transcript}: {error.strerror}") from None
+    with log:
+
+        def say(text: str) -> None:
+            """Print a transcript line and write it at once: after a hang the last line is the cause."""
+            print(text, flush=True)
+            log.write(text + "\n")
+            log.flush()
+
+        say(f"# {script.name} {datetime.datetime.now():%Y-%m-%d %H:%M:%S}")
+        try:
+            session, close = camshell.open_camera()
+            try:
+                status = camshell.run_script(
+                    steps, camshell.Guard(allow), session.run, say
+                )
+            finally:
+                close()
+        except Epm2ModError as error:
+            say(f"# {error}")
+            raise
     _hint(f"transcript: {transcript}")
     if status == camshell.REFUSED:
         raise Epm2ModError("the guard refused a line after {NAME} was filled in")
