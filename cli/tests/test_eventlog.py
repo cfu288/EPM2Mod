@@ -728,7 +728,9 @@ class OlderBuildTests(unittest.TestCase):
 
 def repository_words() -> tuple[eventlog.Dictionary, dict[str, int]]:
     """Return the repository's dictionary and its event ids by name."""
-    raw = json.loads((ROOT / "data" / "logdict" / "events.json").read_text(encoding="utf-8"))
+    raw = json.loads(
+        (ROOT / "data" / "logdict" / "events.json").read_text(encoding="utf-8")
+    )
     words = eventlog.load_dictionary(raw)
     return words, {event.name: number for number, event in words.events.items()}
 
@@ -934,7 +936,9 @@ class CommandTests(unittest.TestCase):
             self.assertIn("events: boot 1, tick 1", out.splitlines())
 
     def test_the_repository_dictionaries(self) -> None:
-        raw = json.loads((ROOT / "data" / "logdict" / "events.json").read_text(encoding="utf-8"))
+        raw = json.loads(
+            (ROOT / "data" / "logdict" / "events.json").read_text(encoding="utf-8")
+        )
         words = eventlog.load_dictionary(raw)
         names = {event.name for event in words.events.values()}
         self.assertIn(eventlog.BOOT_EVENT, names)
@@ -982,7 +986,9 @@ class CommandTests(unittest.TestCase):
             self.assertEqual([line.get("marker") for line in got], [None, None])
             self.assertEqual(got[0]["args"]["session"], 1)
             self.assertEqual(got[1]["event"], "film_stage")
-            self.assertEqual(got[1]["names"], {"art": "Diorama entry (stock: Cross Process II)"})
+            self.assertEqual(
+                got[1]["names"], {"art": "Diorama entry (stock: Cross Process II)"}
+            )
             # a block of the current dictionary in the same file
             words, ids = repository_words()
             log.write_bytes(
@@ -992,6 +998,121 @@ class CommandTests(unittest.TestCase):
                 "--project", str(ROOT), "log", str(log), "--json"
             )
             self.assertEqual(json.loads(out)["events"][0]["args"]["ring_found"], 1)
+
+    def test_log_reads_the_records_of_the_iso_log(self) -> None:
+        # The build iso-low-2 has its own dictionary beside the pinned one
+        # (experiments/2026-12-04-iso-low/NOTES.md section 9). Its spec names it.
+        spec = json.loads(
+            (ROOT / "data" / "specs" / "iso-low-log.json").read_text(encoding="utf-8")
+        )
+        path = ROOT / "data" / "logdict" / f"events-{spec['_build_id']}.json"
+        ids = {
+            event["name"]: event["id"]
+            for event in json.loads(path.read_text(encoding="utf-8"))["events"]
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder, "EPM2LOG.BIN")
+            log.write_bytes(
+                block(
+                    0,
+                    [
+                        record(ids["iso_set"], 0, 10, 0x0500_0600, 0x7E6F_EA4B),
+                        record(ids["iso_exposure"], 1, 11, 0x0200_0300, 0x0500_0500),
+                        record(
+                            ids["iso_exposure_gain"], 2, 12, 0xFFF0_04AB, 0xFF00_2103
+                        ),
+                        record(ids["iso_frame"], 3, 13, 0x04AB_0600, 0x0155_0100),
+                        record(ids["iso_frame_tone"], 4, 14, 0x0155_1003, 0x0000_0111),
+                    ],
+                    build=bytes.fromhex(spec["_build_id"]),
+                )
+            )
+            status, out, err = self.run_cli(
+                "--project", str(ROOT), "log", str(log), "--json"
+            )
+            self.assertEqual((status, err), (0, ""))
+            got = json.loads(out)["events"]
+            self.assertEqual([line.get("marker") for line in got], [None] * 5)
+            self.assertEqual(
+                got[0]["args"],
+                {
+                    "change": {"raw": "0x05000600", "old": "0x0600", "new": "0x0500"},
+                    "caller": "0x7E6FEA4B",
+                },
+            )
+            self.assertEqual(
+                got[1]["args"],
+                {
+                    "exposure": {"raw": "0x02000300", "tv": 768, "av": 512},
+                    "iso": {"raw": "0x05000500", "used": "0x0500", "setting": "0x0500"},
+                },
+            )
+            self.assertEqual(
+                got[2]["args"],
+                {
+                    "gain": {"raw": "0xFFF004AB", "sensor_iso": "0x04AB", "value": -16},
+                    "state": {
+                        "raw": "0xFF002103",
+                        "program": 3,
+                        "offset_applied": 1,
+                        "over_exp": 2,
+                        "bv": -256,
+                    },
+                },
+            )
+            self.assertEqual(got[2]["names"], {"state.program": "P"})
+            self.assertEqual(
+                got[3]["args"],
+                {
+                    "iso": {"raw": "0x04AB0600", "frame": "0x0600", "sensor": "0x04AB"},
+                    "gain": {"raw": "0x01550100", "digital": 256, "offset": 341},
+                },
+            )
+            self.assertEqual(
+                got[4]["args"],
+                {
+                    "record": {"raw": "0x01551003", "type": 4099, "headroom": 341},
+                    "flags": {
+                        "raw": "0x00000111",
+                        "gain_control": 1,
+                        "tone": 1,
+                        "from_raw": 1,
+                    },
+                },
+            )
+
+    def test_log_reads_the_playback_record_of_iso_low_4(self) -> None:
+        # The build iso-low-4 adds iso_playback to the events of iso-low-2
+        # (experiments/2026-12-04-iso-low/NOTES.md section 12). Its spec names
+        # the dictionary.
+        spec = json.loads(
+            (ROOT / "data" / "specs" / "iso-low-play.json").read_text(encoding="utf-8")
+        )
+        path = ROOT / "data" / "logdict" / f"events-{spec['_build_id']}.json"
+        ids = {
+            event["name"]: event["id"]
+            for event in json.loads(path.read_text(encoding="utf-8"))["events"]
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder, "EPM2LOG.BIN")
+            log.write_bytes(
+                block(
+                    0,
+                    [
+                        record(ids["iso_playback"], 0, 10, 100, 1),
+                        record(ids["iso_set"], 1, 11, 0x0500_0600, 0x7E6F_EA4B),
+                    ],
+                    build=bytes.fromhex(spec["_build_id"]),
+                )
+            )
+            status, out, err = self.run_cli(
+                "--project", str(ROOT), "log", str(log), "--json"
+            )
+            self.assertEqual((status, err), (0, ""))
+            got = json.loads(out)["events"]
+            self.assertEqual(got[0]["event"], "iso_playback")
+            self.assertEqual(got[0]["args"], {"iso": 100, "viewer": 1})
+            self.assertEqual(got[1]["args"]["change"]["new"], "0x0500")
 
 
 if __name__ == "__main__":

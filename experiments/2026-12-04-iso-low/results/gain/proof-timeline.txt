@@ -1,0 +1,46 @@
+session 1     0.00 s  the camera starts
+session 1     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 1     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 1     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 1    14.26 s  ISO setting AUTO -> LOW (one setting written; screen: ShootingMenu: live control (OK))
+session 1    14.26 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value 0x0500, f = 170 (0.66 stop): LIMIT, f is under the distance to ISO 200, so nothing is taken off; bv 0.00
+session 1    17.93 s  ISO setting LOW -> 200 (one setting written; screen: ShootingMenu: live control (OK))
+session 1    17.93 s  exposure calculation, program P: 1/15 s f/2.0, ISO 200 (setting 200); sensor ISO value 0x0556, f = 170 (0.66 stop): f taken off; bv 0.00
+session 1    41.06 s  ISO setting 200 -> LOW (one setting written; screen: ShootingMenu: menu)
+session 1    41.06 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value 0x0500, f = 170 (0.66 stop): LIMIT, f is under the distance to ISO 200, so nothing is taken off; bv 0.00
+session 1    50.81 s  ISO setting LOW -> 200 (one setting written; screen: ShootingMenu: live control (OK))
+session 1    50.81 s  exposure calculation, program P: 1/15 s f/2.0, ISO 200 (setting 200); sensor ISO value 0x0556, f = 170 (0.66 stop): f taken off; bv 0.00
+session 1    52.03 s  ISO setting 200 -> 250 (one setting written; screen: ShootingMenu: live control (OK))
+session 1    52.03 s  exposure calculation, program P: 1/20 s f/2.0, ISO 250 (setting 250); sensor ISO value 0x05AB, f = 170 (0.66 stop): f taken off; bv 0.00
+session 1    91.08 s  ISO setting 250 -> AUTO (one setting written; screen: ShootingMenu: menu)
+session 1    91.08 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 1   108.16 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 1   108.18 s  ISO setting AUTO -> 250 (a set of settings loaded; screen: ShootingMenu: menu)
+session 1   108.19 s  exposure calculation, program P: 1/20 s f/2.0, ISO 250 (setting 250); sensor ISO value 0x05AB, f = 170 (0.66 stop): f taken off; bv 0.00
+session 1   108.19 s  exposure calculation, program P: 1/20 s f/2.0, ISO 250 (setting 250); sensor ISO value 0x05AB, f = 170 (0.66 stop): f taken off; bv 0.00
+session 1   108.19 s  exposure calculation, program P: 1/20 s f/2.0, ISO 250 (setting 250); sensor ISO value 0x05AB, f = 170 (0.66 stop): f taken off; bv 0.00
+session 1   120.38 s  ISO setting 250 -> AUTO (a set of settings loaded; screen: ShootingMenu: menu)
+session 1   120.38 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 1   120.38 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 1   120.39 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 2     0.00 s  the camera starts
+session 2     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 2     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 2     0.22 s  exposure calculation, program P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 2    23.77 s  ISO setting AUTO -> LOW (one setting written; screen: ShootingMenu: menu)
+session 2    23.77 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value 0x0500, f = 170 (0.66 stop): LIMIT, f is under the distance to ISO 200, so nothing is taken off; bv 0.00
+session 2    32.62 s  ISO setting LOW -> AUTO (a set of settings loaded; screen: ShootingMenu: menu)
+session 2    32.62 s  exposure calculation, program movie P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 2    32.62 s  exposure calculation, program movie P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 2    32.62 s  exposure calculation, program movie P: 1/60 s f/2.0, ISO 800 (setting AUTO); sensor ISO value 0x0756, f = 170 (0.66 stop): f taken off; bv 0.00
+session 2    38.99 s  ISO setting AUTO -> LOW (a set of settings loaded; screen: ShootingMenu: menu)
+session 2    38.99 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value 0x0500, f = 170 (0.66 stop): LIMIT, f is under the distance to ISO 200, so nothing is taken off; bv 0.00
+session 2    38.99 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value 0x0500, f = 170 (0.66 stop): LIMIT, f is under the distance to ISO 200, so nothing is taken off; bv 0.00
+session 2    38.99 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value 0x0500, f = 170 (0.66 stop): LIMIT, f is under the distance to ISO 200, so nothing is taken off; bv 0.00
+session 3     0.00 s  the camera starts
+session 3     0.22 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value 0x0500, f = 170 (0.66 stop): LIMIT, f is under the distance to ISO 200, so nothing is taken off; bv 0.00
+session 3     0.22 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value 0x0500, f = 170 (0.66 stop): LIMIT, f is under the distance to ISO 200, so nothing is taken off; bv 0.00
+session 3     0.22 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value 0x0500, f = 170 (0.66 stop): LIMIT, f is under the distance to ISO 200, so nothing is taken off; bv 0.00
+session 3     7.40 s  FRAME (RAW Data Edit, preview): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 0 (EXIF GainControl None)
+session 3    15.91 s  FRAME (RAW Data Edit, saved JPEG): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 0 (EXIF GainControl None)
+session 3    33.45 s  exposure calculation, program P: 1/8 s f/2.0, ISO LOW (setting LOW); sensor ISO value 0x0500, f = 170 (0.66 stop): LIMIT, f is under the distance to ISO 200, so nothing is taken off; bv 0.00

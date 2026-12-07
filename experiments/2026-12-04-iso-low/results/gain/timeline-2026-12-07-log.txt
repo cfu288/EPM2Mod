@@ -1,0 +1,308 @@
+session 1     0.10 s  the camera starts
+session 1     1.14 s  exposure calculation, program S: 1/125 s f/2.8, ISO 3200 (setting AUTO); sensor ISO value 0x08AB (1.33 stop under the ISO; f not in this log); bv -2.80
+session 1     1.36 s  exposure calculation, program S: 1/125 s f/2.8, ISO 3200 (setting AUTO); sensor ISO value 0x08AB (1.33 stop under the ISO; f not in this log); bv -2.80
+session 1     1.36 s  exposure calculation, program S: 1/125 s f/2.8, ISO 3200 (setting AUTO); sensor ISO value 0x08AB (1.33 stop under the ISO; f not in this log); bv -2.80
+LOST: {'cpu': 0, 'seq': 224, 'lost': 109}
+session 1   112.90 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 111.5 s before: 1/125 s f/2.8
+session 1   113.59 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 112.2 s before: 1/125 s f/2.8
+session 1   114.23 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 112.9 s before: 1/125 s f/2.8
+session 1   114.51 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.76
+session 1   114.52 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.76
+session 1   114.53 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.76
+session 1   114.91 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.4 s before: 1/60 s f/5.0
+session 1   115.02 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.76
+session 1   115.27 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.76
+session 1   115.52 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.76
+session 1   115.90 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.4 s before: 1/60 s f/5.0
+session 1   116.02 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.76
+session 1   116.27 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.76
+session 1   116.52 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   116.93 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.4 s before: 1/60 s f/5.0
+session 1   117.02 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   117.27 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   117.52 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   117.75 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.2 s before: 1/60 s f/5.0
+session 1   117.76 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   118.00 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   118.26 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   118.33 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.1 s before: 1/60 s f/5.0
+session 1   118.51 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.76
+session 1   118.76 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   118.92 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.2 s before: 1/60 s f/5.0
+session 1   119.00 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   119.26 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   119.50 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   119.92 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.4 s before: 1/60 s f/5.0
+session 1   120.00 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   120.26 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   120.50 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   120.95 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.4 s before: 1/60 s f/5.0
+session 1   121.00 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   121.26 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   121.50 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   121.98 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.5 s before: 1/60 s f/5.0
+session 1   122.00 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   122.26 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   122.50 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   122.84 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.3 s before: 1/60 s f/5.0
+session 1   123.00 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   123.26 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   123.50 s  exposure calculation, program M: 1/60 s f/5.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.78
+session 1   127.10 s  ISO setting LOW -> 200 (one setting written; screen: ShootingMenu: live control (OK))
+session 1   127.10 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   127.26 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   127.50 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   130.67 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 3.2 s before: 1/60 s f/5.0
+session 1   131.71 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 4.2 s before: 1/60 s f/5.0
+session 1   132.62 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   132.63 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   132.64 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   132.79 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.2 s before: 1/60 s f/5.0
+session 1   132.88 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   133.13 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   133.38 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   133.72 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.3 s before: 1/60 s f/5.0
+session 1   133.88 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   134.13 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   134.38 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   134.57 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.2 s before: 1/60 s f/5.0
+session 1   134.63 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   134.88 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   135.13 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   135.42 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.3 s before: 1/60 s f/5.0
+session 1   135.64 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   135.88 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   136.14 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   136.35 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.2 s before: 1/60 s f/5.0
+session 1   136.38 s  exposure calculation, program M: 1/60 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   136.44 s  exposure calculation, program M: 1/80 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   136.63 s  exposure calculation, program M: 1/80 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.79
+session 1   137.36 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.7 s before: 1/80 s f/5.0
+session 1   137.38 s  exposure calculation, program M: 1/100 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   137.64 s  exposure calculation, program M: 1/100 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   137.70 s  exposure calculation, program M: 1/125 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   138.32 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.6 s before: 1/125 s f/5.0
+session 1   138.38 s  exposure calculation, program M: 1/125 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   138.63 s  exposure calculation, program M: 1/125 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   138.88 s  exposure calculation, program M: 1/125 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   139.17 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.3 s before: 1/125 s f/5.0
+session 1   139.38 s  exposure calculation, program M: 1/125 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   139.63 s  exposure calculation, program M: 1/125 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   139.88 s  exposure calculation, program M: 1/125 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   139.99 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.1 s before: 1/125 s f/5.0
+session 1   140.13 s  exposure calculation, program M: 1/125 s f/5.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   140.22 s  exposure calculation, program M: 1/125 s f/5.6, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   140.38 s  exposure calculation, program M: 1/125 s f/5.6, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   140.91 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.5 s before: 1/125 s f/5.6
+session 1   141.13 s  exposure calculation, program M: 1/125 s f/5.6, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   141.20 s  exposure calculation, program M: 1/125 s f/6.3, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.78
+session 1   141.38 s  exposure calculation, program M: 1/125 s f/6.3, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   141.95 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.6 s before: 1/125 s f/6.3
+session 1   142.13 s  exposure calculation, program M: 1/125 s f/6.3, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   142.38 s  exposure calculation, program M: 1/125 s f/6.3, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   142.64 s  exposure calculation, program M: 1/125 s f/6.3, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   142.94 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.3 s before: 1/125 s f/6.3
+session 1   143.13 s  exposure calculation, program M: 1/125 s f/6.3, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   143.24 s  exposure calculation, program M: 1/125 s f/7.1, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.77
+session 1   143.38 s  exposure calculation, program M: 1/125 s f/7.1, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.76
+session 1   143.94 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.6 s before: 1/125 s f/7.1
+session 1   144.14 s  exposure calculation, program M: 1/125 s f/7.1, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.76
+session 1   144.38 s  exposure calculation, program M: 1/125 s f/7.1, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.76
+session 1   144.64 s  exposure calculation, program M: 1/125 s f/7.1, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.76
+session 1   169.81 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 25.2 s before: 1/125 s f/7.1
+session 1   170.84 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 26.2 s before: 1/125 s f/7.1
+session 1   171.71 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.79
+session 1   171.73 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.79
+session 1   171.74 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.79
+session 1   171.90 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.2 s before: 1/60 s f/8.0
+session 1   171.98 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   172.23 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   172.48 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.79
+session 1   172.88 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.4 s before: 1/60 s f/8.0
+session 1   172.98 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   173.23 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   173.48 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   173.81 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.3 s before: 1/60 s f/8.0
+session 1   173.98 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   174.23 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   174.46 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   174.62 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.2 s before: 1/60 s f/8.0
+session 1   174.71 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   174.96 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   175.21 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.79
+session 1   175.44 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.2 s before: 1/60 s f/8.0
+session 1   175.46 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   175.71 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.79
+session 1   175.96 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   176.35 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.4 s before: 1/60 s f/8.0
+session 1   176.46 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   176.71 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   176.96 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   177.31 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.4 s before: 1/60 s f/8.0
+session 1   177.46 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   177.71 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   177.96 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   178.30 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.3 s before: 1/60 s f/8.0
+session 1   178.45 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   178.70 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   178.94 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   179.12 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.2 s before: 1/60 s f/8.0
+session 1   179.20 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   179.44 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   179.70 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   179.95 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.3 s before: 1/60 s f/8.0
+session 1   180.20 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   180.44 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   180.70 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   180.77 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.1 s before: 1/60 s f/8.0
+session 1   180.94 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   181.18 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   181.43 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   181.72 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.3 s before: 1/60 s f/8.0
+session 1   181.93 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   182.18 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   182.43 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   182.74 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.3 s before: 1/60 s f/8.0
+session 1   182.93 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   183.18 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   183.41 s  exposure calculation, program M: 1/60 s f/8.0, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   186.30 s  ISO setting 200 -> LOW (one setting written; screen: ShootingMenu: live control (OK))
+session 1   186.30 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.80
+session 1   186.41 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.79
+session 1   186.66 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.79
+session 1   189.24 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 2.6 s before: 1/60 s f/8.0
+session 1   190.25 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 3.6 s before: 1/60 s f/8.0
+session 1   191.00 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.79
+session 1   191.02 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.79
+session 1   191.03 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.79
+session 1   191.13 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.1 s before: 1/60 s f/8.0
+session 1   191.27 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.80
+session 1   191.52 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.80
+session 1   191.77 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.79
+session 1   191.91 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.1 s before: 1/60 s f/8.0
+session 1   192.02 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.79
+session 1   192.27 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.79
+session 1   192.52 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.77
+session 1   192.88 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.4 s before: 1/60 s f/8.0
+session 1   193.02 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 4.71
+session 1   193.27 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 4.33
+session 1   193.52 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 4.11
+session 1   193.88 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.4 s before: 1/60 s f/8.0
+session 1   194.02 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 3.19
+session 1   194.27 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 3.01
+session 1   194.52 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 4.00
+session 1   194.69 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.2 s before: 1/60 s f/8.0
+session 1   194.77 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 4.64
+session 1   195.00 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 4.76
+session 1   195.25 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 3.61
+session 1   195.27 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.0 s before: 1/60 s f/8.0
+session 1   195.50 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 1.95
+session 1   195.75 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 0.61
+session 1   195.87 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.1 s before: 1/60 s f/8.0
+session 1   196.00 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 0.48
+session 1   196.25 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 0.41
+session 1   196.50 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 0.48
+session 1   196.90 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.4 s before: 1/60 s f/8.0
+session 1   197.00 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 0.39
+session 1   197.25 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 0.48
+session 1   197.50 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 0.38
+session 1   197.87 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.4 s before: 1/60 s f/8.0
+session 1   197.99 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 0.39
+session 1   198.24 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv -0.73
+session 1   198.47 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv -1.89
+session 1   198.76 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.3 s before: 1/60 s f/8.0
+session 1   198.97 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv -2.21
+session 1   199.22 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv -2.20
+session 1   199.46 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.2 s before: 1/60 s f/8.0
+session 1   199.47 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv -2.08
+session 1   199.72 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv -2.10
+session 1   199.97 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv -2.10
+session 1   200.05 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 0.1 s before: 1/60 s f/8.0
+session 1   200.22 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv -2.06
+session 1   200.47 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv -2.09
+session 1   200.72 s  exposure calculation, program M: 1/60 s f/8.0, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv -2.10
+session 1   220.81 s  ISO setting LOW -> AUTO (one setting written; screen: ShootingMenu: live control (OK))
+session 1   220.81 s  exposure calculation, program M: 1/80 s f/22, ISO 3200 (setting AUTO); sensor ISO value 0x08AB (1.33 stop under the ISO; f not in this log); bv 0.35
+session 1   221.05 s  exposure calculation, program M: 1/80 s f/22, ISO 3200 (setting AUTO); sensor ISO value 0x08AB (1.33 stop under the ISO; f not in this log); bv 0.33
+session 1   221.30 s  exposure calculation, program M: 1/80 s f/22, ISO 3200 (setting AUTO); sensor ISO value 0x08AB (1.33 stop under the ISO; f not in this log); bv 0.43
+session 1   252.71 s  ISO setting AUTO -> LOW (one setting written; screen: ShootingMenu: live control (OK))
+session 1   252.71 s  exposure calculation, program M: 1/60 s f/2.8, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.80
+session 1   252.85 s  exposure calculation, program M: 1/60 s f/2.8, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.81
+session 1   253.10 s  exposure calculation, program M: 1/60 s f/2.8, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.81
+session 1   253.17 s  ISO setting LOW -> AUTO (one setting written; screen: ShootingMenu: live control (OK))
+session 1   253.17 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting AUTO); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   253.35 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting AUTO); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   253.60 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting AUTO); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   257.46 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 3.9 s before: 1/60 s f/2.8
+session 1   257.48 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting AUTO); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   257.59 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting AUTO); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   257.61 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting AUTO); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   258.80 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 1.2 s before: 1/60 s f/2.8
+session 1   258.81 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting AUTO); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   259.06 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting AUTO); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   259.31 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting AUTO); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+LOST: {'cpu': 0, 'seq': 2685, 'lost': 287}
+session 1   311.56 s  FRAME (captured): ISO LOW, sensor ISO value 0x0500, f = 341 (1.33 stop): nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB, digital gain 1.00, tone flag 0, offset before the digital gain 0.00 stop, class 0 (EXIF GainControl None); last calculation logged 52.3 s before: 1/60 s f/2.8
+session 1   311.59 s  exposure calculation, program M: 1/60 s f/2.8, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.81
+session 1   311.84 s  exposure calculation, program M: 1/60 s f/2.8, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.81
+session 1   312.09 s  exposure calculation, program M: 1/60 s f/2.8, ISO LOW (setting LOW); sensor ISO value 0x0500 (0.00 stop under the ISO; f not in this log); bv 5.81
+session 1   313.24 s  ISO setting LOW -> 200 (one setting written; screen: ShootingMenu: live control (OK))
+session 1   313.25 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   313.34 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   313.59 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   315.28 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 1.7 s before: 1/60 s f/2.8
+session 1   315.29 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   315.31 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   315.32 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   316.52 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 1.2 s before: 1/60 s f/2.8
+session 1   316.55 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   316.90 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   316.94 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   317.49 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.6 s before: 1/60 s f/2.8
+session 1   317.71 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   317.96 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   318.21 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   318.29 s  FRAME (captured): ISO 200, sensor ISO value 0x04AB, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 1 (Low gain up); last calculation logged 0.1 s before: 1/60 s f/2.8
+session 1   318.46 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   318.71 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   318.96 s  exposure calculation, program M: 1/60 s f/2.8, ISO 200 (setting 200); sensor ISO value 0x04AB (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   320.22 s  ISO setting 200 -> 250 (one setting written; screen: ShootingMenu: live control (OK))
+session 1   320.22 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   320.46 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   320.71 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   322.28 s  FRAME (captured): ISO 250, sensor ISO value 0x0500, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 2 (High gain up); last calculation logged 1.6 s before: 1/60 s f/2.8
+session 1   322.31 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   322.33 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   322.34 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   323.54 s  FRAME (captured): ISO 250, sensor ISO value 0x0500, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 2 (High gain up); last calculation logged 1.2 s before: 1/60 s f/2.8
+session 1   323.70 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   323.88 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   324.16 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   324.67 s  FRAME (captured): ISO 250, sensor ISO value 0x0500, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 2 (High gain up); last calculation logged 0.5 s before: 1/60 s f/2.8
+session 1   324.72 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   324.97 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   325.22 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   325.53 s  FRAME (captured): ISO 250, sensor ISO value 0x0500, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 2 (High gain up); last calculation logged 0.3 s before: 1/60 s f/2.8
+session 1   325.72 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   325.97 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   326.23 s  exposure calculation, program M: 1/60 s f/2.8, ISO 250 (setting 250); sensor ISO value 0x0500 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   326.85 s  ISO setting 250 -> 320 (one setting written; screen: ShootingMenu: live control (OK))
+session 1   326.85 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   326.97 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   327.22 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   328.70 s  FRAME (captured): ISO 320, sensor ISO value 0x0555, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 2 (High gain up); last calculation logged 1.5 s before: 1/60 s f/2.8
+session 1   328.73 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   328.74 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   328.75 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   330.07 s  FRAME (captured): ISO 320, sensor ISO value 0x0555, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 2 (High gain up); last calculation logged 1.3 s before: 1/60 s f/2.8
+session 1   330.18 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv 5.82
+session 1   330.22 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv 5.80
+session 1   330.24 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv 5.81
+session 1   331.41 s  FRAME (captured): ISO 320, sensor ISO value 0x0555, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 2 (High gain up); last calculation logged 1.2 s before: 1/60 s f/2.8
+session 1   331.49 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv 1.20
+session 1   331.74 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv 1.02
+session 1   331.99 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv 0.56
+session 1   332.48 s  FRAME (captured): ISO 320, sensor ISO value 0x0555, f = 341 (1.33 stop): f taken off, digital gain 1.00, tone flag 1, offset before the digital gain 1.33 stop, class 2 (High gain up); last calculation logged 0.5 s before: 1/60 s f/2.8
+session 1   332.49 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv -1.57
+session 1   332.74 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv -1.39
+session 1   332.99 s  exposure calculation, program M: 1/60 s f/2.8, ISO 320 (setting 320); sensor ISO value 0x0555 (1.33 stop under the ISO; f not in this log); bv 0.01

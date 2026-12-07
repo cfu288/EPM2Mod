@@ -1,0 +1,206 @@
+{
+ "name": "iso-low",
+ "description": "ISO LOW (about ISO 100) for stills, as the E-PL6 1.4 has it: the ISO lists of both ISO Step settings get the value Sv 0x0500 between Auto and 200, shown as LOW (text 1955, which the stock label table already maps from the number 2); the live control's ISO picker gets the longer lists; and the floor of ISO 200 becomes ISO 100 in the exposure program's ISO clamp, ISO bracketing, flash exposure and the still pipeline's ISO terms, at the 12 immediates where the E-PL6 differs from the E-PM2. Not taken from the E-PL6: the Spot Hilight and Spot Shadow immediates (0x7E6A3033, 0x7E6A30E3); the third ISO corner of 44 exposure program records (0x0600 -> 0x0500), with which ISO Auto falls to LOW in very bright light; the fallback Default at 0x7E69449E; the LOW state of two information displays (0x7ED9DF71, 0x7ED0C58C), so they show 100. The ISO list of Custom Menu E gets the E-PL6's LOW item. 712 new bytes in segment 1's data (0x7E7DF7EC-0x7E7DFAB4, dead debug strings); the rest edits existing bytes. Needs data/specs/lss-core.json, which removes the only readers of those strings. See experiments/2026-12-04-iso-low/NOTES.md.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X4283F2",
+   "expect": "000000065506aa0600075507aa0700085508aa0800095509aa09000a550aaa0a000b550baa0b000c550caa0c000d0000",
+   "new": "0000000500065506aa0600075507aa0700085508aa0800095509aa09000a550aaa0a000b550baa0b000c550caa0c000d",
+   "_addr": "0X7E849412",
+   "_note": "ISO list, 1/3 EV steps: Auto, LOW (Sv 0x0500), 200 ... 25600 (24 values; E-PL6 1.4 0x7E84A26E). It grows by one value over the first word of the stock 1 EV list, which moves"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X41EB48",
+   "expect": "00000000c8000000fa0000004001000090010000f40100008002000020030000e8030000e204000040060000d0070000c4090000800c0000a00f00008813000000190000401f00001027000000320000803e0000204e00000064000000000000",
+   "new": "0000000002000000c8000000fa0000004001000090010000f40100008002000020030000e8030000e204000040060000d0070000c4090000800c0000a00f00008813000000190000401f00001027000000320000803e0000204e000000640000",
+   "_addr": "0X7E83FB68",
+   "_note": "the numbers shown for that list: 0 (Auto), 2 (the text LOW), 200 ... 25600 (E-PL6 0x7E8409BC). It grows by one word over the first word of the stock 1 EV numbers, which move"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X41EBA8",
+   "expect": "c8000000900100002003000040060000800c0000",
+   "new": "000000050006000700080009000a000b000c000d",
+   "_addr": "0X7E83FBC8",
+   "_note": "ISO list, 1 EV steps: Auto, LOW, 200 ... 25600 (10 values; E-PL6 0x7E84A29E), in the bytes of the stock 1 EV numbers 200 ... 3200, which no record points to any more"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X3BE7CC",
+   "expect": "705f63616c5f7374696c6c5b6d6f64655d007762202020202020202020202020202020203a006d77",
+   "new": "0000000002000000c8000000900100002003000040060000800c0000001900000032000000640000",
+   "_addr": "0X7E7DF7EC",
+   "_note": "the numbers shown for the 1 EV list: 0, 2, 200 ... 25600 (E-PL6 0x7E840A1C). 40 bytes over the first format strings of the exp debug printers (segment 1 data 0x7E7DF7EA-0x7E7DFD18), whose only readers data/specs/lss-core.json overwrites"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X4296F8",
+   "expect": "2e00",
+   "new": "3000",
+   "_addr": "0X7E84A718",
+   "_note": "list record of the 1/3 EV list: 46 -> 48 bytes of values"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X429704",
+   "expect": "4094847ec4fb837e1200",
+   "new": "c8fb837eecf77d7e1400",
+   "_addr": "0X7E84A724",
+   "_note": "list record of the 1 EV list: the new places of its values and numbers, 18 -> 20 bytes of values"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X9DF497",
+   "expect": "8a09fcdefcf9007f",
+   "new": "8a0afcdeecf77d7e",
+   "_addr": "0X7EE004B7",
+   "_note": "ISO picker 0x7EE00464, ISO Step 1 EV: `mov 9,d2` -> 10 items, and its number list -> the list above (the E-PL6 has an equal copy in segment 3, 0x7F01112C)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X9DF4A1",
+   "expect": "8a17fcde20fa007f",
+   "new": "8a18fcde68fb837e",
+   "_addr": "0X7EE004C1",
+   "_note": "ISO picker, ISO Step 1/3 EV: `mov 23,d2` -> 24 items, and its number list -> the list above (E-PL6 0x7F011154)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X3BE7F4",
+   "expect": "622020202020202020202020202020203a00636f6e7472617374202020202020202020203a006578706f73652020202020202020202020203a006578706f73655f636f6e74726f6c202020203a006165202020202020202020202020202020203a007374625f6f6e6f66662020202020202020203a007374726f62652020202020202020202020203a007374625f736c6f77202020202020202020203a007374625f66702020202020202020202020203a007374625f6578706f736520202020202020203a006d6163726f202020202020202020202020203a00746f6e6520202020202020202020202020203a007374625f73796e63202020202020202020203a007374625f7265765f6f6e6f666620202020203a00746f6e655f726576202020202020202020203a00666f637573202020202020202020202020203a0069736f5f6c696d69746572202020202020203a0069736f5f7374616e646172642020202020203a00736875747465725f7374625f6c696d6974203a00627261636b65745f616520202020202020203a00627261636b65745f69736f202020202020203a00627261636b65745f69736f5f7265762020203a006c6976655f766965772020202020202020203a006d6f64655f666163655f7363616e202020203a006d6f64655f67756964655f6578706f7365203a0065765f7a65726f5f63616c696220657870203a0065765f7a65726f5f63616c696220617665203a0065765f7a65726f5f63616c69622073706f743a006578705f63616c5f7374696c6c5b7365745d007476202020202020202020202020203a007376202020202020202020202020203a006176202020202020202020202020203a006376202020202020202020202020203a0063765f7374622020202020202020203a0073746570202020202020",
+   "new": "000247000000000000000000d007000000000000c0000000c50000000002a3070000000000000000d007000002000000c0000000c5000000000300000200c80000000000d0070000c8000000c0000000c5000000000300000200fa0000000000d0070000fa000000c0000000c5000000000300000200400100000000d007000040010000c0000000c5000000000300000200900100000000d007000090010000c0000000c5000000000300000200f40100000000d0070000f4010000c0000000c5000000000300000200800200000000d007000080020000c0000000c5000000000300000200200300000000d007000020030000c0000000c5000000000300000200e80300000000d0070000e8030000c0000000c5000000000300000200e20400000000d0070000e2040000c0000000c5000000000300000200400600000000d007000040060000c0000000c5000000000300000200d00700000000d0070000d0070000c0000000c5000000000300000200c40900000000d0070000c4090000c0000000c5000000000300000200800c00000000d0070000800c0000c0000000c5000000000300000200a00f00000000d0070000a00f0000c0000000c5000000000300000200881300000000d007000088130000c0000000c5000000000300000200001900000000d007000000190000c0000000c5000000000300000200401f00000000d0070000401f0000c0000000c5000000000300000200102700000000d007000010270000c0000000c5000000000300000200003200000000d007000000320000c0000000c5000000000300000200803e00000000d0070000803e0000c0000000c5000000000300000200204e00000000d0070000204e0000c0000000c5000000000300000200006400000000d007000000640000c0000000c5000000",
+   "_addr": "0X7E7DF814",
+   "_note": "picker items of the ISO list of Custom Menu E: Auto, LOW (text 1955, value 2), 200 ... 25600: the 23 stock items of 0x7F006B9C with the E-PL6's LOW item after Auto (E-PL6 0x7F0082B0). 672 bytes over dead format strings of the exp debug printers, after the 1 EV numbers"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0XBEAF2C",
+   "expect": "0600170000000000010000009c6b007f",
+   "new": "06001800000000000100000014f87d7e",
+   "_addr": "0X7F00BF4C",
+   "_note": "list descriptor of list 6 (ISO): 23 -> 24 items, at the new place (E-PL6 0x7F00D67C)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X2734A1",
+   "expect": "2d0006",
+   "new": "2d0005",
+   "_addr": "0X7E6944C1",
+   "_note": "ISO corner resolver 0x7E694474 of the exposure program: the clamp of the ISO to 0x0600...0x0D00 starts at 0x0500 (E-PL6 0x7E694CB0). The fallback Default at 0x7E69449E stays ISO 200"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X274472",
+   "expect": "fac80006",
+   "new": "fac80005",
+   "_addr": "0X7E695492",
+   "_note": "ISO bracketing range 0x7E695483: the low frame's floor, cmp (E-PL6 0x7E695C81)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X274478",
+   "expect": "2f0006",
+   "new": "2f0005",
+   "_addr": "0X7E695498",
+   "_note": "the same floor, mov (E-PL6 0x7E695C87)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X27450C",
+   "expect": "fac90006",
+   "new": "fac90005",
+   "_addr": "0X7E69552C",
+   "_note": "ISO bracketing range, the second floor at the end, cmp: the E-PL6 has removed this test; with 0x0500 it never fires, because the first floor is 0x0500"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X274512",
+   "expect": "2d0006",
+   "new": "2d0005",
+   "_addr": "0X7E695532",
+   "_note": "the same second floor, mov"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X2762B0",
+   "expect": "faca0006",
+   "new": "faca0005",
+   "_addr": "0X7E6972D0",
+   "_note": "exposure helper 0x7E697278: Sv floor, cmp (E-PL6 0x7E697AAB)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X2762C6",
+   "expect": "fac90006",
+   "new": "fac90005",
+   "_addr": "0X7E6972E6",
+   "_note": "the same helper, second cmp (E-PL6 0x7E697AC1)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X2762CC",
+   "expect": "2c0006",
+   "new": "2c0005",
+   "_addr": "0X7E6972EC",
+   "_note": "the same helper, mov (E-PL6 0x7E697AC7)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X2EF6BC",
+   "expect": "fac80006",
+   "new": "fac80005",
+   "_addr": "0X7E7106DC",
+   "_note": "still recording 0x7E7106B9: the floor of the low ISO-bracketing frame, cmp (E-PL6 0x7E710F94)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X2EF6C2",
+   "expect": "2c0006",
+   "new": "2c0005",
+   "_addr": "0X7E7106E2",
+   "_note": "the same floor, mov (E-PL6 0x7E710F9A)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X2EF808",
+   "expect": "2c0006",
+   "new": "2c0005",
+   "_addr": "0X7E710828",
+   "_note": "still recording 0x7E7107C9: the base ISO that the frame's ISO is compared with (E-PL6 0x7E7110E0)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0X1B096B",
+   "expect": "2d0006",
+   "new": "2d0005",
+   "_addr": "0X7E5D198B",
+   "_note": "flash exposure 0x7E5D18FD: the ISO floor in d1 (the E-PL6 keeps 0x0500 in a2 for the same three uses, 0x7E5D1F09)"
+  }
+ ]
+}

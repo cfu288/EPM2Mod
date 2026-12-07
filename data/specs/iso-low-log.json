@@ -1,0 +1,80 @@
+{
+ "name": "iso-low-log",
+ "description": "ISO LOW, second candidate (experiments/2026-12-04-iso-low/NOTES.md section 9): the Debug Log records what the ISO setting does. Events iso_exposure and iso_exposure_gain (each still exposure calculation, at most three after a start, a frame or an ISO change: shutter speed, aperture, the ISO setting, the ISO the program gives, the ISO after the headroom offset, the sensor gain value, the program), iso_frame and iso_frame_tone (each frame that still recording takes or RAW Data Edit develops: the frame's ISO, the sensor gain, the digital gain, the offset, the body's headroom offset, the ISO class, the tone flag, the record type) and iso_set (each change of the active ISO setting, with the caller): 299 B of code in segment 1 in place of the exposure module's debug capture 0x7E69E86F and its still printer 0x7E69E96F, which a camera never runs past the capture's first test, and a 5-byte jump in the free bytes at 0x7E69ED17; two call sites in segment 1 (exp_cal_still calls the capture's entry already). The code calls log_put in the kernel range and segment 1's own functions. The build id b4fbb8bacc5e9fcb of data/logdict/events-b4fbb8bacc5e9fcb.json in the log's block header. With Debug Log Off nothing is written; the exposure and frame routines read nothing, and iso_set's routine reads the ISO setting. Needs the specs of data/builds/iso-low.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "b4fbb8bacc5e9fcb",
+ "_ram": "1 byte at 0x7E4FD0BA (uncached 0xBE4FD0BA, PST+122 of the log's state block, cleared at every start): a count of the exposure calculations logged since the last frame or ISO change",
+ "_symbols": {
+  "EXPREC": "0x7E69E88F",
+  "ISOEXP": "0x7E69E86F",
+  "ISOFRM": "0x7E69E96F",
+  "ISOSET": "0x7E69E8EF",
+  "LP": "0x7E69ED17"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x27D84F",
+   "expect": "fca874735a60a001c805df200870fca170735a60f1e285eadbf0622202f071210244d9f82404fca470735a609a2cf16285f8dbf0612102f072220244d9f82408fca470735a609a3cf16285ccdb7151625244d9f82410fca470735a60260c01f16285efdb7151625244d9f82414fca470735a60265401f16285f2db7151625244d9f82418fca470735a60268c01f16285f3dbf0612102f072220244d9f8400cfca070735a60fa505001fca875735a60a001c907cd4d000004df20",
+   "new": "fcdd40d04fbef84102a001c912f8417aa003c60b40f8517acd0800f014df2008f82814f82c04f000f84c03f86608f8c110f86202f211f86b02f8c210f86206f212f1e82c000ccd62040000f86a0488dda469ffffe010f8c010f212f062f8c004f84616f214f8c004f84628f214f8c008f21cf1e0892c010ccd30040000dff014fccc0a810000900004dd7d93dbffc00c18acc82404fc86bad04fbe8df8c1101cf2115c20fcd896f8677ec9045c2c2c040ccdf70300008cdfc00c",
+   "_addr": "0x7E69E86F",
+   "_note": "code: ISOEXP and EXPREC (iso_exposure, iso_exposure_gain; the entry is the address that exp_cal_still 0x7E693D00 calls at 0x7E693E2E), ISOSET (iso_set), in segment 1 in place of the exposure module's debug capture 0x7E69E86F (186 B at 0x7E69E86F, 1 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x27D94F",
+   "expect": "fca070735a60fa608401fcdcb9f77d7e18ddaf7be6ffa028fca070735a60fa605c01fcdcc2f77d7e18dd977be6ffa028fca070735a60fa605601fcdccbf77d7e18dd7f7be6ffa028fca070735a60fa605801fcdcd4f77d7e18dd677be6ffa028fca070735a60fa608a01fcdcddf77d7e18",
+   "new": "fa728409fca942d04fbea501c95d04fc86bad04fbef1ebfa66ac40f8c110f8637af211fa6a8611f8c210f86378f212f1e82c020ccd74030000fa427040f8c004fa668411f214f8c004fa668409f21482dd981febff0004f8c010f86758f211f1e82c030ccd4403000024c440f178dff014",
+   "_addr": "0x7E69E96F",
+   "_note": "code: ISOFRM (iso_frame, iso_frame_tone), in segment 1 in place of the debug capture's still printer 0x7E69E96F (113 B at 0x7E69E96F, 10 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x27DCF7",
+   "expect": "a028f84214",
+   "new": "dc1aa8e2ff",
+   "_addr": "0x7E69ED17",
+   "_note": "code: LP, `jmp log_put` (kernel range), which the routines call with a 5-byte call; in the 5 free bytes 0x7E69ED17-0x7E69ED1B of the reclaimed exp debug printers, between two pieces of snap-focus"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x2EF82C",
+   "expect": "fa72840924c440f178",
+   "new": "dd23e1f8fff014cbcb",
+   "_addr": "0x7E71084C",
+   "_note": "still recording 0x7E7107C9, where it stores the frame's ISO class: `movhu d0,(2436,a2); mov 16580,a0; add a2,a0` -> `call ISOFRM; nop; nop` (the same three instructions, and iso_frame, iso_frame_tone) (9 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x25E887",
+   "expect": "ddb29a02000000",
+   "new": "dd48f00100c00c",
+   "_addr": "0x7E67F8A7",
+   "_note": "the body of Set_CameraInfo 0x7E67F899, the branch of setting 6 (ISO): `call 0x7E6A9359` (which is `exth d0`; the body has its own `exth d0` next) -> `call ISOSET` (iso_set when the value changes) (7 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "b51eb857",
+   "new": "b4fbb8ba",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id bytes 0-3 b51eb857 -> b4fbb8ba (data/logdict/events-b4fbb8bacc5e9fcb.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "20bb3c66",
+   "new": "cc5e9fcb",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id bytes 4-7 20bb3c66 -> cc5e9fcb (data/logdict/events-b4fbb8bacc5e9fcb.json)"
+  }
+ ]
+}
