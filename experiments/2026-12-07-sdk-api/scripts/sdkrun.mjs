@@ -6,14 +6,17 @@
 // Env: BOOTMS (default 3000), CMDMS (the longest wait for the prompt, default 4000), TAILMS (run on after the prompt,
 // default 600), ISITES (file of "hexpc reg" lines: the calls (aN) / jmp (aN) sites to watch), GUICHECK=1 (at the end
 // press MENU and report whether the screen changed: the GUI still runs), STOPONHANG=1 (stop at the first line
-// whose prompt does not come back), CARDLS=1 (at the end list the card's files and the blocks written).
+// whose prompt does not come back), CARDLS=1 (at the end list the card's files and the blocks written),
+// WATCH (comma-separated hex addresses: each entry reached is reported with d0 and d1, per line).
+// A LINE `@press NAME` presses a lab key (e101keys.mjs: MENU, S1, S2, CUSTOM1 ...) for 150 ms, `@hold NAME` /
+// `@free NAME` press or release it, `@wait MS` runs the lab for MS ms; none of them types on the console.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createBoot, listFat } from '../../../emulator/e101/boot.mjs';
 import { compose, png } from '../../../emulator/e101/screen.mjs';
 import { press, release } from '../../../emulator/e101/keys.mjs';
-import { R, PC, SP, PSW, A0 } from '../../../emulator/e101/machine.mjs';
+import { R, PC, SP, PSW, A0, D0, D1 } from '../../../emulator/e101/machine.mjs';
 
 const out = process.argv[2]; fs.mkdirSync(out, { recursive: true });
 const lines = process.argv.slice(3);
@@ -28,6 +31,11 @@ if (env.ISITES) for (const l of fs.readFileSync(env.ISITES, 'utf8').split('\n').
   const [pc, reg] = l.split(' '), site = parseInt(pc, 16), ri = A0 + Number(reg);
   e.hook(site, 'isite', () => { if (targets) targets.add(`${pc}>${(R[ri] >>> 0).toString(16)}`); });
 }
+let calls = null;
+for (const a of (env.WATCH || '').split(',').filter(Boolean)) {
+  const site = parseInt(a, 16);
+  e.hook(site, 'watch', () => { if (calls && calls.length < 200) calls.push(`${a}(${(R[D0] >>> 0).toString(16)},${(R[D1] >>> 0).toString(16)})`); });
+}
 R[PC] = 0x7E421020 | 0; R[SP] = 0x47001FFC | 0; R[PSW] = 0;
 const labMs = () => e.m.devices.clock.t / 1e6;
 let dead = null;
@@ -40,8 +48,22 @@ let prev = boot.h, shot = 0;
 const say = (o) => console.log(JSON.stringify(o));
 say({ boot: true, stop: dead, screen: boot.h, consoleTail: e.console.slice(-200) });
 for (const line of lines) {
+  if (line.startsWith('@')) {  // a lab action, not a console line
+    const [op, arg] = line.slice(1).split(' ');
+    calls = [];
+    if (op === 'press') { press(e, arg); run(150); release(e, arg); run(600); }
+    else if (op === 'hold') { press(e, arg); run(300); }
+    else if (op === 'free') { release(e, arg); run(600); }
+    else if (op === 'wait') run(Number(arg));
+    const fr = frame(); let png_ = null;
+    if (fr.h !== prev) { png_ = `${String(++shot).padStart(2, '0')}.png`; fs.writeFileSync(path.join(out, png_), png(fr.f.rgb, fr.f.w, fr.f.h)); }
+    prev = fr.h;
+    say({ line, action: true, stop: dead, screen: fr.h, png: png_, calls });
+    calls = null;
+    continue;
+  }
   const c0 = e.console.length, t0 = labMs(), err0 = e.errLog ? e.errLog.length : 0;
-  targets = new Set();
+  targets = new Set(); calls = [];
   for (const ch of line + '\r') rx.push(ch.charCodeAt(0));
   let prompt = false;
   const limit = Number(env.CMDMS || 4000);
@@ -56,8 +78,8 @@ for (const line of lines) {
   if (fr.h !== prev) { png_ = `${String(++shot).padStart(2, '0')}.png`; fs.writeFileSync(path.join(out, png_), png(fr.f.rgb, fr.f.w, fr.f.h)); }
   prev = fr.h;
   say({ line, prompt, ms: Math.round(tPrompt), stop: dead, screen: fr.h, png: png_, rebooted: e.console.slice(c0).includes('CPU0!'),
-    errs: e.errLog ? e.errLog.slice(err0, err0 + 5) : [], targets: [...targets], console: e.console.slice(c0) });
-  targets = null;
+    errs: e.errLog ? e.errLog.slice(err0, err0 + 5) : [], targets: [...targets], calls, console: e.console.slice(c0) });
+  targets = null; calls = null;
   if (env.STOPONHANG && !prompt) break;  // the shell task is blocked: later lines would only queue
 }
 if (env.GUICHECK && !dead) {

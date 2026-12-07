@@ -532,3 +532,196 @@ The same set-up, one session per line. Every line answered 0x2001 with parameter
 
 So the `sdk api` wrappers answer on the camera as in the emulator. RELEASE is the shutter count. MENU_BUTTON 0 keeps the
 hidden debug menu closed on this body.
+
+## 8. Driving a camera test from the Mac (2026-12-07)
+
+Goal: run the parts of a camera test sheet that need no hands from the Mac, over the USB route of section 7. Labels
+as above; "lab" is the emulator boot lab, stock v1.6 image unless named, P-mode state, the test card.
+
+### 8.1 The 54 families (`family.tsv`)
+
+Each family was run in a fresh boot with no argument and with `help` (all 54 gave the prompt back but `shell`), and
+the sub-commands of the priority families were run one by one (`results/` keeps the transcripts named below; the
+rest is in the scratch folder). `family.tsv` has one row per sub-command or help line: arguments, effect, whether it
+survives power-off, class, evidence, and `tool_line`, the pattern `epm2usb.py` accepts.
+
+| Class | Rows | Meaning |
+|---|---|---|
+| READ | 101 | prints state, changes nothing |
+| SHELL | 32 | changes only a debug level, a trace switch or the shell's folder |
+| SETTING | 6 | writes a camera setting in RAM (8.2 b says when it lasts) |
+| KEY | 17 | posts a key event, as a hand press does |
+| RAM | 35 | other RAM state: services, buffers, debug modes |
+| ERRLOG | 3 | prints state and also writes a record into the firmware's error log (`fcs info`, `dbg show`, `art frame`, V lab) |
+| CARD / FLASH | 14 / 12 | writes the card / writes flash or the stored settings |
+| HW | 59 | drives hardware: shutter mechanism, lens, sensor, IS unit, flash, audio, display, power |
+| STOP | 11 | powers off, sleeps, or keeps the shell (`shell`, `pwr off`, `sdk shutdown`, `app key p`) |
+| U | 41 | not read (no help text, or a help line that does not say) |
+
+63 rows have a `tool_line`: READ, SHELL, SETTING and KEY rows that ran in the lab with no setting change, no card
+write and the GUI still answering (one boot of 95 lines, `app tool getmodeinfo` before and after: no info id
+changed; card writes 0; V lab). Most other rows are classed from the help text only (I).
+
+Findings beyond NOTES 3a (V lab unless marked):
+
+- **`app tool getmodeinfo`** prints all 736 info ids as `@D<id>,<value>,...` (about 12 KiB, under the 16 KiB
+  capture, whose bound 16,383 is in the append routine 0x7E42639A, V code). A diff of two dumps names the info id
+  a menu action changed. That is how the ids below were found.
+- **`ui key skey <key> <0|1>`** sets a key's level inside UI_IN (0 = pressed). UI_IN then posts the event through
+  its own emitter 0x7E50A7AC, as for a hand press. It is the most hand-like key route.
+- **`mcon if camera_set <mode>`** changes the shooting mode (1 P, 2 A, 3 S, 4 M): live view showed M, then A
+  (`results/mode-set-lab.png`), but `sdk api A21` still read P. The key route changes both.
+- **`file ls -l`, `file cd`** list the card through the camera's own file system: names, sizes, clusters.
+- **`dbgall`** runs a fixed list of three reads. **`sdk`** has 30 sub-commands; `shutdown`, `sleep` and kin stop.
+
+### 8.2 Answers
+
+**a. Keys (V lab for the event path; the camera's reaction U).** Every key reaches the app's event entry
+0x7E880F0C with the same word as the hand key (watched in the lab for MENU, OK, INFO, erase, Fn, movie):
+
+| Key | Event word (press / release) | Command | Lab check |
+|---|---|---|---|
+| ▲ ▼ ◀ ▶ OK | 0x0200000(5,6,7,8,4) | `app key u/d/l/r/o`, `ui key skey 5..8 / 4` | live control walk, `results/live-control-walk.png` |
+| MENU | 0x02000089 | `app key m`, `ui key skey 137` | menu opened and closed |
+| INFO | 0x02001205 | `app key i`, `ui key skey 4613` | same call as the hand key |
+| Playback | 0x02000087 | `app key q` (help: QUICKVIEW) | same screen as the hand key |
+| Magnify | 0x0200000A | `app key zu` (help: ZOOMUP) | same screen as the hand key |
+| **Fn** | 0x0200000B | **`app key zd`** (help: ZOOMDOWN), `ui key skey 11` | same call as the hand key; the SDK key table 0x7EBD05B8 maps 0x0200000B to EV_PRESS_CUSTOM_KEY (V firmware) |
+| Movie record | 0x02001209 | `app evstat 2001209` then `2011209`, `ui key skey 4617` | same call as the hand key; the table maps it to EV_PRESS_MOVIE_KEY |
+| Erase | 0x02000084 | `app key e` | same call (left out of the tool) |
+| **Shutter half / full** | 0x02000100 / 0x02000101 | **`ui key skey 256 0` / `ui key skey 257 0`**, release with `1`; or `app evstat 2000100` / `2000101` | UI_IN posted 0x02000100 and 0x02000101 at 0x7E880F0C as for a hand press; the app's handler compares exactly these four words (0x7E67D6B4, V code) |
+| Power | 0x0200000C | `app key p`, `ui key skey 12` | left out of the tool |
+| Control dial | 0x0202xxxx / 0x0203xxxx (table rows 0x02021901, 0x02031902) | not tried | whether this body sends them is U |
+
+The `app key` letters of the help text are another body's names: on this body `zd` is Fn, `q` playback, `zu` magnify,
+and `mv` (0x160A) is in no table (no effect in the lab).
+
+Shutter: no command was found that fires the shutter through a path other than the key events, apart from the
+factory paths `mec still`, `cam still` and `take exec`, which drive the mechanism and the sensor directly (HW,
+never sent). A key event enters the same function as a hand press, so the capture should be the camera's normal one
+with its normal file and EXIF (I, strong). The lab cannot show it: it has no capture path, and its S1/S2 pins give
+nothing. M87 oneShotTakingPicture stays UNRESPONSIVE (NOTES 3a). Camera probe: one `ui key skey 257 0` / `1` with the
+camera able to shoot (see f), then compare the file with a hand shot.
+
+**b. Settings (V lab, unless marked).** Ids found by `getmodeinfo` diffs around a live control change:
+
+| Setting | Info id | Values seen |
+|---|---|---|
+| ISO | 6 | AUTO 0, 200 = 1536, then +85 or +86 per third stop (250 = 1621, 320 = 1706, 400 = 1792 ... 25600 = 3328); LOW = 1280 on `iso-low-3` |
+| Image quality | 10 | LN 1 → MN 5 after one ▶ |
+| Drive | 555 | Single 0 → Sequential H 2; 549 and 625 changed with it (I: 555 is drive, its tag's functions log `continue`) |
+| Debug Log | 447 | 0 / 1 |
+| WB | 9 | AUTO 0 → Sunny 1 |
+| Shooting mode | `sdk api A21` (P 9, A 10, M 12); `mcon if camera_get2` (1, 2, 4) | |
+| Myset banks | 1000–1003 (bank state, prm 0x8981; NOTES feature map) | not set here |
+
+`app Set_CameraInfo 6 1536` read back at once. Live view did not redraw; live control then opened on ISO 200. The
+strip moves the value at each ◀ ▶, before OK. `app Set_CameraInfo 447 1` on `iso-low-3` switched the log on: the
+next MENU wrote `EPM2LOG.BIN` (1,024 B). Set_CameraInfo is the function the GUI calls (0x7E67F882; the `iso_set`
+probe of iso-low sits in its branch for setting 6), so the next capture should use the value (I). It has no range
+check (V code), so the tool only sends values the lab showed or the camera itself reported.
+
+Persistence (V lab): a setting has a current value and a stored (user) value (the first two numbers of a
+`getmodeinfo` row). A live control ISO change writes both (and id 295, the panel's cursor); `app Set_CameraInfo 6`
+writes only the current one, and a mode change P → A → P brought the old ISO back. With `app Set_CameraUserInfo 6`
+as well, the ISO survived the mode change. So a test sets both to act like the menu; a shell value set with
+Set_CameraInfo alone is undone by the next mode change (and, I, by a power cycle). That the stored value is what
+power-off saves to flash is inferred (MODE store; the lab's power-off save was not run). Each shooting mode has its
+own ISO (M showed 200 while P had AUTO).
+
+**c. Mode.** The E-PM2 has no mode dial: the shooting mode is the first screen of MENU (the sheets' "MENU, ▲ or ▼
+until the text reads Set the Aperture Manually, OK"). `app key m`, `app key d`, `app key o` set A, two ▼ more set M,
+and `sdk api A21` followed (V lab). Shutter speed and aperture in M need the lens (lab: none).
+
+**d. Reads after an action.** Shots left and frames still to be saved: `sdk api M17` (`available`, `waitSave`).
+Card busy: `sdk api F20 2` (isMediaWriting) and `file dbginfo` (`fileclbk` jobs). Exposure and focus the camera
+chose: `sdk api M09 1` (Iso, Fnumber, shutterSpeed, aeLock, afLock, isFocus, focus areas). Take sequence: `take
+dbginfo`, `exp info`. Files: `file ls -l` in the folder (names, sizes; the last name is the newest number), or
+`sdk api N06` after N01 (switches to playback; not in the tool). All V lab as reads; their values after a real
+capture are U. A hang like the one of 2026-12-07 shows as a line that does not answer: the tool's USB read times
+out after 5 s.
+
+**e. Debug Log and files over the same connection.** The log is flushed when the GUI enters a menu (logging
+reference), so `app key m` flushes it (V lab on `iso-low-3`). In Storage mode that depends on the GUI taking keys (U,
+camera-1 settles it). Reading files: ADJ's accept table (0x7F0D25A0, read from lab RAM with `scripts/memdump.mjs`)
+has 22 ops and no GetObjectHandles or GetObject (V), so there is no PTP file read on this route. The camera is a USB
+disk in Storage mode: after CloseSession the tool hands the interface back to macOS (attach_kernel_driver), and the
+card's disk can mount again for a normal copy (I; if macOS does not re-mount, unplug and plug). `file cat` and
+`file rawread` print a file or a sector through the shell; too slow for photos (U on the camera in Storage mode).
+
+**f. Shooting while connected.** Not settled. The shell ran in Storage mode on the camera (section 7). In Storage
+mode the computer owns the card (mass storage), so the camera cannot write a photo (I, strong; Olympus bodies show a
+USB screen and take no pictures). camera-1 reads `sdk api F19 2` (the camera's mount state) and `A12` (USB state)
+to settle it, and shows whether MENU acts on the USB screen. If the camera cannot shoot while connected:
+
+| Option | What it gives | Cost | What a mistake costs |
+|---|---|---|---|
+| Alternate: script the settings over USB, unplug, shoot by hand, plug in, copy files over the same cable | Settings, reads, file copy without moving the card; shots stay by hand | Small: a `pull` step | None beyond today's route |
+| A card-file runner in the mod (NOTES 6, use 3), started from a Custom Menu row, not at start-up: runs allow-listed lines from `EPM2CMD.TXT`, writes the captured text to `EPM2CMD.LOG` | Whole sheets with shots, no cable | Medium: about 200 B, the menu-row infrastructure of `log-menu`, emulator-testable end to end | A bad line hangs the camera like a hand mistake (battery out, remove the file). A start-up hook is avoided: a crash at start-up is the failure with no known way back |
+| PTP mode 0x012F (MTP) | none: ADJ answers only connection types 0, 5 and 6 (NOTES 4.1); MTP is 4 | — | — |
+| A mod hook that starts ADJ in shooting mode | the shell over USB while shooting | Large: the USB stack and connection state | High: USB and start-up code |
+
+### 8.3 `scripts/epm2usb.py`
+
+One USB session for a whole script. Steps: `send LINE`, `expect REGEX`, `save NAME REGEX` (later lines use
+`{NAME}`), `wait SECONDS`, `until SECONDS /REGEX/ LINE` (repeat until the answer matches: "until the card is not
+busy" is `until 30 /OLY_FALSE/ sdk api F20 2`). It writes a transcript as it goes (`SCRIPT.log`).
+
+Guards: every line must match a `tool_line` of `family.tsv` (classes READ, SHELL, SETTING, KEY); the never-send
+list of 4.5 is checked first; `app Set_CameraInfo` and `Set_CameraUserInfo` only for 6 and 447, with a value the lab showed or the
+camera reported earlier in the run (so "set back to the old value" works); PTP ops other than OpenSession,
+CloseSession, 0x902B sub-op 15 flag 1 and 0x902A sub-op 47 raise an error before anything is written. The whole
+script is checked before the session opens; a refused line sends nothing (exit 2). `--dry-run` prints each line it
+would send. `usbprobe.py` is unchanged; the tool imports its `Wrap`. Tests (no camera): `scripts/test_epm2usb.py`,
+9 tests (allow-list, refusals, restore values, op guard, the CBW and PTP framing, the runner, the dry run of camera-1).
+
+### 8.4 The first camera script: `scripts/camera-1.txt`
+
+18 lines in one session: USB and card state, the shutter count, the ISO setting read, set to 200, read, set back,
+read; MENU twice; mode, shots left, exposure, the card's root folder; the shutter count again (it must not change).
+No shot, no card write, no flash write; the ISO is set with Set_CameraInfo only, so even if the set-back failed,
+the next mode change or power cycle would restore it (8.2 b). Run in the lab through the
+runner: exit 0 (`results/camera-1-lab.txt`, screens `results/camera-1-lab.png`: menu opened and closed).
+
+On the Mac, camera on, USB mode Storage, the card's disk ejected in Finder:
+
+```sh
+cd /path/to/epm2-tools/experiments/2026-12-07-sdk-api/scripts
+sudo "$(command -v uv)" run --with pyusb --with libusb-package python epm2usb.py camera-1.txt
+```
+
+| Result | Meaning |
+|---|---|
+| `# exit 0`; `expect /value:1536\b/: ok`; both RELEASE values equal | Settings can be set and read back over USB in Storage mode |
+| `expect /value:1536\b/: FAILED` | Set_CameraInfo is refused while connected (its lock byte 0x605A5B50, I). Nothing changed |
+| The second ISO expect FAILED | The ISO stayed at 200: set it back by hand after unplugging |
+| The monitor showed the menu after the first MENU, live view or the USB screen after the second | Keys work while connected |
+| The monitor did not change at MENU | The GUI ignores keys on the USB screen: key steps need the runner of 8.2 f |
+| `MOUNT_STATE_UNMOUNTED` after `F19 2`; `file ls -l` gives an error status | The camera has given the card to the computer: it cannot shoot while connected |
+| `MOUNT_STATE_MOUNTED` and a listing | The camera still has its card: try one shot in camera-2 |
+| `REFUSED` | The tool refused a line; nothing after it was sent |
+| `USB: ...` timeout | A line hung: cable out, camera off and on |
+
+### 8.5 Plan
+
+The two sheets as script steps (counted from the sheets' rows):
+
+| Sheet | Steps a script does | Needs hands |
+|---|---|---|
+| ISO LOW (`exp/iso-low` 10.7, 9 steps) | Step 1 (quality, drive, Debug Log by id or keys), the mode and ISO changes of 2, 3, 4, 8 (ids 6 and the MENU path), 5 and 6 (RAW Data Edit and menu paths as keys), 9 (files over the cable): about two thirds of the key presses | The scene with and without the lamp, aiming (4, 7), shutter speed and aperture (lens), the power cycle of 8, looking at the screen in 6; the shots unless f allows them |
+| Myset button (`exp/myset-button-4` 10, 9 steps) | Menu paths 1–3 and 7, the Fn presses of 5 and 6 (`app key zd`), the log copy of 9: 7 of 9 steps' actions | Watching the icons (4–6; the log records the state), the power cycle of 8 |
+
+Next two increments:
+
+1. **camera-1, then a `pull` step** (half a day): settles f and whether keys and settings act in Storage mode;
+   `pull` hands the disk back and copies `EPM2LOG.BIN` and the new photos into the run's folder. A mistake costs
+   nothing beyond today's route (reads, one RAM setting set back).
+2. **If the camera cannot shoot while connected: the on-demand card runner** (about two days with emulator tests).
+   A Custom Menu row runs the allow-listed lines of `EPM2CMD.TXT` with the ADJ capture on and writes
+   `EPM2CMD.LOG`; the same allow-list file as the host tool. No start-up hook. A mistake costs a battery pull and a
+   card edit; a bad build is caught by `hookcheck.py`, `boot-test` and `update-path-test`.
+
+Doubts: a menu change may update related ids (the drive change moved 549 and 625 too); for ISO the only other id
+was the panel cursor, other settings need a `getmodeinfo` diff before a script sets them. A21 and
+`mcon if camera_set` disagree (8.1). The power-off save of a shell-set value is inferred. Whether macOS re-mounts the
+disk after the tool releases it is unknown.
