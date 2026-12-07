@@ -1,7 +1,7 @@
 import { films } from '../films'
 import { lessMeasured } from './accuracy'
 import { decodeBase64 } from '../lookfile'
-import { applyCube, parseCube } from './cube'
+import { applyCube, cubeProblem, defaultName, parseCube } from './cube'
 import * as d from './dmath'
 import { bandOf, gradeOf, hueDistance, membersOf, score } from './groups'
 import { swatchPatches } from './preview'
@@ -190,5 +190,34 @@ describe('dmath', () => {
         50,
       ),
     ).toBeLessThan(1e-15)
+  })
+})
+
+describe('a refused or long-named .cube file', () => {
+  it.each([
+    ['Provia to Nostalgic Neg sRGB.cube', 'Provia to'],
+    ['provia-to-nostalgic-neg_sRGB.cube', 'provia-to'],
+    ['Sixteen chars ok.cube', 'Sixteen chars ok'],
+    ['Exactly sixteen! more.cube', 'Exactly sixteen!'],
+    ['Supercalifragilisticexpialidocious.cube', 'Supercalifragili'],
+    ['Plain.CUBE', 'Plain'],
+  ])('%s gets the first name %j, never cut inside a word when it has several', (file, name) => {
+    expect(defaultName(file)).toBe(name)
+  })
+
+  it.each([
+    ['<!DOCTYPE html><html>', 'x.cube is a web page. Download the .cube file itself.'],
+    ['\x89PNG\n1 2\n', 'x.cube is not a .cube LUT. Choose a file that ends in .cube.'],
+    ['', 'x.cube is not a .cube LUT. Choose a file that ends in .cube.'],
+    ['LUT_3D_SIZE 300\n', 'x.cube has a table size that this tool cannot read.'],
+    ['LUT_3D_SIZE 2\n0 0 0\n', 'x.cube is damaged. Download it again.'],
+  ])('%j is refused with what to do', (text, message) => {
+    let reason = ''
+    try {
+      parseCube(text)
+    } catch (error) {
+      reason = (error as Error).message
+    }
+    expect(cubeProblem('x.cube', text, reason)).toBe(message)
   })
 })

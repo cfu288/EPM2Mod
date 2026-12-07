@@ -1,4 +1,5 @@
 // .cube LUT files (Adobe/Resolve): a 1-D table, a 3-D table, or a 1-D shaper followed by a 3-D table (Resolve).
+import { NAME_BYTES } from '../lookfile'
 
 /** One table of a .cube file: `size` points per side, RGB triples with red changing fastest (3-D). */
 interface Table {
@@ -120,4 +121,21 @@ export function applyCube(cube: Cube, r: number, g: number, b: number): [number,
   if (cube.table1d) apply1d(cube.table1d, rgb)
   if (cube.table3d) apply3d(cube.table3d, rgb)
   return [rgb[0] ?? 0, rgb[1] ?? 0, rgb[2] ?? 0]
+}
+
+/** The file name as a first name on the camera: cut at the end of a word when it is too long. */
+export function defaultName(fileName: string): string {
+  const base = fileName.replace(/\.cube$/i, '').replace(/[^\x20-\x7e]/g, '')
+  if (base.length <= NAME_BYTES) return base
+  const cut = base.slice(0, NAME_BYTES + 1).replace(/[\s_-]+[^\s_-]*$/, '')
+  return cut.length <= NAME_BYTES ? cut : base.slice(0, NAME_BYTES) // one long word is cut
+}
+
+/** What to tell the reader about a file that parseCube refused with `reason`. */
+export function cubeProblem(name: string, text: string, reason: string): string {
+  if (/^\s*</.test(text)) return `${name} is a web page. Download the .cube file itself.`
+  // a picture or another file can fail at an earlier line, so the text is checked, not the reason
+  if (!/^\s*LUT_[13]D_SIZE\s/m.test(text)) return `${name} is not a .cube LUT. Choose a file that ends in .cube.`
+  if (reason.includes('_SIZE must be')) return `${name} has a table size that this tool cannot read.`
+  return `${name} is damaged. Download it again.`
 }
