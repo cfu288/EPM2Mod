@@ -515,3 +515,20 @@ Verified on the camera: the Olympus SCSI wrapper (0xC0–0xC4) works on the Stor
 there with no factory flag; a shell line runs and its output comes back; macOS lets a root process take the
 mass-storage interface. The camera kept working. So a host can run any shell line on this body over a normal USB
 cable. The allow-list stays the guard: only lines classed QUERY and run in the emulator are sent.
+
+### 7.1 The seven read lines on the camera (2026-12-07)
+
+The same set-up, one session per line. Every line answered 0x2001 with parameters [0, 0, 0, 0].
+
+| Line | Camera's answer |
+|---|---|
+| `sdk api l01` getApiVersion | 0, major 0, minor 0, revision 0 |
+| `sdk api A21` getModeDialState | 9, API_MODE_DIAL_P |
+| `sdk api A27` getTemperatureState | 1, CAMERA_TEMP_SAFE |
+| `sdk api E01` getCurrentDateTime | 2026/12/06 22:23:43 (the camera's clock), API_SUCCESS |
+| `sdk api F01` getExistMedia | 2, API_MEDIA_SD_CARD |
+| `sdk api l04` getShippingInfo | DEST_AREA 2, FLAG 1, DPS 1, TIME_ADJUST 1, MENU_BUTTON 0 |
+| `sdk api l06` getMaintenanceData | RELEASE 0x339E (13,214), STROBE 0x221 (545), CLEANING 0, USF 0x704 (1,796), LIVEVIEW 0, LIFE_TEST 0, BLUR 0x2EAB (11,947) |
+
+So the `sdk api` wrappers answer on the camera as in the emulator. RELEASE is the shutter count. MENU_BUTTON 0 keeps the
+hidden debug menu closed on this body.
