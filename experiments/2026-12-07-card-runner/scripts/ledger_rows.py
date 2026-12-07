@@ -15,8 +15,10 @@ with open("tools/space-ledger/candidates.tsv", "a") as f:
         f.write(f"{lo}\t{hi}\tcode\tchecked\t{src}\t`sdk api` handlers {a}-{b} of the take-first list, whole handlers in address "
                 "order: each one's only reference is its word in the `sdk api` table (pointer waivers), which "
                 "data/specs/custom-menu-rows-7.json or data/specs/card-runner.json points at a stock `clr d0` / `retf`; "
-                "the strict reference test of gen/card-runner/mkspec.py (every byte offset, four aliases, no call from "
-                "outside) passes for each. A CANDIDATE UNDER TEST, not proven: data/builds/card-runner.json (not flashed)\n")
+                "the strict reference test of gen/card-runner/mkspec.py (every byte offset, four aliases, no call, jump "
+                "or branch from outside) passes for each. The handlers held the card runner's code and tables on the "
+                "camera on 2026-12-07 (one run of data/builds/card-runner.json, label 2026.12.22: "
+                "docs/camera-log/2026-12-07-card-runner.md)\n")
 with open("tools/space-ledger/pointer-waivers.tsv", "a") as f:
     for a, e, nm in words:
         x = int(a, 16)
