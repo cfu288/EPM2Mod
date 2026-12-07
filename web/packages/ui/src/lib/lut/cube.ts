@@ -123,12 +123,74 @@ export function applyCube(cube: Cube, r: number, g: number, b: number): [number,
   return [rgb[0] ?? 0, rgb[1] ?? 0, rgb[2] ?? 0]
 }
 
-/** The file name as a first name on the camera: cut at the end of a word when it is too long. */
+/** Words of a file name that say how the LUT is stored, not what it looks like. */
+const TAGS = /\b(sRGB|Display\s?P3|P3|Rec\.?\s?709|BT\.?\s?709|\d+\s?(grid|pt|points?)|\d+x\d+x\d+)\b/gi
+
+/**
+ * The file name as a first name on the camera. "Provia to Nostalgic Neg sRGB.cube" gives "Nostalgic Neg": the words
+ * up to a "to", the color space and the table size are left out. A name in small letters gets capitals, and a long
+ * name is cut at the end of a word.
+ */
 export function defaultName(fileName: string): string {
-  const base = fileName.replace(/\.cube$/i, '').replace(/[^\x20-\x7e]/g, '')
+  const words = fileName
+    .replace(/\.cube$/i, '')
+    .replace(/[^\x20-\x7e]/g, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(TAGS, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const look = words.replace(/^\S+ to (?=\S)/i, '')
+  const base = look === look.toLowerCase() ? look.replace(/\b[a-z]/g, (c) => c.toUpperCase()) : look
   if (base.length <= NAME_BYTES) return base
-  const cut = base.slice(0, NAME_BYTES + 1).replace(/[\s_-]+[^\s_-]*$/, '')
+  const cut = base.slice(0, NAME_BYTES + 1).replace(/\s+\S*$/, '')
   return cut.length <= NAME_BYTES ? cut : base.slice(0, NAME_BYTES) // one long word is cut
+}
+
+/** How bright the LUT makes a gray of the given level, 0 to 1 (Rec. 709 luma). */
+function grayOut(cube: Cube, level: number): number {
+  const [r, g, b] = applyCube(cube, level, level, level)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/**
+ * Whether the LUT is made for finished pictures, which is what the fit gives it. A LUT for linear pictures lifts
+ * middle gray strongly (0.67 to 0.77 in 22 such files; 0.47 to 0.53 in 14 LUTs for finished pictures). A LUT for log
+ * footage makes the darkest tenth black (at most 0.014 in 27 such files; at least 0.028 in the 14).
+ * shortcut: a LUT for finished pictures that crushes the darkest tenth or brightens by a stop is refused too; offer a
+ * way past the refusal when a reader meets one.
+ */
+export function forFinishedPictures(cube: Cube): boolean {
+  return grayOut(cube, 0.5) < 0.6 && grayOut(cube, 0.1) > 0.02
+}
+
+/** The film simulations of github.com/abpy/FujifilmCameraProfiles that also have a file for finished pictures. */
+const FUJI_CONVERSIONS: Record<string, string> = {
+  'bleach bypass': 'Provia to Bleach Bypass sRGB.cube',
+  'classic neg': 'Provia to Classic Neg sRGB.cube',
+  'nostalgic neg': 'Provia to Nostalgic Neg sRGB.cube',
+}
+
+/**
+ * What to tell the reader about a LUT before it is fitted, or null. `stop`: the fit would be wrong, so there is none
+ * (`finished` is forFinishedPictures). The fit reads every LUT as sRGB. A Display P3 file, known by its name only,
+ * then differs by a ΔE of 0.3 to 0.7 on average (measured on six such files), so it is fitted with a note.
+ */
+export function cubeAdvice(name: string, finished: boolean): { text: string; stop: boolean } | null {
+  const fuji = /^(.+)_(sRGB|DisplayP3)\.cube$/i.exec(name)
+  const conversion = FUJI_CONVERSIONS[fuji?.[1]?.toLowerCase() ?? '']
+  if (!finished)
+    return {
+      stop: true,
+      text:
+        `${name} is not made for finished pictures. It expects linear or log input, so the result would be wrong.` +
+        (conversion ? ` Choose ${conversion} from the folder "provia conversion luts" instead.` : ''),
+    }
+  if (/display\s?p3|\bp3\b/i.test(name.replace(/[_-]/g, ' ')))
+    return {
+      stop: false,
+      text: `${name} is made for Display P3 screens. Its colors come out slightly different here. Choose the sRGB file if there is one.`,
+    }
+  return null
 }
 
 /** What to tell the reader about a file that parseCube refused with `reason`. */

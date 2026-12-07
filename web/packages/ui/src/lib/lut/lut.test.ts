@@ -1,7 +1,7 @@
 import { films } from '../films'
 import { lessMeasured } from './accuracy'
-import { decodeBase64 } from '../lookfile'
-import { applyCube, cubeProblem, defaultName, parseCube } from './cube'
+import { decodeBase64, NAME_BYTES, nameProblem } from '../lookfile'
+import { applyCube, cubeAdvice, cubeProblem, defaultName, forFinishedPictures, parseCube } from './cube'
 import * as d from './dmath'
 import { bandOf, gradeOf, hueDistance, membersOf, score } from './groups'
 import { swatchPatches } from './preview'
@@ -194,15 +194,44 @@ describe('dmath', () => {
 })
 
 describe('a refused or long-named .cube file', () => {
-  it.each([
-    ['Provia to Nostalgic Neg sRGB.cube', 'Provia to'],
-    ['provia-to-nostalgic-neg_sRGB.cube', 'provia-to'],
+  // the file names of github.com/abpy/FujifilmCameraProfiles, and others
+  const NAMES: [string, string][] = [
+    ['Provia to Nostalgic Neg sRGB.cube', 'Nostalgic Neg'],
+    ['Provia to Nostalgic Neg DisplayP3.cube', 'Nostalgic Neg'],
+    ['Provia to Classic Neg sRGB.cube', 'Classic Neg'],
+    ['Provia to Bleach Bypass sRGB.cube', 'Bleach Bypass'],
+    ['astia_sRGB.cube', 'Astia'],
+    ['bleach bypass_sRGB.cube', 'Bleach Bypass'],
+    ['classic chrome_sRGB.cube', 'Classic Chrome'],
+    ['classic neg_DisplayP3.cube', 'Classic Neg'],
+    ['eterna_sRGB.cube', 'Eterna'],
+    ['nostalgic neg_sRGB.cube', 'Nostalgic Neg'],
+    ['pro neg hi_sRGB.cube', 'Pro Neg Hi'],
+    ['pro neg std_sRGB.cube', 'Pro Neg Std'],
+    ['provia_sRGB.cube', 'Provia'],
+    ['reala ace_sRGB.cube', 'Reala Ace'],
+    ['velvia_sRGB.cube', 'Velvia'],
+    ['provia-to-nostalgic-neg_sRGB.cube', 'Nostalgic Neg'],
+    ['XT6_FLog2_FGamut_to_ETERNA_BT.709_33grid_V.1.00.cube', 'XT6 FLog2 FGamut'],
+    ['Demo-Warm.cube', 'Demo Warm'],
+    ['teal-orange.cube', 'Teal Orange'],
+    ['Kodak 2383 Rec709 33x33x33.cube', 'Kodak 2383'],
+    ['to.cube', 'To'],
     ['Sixteen chars ok.cube', 'Sixteen chars ok'],
     ['Exactly sixteen! more.cube', 'Exactly sixteen!'],
     ['Supercalifragilisticexpialidocious.cube', 'Supercalifragili'],
     ['Plain.CUBE', 'Plain'],
-  ])('%s gets the first name %j, never cut inside a word when it has several', (file, name) => {
+  ]
+  it.each(NAMES)('%s gets the first name %j', (file, name) => {
     expect(defaultName(file)).toBe(name)
+    expect(nameProblem(defaultName(file))).toBeNull()
+    expect(defaultName(file).length).toBeLessThanOrEqual(NAME_BYTES)
+  })
+
+  it('gives the eleven Fujifilm film simulations eleven names', () => {
+    const fuji = NAMES.filter(([file]) => /^[a-z ]+_(sRGB|DisplayP3)\.cube$/.test(file)).map(([, name]) => name)
+    expect(fuji).toHaveLength(11)
+    expect(new Set(fuji).size).toBe(11)
   })
 
   it.each([
@@ -219,5 +248,52 @@ describe('a refused or long-named .cube file', () => {
       reason = (error as Error).message
     }
     expect(cubeProblem('x.cube', text, reason)).toBe(message)
+  })
+})
+
+/** A 1-D LUT that maps every gray through `curve`: made-up tables with the gray curves of the kinds of LUT. */
+const grayLut = (curve: (v: number) => number) =>
+  parseCube(
+    `LUT_1D_SIZE 65\n${Array.from({ length: 65 }, (_, i) =>
+      Array(3)
+        .fill(curve(i / 64).toFixed(5))
+        .join(' '),
+    ).join('\n')}\n`,
+  )
+
+describe('a LUT that is not made for finished pictures', () => {
+  it.each([
+    ['no change', (v: number) => v, true],
+    ['more contrast', (v: number) => 0.5 + 0.5 * Math.sign(v - 0.5) * Math.abs(2 * v - 1) ** 0.7, true],
+    ['a faded look', (v: number) => 0.07 + 0.86 * v, true],
+    ['a film look on a finished picture (mid gray to 0.53)', (v: number) => v ** 0.92, true],
+    ['a tone curve for a linear picture (mid gray to 0.68)', (v: number) => v ** 0.55, false],
+    [
+      'a log to display curve (the darkest tenth to black)',
+      (v: number) => Math.min(Math.max((v - 0.1) / 0.75, 0), 1),
+      false,
+    ],
+  ])('%s: for finished pictures %j', (_, curve, finished) => {
+    expect(forFinishedPictures(grayLut(curve))).toBe(finished)
+  })
+
+  it('is refused, with the right file of FujifilmCameraProfiles when that has one', () => {
+    expect(cubeAdvice('nostalgic neg_sRGB.cube', false)).toEqual({
+      stop: true,
+      text: 'nostalgic neg_sRGB.cube is not made for finished pictures. It expects linear or log input, so the result would be wrong. Choose Provia to Nostalgic Neg sRGB.cube from the folder "provia conversion luts" instead.',
+    })
+    expect(cubeAdvice('classic neg_DisplayP3.cube', false)?.text).toContain('Choose Provia to Classic Neg sRGB.cube')
+    expect(cubeAdvice('velvia_sRGB.cube', false)?.text).toBe(
+      'velvia_sRGB.cube is not made for finished pictures. It expects linear or log input, so the result would be wrong.',
+    )
+  })
+
+  it('is fitted with a note when it is a Display P3 file, and with nothing to say otherwise', () => {
+    expect(cubeAdvice('Provia to Nostalgic Neg DisplayP3.cube', true)).toEqual({
+      stop: false,
+      text: 'Provia to Nostalgic Neg DisplayP3.cube is made for Display P3 screens. Its colors come out slightly different here. Choose the sRGB file if there is one.',
+    })
+    expect(cubeAdvice('Provia to Nostalgic Neg sRGB.cube', true)).toBeNull()
+    expect(cubeAdvice('nostalgic neg_sRGB.cube', true)).toBeNull()
   })
 })
