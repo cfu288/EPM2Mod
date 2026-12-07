@@ -14,7 +14,7 @@ A script is one step per line (`#` lines are copied into the transcript):
     until SECONDS /REGEX/ LINE  send LINE every 0.5 s until its answer contains REGEX; stop after SECONDS (exit 1)
 
 Guards, all checked before anything is sent, and again for each line after {NAME} is filled in:
-  - a line must match a `tool_line` of ../family.tsv (rows run in the emulator, classes READ, SHELL, SETTING, KEY);
+  - a line must match a `tool_line` of data/cam/family.tsv (rows run in the emulator, classes READ, SHELL, SETTING, KEY);
     the placeholders are defined in PLACEHOLDERS below;
   - `app Set_CameraInfo ID VALUE` and `app Set_CameraUserInfo ID VALUE`: ID is 6 (ISO) or 447 (Debug Log), and VALUE
     is one the lab showed for that id or one this camera answered to `app Get_Camera(User)Info ID` earlier in the run;
@@ -37,7 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from usbprobe import CLOSE, OPEN, PID, READBACK, SHELL, VID, Wrap  # noqa: E402
 
-FAMILY_TSV = os.path.join(HERE, "..", "family.tsv")
+FAMILY_TSV = os.path.join(HERE, "..", "..", "..", "data", "cam", "family.tsv")
 ALLOWED_CLASSES = {"READ", "SHELL", "SETTING", "KEY", "CARD", "see sdk-api.tsv"}  # CARD: only the memdump row has a tool_line
 
 # Key ids (UI_IN and app event words 0x0200xxxx press / 0x0201xxxx release); the lab posted each of these through
