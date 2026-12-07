@@ -25,11 +25,10 @@ send lens data adapter 255
 send lens pow
 send lens polling
 # 5. Settings: all 736 info ids (current, stored and three more values each); then the first part of the table
-#    with the per-mode columns (about 36 KB, so the 16 KiB capture keeps only its start)
+#    (app show modeinfo is left out: on the camera it timed out the USB session, 2026-12-07)
 send app tool getmodeinfo
 expect @E
 send app tool getmodeconf
-send app show modeinfo
 # 6. State of the take, record, camera, exposure and file tasks; memory pools; the application's event queue
 send take dbginfo
 send rec dbginfo
