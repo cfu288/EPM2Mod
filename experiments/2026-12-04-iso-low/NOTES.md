@@ -828,7 +828,7 @@ All on the images of 10.6. Files are in `results/gain/`.
 | The rule in the booted firmware with f = 341 (`SETD0=7e55095e:341` makes 0x7E550957 return 341): live control AUTO → LOW → 200 → LOW | LOW: sensor value 0x04AB, "ISO 200's value (0x0600 - f), 85 units (0.33 stop) under the ISO", 1/8 s. ISO 200: 0x04AB, 1/15 s | `lab-f341-timeline.txt` |
 | The 35 screens of the four runs of `proof.sh` against the same keys on `build/iso-low-2.BIN` | every one equal byte for byte | none kept |
 | Block 0 of `build/iso-low-3.BIN` against `build/iso-low-2.BIN`, and every other block | the bytes of 10.3 and no other. So the proofs of sections 8 and 9 for the lists, the menu page, Myset, Reset, the power cycle and movie M hold for this image | – |
-| Menu crawl `p-nocard-full` against `iso-low-2` (`crawldiff.py`) | see 10.6 | none kept |
+| Menu crawl `p-nocard-full` against `iso-low-2` (`crawldiff.py`) | 3,227 screens of each build, none differs | none kept |
 | Firmware screen, the Disable IBIS image: MENU, ▶, OK, ▼ ×5 to the wrench tab, ▶, ▲ to Firmware, OK | "Body : 0.0  EPM2Mod 2026.12.19" (the lab's body version is 0.0) | `firmware-label.png` |
 | The top menu's arrows: MENU in P, then ▼, ▼, ▲, ▲, ▲, ▶, ◀, ◀ | ▼ goes P → A → S (→ M), ▲ back and from P to M; ▶ is the full menu, ◀ the movie mode. Texts: "Set the Aperture Manually" (A), "Set the Aperture and Shutter Speed Manually" (M), "Start Movie Rec" | `top-menu-arrows.png` |
 | `scripts/read_iso_log.py` on the camera log of 2026-12-07 (the second candidate's dictionary) | 72 frames, two LOST lines (109 and 287 records); LOW frames read "nothing taken off, 0.33 stop OVER ISO 200's value 0x04AB" | `timeline-2026-12-07-log.txt` |
@@ -837,6 +837,30 @@ All on the images of 10.6. Files are in `results/gain/`.
 Not run anywhere: a capture (the lab has no sensor), the stage routine's write of SensorCalibration in the booted
 firmware (in the lab's RAW Data Edit the routine runs but does not pass the write: 0x7E562783 was not reached), a
 movie recording, a lens.
+
+### 10.6 Checks (2026-12-07)
+
+sha256 `d82cdc4bbe3c545a7903b436d7652eb3c9f2a04eab42713770d211cf873057ed`; with `--disable-ibis` (the variant for the
+owner's bodies) `260fdcd0a8abe8800796f68d5a2a929ceebf2ab3a23169d8dbe30a06b2b0b87e`.
+
+| Check | Exit |
+|---|---|
+| `uv run epm2mod make iso-low-3` | 0 |
+| `uv run epm2mod make iso-low-3 --disable-ibis` | 0 |
+| `uv run python tools/freespace.py check --build data/builds/iso-low-3.json` (and `--no-stabilizer`) | 0, 0 |
+| `uv run python emulator/hookcheck.py data/builds/iso-low-3.json` | 0 (62 transfers, none new) |
+| `emulator/boot-test data/builds/iso-low-3.json` | 0 |
+| `emulator/boot-test build/iso-low-3-no-stabilizer.BIN --declared FILE` (FILE = the build description's `boot_differs`) | 0 (4 declared lines) |
+| `emulator/update-path-test` on both images | 0, 0 |
+| `uv run python -m unittest discover -s cli/tests` (354 tests) | 0 |
+| `uv run epm2mod generate --check` | 0 |
+| `gen/run.sh --check` | 0 |
+| `scripts/isoharness.py OUT.BIN` | 0: six values of f, every check holds |
+| `scripts/read_iso_log.py --selftest`, `scripts/analyse_iso_frames.py --selftest` | 0, 0 |
+| Menu crawl `p-nocard-full` of this build against the kept crawl of `iso-low-2` (`crawldiff.py`) | 0: 3,227 screens of each, none differs. The crawl does not open the Firmware screen |
+
+The first free-space check failed: the new spec uses the bytes of `iso-low-log`, which it replaces. The row in
+`tools/space-ledger/superseded.tsv` (10.3) says so, as for the earlier replaced specs.
 
 ### 10.7 Camera test sheet
 
