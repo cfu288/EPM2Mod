@@ -683,6 +683,100 @@ epm2mod log EPM2LOG.BIN
 epm2mod log EPM2LOG.BIN --json
 ```
 
+### epm2mod cam
+
+Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff).
+
+```
+epm2mod cam [-h] ACTION ...
+```
+
+- Output: nothing by itself: give an action (run, snapshot or diff).
+- Needs: a checkout. Network: never.
+
+Examples:
+
+```sh
+epm2mod cam run --help
+```
+
+### epm2mod cam run
+
+Run a script of allow-listed shell lines on the camera over USB (camera in USB mode Storage).
+
+```
+epm2mod cam run [-h] [--out FILE] [--dry-run] SCRIPT
+```
+
+- Output: each line and its answer, also in the transcript file; with --dry-run, the lines it would send.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `SCRIPT` | one step per line: send LINE, expect REGEX, save NAME REGEX, wait SECONDS, until SECONDS /REGEX/ LINE; # lines are copied into the transcript |  |
+| `--out FILE` | the transcript; default: SCRIPT with the suffix .log |  |
+| `--dry-run` | check the script and print the lines it would send; send nothing |  |
+
+- Exit 1: an expect, save or until step failed.
+- Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, or a USB error.
+- Exit 7: the script has a bad step, or the guard refuses one of its lines (nothing is sent).
+
+Examples:
+
+```sh
+epm2mod cam run SCRIPT --dry-run
+sudo uv run --extra usb epm2mod cam run SCRIPT
+```
+
+### epm2mod cam snapshot
+
+Save the camera's settings, counters, lens data and battery over USB to a JSON file.
+
+```
+epm2mod cam snapshot [-h] [--dry-run] OUT
+```
+
+- Output: the JSON file; with --dry-run, the lines it would send.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `OUT` | the JSON file to write |  |
+| `--dry-run` | print the lines it would send; send and write nothing |  |
+
+- Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, or a USB error.
+
+Examples:
+
+```sh
+epm2mod cam snapshot BEFORE --dry-run
+sudo uv run --extra usb epm2mod cam snapshot BEFORE
+```
+
+### epm2mod cam diff
+
+Show the settings and values that differ between two snapshots.
+
+```
+epm2mod cam diff [-h] A B
+```
+
+- Output: a line per changed setting (with its name where the project has one) or value.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `A` | the earlier snapshot |  |
+| `B` | the later snapshot |  |
+
+- Exit 1: the snapshots differ.
+
+Examples:
+
+```sh
+epm2mod cam diff BEFORE AFTER
+```
+
 ## For releases
 
 These commands need a checkout.

@@ -183,6 +183,11 @@ class RepoPaths:
         return self.location("events")
 
     @property
+    def cam_allow(self) -> Path:
+        """The allow-list of ``epm2mod cam``: the shell lines it may send, setting values and names, memdump limits."""
+        return self.location("cam_allow")
+
+    @property
     def documents(self) -> tuple[Path, ...]:
         """The documents that may hold generated blocks."""
         return self.locations("documents")

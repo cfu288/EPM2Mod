@@ -1,0 +1,589 @@
+"""The camera's shell over USB, for developers: run allow-listed shell lines on an E-PM2 and read their answers.
+
+The camera must be in USB mode Storage. The factory PTP responder (ADJ) answers there inside the Olympus SCSI
+wrapper (vendor commands 0xC0-0xC4 in mass-storage CBWs, as libgphoto2's ``olympus-wrap.c``): op 0x902B sub-op 15
+runs one shell line with its console text captured (at most 16,383 bytes), op 0x902A sub-op 47 reads the text back.
+Camera-tested 2026-12-07 (the notes of the sdk-api experiment, sections 7 and 9).
+
+Three guards, all applied before anything is sent:
+
+1. ``NEVER``: lines that are refused whatever the allow-list says (checked first).
+2. The allow-list (the manifest's ``cam_allow``): the lines that ran in the emulator's boot lab, as patterns with placeholders
+   (``PLACEHOLDERS``); setting values only from the lab or read from this camera earlier in the run; ``file
+   memdump`` only as one fixed file in the card root, once, inside block 0's RAM.
+3. ``Session``: only OpenSession, CloseSession, 0x902B sub-op 15 flag 1 and 0x902A sub-op 47.
+
+The USB backend (pyusb with a bundled libusb) is the optional dependency group ``usb``.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import struct
+import sys
+import time
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+from .errors import UnavailableError, UsageError
+
+#: The camera in USB mode Storage: Olympus's vendor id, the product id of USB connection types 0 and 5.
+VID, PID = 0x07B4, 0x012E
+#: The four PTP operations that may be sent.
+OPEN, CLOSE, SHELL, READBACK = 0x1002, 0x1003, 0x902B, 0x902A
+#: The longest shell line that op 0x902B copies.
+LINE_MAX = 127
+#: Never sent, whatever the allow-list says: data loss, flash and adjustment writes, raw memory writes, power off,
+#: the S_SHELL pass-through, card writes other than the one memdump form.
+NEVER = (
+    r"^file (memload|mount|umount|format|rm|rmdir|mkdir|chmod|perf|chdev)\b",
+    r"^file memdump(?! EPM2MEM\.BIN [0-9a-f]{8} \d{1,4}\Z)",
+    r"^(rec (write|dump)|play (yc|load))\b",
+    r"^sdk api (F07|F10|N10|O14|B12|B13|B19|B20|G01|J05|i0[12]|j01|k0[12]|l09|l1[01]|A0[12]|q)",
+    r"^prm (setval|setstr|set_def|clear|psave|pload|erase|fmem)",
+    r"^flash",
+    r"^:",
+    r"^(bas|shell|pwr off|pwr standby)\b",
+    r"^mcon if (standard_reset|full_reset|save_|clear_)",
+)
+#: The steps of a script.
+VERBS = ("send", "expect", "save", "wait", "until")
+#: Exit statuses of ``run_script``: passed, an expect or until failed, a line refused (nothing more sent).
+PASSED, FAILED, REFUSED = 0, 1, 2
+
+
+def placeholders(data: dict[str, Any]) -> dict[str, str]:
+    """Return the regular expression of each placeholder that the allow-list's lines use."""
+    keys = [int(key) for key in data["keys"]]
+    return {
+        "<n>": r"\d{1,5}",
+        "<num>": r"(?:\d{1,5}|0x[0-9a-fA-F]{1,4})",
+        "<bit>": r"[01]",
+        "<word>": r"[A-Za-z0-9_.-]{1,32}",
+        "<dir>": r"(?:/|\.\.|[A-Z0-9_]{1,8})",
+        "<lba>": r"\d{1,10}",
+        "<memaddr>": r"[0-9a-f]{8}",
+        "<memlen>": r"\d{1,4}",
+        "<query>": r"(?:%s)(?: \d{1,5})?" % "|".join(data["sdk_queries"]),
+        "<keyword>": "(?:%s)"
+        % "|".join(f"{0x02000000 | s | k:x}" for k in keys for s in (0, 0x10000)),
+        "<skey>": "(?:%s)" % "|".join(str(k) for k in keys),
+        "<setting>": "(?:%s) \\d{1,5}"
+        % "|".join(k for k, v in data["settings"].items() if "values" in v),
+    }
+
+
+@dataclass(frozen=True)
+class AllowList:
+    """The lines that may be sent, the setting values the lab showed, the setting names and the memdump limits."""
+
+    patterns: tuple[re.Pattern[str], ...]
+    values: dict[int, frozenset[int]]
+    names: dict[int, str]
+    dump_file: str
+    dump_range: tuple[int, int]
+    dump_max: int
+
+    @classmethod
+    def load(cls, data: dict[str, Any]) -> AllowList:
+        """Return the allow-list of the data file's contents ``data``."""
+        subs = placeholders(data)
+        patterns = []
+        for entry in data["lines"]:
+            rx = re.escape(entry["line"])
+            for name, sub in subs.items():
+                rx = rx.replace(re.escape(name), sub)
+            patterns.append(re.compile(rx + r"\Z"))
+        settings = data["settings"]
+        dump = data["memdump"]
+        return cls(
+            tuple(patterns),
+            {
+                int(k): frozenset(v["values"])
+                for k, v in settings.items()
+                if "values" in v
+            },
+            {int(k): v["name"] for k, v in settings.items()},
+            dump["file"],
+            (int(dump["start"], 16), int(dump["end"], 16)),
+            int(dump["max"]),
+        )
+
+
+class Guard:
+    """Decide whether a shell line may be sent, and follow what the lines sent so far changed.
+
+    It keeps the shell's folder (``file cd``), the number of memdumps, and the setting values that this camera
+    answered to ``app Get_Camera(User)Info``, which a later Set may restore.
+    """
+
+    def __init__(self, allow: AllowList) -> None:
+        """Start a run: folder unknown, no memdump, no values read."""
+        self.allow = allow
+        self.seen: dict[int, set[int]] = {}
+        self.folder: str | None = None
+        self.dumps = 0
+
+    def check(self, line: str) -> str | None:
+        """Return None if ``line`` may be sent now, else why it is refused."""
+        if len(line) > LINE_MAX or not line.isascii() or not line.isprintable():
+            return f"longer than {LINE_MAX} characters or not printable ASCII"
+        if any(re.search(rule, line) for rule in NEVER):
+            return "on the never-send list"
+        if not any(p.match(line) for p in self.allow.patterns):
+            return "not in the allow-list"
+        setting = re.fullmatch(r"app Set_Camera(?:User)?Info (\d+) (\d+)", line)
+        if setting:
+            info, value = int(setting[1]), int(setting[2])
+            known = self.allow.values.get(info, frozenset()) | self.seen.get(
+                info, set()
+            )
+            if value not in known:
+                return f"value {value} for info {info} was neither seen in the lab nor read from this camera"
+        dump = re.fullmatch(r"file memdump (\S+) ([0-9a-f]{8}) (\d+)", line)
+        if dump:
+            start, size = int(dump[2], 16), int(dump[3])
+            low, high = self.allow.dump_range
+            if dump[1] != self.allow.dump_file:
+                return f"memdump writes only {self.allow.dump_file}"
+            if self.folder != "/":
+                return "memdump writes into the shell's folder: send `file cd /` first"
+            if self.dumps:
+                return "one memdump per run"
+            if not (
+                0 < size <= self.allow.dump_max
+                and low <= start
+                and start + size <= high
+            ):
+                return f"memdump outside 0x{low:X}-0x{high:X} or longer than {self.allow.dump_max} bytes"
+        return None
+
+    def learn(self, line: str, answer: str = "") -> None:
+        """Note a line that was sent (and its answer)."""
+        folder = re.fullmatch(r"file cd (\S+)", line)
+        if folder:
+            self.folder = folder[1]
+        if line.startswith("file memdump "):
+            self.dumps += 1
+        read = re.fullmatch(r"(?:app|mcon) Get_Camera(?:User)?Info (\d+)", line)
+        value = re.search(r"value:(-?\d+)", answer)
+        if read and value:
+            self.seen.setdefault(int(read[1]), set()).add(int(value[1]))
+
+
+@dataclass(frozen=True)
+class Step:
+    """One step of a script: its line number, verb and the rest of the line (verb ``#`` for a comment)."""
+
+    number: int
+    verb: str
+    rest: str
+
+
+def parse_script(text: str) -> list[Step]:
+    """Return the steps of a script.
+
+    Raises:
+        UsageError: on a step that is not ``send``, ``expect``, ``save``, ``wait``, ``until`` or a comment.
+    """
+    steps = []
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("#"):
+            steps.append(Step(number, "#", line))
+            continue
+        verb, _, rest = line.partition(" ")
+        bad = verb not in VERBS or not rest
+        bad = bad or (verb == "save" and not re.fullmatch(r"\w+ .+", rest))
+        bad = bad or (
+            verb == "wait"
+            and not (re.fullmatch(r"\d+(\.\d+)?", rest) and float(rest) <= 60)
+        )
+        bad = bad or (verb == "until" and not re.fullmatch(r"\d{1,3} /.+/ .+", rest))
+        if bad:
+            raise UsageError(
+                f"line {number}: {line!r} is not one of: send LINE, expect REGEX, save NAME REGEX, "
+                "wait SECONDS (at most 60), until SECONDS /REGEX/ LINE"
+            )
+        steps.append(Step(number, verb, rest))
+    return steps
+
+
+def sent_lines(steps: Iterable[Step]) -> list[tuple[int, str]]:
+    """Return (line number, shell line) for each line a script sends, ``{NAME}`` not filled in."""
+    out = []
+    for step in steps:
+        if step.verb == "send":
+            out.append((step.number, step.rest))
+        elif step.verb == "until":
+            out.append((step.number, step.rest.split("/", 2)[2].strip()))
+    return out
+
+
+def refusals(steps: Sequence[Step], allow: AllowList) -> list[str]:
+    """Return why each line of a script would be refused, in order (an empty list: all may be sent).
+
+    A line with ``{NAME}`` is checked again when it is filled in.
+    """
+    guard, found = Guard(allow), []
+    for number, line in sent_lines(steps):
+        why = None if "{" in line else guard.check(line)
+        if why:
+            found.append(f"line {number} {line!r}: {why}")
+        else:
+            guard.learn(line)
+    return found
+
+
+def run_script(
+    steps: Sequence[Step],
+    guard: Guard,
+    shell: Callable[[str], str],
+    say: Callable[[str], None],
+    sleep: Callable[[float], None] = time.sleep,
+) -> int:
+    """Run a script's steps; ``shell(line)`` returns the camera's answer. Return ``PASSED``, ``FAILED`` or ``REFUSED``."""
+    env: dict[str, str] = {}
+    last = ""
+
+    def fill(text: str) -> str:
+        """Return ``text`` with each ``{NAME}`` replaced by its saved value."""
+        return re.sub(r"\{(\w+)\}", lambda m: env[m[1]], text)
+
+    def send(line: str) -> str | None:
+        """Send one line if the guard allows it; return its answer, or None if refused."""
+        why = guard.check(line)
+        if why:
+            say(f"REFUSED {line!r}: {why}")
+            return None
+        answer = shell(line)
+        guard.learn(line, answer)
+        return answer
+
+    for step in steps:
+        if step.verb == "#":
+            say(step.rest)
+        elif step.verb == "send":
+            line = fill(step.rest)
+            say(f"> {line}")
+            got = send(line)
+            if got is None:
+                return REFUSED
+            last = got
+            say(last.rstrip())
+        elif step.verb == "expect":
+            ok = re.search(fill(step.rest), last) is not None
+            say(f"  expect /{step.rest}/: {'ok' if ok else 'FAILED'}")
+            if not ok:
+                return FAILED
+        elif step.verb == "save":
+            name, rx = step.rest.split(" ", 1)
+            match = re.search(rx, last)
+            if not match:
+                say(f"  save {name}: /{rx}/ not found: FAILED")
+                return FAILED
+            env[name] = match[1]
+            say(f"  save {name} = {match[1]}")
+        elif step.verb == "wait":
+            sleep(float(step.rest))
+        else:  # until SECONDS /REGEX/ LINE
+            secs, rx, line = re.fullmatch(r"(\d+) /(.+)/ (.+)", step.rest).groups()  # type: ignore[union-attr]
+            line, end = fill(line), time.monotonic() + int(secs)
+            while True:
+                got = send(line)
+                if got is None:
+                    return REFUSED
+                last = got
+                if re.search(rx, last):
+                    say(f"> {line}\n{last.rstrip()}\n  until /{rx}/: ok")
+                    break
+                if time.monotonic() > end:
+                    say(
+                        f"> {line}\n{last.rstrip()}\n  until /{rx}/: FAILED after {secs} s"
+                    )
+                    return FAILED
+                sleep(0.5)
+    return PASSED
+
+
+class Endpoint(Protocol):
+    """A bulk endpoint, as pyusb gives it."""
+
+    def write(self, data: bytes) -> int:
+        """Write ``data``; return the count written."""
+
+    def read(self, size: int, timeout: int = ...) -> Any:
+        """Read up to ``size`` bytes."""
+
+
+class Wrap:
+    """PTP inside the Olympus mass-storage wrapper: a bulk-only CBW with vendor CDB 0xC0+n, the data, then a CSW."""
+
+    def __init__(self, out: Endpoint, inn: Endpoint) -> None:
+        """Use the bulk OUT and IN endpoints of the camera's mass-storage interface."""
+        self.out, self.inn, self.tag, self.tid = out, inn, 0x42424242, 0
+
+    def scsi(
+        self, n: int, to_device: bool, data: bytes = b"", length: int = 0
+    ) -> bytes:
+        """Send vendor command 0xC0+n with ``data`` to the camera, or read ``length`` bytes from it.
+
+        Raises:
+            UnavailableError: if the camera's status block says it refused the command.
+        """
+        size = len(data) if to_device else length
+        cdb = bytes([0xC0 | n]) + bytes(8) + struct.pack("<I", size) + bytes(3)
+        cbw = b"USBC" + struct.pack(
+            "<IIBBB", self.tag, size, 0 if to_device else 0x80, 0, 12
+        )
+        self.tag += 1
+        self.out.write(cbw + cdb)
+        got = b""
+        if to_device and data:
+            self.out.write(data)
+        elif not to_device and size:
+            got = bytes(self.inn.read(size, timeout=5000))
+        csw = bytes(self.inn.read(13, timeout=5000))
+        if csw[:4] != b"USBS" or csw[12] != 0:
+            raise UnavailableError(
+                f"SCSI 0x{0xC0 | n:02X}: the camera refused the command (status {csw.hex()})"
+            )
+        return got
+
+    def request(
+        self,
+        code: int,
+        params: Sequence[int],
+        send: bytes | None = None,
+        receive: bool = False,
+    ) -> tuple[int, list[int], bytes]:
+        """Make one PTP transaction; return the response code, the response parameters and the data received."""
+        head = struct.pack("<IHHI", 12 + 4 * len(params), 1, code, self.tid)
+        self.scsi(0, True, head + b"".join(struct.pack("<I", p) for p in params))
+        data = b""
+        if send is not None:
+            self.scsi(
+                1, True, struct.pack("<IHHI", 12 + len(send), 2, code, self.tid) + send
+            )
+        if receive:
+            size = struct.unpack_from("<I", self.scsi(4, False, length=64), 12)[0]
+            data = self.scsi(2, False, length=size)[12:]
+        response = self.scsi(3, False, length=64)
+        length, _, rcode, _ = struct.unpack_from("<IHHI", response)
+        count = max(0, (length - 12) // 4)
+        rparams = [
+            struct.unpack_from("<I", response, 12 + 4 * i)[0] for i in range(count)
+        ]
+        self.tid += 1
+        return rcode, rparams, data
+
+
+class Session:
+    """One ADJ session: ``request`` sends only the operations in ``OPS``, with exactly these parameters."""
+
+    OPS: dict[int, tuple[int, ...] | None] = {
+        OPEN: None,
+        CLOSE: None,
+        SHELL: (15, 1),
+        READBACK: (47,),
+    }
+
+    def __init__(self, wrap: Wrap) -> None:
+        """Use ``wrap`` for the transport."""
+        self.wrap = wrap
+
+    def request(
+        self,
+        code: int,
+        params: Sequence[int],
+        send: bytes | None = None,
+        receive: bool = False,
+    ) -> tuple[int, list[int], bytes]:
+        """Send one PTP operation after checking it against ``OPS``.
+
+        Raises:
+            PermissionError: for any other operation or parameters (a bug: nothing is sent).
+        """
+        if code not in self.OPS or (
+            self.OPS[code] is not None and tuple(params) != self.OPS[code]
+        ):
+            raise PermissionError(
+                f"op 0x{code:04X} params {list(params)} is not allowed"
+            )
+        return self.wrap.request(code, params, send=send, receive=receive)
+
+    def run(self, line: str) -> str:
+        """Run one shell line; return its captured console text.
+
+        Raises:
+            UnavailableError: if the camera does not answer 0x2001 (OK).
+        """
+        code, params, _ = self.request(SHELL, [15, 1], send=line.encode("ascii"))
+        if code != 0x2001 or (params and params[0] != 0):
+            raise UnavailableError(
+                f"0x902B/15 {line!r}: response 0x{code:04X} {params}"
+            )
+        code, _, text = self.request(READBACK, [47], receive=True)
+        if code != 0x2001:
+            raise UnavailableError(f"0x902A/47: response 0x{code:04X}")
+        return text.rstrip(b"\0").decode("latin-1")
+
+
+def open_camera() -> (
+    tuple[Session, Callable[[], None]]
+):  # pragma: no cover - needs a camera
+    """Find the camera, take its mass-storage interface and open an ADJ session; return it and its closer.
+
+    Raises:
+        UnavailableError: without the ``usb`` dependency group, without root on macOS, with no camera in USB mode
+            Storage, or when the camera does not open a session.
+    """
+    if sys.platform == "darwin" and os.geteuid() != 0:
+        raise UnavailableError(
+            "macOS gives the camera's mass-storage interface only to root: eject the card's disk, then run "
+            "the command with sudo"
+        )
+    try:
+        import usb.core
+        import usb.util
+        import libusb_package
+    except ImportError as error:
+        raise UnavailableError(
+            f"the USB backend is not installed ({error.name}): run with 'uv run --extra usb epm2mod cam ...'"
+        ) from None
+    backend = libusb_package.get_libusb1_backend()
+    dev = usb.core.find(idVendor=VID, idProduct=PID, backend=backend)
+    if dev is None:
+        raise UnavailableError(
+            "no camera 07b4:012e: connect it, switch it on and choose Storage on its USB screen"
+        )
+    intf = dev.get_active_configuration()[(0, 0)]
+    number = intf.bInterfaceNumber
+    detached = bool(dev.is_kernel_driver_active(number))
+    if detached:
+        dev.detach_kernel_driver(number)
+    usb.util.claim_interface(dev, number)
+    eps = {usb.util.endpoint_direction(e.bEndpointAddress): e for e in intf}
+    session = Session(Wrap(eps[usb.util.ENDPOINT_OUT], eps[usb.util.ENDPOINT_IN]))
+
+    def close() -> None:
+        """Close the session and give the interface (the card's disk) back to the computer."""
+        try:
+            session.request(CLOSE, [])
+        finally:
+            usb.util.release_interface(dev, number)
+            if detached:
+                try:
+                    dev.attach_kernel_driver(number)
+                except (
+                    Exception
+                ):  # when libusb cannot re-attach, unplug the cable to give the disk back
+                    pass
+            usb.util.dispose_resources(dev)
+
+    code, _, _ = session.request(OPEN, [1])
+    if code != 0x2001:
+        close()
+        raise UnavailableError(f"OpenSession: response 0x{code:04X}")
+    return session, close
+
+
+#: The lines of a snapshot, in order: battery, counters, lens and adapter, settings.
+SNAPSHOT_LINES = (
+    "pwr vbat",
+    "pwr level",
+    "pwr tmp",
+    "sdk api l06",
+    "lens confdata lens",
+    "lens confdata adapter",
+    "lens data lens 255",
+    "app tool getmodeinfo",
+)
+
+
+def parse_settings(text: str) -> dict[str, list[int]]:
+    """Return the info ids of an ``app tool getmodeinfo`` answer (``@D<id>,<current>,<stored>,...``) and their values."""
+    return {
+        m[1]: [int(v) for v in m[2].split(",")]
+        for m in re.finditer(r"^@D(\d+),(-?\d+(?:,-?\d+)*)\s*$", text, re.M)
+    }
+
+
+def parse_counters(text: str) -> dict[str, int]:
+    """Return the maintenance counters of an ``sdk api l06`` answer (RELEASE is the shutter count)."""
+    return {
+        m[1]: int(m[2], 16)
+        for m in re.finditer(r"API_MAINTENANCE_(\w+)\s+0x([0-9A-Fa-f]+)", text)
+    }
+
+
+def parse_fields(text: str) -> dict[str, str]:
+    """Return the ``name : value`` and ``name = value`` lines of an answer (``pwr``, ``lens confdata``)."""
+    return {
+        m[1].strip(): m[2].strip()
+        for m in re.finditer(r"^\s*([A-Za-z_][\w ]*?)\s*[:=][ \t]*(.*)$", text, re.M)
+    }
+
+
+def snapshot(answers: dict[str, str]) -> dict[str, Any]:
+    """Return the snapshot document of the answers to ``SNAPSHOT_LINES``.
+
+    Battery values are the camera's hex words as printed (``vbat16``, ``Level``, ``tmp``); ``answers`` keeps
+    every answer as text.
+    """
+    battery: dict[str, str] = {}
+    for line in ("pwr vbat", "pwr level", "pwr tmp"):
+        battery.update(parse_fields(answers.get(line, "")))
+    return {
+        "settings": parse_settings(answers.get("app tool getmodeinfo", "")),
+        "counters": parse_counters(answers.get("sdk api l06", "")),
+        "battery": battery,
+        "lens": parse_fields(answers.get("lens confdata lens", "")),
+        "adapter": parse_fields(answers.get("lens confdata adapter", "")),
+        "answers": answers,
+    }
+
+
+def take_snapshot(shell: Callable[[str], str], allow: AllowList) -> dict[str, Any]:
+    """Send ``SNAPSHOT_LINES`` through the guard and return the snapshot.
+
+    Raises:
+        UsageError: if the allow-list refuses one of the lines (nothing more is sent).
+    """
+    guard, answers = Guard(allow), {}
+    for line in SNAPSHOT_LINES:
+        why = guard.check(line)
+        if why:
+            raise UsageError(f"{line!r}: {why}")
+        answers[line] = shell(line)
+        guard.learn(line, answers[line])
+    return snapshot(answers)
+
+
+def diff(a: dict[str, Any], b: dict[str, Any], names: dict[int, str]) -> list[str]:
+    """Return a line for each setting, counter, battery, lens or adapter value that differs from ``a`` to ``b``."""
+
+    def show(values: list[int] | None) -> str:
+        """Return a setting's values as the snapshot holds them, or ``-`` if it is missing."""
+        return "-" if values is None else ",".join(map(str, values))
+
+    out = []
+    settings_a, settings_b = a.get("settings", {}), b.get("settings", {})
+    for key in sorted(set(settings_a) | set(settings_b), key=int):
+        old, new = settings_a.get(key), settings_b.get(key)
+        if old != new:
+            name = f" ({names[int(key)]})" if int(key) in names else ""
+            out.append(f"setting {key}{name}: {show(old)} -> {show(new)}")
+    for part in ("counters", "battery", "lens", "adapter"):
+        part_a, part_b = a.get(part, {}), b.get(part, {})
+        for key in sorted(set(part_a) | set(part_b)):
+            if part_a.get(key) != part_b.get(key):
+                out.append(
+                    f"{part}.{key}: {part_a.get(key, '-')} -> {part_b.get(key, '-')}"
+                )
+    return out

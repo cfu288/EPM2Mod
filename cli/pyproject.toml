@@ -9,6 +9,8 @@ dependencies = []
 [project.optional-dependencies]
 # Needed only to regenerate the film-look patch specs from the fit files.
 looks = ["numpy>=1.24"]
+# Needed only by `epm2mod cam` (the camera's shell over USB): pyusb with a bundled libusb.
+usb = ["pyusb>=1.2", "libusb-package>=1.0"]
 
 [project.scripts]
 epm2mod = "epm2mod.cli:main"
@@ -42,3 +44,8 @@ files = [
     "../gen/raw-edit-art-bkt/mkspec.py",
 ]
 mypy_path = ["src", "tests", "../tools"]
+
+[[tool.mypy.overrides]]
+# The optional USB backend (group usb) has no type information and is not installed by default.
+module = ["usb", "usb.*", "libusb_package"]
+ignore_missing_imports = true

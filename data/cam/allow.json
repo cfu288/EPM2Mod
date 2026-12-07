@@ -1,0 +1,545 @@
+{
+ "about": "The shell lines that `epm2mod cam` may send to an E-PM2 over USB (ADJ op 0x902B sub-op 15). Each line ran in the emulator's boot lab with no setting change, no card write and the GUI still answering, except where its class says otherwise (SETTING, KEY, CARD). The placeholders are defined in cli/src/epm2mod/camshell.py, which also holds the lines that are never sent and checks them first. Source: experiments/2026-12-07-sdk-api/family.tsv and NOTES.md sections 8 and 10.",
+ "lines": [
+  {
+   "line": "app evstat <keyword>",
+   "class": "KEY",
+   "what": "posts any event word through 0x7E880EFF(d1=0) to the app event entry 0x7E880F0C, as `app key` does; key words are 0x0200xxxx press, 0x0201xxxx release",
+   "evidence": "V code; V lab: identical call to a hand key at 0x7E880F0C"
+  },
+  {
+   "line": "app show dbglvl",
+   "class": "READ",
+   "what": "prints app state",
+   "evidence": "V lab"
+  },
+  {
+   "line": "app show exec",
+   "class": "READ",
+   "what": "prints app state",
+   "evidence": "V lab"
+  },
+  {
+   "line": "app show imdfunc",
+   "class": "READ",
+   "what": "prints app state",
+   "evidence": "V lab"
+  },
+  {
+   "line": "app show hist",
+   "class": "READ",
+   "what": "prints app state",
+   "evidence": "V lab"
+  },
+  {
+   "line": "app show evque",
+   "class": "READ",
+   "what": "prints app state",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0"
+  },
+  {
+   "line": "app show modeinfo",
+   "class": "READ",
+   "what": "prints every info id: current and bank values (about 37 KiB; USB capture keeps the first 16 KiB)",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 36,518 B, more than the 16 KiB capture: over USB only the first part comes back of console text, card writes 0"
+  },
+  {
+   "line": "app Get_CameraInfo <n>",
+   "class": "READ",
+   "what": "reads a setting by the project info id (0x7E67F822)",
+   "evidence": "V lab; V camera none yet"
+  },
+  {
+   "line": "app Get_CameraUserInfo <n>",
+   "class": "READ",
+   "what": "reads the user-bank value of an info id",
+   "evidence": "V lab"
+  },
+  {
+   "line": "app Set_CameraInfo <setting>",
+   "class": "SETTING",
+   "what": "writes the current value of a setting by info id through 0x7E67F882; no range check (V code). Lab: 6 (ISO) and 447 (Debug Log) read back at once; the GUI shows the value when it next draws the item; 447=1 then MENU wrote EPM2LOG.BIN on iso-low-3. Alone it is lost at the next mode change (lab: P→A→P gave the old ISO back)",
+   "evidence": "V lab for 6, 447; I for other ids"
+  },
+  {
+   "line": "app Set_CameraUserInfo <setting>",
+   "class": "SETTING",
+   "what": "writes the stored (user) value of the setting; the GUI writes both values (lab diff of a live control ISO change), and with both set the ISO survived a mode change",
+   "evidence": "V lab for 6"
+  },
+  {
+   "line": "app key o",
+   "class": "KEY",
+   "what": "posts the OK key press and release (key 0x04) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key and the same screen"
+  },
+  {
+   "line": "app key u",
+   "class": "KEY",
+   "what": "posts the up key press and release (key 0x05) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key"
+  },
+  {
+   "line": "app key d",
+   "class": "KEY",
+   "what": "posts the down key press and release (key 0x06) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key"
+  },
+  {
+   "line": "app key l",
+   "class": "KEY",
+   "what": "posts the left key press and release (key 0x07) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key"
+  },
+  {
+   "line": "app key r",
+   "class": "KEY",
+   "what": "posts the right key press and release (key 0x08) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key"
+  },
+  {
+   "line": "app key m",
+   "class": "KEY",
+   "what": "posts the MENU key press and release (key 0x89) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key and the same screen"
+  },
+  {
+   "line": "app key i",
+   "class": "KEY",
+   "what": "posts the INFO key press and release (key 0x1205) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key and the same screen"
+  },
+  {
+   "line": "app key q",
+   "class": "KEY",
+   "what": "posts the playback (help: QUICKVIEW) key press and release (key 0x87) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key and the same screen"
+  },
+  {
+   "line": "app key zu",
+   "class": "KEY",
+   "what": "posts the magnify (help: ZOOMUP) key press and release (key 0x0A) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key and the same screen"
+  },
+  {
+   "line": "app key zd",
+   "class": "KEY",
+   "what": "posts the Fn (help: ZOOMDOWN; the SDK table names key 0x0B CUSTOM_KEY) key press and release (key 0x0B) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key"
+  },
+  {
+   "line": "app tool getmodeinfo",
+   "class": "READ",
+   "what": "prints @D<id>,<cur>,... for all 736 info ids (about 12 KiB): a settings snapshot",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0"
+  },
+  {
+   "line": "app tool getmodeconf",
+   "class": "READ",
+   "what": "prints the mode configuration",
+   "evidence": "V lab"
+  },
+  {
+   "line": "prm getval <num>",
+   "class": "READ",
+   "what": "reads a prm tag value",
+   "evidence": "V lab"
+  },
+  {
+   "line": "prm getstr <num>",
+   "class": "READ",
+   "what": "reads a prm string",
+   "evidence": "V lab"
+  },
+  {
+   "line": "prm getval_def <num>",
+   "class": "READ",
+   "what": "reads a tag default",
+   "evidence": "V lab"
+  },
+  {
+   "line": "prm getstr_def <num>",
+   "class": "READ",
+   "what": "reads a string default",
+   "evidence": "V lab"
+  },
+  {
+   "line": "prm getdevice <num>",
+   "class": "READ",
+   "what": "reads the storage class of a tag",
+   "evidence": "V lab"
+  },
+  {
+   "line": "prm chkload",
+   "class": "READ",
+   "what": "prints the load state of each store",
+   "evidence": "V lab"
+  },
+  {
+   "line": "take dbginfo",
+   "class": "READ",
+   "what": "prints the take sequence state: state, history, takerdy, takepic, recview, live bulb",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 1,066 B of console text, card writes 0"
+  },
+  {
+   "line": "cam dbginfo",
+   "class": "READ",
+   "what": "prints cam module state: status, power count, still phases, frame sync",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 7,161 B of console text, card writes 0"
+  },
+  {
+   "line": "cam mem",
+   "class": "READ",
+   "what": "prints the camera task memory pools (small and large block use)",
+   "evidence": "V lab 2026-12-07 s10: 361 B, card writes 0"
+  },
+  {
+   "line": "rec dbginfo",
+   "class": "READ",
+   "what": "prints the record threads (id, address, state) and the main, prepro, image, view, ext, file, sound states",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 1,937 B of console text, card writes 0"
+  },
+  {
+   "line": "play info",
+   "class": "READ",
+   "what": "prints the play frame table (id, picture number, names)",
+   "evidence": "V lab"
+  },
+  {
+   "line": "play dbglv",
+   "class": "SHELL",
+   "what": "without arguments prints the levels; with them sets them",
+   "evidence": "V lab"
+  },
+  {
+   "line": "lens data lens",
+   "class": "READ",
+   "what": "no value: prints the list of values; value 0-255 prints that block of the lens or adapter data from the driver's RAM copy (255 all)",
+   "evidence": "V lab 2026-12-07 s10: no lens: usage, then NO CONNECTED DEVICE; I code: the printers read the struct 0x7E51FD09 returns, no lens call"
+  },
+  {
+   "line": "lens data lens <n>",
+   "class": "READ",
+   "what": "prints one block of the lens data (255 all)",
+   "evidence": "V lab 2026-12-07 s10: 255 and 0 without a lens: NO CONNECTED DEVICE"
+  },
+  {
+   "line": "lens data adapter <n>",
+   "class": "READ",
+   "what": "prints one block of the adapter data (255 all)",
+   "evidence": "V lab 2026-12-07 s10: 255 without an adapter: NO CONNECTED DEVICE"
+  },
+  {
+   "line": "lens confdata lens",
+   "class": "READ",
+   "what": "prints configuration data",
+   "evidence": "V lab; V lab 2026-12-07 s10 adapter too"
+  },
+  {
+   "line": "lens confdata adapter",
+   "class": "READ",
+   "what": "prints the adapter configuration data",
+   "evidence": "V lab 2026-12-07 s10"
+  },
+  {
+   "line": "lens fcslimitsw",
+   "class": "READ",
+   "what": "focus limit switch",
+   "evidence": "V lab"
+  },
+  {
+   "line": "lens llpsw",
+   "class": "READ",
+   "what": "LLPSW state",
+   "evidence": "V lab"
+  },
+  {
+   "line": "lens pow",
+   "class": "READ",
+   "what": "lens power state",
+   "evidence": "V lab"
+  },
+  {
+   "line": "lens polling",
+   "class": "READ",
+   "what": "polling state",
+   "evidence": "V lab"
+  },
+  {
+   "line": "exp info",
+   "class": "READ",
+   "what": "prints take_expose state (state, live view, mode, clip, multi)",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 359 B of console text, card writes 0"
+  },
+  {
+   "line": "ui key skey <skey> <bit>",
+   "class": "KEY",
+   "what": "sets a key level in UI_IN (0 = pressed): UI_IN then posts the key event through its own emitter 0x7E50A7AC, as for a hand press (256 = shutter half, 257 = full, 11 = Fn, 137 = MENU, 12 = power)",
+   "evidence": "V lab: MENU opened the menu; 256/257 posted 0x02000100/0x02000101 at 0x7E880F0C"
+  },
+  {
+   "line": "ui key okey",
+   "class": "READ",
+   "what": "prints key matrix state",
+   "evidence": "V lab"
+  },
+  {
+   "line": "ui key pwr_fact",
+   "class": "READ",
+   "what": "prints the power-on factor",
+   "evidence": "V lab"
+  },
+  {
+   "line": "pwr vbat",
+   "class": "READ",
+   "what": "battery voltage (ADC)",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 55 B of console text, card writes 0"
+  },
+  {
+   "line": "pwr vac",
+   "class": "READ",
+   "what": "AC voltage",
+   "evidence": "V lab"
+  },
+  {
+   "line": "pwr tmp",
+   "class": "READ",
+   "what": "temperature ADC",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 32 B of console text, card writes 0"
+  },
+  {
+   "line": "pwr pbhtmp",
+   "class": "READ",
+   "what": "battery holder temperature",
+   "evidence": "V lab"
+  },
+  {
+   "line": "pwr get_src",
+   "class": "READ",
+   "what": "power source",
+   "evidence": "V lab"
+  },
+  {
+   "line": "pwr level",
+   "class": "READ",
+   "what": "battery level",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 36 B of console text, card writes 0"
+  },
+  {
+   "line": "file pwd",
+   "class": "READ",
+   "what": "prints the shell working folder",
+   "evidence": "V lab"
+  },
+  {
+   "line": "file cd <dir>",
+   "class": "SHELL",
+   "what": "changes the shell working folder",
+   "evidence": "V lab"
+  },
+  {
+   "line": "file ls -l",
+   "class": "READ",
+   "what": "lists the folder (name, cluster, size, date): the card file count and the last file name",
+   "evidence": "V lab"
+  },
+  {
+   "line": "file dbginfo",
+   "class": "READ",
+   "what": "prints file system queues (fileclbk jobs: card write busy), memory blocks, the SD controller",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 1,773 B of console text, card writes 0"
+  },
+  {
+   "line": "file rawread <lba>",
+   "class": "READ",
+   "what": "prints one 512-byte sector in hex, by LBA or by cluster and sector (prints the LBA)",
+   "evidence": "V lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0"
+  },
+  {
+   "line": "file rawread -c <lba> <n>",
+   "class": "READ",
+   "what": "prints sector SCT of cluster CLS in hex",
+   "evidence": "V lab 2026-12-07 s10"
+  },
+  {
+   "line": "file memdump EPM2MEM.BIN <memaddr> <memlen>",
+   "class": "CARD",
+   "what": "writes LEN bytes of memory from (ADR & 0x1FFFFFFF) | 0xA0000000 (the uncached alias) to NAME (8.3) in the shell's folder; whole sectors are written, the file size is LEN; an existing NAME is replaced",
+   "evidence": "V code 0x7E5C3415; V lab 2026-12-07 s10: 256 B of 0x7E47B368 equal the image and lab RAM; a failed write (status 0x1418, seen on a second card write in one boot) removed the file of that name"
+  },
+  {
+   "line": "mec info",
+   "class": "READ",
+   "what": "prints shutter client, counters, event semaphores",
+   "evidence": "V lab"
+  },
+  {
+   "line": "damage get",
+   "class": "READ",
+   "what": "prints the number of damage records",
+   "evidence": "V lab"
+  },
+  {
+   "line": "res",
+   "class": "READ",
+   "what": "prints the resource mode list",
+   "evidence": "V lab"
+  },
+  {
+   "line": "help",
+   "class": "READ",
+   "what": "prints the 54 family names",
+   "evidence": "V camera"
+  },
+  {
+   "line": "echo <word>",
+   "class": "READ",
+   "what": "prints its arguments (a marker in a transcript)",
+   "evidence": "V lab"
+  },
+  {
+   "line": "mcon Get_CameraInfo <n>",
+   "class": "READ",
+   "what": "reads a setting",
+   "evidence": "V lab"
+  },
+  {
+   "line": "mcon if camera_get",
+   "class": "READ",
+   "what": "prints the mcon camera state (0 P, 1 after a mode change in the lab)",
+   "evidence": "V lab"
+  },
+  {
+   "line": "mcon if camera_get2",
+   "class": "READ",
+   "what": "prints the shooting mode: 1 P, 2 A, 4 M (lab)",
+   "evidence": "V lab"
+  },
+  {
+   "line": "sdk api <query>",
+   "class": "READ",
+   "what": "the 636 SDK API wrappers; classes in sdk-api.tsv",
+   "evidence": "V lab (NOTES 2)"
+  }
+ ],
+ "sdk_queries": [
+  "l01",
+  "l04",
+  "l05",
+  "l06",
+  "l07",
+  "l08",
+  "A06",
+  "A07",
+  "A08",
+  "A12",
+  "A13",
+  "A20",
+  "A21",
+  "A22",
+  "A27",
+  "A29",
+  "A34",
+  "B02",
+  "B08",
+  "B22",
+  "B27",
+  "E01",
+  "F01",
+  "F02",
+  "F03",
+  "F06",
+  "F13",
+  "F19",
+  "F20",
+  "M03",
+  "M09",
+  "M12",
+  "M16",
+  "M17",
+  "M30",
+  "M35",
+  "M37",
+  "M39",
+  "M57",
+  "M71",
+  "M75",
+  "M77"
+ ],
+ "keys": {
+  "4": "OK",
+  "5": "up",
+  "6": "down",
+  "7": "left",
+  "8": "right",
+  "137": "MENU",
+  "4613": "INFO",
+  "135": "playback",
+  "10": "magnify",
+  "11": "Fn",
+  "4617": "movie",
+  "256": "shutter half",
+  "257": "shutter full"
+ },
+ "settings": {
+  "6": {
+   "name": "ISO",
+   "values": [
+    0,
+    1536,
+    1621,
+    1706,
+    1792,
+    1877,
+    1962,
+    2048,
+    2133,
+    2218,
+    2304,
+    2389,
+    2474,
+    2560,
+    2645,
+    2730,
+    2816,
+    2901,
+    2986,
+    3072,
+    3157,
+    3242,
+    3328
+   ]
+  },
+  "9": {
+   "name": "WB"
+  },
+  "10": {
+   "name": "Image quality"
+  },
+  "47": {
+   "name": "Fn Function"
+  },
+  "447": {
+   "name": "Debug Log",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "449": {
+   "name": "Load Looks"
+  },
+  "458": {
+   "name": "Peaking"
+  },
+  "555": {
+   "name": "Drive"
+  }
+ },
+ "memdump": {
+  "file": "EPM2MEM.BIN",
+  "start": "0x7E421020",
+  "end": "0x7F1A0FE0",
+  "max": 4096
+ }
+}

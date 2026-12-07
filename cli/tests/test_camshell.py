@@ -1,0 +1,349 @@
+"""Tests of the camera's shell over USB (``epm2mod.camshell`` and ``epm2mod cam``), without a camera.
+
+    uv run python -m unittest discover -s cli/tests
+
+The answers below are copied from transcripts: the emulator's boot lab (stock v1.6, P-mode state) and the
+camera run camera-1 of 2026-12-07 (``experiments/2026-12-07-sdk-api/NOTES.md`` section 9).
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from support import ROOT  # noqa: E402
+
+from epm2mod import camshell, cli  # noqa: E402
+from epm2mod.errors import UnavailableError, UsageError  # noqa: E402
+
+DATA: dict[str, Any] = json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8"))
+ALLOW = camshell.AllowList.load(DATA)
+
+# The camera's answer to `sdk api l06` (camera-1, 2026-12-07).
+CAMERA_L06 = """API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE   0x0000339E
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_STROBE    0x00000221
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_CLEANING  0x00000000
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_USF       0x00000705
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_LIVEVIEW  0x00000000
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_LIFE_TEST 0x00000000
+API_SUCCESS
+Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_BLUR      0x00002EAB
+"""
+# The lab's answers (camera-2-lab).
+LAB = {
+    "pwr vbat": "vbat16 : 00000200\nvbat8  : 00000080\n",
+    "pwr level": "Level : 00000064\n",
+    "pwr tmp": "tmp : 00000200\n",
+    "sdk api l06": CAMERA_L06,
+    "lens confdata lens": "LENS_INFO_CONFDATA\nid            = 0 0 0 0 0 0\nserial_number = \nfirm_version  = 0\n",
+    "lens confdata adapter": "ADAP_INFO_CONFDATA\nid            = 0 0 0 0 0 0\nserial_number = \nfirm_version  = 0\n",
+    "lens data lens 255": "NO CONNECTED DEVICE\n",
+    "app tool getmodeinfo": "@S\n@D0,0,0,0,0,0\n@D3,1280,1280,1280,1280,0\n@D6,0,0,0,0,0\n@D447,0,0,0,0,0\n@D1034,0,0,0,0,0\n@E\n",
+}
+
+
+class Ep:
+    """A fake bulk endpoint: records the writes, returns the queued reads."""
+
+    def __init__(self, reads: list[bytes] | None = None) -> None:
+        self.written: list[bytes] = []
+        self.reads = list(reads or [])
+
+    def write(self, data: bytes) -> int:
+        self.written.append(bytes(data))
+        return len(data)
+
+    def read(self, size: int, timeout: int = 0) -> bytes:
+        return self.reads.pop(0)
+
+
+def csw(tag: int, status: int = 0) -> bytes:
+    """Return a command status block."""
+    return b"USBS" + struct.pack("<IIB", tag, 0, status)
+
+
+class FramingTests(unittest.TestCase):
+    def test_a_shell_line(self) -> None:
+        out = Ep()
+        response = struct.pack("<IHHII", 16, 3, 0x2001, 0, 0)
+        inn = Ep([csw(0x42424242), csw(0x42424243), response, csw(0x42424244)])
+        code, params, _ = camshell.Session(camshell.Wrap(out, inn)).request(
+            0x902B, [15, 1], send=b"help"
+        )
+        self.assertEqual((code, params), (0x2001, [0]))
+        cbw, request, cbw2, data, cbw3 = out.written
+        self.assertEqual((cbw[:4], len(cbw), cbw[15]), (b"USBC", 31, 0xC0))
+        self.assertEqual(struct.unpack_from("<I", cbw, 8)[0], len(request))
+        self.assertEqual(request, struct.pack("<IHHIII", 20, 1, 0x902B, 0, 15, 1))
+        self.assertEqual(cbw2[15], 0xC1)
+        self.assertEqual(data, struct.pack("<IHHI", 16, 2, 0x902B, 0) + b"help")
+        self.assertEqual((cbw3[15], cbw3[12]), (0xC3, 0x80))
+
+    def test_the_read_back(self) -> None:
+        text = b"value:0\n\0"
+        head = struct.pack("<IHHI", 12 + len(text), 2, 0x902A, 0)
+        size = head + struct.pack("<I", 12 + len(text))  # 0xC4: the data phase's length at offset 12
+        response = struct.pack("<IHHI", 12, 3, 0x2001, 0)
+        inn = Ep([csw(1), size, csw(2), head + text, csw(3), response, csw(4)])
+        code, _, data = camshell.Wrap(Ep(), inn).request(0x902A, [47], receive=True)
+        self.assertEqual((code, data), (0x2001, text))
+
+    def test_a_refused_command(self) -> None:
+        with self.assertRaises(UnavailableError):
+            camshell.Wrap(Ep(), Ep([csw(1, status=1)])).scsi(0, True, b"x")
+
+    def test_only_the_four_operations(self) -> None:
+        session = camshell.Session(camshell.Wrap(Ep(), Ep()))
+        for code, params in [
+            (0x902B, [14, 1]),
+            (0x902B, [15, 2]),
+            (0x902B, [15, 0]),
+            (0x902A, [46]),
+            (0x900D, []),
+            (0x9029, []),
+            (0x1009, [1]),
+        ]:
+            with self.assertRaises(PermissionError):
+                session.request(code, params)
+
+
+class GuardTests(unittest.TestCase):
+    def test_allowed(self) -> None:
+        guard = camshell.Guard(ALLOW)
+        for line in [
+            "help",
+            "sdk api l06",
+            "sdk api F20 2",
+            "app tool getmodeinfo",
+            "app Set_CameraInfo 6 1536",
+            "app Set_CameraInfo 447 1",
+            "app key m",
+            "ui key skey 257 0",
+            "app evstat 2000100",
+            "cam mem",
+            "lens data lens 255",
+            "lens confdata adapter",
+            "file rawread 0",
+            "file rawread -c 1234567 0",
+            "file cd /",
+        ]:
+            self.assertIsNone(guard.check(line), line)
+
+    def test_refused(self) -> None:
+        guard = camshell.Guard(ALLOW)
+        for line in [
+            "sdk api F07",
+            "sdk api A01",
+            "sdk api q20 1 2 3",
+            "prm setval 3505 0",
+            "flash addr",
+            ":help",
+            "file format",
+            "file rm X",
+            "file memload EPM2MEM.BIN 7e47b368",
+            "file cat EPM2MEM.BIN",
+            "rec write 7e47b368 16",
+            "play load 1 7e47b368",
+            "pwr off",
+            "app key p",
+            "app Set_CameraInfo 6 1537",
+            "app Set_CameraInfo 10 5",
+            "help; sdk api F07",
+            "help\nsdk api F07",
+            "x" * 128,
+            "exp call x",
+            "sdk dbgfunc 1 1",
+        ]:
+            self.assertIsNotNone(guard.check(line), line)
+
+    def test_never_is_checked_first(self) -> None:
+        data = json.loads(json.dumps(DATA))
+        data["lines"].append({"line": "flash addr", "class": "READ"})
+        guard = camshell.Guard(camshell.AllowList.load(data))
+        self.assertEqual(guard.check("flash addr"), "on the never-send list")
+
+    def test_a_value_read_from_the_camera_may_be_set_back(self) -> None:
+        guard = camshell.Guard(ALLOW)
+        self.assertIsNotNone(guard.check("app Set_CameraInfo 6 1280"))
+        guard.learn("app Get_CameraInfo 6", "value:1280\n")
+        self.assertIsNone(guard.check("app Set_CameraInfo 6 1280"))
+        self.assertIsNotNone(guard.check("app Set_CameraInfo 447 1280"))
+
+    def test_memdump(self) -> None:
+        guard = camshell.Guard(ALLOW)
+        line = "file memdump EPM2MEM.BIN 7e47b368 256"
+        self.assertIn("file cd /", guard.check(line) or "")
+        guard.learn("file cd DCIM")
+        self.assertIsNotNone(guard.check(line))
+        guard.learn("file cd /")
+        self.assertIsNone(guard.check(line))
+        for bad in [
+            "file memdump EPM2MEM.BIN 7e421000 16",
+            "file memdump EPM2MEM.BIN 7f1a0f00 256",
+            "file memdump EPM2MEM.BIN 7e47b368 4097",
+            "file memdump EPM2MEM.BIN 7e47b368 0",
+            "file memdump OTHER.BIN 7e47b368 16",
+            "file memdump EPM2MEM.BIN 0x7e47b368 16",
+            "file memdump EPM2MEM.BIN 7E47B368 16",
+            "file memdump EPM2MEM.BIN 7e47b368 16 1",
+        ]:
+            self.assertIsNotNone(guard.check(bad), bad)
+        guard.learn(line)
+        self.assertIn("one memdump", guard.check(line) or "")
+
+
+class ScriptTests(unittest.TestCase):
+    def test_a_run(self) -> None:
+        steps = camshell.parse_script(
+            "# a\nsend app Get_CameraInfo 6\nsave iso value:(\\d+)\nsend app Set_CameraInfo 6 1536\n"
+            "send app Get_CameraInfo 6\nexpect value:1536\nsend app Set_CameraInfo 6 {iso}\n"
+            "until 1 /OLY_FALSE/ sdk api F20 2\nwait 0.1\n"
+        )
+        state, sent, said = {6: "1280"}, [], []
+
+        def shell(line: str) -> str:
+            sent.append(line)
+            if line.startswith("app Set_CameraInfo 6 "):
+                state[6] = line.split()[-1]
+            return f"value:{state[6]}" if "CameraInfo" in line else "OLY_FALSE"
+
+        status = camshell.run_script(
+            steps, camshell.Guard(ALLOW), shell, said.append, sleep=lambda s: None
+        )
+        self.assertEqual(status, camshell.PASSED)
+        self.assertEqual(sent[-2], "app Set_CameraInfo 6 1280")
+        self.assertIn("# a", said)
+
+    def test_a_failed_expect_stops(self) -> None:
+        steps = camshell.parse_script("send help\nexpect nope\nsend help\n")
+        sent: list[str] = []
+        status = camshell.run_script(
+            steps, camshell.Guard(ALLOW), lambda line: sent.append(line) or "x", sent.append
+        )
+        self.assertEqual((status, sent.count("help")), (camshell.FAILED, 1))
+
+    def test_a_refused_line_stops(self) -> None:
+        said: list[str] = []
+        steps = camshell.parse_script("send help\nsend sdk api F07\nsend help\n")
+        status = camshell.run_script(
+            steps, camshell.Guard(ALLOW), lambda line: "x", said.append
+        )
+        self.assertEqual(status, camshell.REFUSED)
+        self.assertTrue(any("REFUSED" in line for line in said))
+
+    def test_bad_steps(self) -> None:
+        for text in ["run help", "wait 100", "until 5 OLY sdk api F20 2", "save x"]:
+            with self.assertRaises(UsageError):
+                camshell.parse_script(text)
+
+    def test_refusals_follow_the_folder(self) -> None:
+        steps = camshell.parse_script(
+            "send file memdump EPM2MEM.BIN 7e47b368 16\nsend file cd /\n"
+            "send file memdump EPM2MEM.BIN 7e47b368 16\n"
+        )
+        problems = camshell.refusals(steps, ALLOW)
+        self.assertEqual(len(problems), 1)
+        self.assertTrue(problems[0].startswith("line 1 "))
+
+
+class SnapshotTests(unittest.TestCase):
+    def test_parse(self) -> None:
+        doc = camshell.take_snapshot(LAB.__getitem__, ALLOW)
+        self.assertEqual(doc["settings"]["3"], [1280, 1280, 1280, 1280, 0])
+        self.assertEqual(len(doc["settings"]), 5)
+        self.assertEqual(doc["counters"]["RELEASE"], 13214)
+        self.assertEqual(doc["counters"]["BLUR"], 0x2EAB)
+        self.assertEqual(doc["battery"], {"vbat16": "00000200", "vbat8": "00000080", "Level": "00000064", "tmp": "00000200"})
+        self.assertEqual(doc["lens"]["firm_version"], "0")
+        self.assertEqual(doc["lens"]["serial_number"], "")
+        self.assertEqual(doc["answers"]["lens data lens 255"], "NO CONNECTED DEVICE\n")
+
+    def test_diff(self) -> None:
+        a = camshell.take_snapshot(LAB.__getitem__, ALLOW)
+        after = dict(LAB)
+        after["app tool getmodeinfo"] = LAB["app tool getmodeinfo"].replace("@D6,0,0", "@D6,1536,1536")
+        after["sdk api l06"] = CAMERA_L06.replace("0x0000339E", "0x0000339F")
+        b = camshell.take_snapshot(after.__getitem__, ALLOW)
+        self.assertEqual(
+            camshell.diff(a, b, ALLOW.names),
+            ["setting 6 (ISO): 0,0,0,0,0 -> 1536,1536,0,0,0", "counters.RELEASE: 13214 -> 13215"],
+        )
+        self.assertEqual(camshell.diff(a, a, ALLOW.names), [])
+
+
+class CommandTests(unittest.TestCase):
+    def run_cli(self, *argv: str) -> tuple[int, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            status = cli.main(["--project", str(ROOT), *argv])
+        return status, out.getvalue() + err.getvalue()
+
+    def test_run_dry_run_and_refusal(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            good = Path(tmp, "good.txt")
+            good.write_text("send file cd /\nsend file memdump EPM2MEM.BIN 7e47b368 256\n")
+            status, text = self.run_cli("cam", "run", str(good), "--dry-run")
+            self.assertEqual(status, 0, text)
+            self.assertIn("line 2: would send 'file memdump EPM2MEM.BIN 7e47b368 256'", text)
+            bad = Path(tmp, "bad.txt")
+            bad.write_text("send help\nsend sdk api F07\n")
+            status, text = self.run_cli("cam", "run", str(bad), "--dry-run")
+            self.assertEqual(status, 7, text)
+            self.assertIn("line 2 'sdk api F07': on the never-send list", text)
+
+    def test_snapshot_dry_run(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp, "a.json")
+            status, text = self.run_cli("cam", "snapshot", str(out), "--dry-run")
+            self.assertEqual(status, 0, text)
+            self.assertIn("would send 'app tool getmodeinfo'", text)
+            self.assertFalse(out.exists())
+
+    def test_diff(self) -> None:
+        a = camshell.take_snapshot(LAB.__getitem__, ALLOW)
+        b: dict[str, Any] = json.loads(json.dumps(a))
+        b["settings"]["447"] = [1, 1, 0, 0, 0]
+        with tempfile.TemporaryDirectory() as tmp:
+            pa, pb = Path(tmp, "a.json"), Path(tmp, "b.json")
+            pa.write_text(json.dumps(a))
+            pb.write_text(json.dumps(b))
+            status, text = self.run_cli("cam", "diff", str(pa), str(pb))
+            self.assertEqual(status, 1, text)
+            self.assertIn("setting 447 (Debug Log): 0,0,0,0,0 -> 1,1,0,0,0", text)
+            self.assertEqual(self.run_cli("cam", "diff", str(pa), str(pa))[0], 0)
+
+    def test_no_usb_backend(self) -> None:
+        with mock.patch.dict(sys.modules, {"usb": None, "usb.core": None}), mock.patch.object(
+            camshell.sys, "platform", "linux"
+        ):
+            with self.assertRaises(UnavailableError) as caught:
+                camshell.open_camera()
+        self.assertIn("--extra usb", str(caught.exception))
+
+    def test_not_root_on_macos(self) -> None:
+        with mock.patch.object(camshell.sys, "platform", "darwin"), mock.patch.object(
+            camshell.os, "geteuid", lambda: 501, create=True
+        ):
+            with self.assertRaises(UnavailableError) as caught:
+                camshell.open_camera()
+        self.assertIn("sudo", str(caught.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

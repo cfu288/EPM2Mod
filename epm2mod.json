@@ -7,6 +7,7 @@
  "catalogue": "data/films/catalogue.json",
  "film_records": "data/films/film-records.json",
  "events": "data/logdict/events.json",
+ "cam_allow": "data/cam/allow.json",
  "readme": "README.md",
  "documents": ["README.md", "docs/user/install.md", "docs/guide/film-looks.md", "data/builds/README.md"],
  "cli_reference": "docs/reference/cli.md",
