@@ -36,7 +36,8 @@ Modified: fitted to this camera (`experiments/2026-11-19-film-sources/NOTES.md`)
 `experiments/2026-11-09-film-portra/calib/model3.npz`, the patches of the test RAW as stock Natural develops them, and the
 second start of the fit (a Portra 400 fit, derived from spektrafilm, CC BY-SA 4.0). Made by
 `uv run python web/scripts/export_lut_model.py`. The model also needs two stock tone tables of the firmware; the same
-script writes them to `web/apps/site/public/lut/firmware-tables.json`, which git ignores.
+script writes them to `web/apps/site/public/lut/firmware-tables.json`, which git ignores. The public site has no
+such file: its page reads the tables from a firmware file that the reader chooses ([web/README.md](../../web/README.md)).
 
 `lut-model-accuracy.json`: how far the camera was from that model, measured on camera JPEGs of the test RAWs
 (ΔE2000 on looks the model was not fitted to, overall, per colour group, by lightness and by the gap between the

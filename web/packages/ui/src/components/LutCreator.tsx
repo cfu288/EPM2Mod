@@ -4,7 +4,7 @@ import type { CustomLook } from '../lib/customLooks'
 import { nameProblem, NAME_BYTES } from '../lib/lookfile'
 import { FIT_STEPS, fitInWorker, type FitDone } from '../lib/lut'
 import { accuracy, lessMeasured } from '../lib/lut/accuracy'
-import { applyCube, parseCube, type Cube } from '../lib/lut/cube'
+import { applyCube, cubeProblem, defaultName, parseCube, type Cube } from '../lib/lut/cube'
 import type { FirmwareTables } from '../lib/lut/model'
 import { BAND_EDGES, BANDS, bandOf, ROW_GROUPS, type Band } from '../lib/lut/groups'
 import { applyGrid } from '../lib/lut/preview'
@@ -238,9 +238,16 @@ function Result({ fit }: { fit: FitDone }) {
   )
 }
 
+const DROP_ZONE =
+  'border-ink-soft hover:border-ink flex max-w-2xl cursor-pointer flex-col items-center gap-2 border-2 border-dashed px-6 py-10 text-center'
+
 interface Props {
-  /** The camera's stock tone tables, 'missing' when the site has none, null while they load. */
+  /** The camera's stock tone tables, 'missing' until the reader gives a firmware file, null while they load. */
   firmware: FirmwareTables | 'missing' | null
+  /** Read the tables from the reader's firmware file: 'kept' when the browser also stores them, null for a wrong file. */
+  onFirmwareFile: (file: File) => Promise<'kept' | 'read' | null>
+  /** The address of the page that has the installer. */
+  installHref: string
   /** Photos developed with Natural for the preview. */
   photos: readonly string[]
   /** Store the new look (the custom-look repository). */
@@ -248,7 +255,7 @@ interface Props {
 }
 
 /** Make a film simulation from a .cube LUT: fit it to the camera, show how close it gets, name it and save it. */
-export function LutCreator({ firmware, photos, onSave }: Props) {
+export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSave }: Props) {
   const [file, setFile] = useState<{ name: string; text: string; cube: Cube } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [step, setStep] = useState<number | null>(null)
@@ -257,6 +264,20 @@ export function LutCreator({ firmware, photos, onSave }: Props) {
   const [name, setName] = useState('')
   const problem = nameProblem(name)
   const missing = firmware === 'missing'
+  const [firmwareError, setFirmwareError] = useState<string | null>(null)
+  const [firmwareRead, setFirmwareRead] = useState<'kept' | 'read' | null>(null)
+
+  const openFirmware = (picked: File | undefined) => {
+    if (!picked) return
+    void onFirmwareFile(picked).then((result) => {
+      setFirmwareRead(result)
+      setFirmwareError(
+        result
+          ? null
+          : `${picked.name} is not the firmware file. Choose E1019999.BIN from the DCOLYMP folder of your SD card.`,
+      )
+    })
+  }
 
   const open = (picked: File | undefined) => {
     if (!picked) return
@@ -266,15 +287,10 @@ export function LutCreator({ firmware, photos, onSave }: Props) {
       try {
         setFile({ name: picked.name, text, cube: parseCube(text) })
         setError(null)
-        setName(
-          picked.name
-            .replace(/\.cube$/i, '')
-            .replace(/[^\x20-\x7e]/g, '')
-            .slice(0, NAME_BYTES),
-        )
-      } catch {
+        setName(defaultName(picked.name))
+      } catch (reason) {
         setFile(null)
-        setError(`${picked.name} could not be opened as a LUT.`)
+        setError(cubeProblem(picked.name, text, reason instanceof Error ? reason.message : ''))
       }
     })
   }
@@ -314,45 +330,93 @@ export function LutCreator({ firmware, photos, onSave }: Props) {
 
   return (
     <div className="space-y-6">
-      {missing && (
-        <p role="alert" className="border-ink max-w-2xl border-l-4 pl-4 font-bold">
-          You cannot create film simulations from LUTs on this site.
-        </p>
+      {missing ? (
+        <>
+          <p className="max-w-2xl">
+            First choose the firmware file of your camera. It is E1019999.BIN in the DCOLYMP folder of the SD card that
+            you installed EPM2Mod with. If it is no longer there, the{' '}
+            <a href={installHref} className="hover:text-ink-soft underline">
+              installer
+            </a>{' '}
+            writes it again. Nothing is uploaded.
+          </p>
+          <label
+            onDragOver={(event) => {
+              event.preventDefault()
+            }}
+            onDrop={(event) => {
+              event.preventDefault()
+              openFirmware(event.dataTransfer.files[0])
+            }}
+            className={DROP_ZONE}
+          >
+            <ArrowUpTrayIcon aria-hidden="true" className="size-6" />
+            <span className="font-bold">Drop E1019999.BIN here or choose it.</span>
+            <input
+              type="file"
+              accept=".bin"
+              className="sr-only"
+              onChange={(event) => {
+                openFirmware(event.target.files?.[0])
+              }}
+            />
+          </label>
+          {firmwareError && (
+            <p role="alert" className="max-w-2xl font-bold">
+              {firmwareError}
+            </p>
+          )}
+        </>
+      ) : (
+        firmware && (
+          <>
+            {firmwareRead && (
+              <p role="status" className="border-ink max-w-2xl border-l-4 pl-4">
+                {firmwareRead === 'kept'
+                  ? 'Firmware file read. You do not need it again in this browser.'
+                  : 'Firmware file read.'}
+              </p>
+            )}
+            <label
+              onDragOver={(event) => {
+                event.preventDefault()
+              }}
+              onDrop={(event) => {
+                event.preventDefault()
+                open(event.dataTransfer.files[0])
+              }}
+              className={DROP_ZONE}
+            >
+              <ArrowUpTrayIcon aria-hidden="true" className="size-6" />
+              <span className="font-bold">{file ? file.name : 'Drop a .cube file here or choose one.'}</span>
+              <input
+                type="file"
+                accept=".cube"
+                className="sr-only"
+                onChange={(event) => {
+                  open(event.target.files?.[0])
+                }}
+              />
+            </label>
+            <p className="text-muted max-w-2xl text-sm">
+              Use a LUT made for finished sRGB pictures, not for log or linear footage.
+            </p>
+            {error && (
+              <p role="alert" className="max-w-2xl font-bold">
+                {error}
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={!file || fit !== null || step !== null}
+              onClick={start}
+              className="btn bg-ink hover:text-ink justify-center px-6 py-3 text-base text-white hover:bg-white disabled:bg-white disabled:opacity-100"
+            >
+              Generate film simulation from LUT
+            </button>
+          </>
+        )
       )}
-      <label
-        onDragOver={(event) => {
-          event.preventDefault()
-        }}
-        onDrop={(event) => {
-          event.preventDefault()
-          open(event.dataTransfer.files[0])
-        }}
-        className="border-ink-soft hover:border-ink flex max-w-2xl cursor-pointer flex-col items-center gap-2 border-2 border-dashed px-6 py-10 text-center"
-      >
-        <ArrowUpTrayIcon aria-hidden="true" className="size-6" />
-        <span className="font-bold">{file ? file.name : 'Drop a .cube file here or choose one.'}</span>
-        <input
-          type="file"
-          accept=".cube"
-          className="sr-only"
-          onChange={(event) => {
-            open(event.target.files?.[0])
-          }}
-        />
-      </label>
-      {error && (
-        <p role="alert" className="max-w-2xl font-bold">
-          {error}
-        </p>
-      )}
-      <button
-        type="button"
-        disabled={!file || fit !== null || step !== null || !firmware || missing}
-        onClick={start}
-        className="btn bg-ink hover:text-ink justify-center px-6 py-3 text-base text-white hover:bg-white disabled:bg-white disabled:opacity-100"
-      >
-        Generate film simulation from LUT
-      </button>
       {step !== null && (
         <div className="max-w-2xl">
           <p>Generating your film simulation. This takes one to two minutes.</p>

@@ -22,8 +22,11 @@ goes into `packages/ui` and is exported from its `src/index.ts`. Each app keeps 
 - `packages/ui/src/lib/lut/`: the "Bring Your Own LUT" page's fitter, a TypeScript port of the camera model
   (`experiments/2026-11-09-film-portra/model2.py`), the LUT fitter (`experiments/2026-11-22-lut-import/scripts/fit_lut.py`)
   and the record encoder (`cli/src/epm2mod/looks/`); it runs in a Web Worker. Its data: `../data/films/lut-model.json`
-  and the camera's two stock tone tables in `apps/site/public/lut/firmware-tables.json`, which git ignores (both made by
-  `uv run python web/scripts/export_lut_model.py`; without the tables the page says that it cannot fit).
+  and the camera's two stock tone tables, which are Olympus's data and never published. On the public site the page
+  asks the reader once for a firmware file (Olympus's 1.6 file or EPM2Mod's `DCOLYMP/E1019999.BIN`), reads the tables
+  from it in the browser (`firmwareFile.ts`; the file is not sent anywhere), checks their SHA-256 and keeps them in
+  IndexedDB (database `epm2mod-camera`). For development, `apps/site/public/lut/firmware-tables.json` holds them
+  instead; git ignores it (it and the model data are made by `uv run python web/scripts/export_lut_model.py`).
   `experiments/2026-12-01-lut-camera-test/scripts/compare_lut_fit.py` compares the TypeScript fit with the Python one (a local tool, not in CI).
 - `packages/ui/src/previews/`: the camera's Picture Mode strip, drawn by the emulator, in two layers: `menu/art<N>.png`
   (the strip at ART N, name box empty) and `name/<film>.png` (the film's name). The preview stacks the name of a row's

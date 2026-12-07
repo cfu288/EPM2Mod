@@ -1,23 +1,45 @@
 import { useEffect, useMemo, useState } from 'react'
 import { TrashIcon } from '@heroicons/react/20/solid'
-import { lookIdOf, LutCreator, openCustomLooks, useCustomLooks, type FirmwareTables } from '@epm2mod/ui'
+import {
+  lookIdOf,
+  LutCreator,
+  openCustomLooks,
+  storedTables,
+  storeTables,
+  tablesOfFirmware,
+  useCustomLooks,
+  type FirmwareTables,
+} from '@epm2mod/ui'
 import photos from './filmPhotos.json'
-import { asset } from './router'
+import { asset, href } from './router'
 
 type Firmware = FirmwareTables | 'missing' | null
 
-/** The camera's stock tone tables, which the fit needs: a local file, never published (web/scripts/export_lut_model.py). */
-function useFirmware(): Firmware {
+/**
+ * The camera's stock tone tables, which the fit needs. They are never published: the reader gives a firmware file
+ * once (`give`) and the browser keeps the tables. A developer's site can have them as a local file instead
+ * (web/scripts/export_lut_model.py).
+ */
+function useFirmware(): [Firmware, (file: File) => Promise<'kept' | 'read' | null>] {
   const [tables, setTables] = useState<Firmware>(null)
   useEffect(() => {
-    fetch(asset('lut/firmware-tables.json'))
-      .then(async (response): Promise<Firmware> =>
-        response.ok ? ((await response.json()) as FirmwareTables) : 'missing',
-      )
-      .catch((): Firmware => 'missing')
-      .then(setTables, () => undefined)
+    const local = () =>
+      fetch(asset('lut/firmware-tables.json'))
+        .then(async (response): Promise<Firmware> =>
+          response.ok ? ((await response.json()) as FirmwareTables) : 'missing',
+        )
+        .catch((): Firmware => 'missing')
+    void storedTables()
+      .then((stored) => stored ?? local())
+      .then(setTables)
   }, [])
-  return tables
+  const give = async (file: File) => {
+    const read = await tablesOfFirmware(file).catch(() => null)
+    if (!read) return null
+    setTables(read)
+    return (await storeTables(read)) ? 'kept' : 'read'
+  }
+  return [tables, give]
 }
 
 const naturalPhotos = (photos as { looks: Record<string, string> }[]).flatMap((scene) =>
@@ -31,15 +53,28 @@ const naturalPhotos = (photos as { looks: Record<string, string> }[]).flatMap((s
 export function LutSection() {
   const repo = useMemo(() => openCustomLooks(), [])
   const saved = useCustomLooks(repo)
-  const firmware = useFirmware()
+  const [firmware, giveFirmware] = useFirmware()
   return (
     <div className="mt-6 space-y-10">
-      <LutCreator firmware={firmware} photos={naturalPhotos} onSave={repo.save} />
+      <LutCreator
+        firmware={firmware}
+        onFirmwareFile={giveFirmware}
+        installHref={href('install')}
+        photos={naturalPhotos}
+        onSave={repo.save}
+      />
       {saved.length > 0 && (
         <section aria-labelledby="saved-heading" className="max-w-2xl">
           <h3 id="saved-heading" className="font-display text-xl font-extrabold tracking-tight">
             Saved film simulations
           </h3>
+          <p className="text-ink-soft mt-2">
+            Each one is at the end of the film list in{' '}
+            <a href="#look-pack" className="hover:text-ink underline">
+              Create a Look Pack
+            </a>
+            . Add it there to put it on your camera.
+          </p>
           <ul className="divide-rule border-rule mt-3 divide-y border-y">
             {saved.map((film) => (
               <li key={film.id} className="flex items-center gap-x-3 py-3 pr-2 pl-2">

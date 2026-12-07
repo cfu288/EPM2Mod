@@ -8,7 +8,7 @@ Writes two files:
       out/mock/read_A_natural.npz), and the second start of the fit (out/fit_film-portra-c1.npz, as fit_lut.py).
   web/apps/site/public/lut/firmware-tables.json  (git ignores it) the two stock tone tables the model needs: the base
       gamma (0x7E74E9BC) and the identity table (0x7E75B8F0), read from the stock firmware's block 0. They are
-      Olympus's data, so they are never committed; without them the page says so.
+      Olympus's data, so they are never committed; without the file the page asks the reader for a firmware file.
 
 CHECKOUT is the checkout that holds the files git does not keep (build/blocks/, the experiment's out/); default: this one.
 """

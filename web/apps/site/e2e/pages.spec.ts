@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 test('every page loads from its own URL', async ({ page }) => {
@@ -34,20 +34,81 @@ test('the Films page loads neither tool until it is opened', async ({ page }) =>
   const tools = /LookPack|LutSection|worker|firmware-tables/
   expect(loaded.filter((url) => tools.test(url))).toEqual([])
   await page.getByRole('button', { name: 'Create from a LUT' }).click()
-  await expect(page.getByRole('button', { name: 'Generate film simulation from LUT' })).toBeVisible()
+  await expect(page.getByText(/^Drop .* here or choose/)).toBeVisible()
   expect(loaded.some((url) => url.includes('LutSection'))).toBe(true)
   expect(loaded.some((url) => url.includes('LookPack'))).toBe(false)
 })
 
-test('making a film simulation from a LUT says when the site cannot', async ({ page }) => {
+/** Olympus's firmware file, which is never committed: on a computer that is set up, `epm2mod` keeps it here. */
+const FIRMWARE = '../../../firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN'
+
+/** Open the LUT section as a visitor of the public site finds it: with no tables file, and nothing stored. */
+async function openLutSection(page: Page) {
   await page.route('**/lut/firmware-tables.json', (route) => route.fulfill({ status: 404 }))
   await page.goto('./films')
   await page.getByRole('button', { name: 'Create from a LUT' }).click()
-  await expect(page.getByRole('alert')).toHaveText('You cannot create film simulations from LUTs on this site.')
-  await expect(page.getByRole('button', { name: 'Generate film simulation from LUT' })).toBeDisabled()
+  await expect(page.getByText('Drop E1019999.BIN here or choose it.')).toBeVisible()
+}
+
+test('making a film simulation from a LUT asks for the firmware file first, and says when a file is not it', async ({
+  page,
+}) => {
+  await openLutSection(page)
+  await expect(page.getByText('Nothing is uploaded.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'installer' })).toHaveAttribute('href', /\/install$/)
+  await expect(page.getByRole('button', { name: 'Generate film simulation from LUT' })).toHaveCount(0)
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'EPM2LOOK.BIN', mimeType: 'application/octet-stream', buffer: Buffer.alloc(20_528, 7) })
+  await expect(page.getByRole('alert')).toHaveText(
+    'EPM2LOOK.BIN is not the firmware file. Choose E1019999.BIN from the DCOLYMP folder of your SD card.',
+  )
 })
 
-/** Whether this site has the camera's stock tables (a local file, never committed): a fit needs them. A missing file
+test('the firmware file is read in the page, sent nowhere, and remembered', async ({ page }) => {
+  test.skip(!existsSync(FIRMWARE), 'no firmware file on this computer (uv run epm2mod fetch-stock)')
+  const sent: string[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' || request.postData() !== null) sent.push(`${request.method()} ${request.url()}`)
+  })
+  await openLutSection(page)
+  await page.locator('input[type=file]').setInputFiles(FIRMWARE)
+  await expect(page.getByRole('status')).toHaveText('Firmware file read. You do not need it again in this browser.')
+  await expect(page.getByText('Drop a .cube file here or choose one.')).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: 'Create from a LUT' }).click()
+  await expect(page.getByText('Drop a .cube file here or choose one.')).toBeVisible()
+  await expect(page.getByText('Drop E1019999.BIN here or choose it.')).toHaveCount(0)
+  expect(sent).toEqual([])
+})
+
+// EPM2MOD_FIRMWARE_FILES lists more files to read, separated by ':': EPM2Mod's card file of each build and variant.
+const firmwareFiles = [FIRMWARE, ...(process.env.EPM2MOD_FIRMWARE_FILES ?? '').split(':')].filter((path) =>
+  existsSync(path),
+)
+for (const path of firmwareFiles)
+  test(`the page accepts ${path}`, async ({ page }) => {
+    await openLutSection(page)
+    await page.locator('input[type=file]').setInputFiles(path)
+    await expect(page.getByRole('status')).toContainText('Firmware file read.')
+  })
+
+test('a file that is not a LUT is refused with what to do', async ({ page }) => {
+  // a developer's tables file, when there is one, or the firmware file
+  const tables = (await hasFirmwareTables(page.request)) || existsSync(FIRMWARE)
+  test.skip(!tables, 'no firmware tables and no firmware file on this computer')
+  await page.goto('./films')
+  await page.getByRole('button', { name: 'Create from a LUT' }).click()
+  const firmware = page.getByText('Drop E1019999.BIN here or choose it.')
+  await expect(firmware.or(page.getByText('Drop a .cube file here or choose one.'))).toBeVisible()
+  if (await firmware.isVisible()) await page.locator('input[type=file]').setInputFiles(FIRMWARE)
+  await page
+    .locator('input[type=file][accept=".cube"]')
+    .setInputFiles({ name: 'saved.cube', mimeType: 'text/plain', buffer: Buffer.from('<!DOCTYPE html><html></html>') })
+  await expect(page.getByRole('alert')).toHaveText('saved.cube is a web page. Download the .cube file itself.')
+})
+
+/** Whether this site has the camera's stock tables (a developer's local file, never committed). A missing file
  * comes back as the page's HTML with status 200, so the test reads it as JSON. */
 async function hasFirmwareTables(request: APIRequestContext) {
   try {
@@ -128,13 +189,15 @@ test('a custom look in storage reaches the look pack builder, in every tab, and 
 })
 
 test('a LUT is fitted, scored and saved, and the builder lists it', async ({ page, request }) => {
-  test.skip(!(await hasFirmwareTables(request)), 'no firmware tables (web/scripts/export_lut_model.py)')
+  const local = await hasFirmwareTables(request)
+  test.skip(!local && !existsSync(FIRMWARE), 'no firmware tables and no firmware file on this computer')
   test.setTimeout(240_000)
   await page.goto('./films')
   const library = await openBuilder(page)
   await page.getByRole('button', { name: 'Create from a LUT' }).click()
+  if (!local) await page.locator('input[type=file]').setInputFiles(FIRMWARE)
   const rows = ['0 0 0', '1 0 0', '0 1 0', '1 1 0', '0 0 1', '1 0 1', '0 1 1', '1 1 1']
-  await page.locator('input[type=file]').setInputFiles({
+  await page.locator('input[type=file][accept=".cube"]').setInputFiles({
     name: 'Plain.cube',
     mimeType: 'text/plain',
     buffer: Buffer.from(`LUT_3D_SIZE 2\n${rows.join('\n')}\n`),
@@ -147,5 +210,7 @@ test('a LUT is fitted, scored and saved, and the builder lists it', async ({ pag
   await expect(page.getByRole('cell', { name: 'All colors', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Save the film simulation' }).click()
   await expect(page.getByRole('heading', { name: 'Saved film simulations' })).toBeVisible()
+  await page.getByRole('link', { name: 'Create a Look Pack' }).click()
+  await expect(page.getByRole('heading', { name: 'Create a Look Pack' })).toBeInViewport()
   await expect(library.getByRole('listitem').last()).toContainText('PlainCustom')
 })
