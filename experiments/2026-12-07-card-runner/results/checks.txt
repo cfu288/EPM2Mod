@@ -1,0 +1,15 @@
+0 | make | wrote /path/to/epm2-tools/build/DCOLYMP/E1019999.BIN (firmware, sha256 ad829b7d16198e86dbf7a0a0814c485b32be09c
+0 | make --disable-ibis | wrote /path/to/epm2-tools/build/DCOLYMP/E1019999.BIN (firmware, sha256 c1431b6293b36f3c9cfee57b089a304620d92a2
+0 | freespace check | check: PASS (0 FAIL)
+0 | freespace check --no-stabilizer | check: PASS (0 FAIL)
+0 | hookcheck | load-order check: 62 transfers from early-loaded to late-loaded code, 0 of them not in the pinned build
+0 | hookcheck no-stabilizer specs | load-order check: 62 transfers from early-loaded to late-loaded code, 0 of them not in the pinned build
+0 | boot-test | boot-test: PASS: data/builds/card-runner.json boots as stock does (2000 ms of lab time; lines with allowed differences: line 1, line 35, line 39, line
+0 | boot-test no-stabilizer | boot-test: PASS: build/card-runner-no-stabilizer.BIN boots as stock does (2000 ms of lab time; lines with allowed differences: line 1, line 28, line 3
+0 | update-path-test | update-path-test: PASS: data/builds/card-runner.json finds the update file as stock does (39 console lines equal up to the body-controller step, segme
+0 | update-path-test no-stabilizer | update-path-test: PASS: build/card-runner-no-stabilizer.BIN finds the update file as stock does (39 console lines equal up to the body-controller step
+0 | unit tests | OK (skipped=6)
+0 | generate --check | the generated parts of the documents are up to date
+0 | gen/run.sh --check | gen/run.sh: every generated spec is as committed
+ad829b7d16198e86dbf7a0a0814c485b32be09cde03f6b6f81e7f78cfd4414b4  build/card-runner.BIN
+c1431b6293b36f3c9cfee57b089a304620d92a23468930b99e142b4faa1d98a3  build/card-runner-no-stabilizer.BIN

@@ -206,6 +206,20 @@ Screens of this image (`results/menu-path.png`, `results/menu-run.png`): Custom 
 **Run EPM2CMD.TXT**, Off; the picker shows Off and On; after OK the row reads Off; four presses of MENU from the J page
 reach live view; after the run live view is as before.
 
+## 6. Checks (2026-12-07, `scripts/checks.sh`, `results/checks.txt`)
+
+| Check | Standard | Disable IBIS |
+|---|---|---|
+| `uv run epm2mod make card-runner` (`--disable-ibis`) | 0 | 0 |
+| `tools/freespace.py check --build data/builds/card-runner.json` (`--no-stabilizer`) | 0 | 0 |
+| `emulator/hookcheck.py` (the description; the specs with the `no_stabilizer` specs): 62 transfers, 0 new | 0 | 0 |
+| `emulator/boot-test` (the variant's file with the declared lines) | 0 | 0 |
+| `emulator/update-path-test` | 0 | 0 |
+| `uv run python -m unittest discover -s cli/tests` (383 tests, 5 new) | 0 | |
+| `uv run epm2mod generate --check` | 0 | |
+| `gen/run.sh --check` (now with `gen/card-runner/`) | 0 | |
+| Menu crawl `p-nocard-full`, snap-focus against this build (`crawlcmp.py`, one more row) | 0: 3,225 screens each; outside the Custom Menu's rows 820 equal, 0 differ; in the rows 3 screens differ, all J page 2: Debug Log and its picker now with the row Run EPM2CMD.TXT under it, and the new row with its picker (`results/crawl-differ.png`, `results/crawl-report.txt`). The crawl does not open the Firmware screen: `results/firmware-label.png` shows EPM2Mod 2026.12.22 (the lab shows Body : 0.0) | not run |
+
 ## 7. Byte difference against snap-focus
 
 `scripts/bindiff.py build/snap-focus.BIN build/card-runner.BIN` (`results/bindiff-standard.txt`; the Disable IBIS pair
@@ -234,3 +248,40 @@ back to 0x5100, as it does at every GUI state. Without a run R_GUI does a store,
 "no byte between the shutter press and the end of the card write differs" does not hold literally: R_GUI's bytes run
 at the press, in the GUI task, as the log's T_GUI already does (camera-tested). During a run, the runner itself runs
 in USRTEST_B while the camera takes the picture it asked for.
+
+## 8. The criteria, and known defects and doubts
+
+| # | Result |
+|---|---|
+| A1 | V lab: the row is the last of J, Off / On; after OK it reads Off; `cmd_arm` comes in the menu (0x5701), `cmd_start` only when live view shows |
+| A2 | V lab: no run in any start of any session; On at the first GUI state is set back with `cmd_arm` what 3. After Setup → Reset the value is 1, Off (I: the reset writes the default 1, settings.md) |
+| A3, A4, A6, A7 | V lab, section 5 |
+| A5 | V: the unit test (model against `camshell.Guard`) and the lab (firmware against the model, 574 lines) |
+| A8, A9 | V lab: the events of every run decode with `epm2mod log`; Debug Log Off writes the same EPM2CMD.LOG and no records |
+| A10, A11 | V lab, section 5 (the ring's records across a power-off: camera only) |
+| A12 | U: the camera run (section 4 has the code reading) |
+| A13 | Crawl: section 6. Bytes: section 7, with the exception stated there |
+
+Known defects and doubts:
+
+1. **A capture, Rec View and the photo's card write are run by no tool.** The shutter lines are allowed on a code
+   reading (section 4), not a test.
+2. R_GUI runs at every GUI state, also at the shutter press (section 7): about 40 instructions and a `prm_get` per
+   state change, in CA_MAIN.
+3. The 69 handlers' bytes have never held code or data on a camera; M06 of the same table has (space-proof).
+4. While a run holds task USRTEST_B, the Debug Log is not flushed (also not at power-off); the run's records reach the
+   card at the next menu or start. A power-off during a run loses EPM2CMD.LOG.
+5. A line that does not return cannot be stopped: battery out. Only the allow-list guards against it; the lab ran every
+   allowed form but not on a shooting camera.
+6. Key lines act on whatever screen is open: a run started from live view can open menus with `app key m`; the runner
+   does not wait for the GUI between lines (use `wait`).
+7. Settings: only the values `allow.json` names; the test sets ISO back to Auto (0), which is the original only if the
+   camera was at Auto (camera-1 read 0 in P). The stored value is not touched.
+8. `freespace.py` calls the handler bytes data, not code (as for space-proof and iso-low-4): it does not see an entry
+   through a changed jump target or a task's first instruction.
+9. The log is padded with spaces to a whole sector; readers strip trailing white space.
+10. 20 KiB of log text: a run with two or more `app tool getmodeinfo` is cut (the lines still run).
+11. The lab keeps no RAM across starts, so the "recovered" records after a power-off during a run are not shown.
+12. Setting 448 restored to 1 in the lab before the first GUI state when it was poked to 0 earlier or saved as 0 at
+    power-off (U why); the guard of A2 was shown with a poke after that point.
+13. The commit hooks print style warnings for comments of the scripts.
