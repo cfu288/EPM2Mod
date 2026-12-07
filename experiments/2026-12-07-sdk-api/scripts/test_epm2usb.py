@@ -4,8 +4,11 @@
 """
 
 import os
+import shutil
 import struct
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -54,6 +57,28 @@ class AllowList(unittest.TestCase):
                      "usb fifo0", "disp tp boot_on", "sdk api N01", "sdk api M01 9", "app show modeinfo2",
                      "file cat EPM2MEM.BIN", "exp call x", "sdk dbgfunc 1 1", "app evexec 2c"]:
             self.assertIsNotNone(self.g.check(line), line)
+
+    def test_leading_zeros(self):
+        for line in ["app Set_CameraInfo 6 01536", "app Set_CameraInfo 447 01", "file memdump EPM2MEM.BIN 7e47b368 0256"]:
+            self.assertIsNotNone(epm2usb.Guard(epm2usb.load_patterns()).check(line), line)
+
+    def test_magnify_after_playback(self):
+        g = epm2usb.Guard(epm2usb.load_patterns())
+        self.assertIsNone(g.check("app key zu"))
+        g.learn("app key q")
+        for line in ["app key zu", "ui key skey 10 0", "app evstat 200000a"]:
+            self.assertIn("after playback", g.check(line) or "", line)
+        self.assertIsNone(g.check("app key m"))
+
+    def test_runs_from_a_copied_folder(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("epm2usb.py", "usbprobe.py", "camera-1.txt"):
+                shutil.copy(os.path.join(here, name), tmp)
+            shutil.copy(epm2usb.FAMILY_TSV, tmp)
+            run = subprocess.run([sys.executable, "epm2usb.py", "camera-1.txt", "--dry-run"], cwd=tmp,
+                                 capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
     def test_restore_value_read_from_camera(self):
         g = epm2usb.Guard(epm2usb.load_patterns())

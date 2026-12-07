@@ -2,7 +2,10 @@
 
 The camera must be in USB mode Storage. Run with root on macOS (it takes the mass-storage interface):
 
-    sudo "$(command -v uv)" run --with pyusb --with libusb-package python epm2usb.py SCRIPT [--out TRANSCRIPT]
+    sudo "$(command -v uv)" run --no-project --with pyusb --with libusb-package python epm2usb.py SCRIPT [--out TRANSCRIPT]
+
+(--no-project: root does not touch the checkout's .venv.) It runs in a checkout, or from a folder that holds a copy of
+epm2usb.py, usbprobe.py and data/cam/family.tsv.
     uv run python epm2usb.py SCRIPT --dry-run        # check the script and print what it would send; no USB
 
 A script is one step per line (`#` lines are copied into the transcript):
@@ -14,11 +17,12 @@ A script is one step per line (`#` lines are copied into the transcript):
     until SECONDS /REGEX/ LINE  send LINE every 0.5 s until its answer contains REGEX; stop after SECONDS (exit 1)
 
 Guards, all checked before anything is sent, and again for each line after {NAME} is filled in:
-  - a line must match a `tool_line` of data/cam/family.tsv (rows run in the emulator, classes READ, SHELL, SETTING, KEY);
+  - a line must match a `tool_line` of family.tsv (next to this script, else data/cam/family.tsv; rows run in the emulator, classes READ, SHELL, SETTING, KEY);
     the placeholders are defined in PLACEHOLDERS below;
   - `app Set_CameraInfo ID VALUE` and `app Set_CameraUserInfo ID VALUE`: ID is 6 (ISO) or 447 (Debug Log), and VALUE
     is one the lab showed for that id or one this camera answered to `app Get_Camera(User)Info ID` earlier in the run;
   - NEVER (NOTES 4.5, 10) is checked first and refused even if a pattern would match;
+  - magnify (`app key zu`, key 10) is refused after a line that opened playback (`app key q`, key 135) in the run;
   - `file memdump`: only `file memdump EPM2MEM.BIN ADR LEN` after `file cd /` (the card root), once per run, with
     ADR..ADR+LEN inside block 0's RAM (MEMDUMP_RANGE, read in the lab) and LEN at most MEMDUMP_MAX;
   - PTP: only OpenSession, CloseSession, 0x902B sub-op 15 with flag 1, 0x902A sub-op 47.
@@ -37,7 +41,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from usbprobe import CLOSE, OPEN, PID, READBACK, SHELL, VID, Wrap  # noqa: E402
 
-FAMILY_TSV = os.path.join(HERE, "..", "..", "..", "data", "cam", "family.tsv")
+# family.tsv next to this script (a copied folder), else the checkout's data/cam/family.tsv
+FAMILY_TSV = next((p for p in (os.path.join(HERE, "family.tsv"), os.path.join(HERE, "..", "..", "..", "data", "cam",
+                                                                                 "family.tsv")) if os.path.exists(p)),
+                  os.path.join(HERE, "family.tsv"))
 ALLOWED_CLASSES = {"READ", "SHELL", "SETTING", "KEY", "CARD", "see sdk-api.tsv"}  # CARD: only the memdump row has a tool_line
 
 # Key ids (UI_IN and app event words 0x0200xxxx press / 0x0201xxxx release); the lab posted each of these through
@@ -57,11 +64,14 @@ PLACEHOLDERS = {
     "<query>": r"(?:%s)(?: \d{1,5})?" % "|".join(SDK_QUERIES),
     "<keyword>": r"(?:%s)" % "|".join(f"{0x02000000 | s | k:x}" for k in KEYS for s in (0, 0x10000)),
     "<skey>": r"(?:%s)" % "|".join(str(k) for k in KEYS),
-    "<setting>": r"(?:6|447) \d{1,5}",
+    "<setting>": r"(?:6|447) (?:0|[1-9]\d{0,4})",  # one spelling per value: no leading zeros
     "<lba>": r"\d{1,10}",
     "<memaddr>": r"[0-9a-f]{8}",
-    "<memlen>": r"\d{1,4}",
+    "<memlen>": r"[1-9]\d{0,3}",
 }
+# Magnify after playback did not give the lab's shell back (NOTES 13, 14): refused after a playback line in the run
+MAGNIFY = r"app key zu|ui key skey 10 0|app evstat 20[01]000a"
+PLAYBACK = r"app key q|ui key skey 135 0|app evstat 2000087"
 # file memdump: block 0's runtime span (base 0x7E421020, 0xD7FFC0 bytes); the lab read its first, middle and last bytes
 MEMDUMP_RANGE, MEMDUMP_MAX = (0x7E421020, 0x7F1A0FE0), 4096
 # NOTES 4.5 and 10: never sent, whatever a pattern says
@@ -91,7 +101,7 @@ class Guard:
     """Decide whether a shell line may go to the camera; remember the values the camera reported."""
 
     def __init__(self, patterns):
-        self.patterns, self.seen, self.cwd, self.dumps = patterns, {}, None, 0
+        self.patterns, self.seen, self.cwd, self.dumps, self.played = patterns, {}, None, 0, False
 
     def check(self, line):
         """Return None if LINE may be sent, else the reason it is refused."""
@@ -101,6 +111,8 @@ class Guard:
             return "on the never-send list (NOTES 4.5)"
         if not any(p.match(line) for p in self.patterns):
             return "not in the allow-list (family.tsv tool_line)"
+        if self.played and re.fullmatch(MAGNIFY, line):
+            return "magnify after playback stopped the lab's shell (2026-12-07)"
         m = re.fullmatch(r"app Set_Camera(?:User)?Info (\d+) (\d+)", line)
         if m:
             info, value = int(m[1]), int(m[2])
@@ -124,6 +136,7 @@ class Guard:
         if cd:
             self.cwd = cd[1]
         self.dumps += line.startswith("file memdump ")
+        self.played = self.played or bool(re.fullmatch(PLAYBACK, line))
         m = re.fullmatch(r"(?:app|mcon) Get_Camera(?:User)?Info (\d+)", line)
         v = re.search(r"value:(-?\d+)", answer)
         if m and v:
