@@ -64,7 +64,7 @@ plan's "p group, 5,380 B" does not pass the strict test as a whole.
 
 n27 (iso-low-4) and M06 (space-proof) are not used. Every handler of a run has its table word pointed at the stock
 `clr d0; retf` 0x7E611AE7, as space-proof did for M06 (V camera: M06's area ran code in 12 of 13 starts). The class
-of space is camera-proven for one handler; these 66 handlers are not (I). The ledger has them as candidates under
+of space is camera-proven for one handler; these 69 handlers are not (I). The ledger has them as candidates under
 test, with one pointer waiver per table word (`scripts/ledger_rows.py`).
 
 Other bytes: the child list moved to 0x7EBF1FC0 (custom-menu-rows-6's item table was there; segment 2, the `sdk`
@@ -122,3 +122,115 @@ Decision: the shutter lines stay allowed (they are in `allow.json`), and the cam
 shutter count before and after. A half press runs AF: with Release Priority S Off (the default) a picture comes only
 when AF finds focus, so the sheet aims at a lit, detailed object and the script reads `sdk api M09 1` (isFocus) after
 the half press.
+
+## 9. Camera test sheet
+
+Build `card-runner-no-stabilizer`, sha256 `c1431b6293b36f3c9cfee57b089a304620d92a23468930b99e142b4faa1d98a3`. A card,
+a lens, a lit object with detail (a book spine, a plant) about 1 m away, the camera resting on a table aimed at it.
+About five minutes. Nothing to read or write down: EPM2CMD.LOG and the Debug Log hold every value. Keys: ▲ ▼ ◀ ▶ are
+the arrow pad, OK its center button. Menu paths are from the lab on this image.
+
+Card in the computer (the first line puts the test file on the card and removes the old logs):
+
+```sh
+scp USER@HOST:/path/to/epm2-tools/build/fw-test/card-runner/EPM2CMD.TXT /Volumes/Untitled/ && rm -f /Volumes/Untitled/EPM2CMD.LOG /Volumes/Untitled/EPM2LOG.BIN
+epm2flash card-runner-no-stabilizer c1431b6293b36f3c9cfee57b089a304620d92a23468930b99e142b4faa1d98a3
+```
+
+**If the camera hangs** (the card lamp stays on for more than 30 seconds, or ON/OFF does nothing): take the battery
+out and put it back, copy the card (step 6), then flash the pinned build:
+`epm2flash snap-focus-no-stabilizer 8815ec188343e6f8de99e13e2fc810b22c8890eb755d4e7db4389763e9b820c6`. Stop there.
+
+| # | Do | Expected | Another result means |
+|---|---|---|---|
+| 1 | **MENU**, ▶, **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Debug Log**, ▶, ▼ to **On**, **OK**. **MENU** until live view. **MENU**, ▶, **OK**, ▼ to the wrench tab (**Setup Menu**), ▶, ▼ to **Firmware**, **OK** | Debug Log shows **On**. Firmware reads **Body : 1.6  EPM2Mod 2026.12.22**. **MENU** until live view | Another date: the flash did not take. Stop |
+| 2 | **MENU**, ▲ or ▼ until the text reads **Sets the Aperture and Shutter Speed Automatically**, **OK** | Live view shows **P** | |
+| 3 | **MENU**, ▶, **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Run EPM2CMD.TXT** (the row after Debug Log), ▶, ▼ to **On**, **OK** | The row reads **Off** again | It stays On: the row does not work. Go on to step 6 |
+| 4 | **MENU** until live view. Leave the camera on the table and wait 30 seconds | Within about 15 seconds the camera focuses, takes one picture (the shutter sound, the picture shows) and returns to live view; the card lamp goes off | No picture: a shutter press from the runner takes no picture; the log says why. Go on. A hang: the text above the table |
+| 5 | **MENU** (a menu shows), **MENU** until live view | Each press changes the screen | |
+| 6 | **ON/OFF**. Card into the computer, then the two lines below | | No EPM2CMD.LOG on the card: the run did not end (or did not start); the Debug Log says where it stopped |
+
+```sh
+scp /Volumes/Untitled/EPM2CMD.LOG /Volumes/Untitled/EPM2LOG.BIN /Volumes/Untitled/DCIM/100OLYMP/* USER@HOST:/path/to/epm2-tools/build/fw-test/card-runner/
+diskutil eject /Volumes/Untitled
+```
+
+Go back: `epm2flash snap-focus-no-stabilizer 8815ec188343e6f8de99e13e2fc810b22c8890eb755d4e7db4389763e9b820c6`.
+
+### 9.1 Reading the run
+
+```sh
+uv run python experiments/2026-12-07-card-runner/scripts/read_run.py build/fw-test/card-runner --test1
+```
+
+It compares EPM2CMD.LOG with what EPM2CMD.TXT asks (the steps, the refused line and its reason, the exit line), prints
+the shutter count before and after, the ISO reads and the focus after the half press, lists the Debug Log's `cmd_*`
+records and checks `cmd_end` against the exit line. VERDICT "the run is as EPM2CMD.TXT asks" and exit 0 when all
+passed. The file also has the photo of step 4 when the shutter press worked.
+
+| Result | Meaning |
+|---|---|
+| Shutter count +1, a new photo | A posted half and full press take a picture: the shutter lines are proven (A12) |
+| Shutter count +0, `isFocus 0` | AF found no focus, and Release Priority S Off held the shutter: run again on a closer, lit object |
+| Shutter count +0, `isFocus 1` | The posted full press reaches the GUI but takes no picture: the shutter stays a hand step; the key route needs a reading of the take path |
+| ISO 1536 after the set, then the first value again | Settings are set and set back from a card file |
+| ISO read before is not 0 | The camera was not at ISO Auto: the run left the current value at Auto (the stored value is untouched and comes back at the next mode change, I) |
+| `REFUSED 'lens data lens 255': refused on the camera ...` and nothing after it | The camera's allow-list refuses as the lab did |
+| `cmd_line` without its `cmd_done` | That line did not return: the hang's cause |
+
+## 5. Lab results (V emulator, the standard image unless named)
+
+Scripts: `scripts/run.sh` (a start, the row set to On, MENU to live view, 12 s), `scripts/logon.sh` (Debug Log On in a
+saved state), `scripts/poweroff.sh`, `scripts/checklab.sh` (CHECK against the model), `scripts/read_run.py` (the
+reader of a run). Each card's EPM2CMD.LOG and the reader's output are in `results/NAME-EPM2CMD.LOG` and
+`results/NAME-reader.txt`. The lab has no capture path: a shutter press there takes no picture.
+
+| Run | EPM2CMD.TXT | Result |
+|---|---|---|
+| CHECK against the model | 574 lines: every allow line with valid and invalid fills, every never-send prefix, steps, limits | the firmware's verdict, the shell line and the wait equal the model's on all 574 (`results/check-lab.tsv`). The model passes the unit test against `camshell.Guard` (it runs a subset; it runs all that the USB tool runs but its own three refusals) |
+| test1, Debug Log On | the camera test file (section 9), 758 B | 22 lines run, `lens data lens 255` refused as "refused on the camera", `sdk api l07` after it not run, exit 2; ISO read 0, 1536 after the set, 0 after the set back; `ui key skey` answered `event = 00000100 / 00000101, state = 0 / 1`; the waits as asked (cmd_line times); `cmd_arm` at 0x5701 (a menu), `cmd_start` 1.8 s later at live view, `cmd_end` run 22 refused 1 status 2 bytes 4,608 = the file. Shutter count 0 before and after (the lab) |
+| logoff | test1, Debug Log Off | the same EPM2CMD.LOG; no EPM2LOG.BIN on the card |
+| mix | reads, `send ...`, a wait, `sdk api F07` | 3 run, `REFUSED 'sdk api F07': on the never-send list`, the line after it not run |
+| long | a 135-character line second | the first runs, the long one is refused ("longer than 127 characters", the first 127 characters shown) |
+| many | 300 lines | 64 run, the 65th refused ("more than 64 lines") |
+| toobig | 4,800 B | "has more than 4096 bytes: nothing runs", exit 4 |
+| empty, comments | 0 B; only comments | exit 0, nothing run; the comments copied |
+| none | no file | "is not in the card's root: nothing runs", exit 3, `cmd_card` what 1 |
+| full | three `app tool getmodeinfo`, one more line | 4 run, "# the log is cut: it keeps 20480 bytes", EPM2CMD.LOG 20,480 B |
+| twice | mix, the row chosen again after the first run | two arm/start/end triples; EPM2CMD.LOG replaced (512 B, the second run's) |
+| busy | `wait 60` in the file; the row chosen again 40 s into the run (in a menu) | `cmd_arm` what 2 (not armed), the row set back to Off, one run only: `cmd_end` 60 s after its start |
+| power off during a run | `wait 20`; ON/OFF 4 s into the run (trace: line 1 ran, CHECK of the wait) | no EPM2CMD.LOG; the next start runs nothing (no `cmd_*` record in session 2). The lab keeps no RAM across starts, so the recovered records of the camera's ring are not shown |
+| stale On | the row's value 0 (On) poked 15 ms after the reset, before the first GUI state | `cmd_arm` state 0x1001 what 3, the row set back to Off, no run. A 0 poked earlier, or saved at power-off, came back as 1 before the first GUI state (the firmware restores setting 448 from its store: I) |
+
+Screens of this image (`results/menu-path.png`, `results/menu-run.png`): Custom Menu J page 2 holds Debug Log and
+**Run EPM2CMD.TXT**, Off; the picker shows Off and On; after OK the row reads Off; four presses of MENU from the J page
+reach live view; after the run live view is as before.
+
+## 7. Byte difference against snap-focus
+
+`scripts/bindiff.py build/snap-focus.BIN build/card-runner.BIN` (`results/bindiff-standard.txt`; the Disable IBIS pair
+gives the same ranges, `results/bindiff-no-stabilizer.txt`). 9,343 bytes of block 0 differ; blocks 1 to 3 are equal.
+
+| Ranges | Bytes | What | Runs when |
+|---|---|---|---|
+| 0x7E9B9564-0x7E9B9AC6 (n13-n26) | 1,378 | the Custom Menu item table, 86 rows | the Custom Menu |
+| 0x7E9BA8A3-0x7E9BB64C (p13-p33) | 3,497 | R_GUI, R_TASK, the runner, CHECK, MATCH, the texts | R_GUI: each GUI state; the rest: a run |
+| 0x7E9BE46D-0x7E9BEB01 (r05-r15), 0x7E9B9C88-0x7E9BA058 (n28-o03) | 1,684, 976 | the allow table; the never-send prefixes and the reasons | a run |
+| 0x7EBF1FC0-0x7EBF2512 | 1,362 | the child list (87 entries), the row's items and value list, the rest back to stock bytes (custom-menu-rows-6's table was there) | the Custom Menu |
+| 0x7EE3CBF4-0x7EE3CEA4 | 688 | custom-menu-rows-6's child list, back to stock bytes (nothing points there now) | never |
+| 56 table words 0x7EBF985C-0x7EBF9E6B | 3 each | the handlers' words in the `sdk api` table -> 0x7E611AE7 | `sdk api` over a serial cable or USB |
+| 0x7EDE9AE6-0x7EDEA3F8 (19 places), 0x7EFFA820-0x7EFFA9B3 (11), 0x7E8EE862 | 1-3 each | the row constants, the item-table address loads, the page records' child list, rows in group J | the Custom Menu |
+| 0x7F00BFFC, 0x7F00C008, 0x7F014F60 | 3, 4, 4 | list 595's descriptor (setting 448, 2 items) and its value-list word | the row's picker |
+| 0x7EBF2754 | 4 | the jump at the end of log-menu's T_GUI -> R_GUI | each GUI state |
+| 0x7EBF2BE4 | 5 | the flush's first instruction -> `jmp R_TASK` | each start of task USRTEST_B (a flush or a run) |
+| 0x7EBF2D0A-0x7EBF2D17 | 13 | the build id in the flush's block header | a flush |
+| 0x7EBB301A | 3 | the label 2026.12.08 -> 2026.12.22 | the Firmware screen |
+
+**Between the shutter press and the end of the card write:** no changed byte is in a capture task (exposure, still
+recording, the image stages, the file write of a photo). One changed path runs then: the GUI state hook chain
+(log-menu's T_GUI, then R_GUI, then card-looks' T_GUI) runs in CA_MAIN at the GUI state 0x5101 (shutter pressed) and
+back to 0x5100, as it does at every GUI state. Without a run R_GUI does a store, a text-pointer compare, one
+`prm_get` of setting 448 and two byte reads (about 40 instructions), and returns to card-looks' T_GUI. So the claim
+"no byte between the shutter press and the end of the card write differs" does not hold literally: R_GUI's bytes run
+at the press, in the GUI task, as the log's T_GUI already does (camera-tested). During a run, the runner itself runs
+in USRTEST_B while the camera takes the picture it asked for.

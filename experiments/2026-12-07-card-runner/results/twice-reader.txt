@@ -1,0 +1,26 @@
+EPM2CMD.LOG: 512 bytes (whole sectors)
+exit 2 (stopped at a refused line), 3 lines run, 1 refused
+steps: 4 in the log, 4 expected from EPM2CMD.TXT and the allow-list: equal
+     26.87 s  cmd_arm   {"state": "0x00005701", "what": 1}
+     28.68 s  cmd_start {"size": 137, "lines": 7}
+     28.68 s  cmd_line  {"line": {"raw": "0x00000002", "line": 2, "verdict": 0}, "ms": 0}
+     28.68 s  cmd_done  {"ret": 0, "out": {"raw": "0x00020041", "bytes": 65, "line": 2}}
+     28.68 s  cmd_line  {"line": {"raw": "0x00000003", "line": 3, "verdict": 0}, "ms": 0}
+     28.68 s  cmd_done  {"ret": 0, "out": {"raw": "0x00030007", "bytes": 7, "line": 3}}
+     28.68 s  cmd_line  {"line": {"raw": "0x00000004", "line": 4, "verdict": 0}, "ms": 0}
+     28.68 s  cmd_done  {"ret": 0, "out": {"raw": "0x00040010", "bytes": 16, "line": 4}}
+     28.68 s  cmd_line  {"line": {"raw": "0x01000005", "line": 5, "verdict": 256}, "ms": 500}
+     29.19 s  cmd_line  {"line": {"raw": "0x00010006", "line": 6, "verdict": 1}, "ms": 0}
+     29.19 s  cmd_end   {"counts": {"raw": "0x00020103", "run": 3, "refused": 1, "status": 2, "errors": 0}, "bytes": 512}
+     68.94 s  cmd_arm   {"state": "0x00005701", "what": 1}
+     70.76 s  cmd_start {"size": 137, "lines": 7}
+     70.76 s  cmd_line  {"line": {"raw": "0x00000002", "line": 2, "verdict": 0}, "ms": 0}
+     70.76 s  cmd_done  {"ret": 0, "out": {"raw": "0x00020041", "bytes": 65, "line": 2}}
+     70.76 s  cmd_line  {"line": {"raw": "0x00000003", "line": 3, "verdict": 0}, "ms": 0}
+     70.76 s  cmd_done  {"ret": 0, "out": {"raw": "0x00030007", "bytes": 7, "line": 3}}
+     70.76 s  cmd_line  {"line": {"raw": "0x00000004", "line": 4, "verdict": 0}, "ms": 0}
+     70.76 s  cmd_done  {"ret": 0, "out": {"raw": "0x00040010", "bytes": 16, "line": 4}}
+     70.76 s  cmd_line  {"line": {"raw": "0x01000005", "line": 5, "verdict": 256}, "ms": 500}
+     71.26 s  cmd_line  {"line": {"raw": "0x00010006", "line": 6, "verdict": 1}, "ms": 0}
+     71.26 s  cmd_end   {"counts": {"raw": "0x00020103", "run": 3, "refused": 1, "status": 2, "errors": 0}, "bytes": 512}
+VERDICT: the run is as EPM2CMD.TXT asks

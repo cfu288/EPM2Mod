@@ -1,0 +1,14 @@
+71 records, 2 sessions, build id 248b932aa48c8ffd
+session 1: 1.5 s, 24 records (CPU 0: 24); cold start (new ring); no flush at the end
+session 2: 25.5 s, 47 records (CPU 0: 47); cold start (new ring); ends with the flush at power off
+gaps: none
+markers: ring_restart 1
+firmware errors: 4
+  4 x 0x2A001001, caller 0x7E579DCC, at 0.039 to 0.042 s, sessions 1, 2
+flushes: 5; results reported by the next flush: ok 3
+  started by: ShootingMenu: MENU opens [0x00005700]: 4, Misc: power off starts [0x00002000]: 1
+events: gui_state 31, shoot_cbs 13, flush 5, fw_error 4, fw_error_args 4, boot 2, lv_values 2, seg_loaded 2, film_applied 2, log_setting 2, card_task 2, pk_mf_end 2
+screens entered: ShootingCommon: live view starts [0x00005000]: 7, ShootingStill: live view [0x00005100]: 7, ShootingMenu: MENU opens [0x00005700]: 4, ShootingMenu: menu [0x00005701]: 4, Boot [0x00001001]: 2, Boot [0x00001002]: 2, Boot [0x00001003]: 2, leaves shooting for power off [0x00000002]: 1, Misc: power off starts [0x00002000]: 1, Misc: power off [0x00002001]: 1
+shooting: 0 captures (callback 136), 0 times CBS_START_SHOOTING_PICTURE (callback 210: the shutter button goes down), 13 callbacks in all
+level gauge: working set x 0, y 1000, z 0 (length 1000; 1000 = 1 g) at session 1, 0.0 s
+level gauge: working set x 0, y 1000, z 0 (length 1000; 1000 = 1 g) at session 2, 0.0 s
