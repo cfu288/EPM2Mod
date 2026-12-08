@@ -167,9 +167,7 @@ How to read this:
   change a colour differently in shadows and in highlights. The six-axis stage moves a hue the same way at every
   brightness, so the fitter trades ordinary colours against skin: 21 fits lay on one line between the two. The camera
   matched the model to 0.60–0.65 on all twelve test fits, so the gap is the stages, not the measurement
-  (`experiments/2026-12-07-fuji-films/NOTES.md` §3 and §9). The look curve on luma (stage 5) is predicted to bring
-  both inside the limits (Nostalgic Neg. natural 1.29, Classic Neg. skin 1.70), but a look pack cannot set it yet
-  (`experiments/2026-12-07-fuji-accuracy/NOTES.md`).
+  (`experiments/2026-12-07-fuji-films/NOTES.md` §3 and §9).
 - **The Fujifilm Camera Profiles targets** are the LUTs applied to the camera's Natural development. The LUTs are made
   for a Provia picture, so the target is the look on an Olympus picture, not a Fujifilm camera's own rendering.
 - No grain or halation.

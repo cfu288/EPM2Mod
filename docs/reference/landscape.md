@@ -50,7 +50,7 @@ feature needs, the evidence and a link for each cell.
 | Interval shooting | No + EPM2Mod | Yes | Yes | Yes | Yes |
 | Level gauge | No + EPM2Mod | Yes | Yes | Yes | Yes |
 | ART BKT in RAW Data Edit | No + EPM2Mod | Yes | Yes | Yes | Yes |
-| ISO LOW (about ISO 100) | No | Yes | Yes | Yes | Yes |
+| ISO LOW (about ISO 100) | No + EPM2Mod | Yes | Yes | Yes | Yes |
 | Silent shutter | No | Some bodies | Yes | Yes | Yes |
 | High Res Shot | No | Some bodies | Some bodies | Yes | Yes |
 | Spot metering at the AF point | No + EPM2Mod | Some bodies | Some bodies | Yes | Yes |
