@@ -1,0 +1,18 @@
+# combined-1 over USB (Storage), after the flash: the label must read EPM2Mod 2026.12.27; Debug Log On; then arm the
+# card runner: one run of EPM2CMD.TXT when live view next shows (after the cable is pulled). Only the current value of
+# the row (Set_CameraInfo) is written: a stored 0 would arm again at a later mode change.
+send file cd /
+send file memdump EPM2MEM.BIN 7ebb2ffa 82
+expect status = 0x0000
+send file ls -l
+save cls (\d+) +82 [^\n]*EPM2MEM\.BIN
+send file rawread -c {cls} 0
+expect 0000 \| 45 00 50 00 4d 00 32 00  4d 00 6f 00 64 00
+expect \| 32 00 30 00 32 00 36 00  2e 00 31 00 32 00 2e 00
+expect \| 32 00 37 00 
+send app Set_CameraInfo 447 1
+send app Set_CameraUserInfo 447 1
+send app Get_CameraInfo 448
+expect value:1
+send app Set_CameraInfo 448 0
+expect value:0

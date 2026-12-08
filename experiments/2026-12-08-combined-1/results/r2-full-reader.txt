@@ -1,0 +1,16 @@
+EPM2CMD.LOG: 20480 bytes (whole sectors)
+exit 0 (passed), 4 lines run, 0 refused
+the log is cut (20480 bytes): the steps in it are compared, the rest is in the exit line and the Debug Log
+steps: 2 in the log, 2 expected from EPM2CMD.TXT and the allow-list: equal
+     26.87 s  cmd_arm   {"state": "0x00005701", "what": 1}
+     28.68 s  cmd_start {"size": 75, "lines": 4}
+     28.68 s  cmd_line  {"line": {"raw": "0x00000001", "line": 1, "verdict": 0}, "ms": 0}
+     28.87 s  cmd_done  {"ret": 0, "out": {"raw": "0x0001303B", "bytes": 12347, "line": 1}}
+     28.87 s  cmd_line  {"line": {"raw": "0x00000002", "line": 2, "verdict": 0}, "ms": 0}
+     29.05 s  cmd_done  {"ret": 0, "out": {"raw": "0x0002303B", "bytes": 12347, "line": 2}}
+     29.05 s  cmd_line  {"line": {"raw": "0x00000003", "line": 3, "verdict": 0}, "ms": 0}
+     29.24 s  cmd_done  {"ret": 0, "out": {"raw": "0x0003303B", "bytes": 12347, "line": 3}}
+     29.24 s  cmd_line  {"line": {"raw": "0x00000004", "line": 4, "verdict": 0}, "ms": 0}
+     29.24 s  cmd_done  {"ret": 0, "out": {"raw": "0x00040041", "bytes": 65, "line": 4}}
+     29.24 s  cmd_end   {"counts": {"raw": "0x00000004", "run": 4, "refused": 0, "status": 0, "errors": 0}, "log": {"raw": "0x01005000", "bytes": 20480, "cut": 1}}
+VERDICT: the run is as EPM2CMD.TXT asks

@@ -1,0 +1,19 @@
+storeok frame value | iso-low-4 (pinned)     | artbkt-names           | FILMNAME for the value | log
+1       0     101   | Velvia                 | Velvia                 | Velvia                 | frame 0 value 101 entry 1 named 1 text b'Velvia      '
+1       1     100   | Velvia                 | Portra 400             | Portra 400             | frame 1 value 100 entry 0 named 1 text b'Portra 400  '
+1       2     102   | Velvia                 | OLYMPUS DIGITAL CAMERA | OLYMPUS DIGITAL CAMERA | frame 2 value 102 entry 2 named 0 text b'OLYMPUS DIGI'
+1       3     111   | Velvia                 | Superia 400            | Superia 400            | frame 3 value 111 entry 4 named 1 text b'Superia 400 '
+1       4     115   | Velvia                 | Gold 200               | Gold 200               | frame 4 value 115 entry 10 named 1 text b'Gold 200    '
+1       5     118   | Velvia                 | Nostalgic Neg. 1       | Nostalgic Neg. 1       | frame 5 value 118 entry 11 named 1 text b'Nostalgic Ne'
+1       6     120   | Velvia                 | OLYMPUS DIGITAL CAMERA | OLYMPUS DIGITAL CAMERA | frame 6 value 120 entry 255 named 0 text b'OLYMPUS DIGI'
+1       7     2     | Velvia                 | OLYMPUS DIGITAL CAMERA | OLYMPUS DIGITAL CAMERA | frame 7 value 2 entry 255 named 0 text b'OLYMPUS DIGI'
+0       0     101   | Velvia                 | OLYMPUS DIGITAL CAMERA | OLYMPUS DIGITAL CAMERA | frame 0 value 101 entry 1 named 0 text b'OLYMPUS DIGI'
+0       1     100   | Velvia                 | OLYMPUS DIGITAL CAMERA | OLYMPUS DIGITAL CAMERA | frame 1 value 100 entry 0 named 0 text b'OLYMPUS DIGI'
+0       2     102   | Velvia                 | OLYMPUS DIGITAL CAMERA | OLYMPUS DIGITAL CAMERA | frame 2 value 102 entry 2 named 0 text b'OLYMPUS DIGI'
+0       3     111   | Velvia                 | OLYMPUS DIGITAL CAMERA | OLYMPUS DIGITAL CAMERA | frame 3 value 111 entry 4 named 0 text b'OLYMPUS DIGI'
+0       4     115   | Velvia                 | OLYMPUS DIGITAL CAMERA | OLYMPUS DIGITAL CAMERA | frame 4 value 115 entry 10 named 0 text b'OLYMPUS DIGI'
+0       5     118   | Velvia                 | OLYMPUS DIGITAL CAMERA | OLYMPUS DIGITAL CAMERA | frame 5 value 118 entry 11 named 0 text b'OLYMPUS DIGI'
+0       6     120   | Velvia                 | OLYMPUS DIGITAL CAMERA | OLYMPUS DIGITAL CAMERA | frame 6 value 120 entry 255 named 0 text b'OLYMPUS DIGI'
+0       7     2     | Velvia                 | OLYMPUS DIGITAL CAMERA | OLYMPUS DIGITAL CAMERA | frame 7 value 2 entry 255 named 0 text b'OLYMPUS DIGI'
+PASS: every frame records FILMNAME's text for its value; the frame's fields, the Picture Mode byte and the callee-saved registers as on the pinned build
+wrote /tmp/scratch 17 records

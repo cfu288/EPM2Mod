@@ -1,0 +1,18 @@
+: -> : USR>
+app Set_CameraInfo 448 0 -> major   , 0 minor   , 0 revision, 0 value:1 @S @D692,25,4 @E
+app Set_CameraUserInfo 448 0 -> ntenanceData 0x00000000 API_MAINTENANCE_BLUR      0x00000000
+@wait 3000
+app Get_CameraUserInfo 448 -> app Get_CameraUserInfo 448 value:0  USR>
+@press MENU
+@wait 3000
+app Get_CameraInfo 448 -> app Get_CameraInfo 448 value:1  USR>
+app Get_CameraUserInfo 448 -> app Get_CameraUserInfo 448 value:0  USR>
+@wait 20000
+@press MENU
+@wait 30000
+@press MENU
+@wait 3000
+@press MENU
+@wait 30000
+@press MENU
+@wait 3000

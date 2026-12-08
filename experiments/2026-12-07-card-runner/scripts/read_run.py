@@ -78,7 +78,7 @@ def main():
         fails.append("the last line is not '# exit N: ran R, refused F'")
         m = (None, "-1", "-1", "-1")
     status, ran, refused = int(m[1]), int(m[2]), int(m[3])
-    label = json.load(open(os.path.join(ROOT, "data", "builds", "card-runner.json")))["label"]
+    label = json.load(open(os.path.join(ROOT, "data", "builds", os.environ.get("RUNNER_BUILD", "card-runner") + ".json")))["label"]
     if f"(test build {label})" not in lines[0]:
         fails.append(f"the log's header is not of build {label}: a log of another build (stale?): {lines[0]!r}")
     say(f"exit {status} ({STATUS.get(status, '?')}), {ran} lines run, {refused} refused")

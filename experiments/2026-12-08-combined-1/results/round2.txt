@@ -1,0 +1,26 @@
+CARDWAIT after isMediaWriting: 7e9b9d4e; after fread: 7e9baa5a
+many: VERDICT: the run is as EPM2CMD.TXT asks
+mixok: VERDICT: the run is as EPM2CMD.TXT asks
+long: VERDICT: the run is as EPM2CMD.TXT asks
+test2: VERDICT: FAILED: the shutter count did not go up by one: the posted shutter press took no picture
+toobig: VERDICT: the run is as EPM2CMD.TXT asks
+comments: VERDICT: the run is as EPM2CMD.TXT asks
+none: VERDICT: the run is as EPM2CMD.TXT asks
+empty: VERDICT: the run is as EPM2CMD.TXT asks
+refpress: VERDICT: the run is as EPM2CMD.TXT asks
+nul: VERDICT: the run is as EPM2CMD.TXT asks
+full: VERDICT: the run is as EPM2CMD.TXT asks
+nulcomment: VERDICT: the run is as EPM2CMD.TXT asks
+nul2: VERDICT: the run is as EPM2CMD.TXT asks
+nul3: VERDICT: the run is as EPM2CMD.TXT asks
+picfile: VERDICT: the run is as EPM2CMD.TXT asks
+playzoom: VERDICT: the run is as EPM2CMD.TXT asks
+mix: VERDICT: the run is as EPM2CMD.TXT asks
+navkeys: VERDICT: the run is as EPM2CMD.TXT asks
+armself: VERDICT: the run is as EPM2CMD.TXT asks
+artbkt: FAILED: no EPM2CMD.LOG on the card
+test2+logoff: VERDICT: FAILED: the shutter count did not go up by one: the posted shutter press took no picture
+readerr: VERDICT: the run is as EPM2CMD.TXT asks
+mixok+twice: VERDICT: the run is as EPM2CMD.TXT asks
+picfile+trace: VERDICT: the run is as EPM2CMD.TXT asks
+cardbusy: FAILED: no EPM2CMD.LOG on the card

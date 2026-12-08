@@ -1,0 +1,518 @@
+block 0 0x7E67F88E-0x7E67F896     8  myset-log-2: segment 1, Set_CameraInfo 0x7E67F882(id, value) after its lock test: `exthu d2; 
+block 0 0x7E67FC78-0x7E67FC7E     6  myset-log-2: segment 1, SetUser 0x7E67FC78(id, value): `mov d1,a1; mov d0,d1; exthu d1; cmp 0
+block 0 0x7E69C4A7-0x7E69C4AC     5  artbkt-names: the exp shell 0x7E69C056: `call 0x7E69E299,[],4` -> 5 nops (the help text of a d
+block 0 0x7E69E299-0x7E69E374   219  artbkt-names: code: BKNAME (events bkt_name, bkt_name_text), 219 B of 237 in segment 1, in pla
+block 0 0x7E69ED32-0x7E69ED8A    88  myset-log-2: code: H_USER, H_INFO and their common part (set_write), in segment 1, the free r
+block 0 0x7E69EEAA-0x7E69EEAC     2  myset-coverage: spot-core's TAGS table, the entry of Spot HI: prm tag 0x9F91 (setting 660) -> 0x | spot-core-2: new code, 291 B of 292 (exp debug printers, segment 1)
+block 0 0x7E710A13-0x7E710A1C     9  artbkt-names: the bracket frame copy 0x7E71099C, its frame's last field: `movbu (17,a1),d0; mo
+block 0 0x7E834FB8-0x7E834FBA     2  myset-coverage: bank list 0x7E834A4C: id 542 -> 458 (Peaking)
+block 0 0x7E834FC8-0x7E834FC9     1  myset-coverage: bank list 0x7E834A4C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E835000-0x7E835001     1  myset-coverage: bank list 0x7E834A4C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E835080-0x7E835086     6  myset-coverage: bank list 0x7E834A4C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E834A4C: id 620 -> 593 (Spot)
+block 0 0x7E8350A0-0x7E8350A2     2  myset-coverage: bank list 0x7E834A4C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E835698-0x7E83569A     2  myset-coverage: bank list 0x7E83512C: id 542 -> 458 (Peaking)
+block 0 0x7E8356A8-0x7E8356A9     1  myset-coverage: bank list 0x7E83512C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E8356E0-0x7E8356E1     1  myset-coverage: bank list 0x7E83512C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E835760-0x7E835766     6  myset-coverage: bank list 0x7E83512C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83512C: id 620 -> 593 (Spot)
+block 0 0x7E835780-0x7E835782     2  myset-coverage: bank list 0x7E83512C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E835D78-0x7E835D7A     2  myset-coverage: bank list 0x7E83580C: id 542 -> 458 (Peaking)
+block 0 0x7E835D88-0x7E835D89     1  myset-coverage: bank list 0x7E83580C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E835DC0-0x7E835DC1     1  myset-coverage: bank list 0x7E83580C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E835E40-0x7E835E46     6  myset-coverage: bank list 0x7E83580C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83580C: id 620 -> 593 (Spot)
+block 0 0x7E835E60-0x7E835E62     2  myset-coverage: bank list 0x7E83580C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E836458-0x7E83645A     2  myset-coverage: bank list 0x7E835EEC: id 542 -> 458 (Peaking)
+block 0 0x7E836468-0x7E836469     1  myset-coverage: bank list 0x7E835EEC: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E8364A0-0x7E8364A1     1  myset-coverage: bank list 0x7E835EEC: id 571 -> 621 (Spot Shadow)
+block 0 0x7E836520-0x7E836526     6  myset-coverage: bank list 0x7E835EEC: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E835EEC: id 620 -> 593 (Spot)
+block 0 0x7E836540-0x7E836542     2  myset-coverage: bank list 0x7E835EEC: id 641 -> 451 (Preset MF distance)
+block 0 0x7E836B38-0x7E836B3A     2  myset-coverage: bank list 0x7E8365CC: id 542 -> 458 (Peaking)
+block 0 0x7E836B48-0x7E836B49     1  myset-coverage: bank list 0x7E8365CC: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E836B80-0x7E836B81     1  myset-coverage: bank list 0x7E8365CC: id 571 -> 621 (Spot Shadow)
+block 0 0x7E836C00-0x7E836C06     6  myset-coverage: bank list 0x7E8365CC: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E8365CC: id 620 -> 593 (Spot)
+block 0 0x7E836C20-0x7E836C22     2  myset-coverage: bank list 0x7E8365CC: id 641 -> 451 (Preset MF distance)
+block 0 0x7E837218-0x7E83721A     2  myset-coverage: bank list 0x7E836CAC: id 542 -> 458 (Peaking)
+block 0 0x7E837228-0x7E837229     1  myset-coverage: bank list 0x7E836CAC: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E837260-0x7E837261     1  myset-coverage: bank list 0x7E836CAC: id 571 -> 621 (Spot Shadow)
+block 0 0x7E8372E0-0x7E8372E6     6  myset-coverage: bank list 0x7E836CAC: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E836CAC: id 620 -> 593 (Spot)
+block 0 0x7E837300-0x7E837302     2  myset-coverage: bank list 0x7E836CAC: id 641 -> 451 (Preset MF distance)
+block 0 0x7E8378F8-0x7E8378FA     2  myset-coverage: bank list 0x7E83738C: id 542 -> 458 (Peaking)
+block 0 0x7E837908-0x7E837909     1  myset-coverage: bank list 0x7E83738C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E837940-0x7E837941     1  myset-coverage: bank list 0x7E83738C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E8379C0-0x7E8379C6     6  myset-coverage: bank list 0x7E83738C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83738C: id 620 -> 593 (Spot)
+block 0 0x7E8379E0-0x7E8379E2     2  myset-coverage: bank list 0x7E83738C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E837FD8-0x7E837FDA     2  myset-coverage: bank list 0x7E837A6C: id 542 -> 458 (Peaking)
+block 0 0x7E837FE8-0x7E837FE9     1  myset-coverage: bank list 0x7E837A6C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E838020-0x7E838021     1  myset-coverage: bank list 0x7E837A6C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E8380A0-0x7E8380A6     6  myset-coverage: bank list 0x7E837A6C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E837A6C: id 620 -> 593 (Spot)
+block 0 0x7E8380C0-0x7E8380C2     2  myset-coverage: bank list 0x7E837A6C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E8386B8-0x7E8386BA     2  myset-coverage: bank list 0x7E83814C: id 542 -> 458 (Peaking)
+block 0 0x7E8386C8-0x7E8386C9     1  myset-coverage: bank list 0x7E83814C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E838700-0x7E838701     1  myset-coverage: bank list 0x7E83814C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E838780-0x7E838786     6  myset-coverage: bank list 0x7E83814C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83814C: id 620 -> 593 (Spot)
+block 0 0x7E8387A0-0x7E8387A2     2  myset-coverage: bank list 0x7E83814C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E838D98-0x7E838D9A     2  myset-coverage: bank list 0x7E83882C: id 542 -> 458 (Peaking)
+block 0 0x7E838DA8-0x7E838DA9     1  myset-coverage: bank list 0x7E83882C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E838DE0-0x7E838DE1     1  myset-coverage: bank list 0x7E83882C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E838E60-0x7E838E66     6  myset-coverage: bank list 0x7E83882C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83882C: id 620 -> 593 (Spot)
+block 0 0x7E838E80-0x7E838E82     2  myset-coverage: bank list 0x7E83882C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E839478-0x7E83947A     2  myset-coverage: bank list 0x7E838F0C: id 542 -> 458 (Peaking)
+block 0 0x7E839488-0x7E839489     1  myset-coverage: bank list 0x7E838F0C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E8394C0-0x7E8394C1     1  myset-coverage: bank list 0x7E838F0C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E839540-0x7E839546     6  myset-coverage: bank list 0x7E838F0C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E838F0C: id 620 -> 593 (Spot)
+block 0 0x7E839560-0x7E839562     2  myset-coverage: bank list 0x7E838F0C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E839B58-0x7E839B5A     2  myset-coverage: bank list 0x7E8395EC: id 542 -> 458 (Peaking)
+block 0 0x7E839B68-0x7E839B69     1  myset-coverage: bank list 0x7E8395EC: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E839BA0-0x7E839BA1     1  myset-coverage: bank list 0x7E8395EC: id 571 -> 621 (Spot Shadow)
+block 0 0x7E839C20-0x7E839C26     6  myset-coverage: bank list 0x7E8395EC: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E8395EC: id 620 -> 593 (Spot)
+block 0 0x7E839C40-0x7E839C42     2  myset-coverage: bank list 0x7E8395EC: id 641 -> 451 (Preset MF distance)
+block 0 0x7E83A238-0x7E83A23A     2  myset-coverage: bank list 0x7E839CCC: id 542 -> 458 (Peaking)
+block 0 0x7E83A248-0x7E83A249     1  myset-coverage: bank list 0x7E839CCC: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E83A280-0x7E83A281     1  myset-coverage: bank list 0x7E839CCC: id 571 -> 621 (Spot Shadow)
+block 0 0x7E83A300-0x7E83A306     6  myset-coverage: bank list 0x7E839CCC: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E839CCC: id 620 -> 593 (Spot)
+block 0 0x7E83A320-0x7E83A322     2  myset-coverage: bank list 0x7E839CCC: id 641 -> 451 (Preset MF distance)
+block 0 0x7E83A918-0x7E83A91A     2  myset-coverage: bank list 0x7E83A3AC: id 542 -> 458 (Peaking)
+block 0 0x7E83A928-0x7E83A929     1  myset-coverage: bank list 0x7E83A3AC: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E83A960-0x7E83A961     1  myset-coverage: bank list 0x7E83A3AC: id 571 -> 621 (Spot Shadow)
+block 0 0x7E83A9E0-0x7E83A9E6     6  myset-coverage: bank list 0x7E83A3AC: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83A3AC: id 620 -> 593 (Spot)
+block 0 0x7E83AA00-0x7E83AA02     2  myset-coverage: bank list 0x7E83A3AC: id 641 -> 451 (Preset MF distance)
+block 0 0x7E83AFF8-0x7E83AFFA     2  myset-coverage: bank list 0x7E83AA8C: id 542 -> 458 (Peaking)
+block 0 0x7E83B008-0x7E83B009     1  myset-coverage: bank list 0x7E83AA8C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E83B040-0x7E83B041     1  myset-coverage: bank list 0x7E83AA8C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E83B0C0-0x7E83B0C6     6  myset-coverage: bank list 0x7E83AA8C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83AA8C: id 620 -> 593 (Spot)
+block 0 0x7E83B0E0-0x7E83B0E2     2  myset-coverage: bank list 0x7E83AA8C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E83B6D8-0x7E83B6DA     2  myset-coverage: bank list 0x7E83B16C: id 542 -> 458 (Peaking)
+block 0 0x7E83B6E8-0x7E83B6E9     1  myset-coverage: bank list 0x7E83B16C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E83B720-0x7E83B721     1  myset-coverage: bank list 0x7E83B16C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E83B7A0-0x7E83B7A6     6  myset-coverage: bank list 0x7E83B16C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83B16C: id 620 -> 593 (Spot)
+block 0 0x7E83B7C0-0x7E83B7C2     2  myset-coverage: bank list 0x7E83B16C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E83BDB8-0x7E83BDBA     2  myset-coverage: bank list 0x7E83B84C: id 542 -> 458 (Peaking)
+block 0 0x7E83BDC8-0x7E83BDC9     1  myset-coverage: bank list 0x7E83B84C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E83BE00-0x7E83BE01     1  myset-coverage: bank list 0x7E83B84C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E83BE80-0x7E83BE86     6  myset-coverage: bank list 0x7E83B84C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83B84C: id 620 -> 593 (Spot)
+block 0 0x7E83BEA0-0x7E83BEA2     2  myset-coverage: bank list 0x7E83B84C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E83C498-0x7E83C49A     2  myset-coverage: bank list 0x7E83BF2C: id 542 -> 458 (Peaking)
+block 0 0x7E83C4A8-0x7E83C4A9     1  myset-coverage: bank list 0x7E83BF2C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E83C4E0-0x7E83C4E1     1  myset-coverage: bank list 0x7E83BF2C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E83C560-0x7E83C566     6  myset-coverage: bank list 0x7E83BF2C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83BF2C: id 620 -> 593 (Spot)
+block 0 0x7E83C580-0x7E83C582     2  myset-coverage: bank list 0x7E83BF2C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E83CB78-0x7E83CB7A     2  myset-coverage: bank list 0x7E83C60C: id 542 -> 458 (Peaking)
+block 0 0x7E83CB88-0x7E83CB89     1  myset-coverage: bank list 0x7E83C60C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E83CBC0-0x7E83CBC1     1  myset-coverage: bank list 0x7E83C60C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E83CC40-0x7E83CC46     6  myset-coverage: bank list 0x7E83C60C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83C60C: id 620 -> 593 (Spot)
+block 0 0x7E83CC60-0x7E83CC62     2  myset-coverage: bank list 0x7E83C60C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E83D258-0x7E83D25A     2  myset-coverage: bank list 0x7E83CCEC: id 542 -> 458 (Peaking)
+block 0 0x7E83D268-0x7E83D269     1  myset-coverage: bank list 0x7E83CCEC: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E83D2A0-0x7E83D2A1     1  myset-coverage: bank list 0x7E83CCEC: id 571 -> 621 (Spot Shadow)
+block 0 0x7E83D320-0x7E83D326     6  myset-coverage: bank list 0x7E83CCEC: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83CCEC: id 620 -> 593 (Spot)
+block 0 0x7E83D340-0x7E83D342     2  myset-coverage: bank list 0x7E83CCEC: id 641 -> 451 (Preset MF distance)
+block 0 0x7E83D938-0x7E83D93A     2  myset-coverage: bank list 0x7E83D3CC: id 542 -> 458 (Peaking)
+block 0 0x7E83D948-0x7E83D949     1  myset-coverage: bank list 0x7E83D3CC: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E83D980-0x7E83D981     1  myset-coverage: bank list 0x7E83D3CC: id 571 -> 621 (Spot Shadow)
+block 0 0x7E83DA00-0x7E83DA06     6  myset-coverage: bank list 0x7E83D3CC: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83D3CC: id 620 -> 593 (Spot)
+block 0 0x7E83DA20-0x7E83DA22     2  myset-coverage: bank list 0x7E83D3CC: id 641 -> 451 (Preset MF distance)
+block 0 0x7E83E018-0x7E83E01A     2  myset-coverage: bank list 0x7E83DAAC: id 542 -> 458 (Peaking)
+block 0 0x7E83E028-0x7E83E029     1  myset-coverage: bank list 0x7E83DAAC: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E83E060-0x7E83E061     1  myset-coverage: bank list 0x7E83DAAC: id 571 -> 621 (Spot Shadow)
+block 0 0x7E83E0E0-0x7E83E0E6     6  myset-coverage: bank list 0x7E83DAAC: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83DAAC: id 620 -> 593 (Spot)
+block 0 0x7E83E100-0x7E83E102     2  myset-coverage: bank list 0x7E83DAAC: id 641 -> 451 (Preset MF distance)
+block 0 0x7E83E6F8-0x7E83E6FA     2  myset-coverage: bank list 0x7E83E18C: id 542 -> 458 (Peaking)
+block 0 0x7E83E708-0x7E83E709     1  myset-coverage: bank list 0x7E83E18C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E83E740-0x7E83E741     1  myset-coverage: bank list 0x7E83E18C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E83E7C0-0x7E83E7C6     6  myset-coverage: bank list 0x7E83E18C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83E18C: id 620 -> 593 (Spot)
+block 0 0x7E83E7E0-0x7E83E7E2     2  myset-coverage: bank list 0x7E83E18C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E83EDD8-0x7E83EDDA     2  myset-coverage: bank list 0x7E83E86C: id 542 -> 458 (Peaking)
+block 0 0x7E83EDE8-0x7E83EDE9     1  myset-coverage: bank list 0x7E83E86C: id 552 -> 653 (Lowest S/S Setting)
+block 0 0x7E83EE20-0x7E83EE21     1  myset-coverage: bank list 0x7E83E86C: id 571 -> 621 (Spot Shadow)
+block 0 0x7E83EEA0-0x7E83EEA6     6  myset-coverage: bank list 0x7E83E86C: id 622 -> 402 (Spot Hilight) | myset-coverage: bank list 0x7E83E86C: id 620 -> 593 (Spot)
+block 0 0x7E83EEC0-0x7E83EEC2     2  myset-coverage: bank list 0x7E83E86C: id 641 -> 451 (Preset MF distance)
+block 0 0x7E84E416-0x7E84E41F     9  myset-coverage: list A (menu Mysets): id 552 -> 653 (Lowest S/S Setting) | myset-coverage: list A (menu Mysets): id 542 -> 458 (Peaking)
+block 0 0x7E84E43C-0x7E84E43D     1  myset-coverage: list A (menu Mysets): id 571 -> 621 (Spot Shadow)
+block 0 0x7E84E47C-0x7E84E480     4  myset-coverage: list A (menu Mysets): id 622 -> 402 (Spot Hilight) | myset-coverage: list A (menu Mysets): id 620 -> 593 (Spot)
+block 0 0x7E84E48C-0x7E84E48E     2  myset-coverage: list A (menu Mysets): id 641 -> 451 (Preset MF distance)
+block 0 0x7E84E772-0x7E84E77B     9  myset-coverage: list B (button, dial, backup): id 552 -> 653 (Lowest S/S Setting) | myset-coverage: list B (button, dial, backup): id 542 -> 458 (Peaking)
+block 0 0x7E84E796-0x7E84E797     1  myset-coverage: list B (button, dial, backup): id 571 -> 621 (Spot Shadow)
+block 0 0x7E84E7D6-0x7E84E7DA     4  myset-coverage: list B (button, dial, backup): id 622 -> 402 (Spot Hilight) | myset-coverage: list B (button, dial, backup): id 620 -> 593 (Spot)
+block 0 0x7E84E7E4-0x7E84E7E6     2  myset-coverage: list B (button, dial, backup): id 641 -> 451 (Preset MF distance)
+block 0 0x7E8EE862-0x7E8EE863     1  custom-menu-rows-7: .data image (RAM 0x602BE3A2): rows in group 9 (J), 6 -> 9 (Load Looks, Debug Log | level-adjust-row: .data image (RAM 0x602BE3A2): rows in group 9 (Utility), 5 -> 6 (= E-PL6)
+block 0 0x7E9B160A-0x7E9B1772   360  card-runner: the row's texts, a character set, the short texts, in the bytes of the `sdk api`
+block 0 0x7E9B845A-0x7E9B86EC   658  myset-modescreen-2: code and data: OPEN, SETE1, STEP, MSTEP, CHOOSE, CHLOG, SLOG, FIXE, VROWS, RB, t
+block 0 0x7E9B8C98-0x7E9B8D84   236  card-runner: two texts and the row's picker, in the bytes of the `sdk api` handlers n01-n03 (
+block 0 0x7E9B8F2F-0x7E9B9308   985  card-runner: the check of a line and the matcher, in the bytes of the `sdk api` handlers n06-
+block 0 0x7E9B9564-0x7E9B9AC6  1378  custom-menu-rows-7: Custom Menu item table, 86 rows + the end group 98: the 85 rows of custom-menu-r
+block 0 0x7E9B9C88-0x7E9B9E90   520  card-runner: the card and text routines, the info id map, a text, in the bytes of the `sdk ap
+block 0 0x7E9BA312-0x7E9BA4AE   412  card-runner: the refusal reasons, the log head, a character set, in the bytes of the `sdk api
+block 0 0x7E9BA504-0x7E9BA833   815  card-runner: the never-send prefixes and the steps, in the bytes of the `sdk api` handlers p0
+block 0 0x7E9BA8A3-0x7E9BB6A3  3584  card-runner: R_GUI, the run's main routine, the allow-list table and its texts, in the bytes 
+block 0 0x7E9E7D62-0x7E9E7D66     4  myset-log-2: the Myset save 0x7E9E7D45 (Reset/Myset, Myset n, Set): `call mcon_if_save_mymode
+block 0 0x7EB927F9-0x7EB927FD     4  myset-log-2: loadCustom, MyMode 0x7EB927F4 (Reset/Myset, Myset n, Yes): `call mcon_if_load_cu
+block 0 0x7EBB301C-0x7EBB301D     1  build-label: the Body line's format text L"%X.%X  EPM2Mod YYYY.MM.DD" in unreferenced Bluetoo
+block 0 0x7EBF10EC-0x7EBF10F9    13  myset-button-2: first candidate (myset-latch): code: MARK (the function is active until the rele
+block 0 0x7EBF1F04-0x7EBF1F27    35  myset-button-2: code: GMD2 and PREV (the mode dial state for the mode screen: with a Myset on, t
+block 0 0x7EBF1FC0-0x7EBF2512  1362  custom-menu-rows-7: Custom Menu child list, 87 entries + zero entry, moved from 0x7EE3CBF4 to 0x7EBF
+block 0 0x7EBF25D8-0x7EBF2600    40  myset-button-2: code: FIXD (setModeDialState) (11 B at 0x7EBF25F5, 0 B free after) | myset-button-2: first candidate (myset-latch): code: LATCH (entry: the key is down and this pres
+block 0 0x7EBF2754-0x7EBF2758     4  card-runner: log-menu's T_GUI, last instruction: `jmp 0x7ECB0EE8` (card-looks' T_GUI) -> `jmp | log-menu-3: new code, segment 2: T_GUI, T_GRD, T_CTASK, the row's texts (508 B)
+block 0 0x7EBF280A-0x7EBF2813     9  myset-log-2: FIXB: `call 0x7ECD363D` (the GUI's flag) -> `call M_FIXACT` (myset_check, then t | myset-button-2: code: FIXB (the GUI's flag) (10 B at 0x7EBF280A, 0 B free after)
+block 0 0x7EBF28D6-0x7EBF28E0    10  myset-button-2: code: FIXC (CameraCommon) (10 B at 0x7EBF28D6, 0 B free after)
+block 0 0x7EBF2954-0x7EBF295E    10  myset-button-2: first candidate (myset-latch): code: SET (the GUI's flag) (10 B at 0x7EBF2954, 2
+block 0 0x7EBF29EF-0x7EBF2A00    17  myset-button-2: first candidate (myset-latch): code: EN2 (the guard: the Myset holds settings) (
+block 0 0x7EBF2BE4-0x7EBF2BE9     5  card-runner: the log flush (task USRTEST_B's entry), first two instructions `movm [d2,d3,a2,a | log-menu-3: new code, segment 2: the flush task and the file name (530 B)
+block 0 0x7EBF2D0A-0x7EBF2D17    13  card-runner: flush task, block header: build id byte 7 e4 -> ae (data/logdict/events-27b06c35 | card-runner: flush task, block header: build id byte 6 7d -> 12 (data/logdict/events-27b06c35
+block 0 0x7EBF2F12-0x7EBF2F20    14  myset-button-2: first candidate (myset-latch): code: SETC (setModeDialState's call and the mode-
+block 0 0x7EBF2F2C-0x7EBF2F68    60  myset-modescreen-2: FIXA (myset-button-2), no button holds the Myset that is on: `call PREV,[],4` -> | myset-button-2: code: FIXA (the test of the ten button settings 47-56) (44 B at 0x7EBF2F3C, 4 B 
+block 0 0x7EBF2FED-0x7EBF2FFF    18  myset-button-2: first candidate (myset-latch): code: LEAVE (the shooting mode of the settings fr
+block 0 0x7EBF34F2-0x7EBF34FE    12  myset-button-2: code: FIX (entry: a Myset is on and no button is set to it -> leave it) (12 B at
+block 0 0x7EBF3B00-0x7EBF3B10    16  myset-button-2: first candidate (myset-latch): code: SETB (setModeDialState, first part) (16 B a
+block 0 0x7EBF3B94-0x7EBF3BAC    24  myset-button-2: first candidate (myset-latch): code: CUR (the mode dial state now) (24 B at 0x7E
+block 0 0x7EBF90AC-0x7EBF90AF     3  card-runner: `sdk api` table 0x7EBF8180, T11's handler word: 0x7E9B160A -> 0x7E611AE7, a stoc
+block 0 0x7EBF90B8-0x7EBF90BB     3  card-runner: `sdk api` table 0x7EBF8180, T12's handler word: 0x7E9B1633 -> 0x7E611AE7, a stoc
+block 0 0x7EBF90C4-0x7EBF90C7     3  card-runner: `sdk api` table 0x7EBF8180, T13's handler word: 0x7E9B1668 -> 0x7E611AE7, a stoc
+block 0 0x7EBF90D0-0x7EBF90D3     3  card-runner: `sdk api` table 0x7EBF8180, T14's handler word: 0x7E9B1691 -> 0x7E611AE7, a stoc
+block 0 0x7EBF90DC-0x7EBF90DF     3  card-runner: `sdk api` table 0x7EBF8180, T15's handler word: 0x7E9B176D -> 0x7E611AE7, a stoc
+block 0 0x7EBF9754-0x7EBF9757     3  myset-modescreen-2: `sdk api` table 0x7EBF8180, entry 465 (m01), handler word: 0x7E9B845A -> 0x7E611
+block 0 0x7EBF9760-0x7EBF9763     3  myset-modescreen-2: `sdk api` table 0x7EBF8180, entry 466 (m02), handler word: 0x7E9B8504 -> 0x7E611
+block 0 0x7EBF976C-0x7EBF976F     3  myset-modescreen-2: `sdk api` table 0x7EBF8180, entry 467 (m03), handler word: 0x7E9B8544 -> 0x7E611
+block 0 0x7EBF9778-0x7EBF977B     3  myset-modescreen-2: `sdk api` table 0x7EBF8180, entry 468 (m04), handler word: 0x7E9B8627 -> 0x7E611
+block 0 0x7EBF9784-0x7EBF9787     3  myset-modescreen-2: `sdk api` table 0x7EBF8180, entry 469 (m05), handler word: 0x7E9B86F6 -> 0x7E611
+block 0 0x7EBF9790-0x7EBF9793     3  myset-modescreen-2: `sdk api` table 0x7EBF8180, entry 470 (m06), handler word: 0x7E9B8724 -> 0x7E611
+block 0 0x7EBF979C-0x7EBF979F     3  myset-modescreen-2: `sdk api` table 0x7EBF8180, entry 471 (m07), handler word: 0x7E9B8759 -> 0x7E611
+block 0 0x7EBF97A8-0x7EBF97AB     3  myset-modescreen-2: `sdk api` table 0x7EBF8180, entry 472 (m08), handler word: 0x7E9B878E -> 0x7E611
+block 0 0x7EBF97CC-0x7EBF97CF     3  card-runner: `sdk api` table 0x7EBF8180, n01's handler word: 0x7E9B8C98 -> 0x7E611AE7, a stoc
+block 0 0x7EBF97D8-0x7EBF97DB     3  card-runner: `sdk api` table 0x7EBF8180, n02's handler word: 0x7E9B8CD1 -> 0x7E611AE7, a stoc
+block 0 0x7EBF97E4-0x7EBF97E7     3  card-runner: `sdk api` table 0x7EBF8180, n03's handler word: 0x7E9B8D58 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9808-0x7EBF980B     3  card-runner: `sdk api` table 0x7EBF8180, n06's handler word: 0x7E9B8F2F -> 0x7E611AE7, a stoc
+block 0 0x7EBF9814-0x7EBF9817     3  card-runner: `sdk api` table 0x7EBF8180, n07's handler word: 0x7E9B8FFA -> 0x7E611AE7, a stoc
+block 0 0x7EBF9820-0x7EBF9823     3  card-runner: `sdk api` table 0x7EBF8180, n08's handler word: 0x7E9B90C5 -> 0x7E611AE7, a stoc
+block 0 0x7EBF982C-0x7EBF982F     3  card-runner: `sdk api` table 0x7EBF8180, n09's handler word: 0x7E9B90F8 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9838-0x7EBF983B     3  card-runner: `sdk api` table 0x7EBF8180, n10's handler word: 0x7E9B91D6 -> 0x7E611AE7, a stoc
+block 0 0x7EBF985C-0x7EBF985F     3  custom-menu-rows-7: `sdk api` table 0x7EBF8180, n13's handler word: 0x7E9B9564 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9868-0x7EBF986B     3  custom-menu-rows-7: `sdk api` table 0x7EBF8180, n14's handler word: 0x7E9B969D -> 0x7E611AE7, a stoc
+block 0 0x7EBF9874-0x7EBF9877     3  custom-menu-rows-7: `sdk api` table 0x7EBF8180, n15's handler word: 0x7E9B96C9 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9880-0x7EBF9883     3  custom-menu-rows-7: `sdk api` table 0x7EBF8180, n16's handler word: 0x7E9B9717 -> 0x7E611AE7, a stoc
+block 0 0x7EBF988C-0x7EBF988F     3  custom-menu-rows-7: `sdk api` table 0x7EBF8180, n17's handler word: 0x7E9B974A -> 0x7E611AE7, a stoc
+block 0 0x7EBF9898-0x7EBF989B     3  custom-menu-rows-7: `sdk api` table 0x7EBF8180, n18's handler word: 0x7E9B9775 -> 0x7E611AE7, a stoc
+block 0 0x7EBF98A4-0x7EBF98A7     3  custom-menu-rows-7: `sdk api` table 0x7EBF8180, n19's handler word: 0x7E9B9829 -> 0x7E611AE7, a stoc
+block 0 0x7EBF98B0-0x7EBF98B3     3  custom-menu-rows-7: `sdk api` table 0x7EBF8180, n20's handler word: 0x7E9B9854 -> 0x7E611AE7, a stoc
+block 0 0x7EBF98BC-0x7EBF98BF     3  custom-menu-rows-7: `sdk api` table 0x7EBF8180, n21's handler word: 0x7E9B987F -> 0x7E611AE7, a stoc
+block 0 0x7EBF98C8-0x7EBF98CB     3  custom-menu-rows-7: `sdk api` table 0x7EBF8180, n22's handler word: 0x7E9B98B2 -> 0x7E611AE7, a stoc
+block 0 0x7EBF98D4-0x7EBF98D7     3  card-runner: `sdk api` table 0x7EBF8180, n23's handler word: 0x7E9B9E78 -> 0x7E611AE7, a stoc
+block 0 0x7EBF98E0-0x7EBF98E3     3  custom-menu-rows-7: `sdk api` table 0x7EBF8180, n24's handler word: 0x7E9B98E5 -> 0x7E611AE7, a stoc
+block 0 0x7EBF98EC-0x7EBF98EF     3  custom-menu-rows-7: `sdk api` table 0x7EBF8180, n25's handler word: 0x7E9B99DF -> 0x7E611AE7, a stoc
+block 0 0x7EBF98F8-0x7EBF98FB     3  custom-menu-rows-7: `sdk api` table 0x7EBF8180, n26's handler word: 0x7E9B9ABD -> 0x7E611AE7, a stoc
+block 0 0x7EBF9910-0x7EBF9913     3  card-runner: `sdk api` table 0x7EBF8180, n28's handler word: 0x7E9B9C88 -> 0x7E611AE7, a stoc
+block 0 0x7EBF991C-0x7EBF991F     3  card-runner: `sdk api` table 0x7EBF8180, n29's handler word: 0x7E9B9D43 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9928-0x7EBF992B     3  card-runner: `sdk api` table 0x7EBF8180, n30's handler word: 0x7E9B9D77 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9934-0x7EBF9937     3  card-runner: `sdk api` table 0x7EBF8180, n31's handler word: 0x7E9B9DB8 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9940-0x7EBF9943     3  card-runner: `sdk api` table 0x7EBF8180, n32's handler word: 0x7E9B9DEB -> 0x7E611AE7, a stoc
+block 0 0x7EBF994C-0x7EBF994F     3  card-runner: `sdk api` table 0x7EBF8180, n33's handler word: 0x7E9B9E1E -> 0x7E611AE7, a stoc
+block 0 0x7EBF9958-0x7EBF995B     3  card-runner: `sdk api` table 0x7EBF8180, n34's handler word: 0x7E9B9E51 -> 0x7E611AE7, a stoc
+block 0 0x7EBF99AC-0x7EBF99AF     3  card-runner: `sdk api` table 0x7EBF8180, p03's handler word: 0x7E9BA312 -> 0x7E611AE7, a stoc
+block 0 0x7EBF99C4-0x7EBF99C7     3  card-runner: `sdk api` table 0x7EBF8180, p05's handler word: 0x7E9BA504 -> 0x7E611AE7, a stoc
+block 0 0x7EBF99D0-0x7EBF99D3     3  card-runner: `sdk api` table 0x7EBF8180, p06's handler word: 0x7E9BA5A1 -> 0x7E611AE7, a stoc
+block 0 0x7EBF99DC-0x7EBF99DF     3  card-runner: `sdk api` table 0x7EBF8180, p07's handler word: 0x7E9BA5DB -> 0x7E611AE7, a stoc
+block 0 0x7EBF99E8-0x7EBF99EB     3  card-runner: `sdk api` table 0x7EBF8180, p08's handler word: 0x7E9BA615 -> 0x7E611AE7, a stoc
+block 0 0x7EBF99F4-0x7EBF99F7     3  card-runner: `sdk api` table 0x7EBF8180, p09's handler word: 0x7E9BA64F -> 0x7E611AE7, a stoc
+block 0 0x7EBF9A00-0x7EBF9A03     3  card-runner: `sdk api` table 0x7EBF8180, p10's handler word: 0x7E9BA7F4 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9A0C-0x7EBF9A0F     3  card-runner: `sdk api` table 0x7EBF8180, p11's handler word: 0x7E9BA82E -> 0x7E611AE7, a stoc
+block 0 0x7EBF9A24-0x7EBF9A27     3  card-runner: `sdk api` table 0x7EBF8180, p13's handler word: 0x7E9BA8A2 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9A30-0x7EBF9A33     3  card-runner: `sdk api` table 0x7EBF8180, p14's handler word: 0x7E9BA9E5 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9A3C-0x7EBF9A3F     3  card-runner: `sdk api` table 0x7EBF8180, p15's handler word: 0x7E9BAA1F -> 0x7E611AE7, a stoc
+block 0 0x7EBF9A48-0x7EBF9A4B     3  card-runner: `sdk api` table 0x7EBF8180, p16's handler word: 0x7E9BAA59 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9A54-0x7EBF9A57     3  card-runner: `sdk api` table 0x7EBF8180, p17's handler word: 0x7E9BAA93 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9A60-0x7EBF9A63     3  card-runner: `sdk api` table 0x7EBF8180, p18's handler word: 0x7E9BABD6 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9A6C-0x7EBF9A6F     3  card-runner: `sdk api` table 0x7EBF8180, p19's handler word: 0x7E9BAC10 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9A78-0x7EBF9A7B     3  card-runner: `sdk api` table 0x7EBF8180, p20's handler word: 0x7E9BACC1 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9A84-0x7EBF9A87     3  card-runner: `sdk api` table 0x7EBF8180, p21's handler word: 0x7E9BADAD -> 0x7E611AE7, a stoc
+block 0 0x7EBF9A90-0x7EBF9A93     3  card-runner: `sdk api` table 0x7EBF8180, p22's handler word: 0x7E9BADE0 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9A9C-0x7EBF9A9F     3  card-runner: `sdk api` table 0x7EBF8180, p23's handler word: 0x7E9BAE25 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9AA8-0x7EBF9AAB     3  card-runner: `sdk api` table 0x7EBF8180, p24's handler word: 0x7E9BAEFF -> 0x7E611AE7, a stoc
+block 0 0x7EBF9AB4-0x7EBF9AB7     3  card-runner: `sdk api` table 0x7EBF8180, p25's handler word: 0x7E9BAF44 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9AC0-0x7EBF9AC3     3  card-runner: `sdk api` table 0x7EBF8180, p26's handler word: 0x7E9BB01E -> 0x7E611AE7, a stoc
+block 0 0x7EBF9ACC-0x7EBF9ACF     3  card-runner: `sdk api` table 0x7EBF8180, p27's handler word: 0x7E9BB063 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9AD8-0x7EBF9ADB     3  card-runner: `sdk api` table 0x7EBF8180, p28's handler word: 0x7E9BB0A8 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9AE4-0x7EBF9AE7     3  card-runner: `sdk api` table 0x7EBF8180, p29's handler word: 0x7E9BB156 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9AF0-0x7EBF9AF3     3  card-runner: `sdk api` table 0x7EBF8180, p30's handler word: 0x7E9BB19B -> 0x7E611AE7, a stoc
+block 0 0x7EBF9AFC-0x7EBF9AFF     3  card-runner: `sdk api` table 0x7EBF8180, p31's handler word: 0x7E9BB2C3 -> 0x7E611AE7, a stoc
+block 0 0x7EBF9B08-0x7EBF9B0B     3  card-runner: `sdk api` table 0x7EBF8180, p32's handler word: 0x7E9BB3FF -> 0x7E611AE7, a stoc
+block 0 0x7EBF9B14-0x7EBF9B17     3  card-runner: `sdk api` table 0x7EBF8180, p33's handler word: 0x7E9BB55C -> 0x7E611AE7, a stoc
+block 0 0x7ECD5335-0x7ECD533A     5  myset-log-2: the shooting state's handler 0x7ECD5270: `call FIX` -> `call M_FIX` (myset_start | myset-button-2: the mode-change handler 0x7ECD5270: the log call `call 0x7ECE631E` ('isEndingSer
+block 0 0x7ECD5469-0x7ECD5471     8  myset-log-2: the handler 0x7ECD5270 after a mode change: `mov 1,d0; mov d0,(0x602B4ACC)` -> `
+block 0 0x7ECD931B-0x7ECD9340    37  myset-log-2: the icon fix, end of a held Myset function 0x7ECD924A (key release): the choice  | myset-log-2: code: data: the list of the seven settings, in segment 3, the bytes of the held 
+block 0 0x7ECE627C-0x7ECE6315   153  myset-log-2: code: M_PRESS (myset_press, around LATCH), M_FIX (myset_start, before FIX), in s
+block 0 0x7ECE6327-0x7ECE6328     1  myset-log-2: GUI debug print 0x7ECE631E: `beq` over the print (the test 'is this log on' gave
+block 0 0x7ECE633D-0x7ECE633E     1  myset-log-2: GUI debug print 0x7ECE6333: `beq` over the print -> `bra` (1 B in place)
+block 0 0x7ECE6353-0x7ECE6365    18  myset-log-2: GUI debug print 0x7ECE634A: `beq` over the print -> `bra` (1 B in place) | myset-log-2: code: GETDIAL (the mode dial state), in segment 3, the print branch of the GUI's
+block 0 0x7ECE638B-0x7ECE63F2   103  myset-log-2: GUI debug print 0x7ECE6368: `bne 0x7ECE638F` (to the print) -> `bne 0x7ECE638C`  | myset-log-2: code: M_CHANGED (myset_mode), M_FIXACT (myset_check), M_RECALL (myset_recall), M
+block 0 0x7ECE64B3-0x7ECE6567   180  myset-modescreen-2: ROWS (myset-log): `mov IDS,a2` -> `jmp VROWS; nop` (three records per store: mys | myset-log-2: code: MLOG (one event record and its rows records), ROWS (one myset_rows record)
+block 0 0x7EDE9AE6-0x7EDE9AE7     1  custom-menu-rows-7: constructor: clear the row-state array, 170 -> 172 bytes | level-adjust-row: constructor: clear the row-state array, 156 -> 158 bytes
+block 0 0x7EDE9B86-0x7EDE9B87     1  custom-menu-rows-7: open: cmp last index 84 -> 85 | level-adjust-row: open: cmp last index 77 -> 78
+block 0 0x7EDE9B93-0x7EDE9B94     1  custom-menu-rows-7: open: cmp row count 85 -> 86 | level-adjust-row: open: cmp row count 78 -> 79
+block 0 0x7EDE9B9D-0x7EDE9BA0     3  custom-menu-rows-7: item-table address -> 0x7E9B9564 | level-adjust-row: item-table address 0x7EFF7E80 -> 0x7EBF3000
+block 0 0x7EDE9CBB-0x7EDE9CBC     1  custom-menu-rows-7: UP: wrap to last index 84 -> 85 | level-adjust-row: UP: wrap to last index 77 -> 78
+block 0 0x7EDE9CDD-0x7EDE9CE0     3  custom-menu-rows-7: item-table address -> 0x7E9B9564 | level-adjust-row: item-table address 0x7EFF7E80 -> 0x7EBF3000
+block 0 0x7EDE9D11-0x7EDE9D12     1  custom-menu-rows-7: UP, skip a greyed row: wrap to last index 84 -> 85 | level-adjust-row: UP, skip a greyed row: wrap to last index 77 -> 78
+block 0 0x7EDE9D27-0x7EDE9D28     1  custom-menu-rows-7: UP: cmp row count 85 -> 86 | level-adjust-row: UP: cmp row count 78 -> 79
+block 0 0x7EDE9D6C-0x7EDE9D6D     1  custom-menu-rows-7: DOWN: cmp last index 84 -> 85 | level-adjust-row: DOWN: cmp last index 77 -> 78
+block 0 0x7EDE9D85-0x7EDE9D88     3  custom-menu-rows-7: item-table address -> 0x7E9B9564 | level-adjust-row: item-table address 0x7EFF7E80 -> 0x7EBF3000
+block 0 0x7EDE9DC0-0x7EDE9DC1     1  custom-menu-rows-7: DOWN, skip a greyed row: cmp last index 84 -> 85 | level-adjust-row: DOWN, skip a greyed row: cmp last index 77 -> 78
+block 0 0x7EDE9DCD-0x7EDE9DCE     1  custom-menu-rows-7: DOWN: cmp row count 85 -> 86 | level-adjust-row: DOWN: cmp row count 78 -> 79
+block 0 0x7EDE9F19-0x7EDE9F1C     3  custom-menu-rows-7: item-table address -> 0x7E9B9564 | level-adjust-row: item-table address 0x7EFF7E80 -> 0x7EBF3000
+block 0 0x7EDEA02A-0x7EDEA02D     3  custom-menu-rows-7: item-table address -> 0x7E9B9564 | level-adjust-row: item-table address 0x7EFF7E80 -> 0x7EBF3000
+block 0 0x7EDEA035-0x7EDEA038     3  custom-menu-rows-7: item-table address -> 0x7E9B9564 | level-adjust-row: item-table address 0x7EFF7E80 -> 0x7EBF3000
+block 0 0x7EDEA2F2-0x7EDEA2F5     3  custom-menu-rows-7: item-table address -> 0x7E9B9564 | level-adjust-row: item-table address 0x7EFF7E80 -> 0x7EBF3000
+block 0 0x7EDEA392-0x7EDEA395     3  custom-menu-rows-7: item-table address -> 0x7E9B9564 | level-adjust-row: item-table address 0x7EFF7E80 -> 0x7EBF3000
+block 0 0x7EDEA3A1-0x7EDEA3A4     3  custom-menu-rows-7: item-table address -> 0x7E9B9564 | level-adjust-row: item-table address 0x7EFF7E80 -> 0x7EBF3000
+block 0 0x7EDEA3F5-0x7EDEA3F8     3  custom-menu-rows-7: item-table address -> 0x7E9B9564 | level-adjust-row: item-table address 0x7EFF7E80 -> 0x7EBF3000
+block 0 0x7EDFDA52-0x7EDFDA5F    13  myset-modescreen-2: the mode screen's open routine 0x7EDFDA2A: `call GMD2,[],4` -> `call OPEN,[],4`  | myset-button-2: the mode screen's open routine 0x7EDFDA2A: `mov (a0),a1; mov 0x7F00E0D0,a2; mov 
+block 0 0x7EDFDC76-0x7EDFDC7D     7  myset-modescreen-2: the mode screen's arrow handler 0x7EDFDBD2: `movbu (a3),d1; mov d3,d0; extbu d0;
+block 0 0x7EDFDD6F-0x7EDFDD77     8  myset-modescreen-2: the mode screen's OK handler 0x7EDFDCC4, table path: `mov (a0),a1; mov d2,d0; mo
+block 0 0x7EE3CBF4-0x7EE3CEA4   688  ? (no op of the build)
+block 0 0x7EE3CEF0-0x7EE3CEF2     2  myset-coverage: child list of page 594, the entry of list 584: setting 660 -> 402 | spot-menu: child list of page 594: (list, setting) (198, 593), (584, 660), (659, 621) and a
+block 0 0x7EED0E43-0x7EED0E44     1  myset-button-2: first candidate (myset-latch): start checks of code 2263, list 0x7EED0E41 [6, 11
+block 0 0x7EED0E4F-0x7EED0E50     1  myset-button-2: first candidate (myset-latch): start checks of code 2264, list 0x7EED0E4D [6, 11
+block 0 0x7EED0E5B-0x7EED0E5C     1  myset-button-2: first candidate (myset-latch): start checks of code 2265, list 0x7EED0E59 [6, 11
+block 0 0x7EED0E67-0x7EED0E68     1  myset-button-2: first candidate (myset-latch): start checks of code 2266, list 0x7EED0E65 [6, 11
+block 0 0x7EED5268-0x7EED5283    27  myset-log-2: Fn dispatcher table 0x7EED5254, code 2266 (Myset4): LATCH 0x7EBF25D8 -> M_PRESS, | myset-log-2: Fn dispatcher table 0x7EED5254, code 2265 (Myset3): LATCH 0x7EBF25D8 -> M_PRESS,
+block 0 0x7EFEFDA8-0x7EFEFDAE     6  myset-modescreen-2: sub-item records 111-116: {panel 114 'Button Function', title 96, setting 442, 2
+block 0 0x7EFEFDB8-0x7EFEFDC1     9  myset-modescreen-2: sub-item records 111-116: {panel 114 'Button Function', title 96, setting 442, 2
+block 0 0x7EFEFDCC-0x7EFEFDD5     9  myset-modescreen-2: sub-item records 111-116: {panel 114 'Button Function', title 96, setting 442, 2
+block 0 0x7EFEFDE0-0x7EFEFDE9     9  myset-modescreen-2: sub-item records 111-116: {panel 114 'Button Function', title 96, setting 442, 2
+block 0 0x7EFEFDF4-0x7EFEFE1E    42  myset-modescreen-2: sub-item records 111-116: {panel 114 'Button Function', title 96, setting 442, 2
+block 0 0x7EFF0414-0x7EFF0416     2  myset-coverage: sub-item row of page 594, Spot Hilight: setting 660 -> 402 | spot-menu: sub-item row of page 594: title 1503, setting 447, text 842 -> title 1494 'Spot 
+block 0 0x7EFF4B60-0x7EFF4B62     2  myset-coverage: On/Off value record, Off: setting 660 -> 402 | spot-menu: On/Off value record {setting, value, 2, text}: setting 448 -> 660
+block 0 0x7EFF4B80-0x7EFF4B82     2  myset-coverage: On/Off value record, On: setting 660 -> 402 | spot-menu: On/Off value record {setting, value, 2, text}: setting 448 -> 660
+block 0 0x7EFF5F20-0x7EFF5F21     1  myset-modescreen-2: value display record (490, 1, 2, 1579) (setting 490, panel 651's Myset1 row, whi
+block 0 0x7EFF5F2C-0x7EFF5F2E     2  myset-modescreen-2: value display record (490, 1, 2, 1579) (setting 490, panel 651's Myset1 row, whi
+block 0 0x7EFF6020-0x7EFF6021     1  myset-modescreen-2: value display record (490, 0, 2, 1371) (setting 490, panel 651's Myset1 row, whi
+block 0 0x7EFFA820-0x7EFFA823     3  custom-menu-rows-7: page record 24: child list 0x7EBF3500 -> 0x7EBF1FC0 | level-adjust-row: page record 24: child list 0x7EFF8E4C -> 0x7EBF3500
+block 0 0x7EFFA848-0x7EFFA84B     3  custom-menu-rows-7: page record 25: child list 0x7EBF3500 -> 0x7EBF1FC0 | level-adjust-row: page record 25: child list 0x7EFF8E4C -> 0x7EBF3500
+block 0 0x7EFFA870-0x7EFFA873     3  custom-menu-rows-7: page record 26: child list 0x7EBF3500 -> 0x7EBF1FC0 | level-adjust-row: page record 26: child list 0x7EFF8E4C -> 0x7EBF3500
+block 0 0x7EFFA898-0x7EFFA89B     3  custom-menu-rows-7: page record 27: child list 0x7EBF3500 -> 0x7EBF1FC0 | level-adjust-row: page record 27: child list 0x7EFF8E4C -> 0x7EBF3500
+block 0 0x7EFFA8C0-0x7EFFA8C3     3  custom-menu-rows-7: page record 28: child list 0x7EBF3500 -> 0x7EBF1FC0 | level-adjust-row: page record 28: child list 0x7EFF8E4C -> 0x7EBF3500
+block 0 0x7EFFA8E8-0x7EFFA8EB     3  custom-menu-rows-7: page record 29: child list 0x7EBF3500 -> 0x7EBF1FC0 | level-adjust-row: page record 29: child list 0x7EFF8E4C -> 0x7EBF3500
+block 0 0x7EFFA910-0x7EFFA913     3  custom-menu-rows-7: page record 30: child list 0x7EBF3500 -> 0x7EBF1FC0 | level-adjust-row: page record 30: child list 0x7EFF8E4C -> 0x7EBF3500
+block 0 0x7EFFA938-0x7EFFA93B     3  custom-menu-rows-7: page record 31: child list 0x7EBF3500 -> 0x7EBF1FC0 | level-adjust-row: page record 31: child list 0x7EFF8E4C -> 0x7EBF3500
+block 0 0x7EFFA960-0x7EFFA963     3  custom-menu-rows-7: page record 32: child list 0x7EBF3500 -> 0x7EBF1FC0 | level-adjust-row: page record 32: child list 0x7EFF8E4C -> 0x7EBF3500
+block 0 0x7EFFA988-0x7EFFA98B     3  custom-menu-rows-7: page record 33: child list 0x7EBF3500 -> 0x7EBF1FC0 | level-adjust-row: page record 33: child list 0x7EFF8E4C -> 0x7EBF3500
+block 0 0x7EFFA9B0-0x7EFFA9B3     3  custom-menu-rows-7: page record 34: child list 0x7EBF3500 -> 0x7EBF1FC0 | level-adjust-row: page record 34: child list 0x7EFF8E4C -> 0x7EBF3500
+block 0 0x7EFFADC0-0x7EFFADC3     3  myset-modescreen-2: panel 114 (Button Function), child list pointer 0x7EFF9174 -> 0x7E9B86AC: the li
+block 0 0x7F00BCEC-0x7F00BCEE     2  myset-coverage: list descriptor of 584: setting 660 -> 402 | spot-menu: list descriptor of 584 (no table names the list): setting 442, 2 items at 0x7F00
+block 0 0x7F00BFFC-0x7F00BFFF     3  card-runner: list descriptor of 595 (no table names the list): setting 450, 6 items at 0x7F00
+block 0 0x7F00C008-0x7F00C00C     4  card-runner: list descriptor of 595 (no table names the list): setting 450, 6 items at 0x7F00
+block 0 0x7F00C75C-0x7F00C75F     3  myset-modescreen-2: list descriptor of 652 (the picker of panel 651's Myset1 row; no menu reaches pa
+block 0 0x7F00C768-0x7F00C76A     2  myset-modescreen-2: list descriptor of 652 (the picker of panel 651's Myset1 row; no menu reaches pa
+block 0 0x7F014F60-0x7F014F64     4  card-runner: value -> text list 595: 0x7F01408C (its six stock values) -> 0x7E9B8CD0
+block 0 0x7F015044-0x7F015048     4  myset-modescreen-2: value -> text list of list 652: null -> 0x7EE3CF04, the Debug Log row's list (0 
+block 1 0x002F7906-0x002F7974   110  myset-button-2: language bgr: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x00303BEC-0x00303C0E    34  myset-modescreen-2: language bgr: text 1511 '@A063@: Натиснете, за да изпъл' -> 'Mysets for iAUTO' (
+block 1 0x003076E4-0x003076EE    10  myset-button-2: language bgr: the pointers of the help ids 511-514 -> the text above
+block 1 0x00308024-0x0030802A     6  myset-button-2: language bgr: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x00308048-0x0030804E     6  myset-button-2: language bgr: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x00308558-0x00308566    14  myset-button-2: language bgr: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x0030B172-0x0030B1E0   110  myset-button-2: language chs: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x00310872-0x00310894    34  myset-modescreen-2: language chs: text 1511 '@A063@:使用转盘改变各种功能.' -> 'Mysets for iAUTO' (the row's na
+block 1 0x00312E24-0x00312E2D     9  myset-button-2: language chs: the pointers of the help ids 511-514 -> the text above
+block 1 0x00313764-0x0031376B     7  myset-button-2: language chs: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x00313788-0x0031378F     7  myset-button-2: language chs: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x00313C98-0x00313CA7    15  myset-button-2: language chs: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x003167B8-0x00316826   110  myset-button-2: language cht: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x0031BE98-0x0031BEBA    34  myset-modescreen-2: language cht: text 1511 '@A063@: 按下執行的各項功能，\r\n並改變與輪功能。' -> 'Mysets for iAUTO' (
+block 1 0x0031E464-0x0031E46E    10  myset-button-2: language cht: the pointers of the help ids 511-514 -> the text above
+block 1 0x0031EDA4-0x0031EDAB     7  myset-button-2: language cht: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x0031EDC8-0x0031EDCF     7  myset-button-2: language cht: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x0031F2D8-0x0031F2E7    15  myset-button-2: language cht: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x00324BCE-0x00324C3B   109  myset-button-2: language csy: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x003300E2-0x00330103    33  myset-modescreen-2: language csy: text 1511 '@A063@: Stiskněte pro potvrzen' -> 'Mysets for iAUTO' (
+block 1 0x00333888-0x00333892    10  myset-button-2: language csy: the pointers of the help ids 511-514 -> the text above
+block 1 0x003341C8-0x003341CE     6  myset-button-2: language csy: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x003341EC-0x003341F2     6  myset-button-2: language csy: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x003346FC-0x0033470A    14  myset-button-2: language csy: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x00339D2C-0x00339D99   109  myset-button-2: language dan: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x003452BE-0x003452DF    33  myset-modescreen-2: language dan: text 1511 '@A063@: Tryk for at udføre \r\nd' -> 'Mysets for iAUTO'
+block 1 0x00348BCC-0x00348BD6    10  myset-button-2: language dan: the pointers of the help ids 511-514 -> the text above
+block 1 0x0034950C-0x00349512     6  myset-button-2: language dan: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x00349530-0x00349536     6  myset-button-2: language dan: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x00349A40-0x00349A4E    14  myset-button-2: language dan: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x0034F8AA-0x0034F917   109  myset-button-2: language deu: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x0035BB94-0x0035BBB5    33  myset-modescreen-2: language deu: text 1511 '@A063@: Drücke zum Ausführen d' -> 'Mysets for iAUTO' (
+block 1 0x0035F34C-0x0035F356    10  myset-button-2: language deu: the pointers of the help ids 511-514 -> the text above
+block 1 0x0035FC8C-0x0035FC92     6  myset-button-2: language deu: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x0035FCB0-0x0035FCB6     6  myset-button-2: language deu: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x003601C0-0x003601CE    14  myset-button-2: language deu: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x00366496-0x00366504   110  myset-button-2: language ell: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x003731A4-0x003731C6    34  myset-modescreen-2: language ell: text 1511 '@A063@: Πατήστε για την εκτέλε' -> 'Mysets for iAUTO' (
+block 1 0x003769AC-0x003769B6    10  myset-button-2: language ell: the pointers of the help ids 511-514 -> the text above
+block 1 0x003772EC-0x003772F2     6  myset-button-2: language ell: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x00377310-0x00377316     6  myset-button-2: language ell: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x00377820-0x0037782E    14  myset-button-2: language ell: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x0037CFDC-0x0037D049   109  myset-button-2: language enu: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x003889D6-0x003889F7    33  myset-modescreen-2: language enu: text 1511 '@A063@: Press to execute\r\nthe ' -> 'Mysets for iAUTO'
+block 1 0x0038BF58-0x0038BF62    10  myset-button-2: language enu: the pointers of the help ids 511-514 -> the text above
+block 1 0x0038C898-0x0038C89E     6  myset-button-2: language enu: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x0038C8BC-0x0038C8C2     6  myset-button-2: language enu: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x0038CDCC-0x0038CDDA    14  myset-button-2: language enu: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x00392642-0x003926AD   107  myset-button-2: language esp: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x0039E256-0x0039E277    33  myset-modescreen-2: language esp: text 1511 '@A063@: Pulsar para ejecutar\r\n' -> 'Mysets for iAUTO'
+block 1 0x003A197C-0x003A1986    10  myset-button-2: language esp: the pointers of the help ids 511-514 -> the text above
+block 1 0x003A22BC-0x003A22C2     6  myset-button-2: language esp: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x003A22E0-0x003A22E6     6  myset-button-2: language esp: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x003A27F0-0x003A27FE    14  myset-button-2: language esp: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x003A7E22-0x003A7E8D   107  myset-button-2: language eti: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x003B3382-0x003B33A3    33  myset-modescreen-2: language eti: text 1511 '@A063@: vajuta erinevate funkt' -> 'Mysets for iAUTO' (
+block 1 0x003B6C90-0x003B6C9A    10  myset-button-2: language eti: the pointers of the help ids 511-514 -> the text above
+block 1 0x003B75D0-0x003B75D6     6  myset-button-2: language eti: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x003B75F4-0x003B75FA     6  myset-button-2: language eti: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x003B7B04-0x003B7B12    14  myset-button-2: language eti: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x003BD238-0x003BD2A5   109  myset-button-2: language fin: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x003C8FBE-0x003C8FDF    33  myset-modescreen-2: language fin: text 1511 '@A063@: Paina käynnistääksesi\r' -> 'Mysets for iAUTO' 
+block 1 0x003CC5A8-0x003CC5B2    10  myset-button-2: language fin: the pointers of the help ids 511-514 -> the text above
+block 1 0x003CCEE8-0x003CCEEE     6  myset-button-2: language fin: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x003CCF0C-0x003CCF12     6  myset-button-2: language fin: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x003CD41C-0x003CD42A    14  myset-button-2: language fin: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x003D2F86-0x003D2FF3   109  myset-button-2: language fra: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x003DF502-0x003DF523    33  myset-modescreen-2: language fra: text 1511 '@A063@ : presser pour activer ' -> 'Mysets for iAUTO' (
+block 1 0x003E2DD0-0x003E2DDA    10  myset-button-2: language fra: the pointers of the help ids 511-514 -> the text above
+block 1 0x003E3710-0x003E3716     6  myset-button-2: language fra: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x003E3734-0x003E373A     6  myset-button-2: language fra: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x003E3C44-0x003E3C52    14  myset-button-2: language fra: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x003E996E-0x003E99DB   109  myset-button-2: language hrv: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x003F619C-0x003F61BD    33  myset-modescreen-2: language hrv: text 1511 '@A063@: Pritisnite kako bi oda' -> 'Mysets for iAUTO' (
+block 1 0x003F98C0-0x003F98CA    10  myset-button-2: language hrv: the pointers of the help ids 511-514 -> the text above
+block 1 0x003FA200-0x003FA206     6  myset-button-2: language hrv: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x003FA224-0x003FA22A     6  myset-button-2: language hrv: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x003FA734-0x003FA742    14  myset-button-2: language hrv: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x00400512-0x0040057F   109  myset-button-2: language hun: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x0040C8B2-0x0040C8D3    33  myset-modescreen-2: language hun: text 1511 '@A063@: megnyomásával többféle' -> 'Mysets for iAUTO' (
+block 1 0x0040FF78-0x0040FF82    10  myset-button-2: language hun: the pointers of the help ids 511-514 -> the text above
+block 1 0x004108B8-0x004108BE     6  myset-button-2: language hun: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x004108DC-0x004108E2     6  myset-button-2: language hun: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x00410DEC-0x00410DFA    14  myset-button-2: language hun: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x004168E6-0x00416953   109  myset-button-2: language ind: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x004229F4-0x00422A15    33  myset-modescreen-2: language ind: text 1511 '@A063@: Tekan untuk\r\nmenjalank' -> 'Mysets for iAUTO'
+block 1 0x004260A0-0x004260AA    10  myset-button-2: language ind: the pointers of the help ids 511-514 -> the text above
+block 1 0x004269E0-0x004269E6     6  myset-button-2: language ind: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x00426A04-0x00426A0A     6  myset-button-2: language ind: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x00426F14-0x00426F22    14  myset-button-2: language ind: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x0042CD28-0x0042CD95   109  myset-button-2: language ita: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x00439038-0x00439059    33  myset-modescreen-2: language ita: text 1511 '@A063@: Premere per attivare\r\n' -> 'Mysets for iAUTO'
+block 1 0x0043C5EC-0x0043C5F6    10  myset-button-2: language ita: the pointers of the help ids 511-514 -> the text above
+block 1 0x0043CF2C-0x0043CF32     6  myset-button-2: language ita: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x0043CF50-0x0043CF56     6  myset-button-2: language ita: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x0043D460-0x0043D46E    14  myset-button-2: language ita: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x00440F14-0x00440F82   110  myset-button-2: language jpn: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x00448F6E-0x00448F90    34  myset-modescreen-2: language jpn: text 1511 '@A063@を押して、各機能を呼び出します。\r\n押しながらダ' -> 'Mysets for iAUTO'
+block 1 0x0044BF24-0x0044BF2E    10  myset-button-2: language jpn: the pointers of the help ids 511-514 -> the text above
+block 1 0x0044C864-0x0044C86A     6  myset-button-2: language jpn: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x0044C888-0x0044C88E     6  myset-button-2: language jpn: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x0044CD98-0x0044CDA6    14  myset-button-2: language jpn: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x004508E0-0x0045094E   110  myset-button-2: language kor: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x00458BF6-0x00458C18    34  myset-modescreen-2: language kor: text 1511 '@A063@: 다양한 기능을 활용하고\r\n다이얼로 기능을' -> 'Mysets for iAUTO'
+block 1 0x0045B6A4-0x0045B6AE    10  myset-button-2: language kor: the pointers of the help ids 511-514 -> the text above
+block 1 0x0045BFE4-0x0045BFEA     6  myset-button-2: language kor: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x0045C008-0x0045C00E     6  myset-button-2: language kor: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x0045C518-0x0045C526    14  myset-button-2: language kor: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x00462426-0x00462493   109  myset-button-2: language lth: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x0046EAB0-0x0046EAD1    33  myset-modescreen-2: language lth: text 1511 '@A063@: Spauskite norėdami\r\nat' -> 'Mysets for iAUTO'
+block 1 0x00472200-0x0047220A    10  myset-button-2: language lth: the pointers of the help ids 511-514 -> the text above
+block 1 0x00472B40-0x00472B46     6  myset-button-2: language lth: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x00472B64-0x00472B6A     6  myset-button-2: language lth: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x00473074-0x00473082    14  myset-button-2: language lth: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x00478D04-0x00478D71   109  myset-button-2: language lvi: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x00485710-0x00485731    33  myset-modescreen-2: language lvi: text 1511 '@A063@: Nospiediet, lai īsteno' -> 'Mysets for iAUTO' (
+block 1 0x00488D3C-0x00488D46    10  myset-button-2: language lvi: the pointers of the help ids 511-514 -> the text above
+block 1 0x0048967C-0x00489682     6  myset-button-2: language lvi: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x004896A0-0x004896A6     6  myset-button-2: language lvi: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x00489BB0-0x00489BBE    14  myset-button-2: language lvi: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x0048F3E0-0x0048F44D   109  myset-button-2: language msl: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x0049AD5C-0x0049AD7D    33  myset-modescreen-2: language msl: text 1511 '@A063@: Tekan untuk melaksanak' -> 'Mysets for iAUTO' (
+block 1 0x0049E39C-0x0049E3A6    10  myset-button-2: language msl: the pointers of the help ids 511-514 -> the text above
+block 1 0x0049ECDC-0x0049ECE2     6  myset-button-2: language msl: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x0049ED00-0x0049ED06     6  myset-button-2: language msl: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x0049F210-0x0049F21E    14  myset-button-2: language msl: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x004A4E54-0x004A4EC1   109  myset-button-2: language nld: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x004B123E-0x004B125F    33  myset-modescreen-2: language nld: text 1511 '@A063@: Druk om de verschillen' -> 'Mysets for iAUTO' (
+block 1 0x004B4A6C-0x004B4A76    10  myset-button-2: language nld: the pointers of the help ids 511-514 -> the text above
+block 1 0x004B53AC-0x004B53B2     6  myset-button-2: language nld: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x004B53D0-0x004B53D6     6  myset-button-2: language nld: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x004B58E0-0x004B58EE    14  myset-button-2: language nld: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x004BAAF6-0x004BAB63   109  myset-button-2: language nor: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x004C5C12-0x004C5C33    33  myset-modescreen-2: language nor: text 1511 '@A063@: Trykk for å utføre\r\nde' -> 'Mysets for iAUTO'
+block 1 0x004C9074-0x004C907E    10  myset-button-2: language nor: the pointers of the help ids 511-514 -> the text above
+block 1 0x004C99B4-0x004C99BA     6  myset-button-2: language nor: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x004C99D8-0x004C99DE     6  myset-button-2: language nor: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x004C9EE8-0x004C9EF6    14  myset-button-2: language nor: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x004CFB3C-0x004CFBA9   109  myset-button-2: language plk: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x004DC4B6-0x004DC4D7    33  myset-modescreen-2: language plk: text 1511 '@A063@: Naciśnij, aby uruchomi' -> 'Mysets for iAUTO' (
+block 1 0x004DFD10-0x004DFD1A    10  myset-button-2: language plk: the pointers of the help ids 511-514 -> the text above
+block 1 0x004E0650-0x004E0656     6  myset-button-2: language plk: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x004E0674-0x004E067A     6  myset-button-2: language plk: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x004E0B84-0x004E0B92    14  myset-button-2: language plk: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x004E6BDA-0x004E6C47   109  myset-button-2: language ptg: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x004F3716-0x004F3737    33  myset-modescreen-2: language ptg: text 1511 '@A063@: Prima para executar\r\na' -> 'Mysets for iAUTO'
+block 1 0x004F7410-0x004F741A    10  myset-button-2: language ptg: the pointers of the help ids 511-514 -> the text above
+block 1 0x004F7D50-0x004F7D56     6  myset-button-2: language ptg: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x004F7D74-0x004F7D7A     6  myset-button-2: language ptg: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x004F8284-0x004F8292    14  myset-button-2: language ptg: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x004FE15A-0x004FE1C7   109  myset-button-2: language rom: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x0050A8CC-0x0050A8ED    33  myset-modescreen-2: language rom: text 1511 '@A063@: Apasa pentru a aplica\r' -> 'Mysets for iAUTO' 
+block 1 0x0050DFFC-0x0050E006    10  myset-button-2: language rom: the pointers of the help ids 511-514 -> the text above
+block 1 0x0050E93C-0x0050E942     6  myset-button-2: language rom: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x0050E960-0x0050E966     6  myset-button-2: language rom: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x0050EE70-0x0050EE7E    14  myset-button-2: language rom: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x00514138-0x005141A6   110  myset-button-2: language rus: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x0051F038-0x0051F05A    34  myset-modescreen-2: language rus: text 1511 '@A063@: Нажмите для запуска\r\nр' -> 'Mysets for iAUTO'
+block 1 0x0052279C-0x005227A6    10  myset-button-2: language rus: the pointers of the help ids 511-514 -> the text above
+block 1 0x005230DC-0x005230E2     6  myset-button-2: language rus: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x00523100-0x00523106     6  myset-button-2: language rus: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x00523610-0x0052361E    14  myset-button-2: language rus: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x0052896A-0x005289D7   109  myset-button-2: language sky: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x00534150-0x00534171    33  myset-modescreen-2: language sky: text 1511 '@A063@: Stlačte tlačidlo na vy' -> 'Mysets for iAUTO' (
+block 1 0x00537948-0x00537952    10  myset-button-2: language sky: the pointers of the help ids 511-514 -> the text above
+block 1 0x00538288-0x0053828E     6  myset-button-2: language sky: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x005382AC-0x005382B2     6  myset-button-2: language sky: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x005387BC-0x005387CA    14  myset-button-2: language sky: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x0053E73A-0x0053E7A7   109  myset-button-2: language slv: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x0054B370-0x0054B391    33  myset-modescreen-2: language slv: text 1511 '@A063@: S pritiskom na tipko l' -> 'Mysets for iAUTO' (
+block 1 0x0054F38C-0x0054F396    10  myset-button-2: language slv: the pointers of the help ids 511-514 -> the text above
+block 1 0x0054FCCC-0x0054FCD2     6  myset-button-2: language slv: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x0054FCF0-0x0054FCF6     6  myset-button-2: language slv: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x00550200-0x0055020E    14  myset-button-2: language slv: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x00555C9E-0x00555D0B   109  myset-button-2: language srb: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x00562282-0x005622A3    33  myset-modescreen-2: language srb: text 1511 '@A063@: Pritiskom se izvršavaj' -> 'Mysets for iAUTO' (
+block 1 0x00565870-0x0056587A    10  myset-button-2: language srb: the pointers of the help ids 511-514 -> the text above
+block 1 0x005661B0-0x005661B6     6  myset-button-2: language srb: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x005661D4-0x005661DA     6  myset-button-2: language srb: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x005666E4-0x005666F2    14  myset-button-2: language srb: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x0056BEF8-0x0056BF65   109  myset-button-2: language sve: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x005776B0-0x005776D1    33  myset-modescreen-2: language sve: text 1511 '@A063@: Tryck för att utföra \r' -> 'Mysets for iAUTO' 
+block 1 0x0057ACA0-0x0057ACAA    10  myset-button-2: language sve: the pointers of the help ids 511-514 -> the text above
+block 1 0x0057B5E0-0x0057B5E6     6  myset-button-2: language sve: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x0057B604-0x0057B60A     6  myset-button-2: language sve: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x0057BB14-0x0057BB22    14  myset-button-2: language sve: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x00580916-0x00580983   109  myset-button-2: language tha: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x0058A658-0x0058A67A    34  myset-modescreen-2: language tha: text 1511 '@A063@: กดเพื่อใช้ฟังก์ชันต่าง' -> 'Mysets for iAUTO' (
+block 1 0x0058DE2C-0x0058DE36    10  myset-button-2: language tha: the pointers of the help ids 511-514 -> the text above
+block 1 0x0058E76C-0x0058E772     6  myset-button-2: language tha: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x0058E790-0x0058E796     6  myset-button-2: language tha: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x0058ECA0-0x0058ECAE    14  myset-button-2: language tha: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x00594136-0x005941A3   109  myset-button-2: language trk: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x0059F91A-0x0059F93B    33  myset-modescreen-2: language trk: text 1511 '@A063@: Farklı fonksiyonları\r\n' -> 'Mysets for iAUTO'
+block 1 0x005A2BE0-0x005A2BEA    10  myset-button-2: language trk: the pointers of the help ids 511-514 -> the text above
+block 1 0x005A3520-0x005A3526     6  myset-button-2: language trk: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x005A3545-0x005A354A     5  myset-button-2: language trk: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x005A3A54-0x005A3A62    14  myset-button-2: language trk: the pointers of the help ids 1437-1440 -> the text above
+block 1 0x005A94BA-0x005A9528   110  myset-button-2: language ukr: the help text 'Press to switch to this Myset.\r\nPress again to re
+block 1 0x005B5660-0x005B5682    34  myset-modescreen-2: language ukr: text 1511 '@A063@: Натисніть для виконанн' -> 'Mysets for iAUTO' (
+block 1 0x005B8F08-0x005B8F12    10  myset-button-2: language ukr: the pointers of the help ids 511-514 -> the text above
+block 1 0x005B9848-0x005B984E     6  myset-button-2: language ukr: the pointers of the help ids 1104-1105 -> the text above
+block 1 0x005B986C-0x005B9872     6  myset-button-2: language ukr: the pointers of the help ids 1113-1114 -> the text above
+block 1 0x005B9D7C-0x005B9D8A    14  myset-button-2: language ukr: the pointers of the help ids 1437-1440 -> the text above
+bytes that differ: 15696
+   7006  card-runner
+   3003  myset-button-2
+   2486  custom-menu-rows-7
+   1623  myset-modescreen-2
+    651  ?
+    448  myset-log-2
+    246  myset-coverage
+    232  artbkt-names
+      1  build-label

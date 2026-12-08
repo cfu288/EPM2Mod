@@ -1,0 +1,5 @@
+# EPM2CMD.LOG of the EPM2Mod card runner (test build 2026.12.27)
+# EPM2CMD.TXT: 37 bytes, 2 lines
+REFUSED line 2 'app Set_CameraInfo 448 0': not in the allow-list
+# exit 2: ran 0, refused 1
+                                                                                                                                                                                                                                                                                                                                 

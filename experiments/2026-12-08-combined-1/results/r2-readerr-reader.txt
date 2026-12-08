@@ -1,0 +1,7 @@
+EPM2CMD.LOG: 512 bytes (whole sectors)
+exit 7 (EPM2CMD.TXT does not read), 0 lines run, 0 refused
+     26.87 s  cmd_arm   {"state": "0x00005701", "what": 1}
+     28.68 s  cmd_card  {"what": 6, "value": "0xFFFFFFFF"}
+     28.68 s  cmd_end   {"counts": {"raw": "0x01070000", "run": 0, "refused": 0, "status": 7, "errors": 1}, "log": {"raw": "0x00000200", "bytes": 512, "cut": 0}}
+card errors were logged (cmd_card)
+VERDICT: the run is as EPM2CMD.TXT asks

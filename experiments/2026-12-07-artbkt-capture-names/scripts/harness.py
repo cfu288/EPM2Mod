@@ -35,7 +35,7 @@ FILMS = {0: b"Portra 400", 1: b"Velvia", 4: b"Superia 400", 10: b"Gold 200", 11:
 # the frame list: current Picture Mode (ART 2, value 101), then ART 1, ART 3 (Olympus's Pale & Light Color), ART 5
 # (hidden value 111), ART 11 (115), ART 12 (118, a 16-character name), a stock value (Watercolor 120), Natural (2)
 FRAMES = [101, 100, 102, 111, 115, 118, 120, 2]
-BUILDS = ("iso-low-4", "artbkt-names")
+BUILDS = tuple(os.environ.get("HARNESS_BUILDS", "iso-low-4,artbkt-names").split(","))   # HARNESS_BUILDS: pinned,candidate
 
 
 def store_bytes(films):
@@ -132,7 +132,7 @@ def main(argv):
     print("FAIL: %d case(s)" % bad if bad else "PASS: every frame records FILMNAME's text for its value; the frame's "
           "fields, the Picture Mode byte and the callee-saved registers as on the pinned build")
     if argv:
-        bid = json.load(open(os.path.join(ROOT, "data", "specs", "artbkt-names.json")))["_build_id"]
+        bid = os.environ.get("HARNESS_BID") or json.load(open(os.path.join(ROOT, "data", "specs", "artbkt-names.json")))["_build_id"]
         recs = [(1, 1, 0)] + [r for n in res[BUILDS[1]] if n["storeok"] for r in n["recs"]]   # a boot record first
         open(argv[0], "wb").write(log_file(recs, bid))
         print("wrote", argv[0], len(recs), "records")
