@@ -15,6 +15,7 @@ with an Off switch ([log-menu design](../../experiments/2026-11-18-log-menu/desi
 |---|---|---|
 | Dictionary | `data/logdict/events.json` | The id, name, level and argument formats of each event, and name tables for values. The camera stores no text |
 | Dictionaries of flashed builds | `data/logdict/events-BUILDID.json` | The event list of a build that was on a camera, kept when `events.json` changes |
+| Definitions | `data/logdict/definitions.json` | The events and tables of the compact dictionaries of flashed builds, each once, by key |
 | Generator | `experiments/2026-11-15-log/scripts/mkspec_log.py` | Reads the dictionary and writes the two patch specs |
 | Generator of the release log | `gen/log-menu/mkspec.py` | Writes `data/specs/log-menu-3.json`. It imports `gen/log-menu/mkspec_log.py` and reads the film loader's symbols from `data/specs/card-looks-8.json` |
 | Log core | `data/specs/log-core.json` | `log_put`, `log_chg`, `log_cnt`, the flush task, and the events boot, firmware error and GUI state |
@@ -137,7 +138,10 @@ To filter, use `jq`: `jq -c '.events[] | select(.level == "error")' /tmp/scratch
 
 **When an id, a name, a level or an argument changes, the build id changes.** A camera may still run the build
 with the old id. So, before the change, copy the event list to `data/logdict/events-BUILDID.json` (the keys `format`,
-`record_size`, `events`; no `tables`: it takes those of `events.json`). `epm2mod log` reads every
+`record_size`, `events`; no `tables`: it takes those of `events.json`). When no generator writes the copy and no
+script reads it as plain JSON, make it compact: `uv run python tools/logdict_compact.py data/logdict/events-BUILDID.json`.
+A compact copy names each event and table by a key of `data/logdict/definitions.json`, which holds each definition
+once (a script reads one with `epm2mod.eventlog.expand`). `epm2mod log` reads both forms. It reads every
 `data/logdict/events-*.json` and decodes each block with the dictionary that has the block's build id. A test checks
 that the file name is the build id of its content, and that the two patch specs carry the build id of one of the
 dictionaries in `data/logdict/`.

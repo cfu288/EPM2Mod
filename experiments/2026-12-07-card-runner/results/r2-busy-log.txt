@@ -1,9 +1,0 @@
-26.87 1 cmd_arm {"state": "0x00005701", "what": 1}
-28.68 1 cmd_start {"size": 32, "lines": 3}
-28.68 1 cmd_line {"line": {"raw": "0x00000001", "line": 1, "verdict": 0}, "ms": 0}
-28.68 1 cmd_done {"ret": 0, "out": {"raw": "0x00010041", "bytes": 65, "line": 1}}
-28.68 1 cmd_line {"line": {"raw": "0x01000002", "line": 2, "verdict": 256}, "ms": 60000}
-68.94 1 cmd_arm {"state": "0x00005701", "what": 2}
-88.68 1 cmd_line {"line": {"raw": "0x00000003", "line": 3, "verdict": 0}, "ms": 0}
-88.68 1 cmd_done {"ret": 0, "out": {"raw": "0x00030283", "bytes": 643, "line": 3}}
-88.69 1 cmd_end {"counts": {"raw": "0x00000002", "run": 2, "refused": 0, "status": 0, "errors": 0}, "log": {"raw": "0x00000400", "bytes": 1024, "cut": 0}}

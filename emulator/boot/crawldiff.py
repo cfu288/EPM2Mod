@@ -2,6 +2,7 @@
 # crawldiff.py DIR_A DIR_B OUT: compare two crawl output folders (crawl.mjs) screen by screen (byte compare of the PNGs).
 # Prints: counts, the names only in A / only in B, the differing names; writes OUT/<name>.png = A left, B right for each
 # differing screen (at most MAXPAIRS, default 400) and OUT/report.txt. Also lists notes and firmware-error entries of the logs.
+# Exit status: 0 the two crawls have the same screens, 1 a screen differs or is in one crawl only.
 import sys, os, json, subprocess, glob, filecmp
 a, b, out = sys.argv[1:4]
 os.makedirs(out, exist_ok=True)
@@ -33,3 +34,4 @@ for side, d in (('A', a), ('B', b)):
         if kinds or len(allerr) > 1: lines.append(f'{os.path.basename(lf)}: {len(L)} entries, distinct firmware errors {len(allerr)} {allerr[:4]}, notes {kinds}')
     lines.append('(logs without notes and with only the boot-time error 0x2a001001 are not listed)')
 open(f'{out}/report.txt', 'w').write('\n'.join(lines) + '\n'); print('\n'.join(lines))
+sys.exit(1 if diff or na != nb else 0)

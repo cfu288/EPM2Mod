@@ -1,11 +1,12 @@
 """Write the data of the camera model that the "Bring your own LUT" page fits with (web/packages/ui/src/lib/lut/).
 
-    uv run python web/scripts/export_lut_model.py [--source CHECKOUT]
+    uv run python web/scripts/export_lut_model.py --outputs DIR
 
 Writes two files:
-  data/films/lut-model.json  (committed) the model's constants (experiments/2026-11-09-film-portra/calib/model3.npz),
+  data/films/lut-model.json  (committed) the model's constants (data/films/lut-model-calib.npz),
       the patches of the test RAW as stock Natural develops them (raw value u and JPEG colour of each patch,
-      out/mock/read_A_natural.npz), and the second start of the fit (out/fit_film-portra-c1.npz, as fit_lut.py).
+      DIR/mock/read_A_natural.npz), and the second start of the fit (DIR/fit_film-portra-c1.npz, as fit_lut.py).
+      DIR is the output folder of the film fit that made them.
   web/apps/site/public/lut/firmware-tables.json  (git ignores it) the two stock tone tables the model needs: the base
       gamma (0x7E74E9BC) and the identity table (0x7E75B8F0), read from the stock firmware's block 0. They are
       Olympus's data, so they are never committed; without the file the page asks the reader for a firmware file.
@@ -21,7 +22,6 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-EXP = Path("experiments/2026-11-09-film-portra")
 BLOCK0 = Path("build/blocks/OLY_E_101_1600_0000_0000.BIN.block0.bin")
 BLOCK0_BASE = 0x7E421020
 BASE_GAMMA, IDENTITY = 0x7E74E9BC, 0x7E75B8F0
@@ -32,15 +32,15 @@ def rounded(a: np.ndarray, digits: int) -> list:
 
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--source", type=Path, default=ROOT)
-src = ap.parse_args().source.resolve()
+ap.add_argument("--outputs", type=Path, required=True)
+src = ap.parse_args().outputs.resolve()
 
-calib = np.load(ROOT / EXP / "calib" / "model3.npz")
-read = np.load(src / EXP / "out" / "mock" / "read_A_natural.npz")
+calib = np.load(ROOT / "data" / "films" / "lut-model-calib.npz")
+read = np.load(src / "mock" / "read_A_natural.npz")
 ok = np.isfinite(read["u"][:, 0]) & np.isfinite(read["jpg"]).all(1)  # the patches fit_lut.py can use
-start = np.load(src / EXP / "out" / "fit_film-portra-c1.npz")
+start = np.load(src / "fit_film-portra-c1.npz")
 model = {
-    "source": "web/scripts/export_lut_model.py; experiments/2026-11-09-film-portra (calib/model3.npz, read_A_natural, fit_film-portra-c1)",
+    "source": "web/scripts/export_lut_model.py (data/films/lut-model-calib.npz, read_A_natural, fit_film-portra-c1)",
     "Xv": rounded(calib["Xv"], 10),
     "K": float(calib["K"]),
     "satPerGain": float(calib["sat_per_gain"]),

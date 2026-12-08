@@ -1,3 +1,0 @@
-/path/to/epm2-tools/build/toolchain/bin/mn10300-elf-ld: warning: cannot find entry symbol _start; defaulting to 00014000
-3844 lines, 0 differ
-checklab exit 0

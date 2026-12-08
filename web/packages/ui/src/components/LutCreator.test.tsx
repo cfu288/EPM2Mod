@@ -1,0 +1,124 @@
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { CustomLook } from '../lib/customLooks'
+import { fitInWorker, type FitDone } from '../lib/lut'
+import { SYNTHETIC_TABLES } from '../test/lutTables'
+import { LutCreator } from './LutCreator'
+
+// jsdom has no Web Worker: the test ends each fit itself
+vi.mock('../lib/lut', async (original) => ({ ...(await original()), fitInWorker: vi.fn() }))
+
+interface Started {
+  onProgress: (step: number) => void
+  signal: AbortSignal | undefined
+  resolve: (fit: FitDone) => void
+  reject: (reason: Error) => void
+}
+const started: Started[] = []
+beforeEach(() => {
+  started.length = 0
+  vi.mocked(fitInWorker).mockImplementation(
+    (_cube, _firmware, onProgress, signal) =>
+      new Promise((resolve, reject) => started.push({ onProgress, signal, resolve, reject })),
+  )
+})
+
+/** A fit's result whose record is the one byte `mark`. */
+const fitOf = (mark: number): FitDone => ({
+  type: 'done',
+  seconds: 1,
+  record: Uint8Array.from([mark]),
+  score: {
+    grade: 'close',
+    natural: { mean: 0.5, p95: 1 },
+    groups: [{ id: 'all', label: 'All colors', n: 9, mean: 0.5, p95: 1 }],
+  },
+  mono: false,
+  grid: new Float32Array(0),
+  spread: 0,
+  shadowShift: 0,
+  swatches: {},
+})
+const cube = (name: string) => new File(['LUT_1D_SIZE 2\n0 0 0\n1 1 1\n'], name, { type: 'text/plain' })
+
+function setup() {
+  const saved: CustomLook[] = []
+  const user = userEvent.setup()
+  const view = render(
+    <LutCreator
+      firmware={SYNTHETIC_TABLES}
+      onFirmwareFile={() => Promise.resolve(null)}
+      installHref="/install"
+      photos={[]}
+      onSave={(look) => {
+        saved.push(look)
+        return Promise.resolve()
+      }}
+    />,
+  )
+  const choose = async (name: string) => {
+    const input = view.container.querySelector<HTMLInputElement>('input[accept=".cube"]')
+    if (!input) throw new Error('no LUT input')
+    await user.upload(input, cube(name))
+    await screen.findByText(name)
+  }
+  const generate = () => screen.getByRole('button', { name: 'Generate film simulation from LUT' })
+  return { saved, user, choose, generate }
+}
+
+describe('LutCreator', () => {
+  it('fits the chosen LUT, shows the progress and the result, and saves it under the name', async () => {
+    const { saved, user, choose, generate } = setup()
+    expect(generate()).toBeDisabled()
+    await choose('Provia to Plain sRGB.cube')
+    await user.click(generate())
+    expect(generate()).toBeDisabled()
+    expect(screen.getByRole('progressbar')).toHaveValue(0)
+    act(() => started[0]?.onProgress(350))
+    expect(screen.getByRole('progressbar')).toHaveValue(350)
+    act(() => started[0]?.resolve(fitOf(1)))
+    expect(await screen.findByText('Show the numbers')).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.getByLabelText(/^Name on the camera/)).toHaveValue('Plain')
+    await user.click(screen.getByRole('button', { name: 'Save the film simulation' }))
+    expect(saved).toMatchObject([{ name: 'Plain', record: Uint8Array.from([1]), source: 'Provia to Plain sRGB.cube' }])
+    // ready for the next LUT
+    await waitFor(() => {
+      expect(screen.queryByText('Show the numbers')).toBeNull()
+    })
+    expect(screen.getByText('Drop a .cube file here or choose one.')).toBeInTheDocument()
+  })
+
+  it('says so when the LUT cannot be fitted', async () => {
+    const { user, choose, generate } = setup()
+    await choose('Plain.cube')
+    await user.click(generate())
+    act(() => started[0]?.reject(new Error('no fit')))
+    expect(await screen.findByRole('alert')).toHaveTextContent('This LUT does not fit the camera.')
+    expect(generate()).toBeEnabled()
+  })
+
+  it('stops the fit when another LUT is chosen, and never shows or saves its result for the new file', async () => {
+    const { saved, user, choose, generate } = setup()
+    await choose('First.cube')
+    await user.click(generate())
+    await choose('Second.cube')
+    expect(started[0]?.signal?.aborted).toBe(true)
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    // a fit that ends all the same is not the new file's
+    act(() => {
+      started[0]?.onProgress(600)
+      started[0]?.resolve(fitOf(1))
+    })
+    await act(() => Promise.resolve())
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByText('Show the numbers')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Save the film simulation' })).toBeNull()
+    // the new file gets its own fit
+    await user.click(generate())
+    expect(started).toHaveLength(2)
+    act(() => started[1]?.resolve(fitOf(2)))
+    await user.click(await screen.findByRole('button', { name: 'Save the film simulation' }))
+    expect(saved).toMatchObject([{ record: Uint8Array.from([2]), source: 'Second.cube' }])
+  })
+})

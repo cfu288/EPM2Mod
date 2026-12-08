@@ -1,7 +1,0 @@
-EPM2CMD.LOG: 4608 bytes (whole sectors)
-exit 2 (stopped at a refused line), 22 lines run, 1 refused
-steps: 23 in the log, 23 expected from EPM2CMD.TXT and the allow-list: equal
-shutter count 0 -> 0 (+0)
-ISO reads: [0, 1536, 0]
-after the half press: isFocus 0
-VERDICT: FAILED: the shutter count did not go up by one: the posted shutter press took no picture

@@ -103,7 +103,7 @@ descriptions, patch specs and film lists are data: they are also relative to the
 | `pinned`, `builds` | The pointer to the pinned build, and the build descriptions |
 | `specs`, `label_spec` | The patch specs (every spec that a build or a film list names is in this folder), and the spec of the build label |
 | `films`, `more_films`, `bw_films`, `card_looks`, `catalogue`, `film_records` | The film data: the film lists of older builds, the developer look list, the catalogue, the film records |
-| `events` | The event dictionary of the Debug Log. The other JSON files in its folder are the dictionaries of older builds |
+| `events`, `event_definitions` | The event dictionary of the Debug Log. The other JSON files in its folder are the dictionaries of older builds, and the events and tables that the compact ones name by key ([logging.md](../reference/logging.md)) |
 | `cam_allow` | The allow-list of `epm2mod cam`: the shell lines it may send to a camera over USB |
 | `cam_families`, `cam_sdk_api`, `cam_guide` | The shell's sub-commands and the `sdk api` commands, which the guide's tables are generated from, and the guide that the CLI reference links |
 | `readme`, `documents`, `cli_reference`, `guides`, `site_features`, `camera_log` | The documents with generated parts, the CLI reference, the feature guides and the site's feature list, the camera log |
@@ -286,6 +286,7 @@ Each check is in one layer.
 | Hard checks | No warnings: `tools/ci.sh` (its first lines say what it makes and checks) | CI runs it (Firmware checks, Website), and Release on the released commit. Run it before a pull request. CI skips draft pull requests and runs when a draft is marked ready |
 | Pull request title and body | The title follows the subject rule of the commit-msg hook, because it becomes the commit subject of a squash merge. The title and the body have no text that needs project knowledge (see *Commit messages*). `tools/check_pr_text.py` is the check, and it runs before a pull request is opened too | PR title, on draft pull requests too, and again when the title or the body is edited |
 | Checks of a candidate | The free-space check (with the load-order check), `boot-test` and `update-path-test`. A start whose time stamps moved (TIMES MOVED) fails. `boot-test` passes a no-stabilizer version whose report differs from stock's only in the lines of its `boot_differs`, each present | `epm2mod make NAME`: a candidate is not made without them |
+| Menu comparison | Every menu screen of each changed build, against the pinned build of the base commit (or the `base` of the build's `menu_differs`), from a crawl in the emulator. A screen that differs, is lost or is added outside the prefixes of `menu_differs` fails, and so does a prefix that no such screen has, and a crawl unit that fails. Not in `tools/ci.sh` | The pull request (Menu comparison) when it changes `data/specs/`, `data/builds/`, `gen/` or `emulator/`. By hand: `tools/menu-check.sh` |
 | Soft report | Load-order transfers that the pinned build does not have, first code. Exit status 0 with any number of warnings | `uv run epm2mod lint NAME`, by hand and from the commit hook. Never in CI |
 | By hand | `emulator/scenarios/scen_guard.py`, before a build that changes peaking is offered for a flash; `emulator/filmcheck.py`, before one that changes the film structure or the loader; `emulator/artbkt-test`, before one with a `raw-edit-art-bkt` spec; `uv run python tools/freespace.py map`, when the code-space map is needed | the script's first lines |
 
@@ -294,6 +295,7 @@ The workflows in `.github/workflows/`, by the name that GitHub shows:
 | Workflow | File | What it does |
 |---|---|---|
 | Firmware checks | `firmware.yml` | It makes sure every change still builds working firmware: `tools/ci.sh python` on each pull request and on main |
+| Menu comparison | `menus.yml` | It makes sure a firmware change alters only the menu screens that its build description declares: `tools/menu-check.sh`, the crawl in 5 jobs and one job that compares. The jobs pass hash lists of the screens, no screenshots |
 | Website | `site.yml` | It checks the website and the installer page (`tools/ci.sh web`) and publishes the website from main |
 | Installer | `installer.yml` | It builds the release zip and the Mac disk image and starts them on Linux, macOS and Windows. Release runs it too |
 | PR title | `pr-title.yml` | It checks that the title of a pull request follows the subject rule of the commit-msg hook, and that a reader who has never seen the work can understand the title and the body |

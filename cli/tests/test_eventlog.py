@@ -176,6 +176,23 @@ class DictionaryTests(unittest.TestCase):
         other["events"][2]["doc"] = "and a note of an event does not count"
         self.assertEqual(eventlog.load_dictionary(other).build_id, WORDS.build_id)
 
+    def test_a_compact_dictionary_is_the_full_one(self) -> None:
+        definitions: dict[str, Any] = {}
+        small = eventlog.compact(RAW, definitions)
+        self.assertTrue(all(isinstance(event, str) for event in small["events"]))
+        self.assertEqual(eventlog.expand(small, definitions), RAW)
+        self.assertEqual(eventlog.expand(RAW, {}), RAW)  # a full file is valid too
+        self.assertEqual(eventlog.compact(small, definitions), small)
+        # a definition that changes gets a new key: the old dictionary keeps its own
+        other = json.loads(json.dumps(RAW))
+        other["events"][2]["name"] = "tock"
+        changed = eventlog.compact(other, definitions)
+        self.assertEqual(eventlog.expand(small, definitions), RAW)
+        self.assertEqual(eventlog.expand(changed, definitions), other)
+        with self.assertRaises(LogError) as caught:
+            eventlog.expand(small, {})
+        self.assertIn("no definition", str(caught.exception))
+
     def test_refusals(self) -> None:
         def changed(**keys: Any) -> dict[str, Any]:
             raw: dict[str, Any] = json.loads(json.dumps(RAW))
@@ -726,6 +743,13 @@ class OlderBuildTests(unittest.TestCase):
         self.assertIsNone(words.tables["screen"].name(0x5705))
 
 
+def kept_dictionary(path: Path) -> Any:
+    """Return a dictionary file of the repository in its full form."""
+    folder = ROOT / "data" / "logdict"
+    definitions = json.loads((folder / "definitions.json").read_text(encoding="utf-8"))
+    return eventlog.expand(json.loads(path.read_text(encoding="utf-8")), definitions)
+
+
 def repository_words() -> tuple[eventlog.Dictionary, dict[str, int]]:
     """Return the repository's dictionary and its event ids by name."""
     raw = json.loads(
@@ -946,9 +970,7 @@ class CommandTests(unittest.TestCase):
         # the dictionary of a build that was flashed is kept under its build id
         known = {words.build_id.hex()}
         for path in sorted((ROOT / "data" / "logdict").glob("events-*.json")):
-            kept = eventlog.load_dictionary(
-                json.loads(path.read_text(encoding="utf-8")), inherit=words
-            )
+            kept = eventlog.load_dictionary(kept_dictionary(path), inherit=words)
             self.assertEqual(path.name, f"events-{kept.build_id.hex()}.json")
             known.add(kept.build_id.hex())
         # the two patch specs were generated from one of these dictionaries
@@ -1008,7 +1030,7 @@ class CommandTests(unittest.TestCase):
         path = ROOT / "data" / "logdict" / f"events-{spec['_build_id']}.json"
         ids = {
             event["name"]: event["id"]
-            for event in json.loads(path.read_text(encoding="utf-8"))["events"]
+            for event in kept_dictionary(path)["events"]
         }
         with tempfile.TemporaryDirectory() as folder:
             log = Path(folder, "EPM2LOG.BIN")
@@ -1091,7 +1113,7 @@ class CommandTests(unittest.TestCase):
         path = ROOT / "data" / "logdict" / f"events-{spec['_build_id']}.json"
         ids = {
             event["name"]: event["id"]
-            for event in json.loads(path.read_text(encoding="utf-8"))["events"]
+            for event in kept_dictionary(path)["events"]
         }
         with tempfile.TemporaryDirectory() as folder:
             log = Path(folder, "EPM2LOG.BIN")

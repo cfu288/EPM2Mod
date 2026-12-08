@@ -1,6 +1,0 @@
-# camera-3: the lens and adapter reads of camera-2 with a lens mounted. Reads only.
-send sdk api l05
-send lens confdata lens
-send lens confdata adapter
-send lens pow
-send lens polling

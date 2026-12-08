@@ -43,9 +43,9 @@ These three fits are licensed CC BY-NC-SA 4.0, not MIT. Their catalogue entries 
 They are not made or endorsed by Fujifilm.
 
 `lut-model.json`: the camera model that the site's "Bring your own LUT" page fits with: the constants of
-`experiments/2026-11-09-film-portra/calib/model3.npz`, the patches of the test RAW as stock Natural develops them, and the
+`lut-model-calib.npz`, the patches of the test RAW as stock Natural develops them, and the
 second start of the fit (a Portra 400 fit, derived from spektrafilm, CC BY-SA 4.0). Made by
-`uv run python web/scripts/export_lut_model.py`. The model also needs two stock tone tables of the firmware; the same
+`uv run python web/scripts/export_lut_model.py --outputs DIR` (DIR: the output folder of the film fit). The model also needs two stock tone tables of the firmware; the same
 script writes them to `web/apps/site/public/lut/firmware-tables.json`, which git ignores. The public site has no
 such file: its page reads the tables from a firmware file that the reader chooses ([web/README.md](../../web/README.md)).
 

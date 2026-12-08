@@ -29,6 +29,7 @@ goes into `packages/ui` and is exported from its `src/index.ts`. Each app keeps 
   refuses a LUT whose grays show that it is made for linear or log input (`forFinishedPictures` in `cube.ts`). For development, `apps/site/public/lut/firmware-tables.json` holds them
   instead; git ignores it (it and the model data are made by `uv run python web/scripts/export_lut_model.py`).
   `experiments/2026-12-01-lut-camera-test/scripts/compare_lut_fit.py` compares the TypeScript fit with the Python one (a local tool, not in CI).
+  `cli/tests/test_lut_parity.py` checks in CI that the TypeScript fitter and `scripts/fit_lut_lm.py` give the same fit, on made-up tone tables.
 - `packages/ui/src/previews/`: the camera's Picture Mode strip, drawn by the emulator, in two layers: `menu/art<N>.png`
   (the strip at ART N, name box empty) and `name/<film>.png` (the film's name). The preview stacks the name of a row's
   film on the strip of the row's position. The pictures are bundled as assets, so each app serves them under its own

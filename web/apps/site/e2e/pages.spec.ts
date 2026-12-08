@@ -294,3 +294,61 @@ test('a LUT is fitted, scored and saved, and the builder lists it', async ({ pag
     .click()
   await expect(page.getByRole('button', { name: 'Move ART 5, Plain' })).toBeVisible()
 })
+
+/** Made-up tone tables in place of the camera's (as packages/ui/src/test/lutTables.ts): the fit runs without Olympus's firmware. */
+const SYNTHETIC_TABLES = {
+  base: Array.from({ length: 256 }, (_, i) => Math.round(1023 * (i / 255) ** (1 / 2.2))),
+  identity: Array.from({ length: 256 }, (_, i) => 4 * i),
+}
+
+test('with made-up tone tables a wrong LUT is refused, and a LUT is fitted, saved and put in an ART entry', async ({
+  page,
+}) => {
+  test.setTimeout(600_000)
+  // the developer's tables file is the seam: the page reads it before it asks for a firmware file
+  await page.route('**/lut/firmware-tables.json', (route) => route.fulfill({ json: SYNTHETIC_TABLES }))
+  await page.goto('./films')
+  const library = await openBuilder(page)
+  await page.getByRole('button', { name: 'Create from a LUT' }).click()
+  const cube = page.locator('input[type=file][accept=".cube"]')
+  const generate = page.getByRole('button', { name: 'Generate film simulation from LUT' })
+  await cube.setInputFiles({ name: 'velvia_sRGB.cube', mimeType: 'text/plain', buffer: grayLut((v) => v ** 0.55) })
+  await expect(page.getByRole('alert')).toHaveText(
+    'velvia_sRGB.cube is not made for finished pictures. It expects linear or log input, so the result would be wrong.',
+  )
+  await expect(generate).toBeDisabled()
+  const rows = ['0 0 0', '1 0 0', '0 1 0', '1 1 0', '0 0 1', '1 0 1', '0 1 1', '1 1 1']
+  await cube.setInputFiles({
+    name: 'Plain.cube',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(`LUT_3D_SIZE 2\n${rows.join('\n')}\n`),
+  })
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await generate.click()
+  // the progress bar moves while the fit runs
+  const progress = page.getByRole('progressbar')
+  await expect.poll(() => progress.getAttribute('value'), { timeout: 120_000 }).not.toBe('0')
+  const early = Number(await progress.getAttribute('value'))
+  await expect
+    .poll(async () => Number(await progress.getAttribute('value')), { timeout: 120_000 })
+    .toBeGreaterThan(early)
+  await expect(page.getByText('Show the numbers')).toBeVisible({ timeout: 500_000 })
+  await expect(progress).toHaveCount(0)
+  await expect(page.getByRole('listitem').filter({ hasText: 'Skin tones' })).toHaveCount(1)
+  await expect(generate).toBeDisabled()
+  await page.getByRole('button', { name: 'Save the film simulation' }).click()
+  await expect(page.getByRole('heading', { name: 'Saved film simulations' })).toBeVisible()
+  await expect(page.getByText('Show the numbers')).toHaveCount(0)
+  await expect(library.getByRole('listitem').last()).toContainText('PlainCustom')
+  // the saved row leads to the builder, which asks for the ART entry and puts the film simulation in place of its film
+  await page.getByRole('button', { name: 'Add Plain to look pack' }).click()
+  const entry = page.getByLabel('Choose the ART entry for Plain. It replaces what the entry holds.')
+  await expect(entry).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Put it there' })).toBeDisabled()
+  await entry.selectOption({ index: 5 })
+  await page.getByRole('button', { name: 'Put it there' }).click()
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Plain is in ART 5. Now download the look pack.' }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Move ART 5, Plain' })).toBeVisible()
+})

@@ -776,6 +776,28 @@ class BuildDescriptionTests(unittest.TestCase):
             builds.description_from_json("my-build", tested.to_json()), tested
         )
 
+    def test_the_menu_declaration_round_trips_and_is_checked(self) -> None:
+        screens = [{"prefix": "custrows10.04", "why": "one more row in Custom Menu J"}]
+        for declared in ({"screens": screens}, {"base": "a-1", "screens": screens}):
+            raw = {**self.GOOD, "menu_differs": declared}
+            described = builds.description_from_json("b", raw)
+            self.assertEqual(described.to_json(), raw)
+            assert described.menu_differs is not None
+            self.assertEqual(described.menu_differs.base, declared.get("base"))
+        wrong: tuple[Any, ...] = (
+            [],
+            {},
+            {"screens": []},
+            {"screens": ["custrows10.04"]},
+            {"screens": [{"prefix": "custrows10.04"}]},
+            {"screens": [{"prefix": "", "why": "x"}]},
+            {"screens": screens, "base": "Not A Name"},
+            {"screens": screens, "against": "a-1"},
+        )
+        for bad in wrong:
+            with self.subTest(bad=bad), self.assertRaises(BuildError):
+                builds.description_from_json("b", {**self.GOOD, "menu_differs": bad})
+
     def test_the_no_stabilizer_variant_round_trips_and_adds_its_specs(self) -> None:
         line = {"reference": "BC 9", "image": "BC 0", "why": "no stabilizer"}
         variant = {"specs": ["data/specs/b.json"], "boot_differs": [line]}
@@ -891,7 +913,7 @@ class BuildDescriptionTests(unittest.TestCase):
 
     def test_a_spec_outside_the_patch_spec_folder_is_refused(self) -> None:
         self.assertEqual(PATHS.spec_file("data/specs/a.json"), PATHS.specs / "a.json")
-        for relative in ("experiments/x/patches/a.json", "data/builds/a.json"):
+        for relative in ("elsewhere/x/a.json", "data/builds/a.json"):
             with self.subTest(relative=relative), self.assertRaises(BuildError):
                 PATHS.spec_file(relative)
 
@@ -1961,6 +1983,21 @@ class RealFirmwareTests(unittest.TestCase):
         data = stock.read_stock(PATHS, stock.EPM2_V16)
         tested = [build for build in builds.all_descriptions(PATHS) if build.tested]
         self.assertTrue(tested)
+        # CI makes every tested build. A local run makes the pinned build and the builds whose description or
+        # specs differ from origin's main, because CI made the others there. CI=1 makes them all here too.
+        changed = None if os.environ.get("CI") else support.changed_data()
+        if changed is not None:
+            pinned = builds.pinned_description(PATHS).name
+            tested = [
+                build
+                for build in tested
+                if build.name == pinned
+                or changed
+                & {
+                    PATHS.relative(builds.description_path(PATHS, build.name)),
+                    *build.specs,
+                }
+            ]
         for build in tested:
             with self.subTest(build=build.name):
                 specs = pipeline.load_specs(PATHS, build)

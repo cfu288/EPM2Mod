@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import struct
 import sys
 import tempfile
@@ -56,7 +57,7 @@ LAB = {
     "app tool getmodeinfo": "@S\n@D0,0,0,0,0,0\n@D3,1280,1280,1280,1280,0\n@D6,0,0,0,0,0\n@D447,0,0,0,0,0\n@D1034,0,0,0,0,0\n@E\n",
 }
 
-# Lines the guard allows at the start of a run (also fed to epm2usb.py's guard).
+# Lines the guard allows at the start of a run.
 ALLOWED_LINES = [
     "help",
     "sdk api l06",
@@ -76,7 +77,7 @@ ALLOWED_LINES = [
     "file rawread -c 9999999999 7",
     "file cd /",
 ]
-# Lines the guard refuses at the start of a run (also fed to epm2usb.py's guard).
+# Lines the guard refuses at the start of a run.
 REFUSED_LINES = [
     "sdk api F07",
     "sdk api A01",
@@ -382,7 +383,8 @@ class ScriptTests(unittest.TestCase):
             "send app Get_CameraInfo 6\nexpect value:1536\nsend app Set_CameraInfo 6 {iso}\n"
             "until 1 /OLY_FALSE/ sdk api F20 2\nwait 0.1\n"
         )
-        state, sent, said = {6: "1280"}, [], []
+        state, sent = {6: "1280"}, []
+        said: list[str] = []
 
         def shell(line: str) -> str:
             sent.append(line)
@@ -401,7 +403,7 @@ class ScriptTests(unittest.TestCase):
         steps = camshell.parse_script("send help\nexpect nope\nsend help\n")
         sent: list[str] = []
         status = camshell.run_script(
-            steps, camshell.Guard(ALLOW), lambda line: sent.append(line) or "x", sent.append
+            steps, camshell.Guard(ALLOW), lambda line: sent.append(line) or "x", sent.append  # type: ignore[func-returns-value]
         )
         self.assertEqual((status, sent.count("help")), (camshell.FAILED, 1))
 
@@ -456,7 +458,7 @@ class ScriptTests(unittest.TestCase):
         steps = camshell.parse_script("until 1 /x/y/ help\n")
         sent: list[str] = []
         camshell.run_script(
-            steps, camshell.Guard(ALLOW), lambda line: sent.append(line) or "x/y", sent.append
+            steps, camshell.Guard(ALLOW), lambda line: sent.append(line) or "x/y", sent.append  # type: ignore[func-returns-value]
         )
         self.assertEqual([line for _, line in camshell.sent_lines(steps)], ["help"])
         self.assertIn("help", sent)
@@ -681,7 +683,7 @@ class CommandTests(unittest.TestCase):
 
     def test_no_usb_backend(self) -> None:
         with mock.patch.dict(sys.modules, {"usb": None, "usb.core": None}), mock.patch.object(
-            camshell.sys, "platform", "linux"
+            sys, "platform", "linux"
         ):
             with self.assertRaises(UnavailableError) as caught:
                 camshell.open_camera()
@@ -710,7 +712,7 @@ class CommandTests(unittest.TestCase):
         dev = self.fake_camera()
         dev.detach_kernel_driver.side_effect = OSError("[Errno 13] Access denied")
         modules, util = self.fake_usb(dev)
-        with mock.patch.dict(sys.modules, modules), mock.patch.object(camshell.sys, "platform", "linux"):
+        with mock.patch.dict(sys.modules, modules), mock.patch.object(sys, "platform", "linux"):
             with self.assertRaises(UnavailableError) as caught:
                 camshell.open_camera()
         self.assertIn("eject the card's disk", str(caught.exception))
@@ -723,7 +725,7 @@ class CommandTests(unittest.TestCase):
         wrap = mock.Mock()
         wrap.return_value.request.side_effect = UnavailableError(camshell.HUNG)
         with mock.patch.dict(sys.modules, modules), mock.patch.object(
-            camshell.sys, "platform", "linux"
+            sys, "platform", "linux"
         ), mock.patch.object(camshell, "Wrap", wrap):
             with self.assertRaises(UnavailableError):
                 camshell.open_camera()
@@ -736,7 +738,7 @@ class CommandTests(unittest.TestCase):
         wrap = mock.Mock()
         wrap.return_value.request.return_value = (0xA000, [], b"")
         with mock.patch.dict(sys.modules, modules), mock.patch.object(
-            camshell.sys, "platform", "linux"
+            sys, "platform", "linux"
         ), mock.patch.object(camshell, "Wrap", wrap):
             with self.assertRaises(UnavailableError) as caught:
                 camshell.open_camera()
@@ -753,8 +755,8 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(status, 6, text)
 
     def test_not_root_on_macos(self) -> None:
-        with mock.patch.object(camshell.sys, "platform", "darwin"), mock.patch.object(
-            camshell.os, "geteuid", lambda: 501, create=True
+        with mock.patch.object(sys, "platform", "darwin"), mock.patch.object(
+            os, "geteuid", lambda: 501, create=True
         ):
             with self.assertRaises(UnavailableError) as caught:
                 camshell.open_camera()
