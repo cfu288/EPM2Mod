@@ -133,10 +133,9 @@ OPCODES = FORMAT["ops"]
 assert [OPCODES[k] for k in ("wait", "pace", "set", "set_current", "get")] == list(range(OPCODES["wait"], OPCODES["wait"] + 5))
 assert len(KEYS) <= OPCODES["wait"] < OPCODES["shell"] == 0x80    # runner.s tells the kinds apart by these ranges
 EXTRA_WHAT = ("; with ART BKT while shooting, each JPEG records the name of the film simulation it is developed with, and with Debug Log On the log records each frame's entry and the name written; Myset button: a button set to Myset1 to Myset4 switches to that Myset with one press and back with the next, instead of working only while it is held; the screen that MENU opens can leave a Myset, and a Myset is left when no button is set to it; a Myset stores Peaking, Lowest S/S Setting, the three Spot Metering rows and Preset MF distance; Spot Hilight is no longer set to On by Reset/Myset, Myset n, Yes; with Debug Log On the log records each press of a Myset button, each Myset save and recall, each start, the values of the six rows at each of them and every write of the Spot Hilight setting; the shooting icons show again after a press; Mysets on the mode screen: Custom Menu B, Button Function, has a row Mysets for iAUTO (Off by default); with it On the mode screen's iAUTO position offers the saved Mysets (up and down step through them, the text line names the Myset), and OK loads one with its own shooting mode; the mode screen leaves it; with Debug Log On the log records each mode-screen open, step and choice and, at each Myset record, the shooting mode, Picture Mode, ART entry, WB, WB shift, exposure compensation, AF target and tone curve")
-WHAT = ("; TEST BUILD, a developer tool not for release: Custom Menu J has a row Run EPM2CMD.BIN after Debug Log; "
-        "set to On, the camera runs the compiled test script EPM2CMD.BIN of the card's root when live view next "
-        "shows, if the script carries this build's stamp, writes one record per step to the Debug Log (EPM2LOG.BIN) "
-        "and ends with three half presses of the shutter button")
+# the description leads with what a photographer gets; the test tool's row is its last clause
+WHAT = ("; a test tool: Custom Menu J has a row Run EPM2CMD.BIN (Off by default) that runs only script files that "
+        "carry the stamp of the computer's check")
 
 
 def stamp_seed(bid):
@@ -510,8 +509,7 @@ def main():
     blk7, _ = image(specs)
     bid = code(specs, blk7, hs, kids_new, work)
     assert build["label"] in build["what"]
-    desc = {"what": "TEST ONLY, a developer tool, never a release: " + build["what"].replace(
-        build["label"], LABEL) + EXTRA_WHAT + WHAT,
+    desc = {"what": build["what"].replace(build["label"], LABEL) + EXTRA_WHAT + WHAT,
             "stock": build["stock"], "specs": specs + ["data/specs/%s.json" % CODE],
             "sha256": PINNED_SHA256, "camera_tested": CAMERA_TESTED, "first_code": True,
             "developer_tool": True, "label": LABEL}
