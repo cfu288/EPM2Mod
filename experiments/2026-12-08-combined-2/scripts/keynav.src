@@ -1,0 +1,15 @@
+wait-keys 0.6
+# combined-2 (2026.12.28): the navigation keys of a run. Walks Shooting Menu 2, Bracketing, ART BKT and back without
+# a change; each key's GUI state goes to the Debug Log (cmd_line), to compare with the emulator's (script.py compare)
+app Get_CameraInfo 406
+app Get_CameraInfo 111
+# MENU, SETUP, OK; Shooting Menu 2; Bracketing; ART BKT (the row, no OK)
+key MENU RIGHT OK DOWN RIGHT DOWN DOWN RIGHT DOWN DOWN DOWN DOWN
+app Get_CameraInfo 406
+# the ART BKT picker opens on its value; MENU closes it without a change; back to live view
+key RIGHT MENU MENU MENU
+app Get_CameraInfo 406
+app Get_CameraInfo 111
+# the end: MENU opens the mode screen and the camera stays there; the runner then writes EPM2CMD.LOG and EPM2LOG.BIN
+key MENU
+app Get_CameraInfo 406

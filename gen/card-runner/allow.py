@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(ROOT, "cli", "src"))
 from epm2mod import camshell  # noqa: E402
 
 ALLOW_JSON = os.path.join(ROOT, "data", "cam", "allow.json")
-LINE_MAX, LINES_MAX, WAIT_MAX_MS = 127, 64, 60000
+LINE_MAX, LINES_MAX, WAIT_MAX_MS = 127, 200, 60000  # 200 lines: a menu walk takes two lines per key (counters are u8)
 # Refused on the camera although the USB tool sends it after `file cd /`: `file memdump` writes the card, and a second
 # card write in one boot sometimes failed in the lab (sdk-api NOTES 10.2). This one is in the firmware's own prefix
 # table (code 9).
@@ -30,24 +30,33 @@ RUNNER_PREFIXES = ("file memdump",)
 # The runner's own row (setting 448): `epm2mod cam` may arm a run over USB, but a script must not arm the next run
 # itself, so its writes are left out of the camera's table (code 2).
 RUNNER_SETTINGS = (448,)
-# Keys that a run may press: the shutter halves and Fn (lab: each reached the app's event entry and gave the prompt
-# back). Every other key could walk a live menu to Format, All Erase, Reset or Pixel Mapping, and the movie key starts
-# a recording that keeps the card busy, so their lines are left out of the camera's table (code 2).
+# Keys a run may press. The shutter halves and Fn by `ui key skey` or `app evstat` (lab: each reached the app's event
+# entry and gave the prompt back); the navigation keys (OK, the arrows, MENU, INFO) by `app evstat` only, by the owner's
+# decision of 2026-12-08: a press word and then a release word, as a hand press gives them. In a run in the lab
+# `app key m` sends the press alone (the mode screen opened, closed and opened again: the key's repeat), and a
+# `ui key skey` level of MENU or an arrow did not act as a hand press either (experiments/2026-12-08-combined-2/NOTES.md),
+# so those routes stay out. A script that presses the navigation keys can walk a live menu to Format, All Erase, Reset
+# or Pixel Mapping, so each script is checked on the host before it goes to the card (gen/card-runner/script.py check,
+# an emulator replay on the build). `app key` but Fn, `ui key okey` and the movie key stay out of the camera's table
+# (code 2); power, playback, magnify and erase are not in allow.json's keys or lines at all.
 RUN_KEYS = (256, 257, 11)
+NAV_KEYS = (4, 5, 6, 7, 8, 137, 4613)
 
 
 def _nav_lines() -> tuple[str, ...]:
-    """Return the prefixes of the key lines the camera refuses: every key of allow.json but RUN_KEYS."""
+    """Return the prefixes of the key lines the camera refuses: `app key` but Fn, `ui key okey`, `ui key skey` of every
+    key but RUN_KEYS, and `app evstat` of every key but RUN_KEYS and NAV_KEYS."""
     with open(ALLOW_JSON) as f:
         data = json.load(f)
-    nav = [int(k) for k in data["keys"] if int(k) not in RUN_KEYS]
+    keys = [int(k) for k in data["keys"]]
     fn = "app key zd"  # Fn on this body (sdk-api NOTES, the key table)
     letters = [e["line"] for e in data["lines"] if e["line"].startswith("app key ") and e["line"] != fn]
     return (
         tuple(letters)
         + ("ui key okey",)
-        + tuple(f"ui key skey {k} " for k in nav)
-        + tuple(f"app evstat {0x02000000 | s | k:x}" for k in nav for s in (0, 0x10000))
+        + tuple(f"ui key skey {k} " for k in keys if k not in RUN_KEYS)
+        + tuple(f"app evstat {0x02000000 | s | k:x}" for k in keys if k not in RUN_KEYS + NAV_KEYS
+                for s in (0, 0x10000))
     )
 
 
@@ -61,7 +70,7 @@ REASONS = {
     3: "a value the allow-list does not name for this setting",
     4: "longer than 127 characters",
     5: "not printable ASCII",
-    6: "more than 64 lines",
+    6: "more than 200 lines",
     7: "wait takes 0 to 60 seconds",
     8: "expect, save and until run only on a computer",
     9: "refused on the camera: it writes the card",

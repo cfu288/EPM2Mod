@@ -1115,8 +1115,8 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(got[1]["args"]["change"]["new"], "0x0500")
 
     def test_log_reads_every_feature_of_the_combined_build(self) -> None:
-        # The build combined-1 has one dictionary for the events of iso-low-4, ART BKT names,
-        # the Myset specs and the card runner (experiments/2026-12-08-combined-1/NOTES.md).
+        # The build combined-2 has one dictionary for the events of iso-low-4, ART BKT names,
+        # the Myset specs and the card runner (experiments/2026-12-08-combined-1/NOTES.md, combined-2).
         # The runner's spec, the last of the build, names it.
         spec = json.loads(
             (ROOT / "data" / "specs" / "card-runner.json").read_text(encoding="utf-8")

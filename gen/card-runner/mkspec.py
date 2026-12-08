@@ -44,12 +44,12 @@ sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
 _s.loader.exec_module(_m)
 BASE, Ops, image, spec = _m.BASE, _m.Ops, _m.image, _m.spec
 
-BUILD, NAME, LABEL = "iso-low-4", "combined-1", "2026.12.27"
+BUILD, NAME, LABEL = "iso-low-4", "combined-2", "2026.12.28"
 # the features this test build carries besides the runner, after the base build's specs (experiments/2026-12-08-combined-1)
 EXTRA = ["data/specs/%s.json" % s for s in ("artbkt-names", "myset-button-2", "myset-coverage", "myset-log-2",
                                              "myset-modescreen-2")]
 OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-7", "card-runner"
-NOTES = "experiments/2026-12-07-card-runner/NOTES.md, experiments/2026-12-08-combined-1/NOTES.md"
+NOTES = "experiments/2026-12-07-card-runner/NOTES.md, experiments/2026-12-08-combined-1/NOTES.md, experiments/2026-12-08-combined-2/NOTES.md"
 
 # custom-menu-rows-7
 OLD_ITEMS, OLD_KIDS = 0x7EBF1FC0, 0x7EE3CBF4
@@ -101,17 +101,18 @@ EVENTS = [
     ("cmd_line", "A line of EPM2CMD.TXT before it runs: line = its number, verdict = 0 runs, 256 wait, else the "
      "refusal (1 never-send, 2 not in the allow-list, 3 setting value, 4 longer than 127, 5 not printable ASCII "
      "or a NUL byte, "
-     "6 more than 64 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera); ms = the wait. A "
-     "refusal comes from the check of every line before the run: nothing has run",
+     "6 more than 200 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera); value = the wait "
+     "in ms for a wait line, else the GUI state before the line (so the state a key line produced is the value of "
+     "the next line that is not a wait). A refusal comes from the check of every line before the run: nothing has run",
      [{"name": "line", "format": "hex", "fields": [{"name": "line", "shift": 0, "bits": 16, "format": "dec"},
                                                    {"name": "verdict", "shift": 16, "bits": 16, "format": "dec"}]},
-      {"name": "ms", "format": "dec"}]),
+      {"name": "value", "format": "hex"}]),
     ("cmd_done", "A shell line ran: ret = the parser's return value; out.bytes = the answer's bytes kept, out.line "
      "= the line number. A cmd_line without its cmd_done is a line that did not return",
      [{"name": "ret", "format": "sdec"}, {"name": "out", "format": "hex", "fields": [
          {"name": "bytes", "shift": 0, "bits": 16, "format": "dec"}, {"name": "line", "shift": 16, "bits": 16,
                                                                     "format": "dec"}]}]),
-    ("cmd_end", "The run ended: counts.run shell lines run, counts.refused, counts.status (0 passed, 2 a line was "
+    ("cmd_end", "The run ended (EPM2CMD.LOG is written; the Debug Log is flushed right after this record): counts.run shell lines run, counts.refused, counts.status (0 passed, 2 a line was "
      "refused: nothing ran, 3 no EPM2CMD.TXT, 4 longer than 4096 B, 5 no live view in 120 s, 6 no capture memory, "
      "7 EPM2CMD.TXT does not read), counts.errors (card errors); log.bytes = EPM2CMD.LOG's size written (0: not "
      "written), log.cut = 1 when the log text was cut at 20480 bytes",
@@ -357,10 +358,7 @@ def code(specs, blk, hs, kids_new, work):
     struct.pack_into("<i", vt, 24, 0)
     k = len(tab) - (A.INFO_MAX // 8 + 1)
     data = '\n.section .rp,"ax"\n' + table("ALLOWT", tab[:k])
-    for lab, s in (("S_NOFILE", "# EPM2CMD.TXT is not in the card's root: nothing runs\n"),
-                   ("S_TOOBIG", "# EPM2CMD.TXT has more than 4096 bytes: nothing runs\n"),
-                   ("S_NOLV", "# live view did not show within 120 s: nothing runs\n")):
-        data += cstr(lab, s)
+    data += '\n.section .rc,"ax"\n' + cstr("S_NOLV", "# live view did not show within 120 s: nothing runs\n")
     data += '\n.section .rn,"a"\n'
     data += table("S_SEND", A.prefix_table(["send "])[:-1]) + table("S_WAIT", A.prefix_table(["wait "])[:-1])
     data += table("STEPS", A.prefix_table(list(A.COMPUTER_STEPS)))
@@ -381,6 +379,9 @@ def code(specs, blk, hs, kids_new, work):
     data += '\n.section .rx,"a"\n    .balign 4\n' + table("PICK", bytes(its) + bytes(vt))
     for lab, s in (("S_NOCAP", "# the console capture is in use or has no memory: nothing runs\n"),
                    ("S_NOREAD", "# EPM2CMD.TXT does not read: nothing runs\n")):
+        data += cstr(lab, s)
+    for lab, s in (("S_NOFILE", "# EPM2CMD.TXT is not in the card's root: nothing runs\n"),
+                   ("S_TOOBIG", "# EPM2CMD.TXT has more than 4096 bytes: nothing runs\n")):
         data += cstr(lab, s)
     assert sorted(A.REASONS) == list(range(1, 10))
     asm = open(os.path.join(HERE, "runner.s")).read() % dict(
@@ -461,12 +462,12 @@ def code(specs, blk, hs, kids_new, work):
          "block from 0x7E507325, pointer 0x602A9B64) when every line passed the check (one refused line, or a NUL "
          "byte, runs nothing), waits before each shell line while the camera writes the card (at most 30 s), and "
          "writes C:\\EPM2CMD.LOG "
-         "(replaced; whole sectors, padded). Steps: send LINE or a bare line, wait S (0-60 s), # comments. Events "
+         "(replaced; whole sectors, padded), then logs cmd_end and runs the flush (EPM2LOG.BIN) at once. Steps: send LINE or a bare line, wait S (0-60 s), # comments. Events "
          "%s. RAM: 0x7E4CA000-0x7E4CF000 and 0x7E4F6800-0x7E4F7A40 (uncached alias), PST+84..87. Code and table %d B in the bytes of the "
          "`sdk api` handlers %s (their table words point at a stock stub). The build id %s of "
          "data/logdict/events-%s.json goes into the flush's block header. Needs the specs of data/builds/%s.json "
          "with custom-menu-rows-7 in place of custom-menu-rows-6." % (
-             NOTES, SETTING, TAG, LIST, ", ".join(A.RUNNER_PREFIXES) + "; the key lines but the shutter and Fn are left out of its table", ", ".join("%s %d" % (k, v) for k, v in
+             NOTES, SETTING, TAG, LIST, ", ".join(A.RUNNER_PREFIXES) + "; the navigation keys only by `app evstat` press and release words, the shutter halves and Fn also by `ui key skey`: the other key lines are left out of its table", ", ".join("%s %d" % (k, v) for k, v in
                                                                            ids.items()),
              len(body), ", ".join("%s-%s" % (f, l) for _, f, l, _ in AREAS), bid.hex(), bid.hex(), NAME), o.ops,
          _build_id=bid.hex(),

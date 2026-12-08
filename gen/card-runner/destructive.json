@@ -1,0 +1,61 @@
+{
+ "about": "Screens a card runner script must not reach (gen/card-runner/script.py check): each one is a single OK away from erasing the card, resetting the settings or overwriting a Myset. walks: the keys from live view (app evstat presses in a run) and the MENU presses back; screens: the frame hash of the screen at the walk's end on data/builds/combined-2.json, written by script.py blocklist. Lab: English, P, a card.",
+ "walks": [
+  {
+   "name": "Card Setup (All Erase, Format)",
+   "keys": "MENU RIGHT OK RIGHT RIGHT",
+   "back": 3
+  },
+  {
+   "name": "Card Setup, Format",
+   "keys": "MENU RIGHT OK RIGHT RIGHT DOWN",
+   "back": 3
+  },
+  {
+   "name": "Reset/Myset, Reset",
+   "keys": "MENU RIGHT OK RIGHT DOWN RIGHT",
+   "back": 3
+  },
+  {
+   "name": "Reset/Myset, Reset, Full or Basic",
+   "keys": "MENU RIGHT OK RIGHT DOWN RIGHT RIGHT",
+   "back": 4
+  },
+  {
+   "name": "Reset/Myset, Myset1 (Set, Reset)",
+   "keys": "MENU RIGHT OK RIGHT DOWN RIGHT DOWN RIGHT",
+   "back": 4
+  },
+  {
+   "name": "Reset/Myset, Myset2 (Set, Reset)",
+   "keys": "MENU RIGHT OK RIGHT DOWN RIGHT DOWN DOWN RIGHT",
+   "back": 4
+  }
+ ],
+ "screens": [
+  {
+   "name": "Card Setup (All Erase, Format)",
+   "hash": "4b1b5489d0d25d41"
+  },
+  {
+   "name": "Card Setup, Format",
+   "hash": "52725ca5e87d824b"
+  },
+  {
+   "name": "Reset/Myset, Reset",
+   "hash": "e5a2eed743c5995f"
+  },
+  {
+   "name": "Reset/Myset, Reset, Full or Basic",
+   "hash": "bd05f5a2587ae209"
+  },
+  {
+   "name": "Reset/Myset, Myset1 (Set, Reset)",
+   "hash": "a5f1538e228686a9"
+  },
+  {
+   "name": "Reset/Myset, Myset2 (Set, Reset)",
+   "hash": "8642d21f642f3917"
+  }
+ ]
+}

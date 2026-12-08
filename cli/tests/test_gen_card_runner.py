@@ -55,12 +55,16 @@ class CardRunnerAllowTests(unittest.TestCase):
         self.assertEqual(camera, {line for line in usb if not A.refused(line)})
         self.assertGreater(len(camera), 90)
 
-    def test_only_the_shutter_and_fn_keys(self) -> None:
-        """A run presses only the shutter halves and Fn; menu, arrow, OK, INFO and movie keys are refused."""
-        for line in ("ui key skey 256 0", "ui key skey 257 1", "ui key skey 11 0", "app key zd", "app evstat 2000100"):
+    def test_navigation_keys_by_evstat(self) -> None:
+        """A run presses the shutter halves and Fn by `ui key skey` or `app evstat`, and the navigation keys by
+        `app evstat` (press and release words); the movie key and the other routes of the navigation keys are
+        refused."""
+        for line in ("ui key skey 256 0", "ui key skey 257 1", "ui key skey 11 0", "app key zd", "app evstat 2000100",
+                     "app evstat 2000089", "app evstat 2010089", "app evstat 2000004", "app evstat 2011205",
+                     "app evstat 2000008", "app evstat 2010005"):
             self.assertEqual(A.check(self.tab, self.never, line)[0], 0, line)
         for line in ("app key m", "app key o", "ui key okey", "ui key skey 4 0", "ui key skey 137 1",
-                     "ui key skey 4617 0", "app evstat 2000089", "app evstat 2011209"):
+                     "ui key skey 4617 0", "app evstat 2001209", "app evstat 2011209"):
             self.assertIsNone(camshell.Guard(self.allow).check(line), line)
             self.assertEqual(A.check(self.tab, self.never, line)[0], 2, line)
 

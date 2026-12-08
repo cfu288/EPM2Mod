@@ -125,6 +125,8 @@ R_TASK:
     mov 1,d0
     movbu d0,(LBUSY)
     call RUNNER,[d2,d3,a2,a3],48
+    clr d0                       # then the flush at once: cmd_end and every event of the run reach EPM2LOG.BIN
+    call F_ORIG,[],0             # before anything else (EPM2CMD.LOG is written before cmd_end)
     clr d0
     movbu d0,(LBUSY)
 9:  ret [d2,d3,a2,a3],32
@@ -373,7 +375,7 @@ R_VERD:                          # d0 = the verdict, a3 = the shell line
     mov (RET),a0
     cmp 0x100,d3
     beq 1f
-    clr d0
+    movhu (LAST),d0              # not a wait: the GUI state before the line (a key line's state is the next line's)
     mov d0,a0
 1:  mov %(cmd_line)d,d0
     call log_put,[],0

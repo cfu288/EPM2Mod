@@ -1,0 +1,62 @@
+# combined-2 (2026.12.28): the navigation keys of a run. Walks Shooting Menu 2, Bracketing, ART BKT and back without
+# a change; each key's GUI state goes to the Debug Log (cmd_line), to compare with the emulator's (script.py compare)
+app Get_CameraInfo 406
+app Get_CameraInfo 111
+# MENU, SETUP, OK; Shooting Menu 2; Bracketing; ART BKT (the row, no OK)
+app evstat 2000089
+app evstat 2010089
+wait 0.6
+app evstat 2000008
+app evstat 2010008
+wait 0.6
+app evstat 2000004
+app evstat 2010004
+wait 0.6
+app evstat 2000006
+app evstat 2010006
+wait 0.6
+app evstat 2000008
+app evstat 2010008
+wait 0.6
+app evstat 2000006
+app evstat 2010006
+wait 0.6
+app evstat 2000006
+app evstat 2010006
+wait 0.6
+app evstat 2000008
+app evstat 2010008
+wait 0.6
+app evstat 2000006
+app evstat 2010006
+wait 0.6
+app evstat 2000006
+app evstat 2010006
+wait 0.6
+app evstat 2000006
+app evstat 2010006
+wait 0.6
+app evstat 2000006
+app evstat 2010006
+wait 0.6
+app Get_CameraInfo 406
+# the ART BKT picker opens on its value; MENU closes it without a change; back to live view
+app evstat 2000008
+app evstat 2010008
+wait 0.6
+app evstat 2000089
+app evstat 2010089
+wait 0.6
+app evstat 2000089
+app evstat 2010089
+wait 0.6
+app evstat 2000089
+app evstat 2010089
+wait 0.6
+app Get_CameraInfo 406
+app Get_CameraInfo 111
+# the end: MENU opens the mode screen and the camera stays there; the runner then writes EPM2CMD.LOG and EPM2LOG.BIN
+app evstat 2000089
+app evstat 2010089
+wait 0.6
+app Get_CameraInfo 406
