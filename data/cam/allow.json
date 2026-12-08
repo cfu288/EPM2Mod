@@ -788,6 +788,60 @@
    "example_source": "camera 2026-12-07"
   },
   {
+   "line": "file memdump EPM2S<grab>A.BIN be1f4200 2150400",
+   "class": "CARD",
+   "what": "writes the display planes to EPM2S<grab>A.BIN in the card's root: two pages each of the 8-bit menu and icon plane (896 x 600 bytes a page) and of the two 4-bit planes (448 x 600 bytes a page), 0xBE1F4200 to 0xBE4011FF",
+   "evidence": "V code 0x7E5C3415 (one write request from the uncached alias, no length limit); V lab 2026-12-08: from a script of runner 2 on armed-2 (Disable IBIS) with the mode screen and two menus showing, 9 dumps in each of 3 runs gave status 0, and the PNG made from parts A and B equals the lab's own screenshot of that moment in every pixel (experiments/2026-12-08-screen-grab/NOTES.md); not run on a camera",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "A screen grab from a camera script while a menu shows: experiments/2026-12-08-screen-grab/scripts/grab2png.py turns parts A and B into a PNG",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1A.BIN be1f4200 2150400\nstatus = 0x0000",
+   "example_source": "lab 2026-12-08"
+  },
+  {
+   "line": "file memdump EPM2S<grab>B.BIN 605afaf4 1184",
+   "class": "CARD",
+   "what": "writes the RAM copies of the 8-bit plane's palette (128 words) and of the shade plane's palette (16 words), each twice, to EPM2S<grab>B.BIN",
+   "evidence": "V lab 2026-12-08, as part A: the words equal the display controller's palette registers at each grab; not run on a camera",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "The colours of a screen grab (part A holds palette indexes)",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1B.BIN 605afaf4 1184\nstatus = 0x0000",
+   "example_source": "lab 2026-12-08"
+  },
+  {
+   "line": "file memdump EPM2S<grab>C.BIN 605d7d48 408",
+   "class": "CARD",
+   "what": "writes the play buffer table (17 records of 24 bytes: size words and the address of each YC buffer) to EPM2S<grab>C.BIN",
+   "evidence": "V lab 2026-12-08: status 0, the table is all zero in the lab (no picture is played there); not run on a camera",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "Find the buffer that holds the mode screen's picture on a camera: the lab does not fill this table",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1C.BIN 605d7d48 408\nstatus = 0x0000",
+   "example_source": "lab 2026-12-08"
+  },
+  {
    "line": "mec info",
    "class": "READ",
    "what": "prints shutter client, counters, event semaphores",

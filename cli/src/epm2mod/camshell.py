@@ -10,7 +10,8 @@ Three guards, all applied before anything is sent:
 1. ``NEVER``: lines that are refused whatever the allow-list says (checked first).
 2. The allow-list (the manifest's ``cam_allow``): the lines that ran in the emulator's boot lab, as patterns with placeholders
    (``PLACEHOLDERS``); setting values only from the lab or read from this camera earlier in the run; ``file
-   memdump`` only as one fixed file in the card root, once, inside block 0's RAM.
+   memdump`` only as one fixed file in the card root, once, inside block 0's RAM, or as a screen grab's files
+   (``GRAB_FILE``), each once, with the one address and length the allow-list gives its part.
 3. ``Session``: only OpenSession, CloseSession, 0x902B sub-op 15 flag 1 and 0x902A sub-op 47.
 
 The USB backend (pyusb with a bundled libusb) is the optional dependency group ``usb``.
@@ -42,6 +43,9 @@ CAPTURE = 16384
 LINE_MAX = 127
 #: The one card file that ``file memdump`` may write, in the card's root.
 DUMP_FILE = "EPM2MEM.BIN"
+#: The card files of a screen grab, in the card's root: grab 1 to 9, part A to C. The allow-list holds each part's
+#: one address and length (the display planes, their palettes, the play buffer table).
+GRAB_FILE = r"EPM2S[1-9][A-C]\.BIN"
 #: Never sent, whatever the allow-list says: each pattern and why it is dangerous. They cover data loss, flash and
 #: adjustment writes, raw memory writes, power off, the S_SHELL pass-through, and card writes other than the one
 #: memdump form.
@@ -49,8 +53,8 @@ NEVER = {
     r"^file (memload|mount|umount|format|rm|rmdir|mkdir|chmod|perf|chdev)\b": "memload copies a card file into "
     "any RAM address with no check; the others format the card, remove or change files and folders, unmount the "
     "card or switch the medium",
-    rf"^file memdump(?! {re.escape(DUMP_FILE)} [0-9a-f]{{8}} \d{{1,4}}\Z)": "memdump writes a card file and replaces a file of "
-    "the same name; only the one form of the allow-list is sent",
+    rf"^file memdump(?! {re.escape(DUMP_FILE)} [0-9a-f]{{8}} \d{{1,4}}\Z)(?! {GRAB_FILE} [0-9a-f]{{8}} \d{{3,7}}\Z)": "memdump "
+    "writes a card file and replaces a file of the same name; only the forms of the allow-list are sent",
     r"^(rec (write|dump)|play (yc|load))\b": "rec writes memory or image data to card files; play decodes or loads "
     "a picture into raw memory addresses",
     r"^sdk api (F07|F10|N10|O14|B12|B13|B19|B20|G01|J05|i0[12]|j01|k0[12]|l09|l1[01]|A0[12]|q)": "F07 formats "
@@ -126,6 +130,7 @@ def placeholders(data: dict[str, Any]) -> dict[str, str]:
         "<word>": r"[A-Za-z0-9_.-]{1,32}",
         "<lba>": r"\d{1,10}",
         "<memaddr>": r"[0-9a-f]{8}",
+        "<grab>": r"[1-9]",
         "<memlen>": "(?:%s)" % "|".join(map(str, data["memdump"]["lengths"])),
         "<sector>": r"[0-7]",
         "<info>": "(?:%s)" % "|".join(map(str, data["info_ids"])),
@@ -187,6 +192,7 @@ class Guard:
         self.seen: dict[tuple[str, int], set[int]] = {}
         self.folder: str | None = None
         self.dumps = 0
+        self.grabs: set[str] = set()
 
     def check(self, line: str) -> str | None:
         """Return None if ``line`` may be sent now, else why it is refused."""
@@ -204,12 +210,16 @@ class Guard:
             )
             if value not in known:
                 return f"value {value} for info {info} was neither seen in the lab nor read from this camera"
-        dump = re.fullmatch(r"file memdump \S+ ([0-9a-f]{8}) (\d+)", line)
-        if dump:  # the allow-list and NEVER hold the file name to DUMP_FILE
-            start, size = int(dump[1], 16), int(dump[2])
+        dump = re.fullmatch(r"file memdump (\S+) ([0-9a-f]{8}) (\d+)", line)
+        if (
+            dump
+        ):  # the allow-list and NEVER hold the file name to DUMP_FILE or a grab file with its one range
+            name, start, size = dump[1], int(dump[2], 16), int(dump[3])
             low, high = self.allow.dump_range
             if self.folder != "/":
                 return "memdump writes into the shell's folder: send `file cd /` first"
+            if name != DUMP_FILE:
+                return f"{name} is written once per run" if name in self.grabs else None
             if self.dumps:
                 return "one memdump per run"
             if not (
@@ -233,7 +243,10 @@ class Guard:
         if folder:  # after an error status the folder is unknown
             failed = re.search(r"status = 0x(?!0000)", answer)
             self.folder = None if failed else folder[1]
-        if line.startswith("file memdump "):
+        grab = re.fullmatch(rf"file memdump ({GRAB_FILE}) .*", line)
+        if grab:
+            self.grabs.add(grab[1])
+        elif line.startswith("file memdump "):
             self.dumps += 1
         read = re.fullmatch(r"(?:app|mcon) Get_Camera(User)?Info (\d+)", line)
         value = re.search(r"value:(-?\d+)", answer)

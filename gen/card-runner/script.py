@@ -18,7 +18,7 @@ script runs by the runner itself in the emulator on the build's image, armed by 
 state (mode P), from a state after a walk that left the menus at other rows, and from mode M; (3) it is refused when a run does not end with
 status 0, the lab stops, a screen it reaches is a destructive one (destructive.json; a name in the source's `changes`
 line is let through, and "Myset banks" or "settings" for the two effect checks), a card file other than EPM2LOG.BIN
-changes or goes, a Myset bank changes, a setting differs at the end from its value before, the camera does not start
+changes or goes (a script may add a screen grab's files, EPM2S1A.BIN to EPM2S9C.BIN), a Myset bank changes, a setting differs at the end from its value before, the camera does not start
 again after the run (the values a script stores must not stop the start), the screens of the first two runs differ, or an
 `expect` of the source does not pass on the emulator's own Debug Log (but those marked `camera`). A run's result is
 kept in build/emu/check-cache/ under the hash of the image, the script and the lab state. Exit status 0 = pass.
@@ -43,6 +43,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -77,6 +78,7 @@ PRE = ["MENU", "RIGHT", "OK", "DOWN", "RIGHT", "DOWN", "DOWN", "RIGHT"] + ["DOWN
 DESTRUCTIVE = os.path.join(HERE, "destructive.json")
 SETD0 = [[0x7ECD1D9F, 1]]     # the stand-in for start check 15 (experiments/2026-12-04-myset-latch NOTES 1)
 KEEP_FILES = {"/EPM2LOG.BIN"}
+GRAB_FILE = re.compile("/" + camshell.GRAB_FILE)   # a screen grab's card files: a script may add them
 SETTLE = {448, 447}           # the runner's row (On -> Off at the arm) and Debug Log (the runner sets it to On)
 
 
@@ -404,7 +406,7 @@ def judge(rec: dict, allowed: set[str]) -> list[str]:
             bad.append("the operation at offset %d reaches a destructive screen: %s" % (x["offset"], dest[x["screen"]]))
     b, a = rec["card"]["before"], rec["card"]["after"]
     for p in sorted(set(b) | set(a)):
-        if p in KEEP_FILES or (p not in b and p.startswith("/DCIM/")):
+        if p in KEEP_FILES or (p not in b and (p.startswith("/DCIM/") or GRAB_FILE.fullmatch(p))):
             continue
         if b.get(p) != a.get(p):
             bad.append("card file %s %s" % (p, "removed" if p not in a else "added" if p not in b else "changed"))

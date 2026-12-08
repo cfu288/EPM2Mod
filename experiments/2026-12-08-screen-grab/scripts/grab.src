@@ -1,0 +1,70 @@
+# Screen grabs from the camera's display memory (experiments/2026-12-08-screen-grab/NOTES.md), for armed-2 on the
+# Disable IBIS variant (check and stage it with --build armed-2 --disable-ibis). Grab 1: the mode screen with Mysets
+# for iAUTO On, the cursor on the Myset entry. Grabs 2 and 3, the controls: Shooting Menu 1 and the Custom Menu's
+# list of groups. Each grab writes EPM2SnA.BIN (the planes), EPM2SnB.BIN (the palettes) and EPM2SnC.BIN (the play
+# buffer table) to the card's root; scripts/grab2png.py turns them into PNG files.
+# It overwrites Myset1 and Myset2 with the settings the camera has at the start, and it ends in live view in the
+# start mode with Mysets for iAUTO On. It starts in any of the modes P, A, S, M.
+# Criteria: PRE the run begins in live view; SCR each grab was made on its screen; DUMP each memdump gave status 0.
+test     grab
+build    armed-2
+criteria PRE SCR DUMP
+changes  Reset/Myset, Reset; Reset/Myset, Myset1 (Set, Reset); Reset/Myset, Myset2 (Set, Reset); Myset banks; settings
+pace     0.6
+
+step "The start: leave a Myset if one is on"
+  key MENU OK
+  wait 1.5
+  expect state == 0x5100 [PRE]
+
+step "Save Myset1 and Myset2 with the row Off (the mode screen is stock for the walk)"
+  set 442 0
+  key MENU RIGHT OK RIGHT DOWN OK DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 53
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 54
+  set 442 1
+  expect get 442 == 1
+  shell file cd /
+  expect ret == 0
+
+step "Grab 1: the mode screen, the cursor on the Myset entry (the place of iAUTO)"
+  key MENU RIGHT RIGHT RIGHT
+  wait 2
+  expect state == 0x5701 [SCR]
+  shell file memdump EPM2S1A.BIN be1f4200 2150400
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S1B.BIN 605afaf4 1184
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S1C.BIN 605d7d48 408
+  expect ret == 0 [DUMP]
+  expect state == 0x5701 [SCR]
+  key RIGHT RIGHT RIGHT
+  key MENU
+  wait 1.5
+  expect state == 0x5100
+
+step "Grab 2: Shooting Menu 1"
+  key MENU RIGHT OK
+  wait 2
+  shell file memdump EPM2S2A.BIN be1f4200 2150400
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S2B.BIN 605afaf4 1184
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S2C.BIN 605d7d48 408
+  expect ret == 0 [DUMP]
+
+step "Grab 3: the Custom Menu's list of groups"
+  key DOWN DOWN DOWN RIGHT
+  wait 2
+  shell file memdump EPM2S3A.BIN be1f4200 2150400
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S3B.BIN 605afaf4 1184
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S3C.BIN 605d7d48 408
+  expect ret == 0 [DUMP]
+
+step "The end: live view"
+  key MENU MENU MENU
+  wait 1.5
+  expect state == 0x5100

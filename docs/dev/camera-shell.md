@@ -96,7 +96,8 @@ guards apply, in this order.
    - **SETTING, KEY and CARD** lines write or press. They take only values that ran in the lab, and each line's
      evidence names the lab record. A setting may also go back to a value that this camera answered to the Get of
      the same store earlier in the run. `file memdump` has one fixed form, its lengths are `memdump.lengths`, and
-     its range lies in the RAM the lab read.
+     its range lies in the RAM the lab read. A screen grab has three more forms, the files `EPM2S1A.BIN` to `EPM2S9C.BIN`: each
+     part (A, B, C) has one address and one length, and a file is written once in a run.
 3. **The PTP guard** sends only OpenSession, CloseSession, op 0x902B with 15 and 1 and op 0x902A with 47.
    Every other operation raises an error before a byte goes out.
 
@@ -120,7 +121,7 @@ The never-send list is generated from `NEVER`.
 | Refused lines (regular expression) | Why |
 |---|---|
 | `^file (memload\|mount\|umount\|format\|rm\|rmdir\|mkdir\|chmod\|perf\|chdev)\b` | memload copies a card file into any RAM address with no check; the others format the card, remove or change files and folders, unmount the card or switch the medium |
-| `^file memdump(?! EPM2MEM\.BIN [0-9a-f]{8} \d{1,4}\Z)` | memdump writes a card file and replaces a file of the same name; only the one form of the allow-list is sent |
+| `^file memdump(?! EPM2MEM\.BIN [0-9a-f]{8} \d{1,4}\Z)(?! EPM2S[1-9][A-C]\.BIN [0-9a-f]{8} \d{3,7}\Z)` | memdump writes a card file and replaces a file of the same name; only the forms of the allow-list are sent |
 | `^(rec (write\|dump)\|play (yc\|load))\b` | rec writes memory or image data to card files; play decodes or loads a picture into raw memory addresses |
 | `^sdk api (F07\|F10\|N10\|O14\|B12\|B13\|B19\|B20\|G01\|J05\|i0[12]\|j01\|k0[12]\|l09\|l1[01]\|A0[12]\|q)` | F07 formats the card, F10, N10 and O14 erase pictures, B12 and B13 reset the settings, B19 and B20 overwrite a Myset, G01 runs pixel mapping, J05 calibrates the level, i01 and i02 run a self adjustment, j01 starts the life test, k01 and k02 store or erase a BASIC script in flash, l09 clears the damage record, l10 and l11 update the firmware, A01 never gives the shell back, A02 powers off, the q group drives tasks, timers and raw memory copies |
 | `^prm (setval\|setstr\|set_def\|clear\|psave\|pload\|erase\|fmem)` | writes, clears, erases or reloads the parameter stores; some of them are kept in flash |
@@ -895,6 +896,9 @@ Level : 00000064
 | `file rawread <lba>` | READ | `lba` (decimal): a sector number of the card, up to 10 digits; past the card's end the lab answered a status code and wrote nothing | Prints one 512-byte card sector in hex | Read a card sector without the computer, for example sector 0 | `status =`, then 32 rows of 16 bytes in hex and as characters | none | V lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0 |
 | `file rawread -c <lba> <sector>` | READ | `cluster` (decimal): a cluster number, up to 10 digits (from `file ls -l`); past the card's end the lab answered a status code or read a sector of the file system, and wrote nothing; `sector` (decimal): 0 to 7: the sectors of a 4096-byte memdump in its cluster (lab: 0 to 7 of EPM2MEM.BIN's cluster equal the image) | Prints one sector of a cluster in hex | Read back the file `file memdump` wrote, so the transcript holds the bytes | `LBA:`, `status =`, then 32 rows of 16 bytes | none | V lab 2026-12-07 s10 |
 | `file memdump EPM2MEM.BIN <memaddr> <memlen>` | CARD | `file` (fixed): EPM2MEM.BIN, in the card's root after `file cd /`; `address` (hex, 8 lower-case digits, no 0x): the range must lie in block 0's RAM, 0x7E421020 to 0x7F1A0FE0; `length` (decimal): 16, 82, 256, or 512 to 4096 in steps of 512 (`memdump.lengths`, the lengths that ran in the lab) | Writes a range of memory to a card file, for factory debugging | Read memory on the camera: dump, then `file ls -l` and `file rawread -c` to bring the bytes back over USB. Once per run | `status = 0x0000` when the file was written | one card file; after power-off: yes | V code 0x7E5C3415; V lab 2026-12-07 s10: 256 B of 0x7E47B368 equal the image and lab RAM; a failed write (status 0x1418, seen on a second card write in one boot) removed the file of that name |
+| `file memdump EPM2S<grab>A.BIN be1f4200 2150400` | CARD | `grab` (decimal): 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | Writes a range of memory to a card file, for factory debugging | A screen grab from a camera script while a menu shows: experiments/2026-12-08-screen-grab/scripts/grab2png.py turns parts A and B into a PNG | `status = 0x0000` when the file was written | one card file | V code 0x7E5C3415 (one write request from the uncached alias, no length limit); V lab 2026-12-08: from a script of runner 2 on armed-2 (Disable IBIS) with the mode screen and two menus showing, 9 dumps in each of 3 runs gave status 0, and the PNG made from parts A and B equals the lab's own screenshot of that moment in every pixel (experiments/2026-12-08-screen-grab/NOTES.md); not run on a camera |
+| `file memdump EPM2S<grab>B.BIN 605afaf4 1184` | CARD | `grab` (decimal): 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | Writes a range of memory to a card file, for factory debugging | The colours of a screen grab (part A holds palette indexes) | `status = 0x0000` when the file was written | one card file | V lab 2026-12-08, as part A: the words equal the display controller's palette registers at each grab; not run on a camera |
+| `file memdump EPM2S<grab>C.BIN 605d7d48 408` | CARD | `grab` (decimal): 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | Writes a range of memory to a card file, for factory debugging | Find the buffer that holds the mode screen's picture on a camera: the lab does not fill this table | `status = 0x0000` when the file was written | one card file | V lab 2026-12-08: status 0, the table is all zero in the lab (no picture is played there); not run on a camera |
 
 `file pwd`, lab 2026-12-07:
 
@@ -959,6 +963,27 @@ status = 0x0000
 
 ```text
 > file memdump EPM2MEM.BIN 7e47b368 256
+status = 0x0000
+```
+
+`file memdump EPM2S<grab>A.BIN be1f4200 2150400`, lab 2026-12-08:
+
+```text
+> file memdump EPM2S1A.BIN be1f4200 2150400
+status = 0x0000
+```
+
+`file memdump EPM2S<grab>B.BIN 605afaf4 1184`, lab 2026-12-08:
+
+```text
+> file memdump EPM2S1B.BIN 605afaf4 1184
+status = 0x0000
+```
+
+`file memdump EPM2S<grab>C.BIN 605d7d48 408`, lab 2026-12-08:
+
+```text
+> file memdump EPM2S1C.BIN 605d7d48 408
 status = 0x0000
 ```
 

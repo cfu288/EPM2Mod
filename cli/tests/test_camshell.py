@@ -343,6 +343,29 @@ class GuardTests(unittest.TestCase):
         guard.learn(line)
         self.assertIn("one memdump", guard.check(line) or "")
 
+    def test_screen_grab_dumps(self) -> None:
+        guard = camshell.Guard(ALLOW)
+        planes = "file memdump EPM2S1A.BIN be1f4200 2150400"
+        self.assertIn("file cd /", guard.check(planes) or "")
+        guard.learn("file cd /")
+        for line in [planes, "file memdump EPM2S1B.BIN 605afaf4 1184", "file memdump EPM2S1C.BIN 605d7d48 408"]:
+            self.assertIsNone(guard.check(line), line)
+            guard.learn(line)
+            self.assertIn("once per run", guard.check(line) or "")
+        self.assertIsNone(guard.check("file memdump EPM2S9A.BIN be1f4200 2150400"))
+        self.assertIsNone(guard.check("file memdump EPM2MEM.BIN 7e47b368 256"))
+        for bad in [
+            "file memdump EPM2S2A.BIN be1f4200 2150401",
+            "file memdump EPM2S2A.BIN be1f4000 2150400",
+            "file memdump EPM2S2B.BIN be1f4200 2150400",
+            "file memdump EPM2S2A.BIN 605afaf4 1184",
+            "file memdump EPM2S0A.BIN be1f4200 2150400",
+            "file memdump EPM2S2D.BIN be1f4200 2150400",
+            "file memdump EPM2MEM.BIN be1f4200 2150400",
+            "file memdump EPM2LOG.BIN be1f4200 2150400",
+        ]:
+            self.assertIsNotNone(guard.check(bad), bad)
+
 
 class DataTests(unittest.TestCase):
     def test_every_entry_has_the_reference_fields(self) -> None:
