@@ -26,7 +26,7 @@ one() {  # NAME STATE [ENV=VALUE...] -- [TOKENS...]
   echo "$n: $(tail -1 "$RES/r2-$n-reader.txt")"
 }
 jobs4() { while [ "$(jobs -r | wc -l)" -ge 4 ]; do sleep 5; done; }
-for n in test2 mixok long many toobig empty comments none full refpress nul nulcomment playzoom picfile mix; do
+for n in test2 mixok long many toobig empty comments none full refpress nul nulcomment nul2 nul3 playzoom picfile mix navkeys; do
   jobs4; one $n cr-p-log -- & done
 jobs4; one test2+logoff cr-p -- &
 jobs4; one mixok+twice cr-p-log -- w:2000 $NAV w:12000 &

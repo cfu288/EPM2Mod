@@ -28,6 +28,9 @@ def expected(txt):
     tab, _ = A.compile_allow(A.load())
     never = A.never_prefixes()
     out = []
+    # the firmware's count loop turns every NUL into a 1 and keeps the line number of the last one: that line is refused
+    # with code 5 (comments too); another line with a NUL is checked as usual (its 1 is not printable)
+    nul = txt[:txt.rfind(b"\0")].count(b"\n") + 1 if b"\0" in txt else 0
     raw = txt.split(b"\n")
     if raw and raw[-1] == b"":
         raw.pop()
@@ -37,7 +40,7 @@ def expected(txt):
             continue
         if n > A.LINES_MAX:
             return [("refused", line[:127], 6, n)]
-        if b"\0" in b:
+        if n == nul:
             return [("refused", line[:127], 5, n)]
         if line.startswith("#"):
             out.append(("#", line[:127]))
@@ -75,6 +78,9 @@ def main():
         fails.append("the last line is not '# exit N: ran R, refused F'")
         m = (None, "-1", "-1", "-1")
     status, ran, refused = int(m[1]), int(m[2]), int(m[3])
+    label = json.load(open(os.path.join(ROOT, "data", "builds", "card-runner.json")))["label"]
+    if f"(test build {label})" not in lines[0]:
+        fails.append(f"the log's header is not of build {label}: a log of another build (stale?): {lines[0]!r}")
     say(f"exit {status} ({STATUS.get(status, '?')}), {ran} lines run, {refused} refused")
     # the log's own steps
     got, i = [], 0

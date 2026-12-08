@@ -1801,7 +1801,7 @@
      "format": "dec"
     }
    ],
-   "doc": "The runner read EPM2CMD.TXT: size in bytes (0xFFFFFFFF: no file), lines in it",
+   "doc": "The runner read EPM2CMD.TXT (at most 4096 B): size in bytes, lines in it. Not logged when the file does not open (cmd_card 1), does not read (cmd_card 6) or is longer (cmd_end status 4)",
    "spec": "card-runner",
    "feature": "card runner"
   },

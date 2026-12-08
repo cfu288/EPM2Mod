@@ -44,7 +44,7 @@ sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
 _s.loader.exec_module(_m)
 BASE, Ops, image, spec = _m.BASE, _m.Ops, _m.image, _m.spec
 
-BUILD, NAME, LABEL = "snap-focus", "card-runner", "2026.12.24"
+BUILD, NAME, LABEL = "snap-focus", "card-runner", "2026.12.26"
 OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-7", "card-runner"
 NOTES = "experiments/2026-12-07-card-runner/NOTES.md"
 
@@ -86,7 +86,8 @@ EVENTS = [
     ("cmd_arm", "The row Run EPM2CMD.TXT was set to On. state = the GUI state; what = 1 armed (runs at live view), "
      "2 not armed: a run is armed or under way, 3 not armed: On at a session's first GUI state",
      [{"name": "state", "format": "hex"}, {"name": "what", "format": "dec"}]),
-    ("cmd_start", "The runner read EPM2CMD.TXT: size in bytes (0xFFFFFFFF: no file), lines in it",
+    ("cmd_start", "The runner read EPM2CMD.TXT (at most 4096 B): size in bytes, lines in it. Not logged when the file "
+     "does not open (cmd_card 1), does not read (cmd_card 6) or is longer (cmd_end status 4)",
      [{"name": "size", "format": "dec"}, {"name": "lines", "format": "dec"}]),
     ("cmd_line", "A line of EPM2CMD.TXT before it runs: line = its number, verdict = 0 runs, 256 wait, else the "
      "refusal (1 never-send, 2 not in the allow-list, 3 setting value, 4 longer than 127, 5 not printable ASCII "
@@ -324,6 +325,9 @@ def code(specs, blk, hs, kids_new, work):
     assert cl_tgui == 0x7ECB0EE8, hex(cl_tgui)
     assert get(FLUSH[0], 5) == bytes.fromhex("cff0f8fec0"), get(FLUSH[0], 5).hex()
 
+    (cl_spec,) = [x for x in specs if os.path.basename(x).startswith("card-looks")]
+    cl_flags = int(json.load(open(os.path.join(ROOT, cl_spec)))["_symbols"]["FLAGS"], 16) + 0x40000000
+    assert struct.pack("<I", cl_flags) in blk[0x7EBF2600 - BASE:TGUI_JMP - BASE], "log-menu's T_GUI does not read FLAGS"
     tab, src = A.compile_allow(A.load())
     never = A.never_prefixes()
     data = '\n.section .rp,"ax"\n'
@@ -343,7 +347,7 @@ def code(specs, blk, hs, kids_new, work):
         data += cstr(lab, s)
     data += table("S_SEND", A.prefix_table(["send "])[:-1]) + table("S_WAIT", A.prefix_table(["wait "])[:-1])
     data += table("STEPS", A.prefix_table(list(A.COMPUTER_STEPS)))
-    data += table("NEVERT", A.prefix_table(never)) + table("RNEVER", A.prefix_table(list(A.RUNNER_NEVER)))
+    data += table("NEVERT", A.prefix_table(never)) + table("RNEVER", A.prefix_table(list(A.RUNNER_PREFIXES)))
     data += table("REASONS", b"".join(A.REASONS[k].encode() + b"\0" for k in sorted(A.REASONS)))
 
     k = len(tab) - (A.INFO_MAX // 8 + 1)
@@ -355,7 +359,7 @@ def code(specs, blk, hs, kids_new, work):
     data += '\n.section .rp,"ax"\n' + table("INFOMAP", tab[k:])
     assert sorted(A.REASONS) == list(range(1, 10))
     asm = open(os.path.join(HERE, "runner.s")).read() % dict(
-        ids, lang=LANG, lang_neg=(-LANG) & 0xFFFFFFFF, lang_span=LANG_SPAN, off_label=4 * T_LABEL,
+        ids, lang=LANG, lang_neg=(-LANG) & 0xFFFFFFFF, lang_span=LANG_SPAN, cl_flags=cl_flags, off_label=4 * T_LABEL,
         off_help=4 * T_HELP, tag=TAG, setting=SETTING, cl_tgui=cl_tgui, flush5=FLUSH[0] + 5,
         lines_max=A.LINES_MAX, LIT=A.LIT, DEC=A.DEC, NUM=A.NUM, ALT=A.ALT, WORD=A.WORD, SETV=A.SETV,
         INFO=A.INFO, info_max=A.INFO_MAX)
@@ -451,7 +455,7 @@ def code(specs, blk, hs, kids_new, work):
          "`sdk api` handlers %s (their table words point at a stock stub). The build id %s of "
          "data/logdict/events-%s.json goes into the flush's block header. Needs the specs of data/builds/%s.json "
          "with custom-menu-rows-7 in place of custom-menu-rows-6." % (
-             NOTES, SETTING, TAG, LIST, ", ".join(A.RUNNER_NEVER), ", ".join("%s %d" % (k, v) for k, v in
+             NOTES, SETTING, TAG, LIST, ", ".join(A.RUNNER_PREFIXES) + "; the key lines but the shutter and Fn are left out of its table", ", ".join("%s %d" % (k, v) for k, v in
                                                                            ids.items()),
              len(body), ", ".join("%s-%s" % (f, l) for _, f, l, _ in AREAS), bid.hex(), bid.hex(), NAME), o.ops,
          _build_id=bid.hex(),

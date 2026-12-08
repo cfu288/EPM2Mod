@@ -24,8 +24,32 @@ from epm2mod import camshell  # noqa: E402
 ALLOW_JSON = os.path.join(ROOT, "data", "cam", "allow.json")
 LINE_MAX, LINES_MAX, WAIT_MAX_MS = 127, 64, 60000
 # Refused on the camera although the USB tool sends it after `file cd /`: `file memdump` writes the card, and a second
-# card write in one boot sometimes failed in the lab (sdk-api NOTES 10.2).
-RUNNER_NEVER = ("file memdump",)
+# card write in one boot sometimes failed in the lab (sdk-api NOTES 10.2). This one is in the firmware's own prefix
+# table (code 9).
+RUNNER_PREFIXES = ("file memdump",)
+# Keys that a run may press: the shutter halves and Fn (lab: each reached the app's event entry and gave the prompt
+# back). Every other key could walk a live menu to Format, All Erase, Reset or Pixel Mapping, and the movie key starts
+# a recording that keeps the card busy, so their lines are left out of the camera's table (code 2).
+RUN_KEYS = (256, 257, 11)
+
+
+def _nav_lines() -> tuple[str, ...]:
+    """Return the prefixes of the key lines the camera refuses: every key of allow.json but RUN_KEYS."""
+    with open(ALLOW_JSON) as f:
+        data = json.load(f)
+    nav = [int(k) for k in data["keys"] if int(k) not in RUN_KEYS]
+    fn = "app key zd"  # Fn on this body (sdk-api NOTES, the key table)
+    letters = [e["line"] for e in data["lines"] if e["line"].startswith("app key ") and e["line"] != fn]
+    return (
+        tuple(letters)
+        + ("ui key okey",)
+        + tuple(f"ui key skey {k} " for k in nav)
+        + tuple(f"app evstat {0x02000000 | s | k:x}" for k in nav for s in (0, 0x10000))
+    )
+
+
+#: Every prefix the camera refuses that `epm2mod cam` sends: the camera's line set is the host's minus these.
+RUNNER_NEVER = RUNNER_PREFIXES + _nav_lines()
 COMPUTER_STEPS = ("expect", "save", "until")
 REASONS = {
     1: "on the never-send list",
@@ -113,6 +137,11 @@ def _tok(kind: int, *data: int, words: tuple[str, ...] = ()) -> bytes:
     return b
 
 
+def refused(line: str) -> bool:
+    """Return whether the camera refuses a line that the USB tool may send (RUNNER_NEVER)."""
+    return line.startswith(RUNNER_NEVER)
+
+
 def compile_allow(data: dict) -> tuple[bytes, list[str]]:
     """Return the compiled patterns (u16 length, tokens; a 0 length ends the list) and the source line of each."""
     keys = [int(k) for k in data["keys"]]
@@ -123,8 +152,8 @@ def compile_allow(data: dict) -> tuple[bytes, list[str]]:
         "<word>": [_tok(WORD)],
         "<dir>": [_tok(DIR)],
         "<lba>": [_tok(DEC, 1, 10)],
-        "<keyword>": [_tok(ALT, words=keywords)],
-        "<skey>": [_tok(ALT, words=tuple(str(k) for k in keys))],
+        "<keyword>": [_tok(ALT, words=tuple(w for w in keywords if not refused("app evstat " + w)))],
+        "<skey>": [_tok(ALT, words=tuple(str(k) for k in keys if not refused(f"ui key skey {k} 0")))],
     }
     sets = [(int(k), v["values"]) for k, v in data["settings"].items() if "values" in v]
     setv = bytes([SETV, len(sets)]) + b"".join(
@@ -289,7 +318,7 @@ def check(tab: bytes, never: list[str], line: str) -> tuple[int, str, int]:
         return 8, line, 0
     if any(line.startswith(p) for p in never):
         return 1, line, 0
-    if any(line.startswith(p) for p in RUNNER_NEVER):
+    if line.startswith(RUNNER_PREFIXES):
         return 9, line, 0
     return match(tab, line), line, 0
 

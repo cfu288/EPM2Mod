@@ -47,13 +47,22 @@ class CardRunnerAllowTests(unittest.TestCase):
             out.append((line, code, camshell.Guard(self.allow).check(line)))
         return out
 
-    def test_camera_and_usb_accept_the_same_lines(self) -> None:
-        """The lines the camera runs and the lines a new USB guard sends are the same set."""
+    def test_camera_accepts_the_usb_lines_minus_runner_never(self) -> None:
+        """The lines the camera runs are the lines a new USB guard sends, minus RUNNER_NEVER."""
         verdicts = self.verdicts()
         camera = {line for line, code, _ in verdicts if code == 0}
         usb = {line for line, _, why in verdicts if why is None}
-        self.assertEqual(camera, usb)
+        self.assertEqual(camera, {line for line in usb if not A.refused(line)})
         self.assertGreater(len(camera), 90)
+
+    def test_only_the_shutter_and_fn_keys(self) -> None:
+        """A run presses only the shutter halves and Fn; menu, arrow, OK, INFO and movie keys are refused."""
+        for line in ("ui key skey 256 0", "ui key skey 257 1", "ui key skey 11 0", "app key zd", "app evstat 2000100"):
+            self.assertEqual(A.check(self.tab, self.never, line)[0], 0, line)
+        for line in ("app key m", "app key o", "ui key okey", "ui key skey 4 0", "ui key skey 137 1",
+                     "ui key skey 4617 0", "app evstat 2000089", "app evstat 2011209"):
+            self.assertIsNone(camshell.Guard(self.allow).check(line), line)
+            self.assertEqual(A.check(self.tab, self.never, line)[0], 2, line)
 
     def test_magnify_is_never_sent(self) -> None:
         """A magnify line is refused by both, also before any playback line."""

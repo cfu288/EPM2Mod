@@ -37,6 +37,7 @@
 .equ RUN,     PST + 85           # u8: a run is under way
 .equ LAST,    PST + 86           # u16: the last GUI state
 .equ LANG,    %(lang)#x          # word: the pointer array of the loaded language
+.equ CL_FLAGS, %(cl_flags)#x      # card-looks' flags (uncached): byte 0 is 1 while its task reads or writes the card
 .equ CAPMAX,  16383
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -595,13 +596,17 @@ WRITE:
     clr d0
     ret [d2,d3,a2,a3],32
 
-# CARDWAIT: wait until the card is not written, at most 30 s -> d0 = 0, or 1 if it stayed busy
+# CARDWAIT: wait until neither card-looks' task nor the camera writes the card (as the log flush checks), at most
+# 30 s -> d0 = 0, or 1 if it stayed busy
 CARDWAIT:
     mov 300,d3
-1:  call 0x7ecd360a,[d2],8       # the GUI's isMediaWriting(): 1 while the card is written
+1:  movbu (CL_FLAGS),d0
+    cmp 0,d0
+    bne 2f
+    call 0x7ecd360a,[d2],8       # the GUI's isMediaWriting(): 1 while the card is written
     cmp 0,d0
     beq 9f
-    mov 100,d0
+2:  mov 100,d0
     call 0x7e449605,[d2],8
     add -1,d3
     bne 1b
