@@ -1,0 +1,93 @@
+# This workflow makes sure a firmware change alters only the menu screens that its build description declares.
+name: Menu comparison
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'data/specs/**'
+      - 'data/builds/**'
+      - 'gen/**'
+      - 'emulator/**'
+      - 'tools/menu-check.sh'
+      - '.github/workflows/menus.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: menus-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # A pull request is compared with its base branch.
+  CI_BASE: origin/${{ github.base_ref }}
+  # The crawl has 23 units. Each job of the crawl runs every fifth unit, for the pinned build and for each changed
+  # build. The matrix below has one entry for each part.
+  PARTS: 5
+
+jobs:
+  crawl:
+    name: Crawl the menus
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # A part that fails does not stop the others, so one run shows every failed unit.
+      matrix:
+        part: [1, 2, 3, 4, 5]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # tools/menu-check.sh compares the tree with the base commit.
+      - name: Set up the tools
+        uses: ./.github/actions/setup
+      - name: Install zsh
+        run: sudo apt-get install -y --no-install-recommends zsh
+      - name: Find the binutils commit
+        id: binutils
+        run: echo "commit=$(git rev-parse HEAD:third_party/binutils-gdb)" >> "$GITHUB_OUTPUT"
+      - name: Cache the objdump
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/toolchain
+          key: mn103-binutils-${{ runner.os }}-${{ runner.arch }}-${{ steps.binutils.outputs.commit }}-${{ hashFiles('cli/src/epm2mod/init.py') }}
+      # Each job downloads Olympus's firmware itself. The firmware is never cached and never uploaded.
+      - name: Build the objdump and get the emulator and Olympus's firmware
+        run: uv run epm2mod init
+      - name: Make the builds and crawl this part of their menus
+        env:
+          PART: ${{ matrix.part }}
+        run: tools/menu-check.sh crawl "$PART/$PARTS"
+      # The hash lists have a name and a sha256 for each screen. The screenshots show Olympus's menus and stay in the job.
+      - name: Upload the hash lists
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: menu-hashes-${{ matrix.part }}
+          path: build/emu/out/menu-check
+          if-no-files-found: error
+          retention-days: 1
+
+  compare:
+    name: Compare the menus
+    needs: crawl
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # tools/menu-check.sh compares the tree with the base commit.
+      - name: Set up the tools
+        uses: ./.github/actions/setup
+      - name: Download the hash lists
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: menu-hashes-*
+          merge-multiple: true
+          path: build/emu/out/menu-check
+      - name: Compare each changed build with its base build
+        run: tools/menu-check.sh compare "$PARTS"

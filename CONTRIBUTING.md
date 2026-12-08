@@ -24,6 +24,7 @@ On Debian and Ubuntu it gets a missing bison or flex by itself.
 tools/ci.sh python   # what CI runs: format, types, tests, generators, the pinned build and each build you changed
 tools/ci.sh web      # only for a change in web/
 tools/ci.sh quick NAME [--disable-ibis]   # before a flash: makes that build with its checks, starts it on the update path
+tools/menu-check.sh  # the menu comparison of each build you changed; a pull request runs it, so you rarely need to
 ```
 
 A fresh clone passes. A check that cannot run fails and names the command that makes what it needs.
@@ -52,6 +53,12 @@ A feature is one or more patch specs in `data/specs/` and a build description in
    build that fails, or that cannot be started in the emulator, is not written. `lint` prints what may be harmful
    and is not proven safe; read each warning, it does not fail. The rule behind the load-order warnings is in
    [docs/dev/load-order.md](docs/dev/load-order.md).
+5. **Declare the menu screens it changes.** A pull request crawls every menu screen of your build and of the pinned
+   build in the emulator, and fails when a screen differs, is lost or is added. For each screen that your patch
+   changes on purpose, the failed check prints its name. Add the start of those names to the description:
+   `"menu_differs": {"screens": [{"prefix": "custrows10.04", "why": "Custom Menu J has one more row"}]}`. A build that
+   starts from a build other than the pinned one names it: `"base": "NAME"`. The rule:
+   `uv run python emulator/menucheck.py --rule`.
 
 The free-space check keeps a ledger of the bytes that every spec in `data/specs/` uses. Two specs that change the
 same byte fail with "overlaps ledgered spec", unless `tools/space-ledger/superseded.tsv` says that one replaces
