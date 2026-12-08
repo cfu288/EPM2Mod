@@ -52,3 +52,5 @@ path that moved. A folder row covers every file in it.
 | `experiments/2026-12-07-sdk-api/scripts/epm2usb.py` | `cli/src/epm2mod/camshell.py`, the command `uv run epm2mod cam` (the old script stays as a record) | 2026-12-07 |
 | `experiments/2026-12-08-runner-2/scripts/myset40.src`, `experiments/2026-12-08-runner-2/scripts/smoke.src` | `gen/card-runner/tests/myset40.src`, `gen/card-runner/tests/smoke.src` (the unit tests and the guide read them) | 2026-12-08 |
 | `experiments/2026-12-04-myset-latch/` to `experiments/2026-12-08-runner-2/`: every file that is not a script or a note | removed; the files are in git at ef5ea69 | 2026-12-08 |
+| `gen/card-runner/script.py`, `gen/card-runner/source.py` | the command `uv run epm2mod script` (`cli/src/epm2mod/camscript.py`, `cli/src/epm2mod/scriptlab.py`); `script.py blocklist` is `gen/card-runner/screens.py` | 2026-12-08 |
+| `gen/card-runner/replay.mjs`, `gen/card-runner/deny.json`, `gen/card-runner/destructive.json` | `emulator/script-replay.mjs`, `data/cam/script-deny.json`, `data/cam/script-screens.json` | 2026-12-08 |

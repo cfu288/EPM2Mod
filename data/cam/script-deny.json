@@ -1,5 +1,5 @@
 {
- "about": "The card runner's deny-list (runner.s DENY): a shell line of a script that starts with one of these runs nothing, whatever stamp the script carries. A backstop for the known catastrophes; the validation is on the computer (data/cam/allow.json and camshell.NEVER). `shell` entries are prefixes of the line; `sdk_api` entries are prefixes of what follows `sdk api `. The script format review, section 3.3, gives what is left off and why.",
+ "about": "The card runner's deny-list (gen/card-runner/runner.s, DENY): a shell line of a script that starts with one of these runs nothing, whatever stamp the script carries. A backstop for the known catastrophes; the validation is on the computer (data/cam/allow.json and camshell.NEVER). `shell` entries are prefixes of the line; `sdk_api` entries are prefixes of what follows `sdk api `. The script format review, section 3.3, gives what is left off and why.",
  "shell": [
   {
    "prefix": "flash",

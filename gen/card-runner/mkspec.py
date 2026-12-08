@@ -17,8 +17,9 @@ data/specs/card-runner-2.json goes last: the row's picker (list 595's descriptor
 and On = 0, its value -> text list), the code and the deny-list in the bytes of `sdk api` handlers from p13 on (as
 many as the code needs), the jump of log-menu's T_GUI to card-looks' T_GUI re-pointed through R_GUI, the log flush's
 first instruction a jump to R_TASK, and the dictionary's build id in the flush's block header. The deny-list comes
-from deny.json. The spec's keys `_stamp_seed` and `_stamp_byte` give the start value of a script's stamp for this
-build: the seed plus the byte at an address that the Disable IBIS variant's specs change (gen/card-runner/script.py). data/specs/card-runner.json (the text runner of the build combined-2) is a committed
+from data/cam/script-deny.json. The spec's keys `_stamp_seed` and `_stamp_byte` give the start value of a script's stamp for this
+build: the seed plus the byte at an address that the Disable IBIS variant's specs change (`epm2mod script`). The operation codes, the key
+table, the magic and the size limit of runner.s come from data/cam/script.json, which `epm2mod script` reads too. data/specs/card-runner.json (the text runner of the build combined-2) is a committed
 spec file; this script made it at an earlier commit and no longer does.
 """
 
@@ -125,7 +126,12 @@ TEXTS = {T_LABEL: "Run EPM2CMD.BIN",
          T_HELP: "On, then live view: runs\r\nEPM2CMD.BIN from the card,\r\nlogs to EPM2LOG.BIN. Test tool."}
 VARB = 0x7EC1C7C0                                # the check list of the Image Stabilizer row: 0x54, and 0x3E in the
                                                  # Disable IBIS variant (data/specs/no-ibis-menu.json), whose menus differ
-KEYS = (4, 5, 6, 7, 8, 0x89, 0x1205, 0x0B)       # OK, up, down, left, right, MENU, INFO, Fn: operations 0x00-0x07
+# the compiled form of a script: one table file for this generator and for `epm2mod script`
+FORMAT = json.load(open(os.path.join(ROOT, "data", "cam", "script.json")))["format"]
+KEYS = tuple(k["code"] for k in FORMAT["keys"])   # OK, up, down, left, right, MENU, INFO, Fn: operations 0x00-0x07
+OPCODES = FORMAT["ops"]
+assert [OPCODES[k] for k in ("wait", "pace", "set", "set_current", "get")] == list(range(OPCODES["wait"], OPCODES["wait"] + 5))
+assert len(KEYS) <= OPCODES["wait"] < OPCODES["shell"] == 0x80    # runner.s tells the kinds apart by these ranges
 EXTRA_WHAT = ("; with ART BKT while shooting, each JPEG records the name of the film simulation it is developed with, and with Debug Log On the log records each frame's entry and the name written; Myset button: a button set to Myset1 to Myset4 switches to that Myset with one press and back with the next, instead of working only while it is held; the screen that MENU opens can leave a Myset, and a Myset is left when no button is set to it; a Myset stores Peaking, Lowest S/S Setting, the three Spot Metering rows and Preset MF distance; Spot Hilight is no longer set to On by Reset/Myset, Myset n, Yes; with Debug Log On the log records each press of a Myset button, each Myset save and recall, each start, the values of the six rows at each of them and every write of the Spot Hilight setting; the shooting icons show again after a press; Mysets on the mode screen: Custom Menu B, Button Function, has a row Mysets for iAUTO (Off by default); with it On the mode screen's iAUTO position offers the saved Mysets (up and down step through them, the text line names the Myset), and OK loads one with its own shooting mode; the mode screen leaves it; with Debug Log On the log records each mode-screen open, step and choice and, at each Myset record, the shooting mode, Picture Mode, ART entry, WB, WB shift, exposure compensation, AF target and tone curve")
 WHAT = ("; TEST BUILD, a developer tool not for release: Custom Menu J has a row Run EPM2CMD.BIN after Debug Log; "
         "set to On, the camera runs the compiled test script EPM2CMD.BIN of the card's root when live view next "
@@ -139,8 +145,8 @@ def stamp_seed(bid):
 
 
 def deny_tables():
-    """Return the two deny tables of deny.json as bytes: {u8 length, characters} entries, a 0 after each table."""
-    d = json.load(open(os.path.join(HERE, "deny.json")))
+    """Return the two deny tables of data/cam/script-deny.json as bytes: {u8 length, characters} entries, a 0 after each table."""
+    d = json.load(open(os.path.join(ROOT, "data", "cam", "script-deny.json")))
     one = [e["prefix"] for e in d["shell"]] + ["sdk api "]
     two = [e["prefix"] for e in d["sdk_api"]]
     enc = lambda xs: b"".join(bytes([len(x)]) + x.encode() for x in xs)  # noqa: E731
@@ -374,7 +380,11 @@ def code(specs, blk, hs, kids_new, work):
     data += part("the row's two texts", wide("S_LABEL", TEXTS[T_LABEL]) + wide("S_HELP", TEXTS[T_HELP]), 0)
     asm = open(os.path.join(HERE, "runner.s")).read() % dict(
         ids, lang=LANG, lang_neg=(-LANG) & 0xFFFFFFFF, lang_span=LANG_SPAN, cl_flags=cl_flags, off_label=4 * T_LABEL,
-        off_help=4 * T_HELP, tag=TAG, setting=SETTING, cl_tgui=cl_tgui, flush5=FLUSH[0] + 5, seed=seed, varb=VARB)
+        off_help=4 * T_HELP, tag=TAG, setting=SETTING, cl_tgui=cl_tgui, flush5=FLUSH[0] + 5, seed=seed, varb=VARB,
+        op_wait=OPCODES["wait"], op_pace=OPCODES["pace"], op_set=OPCODES["set"], op_setc=OPCODES["set_current"],
+        op_get=OPCODES["get"], op_end=OPCODES["get"] + 1, op_shell=OPCODES["shell"], n_keys=len(KEYS),
+        scrmax=FORMAT["size_max"],
+        magic=int.from_bytes(FORMAT["magic"].encode() + bytes([FORMAT["version"]]), "little"))
     pick = '.section .rp,"ax"\n    .fill %d,1,0\n' % ((-lo) % 4) + table("PICK", bytes(its) + bytes(vt))
     asm = asm.replace("# ---------", pick + "# ---------", 1) + data
     asm += '\n.section .site1,"ax"\n    jmp R_GUI\n.section .site2,"ax"\n    jmp R_TASK\n'
@@ -467,7 +477,7 @@ def code(specs, blk, hs, kids_new, work):
          "reads C:\\EPM2CMD.BIN (at most 2048 B) and runs it only when its stamp (h = h * 33 + byte over the bytes "
          "from offset 8, from the start value 0x%08X of this build plus the byte at 0x7EC1C7C0, which the Disable IBIS "
          "variant changes) fits, every operation is well formed and no "
-         "shell line starts with an entry of the deny-list (gen/card-runner/deny.json). The operations: a key press "
+         "shell line starts with an entry of the deny-list (data/cam/script-deny.json). The operations: a key press "
          "and release through the event post 0x7E880EFF, wait, set (0x7E67F882 and 0x7E67FC78), get (0x7E67F822), a "
          "shell line through the U_SHELL parser 0x7E503CB7 with the console capture of ADJ sub-op 15. Each operation "
          "but a wait writes one record before it runs; a get and a shell line write their result, a shell line the "

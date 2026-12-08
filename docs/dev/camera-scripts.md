@@ -22,25 +22,26 @@ the build usb-live-2), **lab** (the emulator), **code**. The measurements are in
 | Part | Where | What it does |
 |---|---|---|
 | Source | your `.src` file | The test: steps, operations, `expect` lines, criterion ids |
-| Compiler | `gen/card-runner/source.py`, `script.py` | Parses the source and writes each operation as one to 128 bytes |
+| Compiler | `cli/src/epm2mod/camscript.py` | Parses the source and writes each operation as one to 128 bytes |
+| Table file | `data/cam/script.json` | The operation codes, the key table, the magic and the size limit. The firmware generator `gen/card-runner/mkspec.py` and the compiler both read it, so the two cannot differ |
 | Binary file | `EPM2CMD.BIN` in the card's root | A 12-byte header and the operations, at most 2,048 B |
-| Stamp | 4 bytes of the header | A checksum of the file that starts from a value of the build and its variant. The camera runs only a file whose stamp fits. `script.py stage` is the only command that writes a stamped file |
+| Stamp | 4 bytes of the header | A checksum of the file that starts from a value of the build and its variant. The camera runs only a file whose stamp fits. `epm2mod script stage` is the only command that writes a stamped file |
 | Computer's guard | `data/cam/allow.json`, `NEVER` in `cli/src/epm2mod/camshell.py` | The shell lines and setting values a script may hold. This is where a script is validated |
-| Deny-list on the camera | `gen/card-runner/deny.json`, compiled into the firmware | 23 line prefixes the camera refuses whatever the stamp says: a backstop |
-| Emulator check | `script.py check`, `replay.mjs` | Runs the compiled file by the runner itself in the emulator, three times, and refuses it for the reasons under [What the check refuses](#what-the-check-refuses) |
-| Destructive-screen list | `gen/card-runner/destructive.json` | Ten screens that are one **OK** away from erasing, resetting, overwriting a Myset, pixel mapping, and the Firmware screen |
-| Staging | `script.py stage` | Checks, then writes `EPM2CMD.BIN` to a card folder and `lab.json` beside it |
+| Deny-list on the camera | `data/cam/script-deny.json`, compiled into the firmware | 23 line prefixes the camera refuses whatever the stamp says: a backstop |
+| Emulator check | `epm2mod script check` (`cli/src/epm2mod/scriptlab.py`), `emulator/script-replay.mjs` | The Node helper is beside the emulator's other drivers, because the emulator is a Node program; the command writes its configuration and reads its record. Runs the compiled file by the runner itself in the emulator, three times, and refuses it for the reasons under [What the check refuses](#what-the-check-refuses) |
+| Destructive-screen list | `data/cam/script-screens.json`, written by `gen/card-runner/screens.py` | Ten screens that are one **OK** away from erasing, resetting, overwriting a Myset, pixel mapping, and the Firmware screen |
+| Staging | `epm2mod script stage` | Checks, then writes `EPM2CMD.BIN` to a card folder |
 | Run | the row **Run EPM2CMD.BIN** in Custom Menu J | One run per arm, when live view next shows |
 | Step records | the Debug Log, `EPM2LOG.BIN` | One `cmd_op` record before each operation, written to the card during the run |
-| Reader | `script.py read` | The transcript and the verdict per criterion |
+| Reader | `epm2mod script read` | The transcript and the verdict per criterion |
 
 | Stage | Command or action | Gives |
 |---|---|---|
 | 1. Write | an editor | `hello.src` |
-| 2. Check | `script.py check hello.src` | PASS or REFUSED, and the emulator's screens |
-| 3. Stage | `script.py stage hello.src CARDDIR` | `CARDDIR/EPM2CMD.BIN` with its stamp, `lab.json` |
+| 2. Check | `epm2mod script check hello.src` | PASS or REFUSED, and the emulator's screens |
+| 3. Stage | `epm2mod script stage hello.src CARDDIR` | `CARDDIR/EPM2CMD.BIN` with its stamp |
 | 4. Run | the camera: set **Run EPM2CMD.BIN** to **On**, then **MENU** until live view | `EPM2LOG.BIN` on the card; three half presses at the end |
-| 5. Read | `script.py read EPM2LOG.BIN hello.src --lab lab.json` | one verdict per criterion; exit status 0 when every one passes |
+| 5. Read | `epm2mod script read EPM2LOG.BIN hello.src` | one verdict per criterion; exit status 0 when every one passes |
 
 ## Getting started
 
@@ -64,8 +65,8 @@ uv run epm2mod make runner-2
 wrote /path/to/epm2-tools/build/runner-2.BIN (firmware, sha256 57248eeb205963b02e3fa92908f09ac9c01ce7ec266697816ccae748bc3917cc)
 ```
 
-When the camera runs the Disable IBIS variant, add `--disable-ibis` here, and put `--disable-ibis` before the command
-word of every `script.py` line below (`script.py --disable-ibis check ...`). That image is
+When the camera runs the Disable IBIS variant, add `--disable-ibis` to every `epm2mod script` line below. The
+commands make the image themselves; `make` is here only to show its sha256. The variant's image is
 `runner-2-no-stabilizer.BIN`, sha256 `c0e7c154ec0fab2b8e77bbfb433837621fa8873ad38ef7105184b1a989993df0`.
 
 ### 2. Write the script
@@ -111,14 +112,14 @@ emulator takes no picture, so that line carries the word `camera`: the check lea
 ### 3. Check it in the emulator
 
 ```sh
-uv run python gen/card-runner/script.py check /path/to/hello.src
+uv run epm2mod script check /path/to/hello.src
 ```
 
 ```text
 hello: 13 operations in 5 steps, 115 B compiled, for build runner-2
-lab run: 9 records of operations, end 0, 3 distinct screens, in /path/to/epm2-tools/build/emu/check-cache/1595ba1577927b1a95f6cbfc
-history run: 9 records of operations, end 0, 3 distinct screens, in /path/to/epm2-tools/build/emu/check-cache/7c5d7722efaba6abf5176451
-mode M run: 9 records of operations, end 0, 3 distinct screens, in /path/to/epm2-tools/build/emu/check-cache/e93b5727c51ca34cccbfbceb
+lab run: 9 records of operations, end 0, 3 distinct screens, in /path/to/epm2-tools/build/emu/check-cache/205944cb06e0ca9ef1f4b61c
+history run: 9 records of operations, end 0, 3 distinct screens, in /path/to/epm2-tools/build/emu/check-cache/30c485fe929f3182f4cedf5c
+mode M run: 9 records of operations, end 0, 3 distinct screens, in /path/to/epm2-tools/build/emu/check-cache/336783b4f18cddfb017d3949
 left to the camera: event iso_frame count >= 1 [SHOT]
 PASS
 ```
@@ -131,14 +132,15 @@ A value that the guard does not know is refused before any emulator run. With `s
 `set 6 1536`:
 
 ```text
-REFUSED (the guard of `epm2mod cam` or the camera's deny-list):
+REFUSED:
   line 12 'set 6 1500' ('app Set_CameraInfo 6 1500'): value 1500 for info 6 was neither seen in the lab nor read from this camera
+  line 12 'set 6 1500' ('app Set_CameraUserInfo 6 1500'): value 1500 for info 6 was neither seen in the lab nor read from this camera
 ```
 
 ### 4. Stage it
 
 ```sh
-uv run python gen/card-runner/script.py stage /path/to/hello.src /path/to/card
+uv run epm2mod script stage /path/to/hello.src /path/to/card
 ```
 
 `stage` runs the check again, then writes the stamped file:
@@ -148,11 +150,10 @@ PASS
 staged /path/to/card/EPM2CMD.BIN 115 B sha256 f2c9aaefa8705c42f9bc1e8c246bc995cbb714bb2c6470cc343d3a4f47289049
 ```
 
-`/path/to/card` is a folder; `lab.json`, the emulator's GUI state at each operation, goes beside it. Copy
-`EPM2CMD.BIN` to the card's root and delete an old `EPM2LOG.BIN` there. To see what a compiled file holds:
+`/path/to/card` is a folder. Copy `EPM2CMD.BIN` to the card's root and delete an old `EPM2LOG.BIN` there. To see what a compiled file holds:
 
 ```sh
-uv run python gen/card-runner/script.py show /path/to/card/EPM2CMD.BIN
+uv run epm2mod script show /path/to/card/EPM2CMD.BIN
 ```
 
 ```text
@@ -191,14 +192,13 @@ runner sets Debug Log to On by itself and leaves it On. The row is Off again aft
 ### 6. Read the result
 
 ```sh
-uv run python gen/card-runner/script.py read /path/to/EPM2LOG.BIN /path/to/hello.src --lab /path/to/lab.json
+uv run epm2mod script read /path/to/EPM2LOG.BIN /path/to/hello.src
 ```
 
-The reader's output on the emulator's log of step 3 (`build/emu/check-cache/1595.../cardout/EPM2LOG.BIN`):
+The reader's output on the emulator's log of step 3 (`build/emu/check-cache/2059.../cardout/EPM2LOG.BIN`):
 
 ```text
 test hello
-GUI state as in the emulator at every operation
 step "(before the first step)"
   pace 0.6
 step "Read the ISO setting"  (0 events)
@@ -243,9 +243,9 @@ A `#` starts a comment, but not inside a `shell` or `expect answer` line. Number
 | Line | Meaning |
 |---|---|
 | `test NAME` | The test's name, printed by every command |
-| `build NAME` | The build description the test is for. `script.py --build NAME` wins |
+| `build NAME` | The build the test is for. The commands take the pinned build, or the one `--build NAME` gives, and refuse a source that names another |
 | `criteria ID ...` | The acceptance criteria. The compile fails when an id has no `expect`, or an `expect` names an id that is not here |
-| `changes NAME; NAME` | What the check lets this script do: a screen of `destructive.json` by its name, `Myset banks`, `settings` |
+| `changes NAME; NAME` | What the check lets this script do: a screen of `data/cam/script-screens.json` by its name, `Myset banks`, `settings` |
 | `pace SECONDS` | The wait after each key from here on. The default is 0.3; the menu walks of every test so far use 0.6 |
 | `require ID == VALUE [IDS]` | A `get` and an `expect` before the first step |
 | `step "TITLE"` | Starts a step. Its first operation must be one that leaves a record, not a wait |
@@ -301,7 +301,7 @@ offset 8. That byte is 0x54 in the build and 0x3E in its Disable IBIS variant.
 
 ### Status numbers
 
-The end record carries the status, and `script.py read` prints its text. Nothing ran unless the status is 0.
+The end record carries the status, and `epm2mod script read` prints its text. Nothing ran unless the status is 0.
 
 | Status | Meaning |
 |---|---|
@@ -317,7 +317,7 @@ The end record carries the status, and `script.py read` prints its text. Nothing
 
 ### The deny-list on the camera
 
-The camera refuses a shell line that starts with one of these, with status 2 (`gen/card-runner/deny.json` has the
+The camera refuses a shell line that starts with one of these, with status 2 (`data/cam/script-deny.json` has the
 reason for each).
 
 | Kind | Prefixes |
@@ -327,13 +327,13 @@ reason for each).
 
 ### What the check refuses
 
-`script.py check` exits with status 1 and prints each reason.
+`epm2mod script check` exits with status 1 and prints each reason.
 
 | Reason | Let through by |
 |---|---|
 | An operation's shell line does not pass the computer's guard, or starts with a deny-list prefix | nothing; for a new line or value see [camera-shell.md, Adding a command](camera-shell.md#adding-a-command) |
 | A run does not end with status 0, or the emulator stops | nothing |
-| A run reaches a screen of `destructive.json` | that screen's name in `changes` |
+| A run reaches a screen of the destructive-screen list | that screen's name in `changes` |
 | A card file other than `EPM2LOG.BIN` changes or goes (new files under `DCIM` are let through) | nothing |
 | A Myset bank changes | `changes Myset banks` |
 | A stored setting differs at the end from its value before | `changes settings` |
@@ -374,14 +374,14 @@ The emulator's menu crawl has a picture of every cursor position: [emulator/boot
 
 ### Allow a named screen
 
-To let a test reach a screen of `destructive.json`, name it in `changes` exactly as the file does:
+To let a test reach a screen of `data/cam/script-screens.json`, name it in `changes` exactly as the file does:
 
 ```text
 changes  Reset/Myset, Myset1 (Set, Reset); Myset banks; settings
 ```
 
-Every other screen of the list stays refused. When the menus of a build change, write the list's screen hashes again
-with `uv run python gen/card-runner/script.py --build NAME blocklist` and look at each PNG it prints.
+Every other screen of the list stays refused. The screen hashes are generated: `gen/run.sh` runs `gen/card-runner/screens.py`, which walks to each screen of the
+file's `walks` in the emulator. When the menus of a build change, run it and look at the PNG of each walk's end.
 
 ### Mysets
 
@@ -389,6 +389,10 @@ with `uv run python gen/card-runner/script.py --build NAME blocklist` and look a
 It then loads each from the mode screen and leaves it, and checks seven settings after each load and each leave. Use
 it as the model for a test that saves state on the camera. The script sets every value it needs, and its `changes`
 line names the four Myset screens, `Myset banks` and `settings`.
+
+Its last step runs Load Looks and takes one ART BKT shot, so the camera's card needs a look pack beside the script
+([film-looks.md](../guide/film-looks.md)). The check runs with no look pack on the emulator's card, and the four
+`bkt_name` expectations carry the word `camera`.
 
 ### Take pictures and wait
 
@@ -420,8 +424,7 @@ script cannot write a value it read: `set` takes numbers only.
 
 ### Compare with the emulator's run
 
-`read --lab /path/to/lab.json` prints where the camera's GUI state differs from the emulator's at the same operation.
-For more, read the emulator's log with the same command. It is `cardout/EPM2LOG.BIN` in the run's folder under
+Read the emulator's log with the same command. It is `cardout/EPM2LOG.BIN` in the run's folder under
 `build/emu/check-cache/`, and `transcript.txt` there is the reader's output for it.
 
 ### Add a setting value or a shell line
@@ -467,5 +470,5 @@ edit a staged file by hand.
 - To go back, flash `iso-low-4`, the build that was pinned before `runner-2`, or the stock firmware
   ([install.md](../user/install.md)).
 - A build with the runner is not for a release. Its description carries `"developer_tool": true`, and a description
-  that lists a `card-runner` spec without the key does not load (`cli/src/epm2mod/builds.py`). `epm2mod release` does
-  not read the key: do not release a build that has it.
+  that lists a `card-runner` spec without the key does not load (`cli/src/epm2mod/builds.py`). `epm2mod release`
+  refuses a build that has the key unless `--developer-tool` is given.

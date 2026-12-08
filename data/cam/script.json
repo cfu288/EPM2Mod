@@ -1,0 +1,43 @@
+{
+ "about": "The compiled form of a camera script (EPM2CMD.BIN) and the emulator set-up of its check. One source: the firmware generator gen/card-runner/mkspec.py fills runner.s from `format`, and `epm2mod script` compiles, reads and checks with it. `format.keys` is in operation order: the first key is operation 0. `lab` belongs to the build data/builds/runner-2.json: `log_put` is log-menu's record routine, `run_byte` the runner's byte that is 1 during a run, `setd0` a stand-in for start check 15, and the walks are keys from live view (`arm`: Custom Menu J, Run EPM2CMD.BIN, On; `debug_log_on`: Custom Menu J, Debug Log, On; `history`: another place in the menus; `mode_m`: shooting mode M); `files` names what a check writes into a run's folder.",
+ "format": {
+  "magic": "EPC",
+  "version": 2,
+  "size_max": 2048,
+  "keys": [
+   {"name": "OK", "code": 4},
+   {"name": "UP", "code": 5},
+   {"name": "DOWN", "code": 6},
+   {"name": "LEFT", "code": 7},
+   {"name": "RIGHT", "code": 8},
+   {"name": "MENU", "code": 137},
+   {"name": "INFO", "code": 4613},
+   {"name": "FN", "code": 11}
+  ],
+  "shutter": {"HALF": 256, "FULL": 257},
+  "ops": {"wait": 48, "pace": 49, "set": 50, "set_current": 51, "get": 52, "shell": 128}
+ },
+ "status": {
+  "0": "every operation ran",
+  "2": "a shell line is on the camera's deny-list: nothing ran",
+  "3": "no EPM2CMD.BIN in the card's root",
+  "4": "EPM2CMD.BIN is longer than 2048 B",
+  "5": "live view did not show within 120 s",
+  "6": "the console capture is in use or has no memory",
+  "7": "EPM2CMD.BIN does not read or is shorter than its header",
+  "8": "EPM2CMD.BIN is not a script of this format, or an operation is malformed",
+  "9": "the stamp is not this build's stamp of the file: stage the script again for this build"
+ },
+ "lab": {
+  "log_put": "0x7E4C9531",
+  "run_byte": "0x7E4FD095",
+  "setd0": [["0x7ECD1D9F", 1]],
+  "arm": "MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN DOWN DOWN RIGHT DOWN OK",
+  "debug_log_on": "MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN DOWN RIGHT DOWN OK",
+  "history": "MENU RIGHT OK DOWN RIGHT DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN MENU DOWN DOWN DOWN",
+  "mode_m": "MENU UP OK",
+  "files": {"config": "cfg.json", "record": "replay.json", "transcript": "transcript.txt"},
+  "keep_files": ["/EPM2LOG.BIN"],
+  "settle": [448, 447]
+ }
+}

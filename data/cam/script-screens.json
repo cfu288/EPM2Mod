@@ -1,5 +1,5 @@
 {
- "about": "Screens a card runner script must not reach (gen/card-runner/script.py check) unless its `changes` line names them: each one is a single OK away from erasing the card, resetting the settings, overwriting a Myset or starting pixel mapping, and the Firmware screen. walks: the keys from live view and the MENU presses back; screens: the frame hash of the screen at the walk's end on the build named in `build`, written by `script.py --build NAME blocklist`. Lab: English, P, a card.",
+ "about": "Screens a card runner script must not reach (`epm2mod script check`) unless its `changes` line names them: each one is a single OK away from erasing the card, resetting the settings, overwriting a Myset or starting pixel mapping, and the Firmware screen. walks: the keys from live view and the MENU presses back; screens: the frame hash of the screen at the walk's end on the build named in `build`, written by gen/card-runner/screens.py. Lab: English, P, a card.",
  "walks": [
   {
    "name": "Card Setup (All Erase, Format)",

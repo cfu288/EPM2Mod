@@ -47,10 +47,13 @@ uv run python gen/myset/mkspec_log2.py
 uv run python gen/myset/mkspec_modescreen2.py "$work/myset-modescreen-2"
 # then card-runner (a developer test build: its description says "developer_tool"): its base is
 # data/builds/iso-low-4.json with the specs of EXTRA in mkspec.py (artbkt-names, the Myset specs); it writes
-# data/builds/runner-2.json; its deny-list comes from gen/card-runner/deny.json
+# data/builds/runner-2.json; its deny-list is data/cam/script-deny.json and its operation codes are data/cam/script.json
 uv run python gen/card-runner/mkspec.py "$work/card-runner"
+# then the destructive screens of `epm2mod script check`: each walk of data/cam/script-screens.json, run by the card
+# runner in the emulator on that build (this step needs the emulator: uv run epm2mod init)
+uv run python gen/card-runner/screens.py "$work/card-runner-screens"
 if [ "${1:-}" = "--check" ]; then
-  git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
+  git diff --exit-code --stat -- data/specs/ data/builds/ data/cam/script-screens.json || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may
   # differ from the committed files or be new
   changed=$(git status --porcelain -- data/builds/ 'data/logdict/events-*.json')

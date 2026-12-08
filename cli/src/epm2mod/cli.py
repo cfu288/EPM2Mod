@@ -42,6 +42,7 @@ from .builds import (
     BuildDescription,
     check_test_date,
     description_path,
+    pinned_description,
 )
 from .cardio import Planned, output_path
 from .catalogue import Locator
@@ -635,6 +636,94 @@ COMMANDS: dict[str, Command] = {
             ("epm2mod cam diff BEFORE AFTER",),
             {},
             {1: "the snapshots differ"},
+        ),
+        Command(
+            "script",
+            DEVELOPERS,
+            "Check, stage, list and read a camera script: a test that the camera runs from the card (check, "
+            "stage, show, read).",
+            "nothing by itself: give an action (check, stage, show or read)",
+            True,
+            "",
+            ("epm2mod script check --help",),
+            guide="script_guide",
+        ),
+        Command(
+            "script check",
+            DEVELOPERS,
+            "Compile a script source and run it in the emulator on the build's firmware.",
+            "the three emulator runs, then PASS, or REFUSED with each reason",
+            True,
+            "when Olympus's firmware is not downloaded yet",
+            (
+                "epm2mod script check SOURCE",
+                "epm2mod script check SOURCE --disable-ibis",
+            ),
+            {},
+            {
+                1: "refused: a line the guard or the camera's deny-list refuses, a run that does not end with "
+                "status 0, a destructive screen, a changed card file, Myset or setting, or an expectation "
+                "that does not pass",
+                6: "the emulator does not run",
+                7: "the source does not compile, or the build has no card runner",
+            },
+        ),
+        Command(
+            "script stage",
+            DEVELOPERS,
+            "Check a script source, then write the stamped file for the camera into a card folder.",
+            "as check, then a line with the sha256 of each staged file",
+            True,
+            "when Olympus's firmware is not downloaded yet",
+            ("epm2mod script stage SOURCE CARD --disable-ibis",),
+            {},
+            {
+                1: "refused, as check: nothing is staged",
+                6: "the emulator does not run",
+                7: "the source does not compile, or the build has no card runner",
+            },
+        ),
+        Command(
+            "script show",
+            DEVELOPERS,
+            "List the operations of a compiled script file.",
+            "a line per operation: its offset in the file and its source line",
+            True,
+            "",
+            ("epm2mod script show EPM2CMD.BIN",),
+            {},
+            {7: "the file is not a compiled script"},
+        ),
+        Command(
+            "script read",
+            DEVELOPERS,
+            "Read the last run of a script in a camera log: each source line with what the run left, and a "
+            "verdict for each criterion.",
+            "the transcript, then PASS, FAIL or NO RECORD for each criterion",
+            True,
+            "",
+            (
+                "epm2mod script read EPM2LOG.BIN SOURCE --disable-ibis",
+                "epm2mod script read EPM2LOG.BIN SOURCE --json",
+            ),
+            {
+                "test": "the name of the test",
+                "build": "the build the source was compiled for, with the variant's ending",
+                "passed": "true if the run ended with status 0, every expectation passed and the log is of "
+                "this script and build",
+                "status": "the status of the run's end record; null when the run was cut short",
+                "criteria": "the verdict of each criterion: PASS, FAIL or NO RECORD",
+                "expectations[].line": "the source line of the expectation",
+                "expectations[].expect": "its text",
+                "expectations[].criteria": "the criteria it proves",
+                "expectations[].verdict": "PASS, FAIL or NO RECORD",
+                "expectations[].found": "what the run left for it",
+            },
+            {
+                1: "an expectation did not pass, the run did not end with status 0, or the log is of another "
+                "script or build",
+                7: "the source does not compile, the log has no run, or the build has no card runner",
+            },
         ),
         Command(
             "package",
@@ -1237,6 +1326,86 @@ def _log(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+def _script(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod script check``, ``stage``, ``show`` or ``read`` (developers)."""
+    from . import camscript, scriptlab
+
+    checkout = ctx.checkout()
+    form = camscript.Format.load(read_json(checkout.location("script_tables")))
+    if args.action == "show":
+        for offset, op in camscript.decode(read_bytes(Path(args.file)), form):
+            print(f"{offset:4d}  {camscript.op_text(op, form)}")
+        return 0
+    description = (
+        pinned_description(checkout)
+        if args.build is None
+        else checkout.build(args.build)
+    )
+    variant = NO_STABILIZER if args.no_stabilizer else ""
+    seed = scriptlab.stamp_seed(checkout, description, args.no_stabilizer)
+    words, *older = _dictionaries(args, checkout)
+    others = {other.build_id: other for other in older}
+
+    def decode_log(data: bytes) -> list[dict[str, Any]]:
+        """Return the decoded records of a log file."""
+        return list(decode(data, words, others))
+
+    source = read_text(Path(args.source))
+    if args.action == "read":
+        test = camscript.parse(source, form)
+        if test.build and test.build != description.name:
+            raise UsageError(
+                f"the source is for the build {test.build}, not {description.name}"
+            )
+        data, at = camscript.compile_test(test, seed, form)
+        events = camscript.last_run(decode_log(read_bytes(Path(args.log))), form)
+        run = camscript.run_of(test, events, at, form)
+        want = int.from_bytes(data[4:8], "little")
+        same = run.stamp == want
+        if not same:
+            run.notes.append(
+                "THE LOG IS OF ANOTHER SCRIPT OR BUILD: its stamp is "
+                f"0x{run.stamp or 0:08X}, this source's is 0x{want:08X}"
+            )
+        rows, criteria = camscript.verdicts(test, run)
+        ok = same and camscript.passed(test, run)
+        if args.json:
+            _document(
+                args.command_name,
+                True,
+                test=test.name,
+                build=description.name + variant,
+                passed=ok,
+                status=run.status,
+                criteria=criteria,
+                expectations=[
+                    {
+                        "line": e.line,
+                        "expect": e.text,
+                        "criteria": list(e.criteria),
+                        "verdict": verdict,
+                        "found": found,
+                    }
+                    for e, verdict, found in rows
+                ],
+            )
+        else:
+            print(camscript.report(test, run, form))
+        return 0 if ok else DIFFERS
+    lab = scriptlab.open_lab(checkout, description, args.no_stabilizer, decode_log)
+    checked = scriptlab.check(source, lab)
+    print("\n".join(checked.lines))
+    if checked.refusals:
+        print("REFUSED:\n  " + "\n  ".join(checked.refusals))
+        if args.action == "stage":
+            print("not staged")
+        return DIFFERS
+    print("PASS")
+    if args.action == "stage":
+        print("\n".join(scriptlab.stage(checked, Path(args.card))))
+    return 0
+
+
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod cam run``, ``cam snapshot`` or ``cam diff`` (developers)."""
     from . import camshell
@@ -1419,6 +1588,7 @@ HANDLERS: dict[str, Handler] = {
     "generate": _generate,
     "log": _log,
     "cam": _cam,
+    "script": _script,
     "package": _package,
     "release": _release,
 }
@@ -1768,6 +1938,29 @@ def _arguments(
         sub = _add_action(actions, "diff", name, developer, "cam")
         sub.add_argument("a", metavar="A", help="the earlier snapshot")
         sub.add_argument("b", metavar="B", help="the later snapshot")
+    elif command == "script":
+        actions = parser.add_subparsers(dest="action", metavar="ACTION", required=True)
+        for action in ("check", "stage", "show", "read"):
+            sub = _add_action(actions, action, name, developer, "script")
+            if action == "show":
+                sub.add_argument("file", metavar="FILE", help="a compiled script")
+                continue
+            if action == "read":
+                sub.add_argument("log", metavar="LOG", help="the camera's log file")
+            sub.add_argument("source", metavar="SOURCE", help="the source of the test")
+            if action == "stage":
+                sub.add_argument(
+                    "card", metavar="CARD", help="the card folder to write"
+                )
+            sub.add_argument(
+                "--build",
+                metavar="NAME",
+                help="the build the script is for; default: the pinned build",
+            )
+            _add_no_stabilizer(sub)
+            if action == "read":
+                _add_json(sub)
+            sub.set_defaults(dict=None)
     elif command == "package":
         parser.add_argument(
             "--out-dir",

@@ -1,5 +1,5 @@
-// replay.mjs CONFIG.json: run a compiled script (EPM2CMD.BIN) by the card runner itself in the om-emu boot lab, as the
-// camera runs it, and record what each operation met. Driven by gen/card-runner/script.py (check); a developer tool
+// script-replay.mjs CONFIG.json: run a compiled script (EPM2CMD.BIN) by the card runner itself in the om-emu boot lab, as the
+// camera runs it, and record what each operation met. Driven by `epm2mod script check` (cli/src/epm2mod/scriptlab.py); a developer tool
 // for the card runner, never part of a release.
 //
 // CONFIG: {bin, state, card (folder: EPM2CMD.BIN, EPM2LOOK.BIN, ...), out (folder), log_put (address), ids {cmd_op,

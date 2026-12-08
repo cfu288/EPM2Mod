@@ -1,7 +1,8 @@
 # The card runner, version 2: a Custom Menu J row runs the compiled test script C:\EPM2CMD.BIN. A developer test tool,
 # not for a release (experiments/2026-12-08-runner-2/NOTES.md). The computer checks a script and stamps it
-# (gen/card-runner/script.py); the camera verifies the stamp, refuses the shell lines of the deny-list (deny.json)
-# and runs the operations. Its only output is records in the Debug Log's stream. mkspec.py fills the named fields.
+# (`epm2mod script`); the camera verifies the stamp, refuses the shell lines of the deny-list (data/cam/script-deny.json)
+# and runs the operations. Its only output is records in the Debug Log's stream. mkspec.py fills the named fields;
+# the operation codes, the key table, the magic and the size come from data/cam/script.json, which `epm2mod script` reads too.
 # A literal per-cent sign is written twice.
 #
 # The file: {u32 magic "EPC" 2, u32 stamp, u16 bytes of operations, u16 number of operations}, then the operations:
@@ -20,7 +21,7 @@
 
 .equ RU,      0xbe4f6800         # after the film blocks (0x7E4D1000-0x7E4F6800), before the log's rings (0x7E4F9000)
 .equ SCR,     RU                 # EPM2CMD.BIN, at most 2,048 B (2,049 read to see a longer file)
-.equ SCRMAX,  2048
+.equ SCRMAX,  %(scrmax)d
 .equ PBUF,    RU + 0x900         # the shell line the parser gets (128 B; it may change it)
 .equ ST,      RU + 0x980         # the state, 24 B, cleared at each run
 .equ PASS,    ST + 0             # u8: 0 the check of every operation (nothing runs), 1 the run
@@ -29,7 +30,7 @@
 .equ ARG1,    ST + 8             # u32: its first operand; a shell line's return value
 .equ ARG2,    ST + 12            # u32: its second operand
 .equ PACE,    ST + 16            # u32: the wait after a key, ms
-.equ MAGICV,  0x02435045         # "EPC", format 2
+.equ MAGICV,  %(magic)#x          # the file's first four bytes
 .equ SEED,    %(seed)#x
 .equ VARB,    %(varb)#x
 .equ CAPW,    0x602a9b64         # the console capture's pointer (ADJ: 0x7e506460 sets it, 0x7e506488 frees it)
@@ -232,19 +233,19 @@ R_OP:                            # a2 = the next operation
     mov d0,(OFF)
     movbu (a2),d2                # d2 = the operation's first byte
     inc a2
-    cmp 0x80,d2
+    cmp %(op_shell)#x,d2
     bcc OP_SHELL
-    cmp 8,d2
+    cmp %(n_keys)d,d2
     bcs OP_GO                    # a key: no operand
-    cmp 0x30,d2
+    cmp %(op_wait)#x,d2
     bcs R_ENDJ
-    cmp 0x35,d2
+    cmp %(op_end)#x,d2
     bcc R_ENDJ
     call RD16,[],4
     mov d0,(ARG1)
-    cmp 0x32,d2
+    cmp %(op_set)#x,d2
     bcs OP_GO
-    cmp 0x34,d2
+    cmp %(op_get)#x,d2
     beq OP_GO
     call RD16,[],4
     mov d0,(ARG2)
@@ -254,9 +255,9 @@ OP_GO:
     movbu (PASS),d0
     cmp 0,d0
     beq R_OP
-    cmp 0x30,d2
+    cmp %(op_wait)#x,d2
     beq OP_WAIT
-    cmp 0x31,d2
+    cmp %(op_pace)#x,d2
     beq OP_PACE
 R_REC:                           # an operation with a record. First the flush, when a ring has 128 records that are
     mov (RING0 + 4),d0           # not in the file: a run that is cut short keeps its records
@@ -288,17 +289,17 @@ R_REC:                           # an operation with a record. First the flush, 
     add d0,d1
     mov %(cmd_op)d,d0
     call log_put,[],0
-    cmp 8,d2
+    cmp %(n_keys)d,d2
     bcs OP_KEY
-    cmp 0x80,d2
+    cmp %(op_shell)#x,d2
     beq SH_RUN
-    cmp 0x34,d2
+    cmp %(op_get)#x,d2
     beq OP_GET
 OP_SET:
     mov (ARG1),d0                # set
     mov (ARG2),d1
     call 0x7e67f882,[d2,d3],12   # the current bank
-    cmp 0x33,d2
+    cmp %(op_setc)#x,d2
     beq R_OP
     mov (ARG1),d0
     mov (ARG2),d1
@@ -360,7 +361,7 @@ OP_SHELL:                        # 0x80 + n, n characters: in both passes the li
     cmp 0,d0
     bne R_ENDJ
     bra R_OPJ
-1:  mov 0x80,d2
+1:  mov %(op_shell)#x,d2
     jmp R_REC
 SH_RUN:
     call CARDWAIT,[d2,d3,a2,a3],32   # the camera's own card writes (a picture) end before each shell line
