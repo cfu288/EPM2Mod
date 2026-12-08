@@ -1,0 +1,337 @@
+family	sub_command	arguments	effect	persists_power_off	class	evidence	tool_line
+app	dbglvl	<hex>	sets the app serial debug level	no	SHELL	I help text	
+app	evtset	<hex>	passes an event word to 0x7E67D2C7 (app event set)	no	RAM	V code; lab: no visible effect for 2c/30	
+app	evstat	<hex>	posts any event word through 0x7E880EFF(d1=0) to the app event entry 0x7E880F0C, as `app key` does; key words are 0x0200xxxx press, 0x0201xxxx release	no	KEY	V code; V lab 2026-12-07 s19: each key word of allow.json keys reached 0x7E880F0C	app evstat <keyword>
+app	evexec	<hex>	as evstat with d1=1 (exec event)	no	RAM	V code	
+app	show dbglvl		prints app state	no	READ	V lab	app show dbglvl
+app	show exec		prints app state	no	READ	V lab	app show exec
+app	show imdfunc		prints app state	no	READ	V lab	app show imdfunc
+app	show hist		prints app state	no	READ	V lab	app show hist
+app	show evque		prints app state	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0	app show evque
+app	show modeinfo		prints every info id: current and bank values (about 37 KiB; USB capture keeps the first 16 KiB)	no	HANG	V lab; V lab 2026-12-07 s10 (fresh boot): 36,518 B, more than the 16 KiB capture: over USB only the first part comes back of console text, card writes 0; V camera 2026-12-07 (camera-2, first try): it timed out the USB session	app show modeinfo
+app	Get_CameraInfo	<info>	reads a setting by the project info id (0x7E67F822)	no	READ	V lab; V camera 2026-12-07 (camera-1: info 6)	app Get_CameraInfo <info>
+app	Get_CameraUserInfo	<info>	reads the user-bank value of an info id	no	READ	V lab	app Get_CameraUserInfo <info>
+app	Get_CameraInfo_Simple	<info>	listed in the help; the parser does not accept it and prints the help	no	READ	V lab	
+app	Set_CameraInfo	<info> <val>	writes the current value of a setting by info id through 0x7E67F882; no range check (V code). Lab: 6 (ISO) and 447 (Debug Log) read back at once; the GUI shows the value when it next draws the item; 447=1 then MENU wrote EPM2LOG.BIN on iso-low-3. Alone it is lost at the next mode change (lab: P→A→P gave the old ISO back)	no (alone); with Set_CameraUserInfo as a menu change (I)	SETTING	V lab for 6, 447; I for other ids	app Set_CameraInfo <setting>
+app	Set_CameraUserInfo	<info> <val>	writes the stored (user) value of the setting; the GUI writes both values (lab diff of a live control ISO change), and with both set the ISO survived a mode change	power-off save (I)	SETTING	V lab for 6	app Set_CameraUserInfo <setting>
+app	key o		posts the OK key press and release (key 0x04) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key and the same screen	app key o
+app	key u		posts the up key press and release (key 0x05) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key	app key u
+app	key d		posts the down key press and release (key 0x06) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key	app key d
+app	key l		posts the left key press and release (key 0x07) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key	app key l
+app	key r		posts the right key press and release (key 0x08) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key	app key r
+app	key m		posts the MENU key press and release (key 0x89) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key and the same screen	app key m
+app	key i		posts the INFO key press and release (key 0x1205) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key and the same screen	app key i
+app	key q		posts the playback (help: QUICKVIEW) key press and release (key 0x87) through 0x7E880EFF	no	HANG	V lab: same call at 0x7E880F0C as the hand key and the same screen; V lab 2026-12-07 s19: after a playback press (app key q, ui key skey 135 0, app evstat 2000087) the lab faulted and the next line got no prompt (results/uses/playback_*.json)	app key q
+app	key zu		posts the magnify (help: ZOOMUP) key press and release (key 0x0A) through 0x7E880EFF	no	HANG	V lab: same call at 0x7E880F0C as the hand key and the same screen; V lab 2026-12-07 s13-14: after playback, magnify did not give the prompt back	app key zu
+app	key zd		posts the Fn (help: ZOOMDOWN; the SDK table names key 0x0B CUSTOM_KEY) key press and release (key 0x0B) through 0x7E880EFF	no	KEY	V lab: same call at 0x7E880F0C as the hand key	app key zd
+app	key e		posts the erase key (0x84) press and release	no	KEY	V lab: same call as the hand key	
+app	key mv		posts key 0x160A, which the SDK key table does not list (another model's movie key); no effect in the lab	no	KEY	V lab	
+app	key p		posts 0x01000000 then the power key 0x0C press and release	U (the power key)	STOP	V code	
+app	modedial	<val>	changes the SDK mode dial variable; lab: A21 then read UNKNOWN	no	RAM	V lab (NOTES 3a)	
+app	tap u|d|l|r|f|t		posts a tap gesture event (a body with an accelerometer)	no	KEY	I help text	
+app	dtap u|d|l|r|f|t		posts a dtap gesture event (a body with an accelerometer)	no	KEY	I help text	
+app	ttap u|d|l|r|f|t		posts a ttap gesture event (a body with an accelerometer)	no	KEY	I help text	
+app	tool getmodeinfo		prints @D<id>,<cur>,... for all 736 info ids (about 12 KiB): a settings snapshot	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0	app tool getmodeinfo
+app	tool getmodeconf		prints the mode configuration	no	READ	V lab	app tool getmodeconf
+app	iauto	<val>	sets the scene detected in iAUTO	no	RAM	I help text	
+prm	getval	<tag>	reads a prm tag value	no	READ	V lab	prm getval <num>
+prm	getstr	<tag>	reads a prm string	no	READ	V lab	prm getstr <num>
+prm	getval_def	<tag>	reads a tag default	no	READ	V lab	prm getval_def <num>
+prm	getstr_def	<tag>	reads a string default	no	READ	V lab	prm getstr_def <num>
+prm	getdevice	<tag>	reads the storage class of a tag	no	READ	V lab	prm getdevice <num>
+prm	chkload		prints the load state of each store	no	READ	V lab	prm chkload
+prm	setval / setstr	<(cnt<<16)|tag> <val>	writes any prm tag; a FLASH or BKRAM tag is saved	yes (store of the tag)	FLASH	I help text	
+prm	set_def	<tag>	resets a tag to its default	store of the tag	FLASH	I help text	
+prm	clear	<1..7>	clears a whole store (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE)	yes	FLASH	I help text	
+prm	dump	<0>	prints the FLASH defaults	no	READ	I help text	
+prm	psave	<bits>	saves stores to flash now	yes	FLASH	I help text	
+prm	pload	<bits>	reloads stores from flash (RAM changes lost)	no	RAM	I help text	
+prm	erase	<bits>	erases stores	yes	FLASH	I help text	
+prm	fmem	...	flash memory debug	yes	FLASH	I help text	
+take	dbginfo		prints the take sequence state: state, history, takerdy, takepic, recview, live bulb	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 1,066 B of console text, card writes 0	take dbginfo
+take	func	...	take_func: no output without arguments; not read	U	U	V lab (no output)	
+take	exec	<COM hex>	runs a take command (the capture sequence)	card (a capture)	HW	I help text	
+cam	dbginfo		prints cam module state: status, power count, still phases, frame sync	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 7,161 B of console text, card writes 0	cam dbginfo
+cam	poweron	...	powers the imaging chain (ADJ itself sends it over 0x902B)	U	HW	I help text	
+cam	poweroff	...	powers it off	U	HW	I help text	
+cam	still	...	a factory still capture	U	HW	I help text	
+cam	movie	...	a factory movie path	U	HW	I help text	
+cam	exp	...	exposure set-up	U	HW	I help text	
+cam	area	...	sensor area	U	HW	I help text	
+cam	tg	...	timing generator	U	HW	I help text	
+cam	test	...	sensor test	U	HW	I help text	
+cam	readyon	...	capture ready	U	HW	I help text	
+cam	dblcap	...	double capture	U	HW	I help text	
+cam	dramcap	...	a capture into DRAM	U	HW	I help text	
+cam	awb	...	white balance measure	U	HW	I help text	
+cam	expcal	...	exposure calibration	U	HW	I help text	
+cam	dbglog	...	debug logging switch	no	SHELL	I help text	
+cam	dbgcsv	...	debug logging switch	no	SHELL	I help text	
+cam	dbgmon	...	debug logging switch	no	SHELL	I help text	
+cam	mem		prints the camera task memory pools (small and large block use)	no	READ	V lab 2026-12-07 s10: 361 B, card writes 0	cam mem
+cam	time_m	...	prints memory or timing	no	READ	I help text	
+rec	dbginfo		prints the record threads (id, address, state) and the main, prepro, image, view, ext, file, sound states	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 1,937 B of console text, card writes 0	rec dbginfo
+rec	trace	<mode> <LV>	record trace messages on or off	no	SHELL	V lab	
+rec	write	<addr> <size>	writes memory to a file	yes	CARD	I help text	
+rec	dump	<mode> ...	dumps image data to the card	yes	CARD	I help text	
+play	info		prints the play frame table (id, picture number, names)	no	READ	V lab	play info
+play	dbglv	[mode] [LV]	without arguments prints the levels; with them sets them	no	SHELL	V lab	play dbglv
+play	yc	<NO> <work> <dst>	decodes a picture into memory at given addresses	no (memory)	RAM	I help: raw addresses	
+play	load	<NO> <dst>	loads a picture into memory at an address	no (memory)	RAM	I help: raw address	
+lens	data lens|adapter	[value]	no value: prints the list of values; value 0-255 prints that block of the lens or adapter data from the driver's RAM copy (255 all)	no	READ	V lab 2026-12-07 s10: without a value, the usage text and the block list	lens data lens
+lens	data lens <value>	<0-255>	prints one block of the lens data (255 all)	no	HANG	V lab 2026-12-07 s10: 255 and 0 without a lens: NO CONNECTED DEVICE; V camera 2026-12-07: lens data lens 255 with a lens mounted timed out the USB session	lens data lens <n>
+lens	data adapter <value>	<0-255>	prints one block of the adapter data (255 all)	no	HANG	V lab 2026-12-07 s10: 255 without an adapter: NO CONNECTED DEVICE; V camera 2026-12-07: lens data lens 255 with a lens mounted timed out the USB session	lens data adapter <n>
+lens	confdata lens|adapter		prints configuration data	no	READ	V lab; V lab 2026-12-07 s10 adapter too	lens confdata lens
+lens	confdata adapter		prints the adapter configuration data	no	READ	V lab 2026-12-07 s10	lens confdata adapter
+lens	fcslimitsw		focus limit switch	no	READ	V lab	lens fcslimitsw
+lens	llpsw		LLPSW state	no	READ	V lab	lens llpsw
+lens	mtdet		motor detect polling	no	READ	I help text	
+lens	pow		lens power state	no	READ	V lab	lens pow
+lens	polling		polling state	no	READ	V lab	lens polling
+lens	ssc		lens command log	no	READ	I help text	
+lens	zoomdrv		focal length data	no	READ	I help text	
+lens	ois		lens IS data	no	READ	I help text	
+lens	current		current consumption	no	READ	I help text	
+lens	logdump		debug log	no	READ	I help text	
+lens	aperture	...	drives the aperture	no	HW	I help text	
+lens	askdata	...	lens query command	no	HW	I help text	
+lens	ctrl	...	LD control	no	HW	I help text	
+lens	com	...	raw lens command	no	HW	I help text	
+lens	focus	...	drives the focus	no	HW	I help text	
+lens	mfaf	...	MF/AF mode and direction	no	HW	I help text	
+lens	reset	...	mount, sleep, pause	no	HW	I help text	
+lens	mec2	...	command timing registers	no	HW	I help text	
+lens	timing	...	LSEXP/LSLDP timing	no	HW	I help text	
+lens	sync	...	sync parameters	no	HW	I help text	
+lens	fav	...	favourite lens data	no	HW	I help text	
+lens	firmup		prints lens firmware-update data	no	READ	I help text	
+lens	flash	read|write	reads lens flash (write not supported)	U	FLASH	I help text	
+lens	lensmem	...	memory test, root check, process log, display flags	no	RAM	I help text	
+lens	rc	...	memory test, root check, process log, display flags	no	RAM	I help text	
+lens	plog	...	memory test, root check, process log, display flags	no	RAM	I help text	
+lens	set	...	memory test, root check, process log, display flags	no	RAM	I help text	
+fcs	info		prints focus state; also writes a record into the firmware error log (lab)	no	ERRLOG	V lab	
+fcs	seq set	<opt> <0|1>	disables focus sequence functions	no	RAM	I help text	
+fcs	seq info	...	prints focus sequence data	no	READ	I help text	
+fcs	seq hist	...	prints focus sequence data	no	READ	I help text	
+fcs	seq dbgfunc	...	prints focus sequence data	no	READ	I help text	
+fcs	mov size	...	prints focus sequence data	no	READ	I help text	
+fcs	mov plget	...	prints focus sequence data	no	READ	I help text	
+fcs	seq histc	...	debug flags and logs	no	SHELL	I help text	
+fcs	seq histr	...	debug flags and logs	no	SHELL	I help text	
+fcs	mov set	...	debug flags and logs	no	SHELL	I help text	
+fcs	mov set2	...	debug flags and logs	no	SHELL	I help text	
+fcs	mov func	...	debug flags and logs	no	SHELL	I help text	
+fcs	mov logsize	...	debug flags and logs	no	SHELL	I help text	
+fcs	mov logstop	...	debug flags and logs	no	SHELL	I help text	
+fcs	mov logstart	...	debug flags and logs	no	SHELL	I help text	
+fcs	mov cap	<0-5>	capture mode set	no	RAM	I help text	
+fcs	mov exp	<AV> <TV> <SV>	sets a movie exposure value	no	HW	I help text	
+exp	info / all		prints take_expose state (state, live view, mode, clip, multi)	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 359 B of console text, card writes 0	exp info
+exp	seq set	<opt> <0|1>	disables exposure sequence functions (take, release, lv ...)	no	RAM	V lab	
+exp	still info|on|off|con		still exposure info logging	no	SHELL	V lab	
+exp	log start|stop		exposure logging	no	SHELL	V lab	
+exp	log put		writes the exposure log to a file	yes	CARD	V lab	
+exp	time enable		timing log	no	SHELL	V lab	
+exp	movie	...	not read	U	U	I help text	
+exp	call	[function]	prints its usage line only: both branches of 0x7E69EEBF end in the usage print 0x7E69EEAF	no	READ	V code	
+exp	120fps	...	not read	U	U	I help text	
+exp	zoom	...	not read	U	U	I help text	
+exp	aperture	...	not read	U	U	I help text	
+ui	key skey	<key dec> <0|1>	sets a key level in UI_IN (0 = pressed): UI_IN then posts the key event through its own emitter 0x7E50A7AC, as for a hand press (256 = shutter half, 257 = full, 11 = Fn, 137 = MENU, 12 = power)	no	KEY	V lab 2026-12-07 s19: each key of allow.json keys pressed and released reached 0x7E880F0C	ui key skey <skey> <bit>
+ui	key okey		prints key matrix state	no	READ	V lab	ui key okey
+ui	key pwr_fact		prints the power-on factor	no	READ	V lab	ui key pwr_fact
+ui	key debug	<0-3>	key debug log	no	SHELL	V lab	
+ui	key pkeyc	...	key tables	no	READ	I help text	
+ui	key gmat	...	key tables	no	READ	I help text	
+ui	key gtbl	...	key tables	no	READ	I help text	
+ui	key gjogtbl	...	key tables	no	READ	I help text	
+ui	jog start|stop|mode|count|debug	...	control-dial event test	no	RAM	V lab	
+ui	led	...	drives the LED	no	HW	I help text	
+ui	beep	...	sounds the beeper	no	HW	I help text	
+ui	remo	...	remote control	no	U	I help text	
+pwr	vbat		battery voltage (ADC)	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 55 B of console text, card writes 0	pwr vbat
+pwr	vac		AC voltage	no	READ	V lab	pwr vac
+pwr	tmp		temperature ADC	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 32 B of console text, card writes 0	pwr tmp
+pwr	pbhtmp		battery holder temperature	no	READ	V lab	pwr pbhtmp
+pwr	get_src		power source	no	READ	V lab	pwr get_src
+pwr	level		battery level	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 36 B of console text, card writes 0	pwr level
+pwr	get_th		thresholds (not supported)	no	READ	V lab	
+pwr	set_src	<1 AC|2 BAT>	sets the power source	no	HW	I help text	
+pwr	inter_start_rec		power state step of the camera sequence	no	HW	I help text	
+pwr	rec-seq		power state step of the camera sequence	no	HW	I help text	
+pwr	rec-entry		power state step of the camera sequence	no	HW	I help text	
+pwr	after-af		power state step of the camera sequence	no	HW	I help text	
+pwr	before-rec		power state step of the camera sequence	no	HW	I help text	
+pwr	before-edit		power state step of the camera sequence	no	HW	I help text	
+pwr	before-fat		power state step of the camera sequence	no	HW	I help text	
+pwr	inter_start_play		power state step of the camera sequence	no	HW	I help text	
+pwr	inter_start_pc		power state step of the camera sequence	no	HW	I help text	
+pwr	inter_start_mov		power state step of the camera sequence	no	HW	I help text	
+pwr	inter_end		power state step of the camera sequence	no	HW	I help text	
+pwr	src_chk_start		power state step of the camera sequence	no	HW	I help text	
+pwr	src_chk_stop		power state step of the camera sequence	no	HW	I help text	
+pwr	check tmp/tmpsync		power state step of the camera sequence	no	HW	I help text	
+pwr	standby		standby	no	STOP	I help text	
+pwr	off		powers off	no	STOP	I help text	
+dbg	show		prints the dbg module state; also writes an error record (lab)	no	ERRLOG	V lab	
+dbg	start / stop		starts or stops the stock debug logger	no	SHELL	V lab	
+dbg	flush		flushes the stock debug logger (DOSMEM_WRITE record; no card write in the lab); not our Debug Log	U	RAM	V lab	
+file	pwd		prints the shell working folder	no	READ	V lab	file pwd
+file	cd	<DIR>	changes the shell working folder	no	SHELL	V lab; V camera 2026-12-07; the tool sends only file cd /	file cd /
+file	ls	[-l]	lists the folder (name, cluster, size, date): the card file count and the last file name	no	READ	V lab	file ls -l
+file	dbginfo		prints file system queues (fileclbk jobs: card write busy), memory blocks, the SD controller	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 1,773 B of console text, card writes 0	file dbginfo
+file	cat	<NAME>	prints a file raw (cls, len, the bytes as characters): a NUL ends the captured text, and the print takes as long as the file	no	READ	V lab 2026-12-07 s10: TEST.TXT 29 B printed; card writes 0. Not in the tool: its output length is the file length	
+file	rawread	<LBA> | -c <CLS> <SCT>	prints one 512-byte sector in hex, by LBA or by cluster and sector (prints the LBA)	no	READ	V lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0	file rawread <lba>
+file	rawread -c	<CLS> <SCT>	prints sector SCT of cluster CLS in hex	no	READ	V lab 2026-12-07 s10; sectors 0-7 of a memdump cluster s17	file rawread -c <lba> <sector>
+file	mount	...	mounts FAT	yes	CARD	I help text	
+file	umount	...	unmounts (help: power off)	yes	CARD	I help text	
+file	format	...	formats the card	yes	CARD	I help text	
+file	rm	...	removes a file	yes	CARD	I help text	
+file	rmdir	...	removes a folder	yes	CARD	I help text	
+file	mkdir	...	creates a folder	yes	CARD	I help text	
+file	chmod	...	changes attributes	yes	CARD	I help text	
+file	memdump	<NAME> <ADR hex> <LEN dec>	writes LEN bytes of memory from (ADR & 0x1FFFFFFF) | 0xA0000000 (the uncached alias) to NAME (8.3) in the shell's folder; whole sectors are written, the file size is LEN; an existing NAME is replaced	yes	CARD	V code 0x7E5C3415; V lab 2026-12-07 s10: 256 B of 0x7E47B368 equal the image and lab RAM; a failed write (status 0x1418, seen on a second card write in one boot) removed the file of that name	file memdump EPM2MEM.BIN <memaddr> <memlen>
+file	perf	...	performance check (writes)	yes	CARD	I help text	
+file	chdev	<dev>	changes the medium	no	RAM	I help text	
+file	memload	<NAME> <ADR> [LEN]	reads NAME (must exist) into memory at (ADR & 0x1FFFFFFF) | 0xA0000000, LEN bytes (default and cap: the file size) in whole 512-byte sectors; no address check; calls nothing	no (memory)	RAM	V code 0x7E5C3701; never sent	
+art	frame		prints the art frame revisions; writes error records (lab)	no	ERRLOG	V lab	
+art	tsksts / filtlist	<n>	prints art task or filter list	no	READ	V lab	
+art	debug	...	art debug messages	no	SHELL	I help text	
+art	switch	...	art debug messages	no	SHELL	I help text	
+art	tout	...	art debug messages	no	SHELL	I help text	
+art	off	...	art debug messages	no	SHELL	I help text	
+art	disp	<onoff> <mode>	art display mode switch	no	RAM	I help text	
+art	temp	<flg>	not read	U	U	I help text	
+art	dbgall		art debug all	no	READ	I help text	
+art	dump	<mode>	dumps debug data	U	U	I help text	
+img	buff dump|dumprec|dumpart|addr|addroft|paddr	...	prints image buffer state (dump printed nothing in the lab)	no	READ	V lab	
+img	buff alloc|free|allocrec|freerec|dalloc|dfree	...	allocates or frees image buffers	no	RAM	I help text	
+mec	info		prints shutter client, counters, event semaphores	no	READ	V lab	mec info
+mec	log		prints mechanism logs	no	READ	I help text	
+mec	mem		prints mechanism logs	no	READ	I help text	
+mec	error		prints mechanism logs	no	READ	I help text	
+mec	still	...	fires the shutter mechanism: mec still [num] [expose_time us]	U	HW	I help text	
+mec	shutter	...	shutter set / on	U	HW	I help text	
+mec	motor	...	drives the shutter motor	U	HW	I help text	
+mec	lsnc	...	not read	U	HW	I help text	
+mec	test	...	mechanism test	U	HW	I help text	
+mec	init	...	mechanism init	U	HW	I help text	
+mec	set / dbglog	...	debug flags	no	SHELL	I help text	
+usr	fast		starts the USR_FAST step; no output in the lab	U	U	V lab	
+damage	get		prints the number of damage records	no	READ	V lab	damage get
+res			prints the resource mode list	no	READ	V lab	res
+help			prints the 54 family names	no	READ	V camera	help
+echo		<words>	prints its arguments (a marker in a transcript)	no	READ	V lab	echo <word>
+dbgall			runs a fixed list: prm getval c082, prm getval c0a2, app show exec	no	READ	V lab	
+shell			enters the memory monitor (dump/fill/verify); the U_SHELL prompt did not come back in the lab	U	STOP	V lab	
+bas		<BASIC line>	passes a line to the BASIC interpreter (stores programs; api() calls)	yes (stored programs)	FLASH	I help text	
+mcon	show modeinfo		prints mode-controller tables	no	READ	I help text	
+mcon	show enumlist		prints mode-controller tables	no	READ	I help text	
+mcon	show enumlist2		prints mode-controller tables	no	READ	I help text	
+mcon	show modeconftbl		prints mode-controller tables	no	READ	I help text	
+mcon	modedump		prints mode-controller tables	no	READ	I help text	
+mcon	tool getmodeinfo		prints mode-controller tables	no	READ	I help text	
+mcon	tool getmodeconf		prints mode-controller tables	no	READ	I help text	
+mcon	Get_CameraInfo / Get_CameraUserInfo / *_Simple	<info>	reads a setting	no	READ	V lab	mcon Get_CameraInfo <info>
+mcon	Set_CameraInfo / Set_CameraUserInfo / *_Simple	<info> <val>	writes a setting	power-off save (I)	SETTING	I help text	
+mcon	if camera_get		prints the mcon camera state (0 P, 1 after a mode change in the lab)	no	READ	V lab	mcon if camera_get
+mcon	if camera_get2		prints the shooting mode: 1 P, 2 A, 4 M (lab)	no	READ	V lab	mcon if camera_get2
+mcon	if camera_set	<mode>	sets the shooting mode (lab: 4 showed M, 2 showed A in live view) but sdk api A21 kept P	power-off save (I)	SETTING	V lab	
+mcon	if camera_start / camera_end	<mode>	starts or ends the camera mode	no	RAM	I help text	
+mcon	if load_mymode / load_custom	<mode>	applies a shortcut Myset / custom reset	power-off save (I)	SETTING	I help text	
+mcon	if save_mymode / clear_mymode / save_custom / clear_custom	<mode>	writes or clears a Myset bank	yes (Myset)	FLASH	I help text	
+mcon	if standard_reset / full_reset		resets all settings	yes	FLASH	I help text	
+sdk	api	<name> [args]	the 636 SDK API wrappers; classes in sdk-api.tsv	see sdk-api.tsv	see sdk-api.tsv	V lab (NOTES 2)	sdk api <query>
+sdk	dbglvl	[N]	SDK trace level	no	SHELL	V lab	
+sdk	1	...	not read	U	U	I help text	
+sdk	2	...	not read	U	U	I help text	
+sdk	help	...	not read	U	U	I help text	
+sdk	debug	...	not read	U	U	I help text	
+sdk	dump	...	not read	U	U	I help text	
+sdk	dbgall	...	not read	U	U	I help text	
+sdk	dbgstate	...	not read	U	U	I help text	
+sdk	dbgfw	...	not read	U	U	I help text	
+sdk	power_info	...	not read	U	U	I help text	
+sdk	canexec	...	not read	U	U	I help text	
+sdk	mediastatus	...	not read	U	U	I help text	
+sdk	showtimer	...	not read	U	U	I help text	
+sdk	ca	...	not read	U	U	I help text	
+sdk	dbgseq	...	not read	U	U	I help text	
+sdk	dbgfunc	[<id> <0|1>]	no arguments: prints the function list; with 2: sets a function-enable flag (0x7E987D3C)	no	RAM	V code 0x7E99ABD6	
+sdk	dbgeyefi	...	not read	U	U	I help text	
+sdk	dbgbm	...	not read	U	U	I help text	
+sdk	dbgosd	...	not read	U	U	I help text	
+sdk	dbgsys	...	not read	U	U	I help text	
+sdk	olyapi_get	...	not read	U	U	I help text	
+sdk	dbggrid	...	not read	U	U	I help text	
+sdk	starttimer	...	not read	U	U	I help text	
+sdk	stoptimer	...	not read	U	U	I help text	
+sdk	shutdown	...	power off or sleep	no	STOP	I help text	
+sdk	shutdown_api	...	power off or sleep	no	STOP	I help text	
+sdk	sleep	...	power off or sleep	no	STOP	I help text	
+sdk	sleep_api	...	power off or sleep	no	STOP	I help text	
+sdk	sleep_off	...	power off or sleep	no	STOP	I help text	
+sdk	charge_sleep	...	power off or sleep	no	STOP	I help text	
+aud	read_reg / status / log / get_mem / print / get_vol / get_dev		from the help text	no	READ	V lab (help)	
+aud	write_reg / reset / poweron / poweroff / video_on / video_off / video_on_wd / sin / play / sound / set_dev / wd		from the help text	no	HW	V lab (help)	
+aud	rec / ld_clear / ld_bgm / repeat / set_vol / debug		from the help text	no	RAM	V lab (help)	
+aud	cmdtest / test		from the help text	U	U	V lab (help)	
+bc	version / getprm / dbginfo		from the help text	no	READ	V lab (help)	
+bc	rst / trg / rq / com / exec / aexec / bps / test / setprm		from the help text	no	HW	V lab (help)	
+bc	debug_mode / log / mask		from the help text	no	SHELL	V lab (help)	
+stbd	state / qlog / size / fls_inf / adget		from the help text	no	READ	V lab (help)	
+stbd	con / coff / cpau / cres / cmn / cml / cset / manual / full / redeye / ext / expose / ill / emg / popup / adwait / rc_com		from the help text	no	HW	V lab (help)	
+stbd	init / set / prm / prm_h		from the help text	no	RAM	V lab (help)	
+per	adc / backup / ccdtemp / rtc gettime		from the help text	no	READ	V lab (help)	
+per	gio / pwm / clk / pcnt / adconv / timer / usf / rotate / hproc / ioe / ioec / acc / acc_adj / water / dbgport / sio / cpudma		from the help text	no	HW	V lab (help)	
+per	rtc settime		from the help text	yes	SETTING	V lab (help)	
+per	dbgsup		from the help text	no	RAM	V lab (help)	
+per	slp / wdt		from the help text	no	STOP	V lab (help)	
+usb	dma / core / pipe0-6 / fifo0-6 / info		prints USB controller registers; reading a FIFO during a USB session may take data from it	no	U	V lab (help)	
+flash	addr / dump / log / partinfo / tnan ifread / ndread / stlread		from the help text	no	READ	V lab (help)	
+flash	running / speed / oly fmem / tnan ifwrite / iferase / ndwrite / nderase / stlwrite / stlformat		from the help text	yes	FLASH	V lab (help)	
+flash	trace		from the help text	no	SHELL	V lab (help)	
+sc	heapshow / heaplist / timing show		from the help text	no	READ	V lab (help)	
+sc	timing start / stop / clear		from the help text	no	SHELL	V lab (help)	
+cp	(no help text)		from the help text	U	U	V lab	
+sdet	dbginfo		from the help text	no	READ	V lab (help)	
+sdet	exec / dbgscnmode / dbgscn / dbggyakkou / dbgaozora / dbghighsat / dbgnear / dbgupport		from the help text	no	RAM	V lab (help)	
+mov	get / os / dbginfo / img / gdisp / face / through / print		from the help text	no	READ	V lab (help)	
+mov	set / ansh / sdisp		from the help text	no	RAM	V lab (help)	
+mov	exec		from the help text	no	HW	V lab (help)	
+mov	w / dump / kdg		from the help text	yes	CARD	V lab (help)	
+movp	info / history / meminfo / debugp		from the help text	no	READ	V lab (help)	
+movp	geti / thum / thums / prim / one1 / abort / resume / step / load / clear / area / video / aspect / ap / ab / asf / asb / astp / asbt / asc / ae		from the help text	no	RAM	V lab (help)	
+movp	dump		from the help text	U	U	V lab (help)	
+osd	dump / watch		from the help text	no	READ	V lab (help)	
+osd	exec / set		from the help text	no	RAM	V lab (help)	
+mdet	debug / reg / view_st / view_cor		from the help text	no	READ	V lab (help)	
+mdet	unit_init / unit_end / unit_status / ems / test		from the help text	no	RAM	V lab (help)	
+face	get / get_eye / dump / get_pos / prog		from the help text	no	READ	V lab (help)	
+face	start / stop / keep / reset / abort / setting / log / pt / load / set_pos / set_info / mdm / reg / tune_l / tune_g		from the help text	no	RAM	V lab (help)	
+movc	timer / exec		from the help text	no	RAM	V lab (help)	
+bt	(no output; PENPAL radio)		from the help text	no	HW	V lab	
+obex	(no output; PENPAL)		from the help text	no	HW	V lab	
+acp	(no output; PENPAL)		from the help text	no	HW	V lab	
+md3d_dmp	(prints its name only)		from the help text	U	U	V lab	
+md3d_hi	(prints its name only)		from the help text	U	U	V lab	
+disp	info / get / histogram		from the help text	no	READ	V lab (help)	
+disp	duty / gamma / lpf / bg / layer / crot / hd / buffer / alc / open / close / ContEvf / nora / swivel / sio / i2c		from the help text	no	HW	V lab (help)	
+disp	tp (boot_on writes the touch-panel firmware)		from the help text	yes	FLASH	V lab (help)	
+tpc	(no output; the PTP core: info / ctrl / util)		from the help text	U	U	V lab	
+efct	(no output)		from the help text	U	U	V lab	
+c3d	(no output)		from the help text	U	U	V lab	
+buff	print / bprint / iprint / dump / addr		from the help text	no	READ	V lab (help)	
+buff	alloc / free / dalloc / dfree / stlmem		from the help text	no	RAM	V lab (help)	
+buff	trace / btrace / itrace		from the help text	no	SHELL	V lab (help)	
+api	show dbglvl		from the help text	no	READ	V lab (help)	
+api	dbglvl func|prm|all		from the help text	no	SHELL	V lab (help)	
+api	layer on|off / dispif		from the help text	no	RAM	V lab (help)	
+sync	show upd / show lc		from the help text	no	READ	V lab (help)	
+sync	osd off / upd ... / lc ...		from the help text	no	RAM	V lab (help)	
+spc	cat / print_prm / read_config / chk_*		from the help text	no	READ	V lab (help)	
+spc	dbg / dbg_lv		from the help text	no	SHELL	V lab (help)	
+spc	init / set_state / set_connected		from the help text	no	RAM	V lab (help)	
+spc	connect / disconnect / isdio ...		from the help text	no	HW	V lab (help)	
+spc	write_mode / write_lock / write_ssid / write_key / write_config / remount / protect		from the help text	yes	CARD	V lab (help)	

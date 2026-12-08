@@ -1,0 +1,8 @@
+{"boot": true, "stop": null, "screen": "3e51e9e8885a", "consoleTail": "\nNs\r\nElR.MlR.Nr\r\nLOG\r\nhistory initialize\r\nES.MS.Pr0\r\nUsr1\r\nACC: Who am I?: 00000000\r\nACC: Who am I?: 00000000\r\nUsr2\r\nUsr3\r\nPr2\r\nUsr4\r\nPr4\r\nPr1\r\nBS.wb 2A001001 00007102\r\nwb 2A001001 00007102\r\n:-) Pr3\r\n"}
+{"line": ":", "prompt": true, "ms": 100, "stop": null, "screen": "3e51e9e8885a", "png": null, "rebooted": false, "errs": [], "targets": [], "console": ":\r\nUSR> "}
+{"line": "sdk api B02 10", "prompt": true, "ms": 100, "stop": null, "screen": "3e51e9e8885a", "png": null, "rebooted": false, "errs": [], "targets": ["7e9a2df0>7e9ca19c"], "console": "sdk api B02 10\r\nSettingController::getSetting, 0\r\nAPI_SUCCESS\r\nvalue, 11\r\n\r\nUSR> "}
+{"line": "sdk api B03 10 3", "prompt": false, "ms": 42, "stop": {"why": "fault", "code": 3, "pc": 2121264436}, "screen": "3e51e9e8885a", "png": null, "rebooted": false, "errs": [], "targets": ["7e9a2e94>7e9cab1a"], "console": "sdk api B03 10 3\r\n"}
+{"line": "sdk api B02 10", "prompt": false, "ms": 0, "stop": {"why": "fault", "code": 3, "pc": 2121264436}, "screen": "3e51e9e8885a", "png": null, "rebooted": false, "errs": [], "targets": [], "console": ""}
+{"line": "sdk api B04 9", "prompt": false, "ms": 0, "stop": {"why": "fault", "code": 3, "pc": 2121264436}, "screen": "3e51e9e8885a", "png": null, "rebooted": false, "errs": [], "targets": [], "console": ""}
+{"line": "sdk api l01", "prompt": false, "ms": 0, "stop": {"why": "fault", "code": 3, "pc": 2121264436}, "screen": "3e51e9e8885a", "png": null, "rebooted": false, "errs": [], "targets": [], "console": ""}
+{"card": ["/DCIM/100OLYMP/PB130001.ORF 13632500"], "cardWrites": 0}

@@ -1,0 +1,10 @@
+# the key letters without an example
+# app key zu left out: magnify is on the never-send list (NOTES 17); its lab answer is in results/reference-keys-lab.txt
+send app key zd
+send app key u
+send app key l
+send app key o
+send app key d
+send app key r
+send app key m
+# app key q left out: after playback the lab faulted (NOTES 19)

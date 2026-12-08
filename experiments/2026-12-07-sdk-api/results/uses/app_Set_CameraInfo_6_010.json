@@ -1,0 +1,9 @@
+{"boot":true,"stop":null,"screen":"d78cebe3088e","consoleTail":"     0x1301 0x02 0x00000000 0x00000000 0x00000000 T(  0)0 / Q(  6)API_EVENT\r\n[damage info]:Not SUCCESS : 1301\r\nUsr2\r\nUsr3\r\nPr2\r\nUsr4\r\nPr4\r\nPr1\r\nBS.wb 2A001001 00007102\r\nwb 2A001001 00007102\r\n:-) Pr3\r\n"}
+{"line":":","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":"01.png","rebooted":false,"errs":[],"targets":[],"calls":[],"console":":\r\nUSR> "}
+{"line":"app Get_CameraInfo 6","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":null,"rebooted":false,"errs":[],"targets":[],"calls":[],"console":"app Get_CameraInfo 6\r\nvalue:0\r\n\r\nUSR> "}
+{"line":"app Set_CameraInfo 6 010","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":null,"rebooted":false,"errs":[],"targets":[],"calls":[],"console":"app Set_CameraInfo 6 010\r\nvalue:10\r\n\r\nUSR> "}
+{"line":"app Get_CameraInfo 6","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":null,"rebooted":false,"errs":[],"targets":[],"calls":[],"console":"app Get_CameraInfo 6\r\nvalue:10\r\n\r\nUSR> "}
+{"line":"app Set_CameraInfo 6 01536","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":null,"rebooted":false,"errs":[],"targets":[],"calls":[],"console":"app Set_CameraInfo 6 01536\r\nvalue:1536\r\n\r\nUSR> "}
+{"line":"app Get_CameraInfo 6","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":null,"rebooted":false,"errs":[],"targets":[],"calls":[],"console":"app Get_CameraInfo 6\r\nvalue:1536\r\n\r\nUSR> "}
+{"line":"app Set_CameraInfo 6 0","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":null,"rebooted":false,"errs":[],"targets":[],"calls":[],"console":"app Set_CameraInfo 6 0\r\nvalue:0\r\n\r\nUSR> "}
+{"line":"app Get_CameraInfo 6","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":null,"rebooted":false,"errs":[],"targets":[],"calls":[],"console":"app Get_CameraInfo 6\r\nvalue:0\r\n\r\nUSR> "}

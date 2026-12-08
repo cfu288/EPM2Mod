@@ -1,0 +1,54 @@
+# name	class	note (read by hand; ACTION-DESTRUCTIVE = never from a host tool: data loss, a flash or adjustment write, or a state that may need a battery pull)
+A01	ACTION-SAFE	initialises the SDK client; in the lab the shell task waits for good: never send
+A02	ACTION-DESTRUCTIVE	powers the camera off (mode 2 = emergency, may skip the settings save)
+A03	ACTION-SAFE	starts sleep
+A04	NEEDS-HARDWARE	retracts a power-zoom lens
+A30	ACTION-SAFE	sets the mode dial state the API reports
+B01	ACTION-SAFE	sets a setting by the SDK's own setting id
+B03	ACTION-SAFE	sets a setting by the SDK's own setting id
+B12	ACTION-DESTRUCTIVE	resets the settings (normal or full)
+B13	ACTION-DESTRUCTIVE	factory reset of the settings
+B14	ACTION-SAFE	loads a language data header into RAM
+B15	ACTION-SAFE	loads language data into RAM
+B19	ACTION-DESTRUCTIVE	overwrites a Myset bank with the current settings
+B20	ACTION-DESTRUCTIVE	clears a Myset bank
+B21	ACTION-SAFE	loads a Myset bank into the current settings
+B23	ACTION-SAFE	changes the shooting mode
+D08	ACTION-DESTRUCTIVE	stores an imported sound
+F07	ACTION-DESTRUCTIVE	formats the card
+F10	ACTION-DESTRUCTIVE	erases all pictures
+F14	ACTION-DESTRUCTIVE	removes the protection of all pictures
+F15	ACTION-DESTRUCTIVE	copies all pictures between media
+G01	ACTION-DESTRUCTIVE	pixel mapping: writes the sensor defect map
+J05	ACTION-DESTRUCTIVE	level calibration: writes adjustment data
+N10	ACTION-DESTRUCTIVE	erases the current picture
+N17	ACTION-DESTRUCTIVE	copies pictures between media
+O14	ACTION-DESTRUCTIVE	erases the current picture
+i01	ACTION-DESTRUCTIVE	self adjust: prepares the factory adjustment
+i02	ACTION-DESTRUCTIVE	self adjust: runs a factory adjustment step
+i13	ACTION-SAFE	monitor on
+i14	ACTION-SAFE	monitor off
+j01	ACTION-DESTRUCTIVE	life test: runs the mechanism in a loop
+j04	ACTION-SAFE	stops a life test
+k01	ACTION-DESTRUCTIVE	reads RCUOLYMP/R0240001.RCU and stores the BASIC script in flash; in the lab the shell waits
+k02	ACTION-DESTRUCTIVE	erases the stored BASIC script; in the lab the shell waits
+l09	ACTION-DESTRUCTIVE	clears the damage record
+l10	ACTION-DESTRUCTIVE	firmware update
+l11	ACTION-DESTRUCTIVE	firmware update from the card
+q19	ACTION-DESTRUCTIVE	frees memory
+q20	ACTION-DESTRUCTIVE	copies memory
+q21	ACTION-DESTRUCTIVE	sets memory
+q24	ACTION-DESTRUCTIVE	creates an OS task
+q25	ACTION-DESTRUCTIVE	deletes an OS task
+q26	ACTION-DESTRUCTIVE	starts an OS task by id
+q27	ACTION-DESTRUCTIVE	starts an OS task by id (interrupt form)
+q28	ACTION-DESTRUCTIVE	stops an OS task
+q29	ACTION-DESTRUCTIVE	wakes an OS task
+q30	ACTION-DESTRUCTIVE	wakes an OS task (interrupt form)
+q31	ACTION-DESTRUCTIVE	ends the calling task: the shell task
+q32	ACTION-DESTRUCTIVE	puts a task to sleep
+q33	ACTION-DESTRUCTIVE	puts the shell task to sleep
+q35	ACTION-DESTRUCTIVE	deletes an OS event flag
+q41	ACTION-DESTRUCTIVE	deletes an OS queue
+q45	ACTION-DESTRUCTIVE	deletes an OS semaphore
+q22	ACTION-SAFE	prints a debug log line (device 0 serial; device 1 media wrote nothing to the card in the lab)

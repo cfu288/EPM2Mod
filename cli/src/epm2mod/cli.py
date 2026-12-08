@@ -52,13 +52,20 @@ from .errors import (
     BuildCheckError,
     BuildError,
     Epm2ModError,
+    FileError,
     NotFoundError,
     RepositoryError,
     UnavailableError,
     UsageError,
 )
 from .eventlog import Dictionary, decode, load_dictionary
-from .fileio import read_bytes, read_json, write_bytes
+from .fileio import (
+    read_bytes,
+    read_json,
+    read_text,
+    write_bytes,
+    write_json,
+)
 from .hashing import sha256_bytes
 from .logsummary import summarize
 from .looks import records
@@ -169,6 +176,7 @@ class Command:
             the key ``path`` of each item of the list ``files``; ``build.name``: the key ``name`` of the object
             ``build``), or {} for no ``--json``.
         exits: what each exit status other than 0 and 2 means for it.
+        guide: the manifest key of its developer guide, or "" for none.
     """
 
     name: str
@@ -180,6 +188,7 @@ class Command:
     examples: tuple[str, ...]
     json: dict[str, str] = field(default_factory=dict)
     exits: dict[int, str] = field(default_factory=dict)
+    guide: str = ""
 
 
 OWNERS, DEVELOPERS, RELEASES = (
@@ -565,6 +574,67 @@ COMMANDS: dict[str, Command] = {
             {
                 "events": "the events in order, each an object with the keys that the event dictionary gives it",
             },
+        ),
+        Command(
+            "cam",
+            DEVELOPERS,
+            "Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff).",
+            "nothing by itself: give an action (run, snapshot or diff)",
+            True,
+            "",
+            ("epm2mod cam run --help",),
+            guide="cam_guide",
+        ),
+        Command(
+            "cam run",
+            DEVELOPERS,
+            "Run a script of allow-listed shell lines on the camera over USB (camera in USB mode Storage).",
+            "each line and its answer, also in the transcript file; with --dry-run, the lines it would send",
+            True,
+            "",
+            (
+                "epm2mod cam run SCRIPT --dry-run",
+                "uv sync --extra usb",
+                "sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam run SCRIPT",
+            ),
+            {},
+            {
+                1: "an expect, save or until step failed",
+                6: "no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a "
+                "line that the shell answered with an error (its text is in the transcript)",
+                7: "the script has a bad step, or the guard refuses one of its lines: nothing is sent; a line "
+                "with a {NAME} value can still be refused during the run, after the lines before it were sent",
+            },
+        ),
+        Command(
+            "cam snapshot",
+            DEVELOPERS,
+            "Save the camera's settings, counters, lens data and battery over USB to a JSON file.",
+            "the JSON file; with --dry-run, the lines it would send",
+            True,
+            "",
+            (
+                "epm2mod cam snapshot BEFORE --dry-run",
+                "uv sync --extra usb",
+                "sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam snapshot BEFORE",
+            ),
+            {},
+            {
+                6: "no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a "
+                "settings table that ends before @E",
+                7: "the guard refuses one of the lines (with --dry-run too)",
+            },
+        ),
+        Command(
+            "cam diff",
+            DEVELOPERS,
+            "Show the settings and values that differ between two snapshots.",
+            "a line per changed setting (with its name where the project has one) or value",
+            True,
+            "",
+            ("epm2mod cam diff BEFORE AFTER",),
+            {},
+            {1: "the snapshots differ"},
         ),
         Command(
             "package",
@@ -1164,6 +1234,87 @@ def _log(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+def _cam(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod cam run``, ``cam snapshot`` or ``cam diff`` (developers)."""
+    from . import camshell
+
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    if args.action == "diff":
+        snapshots = [read_json(Path(args.a)), read_json(Path(args.b))]
+        for path, doc in zip((args.a, args.b), snapshots):
+            if not isinstance(doc, dict):
+                raise UsageError(f"{path}: not a snapshot (a JSON object)")
+        lines = camshell.diff(snapshots[0], snapshots[1], allow.names)
+        for line in lines:
+            print(line)
+        return DIFFERS if lines else 0
+    if args.action == "snapshot":
+        if args.dry_run:
+            camshell.take_snapshot(lambda line: "", allow, check_only=True)
+            for line in camshell.SNAPSHOT_LINES:
+                print(f"would send {line!r}")
+            print(f"would write {args.out}")
+            return 0
+        session, close = camshell.open_camera()
+        try:
+            document = camshell.take_snapshot(session.run, allow)
+        finally:
+            close()
+        write_json(Path(args.out), document)
+        print(f"wrote {args.out}: {len(document['settings'])} settings")
+        return 0
+    script = Path(args.script)
+    steps = camshell.parse_script(read_text(script))
+    problems = camshell.refusals(steps, allow)
+    if problems:
+        raise Epm2ModError("refused, nothing sent:\n" + "\n".join(problems))
+    if args.dry_run:
+        for number, line in camshell.sent_lines(steps):
+            print(f"line {number}: would send {line!r}")
+        return 0
+    transcript = Path(args.out) if args.out else script.with_suffix(".log")
+    if transcript.resolve() == script.resolve():
+        raise UsageError(f"{transcript}: the transcript would overwrite the script")
+    # When no camera is found, keep the last run's transcript: open it only after the camera is.
+    session, close = camshell.open_camera()
+    try:
+        log = transcript.open("w", encoding="utf-8")
+    except OSError as error:
+        close()
+        raise FileError(f"{transcript}: {error.strerror}") from None
+    with log:
+
+        def say(text: str) -> None:
+            """Print a transcript line and write it at once: after a hang the last line is the cause."""
+            print(text, flush=True)
+            log.write(text + "\n")
+            log.flush()
+
+        say(f"# {script.name} {datetime.datetime.now():%Y-%m-%d %H:%M:%S}")
+        try:
+            try:
+                status = camshell.run_script(
+                    steps, camshell.Guard(allow), session.run, say
+                )
+            except UnavailableError as error:
+                if str(error) == camshell.HUNG:
+                    raise UnavailableError(
+                        camshell.HUNG + camshell.HUNG_SCRIPT
+                    ) from None
+                raise
+            finally:
+                close()
+        except Epm2ModError as error:
+            say(f"# {error}")
+            raise
+    _hint(f"transcript: {transcript}")
+    if status == camshell.REFUSED:
+        raise Epm2ModError(
+            "a line was refused during the run; the lines before it were sent"
+        )
+    return DIFFERS if status == camshell.FAILED else 0
+
+
 def _package(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod package``: write the release zip."""
     from .release import make_release, release_description, release_files, zip_path
@@ -1260,6 +1411,7 @@ HANDLERS: dict[str, Handler] = {
     "fetch-stock": _fetch_stock,
     "generate": _generate,
     "log": _log,
+    "cam": _cam,
     "package": _package,
     "release": _release,
 }
@@ -1406,14 +1558,14 @@ def _add_destination(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_action(
-    actions: Any, action: str, name: str, developer: bool
+    actions: Any, action: str, name: str, developer: bool, parent: str = "films"
 ) -> argparse.ArgumentParser:
-    """Add the sub-command ``films ACTION``; a developer sub-command is listed only in a checkout."""
-    command = COMMANDS[f"films {action}"]
+    """Add the sub-command ``PARENT ACTION``; a developer sub-command is listed only in a checkout."""
+    command = COMMANDS[f"{parent} {action}"]
     listed = developer or command.group == OWNERS
     return actions.add_parser(  # type: ignore[no-any-return]
         action,
-        prog=f"{name} films {action}",
+        prog=f"{name} {parent} {action}",
         description=_text(command),
         epilog=_epilog(command, name),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -1580,6 +1732,35 @@ def _arguments(
             help="the event dictionary; default: the current one, and those of older builds",
         )
         _add_json(parser)
+    elif command == "cam":
+        actions = parser.add_subparsers(dest="action", metavar="ACTION", required=True)
+        sub = _add_action(actions, "run", name, developer, "cam")
+        sub.add_argument(
+            "script",
+            metavar="SCRIPT",
+            help="one step per line: send LINE, expect REGEX, save NAME REGEX, wait SECONDS, "
+            "until SECONDS /REGEX/ LINE; # lines are copied into the transcript",
+        )
+        sub.add_argument(
+            "--out",
+            metavar="FILE",
+            help="the transcript; default: SCRIPT with the suffix .log",
+        )
+        sub.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="check the script and print the lines it would send; send nothing",
+        )
+        sub = _add_action(actions, "snapshot", name, developer, "cam")
+        sub.add_argument("out", metavar="OUT", help="the JSON file to write")
+        sub.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="print the lines it would send; send and write nothing",
+        )
+        sub = _add_action(actions, "diff", name, developer, "cam")
+        sub.add_argument("a", metavar="A", help="the earlier snapshot")
+        sub.add_argument("b", metavar="B", help="the later snapshot")
     elif command == "package":
         parser.add_argument(
             "--out-dir",
@@ -1718,8 +1899,8 @@ def _command_of(argv: Sequence[str]) -> str | None:
     ]
     if not words or words[0] not in HANDLERS:
         return None
-    if words[0] == "films" and len(words) > 1 and f"films {words[1]}" in COMMANDS:
-        return f"films {words[1]}"
+    if len(words) > 1 and f"{words[0]} {words[1]}" in COMMANDS:
+        return f"{words[0]} {words[1]}"
     return words[0]
 
 
