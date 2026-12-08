@@ -39,13 +39,21 @@ const STAGES: Record<string, [before: number, most: number]> = {
 /** The most evaluations a fit makes. A stage that ends early moves the count on to the next stage's start. */
 export const FIT_STEPS = 700
 
-/** Fit a .cube text; `onProgress` gets the evaluations done, 0 to FIT_STEPS. Rejects with the reason the LUT cannot be fitted. */
+/**
+ * Fit a .cube text; `onProgress` gets the evaluations done, 0 to FIT_STEPS. Rejects with the reason the LUT cannot be
+ * fitted. When `signal` aborts, the worker stops: no more progress comes and the promise never settles.
+ */
 export function fitInWorker(
   cube: string,
   firmware: FirmwareTables,
   onProgress: (step: number) => void,
+  signal?: AbortSignal,
 ): Promise<FitDone> {
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  signal?.addEventListener('abort', () => {
+    worker.onmessage = null
+    worker.terminate()
+  })
   return new Promise<FitDone>((resolve, reject) => {
     worker.onmessage = (event: MessageEvent<FitReply>) => {
       const reply = event.data
