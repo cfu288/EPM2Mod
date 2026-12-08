@@ -1059,3 +1059,17 @@ Lab runs for it (stock state P, the test card, V lab, `results/uses/`):
 usb` under sudo wrote root-owned `__pycache__` into `.venv`, and a later `uv sync` failed (reviewer's finding on
 the owner's set-up; not run here). `epm2mod cam` itself has not run on a camera; the guide says so until the
 owner's run.
+
+## 20. `epm2mod cam` on the camera (2026-12-07)
+
+The owner ran the CLI from a checkout of this branch (50b7f8f) on his Mac, the camera in USB mode Storage, with
+`sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam ...`. The Mac's uv 0.9.7 could not install the
+pinned Python; `uv self update` (to 0.13.13) fixed it, and the guide now asks for uv 0.13 or later. Files kept
+locally, not in the repository.
+
+- `cam snapshot snap.json`: 736 settings, 7 counters (RELEASE 0x339F = 13,215), battery, lens id `0 0 14 10 0 0`,
+  serial ABJG27304, firmware 1004, adapter none.
+- `cam run` of four lines (`help`, `sdk api l06`, `app Get_CameraInfo 6`, `sdk api A21`): all answered (ISO 0 = Auto,
+  mode P).
+- The CSW tag check passed on every command: the camera echoes the CBW tag (V camera). The snapshot and the
+  transcript belong to root, as the guide says.

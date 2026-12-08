@@ -485,7 +485,7 @@ class Wrap:
             raise UnavailableError(
                 f"SCSI 0x{0xC0 | n:02X}: the camera refused the command (status {csw.hex()}): {RESET}"
             )
-        if csw[4:8] != struct.pack("<I", tag):  # not yet seen on the camera (NOTES 16)
+        if csw[4:8] != struct.pack("<I", tag):  # the camera echoes the tag (NOTES 20)
             raise UnavailableError(
                 f"SCSI 0x{0xC0 | n:02X}: the status block has the tag of another command ({csw.hex()}): {RESET}"
             )

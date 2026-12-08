@@ -155,21 +155,22 @@ Each entry of `lines` has these fields. A test checks that every entry has them.
 
 ## Set up
 
-`epm2mod cam` has not yet run on a camera. The USB route and the lines ran on the camera through the proof of
-concept `epm2usb.py`; the steps below are untested until the owner's first run.
+These steps ran on the owner's Mac with the camera on 2026-12-07: `cam snapshot` and a four-line `cam run`.
 
-1. In the checkout's root folder, run `uv sync --extra usb` once, as yourself and without `sudo`. It installs the
+1. Use uv 0.13 or later: the repository pins a Python release that older uv versions cannot install (uv 0.9.7
+   failed on the Mac; `uv self update` fixed it).
+2. In the checkout's root folder, run `uv sync --extra usb` once, as yourself and without `sudo`. It installs the
    USB backend (pyusb with a bundled libusb) next to the dev tools.
-2. Connect the camera and switch it on. On its USB screen choose **Storage**.
-3. Eject the card's disk on the computer (in Finder on a Mac). Otherwise OpenSession answers 0xA000 and the tool
+3. Connect the camera and switch it on. On its USB screen choose **Storage**.
+4. Eject the card's disk on the computer (in Finder on a Mac). Otherwise OpenSession answers 0xA000 and the tool
    cannot use the session (camera-3, first try).
-4. On macOS run the command as `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam ...`. Only root
+5. On macOS run the command as `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam ...`. Only root
    may take the mass-storage interface from macOS. `--no-sync` keeps root from changing the environment, and
    `PYTHONDONTWRITEBYTECODE=1` keeps root from writing `__pycache__` folders into it. Without them a later
    `uv sync` fails with Permission denied. When `sudo` cannot find `uv`, write
    `sudo env PYTHONDONTWRITEBYTECODE=1 "$(command -v uv)" run --no-sync ...`. The transcript and the snapshot file
    belong to root. To make them yours, run `sudo chown "$USER" FILE`.
-5. If an earlier sudo run already left root's files in the environment, run `sudo chown -R "$USER" .venv` in the
+6. If an earlier sudo run already left root's files in the environment, run `sudo chown -R "$USER" .venv` in the
    checkout's root folder.
 
 Linux was not tried with the camera.
@@ -273,8 +274,6 @@ The lab has no lens, no sensor and no USB. Its battery, temperature and counters
 script's lines and its card writes before a camera run.
 
 ## Recipes
-
-These recipes use `epm2mod cam`, which has not yet run on a camera (see Set up).
 
 ### Snapshot the camera before and after a flash
 
