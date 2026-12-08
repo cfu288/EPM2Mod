@@ -1,7 +1,7 @@
 # ISO LOW
 
-ISO LOW gives a photo one stop more exposure than ISO 200, as ISO 100 would. Use it for a cleaner picture with less
-noise. In bright light it also lets you use a slower shutter speed or a wider aperture.
+ISO LOW gives a photo one stop more exposure than ISO 200, as ISO 100 would. In bright light it lets you use a slower
+shutter speed or a wider aperture.
 
 ## Limits
 

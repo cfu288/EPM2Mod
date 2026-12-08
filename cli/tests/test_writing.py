@@ -318,10 +318,18 @@ class PrTextTests(unittest.TestCase):
             input=body, capture_output=True, text=True, check=False, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
         )
 
-    def test_a_good_title_passes_and_the_body_only_warns(self) -> None:
+    def test_a_good_title_and_body_pass_with_the_reminder_and_no_sentence_warning(self) -> None:
         done = self.run_script("feat(web): add the LUT tool", "The fitter returns a record per group.")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("body: warning: line 1: say the context first", done.stderr)
+        self.assertEqual(done.stderr, "")
+        self.assertIn("as a stranger", done.stdout)
+
+    def test_a_body_with_project_text_fails(self) -> None:
+        done = self.run_script("feat(web): add the LUT tool", "Run `gen/run.sh --check` on each spec.")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("body: command flags (--check)", done.stderr)
+        self.assertIn("body: 'spec' is a project word", done.stderr)
+        self.assertNotIn("stranger", done.stdout)
 
     def test_a_body_over_500_words_warns(self) -> None:
         done = self.run_script("feat(web): add the LUT tool", "When the site loads, show the tool. " * 80)

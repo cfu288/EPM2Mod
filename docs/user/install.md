@@ -1,7 +1,7 @@
 # Install
 
 <!-- BEGIN GENERATED: pinned-build -->
-The installer and `install` write the firmware **`iso-low-4`**, with every feature in the [feature list](../../README.md#added-features). We tested this build on a camera on 2026-12-07 ([camera log](../camera-log/)).
+`install` on the command line writes the firmware **`iso-low-4`**, with every feature in the [feature list](../../README.md#added-features). We tested this build on a camera on 2026-12-07 ([camera log](../camera-log/)). The installer writes the build of its release, and the feature list names the features that the latest release has.
 
 | | sha256 |
 |---|---|

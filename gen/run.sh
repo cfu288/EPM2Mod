@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # gen/run.sh [--check]: run every generator of gen/, in order. They write their patch specs into data/specs/.
-# --check: then fail if a committed spec differs from what its generator makes (CI runs this).
+# --check: then fail if a committed spec or build description differs from what its generator makes (CI runs this).
 # Needs: the MN103 binutils (uv run epm2mod init) and Olympus's firmware (uv run epm2mod fetch-stock).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -34,6 +34,8 @@ uv run python gen/raw-edit-art-bkt/mkspec.py "$work/raw-edit-art-bkt"
 uv run python gen/raw-edit-name/mkspec.py "$work/raw-edit-name"
 # then snap-focus: its base is data/builds/raw-edit-film-name-2.json; it writes data/builds/snap-focus.json
 uv run python gen/snap-focus/mkspec.py "$work/snap-focus"
+# then iso-low: the base of its second spec is the other specs of data/builds/iso-low-4.json
+uv run python gen/iso-low/mkspec_iso_low.py "$work/iso-low"
 # then artbkt-names: its base is data/builds/iso-low-4.json (FILMNAME's table and store, the build id); it writes data/builds/artbkt-names.json
 uv run python gen/artbkt-names/mkspec.py "$work/artbkt-names"
 # then myset: the Myset button, what a Myset stores, its Debug Log records and the mode-screen row, in that order;
@@ -48,10 +50,10 @@ uv run python gen/myset/mkspec_modescreen2.py "$work/myset-modescreen-2"
 # data/builds/runner-2.json; its deny-list comes from gen/card-runner/deny.json
 uv run python gen/card-runner/mkspec.py "$work/card-runner"
 if [ "${1:-}" = "--check" ]; then
-  git diff --exit-code --stat -- data/specs/ || { echo "gen/run.sh: a committed spec differs from its generator's output" >&2; exit 1; }
-  # the card runner also writes its build description and a log dictionary named by its build id (a new file when the
-  # events change): neither may differ from the committed files or be new
-  changed=$(git status --porcelain -- data/builds/runner-2.json 'data/logdict/events-*.json')
+  git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
+  # the generators also write a log dictionary named by its build id (a new file when the events change): none may
+  # differ from the committed files or be new
+  changed=$(git status --porcelain -- data/builds/ 'data/logdict/events-*.json')
   [ -z "$changed" ] || { echo "gen/run.sh: a generated build description or log dictionary differs or is new:" >&2; echo "$changed" >&2; exit 1; }
-  echo "gen/run.sh: every generated spec is as committed"
+  echo "gen/run.sh: every generated spec and build description is as committed"
 fi

@@ -385,7 +385,7 @@ with `uv run python gen/card-runner/script.py --build NAME blocklist` and look a
 
 ### Mysets
 
-[myset40.src](../../experiments/2026-12-08-runner-2/scripts/myset40.src) saves all four Mysets through Reset/Myset.
+[myset40.src](../../gen/card-runner/tests/myset40.src) saves all four Mysets through Reset/Myset.
 It then loads each from the mode screen and leaves it, and checks seven settings after each load and each leave. Use
 it as the model for a test that saves state on the camera. The script sets every value it needs, and its `changes`
 line names the four Myset screens, `Myset banks` and `settings`.

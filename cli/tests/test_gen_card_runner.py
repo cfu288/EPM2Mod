@@ -17,7 +17,7 @@ from epm2mod import camshell
 
 ROOT = Path(__file__).resolve().parents[2]
 GEN = ROOT / "gen" / "card-runner"
-TESTS = ROOT / "experiments" / "2026-12-08-runner-2" / "scripts"
+TESTS = ROOT / "gen" / "card-runner" / "tests"
 
 
 def load(name: str) -> ModuleType:

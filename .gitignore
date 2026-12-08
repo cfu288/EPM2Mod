@@ -17,6 +17,16 @@ firmware/**/*
 
 # experiment outputs
 experiments/**/out/
+# images and binary files of an experiment go in out/ (tools/ci.sh refuses a new one)
+experiments/**/*.png
+experiments/**/*.jpg
+experiments/**/*.JPG
+experiments/**/*.jpeg
+experiments/**/*.ORF
+experiments/**/*.bin
+experiments/**/*.BIN
+experiments/**/*.npz
+experiments/**/*.MOV
 
 __pycache__/
 *.pyc

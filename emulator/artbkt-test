@@ -10,8 +10,7 @@ finds that class of fault.
 
 What it does, on build/NAME.BIN:
   1. makes a P-mode settings state for the image (emulator/mkstate);
-  2. makes a card: the test RAW emulator/testraw/PB130001.ORF (a copy of the one in
-     experiments/2026-11-09-film-portra/testraw/) with its ImageDescription set to a marker, and a look pack with
+  2. makes a card: the test RAW emulator/testraw/PB130001.ORF with its ImageDescription set to a marker, and a look pack with
      ART 1 Portra 400 and ART 2 Velvia (`epm2mod films set -o`);
   3. runs emulator/boot/artbkt.mjs with its stand-ins: Custom Menu J > Load Looks > Load; then playback, OK,
      RAW Data Edit, ART BKT, Yes, with the ART BKT entries as an empty settings store has them (the 12 ART entries On).

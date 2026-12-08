@@ -63,7 +63,7 @@ passes when it finds the file as stock does and does not load segment 2.
 | `crawl.mjs OUTDIR NAME STEP...` | Menu crawler (`boot.mjs crawl`): one PNG per cursor position. It never presses OK |
 | `../mkstate IMAGE OUT.json [MODE]` | A settings state through the menus: English, Custom Menu and Accessory Port Menu shown, mode iauto, p, art, scn or movie |
 | `shotdiff.sh A B OUTDIR STEP...` | The same key script on two images; lists the screenshots that differ. Exit 0 = none |
-| `crawl-all.sh CONFIG IMAGE...` | All crawl units of one configuration, for example `p-nocard-shallow` |
+| `crawl-all.sh CONFIG IMAGE...` | All crawl units of one configuration, for example `p-nocard-shallow`. An image whose result is in the output folder is not crawled again (`NO_CACHE=1` does). `SHARD=i/n` runs part i of n |
 | `crawldiff.py A B OUT`, `crawlcmp.py A B OUT` | Compare two crawls by name; `crawlcmp.py` also by content |
 | `lang-all.sh IMAGE [LANG...]`, `sheets.py RUN OUT`, `sheet.py` | The Picture Mode and ART lists in all 34 languages, and contact sheets |
 | `logplay.mjs OUTDIR STEP...` | `play.mjs` for the debug-log builds: ring headers, bursts, the card's files copied back |

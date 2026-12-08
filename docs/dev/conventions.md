@@ -34,18 +34,33 @@ The rules are in `.githooks/writing.py`:
   passes. A `fixup!`, `squash!` or `amend!` commit is refused: squash it first with `git rebase --autosquash`.
   `revert: <the reverted subject>` passes. The verbs are a fixed list: when a real verb is refused, add it to
   `VERBS` in `.githooks/writing.py`.
-- **Bodies, pull request bodies and new code comments (warnings only).** When a sentence has a condition, put the
+- **Commit bodies and new code comments (warnings only).** When a sentence has a condition, put the
   condition first and the action after it in the imperative: "When developing an image with RAW Data Edit, record
   the film simulation's name in the metadata." A sentence that says what something does ("RAW Data Edit records
   the film simulation it develops with.") gets a warning. The commit-msg hook warns on the body. The pre-commit
   hook warns on the comments that the staged `.py`, `.sh`, `.ts`, `.tsx`, `.mjs` and `.js` lines add.
 
-Before `gh pr create` or `gh pr edit`, check the title and the body of the pull request. The command exits with
-status 1 when the title is wrong, as CI's PR title check does, and prints warnings for the body:
+Write the title and the body of a pull request for a reader who has never seen the work: what it lets them do and
+why, in plain words. Before `gh pr create` or `gh pr edit`, check them:
 
 ```bash
 uv run python tools/check_pr_text.py --title "feat(web): add the LUT tool" --body-file body.md
 ```
+
+The command exits with status 1, as CI's PR title check does, when the title breaks the subject rule or when the
+title or the body has one of these (the rules are in `.githooks/plain_words.py`):
+
+- more than one file or folder name in the body, or one in the title. Link the file with plain words as the link
+  text: the target of a link is not checked.
+- a command flag (`--check`), an id or a checksum, or a section number of a note.
+- more than three code spans in the body, or one in the title.
+- a project word of `.githooks/plain_words.txt` (spec, generator, allow-list, ...) that the text does not explain.
+  "spec (a patch file)" and "spec, which is a patch file" explain it. When a pull request passes and a stranger
+  cannot read it, add the word to that file.
+
+A body over 500 words gets a warning. The sentence rule of commit bodies does not run on a pull request body: on
+ten bodies it warned on 47% of the sentences of the good ones and 60% of the bad ones. The rules find words only.
+After they pass, read the text once as a stranger, or give it to a reader with no context.
 
 ## Where things go
 
@@ -55,7 +70,7 @@ uv run python tools/check_pr_text.py --title "feat(web): add the LUT tool" --bod
 | `tools/oetool.py` | The older command-line form of the container tool (unpack, pack, patch). It calls the package; `tools/_package.py` lets it import the package without an install. `gen/` and older scripts in `experiments/` import it. Do not use it to make firmware for a camera: use `uv run epm2mod make`. |
 | `tools/freespace.py`, `tools/fwmap.py`, `tools/disasm.py`, `tools/memmap_svg.py`, `emulator/` | Analysis tools: the free-space check, the function database of block 0, MN103 disassembly (GNU objdump from `uv run epm2mod init`, which builds it from the submodule `third_party/binutils-gdb` into `build/toolchain/`), the memory map figure, the emulator harness. |
 | `tools/ci.sh`, `tools/buildlint.py`, `tools/node.sh`, `tools/check_pr_text.py` | The hard checks, the soft report of a build (`epm2mod lint`), the command that runs a program with the Node of `.nvmrc`, and the check of a pull request's title and body. See *Checks* and *Commit messages*. |
-| `.githooks/doclint.py`, `.githooks/writing.py`, `.claude/hooks/doc_links.py`, `docs/links.json`, `tools/toolchain.py` | `doclint.py` checks the documents that users read. The pre-commit hook runs it on staged files. `writing.py` holds the rules of commit messages, pull request text and code comments. `doc_links.py` tells the agent which other files repeat a fact when it edits one of them (the groups are in `docs/links.json`). `toolchain.py` says where the MN103 binutils are. |
+| `.githooks/doclint.py`, `.githooks/writing.py`, `.claude/hooks/doc_links.py`, `docs/links.json`, `tools/toolchain.py` | `doclint.py` checks the documents that users read. The pre-commit hook runs it on staged files. `writing.py` holds the rules of commit messages, pull request titles and code comments, and `plain_words.py` the words that a pull request must not use. `doc_links.py` tells the agent which other files repeat a fact when it edits one of them (the groups are in `docs/links.json`). `toolchain.py` says where the MN103 binutils are. |
 | `emulator/om-emu` | The emulator: our om-emu fork (branch `e101`, with the E-PM2's boot lab) as a git submodule; `uv run epm2mod init` initialises it. Emulator code goes into the fork, not into this repository. `emulator/boot-test` and `emulator/update-path-test` are the start-up checks of a build. |
 | `data/builds/`, `data/pinned-build.json` | One description per firmware build, and the pointer to the last camera-tested build. See *Making firmware*. |
 | `data/specs/` | One JSON spec per mod. Each operation states the bytes that it replaces. Specs never move: superseded and failed ones stay as a record, and `tools/space-ledger/superseded.tsv` marks them (`history` for those of earlier builds; their story is in `data/specs/HISTORY.md`). |
@@ -269,7 +284,7 @@ Each check is in one layer.
 |---|---|---|
 | Commit hooks | Staged files: machine paths, the document rules, prettier, black, mypy, the commit subject. `epm2mod lint` of each staged build description and the writing rules on new code comments and on the commit body only warn | `.githooks/` |
 | Hard checks | No warnings: `tools/ci.sh` (its first lines say what it makes and checks) | CI runs it (Firmware checks, Website), and Release on the released commit. Run it before a pull request. CI skips draft pull requests and runs when a draft is marked ready |
-| Pull request title | The title follows the subject rule of the commit-msg hook, because it becomes the commit subject of a squash merge. `tools/check_pr_text.py` runs the same check before a pull request is opened | PR title, on draft pull requests too, and again when the title is edited |
+| Pull request title and body | The title follows the subject rule of the commit-msg hook, because it becomes the commit subject of a squash merge. The title and the body have no text that needs project knowledge (see *Commit messages*). `tools/check_pr_text.py` is the check, and it runs before a pull request is opened too | PR title, on draft pull requests too, and again when the title or the body is edited |
 | Checks of a candidate | The free-space check (with the load-order check), `boot-test` and `update-path-test`. A start whose time stamps moved (TIMES MOVED) fails. `boot-test` passes a no-stabilizer version whose report differs from stock's only in the lines of its `boot_differs`, each present | `epm2mod make NAME`: a candidate is not made without them |
 | Soft report | Load-order transfers that the pinned build does not have, first code. Exit status 0 with any number of warnings | `uv run epm2mod lint NAME`, by hand and from the commit hook. Never in CI |
 | By hand | `emulator/scenarios/scen_guard.py`, before a build that changes peaking is offered for a flash; `emulator/filmcheck.py`, before one that changes the film structure or the loader; `emulator/artbkt-test`, before one with a `raw-edit-art-bkt` spec; `uv run python tools/freespace.py map`, when the code-space map is needed | the script's first lines |
@@ -281,7 +296,7 @@ The workflows in `.github/workflows/`, by the name that GitHub shows:
 | Firmware checks | `firmware.yml` | It makes sure every change still builds working firmware: `tools/ci.sh python` on each pull request and on main |
 | Website | `site.yml` | It checks the website and the installer page (`tools/ci.sh web`) and publishes the website from main |
 | Installer | `installer.yml` | It builds the release zip and the Mac disk image and starts them on Linux, macOS and Windows. Release runs it too |
-| PR title | `pr-title.yml` | It checks that the title of a pull request follows the subject rule of the commit-msg hook |
+| PR title | `pr-title.yml` | It checks that the title of a pull request follows the subject rule of the commit-msg hook, and that a reader who has never seen the work can understand the title and the body |
 | Release | `release.yml` | It checks, makes and publishes a release when a person starts it from main. See *Releases* |
 
 The load-order check compares a build with the pinned build, by address and target: a transfer from early-loaded to

@@ -1,0 +1,14 @@
+# Project words that a reader who has never seen the work does not know, and what to write instead.
+# One per line: WORD: WHAT TO WRITE. A space or a hyphen in WORD matches a space, a hyphen or nothing.
+# .githooks/plain_words.py reads this file. Add a word when a pull request passed and a stranger could not read it.
+spec: a patch file that changes the firmware
+generator: the script that writes the file
+hookcheck: the check that the added code starts where it should
+allow-list: the list of what is permitted
+handler slot: the place in the firmware where a menu action is stored
+build id: the name of the firmware build
+build description: the list that says which features go into a firmware build
+segment: the part of the firmware file
+kernel range: the part of the firmware that the camera needs to start
+emulator crawl: the automatic walk through the menus on a computer
+factory shell: the camera's hidden factory test mode

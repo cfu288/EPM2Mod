@@ -23,6 +23,7 @@ On Debian and Ubuntu it gets a missing bison or flex by itself.
 ```sh
 tools/ci.sh python   # what CI runs: format, types, tests, generators, the pinned build and each build you changed
 tools/ci.sh web      # only for a change in web/
+tools/ci.sh quick NAME [--disable-ibis]   # before a flash: makes that build with its checks, starts it on the update path
 ```
 
 A fresh clone passes. A check that cannot run fails and names the command that makes what it needs.

@@ -290,10 +290,8 @@ class InstallTests(CardCase):
         ids = [step.id for step in outcome.steps]
         self.assertEqual(ids[0], "eject")
         self.assertNotIn("load-films", ids)
-        self.assertEqual(
-            outcome.steps[-1].text,
-            "Check that MENU → ART shows the Olympus art filters, such as Pop Art.",
-        )
+        # The camera keeps the film simulations it holds, so the steps end at the firmware check.
+        self.assertEqual(ids[-1], "check-firmware")
         self.assertEqual(self.repo.outputs(), [])  # install writes no output folder
 
     def test_only_the_named_slots_get_a_film(self) -> None:
@@ -820,6 +818,12 @@ class CameraStepsTests(unittest.TestCase):
             ejected=True,
         )
         self.assertEqual([step.id for step in copied][:2], ["copy", "eject"])
+        # A firmware-only install keeps the camera's film simulations: no ART check.
+        self.assertNotIn("check-art", [step.id for step in copied])
+        restore = camera_steps.flash_steps(
+            films=False, firmware="Body : 1.6", art_shows="x", reset=True
+        )
+        self.assertEqual(restore[-1].id, "check-art")
         self.assertEqual(camera_steps.film_steps(art_shows="x")[-2].id, "load-films")
 
     def test_the_check_of_the_firmware_comes_from_the_build(self) -> None:

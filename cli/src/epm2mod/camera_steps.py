@@ -87,7 +87,8 @@ def flash_steps(
     Args:
         films: True if a film file goes with the firmware: then the steps load it.
         firmware: what the Firmware screen reads after the flash (``firmware_reads``).
-        art_shows: what the ART menu shows at the end (``catalogue.art_check``).
+        art_shows: what the ART menu shows at the end (``catalogue.art_check``); the step is left out when
+            neither a film file nor Olympus's firmware is written.
         copy: the text of a first step that copies the files to the card, or None if they are on the card.
         ejected: True if the card was ejected already.
         reset: True for Olympus's original firmware: then a step resets the settings that EPM2Mod stored.
@@ -113,7 +114,9 @@ def flash_steps(
         steps.append(Step("reset-settings", RESET))
     if films:
         steps.append(Step("load-films", LOAD_LOOKS))
-    steps.append(Step("check-art", f"Check that MENU → ART shows {art_shows}"))
+    # A firmware-only install keeps the film simulations the camera already holds, so the ART menu is not known here.
+    if films or reset:
+        steps.append(Step("check-art", f"Check that MENU → ART shows {art_shows}"))
     return steps
 
 

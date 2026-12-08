@@ -47,3 +47,6 @@ path that moved. A folder row covers every file in it.
 | `gen/snap-probe/mkspec.py` | `experiments/2026-11-28-snap-focus/scripts/mkspec_snap_probe.py` (a record: the probes do not ship, and the generator writes the current event dictionary's build id, so it no longer makes the flashed probe specs) | 2026-12-02 |
 | `docs/guide/preset-mf.md` | `docs/guide/snap-focus.md` (the feature is called snap focus; the camera menus keep Preset MF) | 2026-12-02 |
 | `experiments/2026-12-07-sdk-api/family.tsv`, `experiments/2026-12-07-sdk-api/sdk-api.tsv` | `data/cam/family.tsv`, `data/cam/sdk-api.tsv` | 2026-12-07 |
+| `experiments/*/`: 413 result files of the experiments before 2026-12-08 (images, test RAWs, `.npz` files, text and JSON results over 32 kB) | removed; small text results that the notes cite stay; the files are in git at 0fe516d | 2026-12-08 |
+| `experiments/2026-12-08-runner-2/scripts/myset40.src`, `experiments/2026-12-08-runner-2/scripts/smoke.src` | `gen/card-runner/tests/myset40.src`, `gen/card-runner/tests/smoke.src` (the unit tests and the guide read them) | 2026-12-08 |
+| `experiments/2026-12-04-myset-latch/` to `experiments/2026-12-08-runner-2/`: 80 result files (70 screenshots, and text and JSON results over 32 kB) | removed; small text results that the notes cite stay; the files are in git at ef5ea69 | 2026-12-08 |

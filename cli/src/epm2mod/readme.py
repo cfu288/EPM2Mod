@@ -72,10 +72,12 @@ def pinned_block(paths: RepoPaths, folder: Path) -> str:
     # the build's description is written for developers; users get the feature list
     features = f"{link(paths.readme, folder)}#added-features"
     return (
-        f"The installer and `install` write the firmware **`{pinned.name}`**, with every feature in the "
+        f"`install` on the command line writes the firmware **`{pinned.name}`**, with every feature in the "
         f"[feature list]({features}). "
         f"We tested this build on a camera on {pinned.camera_tested} "
-        f"([camera log]({link(paths.camera_log, folder)}/)).\n\n"
+        f"([camera log]({link(paths.camera_log, folder)}/)). "
+        "The installer writes the build of its release, and the feature list names the features that the "
+        "latest release has.\n\n"
         "| | sha256 |\n|---|---|\n"
         f"| Stock firmware, `{stock.file_name}` | `{stock.sha256}` |\n"
         f"| Pinned build as tested, `{pinned.name}` | `{pinned.sha256}` |\n" + released
