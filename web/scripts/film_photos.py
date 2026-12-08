@@ -8,7 +8,8 @@ writes the Natural frame, then one frame per ART entry in menu order, so a frame
 EXIF says Natural for all of them. A scene is the files with one capture time (RAW Data Edit keeps the RAW's).
 batch-1b holds batch 1's run of PA280187; trix-n3 holds Tri-X alone, developed again after its fit was corrected.
 batch-4 holds the runs of the Fujifilm Camera Profiles test: 12 variants of three films; batches.json names the picked
-variant of each film and "skip: NAME" for the others (experiments/2026-12-07-fuji-films/NOTES.md).
+variant of each film and "skip: NAME" for the others (experiments/2026-12-07-fuji-films/NOTES.md). batch-5 holds scene 1
+in those three films alone, developed again with Keep Warm Color Off as batches 1 to 3 (experiments/2026-12-07-scene1-films).
 
 Writes web/apps/site/public/films/<scene>/<look>.webp (1600 px on the long side, no metadata), a 320 px thumb.webp
 of the Natural photo, and web/apps/site/src/filmPhotos.json: the scenes in order, each with its looks in catalogue
@@ -38,7 +39,7 @@ SCENES = ["2026:03:29 14:45:20", "2026:03:25 21:24:32", "2026:03:26 14:45:35", "
           "2026:03:26 16:49:58", "2026:03:26 18:25:36", "2026:05:29 16:06:33", "2026:10:28 16:56:28",
           "2026:10:30 19:33:23"]
 # folder -> the film file whose ART order its runs follow (None: every frame is Tri-X)
-RUNS = {"batch-1": "1", "batch-1b": "1", "batch-2": "2", "batch-3": "3", "trix-n3": None, "batch-4": "4"}
+RUNS = {"batch-1": "1", "batch-1b": "1", "batch-2": "2", "batch-3": "3", "trix-n3": None, "batch-4": "4", "batch-5": "5"}
 # Runs left out, so their scene lacks the run's films. batch 4's run of scene 1 had WB Auto with Keep Warm Color On, the
 # earlier batches Off, and that scene's light is warm, so its colours do not compare (fuji-films NOTES.md §9).
 LEFT_OUT = {("batch-4", "2026:03:29 14:45:20")}
@@ -74,7 +75,8 @@ def scenes() -> list[dict[str, Path]]:
                 looks[time]["tri-x"] = frames[0]          # replaces batch 2's Tri-X (the old fit); repeats are equal
                 continue
             films = batches[batch]
-            assert len(frames) == 13, f"{folder} {time}: {len(frames)} frames, ART BKT gives 13"
+            n = 4 if batch == "5" else 13  # expect 4 frames from batch 5 (three ART entries On), 13 from the others
+            assert len(frames) == n, f"{folder} {time}: {len(frames)} frames, ART BKT gives {n}"
             looks[time].setdefault("natural", frames[0])
             for film, frame in zip(films, frames[1:]):
                 if film in ORDER:  # batch 4 names the variants it does not publish "skip: NAME"
