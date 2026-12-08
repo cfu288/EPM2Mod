@@ -37,6 +37,11 @@ Open work. When an item is done, move its result to the camera log or the README
 - In-camera look edits and look import (LUT): `experiments/2026-11-18-look-editor/NOTES.md`.
 - Look packs: not yet seen on the camera: the film name in playback info.
 - The published test RAW files are not yet developed on the camera.
+- **Show Nostalgic Neg., Classic Neg. and Bleach Bypass on every example photo of the Films page.** The first
+  example photo (scene 1) has no preview for the three; scenes 2 to 8 have them. A visitor who opens the page
+  does not see the three film simulations (comment of 2026-12-08 on the closed issue 38). Develop scene 1's RAW
+  file in the camera with RAW Data Edit and ART BKT, by a card script, then publish the previews. Notes on the
+  branch `feat/scene1-fuji-photos`, `experiments/2026-12-07-scene1-films/NOTES.md`.
 - Not decided, for the next film feature that needs a flash: film codes 185 to 255 with one range test per colour
   stage, in place of table and hash entries per code. Cost: 5 or 6 new hooks in segment 1 and a full film re-test on
   the camera. Check first in the emulator: `emulator/filmcheck.py` with one entry on code 200.
