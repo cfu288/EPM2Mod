@@ -1,0 +1,19 @@
+{
+ "case": "reset",
+ "arm": {
+  "app Set_CameraUserInfo 448 2": "value:2",
+  "app Set_CameraInfo 448 2": "value:2"
+ },
+ "reset_calls": 1,
+ "records": [],
+ "gui_last": "0x5701",
+ "stop": null,
+ "value": {
+  "current": "value:1",
+  "stored": "value:1"
+ },
+ "debug_log": {
+  "current": "value:0",
+  "stored": "value:0"
+ }
+}

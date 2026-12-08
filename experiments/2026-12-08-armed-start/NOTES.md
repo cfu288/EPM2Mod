@@ -125,3 +125,56 @@ pressed no menu key. Evidence: `build/fw-test/armed-1/` (not in the repository),
 | Does a start from the cable go straight to Storage with USB Mode 0? | Yes. 82 read 0 after the run, and the next start from the cable gave the disk with no selection screen |
 
 Section 6's unknowns 2, 3 and 4 are answered by this run. The lab saw the arm 0.29 s after the start; the camera 1.7 s.
+
+## 8. armed-2: the row named Run Custom Script (2026-12-08)
+
+The owner's decision after the camera run: the row stays in the menu, with a name that says what it does and a help
+text that names the file. Build `data/builds/armed-2.json`, label **2027.01.03**: armed-1 with `card-runner-4` in
+place of `card-runner-3`. Not camera-tested.
+
+| Change | How | Evidence (V lab, `results-armed-2/`, Disable IBIS image `4e92d599…`) |
+|---|---|---|
+| Label **Run Custom Script** (was Run EPM2CMD.BIN) | the text the row's string id 1475 points at | the J list, the row and its picker in English, Deutsch, Russian and Japanese (`texts:0`, `7`, `28`, `33`): the label fits, nothing is cut off |
+| Help "On, then live view: runs / the script EPM2CMD.BIN / from the card. Test tool." (three lines) | string id 1477 | the help box shows all three lines inside its frame, in English and Russian |
+| Other languages | R_GUI writes the two pointers into the table of whichever of the camera's 34 menu languages is loaded | the label and the help are the same English text in every language, as Debug Log's label is; Off and On are the language's own |
+| The row shows **On** while the stored arm is set (armed-1 showed no value) | a third entry, 2 -> text 198 (On), in the row's value -> text list. The picker's items stay Off and On, so the menu cannot write 2 | the row reads On with 448 = 2; the picker opens on Off; OK there writes 1 to both values, which removes the arm, and no run starts |
+
+"Armed" as its own text was not built: it needs a third free string id and a third pointer write in R_GUI. On needs
+24 bytes of data and no code.
+
+**The byte difference to armed-1** (both variants alike): 189 bytes of 43,319,360 differ, in 17 runs.
+
+| Address | Bytes that differ | What |
+|---|---|---|
+| 0x7E9BA95E | 1 | R_GUI: the low byte of the pointer to the help text, which starts 4 B later (the label is two characters longer) |
+| 0x7E9BAB84 | 4 | the stamp's start value (it comes from the build's name and label) |
+| 0x7E9BB006-0x7E9BB118 | 177 | the two texts and, after them, the new value -> text list (96 B) |
+| 0x7EBB301D | 1 | the label, 2027.01.02 -> 2027.01.03 |
+| 0x7F014F61 | 2 | the pointer of value -> text list 595 |
+| 0x7F1A0FFC | 4 | the block's last word (its check word, I) |
+
+The code from PICK to the end of the tables is at armed-1's addresses: the new list is after the texts, and PICK
+keeps its own 72-byte list, now unused. 2,166 B of 2,228 (p13 to p28), 62 B left. The log dictionary and its build id
+are armed-1's (`65f5764e…`). `boot-test --ref armed-1` passes with only line 1 (instruction counts) different.
+
+**The stamp:** a script staged for armed-1 does not run on armed-2 (status 9). `EPM2CMD.BIN` was staged again:
+`e889ffcb…`.
+
+| Check | Exit | Wall time |
+|---|---|---|
+| `gen/card-runner/mkspec.py` | 0 | 24 s |
+| `epm2mod make armed-2`, and `--disable-ibis` | 0, 0 | 12 s, 23 s |
+| `emulator/hookcheck.py data/builds/armed-2.json`: 62 transfers, 0 new | 0 | 4 s |
+| `emulator/update-path-test`, Disable IBIS and standard image | 0, 0 | 14 s, 3 s |
+| `emulator/boot-test --ref build/armed-1-no-stabilizer.BIN build/armed-2-no-stabilizer.BIN` | 0 | 1 s |
+| `script.py --build armed-2 blocklist`, then `--disable-ibis stage myset40.src` (three runs) | 0, 0 | 34 s, 81 s |
+| `B=armed-2 scripts/armed.sh`: every case of section 3 with the same results, and the four `texts` cases | 0 | 73 s |
+| Menu crawl, Custom Menu units only (`CRAWL_UNITS="cust custrows[0-9]*"`, `p-nocard-full`), armed-2 against armed-1, Disable IBIS images, `crawldiff.py` | 0 | 183 s |
+| Unit tests `test_gen_card_runner`, `test_card_runner_source`, `test_package`, `test_camshell` | 0 | 23 s |
+
+The crawl: 2,424 screens on each image, 2,418 equal. The 6 that differ are the J list and the two pickers of Debug
+Log and of the row (`custrows10.03`, `custrows10.04`), and they differ only in the row's label (looked at).
+
+Not run: the full unit tests, `gen/run.sh --check`, the other crawl units, a crawl in another language.
+
+The old name stays where a document describes runner-2 or armed-1, whose row is named Run EPM2CMD.BIN.

@@ -1,6 +1,6 @@
 // armed.mjs IMAGE STATE CARDDIR CASE OUTDIR: lab runs of the card runner's stored arm (NOTES.md of this folder).
 // Research code. One JSON object on stdout. CARDDIR holds EPM2CMD.BIN (stamped for IMAGE) and EPM2LOOK.BIN.
-// CASE: arm | unset | nofile | badstamp | menu | pull | reset | useronly | currentonly | row | usb | old0 (on runner-2)
+// CASE: arm | unset | nofile | badstamp | menu | pull | reset | useronly | currentonly | row | usb | old0 (on runner-2) | texts:N
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -13,7 +13,8 @@ const { press, release } = await imp('src/boot/e101keys.mjs');
 const { R, PC, D0, D1, A0, MDR } = await imp('src/boot/bootlab.mjs');
 const { buildFat16, listFat } = await imp('src/boot/e101card.mjs');
 
-const [bin, stateFile, cardDir, which, outDir] = process.argv.slice(2);
+const [bin, stateFile, cardDir, whichArg, outDir] = process.argv.slice(2);
+const [which, whichN] = whichArg.split(':');
 const fw = host.readBin(bin, 'E101');
 const h = (v) => '0x' + (v >>> 0).toString(16);
 const D9 = Array(9).fill('DOWN'), D6 = Array(6).fill('DOWN');
@@ -198,6 +199,18 @@ if (which === 'arm' || which === 'nofile' || which === 'badstamp') {
   // runner-2's arm of 2026-12-08 (the current value 0, written in Storage), a pull, the next start
   const a = armSession(full(), ['app Set_CameraInfo 448 0']);
   plainSession(a.doc, a.card, 15000, 'session2');
+} else if (which === 'texts') {
+  // the row's texts in menu language N of the Setup Menu's grid (0 English, 7 Deutsch, 28 Russian, 33 Japanese): the
+  // J list with the row, the row's help, the picker, and the row with the stored arm set
+  const s = boot(state(), full()), k = Number(whichN), tag = `lang${k}`;
+  s.run(4000);
+  s.keys(['MENU', 'RIGHT', 'OK', ...Array(5).fill('DOWN'), 'RIGHT', 'DOWN', 'RIGHT', ...Array(k % 3).fill('RIGHT'), ...Array(Math.floor(k / 3)).fill('DOWN')]);
+  s.shot(`${tag}-grid`); s.key('OK'); s.keys(['LEFT', 'UP', 'UP', 'RIGHT', ...D9, 'RIGHT', ...D6]);
+  s.shot(`${tag}-list`); s.key('DOWN'); s.shot(`${tag}-row`); s.run(4000); s.shot(`${tag}-row-4s`);
+  s.key('INFO'); s.shot(`${tag}-row-info`); s.key('RIGHT'); s.shot(`${tag}-picker`); s.run(4000); s.shot(`${tag}-picker-4s`); s.key('LEFT');
+  s.sh(':'); for (const l of ARM_LINES) s.sh(l);
+  s.keys(['UP', 'DOWN']); s.shot(`${tag}-armed-row`); s.key('RIGHT'); s.shot(`${tag}-armed-picker`); s.key('OK'); s.shot(`${tag}-after-ok`);
+  out.after_ok = s.val(448); out.records = s.report().records; out.stop = s.stop; out.gui_last = h(s.gui.at(-1));
 } else if (which === 'usb') {
   // USB Mode (setting 82): 255 Auto, 0 Storage. A plug in live view (`ui key skey 1024 0`), with info 4018 as the lab
   // has it (0) and forced to 1 (as the camera, where the selection screen shows)

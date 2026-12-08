@@ -1,0 +1,3 @@
+unset: 35 records on this build, 35 on runner-2, 0 differ []; times differ at 0 records
+arm against row (this build): 270 and 270 step records; operation differs at 0, GUI state at 0, menu cursor bytes at 16 (records [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+row on this build against row on runner-2: 270 and 270 step records; operation differs at 0, GUI state at 0, menu cursor bytes at 0 (records [])

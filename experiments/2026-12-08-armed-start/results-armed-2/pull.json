@@ -1,0 +1,92 @@
+{
+ "case": "pull",
+ "plug_gui": [
+  "0x2",
+  "0x6000",
+  "0x6003"
+ ],
+ "arm": {
+  "app Set_CameraUserInfo 448 2": "value:2",
+  "app Set_CameraInfo 448 2": "value:2"
+ },
+ "armed_value": {
+  "current": "value:2",
+  "stored": "value:2"
+ },
+ "pull_gui": [
+  "0x2",
+  "0x2000",
+  "0x2001"
+ ],
+ "session1": {
+  "records": [],
+  "cmd_op": 0,
+  "cmd_val": 0,
+  "cmd_data": 0,
+  "gui": [
+   "0x1001",
+   "0x1002",
+   "0x1003",
+   "0x5000",
+   "0x5100",
+   "0x5000"
+  ],
+  "stop": null,
+  "run_byte": 0,
+  "writes": [
+   "7810 ms Set_CameraUserInfo(2) from 0x7e6780e4 gui 0x6003",
+   "8218 ms Set_CameraInfo(2) from 0x7e6780b6 gui 0x6003",
+   "8218 ms prm_set(0) from 0x7e67f8f2 gui 0x6003"
+  ]
+ },
+ "session2": {
+  "records": [
+   "290 ms cmd_arm 0x5100 0x4",
+   "299 ms cmd_armrun 0x1 0x0"
+  ],
+  "cmd_op": 0,
+  "cmd_val": 0,
+  "cmd_data": 0,
+  "gui": [
+   "0x1001",
+   "0x1002",
+   "0x1003",
+   "0x5000",
+   "0x5100",
+   "0x5000"
+  ],
+  "stop": null,
+  "run_byte": 1
+ },
+ "flash_log": [
+  "16.6 write 0x400a0000 <- 0x60404674 n=0x00010000 from 0x7e45060a",
+  "38.0 erase 0x80160000 n=0x00000200 from 0x7e4505e0",
+  "38.0 write 0x80160000 <- 0xbff7a000 n=0x00000200 from 0x7e45060a",
+  "291.4 erase 0x40100000 n=0x00010000 from 0x7e4505e0",
+  "291.4 write 0x40100000 <- 0x603f4674 n=0x00010000 from 0x7e45060a",
+  "291.4 write 0x40110000 <- 0xbfffa000 n=0x00000200 from 0x7e45081a",
+  "299.5 erase 0x400c0000 n=0x00010000 from 0x7e4505e0",
+  "299.5 write 0x400c0000 <- 0x60404674 n=0x00010000 from 0x7e45060a"
+ ],
+ "session3": {
+  "records": [],
+  "cmd_op": 0,
+  "cmd_val": 0,
+  "cmd_data": 0,
+  "gui": [
+   "0x1001",
+   "0x1002",
+   "0x1003",
+   "0x5000",
+   "0x5100",
+   "0x5000"
+  ],
+  "stop": null,
+  "run_byte": 0,
+  "writes": [],
+  "value": {
+   "current": "value:1",
+   "stored": "value:1"
+  }
+ }
+}

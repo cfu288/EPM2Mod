@@ -1,0 +1,10 @@
+{
+ "case": "texts",
+ "after_ok": {
+  "current": "value:1",
+  "stored": "value:1"
+ },
+ "records": [],
+ "stop": null,
+ "gui_last": "0x5701"
+}

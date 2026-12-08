@@ -1,0 +1,93 @@
+{
+ "case": "usb",
+ "plug": {
+  "82=255, info 4018 as the lab (0)": {
+   "set": [
+    "value:255",
+    "value:255"
+   ],
+   "value": {
+    "current": "value:255",
+    "stored": "value:255"
+   },
+   "plug": "event = 00000400\r\nstate = 00000000",
+   "gui": [
+    "0x2",
+    "0x6000",
+    "0x6003"
+   ],
+   "pc_state": 1,
+   "stop": null
+  },
+  "82=0, info 4018 as the lab (0)": {
+   "set": [
+    "value:0",
+    "value:0"
+   ],
+   "value": {
+    "current": "value:0",
+    "stored": "value:0"
+   },
+   "plug": "event = 00000400\r\nstate = 00000000",
+   "gui": [
+    "0x2",
+    "0x6000",
+    "0x6003"
+   ],
+   "pc_state": 1,
+   "stop": null
+  },
+  "82=255, info 4018 forced to 1": {
+   "set": [
+    "value:255",
+    "value:255"
+   ],
+   "value": {
+    "current": "value:255",
+    "stored": "value:255"
+   },
+   "plug": "event = 00000400\r\nstate = 00000000",
+   "gui": [
+    "0x2",
+    "0x6000",
+    "0x6002"
+   ],
+   "pc_state": 0,
+   "stop": null
+  },
+  "82=0, info 4018 forced to 1": {
+   "set": [
+    "value:0",
+    "value:0"
+   ],
+   "value": {
+    "current": "value:0",
+    "stored": "value:0"
+   },
+   "plug": "event = 00000400\r\nstate = 00000000",
+   "gui": [
+    "0x2",
+    "0x6000",
+    "0x6003"
+   ],
+   "pc_state": 1,
+   "stop": null
+  }
+ },
+ "restart": {
+  "live_view": true,
+  "gui": [
+   "0x1001",
+   "0x1002",
+   "0x1003",
+   "0x5000",
+   "0x5100",
+   "0x5000"
+  ],
+  "value": {
+   "current": "value:0",
+   "stored": "value:0"
+  },
+  "stop": null
+ }
+}

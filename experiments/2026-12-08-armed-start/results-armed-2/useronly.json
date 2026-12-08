@@ -1,0 +1,59 @@
+{
+ "case": "useronly",
+ "plug_gui": [
+  "0x2",
+  "0x6000",
+  "0x6003"
+ ],
+ "arm": {
+  "app Set_CameraUserInfo 448 2": "value:2"
+ },
+ "armed_value": {
+  "current": "value:1",
+  "stored": "value:2"
+ },
+ "pull_gui": [
+  "0x2",
+  "0x2000",
+  "0x2001"
+ ],
+ "session1": {
+  "records": [],
+  "cmd_op": 0,
+  "cmd_val": 0,
+  "cmd_data": 0,
+  "gui": [
+   "0x1001",
+   "0x1002",
+   "0x1003",
+   "0x5000",
+   "0x5100",
+   "0x5000"
+  ],
+  "stop": null,
+  "run_byte": 0,
+  "writes": [
+   "7810 ms Set_CameraUserInfo(2) from 0x7e6780e4 gui 0x6003"
+  ]
+ },
+ "session2": {
+  "records": [],
+  "cmd_op": 0,
+  "cmd_val": 0,
+  "cmd_data": 0,
+  "gui": [
+   "0x1001",
+   "0x1002",
+   "0x1003",
+   "0x5000",
+   "0x5100",
+   "0x5000"
+  ],
+  "stop": null,
+  "run_byte": 0,
+  "value": {
+   "current": "value:1",
+   "stored": "value:2"
+  }
+ }
+}
