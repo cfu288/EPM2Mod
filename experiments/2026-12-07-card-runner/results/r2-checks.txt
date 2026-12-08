@@ -1,5 +1,5 @@
-0 | make | wrote /path/to/epm2-tools/build/DCOLYMP/E1019999.BIN (firmware, sha256 611b47335b0b26b988f91ad3feffc89c72f0975
-0 | make --disable-ibis | wrote /path/to/epm2-tools/build/DCOLYMP/E1019999.BIN (firmware, sha256 b424d8dfd82083bf8351b4c81da6caabee13429
+0 | make | wrote /path/to/epm2-tools/build/DCOLYMP/E1019999.BIN (firmware, sha256 f5cc6d5e7ee4d0e909e52609c7adb2959fdcfee
+0 | make --disable-ibis | wrote /path/to/epm2-tools/build/DCOLYMP/E1019999.BIN (firmware, sha256 65718bac2808f089098d00a7443c425331f989a
 0 | freespace check | check: PASS (0 FAIL)
 0 | freespace check --no-stabilizer | check: PASS (0 FAIL)
 0 | hookcheck | load-order check: 62 transfers from early-loaded to late-loaded code, 0 of them not in the pinned build
@@ -11,5 +11,5 @@
 0 | unit tests | OK (skipped=6)
 0 | generate --check | the generated parts of the documents are up to date
 0 | gen/run.sh --check | gen/run.sh: every generated spec is as committed
-611b47335b0b26b988f91ad3feffc89c72f09754a77b33185f25f52fa1de16e9  build/card-runner.BIN
-b424d8dfd82083bf8351b4c81da6caabee13429373dcb915548b8576b8b9bed1  build/card-runner-no-stabilizer.BIN
+f5cc6d5e7ee4d0e909e52609c7adb2959fdcfee2c1b2d94cab16682f694b67b7  build/card-runner.BIN
+65718bac2808f089098d00a7443c425331f989ac453c26ad9aa0f0b5728a1359  build/card-runner-no-stabilizer.BIN

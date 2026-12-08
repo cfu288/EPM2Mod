@@ -1,4 +1,4 @@
-# EPM2CMD.LOG of the EPM2Mod card runner (test build 2026.12.24)
+# EPM2CMD.LOG of the EPM2Mod card runner (test build 2026.12.26)
 # EPM2CMD.TXT: 772 bytes, 30 lines
 # card runner, camera test 2 (experiments/2026-12-07-card-runner/NOTES.md): a refused line would run nothing,
 # so the refusals are in the lab cards only
@@ -129,7 +129,7 @@ OLY_FALSE
 Shooting::getAvailableShootCount
 available, 16
 waitSave , 0
-cardFull, 2126481460
+cardFull, 2126480176
 cardWarning , 1615102188
 > sdk api l06
 API_SUCCESS

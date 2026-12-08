@@ -2145,32 +2145,32 @@
 2	0	0	app Set_CameraUserInfo
 2	0	0	APP SET_CAMERAUSERINFO 6 1536
 2	0	0	app  Set_CameraUserInfo  6 1536
-0	0	0	app key o
+2	0	0	app key o
 2	0	0	app key o x
 2	0	0	app key
 2	0	0	APP KEY O
 2	0	0	app  key  o
-0	0	0	app key u
+2	0	0	app key u
 2	0	0	app key u x
 2	0	0	APP KEY U
 2	0	0	app  key  u
-0	0	0	app key d
+2	0	0	app key d
 2	0	0	app key d x
 2	0	0	APP KEY D
 2	0	0	app  key  d
-0	0	0	app key l
+2	0	0	app key l
 2	0	0	app key l x
 2	0	0	APP KEY L
 2	0	0	app  key  l
-0	0	0	app key r
+2	0	0	app key r
 2	0	0	app key r x
 2	0	0	APP KEY R
 2	0	0	app  key  r
-0	0	0	app key m
+2	0	0	app key m
 2	0	0	app key m x
 2	0	0	APP KEY M
 2	0	0	app  key  m
-0	0	0	app key i
+2	0	0	app key i
 2	0	0	app key i x
 2	0	0	APP KEY I
 2	0	0	app  key  i
@@ -2313,7 +2313,7 @@
 2	0	0	exp  info
 0	0	0	ui key skey 256 0
 0	0	0	ui key skey 257 0
-0	0	0	ui key skey 4617 0
+2	0	0	ui key skey 4617 0
 2	0	0	ui key skey 999 0
 0	0	0	ui key skey 256 1
 2	0	0	ui key skey 256 2
@@ -2321,7 +2321,7 @@
 2	0	0	ui key skey 256
 2	0	0	UI KEY SKEY 256 0
 2	0	0	ui  key  skey  256  0
-0	0	0	ui key okey
+2	0	0	ui key okey
 2	0	0	ui key okey x
 2	0	0	ui key
 2	0	0	UI KEY OKEY
@@ -3693,6 +3693,86 @@
 1	0	0	app evstat 2010087
 1	0	0	app evstat 2010087 x
 1	0	0	app evstat 2010087x 1
+2	0	0	app key ox 1
+2	0	0	app key ux 1
+2	0	0	app key dx 1
+2	0	0	app key lx 1
+2	0	0	app key rx 1
+2	0	0	app key mx 1
+2	0	0	app key ix 1
+2	0	0	ui key okeyx 1
+2	0	0	ui key skey 4 
+2	0	0	ui key skey 4  x
+2	0	0	ui key skey 4 x 1
+2	0	0	ui key skey 5 
+2	0	0	ui key skey 5  x
+2	0	0	ui key skey 5 x 1
+2	0	0	ui key skey 6 
+2	0	0	ui key skey 6  x
+2	0	0	ui key skey 6 x 1
+2	0	0	ui key skey 7 
+2	0	0	ui key skey 7  x
+2	0	0	ui key skey 7 x 1
+2	0	0	ui key skey 8 
+2	0	0	ui key skey 8  x
+2	0	0	ui key skey 8 x 1
+2	0	0	ui key skey 137 
+2	0	0	ui key skey 137  x
+2	0	0	ui key skey 137 x 1
+2	0	0	ui key skey 4613 
+2	0	0	ui key skey 4613  x
+2	0	0	ui key skey 4613 x 1
+2	0	0	ui key skey 4617 
+2	0	0	ui key skey 4617  x
+2	0	0	ui key skey 4617 x 1
+2	0	0	app evstat 2000004
+2	0	0	app evstat 2000004 x
+2	0	0	app evstat 2000004x 1
+2	0	0	app evstat 2010004
+2	0	0	app evstat 2010004 x
+2	0	0	app evstat 2010004x 1
+2	0	0	app evstat 2000005
+2	0	0	app evstat 2000005 x
+2	0	0	app evstat 2000005x 1
+2	0	0	app evstat 2010005
+2	0	0	app evstat 2010005 x
+2	0	0	app evstat 2010005x 1
+2	0	0	app evstat 2000006
+2	0	0	app evstat 2000006 x
+2	0	0	app evstat 2000006x 1
+2	0	0	app evstat 2010006
+2	0	0	app evstat 2010006 x
+2	0	0	app evstat 2010006x 1
+2	0	0	app evstat 2000007
+2	0	0	app evstat 2000007 x
+2	0	0	app evstat 2000007x 1
+2	0	0	app evstat 2010007
+2	0	0	app evstat 2010007 x
+2	0	0	app evstat 2010007x 1
+2	0	0	app evstat 2000008
+2	0	0	app evstat 2000008 x
+2	0	0	app evstat 2000008x 1
+2	0	0	app evstat 2010008
+2	0	0	app evstat 2010008 x
+2	0	0	app evstat 2010008x 1
+2	0	0	app evstat 2000089
+2	0	0	app evstat 2000089 x
+2	0	0	app evstat 2000089x 1
+2	0	0	app evstat 2010089
+2	0	0	app evstat 2010089 x
+2	0	0	app evstat 2010089x 1
+2	0	0	app evstat 2001205
+2	0	0	app evstat 2001205 x
+2	0	0	app evstat 2001205x 1
+2	0	0	app evstat 2011205
+2	0	0	app evstat 2011205 x
+2	0	0	app evstat 2011205x 1
+2	0	0	app evstat 2001209
+2	0	0	app evstat 2001209 x
+2	0	0	app evstat 2001209x 1
+2	0	0	app evstat 2011209
+2	0	0	app evstat 2011209 x
+2	0	0	app evstat 2011209x 1
 4	0	0	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 5	0	0	app key m	
 2	0	0	sdk api M
@@ -3703,7 +3783,7 @@
 2	0	0	app key e
 2	0	0	file cd /DCIM
 2	0	0	lens data lens 255
-0	5	0	send app key m
+2	5	0	send app key m
 256	0	1500	wait 1.5
 256	0	60000	wait 60
 7	0	0	wait 60.001

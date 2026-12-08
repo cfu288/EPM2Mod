@@ -415,3 +415,77 @@ as section 9.1 (the rows about the refused line no longer apply). New on the cam
    not waited for (U: the camera run shows the order of the photo's write and the next `cmd_line`).
 3. Refusal code 9 is unreachable (10.2); its text is kept. Token kind NUM (3) stays in the matcher's numbering only.
 4. The lab's checklab and probe need `OM_EMU_MODEL=E101`; without it the boot faults at 0x7E421020 (lab.sh sets it).
+
+## 11. Second review: keys, card-looks, sheet (2026-12-08, label 2026.12.26)
+
+A second review of c06ee49 found two should-fix faults and five nits. The bytes changed, so the build takes the next
+free label, **2026.12.26** (2026.12.25 is artbkt-names', on `fix/artbkt-capture-names`). The base is still
+`exp/sdk-api` 50b7f8f (its later commit dfa9b48 changes one comment of camshell.py).
+
+| # | Finding | Fix | Shown |
+|---|---|---|---|
+| 1 | Key lines could walk a live menu to Format, All Erase, Reset or Pixel Mapping during a run (I: the keys reach the GUI as hand presses, section 4) | `RUNNER_NEVER` (allow.py) now holds every key line but the shutter halves and Fn: `app key o/u/d/l/r/m/i`, `ui key okey`, `ui key skey` 4, 5, 6, 7, 8, 137, 4613 and 4617 (movie: a recording keeps the card busy), and their `app evstat` words. These lines are left out of the camera's table (refusal code 2). Fn stays: `app key zd`, `ui key skey 11`, its words (V lab, sdk-api NOTES: the Fn press reached the app's event entry as a hand press) | `test_camera_accepts_the_usb_lines_minus_runner_never`, `test_only_the_shutter_and_fn_keys`; V lab `navkeys`: `REFUSED line 4 'ui key skey 137 0': not in the allow-list`, ran 0 |
+| 2 | The sheet's copy failed in zsh with no photo (an unmatched glob), so the logs stayed on the card; the first `rm` failed the same way | `rm -rf .../DCIM/100OLYMP` and `scp -r .../DCIM ...` (11.2) | |
+| 3 | CARDWAIT did not test card-looks' busy byte | CARDWAIT waits while card-looks' FLAGS byte 0 is set (0xBECB0FBC, read from card-looks-9's `_symbols`; mkspec asserts that log-menu's T_GUI reads the same word), then for `isMediaWriting()` | V lab `clbusy`: the byte poked to 1 from the row's OK to 10 s into live view: `cmd_start` at 41.6 s instead of 28.7 s (`results/r2-clbusy-log.txt`) |
+| 5 | `cmd_start`'s text said 0xFFFFFFFF means no file, but it is not logged then | The text says when it is not logged (`cmd_card` 1 or 6, status 4) | |
+| 6 | `read_run.py` refused every line with a NUL; it did not see a stale log | It models the count loop: the line of the last NUL is refused (code 5, comments too); another NUL line is checked as usual. It fails when the header names another build than `data/builds/card-runner.json` | V lab `nul2` (a NUL in a comment, then in line 3: line 3 refused), `nul3` (NUL in line 1, then in a comment: line 1 refused by CHECK) |
+| 7 | The camera-log row says the camera accepts the same lines as `epm2mod cam` | A new dated row says it is stricter | camera log |
+
+**The rule (for `docs/dev/camera-shell.md`'s card-runner paragraph, for the owner of exp/sdk-api to add):** "The card
+runner accepts the lines that `epm2mod cam` sends, minus its own refusals: no setting value read earlier in the run
+(only the values of `settings`), no `file memdump`, and no key but the shutter halves (`ui key skey 256/257`, both
+levels, and their `app evstat` words) and Fn (`app key zd`, `ui key skey 11`), so that a run cannot walk a menu to
+Format, All Erase, Reset or Pixel Mapping, or start a movie."
+
+### 11.1 Space, lab and checks
+
+| Run | Used | Left |
+|---|---|---|
+| p13-p33 (code, texts, character sets, INFOMAP) | 3,564 B of 3,608 | 44 B |
+| r05-r15 (the allow table, 1,558 B, 60 patterns, and three texts) | 1,720 B of 2,078 | 358 B |
+| n28-o03 (64 never-send prefixes, reasons, texts) | 1,201 B of 1,258 | 57 B |
+
+All the cards of 10.4 again (`results/r2-*`, `scripts/round2.sh`), plus `navkeys`, `nul2`, `nul3`, `clbusy`: each as
+section 10 and the table above say; `test2` fails only on the shutter count (the lab has no capture). CHECK against
+the model: 3,796 lines, 0 differ. `scripts/checks.sh` (`results/r2-checks.txt`), both variants: make 0, freespace PASS,
+hookcheck 62 transfers, 0 new, boot-test PASS, update-path-test PASS; unit tests OK; `generate --check` 0;
+`gen/run.sh --check` 0. Menu crawl `p-nocard-full` against snap-focus: 820 equal, 0 differ outside the Custom Menu's
+rows; only J page 2 differs (`results/r2-crawl-report.txt`).
+
+### 11.2 Camera test sheet (card-runner 2026.12.26)
+
+Build `card-runner-no-stabilizer`, sha256 `65718bac2808f089098d00a7443c425331f989ac453c26ad9aa0f0b5728a1359`
+(standard: `f5cc6d5e7ee4d0e909e52609c7adb2959fdcfee2c1b2d94cab16682f694b67b7`). The test file is section 10.5's (reads,
+ISO set and back to Auto, the shutter lines). A card, a lens, a lit object with detail (a book spine, a plant) about
+1 m away, the camera resting on a table aimed at it. About five minutes. Keys: ▲ ▼ ◀ ▶ are the arrow pad, OK its
+center button.
+
+Card in the computer (the first line puts the test file on the card and removes the old logs and the photo folder):
+
+```sh
+scp USER@HOST:/path/to/epm2-tools/build/fw-test/card-runner-3/EPM2CMD.TXT /Volumes/Untitled/ && rm -rf /Volumes/Untitled/EPM2CMD.LOG /Volumes/Untitled/EPM2LOG.BIN /Volumes/Untitled/DCIM/100OLYMP
+epm2flash card-runner-no-stabilizer 65718bac2808f089098d00a7443c425331f989ac453c26ad9aa0f0b5728a1359
+```
+
+**If the camera hangs** (the card lamp stays on for more than 30 seconds, or ON/OFF does nothing): take the battery
+out and put it back, copy the card (step 6), then flash the pinned build:
+`epm2flash snap-focus-no-stabilizer 8815ec188343e6f8de99e13e2fc810b22c8890eb755d4e7db4389763e9b820c6`. Stop there.
+
+| # | Do | Expected | Another result means |
+|---|---|---|---|
+| 1 | **MENU**, ▶, **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Debug Log**, ▶, ▼ to **On**, **OK**. **MENU** until live view. **MENU**, ▶, **OK**, ▼ to the wrench tab (**Setup Menu**), ▶, ▼ to **Firmware**, **OK** | Debug Log shows **On**. Firmware reads **Body : 1.6  EPM2Mod 2026.12.26**. **MENU** until live view | Another date: the flash did not take. Stop |
+| 2 | **MENU**, ▲ or ▼ until the text reads **Sets the Aperture and Shutter Speed Automatically**, **OK** | Live view shows **P** | |
+| 3 | **MENU**, ▶, **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Run EPM2CMD.TXT** (the row after Debug Log), ▶, ▼ to **On**, **OK** | The row reads **Off** again | It stays On: the row does not work. Go on to step 6 |
+| 4 | **MENU** until live view. Leave the camera on the table and wait 30 seconds | Within about 15 seconds the camera focuses, takes one picture (the shutter sound, the picture shows) and returns to live view; the card lamp goes off | No picture: the log says why. Go on. A hang: the text above the table |
+| 5 | **MENU** (a menu shows), **MENU** until live view | Each press changes the screen | |
+| 6 | **ON/OFF**. Card into the computer, then the two lines below | | No EPM2CMD.LOG on the card: the run did not end (or did not start); the Debug Log says where it stopped |
+
+```sh
+scp -r /Volumes/Untitled/DCIM /Volumes/Untitled/EPM2CMD.LOG /Volumes/Untitled/EPM2LOG.BIN USER@HOST:/path/to/epm2-tools/build/fw-test/card-runner-3/
+diskutil eject /Volumes/Untitled
+```
+
+Go back: `epm2flash snap-focus-no-stabilizer 8815ec188343e6f8de99e13e2fc810b22c8890eb755d4e7db4389763e9b820c6`.
+
+Reading: `uv run python experiments/2026-12-07-card-runner/scripts/read_run.py build/fw-test/card-runner-3 --test1`
+(section 9.1; it now also fails on a log of another build). The photo is in `build/fw-test/card-runner-3/DCIM/`.
