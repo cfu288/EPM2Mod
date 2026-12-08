@@ -823,7 +823,7 @@ epm2mod package --release-version 2026.11.19-dev
 Check that the repository is ready for the next release, and name it.
 
 ```
-epm2mod release [-h] [--final] [--from TAG] [--build NAME] [--summary TEXT] [--json]
+epm2mod release [-h] [--final] [--from TAG] [--build NAME] [--developer-tool] [--summary TEXT] [--json]
 ```
 
 - Output: the release notes and the tag's name. It creates no tag: the release workflow on GitHub runs this command, then makes, tests, tags and publishes the release.
@@ -834,6 +834,7 @@ epm2mod release [-h] [--final] [--from TAG] [--build NAME] [--summary TEXT] [--j
 | `--final` | a release for everyone (vYYYY.MM.DD), made from the rc --from names; default: a test release (-rc.N) |  |
 | `--from TAG` | the tested rc that a final release promotes, like v2026.11.29-rc.1: its commit, its date and its firmware |  |
 | `--build NAME` | a test release of this camera-tested build in place of the pinned one (-NAME.N) |  |
+| `--developer-tool` | release a build that holds a developer tool, this once; without it such a build is refused |  |
 | `--summary TEXT` | what is new in this release, in plain sentences for users; the notes show it under the title |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
 

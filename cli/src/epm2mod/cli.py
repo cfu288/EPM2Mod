@@ -1360,7 +1360,11 @@ def _release(args: argparse.Namespace, ctx: Context) -> int:
             "a final release promotes a tested rc: give --final with --from TAG"
         )
     release, problems = plan(
-        checkout, rc=args.rc, build=args.build, summary=args.summary
+        checkout,
+        rc=args.rc,
+        build=args.build,
+        summary=args.summary,
+        developer_tool=args.developer_tool,
     )
     if args.json:
         _document(
@@ -1794,6 +1798,11 @@ def _arguments(
             "--build",
             metavar="NAME",
             help="a test release of this camera-tested build in place of the pinned one (-NAME.N)",
+        )
+        parser.add_argument(
+            "--developer-tool",
+            action="store_true",
+            help="release a build that holds a developer tool, this once; without it such a build is refused",
         )
         parser.add_argument(
             "--summary",
