@@ -78,6 +78,21 @@ To run the commands on a faster computer, sync the worktree there and run them i
 3. Put the camera down. The run ends with three half presses of the shutter button.
 4. Read `EPM2LOG.BIN` from the card with `script.py read`.
 
+## Start a run with no key (build `armed-1`)
+
+`armed-1` is `runner-2` with one more way to start a run, for a test rig that cannot press menu keys. The design and
+the lab runs are in `experiments/2026-12-08-armed-start/NOTES.md`. It is not camera-tested.
+
+1. Flash `armed-1`. Put `EPM2CMD.BIN`, staged with `--build armed-1`, in the card's root.
+2. Connect the camera in USB mode Storage and run `uv run epm2mod cam run experiments/2026-12-08-armed-start/scripts/arm.txt`.
+   It writes the value 2 to setting 448, the stored arm.
+3. Pull the cable. The camera switches off. Press **ON/OFF**.
+4. The run starts about 3 seconds after live view shows. The camera sets the arm back before the first step, so the
+   next start runs nothing.
+
+The Debug Log has `cmd_arm` with what 4 and `cmd_armrun` before the run's `cmd_start`. A script that writes setting
+448 does not pass `script.py check`.
+
 ## Status numbers
 
 The end record carries a status. `script.py read` prints its text.

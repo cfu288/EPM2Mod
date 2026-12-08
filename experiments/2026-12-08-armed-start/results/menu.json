@@ -1,0 +1,53 @@
+{
+ "case": "menu",
+ "arm": {
+  "app Set_CameraUserInfo 448 2": "value:2",
+  "app Set_CameraInfo 448 2": "value:2"
+ },
+ "in_menu": {
+  "records": [],
+  "cmd_op": 0,
+  "cmd_val": 0,
+  "cmd_data": 0,
+  "gui": [
+   "0x1001",
+   "0x1002",
+   "0x1003",
+   "0x5000",
+   "0x5100",
+   "0x5000"
+  ],
+  "stop": null,
+  "run_byte": 0,
+  "value": {
+   "current": "value:2",
+   "stored": "value:2"
+  },
+  "gui_last": "0x5701"
+ },
+ "after_menu": {
+  "records": [
+   "161255 ms cmd_arm 0x5100 0x4",
+   "161259 ms cmd_armrun 0x1 0x0",
+   "164261 ms cmd_start 0x2ea 0x52785dc3",
+   "312523 ms cmd_end 0x2e90000 0x5100"
+  ],
+  "cmd_op": 270,
+  "cmd_val": 73,
+  "cmd_data": 20,
+  "gui": [
+   "0x1001",
+   "0x1002",
+   "0x1003",
+   "0x5000",
+   "0x5100",
+   "0x5000"
+  ],
+  "stop": null,
+  "run_byte": 0,
+  "value": {
+   "current": "value:1",
+   "stored": "value:1"
+  }
+ }
+}

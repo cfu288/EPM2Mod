@@ -1,0 +1,31 @@
+{
+ "total": 2086,
+ "guard": 238,
+ "run": [
+  "p13",
+  "p28",
+  2228
+ ],
+ "parts": {
+  "the row: PICK, R_GUI": 391,
+  "task entry R_TASK, F_ORIG": 63,
+  "RUNNER: wait for live view, Debug Log On, read the file": 268,
+  "the stamp": 53,
+  "start record": 13,
+  "operation decode, both passes": 118,
+  "flush during the run, step record": 126,
+  "set and get": 72,
+  "key, wait, pace": 98,
+  "shell line: copy, deny call": 46,
+  "shell line: run, capture, answer records": 97,
+  "end of a pass, capture block": 59,
+  "end of run: record, flush, end signal": 128,
+  "RD16, VALREC, SETLINE": 73,
+  "deny-list compare": 59,
+  "card wait": 42,
+  "deny-list tables": 126,
+  "key table": 16,
+  "small strings": 34,
+  "the row's two texts": 204
+ }
+}
