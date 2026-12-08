@@ -1,0 +1,88 @@
+session 1
+   27.702 s  start: mode P
+                 the camera works with: shooting mode P, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.0, AF target position 17, highlight +0, shadow +0 (exposure mode P)
+   28.673 s  mode screen opened (row Off): the iAUTO position shows iAUTO (iAUTO's text, picture 348)
+   50.013 s  mode screen opened (row On): the iAUTO position shows iAUTO (iAUTO's text, picture 348)
+   71.353 s  mode screen opened (row On): the iAUTO position shows iAUTO (iAUTO's text, picture 348)
+   73.306 s  mode screen, OK on entry 7: A chosen (row On)
+   73.625 s  mode change: P -> A
+                 the camera works with: shooting mode A, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.0, AF target position 17, highlight +0, shadow +0 (exposure mode A)
+   79.643 s  mode screen opened (row On): the iAUTO position shows iAUTO (iAUTO's text, picture 348)
+   87.429 s  save (Reset/Myset, Myset1, Set)
+                 the camera works with: shooting mode A, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode A)
+   90.313 s  mode screen opened (row On): the iAUTO position shows Myset1 (Myset1, picture 348)
+   93.240 s  mode screen, OK on entry 9: M chosen (row On)
+   93.554 s  mode change: A -> M
+                 the camera works with: shooting mode M, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode M)
+   99.574 s  mode screen opened (row On): the iAUTO position shows Myset1 (Myset1, picture 348)
+  108.328 s  save (Reset/Myset, Myset2, Set)
+                 the camera works with: shooting mode M, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode M)
+  111.214 s  mode screen opened (row On): the iAUTO position shows Myset1 (Myset1, picture 348)
+  115.102 s  mode screen, OK on entry 6: P chosen (row On)
+  115.416 s  mode change: M -> P
+                 the camera works with: shooting mode P, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode P)
+  117.564 s  mode screen opened (row On): the iAUTO position shows Myset1 (Myset1, picture 348)
+  121.457 s  mode screen, OK on entry 3: Myset1 chosen (row On)
+  121.777 s  mode change: P -> Myset1
+                 the camera works with: shooting mode A, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode A)
+                 the Myset holds:        shooting mode A, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0
+                 LOADED: every value is the Myset's
+  123.914 s  mode screen opened (row On): the iAUTO position shows Myset1 (Myset1, picture 348)
+  124.899 s  mode screen, OK on entry 6: P chosen (row On)
+  125.219 s  mode change: Myset1 -> P
+                 the camera works with: shooting mode P, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode P)
+                 LEFT: every value from before the Myset is back
+  127.354 s  mode screen opened (row On): the iAUTO position shows Myset1 (Myset1, picture 348)
+  131.232 s  mode screen, up/down on the Myset entry: now Myset2 (Myset2)
+  132.221 s  mode screen, OK on entry 3: Myset2 chosen (row On)
+  132.544 s  mode change: P -> Myset2
+                 the camera works with: shooting mode M, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode M)
+                 the Myset holds:        shooting mode M, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0
+                 LOADED: every value is the Myset's
+  134.674 s  mode screen opened (row On): the iAUTO position shows Myset2 (Myset2, picture 348)
+  135.653 s  mode screen, OK on entry 6: P chosen (row On)
+  135.965 s  mode change: Myset2 -> P
+                 the camera works with: shooting mode P, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode P)
+                 LEFT: every value from before the Myset is back
+  138.149 s  mode change: P -> Myset1
+                 the camera works with: shooting mode A, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode A)
+                 the Myset holds:        shooting mode A, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0
+                 LOADED: every value is the Myset's
+  138.150 s  button: Myset1 ON (P -> Myset1)
+  139.563 s  mode change: Myset1 -> P
+                 the camera works with: shooting mode P, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode P)
+                 LEFT: every value from before the Myset is back
+  139.564 s  button: Myset1 OFF (Myset1 -> P)
+  140.954 s  mode screen opened (row On): the iAUTO position shows Myset2 (Myset2, picture 348)
+  149.722 s  menu recall (Reset/Myset, Myset1, Yes)
+                 the camera works with: shooting mode P, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode P)
+                 the Myset holds:        shooting mode A, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0
+                 LOADED: every value is the Myset's
+  151.624 s  mode screen opened (row On): the iAUTO position shows Myset2 (Myset2, picture 348)
+  155.502 s  mode screen, up/down on the Myset entry: now Myset1 (Myset1)
+  156.491 s  mode screen, OK on entry 3: Myset1 chosen (row On)
+  156.811 s  mode change: P -> Myset1
+                 the camera works with: shooting mode A, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode A)
+                 the Myset holds:        shooting mode A, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0
+                 LOADED: every value is the Myset's
+session 2
+    0.246 s  start: mode Myset1
+                 the camera works with: shooting mode A, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode A)
+                 the Myset holds:        shooting mode A, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0
+                 LOADED: every value is the Myset's
+    3.013 s  mode screen opened (row On): the iAUTO position shows Myset1 (Myset1, picture 348)
+    3.992 s  mode screen, OK on entry 6: P chosen (row On)
+    4.313 s  mode change: Myset1 -> P
+                 the camera works with: shooting mode P, film simulation Picture Mode 2, WB Auto, WB shift A+0/+0 G+0/+0, exposure compensation +0.7, AF target position 17, highlight +0, shadow +0 (exposure mode P)
+                 LEFT: every value from before the Myset is back
+    6.453 s  mode screen opened (row On): the iAUTO position shows Myset1 (Myset1, picture 348)
+
+VERDICT
+criterion 1 (a Myset chosen on the mode screen loads it): yes, Myset1, Myset2
+criterion 2 (four Mysets reachable): 2 of 4 chosen in this log
+criterion 4 (shooting mode come with the Myset): yes, in 5 of 5 loads
+criterion 5 (film simulation come with the Myset): yes, in 5 of 5 loads
+criterion 6 (WB, WB shift, exposure compensation, AF target come with the Myset): yes, in 5 of 5 loads
+criterion 7 (highlight, shadow come with the Myset): yes, in 5 of 5 loads
+criterion 8 (leaving brings back the settings from before): yes, 4 of 4
+criterion 11 (the entry names the Myset): the screen was given the text Myset1, Myset2

@@ -1,0 +1,1467 @@
+{
+ "name": "myset-coverage",
+ "description": "Myset button, third candidate (experiments/2026-12-06-myset-coverage/NOTES.md): the mod's rows travel with a Myset. Data in place, no code. (1) Spot Hilight moves from setting 660 (prm 0x9F91), which the stock menu recall of Myset n sets to n, to the dormant setting 402 (prm 0x6281, MODE bank, u8, default 0): the tag word of spot-core's TAGS table and five words of spot-menu (6 ops). (2) Peaking (458), Lowest S/S Setting (653), Spot (593), Spot Hilight (402), Spot Shadow (621), Preset MF distance (451) take the place of the member ids 542, 552, 620, 622, 571, 641, which no stock code names, in list A (0x7E84E194), list B (0x7E84E4D2) and each of the 24 per-mode bank lists: 26 words per setting. Every other member of every list is where it was. 246 bytes differ from the base. Needs the specs of data/builds/myset-button-2.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_interface": "settings 593 / 402 / 621 = prm 0x94D1 / 0x6281 / 0x9821: Spot, Spot Hilight, Spot Shadow",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x27DE8A",
+   "expect": "919f",
+   "new": "8162",
+   "_addr": "0x7E69EEAA",
+   "_note": "spot-core's TAGS table, the entry of Spot HI: prm tag 0x9F91 (setting 660) -> 0x6281 (setting 402)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBCF3F4",
+   "expect": "9402",
+   "new": "9201",
+   "_addr": "0x7EFF0414",
+   "_note": "sub-item row of page 594, Spot Hilight: setting 660 -> 402"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBEACCC",
+   "expect": "9402",
+   "new": "9201",
+   "_addr": "0x7F00BCEC",
+   "_note": "list descriptor of 584: setting 660 -> 402"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD3B40",
+   "expect": "9402",
+   "new": "9201",
+   "_addr": "0x7EFF4B60",
+   "_note": "On/Off value record, Off: setting 660 -> 402"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD3B60",
+   "expect": "9402",
+   "new": "9201",
+   "_addr": "0x7EFF4B80",
+   "_note": "On/Off value record, On: setting 660 -> 402"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1BED0",
+   "expect": "9402",
+   "new": "9201",
+   "_addr": "0x7EE3CEF0",
+   "_note": "child list of page 594, the entry of list 584: setting 660 -> 402"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42D3F6",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E84E416",
+   "_note": "list A (menu Mysets): id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42D752",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E84E772",
+   "_note": "list B (button, dial, backup): id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x413F98",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E834FB8",
+   "_note": "bank list 0x7E834A4C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414678",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E835698",
+   "_note": "bank list 0x7E83512C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414D58",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E835D78",
+   "_note": "bank list 0x7E83580C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x415438",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E836458",
+   "_note": "bank list 0x7E835EEC: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x415B18",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E836B38",
+   "_note": "bank list 0x7E8365CC: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4161F8",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E837218",
+   "_note": "bank list 0x7E836CAC: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4168D8",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E8378F8",
+   "_note": "bank list 0x7E83738C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x416FB8",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E837FD8",
+   "_note": "bank list 0x7E837A6C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x417698",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E8386B8",
+   "_note": "bank list 0x7E83814C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x417D78",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E838D98",
+   "_note": "bank list 0x7E83882C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x418458",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E839478",
+   "_note": "bank list 0x7E838F0C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x418B38",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E839B58",
+   "_note": "bank list 0x7E8395EC: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x419218",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E83A238",
+   "_note": "bank list 0x7E839CCC: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4198F8",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E83A918",
+   "_note": "bank list 0x7E83A3AC: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x419FD8",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E83AFF8",
+   "_note": "bank list 0x7E83AA8C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41A6B8",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E83B6D8",
+   "_note": "bank list 0x7E83B16C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41AD98",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E83BDB8",
+   "_note": "bank list 0x7E83B84C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41B478",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E83C498",
+   "_note": "bank list 0x7E83BF2C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41BB58",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E83CB78",
+   "_note": "bank list 0x7E83C60C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41C238",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E83D258",
+   "_note": "bank list 0x7E83CCEC: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41C918",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E83D938",
+   "_note": "bank list 0x7E83D3CC: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41CFF8",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E83E018",
+   "_note": "bank list 0x7E83DAAC: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41D6D8",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E83E6F8",
+   "_note": "bank list 0x7E83E18C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41DDB8",
+   "expect": "1e02",
+   "new": "ca01",
+   "_addr": "0x7E83EDD8",
+   "_note": "bank list 0x7E83E86C: id 542 -> 458 (Peaking)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42D3FE",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E84E41E",
+   "_note": "list A (menu Mysets): id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42D75A",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E84E77A",
+   "_note": "list B (button, dial, backup): id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x413FA8",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E834FC8",
+   "_note": "bank list 0x7E834A4C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414688",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E8356A8",
+   "_note": "bank list 0x7E83512C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414D68",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E835D88",
+   "_note": "bank list 0x7E83580C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x415448",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E836468",
+   "_note": "bank list 0x7E835EEC: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x415B28",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E836B48",
+   "_note": "bank list 0x7E8365CC: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x416208",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E837228",
+   "_note": "bank list 0x7E836CAC: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4168E8",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E837908",
+   "_note": "bank list 0x7E83738C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x416FC8",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E837FE8",
+   "_note": "bank list 0x7E837A6C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4176A8",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E8386C8",
+   "_note": "bank list 0x7E83814C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x417D88",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E838DA8",
+   "_note": "bank list 0x7E83882C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x418468",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E839488",
+   "_note": "bank list 0x7E838F0C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x418B48",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E839B68",
+   "_note": "bank list 0x7E8395EC: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x419228",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E83A248",
+   "_note": "bank list 0x7E839CCC: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x419908",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E83A928",
+   "_note": "bank list 0x7E83A3AC: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x419FE8",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E83B008",
+   "_note": "bank list 0x7E83AA8C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41A6C8",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E83B6E8",
+   "_note": "bank list 0x7E83B16C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41ADA8",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E83BDC8",
+   "_note": "bank list 0x7E83B84C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41B488",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E83C4A8",
+   "_note": "bank list 0x7E83BF2C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41BB68",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E83CB88",
+   "_note": "bank list 0x7E83C60C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41C248",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E83D268",
+   "_note": "bank list 0x7E83CCEC: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41C928",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E83D948",
+   "_note": "bank list 0x7E83D3CC: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41D008",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E83E028",
+   "_note": "bank list 0x7E83DAAC: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41D6E8",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E83E708",
+   "_note": "bank list 0x7E83E18C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41DDC8",
+   "expect": "2802",
+   "new": "8d02",
+   "_addr": "0x7E83EDE8",
+   "_note": "bank list 0x7E83E86C: id 552 -> 653 (Lowest S/S Setting)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42D45C",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E84E47C",
+   "_note": "list A (menu Mysets): id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42D7B6",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E84E7D6",
+   "_note": "list B (button, dial, backup): id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414060",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E835080",
+   "_note": "bank list 0x7E834A4C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414740",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E835760",
+   "_note": "bank list 0x7E83512C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414E20",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E835E40",
+   "_note": "bank list 0x7E83580C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x415500",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E836520",
+   "_note": "bank list 0x7E835EEC: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x415BE0",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E836C00",
+   "_note": "bank list 0x7E8365CC: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4162C0",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E8372E0",
+   "_note": "bank list 0x7E836CAC: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4169A0",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E8379C0",
+   "_note": "bank list 0x7E83738C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x417080",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E8380A0",
+   "_note": "bank list 0x7E837A6C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x417760",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E838780",
+   "_note": "bank list 0x7E83814C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x417E40",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E838E60",
+   "_note": "bank list 0x7E83882C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x418520",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E839540",
+   "_note": "bank list 0x7E838F0C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x418C00",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E839C20",
+   "_note": "bank list 0x7E8395EC: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4192E0",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E83A300",
+   "_note": "bank list 0x7E839CCC: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4199C0",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E83A9E0",
+   "_note": "bank list 0x7E83A3AC: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41A0A0",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E83B0C0",
+   "_note": "bank list 0x7E83AA8C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41A780",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E83B7A0",
+   "_note": "bank list 0x7E83B16C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41AE60",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E83BE80",
+   "_note": "bank list 0x7E83B84C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41B540",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E83C560",
+   "_note": "bank list 0x7E83BF2C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41BC20",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E83CC40",
+   "_note": "bank list 0x7E83C60C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41C300",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E83D320",
+   "_note": "bank list 0x7E83CCEC: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41C9E0",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E83DA00",
+   "_note": "bank list 0x7E83D3CC: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41D0C0",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E83E0E0",
+   "_note": "bank list 0x7E83DAAC: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41D7A0",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E83E7C0",
+   "_note": "bank list 0x7E83E18C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41DE80",
+   "expect": "6c02",
+   "new": "5102",
+   "_addr": "0x7E83EEA0",
+   "_note": "bank list 0x7E83E86C: id 620 -> 593 (Spot)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42D45E",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E84E47E",
+   "_note": "list A (menu Mysets): id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42D7B8",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E84E7D8",
+   "_note": "list B (button, dial, backup): id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414064",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E835084",
+   "_note": "bank list 0x7E834A4C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414744",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E835764",
+   "_note": "bank list 0x7E83512C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414E24",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E835E44",
+   "_note": "bank list 0x7E83580C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x415504",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E836524",
+   "_note": "bank list 0x7E835EEC: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x415BE4",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E836C04",
+   "_note": "bank list 0x7E8365CC: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4162C4",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E8372E4",
+   "_note": "bank list 0x7E836CAC: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4169A4",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E8379C4",
+   "_note": "bank list 0x7E83738C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x417084",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E8380A4",
+   "_note": "bank list 0x7E837A6C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x417764",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E838784",
+   "_note": "bank list 0x7E83814C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x417E44",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E838E64",
+   "_note": "bank list 0x7E83882C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x418524",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E839544",
+   "_note": "bank list 0x7E838F0C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x418C04",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E839C24",
+   "_note": "bank list 0x7E8395EC: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4192E4",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E83A304",
+   "_note": "bank list 0x7E839CCC: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4199C4",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E83A9E4",
+   "_note": "bank list 0x7E83A3AC: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41A0A4",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E83B0C4",
+   "_note": "bank list 0x7E83AA8C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41A784",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E83B7A4",
+   "_note": "bank list 0x7E83B16C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41AE64",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E83BE84",
+   "_note": "bank list 0x7E83B84C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41B544",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E83C564",
+   "_note": "bank list 0x7E83BF2C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41BC24",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E83CC44",
+   "_note": "bank list 0x7E83C60C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41C304",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E83D324",
+   "_note": "bank list 0x7E83CCEC: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41C9E4",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E83DA04",
+   "_note": "bank list 0x7E83D3CC: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41D0C4",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E83E0E4",
+   "_note": "bank list 0x7E83DAAC: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41D7A4",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E83E7C4",
+   "_note": "bank list 0x7E83E18C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41DE84",
+   "expect": "6e02",
+   "new": "9201",
+   "_addr": "0x7E83EEA4",
+   "_note": "bank list 0x7E83E86C: id 622 -> 402 (Spot Hilight)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42D41C",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E84E43C",
+   "_note": "list A (menu Mysets): id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42D776",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E84E796",
+   "_note": "list B (button, dial, backup): id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x413FE0",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E835000",
+   "_note": "bank list 0x7E834A4C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4146C0",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E8356E0",
+   "_note": "bank list 0x7E83512C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414DA0",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E835DC0",
+   "_note": "bank list 0x7E83580C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x415480",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E8364A0",
+   "_note": "bank list 0x7E835EEC: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x415B60",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E836B80",
+   "_note": "bank list 0x7E8365CC: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x416240",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E837260",
+   "_note": "bank list 0x7E836CAC: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x416920",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E837940",
+   "_note": "bank list 0x7E83738C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x417000",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E838020",
+   "_note": "bank list 0x7E837A6C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4176E0",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E838700",
+   "_note": "bank list 0x7E83814C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x417DC0",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E838DE0",
+   "_note": "bank list 0x7E83882C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4184A0",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E8394C0",
+   "_note": "bank list 0x7E838F0C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x418B80",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E839BA0",
+   "_note": "bank list 0x7E8395EC: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x419260",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E83A280",
+   "_note": "bank list 0x7E839CCC: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x419940",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E83A960",
+   "_note": "bank list 0x7E83A3AC: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41A020",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E83B040",
+   "_note": "bank list 0x7E83AA8C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41A700",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E83B720",
+   "_note": "bank list 0x7E83B16C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41ADE0",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E83BE00",
+   "_note": "bank list 0x7E83B84C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41B4C0",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E83C4E0",
+   "_note": "bank list 0x7E83BF2C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41BBA0",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E83CBC0",
+   "_note": "bank list 0x7E83C60C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41C280",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E83D2A0",
+   "_note": "bank list 0x7E83CCEC: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41C960",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E83D980",
+   "_note": "bank list 0x7E83D3CC: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41D040",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E83E060",
+   "_note": "bank list 0x7E83DAAC: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41D720",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E83E740",
+   "_note": "bank list 0x7E83E18C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41DE00",
+   "expect": "3b02",
+   "new": "6d02",
+   "_addr": "0x7E83EE20",
+   "_note": "bank list 0x7E83E86C: id 571 -> 621 (Spot Shadow)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42D46C",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E84E48C",
+   "_note": "list A (menu Mysets): id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x42D7C4",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E84E7E4",
+   "_note": "list B (button, dial, backup): id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414080",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E8350A0",
+   "_note": "bank list 0x7E834A4C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414760",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E835780",
+   "_note": "bank list 0x7E83512C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x414E40",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E835E60",
+   "_note": "bank list 0x7E83580C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x415520",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E836540",
+   "_note": "bank list 0x7E835EEC: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x415C00",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E836C20",
+   "_note": "bank list 0x7E8365CC: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4162E0",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E837300",
+   "_note": "bank list 0x7E836CAC: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4169C0",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E8379E0",
+   "_note": "bank list 0x7E83738C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4170A0",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E8380C0",
+   "_note": "bank list 0x7E837A6C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x417780",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E8387A0",
+   "_note": "bank list 0x7E83814C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x417E60",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E838E80",
+   "_note": "bank list 0x7E83882C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x418540",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E839560",
+   "_note": "bank list 0x7E838F0C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x418C20",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E839C40",
+   "_note": "bank list 0x7E8395EC: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x419300",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E83A320",
+   "_note": "bank list 0x7E839CCC: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4199E0",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E83AA00",
+   "_note": "bank list 0x7E83A3AC: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41A0C0",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E83B0E0",
+   "_note": "bank list 0x7E83AA8C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41A7A0",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E83B7C0",
+   "_note": "bank list 0x7E83B16C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41AE80",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E83BEA0",
+   "_note": "bank list 0x7E83B84C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41B560",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E83C580",
+   "_note": "bank list 0x7E83BF2C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41BC40",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E83CC60",
+   "_note": "bank list 0x7E83C60C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41C320",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E83D340",
+   "_note": "bank list 0x7E83CCEC: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41CA00",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E83DA20",
+   "_note": "bank list 0x7E83D3CC: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41D0E0",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E83E100",
+   "_note": "bank list 0x7E83DAAC: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41D7C0",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E83E7E0",
+   "_note": "bank list 0x7E83E18C: id 641 -> 451 (Preset MF distance)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41DEA0",
+   "expect": "8102",
+   "new": "c301",
+   "_addr": "0x7E83EEC0",
+   "_note": "bank list 0x7E83E86C: id 641 -> 451 (Preset MF distance)"
+  }
+ ]
+}

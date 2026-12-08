@@ -1,0 +1,450 @@
+{
+ "name": "myset-modescreen",
+ "description": "Mysets on the mode screen (GitHub issue #40; experiments/2026-12-07-myset-issue40/NOTES.md). A row 'Mysets for iAUTO' (setting 442, Off by default) as the 7th row of Custom Menu B > Button Function. With it On the mode screen's iAUTO position is a Myset entry: its text line reads Myset1-Myset4, up and down step through the saved Mysets, OK loads the Myset with its own shooting mode (the stock mode dial states 53-56); with no Myset saved it stays iAUTO. The check of myset-button-2 keeps a Myset on while the row is On. The Debug Log writes myset_screen at each open, step and choice, and myset_vals / myset_vals2 after each myset_rows record (shooting mode, Picture Mode, ART entry, WB, WB shift, exposure compensation, AF target, highlight and shadow). 659 B of code and data in segment 2 in the bytes of the `sdk api` handlers n24-n26 (from 0x7E9B98E5), whose table words point at a stock stub; five call sites; the sub-item records 111-116, panel 114's child list pointer, list 652's descriptor and text 1511 in every language blob; the build id fc76d3d616c517b8 of data/logdict/events-fc76d3d616c517b8.json in the log's block header. Needs the specs of data/builds/myset-button-4.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "fc76d3d616c517b8",
+ "_symbols": {
+  "CHLOG": "0x7E9B9A01",
+  "CHOOSE": "0x7E9B99F2",
+  "FIXE": "0x7E9B9A5D",
+  "KIDS114": "0x7E9B9B38",
+  "L0": "0x7E9B9B02",
+  "L1": "0x7E9B9B14",
+  "L2": "0x7E9B9B26",
+  "MSTEP": "0x7E9B999F",
+  "OPEN": "0x7E9B98E8",
+  "RB": "0x7E9B9A9F",
+  "SETE1": "0x7E9B9902",
+  "SLOG": "0x7E9B9A17",
+  "STEP": "0x7E9B9974",
+  "VROWS": "0x7E9B9A7B"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x5988C5",
+   "expect": "cf20f8fee8cdb87200043d210847043d210c3ef1d82810f1d9f0082914f82a58f0f2fccc12030500dde34cfbff8004dd1237feff3014580cfcdcaaafc07edd3b37feffb01c580ca001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edde236feff30145810fcdcbaafc07edd0b37feffb01c5810a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7eddb236feff30145814fcdccaafc07edddb36feffb01c5814a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd8236feff30145808fcdcdaafc07eddab36feffb01c5808a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd5236feff301400df201ccfa0fafee0fea004c2543e2210fccce0cbbf7e4204fccc3c78bf7e420898dde663b4ff000c98dd2136feff3014fcdc50c1bf7edd1436feff3014fcdcd750c07edd0736feff3014fcdcec50c07eddfa35feff3014fcdceaafc07eca483df8200c210cfccc39b4bf7e42044708ddb363b4ff000c580ca000c90a3efad2100100ca0da001c9133efad21001800198dd6f7bfeffc010ca179a00a009c811fcdc5d0fc07edda535feff3014ca2dcd1871000499f008f82a78f0f282fccc13030500dd524bfbff800488ddb835feffb01c88dddd6ffeff800800fafe2001dfa008cfb0fafea8fecddf700004f0083ff82a5c23289df0f2f1e2fccc21030500dd154bfbff8004f1d8dd7a35feffb01cf1d8dd9e6ffeff8008f8bc28230cfcdc3b4ec07edd5f35feffb01cf8bc2afcdc4c4ec07edd4f35feffb01cf8bc2cfcdc5d4ec07edd3f35feffb01cf8bc2efcdc6e4ec07edd2f35feffb01cf8bc30fcdc7f4ec07edd1f35feffb01cf8bc32fcdc904ec07edd0f35feffb01cfccca14ec07e4204f0639c4208f8630250420cf0604210f8600290084214f17cf060",
+   "new": "000000cd1a00f014dd178623000004a002c909fcdddce0007f71df0004cf08fcdedce0007f2cba01dd155fccff0004a001c932dd3dca3200000428cba003c70a7228f0a003c70300838a048cfac0ec03dded5eccff0004a001c81a4cf8e3032affc9ea8002622c3005f872048001f85209ca118c281062fac35c02f87e0400f85209800104cdad00f014ce08dff014f0478c14a4c807dc02434400a503c918b501c514fcdcdce0007f70a010c409f1d4cd0a00f018dc174344009bfcdedce0007f7e2bf08a01a000c9048a0380034204ebf8e3038cfac0ec03dd645eccff0004a001c80c580428ff4204c9e6ca1e8c281062fac35c02f87e049cdd4f414400f0182c020304cd2d00f014dff018cd0f00f014f004f82574f0f1df0004cf0881f84210f8c008f8e403cd0a00f014ce08dff014fcaa42d04fbeaa02c83b8287fcdedce0007faf00c9037e2cba01ddf15dccff0004f8c018f8c310f21cf21881f86206f8c010f86e04f21cf1e02c0d0bdddefab0ff0000dff0142cba01ddc25dccff0004a001c905dfc00cdda1842300000482dc948d2300fcde029b9b7ecd1e00f01cfcde149b9b7ecd1300f01cfcde269b9b7ecd0800f01cdff01cf06e22023f530063f81304f85b07f062a000c8412202fae0ff7faa01c80dc514dd9361ccff0004ca18dd5a5dccff0004ca0f89f8e10f9000ddf560ccffc00cf0534df866fefae10080c8c5f8c408f0534dcabd59045c088cdd3afab0ff0000dff01c00060bca018d02510292016d02c301940200000b0b2b006f006f02090055008001810100000c0b028027005b0084008500180000000000b80000002f000000ba00000030000000bb00000035000000bc000000330000005a0200009e0000005d020000380000008c020000ba0100000000000000000000",
+   "_note": "code and data: OPEN, SETE1, STEP, MSTEP, CHOOSE, CHLOG, SLOG, FIXE, VROWS, RB, the three setting lists of the Myset log records and panel 114's moved child list (KIDS114 0x7E9B9B38); in segment 2 in the bytes of the `sdk api` handlers n24-n26 (0x7E9B98E5-0x7E9B9BF4, 783 B, 124 B left)",
+   "_addr": "0x7E9B98E5"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88C0",
+   "expect": "e5989b7e",
+   "new": "e71a617e",
+   "_note": "`sdk api` table 0x7EBF8180, entry 498 (n24 canDetailSetting), handler word: 0x7E9B98E5 -> 0x7E611AE7, a stock `clr d0` / `retf`: the shell command cannot enter the bytes above",
+   "_addr": "0x7EBF98E0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88CC",
+   "expect": "df999b7e",
+   "new": "e71a617e",
+   "_note": "`sdk api` table 0x7EBF8180, entry 499 (n25 trimmingMode), handler word: 0x7E9B99DF -> 0x7E611AE7, a stock `clr d0` / `retf`: the shell command cannot enter the bytes above",
+   "_addr": "0x7EBF98EC"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88D8",
+   "expect": "bd9a9b7e",
+   "new": "e71a617e",
+   "_note": "`sdk api` table 0x7EBF8180, entry 500 (n26 getTrimmingInfo), handler word: 0x7E9B9ABD -> 0x7E611AE7, a stock `clr d0` / `retf`: the shell command cannot enter the bytes above",
+   "_addr": "0x7EBF98F8"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9DCA38",
+   "expect": "ddac44dfff0004",
+   "new": "dd90bebbff0004",
+   "_note": "the mode screen's open routine 0x7EDFDA2A: `call GMD2,[],4` -> `call OPEN,[],4` (OPEN sets the iAUTO record for the row and the saved Mysets, then calls GMD2) (7 B in place)",
+   "_addr": "0x7EDFDA58"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9DCC56",
+   "expect": "f0478c14a4c836",
+   "new": "dcfebcbbffcbcb",
+   "_note": "the mode screen's arrow handler 0x7EDFDBD2: `movbu (a3),d1; mov d3,d0; extbu d0; cmp d1,d0; beq 0x7EDFDCB1` -> `jmp STEP; nop; nop` (STEP does the same, and up or down on a Myset entry steps to the next saved Myset) (7 B in place)",
+   "_addr": "0x7EDFDC76"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9DCD4F",
+   "expect": "f00488f82574f0f1",
+   "new": "88dd82bcbbff0004",
+   "_note": "the mode screen's OK handler 0x7EDFDCC4, table path: `mov (a0),a1; mov d2,d0; mov (116,a1),a1; calls (a1)` (setModeDialState) -> `mov d2,d0; call CHOOSE,[],4` (myset_screen, then the same call) (8 B in place)",
+   "_addr": "0x7EDFDD6F"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1F3C",
+   "expect": "cdb3ef0004",
+   "new": "dc016bdcff",
+   "_note": "FIXA (myset-button-2), no button holds the Myset that is on: `call PREV,[],4` -> `jmp FIXE` (with the row On the Myset stays; Off: PREV and FIXB as before) (5 B in place)",
+   "_addr": "0x7EBF2F5C"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8C54F9",
+   "expect": "fcde3093cd7e",
+   "new": "dc6235cdffcb",
+   "_note": "ROWS (myset-log): `mov IDS,a2` -> `jmp VROWS; nop` (three records per store: myset_rows as before, myset_vals, myset_vals2) (6 B in place)",
+   "_addr": "0x7ECE6519"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBCED88",
+   "expect": "6e0063004600000002000000070001002b0600006e0063004a00000002000000070001002c0600006e0063004800000002000000070001002d0600006e0063004c00000002000000070001002e0600006e0063005601000001000000070001001a0800008b024905ea01000002000000070001005c020000",
+   "new": "72006000ba0100000200000007000100e70500006e0063004600000002000000070001002b0600006e0063004a00000002000000070001002c0600006e0063004800000002000000070001002d0600006e0063004c00000002000000070001002e0600006e0063005601000001000000070001001a080000",
+   "_note": "sub-item records 111-116: {panel 114 'Button Function', title 96, setting 442, 2, 7, 1, text 1511, 0}, the 7th row of Button Function, then panel 110's five rows (Dial Function: settings 70, 74, 72, 76, 342), each one record later, over record 116 (panel 651 'Mode Dial Function', Myset1; no menu reaches panel 651)",
+   "_addr": "0x7EFEFDA8"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9DA0",
+   "expect": "7491ff7e",
+   "new": "389b9b7e",
+   "_note": "panel 114 (Button Function), child list pointer 0x7EFF9174 -> 0x7E9B9B38: the list with its 7th entry (list 652, setting 442), in the area above",
+   "_addr": "0x7EFFADC0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBEB73C",
+   "expect": "ea0109000000000001000000f4b7007f",
+   "new": "ba0102000000000001000000888c007f",
+   "_note": "list descriptor of 652 (the picker of panel 651's Myset1 row; no menu reaches panel 651): setting 490, 9 items -> setting 442, the stock Off/On items 0x7F008C88 of setting 257 (Light Box's picker uses them too)",
+   "_addr": "0x7F00C75C"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD5000",
+   "expect": "ea01000000000000020000005b050000",
+   "new": "ba01000000000000020000005b050000",
+   "_note": "value display record (490, 0, 2, 1371) (setting 490, panel 651's Myset1 row, which no menu shows) -> (442, 0, 2, 1371): the row shows Off",
+   "_addr": "0x7EFF6020"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD4F00",
+   "expect": "ea01000001000000020000002b060000",
+   "new": "ba0100000100000002000000c6000000",
+   "_note": "value display record (490, 1, 2, 1579) (setting 490, panel 651's Myset1 row, which no menu shows) -> (442, 1, 2, 198): the row shows On",
+   "_addr": "0x7EFF5F20"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBF4024",
+   "expect": "00000000",
+   "new": "04cfe37e",
+   "_note": "value -> text list of list 652: null -> 0x7EE3CF04, the Debug Log row's list (0 Off, 1 On), which the row shows as its value",
+   "_addr": "0x7F015044"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x303BEC",
+   "expect": "4000410030003600330040003a0020001d0430044204380441043d04350442043504",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language bgr: text 1511 '@A063@: \u041d\u0430\u0442\u0438\u0441\u043d\u0435\u0442\u0435, \u0437\u0430 \u0434\u0430 \u0438\u0437\u043f\u044a\u043b' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x310872",
+   "expect": "4000410030003600330040003a007f4f28756c8fd8763965d8530454cd799f52fd80",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language chs: text 1511 '@A063@:\u4f7f\u7528\u8f6c\u76d8\u6539\u53d8\u5404\u79cd\u529f\u80fd.' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31BE98",
+   "expect": "4000410030003600330040003a00200009630b4ef7574c888476045405989f52fd80",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language cht: text 1511 '@A063@: \u6309\u4e0b\u57f7\u884c\u7684\u5404\u9805\u529f\u80fd\uff0c\\r\\n\u4e26\u6539\u8b8a\u8207\u8f2a\u529f\u80fd\u3002' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3300E2",
+   "expect": "4000410030003600330040003a00200053007400690073006b006e001b0174006500",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language csy: text 1511 '@A063@: Stiskn\u011bte pro potvrzen' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3452BE",
+   "expect": "4000410030003600330040003a0020005400720079006b00200066006f0072002000",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language dan: text 1511 '@A063@: Tryk for at udf\u00f8re \\r\\nd' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x35BB94",
+   "expect": "4000410030003600330040003a00200044007200fc0063006b00650020007a007500",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language deu: text 1511 '@A063@: Dr\u00fccke zum Ausf\u00fchren d' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3731A4",
+   "expect": "4000410030003600330040003a002000a003b103c403ae03c303c403b5032000b303",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language ell: text 1511 '@A063@: \u03a0\u03b1\u03c4\u03ae\u03c3\u03c4\u03b5 \u03b3\u03b9\u03b1 \u03c4\u03b7\u03bd \u03b5\u03ba\u03c4\u03ad\u03bb\u03b5' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3889D6",
+   "expect": "4000410030003600330040003a00200050007200650073007300200074006f002000",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language enu: text 1511 '@A063@: Press to execute\\r\\nthe ' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x39E256",
+   "expect": "4000410030003600330040003a002000500075006c00730061007200200070006100",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language esp: text 1511 '@A063@: Pulsar para ejecutar\\r\\n' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B3382",
+   "expect": "4000410030003600330040003a002000760061006a00750074006100200065007200",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language eti: text 1511 '@A063@: vajuta erinevate funkt' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3C8FBE",
+   "expect": "4000410030003600330040003a0020005000610069006e00610020006b00e4007900",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language fin: text 1511 '@A063@: Paina k\u00e4ynnist\u00e4\u00e4ksesi\\r' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3DF502",
+   "expect": "40004100300036003300400020003a00200070007200650073007300650072002000",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language fra: text 1511 '@A063@ : presser pour activer ' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3F619C",
+   "expect": "4000410030003600330040003a0020005000720069007400690073006e0069007400",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language hrv: text 1511 '@A063@: Pritisnite kako bi oda' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x40C8B2",
+   "expect": "4000410030003600330040003a0020006d00650067006e0079006f006d00e1007300",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language hun: text 1511 '@A063@: megnyom\u00e1s\u00e1val t\u00f6bbf\u00e9le' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4229F4",
+   "expect": "4000410030003600330040003a002000540065006b0061006e00200075006e007400",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language ind: text 1511 '@A063@: Tekan untuk\\r\\nmenjalank' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x439038",
+   "expect": "4000410030003600330040003a0020005000720065006d0065007200650020007000",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language ita: text 1511 '@A063@: Premere per attivare\\r\\n' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x448F6E",
+   "expect": "4000410030003600330040009230bc6257306630013004545f6afd8092307c547330",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language jpn: text 1511 '@A063@\u3092\u62bc\u3057\u3066\u3001\u5404\u6a5f\u80fd\u3092\u547c\u3073\u51fa\u3057\u307e\u3059\u3002\\r\\n\u62bc\u3057\u306a\u304c\u3089\u30c0' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x458BF6",
+   "expect": "4000410030003600330040003a002000e4b291c55cd5200030aea5b244c720005cd6",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language kor: text 1511 '@A063@: \ub2e4\uc591\ud55c \uae30\ub2a5\uc744 \ud65c\uc6a9\ud558\uace0\\r\\n\ub2e4\uc774\uc5bc\ub85c \uae30\ub2a5\uc744' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x46EAB0",
+   "expect": "4000410030003600330040003a002000530070006100750073006b00690074006500",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language lth: text 1511 '@A063@: Spauskite nor\u0117dami\\r\\nat' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x485710",
+   "expect": "4000410030003600330040003a0020004e006f007300700069006500640069006500",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language lvi: text 1511 '@A063@: Nospiediet, lai \u012bsteno' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49AD5C",
+   "expect": "4000410030003600330040003a002000540065006b0061006e00200075006e007400",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language msl: text 1511 '@A063@: Tekan untuk melaksanak' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B123E",
+   "expect": "4000410030003600330040003a0020004400720075006b0020006f006d0020006400",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language nld: text 1511 '@A063@: Druk om de verschillen' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4C5C12",
+   "expect": "4000410030003600330040003a0020005400720079006b006b00200066006f007200",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language nor: text 1511 '@A063@: Trykk for \u00e5 utf\u00f8re\\r\\nde' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4DC4B6",
+   "expect": "4000410030003600330040003a0020004e006100630069005b016e0069006a002c00",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language plk: text 1511 '@A063@: Naci\u015bnij, aby uruchomi' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F3716",
+   "expect": "4000410030003600330040003a0020005000720069006d0061002000700061007200",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language ptg: text 1511 '@A063@: Prima para executar\\r\\na' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50A8CC",
+   "expect": "4000410030003600330040003a002000410070006100730061002000700065006e00",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language rom: text 1511 '@A063@: Apasa pentru a aplica\\r' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x51F038",
+   "expect": "4000410030003600330040003a0020001d04300436043c0438044204350420003404",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language rus: text 1511 '@A063@: \u041d\u0430\u0436\u043c\u0438\u0442\u0435 \u0434\u043b\u044f \u0437\u0430\u043f\u0443\u0441\u043a\u0430\\r\\n\u0440' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x534150",
+   "expect": "4000410030003600330040003a002000530074006c0061000d017400650020007400",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language sky: text 1511 '@A063@: Stla\u010dte tla\u010didlo na vy' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x54B370",
+   "expect": "4000410030003600330040003a002000530020007000720069007400690073006b00",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language slv: text 1511 '@A063@: S pritiskom na tipko l' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x562282",
+   "expect": "4000410030003600330040003a0020005000720069007400690073006b006f006d00",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language srb: text 1511 '@A063@: Pritiskom se izvr\u0161avaj' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5776B0",
+   "expect": "4000410030003600330040003a00200054007200790063006b0020006600f6007200",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language sve: text 1511 '@A063@: Tryck f\u00f6r att utf\u00f6ra \\r' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58A658",
+   "expect": "4000410030003600330040003a002000010e140e400e1e0e370e480e2d0e430e0a0e",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language tha: text 1511 '@A063@: \u0e01\u0e14\u0e40\u0e1e\u0e37\u0e48\u0e2d\u0e43\u0e0a\u0e49\u0e1f\u0e31\u0e07\u0e01\u0e4c\u0e0a\u0e31\u0e19\u0e15\u0e48\u0e32\u0e07' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x59F91A",
+   "expect": "4000410030003600330040003a0020004600610072006b006c003101200066006f00",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language trk: text 1511 '@A063@: Farkl\u0131 fonksiyonlar\u0131\\r\\n' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5B5660",
+   "expect": "4000410030003600330040003a0020001d0430044204380441043d04560442044c04",
+   "new": "4d0079007300650074007300200066006f007200200069004100550054004f000000",
+   "_note": "language ukr: text 1511 '@A063@: \u041d\u0430\u0442\u0438\u0441\u043d\u0456\u0442\u044c \u0434\u043b\u044f \u0432\u0438\u043a\u043e\u043d\u0430\u043d\u043d' -> 'Mysets for iAUTO' (the row's name; in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "a15871c3",
+   "new": "fc76d3d6",
+   "_note": "flush task, block header: build id bytes 0-3 a15871c3 -> fc76d3d6 (data/logdict/events-fc76d3d616c517b8.json)",
+   "_addr": "0x7EBF2D0A"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "8dfeaa17",
+   "new": "16c517b8",
+   "_note": "flush task, block header: build id bytes 4-7 8dfeaa17 -> 16c517b8 (data/logdict/events-fc76d3d616c517b8.json)",
+   "_addr": "0x7EBF2D13"
+  }
+ ]
+}

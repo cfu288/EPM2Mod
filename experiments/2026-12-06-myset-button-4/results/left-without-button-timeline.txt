@@ -1,0 +1,26 @@
+session 1
+   27.702 s  start of the log: mode P | now: Peaking Yellow, Lowest S/S 20", Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 5m
+   30.631 s    write: Spot Hilight (402), menu value := Off (0), by 0x7E706B59 in function 0x7E706B10 (list walker: a bank's values go to the menu values (a mode change, the end of a Myset))
+   30.636 s    write: Spot Hilight (402), menu value := On (1), by 0x7E706C88 in function 0x7E706BDB (list walker: a Myset's values go to the menu values (lists A and B))
+   30.655 s  Fn pressed: Myset1 ON (P -> Myset1) | now: Peaking Red, Lowest S/S 40", Spot On, Spot Hilight On, Spot Shadow On, Preset MF 3.5m
+                 Myset1 holds: Peaking Red, Lowest S/S 40", Spot On, Spot Hilight On, Spot Shadow On, Preset MF 3.5m
+                 from before the Myset (comes back at off): Peaking Yellow, Lowest S/S 20", Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 5m
+   33.316 s    write: Spot Hilight (402), menu value := Off (0), by 0x7E706B59 in function 0x7E706B10 (list walker: a bank's values go to the menu values (a mode change, the end of a Myset))
+   33.333 s  mode change without a button (the mode screen, or the check): Myset1 -> P | now: Peaking Yellow, Lowest S/S 20", Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 5m
+   34.894 s    write: Spot Hilight (402), menu value := Off (0), by 0x7E706B59 in function 0x7E706B10 (list walker: a bank's values go to the menu values (a mode change, the end of a Myset))
+   34.899 s    write: Spot Hilight (402), menu value := On (1), by 0x7E706C88 in function 0x7E706BDB (list walker: a Myset's values go to the menu values (lists A and B))
+   34.917 s  Fn pressed: Myset1 ON (P -> Myset1) | now: Peaking Red, Lowest S/S 40", Spot On, Spot Hilight On, Spot Shadow On, Preset MF 3.5m
+                 Myset1 holds: Peaking Red, Lowest S/S 40", Spot On, Spot Hilight On, Spot Shadow On, Preset MF 3.5m
+                 from before the Myset (comes back at off): Peaking Yellow, Lowest S/S 20", Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 5m
+   38.539 s    write: Spot Hilight (402), menu value := Off (0), by 0x7E706B59 in function 0x7E706B10 (list walker: a bank's values go to the menu values (a mode change, the end of a Myset))
+   38.556 s  mode change without a button (the mode screen, or the check): Myset1 -> A | now: Peaking Yellow, Lowest S/S 20", Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 5m
+   40.117 s    write: Spot Hilight (402), menu value := Off (0), by 0x7E706B59 in function 0x7E706B10 (list walker: a bank's values go to the menu values (a mode change, the end of a Myset))
+   40.122 s    write: Spot Hilight (402), menu value := On (1), by 0x7E706C88 in function 0x7E706BDB (list walker: a Myset's values go to the menu values (lists A and B))
+   40.141 s  Fn pressed: Myset1 ON (A -> Myset1) | now: Peaking Red, Lowest S/S 40", Spot On, Spot Hilight On, Spot Shadow On, Preset MF 3.5m
+                 Myset1 holds: Peaking Red, Lowest S/S 40", Spot On, Spot Hilight On, Spot Shadow On, Preset MF 3.5m
+                 from before the Myset (comes back at off): Peaking Yellow, Lowest S/S 20", Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 5m
+   56.073 s  check: Myset1 is on and no button holds it; the camera goes back to the mode from before | now: Peaking Red, Lowest S/S 40", Spot On, Spot Hilight On, Spot Shadow On, Preset MF 3.5m
+                 Myset1 holds: Peaking Red, Lowest S/S 40", Spot On, Spot Hilight On, Spot Shadow On, Preset MF 3.5m
+                 from before the Myset (comes back at off): Peaking Yellow, Lowest S/S 20", Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 5m
+   56.075 s    write: Spot Hilight (402), menu value := Off (0), by 0x7E706B59 in function 0x7E706B10 (list walker: a bank's values go to the menu values (a mode change, the end of a Myset))
+   56.092 s  mode change without a button (the mode screen, or the check): Myset1 -> A | now: Peaking Yellow, Lowest S/S 20", Spot Off, Spot Hilight Off, Spot Shadow Off, Preset MF 5m

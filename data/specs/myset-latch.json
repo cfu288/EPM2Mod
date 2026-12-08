@@ -1,0 +1,280 @@
+{
+ "name": "myset-latch",
+ "description": "Myset latch, a candidate (experiments/2026-12-04-myset-latch/NOTES.md). The button functions Myset1-4 (codes 2263-2266; Fn Function, \u25c9 Function and L-Fn Function) change from 'while the button is down' to a latch: in P, A, S or M a press sets the mode dial state to that Myset (API 16-19), which the stock firmware handles as the E-P5's Mode Dial Function does (badge My1, the Myset's shooting mode and settings, kept at power-off); a press in that state sets the shooting mode of the settings from before (setting 43 of bank 0). A Myset without settings (flag setting 1004-1007 not 1) and a press in another mode do nothing. 157 B of code in nine free runs of segment 2; the rest is data in place. Needs the specs of data/builds/snap-focus.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_symbols": {
+  "CUR": "0x7EBF3B94",
+  "EN2": "0x7EBF29EF",
+  "ENTER": "0x7EBF2F2C",
+  "LATCH": "0x7EBF25D8",
+  "LEAVE": "0x7EBF2FED",
+  "MARK": "0x7EBF10EC",
+  "SET": "0x7EBF2954",
+  "SETB": "0x7EBF3B00",
+  "SETC": "0x7EBF2F12"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D15B8",
+   "expect": "657276655072696e74004e313500697350726f74656374004e31360069",
+   "new": "a001c9188cdd92590e00c00ca001c80c4e048efac239f7cca515dff018",
+   "_addr": "0x7EBF25D8",
+   "_note": "code: LATCH (entry: the key is down and this press is not handled yet) (29 B at 0x7EBF25D8, 11 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D2B74",
+   "expect": "617373776f72640074303900743130002531732c2025640a",
+   "new": "dd4997daff0004f004f82544f0f183abc905cc47f4cc83f3",
+   "_addr": "0x7EBF3B94",
+   "_note": "code: CUR (the mode dial state now) (24 B at 0x7EBF3B94, 1 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1F0C",
+   "expect": "006765744572726f7253746174757300",
+   "new": "2bf7af03c5092cdc03e8ccb9fadff018",
+   "_addr": "0x7EBF2F2C",
+   "_note": "code: ENTER (only from P, A, S, M) (16 B at 0x7EBF2F2C, 4 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1FCD",
+   "expect": "74656d4e616d65006c303400676574536869",
+   "new": "802b049000dddacba8ffc00c280682cc58f9",
+   "_addr": "0x7EBF2FED",
+   "_note": "code: LEAVE (the shooting mode of the settings from before) (18 B at 0x7EBF2FED, 1 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D19CF",
+   "expect": "7400543039006861735072696e74436f75",
+   "new": "dd33cea8ff0004a001c805dff018cc57ff",
+   "_addr": "0x7EBF29EF",
+   "_note": "code: EN2 (the guard: the Myset holds settings) (17 B at 0x7EBF29EF, 0 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D2AE0",
+   "expect": "00743031006973466c61736841697200",
+   "new": "dddd97daff0004f00488f82574cc05f4",
+   "_addr": "0x7EBF3B00",
+   "_note": "code: SETB (setModeDialState, first part) (16 B at 0x7EBF3B00, 0 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D00CC",
+   "expect": "2a3a204d656469614374726c00",
+   "new": "580477ddfd6d0e00c00cdff018",
+   "_addr": "0x7EBF10EC",
+   "_note": "code: MARK (the function is active until the release) (13 B at 0x7EBF10EC, 3 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1EF2",
+   "expect": "537472696e670069313100676574",
+   "new": "f0f19d98dd37070e00300ccccfe1",
+   "_addr": "0x7EBF2F12",
+   "_note": "code: SETC (setModeDialState's call and the mode-dial-change handling) (14 B at 0x7EBF2F12, 0 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1934",
+   "expect": "303900726577696e6446",
+   "new": "dde90c0e000000cca511",
+   "_addr": "0x7EBF2954",
+   "_note": "code: SET (the GUI's flag) (10 B at 0x7EBF2954, 2 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4248",
+   "expect": "fc7acd7e",
+   "new": "d825bf7e",
+   "_addr": "0x7EED5268",
+   "_note": "Fn dispatcher table 0x7EED5254, code 2263 (Myset1): the stock stub 0x7ECD7AFC (while the key is down: load, and restore at the release) -> LATCH 0x7EBF25D8 (a press latches, the next press goes back)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4250",
+   "expect": "fc7acd7e",
+   "new": "d825bf7e",
+   "_addr": "0x7EED5270",
+   "_note": "Fn dispatcher table 0x7EED5254, code 2264 (Myset2): the stock stub 0x7ECD7AFC (while the key is down: load, and restore at the release) -> LATCH 0x7EBF25D8 (a press latches, the next press goes back)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4258",
+   "expect": "fc7acd7e",
+   "new": "d825bf7e",
+   "_addr": "0x7EED5278",
+   "_note": "Fn dispatcher table 0x7EED5254, code 2265 (Myset3): the stock stub 0x7ECD7AFC (while the key is down: load, and restore at the release) -> LATCH 0x7EBF25D8 (a press latches, the next press goes back)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4260",
+   "expect": "fc7acd7e",
+   "new": "d825bf7e",
+   "_addr": "0x7EED5280",
+   "_note": "Fn dispatcher table 0x7EED5254, code 2266 (Myset4): the stock stub 0x7ECD7AFC (while the key is down: load, and restore at the release) -> LATCH 0x7EBF25D8 (a press latches, the next press goes back)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAAFE23",
+   "expect": "0c",
+   "new": "0b",
+   "_addr": "0x7EED0E43",
+   "_note": "start checks of code 2263, list 0x7EED0E41 [6, 11, 12, 13, 15, 18, 31, 34, 35, 37, 41, 42]: check 12 (MODE_MY_MODE_JUDGE 0x7ECD1BE9: not while the mode dial state is a Myset) -> 11, which the list already has"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAAFE2F",
+   "expect": "0c",
+   "new": "0b",
+   "_addr": "0x7EED0E4F",
+   "_note": "start checks of code 2264, list 0x7EED0E4D [6, 11, 12, 13, 15, 18, 31, 34, 35, 37, 41, 42]: check 12 (MODE_MY_MODE_JUDGE 0x7ECD1BE9: not while the mode dial state is a Myset) -> 11, which the list already has"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAAFE3B",
+   "expect": "0c",
+   "new": "0b",
+   "_addr": "0x7EED0E5B",
+   "_note": "start checks of code 2265, list 0x7EED0E59 [6, 11, 12, 13, 15, 18, 31, 34, 35, 37, 41, 42]: check 12 (MODE_MY_MODE_JUDGE 0x7ECD1BE9: not while the mode dial state is a Myset) -> 11, which the list already has"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAAFE47",
+   "expect": "0c",
+   "new": "0b",
+   "_addr": "0x7EED0E67",
+   "_note": "start checks of code 2266, list 0x7EED0E65 [6, 11, 12, 13, 15, 18, 31, 34, 35, 37, 41, 42]: check 12 (MODE_MY_MODE_JUDGE 0x7ECD1BE9: not while the mode dial state is a Myset) -> 11, which the list already has"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE43DC",
+   "expect": "5004",
+   "new": "5c02",
+   "_addr": "0x7F0053FC",
+   "_note": "Fn Function, record of Myset1: help text 1104 ('Shooting with ... while pushing ... button') -> 604, the entry's name"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE43EC",
+   "expect": "5104",
+   "new": "5d02",
+   "_addr": "0x7F00540C",
+   "_note": "Fn Function, record of Myset2: help text 1105 ('Shooting with ... while pushing ... button') -> 605, the entry's name"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE43FC",
+   "expect": "5904",
+   "new": "5e02",
+   "_addr": "0x7F00541C",
+   "_note": "Fn Function, record of Myset3: help text 1113 ('Shooting with ... while pushing ... button') -> 606, the entry's name"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE440C",
+   "expect": "5a04",
+   "new": "5f02",
+   "_addr": "0x7F00542C",
+   "_note": "Fn Function, record of Myset4: help text 1114 ('Shooting with ... while pushing ... button') -> 607, the entry's name"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE458C",
+   "expect": "ff01",
+   "new": "5c02",
+   "_addr": "0x7F0055AC",
+   "_note": "\u25c9 Function, record of Myset1: help text 511 ('Shooting with ... while pushing ... button') -> 604, the entry's name"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE459C",
+   "expect": "0002",
+   "new": "5d02",
+   "_addr": "0x7F0055BC",
+   "_note": "\u25c9 Function, record of Myset2: help text 512 ('Shooting with ... while pushing ... button') -> 605, the entry's name"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE45AC",
+   "expect": "0102",
+   "new": "5e02",
+   "_addr": "0x7F0055CC",
+   "_note": "\u25c9 Function, record of Myset3: help text 513 ('Shooting with ... while pushing ... button') -> 606, the entry's name"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE45BC",
+   "expect": "0202",
+   "new": "5f02",
+   "_addr": "0x7F0055DC",
+   "_note": "\u25c9 Function, record of Myset4: help text 514 ('Shooting with ... while pushing ... button') -> 607, the entry's name"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE47BC",
+   "expect": "9d05",
+   "new": "5c02",
+   "_addr": "0x7F0057DC",
+   "_note": "L-Fn Function, record of Myset1: help text 1437 ('Shooting with ... while pushing ... button') -> 604, the entry's name"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE47CC",
+   "expect": "9e05",
+   "new": "5d02",
+   "_addr": "0x7F0057EC",
+   "_note": "L-Fn Function, record of Myset2: help text 1438 ('Shooting with ... while pushing ... button') -> 605, the entry's name"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE47DC",
+   "expect": "9f05",
+   "new": "5e02",
+   "_addr": "0x7F0057FC",
+   "_note": "L-Fn Function, record of Myset3: help text 1439 ('Shooting with ... while pushing ... button') -> 606, the entry's name"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE47EC",
+   "expect": "a005",
+   "new": "5f02",
+   "_addr": "0x7F00580C",
+   "_note": "L-Fn Function, record of Myset4: help text 1440 ('Shooting with ... while pushing ... button') -> 607, the entry's name"
+  }
+ ]
+}

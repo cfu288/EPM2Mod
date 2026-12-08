@@ -1,0 +1,14 @@
+A. empty store: the row's value; iAUTO position, OK (row Off: stock)   expected: 442=0, dial 49     got: 442=0 dial 49 
+B. row On, no Myset saved: iAUTO position, OK                          expected: 442=1 49           got: 442=1 dial 49 
+C. four saved, P 0.0: choose, leave; next (▼), leave; next, leave; next, leave expected: 53 1 54 1 55 1 56 1 got: dial 53 dial 1 dial 54 dial 1 dial 55 dial 1 dial 56 dial 1 
+C2. values: Myset1 (A, +0.7), then leave (P, 0.0)                      expected: 53 2=170 43=4, 1 2=0 43=3 got: dial 53 2=170 43=4 442=1 dial 1 2=0 43=3 442=1 
+C3. ▲ from Myset1 goes to Myset4                                     expected: 56                 got: dial 56 
+D. Myset1 -> Myset2 on the mode screen, then leave: P 0.0 from before both expected: 53, 54, 1 2=0 43=3 got: dial 53 dial 54 dial 1 2=0 43=3 442=1 
+E. power off in Myset1, start; then leave                              expected: 53, 1 2=0          got: dial 53 dial 1 2=0 43=3 442=1 
+F1. in Myset1: Reset -> Basic -> Yes, back to live view; power cycle   expected: (record)           got: dial 53 2=0 43=4 442=1 
+F1b. start after that                                                  expected: (record)           got: dial 53 2=170 43=4 442=1 
+F2. in Myset1: Reset -> Full -> Yes                                    expected: 49 442=0           got: dial 49 2=0 43=3 442=0 
+G. in Myset1, no button: the row Off, back to live view                expected: 1                  got: dial 1 2=0 43=3 442=0 
+H. only Myset2 saved: choose; leave; ▼ (no other saved), OK          expected: 54 1 54            got: dial 54 dial 1 dial 54 
+I. in iAUTO, row set On: MENU, OK (the cursor stands on the Myset entry) expected: 49, 53             got: dial 49 dial 53 
+J. row Off, four saved: the mode screen is stock (iAUTO position OK; ◀ ◀ ◀ to P, OK; ◀ movie, OK) expected: 49 1 10            got: dial 49 dial 1 dial 10 
