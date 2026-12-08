@@ -119,12 +119,12 @@
    "line": "app Set_CameraInfo <setting>",
    "class": "SETTING",
    "what": "writes the current value of a setting by info id through 0x7E67F882; no range check (V code). Lab: 6 (ISO) and 447 (Debug Log) read back at once; the GUI shows the value when it next draws the item; 447=1 then MENU wrote EPM2LOG.BIN on iso-low-3. Alone it is lost at the next mode change (lab: P→A→P gave the old ISO back)",
-   "evidence": "V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back in both stores (results/uses/app_Set_CameraInfo_all_values.json); V camera 2026-12-07 for Set_CameraInfo 6 1536 (camera-1)",
+   "evidence": "V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back in both stores (results/uses/app_Set_CameraInfo_all_values.json); V camera 2026-12-07 for Set_CameraInfo 6 1536 (camera-1); V lab 2026-12-08 (iso-low-4, the P state): ids 111 (2, 100), 363, 406, 414-424, 469, 448 and 449 (0, 1), each value set and read back in both stores (experiments/2026-12-07-sdk-api/results/uses/settings-2026-12-08/), and the GUI writing 111 100 and 363 1 (Picture Mode ART1), 111 101 and 363 0 (ART2), 406 1 (ART BKT On) and 414 0 (ART BKT, Pop Art Off) in a menu diff of the 701 user values (experiments/2026-12-08-combined-1/NOTES.md on exp/combined-1)",
    "args": [
     {
      "name": "info",
      "type": "decimal",
-     "range": "6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`"
+     "range": "an id of `settings` that has `values` (ISO, Debug Log, Picture Mode, ART BKT and its entries, Run EPM2CMD.TXT, Load Looks)"
     },
     {
      "name": "value",
@@ -142,12 +142,12 @@
    "line": "app Set_CameraUserInfo <setting>",
    "class": "SETTING",
    "what": "writes the stored (user) value of the setting; the GUI writes both values (lab diff of a live control ISO change), and with both set the ISO survived a mode change",
-   "evidence": "V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back (results/uses/app_Set_CameraInfo_all_values.json)",
+   "evidence": "V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back (results/uses/app_Set_CameraInfo_all_values.json); V lab 2026-12-08 (iso-low-4, the P state): ids 111 (2, 100), 363, 406, 414-424, 469, 448 and 449 (0, 1), each value set and read back in both stores (experiments/2026-12-07-sdk-api/results/uses/settings-2026-12-08/), and the GUI writing 111 100 and 363 1 (Picture Mode ART1), 111 101 and 363 0 (ART2), 406 1 (ART BKT On) and 414 0 (ART BKT, Pop Art Off) in a menu diff of the 701 user values (experiments/2026-12-08-combined-1/NOTES.md on exp/combined-1)",
    "args": [
     {
      "name": "info",
      "type": "decimal",
-     "range": "6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`"
+     "range": "an id of `settings` that has `values` (ISO, Debug Log, Picture Mode, ART BKT and its entries, Run EPM2CMD.TXT, Load Looks)"
     },
     {
      "name": "value",
@@ -1027,6 +1027,104 @@
   "47": {
    "name": "Fn Function"
   },
+  "111": {
+   "name": "Picture Mode",
+   "values": [
+    2,
+    100
+   ]
+  },
+  "363": {
+   "name": "Picture Mode, ART companion (the GUI writes 1 with ART1, 0 with ART2; meaning unknown)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "406": {
+   "name": "ART BKT",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "414": {
+   "name": "ART BKT, Pop Art (ART1)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "415": {
+   "name": "ART BKT, Soft Focus (ART2)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "416": {
+   "name": "ART BKT, Pale&Light Color (ART3)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "417": {
+   "name": "ART BKT, Light Tone (ART4)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "418": {
+   "name": "ART BKT, Grainy Film (ART5)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "419": {
+   "name": "ART BKT, Pin Hole (ART6)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "420": {
+   "name": "ART BKT, Diorama (ART7)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "421": {
+   "name": "ART BKT, Cross Process (ART8)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "422": {
+   "name": "ART BKT, Gentle Sepia (ART9)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "423": {
+   "name": "ART BKT, Dramatic Tone (ART10)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "424": {
+   "name": "ART BKT, Key Line (ART11)",
+   "values": [
+    0,
+    1
+   ]
+  },
   "447": {
    "name": "Debug Log",
    "values": [
@@ -1034,11 +1132,29 @@
     1
    ]
   },
+  "448": {
+   "name": "Run EPM2CMD.TXT (the card runner's row; 0 arms a run, which starts at live view)",
+   "values": [
+    0,
+    1
+   ]
+  },
   "449": {
-   "name": "Load Looks"
+   "name": "Load Looks (0 loads EPM2LOOK.BIN at the next GUI state)",
+   "values": [
+    0,
+    1
+   ]
   },
   "458": {
    "name": "Peaking"
+  },
+  "469": {
+   "name": "ART BKT, Watercolor (ART12)",
+   "values": [
+    0,
+    1
+   ]
   },
   "555": {
    "name": "Drive"
