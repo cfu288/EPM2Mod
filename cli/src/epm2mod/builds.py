@@ -36,7 +36,7 @@ emulator's boot report that those specs change on purpose: the stock report's li
 the variant's boot check gets them, so the build's own check still fails if its stabilizer does not start.
 
 ``menu_differs`` lists the menu screens that the build changes on purpose, for the menu comparison
-(``emulator/menucheck.py``, which has the rule). ``prefix`` is the start of the names of those screens in the menu
+(the menu comparison of the repository has the rule). ``prefix`` is the start of the names of those screens in the menu
 crawl, for example ``custrows10.04`` or ``sm2.03``. ``base`` names the build that the screens are compared with; without
 it that is the pinned build. A build without the key must show the same menu screens as the pinned build.
 
