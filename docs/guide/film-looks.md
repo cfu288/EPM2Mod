@@ -31,7 +31,7 @@ To get all 12 Olympus art filters back, choose **Film simulations only** in the 
 A photo taken with a film simulation records the film's name in its metadata (EXIF Image Description, the caption in
 Lightroom) and its art filter as Off. A JPEG made with **ART BKT** in RAW Data Edit
 records the name of the film simulation it is developed with, not the name in the RAW file. **Current**, **Custom1** and
-**Custom2** record it too, but only in the pre-release
+**Custom2** record it only in the pre-release
 [2026.12.02-rc.1](https://github.com/cfu288/EPM2Mod/releases/tag/v2026.12.02-rc.1) and the command line install, not in
 the latest release.
 

@@ -11,7 +11,7 @@
 A release holds this build with the day of the release on the Firmware screen. Its sha256 is then another one: the release notes give both.
 <!-- END GENERATED: pinned-build -->
 
-The camera test of `iso-low-4` flashed the file that `install --disable-ibis` writes (sha256 `979437983b7359d4d8c5698c1405f98b4c6b6b7cfa2b851c202cfbacd37feb40`). The file in the table, which `install` writes without that option, was checked in the emulator only.
+The camera test of `iso-low-4` flashed the file that `install --disable-ibis` writes (sha256 `979437983b7359d4d8c5698c1405f98b4c6b6b7cfa2b851c202cfbacd37feb40`). The file in the table is the one that `install` writes without that option. It was checked in the emulator only.
 
 The install steps are in the [README](../../README.md#install).
 
