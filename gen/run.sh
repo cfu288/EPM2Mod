@@ -36,6 +36,13 @@ uv run python gen/raw-edit-name/mkspec.py "$work/raw-edit-name"
 uv run python gen/snap-focus/mkspec.py "$work/snap-focus"
 # then artbkt-names: its base is data/builds/iso-low-4.json (FILMNAME's table and store, the build id); it writes data/builds/artbkt-names.json
 uv run python gen/artbkt-names/mkspec.py "$work/artbkt-names"
+# then myset: the Myset button, what a Myset stores, its Debug Log records and the mode-screen row, in that order;
+# their bases are data/builds/snap-focus.json, data/builds/myset-button-2.json and data/builds/iso-low-4.json with
+# artbkt-names; mkspec_modescreen2.py takes the handlers' bounds from gen/card-runner/mkspec.py
+uv run python gen/myset/mkspec_button2.py "$work/myset-button-2"
+uv run python gen/myset/mkspec_coverage.py
+uv run python gen/myset/mkspec_log2.py
+uv run python gen/myset/mkspec_modescreen2.py "$work/myset-modescreen-2"
 # then card-runner (a developer test build: its description says "developer_tool"): its base is
 # data/builds/iso-low-4.json with the specs of EXTRA in mkspec.py (artbkt-names, the Myset specs); it writes
 # data/builds/runner-2.json; its deny-list comes from gen/card-runner/deny.json
