@@ -1174,6 +1174,14 @@ class MakeTests(RepoCase):
         self.assertIn("boot-test failed", str(caught.exception))
         self.assertEqual(self.repo.outputs(), [])
 
+    def test_when_both_start_up_checks_fail_the_first_is_reported(self) -> None:
+        self.repo.free_space_tool(0)
+        self.repo.emulator_check("boot-test", 1)
+        self.repo.emulator_check("update-path-test", 1)
+        with self.assertRaises(BuildError) as caught:
+            self.make(self.repo.candidate)
+        self.assertIn("boot-test failed", str(caught.exception))
+
     def test_a_tested_build_is_not_started_in_the_emulator(self) -> None:
         self.repo.emulator_check("boot-test", 1)
         self.make(self.repo.tested)  # no error: its sha256 is the check

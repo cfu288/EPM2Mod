@@ -47,6 +47,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -249,36 +250,49 @@ def check_in_emulator(
 def _run_emulator_checks(
     paths: RepoPaths, image: Path, declared: list[str]
 ) -> list[str]:
-    """Run each emulator check as ``CHECK IMAGE [--declared FILE]``; see ``check_in_emulator``."""
-    lines = []
-    for tool in paths.emulator_checks:
-        not_run = UnavailableError(
-            f"{tool.name} cannot run: the emulator is not set up "
-            "(run 'epm2mod init'). The build was not made."
+    """Run the emulator checks at the same time; see ``check_in_emulator``.
+
+    The result is as if they ran one after the other: the lines are in the order of the checks, and the error is the
+    one of the first check that does not pass.
+    """
+    with ThreadPoolExecutor() as pool:
+        runs = [
+            pool.submit(_run_emulator_check, paths, tool, image, declared)
+            for tool in paths.emulator_checks
+        ]
+        return [run.result() for run in runs]
+
+
+def _run_emulator_check(
+    paths: RepoPaths, tool: Path, image: Path, declared: list[str]
+) -> str:
+    """Run one emulator check as ``CHECK IMAGE [--declared FILE]`` and return its result line."""
+    not_run = UnavailableError(
+        f"{tool.name} cannot run: the emulator is not set up "
+        "(run 'epm2mod init'). The build was not made."
+    )
+    if not tool.exists():
+        raise not_run
+    try:
+        done = subprocess.run(
+            [sys.executable, str(tool), str(image), *declared],
+            cwd=paths.root,
+            capture_output=True,
+            text=True,
+            errors="backslashreplace",
+            check=False,
         )
-        if not tool.exists():
-            raise not_run
-        try:
-            done = subprocess.run(
-                [sys.executable, str(tool), str(image), *declared],
-                cwd=paths.root,
-                capture_output=True,
-                text=True,
-                errors="backslashreplace",
-                check=False,
-            )
-        except OSError as error:
-            raise BuildError(f"{tool.name} cannot run: {error}") from None
-        output = (done.stdout + done.stderr).strip()
-        if done.returncode == _EMULATOR_NOT_SET_UP:
-            raise UnavailableError(f"{output[-_CHECK_OUTPUT_LIMIT:]}\n{not_run}")
-        if done.returncode != 0:
-            raise BuildError(
-                f"{output[-_CHECK_OUTPUT_LIMIT:]}\n"
-                f"{tool.name} failed: the build was removed. Do not flash it."
-            )
-        lines.append(output.splitlines()[-1] if output else f"{tool.name}: PASS")
-    return lines
+    except OSError as error:
+        raise BuildError(f"{tool.name} cannot run: {error}") from None
+    output = (done.stdout + done.stderr).strip()
+    if done.returncode == _EMULATOR_NOT_SET_UP:
+        raise UnavailableError(f"{output[-_CHECK_OUTPUT_LIMIT:]}\n{not_run}")
+    if done.returncode != 0:
+        raise BuildError(
+            f"{output[-_CHECK_OUTPUT_LIMIT:]}\n"
+            f"{tool.name} failed: the build was removed. Do not flash it."
+        )
+    return output.splitlines()[-1] if output else f"{tool.name}: PASS"
 
 
 def firmware(
