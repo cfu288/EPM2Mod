@@ -1,0 +1,17 @@
+# The camera check of log-gate-1 (log-menu-4: one film_stage gate per CPU). The emulator has no image pipeline, so
+# only the camera shows the record rate and the frame period.
+# Before the run, by hand: OK, AF Mode, MF; MENU, Custom Menu, A, Peaking, Red (the lines then show in live view).
+# The run: 30 s of live view. GATE fails on a build with log-menu-3 (about 365 film_stage records in 30 s). With
+# log-menu-4 each CPU writes one per change and one per shooting callback (about one a second in the logs).
+# After the run: `uv run epm2mod log EPM2LOG.BIN` prints the frame period of the newest session in the line
+# "pass 9 timing", "Red". Compare it with the same run on runner-2 (iso-low-4 on 2026-12-08: median 115 ms).
+test     log-gate
+build    log-gate-1
+criteria LINES GATE
+pace     0.6
+
+step "Live view for 30 s with the peaking lines on"
+  get 111
+  wait 30
+  expect event pk_stats count >= 10 [LINES] camera
+  expect event film_stage count <= 120 [GATE] camera

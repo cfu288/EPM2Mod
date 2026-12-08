@@ -1,8 +1,13 @@
-"""Write data/specs/log-menu-3.json: the structured log in the release firmware, switched by the
-Custom Menu row Debug Log (setting 447; data/specs/custom-menu-rows-2.json). design.md in this folder.
+"""Write data/specs/log-menu-3.json and data/specs/log-menu-4.json: the structured log in the release firmware,
+switched by the Custom Menu row Debug Log (setting 447; data/specs/custom-menu-rows-2.json). design.md in this folder.
 
     uv run python gen/log-menu/mkspec.py WORKDIR [LISTING.txt]
     WORKDIR: a scratch folder outside the repository
+    LISTING.txt: the disassembly of log-menu-4
+
+log-menu-4 is log-menu-3 with one film_stage gate per CPU (STAGE_NEW, CBS_NEW below). Every routine and every hook
+stays at its address: T_STAGE keeps its 36 bytes and its last 12 bytes (the replaced instructions and the jump back)
+go to the end of the kernel run.
 
 A copy of experiments/2026-11-18-log-menu/scripts/mkspec_logmenu.py as run with --stock-films (design.md there).
 It runs after gen/stock-films/loader.py: it reads the film loader's labels from the key `_symbols` of the loader's
@@ -45,7 +50,7 @@ import mkspec_log as L  # noqa: E402
 from epm2mod.container import parse  # noqa: E402
 from epm2mod.spec import BytesOp, load_spec  # noqa: E402
 
-SPEC = "log-menu-3"
+SPECS = ("log-menu-3", "log-menu-4")
 BUILD = "films-start-texts"                 # the log for data/builds/films-start-texts.json
 # The dictionary's id: the first 8 bytes of a sha256 of the event list (L.build_id). The firmware writes it into each
 # block of EPM2LOG.BIN and `epm2mod log` picks the dictionary by it. It is the id of data/logdict/events.json with
@@ -66,6 +71,53 @@ AREAS = {
     ".ug": (0x7EBF2600, 0x7EBF27FC, "segment 2: T_GUI, T_GRD, T_CTASK, the row's texts"),
     ".us": (0x7EBF2E68, 0x7EBF2E9A, "segment 2: T_CTOR (the run ends before the routine of movie-ab at 0x7EBF2E9F)"),
 }
+# log-menu-4. While the peaking lines show, both CPUs run the colour-matrix stage in every frame, each with its own art
+# code (in the camera logs of 2026-12-08: 3 on CPU 0, and 163 on CPU 1, Key Line, the line job of peaking).
+# log-menu-3 has one gate for both, so each call saw the other CPU's code as a change and wrote a record: about 730 a
+# minute. CPU 1 gets its own gate G_STAGE1. The compare changes the flags; the stock code after the hook sets them
+# (btst at 0x7E56C692) before it reads them.
+SYMS_GATE = """
+.equ G_STAGE1, PST+72        # the film_stage gate of CPU 1 (G_STAGE is CPU 0's)
+"""
+STAGE_OLD = """    mov G_STAGE,a1
+    mov %(film_stage)d,d0
+    call log_chg,[],0
+    movm (sp),[other]
+%(displaced_STAGE)s
+    jmp %(back_STAGE)s
+"""
+STAGE_NEW = """    mov G_STAGE,a1
+    mov (CPUNO),d0
+    cmp 0,d0
+    beq 1f
+    add G_STAGE1-G_STAGE,a1
+1:  mov %(film_stage)d,d0
+    call log_chg,[],0
+    movm (sp),[other]
+    jmp T_STAGE2
+"""
+STAGE_TAIL = """
+.section .k,"ax"
+T_STAGE2:                        # the end of T_STAGE
+%(displaced_STAGE)s
+    jmp %(back_STAGE)s
+"""
+CBS_OLD = """    movbu d0,(G_ART+4)           # one record of each pipeline probe after this callback
+    movbu d0,(G_STAGE+4)
+    movbu d0,(G_MATRIX+4)
+    movbu d0,(G_CURVE+4)
+"""
+CBS_NEW = """    mov G_ART+4,a1               # one record of each pipeline probe after this callback, on each CPU
+    movbu d0,(a1)
+    movbu d0,(G_STAGE-G_ART,a1)
+    movbu d0,(G_MATRIX-G_ART,a1)
+    movbu d0,(G_CURVE-G_ART,a1)
+    movbu d0,(G_STAGE1-G_ART,a1)
+    nop                          # 4 bytes shorter than log-menu-3's: the routines after it keep their addresses
+    nop
+    nop
+    nop
+"""
 TASK_ENTRY, TASK_ENTRY_OLD = 0x7E439C9C, 0x7E501CE7      # CPU0 task table, row of id 0x91 (USRTEST_B): the entry word
 TASK_ID = 0x91
 CTOR_ENTRY = 0x7F033AC8 + 4 * 44                         # segment 3's constructor table, its last entry
@@ -281,8 +333,16 @@ def base_image(work):
 
 def main():
     work = sys.argv[1]
-    listing = sys.argv[2] if len(sys.argv) > 2 else None
     os.makedirs(work, exist_ok=True)
+    old = build(work, SPECS[0], None)
+    new = build(work, SPECS[1], sys.argv[2] if len(sys.argv) > 2 else None)
+    moved = sorted(n for n in old if not n.startswith(".L") and new[n] != old[n])   # .L: the numbered labels
+    assert not moved, "log-menu-4 moves %s" % moved
+
+
+def build(work, spec, listing):
+    """Write one spec; return the addresses of its labels."""
+    per_cpu = spec == "log-menu-4"
     specs, blk, blk_path = base_image(work)
     stock = parse(open(os.path.join(ROOT, STOCK), "rb").read()).blocks[0].payload
     get = lambda a, n: blk[a - BASE:a - BASE + n]
@@ -339,12 +399,19 @@ def main():
     assert core_k.count(RING_OLD2) == 1
     core_k = core_k.replace(RING_OLD2, RING_NEW2)
     probes_k = L.PROBES_K.replace(".section .kp,", ".section .k,")
+    probes_u = L.PROBES_U
+    assert probes_k.count(STAGE_OLD) == 1 and probes_u.count(CBS_OLD) == 1
+    if per_cpu:
+        probes_k = probes_k.replace(STAGE_OLD, STAGE_NEW)
+        probes_u = probes_u.replace(CBS_OLD, CBS_NEW)
     core_u = L.CORE_U[:L.CORE_U.index("T_GUI:")]
     core_u = core_u.replace("task USRTEST_A (id 0x90", "task USRTEST_B (id 0x91").replace(FLUSH_OLD, FLUSH_NEW)
     time_asm = re.sub(r'\.section \.t[1k],"ax"', '.section .k,"ax"', L.TIME_ASM)
     time_asm = time_asm.replace("%(n)d passes", "%(n_time)d passes")
     guard = L.GUARD_ASM.replace(".section .gu,", ".section .ug,")
-    asm = L.SYMS + SYMS_EXTRA % val + (core_k + probes_k + core_u + L.PROBES_U + time_asm + guard + T_GUI) % val
+    tail = STAGE_TAIL if per_cpu else ""     # after the timing probe: the last code of the kernel run
+    asm = L.SYMS + SYMS_EXTRA % val + SYMS_GATE + (core_k + probes_k + core_u + probes_u + time_asm + tail + guard
+                                                   + T_GUI) % val
     calls = sorted(set(re.findall(r"(?:jmp|call)\s+0x([0-9a-f]{8})", asm)))
     args = ["--defsym=s_%s=0x%s" % (a, a) for a in calls]
     asm = re.sub(r"((?:jmp|call)\s+)0x([0-9a-f]{8})", r"\1s_\2", asm)
@@ -395,8 +462,13 @@ def main():
        "entry 0x%08X -> FLUSH 0x%08X" % (TASK_ENTRY_OLD, sym["FLUSH"]))
     stock_sha = hashlib.sha256(open(os.path.join(ROOT, STOCK), "rb").read()).hexdigest()
     json.dump({
-        "name": SPEC,
+        "name": spec,
         "description": (
+            ("log-menu-3 with one film_stage gate per CPU: while the peaking lines show, the two CPUs run the "
+             "colour-matrix stage with two art codes in every frame, and the one gate of log-menu-3 wrote a "
+             "record at each call. The gate of CPU 1 is PST+72; the shooting callback gives each gate its one "
+             "record. T_STAGE keeps its place and size, and its last 12 bytes are at the end of the kernel run; "
+             "every other routine and hook is as in log-menu-3. " if per_cpu else "") +
             "The structured log in the release firmware, switched by the Custom Menu row Debug Log (setting 447, "
             "data/specs/custom-menu-rows-2.json; default Off). log_put / log_chg / log_cnt write 16-byte records into "
             "one RAM ring per CPU (0x7E4F9000-0x7E4FD2C0) and return at once when the row is Off: from the first GUI "
@@ -414,16 +486,18 @@ def main():
             "experiments/2026-11-18-log-menu/design.md and docs/reference/logging.md." % bid.hex()),
         "base": STOCK, "base_sha256": stock_sha,
         "_build_id": bid.hex(),
-        "_ram": "the log's rings and state 0x7E4F9000-0x7E4FD2C0 (uncached alias); LOGON is PST+2",
+        "_ram": "the log's rings and state 0x7E4F9000-0x7E4FD2C0 (uncached alias); LOGON is PST+2"
+                + ("; G_STAGE1 is PST+72" if per_cpu else ""),
         "ops": ops,
-    }, open(os.path.join(ROOT, "data", "specs", SPEC + ".json"), "w"), indent=1)
-    open(os.path.join(ROOT, "data", "specs", SPEC + ".json"), "a").write("\n")
-    print("wrote data/specs/%s.json (%d ops); build id %s" % (SPEC, len(ops), bid.hex()))
+    }, open(os.path.join(ROOT, "data", "specs", spec + ".json"), "w"), indent=1)
+    open(os.path.join(ROOT, "data", "specs", spec + ".json"), "a").write("\n")
+    print("wrote data/specs/%s.json (%d ops); build id %s" % (spec, len(ops), bid.hex()))
     print("\n".join(report))
     if listing:
         secs = sum((["-j", n] for n in list(AREAS) + [".h" + n for n in hooks]), [])
         txt = L.run(BIN + "/mn10300-elf-objdump", "-d", *secs, e)
         open(listing, "w").write(re.sub(r"/[^\s:]*logmenu\.elf", "logmenu.elf", txt))
+    return sym
 
 
 if __name__ == "__main__":
