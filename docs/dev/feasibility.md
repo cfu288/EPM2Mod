@@ -140,6 +140,25 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
   The 2014 design (LOW with ISO 200's sensor gain, `iso-low-3`) hung the camera at its first LOW burst; cause
   unknown (`experiments/2026-12-04-iso-low/NOTES.md` sections 11 and 12, `BODIES.md`). Not measured: highlights with
   a lamp.
+- ~~Mysets with one press, and on the mode screen~~ **Pinned on 2026-12-08** (`runner-2`: `myset-button-2`,
+  `myset-coverage`, `myset-log-2`, `myset-modescreen-2`; `docs/guide/mysets.md`; GitHub issue #40). A button set to
+  Myset1 to Myset4 switches with one press and back with the next. A Myset stores Peaking, Lowest S/S Setting, the
+  three Spot Metering rows and Preset MF distance. With the row Mysets for iAUTO On, the mode screen's iAUTO position
+  offers the saved Mysets, each with its own shooting mode. Camera (verified, Debug Log of the scripted run): four
+  Mysets saved, each loaded from the mode screen with its shooting mode, Picture Mode, WB, exposure compensation, AF
+  target, highlight and shadow, and left with MENU, OK back to the values from before; start mode M. The button, the
+  six rows and the menu recall: camera-tested on `myset-button-4` (2026-12-07), not again on this build. Not measured
+  on a camera: WB shift, a never-saved Myset on the mode screen, the row Off
+  (`experiments/2026-12-07-myset-issue40/NOTES.md`, `experiments/2026-12-08-runner-2/NOTES.md` section 4).
+- ~~Film simulation names with ART BKT while shooting~~ **Pinned on 2026-12-08** (`runner-2`: `artbkt-names`;
+  `docs/guide/film-looks.md`; GitHub issue #50). 219 B of code in segment 1 after the bracket frame copy. Camera
+  (verified, files and Debug Log): one bracket of 5 JPEGs, each film simulation's frame with its name in EXIF
+  ImageDescription (Portra 400, Velvia, Gold 200, Superia 400) and the current Picture Mode's frame with Olympus's
+  text. Not measured on a camera: a frame of an Olympus art filter
+  (`experiments/2026-12-07-artbkt-capture-names/NOTES.md`).
+- The pinned build `runner-2` also holds a developer tool, the card runner: a compiled script from the card drives
+  the keys, settings and shell and logs each step ([camera-scripts.md](camera-scripts.md)). Camera-run on 2026-12-08:
+  270 of 270 operations, status 0. `epm2mod release` refuses this build unless `--developer-tool` is given.
 - The other E-PL6 addition (small AF target), ported as interval shooting was.
 - A simple on-camera editor made from existing menu lists.
 

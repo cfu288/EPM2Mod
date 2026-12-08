@@ -20,7 +20,7 @@ keeps the shooting mode you are in.
    <img src="../images/ui/myset-fn-function.png" width="320" alt="The Fn Function picker at Myset1 with its help text">
 
 3. For the mode screen, go to **MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Mysets for iAUTO**,
-   press **RIGHT**, choose **On**, and press **OK**. <!-- pending runner-2 run: C1 -->
+   press **RIGHT**, choose **On**, and press **OK**.
 
    <img src="../images/ui/mysets-for-iauto-row.png" width="320" alt="Button Function with Mysets for iAUTO set to On">
 
@@ -30,6 +30,8 @@ If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP �
 
 ### With the Fn button
 
+<!-- camera-tested on the build myset-button-4 (2026-12-07); the camera run of runner-2 did not press Fn -->
+
 1. Press **Fn**. The camera switches to Myset1, and live view shows **My1** above the mode letter.
 2. Press **Fn** again to go back to the settings you had before.
 
@@ -38,19 +40,17 @@ If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP �
 ### On the mode screen
 
 1. In live view press **MENU**. Press **RIGHT** three times, to the place where iAUTO was. The text line names the
-   Myset, for example **Myset1**. <!-- pending runner-2 run: C1, C11 -->
-2. Press **DOWN** to step to the next saved Myset. <!-- pending runner-2 run: C2 -->
-3. Press **OK**. The camera switches to the Myset and its shooting mode. <!-- pending runner-2 run: C1, C4 -->
+   Myset, for example **Myset1**.
+2. Press **DOWN** to step to the next saved Myset.
+3. Press **OK**. The camera switches to the Myset and its shooting mode.
 4. To go back, press **MENU** and then **OK**. The camera returns to the mode and settings you had before.
-   <!-- pending runner-2 run: C8 -->
 
 From P, A, S or M it takes five presses to switch to the first Myset and two to go back.
-<!-- pending runner-2 run: C3 -->
 
 ### Settings a Myset holds
 
 A stock Myset already holds the shooting mode, Picture Mode and the ART entry, white balance, exposure compensation,
-the AF target and the highlight and shadow curve. <!-- pending runner-2 run: C4, C5, C6, C7 -->
+the AF target and the highlight and shadow curve.
 In EPM2Mod it also holds these rows.
 
 | Menu row | Feature |
@@ -62,7 +62,7 @@ In EPM2Mod it also holds these rows.
 
 ## Limits
 
-- With **Mysets for iAUTO** set to **On**, the mode screen does not offer iAUTO. <!-- pending runner-2 run: C1 -->
+- With **Mysets for iAUTO** set to **On**, the mode screen does not offer iAUTO.
 - **Fn** does nothing when its Myset was never saved.
 
 For implementation details, see the notes on [the Myset button](../../experiments/2026-12-06-myset-button-4/NOTES.md),

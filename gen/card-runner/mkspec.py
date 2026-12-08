@@ -45,6 +45,8 @@ _s.loader.exec_module(_m)
 BASE, Ops, image, spec = _m.BASE, _m.Ops, _m.image, _m.spec
 
 BUILD, NAME, LABEL = "iso-low-4", "runner-2", "2026.12.30"
+# the test record that `epm2mod pin` wrote into data/builds/runner-2.json (docs/camera-log/2026-12-08-runner-2.md)
+PINNED_SHA256, CAMERA_TESTED = "57248eeb205963b02e3fa92908f09ac9c01ce7ec266697816ccae748bc3917cc", "2026-12-08"
 # the features this test build carries besides the runner, after the base build's specs (experiments/2026-12-08-combined-1)
 EXTRA = ["data/specs/%s.json" % s for s in ("artbkt-names", "myset-button-2", "myset-coverage", "myset-log-2",
                                              "myset-modescreen-2")]
@@ -500,14 +502,15 @@ def main():
     assert build["label"] in build["what"]
     desc = {"what": "TEST ONLY, a developer tool, never a release: " + build["what"].replace(
         build["label"], LABEL) + EXTRA_WHAT + WHAT,
-            "stock": build["stock"], "specs": specs + ["data/specs/%s.json" % CODE], "first_code": True,
-            "label": LABEL, "developer_tool": True}
+            "stock": build["stock"], "specs": specs + ["data/specs/%s.json" % CODE],
+            "sha256": PINNED_SHA256, "camera_tested": CAMERA_TESTED, "first_code": True,
+            "developer_tool": True, "label": LABEL}
     for key in ("boot_differs", "no_stabilizer"):
         if key in build:
             desc[key] = build[key]
     path = os.path.join(ROOT, "data", "builds", NAME + ".json")
-    with open(path, "w") as fh:
-        json.dump(desc, fh, indent=1, ensure_ascii=False)
+    with open(path, "w") as fh:                  # as `epm2mod pin` saves it: ASCII, the test record after the specs
+        json.dump(desc, fh, indent=1, ensure_ascii=True)
         fh.write("\n")
     print("wrote", os.path.relpath(path, ROOT), "build id", bid.hex())
 

@@ -1,12 +1,12 @@
 # Install
 
 <!-- BEGIN GENERATED: pinned-build -->
-`install` on the command line writes the firmware **`iso-low-4`**, with every feature in the [feature list](../../README.md#added-features). We tested this build on a camera on 2026-12-07 ([camera log](../camera-log/)). The installer writes the build of its release, and the feature list names the features that the latest release has.
+`install` on the command line writes the firmware **`runner-2`**, with every feature in the [feature list](../../README.md#added-features). We tested this build on a camera on 2026-12-08 ([camera log](../camera-log/)). The installer writes the build of its release, and the feature list names the features that the latest release has.
 
 | | sha256 |
 |---|---|
 | Stock firmware, `OLY_E_101_1600_0000_0000.BIN` | `34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300` |
-| Pinned build as tested, `iso-low-4` | `9f77312a9591208d6dbd4ceb29348f9990afc92c5c842100bc35cbfd98d09a2b` |
+| Pinned build as tested, `runner-2` | `57248eeb205963b02e3fa92908f09ac9c01ce7ec266697816ccae748bc3917cc` |
 
 A release holds this build with the day of the release on the Firmware screen. Its sha256 is then another one: the release notes give both.
 <!-- END GENERATED: pinned-build -->
