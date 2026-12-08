@@ -41,7 +41,8 @@ from .hashing import is_sha256, sha256_bytes
 
 UTF16 = "utf-16-le"
 _UTF16_UNIT = 2
-_COMPARE_CHUNK = 1 << 16
+#: Small: a build changes few places, and only a chunk that differs is counted byte by byte.
+_COMPARE_CHUNK = 1 << 12
 #: Keys that start with this are notes for people; they are never read.
 NOTE_PREFIX = "_"
 _SPEC_KEYS = {"name", "description", "base", "base_sha256", "ops", "expected_sha256"}
