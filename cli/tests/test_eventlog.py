@@ -1114,6 +1114,36 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(got[0]["args"], {"iso": 100, "viewer": 1})
             self.assertEqual(got[1]["args"]["change"]["new"], "0x0500")
 
+    def test_log_reads_every_feature_of_the_combined_build(self) -> None:
+        # The build combined-1 has one dictionary for the events of iso-low-4, ART BKT names,
+        # the Myset specs and the card runner (experiments/2026-12-08-combined-1/NOTES.md).
+        # The runner's spec, the last of the build, names it.
+        spec = json.loads(
+            (ROOT / "data" / "specs" / "card-runner.json").read_text(encoding="utf-8")
+        )
+        path = ROOT / "data" / "logdict" / f"events-{spec['_build_id']}.json"
+        ids = {
+            event["name"]: event["id"]
+            for event in json.loads(path.read_text(encoding="utf-8"))["events"]
+        }
+        names = ["iso_playback", "bkt_name", "myset_mode", "myset_screen", "cmd_arm", "cmd_end"]
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder, "EPM2LOG.BIN")
+            log.write_bytes(
+                block(
+                    0,
+                    [record(ids[n], i, 10 + i, 1, 2) for i, n in enumerate(names)],
+                    build=bytes.fromhex(spec["_build_id"]),
+                )
+            )
+            status, out, err = self.run_cli(
+                "--project", str(ROOT), "log", str(log), "--json"
+            )
+            self.assertEqual((status, err), (0, ""))
+            got = json.loads(out)["events"]
+            self.assertEqual([line.get("event") for line in got], names)
+            self.assertEqual([line.get("marker") for line in got], [None] * len(names))
+
     def test_log_reads_the_records_of_the_myset_log(self) -> None:
         # The build myset-button-4 has its own dictionary beside the pinned one
         # (experiments/2026-12-06-myset-button-4/NOTES.md). Its spec names it.

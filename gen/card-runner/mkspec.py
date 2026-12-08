@@ -44,9 +44,12 @@ sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
 _s.loader.exec_module(_m)
 BASE, Ops, image, spec = _m.BASE, _m.Ops, _m.image, _m.spec
 
-BUILD, NAME, LABEL = "snap-focus", "card-runner", "2026.12.26"
+BUILD, NAME, LABEL = "iso-low-4", "combined-1", "2026.12.27"
+# the features this test build carries besides the runner, after the base build's specs (experiments/2026-12-08-combined-1)
+EXTRA = ["data/specs/%s.json" % s for s in ("artbkt-names", "myset-button-2", "myset-coverage", "myset-log-2",
+                                             "myset-modescreen-2")]
 OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-7", "card-runner"
-NOTES = "experiments/2026-12-07-card-runner/NOTES.md"
+NOTES = "experiments/2026-12-07-card-runner/NOTES.md, experiments/2026-12-08-combined-1/NOTES.md"
 
 # custom-menu-rows-7
 OLD_ITEMS, OLD_KIDS = 0x7EBF1FC0, 0x7EE3CBF4
@@ -68,11 +71,17 @@ CONSTS = {                                       # custom-menu-rows-6's value ->
 # the `sdk api` table: 636 x {name, method name, handler}
 SDK_TABLE, SDK_N = 0x7EBF8180, 636
 STUB = 0x7E611AE7                                # stock `clr d0; retf` (segment 1), as space-proof and iso-low-4 used
-N_FIRST = "n13"                                  # the item table: n13.. (n27 is iso-low-4's, M06 space-proof's)
-# Runs of the take-first handlers that pass the strict test (each asserted below): the code, the allow table, the
-# other tables and texts. n27 (iso-low-4) and M06 (space-proof) are not taken.
-AREAS = ((".rp", "p13", "p33", "code and the texts"), (".ra", "r05", "r15", "the allow-list table and texts"),
-         (".rn", "n28", "o03", "the never-send prefixes, the refusal reasons and texts"))
+N_FIRST = "n13"                                  # the item table: n13-n26 (n27 is iso-low-4's)
+# Runs of `sdk api` handlers that pass the strict test (each asserted below). Only the printing groups p (PENPAL),
+# m (EasyPrint, the Myset code), n (CustomPrint) and T (DPOF) may be taken: the owner's rule of 2026-12-08
+# (experiments/2026-12-08-combined-1/NOTES.md). One section per run.
+AREAS = ((".rp", "p13", "p33", "R_GUI, the run's main routine, the allow-list table and its texts"),
+         (".rc", "n06", "n10", "the check of a line and the matcher"),
+         (".rn", "p05", "p11", "the never-send prefixes and the steps"),
+         (".rw", "n28", "n23", "the card and text routines, the info id map, a text"),
+         (".rr", "p03", "p03", "the refusal reasons, the log head, a character set"),
+         (".rt", "T11", "T15", "the row's texts, a character set, the short texts"),
+         (".rx", "n01", "n03", "two texts and the row's picker"))
 ALIASES = (0, 0x40000000, (0x402C0020 - BASE) & 0xFFFFFFFF, (0x402C0020 - BASE + 0x40000000) & 0xFFFFFFFF)
 
 # card-runner
@@ -124,6 +133,7 @@ EVENTS = [
 FIRST_ID = 13 * 256                              # ranges 10, 11, 12 are taken on other branches
 TEXTS = {T_LABEL: "Run EPM2CMD.TXT",
          T_HELP: "On, then live view: runs\r\nEPM2CMD.TXT from the card,\r\nwrites EPM2CMD.LOG. Test tool."}
+EXTRA_WHAT = ("; with ART BKT while shooting, each JPEG records the name of the film simulation it is developed with, and with Debug Log On the log records each frame's entry and the name written; Myset button: a button set to Myset1 to Myset4 switches to that Myset with one press and back with the next, instead of working only while it is held; the screen that MENU opens can leave a Myset, and a Myset is left when no button is set to it; a Myset stores Peaking, Lowest S/S Setting, the three Spot Metering rows and Preset MF distance; Spot Hilight is no longer set to On by Reset/Myset, Myset n, Yes; with Debug Log On the log records each press of a Myset button, each Myset save and recall, each start, the values of the six rows at each of them and every write of the Spot Hilight setting; the shooting icons show again after a press; Mysets on the mode screen: Custom Menu B, Button Function, has a row Mysets for iAUTO (Off by default); with it On the mode screen's iAUTO position offers the saved Mysets (up and down step through them, the text line names the Myset), and OK loads one with its own shooting mode; the mode screen leaves it; with Debug Log On the log records each mode-screen open, step and choice and, at each Myset record, the shooting mode, Picture Mode, ART entry, WB, WB shift, exposure compensation, AF target and tone curve")
 WHAT = ("; TEST BUILD, a developer tool not for release: Custom Menu J has a row Run EPM2CMD.TXT after Debug Log; "
         "set to On, the camera runs the allow-listed shell lines of EPM2CMD.TXT in the card's root when live view "
         "next shows and writes their answers to EPM2CMD.LOG")
@@ -297,9 +307,11 @@ def code(specs, blk, hs, kids_new, work):
         runs[sec] = (names,) + strict(blk, hs, names, work)
     lo = runs[".rp"][1]
 
-    d = json.load(open(os.path.join(ROOT, "data", "logdict", "events.json")))
-    sf = json.load(open(os.path.join(ROOT, "data", "specs", BUILD + ".json")))
-    assert L.build_id(d["events"]).hex() == sf["_build_id"], "data/logdict/events.json is not snap-focus's"
+    # the dictionary of the last spec before the runner that has one: every event of the base build and of EXTRA
+    prev = [x for x in specs if "_build_id" in json.load(open(os.path.join(ROOT, x)))][-1]
+    sf = json.load(open(os.path.join(ROOT, prev)))
+    d = json.load(open(os.path.join(ROOT, "data", "logdict", "events-%s.json" % sf["_build_id"])))
+    assert L.build_id(d["events"]).hex() == sf["_build_id"], prev
     ids = {nm: FIRST_ID + k for k, (nm, _, _) in enumerate(EVENTS)}
     assert not {e["id"] for e in d["events"]} & set(ids.values())
     events = d["events"] + [{"id": ids[nm], "name": nm, "level": "info", "args": args, "doc": doc, "spec": CODE,
@@ -308,8 +320,8 @@ def code(specs, blk, hs, kids_new, work):
     dd = copy.deepcopy(d)
     dd["events"] = events
     dd["note"] = ("The dictionary of data/builds/%s.json (a developer test build, not for release): the events of "
-                  "data/logdict/events.json (snap-focus) and the card runner's %d events (%s). Written by "
-                  "gen/card-runner/mkspec.py." % (NAME, len(EVENTS), NOTES))
+                  "data/logdict/events-%s.json (%s) and the card runner's %d events (%s). Written by "
+                  "gen/card-runner/mkspec.py." % (NAME, sf["_build_id"], prev, len(EVENTS), NOTES))
     out = os.path.join(ROOT, "data", "logdict", "events-%s.json" % bid.hex())
     with open(out, "w") as fh:
         json.dump(dd, fh, indent=1, ensure_ascii=False)
@@ -330,40 +342,53 @@ def code(specs, blk, hs, kids_new, work):
     assert struct.pack("<I", cl_flags) in blk[0x7EBF2600 - BASE:TGUI_JMP - BASE], "log-menu's T_GUI does not read FLAGS"
     tab, src = A.compile_allow(A.load())
     never = A.never_prefixes()
-    data = '\n.section .rp,"ax"\n'
-    data += wide("S_LABEL", TEXTS[T_LABEL]) + wide("S_HELP", TEXTS[T_HELP])
-    for lab, s in (("S_NOCAP", "# the console capture is in use or has no memory: nothing runs\n"),
-                   ("S_NOREAD", "# EPM2CMD.TXT does not read: nothing runs\n"),
-                   ("S_FILE", "# EPM2CMD.TXT: "), ("S_BYTES", " bytes, "), ("S_LINES", " lines\n"),
-                   ("S_EXIT", "# exit "), ("S_RAN", ": ran "), ("S_REFD", ", refused "), ("S_NL", "\n"),
-                   ("S_GT", "> "), ("S_REF1", "REFUSED line "), ("S_REF1B", " '"), ("S_REF2", "': "),
-                   ("S_PTXT", "C:\\EPM2CMD.TXT"), ("S_PLOG", "C:\\EPM2CMD.LOG"), ("S_RMODE", "r"), ("S_WMODE", "w"),
-                   ("WORDCH", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-"),
-                   ("DIRCH", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")):
-        data += cstr(lab, s)
-    data += '\n.section .rn,"a"\n'
-    for lab, s in (("S_HEAD", "# EPM2CMD.LOG of the EPM2Mod card runner (test build %s)\n" % LABEL),
-                   ("S_CUT", "# the log is cut: it keeps 20480 bytes\n")):
-        data += cstr(lab, s)
-    data += table("S_SEND", A.prefix_table(["send "])[:-1]) + table("S_WAIT", A.prefix_table(["wait "])[:-1])
-    data += table("STEPS", A.prefix_table(list(A.COMPUTER_STEPS)))
-    data += table("NEVERT", A.prefix_table(never)) + table("RNEVER", A.prefix_table(list(A.RUNNER_PREFIXES)))
-    data += table("REASONS", b"".join(A.REASONS[k].encode() + b"\0" for k in sorted(A.REASONS)))
-
+    # the row's picker: list 595 (a list page no table names) -> setting 448, Off = 1, On = 0; its items and value
+    # list go into section .rx (PICK), which starts 4-aligned
+    assert struct.unpack("<HHIII", get(DESC, 16)) == (450, 6, 0, 1, 0x7F007590)
+    assert get(VT_WORD, 4) == struct.pack("<I", 0x7F01408C) == stock[VT_WORD - BASE:VT_WORD - BASE + 4]
+    off_on = get(OFFON, 56)
+    assert struct.unpack_from("<BBH", off_on, 0)[1:] == (2, 1371) and struct.unpack_from("<BBH", off_on, 28)[1:] == (2, 198)
+    its = bytearray(off_on)
+    struct.pack_into("<i", its, 16, 1)
+    struct.pack_into("<i", its, 28 + 16, 0)
+    vt = bytearray(get(DLOG_VT, 72))
+    assert struct.unpack_from("<ii", vt, 0) == (0, 2) and struct.unpack_from("<ii", vt, 24) == (1, 2)
+    struct.pack_into("<i", vt, 0, 1)
+    struct.pack_into("<i", vt, 24, 0)
     k = len(tab) - (A.INFO_MAX // 8 + 1)
-    data += '\n.section .ra,"a"\n' + table("ALLOWT", tab[:k])
+    data = '\n.section .rp,"ax"\n' + table("ALLOWT", tab[:k])
     for lab, s in (("S_NOFILE", "# EPM2CMD.TXT is not in the card's root: nothing runs\n"),
                    ("S_TOOBIG", "# EPM2CMD.TXT has more than 4096 bytes: nothing runs\n"),
                    ("S_NOLV", "# live view did not show within 120 s: nothing runs\n")):
         data += cstr(lab, s)
-    data += '\n.section .rp,"ax"\n' + table("INFOMAP", tab[k:])
+    data += '\n.section .rn,"a"\n'
+    data += table("S_SEND", A.prefix_table(["send "])[:-1]) + table("S_WAIT", A.prefix_table(["wait "])[:-1])
+    data += table("STEPS", A.prefix_table(list(A.COMPUTER_STEPS)))
+    data += table("NEVERT", A.prefix_table(never)) + table("RNEVER", A.prefix_table(list(A.RUNNER_PREFIXES)))
+    data += '\n.section .rw,"ax"\n' + table("INFOMAP", tab[k:])
+    data += cstr("S_CUT", "# the log is cut: it keeps 20480 bytes\n")
+    data += '\n.section .rr,"a"\n'
+    data += table("REASONS", b"".join(A.REASONS[k].encode() + b"\0" for k in sorted(A.REASONS)))
+    data += cstr("S_HEAD", "# EPM2CMD.LOG of the EPM2Mod card runner (test build %s)\n" % LABEL)
+    data += cstr("WORDCH", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-")
+    data += '\n.section .rt,"a"\n' + wide("S_LABEL", TEXTS[T_LABEL]) + wide("S_HELP", TEXTS[T_HELP])
+    for lab, s in (("S_FILE", "# EPM2CMD.TXT: "), ("S_BYTES", " bytes, "), ("S_LINES", " lines\n"),
+                   ("S_EXIT", "# exit "), ("S_RAN", ": ran "), ("S_REFD", ", refused "), ("S_NL", "\n"),
+                   ("S_GT", "> "), ("S_REF1", "REFUSED line "), ("S_REF1B", " '"), ("S_REF2", "': "),
+                   ("S_PTXT", "C:\\EPM2CMD.TXT"), ("S_PLOG", "C:\\EPM2CMD.LOG"), ("S_RMODE", "r"), ("S_WMODE", "w"),
+                   ("DIRCH", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")):
+        data += cstr(lab, s)
+    data += '\n.section .rx,"a"\n    .balign 4\n' + table("PICK", bytes(its) + bytes(vt))
+    for lab, s in (("S_NOCAP", "# the console capture is in use or has no memory: nothing runs\n"),
+                   ("S_NOREAD", "# EPM2CMD.TXT does not read: nothing runs\n")):
+        data += cstr(lab, s)
     assert sorted(A.REASONS) == list(range(1, 10))
     asm = open(os.path.join(HERE, "runner.s")).read() % dict(
         ids, lang=LANG, lang_neg=(-LANG) & 0xFFFFFFFF, lang_span=LANG_SPAN, cl_flags=cl_flags, off_label=4 * T_LABEL,
         off_help=4 * T_HELP, tag=TAG, setting=SETTING, cl_tgui=cl_tgui, flush5=FLUSH[0] + 5,
         lines_max=A.LINES_MAX, LIT=A.LIT, DEC=A.DEC, NUM=A.NUM, ALT=A.ALT, WORD=A.WORD, SETV=A.SETV,
         INFO=A.INFO, info_max=A.INFO_MAX)
-    asm = asm.replace('.section .rg,"ax"', '.section .rp,"ax"')   # one run: R_GUI first
+    asm = asm.replace('.section .rg,"ax"', '.section .rp,"ax"')   # R_GUI first in .rp
     asm += data
     asm += '\n.section .site1,"ax"\n    jmp R_GUI\n.section .site2,"ax"\n    jmp R_TASK\n'
     # absolute targets become symbols (the assembler would encode a constant relative to the section)
@@ -409,24 +434,8 @@ def code(specs, blk, hs, kids_new, work):
           "[d2,d3,a2,a3],(sp); add -64,sp` -> `jmp R_TASK` 0x%08X, which runs them (F_ORIG) unless a run is armed"
           % syms["R_TASK"])
 
-    # the row's picker: list 595 (a list page no table names) -> setting 448, Off = 1, On = 0
-    assert struct.unpack("<HHIII", get(DESC, 16)) == (450, 6, 0, 1, 0x7F007590)
-    assert get(VT_WORD, 4) == struct.pack("<I", 0x7F01408C) == stock[VT_WORD - BASE:VT_WORD - BASE + 4]
-    pick = kids_new + 87 * 8
-    off_on = get(OFFON, 56)
-    assert struct.unpack_from("<BBH", off_on, 0)[1:] == (2, 1371) and struct.unpack_from("<BBH", off_on, 28)[1:] == (2, 198)
-    its = bytearray(off_on)
-    struct.pack_into("<i", its, 16, 1)
-    struct.pack_into("<i", its, 28 + 16, 0)
-    vt = bytearray(get(DLOG_VT, 72))
-    assert struct.unpack_from("<ii", vt, 0) == (0, 2) and struct.unpack_from("<ii", vt, 24) == (1, 2)
-    struct.pack_into("<i", vt, 0, 1)
-    struct.pack_into("<i", vt, 24, 0)
-    for a, n in ((pick, 56 + 72),):
-        assert get(a, n) == stock[a - BASE:a - BASE + n], "0x%08X is in use" % a
-    o.add(pick, bytes(its) + bytes(vt), "the row's list items (28 B each): Off (text 1371, value 1), On (text 198, "
-          "value 0), as list 200's; then its value -> text list (24 B each): 1 Off, 0 On, end mark -15, as Debug "
-          "Log's. After the child list of custom-menu-rows-7, where custom-menu-rows-6's item table was")
+    pick = syms["PICK"]
+    assert pick % 4 == 0, hex(pick)
     o.add(DESC, struct.pack("<HHIII", SETTING, 2, 0, 1, pick), "list descriptor of %d (no table names the list): "
           "setting 450, 6 items at 0x7F007590 -> setting %d (prm tag 0x%04X: 1 Off, 0 On), 2 items at 0x%08X"
           % (LIST, SETTING, TAG, pick))
@@ -436,9 +445,11 @@ def code(specs, blk, hs, kids_new, work):
         word = b"\xfc\xcc" + old[half:half + 4]
         i = blk.find(word)
         assert i >= 0 and blk.find(word, i + 1) < 0 and FLUSH[0] <= BASE + i < FLUSH[1], half
-        o.add(BASE + i + 2, bid[half:half + 4], "flush task, block header: build id bytes %d-%d %s -> %s "
-              "(data/logdict/events-%s.json)" % (half, half + 3, old[half:half + 4].hex(), bid[half:half + 4].hex(),
-                                                 bid.hex()))
+        a, b = old[half:half + 4], bid[half:half + 4]
+        for k in range(4):                       # changed bytes only: a byte both ids share is not kept by this spec
+            if a[k] != b[k]:
+                o.add(BASE + i + 2 + k, b[k:k + 1], "flush task, block header: build id byte %d %02x -> %02x "
+                      "(data/logdict/events-%s.json)" % (half + k, a[k], b[k], bid.hex()))
     spec(CODE, "The card runner, a developer test tool (%s): never in a release build. Custom Menu J, Run "
          "EPM2CMD.TXT (setting %d, prm tag 0x%04X; data/specs/custom-menu-rows-7.json adds the row; its picker is "
          "list %d, re-keyed here): when the row is set to On, R_GUI (from the end of log-menu's T_GUI, task CA_MAIN) "
@@ -471,16 +482,16 @@ def main():
     work = sys.argv[1]
     os.makedirs(work, exist_ok=True)
     build = json.load(open(os.path.join(ROOT, "data", "builds", BUILD + ".json")))
-    specs = build["specs"]
+    specs = build["specs"] + EXTRA
     blk, _ = image(specs)
-    hs = handlers(blk)
+    hs = handlers(image([])[0])                  # the handlers' bounds from the stock table (a base may stub words)
     _, kids_new = rows7(specs, blk, hs, work)
     specs = [s.replace(OLD, ROWS7) for s in specs]
     blk7, _ = image(specs)
     bid = code(specs, blk7, hs, kids_new, work)
     assert build["label"] in build["what"]
     desc = {"what": "TEST ONLY, a developer tool, never a release: " + build["what"].replace(
-        build["label"], LABEL) + WHAT,
+        build["label"], LABEL) + EXTRA_WHAT + WHAT,
             "stock": build["stock"], "specs": specs + ["data/specs/%s.json" % CODE], "first_code": True,
             "label": LABEL}
     for key in ("boot_differs", "no_stabilizer"):

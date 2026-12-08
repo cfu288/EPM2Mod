@@ -27,6 +27,9 @@ LINE_MAX, LINES_MAX, WAIT_MAX_MS = 127, 64, 60000
 # card write in one boot sometimes failed in the lab (sdk-api NOTES 10.2). This one is in the firmware's own prefix
 # table (code 9).
 RUNNER_PREFIXES = ("file memdump",)
+# The runner's own row (setting 448): `epm2mod cam` may arm a run over USB, but a script must not arm the next run
+# itself, so its writes are left out of the camera's table (code 2).
+RUNNER_SETTINGS = (448,)
 # Keys that a run may press: the shutter halves and Fn (lab: each reached the app's event entry and gave the prompt
 # back). Every other key could walk a live menu to Format, All Erase, Reset or Pixel Mapping, and the movie key starts
 # a recording that keeps the card busy, so their lines are left out of the camera's table (code 2).
@@ -49,7 +52,8 @@ def _nav_lines() -> tuple[str, ...]:
 
 
 #: Every prefix the camera refuses that `epm2mod cam` sends: the camera's line set is the host's minus these.
-RUNNER_NEVER = RUNNER_PREFIXES + _nav_lines()
+RUNNER_NEVER = RUNNER_PREFIXES + _nav_lines() + tuple(
+    f"app Set_Camera{u}Info {i} " for i in RUNNER_SETTINGS for u in ("", "User"))
 COMPUTER_STEPS = ("expect", "save", "until")
 REASONS = {
     1: "on the never-send list",
@@ -155,7 +159,7 @@ def compile_allow(data: dict) -> tuple[bytes, list[str]]:
         "<keyword>": [_tok(ALT, words=tuple(w for w in keywords if not refused("app evstat " + w)))],
         "<skey>": [_tok(ALT, words=tuple(str(k) for k in keys if not refused(f"ui key skey {k} 0")))],
     }
-    sets = [(int(k), v["values"]) for k, v in data["settings"].items() if "values" in v]
+    sets = [(int(k), v["values"]) for k, v in data["settings"].items() if "values" in v and int(k) not in RUNNER_SETTINGS]
     setv = bytes([SETV, len(sets)]) + b"".join(
         struct.pack("<HB", i, len(vs)) + struct.pack("<%dH" % len(vs), *vs) for i, vs in sets
     )
@@ -333,7 +337,8 @@ SAMPLES = {
     "<lba>": ["0", "1234567890", "12345678901"],
     "<keyword>": ["2000101", "2010100", "3000101", "200010"],
     "<skey>": ["256", "257", "4617", "999"],
-    "<setting>": ["6 1536", "6 1537", "447 1", "447 2", "9 1", "06 1536", "6 01536", "6 00", "6 0", "6 123456", "6"],
+    "<setting>": ["6 1536", "6 1537", "447 1", "447 2", "9 1", "06 1536", "6 01536", "6 00", "6 0", "6 123456", "6",
+                  "111 100", "111 101", "363 1", "406 1", "414 0", "469 1", "469 2", "448 0", "448 1", "449 0"],
     "<query>": ["M17", "M17 3", "M17 123456", "q01", "F07", "XYZ", "l06", "M09 1", "M09 2", "M09 01", "F20 2",
                 "F20 3", "A06 1 1", "A06 1", "A06 1 2", "B22 0", "B22 1", "B02 1", "B02 10", "F13 1 1", "l06 1"],
     "<info>": ["447", "0", "1034", "1035", "0447", "00", "12345", "x", "6"] + [str(k) for k in range(1036)],

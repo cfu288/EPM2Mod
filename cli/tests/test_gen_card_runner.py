@@ -64,6 +64,13 @@ class CardRunnerAllowTests(unittest.TestCase):
             self.assertIsNone(camshell.Guard(self.allow).check(line), line)
             self.assertEqual(A.check(self.tab, self.never, line)[0], 2, line)
 
+    def test_a_run_cannot_arm_the_next_run(self) -> None:
+        """`epm2mod cam` may write the runner's row (448) to arm a run; the camera's table leaves the row out."""
+        for line in ("app Set_CameraInfo 448 0", "app Set_CameraUserInfo 448 0"):
+            self.assertIsNone(camshell.Guard(self.allow).check(line), line)
+            self.assertEqual(A.check(self.tab, self.never, line)[0], 2, line)
+        self.assertEqual(A.check(self.tab, self.never, "app Set_CameraInfo 406 1")[0], 0)
+
     def test_magnify_is_never_sent(self) -> None:
         """A magnify line is refused by both, also before any playback line."""
         for zoom in ("app key zu", "ui key skey 10 0", "ui key skey 10 1", "app evstat 200000a", "app evstat 201000a"):

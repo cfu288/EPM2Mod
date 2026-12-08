@@ -134,6 +134,8 @@ F_ORIG:                          # the flush's first two instructions, then the 
     jmp %(flush5)#x
 
 RUNNER:
+    mov 1,d0                     # RUN before ARMED is cleared: R_GUI sees one of them set at every moment, so a
+    movbu d0,(RUN)               # quick second arm cannot start a second run
     clr d0
     movbu d0,(ARMED)
     mov ST,a0                    # the state: 32 bytes of 0
@@ -144,8 +146,6 @@ RUNNER:
     bne 0b
     mov OUTSOFT,d0
     mov d0,(LIMIT)
-    mov 1,d0
-    movbu d0,(RUN)
     mov 1200,d2                  # wait for still-shooting live view (0x51xx), at most 120 s
 1:  movhu (LAST),d0
     lsr 8,d0
@@ -529,6 +529,8 @@ R_FIN:
     ret [d2,d3,a2,a3],48
 
 # WRITE: OUT to C:\EPM2CMD.LOG (replaced), padded to whole sectors with spaces and a newline -> d0 = bytes written
+# the card and text routines: a section of their own, placed by mkspec.py in a run of their own
+.section .rw,"ax"
 WRITE:
     mov (POS),d2
     mov d2,d0
@@ -679,6 +681,8 @@ PUTD:
 # CHECK: a0 = a stripped line, d0 = its length -> d0 = 0 run (a0 = the shell line), 0x100 wait (d1 = ms), else a
 # refusal code (1 never-send, 2 not allowed, 3 setting value, 4 long, 5 not printable, 7 wait, 8 computer step,
 # 9 refused on the camera). allow.py has the model of this routine.
+# the check of a line and the matcher: a section of their own, placed by mkspec.py in a run of their own
+.section .rc,"ax"
 CHECK:
     mov a0,a2
     mov 4,d1
