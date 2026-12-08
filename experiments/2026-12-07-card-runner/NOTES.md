@@ -434,7 +434,7 @@ free label, **2026.12.26** (2026.12.25 is artbkt-names', on `fix/artbkt-capture-
 **The rule (for `docs/dev/camera-shell.md`'s card-runner paragraph, for the owner of exp/sdk-api to add):** "The card
 runner accepts the lines that `epm2mod cam` sends, minus its own refusals: no setting value read earlier in the run
 (only the values of `settings`), no `file memdump`, and no key but the shutter halves (`ui key skey 256/257`, both
-levels, and their `app evstat` words) and Fn (`app key zd`, `ui key skey 11`), so that a run cannot walk a menu to
+levels, and their `app evstat` words) and Fn (`app key zd`, `ui key skey 11`, `app evstat 200000b` and `201000b`), so that a run cannot walk a menu to
 Format, All Erase, Reset or Pixel Mapping, or start a movie."
 
 ### 11.1 Space, lab and checks
@@ -460,6 +460,9 @@ ISO set and back to Auto, the shutter lines). A card, a lens, a lit object with 
 1 m away, the camera resting on a table aimed at it. About five minutes. Keys: ▲ ▼ ◀ ▶ are the arrow pad, OK its
 center button.
 
+Before the flash: if the camera's ISO is set to **LOW** (the pinned build iso-low-4 has it), set ISO to **Auto**
+first. This build is based on snap-focus, which has no LOW; what it does with a stored LOW is unknown.
+
 Card in the computer (the first line puts the test file on the card and removes the old logs and the photo folder):
 
 ```sh
@@ -469,12 +472,12 @@ epm2flash card-runner-no-stabilizer 65718bac2808f089098d00a7443c425331f989ac453c
 
 **If the camera hangs** (the card lamp stays on for more than 30 seconds, or ON/OFF does nothing): take the battery
 out and put it back, copy the card (step 6), then flash the pinned build:
-`epm2flash snap-focus-no-stabilizer 8815ec188343e6f8de99e13e2fc810b22c8890eb755d4e7db4389763e9b820c6`. Stop there.
+`epm2flash iso-low-4-no-stabilizer 979437983b7359d4d8c5698c1405f98b4c6b6b7cfa2b851c202cfbacd37feb40`. Stop there.
 
 | # | Do | Expected | Another result means |
 |---|---|---|---|
 | 1 | **MENU**, ▶, **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Debug Log**, ▶, ▼ to **On**, **OK**. **MENU** until live view. **MENU**, ▶, **OK**, ▼ to the wrench tab (**Setup Menu**), ▶, ▼ to **Firmware**, **OK** | Debug Log shows **On**. Firmware reads **Body : 1.6  EPM2Mod 2026.12.26**. **MENU** until live view | Another date: the flash did not take. Stop |
-| 2 | **MENU**, ▲ or ▼ until the text reads **Sets the Aperture and Shutter Speed Automatically**, **OK** | Live view shows **P** | |
+| 2 | **MENU**, ◀ or ▶ until the text reads **Sets the Aperture and Shutter Speed Automatically**, **OK** | Live view shows **P** | |
 | 3 | **MENU**, ▶, **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Run EPM2CMD.TXT** (the row after Debug Log), ▶, ▼ to **On**, **OK** | The row reads **Off** again | It stays On: the row does not work. Go on to step 6 |
 | 4 | **MENU** until live view. Leave the camera on the table and wait 30 seconds | Within about 15 seconds the camera focuses, takes one picture (the shutter sound, the picture shows) and returns to live view; the card lamp goes off | No picture: the log says why. Go on. A hang: the text above the table |
 | 5 | **MENU** (a menu shows), **MENU** until live view | Each press changes the screen | |
@@ -485,7 +488,29 @@ scp -r /Volumes/Untitled/DCIM /Volumes/Untitled/EPM2CMD.LOG /Volumes/Untitled/EP
 diskutil eject /Volumes/Untitled
 ```
 
-Go back: `epm2flash snap-focus-no-stabilizer 8815ec188343e6f8de99e13e2fc810b22c8890eb755d4e7db4389763e9b820c6`.
+Go back: `epm2flash iso-low-4-no-stabilizer 979437983b7359d4d8c5698c1405f98b4c6b6b7cfa2b851c202cfbacd37feb40`.
 
 Reading: `uv run python experiments/2026-12-07-card-runner/scripts/read_run.py build/fw-test/card-runner-3 --test1`
 (section 9.1; it now also fails on a log of another build). The photo is in `build/fw-test/card-runner-3/DCIM/`.
+
+## 12. Third review (2026-12-08): documents and tests only
+
+No firmware byte changed (2026.12.26 may be on the camera). Section 11.2 now goes back to the pinned build iso-low-4,
+asks for ISO Auto before the flash when the camera is at LOW, and gives ◀ ▶ for the mode screen (V lab: from P, ▶
+changes the text and ◀ brings back "Sets the Aperture and Shutter Speed Automatically", `build/emu/out/modescreen/`).
+The equality test's corpus now has every key of `keys` at both levels, by `ui key skey` and by `app evstat`.
+`gen/README.md` names the current dictionary. The superseded row of custom-menu-rows-6 says that -7 is a test-only
+variant and -6 stays pinned.
+
+**EPM2CMD.LOG is the authority on how far a run got.** Debug Log records can be lost (snap-focus lost 972 film_stage
+events in ART live view), so a `cmd_line` without its `cmd_done` is not by itself proof that the line hung: compare
+with EPM2CMD.LOG (a line with its answer there ran).
+
+Open for the next build (which is also to be rebased onto the pinned iso-low-4):
+
+1. RUNNER clears ARMED before it sets RUN: a second arm in that window (R_GUI sees neither set) starts a second run.
+   Fix: set RUN first, then clear ARMED.
+2. `tools/freespace.py check --build data/builds/snap-focus.json` fails on this branch: card-runner.json's row picker
+   (0x7EBF2278-0x7EBF22F8, after the moved child list) lies in custom-menu-rows-6's item table area, and the superseded
+   ledger covers -7 but not card-runner.json. Pinned builds need that check to pass before this branch merges
+   anywhere.

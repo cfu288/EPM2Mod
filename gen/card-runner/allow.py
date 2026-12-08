@@ -354,6 +354,9 @@ def corpus(data: dict) -> list[str]:
             for s in SAMPLES[words[h]][1:]:
                 out.append(" ".join(s if i == h else w for i, w in enumerate(first)))
         out += [" ".join(first) + " x", " ".join(first[:-1]), " ".join(first).upper(), "  ".join(first)]
+    keys = [int(k) for k in data["keys"]]  # every key at both levels, by both routes
+    out += [f"ui key skey {k} {b}" for k in keys for b in (0, 1)]
+    out += [f"app evstat {0x02000000 | s | k:x}" for k in keys for s in (0, 0x10000)]
     for p in never_prefixes() + list(RUNNER_NEVER):
         out += [p, p + " x", p + "x 1"]
     out += ["help", "help x", "", "x" * 128, "app key m\t", "sdk api", "sdk api M", "echo hello", "echo",
