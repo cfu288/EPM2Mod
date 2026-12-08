@@ -1,11 +1,13 @@
 # Mysets on the mode screen (GitHub issue 40, experiments/2026-12-07-myset-issue40/NOTES.md) and one ART BKT shot
 # (issue 50), for runner 2 on the Disable IBIS variant (check and stage it with --disable-ibis: Shooting Menu 2 has no
-# Image Stabilizer row there, so Bracketing is one ▼ from the top). It overwrites all four Mysets (the owner's decision of 2026-12-08) and ends in mode P with
+# Image Stabilizer row there, so Bracketing is one ▼ from the top). It overwrites all four Mysets (the owner's decision of 2026-12-08). It starts in any of the modes P, A, S, M: the Mysets get that mode
+# and the three after it (the mode screen's ▼), and each mode expectation is relative to what the run read. It ends in
+# the start mode with
 # Picture Mode Natural, ART BKT Off, Mysets for iAUTO On and Debug Log On.
 # Criteria: C1 the row and a load from the place of iAUTO, C2 four Mysets, C3 five to eight presses and no hold,
 # C4 shooting mode, C5 Picture Mode, C6 WB, exposure compensation and AF target, C7 highlight and shadow, C8 leaving
 # restores, C11 the entry's text names the Myset; B50 the bracket frames carry their film simulation's name;
-# PRE the camera starts in mode P; CUR a probe: the menu cursor bytes keep the tab and row after the menu closes, and
+# PRE the run begins in live view; CUR a probe: the menu cursor bytes keep the tab and row after the menu closes, and
 # the menu opens again on Shooting Menu 1's tab (0x00ff), as in the emulator.
 test     myset40
 build    runner-2
@@ -13,17 +15,17 @@ criteria PRE C1 C2 C3 C4 C5 C6 C7 C8 C11 B50 CUR
 changes  Reset/Myset, Reset; Reset/Myset, Myset1 (Set, Reset); Reset/Myset, Myset2 (Set, Reset); Reset/Myset, Myset3 (Set, Reset); Reset/Myset, Myset4 (Set, Reset); Myset banks; settings
 pace     0.6
 
-step "The start: leave a Myset if one is on; the mode is P"
+step "The start: leave a Myset if one is on; START is the shooting mode the run begins in"
   key MENU OK
   wait 1.5
-  expect get 43 == 3 [PRE]
+  get 43 as START
   expect state == 0x5100 [PRE]
 
 step "Mysets for iAUTO: Off for the saves (the mode screen is stock)"
   set 442 0
   expect get 442 == 0
 
-step "Myset4: mode P, Natural, +0.7, highlight +2"
+step "Myset4 (the start mode): Natural, +0.7, highlight +2"
   get 43
   set 363 0
   set 111 2
@@ -34,9 +36,9 @@ step "Myset4: mode P, Natural, +0.7, highlight +2"
   set 385 0
   key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN DOWN RIGHT OK MENU MENU
   expect event myset_save saved.myset == 56 [C2]
-  expect get 43 == 3 [C4]
+  get 43 as M4
 
-step "Myset1: mode A, ART1, WB Sunny, +0.7, AF target 31, highlight +2, shadow +1"
+step "Myset1 (one ▼ on the mode screen): ART1, WB Sunny, +0.7, AF target 31, highlight +2, shadow +1"
   key MENU DOWN OK
   wait 1.5
   set 363 1
@@ -48,9 +50,9 @@ step "Myset1: mode A, ART1, WB Sunny, +0.7, AF target 31, highlight +2, shadow +
   set 385 1
   key MENU RIGHT OK RIGHT DOWN OK DOWN RIGHT OK MENU MENU
   expect event myset_save saved.myset == 53 [C2]
-  expect get 43 == 4 [C4]
+  get 43 as M1
 
-step "Myset3: mode S, ART2, WB Sunny, AF target 31, shadow +1"
+step "Myset3 (two ▼): ART2, WB Sunny, AF target 31, shadow +1"
   key MENU DOWN OK
   wait 1.5
   set 363 0
@@ -62,9 +64,9 @@ step "Myset3: mode S, ART2, WB Sunny, AF target 31, shadow +1"
   set 385 1
   key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN RIGHT OK MENU MENU
   expect event myset_save saved.myset == 55 [C2]
-  expect get 43 == 5 [C4]
+  get 43 as M3
 
-step "Myset2: mode M, Natural, the default values"
+step "Myset2 (three ▼): Natural, the default values"
   key MENU DOWN OK
   wait 1.5
   set 363 0
@@ -76,9 +78,9 @@ step "Myset2: mode M, Natural, the default values"
   set 385 0
   key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN RIGHT OK MENU MENU
   expect event myset_save saved.myset == 54 [C2]
-  expect get 43 == 6 [C4]
+  get 43 as M2
 
-step "Back to mode P with the default values: what leaving a Myset must bring back"
+step "Back to the start mode with the default values: what leaving a Myset must bring back"
   key MENU DOWN OK
   wait 1.5
   set 363 0
@@ -88,7 +90,12 @@ step "Back to mode P with the default values: what leaving a Myset must bring ba
   set 85 17
   set 384 0
   set 385 0
-  expect get 43 == 3 [C8]
+  expect get 43 == START [C8]
+  expect value M4 == START [C4]
+  expect value M1 != START [C4]
+  expect value M3 != M1 [C4]
+  expect value M2 != M3 [C4]
+  expect value M2 != START [C4]
 
 step "Mysets for iAUTO: On by its row (Custom Menu B, Button Function); the entry starts at Myset1"
   key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT DOWN DOWN DOWN DOWN DOWN DOWN RIGHT DOWN OK MENU MENU MENU
@@ -101,7 +108,7 @@ step "The place of iAUTO, OK: Myset1 loads with its own values"
   expect event myset_screen what.kind == choice what.mode == 16 shown.text == 604 [C1 C2 C3 C11]
   expect event myset_mode mode.dial == 53 [C1 C2]
   expect state == 0x5100 [C1]
-  expect get 43 == 4 [C4]
+  expect get 43 == M1 [C4]
   expect get 111 == 100 [C5]
   expect get 9 == 1 [C6]
   expect get 2 == 170 [C6]
@@ -109,11 +116,11 @@ step "The place of iAUTO, OK: Myset1 loads with its own values"
   expect get 384 == 2 [C7]
   expect get 385 == 1 [C7]
 
-step "MENU, OK leaves Myset1: mode P and the default values are back"
+step "MENU, OK leaves Myset1: the start mode and the default values are back"
   key MENU OK
   wait 1.5
   expect event myset_mode mode.last == 53 [C8]
-  expect get 43 == 3 [C8]
+  expect get 43 == START [C8]
   expect get 111 == 2 [C8]
   expect get 9 == 0 [C8]
   expect get 2 == 0 [C8]
@@ -127,7 +134,7 @@ step "The place of iAUTO, ▼, OK: Myset2 loads with its own values"
   expect event myset_screen what.kind == choice what.mode == 17 shown.text == 605 [C1 C2 C3 C11]
   expect event myset_mode mode.dial == 54 [C1 C2]
   expect state == 0x5100 [C1]
-  expect get 43 == 6 [C4]
+  expect get 43 == M2 [C4]
   expect get 111 == 2 [C5]
   expect get 9 == 0 [C6]
   expect get 2 == 0 [C6]
@@ -135,11 +142,11 @@ step "The place of iAUTO, ▼, OK: Myset2 loads with its own values"
   expect get 384 == 0 [C7]
   expect get 385 == 0 [C7]
 
-step "MENU, OK leaves Myset2: mode P and the default values are back"
+step "MENU, OK leaves Myset2: the start mode and the default values are back"
   key MENU OK
   wait 1.5
   expect event myset_mode mode.last == 54 [C8]
-  expect get 43 == 3 [C8]
+  expect get 43 == START [C8]
   expect get 111 == 2 [C8]
   expect get 9 == 0 [C8]
   expect get 2 == 0 [C8]
@@ -153,7 +160,7 @@ step "The place of iAUTO, ▼, OK: Myset3 loads with its own values"
   expect event myset_screen what.kind == choice what.mode == 18 shown.text == 606 [C1 C2 C3 C11]
   expect event myset_mode mode.dial == 55 [C1 C2]
   expect state == 0x5100 [C1]
-  expect get 43 == 5 [C4]
+  expect get 43 == M3 [C4]
   expect get 111 == 101 [C5]
   expect get 9 == 1 [C6]
   expect get 2 == 0 [C6]
@@ -161,11 +168,11 @@ step "The place of iAUTO, ▼, OK: Myset3 loads with its own values"
   expect get 384 == 0 [C7]
   expect get 385 == 1 [C7]
 
-step "MENU, OK leaves Myset3: mode P and the default values are back"
+step "MENU, OK leaves Myset3: the start mode and the default values are back"
   key MENU OK
   wait 1.5
   expect event myset_mode mode.last == 55 [C8]
-  expect get 43 == 3 [C8]
+  expect get 43 == START [C8]
   expect get 111 == 2 [C8]
   expect get 9 == 0 [C8]
   expect get 2 == 0 [C8]
@@ -179,7 +186,7 @@ step "The place of iAUTO, ▼, OK: Myset4 loads with its own values"
   expect event myset_screen what.kind == choice what.mode == 19 shown.text == 607 [C1 C2 C3 C11]
   expect event myset_mode mode.dial == 56 [C1 C2]
   expect state == 0x5100 [C1]
-  expect get 43 == 3 [C4]
+  expect get 43 == M4 [C4]
   expect get 111 == 2 [C5]
   expect get 9 == 0 [C6]
   expect get 2 == 170 [C6]
@@ -187,11 +194,11 @@ step "The place of iAUTO, ▼, OK: Myset4 loads with its own values"
   expect get 384 == 2 [C7]
   expect get 385 == 0 [C7]
 
-step "MENU, OK leaves Myset4: mode P and the default values are back"
+step "MENU, OK leaves Myset4: the start mode and the default values are back"
   key MENU OK
   wait 1.5
   expect event myset_mode mode.last == 56 [C8]
-  expect get 43 == 3 [C8]
+  expect get 43 == START [C8]
   expect get 111 == 2 [C8]
   expect get 9 == 0 [C8]
   expect get 2 == 0 [C8]

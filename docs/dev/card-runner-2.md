@@ -42,6 +42,8 @@ step "A set is read back"
 
 - Give each acceptance criterion an id in the `criteria` line. The compile fails when a criterion has no `expect`.
 - An `expect` reads a setting (`get`), the GUI state, a shell line's answer, or Debug Log events of its step.
+- When a value depends on the camera's state at the start (the shooting mode), read it with `get ID as NAME` and
+  write NAME in place of the number in a later `expect`. A test must not need a hand step before the run.
 - When the emulator cannot meet an expectation (a picture), put the word `camera` after its ids.
 - A `set` takes only a value that `data/cam/allow.json` lists for that setting. A wrong stored value can stop the
   camera at start-up (NOTES section 2), so add a value there only with its evidence from the emulator.
@@ -59,7 +61,8 @@ uv run python gen/card-runner/script.py --disable-ibis read /path/to/EPM2LOG.BIN
 - When the camera has the Disable IBIS variant, give `--disable-ibis` to every command. Shooting Menu 2 has one row
   less on that variant, so a walk through it differs, and the stamp differs with it: the camera runs only a script
   that was checked on its own variant.
-- `check` runs the script twice in the emulator and judges every `expect`. It takes about one minute for a test of
+- `check` runs the script three times in the emulator (mode P, another menu history, mode M) and judges every
+  `expect`. It takes about one minute for a test of
   290 operations. A repeated check of the same image and script reads its result from `build/emu/check-cache/`.
 - `stage` is the only command that writes a stamped file. Copy the files of the card folder to the card's root.
 - `read` prints the transcript and one verdict per criterion: PASS, FAIL or NO RECORD. When a run was cut short, it
@@ -71,10 +74,9 @@ To run the commands on a faster computer, sync the worktree there and run them i
 ## Run it on the camera
 
 1. Flash the build. Put `EPM2CMD.BIN` (and `EPM2LOOK.BIN`) in the card's root.
-2. Set what the test's first step expects (for `myset40.src`: mode P).
-3. **MENU** → Custom Menu → **J. Utility** → **Run EPM2CMD.BIN** → **On** → **OK**, then **MENU** until live view.
-4. Put the camera down. The run ends with three half presses of the shutter button.
-5. Read `EPM2LOG.BIN` from the card with `script.py read`.
+2. **MENU** → Custom Menu → **J. Utility** → **Run EPM2CMD.BIN** → **On** → **OK**, then **MENU** until live view.
+3. Put the camera down. The run ends with three half presses of the shutter button.
+4. Read `EPM2LOG.BIN` from the card with `script.py read`.
 
 ## Status numbers
 

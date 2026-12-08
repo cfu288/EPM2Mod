@@ -220,7 +220,7 @@ menu crawl. The menu data is combined-2's but the row's two texts.
 The camera needs a card, a lens, and a lit object with detail about 1 m in front of it. About five minutes. The run
 overwrites Myset1 to Myset4.
 
-Card in the computer. The first line puts the script and the look pack on the card and removes the old logs and
+Card in the computer (the coordinator runs this block). The first line puts the script and the look pack on the card and removes the old logs and
 photos; the second flashes.
 
 ```sh
@@ -228,21 +228,20 @@ scp USER@HOST:/path/to/epm2-tools/build/runner-2/card/EPM2CMD.BIN USER@HOST:/pat
 epm2flash runner-2-no-stabilizer c0e7c154ec0fab2b8e77bbfb433837621fa8873ad38ef7105184b1a989993df0
 ```
 
-**If the camera hangs** (ON/OFF does nothing): take the battery out and put it back, copy the card (step 4), then go
+**If the camera hangs** (ON/OFF does nothing): take the battery out and put it back, copy the card (step 3), then go
 back: `epm2flash combined-2-no-stabilizer 19c13960e9f71471b3b5eb1ac1a9035b91792123219898ad0e23d46cb7527f06`.
 
 | # | Do |
 |---|---|
-| 1 | Switch on. **MENU**, move to **P** (the text reads **Sets the Aperture and Shutter Speed Automatically**), **OK** |
-| 2 | **MENU**, ▶, **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Run EPM2CMD.BIN** (the last row), ▶, ▼ to **On**, **OK**. Then **MENU** until live view |
-| 3 | Put the camera down, aimed at the object. Do not touch it. It works through the menus, takes one bracket of pictures after about 2.5 minutes, and then focuses three times in a row: that is the end |
-| 4 | **ON/OFF**. Card into the computer, then the line below |
+| 1 | Switch on, in any of the modes P, A, S, M. **MENU**, ▶, **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Run EPM2CMD.BIN**, the last row of J. Utility, ▶, ▼ to **On**, **OK**. Then **MENU** until live view |
+| 2 | Put the camera down, aimed at the object. Do not touch it. It works through the menus, takes one bracket of pictures after about 2.5 minutes, and then focuses three times in a row: that is the end |
+| 3 | **ON/OFF**. Card into the computer, then the line below |
 
 ```sh
 scp /Volumes/Untitled/EPM2LOG.BIN /Volumes/Untitled/DCIM/100OLYMP/* USER@HOST:/path/to/epm2-tools/build/fw-test/runner-2/ && diskutil eject /Volumes/Untitled
 ```
 
-No three focus runs within five minutes: do step 4 all the same. The log says how far the run came.
+No three focus runs within five minutes: do step 3 all the same. The log says how far the run came.
 
 Reading:
 
@@ -287,3 +286,22 @@ What it needs: `log-menu-4` with one gate per CPU for `T_STAGE` (and for `T_ART`
 the design), boot-test and update-path-test, and one camera run with peaking and a film simulation that counts
 `film_stage` per minute before and after. Runner 2's flush during the run keeps a test's records whatever the rate:
 the lab run and the cut run of section 3 lose none to a wrap.
+
+## 9. The camera run in usb-live-2, and mode expectations relative to the run (2026-12-08)
+
+Runner 2 ran on the camera inside the build usb-live-2 with the staged `EPM2CMD.BIN` (`bc70427a...`): status 0, 270
+`cmd_op`, 10 flushes during the run, the end record, four `myset_save`, four `bkt_name` (V camera,
+`build/fw-test/usb-live-2/`). The reader of section 3 gave 17 FAIL, all `expect get 43 == N`: the camera began in
+mode M, not P.
+
+The source now reads the modes from the run (computer only; the compiled bytes are the same, sha256 unchanged):
+`get 43 as START` at the start, `get 43 as M4` and so on after each save, a load must give its Myset's saved mode
+(C4), a leave must give `START` (C8), and five `expect value` lines say that the four saved modes are the start mode
+and three others. `source.py` has `get ID as NAME`, a NAME in place of a number, and `expect value`. The mode P
+precondition and the sheet's hand step are gone; section 8's first half is answered this way.
+
+| | Result |
+|---|---|
+| Today's camera log read again (`results/camera-usb-live-2-read.txt`) | every criterion PASS (PRE, C1 to C8, C11, B50, CUR), exit 0; start mode M, Myset4 M, Myset1 P, Myset3 A, Myset2 S |
+| Emulator check, Disable IBIS image | PASS from three starts: mode P, mode P with another menu history, mode M (`check` now makes the third run) |
+| Camera against emulator | the GUI state differs only at the shutter operations (0x5101 while the camera focuses). After the menu closed the camera's cursor bytes read 0x0001 where the emulator's read 0x0309 at the same operations: the camera's menu memory is not the emulator's there (CUR's own expectations passed) |

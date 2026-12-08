@@ -15,9 +15,11 @@ back; this module is the part that does not depend on how the run reached the ca
       down K / up K                  one half of a press (HALF and FULL: the shutter halves)
       wait SECONDS                   at most 60
       set ID VALUE [current]         both stores, or the current one only
-      get ID
+      get ID [as NAME]               NAME keeps the value this run reads, for a later expect
       shell LINE                     one shell line
-      expect get ID OP VALUE [IDS]   a get, and what it must answer
+      expect get ID OP VALUE [IDS]   a get, and what it must answer; VALUE is a number or a NAME of an earlier get
+      expect value NAME OP VALUE [IDS]
+                                     the value a named get read, against a number or another NAME (no operation)
       expect state OP VALUE [IDS]    the GUI state after the operation before this line
       expect cursor OP VALUE [IDS]   the menu cursor bytes after it: tab << 8 | row (the next operation's record)
       expect ret OP VALUE [IDS]      the return value of the last shell line
@@ -80,6 +82,7 @@ class Test:
     steps: list[str] = field(default_factory=list)
     ops: list[Op] = field(default_factory=list)
     expects: list[Expect] = field(default_factory=list)
+    names: dict[str, int] = field(default_factory=dict)
 
 
 def _num(text: str) -> int:
@@ -130,7 +133,12 @@ def parse(text: str) -> Test:
                     raise SourceError("line %d: set ID VALUE [current]" % n)
                 t.ops.append(Op("setc" if w[2:] else "set", (_num(w[0]), _num(w[1])), n, step))
             elif verb == "get":
-                t.ops.append(Op("get", (_num(rest),), n, step))
+                w = rest.split()
+                if len(w) == 3 and w[1] == "as" and w[2].isidentifier():
+                    t.names[w[2]] = len(t.ops)
+                elif len(w) != 1:
+                    raise SourceError("line %d: get ID [as NAME]" % n)
+                t.ops.append(Op("get", (_num(w[0]),), n, step))
             elif verb == "shell":
                 if not 0 < len(rest) <= 127 or not rest.isascii() or not rest.isprintable():
                     raise SourceError("line %d: a shell line has 1 to 127 printable ASCII characters" % n)
@@ -165,9 +173,17 @@ def _expect(t: Test, verb: str, rest: str, n: int, step: int) -> None:
             raise SourceError("line %d: no operation before this expect" % n)
         t.expects.append(Expect(kind, args, op, step, n, body, crit, camera))
 
+    def val(text: str) -> int | str:
+        if text in t.names:
+            return text
+        return _num(text)
+
     if kind == "get":
+        want = val(w[2])
         t.ops.append(Op("get", (_num(w[0]),), n, step))
-        add("get", (OPS[w[1]] and w[1], _num(w[2])), len(t.ops) - 1)
+        add("get", (OPS[w[1]] and w[1], want), len(t.ops) - 1)
+    elif kind == "value":
+        add("get", (OPS[w[1]] and w[1], val(w[2])), t.names[w[0]])
     elif kind in ("state", "cursor"):
         add(kind, (OPS[w[0]] and w[0], _num(w[1])), len(t.ops) - 1)
     elif kind in ("ret", "answer"):
@@ -192,7 +208,7 @@ def _expect(t: Test, verb: str, rest: str, n: int, step: int) -> None:
                 conds.append(c)
         add("event", (w[0], tuple(conds), count), max(len(t.ops) - 1, 0))
     else:
-        raise SourceError("line %d: expect get, state, cursor, ret, answer or event" % n)
+        raise SourceError("line %d: expect get, value, state, cursor, ret, answer or event" % n)
 
 
 @dataclass
@@ -265,7 +281,13 @@ def judge(t: Test, e: Expect, run: Run) -> tuple[str, str]:
     got = r.value if e.kind == "get" else r.ret
     if got is None:
         return NONE, "the record has no value"
-    return (PASS if OPS[e.args[0]](got, e.args[1]) else FAIL), "%s %d" % ("value" if e.kind == "get" else "ret", got)
+    want, named = e.args[1], ""
+    if isinstance(want, str):                    # the value an earlier get of this run read
+        ref = run.results.get(t.names[want])
+        if ref is None or ref.value is None:
+            return NONE, "no record of %s" % want
+        want, named = ref.value, ", %s is %d" % (want, ref.value)
+    return (PASS if OPS[e.args[0]](got, want) else FAIL), "%s %d%s" % ("value" if e.kind == "get" else "ret", got, named)
 
 
 def verdicts(t: Test, run: Run, camera: bool = True) -> tuple[list[tuple[Expect, str, str]], dict[str, str]]:

@@ -14,12 +14,12 @@ its stamp differs, so the camera runs only a script that was checked on its own 
 
 check: (1) each operation as the shell line it stands for must pass `epm2mod cam`'s guard (data/cam/allow.json and
 camshell.NEVER) and no shell line may start with an entry of the camera's deny-list (deny.json); (2) the compiled
-script runs by the runner itself in the emulator on the build's image, armed by the row, twice: from the lab state,
-and from a state after a walk that left the menus at other rows; (3) it is refused when a run does not end with
+script runs by the runner itself in the emulator on the build's image, armed by the row, three times: from the lab
+state (mode P), from a state after a walk that left the menus at other rows, and from mode M; (3) it is refused when a run does not end with
 status 0, the lab stops, a screen it reaches is a destructive one (destructive.json; a name in the source's `changes`
 line is let through, and "Myset banks" or "settings" for the two effect checks), a card file other than EPM2LOG.BIN
 changes or goes, a Myset bank changes, a setting differs at the end from its value before, the camera does not start
-again after the run (the values a script stores must not stop the start), the two runs' screens differ, or an
+again after the run (the values a script stores must not stop the start), the screens of the first two runs differ, or an
 `expect` of the source does not pass on the emulator's own Debug Log (but those marked `camera`). A run's result is
 kept in build/emu/check-cache/ under the hash of the image, the script and the lab state. Exit status 0 = pass.
 
@@ -27,7 +27,7 @@ stage: check, then write the compiled script with its stamp to CARDDIR as EPM2CM
 emulator's GUI state per operation beside CARDDIR as lab.json. The stamp is written by no other command: the camera
 runs only a file that passed the check for its own build.
 
-read: the transcript of the last run in a Debug Log and the verdict per criterion (PASS, FAIL, NO RECORD). A run that
+read: (EPM2LOG.BIN, or the JSON that `epm2mod log FILE --json` wrote) the transcript of the last run in a Debug Log and the verdict per criterion (PASS, FAIL, NO RECORD). A run that
 was cut short has no end record: the transcript says which operation was the last and each criterion keeps the
 verdict its records give. --lab prints where the camera's GUI state differs from the emulator's. Exit status 0: the
 run ended with status 0 and every expectation passed.
@@ -289,6 +289,14 @@ def history_state(out: str) -> str:
     return path
 
 
+def mode_state(out: str) -> str:
+    """Return the lab state in shooting mode M (MENU, up, OK on the mode screen), made once per build."""
+    path = state_file("mode-m")
+    if not os.path.exists(path):
+        replay(None, None, ["MENU", "UP", "OK"], out, state_out=path)
+    return path
+
+
 def raw(v: object) -> int:
     """Return a decoded record argument as its 32-bit word."""
     if isinstance(v, dict):
@@ -298,10 +306,15 @@ def raw(v: object) -> int:
 
 def log_events(path: str) -> list[dict]:
     """Return the records of the last run in a Debug Log file, in time order: from its start record on."""
-    r = subprocess.run([sys.executable, "-m", "epm2mod", "log", path, "--json"], capture_output=True, text=True)
-    if r.returncode != 0:
-        raise SystemExit("epm2mod log failed: " + r.stderr[-2000:])
-    ev = [e for e in json.loads(r.stdout)["events"] if "event" in e]
+    if path.endswith(".json"):                   # the output of `epm2mod log FILE --json`, made where the dictionary is
+        with open(path) as fh:
+            decoded = fh.read()
+    else:
+        r = subprocess.run([sys.executable, "-m", "epm2mod", "log", path, "--json"], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise SystemExit("epm2mod log failed: " + r.stderr[-2000:])
+        decoded = r.stdout
+    ev = [e for e in json.loads(decoded)["events"] if "event" in e]
     starts = [e for e in ev if e["event"] == "cmd_start"]
     ends = [e for e in ev if e["event"] == "cmd_end"]
     if not starts:
@@ -412,7 +425,8 @@ def check(src: str, looks: str | None, work: str | None = None) -> tuple[int, by
         print("REFUSED (the guard of `epm2mod cam` or the camera's deny-list):\n  " + "\n  ".join(bad))
         return 1, data, []
     work = work or tempfile.mkdtemp(prefix="cardcheck-")
-    states = {"lab": lab_state(), "history": history_state(os.path.join(work, "history-state"))}
+    states = {"lab": lab_state(), "history": history_state(os.path.join(work, "history-state")),
+              "mode M": mode_state(os.path.join(work, "mode-state"))}
     runs, procs = {}, {}
     cache = os.path.join(ROOT, "build", "emu", "check-cache")
     os.makedirs(cache, exist_ok=True)
@@ -427,7 +441,7 @@ def check(src: str, looks: str | None, work: str | None = None) -> tuple[int, by
             runs[name] = (json.load(open(os.path.join(kept, "replay.json"))), kept)
         else:
             procs[name] = (replay(data, looks, ARM, kept, state=state, wait=False), kept)
-    for name, (p, kept) in procs.items():       # the two runs at the same time
+    for name, (p, kept) in procs.items():       # the runs at the same time
         runs[name] = (finish(p, kept), kept)
     for name, (rec, kept) in runs.items():
         bad += ["%s run: %s" % (name, b) for b in judge(rec, t.changes)]
