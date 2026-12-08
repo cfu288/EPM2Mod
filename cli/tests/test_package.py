@@ -869,7 +869,7 @@ class BuildDescriptionTests(unittest.TestCase):
 
     def test_a_spec_outside_the_patch_spec_folder_is_refused(self) -> None:
         self.assertEqual(PATHS.spec_file("data/specs/a.json"), PATHS.specs / "a.json")
-        for relative in ("experiments/x/patches/a.json", "data/builds/a.json"):
+        for relative in ("elsewhere/x/a.json", "data/builds/a.json"):
             with self.subTest(relative=relative), self.assertRaises(BuildError):
                 PATHS.spec_file(relative)
 

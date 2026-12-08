@@ -66,9 +66,18 @@ if [ -z "${CI_BASE:-}" ]; then
 fi
 base=$(git merge-base "$CI_BASE" HEAD) || { echo "tools/ci.sh: the base $CI_BASE is not a commit of this clone" >&2; exit 1; }
 
-step "no new image or binary file under experiments/ (experiments/README.md: outputs go in out/)"
-added=$(git diff --name-only --no-renames --diff-filter=A "$base" HEAD -- experiments | grep -iE '\.(png|jpe?g|orf|bin|npz|mov)$' || true)
+step "experiments/ gets only scripts and notes (experiments/README.md: outputs go in out/)"
+added=$(git diff --name-only --no-renames --diff-filter=A "$base" HEAD -- experiments | grep -vE '\.(md|py|sh|mjs|js|s|html|gitignore)$' || true)
 [ -z "$added" ] || { echo "$added"; exit 1; }
+
+step "nothing outside experiments/ reads a file of experiments/ (docs/dev/conventions.md)"
+# A hit is a path of experiments/ that names a data file, or that starts a string and is not a note. The camera log,
+# the moved-paths table and the texts of specs and event dictionaries are records and may cite one; out/ is not in git.
+reads=$(git grep -noE "[\"']?experiments/[A-Za-z0-9_./*-]+" -- cli gen tools emulator web docs data \
+    ':!docs/camera-log' ':!docs/dev/moved-paths.md' ':!data/specs' ':!data/logdict' ':!tools/ci.sh' |
+  sed -E 's/[.,)]+$//' | grep -v '/out/' |
+  grep -E "\.(json|jsonl|tsv|csv|txt|lst|log|npz|png|jpe?g|orf|bin)$|:[\"']experiments/.*[^d]$" || true)
+[ -z "$reads" ] || { echo "$reads"; exit 1; }
 
 # always: git ignores the page, so one that an earlier run built can be stale
 app_page() { cd web; quiet ../tools/node.sh npm ci --ignore-scripts; quiet ../tools/node.sh npm run build:app; }

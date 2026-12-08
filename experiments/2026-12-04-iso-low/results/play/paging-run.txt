@@ -1,4 +1,0 @@
-counts site=3 low=1 overall_iso=6 recview_iso=0
-counts site=43 low=21 overall_iso=46 recview_iso=0
-counts site=44 low=22 overall_iso=47 recview_iso=0
-{"end":"done","ms":265641.1,"pc":"7e44966d","files":["/DCIM/100OLYMP/PC040449.JPG 4545305","/DCIM/100OLYMP/PC040449.ORF 14400282","/DCIM/100OLYMP/PC040450.JPG 5667383","/DCIM/100OLYMP/PC040450.ORF 13828386"],"errlog":["40.7 0x2a001001 from 7e579dcc(fn 7e579dbf) args 0x8ff00004 0x7e5075f9","42.3 0x2a001001 from 7e579dcc(fn 7e579dbf) args 0x8ff00004 0x7e5075f9"],"problem":"none"}
