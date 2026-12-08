@@ -74,16 +74,20 @@ To run the commands on a faster computer, sync the worktree there and run them i
 ## Run it on the camera
 
 1. Flash the build. Put `EPM2CMD.BIN` (and `EPM2LOOK.BIN`) in the card's root.
-2. **MENU** → Custom Menu → **J. Utility** → **Run EPM2CMD.BIN** → **On** → **OK**, then **MENU** until live view.
+2. **MENU** → Custom Menu → **J. Utility** → **Run EPM2CMD.BIN** (on `armed-2`: **Run Custom Script**) → **On** →
+   **OK**, then **MENU** until live view.
 3. Put the camera down. The run ends with three half presses of the shutter button.
 4. Read `EPM2LOG.BIN` from the card with `script.py read`.
 
-## Start a run with no key (build `armed-1`)
+## Start a run with no key (builds `armed-1` and `armed-2`)
 
 `armed-1` is `runner-2` with one more way to start a run, for a test rig that cannot press menu keys. The design and
-the lab runs are in `experiments/2026-12-08-armed-start/NOTES.md`. It is not camera-tested.
+the lab runs are in `experiments/2026-12-08-armed-start/NOTES.md`. It passed its camera test on 2026-12-08.
+`armed-2` is `armed-1` with the row named **Run Custom Script** (its help text names `EPM2CMD.BIN`), and the row shows
+**On** while the arm is stored. `armed-2` is not camera-tested. The steps below are for `armed-2`.
 
-1. Flash `armed-1`. Put `EPM2CMD.BIN`, staged with `--build armed-1`, in the card's root.
+1. Flash `armed-2`. Put `EPM2CMD.BIN`, staged with `--build armed-2`, in the card's root. A script staged for
+   another build does not run: the stamp holds the build's name and label.
 2. Connect the camera in USB mode Storage and run `uv run epm2mod cam run experiments/2026-12-08-armed-start/scripts/arm.txt`.
    It writes the value 2 to setting 448, the stored arm.
 3. Pull the cable. The camera switches off. Press **ON/OFF**.
