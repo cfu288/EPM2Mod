@@ -6,10 +6,22 @@
     uv run python gen/card-runner/script.py stage SCRIPT.TXT CARDDIR [--name EPM2CMD.TXT] [--looks EPM2LOOK.BIN]
     uv run python gen/card-runner/script.py compare CAMERA_LOG.json SCRIPT.TXT
     uv run python gen/card-runner/script.py blocklist
+    uv run python gen/card-runner/script.py text SOURCE OUT.TXT
+    uv run python gen/card-runner/script.py read EPM2LOG.BIN SOURCE [--text EPM2CMD.TXT]
+
+Every command takes --build NAME before it (default combined-2): the build description a script is checked for.
 
 expand: a source line `key K1 K2 ...` becomes, per key, its press and release words (`app evstat`, the only route the
 camera's runner takes for the navigation keys) and a `wait W` after each key (W from `wait-keys W`, default 0.3); other
 lines are copied.
+
+text: a source in the form of source.py (steps, `expect` lines, criterion ids) becomes the runner's text file.
+
+read: the verdict per acceptance criterion of a source, from the camera's Debug Log: each `expect` of the source is
+judged on the records of the last run in the log (PASS, FAIL, or NO RECORD when the log has no record of that
+operation). --text gives the file that ran when it is not what `text` writes now (its comment lines moved the line
+numbers). The answers of shell lines are not in this runner's records, so an `expect get` has NO RECORD. Exit status
+0: every criterion passed.
 
 check: (1) each line as the camera's runner checks it (allow.py's model of the compiled table); (2) the script run by
 the runner itself in the emulator on data/builds/combined-2.json, armed by the row as the owner does, twice: from the lab state, and from a state after a walk that left the menus at other rows; (3) refuses the script when a run does not end with status 0,
@@ -41,12 +53,24 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import allow as A  # noqa: E402
+import source as S  # noqa: E402
 
-BUILD = "combined-2"
-STATE = os.path.join(ROOT, "build", "emu", "state", "%s-log.json" % BUILD)
+BUILD = "combined-2"         # the default of --build: the build description a script is checked for
 LOG_PUT = 0x7E4C9531          # log_put of log-menu (the third block header 0xcff0f2e6 from 0x7E4C9514; mkspec.py)
 LAST = 0x7E4FD096             # PST+86: the runner's last GUI state (u16)
-IDS = {"cmd_start": 3329, "cmd_line": 3330, "cmd_done": 3331, "cmd_end": 3332, "gui_state": 5}
+
+def state_file(kind: str = "log") -> str:
+    """Return the lab state of the build: English, P, Debug Log On (made by emulator/mkstate and the row)."""
+    return os.path.join(ROOT, "build", "emu", "state", "%s-%s.json" % (BUILD, kind))
+
+
+def event_ids() -> dict[str, int]:
+    """Return the event ids of the build's log dictionary (the last spec of the build that names one)."""
+    specs = json.load(open(os.path.join(ROOT, "data", "builds", BUILD + ".json")))["specs"]
+    bid = [b for b in (json.load(open(os.path.join(ROOT, s))).get("_build_id") for s in specs) if b][-1]
+    with open(os.path.join(ROOT, "data", "logdict", "events-%s.json" % bid)) as fh:
+        return {e["name"]: e["id"] for e in json.load(fh)["events"]}
+
 KEYS = {"OK": 4, "UP": 5, "DOWN": 6, "LEFT": 7, "RIGHT": 8, "MENU": 0x89, "INFO": 0x1205}
 D9, D6 = ["DOWN"] * 9, ["DOWN"] * 6
 # Custom Menu J, Run EPM2CMD.TXT, On: the owner's arm (then MENU until live view, by the replay)
@@ -98,11 +122,11 @@ def history_state(out: str) -> str:
     """Return a lab state after the PRE walk (another menu history), made once per build in build/emu/state."""
     path = os.path.join(ROOT, "build", "emu", "state", "%s-history.json" % BUILD)
     if not os.path.exists(path):
-        replay("", None, PRE, out, state=STATE, state_out=path)
+        replay("", None, PRE, out, state_out=path)
     return path
 
 
-def replay(text: str, looks: str | None, arm: list[str], out: str, state: str = STATE,
+def replay(text: str, looks: str | None, arm: list[str], out: str, state: str | None = None,
            state_out: str | None = None) -> dict:
     """Run the script by the runner in the lab (replay.mjs) and return its record."""
     card = os.path.join(out, "card")
@@ -112,9 +136,10 @@ def replay(text: str, looks: str | None, arm: list[str], out: str, state: str = 
             fh.write(text)
     if looks:
         shutil.copy(looks, os.path.join(card, "EPM2LOOK.BIN"))
-    cfg = {"bin": os.path.join(ROOT, "build", BUILD + ".BIN"), "state": state, "card": card,
+    ids = event_ids()
+    cfg = {"bin": os.path.join(ROOT, "build", BUILD + ".BIN"), "state": state or state_file(), "card": card,
            "out": os.path.join(out, "shots"), "cardout": os.path.join(out, "cardout"), "log_put": LOG_PUT,
-           "ids": IDS, "last": LAST, "arm": arm, "setd0": SETD0, "limit_ms": 400000 if text else 3000}
+           "ids": {k: ids[k] for k in ("cmd_start", "cmd_line", "cmd_done", "cmd_end", "gui_state")}, "last": LAST, "arm": arm, "setd0": SETD0, "limit_ms": 400000 if text else 3000}
     if state_out:
         cfg["state_out"] = state_out
     with open(os.path.join(out, "cfg.json"), "w") as fh:
@@ -181,7 +206,7 @@ def check(path: str, looks: str | None, allowed: set[str], record: bool, work: s
         return 1
     work = work or tempfile.mkdtemp(prefix="cardcheck-")
     runs = {}
-    for name, state in (("lab", STATE), ("history", history_state(os.path.join(work, "history-state")))):
+    for name, state in (("lab", state_file()), ("history", history_state(os.path.join(work, "history-state")))):
         rec = replay(text, looks, ARM, os.path.join(work, name), state=state)
         runs[name] = rec
         bad += ["%s run: %s" % (name, b) for b in judge(rec, allowed)]
@@ -284,8 +309,90 @@ def blocklist() -> int:
     return 0
 
 
+def legacy_text(t: S.Test) -> tuple[str, list[int]]:
+    """Return the runner's text file for a source, and the operation number of each of its lines."""
+    lines, ops = [], []
+    names = {"key": ("app evstat %x", "app evstat %x"), "down": ("ui key skey %d 0",), "up": ("ui key skey %d 1",)}
+    pace = 300
+    for i, o in enumerate(t.ops):
+        new: list[str] = []
+        if o.kind == "pace":
+            pace = o.args[0]
+        elif o.kind == "key":
+            new = ["app evstat %x" % (0x02000000 | o.args[0]), "app evstat %x" % (0x02010000 | o.args[0])]
+            new += ["wait %g" % (pace / 1000)] if pace else []
+        elif o.kind in ("down", "up"):
+            new = [names[o.kind][0] % o.args[0]]
+        elif o.kind == "wait":
+            new = ["wait %g" % (o.args[0] / 1000)]
+        elif o.kind in ("set", "setc"):
+            new = ["app Set_CameraInfo %d %d" % o.args] + (["app Set_CameraUserInfo %d %d" % o.args] if o.kind == "set" else [])
+        elif o.kind == "get":
+            new = ["app Get_CameraInfo %d" % o.args]
+        else:
+            new = [o.args[0]]
+        lines += new
+        ops += [i] * len(new)
+    return "\n".join(lines) + "\n", ops
+
+
+def log_events(path: str) -> list[dict]:
+    """Return the records of the last session of a Debug Log file that has runner records, in time order."""
+    r = subprocess.run([sys.executable, "-m", "epm2mod", "log", path, "--json"], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("epm2mod log failed: " + r.stderr[-2000:])
+    ev = [e for e in json.loads(r.stdout)["events"] if "event" in e]
+    sessions = [e["session"] for e in ev if str(e["event"]).startswith("cmd_") and e["event"] != "cmd_arm"]
+    if not sessions:
+        raise SystemExit("%s has no record of a run" % path)
+    return sorted((e for e in ev if e["session"] == sessions[-1]), key=lambda e: e["time_us"])
+
+
+def legacy_run(t: S.Test, events: list[dict], line_ops: dict[int, int]) -> S.Run:
+    """Return the run that the text runner's records (cmd_line, cmd_done, cmd_end) describe."""
+    run, cur = S.Run(), None
+    first = {s: min((i for i, o in enumerate(t.ops) if o.step == s and o.kind != "pace"), default=None)
+             for s in range(len(t.steps))}
+    for e in events:
+        a = e["args"]
+        if e["event"] == "cmd_line" and a["line"]["line"] in line_ops and a["line"]["verdict"] != 256:
+            cur = line_ops[a["line"]["line"]]
+            run.results.setdefault(cur, S.Result(state=int(a["value"], 16), time_us=e["time_us"]))
+        elif e["event"] == "cmd_done" and cur is not None:
+            run.results[cur].ret = a["ret"]
+        elif e["event"] == "cmd_end":
+            run.status = a["counts"]["status"]
+        elif cur is not None and not e["event"].startswith("cmd_"):
+            run.events.setdefault(t.ops[cur].step, []).append(e)
+    for s in list(run.events):                   # a step whose first operation has no record lost events with it
+        if first[s] not in run.results:
+            del run.events[s]
+    for s, i in first.items():
+        if i in run.results:
+            run.events.setdefault(s, [])
+    seen = sorted(run.results)
+    if seen and seen[0] > min(i for i in first.values() if i is not None):
+        run.notes.append("the log has no record before operation %d: the ring wrapped before a flush" % seen[0])
+    return run
+
+
+def read(log: str, src: str, text: str | None) -> int:
+    """Print the transcript and the verdict per criterion of a source for the last run in a Debug Log."""
+    t = S.parse(open(src).read())
+    made, ops = legacy_text(t)
+    ran = [(n, x.strip(" \r")) for n, x in enumerate((open(text).read() if text else made).split("\n"), 1)]
+    ran = [(n, x) for n, x in ran if x and not x.startswith("#")]
+    if [x for _, x in ran] != made.split("\n")[:-1]:
+        raise SystemExit("%s is not the file this source makes" % (text or src))
+    out, status = S.report(t, legacy_run(t, log_events(log), {n: ops[k] for k, (n, _) in enumerate(ran)}))
+    print(out)
+    return status
+
+
 def main() -> int:
+    global BUILD
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--build", default=BUILD)
     sub = p.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("expand")
     e.add_argument("src")
@@ -306,7 +413,21 @@ def main() -> int:
     m.add_argument("camera_json")
     m.add_argument("script")
     sub.add_parser("blocklist")
+    x = sub.add_parser("text")
+    x.add_argument("src")
+    x.add_argument("out")
+    r = sub.add_parser("read")
+    r.add_argument("log")
+    r.add_argument("src")
+    r.add_argument("--text")
     a = p.parse_args()
+    BUILD = a.build
+    if a.cmd == "text":
+        with open(a.out, "w") as fh:
+            fh.write(legacy_text(S.parse(open(a.src).read()))[0])
+        return 0
+    if a.cmd == "read":
+        return read(a.log, a.src, a.text)
     if a.cmd == "expand":
         with open(a.out, "w") as fh:
             fh.write(expand(open(a.src).read()))

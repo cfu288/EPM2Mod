@@ -1,0 +1,76 @@
+# The Myset script that ran on combined-2 on 2026-12-08 (experiments/2026-12-08-combined-2/scripts/myset40.src), in
+# the source form of gen/card-runner/source.py, with the expectations that its Debug Log can answer.
+# `script.py text` makes the same lines as EPM2CMD-myset40.TXT without its comments.
+test     myset40-combined-2
+build    combined-2
+criteria C1 C2 C4 C5 C8 C11 B50
+changes  Reset/Myset, Reset; Reset/Myset, Myset1 (Set, Reset); Reset/Myset, Myset2 (Set, Reset); Myset banks; settings
+pace     0.6
+
+step "Mysets for iAUTO: On"
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT DOWN DOWN DOWN DOWN DOWN DOWN RIGHT DOWN OK MENU MENU MENU
+
+step "Mode A, Picture Mode ART1, saved as Myset1"
+  key MENU DOWN OK
+  wait 1.5
+  set 111 100 current
+  set 363 1 current
+  shell app Set_CameraUserInfo 111 100
+  shell app Set_CameraUserInfo 363 1
+  key MENU RIGHT OK RIGHT DOWN OK DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 53 [C1]
+
+step "Mode M, Picture Mode Natural, saved as Myset2"
+  key MENU DOWN DOWN OK
+  wait 1.5
+  set 363 0 current
+  set 111 2 current
+  shell app Set_CameraUserInfo 363 0
+  shell app Set_CameraUserInfo 111 2
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 54 [C2]
+  expect get 111 == 2
+
+step "The place of iAUTO loads Myset1: mode A, ART1"
+  key MENU RIGHT RIGHT RIGHT OK
+  wait 1.5
+  expect event myset_screen what.kind == choice what.mode == 16 shown.text == 604 [C1 C11]
+  expect event myset_mode mode.dial == 53 [C1]
+  expect event myset_vals b.store == 1 a.mode == 4 a.picture == 100 [C4 C5]
+  expect get 111 == 100 [C5]
+  expect state == 0x5100
+
+step "The mode screen leaves Myset1: mode M, Natural"
+  key MENU OK
+  wait 1.5
+  expect event myset_mode mode.dial == 4 mode.last == 53 [C8]
+  expect event myset_vals b.store == 1 a.mode == 6 a.picture == 2 [C8]
+  expect get 111 == 2 [C8]
+
+step "Down on the place of iAUTO: Myset2; OK loads it"
+  key MENU RIGHT RIGHT RIGHT DOWN OK
+  wait 1.5
+  expect event myset_screen what.kind == step what.mode == 17 shown.text == 605 [C2 C11]
+  expect event myset_mode mode.dial == 54 [C2]
+  expect event myset_vals b.store == 1 a.mode == 6 a.picture == 2 [C4 C5]
+  expect get 111 == 2 [C5]
+
+step "The mode screen leaves Myset2"
+  key MENU OK
+  wait 1.5
+  expect event myset_mode mode.dial == 4 mode.last == 54 [C8]
+  expect get 111 == 2
+
+step "One shutter press with ART BKT On"
+  down HALF
+  wait 2
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 40
+  expect event bkt_name frame.named == 1 count >= 3 [B50] camera
+
+step "End on the mode screen"
+  key MENU
+  expect get 111 == 2
