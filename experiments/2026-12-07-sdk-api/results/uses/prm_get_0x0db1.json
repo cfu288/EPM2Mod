@@ -1,7 +1,0 @@
-{"boot":true,"stop":null,"screen":"d78cebe3088e","consoleTail":"     0x1301 0x02 0x00000000 0x00000000 0x00000000 T(  0)0 / Q(  6)API_EVENT\r\n[damage info]:Not SUCCESS : 1301\r\nUsr2\r\nUsr3\r\nPr2\r\nUsr4\r\nPr4\r\nPr1\r\nBS.wb 2A001001 00007102\r\nwb 2A001001 00007102\r\n:-) Pr3\r\n"}
-{"line":":","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":"01.png","rebooted":false,"errs":[],"targets":[],"calls":[],"console":":\r\nUSR> "}
-{"line":"prm getstr 0x0db1","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":null,"rebooted":false,"errs":[],"targets":[],"calls":[],"console":"prm getstr 0x0db1\r\nstr = []\r\n\r\nUSR> "}
-{"line":"prm getval_def 0x0db1","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":null,"rebooted":false,"errs":[],"targets":[],"calls":[],"console":"prm getval_def 0x0db1\r\nDV = 00000000\r\n\r\nUSR> "}
-{"line":"prm getstr_def 0x0db1","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":null,"rebooted":false,"errs":[],"targets":[],"calls":[],"console":"prm getstr_def 0x0db1\r\nDS = []\r\n\r\nUSR> "}
-{"line":"prm getdevice 0x0db1","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":null,"rebooted":false,"errs":[],"targets":[],"calls":[],"console":"prm getdevice 0x0db1\r\ndevice = 4\r\n\r\nUSR> "}
-{"line":"sdk api l01","prompt":true,"ms":100,"stop":null,"screen":"fdfad1f1a581","png":null,"rebooted":false,"errs":[],"targets":[],"calls":[],"console":"sdk api l01\r\nMaintenance::getApiVersion, 0\r\nmajor   , 0\r\nminor   , 0\r\nrevision, 0\r\n\r\nUSR> "}

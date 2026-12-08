@@ -1,1 +1,0 @@
-op check: 20 specs, 541 byte ops, 12 calls from SRAM code into block 0 looked at, 0 FAIL
