@@ -1,0 +1,605 @@
+# reference.txt in the emulator's boot lab (labreplay.py), stock v1.6, P-mode state
+# reference examples: every allowed read line without a camera transcript
+> help
+Usr commands:
+        shell  echo  help  lens  aud  cam  bas  pwr  bc  
+        take  stbd  per  res  app  usb  prm  flash  rec  file  
+        sc  exp  dbg  ui  mec  fcs  cp  dbgall  sdet  mov  
+        movp  osd  mdet  face  img  play  movc  bt  obex  acp  
+        md3d_dmp  md3d_hi  disp  tpc  sdk  efct  buff  api  c3d  sync  
+        usr  art  damage  spc  mcon
+> echo marker
+marker
+> app show dbglvl
+debuglevel=00000000
+> app show imdfunc
+imdfunc last point-> 00000011
+[0]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[1]flag=0, req_qname=0x0000000a, com=3, packet_addr=604629C4
+[2]flag=0, req_qname=0x0000009e, com=3, packet_addr=00000000
+[3]flag=0, req_qname=0x00000071, com=13, packet_addr=00000000
+[4]flag=0, req_qname=0x00000071, com=18, packet_addr=600D75A8
+[5]flag=0, req_qname=0x0000000a, com=3, packet_addr=604629C4
+[6]flag=0, req_qname=0x00000068, com=256, packet_addr=00000001
+[7]flag=0, req_qname=0x00000068, com=256, packet_addr=00000001
+[8]flag=0, req_qname=0x00000068, com=256, packet_addr=00000001
+[9]flag=0, req_qname=0x00000071, com=13, packet_addr=00000000
+[10]flag=0, req_qname=0x00000071, com=18, packet_addr=6046297C
+[11]flag=0, req_qname=0x00000071, com=22, packet_addr=60462968
+[12]flag=0, req_qname=0x00000068, com=256, packet_addr=00000001
+[13]flag=0, req_qname=0x0000009e, com=22, packet_addr=60462954
+[14]flag=0, req_qname=0x0000000a, com=3, packet_addr=604629C4
+[15]flag=0, req_qname=0x0000009e, com=7, packet_addr=600D771C
+[16]flag=0, req_qname=0x000000a8, com=0, packet_addr=00000000
+[17]flag=0, req_qname=0x0000009e, com=4, packet_addr=600D4780
+[18]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[19]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[20]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[21]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[22]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[23]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[24]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[25]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[26]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[27]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[28]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[29]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[30]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[31]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[32]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[33]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[34]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[35]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[36]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[37]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[38]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[39]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[40]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[41]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[42]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[43]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[44]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[45]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[46]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[47]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[48]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[49]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[50]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[51]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[52]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[53]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[54]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[55]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[56]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[57]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[58]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[59]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[60]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[61]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[62]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[63]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[64]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[65]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[66]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[67]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[68]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[69]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[70]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[71]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[72]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[73]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[74]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[75]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[76]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[77]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[78]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[79]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[80]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[81]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[82]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[83]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[84]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[85]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[86]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[87]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[88]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[89]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[90]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[91]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[92]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[93]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[94]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[95]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[96]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[97]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[98]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[99]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[100]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[101]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[102]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[103]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[104]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[105]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[106]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[107]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[108]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[109]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[110]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[111]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[112]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[113]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[114]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[115]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[116]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[117]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[118]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[119]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[120]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[121]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[122]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[123]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[124]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[125]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+[126]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000
+api_eventque.c semaphore status=====
+semaphore flag=1
+api_exec.c semaphore status========
+semaphore[0] flag=1
+semaphore[1] flag=3
+> app show exec
+[0]flag=0, funcno=15[0x00000022], packet_addr=00000000
+[1]flag=0, funcno=35[0x0000009e], packet_addr=00000000
+[2]flag=0, funcno=35[0x0000009e], packet_addr=00000000
+[3]flag=0, funcno=35[0x0000009e], packet_addr=00000000
+[4]flag=0, funcno=25[0x00000071], packet_addr=00000000
+[5]flag=0, funcno=34[0x00000009], packet_addr=00000000
+[6]flag=0, funcno=25[0x00000071], packet_addr=00000000
+[7]flag=0, funcno=25[0x00000071], packet_addr=00000000
+[8]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[9]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[10]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[11]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[12]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[13]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[14]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[15]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[16]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[17]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[18]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[19]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[20]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[21]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[22]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[23]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[24]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[25]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[26]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[27]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[28]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[29]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[30]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[31]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[32]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[33]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[34]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[35]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[36]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[37]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[38]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[39]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[40]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[41]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[42]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[43]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[44]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[45]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[46]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[47]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[48]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[49]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[50]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[51]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[52]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[53]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[54]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[55]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[56]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[57]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[58]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[59]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[60]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[61]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[62]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[63]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[64]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[65]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[66]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[67]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[68]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[69]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[70]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[71]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[72]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[73]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[74]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[75]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[76]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[77]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[78]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[79]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[80]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[81]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[82]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[83]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[84]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[85]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[86]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[87]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[88]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[89]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[90]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[91]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[92]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[93]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[94]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[95]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[96]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[97]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[98]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[99]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[100]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[101]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[102]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[103]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[104]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[105]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[106]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[107]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[108]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[109]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[110]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[111]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[112]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[113]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[114]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[115]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[116]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[117]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[118]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[119]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[120]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[121]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[122]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[123]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[124]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[125]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+[126]flag=0, funcno=0[0x0000008a], packet_addr=00000000
+api_eventque.c semaphore status=====
+semaphore flag=1
+api_exec.c semaphore status========
+semaphore[0] flag=1
+semaphore[1] flag=3
+> app show hist
+-- app debug history --
+> app Get_CameraInfo 6
+value:0
+> app Get_CameraUserInfo 6
+value:0
+> mcon Get_CameraInfo 6
+value:0
+> mcon if camera_get
+value:0
+> mcon if camera_get2
+value:1
+> app tool getmodeconf
+@S
+@D692,25,4
+@E
+> prm getval 3505
+Cnt:11(dec), Addr:7E479F04(hex)
+-- [0] = 00000000(hex)
+-- [1] = 00000000(hex)
+-- [2] = 00000000(hex)
+-- [3] = 00000000(hex)
+-- [4] = 00000000(hex)
+-- [5] = 00000000(hex)
+-- [6] = 00000000(hex)
+-- [7] = 00000000(hex)
+-- [8] = 00000000(hex)
+-- [9] = 00000000(hex)
+-- [10] = 00000000(hex)
+> prm getval_def 3505
+DV = 00000000
+> prm getdevice 3505
+device = 5
+> prm getstr 3505
+str = []
+> prm getstr_def 3505
+DS = []
+> prm chkload
+FlD
+ElR
+BlD
+MlR
+> play info
+  id    x    y   rx   ry   px   py  flag picno    pname    oname
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------
+> play dbglv
+DbgLv: 00000000
+DumpLv: 00000000
+> lens fcslimitsw
+FOCUS LIMIT SW : 00000000
+> lens llpsw
+LLPSW : 00000000
+> ui key okey
+ui_key LpSw event On 
+ui_key Powr event On 
+ui_key MdDi event ???
+ui_key MdaC event On 
+key_matrix_power 00000008
+key_matrix_gio   00000003
+key_matrix_adc   00000000
+key_matrix_poll  000000BF
+key_matrix_poll  00000003
+key_matrix_ext   00000000
+key_matrix_ext   00000000
+key_matrix_edev   00000000
+> ui key pwr_fact
+key_poweron_factor = 0000000C
+> pwr vac
+vac : 00000200
+> pwr pbhtmp
+no tmp
+> pwr get_src
+src : 00000100
+> file pwd
+sd:
+> file rawread 0
+status = 0x0000
+0000 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0010 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0020 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0030 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0040 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0050 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0060 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0070 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0080 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0090 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+00a0 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+00b0 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+00c0 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+00d0 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+00e0 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+00f0 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0100 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0110 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0120 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0130 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0140 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0150 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0160 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0170 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0180 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+0190 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+01a0 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+01b0 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+01c0 | 00 00 06 00 00 00 3f 00  00 00 c1 ff 01 00 00 00        ?         
+01d0 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+01e0 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  
+01f0 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 55 aa                U
+> mec info
+--MEC SHUTTER--
+Shutter Client [0x00]
+--MEC PCNT--
+[MEC_PCNT]
+ Client [0x00]
+--MEC EVENT--
+==[mec_ev_debug_information]=============================
+=========================================================
+--MEC SEM--
+PS:0
+---------OBJ = EV_SEM/ S:0/ N:0/ res:1
+  P:00000000  /T:00000000  /I:00000000  /N:604f604c  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f6060  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f6074  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f6088  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f609c  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f60b0  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f60c4  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f60d8  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f60ec  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f6100  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f6114  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f6128  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f613c  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f6150  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f6164  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f6178  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f618c  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f61a0  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:604f61b4  /O:604f6018
+  P:00000000  /T:00000000  /I:00000000  /N:00000000  /O:604f6018
+---------OBJ = TM_SEM/ S:0/ N:0/ res:0
+  P:00000000  /T:00000000  /I:00000000  /N:604f49ac  /O:604f4978
+  P:00000000  /T:00000000  /I:00000000  /N:604f49c0  /O:604f4978
+  P:00000000  /T:00000000  /I:00000000  /N:604f49d4  /O:604f4978
+  P:00000000  /T:00000000  /I:00000000  /N:00000000  /O:604f4978
+---------OBJ = TP_SEM/ S:0/ N:0/ res:0
+  P:00000000  /T:00000000  /I:00000000  /N:604f4a2c  /O:604f49f8
+  P:00000000  /T:00000000  /I:00000000  /N:604f4a40  /O:604f49f8
+  P:00000000  /T:00000000  /I:00000000  /N:604f4a54  /O:604f49f8
+  P:00000000  /T:00000000  /I:00000000  /N:00000000  /O:604f49f8
+---------OBJ = MG_SEM/ S:0/ N:0/ res:0
+  P:00000000  /T:00000000  /I:00000000  /N:604f4c2c  /O:604f4bf8
+  P:00000000  /T:00000000  /I:00000000  /N:604f4c40  /O:604f4bf8
+  P:00000000  /T:00000000  /I:00000000  /N:604f4c54  /O:604f4bf8
+  P:00000000  /T:00000000  /I:00000000  /N:00000000  /O:604f4bf8
+---------OBJ = PCT_COM/ S:0/ N:0/ res:0
+  P:00000000  /T:00000000  /I:00000000  /N:604f4d2c  /O:604f4cf8
+  P:00000000  /T:00000000  /I:00000000  /N:604f4d40  /O:604f4cf8
+  P:00000000  /T:00000000  /I:00000000  /N:604f4d54  /O:604f4cf8
+  P:00000000  /T:00000000  /I:00000000  /N:00000000  /O:604f4cf8
+---------OBJ = MOT_DMY/ S:0/ N:0/ res:0
+  P:00000000  /T:00000000  /I:00000000  /N:604f4dac  /O:604f4d78
+  P:00000000  /T:00000000  /I:00000000  /N:604f4dc0  /O:604f4d78
+  P:00000000  /T:00000000  /I:00000000  /N:604f4dd4  /O:604f4d78
+  P:00000000  /T:00000000  /I:00000000  /N:00000000  /O:604f4d78
+---------OBJ = MOT_COM/ S:0/ N:0/ res:0
+  P:00000000  /T:00000000  /I:00000000  /N:604f4f2c  /O:604f4ef8
+  P:00000000  /T:00000000  /I:00000000  /N:604f4f40  /O:604f4ef8
+  P:00000000  /T:00000000  /I:00000000  /N:604f4f54  /O:604f4ef8
+  P:00000000  /T:00000000  /I:00000000  /N:00000000  /O:604f4ef8
+---------OBJ = MAG_COM/ S:0/ N:0/ res:0
+  P:00000000  /T:00000000  /I:00000000  /N:604f4fac  /O:604f4f78
+  P:00000000  /T:00000000  /I:00000000  /N:604f4fc0  /O:604f4f78
+  P:00000000  /T:00000000  /I:00000000  /N:604f4fd4  /O:604f4f78
+  P:00000000  /T:00000000  /I:00000000  /N:00000000  /O:604f4f78
+---------OBJ = ANY_USE/ S:0/ N:0/ res:0
+  P:00000000  /T:00000000  /I:00000000  /N:604f502c  /O:604f4ff8
+  P:00000000  /T:00000000  /I:00000000  /N:604f5040  /O:604f4ff8
+  P:00000000  /T:00000000  /I:00000000  /N:604f5054  /O:604f4ff8
+  P:00000000  /T:00000000  /I:00000000  /N:00000000  /O:604f4ff8
+--MEC MONITOR--
+[00:0x00000000]EV/ 0x00 (WIT)
+[01:0x00000000]EV/ 0x00 (WIT)
+[02:0x00000000]EV/ 0x00 (WIT)
+[03:0x00000000]EV/ 0x00 (WIT)
+[04:0x00000000]EV/ 0x00 (WIT)
+[05:0x00000000]EV/ 0x00 (WIT)
+[06:0x00000000]EV/ 0x00 (WIT)
+[07:0x00000000]EV/ 0x00 (WIT)
+[08:0x00000000]EV/ 0x00 (WIT)
+[09:0x00000000]EV/ 0x00 (WIT)
+[10:0x00000000]EV/ 0x00 (WIT)
+[11:0x00000000]EV/ 0x00 (WIT)
+[12:0x00000000]EV/ 0x00 (WIT)
+[13:0x00000000]EV/ 0x00 (WIT)
+[14:0x00000000]EV/ 0x00 (WIT)
+[15:0x00000000]EV/ 0x00 (WIT)
+[16:0x00000000]EV/ 0x00 (WIT)
+[17:0x00000000]EV/ 0x00 (WIT)
+[18:0x00000000]EV/ 0x00 (WIT)
+[19:0x00000000]EV/ 0x00 (WIT)
+[20:0x00000000]EV/ 0x00 (WIT)
+[21:0x00000000]EV/ 0x00 (WIT)
+[22:0x00000000]EV/ 0x00 (WIT)
+[23:0x00000000]EV/ 0x00 (WIT)
+[24:0x00000000]EV/ 0x00 (WIT)
+[25:0x00000000]EV/ 0x00 (WIT)
+[26:0x00000000]EV/ 0x00 (WIT)
+[27:0x00000000]EV/ 0x00 (WIT)
+[28:0x00000000]EV/ 0x00 (WIT)
+[29:0x00000000]EV/ 0x00 (WIT)
+[30:0x00000000]EV/ 0x00 (WIT)
+[31:0x00000000]EV/ 0x00 (WIT)
+[32:0x00000000]EV/ 0x00 (WIT)
+[33:0x00000000]EV/ 0x00 (WIT)
+[34:0x00000000]EV/ 0x00 (WIT)
+[35:0x00000000]EV/ 0x00 (WIT)
+[36:0x00000000]EV/ 0x00 (WIT)
+[37:0x00000000]EV/ 0x00 (WIT)
+[38:0x00000000]EV/ 0x00 (WIT)
+[39:0x00000000]EV/ 0x00 (WIT)
+[40:0x00000000]EV/ 0x00 (WIT)
+[41:0x00000000]EV/ 0x00 (WIT)
+[42:0x00000000]EV/ 0x00 (WIT)
+[43:0x00000000]EV/ 0x00 (WIT)
+[44:0x00000000]EV/ 0x00 (WIT)
+[45:0x00000000]EV/ 0x00 (WIT)
+[46:0x00000000]EV/ 0x00 (WIT)
+[47:0x00000000]EV/ 0x00 (WIT)
+[48:0x00000000]EV/ 0x00 (WIT)
+[49:0x00000000]EV/ 0x00 (WIT)
+[50:0x00000000]EV/ 0x00 (WIT)
+[51:0x00000000]EV/ 0x00 (WIT)
+[52:0x00000000]EV/ 0x00 (WIT)
+[53:0x00000000]EV/ 0x00 (WIT)
+[54:0x00000000]EV/ 0x00 (WIT)
+[55:0x00000000]EV/ 0x00 (WIT)
+[56:0x00000000]EV/ 0x00 (WIT)
+[57:0x00000000]EV/ 0x00 (WIT)
+[58:0x00000000]EV/ 0x00 (WIT)
+[59:0x00000000]EV/ 0x00 (WIT)
+[60:0x00000000]EV/ 0x00 (WIT)
+[61:0x00000000]EV/ 0x00 (WIT)
+[62:0x00000000]EV/ 0x00 (WIT)
+[63:0x00000000]EV/ 0x00 (WIT)
+[64:0x00000000]EV/ 0x00 (WIT)
+[65:0x00000000]EV/ 0x00 (WIT)
+[66:0x00000000]EV/ 0x00 (WIT)
+[67:0x00000000]EV/ 0x00 (WIT)
+[68:0x00000000]EV/ 0x00 (WIT)
+[69:0x00000000]EV/ 0x00 (WIT)
+[70:0x00000000]EV/ 0x00 (WIT)
+[71:0x00000000]EV/ 0x00 (WIT)
+[72:0x00000000]EV/ 0x00 (WIT)
+[73:0x00000000]EV/ 0x00 (WIT)
+[74:0x00000000]EV/ 0x00 (WIT)
+[75:0x00000000]EV/ 0x00 (WIT)
+[76:0x00000000]EV/ 0x00 (WIT)
+[77:0x00000000]EV/ 0x00 (WIT)
+[78:0x00000000]EV/ 0x00 (WIT)
+[79:0x00000000]EV/ 0x00 (WIT)
+[80:0x00000000]EV/ 0x00 (WIT)
+[81:0x00000000]EV/ 0x00 (WIT)
+[82:0x00000000]EV/ 0x00 (WIT)
+[83:0x00000000]EV/ 0x00 (WIT)
+[84:0x00000000]EV/ 0x00 (WIT)
+[85:0x00000000]EV/ 0x00 (WIT)
+[86:0x00000000]EV/ 0x00 (WIT)
+[87:0x00000000]EV/ 0x00 (WIT)
+[88:0x00000000]EV/ 0x00 (WIT)
+[89:0x00000000]EV/ 0x00 (WIT)
+[90:0x00000000]EV/ 0x00 (WIT)
+[91:0x00000000]EV/ 0x00 (WIT)
+[92:0x00000000]EV/ 0x00 (WIT)
+[93:0x00000000]EV/ 0x00 (WIT)
+[94:0x00000000]EV/ 0x00 (WIT)
+[95:0x00000000]EV/ 0x00 (WIT)
+> damage get
+damage num: 00000000
+> res
+RES_MODE_INT_LANG  00000000
+RES_MODE_EXT_LANG  00000001
+RES_MODE_SOUND     00000002
+RES_MODE_PIC       00000003
+RES_MODE_ARTEFFECT 0000000E
+RES_MODE_FILTER    0000000A
+> app Set_CameraInfo 447 1
+value:1
+> app Set_CameraUserInfo 447 1
+value:1
+> app Get_CameraInfo 447
+value:1
+> app key i
+
+> app evstat 2001205
+
+> app evstat 2011205
+
+> ui key skey 4613 0
+event = 00001205
+state = 00000000
+> ui key skey 4613 1
+event = 00001205
+state = 00000001
+# exit 0
+# lab card after the run: ['/DCIM/100OLYMP/PB130001.ORF 13632500'], sectors written 0

@@ -1,0 +1,44 @@
+# reference-lens.txt in the emulator's boot lab (labreplay.py), stock v1.6, P-mode state
+# lens data without a value
+> lens data lens
+
+usage:lens data lens [value]
+ [value] : 000 : LENS_INFO_STATE
+         : 001 : LENS_INFO_CHARACTER
+         : 002 : LENS_INFO_CHARACTER_ZM
+         : 003 : LENS_INFO_RESERVED
+         : 004 : LENS_INFO_MAKERNOTE
+         : 005 : LENS_INFO_SHADING
+         : 006 : LENS_INFO_DISTORTION
+         : 007 : LENS_INFO_FOURTHIRDS
+         : 008 : LENS_INFO_AF_CON
+         : 009 : LENS_INFO_IS
+         : 010 : LENS_INFO_LAF
+         : 011 : LENS_INFO_LAF_CON
+         : 012 : LENS_INFO_AF
+         : 013 : LENS_INFO_AF_CON
+         : 014 : LENS_INFO_DIST
+         : 015 : LENS_INFO_SYNC
+         : 016 : LENS_INFO_DIST_PARAM
+         : 017 : LENS_INFO_LIFTM
+         : 018 : LENS_INFO_WOB_MAG
+         : 019 : LENS_INFO_WOB_POSSIBLE
+         : 020 : LENS_HIGH_SPEED_TRANSFER_DATA
+         : 021 : LENS_INFO_3D
+         : 022 : LENS_INFO_EZ
+         : 023 : LENS_INFO_PRIVATE
+         : 024 : LENS_INFO_PRIVATE_STATE
+         : 025 : LENS_INFO_LENS_OIS
+         : 026 : ------------------
+         :  :  :      reserved     
+         : 029 : ------------------
+         : 030 : LENS_INFO_ENABLE
+         : 031 :      reserved     
+         : 032 :      reserved     
+         : 033 : LENS_INFO_CURRENT_CONSUMPTION
+         : 034 : ------------------
+         :  :  :      reserved     
+         : 254 : ------------------
+         : 255 : LENS_INFO_ALL_DATA
+# exit 0
+# lab card after the run: ['/DCIM/100OLYMP/PB130001.ORF 13632500'], sectors written 0

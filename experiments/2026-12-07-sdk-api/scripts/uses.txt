@@ -1,0 +1,24 @@
+# state read-out after boot: mode dial, shots left, temperature, IS, clock, card, maintenance counters, shipping info, keys
+A21;M17;A27;A29;E01;F01;F03;l06;l04;A20
+# keys without hands: MENU, down, right, OK, MENU, MENU
+!app key m;!app key d;!app key r;!app key o;!app key m;!app key m
+# a setting by the project's info id: Debug Log (info 447) read, set, read
+!app Get_CameraInfo 447;!app Set_CameraInfo 447 1;!app Get_CameraInfo 447
+# a prm tag: the ship flag PRM_MODE_SHIPS_ENABLE 0x0DB1
+!prm getval 3505;!prm getval 0x0db1
+# Myset: state of bank 0, save bank 0, state, load bank 0 as Myset
+B22 0;B19 0;B22 0;B21 0 0
+# the SDK's own setting ids: get, set, get (id 10 has 9 values)
+B02 10;B03 10 3;B02 10;B04 9
+# shooting: start the shooting service in P, state, one shot, progress, state, shots left
+M01 9;M75;M87;M16;M75;M17
+# release control and mode change through the SDK
+M01 9;M06 0 1 0 2 3 11;M71;B23 12;A21;B27
+# playback: start the play service, number, type, show the frame, can RAW
+N01;N06;N03;O01 0;f01
+# RAW edit of the current frame: start, preview, save, end
+N01;f01;f03;f04 0;f05;f06 0
+# the SDK debug trace level, then one API call with the trace on
+!sdk dbglvl;!sdk dbglvl 0;A21
+# the shutter through the app event queue (EV_PRESS_1ST/2ND_RELEASE 44/48, releases 49/45)
+!app evtset 2c;!app evtset 30;!app evtset 31;!app evtset 2d;M17

@@ -1,0 +1,1121 @@
+{
+ "about": "The shell lines that `epm2mod cam` may send to an E-PM2 over USB (ADJ op 0x902B sub-op 15). Each line ran in the emulator's boot lab with no setting change, no card write and the GUI still answering, except where its class says otherwise (SETTING, KEY, CARD). The placeholders are defined in cli/src/epm2mod/camshell.py, which also holds the lines that are never sent and checks them first. Source: data/cam/family.tsv and experiments/2026-12-07-sdk-api/NOTES.md sections 8 to 12. The fields args, why, use, output and example of each line, and sdk_examples, feed the reference in docs/dev/camera-shell.md (epm2mod generate). sdk_query_args holds the arguments each sdk api query ran with in the lab; a query without an entry is sent without one. info_ids holds the 736 info ids that `app tool getmodeinfo` lists, the same on the camera (camera-2, 2026-12-07) and in the lab (experiments/2026-12-07-sdk-api/results/camera-2-lab.txt). memdump.lengths holds the lengths that ran in the lab (results/uses/memdump_*.json).",
+ "lines": [
+  {
+   "line": "app evstat <keyword>",
+   "class": "KEY",
+   "what": "posts any event word through 0x7E880EFF(d1=0) to the app event entry 0x7E880F0C, as `app key` does; key words are 0x0200xxxx press, 0x0201xxxx release",
+   "evidence": "V code; V lab 2026-12-07: the press and release word of every key of `keys` reached 0x7E880F0C and gave the prompt back (results/uses/app_evstat_press_release.json)",
+   "args": [
+    {
+     "name": "keyword",
+     "type": "hex, no 0x",
+     "range": "0x0200xxxx (press) or 0x0201xxxx (release) of a key in `keys`"
+    }
+   ],
+   "why": "Posts any event word to the application's event entry; the GUI's key path uses the same entry",
+   "use": "Press or release one key by its event word, for keys `app key` has no letter for (the movie key, the shutter halves)",
+   "output": "nothing (an empty answer)",
+   "example": "> app evstat 2001205\n(an empty answer)",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "app show dbglvl",
+   "class": "READ",
+   "what": "prints app state",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Shows the application's serial debug level (`app dbglvl` sets it)",
+   "use": "Check the debug level before reading a trace",
+   "output": "`debuglevel=` and the level in hex",
+   "example": "> app show dbglvl\ndebuglevel=00000000",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "app show exec",
+   "class": "READ",
+   "what": "prints app state",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Shows the application's function-execution slots and their semaphores",
+   "use": "See whether the application is busy with a request after an action",
+   "output": "127 slots (`flag`, `funcno`, `packet_addr`), then the semaphore states",
+   "example": "> app show exec\n[0]flag=0, funcno=25[0x00000071], packet_addr=00000000\n[1]flag=0, funcno=35[0x0000009e], packet_addr=00000000\n[2]flag=0, funcno=15[0x00000022], packet_addr=00000000\n[3]flag=0, funcno=35[0x0000009e], packet_addr=00000000\n...",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "app show imdfunc",
+   "class": "READ",
+   "what": "prints app state",
+   "evidence": "V lab",
+   "args": [],
+   "why": "unknown",
+   "use": "unknown",
+   "output": "the last request index, 127 slots (`flag`, `req_qname`, `com`, `packet_addr`), then the semaphore states",
+   "example": "> app show imdfunc\nimdfunc last point-> 00000011\n[0]flag=0, req_qname=0x00000000, com=0, packet_addr=00000000\n[1]flag=0, req_qname=0x0000000a, com=3, packet_addr=604629C4\n[2]flag=0, req_qname=0x0000009e, com=3, packet_addr=00000000\n...",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "app show hist",
+   "class": "READ",
+   "what": "prints app state",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Shows the application's debug history",
+   "use": "unknown",
+   "output": "a header line; it was empty on the camera and in the lab",
+   "example": "> app show hist\n-- app debug history --",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "app show evque",
+   "class": "READ",
+   "what": "prints app state",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0",
+   "args": [],
+   "why": "Shows the application's event queue: 300 slots and the last event words",
+   "use": "See which events the application received last, after a key or a setting change",
+   "output": "the queue's addresses, size and count, then each slot's event word (about 5 KiB)",
+   "example": "> app show evque\n-- api_eventque --\nstate event list 0x605a01f8\n start: 0x605a0ac0 281\n end  : 0x605a0ac0 281\n data : 0x605a01f8\n max  : 0x0000012c\n count: 0x00000000\n   0 0x040d00b6\n   1 0x040d00b5\n...",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "app Get_CameraInfo <info>",
+   "class": "READ",
+   "what": "reads a setting by the project info id (0x7E67F822)",
+   "evidence": "V lab; V camera 2026-12-07 (camera-1: info 6)",
+   "args": [
+    {
+     "name": "info",
+     "type": "decimal",
+     "range": "one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists"
+    }
+   ],
+   "why": "Reads a setting's current value through the getter the GUI uses (0x7E67F822)",
+   "use": "Read one setting by its info id before and after an action",
+   "output": "`value:` and the value in decimal",
+   "example": "> app Get_CameraInfo 6\nvalue:0",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "app Get_CameraUserInfo <info>",
+   "class": "READ",
+   "what": "reads the user-bank value of an info id",
+   "evidence": "V lab",
+   "args": [
+    {
+     "name": "info",
+     "type": "decimal",
+     "range": "one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists"
+    }
+   ],
+   "why": "Reads a setting's stored (user) value, the one a mode change brings back",
+   "use": "Check that a setting will survive a mode change",
+   "output": "`value:` and the value in decimal",
+   "example": "> app Get_CameraUserInfo 6\nvalue:0",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "app Set_CameraInfo <setting>",
+   "class": "SETTING",
+   "what": "writes the current value of a setting by info id through 0x7E67F882; no range check (V code). Lab: 6 (ISO) and 447 (Debug Log) read back at once; the GUI shows the value when it next draws the item; 447=1 then MENU wrote EPM2LOG.BIN on iso-low-3. Alone it is lost at the next mode change (lab: P→A→P gave the old ISO back)",
+   "evidence": "V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back in both stores (results/uses/app_Set_CameraInfo_all_values.json); V camera 2026-12-07 for Set_CameraInfo 6 1536 (camera-1)",
+   "args": [
+    {
+     "name": "info",
+     "type": "decimal",
+     "range": "6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`"
+    },
+    {
+     "name": "value",
+     "type": "decimal",
+     "range": "a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros"
+    }
+   ],
+   "why": "Writes a setting's current value through the setter the GUI calls (0x7E67F882)",
+   "use": "Set ISO or Debug Log for a test, then set it back. Alone the value is lost at the next mode change",
+   "output": "`value:` and the new value",
+   "example": "> app Set_CameraInfo 6 1536\nvalue:1536",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "app Set_CameraUserInfo <setting>",
+   "class": "SETTING",
+   "what": "writes the stored (user) value of the setting; the GUI writes both values (lab diff of a live control ISO change), and with both set the ISO survived a mode change",
+   "evidence": "V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back (results/uses/app_Set_CameraInfo_all_values.json)",
+   "args": [
+    {
+     "name": "info",
+     "type": "decimal",
+     "range": "6 (ISO) or 447 (Debug Log): the ids of `settings` that have `values`"
+    },
+    {
+     "name": "value",
+     "type": "decimal",
+     "range": "a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros"
+    }
+   ],
+   "why": "Writes a setting's stored (user) value; the GUI writes both values on a change",
+   "use": "Together with `app Set_CameraInfo`, to make a change act like a menu change",
+   "output": "`value:` and the new value",
+   "example": "> app Set_CameraUserInfo 447 1\nvalue:1",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "app key o",
+   "class": "KEY",
+   "what": "posts the OK key press and release (key 0x04) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key and the same screen",
+   "args": [],
+   "why": "Factory and developer testing of the GUI without hands; the letters are named in the `app` help text",
+   "use": "Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor)",
+   "output": "nothing (an empty answer)",
+   "example": "> app key o\n(an empty answer)",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "app key u",
+   "class": "KEY",
+   "what": "posts the up key press and release (key 0x05) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key",
+   "args": [],
+   "why": "Factory and developer testing of the GUI without hands; the letters are named in the `app` help text",
+   "use": "Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor)",
+   "output": "nothing (an empty answer)",
+   "example": "> app key u\n(an empty answer)",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "app key d",
+   "class": "KEY",
+   "what": "posts the down key press and release (key 0x06) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key",
+   "args": [],
+   "why": "Factory and developer testing of the GUI without hands; the letters are named in the `app` help text",
+   "use": "Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor)",
+   "output": "nothing (an empty answer)",
+   "example": "> app key d\n(an empty answer)",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "app key l",
+   "class": "KEY",
+   "what": "posts the left key press and release (key 0x07) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key",
+   "args": [],
+   "why": "Factory and developer testing of the GUI without hands; the letters are named in the `app` help text",
+   "use": "Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor)",
+   "output": "nothing (an empty answer)",
+   "example": "> app key l\n(an empty answer)",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "app key r",
+   "class": "KEY",
+   "what": "posts the right key press and release (key 0x08) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key",
+   "args": [],
+   "why": "Factory and developer testing of the GUI without hands; the letters are named in the `app` help text",
+   "use": "Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor)",
+   "output": "nothing (an empty answer)",
+   "example": "> app key r\n(an empty answer)",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "app key m",
+   "class": "KEY",
+   "what": "posts the MENU key press and release (key 0x89) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key and the same screen",
+   "args": [],
+   "why": "Factory and developer testing of the GUI without hands; the letters are named in the `app` help text",
+   "use": "Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor)",
+   "output": "nothing (an empty answer)",
+   "example": "> app key m\n(an empty answer)",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "app key i",
+   "class": "KEY",
+   "what": "posts the INFO key press and release (key 0x1205) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key and the same screen",
+   "args": [],
+   "why": "Factory and developer testing of the GUI without hands; the letters are named in the `app` help text",
+   "use": "Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor)",
+   "output": "nothing (an empty answer)",
+   "example": "> app key i\n(an empty answer)",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "app key zd",
+   "class": "KEY",
+   "what": "posts the Fn (help: ZOOMDOWN; the SDK table names key 0x0B CUSTOM_KEY) key press and release (key 0x0B) through 0x7E880EFF",
+   "evidence": "V lab: same call at 0x7E880F0C as the hand key",
+   "args": [],
+   "why": "Factory and developer testing of the GUI without hands; the letters are named in the `app` help text",
+   "use": "Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor)",
+   "output": "nothing (an empty answer)",
+   "example": "> app key zd\n(an empty answer)",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "app tool getmodeinfo",
+   "class": "READ",
+   "what": "prints @D<id>,<cur>,... for all 736 info ids (about 12 KiB): a settings snapshot",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0",
+   "args": [],
+   "why": "Dumps every info id as one `@D` row: the id, the current value, the stored value and three more",
+   "use": "The settings snapshot: `epm2mod cam snapshot` sends it. A diff of two dumps names the id a menu action changed",
+   "output": "`@S`, 736 `@D` rows, `@E` (about 13 KiB)",
+   "example": "> app tool getmodeinfo\n@S\n@D0,0,0,0,0,0\n@D1,2,2,2,2,0\n@D2,-85,-85,-85,0,0\n...",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "app tool getmodeconf",
+   "class": "READ",
+   "what": "prints the mode configuration",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the mode configuration in the same `@D` form",
+   "use": "unknown",
+   "output": "`@S`, a few `@D` rows, `@E`",
+   "example": "> app tool getmodeconf\n@S\n@D40,0,2\n@D692,25,4\n@E",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "prm getval <num>",
+   "class": "READ",
+   "what": "reads a prm tag value",
+   "evidence": "V lab",
+   "args": [
+    {
+     "name": "tag",
+     "type": "hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)",
+     "range": "3505 or 0x0db1, the two tags that ran in the lab"
+    }
+   ],
+   "why": "Reads a prm tag, the firmware's store of parameters",
+   "use": "Read a parameter the project knows by tag, for example 0x0db1 (the ship flag)",
+   "output": "the tag's count and address, then each element in hex",
+   "example": "> prm getval 0x0db1\nCnt:1(dec), Addr:603B4740(hex)\n-- [0] = 00000000(hex)",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "prm getstr <num>",
+   "class": "READ",
+   "what": "reads a prm string",
+   "evidence": "V lab",
+   "args": [
+    {
+     "name": "tag",
+     "type": "hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)",
+     "range": "3505 or 0x0db1, the two tags that ran in the lab"
+    }
+   ],
+   "why": "Reads a prm tag as a string",
+   "use": "unknown",
+   "output": "`str = [` the string `]`",
+   "example": "> prm getstr 3505\nstr = []",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "prm getval_def <num>",
+   "class": "READ",
+   "what": "reads a tag default",
+   "evidence": "V lab",
+   "args": [
+    {
+     "name": "tag",
+     "type": "hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)",
+     "range": "3505 or 0x0db1, the two tags that ran in the lab"
+    }
+   ],
+   "why": "Reads a prm tag's default value",
+   "use": "Compare a tag with its default",
+   "output": "`DV =` and the default in hex",
+   "example": "> prm getval_def 3505\nDV = 00000000",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "prm getstr_def <num>",
+   "class": "READ",
+   "what": "reads a string default",
+   "evidence": "V lab",
+   "args": [
+    {
+     "name": "tag",
+     "type": "hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)",
+     "range": "3505 or 0x0db1, the two tags that ran in the lab"
+    }
+   ],
+   "why": "Reads a prm tag's default string",
+   "use": "unknown",
+   "output": "`DS = [` the string `]`",
+   "example": "> prm getstr_def 3505\nDS = []",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "prm getdevice <num>",
+   "class": "READ",
+   "what": "reads the storage class of a tag",
+   "evidence": "V lab",
+   "args": [
+    {
+     "name": "tag",
+     "type": "hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)",
+     "range": "3505 or 0x0db1, the two tags that ran in the lab"
+    }
+   ],
+   "why": "Reads which store holds a prm tag (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE)",
+   "use": "Find out whether a tag is kept over power-off before relying on it",
+   "output": "`device =` and the store's number",
+   "example": "> prm getdevice 3505\ndevice = 5",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "prm chkload",
+   "class": "READ",
+   "what": "prints the load state of each store",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the load state of each prm store",
+   "use": "unknown",
+   "output": "one short line per store",
+   "example": "> prm chkload\nFlD\nElR\nBlD\nMlR",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "take dbginfo",
+   "class": "READ",
+   "what": "prints the take sequence state: state, history, takerdy, takepic, recview, live bulb",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 1,066 B of console text, card writes 0",
+   "args": [],
+   "why": "Prints the take (capture) sequence's state for the factory",
+   "use": "Read the capture sequence's state and history after an action",
+   "output": "blocks `--takeseq--`, `--takerdy--`, `--takepic--`, the record view and live bulb, each a list of hex fields (about 1 KiB)",
+   "example": "> take dbginfo\n--takeseq--\nstate\t\t 00000000\nev_mask\t\t 00000007\nhistory\t\t<14 >14 <19 >19 <26 >26 <01 [01 ]01 >01 <14 >14 <19 >19 <26 >26\n\t\t<01 [01 ]01 >01 <00 >00 [00 ]00\n...",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "cam dbginfo",
+   "class": "READ",
+   "what": "prints cam module state: status, power count, still phases, frame sync",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 7,161 B of console text, card writes 0",
+   "args": [],
+   "why": "Prints the camera (imaging) module's state: status, power count, still phases, frame sync, events and semaphores",
+   "use": "Read the imaging chain's state after an action",
+   "output": "one block per source file of the module (`-[cam.c]-`, `-[cam_ev.c]-` ...), about 7 KiB",
+   "example": "> cam dbginfo\n-[cam.c]-------------------\nStatus [00](IDLE)\nCAM Power Count [00]\nPacket Count [00]\n...",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "cam mem",
+   "class": "READ",
+   "what": "prints the camera task memory pools (small and large block use)",
+   "evidence": "V lab 2026-12-07 s10: 361 B, card writes 0",
+   "args": [],
+   "why": "Prints the camera task's memory pools",
+   "use": "Read memory-pool use before and after a test",
+   "output": "the small and the large pool: blocks used, block size, area or bytes used",
+   "example": "> cam mem\n === Small Memory ===\n   Used Block          = 136\n   Used Block Size     = 128\n   Used Block Max Num  = 136\n   Used Block Max Size = 128\n   Area Size           = 29440\n === Large Memory ===\n   Used Block          = 4\n   Used Block Size     = 512\n   Used Block Max Num  = 4\n   Used Block Max Size = 512\n   Used Size           = 6144",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "rec dbginfo",
+   "class": "READ",
+   "what": "prints the record threads (id, address, state) and the main, prepro, image, view, ext, file, sound states",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 1,937 B of console text, card writes 0",
+   "args": [],
+   "why": "Prints the record threads and the record task's sub-states",
+   "use": "Read whether a picture is still being recorded",
+   "output": "30 thread rows (id, address, state), then the main, prepro, image, view, ext, file and sound states",
+   "example": "> rec dbginfo\nTH       id     addr     spf1      cid pv fr   resobj ps\n01 00000000 00000000 00000000 00000000  0  0 00000000  0\n02 00000000 00000000 00000000 00000000  0  0 00000000  0\n...",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "play info",
+   "class": "READ",
+   "what": "prints the play frame table (id, picture number, names)",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the playback frame table",
+   "use": "unknown",
+   "output": "a header and one row per frame (id, position, flag, picture number, names)",
+   "example": "> play info\n  id    x    y   rx   ry   px   py  flag picno    pname    oname\n0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------\n0000 0000 0000 0000 0000 0000 0000 60475210 ----     0 -------- --------\n...",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "play dbglv",
+   "class": "SHELL",
+   "what": "without arguments prints the levels; with them sets them",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Shows the playback debug and dump levels (with arguments it sets them; the tool sends it without)",
+   "use": "unknown",
+   "output": "`DbgLv:` and `DumpLv:` in hex",
+   "example": "> play dbglv\nDbgLv: 00000000\nDumpLv: 00000000",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "lens data lens",
+   "class": "READ",
+   "what": "no value: prints the list of values; value 0-255 prints that block of the lens or adapter data from the driver's RAM copy (255 all)",
+   "evidence": "V lab 2026-12-07 s10 (results/reference-lens-lab.txt): without a value it prints the usage text and the block list; card writes 0",
+   "args": [],
+   "why": "Without a value, lists the lens data blocks the driver keeps",
+   "use": "Only to see the block list. With a value the line is refused: `lens data lens 255` timed out the USB session with a lens mounted (camera-3, 2026-12-07)",
+   "output": "the usage text with the list of block numbers (0 to 33, 255 all)",
+   "example": "> lens data lens\nusage:lens data lens [value]\n [value] : 000 : LENS_INFO_STATE\n         : 001 : LENS_INFO_CHARACTER\n         : 002 : LENS_INFO_CHARACTER_ZM\n         : 003 : LENS_INFO_RESERVED\n         : 004 : LENS_INFO_MAKERNOTE\n...",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "lens confdata lens",
+   "class": "READ",
+   "what": "prints configuration data",
+   "evidence": "V lab; V lab 2026-12-07 s10 adapter too",
+   "args": [],
+   "why": "Prints the mounted lens's identity from the lens driver",
+   "use": "Read which lens is mounted: id, serial number and lens firmware",
+   "output": "`LENS_INFO_CONFDATA`, then `id`, `serial_number`, `firm_version`; all 0 and empty with no lens",
+   "example": "> lens confdata lens\nLENS_INFO_CONFDATA\nid            = 0 0 14 10 0 0\nserial_number = ABJG27304\nfirm_version  = 1004",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "lens confdata adapter",
+   "class": "READ",
+   "what": "prints the adapter configuration data",
+   "evidence": "V lab 2026-12-07 s10",
+   "args": [],
+   "why": "Prints the lens adapter's identity",
+   "use": "Read whether an adapter is mounted, and which",
+   "output": "`ADAP_INFO_CONFDATA`, then `id`, `serial_number`, `firm_version`",
+   "example": "> lens confdata adapter\nADAP_INFO_CONFDATA\nid            = 0 0 0 0 0 0\nserial_number =\nfirm_version  = 0",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "lens fcslimitsw",
+   "class": "READ",
+   "what": "focus limit switch",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the focus limit switch state",
+   "use": "unknown",
+   "output": "`FOCUS LIMIT SW :` and the state in hex",
+   "example": "> lens fcslimitsw\nFOCUS LIMIT SW : 00000000",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "lens llpsw",
+   "class": "READ",
+   "what": "LLPSW state",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the LLPSW state (meaning not known)",
+   "use": "unknown",
+   "output": "`LLPSW :` and the state in hex",
+   "example": "> lens llpsw\nLLPSW : 00000000",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "lens pow",
+   "class": "READ",
+   "what": "lens power state",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the lens power state",
+   "use": "Read whether the lens is powered. On the camera it read 0 with a lens and 1 without",
+   "output": "`LENS POW :` and the state in hex",
+   "example": "> lens pow\nLENS POW : 00000000",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "lens polling",
+   "class": "READ",
+   "what": "polling state",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the lens polling state",
+   "use": "Read whether the driver polls the lens. On the camera it read 1 with a lens and 0 without",
+   "output": "`LENS POLLING :` and the state in hex",
+   "example": "> lens polling\nLENS POLLING : 00000001",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "exp info",
+   "class": "READ",
+   "what": "prints take_expose state (state, live view, mode, clip, multi)",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 359 B of console text, card writes 0",
+   "args": [],
+   "why": "Prints the exposure task's state",
+   "use": "Read the exposure state after an action",
+   "output": "`--take_expose--` and `--g_take_expose--` blocks of hex fields",
+   "example": "> exp info\n--take_expose--\nstate         00000000\nlive_view     00000000\npanorama      00000000\ntimer_flag    00000000\nlight_condi   00000000\nthrough_state 00000000\n...",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "ui key skey <skey> <bit>",
+   "class": "KEY",
+   "what": "sets a key level in UI_IN (0 = pressed): UI_IN then posts the key event through its own emitter 0x7E50A7AC, as for a hand press (256 = shutter half, 257 = full, 11 = Fn, 137 = MENU, 12 = power)",
+   "evidence": "V lab 2026-12-07: every key of `keys`, pressed (0) and released (1), reached 0x7E880F0C with its event word and gave the prompt back (results/uses/ui_key_skey_press_release.json)",
+   "args": [
+    {
+     "name": "skey",
+     "type": "decimal",
+     "range": "a key code of `keys` (4 OK ... 137 MENU, 256 shutter half, 257 shutter full); not magnify (10) or playback (135)"
+    },
+    {
+     "name": "bit",
+     "type": "0 or 1",
+     "range": "0 pressed, 1 released"
+    }
+   ],
+   "why": "Sets a key's level inside the key task UI_IN, which then posts the event as for a hand press",
+   "use": "The most hand-like key route. Send 0 then 1 for a press and release. Over USB Storage keys did not reach the screen (camera-1)",
+   "output": "`event =` the key's event word, `state =` the level",
+   "example": "> ui key skey 4613 0\nevent = 00001205\nstate = 00000000",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "ui key okey",
+   "class": "READ",
+   "what": "prints key matrix state",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the key matrix state",
+   "use": "Read the raw key and switch levels",
+   "output": "the event state of a few switches, then the matrix registers in hex",
+   "example": "> ui key okey\nui_key LpSw event On\nui_key Powr event On\nui_key MdDi event ???\nui_key MdaC event On\nkey_matrix_power 00000008\nkey_matrix_gio   00000003\n...",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "ui key pwr_fact",
+   "class": "READ",
+   "what": "prints the power-on factor",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints why the camera powered on",
+   "use": "unknown",
+   "output": "`key_poweron_factor =` and the factor in hex",
+   "example": "> ui key pwr_fact\nkey_poweron_factor = 0000000C",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "pwr vbat",
+   "class": "READ",
+   "what": "battery voltage (ADC)",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 55 B of console text, card writes 0",
+   "args": [],
+   "why": "Prints the battery voltage as raw ADC values",
+   "use": "Note the battery before a long test",
+   "output": "`vbat16` and `vbat8` in hex (raw ADC, not volts)",
+   "example": "> pwr vbat\nvbat16 : 00000334\nvbat8  : 000000CD",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "pwr vac",
+   "class": "READ",
+   "what": "AC voltage",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the AC (external power) voltage as a raw ADC value",
+   "use": "unknown",
+   "output": "`vac :` in hex",
+   "example": "> pwr vac\nvac : 00000334",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "pwr tmp",
+   "class": "READ",
+   "what": "temperature ADC",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 32 B of console text, card writes 0",
+   "args": [],
+   "why": "Prints the temperature sensor's raw ADC value",
+   "use": "Note the temperature during a long test; `sdk api A27` gives the state the firmware derives",
+   "output": "`tmp :` in hex",
+   "example": "> pwr tmp\ntmp : 000001E0",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "pwr pbhtmp",
+   "class": "READ",
+   "what": "battery holder temperature",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the battery holder temperature",
+   "use": "unknown",
+   "output": "`no tmp` on this body",
+   "example": "> pwr pbhtmp\nno tmp",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "pwr get_src",
+   "class": "READ",
+   "what": "power source",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the power source",
+   "use": "unknown",
+   "output": "`src :` in hex (0x200 on the camera on battery, 0x100 in the lab)",
+   "example": "> pwr get_src\nsrc : 00000200",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "pwr level",
+   "class": "READ",
+   "what": "battery level",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 36 B of console text, card writes 0",
+   "args": [],
+   "why": "Prints the battery level",
+   "use": "Note the battery before a long test",
+   "output": "`Level :` in hex (0x64 = 100)",
+   "example": "> pwr level\nLevel : 00000064",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "file pwd",
+   "class": "READ",
+   "what": "prints the shell working folder",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the shell's working folder",
+   "use": "Check the folder before `file memdump`",
+   "output": "the device and folder, for example `sd:`",
+   "example": "> file pwd\nsd:",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "file cd /",
+   "class": "SHELL",
+   "what": "changes the shell working folder to the card's root",
+   "evidence": "V lab; V camera 2026-12-07 (camera-2); only `/` ran, and memdump writes into this folder",
+   "args": [],
+   "why": "Changes the shell's working folder",
+   "use": "Before `file memdump`, which writes into this folder",
+   "output": "the new folder",
+   "example": "> file cd /\nsd: /",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "file ls -l",
+   "class": "READ",
+   "what": "lists the folder (name, cluster, size, date): the card file count and the last file name",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Lists the shell's folder through the camera's file system",
+   "use": "Read the card's files and the newest file name; find EPM2MEM.BIN's cluster after a memdump",
+   "output": "one row per entry (attributes, cluster, size, date, name), then `status = 0x0000`",
+   "example": "> file ls -l\nattr cluster  size     YYYY/MM/DD HH:MM:SS  name\n0x10        9   262144 2026/11/12  5:59:48  DCIM/\n0x12     2317   262144 2026/ 7/ 7  3:12:24  .SPO/\n0x20        6   337920 2026/12/ 7  7:40:46  EPM2LOG.BIN\n0x12      161   262144 2026/ 8/30 23:28:50  .TRA/\n...",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "file dbginfo",
+   "class": "READ",
+   "what": "prints file system queues (fileclbk jobs: card write busy), memory blocks, the SD controller",
+   "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 1,773 B of console text, card writes 0",
+   "args": [],
+   "why": "Prints the file system's queues, memory blocks and the SD controller's registers",
+   "use": "Check whether the card is busy (`fileclbk`: `no job`)",
+   "output": "blocks `fileclbk`, `filemem_*`, `logsec_sem`, `sdphy` (about 1.7 KiB)",
+   "example": "> file dbginfo\n==== fileclbk ====\nno job\n==== filemem_medium ====\nused block: 0\n...",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "file rawread <lba>",
+   "class": "READ",
+   "what": "prints one 512-byte sector in hex, by LBA or by cluster and sector (prints the LBA)",
+   "evidence": "V lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0",
+   "args": [
+    {
+     "name": "lba",
+     "type": "decimal",
+     "range": "a sector number of the card, up to 10 digits; past the card's end the lab answered a status code and wrote nothing"
+    }
+   ],
+   "why": "Prints one 512-byte card sector in hex",
+   "use": "Read a card sector without the computer, for example sector 0",
+   "output": "`status =`, then 32 rows of 16 bytes in hex and as characters",
+   "example": "> file rawread 0\nstatus = 0x0000\n0000 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00\n0010 | 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00\n...",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "file rawread -c <lba> <sector>",
+   "class": "READ",
+   "what": "prints sector SCT of cluster CLS in hex",
+   "evidence": "V lab 2026-12-07 s10",
+   "args": [
+    {
+     "name": "cluster",
+     "type": "decimal",
+     "range": "a cluster number, up to 10 digits (from `file ls -l`); past the card's end the lab answered a status code or read a sector of the file system, and wrote nothing"
+    },
+    {
+     "name": "sector",
+     "type": "decimal",
+     "range": "0 to 7: the sectors of a 4096-byte memdump in its cluster (lab: 0 to 7 of EPM2MEM.BIN's cluster equal the image)"
+    }
+   ],
+   "why": "Prints one sector of a cluster in hex",
+   "use": "Read back the file `file memdump` wrote, so the transcript holds the bytes",
+   "output": "`LBA:`, `status =`, then 32 rows of 16 bytes",
+   "example": "> file rawread -c 46273 0\nLBA: 23821824\nstatus = 0x0000\n0000 | 45 2d 50 4d 32 20 20 20  20 20 20 20 20 20 20 20  E-PM2\n0010 | b1 5e 06 00 15 15 1e 1e  1e 23 00 00 c1 5e 06 00   ^       #   ^\n0020 | 15 15 1e 1e 1e 23 00 00  f2 5f 01 00 f4 01 00 00       #   _\n...",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "file memdump EPM2MEM.BIN <memaddr> <memlen>",
+   "class": "CARD",
+   "what": "writes LEN bytes of memory from (ADR & 0x1FFFFFFF) | 0xA0000000 (the uncached alias) to NAME (8.3) in the shell's folder; whole sectors are written, the file size is LEN; an existing NAME is replaced",
+   "evidence": "V code 0x7E5C3415; V lab 2026-12-07 s10: 256 B of 0x7E47B368 equal the image and lab RAM; a failed write (status 0x1418, seen on a second card write in one boot) removed the file of that name",
+   "args": [
+    {
+     "name": "file",
+     "type": "fixed",
+     "range": "EPM2MEM.BIN, in the card's root after `file cd /`"
+    },
+    {
+     "name": "address",
+     "type": "hex, 8 lower-case digits, no 0x",
+     "range": "the range must lie in block 0's RAM, 0x7E421020 to 0x7F1A0FE0"
+    },
+    {
+     "name": "length",
+     "type": "decimal",
+     "range": "16, 82, 256, or 512 to 4096 in steps of 512 (`memdump.lengths`, the lengths that ran in the lab)"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "Read memory on the camera: dump, then `file ls -l` and `file rawread -c` to bring the bytes back over USB. Once per run",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2MEM.BIN 7e47b368 256\nstatus = 0x0000",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "mec info",
+   "class": "READ",
+   "what": "prints shutter client, counters, event semaphores",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the shutter mechanism's client, counters and event semaphores",
+   "use": "unknown",
+   "output": "blocks `--MEC SHUTTER--`, `--MEC PCNT--`, `--MEC SEM--`, `--MEC MONITOR--` (long)",
+   "example": "> mec info\n--MEC SHUTTER--\nShutter Client [0x00]\n--MEC PCNT--\n[MEC_PCNT]\n...",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "damage get",
+   "class": "READ",
+   "what": "prints the number of damage records",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the number of damage records the firmware keeps",
+   "use": "Check whether the camera recorded a fault",
+   "output": "`damage num:` in hex",
+   "example": "> damage get\ndamage num: 00000000",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "res",
+   "class": "READ",
+   "what": "prints the resource mode list",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the resource modes",
+   "use": "unknown",
+   "output": "one row per resource mode and its number",
+   "example": "> res\nRES_MODE_INT_LANG  00000000\nRES_MODE_EXT_LANG  00000001\nRES_MODE_SOUND     00000002\n...",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "help",
+   "class": "READ",
+   "what": "prints the 54 family names",
+   "evidence": "V camera",
+   "args": [],
+   "why": "Lists the 54 command families of the shell",
+   "use": "The harmless first line: it proves the USB route works",
+   "output": "`Usr commands:` and the family names",
+   "example": "> help\nUsr commands:\n        shell  echo  help  lens  aud  cam  bas  pwr  bc\n        take  stbd  per  res  app  usb  prm  flash  rec  file\n...",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "echo <word>",
+   "class": "READ",
+   "what": "prints its arguments (a marker in a transcript)",
+   "evidence": "V lab",
+   "args": [
+    {
+     "name": "word",
+     "type": "text",
+     "range": "1 to 32 letters, digits, `_`, `.` or `-`"
+    }
+   ],
+   "why": "Prints its argument",
+   "use": "Put a marker into a transcript",
+   "output": "the word",
+   "example": "> echo marker\nmarker",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "mcon Get_CameraInfo <info>",
+   "class": "READ",
+   "what": "reads a setting",
+   "evidence": "V lab",
+   "args": [
+    {
+     "name": "info",
+     "type": "decimal",
+     "range": "one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists"
+    }
+   ],
+   "why": "Reads a setting through the mode controller",
+   "use": "The same reading as `app Get_CameraInfo`",
+   "output": "`value:` and the value",
+   "example": "> mcon Get_CameraInfo 6\nvalue:0",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "mcon if camera_get",
+   "class": "READ",
+   "what": "prints the mcon camera state (0 P, 1 after a mode change in the lab)",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the mode controller's camera state",
+   "use": "unknown",
+   "output": "`value:` (0 in P, 1 after a mode change in the lab)",
+   "example": "> mcon if camera_get\nvalue:0",
+   "example_source": "lab 2026-12-07"
+  },
+  {
+   "line": "mcon if camera_get2",
+   "class": "READ",
+   "what": "prints the shooting mode: 1 P, 2 A, 4 M (lab)",
+   "evidence": "V lab",
+   "args": [],
+   "why": "Prints the shooting mode as the mode controller numbers it",
+   "use": "Read the shooting mode (1 P, 2 A, 4 M in the lab); `sdk api A21` reads it in the SDK's numbers",
+   "output": "`value:` and the mode",
+   "example": "> mcon if camera_get2\nvalue:1",
+   "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "sdk api <query>",
+   "class": "READ",
+   "what": "the 636 SDK API wrappers; classes in sdk-api.tsv",
+   "evidence": "V lab (NOTES 2)",
+   "args": [
+    {
+     "name": "query",
+     "type": "name",
+     "range": "one of `sdk_queries` (the table below)"
+    },
+    {
+     "name": "arguments",
+     "type": "decimal, optional",
+     "range": "only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none"
+    }
+   ],
+   "why": "The SDK test wrappers: each calls one method of the camera's API objects and prints the result",
+   "use": "Read state through the camera's API; see the table of queries",
+   "output": "the method's name, its result code, the values it returns",
+   "example": "> sdk api A21\nCameraCommon::getModeDialState, 9\nAPI_MODE_DIAL_P",
+   "example_source": "camera 2026-12-07"
+  }
+ ],
+ "sdk_queries": [
+  "l01",
+  "l04",
+  "l05",
+  "l06",
+  "l07",
+  "l08",
+  "A06",
+  "A07",
+  "A08",
+  "A12",
+  "A13",
+  "A20",
+  "A21",
+  "A22",
+  "A27",
+  "A29",
+  "A34",
+  "B02",
+  "B08",
+  "B22",
+  "B27",
+  "E01",
+  "F01",
+  "F02",
+  "F03",
+  "F06",
+  "F13",
+  "F19",
+  "F20",
+  "M03",
+  "M09",
+  "M12",
+  "M16",
+  "M17",
+  "M30",
+  "M35",
+  "M37",
+  "M39",
+  "M57",
+  "M71",
+  "M75",
+  "M77"
+ ],
+ "sdk_query_args": {
+  "A06": ["1 1"],
+  "A22": ["1"],
+  "B02": ["1"],
+  "B08": ["1"],
+  "B22": ["0", "1"],
+  "F06": ["1"],
+  "F13": ["1 1"],
+  "F19": ["1", "2"],
+  "F20": ["1", "2"],
+  "M09": ["1"]
+ },
+ "info_ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418, 419, 420, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 431, 432, 433, 434, 435, 436, 437, 438, 439, 440, 441, 442, 443, 444, 445, 446, 447, 448, 449, 450, 451, 452, 453, 454, 455, 456, 457, 458, 459, 460, 461, 462, 463, 464, 465, 466, 467, 468, 469, 470, 471, 472, 473, 474, 475, 476, 477, 478, 479, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494, 495, 496, 497, 498, 499, 500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516, 517, 518, 519, 520, 521, 522, 523, 524, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 537, 538, 539, 540, 541, 542, 543, 544, 545, 546, 547, 548, 549, 550, 551, 552, 553, 554, 555, 556, 557, 558, 559, 560, 561, 562, 563, 564, 565, 566, 567, 568, 569, 570, 571, 572, 573, 574, 575, 576, 577, 578, 579, 580, 581, 582, 583, 584, 585, 586, 587, 588, 589, 590, 591, 592, 593, 594, 595, 596, 597, 598, 599, 600, 601, 602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 614, 615, 616, 617, 618, 619, 620, 621, 622, 623, 624, 625, 626, 627, 628, 629, 630, 631, 632, 633, 634, 635, 636, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648, 649, 650, 651, 652, 653, 654, 655, 656, 657, 658, 659, 660, 661, 662, 663, 664, 665, 666, 667, 668, 669, 670, 671, 672, 673, 674, 675, 676, 677, 678, 679, 680, 681, 682, 683, 684, 685, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697, 698, 699, 700, 1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1021, 1022, 1023, 1024, 1025, 1026, 1027, 1028, 1029, 1030, 1031, 1032, 1033, 1034],
+ "keys": {
+  "4": "OK",
+  "5": "up",
+  "6": "down",
+  "7": "left",
+  "8": "right",
+  "137": "MENU",
+  "4613": "INFO",
+  "11": "Fn",
+  "4617": "movie",
+  "256": "shutter half",
+  "257": "shutter full"
+ },
+ "settings": {
+  "6": {
+   "name": "ISO",
+   "values": [
+    0,
+    1536,
+    1621,
+    1706,
+    1792,
+    1877,
+    1962,
+    2048,
+    2133,
+    2218,
+    2304,
+    2389,
+    2474,
+    2560,
+    2645,
+    2730,
+    2816,
+    2901,
+    2986,
+    3072,
+    3157,
+    3242,
+    3328
+   ]
+  },
+  "9": {
+   "name": "WB"
+  },
+  "10": {
+   "name": "Image quality"
+  },
+  "47": {
+   "name": "Fn Function"
+  },
+  "447": {
+   "name": "Debug Log",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "449": {
+   "name": "Load Looks"
+  },
+  "458": {
+   "name": "Peaking"
+  },
+  "555": {
+   "name": "Drive"
+  }
+ },
+ "memdump": {
+  "file": "EPM2MEM.BIN",
+  "start": "0x7E421020",
+  "end": "0x7F1A0FE0",
+  "max": 4096,
+  "lengths": [16, 82, 256, 512, 1024, 1536, 2048, 2560, 3072, 3584, 4096]
+ },
+ "sdk_examples": {
+  "l01": {
+   "use": "The API version: a harmless sign of life",
+   "example": "> sdk api l01\nMaintenance::getApiVersion, 0\nmajor   , 0\nminor   , 0\nrevision, 0",
+   "example_source": "camera 2026-12-07"
+  },
+  "l04": {
+   "use": "Shipping info; MENU_BUTTON is the gate of the hidden debug menu",
+   "example": "> sdk api l04\nMaintenance::getShippingInfo API_SHIPPING_INFO_DEST_AREA   0x00000002\nMaintenance::getShippingInfo API_SHIPPING_INFO_FLAG        0x00000001\nMaintenance::getShippingInfo API_SHIPPING_INFO_DPS         0x00000001\nMaintenance::getShippingInfo API_SHIPPING_INFO_TIME_ADJUST 0x00000001\nMaintenance::getShippingInfo API_SHIPPING_INFO_MENU_BUTTON 0x00000000",
+   "example_source": "camera 2026-12-07"
+  },
+  "l05": {
+   "use": "Versions of the firmware parts: USER 0x1600 is firmware 1.6; LENS_CPU with a lens",
+   "example": "> sdk api l05\nAPI_SUCCESS\nMaintenance::getSystemVersion 0x00000000 API_VERSION_BOOT           0x00001001\nAPI_SUCCESS\nMaintenance::getSystemVersion 0x00000000 API_VERSION_USER           0x00001600\nAPI_SUCCESS\nMaintenance::getSystemVersion 0x00000000 API_VERSION_ROM_NUMBER     0x00000000\nAPI_SUCCESS\nMaintenance::getSystemVersion 0x00000000 API_VERSION_LENS_DRIVER    0x00001400\nAPI_SUCCESS\nMaintenance::getSystemVersion 0x00000000 API_VERSION_SUB_CPU1       0x00000000\nAPI_ERROR_FAIL\nMaintenance::getSystemVersion 0xF0000001 API_VERSION_EXTRA_LANG     0x00000000\nAPI_SUCCESS\nMaintenance::getSystemVersion 0x00000000 API_VERSION_LENS_CPU       0x00001004\nAPI_SUCCESS\nMaintenance::getSystemVersion 0x00000000 API_VERSION_LENS_CPU_COMM  0x0000101A\n...",
+   "example_source": "camera 2026-12-07"
+  },
+  "l06": {
+   "use": "The maintenance counters: RELEASE is the shutter count",
+   "example": "> sdk api l06\nAPI_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE   0x0000339E\nAPI_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_STROBE    0x00000221\nAPI_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_CLEANING  0x00000000\nAPI_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_USF       0x00000707\nAPI_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_LIVEVIEW  0x00000000\nAPI_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_LIFE_TEST 0x00000000\nAPI_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_BLUR      0x00002EAB",
+   "example_source": "camera 2026-12-07"
+  },
+  "A12": {
+   "use": "The USB state",
+   "example": "> sdk api A12\nCameraCommon::getUsbState, 0\nAPI_CONNECTED",
+   "example_source": "camera 2026-12-07"
+  },
+  "A21": {
+   "use": "The shooting mode in the SDK's numbers (P 9, A 10, M 12)",
+   "example": "> sdk api A21\nCameraCommon::getModeDialState, 9\nAPI_MODE_DIAL_P",
+   "example_source": "camera 2026-12-07"
+  },
+  "A27": {
+   "use": "The temperature state",
+   "example": "> sdk api A27\nCameraCommon::getTemperatureState, 1\nCAMERA_TEMP_SAFE",
+   "example_source": "camera 2026-12-07"
+  },
+  "E01": {
+   "use": "The camera's clock",
+   "example": "> sdk api E01\nDateCtrl::getCurrentDateTime, 0\n2026/12/06 22:23:43\nAPI_SUCCESS",
+   "example_source": "camera 2026-12-07"
+  },
+  "F01": {
+   "use": "Whether a card is in the camera",
+   "example": "> sdk api F01\nMediaCtrl::getExistMedia, 2\nAPI_MEDIA_SD_CARD",
+   "example_source": "camera 2026-12-07"
+  },
+  "F19": {
+   "use": "Whether the application has the card mounted (argument 2: the SD card)",
+   "example": "> sdk api F19 2\ngetMountState result is MOUNT_STATE_UNMOUNTED\nMediaCtrl::getMountState, 0\nAPI_SUCCESS",
+   "example_source": "camera 2026-12-07"
+  },
+  "F20": {
+   "use": "Whether the card is being written (argument 2: the SD card)",
+   "example": "> sdk api F20 2\nMediaCtrl::isMediaWriting, 0\nOLY_FALSE",
+   "example_source": "camera 2026-12-07"
+  },
+  "M17": {
+   "use": "Shots left and frames waiting to be saved",
+   "example": "> sdk api M17\nShooting::getAvailableShootCount\navailable, 0\nwaitSave , 0\ncardFull, 2126480644\ncardWarning , 1615436652",
+   "example_source": "camera 2026-12-07"
+  },
+  "M09": {
+   "use": "The exposure and focus the camera chose (argument 1: a normal structure)",
+   "example": "> sdk api M09 1\nShooting::getCondition, 0\nAPI_SUCCESS\nresult      , 0\nAPI_SUCCESS\naeLock      , 0\nafLock      , 0\nisFocus\t   , 0\nindicator   , 0\nINDICATOR_OFF\nflashNotice , 0\nOLY_FALSE\nexposeOver  , 0\nOLY_FALSE\nmeteringOver  , 0\nOLY_FALSE\nwbMode      , 0\n...",
+   "example_source": "camera 2026-12-07"
+  }
+ }
+}
