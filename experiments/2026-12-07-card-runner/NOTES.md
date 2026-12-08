@@ -291,7 +291,7 @@ Known defects and doubts:
 An independent firmware review of the runner found the faults below. Each was reproduced first (the old image,
 `build/emu/old/`, or the old code), then fixed and shown fixed. Labels as in section 1. The new build is
 `card-runner`, Firmware label **2026.12.24** (2026.12.23 is myset-issue40's; every build description on every local
-branch was searched). The branch is rebased onto `exp/sdk-api` 45ef143 (after its second and third review rounds); no
+branch was searched). The branch is rebased onto `exp/sdk-api` 50b7f8f (after its second, third and fourth review rounds); no
 conflicts.
 
 ### 10.1 The fixes
@@ -318,7 +318,7 @@ reach the card at the next menu or start, as before (the ring RAM is kept across
 
 ### 10.2 The rebase: the camera accepts the host's lines
 
-`exp/sdk-api` changed the guard three times during this round. The runner now accepts the same line set as a new
+`exp/sdk-api` changed the guard four times during this round. The runner now accepts the same line set as a new
 `camshell.Guard` (`test_camera_and_usb_accept_the_same_lines` compares the two sets over allow.py's corpus, with right
 and wrong fills, `sdk api` queries with and without their lab arguments, and every number 0-1035 as an info id):
 
@@ -327,10 +327,11 @@ and wrong fills, `sdk api` queries with and without their lab arguments, and eve
 - `<info>` (736 listed ids in 0-1034): a token (8) checked against a 130-byte bitmap (INFOMAP), no leading zero.
 - `<num>` (3505 or 0x0db1) and `<sector>` (0-7) are word lists; the hex token (NUM) is no longer compiled.
 - Setting values with a leading zero are refused (as no pattern), as the host's `(?:0|[1-9]\d{0,4})`.
-- Magnify (`app key zu`, `ui key skey 10 0/1`, `app evstat 200000a/201000a`) is on the host's never-send list
-  (a rule ending in `\Z`, which `expand()` reads as a prefix), so the camera refuses it as never-send (V lab
-  `playzoom`: `REFUSED line 4 'app key zu': on the never-send list`). The runner's own magnify-after-playback check of
-  the second round was taken out again.
+- Playback and magnify (`app key q` and `zu`, `ui key skey 135` and `10` with 0 or 1, `app evstat` 2000087,
+  2010087, 200000a, 201000a) are on the host's never-send list (a rule ending in `\Z`, which `expand()` reads as a
+  prefix), so the camera refuses them as never-send (V lab `playzoom`: `REFUSED line 2 'app key q': on the never-send
+  list`). The runner's own magnify-after-playback check of the second round was taken out again. `file cd` takes only
+  `/` now (the `<dir>` placeholder is gone).
 - The runner's own refusals are now only `file memdump`, which never-send already refuses (the NEVER rule's
   negative look-ahead is dropped by `expand()`), so code 9 is unused. `lens data lens 255` and `app show modeinfo`
   are refused by the allow-list (code 2); `lens data lens` without a value runs, as over USB.
@@ -340,9 +341,9 @@ and wrong fills, `sdk api` queries with and without their lab arguments, and eve
 
 | Run | Used | Left |
 |---|---|---|
-| p13-p33 (code, texts, INFOMAP) | 3,450 B of 3,608 | 158 B |
-| r05-r15 (the allow table, 1,884 B, 69 patterns, and three texts) | 2,046 B of 2,078 | 32 B |
-| n28-o03 (59 never-send prefixes, reasons, texts, character sets) | 1,221 B of 1,258 | 37 B |
+| p13-p33 (code, texts, character sets, INFOMAP) | 3,554 B of 3,608 | 54 B |
+| r05-r15 (the allow table, 1,832 B, 68 patterns, and three texts) | 1,994 B of 2,078 | 84 B |
+| n28-o03 (64 never-send prefixes, reasons, texts) | 1,201 B of 1,258 | 57 B |
 
 The same 56 handlers, the same hooks and RAM (state 32 B of its 64 B). Events 3328-3333, dictionary
 `data/logdict/events-c705631b8406bc10.json`.
@@ -359,7 +360,7 @@ The same 56 handlers, the same hooks and RAM (state 32 B of its 64 B). Events 33
 | refpress, nul, nulcomment, picfile, playzoom (`app key q`, `wait 1`, `app key zu`), cardbusy, readerr | 10.1 and 10.2 |
 | busy (`wait 60`, the row chosen again during the run) | `cmd_arm` what 2, one run, `cmd_end` 60 s after the wait began |
 | power off during a run; stale On at a start | no EPM2CMD.LOG, no `cmd_*` in the next session; `cmd_arm` state 0x1001 what 3, no run |
-| CHECK against the model (`checklab.sh`, now with `OM_EMU_MODEL=E101`, which lab.sh always set) | 3,712 lines, 0 differ (`results/r2-check-lab.tsv`) |
+| CHECK against the model (`checklab.sh`, now with `OM_EMU_MODEL=E101`, which lab.sh always set) | 3,716 lines, 0 differ (`results/r2-check-lab.tsv`) |
 
 `scripts/checks.sh` (`results/r2-checks.txt`), both variants: make 0, freespace PASS, hookcheck 62 transfers, 0 new,
 boot-test PASS, update-path-test PASS; unit tests OK; `epm2mod generate --check` 0; `gen/run.sh --check` 0. Menu crawl
@@ -368,8 +369,8 @@ rows 820 equal and 0 differ, in the rows only J page 2 differs (the new row and 
 
 ### 10.5 Camera test sheet (card-runner 2026.12.24)
 
-Build `card-runner-no-stabilizer`, sha256 `cabb0bd3ab57961618fb6bbd036e9e86050f214aef5219bd309fe1d5a21b0cb1`
-(standard: `299ced70dccae39026b81a46bf877f22d24cf1cf1ef079e82440ed12302dbb03`). The steps are section 9's. The test
+Build `card-runner-no-stabilizer`, sha256 `b424d8dfd82083bf8351b4c81da6caabee13429373dcb915548b8576b8b9bed1`
+(standard: `611b47335b0b26b988f91ad3feffc89c72f09754a77b33185f25f52fa1de16e9`). The steps are section 9's. The test
 file has section 9's reads, ISO set and the shutter lines, without the refused lines at its end (a refused line now
 runs nothing). The runner has no `save` step, so the file cannot put back an unknown ISO: ISO ends at Auto (0).
 A card, a lens, a lit object with detail (a book spine, a plant) about 1 m away, the camera resting on a table aimed
@@ -379,7 +380,7 @@ Card in the computer (the first line puts the test file on the card and removes 
 
 ```sh
 scp USER@HOST:/path/to/epm2-tools/build/fw-test/card-runner-2/EPM2CMD.TXT /Volumes/Untitled/ && rm -f /Volumes/Untitled/EPM2CMD.LOG /Volumes/Untitled/EPM2LOG.BIN /Volumes/Untitled/DCIM/100OLYMP/*
-epm2flash card-runner-no-stabilizer cabb0bd3ab57961618fb6bbd036e9e86050f214aef5219bd309fe1d5a21b0cb1
+epm2flash card-runner-no-stabilizer b424d8dfd82083bf8351b4c81da6caabee13429373dcb915548b8576b8b9bed1
 ```
 
 **If the camera hangs** (the card lamp stays on for more than 30 seconds, or ON/OFF does nothing): take the battery

@@ -1,1 +1,0 @@
-FAILED: no EPM2CMD.LOG on the card

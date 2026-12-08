@@ -2174,14 +2174,6 @@
 2	0	0	app key i x
 2	0	0	APP KEY I
 2	0	0	app  key  i
-0	0	0	app key q
-2	0	0	app key q x
-2	0	0	APP KEY Q
-2	0	0	app  key  q
-1	0	0	app key zu
-1	0	0	app key zu x
-2	0	0	APP KEY ZU
-2	0	0	app  key  zu
 0	0	0	app key zd
 2	0	0	app key zd x
 2	0	0	APP KEY ZD
@@ -2369,11 +2361,6 @@
 2	0	0	FILE PWD
 2	0	0	file  pwd
 0	0	0	file cd /
-0	0	0	file cd ..
-0	0	0	file cd DCIM
-2	0	0	file cd dcim
-2	0	0	file cd ABCDEFGHI
-2	0	0	file cd .
 2	0	0	file cd / x
 2	0	0	file cd
 2	0	0	FILE CD /
@@ -3676,19 +3663,36 @@
 1	0	0	mcon if clear_
 1	0	0	mcon if clear_ x
 1	0	0	mcon if clear_x 1
+1	0	0	app key zu
+1	0	0	app key zu x
 1	0	0	app key zux 1
+1	0	0	app key q
+1	0	0	app key q x
+1	0	0	app key qx 1
 1	0	0	ui key skey 10 0
 1	0	0	ui key skey 10 0 x
 1	0	0	ui key skey 10 0x 1
 1	0	0	ui key skey 10 1
 1	0	0	ui key skey 10 1 x
 1	0	0	ui key skey 10 1x 1
+1	0	0	ui key skey 135 0
+1	0	0	ui key skey 135 0 x
+1	0	0	ui key skey 135 0x 1
+1	0	0	ui key skey 135 1
+1	0	0	ui key skey 135 1 x
+1	0	0	ui key skey 135 1x 1
 1	0	0	app evstat 200000a
 1	0	0	app evstat 200000a x
 1	0	0	app evstat 200000ax 1
+1	0	0	app evstat 2000087
+1	0	0	app evstat 2000087 x
+1	0	0	app evstat 2000087x 1
 1	0	0	app evstat 201000a
 1	0	0	app evstat 201000a x
 1	0	0	app evstat 201000ax 1
+1	0	0	app evstat 2010087
+1	0	0	app evstat 2010087 x
+1	0	0	app evstat 2010087x 1
 4	0	0	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 5	0	0	app key m	
 2	0	0	sdk api M
