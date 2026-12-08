@@ -77,7 +77,9 @@ the latest release.
 | Bleach Bypass | `bleach-bypass` | Fujifilm Eterna Bleach Bypass (Fujifilm Camera Profiles by abpy) | Cinema, bleach bypass |
 <!-- END GENERATED: films -->
 
-Nostalgic Neg., Classic Neg. and Bleach Bypass: only in the command line install, not in the latest release. They come from
+The installer of the latest release does not list Nostalgic Neg., Classic Neg. and Bleach Bypass. To use them with
+that release, make a look pack on the [Films page](https://cfu288.github.io/EPM2Mod/films/) and load it with
+**Load Looks**. The command line install lists them. They come from
 [Fujifilm Camera Profiles](https://github.com/abpy/FujifilmCameraProfiles) by abpy and are for non-commercial use only
 ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). They are not made or endorsed by Fujifilm.
 
