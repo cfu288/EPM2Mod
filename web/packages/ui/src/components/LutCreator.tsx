@@ -289,9 +289,13 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
     })
   }
 
+  /** Stops the running fit. Its result belongs to the file it started with, so a new file ends it. */
+  const running = useRef<AbortController | null>(null)
+
   const open = (picked: File | undefined) => {
     if (!picked) return
     void picked.text().then((text) => {
+      running.current?.abort()
       setFit(null)
       setStep(null)
       try {
@@ -313,12 +317,22 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
     if (!file || !firmware || missing) return
     setStep(0)
     setError(null)
-    fitInWorker(file.text, firmware, setStep).then(
+    const { signal } = (running.current = new AbortController())
+    fitInWorker(
+      file.text,
+      firmware,
+      (done) => {
+        if (!signal.aborted) setStep(done)
+      },
+      signal,
+    ).then(
       (result) => {
+        if (signal.aborted) return
         setFit(result)
         setStep(null)
       },
       () => {
+        if (signal.aborted) return
         setError('This LUT does not fit the camera.')
         setStep(null)
       },
