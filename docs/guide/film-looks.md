@@ -30,6 +30,10 @@ A photo taken with a film simulation records the film's name in its metadata (EX
 Lightroom) and its art filter as Off. A JPEG made with RAW Data Edit records the name of the film simulation it is
 developed with (Current, Custom1, Custom2 or ART BKT), not the name in the RAW file.
 
+With [ART BKT](art-bkt.md#setup) while shooting, one press of the shutter button gives one JPEG in the current Picture
+Mode and one per row that is On. Each JPEG of a film simulation records the name of its own film simulation, so a
+photo viewer shows which is which. <!-- pending runner-2 run: B50 -->
+
 ## Available Film Simulations
 
 <!-- BEGIN GENERATED: films -->
