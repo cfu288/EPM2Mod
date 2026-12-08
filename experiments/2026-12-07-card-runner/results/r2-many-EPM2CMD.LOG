@@ -1,0 +1,5 @@
+# EPM2CMD.LOG of the EPM2Mod card runner (test build 2026.12.26)
+# EPM2CMD.TXT: 3600 bytes, 300 lines
+REFUSED line 65 'sdk api l01': more than 64 lines
+# exit 2: ran 0, refused 1
+                                                                                                                                                                                                                                                                                                                                            

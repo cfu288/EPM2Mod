@@ -1,0 +1,8 @@
+EPM2CMD.LOG: 512 bytes (whole sectors)
+exit 2 (a line was refused: nothing ran), 0 lines run, 1 refused
+steps: 1 in the log, 1 expected from EPM2CMD.TXT and the allow-list: equal
+     26.87 s  cmd_arm   {"state": "0x00005701", "what": 1}
+     28.68 s  cmd_start {"size": 137, "lines": 7}
+     28.68 s  cmd_line  {"line": {"raw": "0x00010006", "line": 6, "verdict": 1}, "ms": 0}
+     28.68 s  cmd_end   {"counts": {"raw": "0x00020100", "run": 0, "refused": 1, "status": 2, "errors": 0}, "log": {"raw": "0x00000200", "bytes": 512, "cut": 0}}
+VERDICT: the run is as EPM2CMD.TXT asks

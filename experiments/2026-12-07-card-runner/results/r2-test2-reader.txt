@@ -1,0 +1,57 @@
+EPM2CMD.LOG: 4608 bytes (whole sectors)
+exit 0 (passed), 22 lines run, 0 refused
+steps: 22 in the log, 22 expected from EPM2CMD.TXT and the allow-list: equal
+shutter count 0 -> 0 (+0)
+ISO reads: [0, 1536, 0]
+after the half press: isFocus 0
+     26.87 s  cmd_arm   {"state": "0x00005701", "what": 1}
+     28.68 s  cmd_start {"size": 772, "lines": 30}
+     28.68 s  cmd_line  {"line": {"raw": "0x00000004", "line": 4, "verdict": 0}, "ms": 0}
+     28.68 s  cmd_done  {"ret": 0, "out": {"raw": "0x00040041", "bytes": 65, "line": 4}}
+     28.68 s  cmd_line  {"line": {"raw": "0x00000005", "line": 5, "verdict": 0}, "ms": 0}
+     28.68 s  cmd_done  {"ret": 0, "out": {"raw": "0x00050031", "bytes": 49, "line": 5}}
+     28.68 s  cmd_line  {"line": {"raw": "0x00000006", "line": 6, "verdict": 0}, "ms": 0}
+     28.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x00060283", "bytes": 643, "line": 6}}
+     28.69 s  cmd_line  {"line": {"raw": "0x00000007", "line": 7, "verdict": 0}, "ms": 0}
+     28.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x00070007", "bytes": 7, "line": 7}}
+     28.69 s  cmd_line  {"line": {"raw": "0x00000009", "line": 9, "verdict": 0}, "ms": 0}
+     28.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x00090007", "bytes": 7, "line": 9}}
+     28.69 s  cmd_line  {"line": {"raw": "0x0000000A", "line": 10, "verdict": 0}, "ms": 0}
+     28.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x000A0007", "bytes": 7, "line": 10}}
+     28.69 s  cmd_line  {"line": {"raw": "0x0000000B", "line": 11, "verdict": 0}, "ms": 0}
+     28.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x000B000A", "bytes": 10, "line": 11}}
+     28.69 s  cmd_line  {"line": {"raw": "0x0000000C", "line": 12, "verdict": 0}, "ms": 0}
+     28.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x000C000A", "bytes": 10, "line": 12}}
+     28.69 s  cmd_line  {"line": {"raw": "0x0000000D", "line": 13, "verdict": 0}, "ms": 0}
+     28.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x000D0007", "bytes": 7, "line": 13}}
+     28.69 s  cmd_line  {"line": {"raw": "0x0000000E", "line": 14, "verdict": 0}, "ms": 0}
+     28.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x000E0007", "bytes": 7, "line": 14}}
+     28.69 s  cmd_line  {"line": {"raw": "0x0000000F", "line": 15, "verdict": 0}, "ms": 0}
+     28.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x000F0007", "bytes": 7, "line": 15}}
+     28.69 s  cmd_line  {"line": {"raw": "0x00000011", "line": 17, "verdict": 0}, "ms": 0}
+     28.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x00110069", "bytes": 105, "line": 17}}
+     28.69 s  cmd_line  {"line": {"raw": "0x00000012", "line": 18, "verdict": 0}, "ms": 0}
+     28.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x00120021", "bytes": 33, "line": 18}}
+     28.69 s  cmd_line  {"line": {"raw": "0x01000013", "line": 19, "verdict": 256}, "ms": 1500}
+     30.19 s  cmd_line  {"line": {"raw": "0x00000014", "line": 20, "verdict": 0}, "ms": 0}
+     30.19 s  cmd_done  {"ret": 0, "out": {"raw": "0x001404D0", "bytes": 1232, "line": 20}}
+     30.19 s  cmd_line  {"line": {"raw": "0x00000015", "line": 21, "verdict": 0}, "ms": 0}
+     30.19 s  cmd_done  {"ret": 0, "out": {"raw": "0x00150021", "bytes": 33, "line": 21}}
+     30.19 s  cmd_line  {"line": {"raw": "0x01000016", "line": 22, "verdict": 256}, "ms": 500}
+     30.69 s  cmd_line  {"line": {"raw": "0x00000017", "line": 23, "verdict": 0}, "ms": 0}
+     30.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x00170021", "bytes": 33, "line": 23}}
+     30.69 s  cmd_line  {"line": {"raw": "0x00000018", "line": 24, "verdict": 0}, "ms": 0}
+     30.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x00180021", "bytes": 33, "line": 24}}
+     30.69 s  cmd_line  {"line": {"raw": "0x01000019", "line": 25, "verdict": 256}, "ms": 5000}
+     35.69 s  cmd_line  {"line": {"raw": "0x0000001A", "line": 26, "verdict": 0}, "ms": 0}
+     35.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x001A0026", "bytes": 38, "line": 26}}
+     35.69 s  cmd_line  {"line": {"raw": "0x0000001B", "line": 27, "verdict": 0}, "ms": 0}
+     35.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x001B0069", "bytes": 105, "line": 27}}
+     35.69 s  cmd_line  {"line": {"raw": "0x0000001C", "line": 28, "verdict": 0}, "ms": 0}
+     35.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x001C0283", "bytes": 643, "line": 28}}
+     35.69 s  cmd_line  {"line": {"raw": "0x0000001D", "line": 29, "verdict": 0}, "ms": 0}
+     35.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x001D0005", "bytes": 5, "line": 29}}
+     35.69 s  cmd_line  {"line": {"raw": "0x0000001E", "line": 30, "verdict": 0}, "ms": 0}
+     35.69 s  cmd_done  {"ret": 0, "out": {"raw": "0x001E00B1", "bytes": 177, "line": 30}}
+     35.69 s  cmd_end   {"counts": {"raw": "0x00000016", "run": 22, "refused": 0, "status": 0, "errors": 0}, "log": {"raw": "0x00001200", "bytes": 4608, "cut": 0}}
+VERDICT: FAILED: the shutter count did not go up by one: the posted shutter press took no picture

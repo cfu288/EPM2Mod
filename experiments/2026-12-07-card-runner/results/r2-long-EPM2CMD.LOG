@@ -1,0 +1,5 @@
+# EPM2CMD.LOG of the EPM2Mod card runner (test build 2026.12.26)
+# EPM2CMD.TXT: 160 bytes, 3 lines
+REFUSED line 2 'echo 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000': longer than 127 characters
+# exit 2: ran 0, refused 1
+                                                                                                                                                                                                                    

@@ -1,0 +1,7 @@
+26.87 1 cmd_arm {"state": "0x00005701", "what": 1}
+58.98 1 cmd_start {"size": 12, "lines": 1}
+58.98 1 cmd_line {"line": {"raw": "0x00000001", "line": 1, "verdict": 0}, "ms": 0}
+89.28 1 cmd_card {"what": 5, "value": "0x00000001"}
+89.28 1 cmd_done {"ret": 0, "out": {"raw": "0x00010041", "bytes": 65, "line": 1}}
+119.58 1 cmd_card {"what": 5, "value": "0x00000000"}
+119.58 1 cmd_end {"counts": {"raw": "0x02000001", "run": 1, "refused": 0, "status": 0, "errors": 2}, "log": {"raw": "0x00000000", "bytes": 0, "cut": 0}}

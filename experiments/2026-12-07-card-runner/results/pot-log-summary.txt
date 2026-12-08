@@ -1,0 +1,11 @@
+24 records, 1 session, build id 248b932aa48c8ffd
+session 1: 1.5 s, 24 records (CPU 0: 24); cold start (new ring); no flush at the end
+gaps: none
+firmware errors: 2
+  2 x 0x2A001001, caller 0x7E579DCC, at 0.039 to 0.041 s, sessions 1
+flushes: 1; results reported by the next flush: none
+  started by: ShootingMenu: MENU opens [0x00005700]: 1
+events: gui_state 9, shoot_cbs 3, fw_error 2, fw_error_args 2, boot 1, lv_values 1, seg_loaded 1, film_applied 1, log_setting 1, card_task 1, pk_mf_end 1, flush 1
+screens entered: ShootingCommon: live view starts [0x00005000]: 2, ShootingStill: live view [0x00005100]: 2, Boot [0x00001001]: 1, Boot [0x00001002]: 1, Boot [0x00001003]: 1, ShootingMenu: MENU opens [0x00005700]: 1, ShootingMenu: menu [0x00005701]: 1
+shooting: 0 captures (callback 136), 0 times CBS_START_SHOOTING_PICTURE (callback 210: the shutter button goes down), 3 callbacks in all
+level gauge: working set x 0, y 1000, z 0 (length 1000; 1000 = 1 g) at session 1, 0.0 s

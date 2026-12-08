@@ -34,7 +34,14 @@ uv run python gen/raw-edit-art-bkt/mkspec.py "$work/raw-edit-art-bkt"
 uv run python gen/raw-edit-name/mkspec.py "$work/raw-edit-name"
 # then snap-focus: its base is data/builds/raw-edit-film-name-2.json; it writes data/builds/snap-focus.json
 uv run python gen/snap-focus/mkspec.py "$work/snap-focus"
+# then card-runner (a developer test build, never a release): its base is data/builds/snap-focus.json; its allow-list
+# table comes from data/cam/allow.json and camshell.NEVER, so a change there without a new spec fails --check
+uv run python gen/card-runner/mkspec.py "$work/card-runner"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ || { echo "gen/run.sh: a committed spec differs from its generator's output" >&2; exit 1; }
+  # the card runner also writes its build description and a log dictionary named by its build id (a new file when the
+  # events change): neither may differ from the committed files or be new
+  changed=$(git status --porcelain -- data/builds/card-runner.json 'data/logdict/events-*.json')
+  [ -z "$changed" ] || { echo "gen/run.sh: a generated build description or log dictionary differs or is new:" >&2; echo "$changed" >&2; exit 1; }
   echo "gen/run.sh: every generated spec is as committed"
 fi
