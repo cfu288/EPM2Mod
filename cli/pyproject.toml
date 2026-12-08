@@ -41,11 +41,19 @@ files = [
     "tests/test_package.py",
     "tests/test_eventlog.py",
     "tests/test_gen_raw_edit_art_bkt.py",
+    "tests/test_camshell.py",
+    "tests/test_writing.py",
+    "tests/test_pr_text_hook.py",
     "../gen/raw-edit-art-bkt/mkspec.py",
     "tests/test_gen_iso_low.py",
     "../gen/iso-low/mkspec_iso_low.py",
+    # the checks of commit and pull-request text, which refuse a commit or a title
+    "../.githooks/writing.py",
+    "../.claude/hooks/pr_text.py",
+    "../tools/check_pr_text.py",
+    "../tools/logdict_compact.py",
 ]
-mypy_path = ["src", "tests", "../tools"]
+mypy_path = ["src", "tests", "../tools", "../.githooks"]
 
 [[tool.mypy.overrides]]
 # The optional USB backend (group usb) has no type information and is not installed by default.
