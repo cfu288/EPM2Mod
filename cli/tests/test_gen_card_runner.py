@@ -114,6 +114,8 @@ class GuardTests(unittest.TestCase):
             ("shell mec info x", "not in the allow-list"),
             ("set 216 0", "not in the allow-list"),
             ("set 111 3", "neither seen in the lab"),
+            ("set 448 2", "arm another run"),
+            ("shell app Set_CameraInfo 448 0", "arm another run"),
         ):
             bad = X.static_check(test_of(line + "\n"))
             self.assertTrue(bad and why in bad[0], (line, bad))

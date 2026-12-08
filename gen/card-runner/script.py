@@ -227,6 +227,8 @@ def static_check(t: S.Test) -> list[str]:
             why = guard.check(line)
             if why is None and any(line.startswith(p) for p in deny):
                 why = "on the camera's deny-list"
+            if why is None and line.startswith(("app Set_CameraInfo 448 ", "app Set_CameraUserInfo 448 ")):
+                why = "a script must not write the runner's own row: it would arm another run"
             if why:
                 bad.append("line %d %r (%r): %s" % (o.line, S.op_text(o), line, why))
             guard.learn(line)

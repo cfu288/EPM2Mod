@@ -1,0 +1,13 @@
+# armed-1: after the run, with the camera in USB mode Storage again. It reads the arm (both values must be 1: the
+# camera cleared it) and USB Mode, writes the arm's two values to 1 in case one of them was left, and lists the
+# card's root (EPM2LOG.BIN). A failed expect at line 3 or 5 names the value that the run did not clear.
+send app Get_CameraInfo 448
+expect value:1\b
+send app Get_CameraUserInfo 448
+expect value:1\b
+send app Get_CameraInfo 82
+send app Set_CameraUserInfo 448 1
+send app Set_CameraInfo 448 1
+send file cd /
+send file ls -l
+expect EPM2LOG\.BIN
