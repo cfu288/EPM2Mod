@@ -3,16 +3,17 @@
 
     uv run python tools/check_pr_text.py --title "feat(web): add the LUT tool" --body-file body.md
 
-The title gets the hard check of CI's PR title workflow: exit status 1 when it fails. The body gets the warnings of
-the commit-msg hook and a warning when it is over 500 words; neither changes the exit status.
-`--body-file -` reads the body from standard input.
-The rules: .githooks/writing.py.
+Exit status 1 when the title breaks the subject rule of the commit-msg hook (.githooks/writing.py), or when the
+title or the body has text that a reader who has never seen the work cannot understand (.githooks/plain_words.py).
+A body over 500 words gets a warning, which does not change the exit status.
+`--body-file -` reads the body from standard input. CI's PR title workflow runs this script on each pull request.
 """
 import argparse
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".githooks"))
+import plain_words  # noqa: E402
 import writing  # noqa: E402
 
 
@@ -25,13 +26,19 @@ def main() -> int:
     problems = writing.check_title(args.title)
     for problem in problems:
         print(f"title: {problem}\n  got: {args.title}", file=sys.stderr)
+    errors = [f"title: {problem}" for problem in plain_words.title_problems(args.title)]
     if args.body_file:
         body = sys.stdin.read() if args.body_file == "-" else Path(args.body_file).read_text(encoding="utf-8")
-        writing.print_body("body", body)
+        errors += [f"body: {problem}" for problem in plain_words.body_problems(body)]
         too_long = writing.length_problem(body)
         if too_long:
             print(f"body: warning: {too_long}", file=sys.stderr)
-    return 1 if problems else 0
+    for error in errors:
+        print(error, file=sys.stderr)
+    if problems or errors:
+        return 1
+    print(plain_words.REMINDER)
+    return 0
 
 
 if __name__ == "__main__":

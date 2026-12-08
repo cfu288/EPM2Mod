@@ -1,0 +1,62 @@
+[
+  {
+    "name": "PR 52 as merged or rewritten",
+    "good": true,
+    "title": "feat(cli): read and test the camera from a computer over USB",
+    "body": "When we test a firmware build, someone reads settings and counters off the camera by hand. Let a computer read them over a USB cable instead.\n\nWhen the camera is connected in Storage mode, it answers typed commands from a hidden factory test mode. Use the new command `epm2mod cam` to read its settings, shutter count, lens and battery. Use it also to run short test scripts.\n\nWhen a command could erase the card or change the firmware, refuse it. The tool sends only commands on a tested safe list.\n\nWhen you need the details, read `docs/dev/camera-shell.md`. The tool ran on the owner's camera on 2026-12-07."
+  },
+  {
+    "name": "PR 53 as merged or rewritten",
+    "good": true,
+    "title": "ci(hooks): warn when a pull request body is over 500 words",
+    "body": "When a pull request body runs over 500 words, warn in `tools/check_pr_text.py` so the summary stays short.\n\nWhen Claude Code runs `gh pr create` or `gh pr edit`, run the same title and body checks from a PreToolUse hook and show the warnings without blocking the command.\n\nWhen the rules change, run the new tests: the length rule, the hook's parsing of inline and file bodies, and the quiet path for other commands."
+  },
+  {
+    "name": "PR 55 as merged or rewritten",
+    "good": true,
+    "title": "docs(readme): show released and experimental features separately",
+    "body": "When someone reads the feature list, they cannot tell which features are in the latest release. Split it in two: the features in the latest release first, then the experimental ones that are not released yet (snap focus and ISO LOW).\n\nWhen a feature is released, move its row to the first table."
+  },
+  {
+    "name": "PR 56 as merged or rewritten",
+    "good": true,
+    "title": "perf(ci): run the firmware checks in under a minute and add a quick check before a flash",
+    "body": "When we change the firmware, a set of checks must pass before the camera is flashed. Those checks ran one after the other, and a full run took over five minutes on a fast machine and far longer on a busy one.\n\nRun the steps that do not depend on each other at the same time. Run the unit tests as one process for each test file. Skip the menu comparison for an image that has not changed.\n\nWhen you only need to know that a build is safe to flash, use the new `tools/ci.sh quick NAME`. It builds one variant with its safety checks and takes about 20 seconds.\n\nOn a 24-core machine the full checks drop from 129 to 45 seconds, and the menu comparison from 188 to 125. Each check was shown to still fail on a deliberately broken build. The pinned firmware builds to the same checksum."
+  },
+  {
+    "name": "PR 57 as merged or rewritten",
+    "good": true,
+    "title": "docs: state only measured behavior and mark unreleased features",
+    "body": "A review of the documents and the site on 2026-12-08 found claims that the camera tests do not support.\n\nBecause noise at ISO LOW was never measured, state only the measured exposure change. Because the latest release has neither snap focus nor ISO LOW, mark both on the site as command line only, and name the pinned build in the install document for the command line only.\n\nBecause a Myset recalled from the menu sets Spot Hilight to On in the emulator, record the defect in TODO.md and the feasibility notes. Because two test builds flashed on 2026-12-08 had no camera log row, add one with their checksums and results.\n\nCorrect the stated fit time and two word-rule errors on the site, and two folder names in the experiments README. No firmware or installer behavior changes."
+  },
+  {
+    "name": "PR 58 as merged or rewritten",
+    "good": true,
+    "title": "chore: rebuild and check the ISO LOW firmware files on every pull request",
+    "body": "ISO LOW is a camera setting that this project adds, and it is in the firmware we last tested on a camera. The files that add it to the firmware were written once, by one-off scripts from the time the feature was being worked out. Nobody runs those scripts again. So when one of those files is changed by mistake, nothing notices.\n\nWhen a feature ships, build its files with a script that runs on every pull request. Add that script for ISO LOW. Each pull request then rebuilds the files and compares them with the ones in the repository.\n\nWhen you review, confirm that the firmware does not change. The rebuilt files are identical to the old ones, and the finished firmware is byte for byte the same as before.\n\nWhen a pull request compares rebuilt files, also compare the lists that say which features go into each firmware build. Those lists were skipped until now."
+  },
+  {
+    "name": "PR 58, first body and title",
+    "good": false,
+    "title": "chore(gen): add a generator for the ISO LOW specs",
+    "body": "EPM2Mod builds its firmware by applying patch files (\"specs\") to Olympus's firmware. Each spec that ships must come from a generator under `gen/`, and CI runs `gen/run.sh --check` to prove that the committed specs are what the generators write. The two specs of ISO LOW, which is in the current camera-tested build, came from one-off research scripts under `experiments/`, so CI did not cover them.\n\nWhen reviewing, read `gen/iso-low/`. It holds the two assembly sources and one script that writes `data/specs/iso-low.json` and `data/specs/iso-low-play.json`, byte for byte as committed, so the firmware does not change. `gen/run.sh` runs it, and `--check` also compares the build descriptions in `data/builds/`, which it skipped before. A small test file covers the script's checks. The research scripts stay as the record in `experiments/2026-12-04-iso-low/NOTES.md`."
+  },
+  {
+    "name": "PR 52, first title",
+    "good": false,
+    "title": "feat(cli): add epm2mod cam to run guarded factory shell lines on a camera over USB",
+    "body": ""
+  },
+  {
+    "name": "written for the test: paths, flags, ids, a section number",
+    "good": false,
+    "title": "ci(emulator): run the start-up check sooner",
+    "body": "Add `hookcheck` to the quick path. When a spec moves a hook, run `emulator/hookcheck.py --strict` before `emulator/boot-test`. The allow-list in `data/hooks/allow.json` gains the three handler slots that card-looks-4 uses (build id 83e7c3d6, sha256 4f1c9a2e7b3d5a60). When you need the kernel range, read section 4.2 of `experiments/2026-11-17-card-looks/NOTES.md`."
+  },
+  {
+    "name": "written for the test: project words only",
+    "good": false,
+    "title": "fix(peaking): keep the menu action after a restart",
+    "body": "Move the peaking handler slots out of the kernel range. The spec for segment 2 now carries the allow-list, and the emulator crawl passes on the new build id. When the review asked for it in round 3, the generator took over the default."
+  }
+]

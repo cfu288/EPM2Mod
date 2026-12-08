@@ -3,24 +3,24 @@
     .claude/settings.json runs:  python3 .claude/hooks/pr_text.py   (stdin: the hook's JSON)
 
 Reads the Bash command from the hook input. For `gh pr create` and `gh pr edit` it takes the title (--title, -t) and
-the body (--body, -b, or --body-file, -F) and runs the rules of tools/check_pr_text.py on them: the title's hard check
-and the body's warnings, among them a warning when the body is over 500 words. It reports the result as a warning to
-the agent and the person. It never blocks and never fails the tool call: on any problem it prints nothing.
+the body (--body, -b, or --body-file, -F) and runs the rules of tools/check_pr_text.py on them. When the title or the
+body has text that a reader who has never seen the work cannot understand (.githooks/plain_words.py), it refuses the
+command. The other results (the form of the title, a body over 500 words) are warnings to the agent and the person.
+When the hook itself fails, it prints nothing and the command runs.
 
     python3 .claude/hooks/pr_text.py --command 'gh pr create --title "..." --body-file body.md'   the same check by hand
 """
 
 from __future__ import annotations
 
-import io
 import json
 import shlex
 import sys
-from contextlib import redirect_stderr
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".githooks"))
+import plain_words  # noqa: E402
 import writing  # noqa: E402
 
 TITLE_FLAGS = ("--title", "-t")
@@ -65,24 +65,27 @@ def pr_text(command: str, cwd: Path) -> tuple[str | None, str | None] | None:
     return title, body
 
 
+def errors(title: str | None, body: str | None) -> list[str]:
+    """Return the lines that refuse the command: text that a reader without context cannot understand."""
+    lines = [f"title: {p}" for p in plain_words.title_problems(title)] if title else []
+    return lines + (
+        [f"body: {p}" for p in plain_words.body_problems(body)] if body else []
+    )
+
+
 def warnings(title: str | None, body: str | None) -> list[str]:
     """Return the warning lines for a title and a body (either may be missing)."""
     lines = (
         [f"title: {problem}" for problem in writing.check_title(title)] if title else []
     )
-    if body:
-        stream = io.StringIO()
-        with redirect_stderr(stream):
-            writing.print_body("body", body)
-        lines += [line for line in stream.getvalue().splitlines() if line]
-        too_long = writing.length_problem(body)
-        if too_long:
-            lines.append(f"body: warning: {too_long}")
+    too_long = writing.length_problem(body) if body else None
+    if too_long:
+        lines.append(f"body: warning: {too_long}")
     return lines
 
 
 def main() -> int:
-    """Read the hook input (or --command), print a PreToolUse result with the warnings; always return 0."""
+    """Read the hook input (or --command) and print a PreToolUse result; always return 0."""
     try:
         if len(sys.argv) == 3 and sys.argv[1] == "--command":
             command, cwd = sys.argv[2], Path.cwd()
@@ -93,20 +96,21 @@ def main() -> int:
         found = pr_text(command, cwd)
         if not found:
             return 0
-        lines = warnings(*found)
-        if lines:
-            text = "PR text check:\n" + "\n".join(lines)
-            print(
-                json.dumps(
-                    {
-                        "systemMessage": text,
-                        "hookSpecificOutput": {
-                            "hookEventName": "PreToolUse",
-                            "additionalContext": text,
-                        },
-                    }
-                )
-            )
+        refused, lines = errors(*found), warnings(*found)
+        text = "PR text check:\n" + "\n".join(refused + lines)
+        result: dict[str, str] = {"hookEventName": "PreToolUse"}
+        if refused:
+            # The project's hooks only warn. This rule refuses: it is the first rule for PRs and is cheap to fix.
+            result["permissionDecision"] = "deny"
+            result["permissionDecisionReason"] = text
+        else:
+            result["additionalContext"] = (
+                text + "\n" if lines else "PR text check: "
+            ) + plain_words.REMINDER
+        output: dict[str, object] = {"hookSpecificOutput": result}
+        if refused or lines:
+            output["systemMessage"] = text
+        print(json.dumps(output))
     except Exception:  # a hook must never break the tool call
         return 0
     return 0
