@@ -40,8 +40,8 @@ A group's score ("natural colours 1.2") is the mean over its patches.
 
 Photographing charts brings errors as large as what is measured (light, lens, patch finding, white balance). We give
 the camera a **synthetic RAW** instead: a file in its own raw format with every pixel value known
-(`experiments/2026-11-09-film-portra/testraw/`, made by `make_mock2.py` with our encoder `orfcodec.py` and a real
-photo's header, owner name and serial blanked).
+(`emulator/testraw/PB130001.ORF`, made by `make_mock2.py` of `experiments/2026-11-09-film-portra/` with our encoder
+`orfcodec.py` and a real photo's header, owner name and serial blanked; the other test RAWs are in git at 0fe516d).
 
 1. Put the film on the card (a look pack, `epm2mod films set` or `films pack`) and the RAW in `DCIM/100OLYMP/`.
 2. On the camera: Load Looks; for each ART entry, choose it as Picture Mode, then RAW Data Edit → [Current] on the RAW.

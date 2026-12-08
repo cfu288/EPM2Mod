@@ -66,6 +66,10 @@ if [ -z "${CI_BASE:-}" ]; then
 fi
 base=$(git merge-base "$CI_BASE" HEAD) || { echo "tools/ci.sh: the base $CI_BASE is not a commit of this clone" >&2; exit 1; }
 
+step "no new image or binary file under experiments/ (experiments/README.md: outputs go in out/)"
+added=$(git diff --name-only --no-renames --diff-filter=A "$base" HEAD -- experiments | grep -iE '\.(png|jpe?g|orf|bin|npz|mov)$' || true)
+[ -z "$added" ] || { echo "$added"; exit 1; }
+
 # always: git ignores the page, so one that an earlier run built can be stale
 app_page() { cd web; quiet ../tools/node.sh npm ci --ignore-scripts; quiet ../tools/node.sh npm run build:app; }
 format_and_types() { quiet uv run --directory cli black --check .; quiet uv run --directory cli mypy; }
