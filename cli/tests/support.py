@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import struct
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -44,6 +45,28 @@ def needs(present: object, what: str) -> Callable[[type], type]:
         return type(cls.__name__, (unittest.TestCase,), {"test_input": test_input})
 
     return fail
+
+
+def changed_data() -> set[str] | None:
+    """Return the paths under ``data/`` that differ from the merge base with origin's main.
+
+    The paths are relative to the root. Files that git does not hold yet count.
+    The result is None when git cannot say (no clone, no ``origin/main``): the
+    caller then takes every file as changed.
+    """
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout
+
+    try:
+        base = git("merge-base", "origin/main", "HEAD").strip()
+        listed = git("diff", "--name-only", "--no-renames", base, "--", "data")
+        listed += git("ls-files", "--others", "--exclude-standard", "--", "data")
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return set(listed.splitlines())
 
 
 def write_manifest(folder: Path, **changes: Any) -> Path:
