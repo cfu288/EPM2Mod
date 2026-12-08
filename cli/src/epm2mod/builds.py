@@ -12,6 +12,10 @@ A build description is a JSON file in the project's build folder (``RepoPaths.bu
       "no_stabilizer": {               (optional; see below)
         "specs": [SPEC, ...],
         "boot_differs": [{"reference": LINE, "image": LINE, "why": TEXT}, ...]
+      },
+      "menu_differs": {                (optional; see below)
+        "base": NAME,                  (optional)
+        "screens": [{"prefix": TEXT, "why": TEXT}, ...]
       }
     }
 
@@ -30,6 +34,11 @@ code runs there. The key is either absent or ``true``.
 (``BuildDescription.with_no_stabilizer``): the build with ``specs`` added. ``boot_differs`` lists each line of the
 emulator's boot report that those specs change on purpose: the stock report's line, the variant's line, and why. Only
 the variant's boot check gets them, so the build's own check still fails if its stabilizer does not start.
+
+``menu_differs`` lists the menu screens that the build changes on purpose, for the menu comparison
+(``emulator/menucheck.py``, which has the rule). ``prefix`` is the start of the names of those screens in the menu
+crawl, for example ``custrows10.04`` or ``sm2.03``. ``base`` names the build that the screens are compared with; without
+it that is the pinned build. A build without the key must show the same menu screens as the pinned build.
 
 The project's pinned file (``RepoPaths.pinned``) holds ``{"build": PATH}``, the path of a
 description in the build folder: the description of the last build that passed a camera test.
@@ -63,6 +72,7 @@ _KEYS = {
     "first_code",
     "label",
     "no_stabilizer",
+    "menu_differs",
 }
 _DIFFER_KEYS = ("reference", "image", "why")
 _SUFFIX = ".json"
@@ -125,6 +135,15 @@ class Variant:
 
 
 @dataclass(frozen=True)
+class MenuDiffers:
+    """The menu screens a build changes on purpose: (prefix of the screen names, why) each, and the build they are
+    compared with (None: the pinned build)."""
+
+    screens: tuple[tuple[str, str], ...]
+    base: str | None = None
+
+
+@dataclass(frozen=True)
 class BuildDescription:
     """One firmware build.
 
@@ -141,6 +160,7 @@ class BuildDescription:
         stock: the name of the stock firmware the build starts from (``stock.STOCK_FIRMWARE``).
         no_stabilizer: the build's variant for a body whose stabilizer is broken, or None.
         boot_differs: the boot report lines this build changes on purpose; only a variant has them.
+        menu_differs: the menu screens this build changes on purpose, or None.
     """
 
     name: str
@@ -153,6 +173,7 @@ class BuildDescription:
     stock: str = field(kw_only=True)
     no_stabilizer: Variant | None = field(default=None, kw_only=True)
     boot_differs: BootDiffers = field(default=(), kw_only=True)
+    menu_differs: MenuDiffers | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         """Check the description. Every instance is valid.
@@ -272,6 +293,14 @@ class BuildDescription:
                     for line in self.no_stabilizer.boot_differs
                 ],
             }
+        if self.menu_differs is not None:
+            raw["menu_differs"] = {
+                **({"base": b} if (b := self.menu_differs.base) is not None else {}),
+                "screens": [
+                    {"prefix": prefix, "why": why}
+                    for prefix, why in self.menu_differs.screens
+                ],
+            }
         return raw
 
 
@@ -320,7 +349,40 @@ def description_from_json(name: str, raw: Any) -> BuildDescription:
             if raw.get("no_stabilizer") is None
             else _variant(raw["no_stabilizer"], name)
         ),
+        menu_differs=(
+            None
+            if raw.get("menu_differs") is None
+            else _menu_differs(raw["menu_differs"], name)
+        ),
     )
+
+
+def _menu_differs(raw: object, where: str) -> MenuDiffers:
+    """Return the ``menu_differs`` declaration of its JSON form, else raise."""
+    if not isinstance(raw, dict) or not {"screens"} <= set(raw) <= {"base", "screens"}:
+        raise BuildError(
+            f"{where}: 'menu_differs' is an object with 'screens' and, optionally, 'base'"
+        )
+    base, screens = raw.get("base"), raw["screens"]
+    if base is not None and not (isinstance(base, str) and _NAME.fullmatch(base)):
+        raise BuildError(f"{where}: the 'base' of 'menu_differs' must name a build")
+    if not isinstance(screens, list) or not screens:
+        raise BuildError(
+            f"{where}: the 'screens' of 'menu_differs' is a list of entries"
+        )
+    entries = []
+    for entry in screens:
+        if (
+            not isinstance(entry, dict)
+            or set(entry) != {"prefix", "why"}
+            or not all(isinstance(entry[k], str) and entry[k] for k in entry)
+        ):
+            raise BuildError(
+                f"{where}: each 'screens' entry of 'menu_differs' has the strings "
+                "'prefix' and 'why'"
+            )
+        entries.append((entry["prefix"], entry["why"]))
+    return MenuDiffers(tuple(entries), base)
 
 
 def _variant(raw: object, where: str) -> Variant:

@@ -13,8 +13,9 @@
 # the units' commands). NO_CACHE=1 crawls it again; so does the removal of the folder.
 # SHARD=i/n runs every n-th unit, from unit i (1..n): n computers each run one part, for example a CI matrix. The
 # parts have different files, so the n output folders of an image, copied into one folder, are the whole crawl.
+# Exit status: 0 every unit ended well, 1 a unit failed (its line says so), 2 wrong arguments, 3 not set up.
 . ${0:A:h}/env.sh
-(( $# >= 2 )) || { sed -n '2,15p' $0; exit 2 }
+(( $# >= 2 )) || { sed -n '2,16p' $0; exit 2 }
 cfg=$1; shift; imgs=($@)
 mode=${cfg%%-*}; rest=${cfg#*-}; card=${rest%%-*}; depth=${rest#*-}
 case $mode in
@@ -42,7 +43,7 @@ for img in $imgs; do
   envs="BLOCKS=$dir ${bin:+EMU_BIN=$bin} E101_STATE=$st DEPTH=$D"
   [[ $card == card ]] && envs="$envs E101_CARD=$cardsrc E101_RTC=2026-11-14T12:00:00"
   mine=()
-  u() { mine+=("env $envs ${3:+DEPTH=$3} $4 $NODE $BOOT/crawl.mjs $out $1 $pre shot:start $2 > $out/$1.out 2>&1"); }
+  u() { mine+=("env $envs ${3:+DEPTH=$3} $4 $NODE $BOOT/crawl.mjs $out $1 $pre shot:start $2 > $out/$1.out 2>&1 || { echo UNIT FAILED: $1, exit status \$? >> $out/$1.out; exit 1 }"); }
   u tabs "" 0
   u sm1 "key:RIGHT" "" BUDGET=500; u sm2 "key:DOWN key:RIGHT" "" BUDGET=700; u pb "key:DOWN key:DOWN key:RIGHT"
   u cust "key:DOWN key:DOWN key:DOWN key:RIGHT" 0
@@ -66,9 +67,10 @@ for img in $imgs; do
     [[ -n $key ]] && crawled+=("$out|$bin|$st|$(read1 $bin $st)|$key")
   fi
 done
-print -l $jobs | xargs -r -P ${PAR:-$(nproc)} -I{} zsh -c "{}"
+print -l $jobs | xargs -r -P ${PAR:-$(nproc)} -I{} zsh -c "{}"; failed=$?
 # a key is written when every unit ended well and what the units read is the same after the run as before it
-if (( $? == 0 )) && [[ $(tools) == $t ]]; then
+if (( failed == 0 )) && [[ $(tools) == $t ]]; then
   for c in $crawled; do w=(${(s:|:)c}); [[ $(read1 $w[2] $w[3]) == $w[4] ]] && print -r -- $w[5] > $w[1]/.key; done
 fi
 for img in $imgs; do echo "== $cfg $(imgname $img)"; cat $EMU_OUT/crawl/$cfg/$(imgname $img)/*.out | cut -c1-260; done
+(( failed == 0 )) || { echo "crawl-all.sh: a unit failed: see the lines UNIT FAILED above" >&2; exit 1 }
