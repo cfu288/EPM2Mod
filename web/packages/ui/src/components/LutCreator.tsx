@@ -435,7 +435,9 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
       )}
       {step !== null && (
         <div className="max-w-2xl">
-          <p>Generating your film simulation. This takes one to two minutes.</p>
+          <p>
+            Generating your film simulation. This takes about half a minute on a fast computer and longer on a slow one.
+          </p>
           <progress className="accent-ink mt-2 w-full" max={FIT_STEPS} value={step} aria-label="Fit progress" />
         </div>
       )}
