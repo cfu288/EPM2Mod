@@ -72,9 +72,10 @@ added=$(git diff --name-only --no-renames --diff-filter=A "$base" HEAD -- experi
 
 step "nothing outside experiments/ reads a file of experiments/ (docs/dev/conventions.md)"
 # A hit is a path of experiments/ that names a data file, or that starts a string and is not a note. The camera log,
-# the moved-paths table and the texts of specs and event dictionaries are records and may cite one; out/ is not in git.
+# the moved-paths table, the review ledger and the texts of specs and event dictionaries are records and may cite one;
+# out/ is not in git.
 reads=$(git grep -noE "[\"']?experiments/[A-Za-z0-9_./*-]+" -- cli gen tools emulator web docs data \
-    ':!docs/camera-log' ':!docs/dev/moved-paths.md' ':!data/specs' ':!data/logdict' ':!tools/ci.sh' |
+    ':!docs/camera-log' ':!docs/dev/moved-paths.md' ':!data/specs' ':!data/logdict' ':!tools/ci.sh' ':!tools/quality/ledger.jsonl' |
   sed -E 's/[.,)]+$//' | grep -v '/out/' |
   grep -E "\.(json|jsonl|tsv|csv|txt|lst|log|npz|png|jpe?g|orf|bin)$|:[\"']experiments/.*[^d]$" || true)
 [ -z "$reads" ] || { echo "$reads"; exit 1; }
