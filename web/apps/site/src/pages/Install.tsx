@@ -34,7 +34,7 @@ function Flash({ n }: { n: number }) {
     <Step n={n} title="Flash">
       <p>Charge the battery fully. With the camera off, put the card in.</p>
       <p>
-        Press and hold OK (the centre of the arrow pad) and ON/OFF together. Let go when the orange lamp on the front
+        Press and hold OK (the center of the arrow pad) and ON/OFF together. Let go when the orange lamp on the front
         stays lit.
       </p>
       <p>Writing takes 1 to 2 minutes. Do not switch the camera off until the lamp blinks.</p>

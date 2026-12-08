@@ -8,6 +8,14 @@ Open work. When an item is done, move its result to the camera log or the README
   (manual, menu directory, p. 111–114). Four added rows are of that kind: Preset MF distance (like AF Mode), Lowest S/S
   Setting (like ISO-Auto Set), Spot Metering (like Metering) and the interval shooting settings. Check each on the
   camera (set the row, save a Myset, change the row, load the Myset); make the ones that are not restored saved.
+- **A Myset recalled from the menu sets Spot Hilight to On.** Spot Hilight is setting 660 in the pinned build
+  `iso-low-4` and in the release v2026.11.30. The stock recall of Myset n (Reset/Myset → Myset n → Yes) writes n
+  into setting 660. In the emulator the Spot Hilight row reads On after the recall (verified). On the camera with the
+  test build `myset-button-4`, the Debug Log shows the recall's write of 660 (verified). That the row reads On on a
+  camera with the pinned build is inferred. To settle it, set Spot Hilight to Off on the pinned build, recall Myset1
+  from the menu, and read the row. The test build `myset-coverage` moves Spot Hilight to setting 402. The evidence
+  is on the branch `exp/combined-2`, in `experiments/2026-12-06-myset-coverage/NOTES.md` (sections 3 and 5,
+  `results/spot-hilight-base-build.png`) and `docs/camera-log/2026-12-06-myset-button-4.md`.
 
 ## Stabilizer
 
@@ -29,6 +37,11 @@ Open work. When an item is done, move its result to the camera log or the README
 - In-camera look edits and look import (LUT): `experiments/2026-11-18-look-editor/NOTES.md`.
 - Look packs: not yet seen on the camera: the film name in playback info.
 - The published test RAW files are not yet developed on the camera.
+- **Show Nostalgic Neg., Classic Neg. and Bleach Bypass on every example photo of the Films page.** The first
+  example photo (scene 1) has no preview for the three; scenes 2 to 8 have them. A visitor who opens the page
+  does not see the three film simulations (comment of 2026-12-08 on the closed issue 38). Develop scene 1's RAW
+  file in the camera with RAW Data Edit and ART BKT, by a card script, then publish the previews. Notes on the
+  branch `feat/scene1-fuji-photos`, `experiments/2026-12-07-scene1-films/NOTES.md`.
 - Not decided, for the next film feature that needs a flash: film codes 185 to 255 with one range test per colour
   stage, in place of table and hash entries per code. Cost: 5 or 6 new hooks in segment 1 and a full film re-test on
   the camera. Check first in the emulator: `emulator/filmcheck.py` with one entry on code 200.

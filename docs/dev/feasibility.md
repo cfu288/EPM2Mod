@@ -125,7 +125,10 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
   (`experiments/2026-11-19-gauge-info/NOTES.md`).
 - ~~Spot metering at the AF target~~ **Done on 2026-11-24** (`spot-core-2`, `spot-menu`), as the E-M5 II does it: a
   5-byte hook in segment 1 and 291 B of code move the spot window to the touched point or the selected AF target
-  (`experiments/2026-11-24-af-spot-metering/NOTES.md`).
+  (`experiments/2026-11-24-af-spot-metering/NOTES.md`). The Spot Hilight row has a known defect. It is setting 660,
+  and the stock menu recall of Myset n writes n into 660. The row then reads On in the emulator (verified). The
+  write is verified on the camera on a test build, and the row on a camera with the pinned build is inferred. The
+  item is in [TODO.md](../../TODO.md).
 - ~~ISO LOW~~ **Pinned on 2026-12-07** (`iso-low-4`: `iso-low`, `iso-low-play`; `docs/guide/iso-low.md`). The E-PL6's
   LOW item (Sv 0x0500) in the ISO lists for stills, in the 2013 design of the E-P5 and E-PL6: LOW meters one stop more
   than ISO 200 and has 0.33 stop more sensor gain, so 1.33 stops less highlight room in the RAW (SensorCalibration
