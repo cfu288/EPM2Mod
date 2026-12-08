@@ -57,6 +57,15 @@ for (const line of lines) {
     else if (op === 'hold') { press(e, arg); run(300); }
     else if (op === 'free') { release(e, arg); run(600); }
     else if (op === 'wait') run(Number(arg));
+    else if (op === 'tags') {  // @tags HEX+HEX: the u8 value of each prm tag (the store the take setup reads with prm_get)
+      const ptr = (t) => (e.r32(0x603A0E38 + 8 * (parseInt(t, 16) >> 4) + 4)) >>> 0;
+      say({ tags: Object.fromEntries(arg.split('+').map((t) => { const p = ptr(t); return [t, (e.r32(p & ~3) >>> (8 * (p & 3))) & 0xff]; })) });
+    }
+    else if (op === 'tagdump') {  // @tagdump FILE: 8 bytes at each of the 4096 prm tag slots' pointers ("slot ptr word0 word1")
+      const rows = [];
+      for (let i = 0; i < 4096; i++) { const p = e.r32(0x603A0E38 + 8 * i + 4) >>> 0; rows.push(`${i.toString(16)} ${p.toString(16)} ${p ? (e.r32(p & ~3) >>> 0).toString(16) + ' ' + (e.r32((p & ~3) + 4) >>> 0).toString(16) : '-'}`); }
+      fs.writeFileSync(arg, rows.join('\n') + '\n');
+    }
     const fr = frame(); let png_ = null;
     if (fr.h !== prev) { png_ = `${String(++shot).padStart(2, '0')}.png`; fs.writeFileSync(path.join(out, png_), png(fr.f.rgb, fr.f.w, fr.f.h)); }
     prev = fr.h;

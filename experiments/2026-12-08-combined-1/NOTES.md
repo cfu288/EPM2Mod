@@ -188,3 +188,38 @@ folder and run `experiments/2026-12-08-combined-1/scripts/read_combined.sh FOLDE
 and the shutter count before and after, each JPEG's ImageDescription against its film simulation (Portra 400, Velvia,
 OLYMPUS DIGITAL CAMERA, Gold 200, Superia 400; the ORF Portra 400) with the `bkt_name` records, the Myset loads and
 leaves, and every feature's events.
+
+## 10. Camera run 1 (2026-12-08) and what the lab and the code say since
+
+The camera's files: `build/fw-test/combined-1/run1/` (not committed). The flash took (label over USB). The arm over USB
+was lost: pulling the cable powers the camera off, so the owner armed with the menu row. The runner ran 42 lines, 0
+refused, exit 0; Load Looks by 449 worked; Picture Mode 111 = 100 and 363 = 1 worked (PC070019.JPG is named Portra
+400); the shutter count went 0x339F -> 0x33A0. **No ART BKT frame:** one ORF and one JPEG, no `bkt_name` record,
+although 406 read back 1.
+
+| Question | Finding | Label, file |
+|---|---|---|
+| Does Set_CameraInfo write what the take setup reads? | Yes. The composer 0x7E5A7591 reads 406 and the entries only by prm_get, and the take setup 0x7E5A634B calls it on every press. A dump of all 4,096 prm tag slots: the menu turning ART BKT On and `app Set_CameraInfo 406 1` change the same byte (tag 0xD191 at 0x6041324B, 0 -> 1) and nothing else; a menu round-trip after the write changes nothing more | V lab (`results/run1/g0,g1,s0,s1.txt`, `G`, `S`) |
+| Does the menu write a bracket-type setting the script lacks? | No: the 701 user values differ only in 406 (section 4), and the prm slots only in 0xD191 | V lab |
+| Shooting::getCondition (`sdk api M09 1`) | bktNumMax 1 after the menu's ART BKT On as after the script's; every field equal | V lab (`A`, `B`) |
+| ISO BKT (216) | **Not the cause, and never write 0:** the camera's 216 = 1 is Off (1 frame). With 216 = 0 the shot count routine 0x7E68B6E0 divides by 613 x 614 x 216 x .. = 0 at 0x7E68B754: the lab stopped with a division fault there after a MENU press (`run2lab`). The menu turning ART BKT On leaves 216 as it is | V lab, V code |
+| RAW | the camera held LN+RAW (22 = 1); the only ART BKT capture of this project that worked (stock-films-bkt, 2026-11-18, menu-set) was JPEG only. With RAW the take's record type (take+16384) is 5 (0x7E5A63F7); the buffer sizing 0x7E5B4018 counts the ART frames for type 0 and type 5 alike, so the code read here does not exclude RAW | I: open |
+| A GUI apply step outside prm | not found; the lab cannot run a capture, so a state the menu sets outside prm and the user values is not excluded | U |
+
+Not done: a setting write for ISO BKT (a first version on `exp/sdk-api-artbkt` was reset before any push, because of
+the division fault). The firmware is unchanged.
+
+**Next run (only a new EPM2CMD.TXT, `EPM2CMD-run2.TXT`, sha256 744f466a...1e5a):** the same test, with reads of RAW
+(22), ISO BKT (216), WB BKT (90), FL BKT (140), HDR (476, 477) before the press. To tell the two open causes apart in
+one run, set Still Picture to **LN** (JPEG only) by the menu before arming (Shooting Menu 1, the quality row, Still
+Picture, LN), and back to LN+RAW after. Frames then: RAW was the cause. No frames: the script's writes miss a state
+that only the menu sets.
+
+**An arm that survives the power-off of a cable pull (information only, not built):** today the arm is RAM (PST+84)
+plus the current value of 448, both lost at power-off, and R_GUI refuses an On it finds at a session's first GUI
+state (criterion A2: nothing runs at a start). To survive, the USB script would write the stored value too
+(`Set_CameraUserInfo 448 0`, kept by the power-off save if a cable pull saves at all: U), and R_GUI would need a
+distinct stored value (for example 2, "armed over USB") that it accepts once at the first live view of the next
+session and clears at once. That changes A2 from "nothing runs at a start" to "nothing runs at a start unless armed
+over USB just before", which needs the owner's decision, a new runner build and a lab and camera test of the save at
+a cable pull.

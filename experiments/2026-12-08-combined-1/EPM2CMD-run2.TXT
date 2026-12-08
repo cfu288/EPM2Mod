@@ -1,0 +1,59 @@
+# combined-1 (2026.12.27), run 2: the ART BKT name fix (GitHub issue #50) on one shutter press
+# run 1 made one RAW+JPEG and no ART BKT frame; this run reads the bracket settings and RAW (22) before the press
+# before: shutter count, image quality, RAW, drive, Picture Mode, ART BKT
+sdk api l06
+app Get_CameraInfo 10
+app Get_CameraInfo 22
+app Get_CameraInfo 555
+app Get_CameraInfo 111
+app Get_CameraInfo 406
+app Get_CameraInfo 216
+app Get_CameraInfo 90
+app Get_CameraInfo 140
+app Get_CameraInfo 476
+app Get_CameraInfo 477
+# Load Looks: EPM2LOOK.BIN (ART1 Portra 400, ART2 Velvia, ART4 Gold 200, ART5 Superia 400)
+app Set_CameraInfo 449 0
+wait 10
+app Get_CameraInfo 449
+# Picture Mode ART1 (Portra 400), as the menu writes it
+app Set_CameraInfo 111 100
+app Set_CameraInfo 363 1
+# ART BKT On: ART2 Velvia, ART3 Pale&Light Color, ART4 Gold 200, ART5 Superia 400; the other ART entries Off
+app Set_CameraInfo 406 1
+app Set_CameraInfo 414 0
+app Set_CameraInfo 415 1
+app Set_CameraInfo 416 1
+app Set_CameraInfo 417 1
+app Set_CameraInfo 418 1
+app Set_CameraInfo 419 0
+app Set_CameraInfo 420 0
+app Set_CameraInfo 421 0
+app Set_CameraInfo 422 0
+app Set_CameraInfo 423 0
+app Set_CameraInfo 424 0
+app Set_CameraInfo 469 0
+# one shutter press: half, focus, full, release
+ui key skey 256 0
+wait 2
+sdk api M09 1
+ui key skey 257 0
+wait 1
+ui key skey 257 1
+ui key skey 256 1
+wait 40
+sdk api l06
+# back: ART BKT Off, the entries as before, Picture Mode Natural
+app Set_CameraInfo 406 0
+app Set_CameraInfo 414 1
+app Set_CameraInfo 419 1
+app Set_CameraInfo 420 1
+app Set_CameraInfo 421 1
+app Set_CameraInfo 422 1
+app Set_CameraInfo 423 1
+app Set_CameraInfo 424 1
+app Set_CameraInfo 469 1
+app Set_CameraInfo 363 0
+app Set_CameraInfo 111 2
+app Get_CameraInfo 111
+app Get_CameraInfo 406
