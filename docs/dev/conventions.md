@@ -102,7 +102,7 @@ descriptions, patch specs and film lists are data: they are also relative to the
 | `pinned`, `builds` | The pointer to the pinned build, and the build descriptions |
 | `specs`, `label_spec` | The patch specs (every spec that a build or a film list names is in this folder), and the spec of the build label |
 | `films`, `more_films`, `bw_films`, `card_looks`, `catalogue`, `film_records` | The film data: the film lists of older builds, the developer look list, the catalogue, the film records |
-| `events` | The event dictionary of the Debug Log. The other JSON files in its folder are the dictionaries of older builds |
+| `events`, `event_definitions` | The event dictionary of the Debug Log. The other JSON files in its folder are the dictionaries of older builds, and the events and tables that the compact ones name by key ([logging.md](../reference/logging.md)) |
 | `cam_allow` | The allow-list of `epm2mod cam`: the shell lines it may send to a camera over USB |
 | `cam_families`, `cam_sdk_api`, `cam_guide` | The shell's sub-commands and the `sdk api` commands, which the guide's tables are generated from, and the guide that the CLI reference links |
 | `readme`, `documents`, `cli_reference`, `guides`, `site_features`, `camera_log` | The documents with generated parts, the CLI reference, the feature guides and the site's feature list, the camera log |

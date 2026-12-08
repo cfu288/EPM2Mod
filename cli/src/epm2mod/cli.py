@@ -58,7 +58,7 @@ from .errors import (
     UnavailableError,
     UsageError,
 )
-from .eventlog import Dictionary, decode, load_dictionary
+from .eventlog import Dictionary, decode, expand, load_dictionary
 from .fileio import (
     read_bytes,
     read_json,
@@ -1215,10 +1215,13 @@ def _dictionaries(args: argparse.Namespace, checkout: RepoPaths) -> list[Diction
     builds, the older ones. The art codes of the film slots get the film labels of the film list, if it is there.
     """
     sources = [Path(args.dict)] if args.dict else checkout.event_dictionaries()
-    words = load_dictionary(read_json(sources[0]))
+    kept = checkout.event_definitions
+    definitions = read_json(kept) if kept.is_file() else {}
+    words = load_dictionary(expand(read_json(sources[0]), definitions))
     found = [words]
     for other in sources[1:]:
-        found.append(load_dictionary(read_json(other), inherit=words))
+        raw = expand(read_json(other), definitions)
+        found.append(load_dictionary(raw, inherit=words))
     return found
 
 

@@ -43,6 +43,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "cli", "src"))
 import mkspec_log as L  # noqa: E402
 from epm2mod.container import parse  # noqa: E402
+from epm2mod.eventlog import expand  # noqa: E402
 from epm2mod.spec import BytesOp, load_spec  # noqa: E402
 
 SPEC = "log-menu-3"
@@ -255,10 +256,11 @@ def u16(text):
 
 def dictionary():
     """The event list with the id BUILD_ID: data/logdict/events.json, or the kept copy once that file has grown."""
+    definitions = json.load(open(os.path.join(ROOT, "data", "logdict", "definitions.json")))  # of the compact copies
     for name in ("events.json", "events-%s.json" % BUILD_ID):
         path = os.path.join(ROOT, "data", "logdict", name)
         if os.path.exists(path):
-            d = json.load(open(path))
+            d = expand(json.load(open(path)), definitions)
             if L.build_id(d["events"]).hex() == BUILD_ID:
                 return d
     raise SystemExit("no event list in data/logdict/ has the id %s" % BUILD_ID)
