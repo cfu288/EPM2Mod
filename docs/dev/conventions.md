@@ -245,7 +245,7 @@ gh workflow run release.yml -f kind=final -f from=v2026.11.29-rc.1 -f summary="T
    The description in `data/builds/` is not changed.
 4. **`epm2mod release` checks** that the build has a camera test (`epm2mod pin` recorded it), the tree is clean and at
    `origin/main` (at the rc's commit for a final release), and the generated documents and the feature lists are
-   current. It writes the whole notes. The text of `--summary` comes first. The release workflow passes its `summary` input to `--summary`. Write it in plain sentences
+   current. It writes the whole notes. The text of `--summary` comes first. The release workflow passes its `summary` input to `--summary`, and its `developer_tool` input, when true, as `--developer-tool`. Write it in plain sentences
    for users. The feat and fix commits since the last release follow, then the firmware line, and then the install steps
    from `release/NOTES.md`. The command also names the title of the release page, `EPM2Mod VERSION` (`title` in its
    JSON). The release page shows the title above the notes, so the notes do not repeat it. The local preview prints the

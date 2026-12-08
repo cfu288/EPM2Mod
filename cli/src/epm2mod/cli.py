@@ -1564,6 +1564,7 @@ def _release(args: argparse.Namespace, ctx: Context) -> int:
             f"gh workflow run release -f kind={'final' if args.final else 'rc'} "
             + (f"-f from={args.rc} " if args.rc else "")
             + (f"-f build={args.build} " if args.build else "")
+            + ("-f developer_tool=true " if args.developer_tool else "")
             + (f"-f summary={shlex.quote(args.summary)} " if args.summary else "")
             + "-f dry_run=false"
         )

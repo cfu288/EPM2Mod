@@ -17,6 +17,10 @@ on:
         description: For a test release of a build that is not pinned, give its name. Leave it empty for the pinned build.
         type: string
         default: ''
+      developer_tool:
+        description: Release a build that holds a developer tool, this once. Without it such a build is refused.
+        type: boolean
+        default: false
       summary:
         description: Describe what is new in this release in plain sentences for users. The text appears under the title, in place of the list of changes.
         type: string
@@ -70,6 +74,7 @@ jobs:
           KIND: ${{ inputs.kind }}
           FROM: ${{ inputs.from }}
           BUILD: ${{ inputs.build }}
+          DEVELOPER_TOOL: ${{ inputs.developer_tool }}
           GH_TOKEN: ${{ github.token }} # A final release reads the rc's GitHub release.
           GH_REPO: ${{ github.repository }}
           SUMMARY: ${{ inputs.summary }}
