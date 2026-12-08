@@ -1146,7 +1146,7 @@ class CommandTests(unittest.TestCase):
         path = ROOT / "data" / "logdict" / f"events-{spec['_build_id']}.json"
         ids = {
             event["name"]: event["id"]
-            for event in json.loads(path.read_text(encoding="utf-8"))["events"]
+            for event in kept_dictionary(path)["events"]
         }
         names = ["iso_playback", "bkt_name", "myset_mode", "myset_screen", "cmd_arm", "cmd_end"]
         with tempfile.TemporaryDirectory() as folder:

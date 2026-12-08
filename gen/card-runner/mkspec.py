@@ -30,6 +30,7 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,6 +49,13 @@ BASE, Ops, image, spec = _m.BASE, _m.Ops, _m.image, _m.spec
 BUILD, NAME, LABEL = "iso-low-4", "runner-2", "2026.12.30"
 # the test record that `epm2mod pin` wrote into data/builds/runner-2.json (docs/camera-log/2026-12-08-runner-2.md)
 PINNED_SHA256, CAMERA_TESTED = "57248eeb205963b02e3fa92908f09ac9c01ce7ec266697816ccae748bc3917cc", "2026-12-08"
+# the menu screens that differ from the base build's on purpose (the menu comparison; names of the emulator's menu crawl)
+MENU_DIFFERS = (
+    ("custrows01.04", "Custom Menu B, Button Function: the row Mysets for iAUTO, and the help text of the entries "
+     "Myset1 to Myset4 of the button lists"),
+    ("custrows10.03", "Custom Menu J: the page of Debug Log has one row more"),
+    ("custrows10.04", "Custom Menu J: the row Run EPM2CMD.BIN of the card runner, a developer tool"),
+)
 # the features this test build carries besides the runner, after the base build's specs (experiments/2026-12-08-combined-1)
 EXTRA = ["data/specs/%s.json" % s for s in ("artbkt-names", "myset-button-2", "myset-coverage", "myset-log-2",
                                              "myset-modescreen-2")]
@@ -333,6 +341,8 @@ def code(specs, blk, hs, kids_new, work):
     with open(out, "w") as fh:
         json.dump(dd, fh, indent=1, ensure_ascii=False)
         fh.write("\n")
+    # the kept form: each event and table once, in data/logdict/definitions.json
+    subprocess.run([sys.executable, os.path.join(ROOT, "tools", "logdict_compact.py"), out], check=True)
     print("wrote", os.path.relpath(out, ROOT))
     seed = stamp_seed(bid)
     ns = json.load(open(os.path.join(ROOT, "data", "specs", "no-ibis-menu.json")))
@@ -516,6 +526,7 @@ def main():
     for key in ("boot_differs", "no_stabilizer"):
         if key in build:
             desc[key] = build[key]
+    desc["menu_differs"] = {"screens": [{"prefix": prefix, "why": why} for prefix, why in MENU_DIFFERS]}
     path = os.path.join(ROOT, "data", "builds", NAME + ".json")
     with open(path, "w") as fh:                  # as `epm2mod pin` saves it: ASCII, the test record after the specs
         json.dump(desc, fh, indent=1, ensure_ascii=True)

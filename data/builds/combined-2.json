@@ -70,5 +70,21 @@
    }
   ]
  },
- "developer_tool": true
+ "developer_tool": true,
+ "menu_differs": {
+  "screens": [
+   {
+    "prefix": "custrows01.04",
+    "why": "Custom Menu B, Button Function: the row Mysets for iAUTO, and the help text of the entries Myset1 to Myset4 of the button lists"
+   },
+   {
+    "prefix": "custrows10.03",
+    "why": "Custom Menu J: the page of Debug Log has one row more"
+   },
+   {
+    "prefix": "custrows10.04",
+    "why": "Custom Menu J: the row of the card runner, a developer tool"
+   }
+  ]
+ }
 }

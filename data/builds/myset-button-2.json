@@ -62,5 +62,17 @@
     "why": "No transaction is sent to the stabilizer"
    }
   ]
+ },
+ "menu_differs": {
+  "screens": [
+   {
+    "prefix": "custrows01.04",
+    "why": "Custom Menu B, Button Function: the help text of the entries Myset1 to Myset4 of the button lists"
+   },
+   {
+    "prefix": "custrows05.02",
+    "why": "Custom Menu E, ISO: this build is from before ISO LOW, which the pinned build has"
+   }
+  ]
  }
 }
