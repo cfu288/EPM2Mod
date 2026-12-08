@@ -12,7 +12,7 @@ from typing import Any
 
 #: The menu path that resets the camera's settings, for the steps after Olympus's original firmware is installed.
 RESET = (
-    "Reset the settings that EPM2Mod added: MENU → camera 1 tab → Reset/Myset → set Reset to Full → OK → Yes → OK. "
+    "Reset the settings that EPM2Mod added: MENU → SETUP → camera 1 tab → Reset/Myset → set Reset to Full → OK → Yes → OK. "
     "This also resets your own settings."
 )
 

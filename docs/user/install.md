@@ -1,15 +1,17 @@
 # Install
 
 <!-- BEGIN GENERATED: pinned-build -->
-`install` on the command line writes the firmware **`iso-low-4`**, with every feature in the [feature list](../../README.md#added-features). We tested this build on a camera on 2026-12-07 ([camera log](../camera-log/)). The installer writes the build of its release, and the feature list names the features that the latest release has.
+`install` on the command line writes the firmware **`iso-low-4`**, with every feature in the [feature list](../../README.md#added-features). The [camera log](../camera-log/) records its camera test of 2026-12-07. The installer writes the build of its release, and the first part of the feature list names the features of the latest release.
 
 | | sha256 |
 |---|---|
 | Stock firmware, `OLY_E_101_1600_0000_0000.BIN` | `34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300` |
-| Pinned build as tested, `iso-low-4` | `9f77312a9591208d6dbd4ceb29348f9990afc92c5c842100bc35cbfd98d09a2b` |
+| Pinned build, `iso-low-4` | `9f77312a9591208d6dbd4ceb29348f9990afc92c5c842100bc35cbfd98d09a2b` |
 
 A release holds this build with the day of the release on the Firmware screen. Its sha256 is then another one: the release notes give both.
 <!-- END GENERATED: pinned-build -->
+
+The camera test of `iso-low-4` flashed the file that `install --disable-ibis` writes (sha256 `979437983b7359d4d8c5698c1405f98b4c6b6b7cfa2b851c202cfbacd37feb40`). The file in the table, which `install` writes without that option, was checked in the emulator only.
 
 The install steps are in the [README](../../README.md#install).
 
