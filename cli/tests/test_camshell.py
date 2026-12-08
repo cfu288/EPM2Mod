@@ -57,7 +57,7 @@ LAB = {
     "app tool getmodeinfo": "@S\n@D0,0,0,0,0,0\n@D3,1280,1280,1280,1280,0\n@D6,0,0,0,0,0\n@D447,0,0,0,0,0\n@D1034,0,0,0,0,0\n@E\n",
 }
 
-# Lines the guard allows at the start of a run (also fed to epm2usb.py's guard).
+# Lines the guard allows at the start of a run.
 ALLOWED_LINES = [
     "help",
     "sdk api l06",
@@ -77,7 +77,7 @@ ALLOWED_LINES = [
     "file rawread -c 9999999999 7",
     "file cd /",
 ]
-# Lines the guard refuses at the start of a run (also fed to epm2usb.py's guard).
+# Lines the guard refuses at the start of a run.
 REFUSED_LINES = [
     "sdk api F07",
     "sdk api A01",
