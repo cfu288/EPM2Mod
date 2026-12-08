@@ -289,7 +289,7 @@ flash adds at least one (inferred). The battery values change too.
 ### Check that a flash took
 
 The build label sits in the firmware at 0x7EBB2FEC as UTF-16 text (`%X.%X  EPM2Mod YYYY.MM.DD`, see
-`data/specs/build-label.json`). This script reads it back. It is designed and not yet run (unknown).
+`data/specs/build-label.json`). This script reads it back. It ran on the owner's camera on 2026-12-08 and read `EPM2Mod 2026.12.22`.
 
 ```text
 send file cd /
