@@ -251,3 +251,39 @@ uv run python gen/card-runner/script.py --disable-ibis read /path/to/EPM2LOG.BIN
 ```
 
 Go back: `epm2flash combined-2-no-stabilizer 19c13960e9f71471b3b5eb1ac1a9035b91792123219898ad0e23d46cb7527f06`.
+
+## 8. Two additions asked after the hand-over, neither built (2026-12-08)
+
+**A start from any of P, A, S, M without a hand step: not found.** The staged test still needs mode P at its start
+(sheet step 1). What the lab showed on the Disable IBIS image, from a second lab state in mode M (V lab):
+
+| Tried | Result |
+|---|---|
+| ▲ and ▼ in the P, A, S, M column of the mode screen | the column wraps (P ▲ ▲ ▲ gives A; five ▼ from A give S): no number of presses ends at one entry from every start |
+| Leave the column and come back: Mysets for iAUTO Off, MENU ▶ ▶ ▶ OK (iAUTO), MENU ▶ ▶ ▶ OK | the column comes back on the mode from before (M stays M) |
+| `set 43 3`, then MENU, OK | setting 43 reads 3, but the mode in use (setting 24) stays M: the mode screen does not take its cursor from 43 |
+
+Ways open: (1) expectations that are relative to the mode read at the start (the reader keeps the first `get 43`
+and each later mode is so many steps after it); the Myset values were validated only with the modes of section 4, so
+the test needs a lab run per start mode. (2) A write of the mode in use (setting 24, or the mode controller's
+setModeDialState): no value of it has lab evidence, and a wrong stored value can stop the start (section 2).
+
+**The `film_stage` gate (the firmware review of 2026-12-08, finding 4): confirmed in the code, not changed.** One
+gate `G_STAGE` (PST+48, `gen/log-menu/mkspec_log.py` line 41) serves both CPUs, and `log_chg` logs when the value
+differs from the gate's last one, so two CPUs with two art codes log at every call (V code; the review's counts were
+not measured again). The fix is small in bytes (the gate's address chosen by the CPU number in `T_STAGE`, about 10 B)
+but it is not a change this build can take within the fast checks:
+
+- `T_STAGE` is in section `.kp`, in the kernel range (0x7E4C9630-0x7E4C9800), and runs on every live-view frame of
+  the colour pipeline. The routines after it move when it grows.
+- It is `log-menu-3`'s code, which the pinned build and every build since hold: the fix is a new version of that spec
+  and of each build list that names it, not an edit in the runner's spec.
+- The lab has no image pipeline (the checks run with `img: false`), so neither the record rate after the fix nor the
+  changed per-frame path can be shown there. Only a camera run shows both.
+- A hook from the site (segment 1) to new code in the handlers (segment 2) would be a new transfer from early-loaded
+  to late-loaded code, which the load-order check refuses.
+
+What it needs: `log-menu-4` with one gate per CPU for `T_STAGE` (and for `T_ART`, `T_MATRIX`, `T_CURVE`, which share
+the design), boot-test and update-path-test, and one camera run with peaking and a film simulation that counts
+`film_stage` per minute before and after. Runner 2's flush during the run keeps a test's records whatever the rate:
+the lab run and the cut run of section 3 lose none to a wrap.
