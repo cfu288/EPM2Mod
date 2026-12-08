@@ -76,6 +76,27 @@ class HookTests(unittest.TestCase):
         self.assertIn("over 500", out["systemMessage"])
         self.assertNotIn("permissionDecision", out["hookSpecificOutput"])
 
+    def test_text_that_needs_project_knowledge_refuses_the_command(self) -> None:
+        out = json.loads(
+            run_hook(
+                'gh pr edit 58 --title "chore(gen): add a generator for the ISO LOW specs"'
+                " --body 'Run `gen/run.sh --check`.'"
+            )
+        )["hookSpecificOutput"]
+        self.assertEqual(out["permissionDecision"], "deny")
+        self.assertIn("title: 'generator'", out["permissionDecisionReason"])
+        self.assertIn("body: command flags (--check)", out["permissionDecisionReason"])
+
+    def test_plain_text_passes_with_the_reminder(self) -> None:
+        out = json.loads(
+            run_hook(
+                'gh pr create --title "feat(web): add the LUT tool" --body "Short."'
+            )
+        )
+        self.assertNotIn("systemMessage", out)
+        self.assertNotIn("permissionDecision", out["hookSpecificOutput"])
+        self.assertIn("stranger", out["hookSpecificOutput"]["additionalContext"])
+
     def test_an_unrelated_command_prints_nothing(self) -> None:
         self.assertEqual(run_hook("git status"), "")
 

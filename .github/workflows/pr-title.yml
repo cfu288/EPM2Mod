@@ -1,4 +1,5 @@
-# This workflow makes sure a pull request's title can become the commit message of its merge.
+# This workflow makes sure a pull request's title can become the commit message of its merge, and that a reader who
+# has never seen the work can understand the title and the body. The text comes from the event, not from the branch.
 # It runs on draft pull requests too: it has no draft condition.
 name: PR title
 
@@ -23,12 +24,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: .githooks
+          sparse-checkout: |
+            .githooks
+            tools
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-      - name: Check the title
+      - name: Check the title and the body
         env:
           TITLE: ${{ github.event.pull_request.title }}
-        run: python .githooks/writing.py title "$TITLE"
+          # A bot's body (Dependabot's list of updates) is not checked.
+          BODY: ${{ github.event.pull_request.user.type != 'Bot' && github.event.pull_request.body || '' }}
+        run: printf '%s' "$BODY" | python tools/check_pr_text.py --title "$TITLE" --body-file -
