@@ -157,7 +157,7 @@ The code from PICK to the end of the tables is at armed-1's addresses: the new l
 keeps its own 72-byte list, now unused. 2,166 B of 2,228 (p13 to p28), 62 B left. The log dictionary and its build id
 are armed-1's (`65f5764e…`). `boot-test --ref armed-1` passes with only line 1 (instruction counts) different.
 
-**The stamp:** a script staged for armed-1 does not run on armed-2 (status 9). `EPM2CMD.BIN` was staged again:
+**The stamp:** a script staged for armed-1 does not fit armed-2: the start values differ (the stamps of the same script are 0x52785DC3 and 0x33F2277C), so the camera ends with status 9 (I: this pair was not run). `EPM2CMD.BIN` was staged again:
 `e889ffcb…`.
 
 | Check | Exit | Wall time |
