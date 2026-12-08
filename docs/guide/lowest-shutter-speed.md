@@ -4,7 +4,7 @@ In P and A with ISO Auto, choose the shutter speed at which the camera starts to
 
 ## Setup
 
-Go to **MENU → SETUP → Custom Menu → E. Exp/▣/ISO → Lowest S/S Setting**, press **RIGHT**, choose a speed with **UP/DOWN**,
+Go to **MENU → SETUP → Custom Menu → E → Lowest S/S Setting**, press **RIGHT**, choose a speed with **UP/DOWN**,
 and press **OK**.
 
 <img src="../images/ui/lowest-ss-row.png" width="320" alt="Custom Menu E with the Lowest S/S Setting row">

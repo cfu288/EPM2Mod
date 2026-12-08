@@ -3,12 +3,14 @@
 ISO LOW gives a photo one stop more exposure than ISO 200, as ISO 100 would. In bright light it lets you use a slower
 shutter speed or a wider aperture.
 
+Only in the command line install, not in the latest release.
+
 ## Limits
 
 - ISO LOW has 1.33 stops less highlight room in the RAW than ISO 200. Bright skies and lamps turn white sooner.
 - ISO Auto never chooses ISO LOW. Set it yourself.
 - Movies do not use ISO LOW. In movie mode the camera uses ISO Auto.
-- Playback shows **ISO LOW**. **Rec View** right after a shot shows **ISO 100**.
+- Playback shows **ISO LOW**.
 - The photo's EXIF ISO reads 100.
 - The EXIF GainControl tag matches the E-P5's and not the stock E-PM2's. At ISO 200 it reads Low gain up where the
   stock camera writes None.
@@ -20,7 +22,7 @@ shutter speed or a wider aperture.
 
    <img src="../images/ui/iso-low-live-control.png" width="320" alt="The live control with LOW selected in the ISO strip">
 
-2. Or go to **MENU → SETUP → Custom Menu → E. Exp/▣/ISO → ISO** and press **RIGHT**. Choose **LOW** with
+2. Or go to **MENU → SETUP → Custom Menu → E → ISO** and press **RIGHT**. Choose **LOW** with
    **UP/DOWN** and press **OK**.
 
    <img src="../images/ui/iso-low-menu-e.png" width="320" alt="Custom Menu E with the ISO list open at LOW">

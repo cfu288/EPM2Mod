@@ -4,7 +4,7 @@ Light Box shows two pictures side by side in playback, so you can compare two si
 
 ## Setup
 
-Go to **MENU → SETUP → Custom Menu → D → Info Settings → ▶ Info → Light Box**, press **RIGHT**, choose **On**, and
+Go to **MENU → SETUP → Custom Menu → D → ▶/Info Settings → ▶ Info → Light Box**, press **RIGHT**, choose **On**, and
 press **OK** twice.
 
 <img src="../images/ui/light-box-info.png" width="320" alt="The ▶ Info list with Light Box set to On">

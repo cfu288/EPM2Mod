@@ -1,7 +1,7 @@
 # Disable IBIS
 
 Some E-PM2 cameras have a broken IBIS: the IS icon blinks when you turn the camera on. Disable IBIS turns IBIS off
-everywhere on the camera. The camera then starts without the blinking icon and about 0.5 s faster.
+everywhere on the camera. The camera then starts faster and without the blinking icon.
 
 ## Setup
 

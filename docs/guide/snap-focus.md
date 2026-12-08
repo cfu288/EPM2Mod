@@ -4,11 +4,13 @@ Snap focus sets the lens to a distance you choose in advance, with one press of 
 without waiting for AF. The camera's menus call it **Preset MF**. Snap focus is experimental: it is only as accurate as the distance
 the lens reports, and it is tested on three lenses ([Tested lenses](#tested-lenses)).
 
+Only in the pre-release [2026.12.02-rc.1](https://github.com/cfu288/EPM2Mod/releases/tag/v2026.12.02-rc.1) and the command line install, not in the latest release.
+
 ## Setup
 
-1. Go to **MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function**, press **RIGHT**, press
+1. Go to **MENU → SETUP → Custom Menu → B → Button Function → Fn Function**, press **RIGHT**, press
    **DOWN** until **Preset MF** shows (it comes right after **Live Guide**), and press **OK**.
-2. To change the distance, go to **MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance**, press **RIGHT**,
+2. To change the distance, go to **MENU → SETUP → Custom Menu → A → Preset MF distance**, press **RIGHT**,
    choose a distance with **UP/DOWN**, and press **OK**. The default is **2m**.
 
 <img src="../images/ui/preset-mf-fn-function.png" width="320" alt="The Fn Function picker at Preset MF with its help text">
@@ -43,10 +45,6 @@ Lenses from other makers are not tested.
 ## Limits
 
 - Only the **Fn** button has **Preset MF**.
-- With a lens that cannot go to the distance, live view shows `PreMF: lens not supported`, and the camera goes back to
-  AF.
-- After you turn the camera on in MF, the first press of **Fn** goes to the preset distance, and the next press
-  switches to AF.
 
 For implementation details, see the [design notes](../../experiments/2026-11-28-snap-focus/design.md) (sections 5.10
 and 5.11).
