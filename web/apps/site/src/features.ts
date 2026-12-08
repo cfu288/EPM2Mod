@@ -119,7 +119,7 @@ export const features: Feature[] = [
     id: 'snap-focus',
     name: 'Snap focus (experimental)',
     summary:
-      'Snap focus sets the lens to a distance you choose in advance with one press of Fn, so you shoot without waiting for AF.',
+      'Snap focus sets the lens to a distance you choose in advance with one press of Fn, so you shoot without waiting for AF. Only in the pre-release 2026.12.02-rc.1 and the command line install, not in the latest release.',
     steps: [
       'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Preset MF.',
       'To change the distance (2m by default): MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance.',
@@ -134,7 +134,7 @@ export const features: Feature[] = [
     id: 'iso-low',
     name: 'ISO LOW',
     summary:
-      'ISO LOW gives a photo one stop more exposure than ISO 200, for a slower shutter speed or a wider aperture in bright light. The RAW has less highlight room, and ISO Auto and movies do not use it.',
+      'ISO LOW gives a photo one stop more exposure than ISO 200, for a slower shutter speed or a wider aperture in bright light. The RAW has less highlight room, and ISO Auto and movies do not use it. Only in the command line install, not in the latest release.',
     steps: [
       'In live view press OK, select the ISO strip with UP/DOWN, and choose LOW.',
       'Or MENU → SETUP → Custom Menu → E. Exp/▣/ISO → ISO → LOW.',
