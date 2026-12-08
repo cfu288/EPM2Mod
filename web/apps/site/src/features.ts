@@ -17,7 +17,7 @@ export const features: Feature[] = [
     summary: 'Film simulations such as Portra and Ektachrome replace the Olympus art filters.',
     steps: [
       'Install EPM2Mod with the installer. It puts the film simulations on the SD card.',
-      'MENU → SETUP → Custom Menu → J → Load Looks → Load. Until then the camera has the Olympus art filters.',
+      'MENU → SETUP → Custom Menu → J → Load Looks → Load.',
       'Press OK, select Picture Mode, and scroll right past Custom.',
     ],
     screens: [{ src: 'ui/quick-menu-portra.png', alt: 'The quick menu with Picture Mode on Portra 400' }],
@@ -42,7 +42,7 @@ export const features: Feature[] = [
     name: 'Level gauge',
     summary: 'A level gauge helps you keep horizons straight by showing you when you are tilted.',
     steps: [
-      'MENU → SETUP → Custom Menu → D → Info Settings → LV-Info → Level Gauge.',
+      'MENU → SETUP → Custom Menu → D → ▶/Info Settings → LV-Info → Level Gauge. Press RIGHT, choose On, and press OK.',
       'In live view, press INFO until the bars appear.',
       'To calibrate, put the camera flat, then MENU → SETUP → Custom Menu → J → Level Adjust → Adjust.',
     ],
@@ -65,10 +65,10 @@ export const features: Feature[] = [
   {
     id: 'lowest-shutter-speed',
     name: 'Lowest shutter speed',
-    summary: 'Lowest shutter speed sets how slow Auto ISO lets the shutter go before it raises the ISO.',
+    summary: 'Lowest shutter speed sets how slow ISO Auto lets the shutter go before it raises the ISO.',
     steps: [
       'Set the shooting mode to P or A, and ISO to Auto.',
-      'MENU → SETUP → Custom Menu → E. Exp/▣/ISO → Lowest S/S Setting.',
+      'MENU → SETUP → Custom Menu → E → Lowest S/S Setting.',
       'Press RIGHT, choose a speed with UP/DOWN, and press OK.',
     ],
     screens: [
@@ -81,7 +81,7 @@ export const features: Feature[] = [
     name: 'Spot metering at the AF point',
     summary: 'Spot metering measures the light at your AF point so an off-center subject is exposed correctly.',
     steps: [
-      'MENU → SETUP → Custom Menu → E. Exp/▣/ISO → Spot Metering.',
+      'MENU → SETUP → Custom Menu → E → Spot Metering.',
       'Select Spot, Spot Hilight or Spot Shadow, press RIGHT, choose On, and press OK.',
       'Set metering to that spot mode, then tap the subject or move a single AF target.',
     ],
@@ -95,7 +95,7 @@ export const features: Feature[] = [
     name: 'Light Box',
     summary: 'Light Box shows two photos side by side so you can compare them.',
     steps: [
-      'MENU → SETUP → Custom Menu → D → Info Settings → ▶ Info → Light Box → On.',
+      'MENU → SETUP → Custom Menu → D → ▶/Info Settings → ▶ Info → Light Box → On.',
       'In playback, press INFO until two pictures show. RIGHT or LEFT changes the right picture, OK moves it to the left.',
       'Turn the control dial to zoom in on both pictures.',
     ],
@@ -106,7 +106,7 @@ export const features: Feature[] = [
     name: 'ART BKT in RAW Data Edit',
     summary: 'ART BKT develops one RAW in each film simulation you choose so you can compare them in the camera.',
     steps: [
-      'MENU → SETUP → Shooting Menu 2 → Bracketing → ART BKT. Highlight On without pressing OK, and press RIGHT.',
+      'MENU → SETUP → Shooting Menu 2 → Bracketing → ART BKT. Press RIGHT, highlight On without pressing OK, and press RIGHT again.',
       'Set each film simulation you want to On.',
       'In playback, show a RAW photo, press OK, and select RAW Data Edit → ART BKT → Yes.',
     ],
@@ -121,8 +121,8 @@ export const features: Feature[] = [
     summary:
       'Snap focus sets the lens to a distance you choose in advance with one press of Fn, so you shoot without waiting for AF. Only in the pre-release 2026.12.02-rc.1 and the command line install, not in the latest release.',
     steps: [
-      'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Preset MF.',
-      'To change the distance (2m by default): MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance.',
+      'MENU → SETUP → Custom Menu → B → Button Function → Fn Function → Preset MF.',
+      'To change the distance (2m by default): MENU → SETUP → Custom Menu → A → Preset MF distance.',
       'Press Fn: the lens goes to the distance in MF. Press Fn again for AF.',
     ],
     screens: [
@@ -137,7 +137,7 @@ export const features: Feature[] = [
       'ISO LOW gives a photo one stop more exposure than ISO 200, for a slower shutter speed or a wider aperture in bright light. The RAW has less highlight room, and ISO Auto and movies do not use it. Only in the command line install, not in the latest release.',
     steps: [
       'In live view press OK, select the ISO strip with UP/DOWN, and choose LOW.',
-      'Or MENU → SETUP → Custom Menu → E. Exp/▣/ISO → ISO → LOW.',
+      'Or MENU → SETUP → Custom Menu → E → ISO → LOW.',
     ],
     screens: [
       { src: 'ui/iso-low-live-control.png', alt: 'The live control with LOW selected in the ISO strip' },
