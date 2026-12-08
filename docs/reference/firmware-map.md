@@ -183,7 +183,7 @@ A map of what the main firmware contains and where. This is for learning only: n
 | BASIC interpreter | Hidden | BAS_MAIN 0x7F05C000 | Card scripts load only via the GUI debug menu or `sdk api`; a script saved to flash with the `ucr.` header runs at every BAS_RCU_SRV start | 01, 10f |
 | Factory adjustment over PTP (ADJ) | Hidden | `adj_p15740_p.c`, 16 vendor ops 0x9005–0x902B | | 01, 08 |
 | Self-adjust from card files (ADJSLF) | Dormant on shipped cameras (inf) | ADJSLF 0x7F087004 | Gated by PRM_MODE_SHIPS_ENABLE (prm 0x0DB1) = 0 plus wake reason SELF_ADJUST. The ADJSLF step `UnitCodeCam` 0x7F0B8D18 would set that flag to 1 (and the destination area), but only when calib tag 0x5781 reads 1; prm 0x5781 is a ROM constant 0 (10f §3, I) (C5 2026-11-09) | 01, 10f |
-| Settings store | Active | getter 0x7E457C75, setter 0x7E457CED | 1,800 prm tags in 6 storage classes; table in git at b1b8b1e as `experiments/2026-11-08-feature-map/sections/07-settings.tsv` | 07 |
+| Settings store | Active | getter 0x7E457C75, setter 0x7E457CED | 1,800 prm tags in 6 storage classes; the table is in git at b1b8b1e, with the feature map notes | 07 |
 | Level gauge, rotation | Active | PER_SLOPE, PER_ROTATE | SPI accelerometer | 01 |
 | Developer test tasks | Dormant | USRTEST_A–D (`Hello World!!!`) | | 01 |
 
