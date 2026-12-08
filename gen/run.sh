@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # gen/run.sh [--check]: run every generator of gen/, in order. They write their patch specs into data/specs/.
-# --check: then fail if a committed spec differs from what its generator makes (CI runs this).
+# --check: then fail if a committed spec or build description differs from what its generator makes (CI runs this).
 # Needs: the MN103 binutils (uv run epm2mod init) and Olympus's firmware (uv run epm2mod fetch-stock).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -34,7 +34,9 @@ uv run python gen/raw-edit-art-bkt/mkspec.py "$work/raw-edit-art-bkt"
 uv run python gen/raw-edit-name/mkspec.py "$work/raw-edit-name"
 # then snap-focus: its base is data/builds/raw-edit-film-name-2.json; it writes data/builds/snap-focus.json
 uv run python gen/snap-focus/mkspec.py "$work/snap-focus"
+# then iso-low: the base of its second spec is the other specs of data/builds/iso-low-4.json
+uv run python gen/iso-low/mkspec_iso_low.py "$work/iso-low"
 if [ "${1:-}" = "--check" ]; then
-  git diff --exit-code --stat -- data/specs/ || { echo "gen/run.sh: a committed spec differs from its generator's output" >&2; exit 1; }
-  echo "gen/run.sh: every generated spec is as committed"
+  git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
+  echo "gen/run.sh: every generated spec and build description is as committed"
 fi

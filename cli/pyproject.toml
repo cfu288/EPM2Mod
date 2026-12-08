@@ -42,6 +42,8 @@ files = [
     "tests/test_eventlog.py",
     "tests/test_gen_raw_edit_art_bkt.py",
     "../gen/raw-edit-art-bkt/mkspec.py",
+    "tests/test_gen_iso_low.py",
+    "../gen/iso-low/mkspec_iso_low.py",
 ]
 mypy_path = ["src", "tests", "../tools"]
 
