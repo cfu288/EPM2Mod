@@ -2,7 +2,7 @@
 
 Scripts whose output ships: each writes patch specs into `data/specs/` from committed inputs (Olympus's firmware, the
 `.s` sources here, the package). CI runs `gen/run.sh --check`, which fails when a committed spec is not what its
-generator makes. A generator makes only the current version of its specs; a version that a build has been camera-tested with stays as a committed file under a new name for the next version.
+generator makes (or a build description in `data/builds/`, for the one generator that writes one, `snap-focus/`). A generator makes only the current version of its specs; a version that a build has been camera-tested with stays as a committed file under a new name for the next version.
 
 | Folder | Writes | Notes |
 |---|---|---|
@@ -21,6 +21,7 @@ generator makes. A generator makes only the current version of its specs; a vers
 | `spot-menu/` | `data/specs/custom-menu-rows-4.json`, `data/specs/spot-menu.json` | The Custom Menu table with the row Spot Metering in E (custom-menu-rows-3 with one row more; that version stays as a committed spec file), and the page Spot Metering with its three On/Off rows. `experiments/2026-11-24-af-spot-metering/NOTES.md` |
 | `light-box/` | `data/specs/light-box-row-2.json`, `data/specs/light-box-switch.json` | Light Box as one switch: the row Light Box in ▶ Info, and the INFO key's rule without the ▶ Close Up Mode test. Data only. It runs after `log-menu/`: it reads every spec before its own in `data/builds/light-box-2.json`. The earlier versions `custom-menu-rows-5.json` and `light-box-row.json` (the camera-tested build light-box) are committed spec files; this script made them at an earlier commit and no longer does. `experiments/2026-11-19-light-box/NOTES.md` |
 | `raw-edit-name/` | `data/specs/raw-edit-film-name.json` | RAW Data Edit records the film simulation it develops with: `rawname.s` (MN103) after the source RAW's tag copy. It finds FILMNAME by its bytes in the other specs of `data/builds/raw-edit-film-name-2.json`. It runs last. `experiments/2026-12-01-raw-edit-film-name/design.md` |
+| `iso-low/` | `data/specs/iso-low.json`, `data/specs/iso-low-play.json` | ISO LOW for stills. `iso-low.json` is data: LOW in the ISO lists of both ISO Step settings, and the floor of ISO 200 lowered to ISO 100. `iso-low-play.json` is the code: `isolog.s` (the Debug Log's ISO events, in the exposure module's debug capture) and `isoplay.s` (playback information shows ISO LOW, in the bytes of an `sdk api` handler), and the build id of `data/logdict/events-3ad11fb97713be8b.json`, the build's event list, which the generator reads. It runs last: the base of the second spec is the other specs of `data/builds/iso-low-4.json`. Production code: black, `mypy --strict` (`cli/pyproject.toml`), tests in `cli/tests/test_gen_iso_low.py`. The specs of the earlier candidates (`iso-low-log.json`, `iso-low-gain.json`) are committed spec files; `experiments/2026-12-04-iso-low/scripts/` made them. `experiments/2026-12-04-iso-low/NOTES.md` |
 
 Run them all: `gen/run.sh`. It needs the MN103 binutils (`uv run epm2mod init`) and Olympus's firmware
 (`uv run epm2mod fetch-stock`).
