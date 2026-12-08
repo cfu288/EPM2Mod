@@ -110,3 +110,18 @@ No firmware change. `data/cam/allow.json` has 82 with the values 0 and 255, and 
 5. `gen/card-runner/destructive.json` holds the screens of the build named in it, now armed-1: a check of a script
    for runner-2 on this branch asks for `script.py --build runner-2 blocklist` first.
 6. The camera's deny-list does not refuse a write of 448; the computer's check does.
+
+## 7. The camera run (2026-12-08)
+
+armed-1 (Disable IBIS, `469c668d…`) ran on the owner's camera with the sheet of `build/armed-1/SHEET.md`; the owner
+pressed no menu key. Evidence: `build/fw-test/armed-1/` (not in the repository), the reader's output in
+`results/camera-armed-1-read.txt`.
+
+| Question | Result (V camera) |
+|---|---|
+| Does a value written over the cable in Storage survive the power-off of a pull? | Yes. The session after the pull has `cmd_arm` what 4 at 1.7 s: the current value was 2 |
+| Does the run start by itself, once? | Yes. `cmd_armrun` stored 1, save 0 at 2.0 s (the bank save took about 0.3 s), `cmd_start` at 5.1 s, `cmd_end` status 0 at 156.7 s. After the run 448 read 1 in both values. A second start without an arm was not part of the run |
+| The test | 113 expectations PASS, 0 FAIL, all 12 criteria, B50 too: five JPEGs of the bracket with the right film names |
+| Does a start from the cable go straight to Storage with USB Mode 0? | Yes. 82 read 0 after the run, and the next start from the cable gave the disk with no selection screen |
+
+Section 6's unknowns 2, 3 and 4 are answered by this run. The lab saw the arm 0.29 s after the start; the camera 1.7 s.
