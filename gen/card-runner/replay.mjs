@@ -3,9 +3,9 @@
 // never part of a release.
 //
 // CONFIG: {bin, state, card (folder: EPM2CMD.TXT, EPM2LOOK.BIN, ...), out (folder), log_put (address), ids
-// {cmd_line, cmd_done, cmd_end, cmd_start, gui_state}, last (address of the runner's last GUI state, u16), pre [keys]
-// (a walk before the arm: another menu history), arm [keys] (the walk that sets Run EPM2CMD.TXT to On and returns to
-// live view), limit_ms (lab time for the run), setd0 [[addr, value]] (stand-ins, as lab.sh)}.
+// {cmd_line, cmd_done, cmd_end, cmd_start, gui_state}, last (address of the runner's last GUI state, u16), arm [keys]
+// (empty: the auto start; else a walk, then MENU until live view), limit_ms (lab time for the run), setd0 [[addr,
+// value]] (stand-ins, as lab.sh), state_out (power off and keep the state), cardout (the card's files after the run)}.
 // Output (stdout, one JSON object): lines [{line, verdict, value, state, screen (frame hash), png}] at each cmd_line
 // (the screen before that line runs, so the screen a key line produced is the next line's), gui [{state, previous}],
 // end {counts, at}, card {before, after} (path -> sha256), banks {before, after} (Myset banks, sha256),
@@ -39,9 +39,14 @@ const cardFiles = () => Object.fromEntries(listFat(e.card.img).filter((f) => !f.
 for (const [a, v] of cfg.setd0 ?? []) e.hook(a, 'setd0', () => { R[D0] = v; });
 
 const ids = cfg.ids, lines = [], gui = [];
-let end = null, shot = 0;
+let end = null, shot = 0, snap0 = null;
+const cmd = [];   // every runner record: [lab ms, id, arg0, arg1]
+const snap = () => ({ card: cardFiles(), banks: sha(Buffer.from(new Uint32Array(words(0x85d4, 9 * 1402)).buffer)), user: words(0x8b54, 701) });
 e.hook(cfg.log_put, 'log_put', () => {
   const id = R[D0] & 0xffff, a = R[D1] >>> 0, b = R[A0] >>> 0;
+  if (id >= 3328 && id < 3344) cmd.push([Math.round(e.labMs()), id, a, b]);
+  // the state before the first line: at cmd_start (the store is up, no line has run)
+  if (id === ids.cmd_start && !snap0) snap0 = snap();
   if (id === ids.gui_state) gui.push({ at: Math.round(e.labMs()), state: a, previous: b, after_line: lines.length });
   if (id === ids.cmd_line) {
     const fr = frame(), png = `line-${String(++shot).padStart(2, '0')}-${a & 0xffff}.png`;
@@ -64,30 +69,31 @@ let stop = null;
 const run = (ms) => { if (stop) return; const r = e.run({ maxLabMs: ms, maxMs: 1200000 }); if (r.why !== 'labtime') stop = { why: r.why, pc: (r.pc ?? 0) >>> 0, at: e.labMs() }; };
 const key = (k) => { if (!KEYS[k]) throw new Error('unknown key ' + k); press(e, k); run(120); release(e, k); run(cfg.key_ms ?? 1000); };
 run(1500);
-run(2500);   // the settings store is set up after the first 1.5 s; the snapshots below need it
 const walk = (name, keys) => { for (const k of keys) key(k); run(500); host.writePng(path.join(cfg.out, name + '.png'), compose(e)); };
-const card0 = cardFiles(), banks0 = sha(Buffer.from(new Uint32Array(words(0x85d4, 9 * 1402)).buffer)), user0 = words(0x8b54, 701);
-walk('pre', cfg.pre ?? []);
-if ((cfg.pre ?? []).length) { const n0 = gui.length; for (let i = 0; i < 6 && !gui.slice(n0).some((g) => (g.state >> 8) === 0x51); i++) key('MENU'); run(1500); }
-// the arm, then MENU one press at a time until live view (as the sheet says: MENU until live view, then hands off): a
+// cfg.arm: the walk that arms the run (the row), then MENU one press at a time until live view; empty: no walk. A
 // MENU pressed after live view shows reaches the run, which starts at live view
-walk('armed', cfg.arm);
-const g0 = gui.length, atLv = () => lines.length || gui.slice(g0).some((g) => (g.state >> 8) === 0x51);
-for (let i = 0; i < 6 && !atLv(); i++) key('MENU');
-host.writePng(path.join(cfg.out, 'live-view.png'), compose(e));
+if ((cfg.arm ?? []).length) {
+  run(2500);
+  walk('armed', cfg.arm);
+  const g0 = gui.length, atLv = () => lines.length || gui.slice(g0).some((g) => (g.state >> 8) === 0x51);
+  for (let i = 0; i < 6 && !atLv(); i++) key('MENU');
+}
 const t0 = e.labMs();
 while (!stop && !end && e.labMs() - t0 < (cfg.limit_ms ?? 300000)) run(1000);
 run(4000);   // the flush after cmd_end
-const user1 = words(0x8b54, 701);
+if (!snap0) snap0 = { card: {}, banks: '', user: [] };
+const s1 = snap();
 const out = {
   lines, gui, end, stop,
-  card: { before: card0, after: cardFiles() },
-  banks: { before: banks0, after: sha(Buffer.from(new Uint32Array(words(0x85d4, 9 * 1402)).buffer)) },
-  user: { changed: user0.map((v, i) => [i, v, user1[i]]).filter(([, x, y]) => x !== y) },
+  cmd, card: { before: snap0.card, after: s1.card },
+  banks: { before: snap0.banks, after: s1.banks },
+  user: { changed: snap0.user.map((v, i) => [i, v, s1.user[i]]).filter(([, x, y]) => x !== y) },
   errors: e.errLog.slice(-20),
   api: e.apiLog.filter((x) => parseFloat(x) >= t0),
   events: e.evLog.filter(([t]) => t >= t0 - 100).map(([t, v]) => [Math.round(t), v]),
 };
+// cfg.state_out: power off (the settings and the menus' state go to flash) and keep the state for a later replay
+if (cfg.state_out) { key('POWER'); run(2500); host.writeState(cfg.state_out, e.flashStateDoc()); }
 if (cfg.cardout) {
   fs.mkdirSync(cfg.cardout, { recursive: true });
   for (const f of listFat(e.card.img)) if (!f.path.endsWith('/')) fs.writeFileSync(path.join(cfg.cardout, f.path.slice(1).replace(/\//g, '_')), f.data());

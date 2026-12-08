@@ -11,11 +11,11 @@
 .equ OUTCAP,  20480
 .equ OUTSOFT, 20480 - 256        # lines' text stops here; the end lines may use the rest
 .equ RU,      0xbe4f6800         # after the film blocks (0x7E4D1000-0x7E4F6800), before the log's rings (0x7E4F9000)
-.equ SCR,     RU                 # EPM2CMD.TXT, at most 4,096 B (4,097 read to see a longer file)
-.equ SCRMAX,  4096
-.equ LINE,    RU + 0x1100        # the stripped line (128 B)
-.equ PBUF,    RU + 0x1180        # the copy the parser gets (it may change it)
-.equ ST,      RU + 0x1200
+.equ SCR,     RU                 # EPM2CMD.TXT, at most 8,192 B (8,193 read to see a longer file); up to RU+0x2240 = 0x7E4F8A40, below the log rings
+.equ SCRMAX,  8192
+.equ LINE,    RU + 0x2100        # the stripped line (128 B)
+.equ PBUF,    RU + 0x2180        # the copy the parser gets (it may change it)
+.equ ST,      RU + 0x2200
 .equ POS,     ST + 0             # u32: bytes in OUT
 .equ LIMIT,   ST + 4             # u32: OUTSOFT, then OUTCAP for the end lines
 .equ FULL,    ST + 8             # u8: text was cut

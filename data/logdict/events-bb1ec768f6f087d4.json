@@ -2769,7 +2769,7 @@
      "format": "dec"
     }
    ],
-   "doc": "The runner read EPM2CMD.TXT (at most 4096 B): size in bytes, lines in it. Not logged when the file does not open (cmd_card 1), does not read (cmd_card 6) or is longer (cmd_end status 4)",
+   "doc": "The runner read EPM2CMD.TXT (at most 8192 B): size in bytes, lines in it. Not logged when the file does not open (cmd_card 1), does not read (cmd_card 6) or is longer (cmd_end status 4)",
    "spec": "card-runner",
    "feature": "card runner"
   },
@@ -2801,7 +2801,7 @@
      "format": "hex"
     }
    ],
-   "doc": "A line of EPM2CMD.TXT before it runs: line = its number, verdict = 0 runs, 256 wait, else the refusal (1 never-send, 2 not in the allow-list, 3 setting value, 4 longer than 127, 5 not printable ASCII or a NUL byte, 6 more than 200 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera); value = the wait in ms for a wait line, else the GUI state before the line (so the state a key line produced is the value of the next line that is not a wait). A refusal comes from the check of every line before the run: nothing has run",
+   "doc": "A line of EPM2CMD.TXT before it runs: line = its number, verdict = 0 runs, 256 wait, else the refusal (1 never-send, 2 not in the allow-list, 3 setting value, 4 longer than 127, 5 not printable ASCII or a NUL byte, 6 more than 250 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera); value = the wait in ms for a wait line, else the GUI state before the line (so the state a key line produced is the value of the next line that is not a wait). A refusal comes from the check of every line before the run: nothing has run",
    "spec": "card-runner",
    "feature": "card runner"
   },
@@ -2891,7 +2891,7 @@
      ]
     }
    ],
-   "doc": "The run ended (EPM2CMD.LOG is written; the Debug Log is flushed right after this record): counts.run shell lines run, counts.refused, counts.status (0 passed, 2 a line was refused: nothing ran, 3 no EPM2CMD.TXT, 4 longer than 4096 B, 5 no live view in 120 s, 6 no capture memory, 7 EPM2CMD.TXT does not read), counts.errors (card errors); log.bytes = EPM2CMD.LOG's size written (0: not written), log.cut = 1 when the log text was cut at 20480 bytes",
+   "doc": "The run ended (EPM2CMD.LOG is written; the Debug Log is flushed right after this record): counts.run shell lines run, counts.refused, counts.status (0 passed, 2 a line was refused: nothing ran, 3 no EPM2CMD.TXT, 4 longer than 8192 B, 5 no live view in 120 s, 6 no capture memory, 7 EPM2CMD.TXT does not read), counts.errors (card errors); log.bytes = EPM2CMD.LOG's size written (0: not written), log.cut = 1 when the log text was cut at 20480 bytes",
    "spec": "card-runner",
    "feature": "card runner"
   },

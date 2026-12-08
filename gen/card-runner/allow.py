@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(ROOT, "cli", "src"))
 from epm2mod import camshell  # noqa: E402
 
 ALLOW_JSON = os.path.join(ROOT, "data", "cam", "allow.json")
-LINE_MAX, LINES_MAX, WAIT_MAX_MS = 127, 200, 60000  # 200 lines: a menu walk takes two lines per key (counters are u8)
+LINE_MAX, LINES_MAX, WAIT_MAX_MS = 127, 250, 60000  # 250 lines: a key takes three (press, release, wait); counters are u8
 # Refused on the camera although the USB tool sends it after `file cd /`: `file memdump` writes the card, and a second
 # card write in one boot sometimes failed in the lab (sdk-api NOTES 10.2). This one is in the firmware's own prefix
 # table (code 9).
@@ -70,7 +70,7 @@ REASONS = {
     3: "a value the allow-list does not name for this setting",
     4: "longer than 127 characters",
     5: "not printable ASCII",
-    6: "more than 200 lines",
+    6: "more than 250 lines",
     7: "wait takes 0 to 60 seconds",
     8: "expect, save and until run only on a computer",
     9: "refused on the camera: it writes the card",

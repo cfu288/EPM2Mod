@@ -12,10 +12,10 @@ camera's runner takes for the navigation keys) and a `wait W` after each key (W 
 lines are copied.
 
 check: (1) each line as the camera's runner checks it (allow.py's model of the compiled table); (2) the script run by
-the runner itself in the emulator on data/builds/combined-2.json, twice: from the lab state, and after a walk that
-leaves the menus at other rows (another menu history); (3) refuses the script when a run does not end with status 0,
+the runner itself in the emulator on data/builds/combined-2.json, armed by the row as the owner does, twice: from the lab state, and from a state after a walk that left the menus at other rows; (3) refuses the script when a run does not end with status 0,
 the lab stops, a screen it reaches is a destructive one (destructive.json: Card Setup, Reset, a Myset's Set/Reset,
-Pixel Mapping, Firmware; a name given with --allow is let through), a card file other than EPM2CMD.LOG and EPM2LOG.BIN
+Pixel Mapping, Firmware; a name given in the script as `#!allow NAME`, or with --allow, is let through: only that
+screen, and "Myset banks" or "settings" for the two effect checks), a card file other than EPM2CMD.LOG and EPM2LOG.BIN
 changes or goes, a Myset bank changes, a setting differs at the end from its value before, or the two runs' screens
 differ; (4) with an expectation file SCRIPT.expect.json (written by --record after the screens were looked at), refuses
 it when the screen sequence differs from it. Exit status 0 = pass.
@@ -51,8 +51,8 @@ KEYS = {"OK": 4, "UP": 5, "DOWN": 6, "LEFT": 7, "RIGHT": 8, "MENU": 0x89, "INFO"
 D9, D6 = ["DOWN"] * 9, ["DOWN"] * 6
 # Custom Menu J, Run EPM2CMD.TXT, On: the owner's arm (then MENU until live view, by the replay)
 ARM = ["MENU", "RIGHT", "OK", "DOWN", "DOWN", "DOWN", "RIGHT"] + D9 + ["RIGHT"] + D6 + ["DOWN", "RIGHT", "DOWN", "OK"]
-# another menu history, menus only: Shooting Menu 2 at RC Mode, Bracketing at HDR BKT; then MENU until live view
-# (replay.mjs)
+# another menu history, menus only: Shooting Menu 2 at RC Mode, Bracketing at HDR BKT; then MENU until live view and
+# power off (replay.mjs): the state the second run of a check starts from
 PRE = ["MENU", "RIGHT", "OK", "DOWN", "RIGHT", "DOWN", "DOWN", "RIGHT"] + ["DOWN"] * 5 + ["MENU", "DOWN", "DOWN", "DOWN"]
 DESTRUCTIVE = os.path.join(HERE, "destructive.json")
 SETD0 = [[0x7ECD1D9F, 1]]     # the stand-in for start check 15 (experiments/2026-12-04-myset-latch NOTES 1)
@@ -94,17 +94,29 @@ def static_check(text: str) -> list[str]:
     return bad
 
 
-def replay(text: str, looks: str | None, pre: list[str], out: str) -> dict:
+def history_state(out: str) -> str:
+    """Return a lab state after the PRE walk (another menu history), made once per build in build/emu/state."""
+    path = os.path.join(ROOT, "build", "emu", "state", "%s-history.json" % BUILD)
+    if not os.path.exists(path):
+        replay("", None, PRE, out, state=STATE, state_out=path)
+    return path
+
+
+def replay(text: str, looks: str | None, arm: list[str], out: str, state: str = STATE,
+           state_out: str | None = None) -> dict:
     """Run the script by the runner in the lab (replay.mjs) and return its record."""
     card = os.path.join(out, "card")
     os.makedirs(card, exist_ok=True)
-    with open(os.path.join(card, "EPM2CMD.TXT"), "w") as fh:
-        fh.write(text)
+    if text:
+        with open(os.path.join(card, "EPM2CMD.TXT"), "w") as fh:
+            fh.write(text)
     if looks:
         shutil.copy(looks, os.path.join(card, "EPM2LOOK.BIN"))
-    cfg = {"bin": os.path.join(ROOT, "build", BUILD + ".BIN"), "state": STATE, "card": card,
+    cfg = {"bin": os.path.join(ROOT, "build", BUILD + ".BIN"), "state": state, "card": card,
            "out": os.path.join(out, "shots"), "cardout": os.path.join(out, "cardout"), "log_put": LOG_PUT,
-           "ids": IDS, "last": LAST, "pre": pre, "arm": ARM, "setd0": SETD0, "limit_ms": 400000}
+           "ids": IDS, "last": LAST, "arm": arm, "setd0": SETD0, "limit_ms": 400000 if text else 3000}
+    if state_out:
+        cfg["state_out"] = state_out
     with open(os.path.join(out, "cfg.json"), "w") as fh:
         json.dump(cfg, fh)
     env = dict(os.environ, OM_EMU_MODEL="E101")
@@ -148,10 +160,10 @@ def judge(rec: dict, allowed: set[str]) -> list[str]:
             continue
         if b.get(p) != a.get(p):
             bad.append("card file %s %s" % (p, "removed" if p not in a else "added" if p not in b else "changed"))
-    if rec["banks"]["before"] != rec["banks"]["after"]:
+    if rec["banks"]["before"] != rec["banks"]["after"] and "Myset banks" not in allowed:
         bad.append("a Myset bank changed")
     for i, x, y in rec["user"]["changed"]:
-        if i not in SETTLE:
+        if i not in SETTLE and "settings" not in allowed:
             bad.append("setting %d is %d at the end, %d before" % (i, y, x))
     return bad
 
@@ -159,14 +171,18 @@ def judge(rec: dict, allowed: set[str]) -> list[str]:
 def check(path: str, looks: str | None, allowed: set[str], record: bool, work: str | None = None) -> int:
     """Check a script; print the verdict; return 0 when it passes."""
     text = open(path).read()
+    # the script's own allowances: `#!allow NAME` (a screen of destructive.json, "Myset banks" or "settings")
+    allowed = allowed | {x[8:].strip() for x in text.split("\n") if x.startswith("#!allow ")}
+    if allowed:
+        print("allowed for this script:", "; ".join(sorted(allowed)))
     bad = static_check(text)
     if bad:
         print("REFUSED (the camera would refuse it):\n  " + "\n  ".join(bad))
         return 1
     work = work or tempfile.mkdtemp(prefix="cardcheck-")
     runs = {}
-    for name, pre in (("lab", []), ("history", PRE)):
-        rec = replay(text, looks, pre, os.path.join(work, name))
+    for name, state in (("lab", STATE), ("history", history_state(os.path.join(work, "history-state")))):
+        rec = replay(text, looks, ARM, os.path.join(work, name), state=state)
         runs[name] = rec
         bad += ["%s run: %s" % (name, b) for b in judge(rec, allowed)]
     a, b = sequence(runs["lab"]), sequence(runs["history"])
@@ -252,7 +268,7 @@ def blocklist() -> int:
     screens, work = [], tempfile.mkdtemp(prefix="cardblock-")
     for w in walks:
         src = "wait-keys 0.6\napp Get_CameraInfo 406\nkey %s\napp Get_CameraInfo 406\nkey %s\n" % (w["keys"], " ".join(["MENU"] * w["back"]))
-        rec = replay(expand(src), None, [], os.path.join(work, w["name"].replace(" ", "_")))
+        rec = replay(expand(src), None, ARM, os.path.join(work, w["name"].replace(" ", "_")))
         hits = [x for x in rec["lines"]]
         # the screen after the walk's last key is the state before the next line: the Get line after the walk
         n_keys = len(w["keys"].split())

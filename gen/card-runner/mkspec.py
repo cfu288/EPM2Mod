@@ -95,13 +95,13 @@ EVENTS = [
     ("cmd_arm", "The row Run EPM2CMD.TXT was set to On. state = the GUI state; what = 1 armed (runs at live view), "
      "2 not armed: a run is armed or under way, 3 not armed: On at a session's first GUI state",
      [{"name": "state", "format": "hex"}, {"name": "what", "format": "dec"}]),
-    ("cmd_start", "The runner read EPM2CMD.TXT (at most 4096 B): size in bytes, lines in it. Not logged when the file "
+    ("cmd_start", "The runner read EPM2CMD.TXT (at most 8192 B): size in bytes, lines in it. Not logged when the file "
      "does not open (cmd_card 1), does not read (cmd_card 6) or is longer (cmd_end status 4)",
      [{"name": "size", "format": "dec"}, {"name": "lines", "format": "dec"}]),
     ("cmd_line", "A line of EPM2CMD.TXT before it runs: line = its number, verdict = 0 runs, 256 wait, else the "
      "refusal (1 never-send, 2 not in the allow-list, 3 setting value, 4 longer than 127, 5 not printable ASCII "
      "or a NUL byte, "
-     "6 more than 200 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera); value = the wait "
+     "6 more than 250 lines, 7 wait not 0-60 s, 8 a computer step, 9 refused on the camera); value = the wait "
      "in ms for a wait line, else the GUI state before the line (so the state a key line produced is the value of "
      "the next line that is not a wait). A refusal comes from the check of every line before the run: nothing has run",
      [{"name": "line", "format": "hex", "fields": [{"name": "line", "shift": 0, "bits": 16, "format": "dec"},
@@ -113,7 +113,7 @@ EVENTS = [
          {"name": "bytes", "shift": 0, "bits": 16, "format": "dec"}, {"name": "line", "shift": 16, "bits": 16,
                                                                     "format": "dec"}]}]),
     ("cmd_end", "The run ended (EPM2CMD.LOG is written; the Debug Log is flushed right after this record): counts.run shell lines run, counts.refused, counts.status (0 passed, 2 a line was "
-     "refused: nothing ran, 3 no EPM2CMD.TXT, 4 longer than 4096 B, 5 no live view in 120 s, 6 no capture memory, "
+     "refused: nothing ran, 3 no EPM2CMD.TXT, 4 longer than 8192 B, 5 no live view in 120 s, 6 no capture memory, "
      "7 EPM2CMD.TXT does not read), counts.errors (card errors); log.bytes = EPM2CMD.LOG's size written (0: not "
      "written), log.cut = 1 when the log text was cut at 20480 bytes",
      [{"name": "counts", "format": "hex", "fields": [
@@ -381,7 +381,7 @@ def code(specs, blk, hs, kids_new, work):
                    ("S_NOREAD", "# EPM2CMD.TXT does not read: nothing runs\n")):
         data += cstr(lab, s)
     for lab, s in (("S_NOFILE", "# EPM2CMD.TXT is not in the card's root: nothing runs\n"),
-                   ("S_TOOBIG", "# EPM2CMD.TXT has more than 4096 bytes: nothing runs\n")):
+                   ("S_TOOBIG", "# EPM2CMD.TXT has more than 8192 bytes: nothing runs\n")):
         data += cstr(lab, s)
     assert sorted(A.REASONS) == list(range(1, 10))
     asm = open(os.path.join(HERE, "runner.s")).read() % dict(
@@ -456,14 +456,14 @@ def code(specs, blk, hs, kids_new, work):
          "list %d, re-keyed here): when the row is set to On, R_GUI (from the end of log-menu's T_GUI, task CA_MAIN) "
          "sets it back to Off and arms the run; task USRTEST_B (the log flush's task: its first instruction jumps to "
          "R_TASK, which runs the flush when no run is armed) waits for still-shooting live view (GUI state 0x51xx, "
-         "at most 120 s), reads C:\\EPM2CMD.TXT (at most 4096 B), checks each line against the allow-list compiled "
+         "at most 120 s), reads C:\\EPM2CMD.TXT (at most 8192 B), checks each line against the allow-list compiled "
          "from data/cam/allow.json and the never-send prefixes of camshell.NEVER (and its own: %s), runs each "
          "line through the U_SHELL parser 0x7E503CB7 with the console capture of ADJ sub-op 15 (a 16 KiB "
          "block from 0x7E507325, pointer 0x602A9B64) when every line passed the check (one refused line, or a NUL "
          "byte, runs nothing), waits before each shell line while the camera writes the card (at most 30 s), and "
          "writes C:\\EPM2CMD.LOG "
          "(replaced; whole sectors, padded), then logs cmd_end and runs the flush (EPM2LOG.BIN) at once. Steps: send LINE or a bare line, wait S (0-60 s), # comments. Events "
-         "%s. RAM: 0x7E4CA000-0x7E4CF000 and 0x7E4F6800-0x7E4F7A40 (uncached alias), PST+84..87. Code and table %d B in the bytes of the "
+         "%s. RAM: 0x7E4CA000-0x7E4CF000 and 0x7E4F6800-0x7E4F8A40 (uncached alias), PST+84..87. Code and table %d B in the bytes of the "
          "`sdk api` handlers %s (their table words point at a stock stub). The build id %s of "
          "data/logdict/events-%s.json goes into the flush's block header. Needs the specs of data/builds/%s.json "
          "with custom-menu-rows-7 in place of custom-menu-rows-6." % (
@@ -471,8 +471,8 @@ def code(specs, blk, hs, kids_new, work):
                                                                            ids.items()),
              len(body), ", ".join("%s-%s" % (f, l) for _, f, l, _ in AREAS), bid.hex(), bid.hex(), NAME), o.ops,
          _build_id=bid.hex(),
-         _ram="0x7E4CA000-0x7E4CF000 (uncached 0xBE4CA000): the log text 20 KiB; 0x7E4F6800-0x7E4F7A40 (uncached "
-              "0xBE4F6800): EPM2CMD.TXT 4 KiB, two line buffers, 64 B of state; PST+84 armed, +85 running, +86 the last GUI state (cleared at every start by "
+         _ram="0x7E4CA000-0x7E4CF000 (uncached 0xBE4CA000): the log text 20 KiB; 0x7E4F6800-0x7E4F8A40 (uncached "
+              "0xBE4F6800): EPM2CMD.TXT 8 KiB, two line buffers, 64 B of state; PST+84 armed, +85 running, +86 the last GUI state (cleared at every start by "
               "log-menu-3's T_BOOT); a 16 KiB block of the stock pool for the console capture during a run",
          _symbols={k: "0x%08X" % v for k, v in sorted(syms.items()) if re.fullmatch(r"[A-Z][A-Z_0-9]+", k)
                    and k in ("R_GUI", "R_TASK", "F_ORIG", "RUNNER", "CHECK", "MATCH", "WRITE", "ALLOWT", "NEVERT")})
