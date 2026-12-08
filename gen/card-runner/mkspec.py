@@ -13,7 +13,7 @@ at the end of group J, after Debug Log (setting 448, list 595).
     re-pointed;
   row constants: last index 85, count 86, row-state array 172 B; rows in group J 8 -> 9.
 
-data/specs/card-runner-4.json goes last: the row's picker (list 595's descriptor re-keyed to setting 448 with Off = 1
+data/specs/card-runner-5.json goes last: the row's picker (list 595's descriptor re-keyed to setting 448 with Off = 1
 and On = 0, its value -> text list), the code and the deny-list in the bytes of `sdk api` handlers from p13 on (as
 many as the code needs), the jump of log-menu's T_GUI to card-looks' T_GUI re-pointed through R_GUI, the log flush's
 first instruction a jump to R_TASK, and the dictionary's build id in the flush's block header. The deny-list comes
@@ -21,7 +21,8 @@ from deny.json. The spec's keys `_stamp_seed` and `_stamp_byte` give the start v
 build: the seed plus the byte at an address that the Disable IBIS variant's specs change (gen/card-runner/script.py). data/specs/card-runner.json (the text runner of the build combined-2) and
 data/specs/card-runner-2.json (runner 2 of the build runner-2, without the stored arm) and
 data/specs/card-runner-3.json (the build armed-1, camera-tested 2026-12-08: the row is named Run EPM2CMD.BIN and
-shows no value while the arm is stored) are committed spec files; this script made them at earlier commits and no
+shows no value while the arm is stored) and data/specs/card-runner-4.json (the build armed-2: this version's code
+with armed-2's log dictionary and stamp) are committed spec files; this script made them at earlier commits and no
 longer does.
 """
 
@@ -47,11 +48,11 @@ sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
 _s.loader.exec_module(_m)
 BASE, Ops, image, spec = _m.BASE, _m.Ops, _m.image, _m.spec
 
-BUILD, NAME, LABEL = "iso-low-4", "armed-2", "2027.01.03"
+BUILD, NAME, LABEL = "iso-low-4", "myset-panel-1", "2027.01.04"
 # the features this test build carries besides the runner, after the base build's specs (experiments/2026-12-08-combined-1)
 EXTRA = ["data/specs/%s.json" % s for s in ("artbkt-names", "myset-button-2", "myset-coverage", "myset-log-2",
-                                             "myset-modescreen-2")]
-OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-7", "card-runner-4"
+                                             "myset-modescreen-2", "myset-panel")]
+OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-7", "card-runner-5"
 NOTES = ("experiments/2026-12-08-armed-start/NOTES.md, experiments/2026-12-08-runner-2/NOTES.md, "
          "experiments/2026-12-07-card-runner/NOTES.md")
 # custom-menu-rows-7 is also the text runner's (data/builds/combined-2.json): its description stays as it was made
@@ -134,7 +135,7 @@ TEXTS = {T_LABEL: "Run Custom Script",
 VARB = 0x7EC1C7C0                                # the check list of the Image Stabilizer row: 0x54, and 0x3E in the
                                                  # Disable IBIS variant (data/specs/no-ibis-menu.json), whose menus differ
 KEYS = (4, 5, 6, 7, 8, 0x89, 0x1205, 0x0B)       # OK, up, down, left, right, MENU, INFO, Fn: operations 0x00-0x07
-EXTRA_WHAT = ("; with ART BKT while shooting, each JPEG records the name of the film simulation it is developed with, and with Debug Log On the log records each frame's entry and the name written; Myset button: a button set to Myset1 to Myset4 switches to that Myset with one press and back with the next, instead of working only while it is held; the screen that MENU opens can leave a Myset, and a Myset is left when no button is set to it; a Myset stores Peaking, Lowest S/S Setting, the three Spot Metering rows and Preset MF distance; Spot Hilight is no longer set to On by Reset/Myset, Myset n, Yes; with Debug Log On the log records each press of a Myset button, each Myset save and recall, each start, the values of the six rows at each of them and every write of the Spot Hilight setting; the shooting icons show again after a press; Mysets on the mode screen: Custom Menu B, Button Function, has a row Mysets for iAUTO (Off by default); with it On the mode screen's iAUTO position offers the saved Mysets (up and down step through them, the text line names the Myset), and OK loads one with its own shooting mode; the mode screen leaves it; with Debug Log On the log records each mode-screen open, step and choice and, at each Myset record, the shooting mode, Picture Mode, ART entry, WB, WB shift, exposure compensation, AF target and tone curve")
+EXTRA_WHAT = ("; with ART BKT while shooting, each JPEG records the name of the film simulation it is developed with, and with Debug Log On the log records each frame's entry and the name written; Myset button: a button set to Myset1 to Myset4 switches to that Myset with one press and back with the next, instead of working only while it is held; the screen that MENU opens can leave a Myset, and a Myset is left when no button is set to it; a Myset stores Peaking, Lowest S/S Setting, the three Spot Metering rows and Preset MF distance; Spot Hilight is no longer set to On by Reset/Myset, Myset n, Yes; with Debug Log On the log records each press of a Myset button, each Myset save and recall, each start, the values of the six rows at each of them and every write of the Spot Hilight setting; the shooting icons show again after a press; Mysets on the mode screen: Custom Menu B, Button Function, has a row Mysets for iAUTO (Off by default); with it On the mode screen's iAUTO position offers the saved Mysets (up and down step through them, the text line names the Myset), and OK loads one with its own shooting mode; the mode screen leaves it; with Debug Log On the log records each mode-screen open, step and choice and, at each Myset record, the shooting mode, Picture Mode, ART entry, WB, WB shift, exposure compensation, AF target and tone curve; on that position the mode screen lists the saved Mysets as a column of rows, the one that OK loads highlighted, and with Debug Log On the log records each time the list is drawn or removed, with the Mysets listed and the one highlighted")
 WHAT = ("; TEST BUILD, a developer tool not for release: Custom Menu J has a row Run Custom Script after Debug Log; "
         "set to On, or with the row's stored value written as 2 over the USB cable (once: the camera sets it back "
         "before the run), the camera runs the compiled test script EPM2CMD.BIN of the card's root when live view "
