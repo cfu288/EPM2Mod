@@ -261,7 +261,9 @@ Two other errors mean the computer and the camera are out of step. Both stop wit
 ### The same script in the emulator
 
 `experiments/2026-12-07-sdk-api/scripts/labreplay.py` runs a script in one fresh lab boot and writes the transcript
-the camera would give. It applies the guard of `epm2usb.py`, which follows the same rules from `family.tsv`. It
+the camera would give. It applies the guard of `epm2usb.py`, the experiment's tool that `epm2mod cam` replaced. That
+guard is a second copy of the rules that nobody keeps current, so check the script first with
+`uv run epm2mod cam run /path/to/script.txt --dry-run`. The replay
 needs the emulator (`uv run epm2mod init`), a P-mode state from `emulator/mkstate` and a card folder with the test
 RAW of `emulator/testraw/`.
 

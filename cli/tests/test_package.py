@@ -1939,6 +1939,21 @@ class RealFirmwareTests(unittest.TestCase):
         data = stock.read_stock(PATHS, stock.EPM2_V16)
         tested = [build for build in builds.all_descriptions(PATHS) if build.tested]
         self.assertTrue(tested)
+        # CI makes every tested build. A local run makes the pinned build and the builds whose description or
+        # specs differ from origin's main, because CI made the others there. CI=1 makes them all here too.
+        changed = None if os.environ.get("CI") else support.changed_data()
+        if changed is not None:
+            pinned = builds.pinned_description(PATHS).name
+            tested = [
+                build
+                for build in tested
+                if build.name == pinned
+                or changed
+                & {
+                    PATHS.relative(builds.description_path(PATHS, build.name)),
+                    *build.specs,
+                }
+            ]
         for build in tested:
             with self.subTest(build=build.name):
                 specs = pipeline.load_specs(PATHS, build)

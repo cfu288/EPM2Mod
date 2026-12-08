@@ -183,6 +183,11 @@ class RepoPaths:
         return self.location("events")
 
     @property
+    def event_definitions(self) -> Path:
+        """The events and tables that the compact dictionaries of older builds name by key (``eventlog.expand``)."""
+        return self.location("event_definitions")
+
+    @property
     def cam_allow(self) -> Path:
         """The allow-list of ``epm2mod cam``: the shell lines it may send, setting values and names, memdump limits."""
         return self.location("cam_allow")
@@ -327,7 +332,8 @@ class RepoPaths:
     def event_dictionaries(self) -> list[Path]:
         """Return the event dictionaries of the debug log: the current one, then those of older builds."""
         current = self.events
-        older = sorted(p for p in current.parent.glob("*.json") if p != current)
+        skip = (current, self.event_definitions)
+        older = sorted(p for p in current.parent.glob("*.json") if p not in skip)
         return [current, *older]
 
     def checkout(self) -> RepoPaths:

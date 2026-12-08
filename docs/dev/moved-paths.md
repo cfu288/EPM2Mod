@@ -49,3 +49,4 @@ path that moved. A folder row covers every file in it.
 | `experiments/2026-12-07-sdk-api/family.tsv`, `experiments/2026-12-07-sdk-api/sdk-api.tsv` | `data/cam/family.tsv`, `data/cam/sdk-api.tsv` | 2026-12-07 |
 | `experiments/*/`: every file that is not a script or a note (results, images, test RAWs, draft specs, tables made from the firmware) | removed in two steps; the files are in git at 0fe516d (the 413 images, test RAWs and large results) and at b1b8b1e (the rest) | 2026-12-08 |
 | `experiments/2026-11-09-film-portra/calib/model3.npz` | `data/films/lut-model-calib.npz` | 2026-12-08 |
+| `experiments/2026-12-07-sdk-api/scripts/epm2usb.py` | `cli/src/epm2mod/camshell.py`, the command `uv run epm2mod cam` (the old script stays as a record) | 2026-12-07 |

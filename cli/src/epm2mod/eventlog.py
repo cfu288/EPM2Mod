@@ -39,6 +39,9 @@ build id, so they can be corrected for a firmware that is already on a camera.
 A change of an id, a name, a level or an argument gives a new build id. The
 dictionary of a flashed build is then kept beside the current one, as a file
 named by its build id, and :func:`decode` takes it for the blocks that carry its build id.
+A kept file can be compact: a text in place of an event or a table is its key in
+the definitions file (``RepoPaths.event_definitions``), which holds each definition once
+(:func:`compact`, :func:`expand`).
 """
 
 from __future__ import annotations
@@ -48,7 +51,7 @@ import json
 import struct
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 from .errors import LogError
 
@@ -288,6 +291,61 @@ def _names(entry: Any, args: tuple[Argument, ...], where: str) -> dict[str, str]
         if key not in known:
             raise LogError(f"{where}: 'names' has {key!r}, which is no argument")
     return dict(raw)
+
+
+def _each(raw: dict[str, Any], change: Callable[[str, Any], Any]) -> dict[str, Any]:
+    """Return ``raw`` with ``change(name, item)`` in place of each event and each table."""
+    out = dict(raw)
+    events, tables = raw.get("events"), raw.get("tables")
+    if isinstance(events, list):
+        out["events"] = [
+            change(item["name"] if isinstance(item, dict) else "", item)
+            for item in events
+        ]
+    if isinstance(tables, dict):
+        out["tables"] = {name: change(name, item) for name, item in tables.items()}
+    return out
+
+
+def compact(raw: dict[str, Any], definitions: dict[str, Any]) -> dict[str, Any]:
+    """Return a dictionary with each event and each table replaced by a key.
+
+    The key is the item's name and 8 hex digits of a SHA-256 of the item, so a
+    definition that changes gets a new key and the old one stays. The items go
+    into ``definitions``. :func:`expand` is the reverse.
+    """
+
+    def key_of(name: str, item: Any) -> Any:
+        """Return the key of a full item and keep the item; a key stays as it is."""
+        if not isinstance(item, dict):
+            return item
+        text = json.dumps(item, sort_keys=True, separators=(",", ":"))
+        key = f"{name}-{hashlib.sha256(text.encode()).hexdigest()[:8]}"
+        definitions.setdefault(key, item)
+        return key
+
+    return _each(raw, key_of)
+
+
+def expand(raw: Any, definitions: Mapping[str, Any]) -> Any:
+    """Return a parsed dictionary with each key of ``definitions`` replaced by its item.
+
+    A dictionary file is full (each event and table is an object) or compact
+    (a text names the item in the definitions file). The forms can be mixed.
+
+    Raises:
+        LogError: a key is not in ``definitions``.
+    """
+
+    def item_of(_: str, item: Any) -> Any:
+        """Return the item that a key names; a full item stays as it is."""
+        if not isinstance(item, str):
+            return item
+        if item not in definitions:
+            raise LogError(f"the event dictionary: no definition {item!r}")
+        return definitions[item]
+
+    return _each(raw, item_of) if isinstance(raw, dict) else raw
 
 
 def load_dictionary(raw: Any, inherit: Dictionary | None = None) -> Dictionary:
