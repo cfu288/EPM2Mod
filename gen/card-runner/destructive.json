@@ -91,8 +91,8 @@
   },
   {
    "name": "Firmware",
-   "hash": "eea36e578969d956"
+   "hash": "ca9ec9851bcdaef0"
   }
  ],
- "build": "runner-2"
+ "build": "armed-1"
 }

@@ -1,4 +1,4 @@
-"""Write the card runner, version 2 (experiments/2026-12-08-runner-2/NOTES.md): two specs, a log dictionary and the
+"""Write the card runner, version 3 (experiments/2026-12-08-armed-start/NOTES.md, experiments/2026-12-08-runner-2/NOTES.md): two specs, a log dictionary and the
 build description. A developer test tool: a build description that names it carries "developer_tool": true, and
 `tools/buildlint.py` keeps it out of every other one.
 
@@ -13,13 +13,14 @@ at the end of group J, after Debug Log (setting 448, list 595).
     re-pointed;
   row constants: last index 85, count 86, row-state array 172 B; rows in group J 8 -> 9.
 
-data/specs/card-runner-2.json goes last: the row's picker (list 595's descriptor re-keyed to setting 448 with Off = 1
+data/specs/card-runner-3.json goes last: the row's picker (list 595's descriptor re-keyed to setting 448 with Off = 1
 and On = 0, its value -> text list), the code and the deny-list in the bytes of `sdk api` handlers from p13 on (as
 many as the code needs), the jump of log-menu's T_GUI to card-looks' T_GUI re-pointed through R_GUI, the log flush's
 first instruction a jump to R_TASK, and the dictionary's build id in the flush's block header. The deny-list comes
 from deny.json. The spec's keys `_stamp_seed` and `_stamp_byte` give the start value of a script's stamp for this
-build: the seed plus the byte at an address that the Disable IBIS variant's specs change (gen/card-runner/script.py). data/specs/card-runner.json (the text runner of the build combined-2) is a committed
-spec file; this script made it at an earlier commit and no longer does.
+build: the seed plus the byte at an address that the Disable IBIS variant's specs change (gen/card-runner/script.py). data/specs/card-runner.json (the text runner of the build combined-2) and
+data/specs/card-runner-2.json (runner 2 of the build runner-2, without the stored arm) are committed spec files; this
+script made them at earlier commits and no longer does.
 """
 
 import copy
@@ -44,12 +45,13 @@ sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
 _s.loader.exec_module(_m)
 BASE, Ops, image, spec = _m.BASE, _m.Ops, _m.image, _m.spec
 
-BUILD, NAME, LABEL = "iso-low-4", "runner-2", "2026.12.30"
+BUILD, NAME, LABEL = "iso-low-4", "armed-1", "2027.01.02"
 # the features this test build carries besides the runner, after the base build's specs (experiments/2026-12-08-combined-1)
 EXTRA = ["data/specs/%s.json" % s for s in ("artbkt-names", "myset-button-2", "myset-coverage", "myset-log-2",
                                              "myset-modescreen-2")]
-OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-7", "card-runner-2"
-NOTES = "experiments/2026-12-08-runner-2/NOTES.md, experiments/2026-12-07-card-runner/NOTES.md"
+OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-7", "card-runner-3"
+NOTES = ("experiments/2026-12-08-armed-start/NOTES.md, experiments/2026-12-08-runner-2/NOTES.md, "
+         "experiments/2026-12-07-card-runner/NOTES.md")
 # custom-menu-rows-7 is also the text runner's (data/builds/combined-2.json): its description stays as it was made
 NOTES7 = "experiments/2026-12-07-card-runner/NOTES.md, experiments/2026-12-08-combined-1/NOTES.md, experiments/2026-12-08-combined-2/NOTES.md"
 
@@ -88,8 +90,9 @@ TGUI_JMP = 0x7EBF2753                            # the last instruction of log-m
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)                 # the log flush (task USRTEST_B's entry)
 LANG, LANG_SPAN = 0xBFF3D000, 0x43000
 EVENTS = [
-    ("cmd_arm", "The row Run EPM2CMD.BIN was set to On. state = the GUI state; what = 1 armed (runs at live view), "
-     "2 not armed: a run is armed or under way, 3 not armed: On at a session's first GUI state",
+    ("cmd_arm", "The row Run EPM2CMD.BIN was set to On, or its stored arm (value 2, written over the USB cable) was "
+     "seen at live view. state = the GUI state; what = 1 armed (runs at live view), 2 not armed: a run is armed or "
+     "under way, 3 not armed: On at a session's first GUI state, 4 armed by the stored arm",
      [{"name": "state", "format": "hex"}, {"name": "what", "format": "dec"}]),
     ("cmd_start", "The runner read EPM2CMD.BIN and its stamp fits: size in bytes, the stamp",
      [{"name": "size", "format": "dec"}, {"name": "stamp", "format": "hex"}]),
@@ -117,6 +120,11 @@ EVENTS = [
      [{"name": "end", "format": "hex", "fields": [{"name": "status", "shift": 0, "bits": 8, "format": "dec"},
                                                   {"name": "offset", "shift": 16, "bits": 16, "format": "dec"}]},
       {"name": "state", "format": "hex"}]),
+    ("cmd_armrun", "The run that follows was started by the stored arm. Before this record the runner wrote the "
+     "stored value of the row back to 1 (Off) and saved the settings bank: stored = the row's stored value read back (1: the arm is "
+     "cleared), save = the bank save's result (0 saved). The run's cmd_start, or its cmd_end with the reason of a "
+     "refusal, comes next",
+     [{"name": "stored", "format": "dec"}, {"name": "save", "format": "sdec"}]),
 ]
 FIRST_ID = 13 * 256                              # ranges 10, 11, 12 are taken on other branches
 TEXTS = {T_LABEL: "Run EPM2CMD.BIN",
@@ -126,8 +134,9 @@ VARB = 0x7EC1C7C0                                # the check list of the Image S
 KEYS = (4, 5, 6, 7, 8, 0x89, 0x1205, 0x0B)       # OK, up, down, left, right, MENU, INFO, Fn: operations 0x00-0x07
 EXTRA_WHAT = ("; with ART BKT while shooting, each JPEG records the name of the film simulation it is developed with, and with Debug Log On the log records each frame's entry and the name written; Myset button: a button set to Myset1 to Myset4 switches to that Myset with one press and back with the next, instead of working only while it is held; the screen that MENU opens can leave a Myset, and a Myset is left when no button is set to it; a Myset stores Peaking, Lowest S/S Setting, the three Spot Metering rows and Preset MF distance; Spot Hilight is no longer set to On by Reset/Myset, Myset n, Yes; with Debug Log On the log records each press of a Myset button, each Myset save and recall, each start, the values of the six rows at each of them and every write of the Spot Hilight setting; the shooting icons show again after a press; Mysets on the mode screen: Custom Menu B, Button Function, has a row Mysets for iAUTO (Off by default); with it On the mode screen's iAUTO position offers the saved Mysets (up and down step through them, the text line names the Myset), and OK loads one with its own shooting mode; the mode screen leaves it; with Debug Log On the log records each mode-screen open, step and choice and, at each Myset record, the shooting mode, Picture Mode, ART entry, WB, WB shift, exposure compensation, AF target and tone curve")
 WHAT = ("; TEST BUILD, a developer tool not for release: Custom Menu J has a row Run EPM2CMD.BIN after Debug Log; "
-        "set to On, the camera runs the compiled test script EPM2CMD.BIN of the card's root when live view next "
-        "shows, if the script carries this build's stamp, writes one record per step to the Debug Log (EPM2LOG.BIN) "
+        "set to On, or with the row's stored value written as 2 over the USB cable (once: the camera sets it back "
+        "before the run), the camera runs the compiled test script EPM2CMD.BIN of the card's root when live view "
+        "next shows, if the script carries this build's stamp, writes one record per step to the Debug Log (EPM2LOG.BIN) "
         "and ends with three half presses of the shutter button")
 
 
@@ -456,10 +465,14 @@ def code(specs, blk, hs, kids_new, work):
             if a[k] != b2[k]:
                 o.add(BASE + i + 2 + k, b2[k:k + 1], "flush task, block header: build id byte %d %02x -> %02x "
                       "(data/logdict/events-%s.json)" % (half + k, a[k], b2[k], bid.hex()))
-    spec(CODE, "The card runner, version 2, a developer test tool (%s): a build description that names it carries "
+    spec(CODE, "The card runner, version 3, a developer test tool (%s): a build description that names it carries "
          "\"developer_tool\": true. Custom Menu J, Run EPM2CMD.BIN (setting %d, prm tag 0x%04X; "
          "data/specs/custom-menu-rows-7.json adds the row; its picker is list %d, re-keyed here): when the row is "
          "set to On, R_GUI (from the end of log-menu's T_GUI, task CA_MAIN) sets it back to Off and arms the run; "
+         "when it reads 2 (the stored arm, written over the USB cable with `app Set_CameraUserInfo` and "
+         "`app Set_CameraInfo`) at a still-shooting live view state with no run armed or under way, R_GUI does the "
+         "same, and the task writes the stored value back to 1 (0x7E67FC78), saves the settings bank (0x7E680272), "
+         "writes the record cmd_armrun and waits 3 s before anything else; "
          "task USRTEST_B (the log flush's task: its first instruction jumps to R_TASK, which runs the flush when no "
          "run is armed) waits for still-shooting live view (GUI state 0x51xx, at most 120 s), sets Debug Log to On, "
          "reads C:\\EPM2CMD.BIN (at most 2048 B) and runs it only when its stamp (h = h * 33 + byte over the bytes "
@@ -471,7 +484,7 @@ def code(specs, blk, hs, kids_new, work):
          "but a wait writes one record before it runs; a get and a shell line write their result, a shell line the "
          "first 96 bytes of its answer. The log flush runs inside the run whenever a ring holds 128 records that are "
          "not in EPM2LOG.BIN, and at the end, before three half presses of the shutter button (`ui key skey 256`). "
-         "Events %s. RAM: 0x7E4F6800-0x7E4F7198 (uncached alias), PST+84..87. %d B in the bytes of the `sdk api` "
+         "Events %s. RAM: 0x7E4F6800-0x7E4F7198 (uncached alias), PST+84..87, PST+101. %d B in the bytes of the `sdk api` "
          "handlers %s-%s (their table words point at a stock stub). The build id %s of "
          "data/logdict/events-%s.json goes into the flush's block header. Needs the specs of data/builds/%s.json "
          "with custom-menu-rows-7 in place of custom-menu-rows-6." % (
@@ -479,7 +492,7 @@ def code(specs, blk, hs, kids_new, work):
              len(b), names[0], names[-1], bid.hex(), bid.hex(), NAME), o.ops,
          _build_id=bid.hex(), _stamp_seed="0x%08X" % seed, _stamp_byte={"address": "0x%08X" % VARB, "value": "0x54"},
          _ram="0x7E4F6800-0x7E4F7198 (uncached 0xBE4F6800): EPM2CMD.BIN 2,049 B, the shell line 128 B, 24 B of "
-              "state; PST+84 armed, +85 running, +86 the last GUI state (cleared at every start by log-menu-3's "
+              "state; PST+84 armed, +85 running, +86 the last GUI state, +101 armed by the stored arm (cleared at every start by log-menu-3's "
               "T_BOOT); a 16 KiB block of the stock pool for the console capture during a run",
          _symbols={k: "0x%08X" % v for k, v in sorted(syms.items())
                    if k in ("R_GUI", "R_TASK", "F_ORIG", "RUNNER", "R_REC", "R_END", "DENY", "DENYT", "PICK")})

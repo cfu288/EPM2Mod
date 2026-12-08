@@ -1,5 +1,6 @@
-# The card runner, version 2: a Custom Menu J row runs the compiled test script C:\EPM2CMD.BIN. A developer test tool,
-# not for a release (experiments/2026-12-08-runner-2/NOTES.md). The computer checks a script and stamps it
+# The card runner, version 3: a Custom Menu J row, or the row's stored value 2 written over the USB cable (the stored
+# arm), runs the compiled test script C:\EPM2CMD.BIN. A developer test tool, not for a release
+# (experiments/2026-12-08-runner-2/NOTES.md, experiments/2026-12-08-armed-start/NOTES.md). The computer checks a script and stamps it
 # (gen/card-runner/script.py); the camera verifies the stamp, refuses the shell lines of the deny-list (deny.json)
 # and runs the operations. Its only output is records in the Debug Log's stream. mkspec.py fills the named fields.
 # A literal per-cent sign is written twice.
@@ -40,6 +41,7 @@
 .equ ARMED,   PST + 84           # u8: the row was set to On; the task runs the file when live view shows
 .equ RUN,     PST + 85           # u8: a run is under way
 .equ LAST,    PST + 86           # u16: the last GUI state
+.equ BYARM,   PST + 101          # u8: the armed run comes from the stored arm; RUNNER saves the cleared value
 .equ RING0,   0xbe4f9000         # the log's rings: +4 records written, +8 records in the file
 .equ RING1,   0xbe4fb020
 .equ CUR_TAB, 0x602be48c         # u8: the menu's tab (NOTES section 2)
@@ -77,8 +79,22 @@ R_GUI:
     clr d1
     call 0x7e457c75,[d2,d3],12   # prm_get(tag, 0, 0)
     cmp 0,d0
+    beq 3f
+    cmp 2,d0                     # 2: the stored arm, written over the USB cable. It waits for still-shooting
+    bne 5f                       # live view (0x51xx) and for a run that is armed or under way; any other value
+    mov d3,d0                    # is Off
+    lsr 8,d0
+    cmp 0x51,d0
     bne 5f
-    mov %(setting)d,d0           # back to Off, as Load Looks does: setSetting(setting, 1)
+    movbu (RUN),d0
+    cmp 0,d0
+    bne 5f
+    movbu (ARMED),d0
+    cmp 0,d0
+    bne 5f
+    inc d0
+    movbu d0,(BYARM)
+3:  mov %(setting)d,d0           # back to Off, as Load Looks does: setSetting(setting, 1)
     mov 1,d1
     call 0x7ee01d4e,[d2,d3,a2],32
     mov 3,a0                     # 3: On at a session's first GUI state (left from before): not run
@@ -96,6 +112,10 @@ R_GUI:
     mov 1,d0
     movbu d0,(ARMED)
     mov 1,a0                     # 1: armed
+    movbu (BYARM),d0
+    cmp 0,d0
+    beq 4f
+    mov 4,a0                     # 4: armed by the stored arm
 4:  mov d3,d1
     mov %(cmd_arm)d,d0
     call log_put,[],0
@@ -151,7 +171,25 @@ RUNNER:                          # d3 = the status wherever a jump to R_END is t
     inc4 a0
     add -1,d1
     bne 0b
-    mov 5,d3                     # 5: no still-shooting live view (0x51xx) within 120 s
+    movbu (BYARM),d0             # the stored arm: before anything else the stored value goes back to Off and the
+    cmp 0,d0                     # bank to flash, so that a run that hangs cannot start again at the next start
+    beq 4f
+    clr d0
+    movbu d0,(BYARM)
+    mov %(setting)d,d0
+    mov 1,d1
+    call 0x7e67fc78,[],4         # the stored value: Off (R_GUI's setSetting wrote it too)
+    call 0x7e680272,[],48        # the bank save API -> d0 = its result
+    mov d0,d2
+    mov %(setting)d,d0
+    call 0x7e67fc52,[],4         # the stored value, read back
+    mov d0,d1
+    mov d2,a0
+    mov %(cmd_armrun)d,d0
+    call log_put,[],0            # cmd_armrun(stored value, save result)
+    mov 3000,d0                  # the camera has just started: let live view settle
+    call 0x7e449605,[d2],8
+4:  mov 5,d3                     # 5: no still-shooting live view (0x51xx) within 120 s
     mov 1200,d2
 1:  movhu (LAST),d0
     lsr 8,d0
