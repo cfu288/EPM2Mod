@@ -344,8 +344,11 @@ class GuardTests(unittest.TestCase):
         self.assertIn("one memdump", guard.check(line) or "")
 
     def test_screen_grab_dumps(self) -> None:
-        guard = camshell.Guard(ALLOW)
         planes = "file memdump EPM2S1A.BIN be1f4200 2150400"
+        usb = camshell.Guard(ALLOW)
+        usb.learn("file cd /")
+        self.assertIn("card runner script only", usb.check(planes) or "")
+        guard = camshell.Guard(ALLOW, card_script=True)
         self.assertIn("file cd /", guard.check(planes) or "")
         guard.learn("file cd /")
         for line in [planes, "file memdump EPM2S1B.BIN 605afaf4 1184", "file memdump EPM2S1C.BIN 605d7d48 408"]:

@@ -97,7 +97,8 @@ guards apply, in this order.
      evidence names the lab record. A setting may also go back to a value that this camera answered to the Get of
      the same store earlier in the run. `file memdump` has one fixed form, its lengths are `memdump.lengths`, and
      its range lies in the RAM the lab read. A screen grab has three more forms, the files `EPM2S1A.BIN` to `EPM2S9C.BIN`: each
-     part (A, B, C) has one address and one length, and a file is written once in a run.
+     part (A, B, C) has one address and one length, and a file is written once in a run. Only a card runner
+     script may write them: `epm2mod cam` refuses them over the USB cable, where the screen is black.
 3. **The PTP guard** sends only OpenSession, CloseSession, op 0x902B with 15 and 1 and op 0x902A with 47.
    Every other operation raises an error before a byte goes out.
 

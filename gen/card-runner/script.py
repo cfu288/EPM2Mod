@@ -222,7 +222,7 @@ def deny_prefixes() -> list[str]:
 def static_check(t: S.Test) -> list[str]:
     """Return why the guard of `epm2mod cam` or the camera's deny-list refuses an operation of the test."""
     with open(os.path.join(ROOT, "data", "cam", "allow.json")) as fh:
-        guard = camshell.Guard(camshell.AllowList.load(json.load(fh)))
+        guard = camshell.Guard(camshell.AllowList.load(json.load(fh)), card_script=True)
     deny, bad = deny_prefixes(), []
     for o in t.ops:
         for line in shell_lines(o):

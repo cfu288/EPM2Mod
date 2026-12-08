@@ -186,9 +186,14 @@ class Guard:
     restore. This state is per run: two runs in one camera boot can each write a memdump.
     """
 
-    def __init__(self, allow: AllowList) -> None:
-        """Start a run: folder unknown, no memdump, no values read."""
+    def __init__(self, allow: AllowList, card_script: bool = False) -> None:
+        """Start a run: folder unknown, no memdump, no values read.
+
+        ``card_script`` is True when the lines are those of a card runner script: only there a screen grab may be
+        written (over the USB cable the screen is black and the computer may have the card mounted).
+        """
         self.allow = allow
+        self.card_script = card_script
         self.seen: dict[tuple[str, int], set[int]] = {}
         self.folder: str | None = None
         self.dumps = 0
@@ -219,6 +224,8 @@ class Guard:
             if self.folder != "/":
                 return "memdump writes into the shell's folder: send `file cd /` first"
             if name != DUMP_FILE:
+                if not self.card_script:
+                    return "a screen grab is written by a card runner script only, not over the USB cable"
                 return f"{name} is written once per run" if name in self.grabs else None
             if self.dumps:
                 return "one memdump per run"
