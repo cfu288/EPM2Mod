@@ -4,7 +4,7 @@ A look pack holds up to twelve film simulations, one per art-filter menu entry. 
 it from the top folder of the SD card when Load Looks runs, checks it, writes the looks into the entries it lists and keeps a copy in its settings
 memory. The looks then stay after a restart and without the card, until another file is loaded.
 
-Make one with `uv run epm2mod films set --film ARTn=FILM` (one `--film` per ART slot).
+Make one with `uv run epm2mod films set -o EPM2LOOK.BIN --film ARTn=FILM` (one `--film` per ART slot).
 Check one with `uv run epm2mod inspect FILE`. The flags are in the [command-line reference](cli.md). Code:
 `cli/src/epm2mod/looks/lookfile.py` (the format), `cli/src/epm2mod/looks/records.py` (from the film records), `cli/src/epm2mod/looks/lookpack.py` (from the fit files). Why the format
 is this way: `experiments/2026-11-17-card-looks/design.md` section 5.

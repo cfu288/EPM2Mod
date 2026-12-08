@@ -74,13 +74,12 @@ def pinned_block(paths: RepoPaths, folder: Path) -> str:
     return (
         f"`install` on the command line writes the firmware **`{pinned.name}`**, with every feature in the "
         f"[feature list]({features}). "
-        f"We tested this build on a camera on {pinned.camera_tested} "
-        f"([camera log]({link(paths.camera_log, folder)}/)). "
-        "The installer writes the build of its release, and the feature list names the features that the "
-        "latest release has.\n\n"
+        f"The [camera log]({link(paths.camera_log, folder)}/) records its camera test of {pinned.camera_tested}. "
+        "The installer writes the build of its release, and the first part of the feature list names the "
+        "features of the latest release.\n\n"
         "| | sha256 |\n|---|---|\n"
         f"| Stock firmware, `{stock.file_name}` | `{stock.sha256}` |\n"
-        f"| Pinned build as tested, `{pinned.name}` | `{pinned.sha256}` |\n" + released
+        f"| Pinned build, `{pinned.name}` | `{pinned.sha256}` |\n" + released
     )
 
 

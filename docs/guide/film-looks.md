@@ -18,6 +18,8 @@ view.
 
    <img src="../images/ui/quick-menu-portra.png" width="320" alt="The quick menu with Picture Mode on Portra 400">
 
+If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP → Setup Menu (wrench tab) → Menu Display**.
+
 Each Load replaces the last one: an ART entry the file leaves out goes back to its Olympus art filter.
 
 To keep an Olympus art filter, remove the film simulation from its row (×) in the installer, or write
@@ -27,8 +29,11 @@ To get all 12 Olympus art filters back, choose **Film simulations only** in the 
 **Olympus art filters**, or run `uv run epm2mod films set --card /path/to/card --olympus-filters`. Then do step 2.
 
 A photo taken with a film simulation records the film's name in its metadata (EXIF Image Description, the caption in
-Lightroom) and its art filter as Off. A JPEG made with RAW Data Edit records the name of the film simulation it is
-developed with (Current, Custom1, Custom2 or ART BKT), not the name in the RAW file.
+Lightroom) and its art filter as Off. A JPEG made with **ART BKT** in RAW Data Edit
+records the name of the film simulation it is developed with, not the name in the RAW file. **Current**, **Custom1** and
+**Custom2** record it only in the pre-release
+[2026.12.02-rc.1](https://github.com/cfu288/EPM2Mod/releases/tag/v2026.12.02-rc.1) and the command line install, not in
+the latest release.
 
 With [ART BKT](art-bkt.md#setup) while shooting, one press of the shutter button gives one JPEG in the current Picture
 Mode and one per row that is On. Each JPEG of a film simulation records the name of its own film simulation, so a
@@ -76,7 +81,9 @@ photo viewer shows which is which.
 | Bleach Bypass | `bleach-bypass` | Fujifilm Eterna Bleach Bypass (Fujifilm Camera Profiles by abpy) | Cinema, bleach bypass |
 <!-- END GENERATED: films -->
 
-Nostalgic Neg., Classic Neg. and Bleach Bypass come from
+The installer of the latest release does not list Nostalgic Neg., Classic Neg. and Bleach Bypass. To use them with
+that release, make a look pack on the [Films page](https://cfu288.github.io/EPM2Mod/films/) and load it with
+**Load Looks**. The command line install lists them. They come from
 [Fujifilm Camera Profiles](https://github.com/abpy/FujifilmCameraProfiles) by abpy and are for non-commercial use only
 ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). They are not made or endorsed by Fujifilm.
 

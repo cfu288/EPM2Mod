@@ -34,7 +34,10 @@
       "vision3-50d": "films/scene-1/vision3-50d.webp",
       "verita-200d": "films/scene-1/verita-200d.webp",
       "exr-200t": "films/scene-1/exr-200t.webp",
-      "eterna-500": "films/scene-1/eterna-500.webp"
+      "eterna-500": "films/scene-1/eterna-500.webp",
+      "nostalgic-neg": "films/scene-1/nostalgic-neg.webp",
+      "classic-neg": "films/scene-1/classic-neg.webp",
+      "bleach-bypass": "films/scene-1/bleach-bypass.webp"
     },
     "width": 1200,
     "height": 1600,

@@ -1,11 +1,10 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDownTrayIcon } from '@heroicons/react/20/solid'
 import { REPO } from '@epm2mod/ui'
-import { Link } from '../Link'
-import { href } from '../router'
 
 const DOWNLOAD = `${REPO}/releases/latest`
 const UV = 'https://docs.astral.sh/uv/getting-started/installation/'
+const GIT = 'https://git-scm.com/downloads'
 
 type Way = 'installer' | 'cli'
 const WAYS: { id: Way; label: string }[] = [
@@ -29,7 +28,8 @@ function Code({ children }: { children: string }) {
   return <pre className="bg-neutral-100 p-3 text-sm break-all whitespace-pre-wrap">{children}</pre>
 }
 
-function Flash({ n }: { n: number }) {
+/** The flash step. `date` names the date that the Firmware screen shows after this way of installing. */
+function Flash({ n, date }: { n: number; date: string }) {
   return (
     <Step n={n} title="Flash">
       <p>Charge the battery fully. With the camera off, put the card in.</p>
@@ -39,7 +39,7 @@ function Flash({ n }: { n: number }) {
       </p>
       <p>Writing takes 1 to 2 minutes. Do not switch the camera off until the lamp blinks.</p>
       <p>When the lamp blinks, switch the camera off and on again.</p>
-      <p>Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6 EPM2Mod and the release date.</p>
+      <p>Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6 EPM2Mod and {date}.</p>
     </Step>
   )
 }
@@ -88,12 +88,12 @@ function InstallerSteps() {
           card.
         </p>
       </Step>
-      <Flash n={4} />
+      <Flash n={4} date="the release date" />
       <CustomMenu n={5} />
       <Step n={6} title="Load the film simulations">
         <p>
           The card also holds a look pack: the film simulations you chose for the 12 ART entries. Load it: MENU → SETUP
-          → Custom Menu → J → Load Looks → Load. Until then, the ART entries are the Olympus art filters.
+          → Custom Menu → J → Load Looks → Load.
         </p>
       </Step>
     </ol>
@@ -108,6 +108,10 @@ function CliSteps() {
           Install{' '}
           <a href={UV} className="underline">
             uv
+          </a>{' '}
+          and{' '}
+          <a href={GIT} className="underline">
+            git
           </a>
           , then:
         </p>
@@ -122,19 +126,15 @@ function CliSteps() {
         </Code>
         <p>
           <code>/path/to/card</code> is the card&apos;s folder: <code>uv run epm2mod cards</code> lists it. To use other
-          film simulations, change the names (
-          <Link href={href('films', '#all-films')} className="underline">
-            film simulation list
-          </Link>
-          ).
+          film simulations, change the names: <code>uv run epm2mod films</code> lists them.
         </p>
       </Step>
-      <Flash n={3} />
+      <Flash n={3} date="the date that install prints" />
       <CustomMenu n={4} />
       <Step n={5} title="Load the film simulations">
         <p>
           The card also holds a look pack: the film simulations you chose for the 12 ART entries. Load it: MENU → SETUP
-          → Custom Menu → J → Load Looks → Load. Until then, the ART entries are the Olympus art filters.
+          → Custom Menu → J → Load Looks → Load.
         </p>
       </Step>
     </ol>
@@ -195,7 +195,10 @@ export function Install() {
         ) : (
           <div className="text-ink-soft mt-3 max-w-2xl space-y-2">
             <Code>{'uv run epm2mod films set --card /path/to/card --film ART2=velvia'}</Code>
-            <p>It writes a new look pack. Load it with Load Looks, without flashing the firmware again.</p>
+            <p>
+              It writes a new look pack. Name every ART entry you want to keep: an entry you leave out goes back to its
+              Olympus art filter. Load the look pack with Load Looks, without flashing the firmware again.
+            </p>
           </div>
         )}
       </section>
@@ -209,7 +212,9 @@ export function Install() {
         ) : (
           <div className="text-ink-soft mt-3 max-w-2xl space-y-2">
             <Code>{'uv run epm2mod restore --card /path/to/card'}</Code>
-            <p>Then flash it the same way.</p>
+            <p>
+              Then do the steps that <code>restore</code> prints.
+            </p>
           </div>
         )}
       </section>

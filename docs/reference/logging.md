@@ -146,8 +146,10 @@ once (a script reads one with `epm2mod.eventlog.expand`). `epm2mod log` reads bo
 that the file name is the build id of its content, and that the two patch specs carry the build id of one of the
 dictionaries in `data/logdict/`.
 
-The current build id is the one of `data/logdict/events.json` (`afe27672d672fc95`, carried by `data/specs/log-menu-3.json`).
-`data/logdict/events-*.json` hold the dictionaries of older flashed builds.
+The pinned build `iso-low-4` writes the build id `3ad11fb97713be8b` (carried by `data/specs/iso-low-play.json`; dictionary
+`data/logdict/events-3ad11fb97713be8b.json`). `data/logdict/events.json` has the id `b51eb85720bb3c66` (carried by
+`data/specs/snap-focus.json`) and lacks the pinned build's `iso_*` events. The other `data/logdict/events-*.json` hold
+the dictionaries of older flashed builds.
 
 ## How to add an event and a probe
 
@@ -185,7 +187,7 @@ The current build id is the one of `data/logdict/events.json` (`afe27672d672fc95
 4. **Generate, build, check:**
 
    ```sh
-   python3 tools/oetool.py unpack build/epm2mod-2026.11.19.BIN /tmp/scratch/pinned
+   python3 tools/oetool.py unpack build/iso-low-4.BIN /tmp/scratch/pinned
    uv run python experiments/2026-11-15-log/scripts/mkspec_log.py /tmp/scratch/pinned /tmp/scratch/asm
    uv run epm2mod make debug-log
    python3 emulator/hookcheck.py data/specs/log-core.json data/specs/log-probes.json

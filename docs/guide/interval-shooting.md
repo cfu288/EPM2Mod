@@ -1,5 +1,7 @@
 # Interval Shooting
 
+Interval shooting takes up to 240 photos in a row by itself, for a time-lapse without a remote.
+
 ## Setup
 
 Set the mode to P, A, S or M, and make sure the camera clock is set. Then go to **MENU → SETUP → Shooting Menu 2 → Time Lapse Settings** and select **On**.

@@ -11,6 +11,8 @@ too.
 
 <img src="../images/ui/peaking-list.png" width="320" alt="Custom Menu A with the Peaking list">
 
+If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP → Setup Menu (wrench tab) → Menu Display**.
+
 ## Usage
 
 - In **MF** the lines show in live view. They pause while you half-press the shutter and in the

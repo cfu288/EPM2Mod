@@ -8,7 +8,7 @@ agents), [../NOTICE.md](../../NOTICE.md) (licences and credits).
 ## Commit messages
 
 `<type>(<scope>)?: <subject>`, with `!` before the colon for a breaking change. The `.githooks/commit-msg` hook
-enforces it. Enable the hook once per clone:
+enforces it. `uv run epm2mod init` enables the hooks. To enable them by hand:
 
 ```bash
 git config core.hooksPath .githooks
@@ -102,7 +102,7 @@ descriptions, patch specs and film lists are data: they are also relative to the
 |---|---|
 | `pinned`, `builds` | The pointer to the pinned build, and the build descriptions |
 | `specs`, `label_spec` | The patch specs (every spec that a build or a film list names is in this folder), and the spec of the build label |
-| `films`, `more_films`, `bw_films`, `card_looks`, `catalogue`, `film_records` | The film data: the film lists of older builds, the developer look list, the catalogue, the film records |
+| `card_looks`, `catalogue`, `film_records` | The film data: the developer look list, the catalogue, the film records |
 | `events`, `event_definitions` | The event dictionary of the Debug Log. The other JSON files in its folder are the dictionaries of older builds, and the events and tables that the compact ones name by key ([logging.md](../reference/logging.md)) |
 | `cam_allow` | The allow-list of `epm2mod cam`: the shell lines it may send to a camera over USB |
 | `cam_families`, `cam_sdk_api`, `cam_guide` | The shell's sub-commands and the `sdk api` commands, which the guide's tables are generated from, and the guide that the CLI reference links |
@@ -160,7 +160,7 @@ build.
 2. **Make it:** `uv run epm2mod make NAME`. For a build without a recorded
    sha256 the script runs `tools/freespace.py check` first, then prints the sha256 and says that the
    build is a candidate. The check needs the firmware map in `build/map/`, which a fresh clone
-   does not have. To make the map: `uv run python tools/fwmap.py build` (about 1 minute, 470 MB). This needs GNU objdump for the
+   does not have. `uv run epm2mod init` makes the map. To make it by hand: `uv run python tools/fwmap.py build` (about 1 minute, 470 MB). This needs GNU objdump for the
    MN103 processor (`uv run epm2mod init`, which builds it from the submodule `third_party/binutils-gdb` into `build/toolchain/`).
 
    The command then starts the result in the emulator (`emulator/boot-test`, `emulator/update-path-test`). When
@@ -284,6 +284,7 @@ Each check is in one layer.
 |---|---|---|
 | Commit hooks | Staged files: machine paths, the document rules, prettier, black, mypy, the commit subject. `epm2mod lint` of each staged build description and the writing rules on new code comments and on the commit body only warn | `.githooks/` |
 | Hard checks | No warnings: `tools/ci.sh` (its first lines say what it makes and checks) | CI runs it (Firmware checks, Website), and Release on the released commit. Run it before a pull request. CI skips draft pull requests and runs when a draft is marked ready |
+| Before a flash | `tools/ci.sh quick NAME [--disable-ibis]` makes that one build, or its no-stabilizer version, with the checks of a candidate, and starts it on the update path | By hand, before a build is offered for a flash |
 | Pull request title and body | The title follows the subject rule of the commit-msg hook, because it becomes the commit subject of a squash merge. The title and the body have no text that needs project knowledge (see *Commit messages*). `tools/check_pr_text.py` is the check, and it runs before a pull request is opened too | PR title, on draft pull requests too, and again when the title or the body is edited |
 | Checks of a candidate | The free-space check (with the load-order check), `boot-test` and `update-path-test`. A start whose time stamps moved (TIMES MOVED) fails. `boot-test` passes a no-stabilizer version whose report differs from stock's only in the lines of its `boot_differs`, each present | `epm2mod make NAME`: a candidate is not made without them |
 | Menu comparison | Every menu screen of each changed build, against the pinned build of the base commit (or the `base` of the build's `menu_differs`), from a crawl in the emulator. A screen that differs, is lost or is added outside the prefixes of `menu_differs` fails, and so does a prefix that no such screen has, and a crawl unit that fails. Not in `tools/ci.sh` | The pull request (Menu comparison) when it changes `data/specs/`, `data/builds/`, `gen/` or `emulator/`. By hand: `tools/menu-check.sh` |

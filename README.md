@@ -49,14 +49,34 @@ Download from the [latest release](https://github.com/cfu288/EPM2Mod/releases/la
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and [git](https://git-scm.com/downloads).
 
-Format the card in the camera and put it in the computer (`uv run epm2mod cards` shows its folder). Then:
+Format the card in the camera and put it in the computer. Then:
 
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
+uv run epm2mod cards
 uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=gold-200 --film ART3=superia-400 --film ART4=superia-reala --film ART5=natura-1600 --film ART6=kodachrome --film ART7=ektachrome --film ART8=velvia-50 --film ART9=vision3-500t --film ART10=fp-100c --film ART11=tri-x --film ART12=double-x
 ```
 
-Do the steps that `install` prints. To use other film simulations, change the names ([film table](docs/guide/film-looks.md#available-film-simulations)). To disable IBIS, add `--disable-ibis`.
+`cards` shows the card's folder: write it in place of `/path/to/card`. Do the steps that `install` prints. To use other film simulations, change the names ([film table](docs/guide/film-looks.md#available-film-simulations)). To disable IBIS, add `--disable-ibis`.
 
 To go back to the original firmware, see [docs/user/install.md](docs/user/install.md).
 
+## For developers
+
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/), git, gcc, make, m4, bison and flex, and [nvm](https://github.com/nvm-sh/nvm) or Node of the version in `.nvmrc`, on Linux or macOS.
+
+```sh
+git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
+uv run epm2mod init            # sets up the assembler, Node, the emulator, Olympus's firmware, the firmware map and the commit hooks (about 3 minutes)
+uv run epm2mod make runner-2  # makes the pinned build, which `uv run epm2mod builds` names
+tools/ci.sh quick runner-2    # the quick check before a flash: makes the build with its checks and starts it on the update path
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to add a patch and check it.
+
+| | |
+|---|---|
+| Rules and limits | [Conventions](docs/dev/conventions.md), [what the camera can do](docs/dev/feasibility.md), [rules for AI agents](AGENTS.md), [open work](TODO.md) |
+| The firmware | [Format](docs/reference/firmware-format.md), [map](docs/reference/firmware-map.md), [free code space](docs/reference/code-space-map.md), [load order](docs/dev/load-order.md), [color pipeline](docs/dev/colour-pipeline.md), [how the film simulations are fitted](docs/dev/film-emulation.md), [look pack format](docs/reference/look-file-format.md) |
+| The tools | [Command-line reference](docs/reference/cli.md), [camera shell over USB](docs/dev/camera-shell.md), [Debug Log](docs/user/debug-log.md) and [its format](docs/reference/logging.md), [emulator](emulator/README.md), [spec generators](gen/README.md), [website and installer page](web/README.md) |
+| The records | [Camera log](docs/camera-log/README.md), [tested builds](data/builds/README.md), [film data](data/films/README.md), [experiments](experiments/README.md), [features of other Olympus bodies](docs/reference/model-matrix.md) |
