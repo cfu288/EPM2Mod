@@ -18,7 +18,7 @@ Order **[C]** for stages 1 to 6 (each was changed on its own and measured, `../.
 | 4 | Tone curves (0x7E56B790) | per channel a table of 256 × u16 (8 tables per record) | brightness and contrast per channel; colour casts that depend on brightness | the film's three curves |
 | 5 | Look curve on luma (0x7E56E837) | 256 × u16 | one more brightness curve on luma | the identity table 0x7E75B8F0 |
 | 6 | Saturation gain (0x7E56DC71), chroma curves (0x7E5662D9) | a gain pair; two curves of points and slopes on Cb and Cr | how strongly colour shows, as a function of its strength | the film's gain and two curves (where the chroma curves sit among stages 5 and 6 is [I]) |
-| 7 | 12-region hue, saturation and lightness (builder 0x7E56E186) | a table of 3028 bytes (§3) | selective changes to colours that fall in up to 12 regions | **no table**: every film code gets a table with every record off (`stock-films-structure-3`); Olympus's filters keep theirs **[C]** |
+| 7 | 12-region hue, saturation and lightness (builder 0x7E56E186) | a table of 3028 bytes (§3) | selective changes to colours that fall in up to 12 regions | **no table**: every film code gets a table with every record off (`stock-films-structure-4`); Olympus's filters keep theirs **[C]** |
 | 8 | JPEG | camera settings | sharpening, noise reduction, 8-bit Y/Cb/Cr | nothing |
 
 Live view and standard movie use a second path (pipe B) without stage 7 **[R]** (code and emulator,
@@ -43,8 +43,8 @@ jump table 0x7E854A24) turns value and type (I, II, III) into one byte, the art 
 Other code also switches on the art code: the effect filters' pixel program after development (ART task 0x7E729E25),
 Cross Process's scene-adaptive hue routine (0x7E5460F0), Pale&Light's white-balance change.
 
-**How a film gets there today [R; camera-tested as a whole 2026-11-18, 2026-11-20 and 2026-11-21].** `stock-films-structure-3`
-(`gen/stock-films/structure.py`) gives each ART entry one film code; the loader (`card-looks-8`) switches the
+**How a film gets there today [R; camera-tested as a whole 2026-11-18, 2026-11-20 and 2026-11-21].** `stock-films-structure-4`
+(`gen/stock-films/structure.py`) gives each ART entry one film code; the loader (`card-looks-9`) switches the
 entry's routing words when a look pack lists it and writes the film's tables into the entry's RAM block
 (0x7E4D1000 + 0x3200 × entry: tone tables for stills and live view, saturation, six-axis, chroma, matrix). An entry
 the file leaves out gets its stock words back.

@@ -125,7 +125,7 @@ export function SlotList({ items, selected, onMove, onRemove, onSelect, liked = 
       over ? `${place(active.id).name} is over ${place(over.id).art}.` : `${place(active.id).name} is over no place.`,
     onDragEnd: ({ active, over }) =>
       over ? `${place(active.id).name} dropped at ${place(over.id).art}.` : `${place(active.id).name} not moved.`,
-    onDragCancel: ({ active }) => `Move cancelled. ${place(active.id).name} stays at ${place(active.id).art}.`,
+    onDragCancel: ({ active }) => `Move canceled. ${place(active.id).name} stays at ${place(active.id).art}.`,
   }
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return

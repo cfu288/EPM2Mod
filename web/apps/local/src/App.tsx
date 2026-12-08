@@ -253,8 +253,8 @@ function StabilizerOption(props: { on: boolean; onChange: (on: boolean) => void 
               Disable IBIS
             </label>
             <p id={`${id}-line`} className="text-ink-soft text-sm">
-              Choose this if your camera's IBIS is broken. Many E-PM2 cameras have a faulty IBIS. This turns IBIS off
-              everywhere on the camera, so you cannot use it. The camera starts about 0.5 s faster.
+              Choose this if your camera's IBIS is broken. This turns IBIS off everywhere on the camera, so you cannot
+              use it. The camera starts faster.
             </p>
           </div>
         </div>

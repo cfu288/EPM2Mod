@@ -5,7 +5,7 @@ without recomposing.
 
 ## Setup
 
-Go to **MENU → SETUP → Custom Menu → E. Exp/▣/ISO → Spot Metering**, press **RIGHT**, select **Spot**,
+Go to **MENU → SETUP → Custom Menu → E → Spot Metering**, press **RIGHT**, select **Spot**,
 **Spot Hilight** or **Spot Shadow** with **UP/DOWN**, press **RIGHT**, choose **On**, and press **OK**.
 
 <img src="../images/ui/spot-metering-row.png" width="320" alt="Custom Menu E with the Spot Metering row">

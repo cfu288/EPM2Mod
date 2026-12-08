@@ -2,7 +2,7 @@
 
 ## Setup
 
-Go to **MENU → SETUP → Custom Menu → D → Info Settings → LV-Info → Level Gauge** and press **OK**.
+Go to **MENU → SETUP → Custom Menu → D → ▶/Info Settings → LV-Info → Level Gauge**, press **RIGHT**, choose **On**, and press **OK**.
 
 <img src="../images/ui/lv-info-level-gauge.png" width="320" alt="LV-Info with the Level Gauge row">
 
