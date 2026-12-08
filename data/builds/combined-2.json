@@ -69,5 +69,6 @@
     "why": "No transaction is sent to the stabilizer"
    }
   ]
- }
+ },
+ "developer_tool": true
 }
