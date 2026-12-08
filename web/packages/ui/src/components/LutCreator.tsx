@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef } from 'react'
 import { ArrowUpTrayIcon } from '@heroicons/react/20/solid'
 import type { CustomLook } from '../lib/customLooks'
 import { nameProblem, NAME_BYTES } from '../lib/lookfile'
@@ -16,6 +16,7 @@ import {
 import type { FirmwareTables } from '../lib/lut/model'
 import { BAND_EDGES, BANDS, bandOf, ROW_GROUPS, type Band } from '../lib/lut/groups'
 import { applyGrid } from '../lib/lut/preview'
+import { canStart, initial, reduce } from './lutFlow'
 
 /** One photo developed with Natural, painted with the LUT and with the camera's estimate. */
 function Preview({ cube, fit, photo }: { cube: Cube; fit: FitDone; photo: string }) {
@@ -264,77 +265,69 @@ interface Props {
 
 /** Make a film simulation from a .cube LUT: fit it to the camera, show how close it gets, name it and save it. */
 export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSave }: Props) {
-  const [file, setFile] = useState<{ name: string; text: string; cube: Cube } | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  /** Advice about the chosen LUT that does not stop the fit. */
-  const [note, setNote] = useState<string | null>(null)
-  const [step, setStep] = useState<number | null>(null)
-  const [fit, setFit] = useState<FitDone | null>(null)
-  const [photo, setPhoto] = useState(photos[0] ?? '')
-  const [name, setName] = useState('')
+  const [state, dispatch] = useReducer(reduce, photos[0] ?? '', initial)
+  const { file, error, note, step, fit, photo, name, firmwareError, firmwareRead } = state
   const problem = nameProblem(name)
   const missing = firmware === 'missing'
-  const [firmwareError, setFirmwareError] = useState<string | null>(null)
-  const [firmwareRead, setFirmwareRead] = useState<'kept' | 'read' | null>(null)
 
   const openFirmware = (picked: File | undefined) => {
     if (!picked) return
     void onFirmwareFile(picked).then((result) => {
-      setFirmwareRead(result)
-      setFirmwareError(
-        result
+      dispatch({
+        type: 'firmware',
+        read: result,
+        error: result
           ? null
           : `${picked.name} is not the firmware file. Choose E1019999.BIN from the DCOLYMP folder of your SD card.`,
-      )
+      })
     })
   }
 
-  /** Stops the running fit. Its result belongs to the file it started with, so a new file ends it. */
+  /** Stops the worker of the running fit, which a new file has no use for. */
   const running = useRef<AbortController | null>(null)
 
   const open = (picked: File | undefined) => {
     if (!picked) return
     void picked.text().then((text) => {
       running.current?.abort()
-      setFit(null)
-      setStep(null)
       try {
         const cube = parseCube(text)
         const advice = cubeAdvice(picked.name, forFinishedPictures(cube))
-        setFile(advice?.stop ? null : { name: picked.name, text, cube })
-        setError(advice?.stop ? advice.text : null)
-        setNote(advice && !advice.stop ? advice.text : null)
-        setName(defaultName(picked.name))
+        dispatch({
+          type: 'lut',
+          file: advice?.stop ? null : { name: picked.name, text, cube },
+          error: advice?.stop ? advice.text : null,
+          note: advice && !advice.stop ? advice.text : null,
+          name: defaultName(picked.name),
+        })
       } catch (reason) {
-        setNote(null)
-        setFile(null)
-        setError(cubeProblem(picked.name, text, reason instanceof Error ? reason.message : ''))
+        dispatch({
+          type: 'lut',
+          file: null,
+          error: cubeProblem(picked.name, text, reason instanceof Error ? reason.message : ''),
+          note: null,
+        })
       }
     })
   }
 
   const start = () => {
-    if (!file || !firmware || missing) return
-    setStep(0)
-    setError(null)
-    const { signal } = (running.current = new AbortController())
+    if (!file || !firmware || missing || !canStart(state)) return
+    dispatch({ type: 'start' })
+    running.current = new AbortController()
     fitInWorker(
       file.text,
       firmware,
       (done) => {
-        if (!signal.aborted) setStep(done)
+        dispatch({ type: 'progress', file, step: done })
       },
-      signal,
+      running.current.signal,
     ).then(
       (result) => {
-        if (signal.aborted) return
-        setFit(result)
-        setStep(null)
+        dispatch({ type: 'fitted', file, fit: result })
       },
       () => {
-        if (signal.aborted) return
-        setError('This LUT does not fit the camera.')
-        setStep(null)
+        dispatch({ type: 'failed', file, error: 'This LUT does not fit the camera.' })
       },
     )
   }
@@ -349,11 +342,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
       source: file.name,
       date: new Date().toISOString(),
     }).then(() => {
-      // ready for the next LUT
-      setFile(null)
-      setFit(null)
-      setNote(null)
-      setName('')
+      dispatch({ type: 'saved', file })
     })
   }
 
@@ -438,7 +427,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
             {note && <p className="border-ink max-w-2xl border-l-4 pl-4">{note}</p>}
             <button
               type="button"
-              disabled={!file || fit !== null || step !== null}
+              disabled={!canStart(state)}
               onClick={start}
               className="btn bg-ink hover:text-ink justify-center px-6 py-3 text-base text-white hover:bg-white disabled:bg-white disabled:opacity-100"
             >
@@ -466,7 +455,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
                   type="button"
                   aria-pressed={photo === url}
                   onClick={() => {
-                    setPhoto(url)
+                    dispatch({ type: 'photo', photo: url })
                   }}
                   className="btn aria-pressed:bg-ink px-3 py-1 text-sm aria-pressed:text-white"
                 >
@@ -483,7 +472,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
               value={name}
               maxLength={NAME_BYTES}
               onChange={(event) => {
-                setName(event.target.value)
+                dispatch({ type: 'name', name: event.target.value })
               }}
               className="border-ink mt-2 block w-full border px-3 py-2"
             />
