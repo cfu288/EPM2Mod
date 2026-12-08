@@ -85,6 +85,7 @@
     "data/builds/*.json"
    ],
    "copies": [
+    "README.md",
     "docs/user/install.md",
     "data/builds/README.md",
     "docs/camera-log/",
