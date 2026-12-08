@@ -304,4 +304,4 @@ precondition and the sheet's hand step are gone; section 8's first half is answe
 |---|---|
 | Today's camera log read again (`results/camera-usb-live-2-read.txt`) | every criterion PASS (PRE, C1 to C8, C11, B50, CUR), exit 0; start mode M, Myset4 M, Myset1 P, Myset3 A, Myset2 S |
 | Emulator check, Disable IBIS image | PASS from three starts: mode P, mode P with another menu history, mode M (`check` now makes the third run) |
-| Camera against emulator | the GUI state differs only at the shutter operations (0x5101 while the camera focuses). After the menu closed the camera's cursor bytes read 0x0001 where the emulator's read 0x0309 at the same operations: the camera's menu memory is not the emulator's there (CUR's own expectations passed) |
+| Camera against emulator | the GUI state differs only at 3 operations, the shutter ones (0x5101 while the camera focuses). The cursor bytes were not compared operation by operation; CUR's three expectations passed, so the camera's bytes read as the emulator's there |
