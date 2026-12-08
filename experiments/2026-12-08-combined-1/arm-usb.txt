@@ -8,8 +8,8 @@ send file ls -l
 save cls (\d+) +82 [^\n]*EPM2MEM\.BIN
 send file rawread -c {cls} 0
 expect 0000 \| 45 00 50 00 4d 00 32 00  4d 00 6f 00 64 00
-expect \| 32 00 30 00 32 00 36 00  2e 00 31 00 32 00 2e 00
-expect \| 32 00 37 00 
+expect 0010 \| 32 00 30 00 32 00 36 00  2e 00 31 00 32 00 2e 00
+expect 0020 \| 32 00 37 00 00 00
 send app Set_CameraInfo 447 1
 send app Set_CameraUserInfo 447 1
 send app Get_CameraInfo 448

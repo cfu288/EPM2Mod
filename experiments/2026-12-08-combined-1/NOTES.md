@@ -92,6 +92,9 @@ through its own jump), m09, m10, T01, T02, T04-T08, T10. The runner on snap-focu
 | `emulator/artbkt-test` (RAW Data Edit, ART BKT) | PASS: 3 frames saved, error stop, Picture Mode back, ImageDescription per frame | `results/artbkt-test.txt` |
 | myset-issue40's `scen40.sh` A-J | every line equal to myset-issue40's results | `results/myset-scen40.txt` |
 | The latch scenarios (`base-scenarios.sh` of myset-coverage) | every line equal to myset-issue40's | `results/myset-latch-scenarios.txt` |
+| Print order (DPOF) in playback, end to end, one camera JPEG on the card (`scripts/dpof-pair.sh`, iso-low-4 and combined-1 side by side): Playback Menu, Print Order, one picture, x1, date No, Set, MENU, ON/OFF | both write `MISC/AUTPRINT.MRK`; the two files are byte-equal, and so is every one of the 15 screenshots (Playback Menu, Print Order, the x0/x1 count, the date choice, Set/Cancel, the help text). The lab advanced past the playback screen only with a screenshot after each key (three runs without them stopped there, on iso-low-4 too) | `results/dpof-pair.txt`, `results/dpof-AUTPRINT.MRK`, `results/dpof-new.png` |
+| USB Print screens | the lab has no USB connection, so the Print screen of a USB connection cannot be reached; the Setup Menu's USB Mode list is in the menu crawl | section 6 |
+| The Firmware screen | Body : 0.0  EPM2Mod 2026.12.27 (the lab shows Body 0.0) | `results/firmware-label.png` |
 | The sheet's Myset steps (`scripts/sheet-dry-run.sh`, a card, Debug Log On) | the row Mysets for iAUTO On; Myset1 saved in A, Myset2 in M; the iAUTO place reads Myset1, OK gives My1 above A; MENU, OK leaves to M; ▶ ▶ ▶ ▼ reads Myset2, OK gives Myset2, MENU, OK leaves. read_myset_log.py: criteria 1, 4-8 yes (2 of 2 loads and leaves), 11 the texts Myset1, Myset2. One screenshot after the Myset2 choice shows "Card Error" over the screen: the lab's small card; myset-issue40's own image shows "Card Full" at the same step (`results/i40-card-full-lab.png`), so it is the lab, not this build | `results/sheet-dry-run.png`, `results/sheet-dry-run-timeline.txt` |
 
 ## 6. Checks (2026-12-08)
@@ -106,6 +109,7 @@ through its own jump), m09, m10, T01, T02, T04-T08, T10. The runner on snap-focu
 | `uv run epm2mod generate --check` | 0 | |
 | `gen/run.sh --check` (now checks `data/builds/combined-1.json`) | 0 | |
 | `scripts/mkspec_myset_log2.py`, `scripts/mkspec_modescreen2.py` run again | no change | |
+| Menu crawl `p-nocard-full`, iso-low-4 against combined-1 (`crawlcmp.py`) | 3,227 and 3,233 screens; outside the Custom Menu's rows 820 equal, 0 differ; in the rows only Custom Menu B, Button Function (the new 7th row Mysets for iAUTO and the screens under it) and J page 2 (the new row Run EPM2CMD.TXT) differ; firmware errors and crawler notes the same on both (`results/crawl-report.txt`, `results/crawl-differ.png`). The crawl does not open the Firmware screen: `results/firmware-label.png`. PENPAL has no menu without the accessory; the Setup Menu (with USB Mode) and the Playback Menu (no card) are among the 820 equal screens; Print Order with a card: section 5 | |
 
 ## 7. Byte difference against iso-low-4
 
@@ -178,7 +182,7 @@ Go back: `epm2flash iso-low-4-no-stabilizer 979437983b7359d4d8c5698c1405f98b4c6b
 
 Between steps 3 and 4 (camera in Storage): `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam run
 experiments/2026-12-08-combined-1/arm-usb.txt` on a checkout of exp/combined-1 (or exp/sdk-api-artbkt, whose
-allow-list has 448). Its expects check the label (row 2 reads `32 00 37 00`, "27") and that 448 reads 1 before the
+allow-list has 448). Its expects check the label (rows 1 and 2 read "2026.12." and "27") and that 448 reads 1 before the
 arm. After step 14: copy the card's `EPM2CMD.LOG`, `EPM2LOG.BIN`, `EPM2CMD.TXT`, `EPM2LOOK.BIN` and `DCIM/` into one
 folder and run `experiments/2026-12-08-combined-1/scripts/read_combined.sh FOLDER`: the runner's log against the file
 and the shutter count before and after, each JPEG's ImageDescription against its film simulation (Portra 400, Velvia,

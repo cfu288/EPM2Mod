@@ -1,0 +1,59 @@
+pinned iso-low-4: 3227 screens; new combined-1: 3233 screens
+1. units other than custrowsNN, by name: same 820, differ 0, only pinned 0, only new 0
+2. custrowsNN units, by content: pinned 2407 screens / 1602 distinct, new 2413 / 1608 distinct; in both 1581, lost 21, new 27
+   lost (pinned only), by the top row of the first sighting: custrows01.04 18, custrows10.03 3
+      custrows01.04.00.14.png (+1 more sightings)
+      custrows01.04.00.15.png (+1 more sightings)
+      custrows01.04.00.16.png (+1 more sightings)
+      custrows01.04.00.17.png (+1 more sightings)
+      custrows01.04.00.png (+1 more sightings)
+      custrows01.04.01.08.png (+1 more sightings)
+      custrows01.04.01.09.png (+1 more sightings)
+      custrows01.04.01.10.png (+1 more sightings)
+      custrows01.04.01.11.png (+1 more sightings)
+      custrows01.04.01.png (+1 more sightings)
+      custrows01.04.02.png (+1 more sightings)
+      custrows01.04.03.png (+1 more sightings)
+      custrows01.04.04.png (+1 more sightings)
+      custrows01.04.05.12.png (+1 more sightings)
+      custrows01.04.05.13.png (+1 more sightings)
+      custrows01.04.05.14.png (+1 more sightings)
+      custrows01.04.05.15.png (+1 more sightings)
+      custrows01.04.05.png (+1 more sightings)
+      custrows10.03.00.png
+      custrows10.03.01.png
+      custrows10.03.png
+   new (new image only), by the top row of the first sighting: custrows01.04 21, custrows10.03 3, custrows10.04 3
+      custrows01.04.00.14.png (+1 more sightings)
+      custrows01.04.00.15.png (+1 more sightings)
+      custrows01.04.00.16.png (+1 more sightings)
+      custrows01.04.00.17.png (+1 more sightings)
+      custrows01.04.00.png (+1 more sightings)
+      custrows01.04.01.08.png (+1 more sightings)
+      custrows01.04.01.09.png (+1 more sightings)
+      custrows01.04.01.10.png (+1 more sightings)
+      custrows01.04.01.11.png (+1 more sightings)
+      custrows01.04.01.png (+1 more sightings)
+      custrows01.04.02.png (+1 more sightings)
+      custrows01.04.03.png (+1 more sightings)
+      custrows01.04.04.png (+1 more sightings)
+      custrows01.04.05.12.png (+1 more sightings)
+      custrows01.04.05.13.png (+1 more sightings)
+      custrows01.04.05.14.png (+1 more sightings)
+      custrows01.04.05.15.png (+1 more sightings)
+      custrows01.04.05.png (+1 more sightings)
+      custrows01.04.06.00.png (+1 more sightings)
+      custrows01.04.06.01.png (+1 more sightings)
+      custrows01.04.06.png (+1 more sightings)
+      custrows10.03.00.png
+      custrows10.03.01.png
+      custrows10.03.png
+      custrows10.04.00.png
+      custrows10.04.01.png
+      custrows10.04.png
+3. logs pinned: distinct firmware errors {'0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9': 92}
+   notes: {'custrows: BUDGET': 5, 'custrows: DOWN wraps to position 1': 1, 'custrows: continued here after the child left more than one ': 1, 'custrows: leaving this screen went up more than one level': 1, 'setup: DOWN leaves to an ancestor': 2, 'setup: DOWN wraps to position 1': 1, 'setup: UNIT ENDED EARLY': 1, 'setup: continued here after the child left more than one ': 2, 'setup: leaving this screen went up more than one level': 1}
+   stops: ['setup UNIT ENDED EARLY']
+3. logs new: distinct firmware errors {'0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9': 92}
+   notes: {'custrows: BUDGET': 5, 'custrows: DOWN wraps to position 1': 1, 'custrows: continued here after the child left more than one ': 1, 'custrows: leaving this screen went up more than one level': 1, 'setup: DOWN leaves to an ancestor': 2, 'setup: DOWN wraps to position 1': 1, 'setup: UNIT ENDED EARLY': 1, 'setup: continued here after the child left more than one ': 2, 'setup: leaving this screen went up more than one level': 1}
+   stops: ['setup UNIT ENDED EARLY']
