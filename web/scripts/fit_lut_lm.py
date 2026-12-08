@@ -1,3 +1,4 @@
+# A copy: the source of truth is web/packages/ui/src/lib/lut (fit.ts, lm.ts). cli/tests/test_lut_parity.py compares the two.
 """The browser's LUT fitter in Python: web/packages/ui/src/lib/lut (cube.ts, color.ts, model.ts, lm.ts, fit.ts) line
 for line, with the same float64 arithmetic in the same order, so that the two give the same fit. Sums that decide the
 steps (the cost, Jᵀr, JᵀJ) are sequential like the TypeScript loops (np.cumsum), and the Cholesky solve is plain

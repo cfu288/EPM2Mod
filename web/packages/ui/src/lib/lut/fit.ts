@@ -1,3 +1,4 @@
+// The source of truth of the LUT fit, with lm.ts. web/scripts/fit_lut_lm.py repeats both; cli/tests/test_lut_parity.py compares them.
 // Fit a LUT as a film simulation: a port of experiments/2026-11-22-lut-import/scripts/fit_lut.py (input sRGB; model
 // only, no camera reading). The target of each patch of the test RAW is the LUT applied to stock Natural's JPEG of it;
 // the fit finds the colour stages whose predicted JPEG is nearest in ΔE2000. Same parameters, bounds, weights,
