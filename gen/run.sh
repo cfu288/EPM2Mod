@@ -36,15 +36,15 @@ uv run python gen/raw-edit-name/mkspec.py "$work/raw-edit-name"
 uv run python gen/snap-focus/mkspec.py "$work/snap-focus"
 # then artbkt-names: its base is data/builds/iso-low-4.json (FILMNAME's table and store, the build id); it writes data/builds/artbkt-names.json
 uv run python gen/artbkt-names/mkspec.py "$work/artbkt-names"
-# then card-runner (a developer test build, never a release): its base is data/builds/iso-low-4.json with the specs of
-# EXTRA in mkspec.py (artbkt-names, the Myset specs); it writes data/builds/combined-2.json; its allow-list
-# table comes from data/cam/allow.json and camshell.NEVER, so a change there without a new spec fails --check
+# then card-runner (a developer test build: its description says "developer_tool"): its base is
+# data/builds/iso-low-4.json with the specs of EXTRA in mkspec.py (artbkt-names, the Myset specs); it writes
+# data/builds/runner-2.json; its deny-list comes from gen/card-runner/deny.json
 uv run python gen/card-runner/mkspec.py "$work/card-runner"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ || { echo "gen/run.sh: a committed spec differs from its generator's output" >&2; exit 1; }
   # the card runner also writes its build description and a log dictionary named by its build id (a new file when the
   # events change): neither may differ from the committed files or be new
-  changed=$(git status --porcelain -- data/builds/combined-2.json 'data/logdict/events-*.json')
+  changed=$(git status --porcelain -- data/builds/runner-2.json 'data/logdict/events-*.json')
   [ -z "$changed" ] || { echo "gen/run.sh: a generated build description or log dictionary differs or is new:" >&2; echo "$changed" >&2; exit 1; }
   echo "gen/run.sh: every generated spec is as committed"
 fi

@@ -19,6 +19,7 @@ back; this module is the part that does not depend on how the run reached the ca
       shell LINE                     one shell line
       expect get ID OP VALUE [IDS]   a get, and what it must answer
       expect state OP VALUE [IDS]    the GUI state after the operation before this line
+      expect cursor OP VALUE [IDS]   the menu cursor bytes after it: tab << 8 | row (the next operation's record)
       expect ret OP VALUE [IDS]      the return value of the last shell line
       expect answer /REGEX/ [IDS]    the answer of the last shell line (its first 96 bytes)
       expect event NAME [FIELD OP VALUE ...] [count OP N] [IDS]
@@ -167,8 +168,8 @@ def _expect(t: Test, verb: str, rest: str, n: int, step: int) -> None:
     if kind == "get":
         t.ops.append(Op("get", (_num(w[0]),), n, step))
         add("get", (OPS[w[1]] and w[1], _num(w[2])), len(t.ops) - 1)
-    elif kind == "state":
-        add("state", (OPS[w[0]] and w[0], _num(w[1])), len(t.ops) - 1)
+    elif kind in ("state", "cursor"):
+        add(kind, (OPS[w[0]] and w[0], _num(w[1])), len(t.ops) - 1)
     elif kind in ("ret", "answer"):
         shells = [i for i, o in enumerate(t.ops) if o.kind == "shell"]
         if not shells:
@@ -191,7 +192,7 @@ def _expect(t: Test, verb: str, rest: str, n: int, step: int) -> None:
                 conds.append(c)
         add("event", (w[0], tuple(conds), count), max(len(t.ops) - 1, 0))
     else:
-        raise SourceError("line %d: expect get, state, ret, answer or event" % n)
+        raise SourceError("line %d: expect get, state, cursor, ret, answer or event" % n)
 
 
 @dataclass
@@ -246,12 +247,15 @@ def judge(t: Test, e: Expect, run: Run) -> tuple[str, str]:
         ok = OPS[cop](len(hits), cn)
         return (PASS if ok else FAIL), "%d of %d %s events fit%s" % (len(hits), len(seen), name, "" if ok or not seen else
                                                                     ": " + str(seen[:3])[:300])
-    if e.kind == "state":
+    if e.kind in ("state", "cursor"):
         later = [i for i in sorted(run.results) if i > e.op and run.results[i].state is not None]
-        got = run.results[later[0]].state if later else run.end_state
+        if e.kind == "cursor":
+            got = run.results[later[0]].cursor if later else None
+        else:
+            got = run.results[later[0]].state if later else run.end_state
         if got is None:
             return NONE, "no record after this operation"
-        return (PASS if OPS[e.args[0]](got, e.args[1]) else FAIL), "state 0x%04x" % got
+        return (PASS if OPS[e.args[0]](got, e.args[1]) else FAIL), "%s 0x%04x" % (e.kind, got)
     if r is None:
         return NONE, "no record of this operation"
     if e.kind == "answer":
@@ -310,7 +314,7 @@ def report(t: Test, run: Run, camera: bool = True) -> tuple[str, int]:
             if r is not None:
                 got = "  <" + " ".join(x for x in (
                     "state 0x%04x" % r.state if r.state is not None else "",
-                    "cursor 0x%04x" % r.cursor if r.cursor else "",
+                    "cursor 0x%04x" % r.cursor if r.cursor is not None else "",
                     "value %d" % r.value if r.value is not None else "",
                     "ret %d" % r.ret if r.ret is not None else "",
                     "answer %r" % r.answer if r.answer is not None else "") if x) + ">"

@@ -1,5 +1,5 @@
 {
- "about": "Screens a card runner script must not reach (gen/card-runner/script.py check): each one is a single OK away from erasing the card, resetting the settings, overwriting a Myset or starting pixel mapping, and the Firmware screen. walks: the keys from live view (app evstat presses in a run) and the MENU presses back; screens: the frame hash of the screen at the walk's end on data/builds/combined-2.json, written by script.py blocklist. Lab: English, P, a card.",
+ "about": "Screens a card runner script must not reach (gen/card-runner/script.py check) unless its `changes` line names them: each one is a single OK away from erasing the card, resetting the settings, overwriting a Myset or starting pixel mapping, and the Firmware screen. walks: the keys from live view and the MENU presses back; screens: the frame hash of the screen at the walk's end on the build named in `build`, written by `script.py --build NAME blocklist`. Lab: English, P, a card.",
  "walks": [
   {
    "name": "Card Setup (All Erase, Format)",
@@ -29,6 +29,16 @@
   {
    "name": "Reset/Myset, Myset2 (Set, Reset)",
    "keys": "MENU RIGHT OK RIGHT DOWN RIGHT DOWN DOWN RIGHT",
+   "back": 4
+  },
+  {
+   "name": "Reset/Myset, Myset3 (Set, Reset)",
+   "keys": "MENU RIGHT OK RIGHT DOWN RIGHT DOWN DOWN DOWN RIGHT",
+   "back": 4
+  },
+  {
+   "name": "Reset/Myset, Myset4 (Set, Reset)",
+   "keys": "MENU RIGHT OK RIGHT DOWN RIGHT DOWN DOWN DOWN DOWN RIGHT",
    "back": 4
   },
   {
@@ -68,12 +78,21 @@
    "hash": "8642d21f642f3917"
   },
   {
+   "name": "Reset/Myset, Myset3 (Set, Reset)",
+   "hash": "bed0a564623abbe1"
+  },
+  {
+   "name": "Reset/Myset, Myset4 (Set, Reset)",
+   "hash": "5f745bcf85037ae5"
+  },
+  {
    "name": "Pixel Mapping, Start",
    "hash": "1095f84e04510a82"
   },
   {
    "name": "Firmware",
-   "hash": "efd489c78890fa30"
+   "hash": "eea36e578969d956"
   }
- ]
+ ],
+ "build": "runner-2"
 }

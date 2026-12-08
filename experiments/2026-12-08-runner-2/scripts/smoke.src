@@ -1,0 +1,27 @@
+# The smoke test of runner 2: every kind of operation once, with what it must give in the emulator and on the camera.
+test     smoke
+build    runner-2
+criteria KEY SET GET SHELL
+changes  settings
+pace     0.6
+
+step "A key opens the mode screen and MENU closes it"
+  key MENU
+  expect state == 0x5701 [KEY]
+  key MENU
+  expect state == 0x5100 [KEY]
+
+step "A set is read back by a get and by the shell line"
+  set 111 100
+  set 363 1
+  expect get 111 == 100 [SET GET]
+  shell app Get_CameraInfo 111
+  expect ret == 0 [SHELL]
+  expect answer /value:100/ [SHELL SET]
+  shell app Get_CameraUserInfo 111
+  expect answer /value:100/ [SET]
+
+step "Back to Natural"
+  set 363 0
+  set 111 2
+  expect get 111 == 2 [SET]

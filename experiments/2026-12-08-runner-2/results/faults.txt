@@ -1,0 +1,7 @@
+stamp     ok: status 9 (the stamp is not this build's stamp of the file: stage the script again for this build), 0 operations ran, card files ['/EPM2CMD.BIN', '/EPM2LOG.BIN'], lab stop None
+build     ok: status 9 (the stamp is not this build's stamp of the file: stage the script again for this build), 0 operations ran, card files ['/EPM2CMD.BIN', '/EPM2LOG.BIN'], lab stop None
+variant   ok: status 9 (the stamp is not this build's stamp of the file: stage the script again for this build), 0 operations ran, card files ['/EPM2CMD.BIN', '/EPM2LOG.BIN'], lab stop None
+deny      ok: status 2 (a shell line is on the camera's deny-list: nothing ran), 0 operations ran, card files ['/EPM2CMD.BIN', '/EPM2LOG.BIN'], lab stop None
+malformed ok: status 8 (EPM2CMD.BIN is not a script of this format, or an operation is malformed), 0 operations ran, card files ['/EPM2CMD.BIN', '/EPM2LOG.BIN'], lab stop None
+cut       ok: the lab ran 145 operations; EPM2LOG.BIN (6144 B) has 94 of them, the last is operation 98 (key OK); verdicts PRE=PASS C1=NO RECORD C2=NO RECORD C3=NO RECORD C4=NO RECORD C5=NO RECORD C6=NO RECORD C7=NO RECORD C8=NO RECORD C11=NO RECORD B50=NO RECORD CUR=NO RECORD
+the run has no end record: it was cut short after operation 98 (key OK)

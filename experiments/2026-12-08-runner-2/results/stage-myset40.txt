@@ -1,0 +1,8 @@
+myset40: 288 operations in 20 steps, 746 B compiled, for build runner-2-no-stabilizer
+allowed for this script: Myset banks; Reset/Myset, Myset1 (Set, Reset); Reset/Myset, Myset2 (Set, Reset); Reset/Myset, Myset3 (Set, Reset); Reset/Myset, Myset4 (Set, Reset); Reset/Myset, Reset; settings
+lab run: 270 records of operations, end 0, 84 distinct screens, in build/emu/check-cache/94964fe9a04a2caeccc7f8ca
+history run: 270 records of operations, end 0, 84 distinct screens, in build/emu/check-cache/a31011396aba13a7092624a8
+left to the camera: event bkt_name frame.entry == 1 frame.named == 1 text == 0x766C6556 [B50]; event bkt_name frame.entry == 3 frame.named == 1 text == 0x646C6F47 [B50]; event bkt_name frame.entry == 4 frame.named == 1 text == 0x65707553 [B50]; event bkt_name count >= 4 [B50]
+PASS
+staged build/runner-2/card/EPM2CMD.BIN 746 B sha256 bc70427aeafb2ba41b0581209179699f9323d6d6662b695142af30ba67bc324d
+staged build/runner-2/card/EPM2LOOK.BIN 6864 B sha256 eaa497735117e12797b603c4b4883ec924d834c3effa7690cc3736ad12716cea
