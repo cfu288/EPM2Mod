@@ -34,6 +34,8 @@ uv run python gen/raw-edit-art-bkt/mkspec.py "$work/raw-edit-art-bkt"
 uv run python gen/raw-edit-name/mkspec.py "$work/raw-edit-name"
 # then snap-focus: its base is data/builds/raw-edit-film-name-2.json; it writes data/builds/snap-focus.json
 uv run python gen/snap-focus/mkspec.py "$work/snap-focus"
+# then artbkt-names: its base is data/builds/iso-low-4.json (FILMNAME's table and store, the build id); it writes data/builds/artbkt-names.json
+uv run python gen/artbkt-names/mkspec.py "$work/artbkt-names"
 # then card-runner (a developer test build, never a release): its base is data/builds/snap-focus.json; its allow-list
 # table comes from data/cam/allow.json and camshell.NEVER, so a change there without a new spec fails --check
 uv run python gen/card-runner/mkspec.py "$work/card-runner"
