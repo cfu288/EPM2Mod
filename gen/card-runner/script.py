@@ -69,7 +69,7 @@ STATUS = {0: "every operation ran", 2: "a shell line is on the camera's deny-lis
           8: "EPM2CMD.BIN is not a script of this format, or an operation is malformed",
           9: "the stamp is not this build's stamp of the file: stage the script again for this build"}
 D9, D6 = ["DOWN"] * 9, ["DOWN"] * 6
-# Custom Menu J, Run EPM2CMD.BIN, On: the owner's arm (then MENU until live view, by the replay)
+# Custom Menu J, Run Custom Script, On: the owner's arm (then MENU until live view, by the replay)
 ARM = ["MENU", "RIGHT", "OK", "DOWN", "DOWN", "DOWN", "RIGHT"] + D9 + ["RIGHT"] + D6 + ["DOWN", "RIGHT", "DOWN", "OK"]
 # another menu history, menus only: Shooting Menu 2 at RC Mode, Bracketing at HDR BKT; then MENU until live view and
 # power off (replay.mjs): the state the second run of a check starts from
