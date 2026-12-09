@@ -1,5 +1,5 @@
 {
- "what": "DEBUG build, not for normal use: the pinned build peaking-mf with a probe of what a Panasonic lens sends in the Debug Log (events pana_stat and pana_func: the lens's Panasonic status and function flags, its effective aperture and its id, one record per change; pana_pk84 and pana_pk34: 16 bytes of each status packet around the Panasonic status word, on a change, at most every 0.5 s; GitHub issue #3, aperture ring). Decode with `epm2mod log decode`",
+ "what": "DEBUG build, not for normal use: the pinned build peaking-mf with a probe of what a Panasonic lens sends in the Debug Log (events pana_stat and pana_func: the lens's Panasonic status and function flags, its effective aperture and its id, one record per change; pana_pk84 and pana_pk34: 16 bytes of each status packet around the Panasonic status word, on a change, at most every 0.5 s; GitHub issue #3, aperture ring). Decode with `epm2mod log`",
  "stock": "OLY_E_101_1600_0000_0000.BIN",
  "specs": [
   "data/specs/interval-timelapse-v2.json",
