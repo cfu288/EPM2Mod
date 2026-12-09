@@ -90,3 +90,18 @@ when a check fails, and the output of that check is shown in full.
 
 Before a flash, check only the build you flash with `uv run epm2mod build check NAME`
 ([the build commands](commands-build.md#build-check)).
+
+## A second worktree for checks
+
+To run CI or a menu crawl in another git worktree, for example on a faster computer, link the set-up of a checkout
+where `repo init` ran. A new worktree has no emulator, firmware map or toolchain, so `repo check` reports the
+emulator as missing.
+
+```sh
+git worktree add ../epm2-check feat/my-branch
+cd ../epm2-check
+tools/worktree-links.sh /path/to/checkout
+```
+
+The script ends with `tools/worktree-links.sh: ready`. Over ssh, run it and the checks in a login shell
+(`bash -lc '...'`), so that uv and node are on the PATH.
