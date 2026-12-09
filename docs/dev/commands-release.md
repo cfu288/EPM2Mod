@@ -50,7 +50,7 @@ not covered: the row custom-menu-rows-7 names no criterion and no other evidence
 A change is a spec of the build that the last final release did not have, or whose bytes differ from that release.
 A new description is not a change. When the plan exists, the command checks it and writes nothing. Each line that
 starts with `not covered` is a row to fill in, and the exit status is 1. `--check` never writes: a missing plan is
-then a problem. [myset-panel-6.md](../release-tests/myset-panel-6.md) is a plan that is filled in.
+then a problem. [myset-panel-7.md](../release-tests/myset-panel-7.md) is a plan that is filled in.
 
 ## release record
 
