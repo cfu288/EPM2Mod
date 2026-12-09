@@ -194,19 +194,25 @@ def late_entered(spec_paths):
     return ok
 
 
+def refused(spec_paths):
+    """(late() of the build, the sorted transfers the check refuses, {run: entries} of the runs that hold the others):
+    a transfer that the pinned build does not have is refused unless it leaves a run of late_entered()."""
+    mine, new = compare(spec_paths)
+    if not new:
+        return mine, new, {}
+    runs = late_entered(spec_paths)
+    held = {r: src for r, src in runs.items() if any(r[0] <= ia < r[1] for ia, _ in new)}
+    return mine, [(ia, tgt) for ia, tgt in new if not any(lo <= ia < hi for lo, hi in held)], held
+
+
 def check(spec_paths, out=print):
     """True when the build has no transfer (address and target) to late-loaded code that the pinned build has not,
     other than from a run that only late-loaded code and data enter (late_entered()).
     Each new one is a FAIL line; the last line is the summary."""
-    mine, new = compare(spec_paths)
-    if new:
-        runs = late_entered(spec_paths)
-        held = [(ia, tgt) for ia, tgt in new if any(lo <= ia < hi for lo, hi in runs)]
-        for (lo, hi), src in sorted(runs.items()):
-            if any(lo <= ia < hi for ia, _ in held):
-                out("ok    0x%08X-0x%08X (%s): entered only from late code (%s)" % (
-                    lo, hi, segment(lo), ", ".join("%s 0x%08X" % (mn, a) for a, mn in src[:6]) + (" ..." if len(src) > 6 else "")))
-        new = [x for x in new if x not in held]
+    mine, new, runs = refused(spec_paths)
+    for (lo, hi), src in sorted(runs.items()):
+        out("ok    0x%08X-0x%08X (%s): entered only from late code (%s)" % (
+            lo, hi, segment(lo), ", ".join("%s 0x%08X" % (mn, a) for a, mn in src[:6]) + (" ..." if len(src) > 6 else "")))
     for ia, tgt in new:
         mn, name = mine[ia, tgt]
         out("FAIL  0x%08X (%s) %s -> 0x%08X (%s): not in the pinned build  [%s]" % (ia, segment(ia), mn, tgt, segment(tgt), name))

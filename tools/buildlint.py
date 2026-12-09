@@ -32,7 +32,7 @@ def lint(description):
     warnings = []
 
     # 1. the load order
-    _, new = hookcheck.compare(specs)
+    _, new, _ = hookcheck.refused(specs)
     if new:
         warnings.append("load order: the pinned build does not have these transfers from early-loaded to late-loaded code, "
                         "and the hard check refuses them: " + "; ".join("0x%08X -> 0x%08X" % pair for pair in new))
