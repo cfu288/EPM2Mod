@@ -21,8 +21,12 @@ PLAN = (
     + testplan.COLUMNS
     + "| `iso-low` | ISO LOW for stills | ISO | iso_frame Sv 0x0500, EXIF ISO 100 | yes | |\n"
     + "| `snap-focus` | Preset MF on Fn | | | | [camera log](x.md) |\n"
+    + "\n## Invariance\n\n| Criterion | What | Success |\n|---|---|---|\n"
+    + "".join(f"| {cid} | x | y |\n" for cid in testplan.INVARIANTS)
 )
-READ = "step x\n    PASS      expect get 2 == 1 [ISO]\n\nthe run ended with status 0\nPASS      ISO\n"
+READ = "step x\n    PASS      expect get 2 == 1 [ISO]\n\nthe run ended with status 0\nPASS      ISO\n" + "".join(
+    f"PASS      {cid}\n" for cid in testplan.INVARIANTS
+)
 
 
 class CoverageTests(unittest.TestCase):
@@ -55,6 +59,16 @@ class CoverageTests(unittest.TestCase):
     def test_a_plan_for_another_release_is_refused(self) -> None:
         found = testplan.coverage_problems(PLAN, "v2026.12.20", SPECS)
         self.assertTrue(found[0].startswith("the plan is not for the changes since v2026.12.20"))
+
+    def test_a_plan_without_an_invariance_row_is_refused(self) -> None:
+        text = PLAN.replace("| SHUT | x | y |\n", "")
+        self.assertEqual(testplan.coverage_problems(text, TAG, SPECS), ["the section Invariance has no row SHUT"])
+
+    def test_a_run_that_did_not_pass_an_invariance_criterion_is_refused(self) -> None:
+        text = testplan.with_result(PLAN, SHA, [READ.replace("PASS      SETS", "FAIL      SETS")])
+        found = testplan.result_problems(text, {SHA})
+        self.assertIn("the criterion SETS: FAIL", found)
+        self.assertIn("the invariance criterion SETS has no PASS", found)
 
     def test_a_row_that_is_not_a_change_is_refused(self) -> None:
         found = testplan.coverage_problems(PLAN, TAG, ["iso-low"])
@@ -155,7 +169,7 @@ class ResultTests(unittest.TestCase):
         self.assertEqual(testplan.result_problems(text, {SHA}), ["a run did not end with status 0 (statuses: [3])"])
 
     def test_a_criterion_of_the_plan_missing_from_the_run_is_refused(self) -> None:
-        text = testplan.with_result(PLAN, SHA, ["the run ended with status 0\nPASS      PRE\n"])
+        text = testplan.with_result(PLAN, SHA, [READ.replace("PASS      ISO\n", "")])
         self.assertEqual(
             testplan.result_problems(text, {SHA}), ["the row iso-low: the criterion ISO has no PASS"]
         )

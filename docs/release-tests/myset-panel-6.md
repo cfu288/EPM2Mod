@@ -36,6 +36,19 @@ says so and the step waits long.
 | `myset-modescreen-3` | Mysets on the top menu: the place of iAUTO offers the saved Mysets, and OK loads one with its shooting mode | C2, C3, C4, C5, C6, C7, C8, C11, BTN, STK | As the myset-panel-6 run: four saves, each Myset loaded and left with its values, and BTN: a Myset entered on the top menu is left by one press of Fn. STK: the Button Function dump, with Fn Function at Myset1, equals the emulator replay of the same stop | yes | |
 | `myset-panel-4` | The top menu shows the saved Mysets on the strip of iAUTO, with a label where the cursor is not | PNL, GRB | PNL: each `myset_panel` event has the place and label the step expects. GRB: every screen dump file has its full size, and the menu planes of the five mode screen stops equal the emulator replay of the same stops | yes | |
 
+## Invariance
+
+What must not change in the run. The arm script reads the "before" values over USB, and the after script reads the
+"after" values, so the run needs no extra step. Between releases, the menu comparison (`tools/menu-check.sh release
+myset-panel-6`) fails on any screen that `myset-panel-6.menus.json` does not declare.
+
+| Criterion | What must not change | Success | Deterministic |
+|---|---|---|---|
+| SHUT | The shutter count | `sdk api l06` RELEASE after the run equals RELEASE before the arm plus the number of pictures that the script header states | yes |
+| SETS | Every setting the script does not write | `camera diff` of the snapshots before the arm and after the run lists exactly the setting ids that the script's list of writes names; any other changed id fails | yes |
+| CARD | The files on the card | After the run the card holds the files from before, plus EPM2LOG.BIN, the listed screen dumps and the pictures the script takes, by name and count; nothing else is written and nothing is deleted | yes |
+| LOG | The run's Debug Log | The decoded log has no firmware error event, one start for the run, and no gap marker | yes |
+
 ## Not firmware
 
 | Part | Check | Success | Deterministic |
