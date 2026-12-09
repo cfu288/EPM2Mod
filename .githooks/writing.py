@@ -24,6 +24,10 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import plain_style  # noqa: E402
 
 TYPES = ("feat", "fix", "docs", "test", "refactor", "chore", "build", "ci", "perf", "style", "revert", "exp")
 HEADER = re.compile(r"^(?P<type>[a-z]+)(?P<scope>\([a-z0-9._/-]+\))?(?P<bang>!)?: (?P<rest>.*)$")
@@ -336,6 +340,7 @@ def body_problems(body: str) -> list[tuple[int, str, str]]:
         for sentence in sentences(mask(text)):
             for problem in sentence_problems(sentence):
                 found.append((number, problem, sentence))
+    found += [(0, problem, "") for problem in plain_style.problems(body)]
     if re.search(r"(?im)^co-authored-by:", body):
         found.append((0, "no Co-authored-by trailers in this repository", ""))
     return found
@@ -398,7 +403,7 @@ def comment_problems(text: str) -> list[str]:
         if words and words[0][0].islower():
             sentence = sentence[0].upper() + sentence[1:]
         found += sentence_problems(sentence)
-    return found
+    return found + [problem.split(": ", 1)[1] for problem in plain_style.problems(text)]
 
 
 def staged_comment_problems(diff: str) -> list[tuple[str, int, str, str]]:
@@ -481,6 +486,8 @@ def main(argv: list[str]) -> int:
         for problem in problems:
             print(f"commit-msg: {problem}\n  got: {subject}", file=sys.stderr)
         if not problems and not subject.startswith("Merge "):
+            for problem in plain_style.problems(subject):
+                print(f"commit-msg: warning: subject: {problem.split(': ', 1)[1]}", file=sys.stderr)
             print_body("commit-msg", body)
         return 1 if problems else 0
     if command == "body" and len(argv) == 2:

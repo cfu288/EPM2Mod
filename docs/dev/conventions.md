@@ -73,6 +73,22 @@ A body over 500 words gets a warning. The sentence rule of commit bodies does no
 ten bodies it warned on 47% of the sentences of the good ones and 60% of the bad ones. The rules find words only.
 After they pass, read the text once as a stranger, or give it to a reader with no context.
 
+Commit messages, pull request titles and bodies, added code comments and the documents that users read also get
+warnings for five kinds of roundabout phrase. The warnings do not refuse anything. The rules, each with an example
+of the fault and of the plain form, are in `.githooks/plain_style.py`:
+
+| Kind | The fault | Write |
+|---|---|---|
+| Circumlocution: several words where one says it | "Three sections may follow, each only when it has something to say." | "There are three optional sections below." |
+| Personification: a thing with a mind | "The script knows the path." | "The script has the path." |
+| Hedge: a verb that does not commit | "It could potentially fail." | "It fails when the card is full." |
+| Possessive stack | "Record each picture's own film simulation name." | "Record the right film simulation name in each picture." |
+| Coined compound: a hyphenated word that `.githooks/plain_style_compounds.txt` does not list | "one-press Mysets" | "switch to a Myset with one button press" |
+
+The rules find fixed phrases. A roundabout sentence in other words passes, and so does a title with the wrong verb
+("install the firmware" for a change that lets the photographer do something). When one gets through, add its
+phrase and an example to the rules. When a compound is a standard word, add it to the list.
+
 ## Where things go
 
 | Path | What |

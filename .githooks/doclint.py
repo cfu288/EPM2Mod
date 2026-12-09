@@ -13,6 +13,7 @@ Rules, and the files each one covers:
    the files of rule 1, every other README.md outside experiments/, AGENTS.md, NOTICE.md,
    docs/dev/conventions.md, docs/dev/feasibility.md, TODO.md.
 3. A guide shows the screen: docs/guide/*.md has one or more pictures.
+4. Warnings that do not change the exit status: roundabout phrases (.githooks/plain_style.py), every file in scope.
 
 Text that is not prose is left out of rule 1: code, generated blocks, comments, tables, links,
 pictures and words in bold (names of buttons and menu entries, as the camera shows them).
@@ -24,6 +25,9 @@ import os
 import re
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import plain_style  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STE = os.path.join(ROOT, "third_party", "ste100", "ste_lint.py")
@@ -110,13 +114,17 @@ def main(argv):
     if argv == ["--all"]:
         listed = subprocess.run(["git", "ls-files", "*.md"], cwd=ROOT, capture_output=True, text=True, check=True)
         argv = listed.stdout.split()
-    problems = []
+    problems, soft = [], []
     for name in argv:
         path = os.path.relpath(os.path.abspath(name), ROOT).replace(os.sep, "/")
         full = os.path.join(ROOT, path)
         if in_scope(path) and os.path.isfile(full):
             with open(full, encoding="utf-8") as handle:
-                problems += check(path, handle.read())
+                text = handle.read()
+            problems += check(path, text)
+            soft += ["%s: warning: %s" % (path, message) for message in plain_style.problems(prose_only(text))]
+    for line in soft:
+        print(line)
     for line in problems:
         print(line)
     if problems:
