@@ -112,7 +112,7 @@ Setting 6 is ISO; 1536 is ISO 200 and 0 is Auto. `criteria` names what the test 
 the ids it proves. The camera focuses during `wait 2`. `iso_frame` is the Debug Log event of a recorded frame. The
 emulator takes no picture, so that line carries the word `camera`: the check leaves it out.
 
-### 3. Check it in the emulator
+### 3. Check it in the emulator with script check
 
 ```sh
 uv run epm2mod script check /path/to/hello.src
@@ -140,7 +140,7 @@ REFUSED:
   line 12 'set 6 1500' ('app Set_CameraUserInfo 6 1500'): value 1500 for info 6 was neither seen in the lab nor read from this camera
 ```
 
-### 4. Stage it
+### 4. Stage it with script stage and list it with script show
 
 ```sh
 uv run epm2mod script stage /path/to/hello.src /path/to/card
@@ -192,7 +192,7 @@ The camera runs `runner-2` ([install.md](../user/install.md) says how to flash a
 If the menu has no Custom Menu tab, set it to show in **MENU** → Setup Menu (wrench tab) → **Menu Display**. The
 runner sets Debug Log to On by itself and leaves it On. The row is Off again after the arm.
 
-### 6. Read the result
+### 6. Read the result with script read
 
 ```sh
 uv run epm2mod script read /path/to/EPM2LOG.BIN /path/to/hello.src

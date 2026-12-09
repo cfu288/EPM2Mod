@@ -61,6 +61,30 @@ uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=g
 
 To go back to the original firmware, see [docs/user/install.md](docs/user/install.md).
 
+## Commands
+
+The [command line guide](docs/guide/command-line.md) shows each command for camera owners with its output:
+
+- `epm2mod cards`: list the SD cards in this computer.
+- `epm2mod install`: write EPM2Mod and a look pack to the SD card.
+- `epm2mod films`: list the film simulations and their names for `--film`.
+- `epm2mod films set`: write only the look pack.
+- `epm2mod restore`: write the original Olympus firmware.
+- `epm2mod inspect`: say what a firmware file, a look pack or a card holds.
+- `epm2mod serve`: open the installer page in the browser.
+
+Developers have a group of commands for each task. Each group has a guide:
+
+- [`epm2mod build`](docs/dev/commands-build.md): list, make, check, lint and pin firmware builds, and apply patch specs.
+- [`epm2mod repo`](docs/dev/commands-repo.md): set up a clone, generate the documents, run the checks of CI, download Olympus's firmware.
+- [`epm2mod look`](docs/dev/commands-look.md): make a look pack from fit files.
+- [`epm2mod log`](docs/dev/commands-log.md): decode a Debug Log, keep old event dictionaries compact.
+- [`epm2mod camera`](docs/dev/camera-shell.md#using-epm2mod-camera): run shell lines on a camera over USB, save and compare its settings.
+- [`epm2mod script`](docs/dev/camera-scripts.md): check, stage and read a test that the camera runs from its card.
+- [`epm2mod release`](docs/dev/commands-release.md): check that a release can be made, and make its zip.
+
+`epm2mod COMMAND --help` describes a command. Every option is in the [command-line reference](docs/reference/cli.md).
+
 ## For developers
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/), git, gcc, make, m4, bison and flex, and [nvm](https://github.com/nvm-sh/nvm) or Node of the version in `.nvmrc`, on Linux or macOS.
@@ -69,9 +93,12 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/), git, gcc
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
 uv run epm2mod repo init            # sets up the assembler, Node, the emulator, Olympus's firmware, the firmware map and the commit hooks (about 3 minutes)
-uv run epm2mod build make myset-panel-6  # makes the pinned build, which `uv run epm2mod build list` names
-tools/ci.sh quick myset-panel-6    # the quick check before a flash: makes the build with its checks and starts it on the update path
+uv run epm2mod build make myset-panel-10  # makes the pinned build, which `uv run epm2mod build list` names
+uv run epm2mod build check myset-panel-10  # the check before a flash: free space, load order, start-up and the update path in the emulator
+uv run epm2mod repo check python     # the checks of CI, before a pull request
 ```
+
+The guides of the [developer commands](#commands) start from here.
 
 See our [CONTRIBUTING.md](CONTRIBUTING.md).
 

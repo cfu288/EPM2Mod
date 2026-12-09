@@ -376,6 +376,39 @@ Examples:
 epm2mod build --help
 ```
 
+### epm2mod build list
+
+List the build descriptions and the pinned one.
+
+```
+epm2mod build list [-h] [--json]
+```
+
+- Output: a line per build.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `pinned`: the name of the pinned build
+- `builds`: the builds
+- `builds[].name`: its name
+- `builds[].what`: what it gives the user
+- `builds[].sha256`: the sha256 of its firmware (null if it is not camera-tested)
+- `builds[].tested`: true if it passed a camera test
+- `builds[].camera_tested`: the date of that test, or null
+- `builds[].label`: the label on the camera's Firmware screen, or null
+- `builds[].specs`: the number of its patch specs
+
+Examples:
+
+```sh
+epm2mod build list
+```
+
 ### epm2mod build make
 
 Make a build into the output folder.
@@ -425,81 +458,6 @@ Examples:
 ```sh
 epm2mod build make epm2mod-2026.11.19
 epm2mod build make debug-log -o E1019999.BIN
-```
-
-### epm2mod build list
-
-List the build descriptions and the pinned one.
-
-```
-epm2mod build list [-h] [--json]
-```
-
-- Output: a line per build.
-- Needs: a checkout. Network: never.
-
-| Argument | What | Default |
-|---|---|---|
-| `--json` | print one JSON document (schema 2) on stdout |  |
-
-`--json` keys beside the keys of every document:
-
-- `pinned`: the name of the pinned build
-- `builds`: the builds
-- `builds[].name`: its name
-- `builds[].what`: what it gives the user
-- `builds[].sha256`: the sha256 of its firmware (null if it is not camera-tested)
-- `builds[].tested`: true if it passed a camera test
-- `builds[].camera_tested`: the date of that test, or null
-- `builds[].label`: the label on the camera's Firmware screen, or null
-- `builds[].specs`: the number of its patch specs
-
-Examples:
-
-```sh
-epm2mod build list
-```
-
-### epm2mod repo
-
-Set up and check the checkout (init, generate, check, fetch-stock).
-
-```
-epm2mod repo [-h] ACTION ...
-```
-
-- Output: nothing by itself: give an action.
-- Needs: a checkout. Network: never.
-- Guide: [commands-repo.md](../dev/commands-repo.md).
-
-Examples:
-
-```sh
-epm2mod repo --help
-```
-
-### epm2mod repo init
-
-Set up a checkout: the MN103 binutils, Node, the emulator, Olympus's firmware, the firmware map, the commit hooks.
-
-```
-epm2mod repo init [-h] [--check]
-```
-
-- Output: a line per item; with --check, what is present and what is missing, and nothing is changed.
-- Needs: a checkout. Network: for what is missing: Olympus's firmware, the git submodules, a Node version through nvm.
-
-| Argument | What | Default |
-|---|---|---|
-| `--check` | change nothing; say what is present and what is missing, and exit 1 if an item is missing |  |
-
-- Exit 1: with --check: an item is missing.
-
-Examples:
-
-```sh
-epm2mod repo init
-epm2mod repo init --check
 ```
 
 ### epm2mod build lint
@@ -615,6 +573,72 @@ Examples:
 
 ```sh
 epm2mod build apply SPEC --from OLY_E_101_1600_0000_0000.BIN -o test.BIN
+```
+
+### epm2mod repo
+
+Set up and check the checkout (init, generate, check, fetch-stock).
+
+```
+epm2mod repo [-h] ACTION ...
+```
+
+- Output: nothing by itself: give an action.
+- Needs: a checkout. Network: never.
+- Guide: [commands-repo.md](../dev/commands-repo.md).
+
+Examples:
+
+```sh
+epm2mod repo --help
+```
+
+### epm2mod repo init
+
+Set up a checkout: the MN103 binutils, Node, the emulator, Olympus's firmware, the firmware map, the commit hooks.
+
+```
+epm2mod repo init [-h] [--check]
+```
+
+- Output: a line per item; with --check, what is present and what is missing, and nothing is changed.
+- Needs: a checkout. Network: for what is missing: Olympus's firmware, the git submodules, a Node version through nvm.
+
+| Argument | What | Default |
+|---|---|---|
+| `--check` | change nothing; say what is present and what is missing, and exit 1 if an item is missing |  |
+
+- Exit 1: with --check: an item is missing.
+
+Examples:
+
+```sh
+epm2mod repo init
+epm2mod repo init --check
+```
+
+### epm2mod repo generate
+
+Write the generated parts of the documents and the CLI reference.
+
+```
+epm2mod repo generate [-h] [--check]
+```
+
+- Output: the files it wrote; with --check, the files that differ.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `--check` | write nothing; list the files that differ from the generated ones, and exit 1 if any does |  |
+
+- Exit 1: with --check: a file differs from the generated one.
+
+Examples:
+
+```sh
+epm2mod repo generate
+epm2mod repo generate --check
 ```
 
 ### epm2mod repo check
@@ -744,30 +768,6 @@ Examples:
 
 ```sh
 epm2mod look pack LIST --card /path/to/card
-```
-
-### epm2mod repo generate
-
-Write the generated parts of the documents and the CLI reference.
-
-```
-epm2mod repo generate [-h] [--check]
-```
-
-- Output: the files it wrote; with --check, the files that differ.
-- Needs: a checkout. Network: never.
-
-| Argument | What | Default |
-|---|---|---|
-| `--check` | write nothing; list the files that differ from the generated ones, and exit 1 if any does |  |
-
-- Exit 1: with --check: a file differs from the generated one.
-
-Examples:
-
-```sh
-epm2mod repo generate
-epm2mod repo generate --check
 ```
 
 ### epm2mod log
@@ -1111,38 +1111,6 @@ Examples:
 epm2mod release --help
 ```
 
-### epm2mod release package
-
-Write the release zip.
-
-```
-epm2mod release package [-h] [--out-dir DIR] --release-version V [--dry-run] [--json]
-```
-
-- Output: EPM2Mod-VERSION.zip in the output folder.
-- Needs: a checkout. Network: never.
-
-| Argument | What | Default |
-|---|---|---|
-| `--out-dir DIR` | the folder for the zip; default: the output folder |  |
-| `--release-version V` | the calendar version, like 2026.11.18 or 2026.11.18-rc.1; 2026.11.18-NAME.1 holds the build NAME in place of the pinned one |  |
-| `--dry-run` | print what would be written and replaced; write nothing |  |
-| `--json` | print one JSON document (schema 2) on stdout |  |
-
-`--json` keys beside the keys of every document:
-
-- `dry_run`: true if nothing was written
-- `zip`: the zip's path
-- `sha256`: the zip's sha256 (null for a dry run)
-- `firmware_sha256`: the sha256 of the firmware that the zip installs
-- `contents`: the files in the zip
-
-Examples:
-
-```sh
-epm2mod release package --release-version 2026.11.19-dev
-```
-
 ### epm2mod release check
 
 Check that the repository is ready for the next release, and name it.
@@ -1184,4 +1152,36 @@ Examples:
 epm2mod release check
 epm2mod release check --final --from v2026.11.29-rc.1
 epm2mod release check --build NAME
+```
+
+### epm2mod release package
+
+Write the release zip.
+
+```
+epm2mod release package [-h] [--out-dir DIR] --release-version V [--dry-run] [--json]
+```
+
+- Output: EPM2Mod-VERSION.zip in the output folder.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `--out-dir DIR` | the folder for the zip; default: the output folder |  |
+| `--release-version V` | the calendar version, like 2026.11.18 or 2026.11.18-rc.1; 2026.11.18-NAME.1 holds the build NAME in place of the pinned one |  |
+| `--dry-run` | print what would be written and replaced; write nothing |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `dry_run`: true if nothing was written
+- `zip`: the zip's path
+- `sha256`: the zip's sha256 (null for a dry run)
+- `firmware_sha256`: the sha256 of the firmware that the zip installs
+- `contents`: the files in the zip
+
+Examples:
+
+```sh
+epm2mod release package --release-version 2026.11.19-dev
 ```

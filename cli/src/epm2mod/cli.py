@@ -1805,8 +1805,24 @@ HANDLERS: dict[str, Handler] = {
     "release check": _release,
     "release package": _package,
 }
-#: The first word of each command, in the order ``--help`` shows them: the flat commands, then the namespaces.
-TOP = tuple(dict.fromkeys(name.split()[0] for name in COMMANDS))
+#: The first word of each command, in the order ``--help`` and the reference show them.
+TOP = (
+    *("cards", "install", "films", "restore", "inspect", "serve"),
+    *("build", "repo", "look", "log", "camera", "script", "release"),
+)
+_ORDER = list(HANDLERS)
+# a namespace before its actions, the actions in the order of HANDLERS; ``films set`` after ``films``
+COMMANDS = dict(
+    sorted(
+        COMMANDS.items(),
+        key=lambda item: (
+            TOP.index(item[0].split()[0]),
+            " " in item[0],
+            _ORDER.index(item[0]) if item[0] in _ORDER else 0,
+        ),
+    )
+)
+assert set(TOP) == {name.split()[0] for name in COMMANDS}, "TOP names each first word"
 
 
 def _text(command: Command) -> str:
