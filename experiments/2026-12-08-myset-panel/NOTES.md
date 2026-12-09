@@ -1,0 +1,128 @@
+# The list of saved Mysets on the mode screen (GitHub issue #40)
+
+Date: 2026-12-08. A candidate, not flashed. Base: `armed-2` (its code is `armed-1`'s, camera-tested 2026-12-08).
+Build `myset-panel-1`. Labels: **V** verified (firmware bytes read here, or a lab run named here), **I** inferred,
+**U** unknown. "Lab" is the emulator's boot lab: it draws the layers above the camera's picture and not the picture.
+
+## 1. Why
+
+`armed-2` passed its scripted camera test, and the owner's verdict on the screen was "as is it fails UX": on the place
+of iAUTO the mode screen showed iAUTO's picture, the text line read "Myset1", and nothing said that there are several
+Mysets or that up and down step through them. The owner's decision of 2026-12-08: a text-based presentation that a
+user who never read the guide takes for part of the camera.
+
+## 2. How the mode screen draws (V, read from the code and run in the lab)
+
+| Fact | Where |
+|---|---|
+| The screen has a controller and a view. The controller (0x7EDFDA2A open, 0x7EDFDB2E update, 0x7EDFDC27 arrows, 0x7EDFDCC4 OK) writes data slot 99 `{u8 entry, u8 2, u8 help line shown, u8 flag, u16 help text}` and slot 10 (the picture's number) | code |
+| The view is a panel of 20 widgets, built by 0x7ED557C1 from the pointer table at RAM 0x602B82E0; first refresh 0x7ED558BB, update 0x7ED559B3. Both end with the help line's update 0x7ED55B3D and a call of 0x7ED55C17, which is a lone `retf` | code |
+| Widget 7 is the text line's dark bar (an image on the 4-bit shade plane), 18 its text, 17 and 19 two icons, 20 the MENU icon, 1 to 6 six touch columns 107 wide | records 0x7EF520DC..., lab |
+| **Widgets 8 to 16 are nine text labels (type 0x8010, ids 372 to 380) that the builder hides and no stock code shows.** Their rectangles are the nine places of the picture: x 3, 108, 215, 322 (ART, iAUTO, SCN, movie), y 200; x 429, y 140, 211, 282, 353 (P, A, S, M); x 536 (SETUP); each 100 x 68. x is 40 less than on the 720-pixel screen | records 0x7EF5232C + 92 n, rectangles 0x7EF5203A + 16 n; lab: shown by a poked byte, they frame the nine places |
+| A label's record: +36 and +37 the text's place (1, 1 = centred); +50 the frame (0 none, 1 a double line, 2 one light line); +52 0xFFFF = no background; +56 the background's palette number | lab: one byte poked per run |
+| A label's text colour is a palette number, the first of three shades (4 and 22 white, 16 black, 1 yellow, 7 green); 0x7EDC1835 sets it. 0x7ED2D4D9 sets the background's palette number, 0x7ED2D510 the text, 0x7EDC1851 shows or hides, 0x7EDC18C8 moves the top, 0x7EDC19F4 sets the height | code, lab |
+| The font has inline glyphs, written `@Annn@` in a text (nnn in hex). 0x2B to 0x2E are the badges **My1** to **My4** that live view shows while a Myset is on; 0x37 and 0x39 are an up and a down triangle (stock: "▼ Function") | lab: 128 glyphs drawn, `results/font-inline-glyphs-00-7f.png` |
+| The Myset's stock name is longer than "Myset1" in 25 of the 34 languages ("Omat asetukset1", "Η Ρύθμισή Μου 1"): it does not fit a 100-pixel row | block 1, text 604 in every language blob |
+| P, A, S and M are one place of the ring: left and right go to movie and SETUP, **up and down step P, A, S, M and wrap** (arrow table 0x7F00E13C: `{6, up 9, down 7, left 5, right 10}` ...). On every other stock place up and down do nothing | bytes |
+
+## 3. What was built
+
+With the row Mysets for iAUTO On, a Myset saved and the cursor on the place of iAUTO, the view shows the saved Mysets
+as a column over that place, in the geometry of the stock P, A, S, M column (rows 100 x 68 at y 140, 211, 282, 353,
+moved to iAUTO's x 108):
+
+| State | The screen | Picture (`results/`) |
+|---|---|---|
+| Row Off, or no Myset saved | The stock screen: the place is iAUTO, with its text line | `row-on-0-saved-04-place.png`, `row-off-4-saved-04-place.png` |
+| One Myset saved | One row on the place of iAUTO's picture (y 200), its badge, highlighted. No triangles: up and down have nothing to step to | `row-on-1-saved-place-with-text-line.png` |
+| Two to four saved | A dark column with a thin frame: an up triangle, one row per saved Myset in order (badge My1 to My4), a down triangle. The row of the Myset that OK loads is light with a black badge; the others dark with a white badge | `row-on-2-saved-place-with-text-line.png`, `-3-`, `-4-` |
+| Up or down | The highlight moves to the saved Myset before or after, and wraps, as on P, A, S, M | `row-on-4-saved-05-down-1.png` to `08-down-4` |
+| The cursor on another place, the screen closed, live view | Nothing of the list: equal pixels to the row Off | `row-on-4-saved-10-scn.png`, `row-on-4-saved-12-live-view-after.png` |
+
+The text line reads the Myset's stock name in the camera's language (Myset1; no stock text says what a Myset does:
+the only text about Mysets besides the names is the Mode Dial Function help, "Set registered Mysets to the mode
+dial.", which is wrong here).
+
+Code: `gen/myset/panel.s`, 530 B in segment 2 in the bytes of the `sdk api` handlers p29 to p31 (681 B, 151 B left),
+after the strict single-reference test of `gen/card-runner/mkspec.py`. Two call sites, both in the view (segment 3),
+each 11 bytes in place: `call 0x7ED55B3D; mov a3,a0; call 0x7ED55C17` becomes `call PANEL` and four `nop`. PANEL calls
+0x7ED55B3D and then shows or hides seven of the nine unused labels (8 the background, 9 and 10 the triangles, 12 to
+15 the rows). Data: those seven labels' rectangles, frame and background in their records. No stock widget, record or
+text is changed, and `myset-modescreen-2`'s code is not changed. `emulator/hookcheck.py`: section 6.
+
+The log: event 2830 `myset_panel` each time the list is drawn (`list.shown` 1, `list.mysets` a bit per Myset listed,
+`list.current` the highlighted one, `list.rows`) and once when it is removed (`list.shown` 0).
+
+### The owner's seven points
+
+| # | Point | How it is met, or what falls short |
+|---|---|---|
+| 1 | The camera's own visual language | Its text labels, its font's badges and triangles, palette colours of the stock set, the stock menus' light highlight with dark text. **Short:** the dark of the rows is palette 11 (0x44474C) and 12 (0x2E2F33); the text line's bar is 0x3A3A4E on another plane with its own palette, which a label cannot use. No word is drawn: the rows are badges |
+| 2 | iAUTO's picture does not show | The column covers x 104 to 212, y 110 or more to 279 or more; iAUTO's place is x 108 to 208, y 200 to 268 (the stock label's rectangle). With one Myset the cover is x 104 to 212, y 196 to 272. **U:** how far the picture's highlight of the chosen place reaches beyond the label's rectangle: the lab has no picture. The camera grab cannot show it either (section 7) |
+| 3 | Behaviour as the rest of the screen | One place with a column stepped by up and down, as P, A, S and M are on this screen (V, section 2). Separate left/right places were sized and not built: section 4 |
+| 4 | The text line | The Myset's name alone: no stock text fits (above) |
+| 5 | No leftovers | Lab: the place to the right after the list, live view after the screen and after OK are equal in every pixel to the same pictures without the list (`results/states.txt`). The labels are the view's own widgets: the screen removes them with itself. **U:** flicker, which a still picture does not show |
+| 6 | Off means stock | Lab: every picture of the walk with the row Off equals `armed-2`'s, and with an empty settings store the ring equals Olympus's firmware. **Short:** "the code path is not taken" is not met: PANEL runs at each refresh of the view, reads the iAUTO record's mode (2 with the row Off) and returns after one virtual call that asks whether the background label shows |
+| 7 | Empty states | None: stock. One: one highlighted row on the picture's place. Four: the full column, 110 to 451 of 480 lines |
+
+## 4. Separate places for each Myset (sized, not built)
+
+P, A, S and M are not separate left/right places on the stock screen: they are one place stepped with up and down
+(section 2). So the built form already acts as P, A, S, M do. Places reached by left and right would need: the entry
+table (9 x 12 B at 0x7F00E0D0) and the arrow table (9 x 6 B at 0x7F00E13C) moved and grown by up to four records
+(about 190 B of data); the count 9 in four loops (0x7EDFDAD6, 0x7EDFDBB0, 0x7EDFDCAE, 0x7EDFDD7C), the two table
+addresses in six instructions and the OK jump table's bound (0x7EDFDD10, entries 2 to 10) patched; the arrow records
+written at each open for the saved ones (about 80 B of code); and the view's jump table 0x7EF526D4 (entries 2 to 10).
+All late-loaded. It was not built because it changes working, camera-tested key handling for no gain in the stock
+idiom: the ring would get up to four more stops between ART and SCN, and each would still need this drawn column or
+tile, since no picture exists for them.
+
+## 5. A picture tile of our own (learned, then stopped by the owner's decision)
+
+| Finding | Label |
+|---|---|
+| `play_rom_load_pic` 0x7E94A4F5 takes a picture number, allocates 0x2B1C0 B, reads the resource (type 3) with 0x7E674F44 and decodes the buffer (header 0x7E944445, decode 0x7E9444D4): the decoder gets a pointer and a length | V code |
+| The picture area's directory (0x41040000, 8192 B: a 32-byte head, then 16-byte records `{flash address, length, ...}`) is copied to RAM 0x6059A8B0 at start (0x7E674DF5); the reader 0x7E6753CC takes address and length from that RAM copy and reads the flash with 0x7E6756B5 | V code |
+| So a record of the RAM copy could name any flash address, and the firmware image itself is in that flash (0x402C0020) | I: not run |
+| The firmware has a write path into a picture area: resource type 5, "REGIST image" (0x7E675700, command "erase registed image") | V code; what else is there: U |
+| The tiles' sizes and format, and whether the decoder takes a JPEG of ours | U |
+| Each stock picture is the whole ring with one place highlighted. A Myset picture needs the ring's art, which the update file does not hold | V |
+
+The camera script's two screen grabs bring back the play buffer table (part C), which may name the buffer of the
+mode screen's picture. Nothing else of this was pursued.
+
+## 6. Lab results and checks
+
+`results/README.md` names the pictures, `results/states.txt` the pictures that are equal, `results/checks.txt` each
+check with its exit status. Image: Disable IBIS, sha256 `c0c8b070e40d497242b3cfe7cb9f73e1751ed71105229fbb2314647a7b3abf9e`
+(standard: `cbf8c8d567b7564a02d589b46085295f924115684dea16b7a7e3163264355118`).
+
+| Run | Result |
+|---|---|
+| `scripts/states.sh`: the row Off, and On with 0 to 4 saved Mysets; the walk of `results/README.md` in each | every picture looked at: nothing cut off, nothing over the text line or the MENU icon, nothing left on another place or in live view. The comparisons of `results/states.txt` are all equal |
+| `scen40.sh` A to J (`experiments/2026-12-07-myset-issue40`) | every line equal to armed-2's: the same loads, leaves and values |
+| `scripts/myset-panel.src` by `script.py check` and `stage` (the lab state, a menu history, mode M) | PASS three times: myset40's expectations, the list's record at each of the four visits (`list.mysets` 15, `list.current` 1 to 4, `list.rows` 4), its removal on SCN and its return, and six grab writes with status 0. The PNG files made from the grabs equal the lab's screenshots in every pixel |
+| The same staged script started by the stored arm (`experiments/2026-12-08-armed-start/scripts/armed.sh arm`) | the run starts with no key and ends; every criterion PASS but GRB (and B50, which is the camera's): **two of the six grab writes gave status 0x1418** (`EPM2S1C.BIN`, `EPM2S2B.BIN`), the same two with a wait of 1 s before each. `experiments/2026-12-07-sdk-api/NOTES.md` has this status from a second card write in one lab boot and puts it on the lab's card model (I); on the camera U. The run went on and the log was written |
+| Menu crawl, Custom Menu units, against armed-2 | 2,431 screens, all equal |
+
+## 7. What only the camera can show
+
+1. The column over the real picture: whether anything of iAUTO's highlight shows around it, and the colours of
+   palette 11, 12 and 19 on the real panel. The screen grab holds the layers of the list and not the picture, so it
+   proves the list and not what shows around it: that needs a look at the screen or a photo of it.
+2. Flicker when the cursor arrives or steps.
+3. The start and the mode screen with code in p29 to p31, which never held code on a camera (the class has).
+4. A touch on the place: the touch path was not driven in the lab (as before).
+
+## 8. Known defects and doubts
+
+- The badge is small in a 100 x 68 row (the font has one size of it).
+- With one Myset saved the row is highlighted and has no triangles; nothing else tells it from a plain tile.
+- The text line shows after the screen's own delay (2 s after open, 0.5 s after a move); the list shows at once.
+- PANEL writes a `myset_panel` record at each refresh on the place (arrival, the text line's delay, each step): two
+  or three records per visit in the ring of 512.
+- Opened from a Myset, the screen puts the cursor on the mode from before (as `armed-2`): the list shows only after
+  the cursor goes to the place.
+- A grab write can fail with status 0x1418 (section 6). Then criterion GRB fails and a grab lacks a part; when
+  `EPM2S2B.BIN` is missing, grab 2 converts with `EPM2S1B.BIN` (the same screen's palette).
+- Every defect of `experiments/2026-12-07-myset-issue40/NOTES.md` section 8 that is not about the picture stands.
