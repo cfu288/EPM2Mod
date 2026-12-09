@@ -1,0 +1,20 @@
+Checks of myset-panel-5 (2026-12-09), run in the remote checkout's copy of exp/myset-panel. Exit status 0 = pass.
+
+check                                                                                   exit
+epm2mod make myset-panel-5 --disable-ibis (free space, load order, boot-test, update path)   0   sha256 3970aab21c31fbc8aa6af0f6fa0fe9f48639f086b1c6e6d7cd1ae0dab90eb385
+epm2mod make myset-panel-5                                                                    0   sha256 97376fbdbde3c4a909e562210ca32145bbfb3c92d1a617df16b3b135cd650694
+emulator/hookcheck.py data/builds/myset-panel-5.json                                          0   62 transfers, 0 new
+emulator/boot-test data/builds/myset-panel-5.json; --ref myset-panel-4 (Disable IBIS images)  0, 0
+emulator/update-path-test, Disable IBIS image and standard image                              0, 0
+tools/freespace.py check --build data/builds/myset-panel-5.json, and --no-stabilizer          0, 0
+emulator/scenarios/scen_log_gate.py myset-panel-2 myset-panel-5                               0
+script.py --build myset-panel-5 --disable-ibis blocklist                                      0
+script.py --build myset-panel-5 --disable-ibis stage myset-panel-5.src (three lab runs)       0   PASS; 2047 B of 2048, 27 dumps with status 0, BTN passes
+ROW=b states2.sh on myset-panel-5: 49 comparisons equal; its 143 pictures against myset-panel-4's   0   0 differ
+menu crawl p-nocard-full, units tabs, cust, custrows00-15, myset-panel-4 against myset-panel-5, Disable IBIS and standard (crawlcmp.py)   0, 0   the other units equal by name; custrows: 1,591 screens in both, 17 only in myset-panel-4 (Button Function with the row and its pickers 10, the B list on its four rows 7), 17 only in myset-panel-5 (Button Function 7, the B list on its four rows 7, the new row and its picker 3); the two variants' reports are the same
+lab pictures: Button Function of myset-panel-5 against Olympus's firmware, both variants     0   equal in every pixel; the B list's pictures of the two variants are equal
+gen/run.sh, then data/specs, data/builds, data/logdict against the commit (by checksum)       0   no file differs
+unit tests test_camshell, test_gen_card_runner, test_card_runner_source                       0, 0, 0
+
+Skipped: scen40.sh (its keys go to the row's old place; the camera script covers the loads and leaves), the full unit
+tests, test_package, the stored-arm lab case, the other crawl units, tools/ci.sh.

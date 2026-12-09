@@ -8,7 +8,7 @@
   "warn",
   "error"
  ],
- "note": "The dictionary of data/builds/myset-panel-4.json (a developer test build, not for release): the events of data/logdict/events-1cb4a101dfc0829c.json (data/specs/myset-panel-4.json) and the card runner's 7 events (experiments/2026-12-08-armed-start/NOTES.md, experiments/2026-12-08-runner-2/NOTES.md, experiments/2026-12-07-card-runner/NOTES.md). Written by gen/card-runner/mkspec.py.",
+ "note": "The dictionary of data/builds/myset-panel-5.json (a developer test build, not for release): the events of data/logdict/events-1cb4a101dfc0829c.json (data/specs/myset-panel-4.json) and the card runner's 7 events (experiments/2026-12-08-armed-start/NOTES.md, experiments/2026-12-08-runner-2/NOTES.md, experiments/2026-12-07-card-runner/NOTES.md). Written by gen/card-runner/mkspec.py.",
  "tables": {
   "bank_status": {
    "0": "applied",
@@ -2814,7 +2814,7 @@
     }
    ],
    "doc": "The row Run Custom Script (Run EPM2CMD.BIN before armed-2) was set to On, or its stored arm (value 2, written over the USB cable) was seen at live view. state = the GUI state; what = 1 armed (runs at live view), 2 not armed: a run is armed or under way, 3 not armed: On at a session's first GUI state, 4 armed by the stored arm",
-   "spec": "card-runner-8",
+   "spec": "card-runner-9",
    "feature": "card runner"
   },
   {
@@ -2832,7 +2832,7 @@
     }
    ],
    "doc": "The runner read EPM2CMD.BIN and its stamp fits: size in bytes, the stamp",
-   "spec": "card-runner-8",
+   "spec": "card-runner-9",
    "feature": "card runner"
   },
   {
@@ -2884,7 +2884,7 @@
     }
    ],
    "doc": "An operation before it runs (keys, set, get, shell line; a wait has no record): op.offset = its offset in the file, op.code = its first byte (128: a shell line); at.state = the GUI state before it, at.row and at.tab = the menu's cursor bytes 0x602BE490 and 0x602BE48C",
-   "spec": "card-runner-8",
+   "spec": "card-runner-9",
    "feature": "card runner"
   },
   {
@@ -2916,7 +2916,7 @@
     }
    ],
    "doc": "The result of a get (value = the setting's value) or of a shell line (value = the parser's return value, op.length = the answer's bytes): op.offset = the operation's offset. A cmd_op of a shell line without its cmd_val is a line that did not return",
-   "spec": "card-runner-8",
+   "spec": "card-runner-9",
    "feature": "card runner"
   },
   {
@@ -2934,7 +2934,7 @@
     }
    ],
    "doc": "Eight bytes of a shell line's answer, in order after its cmd_val: the answer's first 96 bytes",
-   "spec": "card-runner-8",
+   "spec": "card-runner-9",
    "feature": "card runner"
   },
   {
@@ -2966,7 +2966,7 @@
     }
    ],
    "doc": "The run ended; the flush and the end signal (three half presses) follow. end.status: 0 every operation ran, 2 a shell line is on the deny-list, 3 no EPM2CMD.BIN, 4 longer than 2048 B, 5 no live view in 120 s, 6 no console capture, 7 the file does not read or is shorter than its header, 8 not a script of this format or a malformed operation, 9 the stamp is not this build's stamp of the file; nothing ran unless the status is 0. end.offset = the offset of the last operation looked at; state = the GUI state",
-   "spec": "card-runner-8",
+   "spec": "card-runner-9",
    "feature": "card runner"
   },
   {
@@ -2984,7 +2984,7 @@
     }
    ],
    "doc": "The run that follows was started by the stored arm. Before this record the runner wrote the stored value of the row back to 1 (Off) and saved the settings bank: stored = the row's stored value read back (1: the arm is cleared), save = the bank save's result (0 saved). The run's cmd_start, or its cmd_end with the reason of a refusal, comes next",
-   "spec": "card-runner-8",
+   "spec": "card-runner-9",
    "feature": "card runner"
   }
  ]

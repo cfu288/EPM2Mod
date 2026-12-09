@@ -1,0 +1,410 @@
+# myset-panel-4.src for the build myset-panel-5, where the row Mysets for iAUTO is the fifth row of Custom Menu B
+# (experiments/2026-12-08-myset-panel/NOTES.md section 9.8): (1) the row is switched On at its new place, with stop 6
+# (the B list, the cursor on the row) and stop 7 (Button Function, Olympus's rows again): parts A and B, the menu's
+# layers; (2) BTN: with Fn set to Myset1, Myset1 entered by the mode screen is left by one press of Fn (the key task's own press and release:
+# the runner's key operation posts the key event past the button's handler), and the mode
+# and settings from before are back (the open item of the review against the E-PL5). The rest is myset-panel-4.src:
+# the five whole-screen stops on the mode screen, LINES and GATE, the ART BKT shot. The probe of the menu
+# cursor bytes (CUR, which passed on four camera runs) is left out: the compiled script must stay under 2048 bytes.
+# It overwrites all four Mysets, starts in any of the modes P, A, S, M, and ends with Fn Function Myset1, AF Mode
+# S-AF+MF and Peaking Red.
+test     myset-panel-5
+build    myset-panel-5
+criteria PRE C1 C2 C3 C4 C5 C6 C7 C8 C11 PNL GRB BTN LINES GATE B50
+changes  Reset/Myset, Reset; Reset/Myset, Myset1 (Set, Reset); Reset/Myset, Myset2 (Set, Reset); Reset/Myset, Myset3 (Set, Reset); Reset/Myset, Myset4 (Set, Reset); Myset banks; settings
+pace     0.6
+
+step "The start: leave a Myset if one is on; START is the shooting mode the run begins in"
+  key MENU OK
+  wait 1.5
+  get 43 as START
+  expect state == 0x5100 [PRE]
+
+step "Mysets for iAUTO: Off for the saves (the mode screen is stock)"
+  set 442 0
+  expect get 442 == 0
+
+step "Myset4 (the start mode): Natural, +0.7, highlight +2"
+  get 43
+  set 363 0
+  set 111 2
+  set 9 0
+  set 2 170
+  set 85 17
+  set 384 2
+  set 385 0
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 56 [C2]
+  get 43 as M4
+
+step "Myset1 (one ▼ on the mode screen): ART1, WB Sunny, +0.7, AF target 31, highlight +2, shadow +1"
+  key MENU DOWN OK
+  wait 1.5
+  set 363 1
+  set 111 100
+  set 9 1
+  set 2 170
+  set 85 31
+  set 384 2
+  set 385 1
+  key MENU RIGHT OK RIGHT DOWN OK DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 53 [C2]
+  get 43 as M1
+
+step "Myset3 (two ▼): ART2, WB Sunny, AF target 31, shadow +1"
+  key MENU DOWN OK
+  wait 1.5
+  set 363 0
+  set 111 101
+  set 9 1
+  set 2 0
+  set 85 31
+  set 384 0
+  set 385 1
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 55 [C2]
+  get 43 as M3
+
+step "Myset2 (three ▼): Natural, the default values"
+  key MENU DOWN OK
+  wait 1.5
+  set 363 0
+  set 111 2
+  set 9 0
+  set 2 0
+  set 85 17
+  set 384 0
+  set 385 0
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 54 [C2]
+  get 43 as M2
+
+step "Back to the start mode with the default values: what leaving a Myset must bring back"
+  key MENU DOWN OK
+  wait 1.5
+  set 363 0
+  set 111 2
+  set 9 0
+  set 2 0
+  set 85 17
+  set 384 0
+  set 385 0
+  expect get 43 == START [C8]
+  expect value M4 == START [C4]
+  expect value M1 != START [C4]
+  expect value M3 != M1 [C4]
+  expect value M2 != M3 [C4]
+  expect value M2 != START [C4]
+
+step "Mysets for iAUTO: On by its row, the fifth of Custom Menu B; stop 6 with the cursor on it"
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT DOWN DOWN DOWN DOWN
+  wait 1
+  shell file cd /
+  expect ret == 0
+  shell file memdump EPM2S6A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S6B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  key RIGHT DOWN OK
+  expect get 442 == 1 [C1]
+
+step "Stop 7: Button Function, Olympus's six rows again"
+  key UP UP UP UP RIGHT
+  wait 1
+  shell file memdump EPM2S7A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S7B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  key MENU MENU MENU
+  expect state == 0x5100 [C1]
+
+step "Stop 1: the mode screen as it opens, the cursor on the start mode: the place carries its label"
+  key MENU
+  wait 3
+  expect state == 0x5701 [PNL]
+  expect event myset_panel place.shown == label place.current == 1 [PNL]
+  shell file memdump EPM2S1A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1D.BIN be016000 883200
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1E.BIN bd73e000 3145728
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1G.BIN 6059a8b0 8192
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1H.BIN 60515000 4096
+  expect ret == 0 [GRB]
+
+step "Stop 2: the place of iAUTO: the list shows the four saved Mysets, Myset1 highlighted"
+  key RIGHT RIGHT RIGHT
+  wait 3
+  expect state == 0x5701 [PNL]
+  expect event myset_panel place.shown == list place.mysets == 15 place.current == 1 place.rows == 4 [PNL]
+  shell file memdump EPM2S2A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S2B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S2D.BIN be016000 883200
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S2F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+
+step "OK: Myset1 loads with its own values"
+  key OK
+  wait 1.5
+  expect event myset_screen what.kind == choice what.mode == 16 shown.text == 604 [C1 C2 C3 C11]
+  expect event myset_mode mode.dial == 53 [C1 C2]
+  expect state == 0x5100 [C1]
+  expect get 43 == M1 [C4]
+  expect get 111 == 100 [C5]
+  expect get 9 == 1 [C6]
+  expect get 2 == 170 [C6]
+  expect get 85 == 31 [C6]
+  expect get 384 == 2 [C7]
+  expect get 385 == 1 [C7]
+
+step "MENU, OK leaves Myset1: the start mode and the default values are back"
+  key MENU OK
+  wait 1.5
+  expect event myset_mode mode.last == 53 [C8]
+  expect get 43 == START [C8]
+  expect get 111 == 2 [C8]
+  expect get 9 == 0 [C8]
+  expect get 2 == 0 [C8]
+  expect get 85 == 17 [C8]
+  expect get 384 == 0 [C8]
+  expect get 385 == 0 [C8]
+
+step "The place of iAUTO, ▼: the list shows the four saved Mysets, Myset2 highlighted"
+  key MENU RIGHT RIGHT RIGHT DOWN
+  wait 2
+  expect state == 0x5701 [PNL]
+  expect event myset_panel place.shown == list place.mysets == 15 place.current == 2 place.rows == 4 [PNL]
+
+step "Stop 3: one place to the right (SCN): the list is removed and the place carries its label"
+  key RIGHT
+  wait 3
+  expect event myset_panel place.shown == label place.current == 2 [PNL]
+  shell file memdump EPM2S3A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S3B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S3D.BIN be016000 883200
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S3F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+
+step "Stop 4: the movie place: the faded label"
+  key RIGHT
+  wait 3
+  expect state == 0x5701 [PNL]
+  shell file memdump EPM2S4A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S4B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S4D.BIN be016000 883200
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S4F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+
+step "Stop 5: SETUP (past P, A, S, M): the faded label"
+  key RIGHT RIGHT
+  wait 3
+  expect state == 0x5701 [PNL]
+  shell file memdump EPM2S5A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S5B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S5D.BIN be016000 883200
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S5F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+
+step "On to the place of iAUTO (past ART): the list is drawn again, Myset2 highlighted"
+  key RIGHT RIGHT
+  wait 1
+  expect state == 0x5701 [PNL]
+  expect event myset_panel place.shown == list place.mysets == 15 place.current == 2 place.rows == 4 [PNL]
+
+step "OK: Myset2 loads with its own values"
+  key OK
+  wait 1.5
+  expect event myset_screen what.kind == choice what.mode == 17 shown.text == 605 [C1 C2 C3 C11]
+  expect event myset_mode mode.dial == 54 [C1 C2]
+  expect state == 0x5100 [C1]
+  expect get 43 == M2 [C4]
+  expect get 111 == 2 [C5]
+  expect get 9 == 0 [C6]
+  expect get 2 == 0 [C6]
+  expect get 85 == 17 [C6]
+  expect get 384 == 0 [C7]
+  expect get 385 == 0 [C7]
+
+step "MENU, OK leaves Myset2: the start mode and the default values are back"
+  key MENU OK
+  wait 1.5
+  expect event myset_mode mode.last == 54 [C8]
+  expect get 43 == START [C8]
+  expect get 111 == 2 [C8]
+  expect get 9 == 0 [C8]
+  expect get 2 == 0 [C8]
+  expect get 85 == 17 [C8]
+  expect get 384 == 0 [C8]
+  expect get 385 == 0 [C8]
+
+step "The place of iAUTO, ▼: the list shows the four saved Mysets, Myset3 highlighted"
+  key MENU RIGHT RIGHT RIGHT DOWN
+  wait 2
+  expect state == 0x5701 [PNL]
+  expect event myset_panel place.shown == list place.mysets == 15 place.current == 3 place.rows == 4 [PNL]
+
+step "OK: Myset3 loads with its own values"
+  key OK
+  wait 1.5
+  expect event myset_screen what.kind == choice what.mode == 18 shown.text == 606 [C1 C2 C3 C11]
+  expect event myset_mode mode.dial == 55 [C1 C2]
+  expect state == 0x5100 [C1]
+  expect get 43 == M3 [C4]
+  expect get 111 == 101 [C5]
+  expect get 9 == 1 [C6]
+  expect get 2 == 0 [C6]
+  expect get 85 == 31 [C6]
+  expect get 384 == 0 [C7]
+  expect get 385 == 1 [C7]
+
+step "MENU, OK leaves Myset3: the start mode and the default values are back"
+  key MENU OK
+  wait 1.5
+  expect event myset_mode mode.last == 55 [C8]
+  expect get 43 == START [C8]
+  expect get 111 == 2 [C8]
+  expect get 9 == 0 [C8]
+  expect get 2 == 0 [C8]
+  expect get 85 == 17 [C8]
+  expect get 384 == 0 [C8]
+  expect get 385 == 0 [C8]
+
+step "The place of iAUTO, ▼: the list shows the four saved Mysets, Myset4 highlighted"
+  key MENU RIGHT RIGHT RIGHT DOWN
+  wait 2
+  expect state == 0x5701 [PNL]
+  expect event myset_panel place.shown == list place.mysets == 15 place.current == 4 place.rows == 4 [PNL]
+
+step "OK: Myset4 loads with its own values"
+  key OK
+  wait 1.5
+  expect event myset_screen what.kind == choice what.mode == 19 shown.text == 607 [C1 C2 C3 C11]
+  expect event myset_mode mode.dial == 56 [C1 C2]
+  expect state == 0x5100 [C1]
+  expect get 43 == M4 [C4]
+  expect get 111 == 2 [C5]
+  expect get 9 == 0 [C6]
+  expect get 2 == 170 [C6]
+  expect get 85 == 17 [C6]
+  expect get 384 == 2 [C7]
+  expect get 385 == 0 [C7]
+
+step "MENU, OK leaves Myset4: the start mode and the default values are back"
+  key MENU OK
+  wait 1.5
+  expect event myset_mode mode.last == 56 [C8]
+  expect get 43 == START [C8]
+  expect get 111 == 2 [C8]
+  expect get 9 == 0 [C8]
+  expect get 2 == 0 [C8]
+  expect get 85 == 17 [C8]
+  expect get 384 == 0 [C8]
+  expect get 385 == 0 [C8]
+
+step "BTN: Fn is set to Myset1 (the value, then OK on its row's picker, which opens there); Myset1 is entered by the mode screen (the place of iAUTO, one step down from Myset4)"
+  set 47 2263
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT RIGHT OK MENU MENU MENU
+  expect get 47 == 2263 [BTN]
+  expect state == 0x5100 [BTN]
+  key MENU RIGHT RIGHT RIGHT DOWN OK
+  wait 1.5
+  expect event myset_mode mode.dial == 53 [BTN]
+  expect get 43 == M1 [BTN]
+
+step "BTN: one press of Fn leaves it: the start mode and the default values are back"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_mode mode.last == 53 [BTN]
+  expect state == 0x5100 [BTN]
+  expect get 43 == START [BTN]
+  expect get 111 == 2 [BTN]
+  expect get 9 == 0 [BTN]
+  expect get 2 == 0 [BTN]
+  expect get 85 == 17 [BTN]
+  expect get 384 == 0 [BTN]
+  expect get 385 == 0 [BTN]
+
+step "The peaking lines on: AF Mode MF and Peaking Red, by their rows in Custom Menu A"
+  set 291 0
+  set 672 0
+  set 677 0
+  set 458 3
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT RIGHT RIGHT RIGHT DOWN DOWN OK
+  key MENU DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN RIGHT DOWN OK MENU MENU
+  expect get 291 == 1 [LINES]
+  expect get 25 == 1 [LINES]
+  expect get 458 == 2 [LINES]
+  expect state == 0x5100 [LINES]
+
+step "Live view for 30 s with the peaking lines on"
+  get 111
+  wait 30
+  expect event pk_stats count >= 10 [LINES] camera
+  expect event film_stage count <= 120 [GATE] camera
+
+step "AF Mode to S-AF+MF by its row (one below MF), as the camera had it before the run of myset-panel-3"
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT RIGHT RIGHT RIGHT DOWN OK MENU MENU MENU
+  expect get 291 == 0
+  expect get 672 == 1
+  expect state == 0x5100
+
+step "Load Looks, then ART BKT On by its row, with ART1, ART2, ART4 and ART5"
+  set 449 0 current
+  key MENU MENU
+  wait 8
+  expect get 449 == 1 [B50]
+  set 406 0
+  set 414 1
+  set 415 1
+  set 416 0
+  set 417 1
+  set 418 1
+  set 419 0
+  set 420 0
+  set 421 0
+  set 422 0
+  set 423 0
+  set 424 0
+  set 469 0
+  key MENU RIGHT OK DOWN RIGHT DOWN RIGHT DOWN DOWN DOWN DOWN RIGHT DOWN OK MENU MENU
+  expect get 406 == 1 [B50]
+  expect state == 0x5100 [B50]
+
+step "One shutter press: each bracket frame records its film simulation's name"
+  down HALF
+  wait 2
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 30
+  expect event bkt_name frame.entry == 1 frame.named == 1 text == 0x766C6556 [B50] camera
+  expect event bkt_name frame.entry == 3 frame.named == 1 text == 0x646C6F47 [B50] camera
+  expect event bkt_name frame.entry == 4 frame.named == 1 text == 0x65707553 [B50] camera
+  expect event bkt_name count >= 4 [B50] camera
+
+step "The end: ART BKT Off, live view"
+  set 406 0
+  expect get 406 == 0
+  expect get 111 == 2
+  expect state == 0x5100
