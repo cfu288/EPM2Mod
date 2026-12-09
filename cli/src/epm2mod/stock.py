@@ -119,7 +119,7 @@ def read_stock(paths: Locator, stock: StockFirmware) -> bytes:
         if not paths.downloads():
             raise StockMissingError(f"{path}: no such file")
         raise StockMissingError(
-            f"{paths.relative(path)} is missing: run 'epm2mod fetch-stock'"
+            f"{paths.relative(path)} is missing: run 'epm2mod repo fetch-stock'"
         )
     data = read_bytes(path, StockError)
     if sha256_bytes(data) != stock.sha256:
@@ -127,7 +127,7 @@ def read_stock(paths: Locator, stock: StockFirmware) -> bytes:
             raise StockError(f"{path} is not {stock.file_name} (the sha256 differs)")
         raise StockError(
             f"{paths.relative(path)} is not {stock.file_name} (the sha256 differs). "
-            "Move it away and run 'epm2mod fetch-stock'."
+            "Move it away and run 'epm2mod repo fetch-stock'."
         )
     return data
 

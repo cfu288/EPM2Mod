@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # gen/run.sh [--check]: run every generator of gen/, in order. They write their patch specs into data/specs/.
 # --check: then fail if a committed spec or build description differs from what its generator makes (CI runs this).
-# Needs: the MN103 binutils (uv run epm2mod init) and Olympus's firmware (uv run epm2mod fetch-stock).
+# Needs: the MN103 binutils (uv run epm2mod repo init) and Olympus's firmware (uv run epm2mod repo fetch-stock).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
@@ -77,7 +77,7 @@ uv run python gen/myset/mkspec_touch.py "$work/myset-touch"
 # is hidden; it writes its log dictionary and data/builds/myset-panel-13.json
 uv run python gen/myset/mkspec_label.py "$work/myset-label"
 # then the destructive screens of `epm2mod script check`: each walk of data/cam/script-screens.json, run by the card
-# runner in the emulator on that build (this step needs the emulator: uv run epm2mod init)
+# runner in the emulator on that build (this step needs the emulator: uv run epm2mod repo init)
 uv run python gen/card-runner/screens.py "$work/card-runner-screens"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ data/cam/script-screens.json || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }

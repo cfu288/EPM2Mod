@@ -1,7 +1,7 @@
 # The camera shell
 
 The E-PM2's firmware has a command shell for its makers. A computer can run its commands over the USB cable, and
-`epm2mod cam` does that from a guarded list. This page explains the shell and the tool. It also says when to use
+`epm2mod camera` does that from a guarded list. This page explains the shell and the tool. It also says when to use
 each command and what each one prints. The research behind it is in
 [experiments/2026-12-07-sdk-api/NOTES.md](../../experiments/2026-12-07-sdk-api/NOTES.md). The command-line
 details are in [cli.md](../reference/cli.md#epm2mod-cam).
@@ -30,7 +30,7 @@ and adjustment. No setting or password guards it (code).
 A line reaches U_SHELL in one of four ways.
 
 ```text
- computer: epm2mod cam ─┐
+ computer: epm2mod camera ─┐
                         │ USB, camera in USB mode Storage
                         │ PTP inside Olympus SCSI commands 0xC0-0xC4
                         ▼
@@ -81,7 +81,7 @@ card runner is the planned route for them.
 
 ## Safety
 
-`epm2mod cam` checks every line of a script before it opens the USB session. A refused line stops the run before
+`epm2mod camera` checks every line of a script before it opens the USB session. A refused line stops the run before
 anything is sent. A line with a `{NAME}` value is checked against the never-send list at once, and in full when the
 value is filled in. When that later check refuses it, the run stops there, and the lines before it were sent. Three
 guards apply, in this order.
@@ -98,7 +98,7 @@ guards apply, in this order.
      the same store earlier in the run. `file memdump` has one fixed form, its lengths are `memdump.lengths`, and
      its range lies in the RAM the lab read. A screen grab has eight more forms, the files `EPM2S1A.BIN` to `EPM2S9H.BIN`: each
      part (A to H) has one address and one length, and a file is written once in a run. Only a card runner
-     script may write them: `epm2mod cam` refuses them over the USB cable, where the screen is black.
+     script may write them: `epm2mod camera` refuses them over the USB cable, where the screen is black.
 3. **The PTP guard** sends only OpenSession, CloseSession, op 0x902B with 15 and 1 and op 0x902A with 47.
    Every other operation raises an error before a byte goes out.
 
@@ -111,7 +111,7 @@ The guard checks each line, not what a sequence of lines does. A script of allow
 menus and change any setting they hold, or make the camera write a card file. Over USB Storage the camera ignored
 keys (camera-1), so this matters for the planned card runner.
 
-The card runner accepts the lines that `epm2mod cam` sends, minus its own refusals: no setting value read earlier in
+The card runner accepts the lines that `epm2mod camera` sends, minus its own refusals: no setting value read earlier in
 the run (only the values of `settings`), no `file memdump`, no key but the shutter halves and Fn, and no write of its
 own row Run EPM2CMD.TXT (setting 448). Over USB, `app Set_CameraInfo 448 0` arms one run, which starts when live
 view next shows; a script cannot arm the next run itself.
@@ -140,7 +140,7 @@ The never-send list is generated from `NEVER`.
 2. Give its row in [data/cam/family.tsv](../../data/cam/family.tsv) a class, the evidence and a `tool_line`. Only
    READ, SHELL, SETTING and KEY rows qualify (and the one memdump form).
 3. Add the entry to `lines` in `data/cam/allow.json` with every field (see the next list). Run
-   `uv run epm2mod generate`.
+   `uv run epm2mod repo generate`.
 4. Run it on the camera in a script of its own first. A line that fails only on the camera goes to class HANG in
    `family.tsv` and leaves the allow-list, as `lens data lens <n>` did. Add it to the refused lines of
    `cli/tests/test_camshell.py`.
@@ -162,7 +162,7 @@ Each entry of `lines` has these fields. A test checks that every entry has them.
 
 ## Set up
 
-These steps ran on the owner's Mac with the camera on 2026-12-07: `cam snapshot` and a four-line `cam run`.
+These steps ran on the owner's Mac with the camera on 2026-12-07: `camera snapshot` and a four-line `camera run`.
 
 1. Use uv 0.13 or later: the repository pins a Python release that older uv versions cannot install (uv 0.9.7
    failed on the Mac; `uv self update` fixed it).
@@ -171,7 +171,7 @@ These steps ran on the owner's Mac with the camera on 2026-12-07: `cam snapshot`
 3. Connect the camera and switch it on. On its USB screen choose **Storage**.
 4. Eject the card's disk on the computer (in Finder on a Mac). Otherwise OpenSession answers 0xA000 and the tool
    cannot use the session (camera-3, first try).
-5. On macOS run the command as `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam ...`. Only root
+5. On macOS run the command as `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera ...`. Only root
    may take the mass-storage interface from macOS. `--no-sync` keeps root from changing the environment, and
    `PYTHONDONTWRITEBYTECODE=1` keeps root from writing `__pycache__` folders into it. Without them a later
    `uv sync` fails with Permission denied. When `sudo` cannot find `uv`, write
@@ -182,32 +182,32 @@ These steps ran on the owner's Mac with the camera on 2026-12-07: `cam snapshot`
 
 Linux was not tried with the camera.
 
-## Using `epm2mod cam`
+## Using `epm2mod camera`
 
 To check a script and see what it would send, run it with `--dry-run`. It sends nothing.
 
 ```sh
-uv run epm2mod cam run /path/to/script.txt --dry-run
+uv run epm2mod camera run /path/to/script.txt --dry-run
 ```
 
 To run it on the camera, leave out `--dry-run`. The transcript goes to `/path/to/script.log`, or to the file of
 `--out FILE`.
 
 ```sh
-sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam run /path/to/script.txt
+sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera run /path/to/script.txt
 ```
 
 To save the settings, counters, battery, lens and adapter, take a snapshot.
 
 ```sh
-sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam snapshot /path/to/before.json
+sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /path/to/before.json
 ```
 
 To compare two snapshots, use `diff`. Each changed value prints on one line, with the setting's name where
 `allow.json` has one. The exit status is 1 when they differ.
 
 ```sh
-uv run epm2mod cam diff /path/to/before.json /path/to/after.json
+uv run epm2mod camera diff /path/to/before.json /path/to/after.json
 ```
 
 A snapshot sends 7 lines. They are `pwr vbat`, `pwr level`, `pwr tmp`, `sdk api l06`, `lens confdata lens`,
@@ -268,10 +268,10 @@ Two other errors mean the computer and the camera are out of step. Both stop wit
 ### The same script in the emulator
 
 `experiments/2026-12-07-sdk-api/scripts/labreplay.py` runs a script in one fresh lab boot and writes the transcript
-the camera would give. It applies the guard of `epm2usb.py`, the experiment's tool that `epm2mod cam` replaced. That
+the camera would give. It applies the guard of `epm2usb.py`, the experiment's tool that `epm2mod camera` replaced. That
 guard is a second copy of the rules that nobody keeps current, so check the script first with
-`uv run epm2mod cam run /path/to/script.txt --dry-run`. The replay
-needs the emulator (`uv run epm2mod init`), a P-mode state from `emulator/mkstate` and a card folder with the test
+`uv run epm2mod camera run /path/to/script.txt --dry-run`. The replay
+needs the emulator (`uv run epm2mod repo init`), a P-mode state from `emulator/mkstate` and a card folder with the test
 RAW of `emulator/testraw/`.
 
 ```sh
@@ -286,10 +286,10 @@ script's lines and its card writes before a camera run.
 
 ### Snapshot the camera before and after a flash
 
-1. Before the flash, run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam snapshot /path/to/before.json`.
+1. Before the flash, run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /path/to/before.json`.
 2. Flash the build and start the camera.
-3. After the flash, run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam snapshot /path/to/after.json`.
-4. Compare them with `uv run epm2mod cam diff /path/to/before.json /path/to/after.json`.
+3. After the flash, run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /path/to/after.json`.
+4. Compare them with `uv run epm2mod camera diff /path/to/before.json /path/to/after.json`.
 
 A setting that changed is a setting the flash reset or the build touched. Expect `counters.USF` to go up. It rose
 between sessions on the camera (0x704, 0x705, 0x707). USF is the dust reduction, which runs at start-up, so a
@@ -358,7 +358,7 @@ Send `sdk api F20 2`. It prints `OLY_FALSE` when the card is not being written. 
 
 ## Command reference
 
-Every line that `epm2mod cam` may send, grouped by family. Generated from `data/cam/allow.json`, with the
+Every line that `epm2mod camera` may send, grouped by family. Generated from `data/cam/allow.json`, with the
 power-off column of `data/cam/family.tsv`. A side effect of "RAM only" is gone after a power cycle. In the
 evidence column V means verified, I inferred and U unknown. An example comes from a camera transcript when there
 is one, else from the lab.
@@ -386,7 +386,7 @@ is one, else from the lab.
 | `app key m` | KEY | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | what the hand key does: the menus may change settings or write a card file (lab) | V lab: same call at 0x7E880F0C as the hand key and the same screen |
 | `app key i` | KEY | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | what the hand key does: the menus may change settings or write a card file (lab) | V lab: same call at 0x7E880F0C as the hand key and the same screen |
 | `app key zd` | KEY | none | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text | Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor) | nothing (an empty answer) | what the hand key does: the menus may change settings or write a card file (lab) | V lab: same call at 0x7E880F0C as the hand key |
-| `app tool getmodeinfo` | READ | none | Dumps every info id as one `@D` row: the id, the current value, the stored value and three more | The settings snapshot: `epm2mod cam snapshot` sends it. A diff of two dumps names the id a menu action changed | `@S`, 736 `@D` rows, `@E` (about 13 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0 |
+| `app tool getmodeinfo` | READ | none | Dumps every info id as one `@D` row: the id, the current value, the stored value and three more | The settings snapshot: `epm2mod camera snapshot` sends it. A diff of two dumps names the id a menu action changed | `@S`, 736 `@D` rows, `@E` (about 13 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0 |
 | `app tool getmodeconf` | READ | none | Prints the mode configuration in the same `@D` form | unknown | `@S`, a few `@D` rows, `@E` | none | V lab |
 
 `app evstat <keyword>`, lab 2026-12-07:

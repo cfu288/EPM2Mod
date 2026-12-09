@@ -1,7 +1,7 @@
 """The save guard of focus peaking, run by hand before a build that changes peaking is offered for a flash. About 20
 minutes. No other check runs it. Background: experiments/2026-11-14-focus-peaking/NOTES.md section 18.
 
-    uv run epm2mod make peaking-fast && uv run epm2mod make NAME
+    uv run epm2mod build make peaking-fast && uv run epm2mod build make NAME
     uv run python emulator/scenarios/scen_guard.py all pinned-fast=BLOCK0 NAME=BLOCK0
     BLOCK0 is block0_0100.bin in the folder that `emulator/emu-run --blocks build/NAME.BIN` prints.
 

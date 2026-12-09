@@ -154,7 +154,7 @@ class PlanScriptTests(unittest.TestCase):
         )  # fmt: skip
         self.assertEqual((self.folder / "notes.md").read_text(encoding="utf-8"), "New dial.\n\nFirmware: x.\n")
         self.assertEqual(
-            (self.folder / "uv.log").read_text(encoding="utf-8"), "run epm2mod release --json --summary New dial.\n"
+            (self.folder / "uv.log").read_text(encoding="utf-8"), "run epm2mod release check --json --summary New dial.\n"
         )
 
     def test_the_kind_and_the_build_become_flags(self) -> None:

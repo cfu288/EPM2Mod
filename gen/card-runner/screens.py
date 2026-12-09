@@ -5,7 +5,7 @@
 
 The file's `walks` give the keys from live view to each screen (never the last OK) and the MENU presses back. This
 script runs each walk by the card runner itself in the emulator, on the build of mkspec.py (NAME), and writes the
-frame hash of the screen at the walk's end. It needs the emulator (uv run epm2mod init). It runs after mkspec.py.
+frame hash of the screen at the walk's end. It needs the emulator (uv run epm2mod repo init). It runs after mkspec.py.
 """
 
 import json

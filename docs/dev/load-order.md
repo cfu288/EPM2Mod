@@ -136,7 +136,7 @@ tools/freespace.py check` on the build's specs and `freespace.py area` (V tool, 
 | segment 3 | seven runs of dead 3D helpers, and the blank tail 0x7F033B7C–0x7F034000 | 8,274 | 7,149: `card-looks-9` 4,550, `stock-films-structure-3` 1,352, `custom-menu-rows-4` 752, `gauge-info` 335, others 160 | the tool's verdict is "data"; `card-looks-9` runs code in two of them (V camera) | 1,125 | as segment 2 |
 | not loaded | 1,586,842 B | | 0 | 0 | 0 | needs a longer load range: U |
 
-The build changes 25,796 bytes of block 0 in all (V, `epm2mod make`).
+The build changes 25,796 bytes of block 0 in all (V, `epm2mod build make`).
 
 Bottom line: **the pressure is in early-loaded space.** 22 B are left in the kernel range and 366 B in segment 1
 (228 + 138), in three runs. Late-loaded space has about 1 KB proven free in small pieces and 124 KB that one
@@ -197,7 +197,7 @@ All of the mod's RAM is in the gap between the kernel range and segment 1 (0x7E4
 | `slots7-code`, `slots7-kind`, `remap7-code` (2026-11-12): live view froze in three filters | live view's own art tables disagreed with `art_GetFilterType` | camera | `emulator/filmcheck.py` and `liveview.py`, written after |
 | `peaking-direct-1` (2026-11-14): slow, two crashes | heap not in mode 1 | camera | a scenario run (S-series), written after |
 | `peaking-direct-2` (2026-11-14): crash at every start | example 1 | `boot-test`, before any flash | |
-| `peaking-direct-3` (2026-11-14): crash on one film entry | a spec overwrote one byte of another spec's handler | camera | `epm2mod make` refuses it since (a byte that an earlier spec covers and keeps) |
+| `peaking-direct-3` (2026-11-14): crash on one film entry | a spec overwrote one byte of another spec's handler | camera | `epm2mod build make` refuses it since (a byte that an earlier spec covers and keeps) |
 | Restart at a focus-ring turn after a shot (2026-11-16) | heap re-divided under a still block in use | a user report and the log's ring | a scenario with a capture; the emulator takes no pictures |
 | ART BKT crash at frame 1 (`films-start-texts-artbkt`, 2026-11-21) | a call to FILMNAME at card-looks-7's address, which card-looks-8 had moved | camera | `emulator/artbkt-test`, written after |
 | Slow cold start (issue #6) | example 2 | users, on other bodies | the built-image `hookcheck.py`, against the build before it; a cold start on a body that shows it |
@@ -237,7 +237,7 @@ State: 2026-11-25, after the engineering clean-up. The rules for the checks are 
 Built:
 
 - **The load-order check runs on every build a branch changes.** `tools/ci.sh` makes the pinned build and each
-  build description that differs from the base commit. `epm2mod make` runs `freespace.py check` (which calls
+  build description that differs from the base commit. `epm2mod build make` runs `freespace.py check` (which calls
   `emulator/hookcheck.py`) on a candidate, and `tools/ci.sh` runs it on a tested build. V tool.
 - **A comparison with the pinned build, not a list.** A candidate fails for a transfer that the pinned build does not
   have. Issue #6 is the test: `spot-af-2`, the build with the jump 0x7E4C93A4 to 0x7ECB0B81, fails with that one line.

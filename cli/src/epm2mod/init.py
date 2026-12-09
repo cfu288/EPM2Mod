@@ -1,4 +1,4 @@
-"""Set up a checkout (``epm2mod init``): what the build checks and the analysis tools need.
+"""Set up a checkout (``epm2mod repo init``): what the build checks and the analysis tools need.
 
 Everything goes inside the checkout, but a Node version through nvm. Safe to
 run again: a step whose result is present is not done again.
@@ -281,7 +281,7 @@ def init(paths: RepoPaths, check: bool, log: Log) -> list[str]:
         except Epm2ModError as error:
             if check and name == HOOKS:
                 # reported, not counted: no check's result depends on the hooks
-                log(f"{name}: off (to switch them on: epm2mod init)")
+                log(f"{name}: off (to switch them on: epm2mod repo init)")
                 continue
             if check:
                 log(f"{name}: MISSING ({str(error).splitlines()[0]})")

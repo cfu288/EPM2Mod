@@ -75,7 +75,7 @@ if inspected["files"][0]["sha256"] != expected or inspected["problems"]:
     sys.exit(f"inspect: {inspected}")
 if [found["path"] for found in document("cards")["cards"]] != [str(card)]:
     sys.exit("cards: the stand-in card is not listed")
-run("make", installed["build"]["name"], status=6)
+run("build", "make", installed["build"]["name"], status=6)
 
 log = Path(tempfile.mkdtemp()) / "serve.log"
 with open(log, "w") as output:

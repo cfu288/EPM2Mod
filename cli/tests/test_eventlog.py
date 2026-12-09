@@ -1,4 +1,4 @@
-"""Tests of the camera-log decoder (``epm2mod.eventlog`` and ``epm2mod log``).
+"""Tests of the camera-log decoder (``epm2mod.eventlog`` and ``epm2mod log decode``).
 
     uv run python -m unittest discover -s cli/tests
 
@@ -932,19 +932,19 @@ class CommandTests(unittest.TestCase):
             log = Path(folder, "EPM2LOG.BIN")
             log.write_bytes(block(0, [record(1, 0, 100), record(3, 1, 200)]))
             status, out, err = self.run_cli(
-                "log", str(log), "--dict", str(words), "--json"
+                "log", "decode", str(log), "--dict", str(words), "--json"
             )
             self.assertEqual((status, err), (0, ""))
             document = json.loads(out)
-            self.assertEqual((document["command"], document["ok"]), ("log", True))
+            self.assertEqual((document["command"], document["ok"]), ("log decode", True))
             got = document["events"]
             self.assertEqual([line["event"] for line in got], ["boot", "tick"])
             log.write_bytes(b"not a log")
-            status, out, err = self.run_cli("log", str(log), "--dict", str(words))
+            status, out, err = self.run_cli("log", "decode", str(log), "--dict", str(words))
             self.assertEqual((status, out), (7, ""))
             self.assertIn("no log block found", err)
             status, out, err = self.run_cli(
-                "log", str(Path(folder, "none")), "--dict", str(words)
+                "log", "decode", str(Path(folder, "none")), "--dict", str(words)
             )
             self.assertEqual(status, 3)
 
@@ -954,7 +954,7 @@ class CommandTests(unittest.TestCase):
             words.write_text(json.dumps(RAW), encoding="utf-8")
             log = Path(folder, "EPM2LOG.BIN")
             log.write_bytes(block(0, [record(1, 0, 100), record(3, 1, 200)]))
-            status, out, err = self.run_cli("log", str(log), "--dict", str(words))
+            status, out, err = self.run_cli("log", "decode", str(log), "--dict", str(words))
             self.assertEqual((status, err), (0, ""))
             self.assertEqual(out.splitlines()[0][:22], "2 records, 1 session, ")
             self.assertIn("events: boot 1, tick 1", out.splitlines())
@@ -1001,7 +1001,7 @@ class CommandTests(unittest.TestCase):
                 )
             )
             status, out, err = self.run_cli(
-                "--project", str(ROOT), "log", str(log), "--json"
+                "--project", str(ROOT), "log", "decode", str(log), "--json"
             )
             self.assertEqual((status, err), (0, ""))
             got = json.loads(out)["events"]
@@ -1017,7 +1017,7 @@ class CommandTests(unittest.TestCase):
                 block(0, [record(ids["boot"], 0, 5, 1)], build=words.build_id)
             )
             status, out, err = self.run_cli(
-                "--project", str(ROOT), "log", str(log), "--json"
+                "--project", str(ROOT), "log", "decode", str(log), "--json"
             )
             self.assertEqual(json.loads(out)["events"][0]["args"]["ring_found"], 1)
 
@@ -1050,7 +1050,7 @@ class CommandTests(unittest.TestCase):
                 )
             )
             status, out, err = self.run_cli(
-                "--project", str(ROOT), "log", str(log), "--json"
+                "--project", str(ROOT), "log", "decode", str(log), "--json"
             )
             self.assertEqual((status, err), (0, ""))
             got = json.loads(out)["events"]
@@ -1128,7 +1128,7 @@ class CommandTests(unittest.TestCase):
                 )
             )
             status, out, err = self.run_cli(
-                "--project", str(ROOT), "log", str(log), "--json"
+                "--project", str(ROOT), "log", "decode", str(log), "--json"
             )
             self.assertEqual((status, err), (0, ""))
             got = json.loads(out)["events"]
@@ -1159,7 +1159,7 @@ class CommandTests(unittest.TestCase):
                 )
             )
             status, out, err = self.run_cli(
-                "--project", str(ROOT), "log", str(log), "--json"
+                "--project", str(ROOT), "log", "decode", str(log), "--json"
             )
             self.assertEqual((status, err), (0, ""))
             got = json.loads(out)["events"]
@@ -1198,7 +1198,7 @@ class CommandTests(unittest.TestCase):
                 )
             )
             status, out, err = self.run_cli(
-                "--project", str(ROOT), "log", str(log), "--json"
+                "--project", str(ROOT), "log", "decode", str(log), "--json"
             )
             self.assertEqual((status, err), (0, ""))
             got = json.loads(out)["events"]

@@ -8,7 +8,7 @@ agents), [../NOTICE.md](../../NOTICE.md) (licences and credits).
 ## Commit messages
 
 `<type>(<scope>)?: <subject>`, with `!` before the colon for a breaking change. The `.githooks/commit-msg` hook
-enforces it. `uv run epm2mod init` enables the hooks. To enable them by hand:
+enforces it. `uv run epm2mod repo init` enables the hooks. To enable them by hand:
 
 ```bash
 git config core.hooksPath .githooks
@@ -97,28 +97,28 @@ phrase and an example to the rules. When a compound is a standard word, add it t
 | Path | What |
 |---|---|
 | `cli/src/epm2mod/` | The production package. It makes the firmware: container format, patch specs, stock download, build descriptions, build steps, film-spec generator, the look-file packer (`data/films/`), card writing (`cards.py`, `cardio.py`), the installer server (`serve.py`), release code (`release.py`, `releasing.py`), the log decoder (`eventlog.py`, `logsummary.py`). Command: `uv run epm2mod --help`, all commands in [cli.md](../reference/cli.md). See *Production code and research code*. |
-| `tools/oetool.py` | The older command-line form of the container tool (unpack, pack, patch). It calls the package; `tools/_package.py` lets it import the package without an install. `gen/` and older scripts in `experiments/` import it. Do not use it to make firmware for a camera: use `uv run epm2mod make`. |
-| `tools/freespace.py`, `tools/fwmap.py`, `tools/disasm.py`, `tools/memmap_svg.py`, `emulator/` | Analysis tools: the free-space check, the function database of block 0, MN103 disassembly (GNU objdump from `uv run epm2mod init`, which builds it from the submodule `third_party/binutils-gdb` into `build/toolchain/`), the memory map figure, the emulator harness. |
-| `tools/ci.sh`, `tools/buildlint.py`, `tools/node.sh`, `tools/check_pr_text.py` | The hard checks, the soft report of a build (`epm2mod lint`), the command that runs a program with the Node of `.nvmrc`, and the check of a pull request's title and body. See *Checks* and *Commit messages*. |
+| `tools/oetool.py` | The older command-line form of the container tool (unpack, pack, patch). It calls the package; `tools/_package.py` lets it import the package without an install. `gen/` and older scripts in `experiments/` import it. Do not use it to make firmware for a camera: use `uv run epm2mod build make`. |
+| `tools/freespace.py`, `tools/fwmap.py`, `tools/disasm.py`, `tools/memmap_svg.py`, `emulator/` | Analysis tools: the free-space check, the function database of block 0, MN103 disassembly (GNU objdump from `uv run epm2mod repo init`, which builds it from the submodule `third_party/binutils-gdb` into `build/toolchain/`), the memory map figure, the emulator harness. |
+| `tools/ci.sh`, `tools/buildlint.py`, `tools/node.sh`, `tools/check_pr_text.py` | The hard checks, the soft report of a build (`epm2mod build lint`), the command that runs a program with the Node of `.nvmrc`, and the check of a pull request's title and body. See *Checks* and *Commit messages*. |
 | `.githooks/doclint.py`, `.githooks/writing.py`, `.claude/hooks/doc_links.py`, `docs/links.json`, `tools/toolchain.py` | `doclint.py` checks the documents that users read. The pre-commit hook runs it on staged files. `writing.py` holds the rules of commit messages, pull request titles and code comments, and `plain_words.py` the words that a pull request must not use. `doc_links.py` tells the agent which other files repeat a fact when it edits one of them (the groups are in `docs/links.json`). `toolchain.py` says where the MN103 binutils are. |
-| `emulator/om-emu` | The emulator: our om-emu fork (branch `e101`, with the E-PM2's boot lab) as a git submodule; `uv run epm2mod init` initialises it. Emulator code goes into the fork, not into this repository. `emulator/boot-test` and `emulator/update-path-test` are the start-up checks of a build. |
+| `emulator/om-emu` | The emulator: our om-emu fork (branch `e101`, with the E-PM2's boot lab) as a git submodule; `uv run epm2mod repo init` initialises it. Emulator code goes into the fork, not into this repository. `emulator/boot-test` and `emulator/update-path-test` are the start-up checks of a build. |
 | `data/builds/`, `data/pinned-build.json` | One description per firmware build, and the pointer to the last camera-tested build. See *Making firmware*. |
 | `data/specs/` | One JSON spec per mod. Each operation states the bytes that it replaces. Specs never move: superseded and failed ones stay as a record, and `tools/space-ledger/superseded.tsv` marks them (`history` for those of earlier builds; their story is in `data/specs/HISTORY.md`). |
 | `gen/` | The generators whose specs ship, each with its sources. `gen/run.sh --check` (CI) fails when a committed spec is not what its generator makes. See [../gen/README.md](../../gen/README.md). |
 | `web/` | Two apps (React, Vite): `apps/site`, the public site (GitHub Pages, `.github/workflows/site.yml`), and `apps/local`, the installer page, served by `cli/src/epm2mod/serve.py`. `packages/ui` holds what they share. See [../web/README.md](../../web/README.md). |
-| `data/films/` | `catalogue.json` (the film simulations), `card-looks.json` (a developer look list of fit files, the input of `epm2mod films pack`), `fits/` (the fitted values) and the generated `film-records.json`. |
-| `data/cam/` | `allow.json`, the shell lines that `epm2mod cam` may send to a camera over USB, with the setting values and names it knows. `family.tsv`, every sub-command of the camera's shell with its class and evidence. `sdk-api.tsv`, the 636 `sdk api` commands. The lines that are never sent are in `cli/src/epm2mod/camshell.py`. The guide is [camera-shell.md](camera-shell.md). |
+| `data/films/` | `catalogue.json` (the film simulations), `card-looks.json` (a developer look list of fit files, the input of `epm2mod look pack`), `fits/` (the fitted values) and the generated `film-records.json`. |
+| `data/cam/` | `allow.json`, the shell lines that `epm2mod camera` may send to a camera over USB, with the setting values and names it knows. `family.tsv`, every sub-command of the camera's shell with its class and evidence. `sdk-api.tsv`, the 636 `sdk api` commands. The lines that are never sent are in `cli/src/epm2mod/camshell.py`. The guide is [camera-shell.md](camera-shell.md). |
 | `gen/card-runner/`, `data/cam/script*.json` | The card runner, a developer tool in the firmware that runs a compiled test script from the card: its code (`runner.s`, `mkspec.py`), the generator of the destructive-screen list (`screens.py`) and the test sources (`tests/`). `data/cam/script.json` holds the compiled form and the emulator set-up, `script-deny.json` the camera's deny-list, `script-screens.json` the destructive screens. The command `epm2mod script` (`camscript.py`, `scriptlab.py` in the package) compiles, checks, stages and reads a script; its emulator helper is `emulator/script-replay.mjs`. The guide is [camera-scripts.md](camera-scripts.md). |
-| `data/logdict/` | The event dictionary of the Debug Log. The log's patch specs and the decoder (`epm2mod log`) read it. See [logging.md](../reference/logging.md). |
+| `data/logdict/` | The event dictionary of the Debug Log. The log's patch specs and the decoder (`epm2mod log decode`) read it. See [logging.md](../reference/logging.md). |
 | `docs/` | Knowledge that lasts. Each fact there must have a source or must be reproducible. |
 | `experiments/YYYY-MM-DD-slug/` | Ad-hoc scripts and `NOTES.md`. Put large files in the `out/` subfolder, which git ignores. When a result is reliable, move it into `docs/`, `tools/`, `gen/` or the package. |
-| `cli/` | The Python project of the `epm2mod` package: `cli/pyproject.toml`, the package in `cli/src/epm2mod/`, the unittest suite in `cli/tests/` (see *Tests*). The root `pyproject.toml` is the uv workspace: one environment for the package and the research scripts. |
+| `cli/` | The Python project of the `epm2mod` release package: `cli/pyproject.toml`, the package in `cli/src/epm2mod/`, the unittest suite in `cli/tests/` (see *Tests*). The root `pyproject.toml` is the uv workspace: one environment for the package and the research scripts. |
 | `firmware/`, `build/` | Firmware files and build outputs. Git ignores them. `firmware/SHA256SUMS` is in git. |
 | `.local/` | Files of this computer only, never committed: reference manuals, raw photos, drafts. |
 
 ## The project manifest
 
-`epm2mod.json` at the top of a project names every file and folder that the `epm2mod` package reads or writes. The
+`epm2mod.json` at the top of a project names every file and folder that the `epm2mod` release package reads or writes. The
 package holds no other name of the project; a test scans the package for one. The commands use the nearest folder at
 or above the current folder that holds `epm2mod.json`, or the folder that `--project DIR` names. A checkout and the
 release folder each have one.
@@ -134,16 +134,16 @@ descriptions, patch specs and film lists are data: they are also relative to the
 | `specs`, `label_spec` | The patch specs (every spec that a build or a film list names is in this folder), and the spec of the build label |
 | `card_looks`, `catalogue`, `film_records` | The film data: the developer look list, the catalogue, the film records |
 | `events`, `event_definitions` | The event dictionary of the Debug Log. The other JSON files in its folder are the dictionaries of older builds, and the events and tables that the compact ones name by key ([logging.md](../reference/logging.md)) |
-| `cam_allow` | The allow-list of `epm2mod cam`: the shell lines it may send to a camera over USB |
+| `cam_allow` | The allow-list of `epm2mod camera`: the shell lines it may send to a camera over USB |
 | `cam_families`, `cam_sdk_api`, `cam_guide` | The shell's sub-commands and the `sdk api` commands, which the guide's tables are generated from, and the guide that the CLI reference links |
 | `readme`, `documents`, `cli_reference`, `guides`, `site_features`, `camera_log` | The documents with generated parts, the CLI reference, the feature guides and the site's feature list, the camera log |
 | `free_space_tool`, `emulator_checks`, `firmware_map` | The checks of a candidate build |
-| `lint_tool` | The soft report of a build (`epm2mod lint`) |
-| `toolchain`, `binutils_source`, `emulator`, `node_tool`, `firmware_map_tool`, `hooks`, `web` | What `epm2mod init` sets up or reports |
+| `lint_tool` | The soft report of a build (`epm2mod build lint`) |
+| `toolchain`, `binutils_source`, `emulator`, `node_tool`, `firmware_map_tool`, `hooks`, `web` | What `epm2mod repo init` sets up or reports |
 | `output` | The output folder (`make --out-dir DIR` replaces it) |
 | `cache` | The folder that keeps Olympus's firmware (`--cache DIR` replaces it; `--stock FILE` uses a copy) |
 | `app`, `package`, `release_files` | The installer page, the package, and the files at the top of the release zip |
-| `release_notes` | The install steps at the end of the notes of every release (`epm2mod release`) |
+| `release_notes` | The install steps at the end of the notes of every release (`epm2mod release check`) |
 
 ## Production code and research code
 
@@ -165,7 +165,7 @@ descriptions, patch specs and film lists are data: they are also relative to the
 - **`tools/`** holds stand-alone scripts. `oetool.py` is a thin command over the package. The others
   (`freespace.py`, `fwmap.py`, `disasm.py`, `memmap_svg.py`) are analysis tools. `toolchain.py` finds the MN103 binutils. The emulator harness is in `emulator/`.
 - **Generated, not written by hand:** the parts of the documents between `GENERATED` markers and
-  the CLI reference [cli.md](../reference/cli.md): `uv run epm2mod generate` writes them. `data/films/film-records.json`
+  the CLI reference [cli.md](../reference/cli.md): `uv run epm2mod repo generate` writes them. `data/films/film-records.json`
   comes from `data/films/catalogue.json` and the fits: `uv run python web/scripts/export_films.py` writes it. A build's
   name is the file name of its description. Tests
   fail if a generated part is out of date.
@@ -175,7 +175,7 @@ descriptions, patch specs and film lists are data: they are also relative to the
 
 ## Making firmware
 
-**All firmware that goes on a camera is made by `epm2mod make` or `epm2mod install` from a build
+**All firmware that goes on a camera is made by `epm2mod build make` or `epm2mod install` from a build
 description.** Both run the same steps (`pipeline.firmware`). Do not apply specs by hand for a flash.
 Write a candidate to the card with `install`, the command that the README gives to users, so every
 flash also tests the install path.
@@ -187,14 +187,14 @@ build.
 1. **New build:** write `data/builds/NAME.json` with `what` and `specs` (files in `data/specs/`). Leave out
    `sha256` and `camera_tested`. Copy the pinned build's description and change it: the free-space check
    knows the specs of the pinned build, and it refuses most older builds.
-2. **Make it:** `uv run epm2mod make NAME`. For a build without a recorded
+2. **Make it:** `uv run epm2mod build make NAME`. For a build without a recorded
    sha256 the script runs `tools/freespace.py check` first, then prints the sha256 and says that the
    build is a candidate. The check needs the firmware map in `build/map/`, which a fresh clone
-   does not have. `uv run epm2mod init` makes the map. To make it by hand: `uv run python tools/fwmap.py build` (about 1 minute, 470 MB). This needs GNU objdump for the
-   MN103 processor (`uv run epm2mod init`, which builds it from the submodule `third_party/binutils-gdb` into `build/toolchain/`).
+   does not have. `uv run epm2mod repo init` makes the map. To make it by hand: `uv run python tools/fwmap.py build` (about 1 minute, 470 MB). This needs GNU objdump for the
+   MN103 processor (`uv run epm2mod repo init`, which builds it from the submodule `third_party/binutils-gdb` into `build/toolchain/`).
 
    The command then starts the result in the emulator (`emulator/boot-test`, `emulator/update-path-test`). When
-   a start-up check fails or cannot run (the emulator is not set up: `uv run epm2mod init`), the build is not made
+   a start-up check fails or cannot run (the emulator is not set up: `uv run epm2mod repo init`), the build is not made
    (exit status 6 for "cannot run"). No flag overrides this.
 
    A tested build does not need the map or the emulator: its result is compared with the recorded sha256.
@@ -206,11 +206,11 @@ build.
 3. **Log it** in the [camera log](../camera-log/README.md) with that sha256. Write it to the card with
    `uv run epm2mod install --card DIR --build NAME --allow-untested`, then flash it.
 4. **If the camera test passes:**
-   `uv run epm2mod pin NAME --date YYYY-MM-DD --sha256 THE_SHA256_FROM_THE_LOG`.
+   `uv run epm2mod build pin NAME --date YYYY-MM-DD --sha256 THE_SHA256_FROM_THE_LOG`.
    The command makes the build again in memory and records the test only if the result has that
    sha256, so a spec that changed after the flash cannot be recorded as tested. It writes the sha256
    and the date into the description and makes it the pinned build. Then:
-   - run `uv run epm2mod generate`. It refreshes the generated parts of the documents
+   - run `uv run epm2mod repo generate`. It refreshes the generated parts of the documents
      (`README.md`, `docs/user/install.md`, `docs/guide/film-looks.md`, `data/builds/README.md`, `docs/dev/camera-shell.md`, `docs/reference/cli.md`).
    - update what is written by hand: the feature list in `README.md` (one line and a link per
      feature), the feature's guide in `docs/guide/` (how to switch it on and use it, with
@@ -221,7 +221,7 @@ build.
 The pinned build has a version for a camera whose image stabilizer is broken: its `"no_stabilizer"` key lists the
 specs that it adds (`data/specs/no-ibis.json`, `data/specs/no-ibis-menu.json`) and the boot-test lines that they
 change on purpose, `"boot_differs": [{"reference": STOCK_LINE, "image": VARIANT_LINE, "why": ONE_LINE}]`. Copy
-the key into the description of each new build that is to be pinned. `uv run epm2mod make NAME --disable-ibis` makes
+the key into the description of each new build that is to be pinned. `uv run epm2mod build make NAME --disable-ibis` makes
 that version as a candidate, with the three checks; only its `boot-test` gets those lines. `tools/ci.sh` also runs
 the build's own `boot-test` with them, which must fail, so the build itself still starts its stabilizer. A release
 checks both versions. The no-stabilizer version is camera-tested on a body whose stabilizer is broken when its specs
@@ -237,21 +237,21 @@ to main does not release. Nobody pushes a tag: the workflow creates it, and a ta
 
 ```sh
 # The local preview: ready or not, the version and the notes.
-uv run epm2mod release --summary "TEXT"
+uv run epm2mod release check --summary "TEXT"
 # A dry run does everything except create the tag and publish the release.
 gh workflow run release.yml -f kind=rc -f summary="TEXT"
 # The release.
 gh workflow run release.yml -f kind=rc -f summary="TEXT" -f dry_run=false
 # The final release of a tested rc: the preview runs on the rc's commit.
-git checkout v2026.11.29-rc.1 && uv run epm2mod release --final --from v2026.11.29-rc.1 --summary "TEXT"
+git checkout v2026.11.29-rc.1 && uv run epm2mod release check --final --from v2026.11.29-rc.1 --summary "TEXT"
 gh workflow run release.yml -f kind=final -f from=v2026.11.29-rc.1 -f summary="TEXT" -f dry_run=false
 ```
 
 1. **The version is the day the rc is cut** (UTC): `vYYYY.MM.DD-rc.N`. N is 1 for the first release of a day and
    one more than the highest existing tag of that day after that. A test release of a camera-tested build that
-   is not pinned (`-f build=NAME`, `epm2mod release --build NAME`) is `vYYYY.MM.DD-NAME.N`; record its test first
-   with `uv run epm2mod pin NAME --no-pin --date YYYY-MM-DD --sha256 HEX`.
-   **A final release promotes a tested rc** (`-f kind=final -f from=TAG`, `epm2mod release --final --from TAG`). It
+   is not pinned (`-f build=NAME`, `epm2mod release check --build NAME`) is `vYYYY.MM.DD-NAME.N`; record its test first
+   with `uv run epm2mod build pin NAME --no-pin --date YYYY-MM-DD --sha256 HEX`.
+   **A final release promotes a tested rc** (`-f kind=final -f from=TAG`, `epm2mod release check --final --from TAG`). It
    keeps the rc's version without the suffix, `vYYYY.MM.DD`, on whatever day it is published. The workflow checks out
    the rc's commit, plans and builds from it, and stamps the rc's date, so the firmware is byte-identical to the rc's.
    The command refuses an rc that is not `vYYYY.MM.DD-rc.N`, is not tagged, or whose GitHub release is not a published
@@ -273,7 +273,7 @@ gh workflow run release.yml -f kind=final -f from=v2026.11.29-rc.1 -f summary="T
    TESTED) with the release's date on the Firmware screen." The zip's manifest records the tested sha256 and label under
    `camera_tested_as`, and the zip's build description holds the released sha256, which the installer checks.
    The description in `data/builds/` is not changed.
-4. **`epm2mod release` checks** that the build has a camera test (`epm2mod pin` recorded it), the tree is clean and at
+4. **`epm2mod release check` checks** that the build has a camera test (`epm2mod build pin` recorded it), the tree is clean and at
    `origin/main` (at the rc's commit for a final release), and the generated documents and the feature lists are
    current. It writes the whole notes. The text of `--summary` comes first. The release workflow passes its `summary` input to `--summary`, and its `developer_tool` input, when true, as `--developer-tool`. Write it in plain sentences
    for users. The feat and fix commits since the last release follow, then the firmware line, and then the install steps
@@ -290,7 +290,7 @@ gh workflow run release.yml -f kind=final -f from=v2026.11.29-rc.1 -f summary="T
    job "Plan the release" runs only from main, so a run from another branch stops at once. For a final release the
    workflow file and `release/publish.sh` come from main, and everything else from the rc's commit.
 
-`uv run epm2mod package --release-version V` makes the same zip locally, without publishing. `installer.yml` also runs
+`uv run epm2mod release package --release-version V` makes the same zip locally, without publishing. `installer.yml` also runs
 for pull requests and main, as a check, with the version `DATE-dev` (the commit's date): a `-dev` zip holds the tested
 image as it is.
 
@@ -312,13 +312,13 @@ Each check is in one layer.
 
 | Layer | What | Where |
 |---|---|---|
-| Commit hooks | Staged files: machine paths, the document rules, prettier, black, mypy, the commit subject. `epm2mod lint` of each staged build description and the writing rules on new code comments and on the commit body only warn | `.githooks/` |
+| Commit hooks | Staged files: machine paths, the document rules, prettier, black, mypy, the commit subject. `epm2mod build lint` of each staged build description and the writing rules on new code comments and on the commit body only warn | `.githooks/` |
 | Hard checks | No warnings: `tools/ci.sh` (its first lines say what it makes and checks) | CI runs it (Firmware checks, Website), and Release on the released commit. Run it before a pull request. CI skips draft pull requests and runs when a draft is marked ready |
-| Before a flash | `tools/ci.sh quick NAME [--disable-ibis]` makes that one build, or its no-stabilizer version, with the checks of a candidate, and starts it on the update path | By hand, before a build is offered for a flash |
+| Before a flash | `epm2mod build make NAME [--disable-ibis]`, then `epm2mod build check NAME [--disable-ibis]`: that one build, or its no-stabilizer version, with the checks of a candidate, started on the update path | By hand, before a build is offered for a flash |
 | Pull request title and body | The title follows the subject rule of the commit-msg hook, because it becomes the commit subject of a squash merge. The title and the body have no text that needs project knowledge (see *Commit messages*). `tools/check_pr_text.py` is the check, and it runs before a pull request is opened too | PR title, on draft pull requests too, and again when the title or the body is edited |
-| Checks of a candidate | The free-space check (with the load-order check), `boot-test` and `update-path-test`. A start whose time stamps moved (TIMES MOVED) fails. `boot-test` passes a no-stabilizer version whose report differs from stock's only in the lines of its `boot_differs`, each present | `epm2mod make NAME`: a candidate is not made without them |
+| Checks of a candidate | The free-space check (with the load-order check), `boot-test` and `update-path-test`. A start whose time stamps moved (TIMES MOVED) fails. `boot-test` passes a no-stabilizer version whose report differs from stock's only in the lines of its `boot_differs`, each present | `epm2mod build make NAME`: a candidate is not made without them |
 | Menu comparison | Every menu screen of the pinned build, when the change pins another build or changes its description, against the pinned build of the base commit (or the `base` of the build's `menu_differs`), from a crawl in the emulator. A candidate that is not pinned is not crawled. A screen that differs, is lost or is added outside the prefixes of `menu_differs` fails, and so does a prefix that no such screen has, and a crawl unit that fails. Not in `tools/ci.sh` | The pull request (Menu comparison) when it changes `data/specs/`, `data/builds/`, `gen/` or `emulator/`. By hand: `tools/menu-check.sh` |
-| Soft report | Load-order transfers that the pinned build does not have, first code. Exit status 0 with any number of warnings | `uv run epm2mod lint NAME`, by hand and from the commit hook. Never in CI |
+| Soft report | Load-order transfers that the pinned build does not have, first code. Exit status 0 with any number of warnings | `uv run epm2mod build lint NAME`, by hand and from the commit hook. Never in CI |
 | By hand | `emulator/scenarios/scen_guard.py`, before a build that changes peaking is offered for a flash; `emulator/filmcheck.py`, before one that changes the film structure or the loader; `emulator/artbkt-test`, before one with a `raw-edit-art-bkt` spec; `uv run python tools/freespace.py map`, when the code-space map is needed | the script's first lines |
 
 The workflows in `.github/workflows/`, by the name that GitHub shows:
@@ -338,7 +338,7 @@ late-loaded code that the pinned build does not have fails. The rule and the kno
 must touch, the pull request says so and the owner decides.
 
 What decides a check's result is pinned: Node (`.nvmrc`, `tools/node.sh`), Python (`.python-version`), the packages
-(`uv.lock`, `web/package-lock.json`), the MN103 objdump and the emulator (submodules; `epm2mod init --check` compares
+(`uv.lock`, `web/package-lock.json`), the MN103 objdump and the emulator (submodules; `epm2mod repo init --check` compares
 their commits), and uv, the actions and the runner images in CI. Dependabot proposes new versions of the actions
 each week (`.github/dependabot.yml`). bison, flex and texinfo, which build the objdump in CI, come from the runner's
 Ubuntu release. `tools/ci.sh` also needs `jq`.
@@ -355,7 +355,7 @@ what is there:
 |---|---|
 | Nothing more than the repository | The package works on a small made-up firmware: container, patch specs, build steps, card copy, download (with a stand-in for the network), every command. The README's generated parts are current. The film specs record the digest of the film list and fit files that are in the repository. |
 | numpy (`uv run` installs it) | Look packs made from the fit files are the ones the film records hold (`cli/tests/test_lookfile.py`). |
-| The maker's firmware file (`uv run epm2mod fetch-stock`) | Each build description that has a sha256 gives that sha256. The stock file survives a parse and a write without a change. |
+| The maker's firmware file (`uv run epm2mod repo fetch-stock`) | Each build description that has a sha256 gives that sha256. The stock file survives a parse and a write without a change. |
 | The built installer page (`cd web && npm ci && npm run build:app`) | The release zip holds the page and installs from it. |
 
 Without one of these files the run skips its tests, and each skip names the command that makes the file

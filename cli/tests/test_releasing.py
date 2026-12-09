@@ -144,14 +144,14 @@ class PlanTests(FakedRepository):
 
     def test_the_hint_is_the_command_for_the_release_that_was_planned(self) -> None:
         self.checked = []
-        argv = ["--project", str(self.paths.root), "release", "--build", "probe"]
+        argv = ["--project", str(self.paths.root), "release", "check", "--build", "probe"]
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(cli.main(argv), 0, err.getvalue())
         self.assertIn("release -f kind=rc -f build=probe -f dry_run=false", err.getvalue())
 
     def test_the_hint_passes_the_summary_quoted(self) -> None:
         self.checked = []
-        argv = ["--project", str(self.paths.root), "release", "--build", "probe", "--summary", "It's new."]
+        argv = ["--project", str(self.paths.root), "release", "check", "--build", "probe", "--summary", "It's new."]
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(cli.main(argv), 0, err.getvalue())
         self.assertIn("""-f build=probe -f summary='It'"'"'s new.' -f dry_run=false""", err.getvalue())
@@ -159,7 +159,7 @@ class PlanTests(FakedRepository):
         self.assertIn("\nIt's new.\n\n", out.getvalue())
 
     def test_the_json_of_a_plan_that_is_not_ready_has_no_prerelease(self) -> None:
-        argv = ["--project", str(self.paths.root), "release", "--build", "untested", "--json"]
+        argv = ["--project", str(self.paths.root), "release", "check", "--build", "untested", "--json"]
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(cli.main(argv), 1)
         document = json.loads(out.getvalue())
@@ -167,7 +167,7 @@ class PlanTests(FakedRepository):
 
     def test_the_json_names_the_title_that_the_preview_prints(self) -> None:
         self.checked = []
-        argv = ["--project", str(self.paths.root), "release", "--build", "probe"]
+        argv = ["--project", str(self.paths.root), "release", "check", "--build", "probe"]
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(cli.main([*argv, "--json"]), 0)
         document = json.loads(out.getvalue())
@@ -183,7 +183,7 @@ class PlanTests(FakedRepository):
         )
 
     def test_a_named_build_is_never_a_final_release(self) -> None:
-        argv = ["--project", str(self.paths.root), "release", "--build", "probe", "--final"]
+        argv = ["--project", str(self.paths.root), "release", "check", "--build", "probe", "--final"]
         err = io.StringIO()
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
             self.assertEqual(cli.main(argv), 2)
@@ -269,13 +269,13 @@ class PromoteTests(FakedRepository):
 
     def test_a_final_release_needs_from_and_from_needs_final(self) -> None:
         for flags in (["--final"], ["--from", "v2026.11.29-rc.1"]):
-            argv = ["--project", str(self.paths.root), "release", *flags]
+            argv = ["--project", str(self.paths.root), "release", "check", *flags]
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
                 self.assertEqual(cli.main(argv), 2)
             self.assertIn("give --final with --from TAG", err.getvalue())
 
     def test_the_json_and_the_hint_name_the_rc(self) -> None:
-        argv = ["--project", str(self.paths.root), "release", "--final", "--from", "v2026.11.29-rc.1"]
+        argv = ["--project", str(self.paths.root), "release", "check", "--final", "--from", "v2026.11.29-rc.1"]
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(cli.main([*argv, "--json"]), 0)
         document = json.loads(out.getvalue())

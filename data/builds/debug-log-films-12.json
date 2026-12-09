@@ -1,5 +1,5 @@
 {
- "what": "DEBUG build, not for normal use: the candidate films-12 with the structured log and the timing probe of peaking, as debug-log-peaking-fast has them (records to EPM2LOG.BIN on the card; decode with `epm2mod log`)",
+ "what": "DEBUG build, not for normal use: the candidate films-12 with the structured log and the timing probe of peaking, as debug-log-peaking-fast has them (records to EPM2LOG.BIN on the card; decode with `epm2mod log decode`)",
  "stock": "OLY_E_101_1600_0000_0000.BIN",
  "specs": [
   "data/specs/remap7b-code.json",

@@ -2,7 +2,7 @@
 # Publish a GitHub release from the files that the release workflow downloaded (release.yml, job "Publish the
 # release").
 #   publish.sh TAG TITLE PRERELEASE COMMIT CHECKED PACKAGED RC
-# TITLE is the title of the release page, which epm2mod release names. PRERELEASE is true or false. CHECKED is the
+# TITLE is the title of the release page, which epm2mod release check names. PRERELEASE is true or false. CHECKED is the
 # firmware sha256 that the plan checked, and PACKAGED is the one that the zip installs. RC is the firmware sha256 in
 # the notes of the rc that a final release promotes, and empty for a test release. The current folder holds
 # release-zip/*.zip, release-dmg/*.dmg and release-notes/notes.md. gh needs GH_TOKEN, and GITHUB_REPOSITORY names

@@ -52,7 +52,7 @@ _s.loader.exec_module(_m)
 BASE, Ops, image, spec = _m.BASE, _m.Ops, _m.image, _m.spec
 
 BUILD, NAME, LABEL = "iso-low-4", "myset-panel-6", "2027.01.09"
-# the test record that `epm2mod pin` wrote into data/builds/myset-panel-6.json (docs/camera-log/2026-12-09-myset-panel-6.md)
+# the test record that `epm2mod build pin` wrote into data/builds/myset-panel-6.json (docs/camera-log/2026-12-09-myset-panel-6.md)
 PINNED_SHA256, CAMERA_TESTED = "05e4375895271a932e1d4bd9777cb5fd8088fcd212ff31f859cba0d66d8f6199", "2026-12-09"
 # the menu screens that differ from the base build's on purpose (the menu comparison; names of the emulator's menu crawl)
 MENU_DIFFERS = (
@@ -246,7 +246,7 @@ def strict(blk, hs, names, work):
 @functools.cache
 def transfers():
     """Return (site, mnemonic, target) of every direct call, jump and branch of the stock image's linear disassembly
-    build/map/linear.txt (the firmware map of `uv run epm2mod init`, not committed)."""
+    build/map/linear.txt (the firmware map of `uv run epm2mod repo init`, not committed)."""
     path = os.path.join(ROOT, "build", "map", "linear.txt")
     assert os.path.exists(path), "%s is missing: make it with `uv run python tools/fwmap.py build`" % path
     rx = re.compile(r"^\s*([0-9a-f]+):\t[^\t]*\t(call|calls|jmp|b[a-z]+)\t0x([0-9a-f]+)\b", re.M)
@@ -383,7 +383,7 @@ def code(specs, blk, hs, kids_new, work):
         json.dump(dd, fh, indent=1, ensure_ascii=False)
         fh.write("\n")
     # the kept form: each event and table once, in data/logdict/definitions.json
-    subprocess.run([sys.executable, os.path.join(ROOT, "tools", "logdict_compact.py"), out], check=True)
+    subprocess.run([sys.executable, "-m", "epm2mod", "--project", ROOT, "log", "compact", out], check=True, stdout=subprocess.DEVNULL)
     print("wrote", os.path.relpath(out, ROOT))
     seed = stamp_seed(bid)
     ns = json.load(open(os.path.join(ROOT, "data", "specs", "no-ibis-menu.json")))
@@ -583,7 +583,7 @@ def main():
             desc[key] = build[key]
     desc["menu_differs"] = {"screens": [{"prefix": prefix, "why": why} for prefix, why in MENU_DIFFERS]}
     path = os.path.join(ROOT, "data", "builds", NAME + ".json")
-    with open(path, "w") as fh:                  # as `epm2mod pin` saves it: ASCII, the test record after the specs
+    with open(path, "w") as fh:                  # as `epm2mod build pin` saves it: ASCII, the test record after the specs
         json.dump(desc, fh, indent=1, ensure_ascii=True)
         fh.write("\n")
     print("wrote", os.path.relpath(path, ROOT), "build id", bid.hex())

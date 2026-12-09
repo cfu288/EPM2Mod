@@ -56,7 +56,7 @@ jobs:
           key: mn103-binutils-${{ runner.os }}-${{ runner.arch }}-${{ steps.binutils.outputs.commit }}-${{ hashFiles('cli/src/epm2mod/init.py') }}
       # Each job downloads Olympus's firmware itself. The firmware is never cached and never uploaded.
       - name: Build the objdump and get the emulator and Olympus's firmware
-        run: uv run epm2mod init
+        run: uv run epm2mod repo init
       - name: Make the builds and crawl this part of their menus
         env:
           PART: ${{ matrix.part }}

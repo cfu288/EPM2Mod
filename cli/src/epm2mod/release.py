@@ -1,4 +1,4 @@
-"""The release zip (``epm2mod package``): what a user who doesn't code downloads.
+"""The release zip (``epm2mod release package``): what a user who doesn't code downloads.
 
 The zip holds one folder, ``EPM2Mod-<version>/``, with what the commands for camera owners (``epm2mod install``,
 ``films``, ``restore``, ``inspect``, ``serve``) need for the release's build (``release_build``), and nothing else:
@@ -183,7 +183,7 @@ def release_build(paths: RepoPaths, version: str) -> BuildDescription:
     description = paths.build(name)
     if not description.tested:
         raise BuildError(
-            f"{name} has no camera test: record it with 'epm2mod pin {name} --no-pin'"
+            f"{name} has no camera test: record it with 'epm2mod build pin {name} --no-pin'"
         )
     return description
 

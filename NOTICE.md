@@ -35,5 +35,5 @@ Dustin Yuchen Teng, MIT licence (`third_party/ste100/LICENSE`). It checks the do
 
 ## Tools you install yourself
 
-GNU binutils for MN10300 (the submodule `third_party/binutils-gdb`, release 2.43.1, GPL-3.0-or-later; `uv run epm2mod init` builds it into `build/toolchain/`, and none of its code is copied into this repository's files), Node.js
+GNU binutils for MN10300 (the submodule `third_party/binutils-gdb`, release 2.43.1, GPL-3.0-or-later; `uv run epm2mod repo init` builds it into `build/toolchain/`, and none of its code is copied into this repository's files), Node.js
 (the version in `.nvmrc`, for om-emu), ExifTool, and the Python packages numpy, scipy, numba, Pillow and rawpy.

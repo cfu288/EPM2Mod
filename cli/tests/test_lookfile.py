@@ -206,7 +206,7 @@ class PackTests(unittest.TestCase):
     def test_films_pack_writes_a_look_list_of_fit_files(self) -> None:
         with tempfile.TemporaryDirectory() as folder, redirect_stderr(io.StringIO()):
             out = Path(folder) / lookfile.CARD_NAME
-            argv = ["films", "pack", str(PATHS.card_looks), "-o", str(out)]
+            argv = ["look", "pack", str(PATHS.card_looks), "-o", str(out)]
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(cli.main([*argv, "--dry-run"]), 0)
                 self.assertFalse(out.exists())
@@ -255,7 +255,7 @@ class PackTests(unittest.TestCase):
             out = io.StringIO()
             path = Path(folder) / lookfile.CARD_NAME
             with redirect_stdout(out):
-                argv = ["films", "pack", str(PATHS.card_looks), "-o", str(path)]
+                argv = ["look", "pack", str(PATHS.card_looks), "-o", str(path)]
                 self.assertEqual(cli.main(argv), 0)
                 self.assertEqual(sha256_bytes(path.read_bytes()), CARD_LOOKS_SHA256)
                 self.assertEqual(cli.main(["inspect", str(path)]), 0)

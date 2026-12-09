@@ -8,7 +8,7 @@ against the C library's); experiments/2026-12-01-lut-camera-test/scripts/compare
     uv run python web/scripts/fit_lut_lm.py FILE.cube [--fast] [-o FIT.npz]
 
 It reads data/films/lut-model.json and web/apps/site/public/lut/firmware-tables.json (export_lut_model.py) and writes
-a fit file for `epm2mod films pack` (as fit_lut.py does). Keep it in step with the TypeScript.
+a fit file for `epm2mod look pack` (as fit_lut.py does). Keep it in step with the TypeScript.
 """
 
 import argparse

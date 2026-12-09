@@ -21,9 +21,9 @@ if str(ROOT / "cli" / "src") not in sys.path:
 from epm2mod import container  # noqa: E402
 from epm2mod.paths import MANIFEST  # noqa: E402
 
-STOCK_NEEDED = "needs Olympus's firmware (uv run epm2mod fetch-stock)"
+STOCK_NEEDED = "needs Olympus's firmware (uv run epm2mod repo fetch-stock)"
 APP_NEEDED = "needs the built app page (cd web && npm ci && npm run build:app)"
-OBJDUMP_NEEDED = "needs the MN103 objdump (uv run epm2mod init)"
+OBJDUMP_NEEDED = "needs the MN103 objdump (uv run epm2mod repo init)"
 
 
 def needs(present: object, what: str) -> Callable[[type], type]:

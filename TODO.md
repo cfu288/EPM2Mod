@@ -109,7 +109,7 @@ From the review of 2026-11-25. First decide if each check is worth having.
 
 - CI does not check a build when only one of its specs changes. The test of the build selection matches text only.
 - The pre-commit hook reads the working tree, not the staged content, for documents and web files.
-- `epm2mod init` accepts an edited binutils source as the pinned one.
+- `epm2mod repo init` accepts an edited binutils source as the pinned one.
 - Untracked files under `cli/`, `tools/`, `emulator/` and `gen/` take part in local checks.
 - The log's build id names the dictionary, not the firmware: put a firmware id in the `boot` event.
 

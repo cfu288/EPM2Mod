@@ -66,7 +66,7 @@ test('making a film simulation from a LUT asks for the firmware file first, and 
 })
 
 test('the firmware file is read in the page, sent nowhere, and remembered', async ({ page }) => {
-  test.skip(!existsSync(FIRMWARE), 'no firmware file on this computer (uv run epm2mod fetch-stock)')
+  test.skip(!existsSync(FIRMWARE), 'no firmware file on this computer (uv run epm2mod repo fetch-stock)')
   const sent: string[] = []
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postData() !== null) sent.push(`${request.method()} ${request.url()}`)

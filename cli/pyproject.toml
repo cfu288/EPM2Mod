@@ -9,7 +9,7 @@ dependencies = []
 [project.optional-dependencies]
 # Needed only to regenerate the film-look patch specs from the fit files.
 looks = ["numpy>=1.24"]
-# Needed only by `epm2mod cam` (the camera's shell over USB): pyusb with a bundled libusb.
+# Needed only by `epm2mod camera` (the camera's shell over USB): pyusb with a bundled libusb.
 usb = ["pyusb>=1.2", "libusb-package>=1.0"]
 
 [project.scripts]
@@ -51,7 +51,6 @@ files = [
     "../.githooks/writing.py",
     "../.claude/hooks/pr_text.py",
     "../tools/check_pr_text.py",
-    "../tools/logdict_compact.py",
 ]
 mypy_path = ["src", "tests", "../tools", "../.githooks"]
 
