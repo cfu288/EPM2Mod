@@ -16,6 +16,7 @@ and a final release whose result is missing, not all PASS, or for other firmware
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -62,17 +63,71 @@ def last_release(paths: RepoPaths) -> str | None:
     return done.stdout.strip() if done.returncode == 0 else None
 
 
-def _specs_at(paths: RepoPaths, tag: str) -> list[str]:
-    """Return the specs of the pinned build at ``tag``, as repository paths."""
+def _pinned_at(paths: RepoPaths, tag: str) -> tuple[str, dict[str, Any]]:
+    """Return the name and the description of the build that ``tag`` pins."""
     pinned = _git(paths, "show", f"{tag}:{paths.relative(paths.pinned)}")
     if pinned.returncode:
         raise BuildError(f"{tag} has no pinned build: {pinned.stderr.strip()}")
-    build = _git(paths, "show", f"{tag}:{json.loads(pinned.stdout)['build']}")
+    path = json.loads(pinned.stdout)["build"]
+    build = _git(paths, "show", f"{tag}:{path}")
     if build.returncode:
         raise BuildError(
             f"{tag}: the pinned build cannot be read: {build.stderr.strip()}"
         )
-    return list(json.loads(build.stdout)["specs"])
+    return Path(path).stem, dict(json.loads(build.stdout))
+
+
+def _specs_at(paths: RepoPaths, tag: str) -> list[str]:
+    """Return the specs of the pinned build at ``tag``, as repository paths."""
+    return list(_pinned_at(paths, tag)[1]["specs"])
+
+
+def menus_path(paths: RepoPaths, build: str) -> Path:
+    """Return the file of the menu screens that ``build`` changes since the last release, and of their check."""
+    return paths.location("release_tests") / f"{build}.menus.json"
+
+
+def screens_sha256(screens: Any) -> str:
+    """Return the sha256 of the declared screens as ``jq -cS`` writes them (tools/menu-check.sh records it)."""
+    text = json.dumps(
+        screens, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    return hashlib.sha256((text + "\n").encode("utf-8")).hexdigest()
+
+
+def menu_problems(
+    paths: RepoPaths, build: BuildDescription, text: str | None
+) -> list[str]:
+    """Return why the menu comparison since the last release has not passed for ``build``; empty if it has.
+
+    ``text`` is the build's ``.menus.json``: the screens it declares, and the pass that
+    ``tools/menu-check.sh release NAME`` recorded.
+    """
+    where = paths.relative(menus_path(paths, build.name))
+    if text is None:
+        return [f"no {where}: run 'tools/menu-check.sh release {build.name}'"]
+    tag = last_release(paths)
+    if tag is None:
+        return []
+    raw = json.loads(text)
+    passed = raw.get("passed") or {}
+    base, described = _pinned_at(paths, tag)
+    expected = {
+        "since": tag,
+        "base": base,
+        "base_sha256": described.get("sha256"),
+        "sha256": build.sha256,
+        "screens_sha256": screens_sha256(
+            (raw.get("menu_differs") or {}).get("screens")
+        ),
+    }
+    wrong = [key for key, value in expected.items() if passed.get(key) != value]
+    if wrong:
+        return [
+            f"the menu comparison against {base} of {tag} has not passed for this build and these declared screens "
+            f"({', '.join(wrong)} differ): run 'tools/menu-check.sh release {build.name}'"
+        ]
+    return []
 
 
 def changes(paths: RepoPaths, build: BuildDescription, tag: str | None) -> list[str]:

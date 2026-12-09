@@ -69,6 +69,7 @@ class FakedRepository(unittest.TestCase):
         }  # fmt: skip
         self.coverage: list[str] = []  # what the faked test plan check finds
         self.result: list[str] = []
+        self.menus: list[str] = []  # what the faked menu comparison check finds
         self.firmware: set[str] = set()  # the firmware the result check was given
         for fake in (
             mock.patch.object(releasing, "_git", lambda paths, *args: self.answers[args[0]]),
@@ -79,6 +80,7 @@ class FakedRepository(unittest.TestCase):
             mock.patch.object(readme, "feature_problems", return_value=[]),
             mock.patch.object(testplan, "problems", self.plan_problems),
             mock.patch.object(testplan, "result_problems", self.result_problems),
+            mock.patch.object(testplan, "menu_problems", lambda paths, build, text: self.menus),
         ):
             fake.start()
             self.addCleanup(fake.stop)
@@ -198,6 +200,12 @@ class PlanTests(FakedRepository):
         release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
         self.assertIsNone(release)
         self.assertEqual(problems, ["test plan: the change iso-low has no row"])
+
+    def test_a_release_whose_menu_comparison_since_the_last_release_has_not_passed_is_refused(self) -> None:
+        self.menus = ["the menu comparison has not passed"]
+        release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
+        self.assertIsNone(release)
+        self.assertEqual(problems, ["menus: the menu comparison has not passed"])
 
     def test_a_test_release_needs_no_result_of_the_camera_run(self) -> None:
         self.result, self.checked = ["the plan has no result"], []

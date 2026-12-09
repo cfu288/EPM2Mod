@@ -89,6 +89,44 @@ class ChangesTests(unittest.TestCase):
         self.assertEqual(testplan.changes(paths, build, None), ["same", "bytes", "new"])
 
 
+class MenuComparisonTests(unittest.TestCase):
+    SCREENS = [{"prefix": "custrows01.04", "why": "Custom Menu B: the row Mysets for iAUTO"}]
+
+    def check(self, passed: dict[str, str], screens: list[dict[str, str]] | None = None) -> list[str]:
+        text = json.dumps({"menu_differs": {"screens": screens or self.SCREENS}, "passed": passed})
+        build = mock.Mock(sha256="cd" * 32)
+        build.name = "b"
+        with mock.patch.object(testplan, "last_release", return_value="v1"), mock.patch.object(
+            testplan, "_pinned_at", return_value=("old", {"sha256": "ab" * 32})
+        ):
+            return testplan.menu_problems(RepoPaths(ROOT), build, text)
+
+    def passed(self) -> dict[str, str]:
+        return {"since": "v1", "base": "old", "base_sha256": "ab" * 32, "sha256": "cd" * 32,
+                "screens_sha256": testplan.screens_sha256(self.SCREENS)}  # fmt: skip
+
+    def test_a_recorded_pass_for_this_build_and_these_screens_allows_the_release(self) -> None:
+        self.assertEqual(self.check(self.passed()), [])
+
+    def test_a_pass_for_another_build_or_other_screens_is_refused(self) -> None:
+        self.assertIn("(sha256 differ)", self.check({**self.passed(), "sha256": "ef" * 32})[0])
+        self.assertIn("(screens_sha256 differ)", self.check(self.passed(), self.SCREENS + self.SCREENS)[0])
+        self.assertIn("(since, base differ)", self.check({**self.passed(), "since": "v0", "base": "x"})[0])
+
+    def test_no_pass_and_no_file_are_refused(self) -> None:
+        self.assertEqual(len(self.check({})), 1)
+        build = mock.Mock()
+        build.name = "b"
+        self.assertIn("tools/menu-check.sh release b", testplan.menu_problems(RepoPaths(ROOT), build, None)[0])
+
+    def test_the_screens_hash_is_the_one_jq_writes(self) -> None:
+        # jq -cS '.menu_differs.screens' FILE | sha256sum, for this file's SCREENS
+        self.assertEqual(
+            testplan.screens_sha256([{"why": "Custom Menu B: é", "prefix": "custrows01"}]),
+            "66ef1965f49e5b806f4dc41fe800e07e907362fc54b41e298e457580f0603963",
+        )
+
+
 class ResultTests(unittest.TestCase):
     def test_a_passed_run_on_the_released_firmware_allows_the_release(self) -> None:
         text = testplan.with_result(PLAN, SHA, [READ])
