@@ -1,0 +1,131 @@
+"""The release test plan: a plan covers every change, and a result allows a release only when all of it passed."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from epm2mod import testplan
+from epm2mod.errors import BuildError
+from epm2mod.paths import RepoPaths
+
+ROOT = Path(__file__).resolve().parents[2]
+TAG = "v2026.11.30"
+SPECS = ["iso-low", "snap-focus"]
+SHA = "a" * 64
+PLAN = (
+    "# Release test plan for b\n\nBuild: `b`.\nSince: `v2026.11.30`.\n\n"
+    + testplan.COLUMNS
+    + "| `iso-low` | ISO LOW for stills | ISO | iso_frame Sv 0x0500, EXIF ISO 100 | yes | |\n"
+    + "| `snap-focus` | Preset MF on Fn | | | | [camera log](x.md) |\n"
+)
+READ = "step x\n    PASS      expect get 2 == 1 [ISO]\n\nthe run ended with status 0\nPASS      ISO\n"
+
+
+class CoverageTests(unittest.TestCase):
+    def test_a_filled_plan_covers_its_changes(self) -> None:
+        self.assertEqual(testplan.coverage_problems(PLAN, TAG, SPECS), [])
+
+    def test_a_skeleton_names_every_change_and_is_refused_until_filled(self) -> None:
+        text = testplan.skeleton("b", TAG, SPECS)
+        self.assertEqual(sorted(testplan.rows(text)), SPECS)
+        found = testplan.coverage_problems(text, TAG, SPECS)
+        self.assertIn("the row iso-low names no criterion and no other evidence", found)
+        self.assertIn("the row iso-low does not say what it does for the photographer", found)
+
+    def test_a_change_without_a_row_is_refused(self) -> None:
+        found = testplan.coverage_problems(PLAN, TAG, SPECS + ["artbkt-names"])
+        self.assertEqual(found, ["the change artbkt-names has no row"])
+
+    def test_a_criterion_without_a_deterministic_answer_is_refused(self) -> None:
+        for answer in ("", "maybe", "no"):
+            text = PLAN.replace("EXIF ISO 100 | yes |", f"EXIF ISO 100 | {answer} |")
+            found = testplan.coverage_problems(text, TAG, SPECS)
+            self.assertEqual(found, ["the row iso-low: Deterministic must be 'yes' or 'no (why)'"], answer)
+        text = PLAN.replace("EXIF ISO 100 | yes |", "EXIF ISO 100 | no (the count depends on the scene) |")
+        self.assertEqual(testplan.coverage_problems(text, TAG, SPECS), [])
+
+    def test_a_criterion_without_a_success_cell_is_refused(self) -> None:
+        text = PLAN.replace("iso_frame Sv 0x0500, EXIF ISO 100", "")
+        self.assertEqual(testplan.coverage_problems(text, TAG, SPECS), ["the row iso-low has no success criterion"])
+
+    def test_a_plan_for_another_release_is_refused(self) -> None:
+        found = testplan.coverage_problems(PLAN, "v2026.12.20", SPECS)
+        self.assertTrue(found[0].startswith("the plan is not for the changes since v2026.12.20"))
+
+    def test_a_row_that_is_not_a_change_is_refused(self) -> None:
+        found = testplan.coverage_problems(PLAN, TAG, ["iso-low"])
+        self.assertEqual(found, ["the row snap-focus is not a change since v2026.11.30"])
+
+    def test_a_missing_plan_is_refused(self) -> None:
+        paths = RepoPaths(ROOT)
+        found = testplan.problems(paths, paths.pinned_build(), None, None)
+        self.assertEqual(len(found), 1)
+        self.assertIn("no test plan docs/release-tests/", found[0])
+
+
+class ChangesTests(unittest.TestCase):
+    def test_a_new_spec_and_a_spec_with_new_bytes_are_changes_and_new_words_are_not(self) -> None:
+        old_spec = {"description": "old words", "ops": [{"at": 1, "_note": "x"}]}
+        blobs = {
+            "v1:data/pinned-build.json": {"build": "data/builds/b.json"},
+            "v1:data/builds/b.json": {"specs": ["data/specs/same.json", "data/specs/bytes.json"]},
+            "v1:data/specs/same.json": old_spec,
+            "HEAD:data/specs/same.json": {"description": "new words", "ops": [{"at": 1, "_note": "y"}]},
+            "v1:data/specs/bytes.json": old_spec,
+            "HEAD:data/specs/bytes.json": {"description": "old words", "ops": [{"at": 2}]},
+        }
+
+        def git(paths: RepoPaths, *args: str) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(args, 0, json.dumps(blobs[args[1]]), "")
+
+        paths = RepoPaths(ROOT)
+        build = mock.Mock(specs=("data/specs/same.json", "data/specs/bytes.json", "data/specs/new.json"))
+        with mock.patch.object(testplan, "_git", git):
+            self.assertEqual(testplan.changes(paths, build, "v1"), ["bytes", "new"])
+        self.assertEqual(testplan.changes(paths, build, None), ["same", "bytes", "new"])
+
+
+class ResultTests(unittest.TestCase):
+    def test_a_passed_run_on_the_released_firmware_allows_the_release(self) -> None:
+        text = testplan.with_result(PLAN, SHA, [READ])
+        self.assertEqual(testplan.result_problems(text, {SHA}), [])
+        self.assertEqual(testplan.coverage_problems(text, TAG, SPECS), [])
+
+    def test_recording_again_replaces_the_result(self) -> None:
+        once = testplan.with_result(PLAN, SHA, [READ])
+        self.assertEqual(testplan.with_result(once, SHA, [READ]), once)
+
+    def test_no_result_is_refused(self) -> None:
+        self.assertEqual(len(testplan.result_problems(PLAN, {SHA})), 1)
+
+    def test_a_result_for_other_firmware_is_refused(self) -> None:
+        text = testplan.with_result(PLAN, SHA, [READ])
+        self.assertEqual(testplan.result_problems(text, {"b" * 64}), [f"the result is for other firmware ({SHA})"])
+
+    def test_a_failed_criterion_is_refused(self) -> None:
+        text = testplan.with_result(PLAN, SHA, [READ.replace("PASS      ISO", "FAIL      ISO")])
+        found = testplan.result_problems(text, {SHA})
+        self.assertIn("the criterion ISO: FAIL", found)
+        self.assertIn("the row iso-low: the criterion ISO has no PASS", found)
+
+    def test_a_run_that_did_not_end_with_status_0_is_refused(self) -> None:
+        text = testplan.with_result(PLAN, SHA, [READ.replace("status 0", "status 3")])
+        self.assertEqual(testplan.result_problems(text, {SHA}), ["a run did not end with status 0 (statuses: [3])"])
+
+    def test_a_criterion_of_the_plan_missing_from_the_run_is_refused(self) -> None:
+        text = testplan.with_result(PLAN, SHA, ["the run ended with status 0\nPASS      PRE\n"])
+        self.assertEqual(
+            testplan.result_problems(text, {SHA}), ["the row iso-low: the criterion ISO has no PASS"]
+        )
+
+    def test_a_file_that_is_not_read_output_is_refused(self) -> None:
+        with self.assertRaises(BuildError):
+            testplan.with_result(PLAN, SHA, ["nothing here"])
+
+
+if __name__ == "__main__":
+    unittest.main()

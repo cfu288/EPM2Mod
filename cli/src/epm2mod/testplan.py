@@ -1,0 +1,237 @@
+"""The release test plan: one camera run that checks every firmware change since the last release.
+
+A plan is the Markdown file ``docs/release-tests/BUILD.md`` (manifest key ``release_tests``), written before the run.
+Its table has one row per spec that the build adds or changes since the last final release (``changes``):
+
+    | Spec | For the photographer | Criterion | Success | Other evidence |
+    |---|---|---|---|---|
+    | `iso-low` | ISO LOW below 200 | ISO | get 2 == ... and the frame's iso_frame ... | |
+
+A row names the criterion ids of the camera script that check it (as ``script read`` prints them), or other
+evidence (a camera-log link) when the script cannot check it. Its Success cell says what a program decides.
+``epm2mod release record`` writes the section ``## Result``: the firmware's sha256 and the summary lines of
+``script read``. ``epm2mod release check`` refuses a release whose plan is missing or does not cover every change,
+and a final release whose result is missing, not all PASS, or for other firmware (``problems``).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from .builds import BuildDescription
+from .errors import BuildError
+from .paths import RepoPaths
+
+#: The tags of final releases, as git globs: a day's release, and a second one of that day.
+FINAL_TAGS = ("v????.??.??", "v????.??.??.*")
+
+COLUMNS = (
+    "| Spec | For the photographer | Criterion | Success | Deterministic | Other evidence |\n"
+    "|---|---|---|---|---|---|\n"
+)
+_ROW = re.compile(r"^\|\s*`([^`]+)`\s*\|(.*)\|\s*$")
+_ID = re.compile(r"\b[A-Z][A-Z0-9]*\b")
+_SINCE = re.compile(r"^Since: `([^`]*)`", re.M)
+_SUMMARY = re.compile(
+    r"^(PASS|FAIL|NO RECORD)\s+(\S+)\s*$|^the run ended with status (\d+)\s*$", re.M
+)
+_SHA = re.compile(r"^Firmware sha256: `([0-9a-f]{64})`", re.M)
+RESULT = "## Result"
+
+
+def _git(paths: RepoPaths, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run git in the repository; the caller reads the status."""
+    return subprocess.run(
+        ["git", *args], cwd=paths.root, capture_output=True, text=True, check=False
+    )
+
+
+def plan_path(paths: RepoPaths, build: str) -> Path:
+    """Return the plan file of ``build``."""
+    return paths.location("release_tests") / f"{build}.md"
+
+
+def last_release(paths: RepoPaths) -> str | None:
+    """Return the tag of the last final release before HEAD, or None if there is none."""
+    matches = [arg for pattern in FINAL_TAGS for arg in ("--match", pattern)]
+    done = _git(paths, "describe", "--tags", "--abbrev=0", *matches, "HEAD")
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def _specs_at(paths: RepoPaths, tag: str) -> list[str]:
+    """Return the specs of the pinned build at ``tag``, as repository paths."""
+    pinned = _git(paths, "show", f"{tag}:{paths.relative(paths.pinned)}")
+    if pinned.returncode:
+        raise BuildError(f"{tag} has no pinned build: {pinned.stderr.strip()}")
+    build = _git(paths, "show", f"{tag}:{json.loads(pinned.stdout)['build']}")
+    if build.returncode:
+        raise BuildError(
+            f"{tag}: the pinned build cannot be read: {build.stderr.strip()}"
+        )
+    return list(json.loads(build.stdout)["specs"])
+
+
+def changes(paths: RepoPaths, build: BuildDescription, tag: str | None) -> list[str]:
+    """Return the specs (names) that ``build`` adds, or changes in place, since the release ``tag``.
+
+    Every spec of the build is a change when there is no release before.
+    """
+    if tag is None:
+        return [Path(spec).stem for spec in build.specs]
+    old = set(_specs_at(paths, tag))
+    return [
+        Path(spec).stem
+        for spec in build.specs
+        if spec not in old
+        or _bytes_of(paths, f"{tag}:{spec}") != _bytes_of(paths, f"HEAD:{spec}")
+    ]
+
+
+def _bytes_of(paths: RepoPaths, blob: str) -> Any:
+    """Return what a spec writes, at ``TAG:PATH``: the spec without its descriptions and notes, which name no bytes."""
+
+    def strip(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {
+                k: strip(v)
+                for k, v in value.items()
+                if k != "description" and not k.startswith("_")
+            }
+        return [strip(v) for v in value] if isinstance(value, list) else value
+
+    shown = _git(paths, "show", blob)
+    if shown.returncode:
+        raise BuildError(f"{blob} cannot be read: {shown.stderr.strip()}")
+    return strip(json.loads(shown.stdout))
+
+
+def skeleton(build: str, tag: str | None, specs: list[str]) -> str:
+    """Return a new plan: one empty row per change, to fill in before the run."""
+    rows = "".join(f"| `{spec}` | | | | | |\n" for spec in specs)
+    return (
+        f"# Release test plan for {build}\n\n"
+        f"Build: `{build}`.\nSince: `{tag or ''}`.\n\n"
+        "Fill in every row before the camera run. Criterion: the ids of the camera script's criteria that check "
+        "the change. Success: what a program decides from the log, a setting read back, a picture's metadata or a "
+        "screen dump. Deterministic: yes, or no (why). Other evidence: a link, when the script cannot check it.\n\n"
+        f"{COLUMNS}{rows}"
+    )
+
+
+def rows(text: str) -> dict[str, list[str]]:
+    """Return the table rows of a plan before its result: spec name to its five other cells."""
+    body = text.split(RESULT, 1)[0]
+    found = {}
+    for line in body.splitlines():
+        match = _ROW.match(line)
+        if match:
+            found[match.group(1)] = [cell.strip() for cell in match.group(2).split("|")]
+    return found
+
+
+def criteria(cells: list[str]) -> list[str]:
+    """Return the criterion ids of a row's Criterion cell."""
+    return _ID.findall(cells[1]) if len(cells) > 1 else []
+
+
+def coverage_problems(text: str, tag: str | None, specs: list[str]) -> list[str]:
+    """Return why the plan ``text`` does not cover the changes ``specs`` since ``tag``; empty if it does."""
+    problems = []
+    since = _SINCE.search(text)
+    if since is None or since.group(1) != (tag or ""):
+        problems.append(
+            f"the plan is not for the changes since {tag or 'the start'}: its line 'Since:' differs"
+        )
+    table = rows(text)
+    for spec in specs:
+        cells = table.get(spec)
+        if cells is None:
+            problems.append(f"the change {spec} has no row")
+            continue
+        cells += [""] * (5 - len(cells))
+        if not cells[0]:
+            problems.append(
+                f"the row {spec} does not say what it does for the photographer"
+            )
+        if not criteria(cells) and cells[4] in ("", "—", "-"):
+            problems.append(f"the row {spec} names no criterion and no other evidence")
+        if criteria(cells) and not re.match(r"(yes|no \(.+\))$", cells[3]):
+            problems.append(
+                f"the row {spec}: Deterministic must be 'yes' or 'no (why)'"
+            )
+        if criteria(cells) and not cells[2]:
+            problems.append(f"the row {spec} has no success criterion")
+    problems += [
+        f"the row {spec} is not a change since {tag}"
+        for spec in table
+        if spec not in specs
+    ]
+    return problems
+
+
+def result_problems(text: str, firmware: set[str]) -> list[str]:
+    """Return why the plan's result does not show a passed run on one of the ``firmware`` sha256; empty if it does."""
+    if RESULT not in text:
+        return [
+            "the plan has no result: run the camera test and 'epm2mod release record'"
+        ]
+    result = text.split(RESULT, 1)[1]
+    problems = []
+    sha = _SHA.search(result)
+    if sha is None or sha.group(1) not in firmware:
+        problems.append(
+            f"the result is for other firmware ({sha.group(1) if sha else 'none named'})"
+        )
+    passed, statuses = set(), []
+    for match in _SUMMARY.finditer(result):
+        if match.group(3) is not None:
+            statuses.append(int(match.group(3)))
+        elif match.group(1) == "PASS":
+            passed.add(match.group(2))
+        else:
+            problems.append(f"the criterion {match.group(2)}: {match.group(1)}")
+    if not statuses or any(statuses):
+        problems.append(
+            f"a run did not end with status 0 (statuses: {statuses or 'none'})"
+        )
+    for spec, cells in rows(text).items():
+        problems += [
+            f"the row {spec}: the criterion {cid} has no PASS"
+            for cid in criteria(cells)
+            if cid not in passed
+        ]
+    return problems
+
+
+def problems(
+    paths: RepoPaths,
+    build: BuildDescription,
+    text: str | None,
+    firmware: set[str] | None,
+) -> list[str]:
+    """Return why the plan ``text`` of ``build`` does not allow the release; ``firmware`` None checks coverage only."""
+    if text is None:
+        return [
+            f"no test plan {paths.relative(plan_path(paths, build.name))}: write it with 'epm2mod release plan'"
+        ]
+    tag = last_release(paths)
+    try:
+        found = coverage_problems(text, tag, changes(paths, build, tag))
+    except BuildError as error:
+        return [str(error)]
+    return found + (result_problems(text, firmware) if firmware is not None else [])
+
+
+def with_result(text: str, sha256: str, reads: list[str]) -> str:
+    """Return the plan with its result section replaced by the summary lines of ``script read`` outputs."""
+    lines = [m.group(0).rstrip() for read in reads for m in _SUMMARY.finditer(read)]
+    if not lines:
+        raise BuildError(
+            "the read output has no summary lines: give the output of 'epm2mod script read'"
+        )
+    body = "\n".join(lines)
+    return f"{text.split(RESULT, 1)[0].rstrip()}\n\n{RESULT}\n\nFirmware sha256: `{sha256}`\n\n```text\n{body}\n```\n"

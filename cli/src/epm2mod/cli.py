@@ -66,6 +66,7 @@ from .fileio import (
     read_text,
     write_bytes,
     write_json,
+    write_text,
 )
 from .hashing import sha256_bytes
 from .logsummary import summarize
@@ -828,7 +829,8 @@ COMMANDS: dict[str, Command] = {
         Command(
             "release",
             RELEASES,
-            "Check that a release can be made, and make its zip (check, package).",
+            "Plan the camera test of a release, check that it can be made, and make its zip "
+            "(plan, record, check, package).",
             "nothing by itself: give an action",
             True,
             "",
@@ -850,6 +852,42 @@ COMMANDS: dict[str, Command] = {
                 "firmware_sha256": "the sha256 of the firmware that the zip installs",
                 "contents": "the files in the zip",
             },
+        ),
+        Command(
+            "release plan",
+            RELEASES,
+            "Write the test plan of a release, or check that it covers every firmware change.",
+            "a new plan file with one row per change since the last release; for a plan that exists, "
+            "the rows that are missing or incomplete",
+            True,
+            "",
+            ("epm2mod release plan", "epm2mod release plan myset-panel-6 --check"),
+            {
+                "plan": "the plan file",
+                "since": "the last final release, like v2026.11.30 (null for none)",
+                "changes": "the specs that the build adds or changes since then",
+                "written": "true if the plan file was written now",
+                "problems": "why the plan does not cover the changes (empty if it does)",
+            },
+            {1: "the plan does not cover every change, or with --check it is missing"},
+        ),
+        Command(
+            "release record",
+            RELEASES,
+            "Record the result of the camera run in the test plan.",
+            "the plan's Result section: the firmware's sha256 and the summary lines of script read",
+            True,
+            "",
+            (
+                "epm2mod release record myset-panel-6 --read read.txt --firmware E1019999.BIN",
+            ),
+            {
+                "plan": "the plan file",
+                "sha256": "the sha256 of the firmware",
+                "problems": "why the result "
+                "does not allow a release (empty if it does)",
+            },
+            {1: "the result is not all PASS, or the plan does not cover every change"},
         ),
         Command(
             "release check",
@@ -1774,6 +1812,79 @@ def _release(args: argparse.Namespace, ctx: Context) -> int:
     return DIFFERS if release is None else 0
 
 
+def _plan_build(
+    args: argparse.Namespace, ctx: Context
+) -> tuple[RepoPaths, BuildDescription, Path]:
+    """Return the checkout, the build that ``args.build`` names (default: the pinned build) and its plan file."""
+    from .testplan import plan_path
+
+    checkout = ctx.checkout()
+    build = (
+        checkout.pinned_build() if args.build is None else checkout.build(args.build)
+    )
+    return checkout, build, plan_path(checkout, build.name)
+
+
+def _release_plan(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod release plan``: write a new test plan, or check the one there is."""
+    from . import testplan
+
+    checkout, build, path = _plan_build(args, ctx)
+    since = testplan.last_release(checkout)
+    specs = testplan.changes(checkout, build, since)
+    written = not path.exists() and not args.check
+    if written:
+        write_text(path, testplan.skeleton(build.name, since, specs), BuildError)
+    text = path.read_text(encoding="utf-8") if path.exists() else None
+    problems = testplan.problems(checkout, build, text, None)
+    if args.json:
+        _document(
+            args.command_name,
+            True,
+            plan=str(path),
+            since=since,
+            changes=specs,
+            written=written,
+            problems=problems,
+        )
+    else:
+        if written:
+            print(
+                f"wrote {checkout.relative(path)}: {len(specs)} changes since {since}; fill in every row"
+            )
+        for problem in problems:
+            print(f"not covered: {problem}")
+        if not problems:
+            print(
+                f"{checkout.relative(path)} covers the {len(specs)} changes since {since}"
+            )
+    return DIFFERS if problems and not written else 0
+
+
+def _release_record(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod release record``: write the run's result into the test plan."""
+    from . import testplan
+
+    checkout, build, path = _plan_build(args, ctx)
+    text = read_text(path, NotFoundError)
+    digest = sha256_bytes(read_bytes(Path(args.firmware), NotFoundError))
+    reads = [read_text(Path(name), NotFoundError) for name in args.read]
+    text = testplan.with_result(text, digest, reads)
+    write_text(path, text, BuildError)
+    problems = testplan.problems(checkout, build, text, {digest})
+    if args.json:
+        _document(
+            args.command_name, True, plan=str(path), sha256=digest, problems=problems
+        )
+    else:
+        print(
+            f"wrote the result into {checkout.relative(path)}: firmware sha256 {digest}"
+        )
+        for problem in problems:
+            print(f"not passed: {problem}")
+    return DIFFERS if problems else 0
+
+
 #: The handler of each command that runs: a flat command, or an action of a namespace. ``films`` runs ``films set``.
 HANDLERS: dict[str, Handler] = {
     "cards": _cards,
@@ -1802,6 +1913,8 @@ HANDLERS: dict[str, Handler] = {
     "script stage": _script,
     "script show": _script,
     "script read": _script,
+    "release plan": _release_plan,
+    "release record": _release_record,
     "release check": _release,
     "release package": _package,
 }
@@ -2231,6 +2344,34 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "2026.11.18-NAME.1 holds the build NAME in place of the pinned one",
         )
         _add_dry_run(parser)
+        _add_json(parser)
+    elif command in ("release plan", "release record"):
+        parser.add_argument(
+            "build",
+            nargs="?",
+            metavar="NAME",
+            help="the build to release; default: the pinned build",
+        )
+        if command == "release plan":
+            parser.add_argument(
+                "--check",
+                action="store_true",
+                help="check the plan that is there and write nothing; a missing plan is a problem",
+            )
+        else:
+            parser.add_argument(
+                "--read",
+                action="append",
+                required=True,
+                metavar="FILE",
+                help="the output of 'epm2mod script read' for the run; give it once per script",
+            )
+            parser.add_argument(
+                "--firmware",
+                required=True,
+                metavar="FILE",
+                help="the firmware file that the camera ran (E1019999.BIN of the card)",
+            )
         _add_json(parser)
     elif command == "release check":
         parser.add_argument(

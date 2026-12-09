@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from support import ROOT, write_manifest  # noqa: E402
 
-from epm2mod import builds, cli, readme, releasing, stock  # noqa: E402
+from epm2mod import builds, cli, readme, releasing, stock, testplan  # noqa: E402
 from epm2mod.errors import BuildError  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 from epm2mod.releasing import next_version, release_notes  # noqa: E402
@@ -65,7 +65,11 @@ class FakedRepository(unittest.TestCase):
         self.answers = {
             "status": "", "fetch": "", "rev-parse": "c0ffee", "describe": "v2026.11.20-rc.5",
             "tag": "v2026.11.20-rc.5 v2026.11.20-probe.9 v2026.11.25-probe.1", "log": "feat: a probe\nchore: x",
+            "show": "the test plan",
         }  # fmt: skip
+        self.coverage: list[str] = []  # what the faked test plan check finds
+        self.result: list[str] = []
+        self.firmware: set[str] = set()  # the firmware the result check was given
         for fake in (
             mock.patch.object(releasing, "_git", lambda paths, *args: self.answers[args[0]]),
             mock.patch.object(releasing, "stamp", self.stamp),
@@ -73,9 +77,22 @@ class FakedRepository(unittest.TestCase):
             mock.patch.object(releasing, "check_in_emulator", lambda paths, image: self.checked.append(image.name)),
             mock.patch.object(readme, "is_current", return_value=True),
             mock.patch.object(readme, "feature_problems", return_value=[]),
+            mock.patch.object(testplan, "problems", self.plan_problems),
+            mock.patch.object(testplan, "result_problems", self.result_problems),
         ):
             fake.start()
             self.addCleanup(fake.stop)
+
+    def plan_problems(
+        self, paths: RepoPaths, build: builds.BuildDescription, text: str | None, firmware: set[str] | None
+    ) -> list[str]:
+        """The faked coverage check of the test plan."""
+        return self.coverage if text == "the test plan" else ["no test plan"]
+
+    def result_problems(self, text: str, firmware: set[str]) -> list[str]:
+        """The faked result check of the test plan."""
+        self.firmware = firmware
+        return self.result
 
     def stamp(self, paths: RepoPaths, build: builds.BuildDescription, day: str) -> tuple[builds.BuildDescription, bytes]:
         """Stand in for ``release.stamp``: the build with the label ``day`` and another sha256."""
@@ -176,6 +193,17 @@ class PlanTests(FakedRepository):
             self.assertEqual(cli.main(argv), 0)
         self.assertTrue(out.getvalue().startswith(document["title"] + "\n\n"))
 
+    def test_a_release_whose_test_plan_does_not_cover_its_changes_is_refused(self) -> None:
+        self.coverage = ["the change iso-low has no row"]
+        release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
+        self.assertIsNone(release)
+        self.assertEqual(problems, ["test plan: the change iso-low has no row"])
+
+    def test_a_test_release_needs_no_result_of_the_camera_run(self) -> None:
+        self.result, self.checked = ["the plan has no result"], []
+        release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
+        self.assertEqual(problems, [])
+
     def test_an_untested_build_is_not_released(self) -> None:
         self.assertEqual(
             releasing.plan(self.paths, build="untested"),
@@ -225,6 +253,13 @@ class PromoteTests(FakedRepository):
         self.assertTrue(release.notes.startswith("New dial.\n\nFirmware: EPM2Mod 2026.11.29, sha256 `" + RC_SHA))
         self.assertNotIn("Changes", release.notes)
         self.assertTrue(release.notes.endswith("\n**Install**\n"))
+
+    def test_a_final_release_needs_a_passed_camera_run_on_the_rc_firmware(self) -> None:
+        self.result = ["the criterion ISO: FAIL"]
+        release, problems = self.promote()
+        self.assertIsNone(release)
+        self.assertEqual(problems, ["test plan: the criterion ISO: FAIL"])
+        self.assertIn(RC_SHA, self.firmware)
 
     def test_only_a_tagged_rc_of_the_pinned_build_is_promoted(self) -> None:
         for rc, problem in (
