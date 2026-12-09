@@ -148,9 +148,9 @@ def late_entered(spec_paths):
 
     A run counts when (1) in stock nothing points into it and no function's operand does (tools/freespace.py's
     "pointers" and "operands" checks of the listed area that holds it), (2) every constant transfer of the build's
-    other changed bytes into it comes from late-loaded space, (3) every 32-bit word of the build's other changed bytes
-    that points into it (any alignment, the four address aliases) is in late-loaded space, and (4) there is at least
-    one such entry. Limits: an address computed at run time is not seen, as for the rest of this check."""
+    other changed bytes into it comes from late-loaded space or from another run that counts, (3) every 32-bit word of
+    the build's other changed bytes that points into it (any alignment, the four address aliases) is in late-loaded
+    space or in another run that counts, and (4) there is at least one such entry. Limits: an address computed at run time is not seen, as for the rest of this check."""
     import freespace
     spec_paths = spec_list(spec_paths)
     stock, image, _ = patchblock.patched_block0(spec_paths)
@@ -187,11 +187,16 @@ def late_entered(spec_paths):
         if not src or area is None or not hi <= area.hi:
             continue
         space.analyse(area)
-        if area.checks["pointers"][0] != freespace.PASS or area.checks["operands"][0] != freespace.PASS:
-            continue
-        if all(segment(a) not in EARLY for a, _ in src):
+        if area.checks["pointers"][0] == freespace.PASS and area.checks["operands"][0] == freespace.PASS:
             ok[lo, hi] = src
-    return ok
+    # an entry from another such run counts as late too: drop runs with an early entry until none is left
+    while True:
+        late_run = lambda a: any(r[0] <= a < r[1] for r in ok)  # noqa: E731
+        bad = [r for r, src in ok.items() if any(segment(a) in EARLY and not late_run(a) for a, _ in src)]
+        if not bad:
+            return ok
+        for r in bad:
+            del ok[r]
 
 
 def refused(spec_paths):

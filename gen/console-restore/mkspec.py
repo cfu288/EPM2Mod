@@ -48,6 +48,10 @@ PIECES = [
     (0x7E9B9564, 0x7E9B9AD6, 0x7E7CCD44, "custom-menu-rows-9's Custom Menu item table"),
     (0x7E9B845A, 0x7E9B86EC, 0x7E793D4E, "myset-modescreen-3's code and lists"),
     (0x7EBF1090, 0x7EBF109E, 0x7E813DB0, "stock-films-structure-4's BK21"),
+    (0x7ECE627C, 0x7ECE6315, 0x7E7D8BF0, "myset-log-2's M_PRESS and M_FIX"),
+    (0x7ECE6355, 0x7ECE6365, 0x7E7D8C8D, "myset-log-2's GETDIAL branch"),
+    (0x7ECE638F, 0x7ECE63F2, 0x7E7D8CA3, "myset-log-2's M_CHANGED, M_FIXACT, M_RECALL, M_SAVE"),
+    (0x7ECE64B3, 0x7ECE6567, 0x7E7D8D0B, "myset-log-2's MLOG, ROWS, GETDIAL"),
 ]
 #: The bytes left in the exp area that are not pieces: in-place edits of stock code, given back as they are.
 GIVE_BACK = [
@@ -57,11 +61,12 @@ GIVE_BACK = [
     (0x7EBF8180, 0x7EBF8180 + 636 * 12, "the `sdk api` table"),
     (0x7EBF1090, 0x7EBF10A2, "the first string of the `sdk` help list (`sdk 1 dispHistory`)"),
     (0x7E69C4A7, 0x7E69C4AC, "the exp shell's call of the `exp movie aeprm` help (artbkt-names made it 5 nops)"),
+    (0x7ECE627C, 0x7ECE6567, "the GUI's debug print code (myset-log-2 had turned its four prints off)"),
 ]
 CAPTURE_SITE, CAPTURE, ISOEXP = 0x7E693E2E, 0x7E69E86F, 0x7E69E86F
 W = 0x7E79A070                                    # in the file-callback pool, after the exp piece
 POOLS = [(0x7E79944E, 0x7E79A16B), (0x7E7D734E, 0x7E7D7755), (0x7E813170, 0x7E813ED0), (0x7E7CCD44, 0x7E7CD2B8),
-         (0x7E793D4B, 0x7E7940AC)]
+         (0x7E793D4B, 0x7E7940AC), (0x7E7D8BED, 0x7E7D8E54)]
 ALIASES = (0, 0x40000000, (0x402C0020 - BASE) & 0xFFFFFFFF, (0x402C0020 - BASE + 0x40000000) & 0xFFFFFFFF)
 LO, HI = BASE, 0x7F1A0FE0
 
@@ -240,7 +245,7 @@ def main():
                     "_addr": "0x%08X" % lo, "_note": note})
     spec(NAME, "Give the console commands back: the pieces of code and data that %s keeps in Olympus's console code "
          "(the exposure debug code and its strings, 38 `sdk api` handlers and their table words, the first `sdk` "
-         "help string) move unchanged into string pools of segment 1 that nothing reads, every reference to them is "
+         "help string, the GUI's debug print code) move unchanged into string pools of segment 1 that nothing reads, every reference to them is "
          "fixed, and the console code is stock again. exp_cal_still's call of the `exp still on` capture runs the "
          "ISO LOW log first through a 22-byte routine W. Needs the specs of data/builds/%s.json before it. See "
          "gen/console-restore/mkspec.py and experiments/2026-12-09-exp-restore/NOTES.md." % (BASE_BUILD, BASE_BUILD), out)

@@ -69,7 +69,7 @@ class BuiltBytes(unittest.TestCase):
         self.assertTrue(hookcheck.check(specs, lines.append), lines)
         self.assertTrue(any(line.startswith("ok    0x7E813172-") for line in lines), lines)
         # one call from segment 1 into the runner (from another dead pool) makes every late transfer of it a FAIL
-        site, runner = 0x7E7D8BED, 0x7E813172
+        site, runner = 0x7E7D9A0C, 0x7E813172
         call = b"\xdd" + struct.pack("<i", runner - site) + b"\x00\x00"
         stock = (ROOT / "firmware" / "stock" / "E-PM2" / BUILD["stock"])
         _, image, _ = hookcheck.patchblock.patched_block0(specs)
