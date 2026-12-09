@@ -64,6 +64,7 @@ To go back to the original firmware, see [docs/user/install.md](docs/user/instal
 ## For developers
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/), git, gcc, make, m4, bison and flex, and [nvm](https://github.com/nvm-sh/nvm) or Node of the version in `.nvmrc`, on Linux or macOS.
+`epm2mod init` uses gcc, make, m4, bison and flex to build the assembler for the camera's processor.
 
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
@@ -72,11 +73,12 @@ uv run epm2mod make myset-panel-6  # makes the pinned build, which `uv run epm2m
 tools/ci.sh quick myset-panel-6    # the quick check before a flash: makes the build with its checks and starts it on the update path
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) says how to add a patch and check it.
+See our [CONTRIBUTING.md](CONTRIBUTING.md).
 
 | | |
 |---|---|
 | Rules and limits | [Conventions](docs/dev/conventions.md), [what the camera can do](docs/dev/feasibility.md), [rules for AI agents](AGENTS.md), [open work](TODO.md) |
-| The firmware | [Format](docs/reference/firmware-format.md), [map](docs/reference/firmware-map.md), [free code space](docs/reference/code-space-map.md), [load order](docs/dev/load-order.md), [color pipeline](docs/dev/colour-pipeline.md), [how the film simulations are fitted](docs/dev/film-emulation.md), [look pack format](docs/reference/look-file-format.md) |
-| The tools | [Command-line reference](docs/reference/cli.md), [camera shell over USB](docs/dev/camera-shell.md), [Debug Log](docs/user/debug-log.md) and [its format](docs/reference/logging.md), [emulator](emulator/README.md), [spec generators](gen/README.md), [website and installer page](web/README.md) |
-| The records | [Camera log](docs/camera-log/README.md), [tested builds](data/builds/README.md), [film data](data/films/README.md), [experiments](experiments/README.md), [features of other Olympus bodies](docs/reference/model-matrix.md) |
+| Firmware | [Format](docs/reference/firmware-format.md), [map](docs/reference/firmware-map.md), [free code space](docs/reference/code-space-map.md), [load order](docs/dev/load-order.md), [color pipeline](docs/dev/colour-pipeline.md), [how the film simulations are fitted](docs/dev/film-emulation.md), [look pack format](docs/reference/look-file-format.md) |
+| Tools | [Command-line reference](docs/reference/cli.md), [camera shell over USB](docs/dev/camera-shell.md), [Debug Log](docs/user/debug-log.md) and [its format](docs/reference/logging.md), [emulator](emulator/README.md), [spec generators](gen/README.md), [website and installer page](web/README.md) |
+| Test logs | [Camera log](docs/camera-log/README.md), [tested builds](data/builds/README.md), [experiments](experiments/README.md) |
+| Reference data | [Film data](data/films/README.md), [features of other Olympus bodies](docs/reference/model-matrix.md) |
