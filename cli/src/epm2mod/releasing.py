@@ -32,10 +32,11 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import readme
+from . import readme, testplan
 from .builds import pinned_description
 from .errors import BuildError, Epm2ModError
 from .fileio import read_text, write_bytes
+from .hashing import sha256_bytes
 from .paths import RepoPaths
 from .pipeline import check_free_space, check_in_emulator, no_stabilizer_image
 from .release import check_version, stamp
@@ -256,6 +257,15 @@ def plan(
         problems.append("HEAD is not origin/main: push, or check out main")
     if rc is not None and commit != _git(paths, "rev-parse", f"{rc}^{{commit}}"):
         problems.append(f"HEAD is not {rc}: check it out")
+    # the plan is read from main: a final release is made from the rc's commit, and the run's result comes after it
+    plan_file = paths.relative(testplan.plan_path(paths, chosen.name))
+    try:
+        plan_text: str | None = _git(paths, "show", f"origin/main:{plan_file}")
+    except BuildError:
+        plan_text = None
+    problems += [
+        f"test plan: {p}" for p in testplan.problems(paths, chosen, plan_text, None)
+    ]
     if not readme.is_current(paths):
         problems.append(
             "the generated documents are out of date: run 'epm2mod repo generate'"
@@ -267,6 +277,9 @@ def plan(
     except BuildError as error:
         return None, problems + [str(error)]
     released, tested = chosen, None
+    firmware: set[str] = (
+        set()
+    )  # the sha256 of the released image and of its Disable IBIS variant
     if not problems:
         # the image that is released, with the label of the day or as tested: checked here, on this computer
         try:
@@ -279,9 +292,9 @@ def plan(
                 if released.no_stabilizer is not None:
                     variant = released.with_no_stabilizer()
                     check_free_space(paths, variant)
-                    write_bytes(
-                        path, no_stabilizer_image(paths, released)[0], BuildError
-                    )
+                    variant_image = no_stabilizer_image(paths, released)[0]
+                    firmware.add(sha256_bytes(variant_image))
+                    write_bytes(path, variant_image, BuildError)
                     check_in_emulator(paths, path, variant.boot_differs)
             if released.sha256 != chosen.sha256:
                 tested = (chosen.sha256, chosen.label)
@@ -292,6 +305,12 @@ def plan(
                 problems.append(
                     f"the firmware {released.sha256} is not the firmware of {rc} ({rc_sha256})"
                 )
+            if rc is not None and plan_text is not None and released.sha256 is not None:
+                firmware.add(released.sha256)
+                problems += [
+                    f"test plan: {p}"
+                    for p in testplan.result_problems(plan_text, firmware)
+                ]
     if problems or released.sha256 is None or released.label is None:
         return None, problems
     previous: str | None = rc

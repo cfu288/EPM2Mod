@@ -1095,7 +1095,7 @@ These commands need a checkout.
 
 ### epm2mod release
 
-Check that a release can be made, and make its zip (check, package).
+Plan the camera test of a release, check that it can be made, and make its zip (plan, record, check, package).
 
 ```
 epm2mod release [-h] ACTION ...
@@ -1109,6 +1109,72 @@ Examples:
 
 ```sh
 epm2mod release --help
+```
+
+### epm2mod release plan
+
+Write the test plan of a release, or check that it covers every firmware change.
+
+```
+epm2mod release plan [-h] [--check] [--json] [NAME]
+```
+
+- Output: a new plan file with one row per change since the last release; for a plan that exists, the rows that are missing or incomplete.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `NAME` | the build to release; default: the pinned build |  |
+| `--check` | check the plan that is there and write nothing; a missing plan is a problem |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `plan`: the plan file
+- `since`: the last final release, like v2026.11.30 (null for none)
+- `changes`: the specs that the build adds or changes since then
+- `written`: true if the plan file was written now
+- `problems`: why the plan does not cover the changes (empty if it does)
+
+- Exit 1: the plan does not cover every change, or with --check it is missing.
+
+Examples:
+
+```sh
+epm2mod release plan
+epm2mod release plan myset-panel-6 --check
+```
+
+### epm2mod release record
+
+Record the result of the camera run in the test plan.
+
+```
+epm2mod release record [-h] --read FILE --firmware FILE [--json] [NAME]
+```
+
+- Output: the plan's Result section: the firmware's sha256 and the summary lines of script read.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `NAME` | the build to release; default: the pinned build |  |
+| `--read FILE` | the output of 'epm2mod script read' for the run; give it once per script |  |
+| `--firmware FILE` | the firmware file that the camera ran (E1019999.BIN of the card) |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `plan`: the plan file
+- `sha256`: the sha256 of the firmware
+- `problems`: why the result does not allow a release (empty if it does)
+
+- Exit 1: the result is not all PASS, or the plan does not cover every change.
+
+Examples:
+
+```sh
+epm2mod release record myset-panel-6 --read read.txt --firmware E1019999.BIN
 ```
 
 ### epm2mod release check

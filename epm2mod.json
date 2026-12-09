@@ -46,6 +46,7 @@
  "app": "cli/src/epm2mod/app",
  "package": "cli/src/epm2mod",
  "release_notes": "release/NOTES.md",
+ "release_tests": "docs/release-tests",
  "release_files": [
   "LICENSE",
   "NOTICE.md",
