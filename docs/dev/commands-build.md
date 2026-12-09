@@ -11,8 +11,8 @@ Words on this page:
 - The **pinned** build is the one that `install` writes. A **candidate** has no camera test yet.
 - **Flash** means to install a firmware file on the camera. The [camera log](../camera-log/README.md) records each flash and its result.
 - The **sha256** is a checksum of the file. Two files with the same sha256 are the same.
-- The **emulator** starts the firmware on this computer. `boot-test` checks the normal start, `update-path-test`
-  checks that the camera can still read a new firmware file, the way back from a bad flash.
+- The **emulator** starts the firmware on this computer. `boot-test` checks the normal start. `update-path-test`
+  checks that the camera can still read a new firmware file, which is the way back from a bad flash.
 
 This example makes the pinned build `runner-2` in its version for a camera with a broken image stabilizer
 (`--disable-ibis`). That version is a candidate, so `build make` runs all the checks on it.
@@ -29,7 +29,7 @@ runner-2 (pinned): The twelve Olympus art filters unchanged; ... [tested 2026-12
 ...
 ```
 
-Each line is a build: its name, what it holds, and `tested DATE` or `candidate`. The pinned build is the one that
+Each line is a build. It gives the name and what the build holds, then `tested DATE` or `candidate`. The pinned build is the one that
 `install` writes.
 
 ## build make

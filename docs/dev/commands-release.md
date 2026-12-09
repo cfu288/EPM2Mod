@@ -1,9 +1,9 @@
 # The release commands
 
-`uv run epm2mod release ACTION` plans the camera test of a release, checks that the release can be made, and makes
-its zip. You run them on your computer to
-see the result in advance. A public release is made only by the release workflow on GitHub, which runs both
-commands, tests the zip, tags the commit and publishes the release page. How releases are made is in
+`uv run epm2mod release ACTION` plans the camera test of a release and checks that the release can be made. It
+also makes its zip. You run them on your computer to
+see the result in advance. Only the release workflow on GitHub makes a public release. It runs both
+commands and tests the zip. Then it tags the commit and publishes the release page. How releases are made is in
 [conventions.md](conventions.md#releases). Every option is in the
 [command-line reference](../reference/cli.md#epm2mod-release).
 
@@ -12,8 +12,8 @@ commands, tests the zip, tags the commit and publishes the release page. How rel
 Before any release, a test plan for one camera run on the release candidate covers every firmware change since the
 last release. `release check` refuses a release without it, and refuses a final release until the run has passed.
 
-1. `release plan` writes the plan with one row per change. Fill in each row: the criterion ids of the camera script
-   that check it, what a program decides, and whether that is deterministic.
+1. `release plan` writes the plan with one row per change. In each row, fill in the criterion ids of the
+   camera script that check it. Add what a program decides and whether that is deterministic.
 2. Write the camera script that checks every criterion, and check it in the emulator (`script check`).
 3. Compare the menus with the build of the last final release: declare the screens that change in
    `docs/release-tests/NAME.json`, and run `tools/menu-check.sh release NAME`. It crawls every menu screen of
@@ -29,9 +29,9 @@ each pull request that changes `docs/release-tests/`, and fails when it does not
 screens and the camera's screen dumps stay on the computer that made them: they show Olympus's menus. Only the
 names of the screens, their pass or failure and the list of camera stops go into the repository.
 
-The workflow reads the plan from `main`, because a final release is made from the commit of its release candidate,
-which comes before the run. Pull request checks do not need a plan: only `release check` needs one, so CI refuses a
-release, and never an ordinary pull request.
+The workflow reads the plan from `main`. A final release is made from the commit of its release candidate, which comes
+before the run. Only `release check` needs a plan. So CI refuses a release without one, and never an ordinary pull
+request.
 
 ## release plan
 
@@ -83,7 +83,8 @@ not ready: the pinned build runner-2 holds a developer tool and is not for a rel
 ```
 
 Each line that starts with `not ready` is a reason, and the exit status is 1. When the repository is ready, the
-command prints the title and the notes of the release, and the `gh workflow run release` command that makes it.
+command prints the title and the notes of the release. It also prints the `gh workflow run release` command that
+makes it.
 That command publishes a release for everyone to download: run it only when you mean to.
 
 - `--build NAME` makes a test release of another camera-tested build.
