@@ -39,7 +39,7 @@ from .fileio import read_text, write_bytes
 from .hashing import sha256_bytes
 from .paths import RepoPaths
 from .pipeline import check_free_space, check_in_emulator, no_stabilizer_image
-from .release import check_version, stamp
+from .release import check_only_the_label_differs, check_version, stamp
 
 #: The tags of the pinned build's releases (final, second of a day, rc), as git globs. A test release of a named
 #: build (``vLABEL-NAME.N``) matches none, so the next release's changes are counted from the last of these.
@@ -307,6 +307,12 @@ def plan(
                     check_in_emulator(paths, path, variant.boot_differs)
             if released.sha256 != chosen.sha256:
                 tested = (chosen.sha256, chosen.label)
+                # the camera ran the tested build: its result counts for a relabelled image (stamp checked that one)
+                firmware.add(str(chosen.sha256))
+                if released.no_stabilizer is not None:
+                    tested_variant = no_stabilizer_image(paths, chosen)[0]
+                    check_only_the_label_differs(paths, tested_variant, variant_image)
+                    firmware.add(sha256_bytes(tested_variant))
         except Epm2ModError as error:
             problems.append(f"the build with the label {day}: {error}")
         else:

@@ -51,7 +51,8 @@ if [ "$1" = release ]; then
   echo; echo "== $name against $base, the build of $tag"
   uv run python emulator/menucheck.py compare "$lists/$base" "$lists/$name" --description "$declared" | tee "$out/release-compare.txt"
   [ "${PIPESTATUS[0]}" = 0 ] || exit 1
-  sha() { jq -r .sha256 "data/builds/$1.json"; }
+  # the image that was crawled: a candidate has no sha256 in its description until it is pinned
+  sha() { sha256sum "build/$1.BIN" | cut -c1-64; }
   screens=$(jq -cS '.menu_differs.screens' "$declared" | sha256sum | cut -c1-64)
   jq --arg tag "$tag" --arg base "$base" --arg bsha "$(sha "$base")" --arg sha "$(sha "$name")" --arg screens "$screens" \
     '.passed = {since: $tag, base: $base, base_sha256: $bsha, sha256: $sha, screens_sha256: $screens}' \

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import hashlib
 import io
 import json
 import sys
@@ -75,7 +76,7 @@ class FakedRepository(unittest.TestCase):
             mock.patch.object(releasing, "_git", lambda paths, *args: self.answers[args[0]]),
             mock.patch.object(releasing, "stamp", self.stamp),
             mock.patch.object(releasing, "check_free_space", lambda paths, build: self.checked.append(build.label)),
-            mock.patch.object(releasing, "check_in_emulator", lambda paths, image: self.checked.append(image.name)),
+            mock.patch.object(releasing, "check_in_emulator", lambda paths, image, *differs: self.checked.append(image.name)),
             mock.patch.object(readme, "is_current", return_value=True),
             mock.patch.object(readme, "feature_problems", return_value=[]),
             mock.patch.object(testplan, "problems", self.plan_problems),
@@ -268,6 +269,36 @@ class PromoteTests(FakedRepository):
         self.assertIsNone(release)
         self.assertEqual(problems, ["test plan: the criterion ISO: FAIL"])
         self.assertIn(RC_SHA, self.firmware)
+
+    def with_variant(self, label_differs: bool) -> None:
+        """Make the pinned build one with a Disable IBIS variant, whose tested and relabelled images are faked."""
+        probe = dataclasses.replace(self.paths.build("probe"), no_stabilizer=builds.Variant(("data/specs/b.json",)))
+        images = iter((b"variant with the rc date", b"tested variant"))
+
+        def label_check(paths: RepoPaths, tested: bytes, stamped: bytes) -> None:
+            if not label_differs:
+                raise BuildError("differs outside the date")
+
+        for fake in (
+            mock.patch.object(releasing, "pinned_description", lambda paths: probe),
+            mock.patch.object(releasing, "no_stabilizer_image", lambda paths, build: (next(images), "")),
+            mock.patch.object(releasing, "check_only_the_label_differs", label_check),
+        ):
+            fake.start()
+            self.addCleanup(fake.stop)
+
+    def test_the_camera_run_of_the_tested_build_counts_for_its_relabelled_rc(self) -> None:
+        self.with_variant(label_differs=True)
+        release, problems = self.promote()
+        self.assertEqual(problems, [])
+        tested_variant = hashlib.sha256(b"tested variant").hexdigest()
+        self.assertTrue({"ab" * 32, tested_variant, RC_SHA} <= self.firmware, self.firmware)
+
+    def test_a_tested_variant_that_differs_outside_the_date_is_refused(self) -> None:
+        self.with_variant(label_differs=False)
+        release, problems = self.promote()
+        self.assertIsNone(release)
+        self.assertEqual(problems, ["the build with the label 2026.11.29: differs outside the date"])
 
     def test_only_a_tagged_rc_of_the_pinned_build_is_promoted(self) -> None:
         for rc, problem in (
