@@ -71,5 +71,41 @@
     "why": "No transaction is sent to the stabilizer"
    }
   ]
+ },
+ "menu_differs": {
+  "screens": [
+   {
+    "prefix": "custrows01.04",
+    "why": "Custom Menu B, Button Function: the help text of the entries Myset1 to Myset4 of the button lists"
+   },
+   {
+    "prefix": "custrows01.05",
+    "why": "Custom Menu B: the list has one row more, Mysets for iAUTO, so the crawl sees its last rows in another unit"
+   },
+   {
+    "prefix": "custrows01.06",
+    "why": "Custom Menu B: the list has one row more, Mysets for iAUTO, so the crawl sees its last rows in another unit"
+   },
+   {
+    "prefix": "custrows01.07",
+    "why": "Custom Menu B: the list has one row more, Mysets for iAUTO, so the crawl sees its last rows in another unit"
+   },
+   {
+    "prefix": "custrows02.00",
+    "why": "Custom Menu B: the row Mysets for iAUTO, its picker and its help text"
+   },
+   {
+    "prefix": "custrows10.03",
+    "why": "Custom Menu J: the page of Debug Log has one row more"
+   },
+   {
+    "prefix": "custrows10.04",
+    "why": "Custom Menu J: the row Run Custom Script of the card runner, a developer tool"
+   },
+   {
+    "prefix": "custrows10.05",
+    "why": "Custom Menu J: its last rows, one place later because Custom Menu B has one row more"
+   }
+  ]
  }
 }

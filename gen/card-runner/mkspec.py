@@ -56,10 +56,14 @@ BUILD, NAME, LABEL = "iso-low-4", "myset-panel-6", "2027.01.09"
 PINNED_SHA256, CAMERA_TESTED = "05e4375895271a932e1d4bd9777cb5fd8088fcd212ff31f859cba0d66d8f6199", "2026-12-09"
 # the menu screens that differ from the base build's on purpose (the menu comparison; names of the emulator's menu crawl)
 MENU_DIFFERS = (
-    ("custrows01.04", "Custom Menu B, Button Function: the row Mysets for iAUTO, and the help text of the entries "
-     "Myset1 to Myset4 of the button lists"),
+    ("custrows01.04", "Custom Menu B, Button Function: the help text of the entries Myset1 to Myset4 of the button lists"),
+    ("custrows01.05", "Custom Menu B: the list has one row more, Mysets for iAUTO, so the crawl sees its last rows in another unit"),
+    ("custrows01.06", "Custom Menu B: the list has one row more, Mysets for iAUTO, so the crawl sees its last rows in another unit"),
+    ("custrows01.07", "Custom Menu B: the list has one row more, Mysets for iAUTO, so the crawl sees its last rows in another unit"),
+    ("custrows02.00", "Custom Menu B: the row Mysets for iAUTO, its picker and its help text"),
     ("custrows10.03", "Custom Menu J: the page of Debug Log has one row more"),
     ("custrows10.04", "Custom Menu J: the row Run Custom Script of the card runner, a developer tool"),
+    ("custrows10.05", "Custom Menu J: its last rows, one place later because Custom Menu B has one row more"),
 )
 # the features this test build carries besides the runner, after the base build's specs (experiments/2026-12-08-combined-1)
 EXTRA = ["data/specs/%s.json" % s for s in ("artbkt-names", "myset-button-2", "myset-coverage", "myset-log-2",
