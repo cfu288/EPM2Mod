@@ -47,6 +47,7 @@
  "package": "cli/src/epm2mod",
  "release_notes": "release/NOTES.md",
  "release_tests": "docs/release-tests",
+ "menu_check": "tools/menu-check.sh",
  "release_files": [
   "LICENSE",
   "NOTICE.md",

@@ -879,7 +879,7 @@ COMMANDS: dict[str, Command] = {
             True,
             "",
             (
-                "epm2mod release record myset-panel-6 --read read.txt --firmware E1019999.BIN",
+                "epm2mod release record myset-panel-6 --read read.log --firmware E1019999.BIN",
             ),
             {
                 "plan": "the plan file",

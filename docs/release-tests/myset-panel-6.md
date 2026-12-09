@@ -40,7 +40,7 @@ says so and the step waits long.
 
 What must not change in the run. The arm script reads the "before" values over USB, and the after script reads the
 "after" values, so the run needs no extra step. Between releases, the menu comparison (`tools/menu-check.sh release
-myset-panel-6`) fails on any screen that `myset-panel-6.menus.json` does not declare.
+myset-panel-6`) fails on any screen that `myset-panel-6.json` does not declare.
 
 | Criterion | What must not change | Success | Deterministic |
 |---|---|---|---|

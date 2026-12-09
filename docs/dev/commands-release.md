@@ -16,7 +16,7 @@ last release. `release check` refuses a release without it, and refuses a final 
    that check it, what a program decides, and whether that is deterministic.
 2. Write the camera script that checks every criterion, and check it in the emulator (`script check`).
 3. Compare the menus with the build of the last final release: declare the screens that change in
-   `docs/release-tests/NAME.menus.json`, and run `tools/menu-check.sh release NAME`. It crawls every menu screen of
+   `docs/release-tests/NAME.json`, and run `tools/menu-check.sh release NAME`. It crawls every menu screen of
    both builds in the emulator, and on a pass it records the pass in that file.
 4. Merge the plan to `main`, then make the release candidate with the release workflow (kind rc).
 5. Flash the release candidate's Disable IBIS firmware, and run the script on the camera.
@@ -57,7 +57,7 @@ then a problem. [myset-panel-6.md](../release-tests/myset-panel-6.md) is a plan 
 Record the result of the camera run:
 
 ```sh
-uv run epm2mod release record --read read.txt --firmware /path/to/card/DCOLYMP/E1019999.BIN
+uv run epm2mod release record --read read.log --firmware /path/to/card/DCOLYMP/E1019999.BIN
 ```
 
 ```text
