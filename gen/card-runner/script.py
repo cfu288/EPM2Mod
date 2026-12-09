@@ -18,7 +18,7 @@ script runs by the runner itself in the emulator on the build's image, armed by 
 state (mode P), from a state after a walk that left the menus at other rows, and from mode M; (3) it is refused when a run does not end with
 status 0, the lab stops, a screen it reaches is a destructive one (destructive.json; a name in the source's `changes`
 line is let through, and "Myset banks" or "settings" for the two effect checks), a card file other than EPM2LOG.BIN
-changes or goes (a script may add a screen grab's files, EPM2S1A.BIN to EPM2S9C.BIN), a Myset bank changes, a setting differs at the end from its value before, the camera does not start
+changes or goes (a script may add a screen grab's files, EPM2S1A.BIN to EPM2S9H.BIN), a Myset bank changes, a setting differs at the end from its value before, the camera does not start
 again after the run (the values a script stores must not stop the start), the screens of the first two runs differ, or an
 `expect` of the source does not pass on the emulator's own Debug Log (but those marked `camera`). A run's result is
 kept in build/emu/check-cache/ under the hash of the image, the script and the lab state. Exit status 0 = pass.

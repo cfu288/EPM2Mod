@@ -351,7 +351,17 @@ class GuardTests(unittest.TestCase):
         guard = camshell.Guard(ALLOW, card_script=True)
         self.assertIn("file cd /", guard.check(planes) or "")
         guard.learn("file cd /")
-        for line in [planes, "file memdump EPM2S1B.BIN 605afaf4 1184", "file memdump EPM2S1C.BIN 605d7d48 408"]:
+        parts = [
+            planes,
+            "file memdump EPM2S1B.BIN 605afaf4 1184",
+            "file memdump EPM2S1C.BIN 605d7d48 408",
+            "file memdump EPM2S1D.BIN be016000 883200",
+            "file memdump EPM2S1E.BIN bd73e000 3145728",
+            "file memdump EPM2S1F.BIN 60505f40 512",
+            "file memdump EPM2S1G.BIN 6059a8b0 8192",
+            "file memdump EPM2S1H.BIN 60515000 4096",
+        ]
+        for line in parts:
             self.assertIsNone(guard.check(line), line)
             guard.learn(line)
             self.assertIn("once per run", guard.check(line) or "")
@@ -364,6 +374,7 @@ class GuardTests(unittest.TestCase):
             "file memdump EPM2S2A.BIN 605afaf4 1184",
             "file memdump EPM2S0A.BIN be1f4200 2150400",
             "file memdump EPM2S2D.BIN be1f4200 2150400",
+            "file memdump EPM2S2I.BIN be016000 883200",
             "file memdump EPM2MEM.BIN be1f4200 2150400",
             "file memdump EPM2LOG.BIN be1f4200 2150400",
         ]:

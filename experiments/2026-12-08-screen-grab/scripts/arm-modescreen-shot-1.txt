@@ -1,0 +1,28 @@
+# modescreen-shot-1 (for the build myset-panel-3): arm one run of the card's EPM2CMD.BIN over the cable. The camera is in USB mode Storage and the card's
+# disk is not mounted on the computer. The script checks the build label (EPM2Mod 2027.01.06; myset-panel-2 has 2027.01.05) and that the card's
+# root holds EPM2CMD.BIN with 797 bytes (the staged test modescreen-shot-1), sets USB Mode to Storage so that the next start from
+# the cable asks nothing, then writes the stored arm (setting 448 = 2, the stored and the current value) and reads it
+# back. After it: pull the cable (the camera switches off) and press ON/OFF. The run starts at live view.
+send file cd /
+send file memdump EPM2MEM.BIN 7ebb2ffa 82
+expect status = 0x0000
+send file ls -l
+expect  797 [^\n]*EPM2CMD\.BIN
+save cls (\d+) +82 [^\n]*EPM2MEM\.BIN
+send file rawread -c {cls} 0
+expect 0000 \| 45 00 50 00 4d 00 32 00  4d 00 6f 00 64 00
+expect 0010 \| 32 00 30 00 32 00 37 00  2e 00 30 00 31 00 2e 00
+expect 0020 \| 30 00 36 00 00 00
+send app Get_CameraInfo 82
+send app Set_CameraUserInfo 82 0
+send app Set_CameraInfo 82 0
+send app Get_CameraUserInfo 82
+expect value:0\b
+send app Get_CameraInfo 448
+expect value:1\b
+send app Set_CameraUserInfo 448 2
+send app Set_CameraInfo 448 2
+send app Get_CameraUserInfo 448
+expect value:2\b
+send app Get_CameraInfo 448
+expect value:2\b

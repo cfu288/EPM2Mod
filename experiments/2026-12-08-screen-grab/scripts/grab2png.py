@@ -30,7 +30,8 @@ def colors(words):
 
 
 def page(planes, pal8, pal4b, n, video):
-    rgb = [list(video) for _ in range(W * H)]
+    # video: one color, or (shot2png.py) the picture behind, a list of W * H pixels
+    rgb = [list(px) for px in video] if len(video) == W * H else [list(video) for _ in range(W * H)]
     frames = 0
     p4a, p4b, p8 = (2 * P8 + 2 * P4 + n * P4, 2 * P8 + n * P4, n * P8)
     for y in range(H):

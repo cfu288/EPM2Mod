@@ -43,9 +43,10 @@ CAPTURE = 16384
 LINE_MAX = 127
 #: The one card file that ``file memdump`` may write, in the card's root.
 DUMP_FILE = "EPM2MEM.BIN"
-#: The card files of a screen grab, in the card's root: grab 1 to 9, part A to C. The allow-list holds each part's
-#: one address and length (the display planes, their palettes, the play buffer table).
-GRAB_FILE = r"EPM2S[1-9][A-C]\.BIN"
+#: The card files of a screen grab, in the card's root: grab 1 to 9, part A to H. The allow-list holds each part's
+#: one address and length (the display planes, their palettes, the play buffer table, the menu picture's buffer,
+#: the two video pages, the word that names the shown page, the picture directory, the memory table).
+GRAB_FILE = r"EPM2S[1-9][A-H]\.BIN"
 #: Never sent, whatever the allow-list says: each pattern and why it is dangerous. They cover data loss, flash and
 #: adjustment writes, raw memory writes, power off, the S_SHELL pass-through, and card writes other than the one
 #: memdump form.

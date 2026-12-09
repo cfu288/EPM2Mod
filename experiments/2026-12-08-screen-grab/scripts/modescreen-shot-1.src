@@ -1,0 +1,95 @@
+# Full screenshots of the mode screen (experiments/2026-12-08-screen-grab/NOTES.md section 6), for runner 2 on the
+# Disable IBIS variant of myset-panel-3 (check and stage it with --build myset-panel-3 --disable-ibis). Three stops:
+# 1 the screen as it opens (the cursor on the start mode's place: P when the camera is in P), 2 the Myset place
+# (the place of iAUTO with Mysets for iAUTO On), 3 the movie place. Each stop writes to the card's root
+# EPM2SnA.BIN (the display planes), EPM2SnB.BIN (their palettes), EPM2SnD.BIN (the picture's buffer and its JPEG
+# file), EPM2SnE.BIN (the two video pages) and EPM2SnF.BIN (which page shows); stop 1 also EPM2S1G.BIN (the picture
+# directory) and EPM2S1H.BIN (the memory table). 18,555,360 bytes in all. scripts/shot2png.py turns a stop's files into one PNG.
+# It overwrites Myset1 to Myset4 with the settings the camera has at the start, and it ends in live view in the start
+# mode with Mysets for iAUTO On. It starts in any of the modes P, A, S, M.
+# Criteria: PRE the run begins in live view; SCR each stop was made on its screen; DUMP each memdump gave status 0.
+test     modescreen-shot-1
+build    myset-panel-3
+criteria PRE SCR DUMP
+changes  Reset/Myset, Reset; Reset/Myset, Myset1 (Set, Reset); Reset/Myset, Myset2 (Set, Reset); Reset/Myset, Myset3 (Set, Reset); Reset/Myset, Myset4 (Set, Reset); Myset banks; settings
+pace     0.6
+
+step "The start: leave a Myset if one is on"
+  key MENU OK
+  wait 1.5
+  expect state == 0x5100 [PRE]
+
+step "Save Myset1 to Myset4 with the row Off, then the row On: the Myset place lists four Mysets on any camera"
+  set 442 0
+  key MENU RIGHT OK RIGHT DOWN OK DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 53
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 54
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 55
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 56
+  set 442 1
+  expect get 442 == 1
+  shell file cd /
+  expect ret == 0
+
+step "Stop 1: the mode screen as it opens"
+  key MENU
+  wait 3
+  expect state == 0x5701 [SCR]
+  shell file memdump EPM2S1A.BIN be1f4200 2150400
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S1B.BIN 605afaf4 1184
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S1D.BIN be016000 883200
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S1E.BIN bd73e000 3145728
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S1F.BIN 60505f40 512
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S1G.BIN 6059a8b0 8192
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S1H.BIN 60515000 4096
+  expect ret == 0 [DUMP]
+  expect state == 0x5701 [SCR]
+
+step "Stop 2: the Myset place (SETUP, ART, then the place of iAUTO)"
+  key RIGHT RIGHT RIGHT
+  wait 3
+  expect state == 0x5701 [SCR]
+  expect event myset_panel place.shown == list place.mysets == 15 place.rows == 4 [SCR]
+  shell file memdump EPM2S2A.BIN be1f4200 2150400
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S2B.BIN 605afaf4 1184
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S2D.BIN be016000 883200
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S2E.BIN bd73e000 3145728
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S2F.BIN 60505f40 512
+  expect ret == 0 [DUMP]
+  expect state == 0x5701 [SCR]
+
+step "Stop 3: the movie place (SCN, then movie)"
+  key RIGHT RIGHT
+  wait 3
+  expect state == 0x5701 [SCR]
+  expect event myset_panel place.shown == label [SCR]
+  shell file memdump EPM2S3A.BIN be1f4200 2150400
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S3B.BIN 605afaf4 1184
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S3D.BIN be016000 883200
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S3E.BIN bd73e000 3145728
+  expect ret == 0 [DUMP]
+  shell file memdump EPM2S3F.BIN 60505f40 512
+  expect ret == 0 [DUMP]
+  expect state == 0x5701 [SCR]
+
+step "The end: the place of P, A, S, M, then live view"
+  key RIGHT
+  key MENU
+  wait 1.5
+  expect state == 0x5100

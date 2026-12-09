@@ -842,6 +842,96 @@
    "example_source": "lab 2026-12-08"
   },
   {
+   "line": "file memdump EPM2S<grab>D.BIN be016000 883200",
+   "class": "CARD",
+   "what": "writes the memory area MENU_BG to EPM2S<grab>D.BIN: the buffer a menu's background picture is decoded to (0xBE016000) and, from offset 0xAC840, the buffer the picture's JPEG file was read to",
+   "evidence": "V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the area's address and size are the memory table's (0x60515000), and the JPEG the lab's picture area held was complete at offset 0xAC840 after the load (experiments/2026-12-08-screen-grab/NOTES.md section 6); not run on a camera",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "The picture behind the mode screen, for a screen grab: experiments/2026-12-08-screen-grab/scripts/shot2png.py reads the JPEG from it",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1D.BIN be016000 883200\nstatus = 0x0000",
+   "example_source": "lab 2026-12-09"
+  },
+  {
+   "line": "file memdump EPM2S<grab>E.BIN bd73e000 3145728",
+   "class": "CARD",
+   "what": "writes the two pages of the display's video plane (memory area Video, 1024 x 768 pixels of 2 bytes a page) to EPM2S<grab>E.BIN",
+   "evidence": "V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the display controller's register +0x3C names one of the two pages while the mode screen shows, and the picture is resized into it (experiments/2026-12-08-screen-grab/NOTES.md section 6); the lab moves no pixel; not run on a camera",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "The picture behind a menu as the screen shows it, for a screen grab",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1E.BIN bd73e000 3145728\nstatus = 0x0000",
+   "example_source": "lab 2026-12-09"
+  },
+  {
+   "line": "file memdump EPM2S<grab>F.BIN 60505f40 512",
+   "class": "CARD",
+   "what": "writes 512 bytes of the display driver's state to EPM2S<grab>F.BIN: the word at offset 0 is the address of the video page the screen shows",
+   "evidence": "V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the word equals the display controller's register +0x3C after each of three picture loads (experiments/2026-12-08-screen-grab/NOTES.md section 6); not run on a camera",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "Tells which of the two pages of part E the screen shows",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1F.BIN 60505f40 512\nstatus = 0x0000",
+   "example_source": "lab 2026-12-09"
+  },
+  {
+   "line": "file memdump EPM2S<grab>G.BIN 6059a8b0 8192",
+   "class": "CARD",
+   "what": "writes the RAM copy of the picture area's directory to EPM2S<grab>G.BIN: a 32-byte head, then one record of 16 bytes per ROM picture (flash address, length)",
+   "evidence": "V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; V code 0x7E674DF5 (the copy from flash 0x41040000) and 0x7E6753CC (the reader); not run on a camera",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "The flash address and the length of each ROM picture",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1G.BIN 6059a8b0 8192\nstatus = 0x0000",
+   "example_source": "lab 2026-12-09"
+  },
+  {
+   "line": "file memdump EPM2S<grab>H.BIN 60515000 4096",
+   "class": "CARD",
+   "what": "writes the memory manager's table of areas to EPM2S<grab>H.BIN: records of 52 bytes, each with an area's name, the address of its first buffer, a buffer's size, the number of buffers and the area's id",
+   "evidence": "V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at the mode screen, status 0 in each of 3 runs; the table's addresses of the areas Osd8, Osd16 and Osd256 are the display planes' (experiments/2026-12-08-screen-grab/NOTES.md section 6); not run on a camera",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "The address and size of each memory area on a camera (Video, MENU_BG): tells where parts D and E must read if a camera's addresses differ from the lab's",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1H.BIN 60515000 4096\nstatus = 0x0000",
+   "example_source": "lab 2026-12-09"
+  },
+  {
    "line": "mec info",
    "class": "READ",
    "what": "prints shutter client, counters, event semaphores",
