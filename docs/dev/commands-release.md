@@ -1,10 +1,65 @@
 # The release commands
 
-`uv run epm2mod release ACTION` checks that a release can be made and makes its zip. You run them on your computer to
+`uv run epm2mod release ACTION` plans the camera test of a release, checks that the release can be made, and makes
+its zip. You run them on your computer to
 see the result in advance. A public release is made only by the release workflow on GitHub, which runs both
 commands, tests the zip, tags the commit and publishes the release page. How releases are made is in
 [conventions.md](conventions.md#releases). Every option is in the
 [command-line reference](../reference/cli.md#epm2mod-release).
+
+## The order of a release
+
+Before any release, a test plan for one camera run on the release candidate covers every firmware change since the
+last release. `release check` refuses a release without it, and refuses a final release until the run has passed.
+
+1. `release plan` writes the plan with one row per change. Fill in each row: the criterion ids of the camera script
+   that check it, what a program decides, and whether that is deterministic.
+2. Write the camera script that checks every criterion, and check it in the emulator (`script check`).
+3. Merge the plan to `main`, then make the release candidate with the release workflow (kind rc).
+4. Flash the release candidate's Disable IBIS firmware, and run the script on the camera.
+5. Read the log with `script read`, and record the result with `release record`. Merge it to `main`.
+6. `release check --final --from TAG` passes, and the release workflow publishes the final release.
+
+The workflow reads the plan from `main`, because a final release is made from the commit of its release candidate,
+which comes before the run. Pull request checks do not need a plan: only `release check` needs one, so CI refuses a
+release, and never an ordinary pull request.
+
+## release plan
+
+Write the test plan of the pinned build, or of the build that NAME gives:
+
+```sh
+uv run epm2mod release plan
+```
+
+```text
+wrote docs/release-tests/runner-2.md: 12 changes since v2026.11.30; fill in every row
+not covered: the row custom-menu-rows-7 does not say what it does for the photographer
+not covered: the row custom-menu-rows-7 names no criterion and no other evidence
+```
+
+A change is a spec of the build that the last final release did not have, or whose bytes differ from that release.
+A new description is not a change. When the plan exists, the command checks it and writes nothing. Each line that
+starts with `not covered` is a row to fill in, and the exit status is 1. `--check` never writes: a missing plan is
+then a problem. [myset-panel-6.md](../release-tests/myset-panel-6.md) is a plan that is filled in.
+
+## release record
+
+Record the result of the camera run:
+
+```sh
+uv run epm2mod release record --read read.txt --firmware /path/to/card/DCOLYMP/E1019999.BIN
+```
+
+```text
+wrote the result into docs/release-tests/runner-2.md: firmware sha256 c544b5915c1073d89f1345effe8c6ea785c22bd3031b80469596f1a6d771ba98
+not passed: the row custom-menu-rows-7 does not say what it does for the photographer
+```
+
+`--read` takes the output of `script read`, or of a check of the pictures that prints the same `PASS ID` and
+`FAIL ID` lines. Give it once per file. `--firmware` is the firmware file that the camera ran: its sha256 must be
+the release candidate's, or that of its Disable IBIS variant. Each line that starts with `not passed` is a reason, and
+the exit status is 1. Recording again replaces the result.
 
 ## release check
 
