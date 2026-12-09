@@ -42,6 +42,11 @@ _SUMMARY = re.compile(
 )
 _SHA = re.compile(r"^Firmware sha256: `([0-9a-f]{64})`", re.M)
 RESULT = "## Result"
+#: The criteria that every plan has in its section Invariance: what must not change in the run. SHUT: the shutter count
+#: rises by the number of pictures taken. SETS: only the settings the script writes change. CARD: only the expected
+#: files are written. LOG: no firmware error, one start, no gap.
+INVARIANTS = ("SHUT", "SETS", "CARD", "LOG")
+_INVARIANT = re.compile(r"^\|\s*([A-Z][A-Z0-9]*)\s*\|", re.M)
 
 
 def _git(paths: RepoPaths, *args: str) -> subprocess.CompletedProcess[str]:
@@ -173,7 +178,8 @@ def skeleton(build: str, tag: str | None, specs: list[str]) -> str:
         "Fill in every row before the camera run. Criterion: the ids of the camera script's criteria that check "
         "the change. Success: what a program decides from the log, a setting read back, a picture's metadata or a "
         "screen dump. Deterministic: yes, or no (why). Other evidence: a link, when the script cannot check it.\n\n"
-        f"{COLUMNS}{rows}"
+        f"{COLUMNS}{rows}\n## Invariance\n\n| Criterion | What must not change | Success |\n|---|---|---|\n"
+        + "".join(f"| {cid} | | |\n" for cid in INVARIANTS)
     )
 
 
@@ -220,6 +226,16 @@ def coverage_problems(text: str, tag: str | None, specs: list[str]) -> list[str]
             )
         if criteria(cells) and not cells[2]:
             problems.append(f"the row {spec} has no success criterion")
+    listed = (
+        _INVARIANT.findall(text.split(RESULT, 1)[0].split("## Invariance", 1)[-1])
+        if "## Invariance" in text
+        else []
+    )
+    problems += [
+        f"the section Invariance has no row {cid}"
+        for cid in INVARIANTS
+        if cid not in listed
+    ]
     problems += [
         f"the row {spec} is not a change since {tag}"
         for spec in table
@@ -253,6 +269,11 @@ def result_problems(text: str, firmware: set[str]) -> list[str]:
         problems.append(
             f"a run did not end with status 0 (statuses: {statuses or 'none'})"
         )
+    problems += [
+        f"the invariance criterion {cid} has no PASS"
+        for cid in INVARIANTS
+        if cid not in passed
+    ]
     for spec, cells in rows(text).items():
         problems += [
             f"the row {spec}: the criterion {cid} has no PASS"
