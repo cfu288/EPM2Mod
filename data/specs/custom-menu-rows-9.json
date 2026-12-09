@@ -1,0 +1,563 @@
+{
+ "name": "custom-menu-rows-9",
+ "description": "The Custom Menu with eight added rows: Mysets for iAUTO at the end of B (setting 442, list 652: data/specs/myset-modescreen-3.json has its text and picker), Peaking and Preset MF distance in A, Lowest S/S Setting and Spot Metering in E, Load Looks and Debug Log in J (all six as data/specs/custom-menu-rows-6.json, whose place this spec takes) and Run EPM2CMD.TXT at the end of J (setting 448, list 595; the list and the code are in the card-runner spec, which a build with this spec needs). No stock row is changed. An 87-row copy of the item table in the bytes of the `sdk api` handlers n13-n26 (0x7E9B9564, 10 address loads re-pointed; the handlers' table words point at a stock stub; the strict reference test of gen/card-runner/mkspec.py), the 88-entry child list at 0x7EBF1FC0 (11 page records re-pointed), 9 row constants (last index 86, count 87, row-state array 174 B), the group sizes of A (12), B (5), E (15) and J (9). Every expect is a byte string of the specs before custom-menu-rows-6 in data/builds/iso-low-4.json. A developer test tool: experiments/2026-12-07-card-runner/NOTES.md, experiments/2026-12-08-combined-1/NOTES.md, experiments/2026-12-08-combined-2/NOTES.md.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_ram": "the row-state array of the Custom Menu page grows by 16 bytes (158 -> 174) into 0x606A31B6-C5 (the next addressed object is 0x606A32F0)",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598544",
+   "expect": "cfa0fafee4fea004c2693e221cfccc9b33c07e4204fcccc577bf7e420898dd6168b4ff000c98dd9c3afeff3014fcdc151fc07edd8f3afeff3014fcdcb733c07edd823afeff3014fcdcd033c07edd753afeff3014fcdce933c07edd683afeff3014fcdc0234c07edd5b3afeff3014ccc3003df8200c210cfccc39b4bf7e42044708dd1968b4ff000ccdb67500043d21104704580c3ef1d9f0082914f82a2c3d2118f0f282fccc0c030500dde24ffbff800488dd483afeffb01c88dd6d74feff8008f8bc18fcdce642c07edd303afeffb01c5814fcdcf142c07edd213afeffb01c5814a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7eddc839feff30145810fcdcfc42c07eddf139feffb01c5810a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd9839feff301400fafe1c01dfa008cf80f8fefccd00750004f004f82530f0f1821efccc1f030500dd3a4ffbff800488dda039feffb01c00df8008cf20f8fef4cdd47400043d3ef1d8f0082808f82a3451f0f2fccc1b030500dd094ffbff8004dd3839feff30145804fcdc9e42c07edd6139feffb01c5808fcdca442c07edd5239feffb01c00df2010cf80f8fefccd86740004f004f82538f0f182fccc1c030500ddc14efbff800488dd2739feffb01c88dd4c73feff800800df8008cf80f8fefccd53740004f004f8253cf0f182fccc1d030500dd8e4efbff800488ddf438feffb01c00df8008cfa0fafeecfea004c24e3e2214fcccb636c07e4204fcccd977bf7e420898dd5066b4ff000c98dd8b38feff3014fcdcd236c07edd7e38feff3014fcdcdc36c07edd7138feff3014fcdcee36c07edd6438feff3014ca583df8200c210cfccc39b4bf7e42044708dd2366b4ff000ccdc0730004f008580cf82a403d2110f0f282fccc0d030500ddf64dfbff800488dd5c38feffb01c88dd8172feff8008f8bc10fcdcce45c07edd4438feffb01c00fafe1401dfa008cf80f8fefccd74730004f004f82544f0f182fccc0e030500ddaf4dfbff800488dd1538feffb01c00df8008cf80f8fefccd49730004f004f82548f0f182fccc0f030500dd844dfbff800488ddea37feffb01c00df8008cf80f8fefccd1e730004f004f8254cf0f182fccc10030500dd594dfbff800488ddbf37feffb01c88dde471feff800800df8008cf80f8fefccdeb720004f004f82550f0f182fccc11030500dd264dfbff800488dd8c37feffb01c88ddb171feff800800df8008cf20f8fee8cdb87200043d210847043d210c3ef1d82810f1d9f0082914f82a58f0f2fccc12030500dde34cfbff8004dd1237feff3014580cfcdcaaafc07edd3b37feffb01c580ca001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edde236feff30145810fcdcbaafc07edd0b37feffb01c5810a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7eddb236feff30145814fcdccaafc07edddb36feffb01c5814a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd8236feff30145808fcdcdaafc07eddab36feffb01c5808a001c808a000c80cca17fcdc56a4bf7eca08fcdc5fa4bf7edd5236feff301400df201ccfa0fafee0fea004c2543e2210fccce0cbbf7e4204fccc3c78bf7e420898dde663b4ff000c98dd2136feff3014fcdc50c1bf7edd1436feff3014fcdcd750c07edd0736feff3014fcdcec50c07eddfa35feff3014fcdceaafc07eca483df8200c210cfccc39b4bf7e42044708ddb363b4ff000c580ca000c90a3efad2100100ca0da001c9133efad21001800198dd6f7bfeffc010ca179a00a009c811fcdc5d0fc07edda535feff3014ca2dcd1871000499f008f82a78f0f282fccc13030500dd524bfbff800488ddb835feffb01c88dddd6ffeff800800fafe2001dfa008cfb0fafea8fecddf700004f0083ff82a5c23289df0f2f1e2fc",
+   "new": "00003300d00700000000a601000001000000e605c30100000a00c2058e02000000001b02620000000100a7010000000000002c00440000000200b0016e0000000000e000510000000300aa01680000000000b605a90000000400b7056900000000008b00260000000500ac01000000000000ac001d0100000600ad016b0000000000e105ca0100000700e2055f02000000002f00ee0000000700ae016c000000000032003e0000000800af016d00000000008200f1000000090085040000000001006000d007000000005e040000010001006300d00700000100b3010000000001006200d00700000200b4011f02000001006400820100000200b501740000000100e705ba0100000300e8058c0200000200de004f00000000005f04750000000200dd0050000000010060047600000002008904ae010000020027057700000002002905af01000003002a05780000000200c005b90100000400c105470200000200e606ee0100000500e7069002000003007e06d00700000000b7010000010003001101f2030000010001047a00000003005000d0070000020062040000000003009500d0070000030061040000000003001d039b0000000400c805490200000300cc00d007000005004c020000010003009000d007000006006304000001000300ae0037010000070064047f0000000300b800240000000800b9018000000003005705100100000000e5065502000003003b008301000009006504000000000300d606d00100000000d706910200000300c405580100000a00c5054a02000003004800a10000000c0028050000000003000501200000000d00bd018600000003004b00120000000f00be018700000003001001520000001000c0010000000004007d00400000000000c1018a0000000400bd00230000000000cb01960000000400bc008f0000000100cc019700000004009900060000000300c4018d00000004009e008d000000040002048e0000000400df058d0200000b00e0056102000004009b00d00700000500c5010000010004009a00ef0000000600c601000000000400a900010000000100c2018b00000004002d00670000000200c3018c0000000400d605d00700000c00e505000001000400b805ad0000000700b905910000000400ba05b50100000800bb054c0200000400bc05b60100000900bd054d02000004003900a70000000a00c8019200000005008900720000000000c9019300000005008800ae0000000100ca01940000000500a4007100000002006704950000000600d600d00700000800d201000001000600ce00d00700000900d301000001000600fe003d0000000700d1019d00000006001901090000000200cd010000010006003800d0070000030068040000000006001e02ad0100000400ce010000010006001f023e0100000500d00100000000060058003c0000000600cf019c0000000700d7008e0000000000d401a00000000700d8008b0000000100d501a100000007008500150000000200d601a200000007007400d00700000300d701000000000700d200530000000400d801a400000007006d00b20000000500d901a500000007005d00d00700000600da010000010008005e00a200000000006904a70000000800b400660000000200db01a90000000800d405bc0100000200d5054e02000008003f04b20100000200d3054f02000008005d05b30100000200d205500200000900cf00ff0700000000dc010000000009008100d00700000100dd0100000100090049001601000002006b04000000000900a000a50800000300de010000010009002002ab01000004006c04000001000900a705940100000500df01000000000900da05c10100000600d905620200000900e305bf0100000700e405600200000900c305c00100000800c505530200006200",
+   "_addr": "0x7E9B9564",
+   "_note": "Custom Menu item table, 87 rows + the end group 98: the 85 rows of custom-menu-rows-6, {group 1 (B), text 1511 'Mysets for iAUTO', setting 442, order 3, help 1512, value list 652, 0} at index 16, after B's four stock rows, and {group 9 (J), text 1475 'Run EPM2CMD.TXT', setting 448, order 8, help 1477, value list 595, 0} at the end, after Debug Log; in the bytes of the `sdk api` handlers n13-n26 (0x7E9B9564-0x7E9B9BF4, 1680 B, the table needs 1394 B)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D0FA0",
+   "expect": "6574446972656374696f6e004d333100656e6450616e6f72616d6153686f6f74696e67004d33320067657450616e6f72616d61436f756e74004d33330067657450616e6f72616d61436f756e744d6178004d3335006765745363656e65004d33360073657441666c5374617465004d33370067657441666c5374617465004d33380073657441656c5374617465004d33390067657441656c5374617465004d343000736176655742646574656374004d34310073616d706c65574261646a757374004d34320073746172744d46417373697374004d343300656e644d46417373697374004d34340073746172744d756c74694578706f73757265004d343500656e644d756c74694578706f73757265004d3436006f7665726c6179004d343700736176654d756c74694578706f73757265004d3438006765744d756c74694578706f73757265436f756e74004d34390064656c6574654d756c74694578706f73757265004d3530006765744d6f76696554696d65004d35310061626f727453656c6654696d6572004d3532006765743344436f756e74004d35330073617665334453686f6f74696e67004d35340064656c657465334453686f6f74696e67004d35350070726553616d706c65574261646a757374004d353600706f737453616d706c65574261646a757374004d353700676574526563566965775374617465004d353800746f7563685461726765744166004d353900676574546f756368416374696f6e004d3630006e6f7469667947657374757265004d3631006765744d6f7661626c6541726561004d36320067657446504e6578706f73757265537461747573004d3633007365745468726f75676854797065004d3634006374726c5a6f6f6d4578706f73757265004d363500676574536c69646552656356696577004d3636006765744c69766542756c62496e666f004d3637007570646174654c6976",
+   "new": "64000000190000008e020000c301000065000000620000007000000041000000680000005100000069000000a90000006a000000260000006b0000001d0100005f020000ca0100006c000000ee0000006d0000003e00000083000000f100000072000000dd0800006e0000002500000073000000f300000074000000820100008c020000ba010000750000004f000000760000005000000077000000ae01000078000000af01000047020000b901000090020000ee01000079000000c00800007a000000f20300007c000000c50800007b00000087080000490200009b0000007d000000de0800007e0000003f0100007f0000003701000080000000240000005502000010010000810000008301000091020000d00100004a0200005801000085000000a10000008600000020000000870000001200000089000000520000008a000000400000009600000023000000970000008f0000008d000000060000008e0000008d000000610200008d0200008f0000007000000090000000ef0000008b000000010000008c00000067000000520200000100000091000000ad0000004c020000b50100004d020000b601000092000000a7000000930000007200000094000000ae00000095000000710000009e000000ea0000009f000000af0000009d0000003d0000009800000009000000990000003f0800009a000000ad0100009b0000003e0100009c0000003c000000a00000008e000000a10000008b000000a200000015000000a300000041080000a400000053000000d6010000b3000000a6000000df080000a7000000a2000000a9000000660000004e020000bc0100004f020000b201000050020000b3010000aa000000ff070000ab00000012010000ac00000016010000ad000000a5080000ae000000ab010000af0000009401000062020000c101000060020000bf01000053020000c00100000000000000000000",
+   "_addr": "0x7EBF1FC0",
+   "_note": "Custom Menu child list, 88 entries + zero entry, with (list 652, setting 442) at index 16, moved from 0x7EE3CBF4 to 0x7EBF1FC0 (custom-menu-rows-6's item table was here): custom-menu-rows-6's list and (list 595, setting 448) at index 85"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8B7B",
+   "expect": "fcdc0030bf7e",
+   "new": "fcdc64959b7e",
+   "_addr": "0x7EDE9B9B",
+   "_note": "item-table address -> 0x7E9B9564"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8CBB",
+   "expect": "fcd00030bf7e",
+   "new": "fcd064959b7e",
+   "_addr": "0x7EDE9CDB",
+   "_note": "item-table address -> 0x7E9B9564"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8D63",
+   "expect": "fcd00030bf7e",
+   "new": "fcd064959b7e",
+   "_addr": "0x7EDE9D83",
+   "_note": "item-table address -> 0x7E9B9564"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8EF7",
+   "expect": "fcdc0030bf7e",
+   "new": "fcdc64959b7e",
+   "_addr": "0x7EDE9F17",
+   "_note": "item-table address -> 0x7E9B9564"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C9008",
+   "expect": "fcdf0030bf7e",
+   "new": "fcdf64959b7e",
+   "_addr": "0x7EDEA028",
+   "_note": "item-table address -> 0x7E9B9564"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C9013",
+   "expect": "fcac0030bf7e",
+   "new": "fcac64959b7e",
+   "_addr": "0x7EDEA033",
+   "_note": "item-table address -> 0x7E9B9564"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C92D0",
+   "expect": "fcd30030bf7e",
+   "new": "fcd364959b7e",
+   "_addr": "0x7EDEA2F0",
+   "_note": "item-table address -> 0x7E9B9564"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C9370",
+   "expect": "fcad0030bf7e",
+   "new": "fcad64959b7e",
+   "_addr": "0x7EDEA390",
+   "_note": "item-table address -> 0x7E9B9564"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C937F",
+   "expect": "fcdc0030bf7e",
+   "new": "fcdc64959b7e",
+   "_addr": "0x7EDEA39F",
+   "_note": "item-table address -> 0x7E9B9564"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C93D3",
+   "expect": "fcc00030bf7e",
+   "new": "fcc064959b7e",
+   "_addr": "0x7EDEA3F3",
+   "_note": "item-table address -> 0x7E9B9564"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9800",
+   "expect": "0035bf7e",
+   "new": "c01fbf7e",
+   "_addr": "0x7EFFA820",
+   "_note": "page record 24: child list 0x7EBF3500 -> 0x7EBF1FC0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9828",
+   "expect": "0035bf7e",
+   "new": "c01fbf7e",
+   "_addr": "0x7EFFA848",
+   "_note": "page record 25: child list 0x7EBF3500 -> 0x7EBF1FC0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9850",
+   "expect": "0035bf7e",
+   "new": "c01fbf7e",
+   "_addr": "0x7EFFA870",
+   "_note": "page record 26: child list 0x7EBF3500 -> 0x7EBF1FC0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9878",
+   "expect": "0035bf7e",
+   "new": "c01fbf7e",
+   "_addr": "0x7EFFA898",
+   "_note": "page record 27: child list 0x7EBF3500 -> 0x7EBF1FC0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD98A0",
+   "expect": "0035bf7e",
+   "new": "c01fbf7e",
+   "_addr": "0x7EFFA8C0",
+   "_note": "page record 28: child list 0x7EBF3500 -> 0x7EBF1FC0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD98C8",
+   "expect": "0035bf7e",
+   "new": "c01fbf7e",
+   "_addr": "0x7EFFA8E8",
+   "_note": "page record 29: child list 0x7EBF3500 -> 0x7EBF1FC0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD98F0",
+   "expect": "0035bf7e",
+   "new": "c01fbf7e",
+   "_addr": "0x7EFFA910",
+   "_note": "page record 30: child list 0x7EBF3500 -> 0x7EBF1FC0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9918",
+   "expect": "0035bf7e",
+   "new": "c01fbf7e",
+   "_addr": "0x7EFFA938",
+   "_note": "page record 31: child list 0x7EBF3500 -> 0x7EBF1FC0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9940",
+   "expect": "0035bf7e",
+   "new": "c01fbf7e",
+   "_addr": "0x7EFFA960",
+   "_note": "page record 32: child list 0x7EBF3500 -> 0x7EBF1FC0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9968",
+   "expect": "0035bf7e",
+   "new": "c01fbf7e",
+   "_addr": "0x7EFFA988",
+   "_note": "page record 33: child list 0x7EBF3500 -> 0x7EBF1FC0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBD9990",
+   "expect": "0035bf7e",
+   "new": "c01fbf7e",
+   "_addr": "0x7EFFA9B0",
+   "_note": "page record 34: child list 0x7EBF3500 -> 0x7EBF1FC0"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D18E0",
+   "expect": "523032005230330072657665727365506c6179005230340066617374466f72776172640052303500726577696e640052303600706175736500523037007365656b0052303800666f72776172644672616d650052",
+   "new": "00025b050000000000000000d007000001000000c0000000c50000000002dc050000000000000000d007000003000000c0000000c50000000002dd050000000000000000d007000002000000c0000000c5000000",
+   "_addr": "0x7EBF2900",
+   "_note": "list items of panel 607: Off (value 1), White (3), Black (2); 28 B each, the layout of the stock Off/On items (as peaking-menu) (as custom-menu-rows) (as custom-menu-rows-2) (as custom-menu-rows-3) (as custom-menu-rows-4) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBEAF9C",
+   "expect": "be0102000000000001000000b074007f",
+   "new": "ca01030000000000010000000029bf7e",
+   "_addr": "0x7F00BFBC",
+   "_note": "list descriptor of panel 607: setting 446, 2 items at 0x7F0074B0 -> setting 458, 3 items at 0x7EBF2900 (as peaking-menu) (as custom-menu-rows) (as custom-menu-rows-2) (as custom-menu-rows-3) (as custom-menu-rows-4) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1940",
+   "expect": "6d65005231300053303100533032007265636f7264005330330063616e5265636f726400533034005330350054303100543032006861735265736572766174696f6e005430330065726173655265736572766174696f6e005430340054303500",
+   "new": "01000000020000005b0500000000000000000000000000000300000002000000dc0500000000000000000000000000000200000002000000dd050000000000000000000000000000f1ffffff0000000000000000000000000000000000000000",
+   "_addr": "0x7EBF2960",
+   "_note": "value -> text list of the row: 1 Off, 3 White, 2 Black, end mark -15 (24 B each, the layout of the stock Off/On list 0x7F012724) (as peaking-menu) (as custom-menu-rows) (as custom-menu-rows-2) (as custom-menu-rows-3) (as custom-menu-rows-4) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBF3F70",
+   "expect": "00000000",
+   "new": "6029bf7e",
+   "_addr": "0x7F014F90",
+   "_note": "value -> text list 607: null -> 0x7EBF2960 (as peaking-menu) (as custom-menu-rows) (as custom-menu-rows-2) (as custom-menu-rows-3) (as custom-menu-rows-4) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA8384",
+   "expect": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "new": "fca8c5e82b60a000c829fccc71890000900004ddbee8f8ffc00cfc82c7e82b60fcddd01c5b6004a001c8078001df000400df0004fca8c7e82b60a002c907dcb7ffffff2c0002dcb5ffffffcb",
+   "_addr": "0x7E4C93A4",
+   "_note": "new code, kernel range, 0xFF run after T_K: T_R, T_K2 (76 B) (as peaking-menu) (as custom-menu-rows) (as custom-menu-rows-2) (as custom-menu-rows-3) (as custom-menu-rows-4) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA8206",
+   "expect": "fca8c5e82b60",
+   "new": "cd7e010004cb",
+   "_addr": "0x7E4C9226",
+   "_note": "T_A: `movbu (R),d0` -> `call T_R,[],4` + nop (as peaking-menu) (as custom-menu-rows) (as custom-menu-rows-2) (as custom-menu-rows-3) (as custom-menu-rows-4) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA8374",
+   "expect": "2c0002",
+   "new": "cc4400",
+   "_addr": "0x7E4C9394",
+   "_note": "T_K: `mov 512,d0` -> `jmp T_K2` (as peaking-menu) (as custom-menu-rows) (as custom-menu-rows-2) (as custom-menu-rows-3) (as custom-menu-rows-4) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38872C",
+   "expect": "45005600460020004100750074006f002000530077006900740063006800",
+   "new": "5000650061006b0069006e00670000000000000000000000000000000000",
+   "_note": "English text 1505: 'EVF Auto Switch' -> 'Peaking' (as peaking-menu) (as custom-menu-rows) (as custom-menu-rows-2) (as custom-menu-rows-3) (as custom-menu-rows-4) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38874C",
+   "expect": "53007700690074006300680020006100750074006f006d00610074006900630061006c006c0079002000660072006f006d000d000a006d006f006e00690074006f007200200064006900730070006c0061007900200074006f002000450056004600200064006900730070006c00610079000d000a007700680065006e00200061006e00200065007900650020006900730020006400650074006500630074006500640020006100740020004500560046002e00",
+   "new": "530068006f00770020007700680069007400650020006f007200200062006c00610063006b0020006c0069006e00650073000d000a006f006e0020007300680061007200700020006500640067006500730020007700680069006c0065000d000a004d004600200041007300730069007300740020006d00610067006e00690066006900650073002e00000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "_note": "English text 1506: 'Switch automatically from\\r\\nmonitor display to EVF display\\r\\nwhen an eye is detected at EVF.' -> 'Show white or black lines\\r\\non sharp edges while\\r\\nMF Assist magnifies.' (as peaking-menu) (as custom-menu-rows) (as custom-menu-rows-2) (as custom-menu-rows-3) (as custom-menu-rows-4) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38862A",
+   "expect": "5300740079006c00650020003100",
+   "new": "5700680069007400650000000000",
+   "_note": "English text 1500: 'Style 1' -> 'White' (as peaking-menu) (as custom-menu-rows) (as custom-menu-rows-2) (as custom-menu-rows-3) (as custom-menu-rows-4) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38863A",
+   "expect": "5300740079006c00650020003200",
+   "new": "42006c00610063006b0000000000",
+   "_note": "English text 1501: 'Style 2' -> 'Black' (as peaking-menu) (as custom-menu-rows) (as custom-menu-rows-2) (as custom-menu-rows-3) (as custom-menu-rows-4) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8AC5",
+   "expect": "2d9e00",
+   "new": "2dae00",
+   "_addr": "0x7EDE9AE5",
+   "_note": "constructor: clear the row-state array, 170 -> 174 bytes"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8B65",
+   "expect": "a54e",
+   "new": "a556",
+   "_addr": "0x7EDE9B85",
+   "_note": "open: cmp last index 84 -> 86"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8B72",
+   "expect": "aa4f",
+   "new": "aa57",
+   "_addr": "0x7EDE9B92",
+   "_note": "open: cmp row count 85 -> 87"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8C9A",
+   "expect": "854e",
+   "new": "8556",
+   "_addr": "0x7EDE9CBA",
+   "_note": "UP: wrap to last index 84 -> 86"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8CF0",
+   "expect": "804e",
+   "new": "8056",
+   "_addr": "0x7EDE9D10",
+   "_note": "UP, skip a greyed row: wrap to last index 84 -> 86"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8D06",
+   "expect": "aa4f",
+   "new": "aa57",
+   "_addr": "0x7EDE9D26",
+   "_note": "UP: cmp row count 85 -> 87"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8D4B",
+   "expect": "a04e",
+   "new": "a056",
+   "_addr": "0x7EDE9D6B",
+   "_note": "DOWN: cmp last index 84 -> 86"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8D9F",
+   "expect": "a54e",
+   "new": "a556",
+   "_addr": "0x7EDE9DBF",
+   "_note": "DOWN, skip a greyed row: cmp last index 84 -> 86"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9C8DAC",
+   "expect": "aa4f",
+   "new": "aa57",
+   "_addr": "0x7EDE9DCC",
+   "_note": "DOWN: cmp row count 85 -> 87"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4CD830",
+   "expect": "0a00",
+   "new": "0c00",
+   "_addr": "0x7E8EE850",
+   "_note": ".data image (RAM 0x602BE390): rows in group 0 (A), 10 -> 12 (Peaking, Preset MF distance) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4CD842",
+   "expect": "0600",
+   "new": "0900",
+   "_addr": "0x7E8EE862",
+   "_note": ".data image (RAM 0x602BE3A2): rows in group 9 (J), 6 -> 9 (Load Looks, Debug Log, Run EPM2CMD.TXT)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1BEE4",
+   "expect": "6cffc0088188ddb9496cff00008259288cddd3496cffc0088188dda5496cff000082f1d85930ddbe496cffc0088188dd90496cff0000815818ddab496cffc008815804dd7c496cff",
+   "new": "00000000020000005b0500000000000000000000000000000100000002000000c6000000000000000000000000000000f1ffffff0000000000000000000000000000000000000000",
+   "_addr": "0x7EE3CF04",
+   "_note": "value -> text list of the Debug Log row, moved to the free run 0x7EE3CF04: 0 Off (text 1371), 1 On (text 198), end mark (in place after the longer child list it would reach page 594's child list at 0x7EE3CEE4) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBF3F74",
+   "expect": "00000000",
+   "new": "04cfe37e",
+   "_addr": "0x7F014F94",
+   "_note": "value -> text list 608: null -> 0x7EE3CF04 (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4CD838",
+   "expect": "0d00",
+   "new": "0f00",
+   "_addr": "0x7E8EE858",
+   "_note": ".data image (RAM 0x602BE398): rows in group 4 (E), 14 -> 15 (Spot Metering) (as custom-menu-rows-4) (as custom-menu-rows-6)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4CD832",
+   "expect": "0400",
+   "new": "0500",
+   "_addr": "0x7E8EE852",
+   "_note": ".data image (RAM 0x602BE392): rows in group 1 (B), 4 -> 5 (Mysets for iAUTO)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D883C",
+   "expect": "64959b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF985C",
+   "_note": "`sdk api` table 0x7EBF8180, n13's handler word: 0x7E9B9564 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the item table"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8848",
+   "expect": "9d969b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9868",
+   "_note": "`sdk api` table 0x7EBF8180, n14's handler word: 0x7E9B969D -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the item table"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8854",
+   "expect": "c9969b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9874",
+   "_note": "`sdk api` table 0x7EBF8180, n15's handler word: 0x7E9B96C9 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the item table"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8860",
+   "expect": "17979b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9880",
+   "_note": "`sdk api` table 0x7EBF8180, n16's handler word: 0x7E9B9717 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the item table"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D886C",
+   "expect": "4a979b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF988C",
+   "_note": "`sdk api` table 0x7EBF8180, n17's handler word: 0x7E9B974A -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the item table"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8878",
+   "expect": "75979b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9898",
+   "_note": "`sdk api` table 0x7EBF8180, n18's handler word: 0x7E9B9775 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the item table"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8884",
+   "expect": "29989b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98A4",
+   "_note": "`sdk api` table 0x7EBF8180, n19's handler word: 0x7E9B9829 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the item table"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8890",
+   "expect": "54989b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98B0",
+   "_note": "`sdk api` table 0x7EBF8180, n20's handler word: 0x7E9B9854 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the item table"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D889C",
+   "expect": "7f989b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98BC",
+   "_note": "`sdk api` table 0x7EBF8180, n21's handler word: 0x7E9B987F -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the item table"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88A8",
+   "expect": "b2989b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98C8",
+   "_note": "`sdk api` table 0x7EBF8180, n22's handler word: 0x7E9B98B2 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the item table"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88C0",
+   "expect": "e5989b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98E0",
+   "_note": "`sdk api` table 0x7EBF8180, n24's handler word: 0x7E9B98E5 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the item table"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88CC",
+   "expect": "df999b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98EC",
+   "_note": "`sdk api` table 0x7EBF8180, n25's handler word: 0x7E9B99DF -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the item table"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D88D8",
+   "expect": "bd9a9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF98F8",
+   "_note": "`sdk api` table 0x7EBF8180, n26's handler word: 0x7E9B9ABD -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the item table"
+  }
+ ]
+}

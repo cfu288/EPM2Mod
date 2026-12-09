@@ -1,0 +1,11 @@
+# After a run that the stored arm started, with the camera in USB mode Storage again (`epm2mod cam run`). The first
+# three answers are the arm's current value, its stored value (both 1 when the camera cleared it) and USB Mode. Then
+# both values of the arm are written to 1, in case one was left, and the card's root must list EPM2LOG.BIN.
+send app Get_CameraInfo 448
+send app Get_CameraUserInfo 448
+send app Get_CameraInfo 82
+send app Set_CameraUserInfo 448 1
+send app Set_CameraInfo 448 1
+send file cd /
+send file ls -l
+expect EPM2LOG\.BIN

@@ -1,0 +1,98 @@
+{
+ "about": "Screens a card runner script must not reach (`epm2mod script check`) unless its `changes` line names them: each one is a single OK away from erasing the card, resetting the settings, overwriting a Myset or starting pixel mapping, and the Firmware screen. walks: the keys from live view and the MENU presses back; screens: the frame hash of the screen at the walk's end on the build named in `build`, written by gen/card-runner/screens.py. Lab: English, P, a card.",
+ "walks": [
+  {
+   "name": "Card Setup (All Erase, Format)",
+   "keys": "MENU RIGHT OK RIGHT RIGHT",
+   "back": 3
+  },
+  {
+   "name": "Card Setup, Format",
+   "keys": "MENU RIGHT OK RIGHT RIGHT DOWN",
+   "back": 3
+  },
+  {
+   "name": "Reset/Myset, Reset",
+   "keys": "MENU RIGHT OK RIGHT DOWN RIGHT",
+   "back": 3
+  },
+  {
+   "name": "Reset/Myset, Reset, Full or Basic",
+   "keys": "MENU RIGHT OK RIGHT DOWN RIGHT RIGHT",
+   "back": 4
+  },
+  {
+   "name": "Reset/Myset, Myset1 (Set, Reset)",
+   "keys": "MENU RIGHT OK RIGHT DOWN RIGHT DOWN RIGHT",
+   "back": 4
+  },
+  {
+   "name": "Reset/Myset, Myset2 (Set, Reset)",
+   "keys": "MENU RIGHT OK RIGHT DOWN RIGHT DOWN DOWN RIGHT",
+   "back": 4
+  },
+  {
+   "name": "Reset/Myset, Myset3 (Set, Reset)",
+   "keys": "MENU RIGHT OK RIGHT DOWN RIGHT DOWN DOWN DOWN RIGHT",
+   "back": 4
+  },
+  {
+   "name": "Reset/Myset, Myset4 (Set, Reset)",
+   "keys": "MENU RIGHT OK RIGHT DOWN RIGHT DOWN DOWN DOWN DOWN RIGHT",
+   "back": 4
+  },
+  {
+   "name": "Pixel Mapping, Start",
+   "keys": "MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN RIGHT RIGHT",
+   "back": 3
+  },
+  {
+   "name": "Firmware",
+   "keys": "MENU RIGHT OK DOWN DOWN DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN RIGHT",
+   "back": 2
+  }
+ ],
+ "screens": [
+  {
+   "name": "Card Setup (All Erase, Format)",
+   "hash": "4b1b5489d0d25d41"
+  },
+  {
+   "name": "Card Setup, Format",
+   "hash": "52725ca5e87d824b"
+  },
+  {
+   "name": "Reset/Myset, Reset",
+   "hash": "e5a2eed743c5995f"
+  },
+  {
+   "name": "Reset/Myset, Reset, Full or Basic",
+   "hash": "bd05f5a2587ae209"
+  },
+  {
+   "name": "Reset/Myset, Myset1 (Set, Reset)",
+   "hash": "a5f1538e228686a9"
+  },
+  {
+   "name": "Reset/Myset, Myset2 (Set, Reset)",
+   "hash": "8642d21f642f3917"
+  },
+  {
+   "name": "Reset/Myset, Myset3 (Set, Reset)",
+   "hash": "bed0a564623abbe1"
+  },
+  {
+   "name": "Reset/Myset, Myset4 (Set, Reset)",
+   "hash": "5f745bcf85037ae5"
+  },
+  {
+   "name": "Pixel Mapping, Start",
+   "hash": "1095f84e04510a82"
+  },
+  {
+   "name": "Firmware",
+   "hash": "a2c93448f9dc83a1"
+  }
+ ],
+ "build": "myset-panel-7"
+}

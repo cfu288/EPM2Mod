@@ -1,0 +1,244 @@
+{
+ "name": "myset-log-2",
+ "description": "Myset button, fourth candidate (experiments/2026-12-06-myset-button-4/NOTES.md): the Debug Log records what the Myset button does, and the shooting icons come back after a press. (1) Events myset_press, myset_mode, myset_recall, myset_save, myset_start, myset_check, each followed by myset_rows records with the values of Peaking, Lowest S/S Setting, Spot, Spot Hilight, Spot Shadow, Preset MF distance and the old Spot Hilight setting 660 from the menu values, the active values, bank 0 and the Myset's bank: 464 B of code in segment 3, in the bytes of the GUI's debug print code, which four changed branches make dead; six call sites in segments 2 and 3 and the four words of the Fn dispatcher's table. (2) Event set_write for every write of the settings 402 and 660 through SetUser and through the body of Set_CameraInfo, with the caller: two 6-byte hooks in segment 1 and 88 B in segment 1's free run 0x7E69ED32, which calls only log_put in the kernel range. (3) The end of the held function, which runs at the key's release, sets the GUI's flag 'show the shooting icons' after the handler has cleared it: 22 B in place in segment 3. (4) The build id 94121f4d3a8b1d4f of data/logdict/events-94121f4d3a8b1d4f.json in the log's block header. Nothing is written with Debug Log Off. Rebased for the combined build (experiments/2026-12-08-combined-1/NOTES.md): the build id words expect artbkt-names' id 74b462f0a246a54f and write 94121f4d3a8b1d4f (data/logdict/events-94121f4d3a8b1d4f.json). Needs the specs of data/builds/iso-low-4.json, artbkt-names, myset-button-2 and myset-coverage before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "94121f4d3a8b1d4f",
+ "_ram": "2 bytes at 0x7E4FD0B8 (uncached 0xBE4FD0B8, PST+120 and PST+121 of the log's state block, cleared at every start): the mode dial state at the last Myset record, and the state when the press came",
+ "_symbols": {
+  "GETDIAL": "0x7ECE6355",
+  "H_INFO": "0x7E69ED52",
+  "H_USER": "0x7E69ED32",
+  "IDS": "0x7ECD9330",
+  "MLOG": "0x7ECE64B6",
+  "MLOG0": "0x7ECE64B3",
+  "M_CHANGED": "0x7ECE638F",
+  "M_FIX": "0x7ECE62FE",
+  "M_FIXACT": "0x7ECE63A2",
+  "M_PRESS": "0x7ECE627C",
+  "M_RECALL": "0x7ECE63B7",
+  "M_SAVE": "0x7ECE63CB",
+  "ROWS": "0x7ECE6519",
+  "WCOM": "0x7E69ED72",
+  "WCOMI": "0x7E69ED6E",
+  "WRAPPED": "0x7ECE63DF"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8C5493",
+   "expect": "963df1d72b04f1edcdc1fda00c8298ddbd78ceff2008402d8000f109a4c207eef1e8ca14fcdecc32ef7e98dda178ceff2008eef1e84099ddd878ceffb01000f1ecdd317ecbffa01cdfe090420c963f23109dcd77fda00c8398dd7378ceff2008822d8000f10d29faa6c2269cf16c99dda078ceffb010fccce032ef7e4204580cee42089cf168dd2978ceff2008ca1dfcdecc32ef7e98dd3678ceff2008f15f4099f1ecdd6c78ceffb010009cddc67dcbffa01cdf",
+   "new": "049000cf08fcaa42d04fbeaa02c85483f1e792cd8ffe0004fca9b8d04fbefc82b8d04fbef8c108f211829c8cdd52307eff0000f1dbaf01c82aaf00c909aa35c4058b2be008cd2100f01c48cd1b00f01c8a10cd1400f01c8eaa00c807cd0a00f01cce08dff014fcde3093cd7e3f53f85b07f062a000c82e2202aa01c80dc514dd209799ff0004ca18dde79299ff0004ca0f89f8e10f9000dd829699ffc00cf0534dcad059045c082c060bddd42f7eff0000dff01c",
+   "_addr": "0x7ECE64B3",
+   "_note": "code: MLOG (one event record and its rows records), ROWS (one myset_rows record), GETDIAL, in segment 3, the GUI's debug print functions 0x7ECE64B3 and 0x7ECE64FE (180 B at 0x7ECE64B3, 2 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8C525C",
+   "expect": "960478fcddf84b2b6071a8c80944210ca502c4f7a502c60df9150cfcc1f84b2b60ca230478fcdc104c2b6070a8c809442018a535c4f7a535c40304f91518fcc1104c2b609508f1657971f1e0ddb77aceff2008f1e998ddf07aceffb010800ddfa00c92f1e1002e8901fcdc70f3ee7edb74f1a5c807402008a8d4a8c40300f8c003fcc070f3ee7ef1e15179f001dd767aceff2008f1e94098dd",
+   "new": "a001c97d8cddee1cffffc00ca001c871cdc9000004fc82b9d04fbe8001dd3fc3f0fff0188cfac015fbdd7d9599ff0004f1e2cda7000004fcaab9d04fbe90018501a8c809a035c61944ca16f1ecfad03ef78504a004c50a29ffba00c8048505f8c104edfac12af7f8c208f219f8c010f21173f8c018f2112c000bcdc001f014dff018fca8b8d04fbea000c90a2c040bcda801f014dce2d1f0ff",
+   "_addr": "0x7ECE627C",
+   "_note": "code: M_PRESS (myset_press, around LATCH), M_FIX (myset_start, before FIX), in segment 3, the GUI's debug print helpers 0x7ECE627C and 0x7ECE62DE (153 B at 0x7ECE627C, 9 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8C536F",
+   "expect": "8efcdca414ef7edb70f1a2c9078b8affca0a482008facaa700d4aaffc93ff8c303fcc3a414ef7ef1ee5272f1e0ddc379ceff2008a034c50b3f230c769cf1e5ca0b3f230c729cf1e18034ddb979ceffb0105c049dcdd000e090ca0e5c043d210cf1d8cd",
+   "new": "8001fc81cc4a2b602c010bcd1901f014df00042c050b899000cd0e01f014dd90d2feff0000df000482ddc46aa1ffc014832c020bcd1c00f014dfc01482dd626aa1ffc010832c030bcd0800f014dfc0108df8c110f219f1e820e0cdcd00f0148cdff014",
+   "_addr": "0x7ECE638F",
+   "_note": "code: M_CHANGED (myset_mode), M_FIXACT (myset_check), M_RECALL (myset_recall), M_SAVE (myset_save), in segment 3, the print half of the GUI's debug print function 0x7ECE6368 (99 B at 0x7ECE638F, 22 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8C5335",
+   "expect": "3e529888cd85ffa00c999ccd5301e090",
+   "new": "2c5499049000dd61a099ff0004df0004",
+   "_addr": "0x7ECE6355",
+   "_note": "code: GETDIAL (the mode dial state), in segment 3, the print branch of the GUI's debug print function 0x7ECE634A (16 B at 0x7ECE6355, 0 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8B8310",
+   "expect": "fcddfb56ed7edde8cf0000300c5c0480",
+   "new": "ca018d02510292016d02c30194020000",
+   "_addr": "0x7ECD9330",
+   "_note": "code: data: the list of the seven settings, in segment 3, the bytes of the held function's end that the icon fix leaves unreached (16 B at 0x7ECD9330, 9 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x27DD12",
+   "expect": "ddfd77e6ffa028f84216fcdcb9fb7d7edded77e6ffa028f86218fcdccbfb7d7e18dddc77e6ffa028f8021cfcdcddfb7d7eddcc77e6ffa028f86220fcdceffb7d7e18ddbb77e6ffa028f84222fcdc01fc7d7eddab77e6ffa0",
+   "new": "f1e5811dfac99201c80ffac99402c809a500dc3a0ffeff5c04cd2700c00ccaf21efaca9201c80e8d88dd3e0bfeffe014dfc00c5c0ccd0700c00ccaedef4cca06f1d7ef86f8c310f21b8d2c070bddb2a7e2ff000089dfc00c",
+   "_addr": "0x7E69ED32",
+   "_note": "code: H_USER, H_INFO and their common part (set_write), in segment 1, the free run of the reclaimed exp debug printers (88 B at 0x7E69ED32, 1 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8C5307",
+   "expect": "c8",
+   "new": "ca",
+   "_addr": "0x7ECE6327",
+   "_note": "GUI debug print 0x7ECE631E: `beq` over the print (the test 'is this log on' gave 0) -> `bra`: the print code is never reached (1 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8C531D",
+   "expect": "c8",
+   "new": "ca",
+   "_addr": "0x7ECE633D",
+   "_note": "GUI debug print 0x7ECE6333: `beq` over the print -> `bra` (1 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8C5333",
+   "expect": "c8",
+   "new": "ca",
+   "_addr": "0x7ECE6353",
+   "_note": "GUI debug print 0x7ECE634A: `beq` over the print -> `bra` (1 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8C536A",
+   "expect": "c905",
+   "new": "c902",
+   "_addr": "0x7ECE638A",
+   "_note": "GUI debug print 0x7ECE6368: `bne 0x7ECE638F` (to the print) -> `bne 0x7ECE638C` (the `ret` that follows) (2 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8B82FA",
+   "expect": "c9103c2010801f60fcddea56ed7eca0e3c2014801f60",
+   "new": "c9025c0480079dcd4fbff0508001fc81cc4a2b60ca35",
+   "_addr": "0x7ECD931A",
+   "_note": "the icon fix, end of a held Myset function 0x7ECD924A (key release): the choice between two log texts and the first text's set-up -> `mov (4,sp),a0; mov 7,d0; mov a3,a1; call 0x7ECD5270` (as stock, 28 bytes later) and then `mov 1,d0; mov d0,(0x602B4ACC)`, the GUI's flag 'show the shooting icons', which the handler's reason 7 had cleared; `bra 0x7ECD9363`. The 25 bytes after it (0x7ECD9330-0x7ECD9348) are no longer reached (22 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8B4314",
+   "expect": "ddbee1f1ffc00c",
+   "new": "ddca0f0100c00c",
+   "_addr": "0x7ECD5334",
+   "_note": "the shooting state's handler 0x7ECD5270: `call FIX` -> `call M_FIX` (myset_start at the first run after a start, then FIX) (7 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8B4449",
+   "expect": "8001fc81cc4a2b60",
+   "new": "dd260f01000004cb",
+   "_addr": "0x7ECD5469",
+   "_note": "the handler 0x7ECD5270 after a mode change: `mov 1,d0; mov d0,(0x602B4ACC)` -> `call M_CHANGED; nop` (the same two instructions, then myset_mode) (8 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D17EA",
+   "expect": "dd330e0e000000",
+   "new": "dd983b0f000004",
+   "_addr": "0x7EBF280A",
+   "_note": "FIXB: `call 0x7ECD363D` (the GUI's flag) -> `call M_FIXACT` (myset_check, then the same call) (7 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7717D8",
+   "expect": "dd84a6b6ffc014",
+   "new": "ddbf3b1500c014",
+   "_addr": "0x7EB927F8",
+   "_note": "loadCustom, MyMode 0x7EB927F4 (Reset/Myset, Myset n, Yes): `call mcon_if_load_custom 0x7E6FCE7C` -> `call M_RECALL` (the same call, then myset_recall) (7 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x5C6D41",
+   "expect": "ddcd50d1ffc010",
+   "new": "dd6ae62f00c010",
+   "_addr": "0x7E9E7D61",
+   "_note": "the Myset save 0x7E9E7D45 (Reset/Myset, Myset n, Set): `call mcon_if_save_mymode 0x7E6FCE2E` -> `call M_SAVE` (the same call, then myset_save) (7 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x25EC58",
+   "expect": "f1e5811da500",
+   "new": "dcbaf00100cb",
+   "_addr": "0x7E67FC78",
+   "_note": "segment 1, SetUser 0x7E67FC78(id, value): `mov d1,a1; mov d0,d1; exthu d1; cmp 0,d1` -> `jmp H_USER; nop` (6 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x25E86E",
+   "expect": "1e8d88cd0800e014",
+   "new": "dcc4f40100cbcbcb",
+   "_addr": "0x7E67F88E",
+   "_note": "segment 1, Set_CameraInfo 0x7E67F882(id, value) after its lock test: `exthu d2; mov d3,d1; mov d2,d0; call 0x7E67F899` (the write) -> `jmp H_INFO; nop; nop; nop`; H_INFO runs the four instructions and the function's `ret` (8 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4248",
+   "expect": "d825bf7e",
+   "new": "7c62ce7e",
+   "_addr": "0x7EED5268",
+   "_note": "Fn dispatcher table 0x7EED5254, code 2263 (Myset1): LATCH 0x7EBF25D8 -> M_PRESS, which calls LATCH"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4250",
+   "expect": "d825bf7e",
+   "new": "7c62ce7e",
+   "_addr": "0x7EED5270",
+   "_note": "Fn dispatcher table 0x7EED5254, code 2264 (Myset2): LATCH 0x7EBF25D8 -> M_PRESS, which calls LATCH"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4258",
+   "expect": "d825bf7e",
+   "new": "7c62ce7e",
+   "_addr": "0x7EED5278",
+   "_note": "Fn dispatcher table 0x7EED5254, code 2265 (Myset3): LATCH 0x7EBF25D8 -> M_PRESS, which calls LATCH"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4260",
+   "expect": "d825bf7e",
+   "new": "7c62ce7e",
+   "_addr": "0x7EED5280",
+   "_note": "Fn dispatcher table 0x7EED5254, code 2266 (Myset4): LATCH 0x7EBF25D8 -> M_PRESS, which calls LATCH"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "74b462f0",
+   "new": "94121f4d",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id bytes 0-3 74b462f0 -> 94121f4d (data/logdict/events-94121f4d3a8b1d4f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "a246a5",
+   "new": "3a8b1d",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id bytes 4-7 a246a54f -> 3a8b1d4f (data/logdict/events-94121f4d3a8b1d4f.json)"
+  }
+ ]
+}

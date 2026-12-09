@@ -4,18 +4,28 @@ Open work. When an item is done, move its result to the camera log or the README
 
 ## Myset
 
-- **Save the shooting rows in a Myset.** Olympus's Myset stores the settings that change how a shot is taken
-  (manual, menu directory, p. 111–114). Four added rows are of that kind: Preset MF distance (like AF Mode), Lowest S/S
-  Setting (like ISO-Auto Set), Spot Metering (like Metering) and the interval shooting settings. Check each on the
-  camera (set the row, save a Myset, change the row, load the Myset); make the ones that are not restored saved.
-- **A Myset recalled from the menu sets Spot Hilight to On.** Spot Hilight is setting 660 in the pinned build
-  `iso-low-4` and in the release v2026.11.30. The stock recall of Myset n (Reset/Myset → Myset n → Yes) writes n
-  into setting 660. In the emulator the Spot Hilight row reads On after the recall (verified). On the camera with the
-  test build `myset-button-4`, the Debug Log shows the recall's write of 660 (verified). That the row reads On on a
-  camera with the pinned build is inferred. To settle it, set Spot Hilight to Off on the pinned build, recall Myset1
-  from the menu, and read the row. The test build `myset-coverage` moves Spot Hilight to setting 402. The evidence
-  is on the branch `exp/combined-2`, in `experiments/2026-12-06-myset-coverage/NOTES.md` (sections 3 and 5,
-  `results/spot-hilight-base-build.png`) and `docs/camera-log/2026-12-06-myset-button-4.md`.
+- **Save the interval shooting settings in a Myset.** A Myset now stores Preset MF distance, Lowest S/S Setting, the
+  three Spot Metering rows and Peaking (`docs/guide/mysets.md`). The interval shooting settings are not checked: set
+  them, save a Myset, change them, load the Myset.
+- **The latest release still sets Spot Hilight to On when a Myset is recalled from the menu.** In the release
+  v2026.11.30 Spot Hilight is setting 660, and the stock recall of Myset n (Reset/Myset → Myset n → Yes) writes n into
+  it. The pinned build `runner-2` fixes this: Spot Hilight is setting 402 there. Camera evidence is from the build
+  `myset-button-4`, which has the same change: after a recall the Debug Log shows 660 written and Spot Hilight taking
+  the Myset's value (`docs/camera-log/2026-12-06-myset-button-4.md`). The camera run of `runner-2` made no menu
+  recall. The item is done when a release holds the fix.
+
+- **Run the release test on `myset-panel-7` and pin it.** The build fixes the row LV Close Up Mode, which read
+  Hyperfocal since the pre-release v2026.12.02-rc.1. A release needs a camera-tested pinned build, so the release test
+  (`release-1.src` to `release-3.src`) is its camera test; then `epm2mod pin myset-panel-7`, then the release candidate.
+- **Check on the camera what the Mysets guide states from the emulator.** The help box of Mysets for iAUTO (the
+  camera run of `myset-panel-6` dumped the screen 3.5 s after the cursor reached the row, before the box opened),
+  a change made while a Myset is on is not kept, the record button set to a Myset, and Fn Function set to another
+  function leaves the Myset. Add these to the camera script of the release test.
+- **A Myset that is reset while it is on stays on.** Reset/Myset → Myset n → Reset while the camera is in Myset n
+  leaves the camera in the Myset with default settings until the Myset is left (emulator; not camera-tested). Leaving
+  the Myset at the reset would take about 20 to 30 B of code. Not asked for.
+- **The Myset place with one, two and three saved Mysets, in other languages and by touch.** The camera run had four
+  saved Mysets, in English, with keys. Add a stop for each layout to the camera script of the next run.
 
 ## Stabilizer
 

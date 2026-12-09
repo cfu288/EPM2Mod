@@ -840,6 +840,28 @@ class BuildDescriptionTests(unittest.TestCase):
             ):
                 builds.description_from_json("b", {**self.GOOD, "first_code": bad})
 
+    def test_a_developer_tool_needs_its_key(self) -> None:
+        runner = {
+            **self.GOOD,
+            "specs": ["data/specs/a.json", "data/specs/card-runner-2.json"],
+        }
+        with self.assertRaisesRegex(BuildError, "developer tool, not for a release"):
+            builds.description_from_json("b", runner)
+        marked = builds.description_from_json("b", {**runner, "developer_tool": True})
+        self.assertEqual(marked.to_json(), {**runner, "developer_tool": True})
+        self.assertTrue(marked.as_tested("a" * 64, "2026-11-13").developer_tool)
+        self.assertFalse(builds.description_from_json("b", self.GOOD).developer_tool)
+        with self.assertRaisesRegex(BuildError, "developer_tool"):
+            builds.description_from_json("b", {**self.GOOD, "developer_tool": False})
+
+    def test_every_build_with_the_card_runner_says_so(self) -> None:
+        for path in sorted((ROOT / "data" / "builds").glob("*.json")):
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            with self.subTest(build=path.stem):
+                tool = any("/card-runner" in spec for spec in raw["specs"])
+                self.assertEqual(tool, raw.get("developer_tool", False))
+                builds.description_from_json(path.stem, raw)
+
     def test_a_test_record_is_never_rewritten(self) -> None:
         tested = builds.description_from_json("b", self.GOOD).as_tested(
             "a" * 64, "2026-11-13"

@@ -9,6 +9,7 @@ A build description is a JSON file in the project's build folder (``RepoPaths.bu
       "sha256": "...",                 (only after a camera test)
       "camera_tested": "2026-11-13",   (only after a camera test)
       "first_code": true,              (optional; see below)
+      "developer_tool": true,          (optional; see below)
       "no_stabilizer": {               (optional; see below)
         "specs": [SPEC, ...],
         "boot_differs": [{"reference": LINE, "image": LINE, "why": TEXT}, ...]
@@ -29,6 +30,10 @@ folder (``RepoPaths.specs``), written relative to the project folder, and are ap
 where no camera-tested build runs code yet. The free-space check refuses such
 a build unless the description says so, because only the flash can show that
 code runs there. The key is either absent or ``true``.
+
+``developer_tool`` is for a build that holds a tool for developers and not for users: the card runner, which runs
+factory shell commands from a card file. A description that lists a spec whose file name starts with
+``card-runner`` is refused unless it says so. The key is either absent or ``true``.
 
 ``no_stabilizer`` describes the build's variant for a body whose image stabilizer is broken
 (``BuildDescription.with_no_stabilizer``): the build with ``specs`` added. ``boot_differs`` lists each line of the
@@ -70,11 +75,14 @@ _KEYS = {
     "sha256",
     "camera_tested",
     "first_code",
+    "developer_tool",
     "label",
     "no_stabilizer",
     "menu_differs",
 }
 _DIFFER_KEYS = ("reference", "image", "why")
+#: The start of the file name of a spec that only a build with ``developer_tool`` may list.
+DEVELOPER_SPEC = "card-runner"
 _SUFFIX = ".json"
 #: The end of the name of a build's no-stabilizer variant.
 NO_STABILIZER = "-no-stabilizer"
@@ -160,6 +168,7 @@ class BuildDescription:
         stock: the name of the stock firmware the build starts from (``stock.STOCK_FIRMWARE``).
         no_stabilizer: the build's variant for a body whose stabilizer is broken, or None.
         boot_differs: the boot report lines this build changes on purpose; only a variant has them.
+        developer_tool: True if the build may hold a developer tool (a spec named ``card-runner...``).
         menu_differs: the menu screens this build changes on purpose, or None.
     """
 
@@ -173,6 +182,7 @@ class BuildDescription:
     stock: str = field(kw_only=True)
     no_stabilizer: Variant | None = field(default=None, kw_only=True)
     boot_differs: BootDiffers = field(default=(), kw_only=True)
+    developer_tool: bool = field(default=False, kw_only=True)
     menu_differs: MenuDiffers | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
@@ -204,6 +214,16 @@ class BuildDescription:
             check_spec_path(spec, self.name)
         if len(set(self.specs)) != len(self.specs):
             raise BuildError(f"{self.name}: 'specs' names a spec more than once")
+        tools = [
+            spec
+            for spec in self.specs
+            if spec.rpartition("/")[2].startswith(DEVELOPER_SPEC)
+        ]
+        if tools and not self.developer_tool:
+            raise BuildError(
+                f"{self.name}: {tools[0]} is a developer tool, not for a release: a build "
+                'that lists it needs "developer_tool": true in its description'
+            )
         if (self.sha256 is None) != (self.camera_tested is None):
             raise BuildError(
                 f"{self.name}: 'sha256' and 'camera_tested' must both be present "
@@ -248,6 +268,7 @@ class BuildDescription:
             label=self.label,
             stock=self.stock,
             boot_differs=self.no_stabilizer.boot_differs,
+            developer_tool=self.developer_tool,
         )
 
     def as_tested(self, sha256: str, date: str) -> BuildDescription:
@@ -283,6 +304,8 @@ class BuildDescription:
             raw["camera_tested"] = self.camera_tested
         if self.first_code:
             raw["first_code"] = True
+        if self.developer_tool:
+            raw["developer_tool"] = True
         if self.label is not None:
             raw["label"] = self.label
         if self.no_stabilizer is not None:
@@ -335,6 +358,8 @@ def description_from_json(name: str, raw: Any) -> BuildDescription:
     sha256, tested = raw.get("sha256"), raw.get("camera_tested")
     if raw.get("first_code", True) is not True:
         raise BuildError(f"{name}: 'first_code' must be true, or absent")
+    if raw.get("developer_tool", True) is not True:
+        raise BuildError(f"{name}: 'developer_tool' must be true, or absent")
     return BuildDescription(
         name=name,
         what=what.strip(),
@@ -342,6 +367,7 @@ def description_from_json(name: str, raw: Any) -> BuildDescription:
         sha256=None if sha256 is None else _check_sha256(sha256, name),
         camera_tested=None if tested is None else _check_date(tested, name),
         first_code="first_code" in raw,
+        developer_tool="developer_tool" in raw,
         label=None if raw.get("label") is None else check_label(raw["label"], name),
         stock=stock,
         no_stabilizer=(

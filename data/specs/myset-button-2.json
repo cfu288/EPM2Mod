@@ -1,0 +1,1611 @@
+{
+ "name": "myset-button-2",
+ "description": "Myset button, second candidate (experiments/2026-12-05-myset-button-2/NOTES.md). It takes the place of data/specs/myset-latch.json and holds that spec's code and data byte for byte (a button set to Myset1-4 switches to the Myset with one press and back with the next; 157 B in nine free runs of segment 2), without its help-id ops. Added: (1) the mode screen that MENU opens asks GMD2 for the mode dial state, which with a Myset on is the shooting mode from before, so the screen has its entries and OK leaves the Myset by stock code; (2) FIX, called from the mode-change handler of the shooting state (at the start, at each return to live view and at a function-key press) in place of a log call: when a Myset is on and none of the ten button settings 47-56 holds its function, it sets the mode dial state to the shooting mode from before and the GUI's flag, and the stock handler leaves the Myset; (3) the help text 'Press to switch to this Myset.\\r\\nPress again to return.' in every language blob of block 1, over the stock help texts of the twelve entries, whose ids all point at it. 122 B of new code in six free runs of segment 2, 20 B in place in segment 3. No hook in segment 1 or the kernel range. Needs the specs of data/builds/snap-focus.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_symbols": {
+  "CUR": "0x7EBF3B94",
+  "EN2": "0x7EBF29EF",
+  "ENTER": "0x7EBF2F2C",
+  "LATCH": "0x7EBF25D8",
+  "LEAVE": "0x7EBF2FED",
+  "MARK": "0x7EBF10EC",
+  "SET": "0x7EBF2954",
+  "SETB": "0x7EBF3B00",
+  "SETC": "0x7EBF2F12",
+  "FIX": "0x7EBF34F2",
+  "FIXA": "0x7EBF2F3C",
+  "FIXB": "0x7EBF280A",
+  "FIXC": "0x7EBF28D6",
+  "FIXD": "0x7EBF25F5",
+  "GMD2": "0x7EBF1F04",
+  "PREV": "0x7EBF1F0F"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D15B8",
+   "expect": "657276655072696e74004e313500697350726f74656374004e31360069",
+   "new": "a001c9188cdd92590e00c00ca001c80c4e048efac239f7cca515dff018",
+   "_addr": "0x7EBF25D8",
+   "_note": "first candidate (myset-latch): code: LATCH (entry: the key is down and this press is not handled yet) (29 B at 0x7EBF25D8, 11 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D2B74",
+   "expect": "617373776f72640074303900743130002531732c2025640a",
+   "new": "dd4997daff0004f004f82544f0f183abc905cc47f4cc83f3",
+   "_addr": "0x7EBF3B94",
+   "_note": "first candidate (myset-latch): code: CUR (the mode dial state now) (24 B at 0x7EBF3B94, 1 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1F0C",
+   "expect": "006765744572726f7253746174757300",
+   "new": "2bf7af03c5092cdc03e8ccb9fadff018",
+   "_addr": "0x7EBF2F2C",
+   "_note": "first candidate (myset-latch): code: ENTER (only from P, A, S, M) (16 B at 0x7EBF2F2C, 4 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1FCD",
+   "expect": "74656d4e616d65006c303400676574536869",
+   "new": "802b049000dddacba8ffc00c280682cc58f9",
+   "_addr": "0x7EBF2FED",
+   "_note": "first candidate (myset-latch): code: LEAVE (the shooting mode of the settings from before) (18 B at 0x7EBF2FED, 1 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D19CF",
+   "expect": "7400543039006861735072696e74436f75",
+   "new": "dd33cea8ff0004a001c805dff018cc57ff",
+   "_addr": "0x7EBF29EF",
+   "_note": "first candidate (myset-latch): code: EN2 (the guard: the Myset holds settings) (17 B at 0x7EBF29EF, 0 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D2AE0",
+   "expect": "00743031006973466c61736841697200",
+   "new": "dddd97daff0004f00488f82574cc05f4",
+   "_addr": "0x7EBF3B00",
+   "_note": "first candidate (myset-latch): code: SETB (setModeDialState, first part) (16 B at 0x7EBF3B00, 0 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D00CC",
+   "expect": "2a3a204d656469614374726c00",
+   "new": "580477ddfd6d0e00c00cdff018",
+   "_addr": "0x7EBF10EC",
+   "_note": "first candidate (myset-latch): code: MARK (the function is active until the release) (13 B at 0x7EBF10EC, 3 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1EF2",
+   "expect": "537472696e670069313100676574",
+   "new": "f0f19d98dd37070e00300ccccfe1",
+   "_addr": "0x7EBF2F12",
+   "_note": "first candidate (myset-latch): code: SETC (setModeDialState's call and the mode-dial-change handling) (14 B at 0x7EBF2F12, 0 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1934",
+   "expect": "303900726577696e6446",
+   "new": "dde90c0e000000cca511",
+   "_addr": "0x7EBF2954",
+   "_note": "first candidate (myset-latch): code: SET (the GUI's flag) (10 B at 0x7EBF2954, 2 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4248",
+   "expect": "fc7acd7e",
+   "new": "d825bf7e",
+   "_addr": "0x7EED5268",
+   "_note": "first candidate (myset-latch): Fn dispatcher table 0x7EED5254, code 2263 (Myset1): the stock stub 0x7ECD7AFC (while the key is down: load, and restore at the release) -> LATCH 0x7EBF25D8 (a press latches, the next press goes back)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4250",
+   "expect": "fc7acd7e",
+   "new": "d825bf7e",
+   "_addr": "0x7EED5270",
+   "_note": "first candidate (myset-latch): Fn dispatcher table 0x7EED5254, code 2264 (Myset2): the stock stub 0x7ECD7AFC (while the key is down: load, and restore at the release) -> LATCH 0x7EBF25D8 (a press latches, the next press goes back)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4258",
+   "expect": "fc7acd7e",
+   "new": "d825bf7e",
+   "_addr": "0x7EED5278",
+   "_note": "first candidate (myset-latch): Fn dispatcher table 0x7EED5254, code 2265 (Myset3): the stock stub 0x7ECD7AFC (while the key is down: load, and restore at the release) -> LATCH 0x7EBF25D8 (a press latches, the next press goes back)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4260",
+   "expect": "fc7acd7e",
+   "new": "d825bf7e",
+   "_addr": "0x7EED5280",
+   "_note": "first candidate (myset-latch): Fn dispatcher table 0x7EED5254, code 2266 (Myset4): the stock stub 0x7ECD7AFC (while the key is down: load, and restore at the release) -> LATCH 0x7EBF25D8 (a press latches, the next press goes back)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAAFE23",
+   "expect": "0c",
+   "new": "0b",
+   "_addr": "0x7EED0E43",
+   "_note": "first candidate (myset-latch): start checks of code 2263, list 0x7EED0E41 [6, 11, 12, 13, 15, 18, 31, 34, 35, 37, 41, 42]: check 12 (MODE_MY_MODE_JUDGE 0x7ECD1BE9: not while the mode dial state is a Myset) -> 11, which the list already has"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAAFE2F",
+   "expect": "0c",
+   "new": "0b",
+   "_addr": "0x7EED0E4F",
+   "_note": "first candidate (myset-latch): start checks of code 2264, list 0x7EED0E4D [6, 11, 12, 13, 15, 18, 31, 34, 35, 37, 41, 42]: check 12 (MODE_MY_MODE_JUDGE 0x7ECD1BE9: not while the mode dial state is a Myset) -> 11, which the list already has"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAAFE3B",
+   "expect": "0c",
+   "new": "0b",
+   "_addr": "0x7EED0E5B",
+   "_note": "first candidate (myset-latch): start checks of code 2265, list 0x7EED0E59 [6, 11, 12, 13, 15, 18, 31, 34, 35, 37, 41, 42]: check 12 (MODE_MY_MODE_JUDGE 0x7ECD1BE9: not while the mode dial state is a Myset) -> 11, which the list already has"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAAFE47",
+   "expect": "0c",
+   "new": "0b",
+   "_addr": "0x7EED0E67",
+   "_note": "first candidate (myset-latch): start checks of code 2266, list 0x7EED0E65 [6, 11, 12, 13, 15, 18, 31, 34, 35, 37, 41, 42]: check 12 (MODE_MY_MODE_JUDGE 0x7ECD1BE9: not while the mode dial state is a Myset) -> 11, which the list already has"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D0EE4",
+   "expect": "6d65004d3231006d6f76655a6f6f6d4672616d65004d3232007a6f6f6d5468726f7567",
+   "new": "f004f82544f0f1a010c417802b049000ddb8dca8ffc00c28fda003c703002809df0004",
+   "_addr": "0x7EBF1F04",
+   "_note": "code: GMD2 and PREV (the mode dial state for the mode screen: with a Myset on, the shooting mode from before) (35 B at 0x7EBF1F04, 1 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D24D2",
+   "expect": "7450616972696e6752657375",
+   "new": "ddeb9ddaff0004f004cc41fa",
+   "_addr": "0x7EBF34F2",
+   "_note": "code: FIX (entry: a Myset is on and no button is set to it -> leave it) (12 B at 0x7EBF34F2, 2 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1F1C",
+   "expect": "693133007475726e4f6e54465400693134007475726e4f6666544654006a3031006a3032006765744c696665",
+   "new": "f82544f0f1a010c42283fac3c7088a2f88dd280a0e00a018acc81048aa39c9f2cdb3ef000482cca8f8dfc00c",
+   "_addr": "0x7EBF2F3C",
+   "_note": "code: FIXA (the test of the ten button settings 47-56) (44 B at 0x7EBF2F3C, 4 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D17EA",
+   "expect": "7272656e74496e666f00",
+   "new": "dd330e0e000000ccc500",
+   "_addr": "0x7EBF280A",
+   "_note": "code: FIXB (the GUI's flag) (10 B at 0x7EBF280A, 0 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D18B6",
+   "expect": "657870616e64416e696d",
+   "new": "dd07aadaff0004cc18fd",
+   "_addr": "0x7EBF28D6",
+   "_note": "code: FIXC (CameraCommon) (10 B at 0x7EBF28D6, 0 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D15D5",
+   "expect": "735265636f7264696e6700",
+   "new": "f00488f82574f0f1dfc00c",
+   "_addr": "0x7EBF25F5",
+   "_note": "code: FIXD (setModeDialState) (11 B at 0x7EBF25F5, 0 B free after)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9DCA32",
+   "expect": "f004fcded0e0007ff82544f0f1",
+   "new": "fcded0e0007fddac44dfff0004",
+   "_addr": "0x7EDFDA52",
+   "_note": "the mode screen's open routine 0x7EDFDA2A: `mov (a0),a1; mov 0x7F00E0D0,a2; mov (68,a1),a1; calls (a1)` (getModeDialState) -> `mov 0x7F00E0D0,a2; call GMD2` (13 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x8B4314",
+   "expect": "ddea0f0100300c",
+   "new": "ddbee1f1ffc00c",
+   "_addr": "0x7ECD5334",
+   "_note": "the mode-change handler 0x7ECD5270: the log call `call 0x7ECE631E` ('isEndingServiceSubAppMdlEndService == false') before the read of the mode-dial flag -> `call FIX` (7 B in place)"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x2F7906",
+   "expect": "21043d0438043c0430043d04350420003204200040043504360438043c04200040004100300032004200400020003f04400438040d000a003d0430044204380441043a0430043d04350420003d04300420003104430442043e043d04200040004100300032003500400000002104",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language bgr: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3076E0",
+   "expect": "2623f4bf9223f4bffe23f4bf6a24f4bf",
+   "new": "2623f4bf2623f4bf2623f4bf2623f4bf",
+   "_note": "language bgr: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308024",
+   "expect": "1884f4bf8484f4bf",
+   "new": "2623f4bf2623f4bf",
+   "_note": "language bgr: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308048",
+   "expect": "9a86f4bf0687f4bf",
+   "new": "2623f4bf2623f4bf",
+   "_note": "language bgr: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x308558",
+   "expect": "cecef4bf3acff4bfa6cff4bf12d0f4bf",
+   "new": "2623f4bf2623f4bf2623f4bf2623f4bf",
+   "_note": "language bgr: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x30B172",
+   "expect": "09634000410030003200350040000963ae94cd624464400041003000320042004000000009634000410030003200350040000963ae94cd624464400041003000320043004000000009634000410030003200350040000963ae94cd62446440004100300032004400400000000963",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language chs: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x312E20",
+   "expect": "92f1f3bfb6f1f3bfdaf1f3bffef1f3bf",
+   "new": "92f1f3bf92f1f3bf92f1f3bf92f1f3bf",
+   "_note": "language chs: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x313764",
+   "expect": "bc1ff4bfe01ff4bf",
+   "new": "92f1f3bf92f1f3bf",
+   "_note": "language chs: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x313788",
+   "expect": "f820f4bf1c21f4bf",
+   "new": "92f1f3bf92f1f3bf",
+   "_note": "language chs: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x313C98",
+   "expect": "4240f4bf6640f4bf8a40f4bfae40f4bf",
+   "new": "92f1f3bf92f1f3bf92f1f3bf92f1f3bf",
+   "_note": "language chs: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3167B8",
+   "expect": "096340004100300032003500400009631592cd621d654000410030003200420040000000096340004100300032003500400009631592cd621d654000410030003200430040000000096340004100300032003500400009631592cd621d6540004100300032004400400000000963",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language cht: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31E460",
+   "expect": "d8f1f3bffcf1f3bf20f2f3bf44f2f3bf",
+   "new": "d8f1f3bfd8f1f3bfd8f1f3bfd8f1f3bf",
+   "_note": "language cht: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31EDA4",
+   "expect": "f21ff4bf1620f4bf",
+   "new": "d8f1f3bfd8f1f3bf",
+   "_note": "language cht: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31EDC8",
+   "expect": "2e21f4bf5221f4bf",
+   "new": "d8f1f3bfd8f1f3bf",
+   "_note": "language cht: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x31F2D8",
+   "expect": "1c40f4bf4040f4bf6440f4bf8840f4bf",
+   "new": "d8f1f3bfd8f1f3bfd8f1f3bfd8f1f3bf",
+   "_note": "language cht: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x324BCE",
+   "expect": "46006f00630065006e00ed00200076002000720065007e0169006d00750020004000410030003200420040000d000a00700059016900200073007400690073006b006e0075007400e9006d002000400041003000320035004000000046006f00630065006e00ed00200076002000",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language csy: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x333884",
+   "expect": "ee1ff4bf4a20f4bfa620f4bf0221f4bf",
+   "new": "ee1ff4bfee1ff4bfee1ff4bfee1ff4bf",
+   "_note": "language csy: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3341C8",
+   "expect": "6e7bf4bfca7bf4bf",
+   "new": "ee1ff4bfee1ff4bf",
+   "_note": "language csy: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3341EC",
+   "expect": "f67df4bf527ef4bf",
+   "new": "ee1ff4bfee1ff4bf",
+   "_note": "language csy: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3346FC",
+   "expect": "c8bff4bf24c0f4bf80c0f4bfdcc0f4bf",
+   "new": "ee1ff4bfee1ff4bfee1ff4bfee1ff4bf",
+   "_note": "language csy: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x339D2C",
+   "expect": "4f00700074006100670065006c007300650020006d006500640020004000410030003200420040000d000a006d006500640065006e0073002000400041003000320035004000200068006f006c00640065007300200069006e006400650000004f00700074006100670065006c00",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language dan: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x348BC8",
+   "expect": "4c1bf4bfac1bf4bf0c1cf4bf6c1cf4bf",
+   "new": "4c1bf4bf4c1bf4bf4c1bf4bf4c1bf4bf",
+   "_note": "language dan: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x34950C",
+   "expect": "3e77f4bf9e77f4bf",
+   "new": "4c1bf4bf4c1bf4bf",
+   "_note": "language dan: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349530",
+   "expect": "8679f4bfe679f4bf",
+   "new": "4c1bf4bf4c1bf4bf",
+   "_note": "language dan: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x349A40",
+   "expect": "dcbcf4bf3cbdf4bf9cbdf4bffcbdf4bf",
+   "new": "4c1bf4bf4c1bf4bf4c1bf4bf4c1bf4bf",
+   "_note": "language dan: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x34F8AA",
+   "expect": "5700e4006800720065006e00640020006700650064007200fc0063006b00740065007200200040004100300032003500400020000d000a005400610073007400650020004100750066006e00610068006d0065006e0020006d006900740020004000410030003200420040002000",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language deu: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x35F348",
+   "expect": "ca24f4bf4c25f4bfce25f4bf5026f4bf",
+   "new": "ca24f4bfca24f4bfca24f4bfca24f4bf",
+   "_note": "language deu: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x35FC8C",
+   "expect": "8087f4bf0288f4bf",
+   "new": "ca24f4bfca24f4bf",
+   "_note": "language deu: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x35FCB0",
+   "expect": "6c8af4bfee8af4bf",
+   "new": "ca24f4bfca24f4bf",
+   "_note": "language deu: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3601C0",
+   "expect": "92d2f4bf14d3f4bf96d3f4bf18d4f4bf",
+   "new": "ca24f4bfca24f4bfca24f4bfca24f4bf",
+   "_note": "language deu: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x366496",
+   "expect": "9b03ae03c803b7032000bc03b5032000c403bf0320004000410030003200420040002000b503bd03ce0320000d000a00c003b903ad03b603b503c403b5032000c403bf032000ba03bf03c503bc03c003af03200040004100300032003500400000009b03ae03c803b7032000bc03",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language ell: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3769A8",
+   "expect": "b628f4bf1829f4bf7a29f4bfdc29f4bf",
+   "new": "b628f4bfb628f4bfb628f4bfb628f4bf",
+   "_note": "language ell: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3772EC",
+   "expect": "fa8ef4bf5c8ff4bf",
+   "new": "b628f4bfb628f4bf",
+   "_note": "language ell: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377310",
+   "expect": "8691f4bfe891f4bf",
+   "new": "b628f4bfb628f4bf",
+   "_note": "language ell: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x377820",
+   "expect": "e4def4bf46dff4bfa8dff4bf0ae0f4bf",
+   "new": "b628f4bfb628f4bfb628f4bfb628f4bf",
+   "_note": "language ell: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x37CFDC",
+   "expect": "530068006f006f00740069006e0067002000770069007400680020004000410030003200420040000d000a007700680069006c0065002000700075007300680069006e0067002000400041003000320035004000200062007500740074006f006e000000530068006f006f007400",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language enu: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38BF54",
+   "expect": "fc1df4bf601ef4bfc41ef4bf281ff4bf",
+   "new": "fc1df4bffc1df4bffc1df4bffc1df4bf",
+   "_note": "language enu: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38C898",
+   "expect": "d07af4bf347bf4bf",
+   "new": "fc1df4bffc1df4bf",
+   "_note": "language enu: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38C8BC",
+   "expect": "5a7df4bfbe7df4bf",
+   "new": "fc1df4bffc1df4bf",
+   "_note": "language enu: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x38CDCC",
+   "expect": "96c2f4bffac2f4bf5ec3f4bfc2c3f4bf",
+   "new": "fc1df4bffc1df4bffc1df4bffc1df4bf",
+   "_note": "language enu: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x392642",
+   "expect": "44006900730070006100720061007200200063006f006e00200040004100300032004200400020006d00690065006e0074007200610073000d000a00730065002000700075006c0073006100200065006c00200062006f007400f3006e0020004000410030003200350040000000",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language esp: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A1978",
+   "expect": "621ef4bfd01ef4bf3e1ff4bfac1ff4bf",
+   "new": "621ef4bf621ef4bf621ef4bf621ef4bf",
+   "_note": "language esp: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A22BC",
+   "expect": "927df4bf007ef4bf",
+   "new": "621ef4bf621ef4bf",
+   "_note": "language esp: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A22E0",
+   "expect": "3080f4bf9e80f4bf",
+   "new": "621ef4bf621ef4bf",
+   "_note": "language esp: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A27F0",
+   "expect": "e0c4f4bf4ec5f4bfbcc5f4bf2ac6f4bf",
+   "new": "621ef4bf621ef4bf621ef4bf621ef4bf",
+   "_note": "language esp: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3A7E20",
+   "expect": "500069006c00640069007300740061006d0069006e00650020006b006100730075007400610064006500730020004000410030003200420040000d000a006a0061002000760061006a00750074006100640065007300200040004100300032003500400020006e00750070007000",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language eti: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B6C8C",
+   "expect": "401cf4bfb21cf4bf241df4bf961df4bf",
+   "new": "401cf4bf401cf4bf401cf4bf401cf4bf",
+   "_note": "language eti: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B75D0",
+   "expect": "2c77f4bf9e77f4bf",
+   "new": "401cf4bf401cf4bf",
+   "_note": "language eti: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B75F4",
+   "expect": "9e79f4bf107af4bf",
+   "new": "401cf4bf401cf4bf",
+   "_note": "language eti: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3B7B04",
+   "expect": "b6bcf4bf28bdf4bf9abdf4bf0cbef4bf",
+   "new": "401cf4bf401cf4bf401cf4bf401cf4bf",
+   "_note": "language eti: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3BD238",
+   "expect": "4b007500760061007500730020004000410030003200420040002d007000610069006e0069006b006b00650065006c006c0061000d000a007000610069006e006500740074006100650073007300610020004000410030003200350040002d007000610069006e0069006b006500",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language fin: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CC5A4",
+   "expect": "581cf4bfce1cf4bf441df4bfba1df4bf",
+   "new": "581cf4bf581cf4bf581cf4bf581cf4bf",
+   "_note": "language fin: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CCEE8",
+   "expect": "607cf4bfd67cf4bf",
+   "new": "581cf4bf581cf4bf",
+   "_note": "language fin: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CCF0C",
+   "expect": "1c7ff4bf927ff4bf",
+   "new": "581cf4bf581cf4bf",
+   "_note": "language fin: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3CD41C",
+   "expect": "3cc4f4bfb2c4f4bf28c5f4bf9ec5f4bf",
+   "new": "581cf4bf581cf4bf581cf4bf581cf4bf",
+   "_note": "language fin: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3D2F86",
+   "expect": "4400e90063006c0065006e006300680065007a002000610076006500630020004000410030003200420040000d000a0065006e0020007000720065007300730061006e007400200073007500720020000d000a006c006100200074006f0075006300680065002000400041003000",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language fra: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E2DCC",
+   "expect": "a621f4bf1c22f4bf9222f4bf0823f4bf",
+   "new": "a621f4bfa621f4bfa621f4bfa621f4bf",
+   "_note": "language fra: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E3710",
+   "expect": "c884f4bf3e85f4bf",
+   "new": "a621f4bfa621f4bf",
+   "_note": "language fra: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E3734",
+   "expect": "6e87f4bfe487f4bf",
+   "new": "a621f4bfa621f4bf",
+   "_note": "language fra: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E3C44",
+   "expect": "3ecff4bfb4cff4bf2ad0f4bfa0d0f4bf",
+   "new": "a621f4bfa621f4bfa621f4bfa621f4bf",
+   "_note": "language fra: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3E996E",
+   "expect": "53006e0069006d0061006e006a00650020007300610020004000410030003200420040002000640072007e0161006e006a0065006d0020000d000a0040004100300032003500400020007400690070006b006500000053006e0069006d0061006e006a0065002000730061002000",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language hrv: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3F98BC",
+   "expect": "8e23f4bfe423f4bf3a24f4bf9024f4bf",
+   "new": "8e23f4bf8e23f4bf8e23f4bf8e23f4bf",
+   "_note": "language hrv: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FA200",
+   "expect": "5488f4bfaa88f4bf",
+   "new": "8e23f4bf8e23f4bf",
+   "_note": "language hrv: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FA224",
+   "expect": "128bf4bf688bf4bf",
+   "new": "8e23f4bf8e23f4bf",
+   "_note": "language hrv: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x3FA734",
+   "expect": "fad4f4bf50d5f4bfa6d5f4bffcd5f4bf",
+   "new": "8e23f4bf8e23f4bf8e23f4bf8e23f4bf",
+   "_note": "language hrv: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x400512",
+   "expect": "460065006c007600e900740065006c003a00200040004100300032004200400020000d000a006b00f6007a00620065006e002000400041003000320035004000200067006f006d00620020006e0079006f006d00760061000000460065006c007600e900740065006c003a002000",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language hun: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x40FF74",
+   "expect": "3223f4bf8c23f4bfe623f4bf4024f4bf",
+   "new": "3223f4bf3223f4bf3223f4bf3223f4bf",
+   "_note": "language hun: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4108B8",
+   "expect": "d284f4bf2c85f4bf",
+   "new": "3223f4bf3223f4bf",
+   "_note": "language hun: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4108DC",
+   "expect": "8c87f4bfe687f4bf",
+   "new": "3223f4bf3223f4bf",
+   "_note": "language hun: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x410DEC",
+   "expect": "1ad1f4bf74d1f4bfced1f4bf28d2f4bf",
+   "new": "3223f4bf3223f4bf3223f4bf3223f4bf",
+   "_note": "language hun: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4168E6",
+   "expect": "4d0065006d006f0074007200650074002000640065006e00670061006e00200074006f006d0062006f006c000d000a004000410030003200420040002000730061006100740020006d0065006e0065006b0061006e00200040004100300032003500400000004d0065006d006f00",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language ind: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x42609C",
+   "expect": "0621f4bf6c21f4bfd221f4bf3822f4bf",
+   "new": "0621f4bf0621f4bf0621f4bf0621f4bf",
+   "_note": "language ind: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4269E0",
+   "expect": "7282f4bfd882f4bf",
+   "new": "0621f4bf0621f4bf",
+   "_note": "language ind: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x426A04",
+   "expect": "0885f4bf6e85f4bf",
+   "new": "0621f4bf0621f4bf",
+   "_note": "language ind: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x426F14",
+   "expect": "3ecbf4bfa4cbf4bf0accf4bf70ccf4bf",
+   "new": "0621f4bf0621f4bf0621f4bf0621f4bf",
+   "_note": "language ind: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x42CD28",
+   "expect": "53006300610074007400610072006500200063006f006e0020004000410030003200420040000d000a006d0065006e0074007200650020007300690020007000720065006d006500200069006c00200074006100730074006f002000400041003000320035004000000053006300",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language ita: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43C5E8",
+   "expect": "4823f4bfb223f4bf1c24f4bf8624f4bf",
+   "new": "4823f4bf4823f4bf4823f4bf4823f4bf",
+   "_note": "language ita: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43CF2C",
+   "expect": "f883f4bf6284f4bf",
+   "new": "4823f4bf4823f4bf",
+   "_note": "language ita: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43CF50",
+   "expect": "8286f4bfec86f4bf",
+   "new": "4823f4bf4823f4bf",
+   "_note": "language ita: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x43D460",
+   "expect": "c6d0f4bf30d1f4bf9ad1f4bf04d2f4bf",
+   "new": "4823f4bf4823f4bf4823f4bf4823f4bf",
+   "_note": "language ita: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x440F14",
+   "expect": "4000410030003200350040009230bc6257306a304c308930ae64715f59308b3068300d000a007b76329355308c30663044308b304000410030003200420040000d000a002d8a9a5b6730ae64715f57307e305930023000004000410030003200350040009230bc6257306a304c30",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language jpn: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44BF20",
+   "expect": "3401f4bf8c01f4bfe401f4bf3c02f4bf",
+   "new": "3401f4bf3401f4bf3401f4bf3401f4bf",
+   "_note": "language jpn: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44C864",
+   "expect": "ec3cf4bf443df4bf",
+   "new": "3401f4bf3401f4bf",
+   "_note": "language jpn: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44C888",
+   "expect": "b23ef4bf0a3ff4bf",
+   "new": "3401f4bf3401f4bf",
+   "_note": "language jpn: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x44CD98",
+   "expect": "2274f4bf7a74f4bfd274f4bf2a75f4bf",
+   "new": "3401f4bf3401f4bf3401f4bf3401f4bf",
+   "_note": "language jpn: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4508E0",
+   "expect": "400041003000320035004000200084bcbcd244c7200004b278b9200044cc0d000a00f1b45db818b4b4c5200088c794b20d000a00400041003000320042004000200024c115c83cc75cb820002ccd01c669d5c8b2e4b22e000000400041003000320035004000200084bcbcd244c7",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language kor: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45B6A0",
+   "expect": "0001f4bf5a01f4bfb401f4bf0e02f4bf",
+   "new": "0001f4bf0001f4bf0001f4bf0001f4bf",
+   "_note": "language kor: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45BFE4",
+   "expect": "6e3ff4bfc83ff4bf",
+   "new": "0001f4bf0001f4bf",
+   "_note": "language kor: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45C008",
+   "expect": "3a41f4bf9441f4bf",
+   "new": "0001f4bf0001f4bf",
+   "_note": "language kor: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x45C518",
+   "expect": "6477f4bfbe77f4bf1878f4bf7278f4bf",
+   "new": "0001f4bf0001f4bf0001f4bf0001f4bf",
+   "_note": "language kor: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x462426",
+   "expect": "46006f0074006f0067007200610066006100760069006d006100730020007300750020004000410030003200420040000d000a00730070006100750064007e01690061006e007400200040004100300032003500400020006d0079006700740075006b000501000046006f007400",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language lth: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4721FC",
+   "expect": "4624f4bfae24f4bf1625f4bf7e25f4bf",
+   "new": "4624f4bf4624f4bf4624f4bf4624f4bf",
+   "_note": "language lth: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x472B40",
+   "expect": "a088f4bf0889f4bf",
+   "new": "4624f4bf4624f4bf",
+   "_note": "language lth: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x472B64",
+   "expect": "368bf4bf9e8bf4bf",
+   "new": "4624f4bf4624f4bf",
+   "_note": "language lth: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x473074",
+   "expect": "74d4f4bfdcd4f4bf44d5f4bfacd5f4bf",
+   "new": "4624f4bf4624f4bf4624f4bf4624f4bf",
+   "_note": "language lth: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x478D04",
+   "expect": "46006f0074006f0067007200610066001301610161006e00610020006100720020004000410030003200420040000d000a007400750072006f00740020006e006f00730070006900650073007400750020000d000a00740061007500730074006900460175002000400041003000",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language lvi: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x488D38",
+   "expect": "2423f4bf9a23f4bf1024f4bf8624f4bf",
+   "new": "2423f4bf2423f4bf2423f4bf2423f4bf",
+   "_note": "language lvi: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x48967C",
+   "expect": "e687f4bf5c88f4bf",
+   "new": "2423f4bf2423f4bf",
+   "_note": "language lvi: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4896A0",
+   "expect": "a28af4bf188bf4bf",
+   "new": "2423f4bf2423f4bf",
+   "_note": "language lvi: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x489BB0",
+   "expect": "56d5f4bfccd5f4bf42d6f4bfb8d6f4bf",
+   "new": "2423f4bf2423f4bf2423f4bf2423f4bf",
+   "_note": "language lvi: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x48F3E0",
+   "expect": "4d0065006e00670061006d00620069006c002000670061006d006200610072000d000a00640065006e00670061006e0020004000410030003200420040002000730061006d00620069006c000d000a006d0065006e0065006b0061006e00200062007500740061006e0067002000",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language msl: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49E398",
+   "expect": "001ef4bf7c1ef4bff81ef4bf741ff4bf",
+   "new": "001ef4bf001ef4bf001ef4bf001ef4bf",
+   "_note": "language msl: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49ECDC",
+   "expect": "047af4bf807af4bf",
+   "new": "001ef4bf001ef4bf",
+   "_note": "language msl: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49ED00",
+   "expect": "927cf4bf0e7df4bf",
+   "new": "001ef4bf001ef4bf",
+   "_note": "language msl: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x49F210",
+   "expect": "d8c0f4bf54c1f4bfd0c1f4bf4cc2f4bf",
+   "new": "001ef4bf001ef4bf001ef4bf001ef4bf",
+   "_note": "language msl: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4A4E54",
+   "expect": "46006f0074006f0067007200610066006500720065006e0020006d006500740020004000410030003200420040000d000a00740065007200770069006a006c00200075002000400041003000320035004000200069006e006400720075006b007400000046006f0074006f006700",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language nld: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B4A68",
+   "expect": "7422f4bfd822f4bf3c23f4bfa023f4bf",
+   "new": "7422f4bf7422f4bf7422f4bf7422f4bf",
+   "_note": "language nld: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B53AC",
+   "expect": "2284f4bf8684f4bf",
+   "new": "7422f4bf7422f4bf",
+   "_note": "language nld: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B53D0",
+   "expect": "9686f4bffa86f4bf",
+   "new": "7422f4bf7422f4bf",
+   "_note": "language nld: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4B58E0",
+   "expect": "5ecff4bfc2cff4bf26d0f4bf8ad0f4bf",
+   "new": "7422f4bf7422f4bf7422f4bf7422f4bf",
+   "_note": "language nld: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4BAAF6",
+   "expect": "540061002000620069006c006400650020006d006500640020004000410030003200420040000d000a006d0065006e0073002000400041003000320035004000200068006f006c00640065007300200069006e006e0065000000540061002000620069006c006400650020006d00",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language nor: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4C9070",
+   "expect": "1619f4bf7019f4bfca19f4bf241af4bf",
+   "new": "1619f4bf1619f4bf1619f4bf1619f4bf",
+   "_note": "language nor: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4C99B4",
+   "expect": "7871f4bfd271f4bf",
+   "new": "1619f4bf1619f4bf",
+   "_note": "language nor: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4C99D8",
+   "expect": "ac73f4bf0674f4bf",
+   "new": "1619f4bf1619f4bf",
+   "_note": "language nor: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4C9EE8",
+   "expect": "76b5f4bfd0b5f4bf2ab6f4bf84b6f4bf",
+   "new": "1619f4bf1619f4bf1619f4bf1619f4bf",
+   "_note": "language nor: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4CFB3C",
+   "expect": "46006f0074006f0067007200610066006f00770061006e006900650020007a0020004000410030003200420040000d000a0070006f00640063007a006100730020006e0061006300690073006b0061006e00690061002000400041003000320035004000000046006f0074006f00",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language plk: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4DFD0C",
+   "expect": "5c23f4bfc223f4bf2824f4bf8e24f4bf",
+   "new": "5c23f4bf5c23f4bf5c23f4bf5c23f4bf",
+   "_note": "language plk: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E0650",
+   "expect": "3a89f4bfa089f4bf",
+   "new": "5c23f4bf5c23f4bf",
+   "_note": "language plk: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E0674",
+   "expect": "c68bf4bf2c8cf4bf",
+   "new": "5c23f4bf5c23f4bf",
+   "_note": "language plk: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E0B84",
+   "expect": "20d5f4bf86d5f4bfecd5f4bf52d6f4bf",
+   "new": "5c23f4bf5c23f4bf5c23f4bf5c23f4bf",
+   "_note": "language plk: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4E6BDA",
+   "expect": "44006900730070006100720061007200200063006f006d0020004000410030003200420040000d000a0065006e007100750061006e0074006f0020007000720069006d006500200062006f007400e3006f0020004000410030003200350040000000440069007300700061007200",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language ptg: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F740C",
+   "expect": "fa25f4bf5c26f4bfbe26f4bf2027f4bf",
+   "new": "fa25f4bffa25f4bffa25f4bffa25f4bf",
+   "_note": "language ptg: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F7D50",
+   "expect": "d88cf4bf3a8df4bf",
+   "new": "fa25f4bffa25f4bf",
+   "_note": "language ptg: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F7D74",
+   "expect": "5e8ff4bfc08ff4bf",
+   "new": "fa25f4bffa25f4bf",
+   "_note": "language ptg: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4F8284",
+   "expect": "32daf4bf94daf4bff6daf4bf58dbf4bf",
+   "new": "fa25f4bffa25f4bffa25f4bffa25f4bf",
+   "_note": "language ptg: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x4FE15A",
+   "expect": "46006f0074006f006700720061006600690065007200650020006300750020004000410030003200420040000d000a00610070006100730061006e00640020006200750074006f006e0075006c002000400041003000320035004000000046006f0074006f006700720061006600",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language rom: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50DFF8",
+   "expect": "7a25f4bfd825f4bf3626f4bf9426f4bf",
+   "new": "7a25f4bf7a25f4bf7a25f4bf7a25f4bf",
+   "_note": "language rom: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50E93C",
+   "expect": "f089f4bf4e8af4bf",
+   "new": "7a25f4bf7a25f4bf",
+   "_note": "language rom: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50E960",
+   "expect": "948cf4bff28cf4bf",
+   "new": "7a25f4bf7a25f4bf",
+   "_note": "language rom: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x50EE70",
+   "expect": "58d5f4bfb6d5f4bf14d6f4bf72d6f4bf",
+   "new": "7a25f4bf7a25f4bf7a25f4bf7a25f4bf",
+   "_note": "language rom: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x514138",
+   "expect": "21044a0435043c043a04300420004104200040004100300032004200400020003f04400438040d000a001d043004360430044204380438042000400041003000320035004000000021044a0435043c043a04300420004104200040004100300032004300400020003f0440043804",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language rus: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x522798",
+   "expect": "5819f4bfa019f4bfe819f4bf301af4bf",
+   "new": "5819f4bf5819f4bf5819f4bf5819f4bf",
+   "_note": "language rus: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5230DC",
+   "expect": "8072f4bfc872f4bf",
+   "new": "5819f4bf5819f4bf",
+   "_note": "language rus: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523100",
+   "expect": "e074f4bf2875f4bf",
+   "new": "5819f4bf5819f4bf",
+   "_note": "language rus: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x523610",
+   "expect": "6eb4f4bfb6b4f4bffeb4f4bf46b5f4bf",
+   "new": "5819f4bf5819f4bf5819f4bf5819f4bf",
+   "_note": "language rus: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x52896A",
+   "expect": "46006f00740065006e0069006500200076002000720065007e0169006d00650020004000410030003200420040000d000a007000720069002000730074006c0061000d0165006e006f006d002000400041003000320035004000000046006f00740065006e006900650020007600",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language sky: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x537944",
+   "expect": "8a19f4bfe619f4bf421af4bf9e1af4bf",
+   "new": "8a19f4bf8a19f4bf8a19f4bf8a19f4bf",
+   "_note": "language sky: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x538288",
+   "expect": "dc75f4bf3876f4bf",
+   "new": "8a19f4bf8a19f4bf",
+   "_note": "language sky: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5382AC",
+   "expect": "5678f4bfb278f4bf",
+   "new": "8a19f4bf8a19f4bf",
+   "_note": "language sky: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5387BC",
+   "expect": "a8bbf4bf04bcf4bf60bcf4bfbcbcf4bf",
+   "new": "8a19f4bf8a19f4bf8a19f4bf8a19f4bf",
+   "_note": "language sky: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x53E73A",
+   "expect": "46006f0074006f0067007200610066006900720061006e006a00650020007a0020004000410030003200420040000d000a006f006200200073007400690073006e006a0065006e00690020007400690070006b00690020004000410030003200350040002e00000046006f007400",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language slv: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x54F388",
+   "expect": "5a25f4bfc225f4bf2a26f4bf9226f4bf",
+   "new": "5a25f4bf5a25f4bf5a25f4bf5a25f4bf",
+   "_note": "language slv: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x54FCCC",
+   "expect": "a289f4bf0a8af4bf",
+   "new": "5a25f4bf5a25f4bf",
+   "_note": "language slv: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x54FCF0",
+   "expect": "168cf4bf7e8cf4bf",
+   "new": "5a25f4bf5a25f4bf",
+   "_note": "language slv: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x550200",
+   "expect": "14dbf4bf7cdbf4bfe4dbf4bf4cdcf4bf",
+   "new": "5a25f4bf5a25f4bf5a25f4bf5a25f4bf",
+   "_note": "language slv: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x555C9E",
+   "expect": "53006e0069006d0061006e006a006500200070006f006d006f0007017500200040004100300032004200400020000d000a0064006f006b0020006a00650020007000720069007400690073006e00750074006f0020006400750067006d0065002000400041003000320035004000",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language srb: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x56586C",
+   "expect": "be20f4bf2e21f4bf9e21f4bf0e22f4bf",
+   "new": "be20f4bfbe20f4bfbe20f4bfbe20f4bf",
+   "_note": "language srb: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5661B0",
+   "expect": "b283f4bf2284f4bf",
+   "new": "be20f4bfbe20f4bf",
+   "_note": "language srb: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5661D4",
+   "expect": "a486f4bf1487f4bf",
+   "new": "be20f4bfbe20f4bf",
+   "_note": "language srb: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5666E4",
+   "expect": "44d0f4bfb4d0f4bf24d1f4bf94d1f4bf",
+   "new": "be20f4bfbe20f4bfbe20f4bfbe20f4bf",
+   "_note": "language srb: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x56BEF8",
+   "expect": "46006f007400610020006d006500640020004000410030003200420040000d000a006f0063006800200074007200790063006b0020007000e500200040004100300032003500400020006b006e0061007000700065006e00000046006f007400610020006d006500640020004000",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language sve: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57AC9C",
+   "expect": "181ff4bf721ff4bfcc1ff4bf2620f4bf",
+   "new": "181ff4bf181ff4bf181ff4bf181ff4bf",
+   "_note": "language sve: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57B5E0",
+   "expect": "4a7af4bfa47af4bf",
+   "new": "181ff4bf181ff4bf",
+   "_note": "language sve: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57B604",
+   "expect": "b27cf4bf0c7df4bf",
+   "new": "181ff4bf181ff4bf",
+   "_note": "language sve: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x57BB14",
+   "expect": "0ac1f4bf64c1f4bfbec1f4bf18c2f4bf",
+   "new": "181ff4bf181ff4bf181ff4bf181ff4bf",
+   "_note": "language sve: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x580916",
+   "expect": "160e480e320e220e200e320e1e0e140e490e270e220e20004000410030003200420040000d000a00020e130e300e010e140e1b0e380e480e210e20004000410030003200350040000000160e480e320e220e200e320e1e0e140e490e270e220e2000400041003000320043004000",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language tha: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58DE28",
+   "expect": "3613f4bf8013f4bfca13f4bf1414f4bf",
+   "new": "3613f4bf3613f4bf3613f4bf3613f4bf",
+   "_note": "language tha: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58E76C",
+   "expect": "3a64f4bf8464f4bf",
+   "new": "3613f4bf3613f4bf",
+   "_note": "language tha: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58E790",
+   "expect": "5466f4bf9e66f4bf",
+   "new": "3613f4bf3613f4bf",
+   "_note": "language tha: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x58ECA0",
+   "expect": "4c9ef4bf969ef4bfe09ef4bf2a9ff4bf",
+   "new": "3613f4bf3613f4bf3613f4bf3613f4bf",
+   "_note": "language tha: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x594136",
+   "expect": "4000410030003200350040002000540075005f0175006e006100200062006100730031016c00310120000d000a006f006c006100720061006b002000400041003000320042004000200069006c0065002000e70065006b0069006d00000040004100300032003500400020005400",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language trk: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A2BDC",
+   "expect": "561bf4bfb41bf4bf121cf4bf701cf4bf",
+   "new": "561bf4bf561bf4bf561bf4bf561bf4bf",
+   "_note": "language trk: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A3520",
+   "expect": "0e78f4bf6c78f4bf",
+   "new": "561bf4bf561bf4bf",
+   "_note": "language trk: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A3544",
+   "expect": "567af4bfb47af4bf",
+   "new": "561bf4bf561bf4bf",
+   "_note": "language trk: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A3A54",
+   "expect": "2abef4bf88bef4bfe6bef4bf44bff4bf",
+   "new": "561bf4bf561bf4bf561bf4bf561bf4bf",
+   "_note": "language trk: the pointers of the help ids 1437-1440 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5A94BA",
+   "expect": "170439043e043c043a0430042000370420004000410030003200420040000d000a003f044004380420003d0430044204380441043a0430043d043d0456040d000a003a043d043e043f043a04380420004000410030003200350040000000170439043e043c043a04300420003704",
+   "new": "50007200650073007300200074006f002000730077006900740063006800200074006f002000740068006900730020004d0079007300650074002e000d000a0050007200650073007300200061006700610069006e00200074006f002000720065007400750072006e002e000000",
+   "_note": "language ukr: the help text 'Press to switch to this Myset.\\r\\nPress again to return.' over the stock help texts at this place"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5B8F04",
+   "expect": "da20f4bf3821f4bf9621f4bff421f4bf",
+   "new": "da20f4bfda20f4bfda20f4bfda20f4bf",
+   "_note": "language ukr: the pointers of the help ids 511-514 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5B9848",
+   "expect": "e681f4bf4482f4bf",
+   "new": "da20f4bfda20f4bf",
+   "_note": "language ukr: the pointers of the help ids 1104-1105 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5B986C",
+   "expect": "7684f4bfd484f4bf",
+   "new": "da20f4bfda20f4bf",
+   "_note": "language ukr: the pointers of the help ids 1113-1114 -> the text above"
+  },
+  {
+   "type": "bytes",
+   "block": 1,
+   "offset": "0x5B9D7C",
+   "expect": "a8ccf4bf06cdf4bf64cdf4bfc2cdf4bf",
+   "new": "da20f4bfda20f4bfda20f4bfda20f4bf",
+   "_note": "language ukr: the pointers of the help ids 1437-1440 -> the text above"
+  }
+ ]
+}

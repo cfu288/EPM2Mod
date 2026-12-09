@@ -35,6 +35,10 @@ records the name of the film simulation it is developed with, not the name in th
 [2026.12.02-rc.1](https://github.com/cfu288/EPM2Mod/releases/tag/v2026.12.02-rc.1) and the command line install, not in
 the latest release.
 
+With [ART BKT](art-bkt.md#setup) while shooting, one press of the shutter button gives one JPEG in the current Picture
+Mode and one per row that is On. Each JPEG of a film simulation records the name of its own film simulation, so a
+photo viewer shows which is which.
+
 ## Available Film Simulations
 
 <!-- BEGIN GENERATED: films -->

@@ -26,6 +26,8 @@ Repository containing the current work for creating a custom firmware mod for th
 |---|---|
 | [Snap focus](docs/guide/snap-focus.md) (experimental)<br>Only in the pre-release [2026.12.02-rc.1](https://github.com/cfu288/EPM2Mod/releases/tag/v2026.12.02-rc.1) and the command line install, not in the latest release. Tested with some success on three Olympus M.Zuiko lenses: 17 mm f/2.8, 45 mm f/1.8 and 40-150 mm. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
 | [ISO LOW](docs/guide/iso-low.md)<br>One stop more exposure than ISO 200, for a slower shutter speed or a wider aperture in bright light. The RAW has 1.33 stops less highlight room. Only in the command line install, not in the latest release. | <img src="docs/images/ui/iso-low-live-control.png" width="240" alt="The live control with LOW selected in the ISO strip"> |
+| [Mysets](docs/guide/mysets.md)<br>Switch to a saved set of settings with one press of Fn, or choose it on the top menu with its own shooting mode. Only in the command line install, not in the latest release. | <img src="docs/images/ui/myset-live-view.png" width="240" alt="Live view in A with My1 above the mode letter"> |
+| [Film simulation names with ART BKT](docs/guide/film-looks.md#usage)<br>With ART BKT while shooting, each JPEG records the name of its own film simulation. Only in the command line install, not in the latest release. | <img src="docs/images/ui/art-bkt-rows.png" width="240" alt="The ART BKT screen with Portra 400 and Velvia set to On"> |
 
 [![Nine photos, each developed in the camera with Natural and the film simulations](docs/images/film-sim-comparison.jpg)](https://cfu288.github.io/EPM2Mod/films)
 
@@ -66,8 +68,8 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/), git, gcc
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
 uv run epm2mod init            # sets up the assembler, Node, the emulator, Olympus's firmware, the firmware map and the commit hooks (about 3 minutes)
-uv run epm2mod make iso-low-4  # makes the pinned build, which `uv run epm2mod builds` names
-tools/ci.sh quick iso-low-4    # the quick check before a flash: makes the build with its checks and starts it on the update path
+uv run epm2mod make myset-panel-6  # makes the pinned build, which `uv run epm2mod builds` names
+tools/ci.sh quick myset-panel-6    # the quick check before a flash: makes the build with its checks and starts it on the update path
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to add a patch and check it.

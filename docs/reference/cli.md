@@ -782,6 +782,145 @@ Examples:
 epm2mod cam diff BEFORE AFTER
 ```
 
+### epm2mod script
+
+Check, stage, list and read a camera script: a test that the camera runs from the card (check, stage, show, read).
+
+```
+epm2mod script [-h] ACTION ...
+```
+
+- Output: nothing by itself: give an action (check, stage, show or read).
+- Needs: a checkout. Network: never.
+- Guide: [camera-scripts.md](../dev/camera-scripts.md).
+
+Examples:
+
+```sh
+epm2mod script check --help
+```
+
+### epm2mod script check
+
+Compile a script source and run it in the emulator on the build's firmware.
+
+```
+epm2mod script check [-h] [--build NAME] [--disable-ibis] SOURCE
+```
+
+- Output: the three emulator runs, then PASS, or REFUSED with each reason.
+- Needs: a checkout. Network: when Olympus's firmware is not downloaded yet.
+
+| Argument | What | Default |
+|---|---|---|
+| `SOURCE` | the source of the test |  |
+| `--build NAME` | the build the script is for; default: the pinned build |  |
+| `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
+
+- Exit 1: refused: a line the guard or the camera's deny-list refuses, a run that does not end with status 0, a destructive screen, a changed card file, Myset or setting, or an expectation that does not pass.
+- Exit 6: the emulator does not run.
+- Exit 7: the source does not compile, or the build has no card runner.
+
+Examples:
+
+```sh
+epm2mod script check SOURCE
+epm2mod script check SOURCE --disable-ibis
+```
+
+### epm2mod script stage
+
+Check a script source, then write the stamped file for the camera into a card folder.
+
+```
+epm2mod script stage [-h] [--build NAME] [--disable-ibis] SOURCE CARD
+```
+
+- Output: as check, then a line with the sha256 of each staged file.
+- Needs: a checkout. Network: when Olympus's firmware is not downloaded yet.
+
+| Argument | What | Default |
+|---|---|---|
+| `SOURCE` | the source of the test |  |
+| `CARD` | the card folder to write |  |
+| `--build NAME` | the build the script is for; default: the pinned build |  |
+| `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
+
+- Exit 1: refused, as check: nothing is staged.
+- Exit 6: the emulator does not run.
+- Exit 7: the source does not compile, or the build has no card runner.
+
+Examples:
+
+```sh
+epm2mod script stage SOURCE CARD --disable-ibis
+```
+
+### epm2mod script show
+
+List the operations of a compiled script file.
+
+```
+epm2mod script show [-h] FILE
+```
+
+- Output: a line per operation: its offset in the file and its source line.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `FILE` | a compiled script |  |
+
+- Exit 7: the file is not a compiled script.
+
+Examples:
+
+```sh
+epm2mod script show EPM2CMD.BIN
+```
+
+### epm2mod script read
+
+Read the last run of a script in a camera log: each source line with what the run left, and a verdict for each criterion.
+
+```
+epm2mod script read [-h] [--build NAME] [--disable-ibis] [--json] LOG SOURCE
+```
+
+- Output: the transcript, then PASS, FAIL or NO RECORD for each criterion.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `LOG` | the camera's log file |  |
+| `SOURCE` | the source of the test |  |
+| `--build NAME` | the build the script is for; default: the pinned build |  |
+| `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `test`: the name of the test
+- `build`: the build the source was compiled for, with the variant's ending
+- `passed`: true if the run ended with status 0, every expectation passed and the log is of this script and build
+- `status`: the status of the run's end record; null when the run was cut short
+- `criteria`: the verdict of each criterion: PASS, FAIL or NO RECORD
+- `expectations[].line`: the source line of the expectation
+- `expectations[].expect`: its text
+- `expectations[].criteria`: the criteria it proves
+- `expectations[].verdict`: PASS, FAIL or NO RECORD
+- `expectations[].found`: what the run left for it
+
+- Exit 1: an expectation did not pass, the run did not end with status 0, or the log is of another script or build.
+- Exit 7: the source does not compile, the log has no run, or the build has no card runner.
+
+Examples:
+
+```sh
+epm2mod script read EPM2LOG.BIN SOURCE --disable-ibis
+epm2mod script read EPM2LOG.BIN SOURCE --json
+```
+
 ## For releases
 
 These commands need a checkout.
@@ -823,7 +962,7 @@ epm2mod package --release-version 2026.11.19-dev
 Check that the repository is ready for the next release, and name it.
 
 ```
-epm2mod release [-h] [--final] [--from TAG] [--build NAME] [--summary TEXT] [--json]
+epm2mod release [-h] [--final] [--from TAG] [--build NAME] [--developer-tool] [--summary TEXT] [--json]
 ```
 
 - Output: the release notes and the tag's name. It creates no tag: the release workflow on GitHub runs this command, then makes, tests, tags and publishes the release.
@@ -834,6 +973,7 @@ epm2mod release [-h] [--final] [--from TAG] [--build NAME] [--summary TEXT] [--j
 | `--final` | a release for everyone (vYYYY.MM.DD), made from the rc --from names; default: a test release (-rc.N) |  |
 | `--from TAG` | the tested rc that a final release promotes, like v2026.11.29-rc.1: its commit, its date and its firmware |  |
 | `--build NAME` | a test release of this camera-tested build in place of the pinned one (-NAME.N) |  |
+| `--developer-tool` | release a build that holds a developer tool, this once; without it such a build is refused |  |
 | `--summary TEXT` | what is new in this release, in plain sentences for users; the notes show it under the title |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
 

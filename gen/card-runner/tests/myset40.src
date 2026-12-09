@@ -1,0 +1,259 @@
+# Mysets on the mode screen (GitHub issue 40, experiments/2026-12-07-myset-issue40/NOTES.md) and one ART BKT shot
+# (issue 50), for runner 2 on the Disable IBIS variant (check and stage it with --disable-ibis: Shooting Menu 2 has no
+# Image Stabilizer row there, so Bracketing is one ▼ from the top). It overwrites all four Mysets (the owner's decision of 2026-12-08). It starts in any of the modes P, A, S, M: the Mysets get that mode
+# and the three after it (the mode screen's ▼), and each mode expectation is relative to what the run read. It ends in
+# the start mode with
+# Picture Mode Natural, ART BKT Off, Mysets for iAUTO On and Debug Log On.
+# Criteria: C1 the row and a load from the place of iAUTO, C2 four Mysets, C3 five to eight presses and no hold,
+# C4 shooting mode, C5 Picture Mode, C6 WB, exposure compensation and AF target, C7 highlight and shadow, C8 leaving
+# restores, C11 the entry's text names the Myset; B50 the bracket frames carry their film simulation's name;
+# PRE the run begins in live view; CUR a probe: the menu cursor bytes keep the tab and row after the menu closes, and
+# the menu opens again on Shooting Menu 1's tab (0x00ff), as in the emulator.
+test     myset40
+build    runner-2
+criteria PRE C1 C2 C3 C4 C5 C6 C7 C8 C11 B50 CUR
+changes  Reset/Myset, Reset; Reset/Myset, Myset1 (Set, Reset); Reset/Myset, Myset2 (Set, Reset); Reset/Myset, Myset3 (Set, Reset); Reset/Myset, Myset4 (Set, Reset); Myset banks; settings
+pace     0.6
+
+step "The start: leave a Myset if one is on; START is the shooting mode the run begins in"
+  key MENU OK
+  wait 1.5
+  get 43 as START
+  expect state == 0x5100 [PRE]
+
+step "Mysets for iAUTO: Off for the saves (the mode screen is stock)"
+  set 442 0
+  expect get 442 == 0
+
+step "Myset4 (the start mode): Natural, +0.7, highlight +2"
+  get 43
+  set 363 0
+  set 111 2
+  set 9 0
+  set 2 170
+  set 85 17
+  set 384 2
+  set 385 0
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 56 [C2]
+  get 43 as M4
+
+step "Myset1 (one ▼ on the mode screen): ART1, WB Sunny, +0.7, AF target 31, highlight +2, shadow +1"
+  key MENU DOWN OK
+  wait 1.5
+  set 363 1
+  set 111 100
+  set 9 1
+  set 2 170
+  set 85 31
+  set 384 2
+  set 385 1
+  key MENU RIGHT OK RIGHT DOWN OK DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 53 [C2]
+  get 43 as M1
+
+step "Myset3 (two ▼): ART2, WB Sunny, AF target 31, shadow +1"
+  key MENU DOWN OK
+  wait 1.5
+  set 363 0
+  set 111 101
+  set 9 1
+  set 2 0
+  set 85 31
+  set 384 0
+  set 385 1
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 55 [C2]
+  get 43 as M3
+
+step "Myset2 (three ▼): Natural, the default values"
+  key MENU DOWN OK
+  wait 1.5
+  set 363 0
+  set 111 2
+  set 9 0
+  set 2 0
+  set 85 17
+  set 384 0
+  set 385 0
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 54 [C2]
+  get 43 as M2
+
+step "Back to the start mode with the default values: what leaving a Myset must bring back"
+  key MENU DOWN OK
+  wait 1.5
+  set 363 0
+  set 111 2
+  set 9 0
+  set 2 0
+  set 85 17
+  set 384 0
+  set 385 0
+  expect get 43 == START [C8]
+  expect value M4 == START [C4]
+  expect value M1 != START [C4]
+  expect value M3 != M1 [C4]
+  expect value M2 != M3 [C4]
+  expect value M2 != START [C4]
+
+step "Mysets for iAUTO: On by its row (Custom Menu B, Button Function); the entry starts at Myset1"
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT DOWN DOWN DOWN DOWN DOWN DOWN RIGHT DOWN OK MENU MENU MENU
+  expect get 442 == 1 [C1]
+  expect state == 0x5100 [C1]
+
+step "The place of iAUTO, OK: Myset1 loads with its own values"
+  key MENU RIGHT RIGHT RIGHT OK
+  wait 1.5
+  expect event myset_screen what.kind == choice what.mode == 16 shown.text == 604 [C1 C2 C3 C11]
+  expect event myset_mode mode.dial == 53 [C1 C2]
+  expect state == 0x5100 [C1]
+  expect get 43 == M1 [C4]
+  expect get 111 == 100 [C5]
+  expect get 9 == 1 [C6]
+  expect get 2 == 170 [C6]
+  expect get 85 == 31 [C6]
+  expect get 384 == 2 [C7]
+  expect get 385 == 1 [C7]
+
+step "MENU, OK leaves Myset1: the start mode and the default values are back"
+  key MENU OK
+  wait 1.5
+  expect event myset_mode mode.last == 53 [C8]
+  expect get 43 == START [C8]
+  expect get 111 == 2 [C8]
+  expect get 9 == 0 [C8]
+  expect get 2 == 0 [C8]
+  expect get 85 == 17 [C8]
+  expect get 384 == 0 [C8]
+  expect get 385 == 0 [C8]
+
+step "The place of iAUTO, ▼, OK: Myset2 loads with its own values"
+  key MENU RIGHT RIGHT RIGHT DOWN OK
+  wait 1.5
+  expect event myset_screen what.kind == choice what.mode == 17 shown.text == 605 [C1 C2 C3 C11]
+  expect event myset_mode mode.dial == 54 [C1 C2]
+  expect state == 0x5100 [C1]
+  expect get 43 == M2 [C4]
+  expect get 111 == 2 [C5]
+  expect get 9 == 0 [C6]
+  expect get 2 == 0 [C6]
+  expect get 85 == 17 [C6]
+  expect get 384 == 0 [C7]
+  expect get 385 == 0 [C7]
+
+step "MENU, OK leaves Myset2: the start mode and the default values are back"
+  key MENU OK
+  wait 1.5
+  expect event myset_mode mode.last == 54 [C8]
+  expect get 43 == START [C8]
+  expect get 111 == 2 [C8]
+  expect get 9 == 0 [C8]
+  expect get 2 == 0 [C8]
+  expect get 85 == 17 [C8]
+  expect get 384 == 0 [C8]
+  expect get 385 == 0 [C8]
+
+step "The place of iAUTO, ▼, OK: Myset3 loads with its own values"
+  key MENU RIGHT RIGHT RIGHT DOWN OK
+  wait 1.5
+  expect event myset_screen what.kind == choice what.mode == 18 shown.text == 606 [C1 C2 C3 C11]
+  expect event myset_mode mode.dial == 55 [C1 C2]
+  expect state == 0x5100 [C1]
+  expect get 43 == M3 [C4]
+  expect get 111 == 101 [C5]
+  expect get 9 == 1 [C6]
+  expect get 2 == 0 [C6]
+  expect get 85 == 31 [C6]
+  expect get 384 == 0 [C7]
+  expect get 385 == 1 [C7]
+
+step "MENU, OK leaves Myset3: the start mode and the default values are back"
+  key MENU OK
+  wait 1.5
+  expect event myset_mode mode.last == 55 [C8]
+  expect get 43 == START [C8]
+  expect get 111 == 2 [C8]
+  expect get 9 == 0 [C8]
+  expect get 2 == 0 [C8]
+  expect get 85 == 17 [C8]
+  expect get 384 == 0 [C8]
+  expect get 385 == 0 [C8]
+
+step "The place of iAUTO, ▼, OK: Myset4 loads with its own values"
+  key MENU RIGHT RIGHT RIGHT DOWN OK
+  wait 1.5
+  expect event myset_screen what.kind == choice what.mode == 19 shown.text == 607 [C1 C2 C3 C11]
+  expect event myset_mode mode.dial == 56 [C1 C2]
+  expect state == 0x5100 [C1]
+  expect get 43 == M4 [C4]
+  expect get 111 == 2 [C5]
+  expect get 9 == 0 [C6]
+  expect get 2 == 170 [C6]
+  expect get 85 == 17 [C6]
+  expect get 384 == 2 [C7]
+  expect get 385 == 0 [C7]
+
+step "MENU, OK leaves Myset4: the start mode and the default values are back"
+  key MENU OK
+  wait 1.5
+  expect event myset_mode mode.last == 56 [C8]
+  expect get 43 == START [C8]
+  expect get 111 == 2 [C8]
+  expect get 9 == 0 [C8]
+  expect get 2 == 0 [C8]
+  expect get 85 == 17 [C8]
+  expect get 384 == 0 [C8]
+  expect get 385 == 0 [C8]
+
+step "Load Looks, then ART BKT On by its row, with ART1, ART2, ART4 and ART5"
+  set 449 0 current
+  key MENU MENU
+  wait 8
+  expect get 449 == 1 [B50]
+  set 406 0
+  set 414 1
+  set 415 1
+  set 416 0
+  set 417 1
+  set 418 1
+  set 419 0
+  set 420 0
+  set 421 0
+  set 422 0
+  set 423 0
+  set 424 0
+  set 469 0
+  key MENU RIGHT OK DOWN RIGHT DOWN RIGHT DOWN DOWN DOWN DOWN RIGHT DOWN OK MENU MENU
+  expect get 406 == 1 [B50]
+  expect state == 0x5100 [B50]
+
+step "One shutter press: each bracket frame records its film simulation's name"
+  down HALF
+  wait 2
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 30
+  expect event bkt_name frame.entry == 1 frame.named == 1 text == 0x766C6556 [B50] camera
+  expect event bkt_name frame.entry == 3 frame.named == 1 text == 0x646C6F47 [B50] camera
+  expect event bkt_name frame.entry == 4 frame.named == 1 text == 0x65707553 [B50] camera
+  expect event bkt_name count >= 4 [B50] camera
+
+step "The end: ART BKT Off, live view"
+  set 406 0
+  expect get 406 == 0
+  expect get 111 == 2
+  expect state == 0x5100
+
+step "A probe, after everything else: the menu cursor bytes at Shooting Menu 2, Bracketing, after the menu closed, and opened again"
+  key MENU RIGHT OK DOWN RIGHT DOWN
+  expect cursor == 0x0102 [CUR]
+  key MENU
+  expect cursor == 0x0102 [CUR]
+  expect state == 0x5100 [CUR]
+  key MENU RIGHT OK
+  expect cursor == 0x00ff [CUR]
+  key MENU
+  expect state == 0x5100

@@ -100,6 +100,25 @@ class PlanTests(FakedRepository):
         self.assertIn("- a probe\n", release.notes)
         self.assertTrue(release.notes.endswith("\n**Install**\n"))  # release/NOTES.md comes last
 
+    def test_a_build_with_a_developer_tool_is_refused_without_its_option(self) -> None:
+        self.checked = []
+        tool = dataclasses.replace(self.paths.build("probe"), name="tool", developer_tool=True)
+        builds.save_description(self.paths, tool)
+        for build in (None, "tool"):  # as the pinned build, and named
+            self.paths.pinned.write_text('{"build": "data/builds/tool.json"}', encoding="utf-8")
+            release, problems = releasing.plan(self.paths, build=build, day="2026.11.25")
+            self.assertIsNone(release)
+            self.assertEqual(len(problems), 1)
+            self.assertIn("tool holds a developer tool", problems[0])
+            self.assertIn("--developer-tool", problems[0])
+            release, problems = releasing.plan(self.paths, build=build, day="2026.11.25", developer_tool=True)
+            self.assertEqual(problems, [])
+            self.assertIsNotNone(release)
+        self.paths.pinned.write_text('{"build": "data/builds/probe.json"}', encoding="utf-8")
+        release, problems = releasing.plan(self.paths, day="2026.11.25")  # a pinned build without the key
+        self.assertEqual(problems, [])
+        self.assertIsNotNone(release)
+
     def test_a_build_with_the_label_of_the_day_is_released_as_tested_and_still_checked(self) -> None:
         self.checked = []
         with mock.patch.object(releasing, "stamp", lambda paths, build, day: (build, b"image")):

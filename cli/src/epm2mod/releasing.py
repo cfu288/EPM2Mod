@@ -214,6 +214,7 @@ def plan(
     build: str | None = None,
     day: str | None = None,
     summary: str = "",
+    developer_tool: bool = False,
 ) -> tuple[Plan | None, list[str]]:
     """Check the repository and return the release to make, or the problems.
 
@@ -221,12 +222,19 @@ def plan(
     ``build`` names the build of a test release in place of the pinned build.
     ``day`` is the day of a test release, like ``2026.11.25`` (default: today in UTC). A final release has the rc's.
     ``summary`` is what is new, in sentences that a person writes. The notes show it under the title.
+    ``developer_tool`` allows this one release of a build whose description says ``developer_tool``.
     """
     if day is None:
         day = datetime.datetime.now(datetime.timezone.utc).strftime("%Y.%m.%d")
     problems: list[str] = []
     chosen = pinned_description(paths) if build is None else paths.build(build)
     which = "the pinned build" if build is None else "the build"
+    if chosen.developer_tool and not developer_tool:
+        problems.append(
+            f"{which} {chosen.name} holds a developer tool and is not for a release; "
+            "to release it this once, give --developer-tool"
+        )
+        return None, problems
     if chosen.sha256 is None or chosen.camera_tested is None:
         problems.append(f"{which} {chosen.name} has no camera test")
         return None, problems

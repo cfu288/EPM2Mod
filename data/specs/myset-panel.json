@@ -1,0 +1,328 @@
+{
+ "name": "myset-panel",
+ "description": "The list of saved Mysets on the mode screen (GitHub issue #40; experiments/2026-12-08-myset-panel/NOTES.md). With the row Mysets for iAUTO On, a Myset saved and the cursor on the iAUTO position, the mode screen's view shows the saved Mysets as a column of rows over that position's picture (stock texts Myset1-Myset4, the saved ones in order), the row of the Myset that OK loads highlighted, and with two or more a cue above and below the column (stock glyphs of the camera's font). On another position, with the row Off or with no Myset saved the view is the stock view. The rows are seven of the view's nine text labels that the stock code builds, hides and never shows; PANEL runs after the help line's update in the view's first refresh and update. The Debug Log writes myset_panel (2830) each time the list is drawn or removed. 530 B of code in segment 2 in the bytes of the `sdk api` handlers p29-p31 (from 0x7E9BB156), whose table words point at a stock stub; two call sites; the seven labels' records and rectangles; the build id 5599fe70d5b57907 of data/logdict/events-5599fe70d5b57907.json in the log's block header. Needs the specs of data/builds/iso-low-4.json and data/specs/artbkt-names.json, data/specs/myset-button-2.json, data/specs/myset-coverage.json, data/specs/myset-log-2.json, data/specs/myset-modescreen-2.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "5599fe70d5b57907",
+ "_symbols": {
+  "PANEL": "0x7E9BB156",
+  "ROW": "0x7E9BB302"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x59A136",
+   "expect": "cfa0fafe60ffcd474c0004f0083df82a70f1d62a04f1e9f0f2f1e2fccc1d040500dd7934fbff8004f1d8ddde1efeffb01cf1d8dd0259feff8008f1e8cd2af0b00c00dfa0a8cfa0fafe70fea004c2483e2210fccce0cbbf7e4204fccc1e7bbf7e420898dd2a4cb4ff000c98dd651efeff3014fcdc50c1bf7edd581efeff3014fcdccab2c07edd4b1efeff3014fcdcdab2c07ecc9f003df8200c210cfccc39b4bf7e42044708dd034cb4ff000c580ca001c9383efad2100198002d8000dd615bb4ff20048041fa92100100fa9211018042fa92120100fa9213018043fa92140100fa9215018044ca3aa002c9413efad2100198002d8000dd275bb4ff2004804ffa92100100fa9211018050fa92120100fa9213018051fa92140100fa9215018052fa92160100fa921701ca11fcdc5d0fc07edd9f1dfeff3014ca2dcd134b000499f008f82a74f0f282fccc1e040500dd4c33fbff800488ddb21dfeffb01c88ddd757feff800800fafe9001dfa008cfb0fafe6cfe93a005c2483e2214fcccc2b3c07e4204fccc327bbf7e420898dd014bb4ff000c98dd3c1dfeff3014fcdc50c1bf7edd2f1dfeff3014fcdccab2c07edd221dfeff3014fcdcdab2c07eccb0003df82310210cfcde39b4bf7e4b044708ddda4ab4ff000cf8230c4b043d21104708ddc94ab4ff000c580ca001c9383efad2140198002d8000dd275ab4ff2004805afa92140100fa9215018059fa92160100fa9217",
+   "new": "93dde6a93900b01026a803f17efcdcdce0007f7028f04208a003c705cc5501fa436c03a003c805cc4a01080c00420488fac0ec03dd9846ccff0004a001c9578ccd6c010004430c88f8c004fcdd0cb39b7ef161dd67233700f0185c0c80165908a6c9048010dd7a664000a00c5c0c800b5908a6c9048013dd0c233700300c5c0c8001dd79664000e0108501f2995804f21442044c48aa04c9988eaa04c81388cd0d01000400dd56664000e01048caedf82204fcdd4cb39b7edd02233700f018f82208fcdd5ab39b7eddf2223700f0188ef8c203f10e8cf8c006e22c8c00420c80014210af01c90a2cc800420c00421000cdbc000004580c8501dd79664000f020f8220888fac08b008501dd68664000f020f822045810dde5654000e010f822085810ddd9654000e010f002806eaf01c9052cc4008501dd3c664000f020f00288283baf01c904804cdd56674000f01cf0028001dda8654000e010580840f8c0085904f211f8c310f21dfce500000001ca22f002f004f82550f0f118a000c82c08f0025200dd77654000e01048aa08c9f204fca842d04fbea002c810fa236c032c0e0bdd39e2b0ff0000dff0245498f160f82010df00044000410030003200420040000000000040004100300032004300400000000000400041003000320044004000000000004000410030003200450040000000000040004100300033003700400000004000410030003300390040000000",
+   "_addr": "0x7E9BB156",
+   "_note": "PANEL and ROW: the list of saved Mysets on the mode screen's iAUTO position; in segment 2 in the bytes of the `sdk api` handlers p29-p31 (0x7E9BB156-0x7E9BB3FF, 681 B, 151 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AC4",
+   "expect": "56b19b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AE4",
+   "_note": "`sdk api` table 0x7EBF8180, p29's handler word: 0x7E9BB156 -> 0x7E611AE7, a stock `clr d0` / `retf`: the shell command cannot enter the bytes above"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AD0",
+   "expect": "9bb19b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AF0",
+   "_note": "`sdk api` table 0x7EBF8180, p30's handler word: 0x7E9BB19B -> 0x7E611AE7, a stock `clr d0` / `retf`: the shell command cannot enter the bytes above"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8ADC",
+   "expect": "c3b29b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AFC",
+   "_note": "`sdk api` table 0x7EBF8180, p31's handler word: 0x7E9BB2C3 -> 0x7E611AE7, a stock `clr d0` / `retf`: the shell command cannot enter the bytes above"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x934943",
+   "expect": "cdda01b0109ccdae020000",
+   "new": "ddf357c6fff024cbcbcbcb",
+   "_addr": "0x7ED55963",
+   "_note": "the view's first refresh 0x7ED558BB: `call 0x7ED55B3D,[d2,a2,a3],16; mov a3,a0; call 0x7ED55C17,[],0` (the help line's update, then a routine that only returns) -> `call PANEL,[d2,d3,a2,a3],32` and four `nop` (PANEL calls 0x7ED55B3D, then shows or hides the list)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9349BF",
+   "expect": "cd5e01b0109ccd32020000",
+   "new": "dd7757c6fff024cbcbcbcb",
+   "_addr": "0x7ED559DF",
+   "_note": "the view's update 0x7ED559B3: `call 0x7ED55B3D,[d2,a2,a3],16; mov a3,a0; call 0x7ED55C17,[],0` (the help line's update, then a routine that only returns) -> `call PANEL,[d2,d3,a2,a3],32` and four `nop` (PANEL calls 0x7ED55B3D, then shows or hides the list)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB3101A",
+   "expect": "0300c800640044000300c80064004400",
+   "new": "68006e006c00580168006e006c005801",
+   "_addr": "0x7EF5203A",
+   "_note": "the view's widget 8 (text label 372, never shown by the stock code), its two rectangles: (3, 200, 100, 68) -> (104, 110, 108, 344)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB3133E",
+   "expect": "01",
+   "new": "02",
+   "_addr": "0x7EF5235E",
+   "_note": "widget 8's record +50, the frame: 1 (a double line) -> 2, one light line"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB31340",
+   "expect": "ffff000007000000",
+   "new": "000000000c000000",
+   "_addr": "0x7EF52360",
+   "_note": "widget 8's record +52: no background (0xFFFF), palette number 7 -> a background, palette number 12"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB3102A",
+   "expect": "6c00c800640044006c00c80064004400",
+   "new": "6c00700064001a006c00700064001a00",
+   "_addr": "0x7EF5204A",
+   "_note": "the view's widget 9 (text label 373, never shown by the stock code), its two rectangles: (108, 200, 100, 68) -> (108, 112, 100, 26)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB3139A",
+   "expect": "01",
+   "new": "00",
+   "_addr": "0x7EF523BA",
+   "_note": "widget 9's record +50, the frame: 1 (a double line) -> 0, none"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB3139C",
+   "expect": "ffff000007000000",
+   "new": "000000000c000000",
+   "_addr": "0x7EF523BC",
+   "_note": "widget 9's record +52: no background (0xFFFF), palette number 7 -> a background, palette number 12"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB3103A",
+   "expect": "d700c80064004400d700c80064004400",
+   "new": "6c00a70164001a006c00a70164001a00",
+   "_addr": "0x7EF5205A",
+   "_note": "the view's widget 10 (text label 374, never shown by the stock code), its two rectangles: (215, 200, 100, 68) -> (108, 423, 100, 26)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB313F6",
+   "expect": "01",
+   "new": "00",
+   "_addr": "0x7EF52416",
+   "_note": "widget 10's record +50, the frame: 1 (a double line) -> 0, none"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB313F8",
+   "expect": "ffff000007000000",
+   "new": "000000000c000000",
+   "_addr": "0x7EF52418",
+   "_note": "widget 10's record +52: no background (0xFFFF), palette number 7 -> a background, palette number 12"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB3105A",
+   "expect": "ad018c0064004400ad018c0064004400",
+   "new": "6c008c00640044006c008c0064004400",
+   "_addr": "0x7EF5207A",
+   "_note": "the view's widget 12 (text label 376, never shown by the stock code), its two rectangles: (429, 140, 100, 68) -> (108, 140, 100, 68)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB314AE",
+   "expect": "01",
+   "new": "02",
+   "_addr": "0x7EF524CE",
+   "_note": "widget 12's record +50, the frame: 1 (a double line) -> 2, one light line"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB314B0",
+   "expect": "ffff000007000000",
+   "new": "000000000b000000",
+   "_addr": "0x7EF524D0",
+   "_note": "widget 12's record +52: no background (0xFFFF), palette number 7 -> a background, palette number 11"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB3106A",
+   "expect": "ad01d30064004400ad01d30064004400",
+   "new": "6c00d300640044006c00d30064004400",
+   "_addr": "0x7EF5208A",
+   "_note": "the view's widget 13 (text label 377, never shown by the stock code), its two rectangles: (429, 211, 100, 68) -> (108, 211, 100, 68)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB3150A",
+   "expect": "01",
+   "new": "02",
+   "_addr": "0x7EF5252A",
+   "_note": "widget 13's record +50, the frame: 1 (a double line) -> 2, one light line"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB3150C",
+   "expect": "ffff000007000000",
+   "new": "000000000b000000",
+   "_addr": "0x7EF5252C",
+   "_note": "widget 13's record +52: no background (0xFFFF), palette number 7 -> a background, palette number 11"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB3107A",
+   "expect": "ad011a0164004400ad011a0164004400",
+   "new": "6c001a01640044006c001a0164004400",
+   "_addr": "0x7EF5209A",
+   "_note": "the view's widget 14 (text label 378, never shown by the stock code), its two rectangles: (429, 282, 100, 68) -> (108, 282, 100, 68)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB31566",
+   "expect": "01",
+   "new": "02",
+   "_addr": "0x7EF52586",
+   "_note": "widget 14's record +50, the frame: 1 (a double line) -> 2, one light line"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB31568",
+   "expect": "ffff000007000000",
+   "new": "000000000b000000",
+   "_addr": "0x7EF52588",
+   "_note": "widget 14's record +52: no background (0xFFFF), palette number 7 -> a background, palette number 11"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB3108A",
+   "expect": "ad01610164004400ad01610164004400",
+   "new": "6c006101640044006c00610164004400",
+   "_addr": "0x7EF520AA",
+   "_note": "the view's widget 15 (text label 379, never shown by the stock code), its two rectangles: (429, 353, 100, 68) -> (108, 353, 100, 68)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB315C2",
+   "expect": "01",
+   "new": "02",
+   "_addr": "0x7EF525E2",
+   "_note": "widget 15's record +50, the frame: 1 (a double line) -> 2, one light line"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xB315C4",
+   "expect": "ffff000007000000",
+   "new": "000000000b000000",
+   "_addr": "0x7EF525E4",
+   "_note": "widget 15's record +52: no background (0xFFFF), palette number 7 -> a background, palette number 11"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "d2",
+   "new": "55",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 d2 -> 55 (data/logdict/events-5599fe70d5b57907.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "0a",
+   "new": "99",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 0a -> 99 (data/logdict/events-5599fe70d5b57907.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "65",
+   "new": "fe",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 65 -> fe (data/logdict/events-5599fe70d5b57907.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "2c",
+   "new": "70",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 2c -> 70 (data/logdict/events-5599fe70d5b57907.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "be",
+   "new": "d5",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 be -> d5 (data/logdict/events-5599fe70d5b57907.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "34",
+   "new": "b5",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 34 -> b5 (data/logdict/events-5599fe70d5b57907.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "7d",
+   "new": "79",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 7d -> 79 (data/logdict/events-5599fe70d5b57907.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "e4",
+   "new": "07",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 e4 -> 07 (data/logdict/events-5599fe70d5b57907.json)"
+  }
+ ]
+}

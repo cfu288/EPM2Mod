@@ -1,0 +1,99 @@
+{
+ "about": "The card runner's deny-list (gen/card-runner/runner.s, DENY): a shell line of a script that starts with one of these runs nothing, whatever stamp the script carries. A backstop for the known catastrophes; the validation is on the computer (data/cam/allow.json and camshell.NEVER). `shell` entries are prefixes of the line; `sdk_api` entries are prefixes of what follows `sdk api `. The script format review, section 3.3, gives what is left off and why.",
+ "shell": [
+  {
+   "prefix": "flash",
+   "why": "reads and writes the flash memory that holds the firmware and the stored settings"
+  },
+  {
+   "prefix": "bas",
+   "why": "stores BASIC programs in flash"
+  },
+  {
+   "prefix": ":",
+   "why": "passes lines to another shell, outside this list"
+  },
+  {
+   "prefix": "shell",
+   "why": "a memory monitor"
+  },
+  {
+   "prefix": "file f",
+   "why": "formats the card"
+  },
+  {
+   "prefix": "file rm",
+   "why": "removes files and folders (rm, rmdir)"
+  },
+  {
+   "prefix": "file meml",
+   "why": "memload copies a card file to any RAM address"
+  },
+  {
+   "prefix": "prm s",
+   "why": "setval, setstr and set_def write the parameter stores, calibration included"
+  },
+  {
+   "prefix": "prm cl",
+   "why": "clears a parameter store"
+  },
+  {
+   "prefix": "prm e",
+   "why": "erases a parameter store"
+  },
+  {
+   "prefix": "prm f",
+   "why": "fmem writes the stores' flash"
+  },
+  {
+   "prefix": "disp tp",
+   "why": "boot_on writes the touch panel's firmware"
+  }
+ ],
+ "sdk_api": [
+  {
+   "prefix": "F07",
+   "why": "formats the card"
+  },
+  {
+   "prefix": "F10",
+   "why": "erases all pictures"
+  },
+  {
+   "prefix": "N10",
+   "why": "erases pictures"
+  },
+  {
+   "prefix": "O14",
+   "why": "erases pictures"
+  },
+  {
+   "prefix": "G01",
+   "why": "pixel mapping"
+  },
+  {
+   "prefix": "J05",
+   "why": "level calibration"
+  },
+  {
+   "prefix": "i0",
+   "why": "self adjustment"
+  },
+  {
+   "prefix": "l09",
+   "why": "clears the damage record"
+  },
+  {
+   "prefix": "l1",
+   "why": "firmware update (l10, l11)"
+  },
+  {
+   "prefix": "k0",
+   "why": "stores or erases a BASIC script in flash"
+  },
+  {
+   "prefix": "q",
+   "why": "tasks, timers and raw memory copies"
+  }
+ ]
+}

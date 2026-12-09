@@ -161,6 +161,12 @@ class PlanScriptTests(unittest.TestCase):
         self.plan(READY, KIND="final", BUILD="probe")
         self.assertIn("--final --build probe", (self.folder / "uv.log").read_text(encoding="utf-8"))
 
+    def test_the_developer_tool_input_becomes_its_flag_only_when_true(self) -> None:
+        self.plan(READY, DEVELOPER_TOOL="false")
+        self.assertNotIn("--developer-tool", (self.folder / "uv.log").read_text(encoding="utf-8"))
+        self.plan(READY, DEVELOPER_TOOL="true")
+        self.assertIn("--developer-tool\n", (self.folder / "uv.log").read_text(encoding="utf-8"))
+
     def test_a_final_release_passes_the_rc_and_gives_its_firmware(self) -> None:
         final = {**READY, "tag": "v1", "prerelease": False, "rc_sha256": "ab"}
         done = self.plan(final, KIND="final", FROM="v1-rc.1")

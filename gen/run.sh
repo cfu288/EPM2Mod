@@ -36,7 +36,36 @@ uv run python gen/raw-edit-name/mkspec.py "$work/raw-edit-name"
 uv run python gen/snap-focus/mkspec.py "$work/snap-focus"
 # then iso-low: the base of its second spec is the other specs of data/builds/iso-low-4.json
 uv run python gen/iso-low/mkspec_iso_low.py "$work/iso-low"
+# then artbkt-names: its base is data/builds/iso-low-4.json (FILMNAME's table and store, the build id); it writes data/builds/artbkt-names.json
+uv run python gen/artbkt-names/mkspec.py "$work/artbkt-names"
+# then myset: the Myset button, what a Myset stores, its Debug Log records and the mode-screen row, in that order;
+# their bases are data/builds/snap-focus.json, data/builds/myset-button-2.json and data/builds/iso-low-4.json with
+# artbkt-names; mkspec_modescreen2.py takes the handlers' bounds from gen/card-runner/mkspec.py
+uv run python gen/myset/mkspec_button2.py "$work/myset-button-2"
+uv run python gen/myset/mkspec_coverage.py
+uv run python gen/myset/mkspec_log2.py
+uv run python gen/myset/mkspec_modescreen2.py "$work/myset-modescreen-2"
+# then myset-modescreen-3: myset-modescreen-2 less its row in Button Function (the row is in Custom Menu B)
+uv run python gen/myset/mkspec_modescreen3.py
+# then the Myset place of the mode screen, versions 1 and 2: their base is data/builds/iso-low-4.json with artbkt-names
+# and the Myset specs before their own; each writes a log dictionary
+uv run python gen/myset/mkspec_panel.py "$work/myset-panel"
+uv run python gen/myset/mkspec_panel2.py "$work/myset-panel-2"
+# then card-runner (a developer test build: its description says "developer_tool"): its base is
+# data/builds/iso-low-4.json with the specs of EXTRA in mkspec.py (artbkt-names, the Myset specs); it writes
+# data/builds/myset-panel-6.json; its deny-list is data/cam/script-deny.json and its operation codes are data/cam/script.json
+uv run python gen/card-runner/mkspec.py "$work/card-runner"
+# then lv-closeup-texts: its base is data/builds/myset-panel-6.json; it moves the texts Hyperfocal and the card
+# runner's help off the stock row LV Close Up Mode and writes data/builds/myset-panel-7.json
+uv run python gen/lv-closeup-texts/mkspec.py
+# then the destructive screens of `epm2mod script check`: each walk of data/cam/script-screens.json, run by the card
+# runner in the emulator on that build (this step needs the emulator: uv run epm2mod init)
+uv run python gen/card-runner/screens.py "$work/card-runner-screens"
 if [ "${1:-}" = "--check" ]; then
-  git diff --exit-code --stat -- data/specs/ data/builds/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
+  git diff --exit-code --stat -- data/specs/ data/builds/ data/cam/script-screens.json || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
+  # the generators also write a log dictionary named by its build id (a new file when the events change): none may
+  # differ from the committed files or be new
+  changed=$(git status --porcelain -- data/builds/ 'data/logdict/events-*.json')
+  [ -z "$changed" ] || { echo "gen/run.sh: a generated build description or log dictionary differs or is new:" >&2; echo "$changed" >&2; exit 1; }
   echo "gen/run.sh: every generated spec and build description is as committed"
 fi
