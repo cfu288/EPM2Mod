@@ -190,3 +190,15 @@ armed-2's (2,431 screens). hookcheck: 62 transfers, 0 new.
 Only the camera can show: how the white fill sits on the picture's strip (the edges, and the seam at the text
 line's lower edge), the label over each of the eight pictures, the hint's white text on the picture's field, and
 whether the half-clear white of the faded label is half clear on the real panel.
+
+### 9.6 myset-panel-3: version 2 with the log fix, for one camera run
+
+`myset-panel-3` is `myset-panel-2` with `log-menu-4` in place of `log-menu-3` (branch `fix/log-film-stage-gate`: one
+`film_stage` gate per CPU, 52 bytes in the kernel run, the gate of CPU 1 at PST+72) and `card-runner-7`. The two
+changes share no byte (`tools/freespace.py` exit 0; the Myset code is in p29 to p31). Disable IBIS sha256
+`b758ecf9edd179d238c6dfd43d77aa84b82484c3dcee280564a6f378c223ddd5`. `scripts/myset-panel-3.src` adds the gate's
+camera check: it sets AF Mode to MF and Peaking to Red by their rows in Custom Menu A (after `set 291 0` and
+`set 458 3`, the lab's values, so that each picker opens at a known item), waits 30 s in live view, and sets S-AF
+again. LINES: the two settings read back and `pk_stats` was written 10 times or more (the lines showed). GATE:
+`film_stage` was written at most 120 times in the 30 s (log-menu-3: about 365). Whether the lines show after the
+menu sets MF is U until the run: LINES is the control. Checks: `build/myset-panel-3/checks.txt` (fast path; no crawl).
