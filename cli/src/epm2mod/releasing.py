@@ -307,7 +307,7 @@ def plan(
                     check_in_emulator(paths, path, variant.boot_differs)
             if released.sha256 != chosen.sha256:
                 tested = (chosen.sha256, chosen.label)
-                # the camera ran the tested build: its result counts for a relabelled image (stamp checked that one)
+                # When the rc only relabels the tested build, count the camera run of the tested build (stamp checked it).
                 firmware.add(str(chosen.sha256))
                 if released.no_stabilizer is not None:
                     tested_variant = no_stabilizer_image(paths, chosen)[0]
