@@ -41,7 +41,17 @@ The rules are in `.githooks/writing.py`:
   hook warns on the comments that the staged `.py`, `.sh`, `.ts`, `.tsx`, `.mjs` and `.js` lines add.
 
 Write the title and the body of a pull request for a reader who has never seen the work: what it lets them do and
-why, in plain words. Before `gh pr create` or `gh pr edit`, check them:
+why, in plain words. The body has a fixed form, which `.github/pull_request_template.md` gives to each new pull
+request. Its first paragraph is four sentences, in this order. Do not explain what the project is.
+
+```text
+This PR <introduces|changes|fixes|removes> _. This was an issue because _. These changes enable a <user|developer>
+to _. We were able to do this by _.
+```
+
+There are three optional sections below it: `## Things to know` (limits, what is not tested, what else changes),
+`## Implementation details` (what a reader needs to judge the change) and `## Instructions` (the steps for the user
+or the developer who uses the change). Before `gh pr create` or `gh pr edit`, check the title and the body:
 
 ```bash
 uv run python tools/check_pr_text.py --title "feat(web): add the LUT tool" --body-file body.md
@@ -54,6 +64,7 @@ title or the body has one of these (the rules are in `.githooks/plain_words.py`)
   text: the target of a link is not checked.
 - a command flag (`--check`), an id or a checksum, or a section number of a note.
 - more than three code spans in the body, or one in the title.
+- a first paragraph without the four sentences of the form, or a heading that is not one of its three sections.
 - a project word of `.githooks/plain_words.txt` (spec, generator, allow-list, ...) that the text does not explain.
   "spec (a patch file)" and "spec, which is a patch file" explain it. When a pull request passes and a stranger
   cannot read it, add the word to that file.
@@ -61,6 +72,25 @@ title or the body has one of these (the rules are in `.githooks/plain_words.py`)
 A body over 500 words gets a warning. The sentence rule of commit bodies does not run on a pull request body: on
 ten bodies it warned on 47% of the sentences of the good ones and 60% of the bad ones. The rules find words only.
 After they pass, read the text once as a stranger, or give it to a reader with no context.
+
+Commit messages, pull request titles and bodies, added code comments and the documents that users read also get
+warnings for five kinds of roundabout phrase. The warnings do not refuse anything. The rules, each with an example
+of the fault and of the plain form, are in `.githooks/plain_style.py`:
+
+| Kind | The fault | Write |
+|---|---|---|
+| Circumlocution: several words where one says it | "Three sections may follow, each only when it has something to say." | "There are three optional sections below." |
+| Personification: a thing with a mind | "The script knows the path." | "The script has the path." |
+| Hedge: a verb that does not commit | "It could potentially fail." | "It fails when the card is full." |
+| Possessive stack | "Record each picture's own film simulation name." | "Record the right film simulation name in each picture." |
+| Coined compound: a hyphenated word that `.githooks/plain_style_compounds.txt` does not list | "one-press Mysets" | "switch to a Myset with one button press" |
+
+A pull request title or body also gets a warning for each colon inside a sentence, which asks whether two
+sentences, or "because" or "so", would say it better. A colon at the end of a line before a list passes.
+
+The rules find fixed phrases. A roundabout sentence in other words passes, and so does a title with the wrong verb
+("install the firmware" for a change that lets the photographer do something). When one gets through, add its
+phrase and an example to the rules. When a compound is a standard word, add it to the list.
 
 ## Where things go
 

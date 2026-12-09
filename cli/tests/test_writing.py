@@ -312,6 +312,11 @@ class HookTests(unittest.TestCase):
 
 
 class PrTextTests(unittest.TestCase):
+    OPENING = (
+        "This PR adds a tool. This was an issue because none existed. "
+        "These changes enable a user to fit a look. We were able to do this by adding one page."
+    )
+
     def run_script(self, title: str, body: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(ROOT / "tools" / "check_pr_text.py"), "--title", title, "--body-file", "-"],
@@ -319,7 +324,7 @@ class PrTextTests(unittest.TestCase):
         )
 
     def test_a_good_title_and_body_pass_with_the_reminder_and_no_sentence_warning(self) -> None:
-        done = self.run_script("feat(web): add the LUT tool", "The fitter returns a record per group.")
+        done = self.run_script("feat(web): add the LUT tool", self.OPENING)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stderr, "")
         self.assertIn("as a stranger", done.stdout)
@@ -332,9 +337,14 @@ class PrTextTests(unittest.TestCase):
         self.assertNotIn("stranger", done.stdout)
 
     def test_a_body_over_500_words_warns(self) -> None:
-        done = self.run_script("feat(web): add the LUT tool", "When the site loads, show the tool. " * 80)
+        done = self.run_script("feat(web): add the LUT tool", self.OPENING + " When the site loads, show the tool." * 76)
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("body: warning: the body has 560 words, over 500", done.stderr)
+        self.assertIn("body: warning: the body has 563 words, over 500", done.stderr)
+
+    def test_a_body_outside_the_template_form_fails(self) -> None:
+        done = self.run_script("feat(web): add the LUT tool", "The fitter returns a record per group.")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("body: the first paragraph needs", done.stderr)
 
     def test_a_body_of_500_words_does_not_warn_on_length(self) -> None:
         self.assertIsNone(writing.length_problem("word " * 500))

@@ -20,6 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".githooks"))
+import plain_style  # noqa: E402
 import plain_words  # noqa: E402
 import writing  # noqa: E402
 
@@ -69,7 +70,7 @@ def errors(title: str | None, body: str | None) -> list[str]:
     """Return the lines that refuse the command: text that a reader without context cannot understand."""
     lines = [f"title: {p}" for p in plain_words.title_problems(title)] if title else []
     return lines + (
-        [f"body: {p}" for p in plain_words.body_problems(body)] if body else []
+        [f"body: {p}" for p in plain_words.body_problems(body) + plain_words.format_problems(body)] if body else []
     )
 
 
@@ -81,6 +82,8 @@ def warnings(title: str | None, body: str | None) -> list[str]:
     too_long = writing.length_problem(body) if body else None
     if too_long:
         lines.append(f"body: warning: {too_long}")
+    lines += [f"title: warning: {p.split(': ', 1)[1]}" for p in plain_style.problems(title or "") + plain_style.colon_problems(title or "")]
+    lines += [f"body: warning: {p}" for p in plain_style.problems(body or "") + plain_style.colon_problems(body or "")]
     return lines
 
 

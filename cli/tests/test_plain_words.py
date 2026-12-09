@@ -93,6 +93,38 @@ class RuleTests(unittest.TestCase):
         self.assertTrue(all(words.values()))
 
 
+OPENING = (
+    "This PR adds a row. This was an issue because the camera had none. "
+    "These changes enable a user to switch it on. We were able to do this by adding one menu entry."
+)
+
+
+class FormatTests(unittest.TestCase):
+    def test_the_template_form_passes_with_and_without_sections(self) -> None:
+        self.assertEqual(plain_words.format_problems(OPENING), [])
+        self.assertEqual(
+            plain_words.format_problems(
+                OPENING + "\n\n## Things to know\n\nOne limit."
+            ),
+            [],
+        )
+        self.assertEqual(plain_words.format_problems(""), [])
+
+    def test_a_missing_or_misplaced_sentence_and_an_unknown_section_are_named(
+        self,
+    ) -> None:
+        self.assertEqual(len(plain_words.format_problems("Add a row.")), 4)
+        late = plain_words.format_problems("Hello. " + OPENING)
+        self.assertEqual(len(late), 1, late)
+        self.assertIn("'This PR ...'", late[0])
+        no_reason = plain_words.format_problems(
+            OPENING.replace("This was an issue because", "The issue was that")
+        )
+        self.assertEqual(len(no_reason), 1, no_reason)
+        heading = plain_words.format_problems(OPENING + "\n\n## Summary\n\nText.")
+        self.assertIn("'## Summary' is not a section", heading[0])
+
+
 class CorpusTests(unittest.TestCase):
     def test_good_text_passes_and_bad_text_fails(self) -> None:
         self.assertEqual(sum(case["good"] for case in CORPUS), 6)
