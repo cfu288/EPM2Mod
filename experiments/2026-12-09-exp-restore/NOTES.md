@@ -25,7 +25,7 @@ Method: `build/exp-debug/scripts/watchrun.mjs` (local, a copy of the sdk-api con
 one fresh boot per command on the desktop, `:` then the command, 3 s boot, up to 5 s for the prompt. The command
 list (1,546 lines) is the 55 top-level commands, every subcommand their help lists, the 26 commands `dbgall` runs,
 the 636 `sdk api` commands and each again with its argument count of ones (`data/cam/sdk-api.tsv`). Table:
-`results/console-inventory.tsv` (no console text: the outputs stay local). Stock: 1,543 ran, 1,524 gave the
+`out/console-inventory.tsv` (local, not committed; no console text). Stock: 1,543 ran, 1,524 gave the
 prompt back. p7 was run for the 141 lines our bytes can reach; numbers, addresses and heap pointers are masked
 before the comparison.
 
@@ -41,7 +41,7 @@ before the comparison.
 
 Rule (owner, 2026-12-09): run what reads a candidate and record it before proposing it; prefer space with no reader.
 
-- **54 string pools** (`results/pools.tsv`, from `experiments/2026-11-13-reclaim-space/scripts/deadstr.py 256`):
+- **54 string pools** (`out/pools.tsv`, local, from `experiments/2026-11-13-reclaim-space/scripts/deadstr.py 256`):
   no 4-byte window of block 0 at any alignment points into them, and a read watchpoint on all four address aliases
   of all 54 saw **no read** in boot, in each of the 1,543 commands, and in a session with a card, menus and a shot.
   The watch works: the same run saw `exp still info` read its format strings 3,906 times. Sizes: segment 1
@@ -92,3 +92,29 @@ placed there again. Binary relocation of the built code is not a shortcut: our c
 One fix comes with the move: ISOEXP sits at the entry of the stock capture 0x7E69E86F, which `exp_cal_still` calls
 at 0x7E693E2E. Given back, the capture must run again, so that call is redirected to the moved ISOEXP, which then
 jumps to the stock capture.
+
+## 6. myset-panel-8 (later the same day)
+
+Owner: move into dead segment-1 space only (no loader change, no G2), give every console command back.
+
+- `gen/console-restore/mkspec.py` writes `console-restore`, the last spec of `data/builds/myset-panel-8.json`. It
+  copies 11 pieces of myset-panel-7 unchanged into five dead segment-1 pools, fixes 145 transfers and 42 pointers,
+  writes the stock bytes back and adds W (22 B) so that `exp_cal_still` runs the ISO LOW log and then the restored
+  `exp still on` capture. The pieces and their new places are in the generator.
+- Found on the way: myset-log-2 had turned off four GUI debug prints and used their code. That dropped the header of
+  `sdk 1 dispHistory` (bisected over the spec list). Its routines moved too.
+- Found on the way: a jump back from a hook into the middle of a stock function (PLAYISO, BK21, the mode screen's
+  returns) is a real transfer. The first version of the generator kept only targets at function starts and missed 7.
+- Tool changes: `emulator/hookcheck.py` lets late code sit in segment 1 when only late code (or another such run)
+  enters it, with a test; `tools/buildlint.py` uses the same rule; `cli/src/epm2mod/spec.py` keeps only stock bytes
+  under the kept-byte rule, with a test; `tools/freespace.py` skips NUL padding after a string in its predecessor
+  check; 18 dead segment-1 pools are `checked` in `tools/space-ledger/candidates.tsv`.
+- Disable IBIS `2aa7a0016bc3c07aa6076df4a2b16d3eceb39f547c57c96f53599a1b48ce225c`, standard
+  `8b45ca3f13e496a8859f22efe23a6f95ebc5102baa47546ad1e80348598c9905`, label 2027.01.11. Free-space check PASS,
+  load-order check PASS, boot-test PASS, update-path-test PASS.
+- Console, 130 boots of 12 lines each, the same chunks on stock and on panel-8: 1,673 of 1,686 lines equal. The
+  other 13: `bc dbginfo` shows the IBIS state of the Disable IBIS variant (equal with the standard variant), and 12
+  lines (`sdk dbgall`, `sdk dbgfw`, `dbgall`, `sdk shutdown_api`, `sdk api M09` with arguments, the `sdk api l10`
+  chunk) that myset-panel-7 gives the same way: event order, timing and the flash exposure bias. Stock against stock
+  gives 0 differences in those chunks.
+- Menu comparison on the desktop (`tools/menu-check.sh`): every difference is declared.
