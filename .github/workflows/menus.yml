@@ -22,20 +22,20 @@ concurrency:
 env:
   # A pull request is compared with its base branch.
   CI_BASE: origin/${{ github.base_ref }}
-  # The crawl has 23 units. Each job of the crawl runs every fifth unit, for the pinned build and for each changed
+  # The crawl has 23 units. Each job of the crawl runs every tenth unit, for the pinned build and for each changed
   # build. The matrix below has one entry for each part.
-  PARTS: 5
+  PARTS: 10
 
 jobs:
   crawl:
     name: Crawl the menus
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false # A part that fails does not stop the others, so one run shows every failed unit.
       matrix:
-        part: [1, 2, 3, 4, 5]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
