@@ -1,13 +1,17 @@
 # The repository commands
 
-`uv run epm2mod repo ACTION` sets up your copy of the repository (the clone), writes the parts of the documents that
-are made from the data, and runs the checks that GitHub runs on each pull request (CI).
+`uv run epm2mod repo ACTION` sets up your copy of the repository (the clone). It writes the parts of the documents
+that are made from the data. It also runs the checks that GitHub runs on each pull request (CI).
 Every option is in the [command-line reference](../reference/cli.md#epm2mod-repo).
 
 ## repo init
 
-Set up a new clone: the MN103 binutils (the assembler for the camera's processor), Node, the emulator, Olympus's
-firmware, the firmware map (a disassembly of the firmware) and the commit hooks. It takes about 3 minutes.
+Set up a new clone. The command installs these parts:
+
+- the MN103 binutils (the assembler for the camera's processor) and Node
+- the emulator and Olympus's firmware
+- the firmware map (a disassembly of the firmware) and the commit hooks
+ It takes about 3 minutes.
 
 ```sh
 uv run epm2mod repo init
@@ -49,7 +53,7 @@ The file stays on your computer. It is not in git.
 ## repo generate
 
 Some documents have generated parts, such as the film table and the [command-line reference](../reference/cli.md).
-After you change a build, a film or a command, write them again:
+Write them again after you change a build, a film or a command.
 
 ```sh
 uv run epm2mod repo generate
@@ -71,8 +75,13 @@ the generated parts of the documents are up to date
 
 ## repo check
 
-Run the checks of CI before a pull request: format, types, unit tests, generated documents, the pinned build and
-each build that your branch changes, and the website.
+Run the checks of CI before a pull request. They cover these parts:
+
+- format, types and unit tests
+- the generated documents
+- the pinned build and each build that your branch changes
+- the website
+
 
 ```sh
 uv run epm2mod repo check python
@@ -93,9 +102,9 @@ Before a flash, check only the build you flash with `uv run epm2mod build check 
 
 ## A second worktree for checks
 
-To run CI or a menu crawl in another git worktree, for example on a faster computer, link the set-up of a checkout
-where `repo init` ran. A new worktree has no emulator, firmware map or toolchain, so `repo check` reports the
-emulator as missing.
+You can run CI or a menu crawl in another git worktree, for example on a faster computer. Then link the set-up of a
+checkout where `repo init` ran. A new worktree has no emulator, firmware map or toolchain. Without them `repo check`
+reports the emulator as missing.
 
 ```sh
 git worktree add ../epm2-check feat/my-branch
@@ -104,4 +113,4 @@ tools/worktree-links.sh /path/to/checkout
 ```
 
 The script ends with `tools/worktree-links.sh: ready`. Over ssh, run it and the checks in a login shell
-(`bash -lc '...'`), so that uv and node are on the PATH.
+(`bash -lc '...'`). There uv and node are on the PATH.

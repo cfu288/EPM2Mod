@@ -12,7 +12,7 @@ Find the folder of your SD card:
 uv run epm2mod cards
 ```
 
-The command prints one line per card: its name, its size, its free space and its folder. Use the folder at the end of the line in place of `/path/to/card` in the other commands. If no card is found, the command prints `no SD card found: plug one in`.
+The command prints one line per card. The line gives the name and size of the card, then its free space and folder. Use the folder at the end of the line in place of `/path/to/card` in the other commands. If no card is found, the command prints `no SD card found: plug one in`.
 
 ## install
 
@@ -123,7 +123,7 @@ uv run epm2mod inspect --card /path/to/card
   ART3  Tri-X (black-and-white)
 ```
 
-The `build` is the name of the EPM2Mod version. Give a file in place of `--card` to see what one file holds. If a file will not work on the camera, the command prints `will not work` and the reason, and exits with status 1.
+The `build` is the name of the EPM2Mod version. Give a file in place of `--card` to see what one file holds. If a file will not work on the camera, the command prints `will not work` and the reason. It then exits with status 1.
 
 ## serve
 
