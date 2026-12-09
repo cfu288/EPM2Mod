@@ -62,7 +62,7 @@ jobs:
       - name: Set up the tools
         uses: ./.github/actions/setup
       - name: Build the objdump and get the emulator and Olympus's firmware
-        run: uv run epm2mod init
+        run: uv run epm2mod repo init
       - name: Run the checks
         env:
           CI_BASE: HEAD # Nothing has changed since the base, so the checks make the pinned build only.

@@ -287,7 +287,7 @@ class FromTheZipTests(unittest.TestCase):
             self.assertFalse((card / "EPM2LOOK.BIN").exists())  # no --film
             self.assertFalse((top / "build").exists())
             self.assertEqual(run("inspect", "--card", str(card)).returncode, 0)
-            self.assertEqual(run("make", "x").returncode, 6)
+            self.assertEqual(run("build", "make", "x").returncode, 6)
 
 
 if __name__ == "__main__":

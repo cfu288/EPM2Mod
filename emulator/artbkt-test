@@ -2,7 +2,7 @@
 """artbkt-test BUILD.json [--keep DIR]: run the ART BKT loop of RAW Data Edit in the emulator and judge it. Run it by
 hand before a build with a raw-edit-art-bkt spec is offered for a flash; no other check runs it. About a minute.
 
-    uv run epm2mod make NAME && uv run python emulator/artbkt-test data/builds/NAME.json
+    uv run epm2mod build make NAME && uv run python emulator/artbkt-test data/builds/NAME.json
 
 Why: on 2026-11-21 the camera crashed at frame 1 of an ART BKT run (a call to a routine that a later spec had moved),
 and every static check had passed (docs/camera-log/2026-11-21-films-start-texts-artbkt.md). Only a run of the loop
@@ -104,7 +104,7 @@ def main(argv):
     image = os.path.join(REPO, "build", name + ".BIN")
     specs = [s for s in json.load(open(description))["specs"] if "raw-edit-art-bkt" in s]
     if not os.path.exists(image) or len(specs) != 1:
-        print(f"artbkt-test: needs build/{name}.BIN (epm2mod make {name}) and one raw-edit-art-bkt spec in {argv[0]}")
+        print(f"artbkt-test: needs build/{name}.BIN (epm2mod build make {name}) and one raw-edit-art-bkt spec in {argv[0]}")
         return 2
     spec = os.path.join(REPO, specs[0])
     fixdesc = "FIXDESC" in json.load(open(spec))["_symbols"]

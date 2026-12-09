@@ -87,8 +87,8 @@ jobs:
         run: |
           # The same commit gives the same check version.
           version="${RELEASE_VERSION:-$(git show -s --format=%cd --date=format:%Y.%m.%d HEAD)-dev}"
-          python -m epm2mod fetch-stock
-          python -m epm2mod package --out-dir dist --release-version "$version" --json > "$RUNNER_TEMP/package.json"
+          python -m epm2mod repo fetch-stock
+          python -m epm2mod release package --out-dir dist --release-version "$version" --json > "$RUNNER_TEMP/package.json"
           jq -r '"name=\(.zip | split("/")[-1] | rtrimstr(".zip"))", "sha256=\(.firmware_sha256)"' \
             "$RUNNER_TEMP/package.json" >> "$GITHUB_OUTPUT"
       - name: Upload the zip

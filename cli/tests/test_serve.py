@@ -506,7 +506,7 @@ class EndToEndTests(unittest.TestCase):
         pinned = pinned_description(self.paths).name
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             self.assertEqual(self.cli("install", "--card", str(self.cli_card)), 0)
-            self.assertEqual(self.cli("make", pinned), 0)
+            self.assertEqual(self.cli("build", "make", pinned), 0)
         name = "DCOLYMP/E1019999.BIN"
         self.assertEqual(self.files(self.cli_card), [name])
         self.assertEqual(self.files(self.app_card), [name])

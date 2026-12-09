@@ -2,7 +2,7 @@
 
     uv run python gen/build-label/mkspec.py [LABEL] [OUT.json]
 
-LABEL defaults to "EPM2Mod 0000.00.00": the placeholder that epm2mod make replaces with the build's label
+LABEL defaults to "EPM2Mod 0000.00.00": the placeholder that epm2mod build make replaces with the build's label
 (cli/src/epm2mod/label.py). The version number stays 1.6: block 0's header and prm tag 0xC082 are not touched. Byte
 edits, no new code (NOTES.md sections 3 and 6):
   1. the Firmware panel's (panel 99) object grows from 936 to 928 + 2 * TEXT_CHARS bytes: its last field, at +928, is
@@ -75,7 +75,7 @@ def label_ops(block0: bytes, label: str) -> list[dict]:
           for w, name in zip(range(10, 14), ("Body", "Lens", "Flash", "Acc"))],
         op(TEXT, block0[TEXT - BASE:TEXT - BASE + len(padded)], padded,
            "the Body line's format text L\"%%X.%%X  %s\" in unreferenced Bluetooth debug strings (reclaim-space "
-           "row 2); epm2mod make writes the build's label in place of 0000.00.00" % label.replace("0000.00.00", "YYYY.MM.DD")),
+           "row 2); epm2mod build make writes the build's label in place of 0000.00.00" % label.replace("0000.00.00", "YYYY.MM.DD")),
     ]
 
 
@@ -87,7 +87,7 @@ def main() -> None:
     spec = {
         "name": os.path.splitext(os.path.basename(out))[0],
         "description": ("Build label: the Firmware screen (Setup Menu, Firmware) shows 'Body : 1.6  EPM2Mod YYYY.MM.DD', "
-                        "the 'label' of the build description; epm2mod make writes it over the placeholder 0000.00.00 "
+                        "the 'label' of the build description; epm2mod build make writes it over the placeholder 0000.00.00 "
                         "(cli/src/epm2mod/label.py). The version number is not changed (block 0 header +16 = 0x1600, prm "
                         "tag 0xC082). Byte edits, no new code: the panel's object grows so that its value text holds "
                         "%d characters; the Body line formats with its own text, in unreferenced debug strings of "

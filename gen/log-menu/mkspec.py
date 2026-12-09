@@ -54,7 +54,7 @@ from epm2mod.spec import BytesOp, load_spec  # noqa: E402
 SPECS = ("log-menu-3", "log-menu-4")
 BUILD = "films-start-texts"                 # the log for data/builds/films-start-texts.json
 # The dictionary's id: the first 8 bytes of a sha256 of the event list (L.build_id). The firmware writes it into each
-# block of EPM2LOG.BIN and `epm2mod log` picks the dictionary by it. It is the id of data/logdict/events.json with
+# block of EPM2LOG.BIN and `epm2mod log decode` picks the dictionary by it. It is the id of data/logdict/events.json with
 # seg_loaded and film_applied. When events.json grows again, this generator reads the list from
 # data/logdict/events-BUILD_ID.json. Change the id (and the spec's name) only for a new version of this spec, built
 # with a newer event list.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The soft report of a build: what may be harmful and is not proven safe. Static, no emulator.
 
-    python3 tools/buildlint.py data/builds/NAME.json        (the command: uv run epm2mod lint NAME)
+    python3 tools/buildlint.py data/builds/NAME.json        (the command: uv run epm2mod build lint NAME)
 
 It prints WARN lines and one summary line. A WARN line is for a person to read before a flash and in a review;
 it does not say that the build is wrong. Exit status: 0, also with warnings; 2 when the report cannot be made.
@@ -12,7 +12,7 @@ The warnings (the rule and the numbers behind them: docs/dev/load-order.md):
    refuses it too).
 2. `first_code` in the description: code in an area where none has run on a camera.
 
-Needs Olympus's firmware and the MN103 objdump (uv run epm2mod init). Not the firmware map.
+Needs Olympus's firmware and the MN103 objdump (uv run epm2mod repo init). Not the firmware map.
 """
 import json
 import os

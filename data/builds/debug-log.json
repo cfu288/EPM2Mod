@@ -1,5 +1,5 @@
 {
- "what": "DEBUG build, not for normal use: the pinned build peaking-colours with the structured log (records to EPM2LOG.BIN on the card; decode with `epm2mod log`)",
+ "what": "DEBUG build, not for normal use: the pinned build peaking-colours with the structured log (records to EPM2LOG.BIN on the card; decode with `epm2mod log decode`)",
  "stock": "OLY_E_101_1600_0000_0000.BIN",
  "specs": [
   "data/specs/remap7b-code.json",

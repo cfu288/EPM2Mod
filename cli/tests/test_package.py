@@ -1387,7 +1387,7 @@ class RecordTestTests(RepoCase):
 class CommandLineTests(RepoCase):
     def setUp(self) -> None:
         super().setUp()
-        # ``epm2mod pin`` asks the clock; give it a fixed day.
+        # ``epm2mod build pin`` asks the clock; give it a fixed day.
         clock = mock.patch.object(pipeline, "current_date", return_value=TODAY)
         clock.start()
         self.addCleanup(clock.stop)
@@ -1399,13 +1399,13 @@ class CommandLineTests(RepoCase):
         return status, out.getvalue() + err.getvalue()
 
     def test_builds(self) -> None:
-        status, text = self.run_cli("builds")
+        status, text = self.run_cli("build", "list")
         self.assertEqual(status, 0)
         self.assertIn("good (pinned): A tiny build [tested 2026-11-13, 1 specs]", text)
         self.assertIn("new: A tiny candidate [candidate, 1 specs]", text)
 
     def test_make_a_build(self) -> None:
-        status, text = self.run_cli("make", "good")
+        status, text = self.run_cli("build", "make", "good")
         self.assertEqual(status, 0, text)
         self.assertIn(f"sha256 {self.repo.sha256}", text)
         self.assertEqual(self.repo.outputs(), ["DCOLYMP/E1019999.BIN", "good.BIN"])
@@ -1413,7 +1413,7 @@ class CommandLineTests(RepoCase):
     def test_make_a_candidate_by_its_name(self) -> None:
         self.repo.free_space_tool(0)
         out = self.card / "x.BIN"
-        status, text = self.run_cli("make", "new", "-o", str(out))
+        status, text = self.run_cli("build", "make", "new", "-o", str(out))
         self.assertEqual(status, 0, text)
         self.assertIn("NOT camera-tested", text)
         self.assertIn("install --card DIR --build new --allow-untested", text)
@@ -1428,10 +1428,10 @@ class CommandLineTests(RepoCase):
         ):  # 2: the tool could not make its report
             script = f"import sys\nsys.exit({status})"  # silent: its output would go to the test run's log
             self.repo.write("tools/buildlint.py", script.encode())
-            code, text = self.run_cli("lint", "new")
+            code, text = self.run_cli("build", "lint", "new")
             self.assertEqual(code, expected, text)
         self.assertIn("new is not linted", text)
-        self.assertEqual(self.run_cli("lint", "none")[0], 3)
+        self.assertEqual(self.run_cli("build", "lint", "none")[0], 3)
 
     def test_init_check_reports_an_incomplete_map_and_a_toolchain_of_another_source(
         self,
@@ -1466,36 +1466,36 @@ class CommandLineTests(RepoCase):
         said: list[str] = []
         with mock.patch.object(init, "_pinned_commit", return_value="abc"):
             init.init(paths, True, said.append)
-        self.assertIn(f"{init.HOOKS}: off (to switch them on: epm2mod init)", said)
+        self.assertIn(f"{init.HOOKS}: off (to switch them on: epm2mod repo init)", said)
 
     def test_a_build_is_named_not_given_as_a_path(self) -> None:
         for argv in (
-            ("make", "data/builds/new.json"),
-            ("make", "none"),
-            ("pin", "nope", "--date", "2026-11-10", "--sha256", "0" * 64),
+            ("build", "make", "data/builds/new.json"),
+            ("build", "make", "none"),
+            ("build", "pin", "nope", "--date", "2026-11-10", "--sha256", "0" * 64),
         ):
             with self.subTest(argv=argv):
                 status, text = self.run_cli(*argv)
                 self.assertEqual(status, 3, text)
-                self.assertIn("'epm2mod builds' lists them", text)
+                self.assertIn("'epm2mod build list' lists them", text)
 
     def test_make_removes_the_old_outputs_before_it_reads_the_description(
         self,
     ) -> None:
-        self.assertEqual(self.run_cli("make", "good")[0], 0)
+        self.assertEqual(self.run_cli("build", "make", "good")[0], 0)
         self.assertTrue(self.repo.outputs())
         builds.description_path(self.repo.paths, "good").write_text("{broken")
-        status, text = self.run_cli("make", "good")
+        status, text = self.run_cli("build", "make", "good")
         self.assertEqual(status, 7, text)
         self.assertEqual(self.repo.outputs(), [])
 
     def test_a_failed_pinned_run_removes_the_image_of_the_earlier_run(self) -> None:
         for damage in ("<<<<<<< HEAD\n", '{"what": "x"}'):
-            self.assertEqual(self.run_cli("make", "good")[0], 0)
+            self.assertEqual(self.run_cli("build", "make", "good")[0], 0)
             good = builds.description_path(self.repo.paths, "good")
             saved = good.read_text()
             good.write_text(damage)  # not JSON; then: not a valid description
-            status, text = self.run_cli("make", "good")
+            status, text = self.run_cli("build", "make", "good")
             self.assertEqual(status, 7, text)
             self.assertEqual(self.repo.outputs(), [])
             good.write_text(saved)
@@ -1503,18 +1503,18 @@ class CommandLineTests(RepoCase):
     def test_make_needs_the_build(self) -> None:
         with self.assertRaises(SystemExit) as raised:
             with contextlib.redirect_stderr(io.StringIO()):
-                self.run_cli("make")
+                self.run_cli("build", "make")
         self.assertEqual(raised.exception.code, 2)
 
     def test_an_empty_argument_is_an_error(self) -> None:
         record = ("--date", "2026-11-10", "--sha256", self.repo.sha256)
         spec_file = str(self.repo.paths.resolve("data/specs/a.json"))
         cases: list[tuple[tuple[str, ...], int]] = [
-            (("make", ""), 3),
-            (("make", "good", "-o", ""), 2),
-            (("apply", spec_file, "--from", spec_file, "-o", ""), 2),
-            (("apply", spec_file, "--from", spec_file, "-o", "/"), 2),
-            (("pin", "", *record), 3),
+            (("build", "make", ""), 3),
+            (("build", "make", "good", "-o", ""), 2),
+            (("build", "apply", spec_file, "--from", spec_file, "-o", ""), 2),
+            (("build", "apply", spec_file, "--from", spec_file, "-o", "/"), 2),
+            (("build", "pin", "", *record), 3),
             (("install", "--card", ""), 2),
         ]
         for argv, wanted in cases:
@@ -1524,7 +1524,7 @@ class CommandLineTests(RepoCase):
                 self.assertTrue(text.startswith("epm2mod: "), text)
 
     def test_pin(self) -> None:
-        argv = ("pin", "new", "--date", "2026-11-10", "--sha256")
+        argv = ("build", "pin", "new", "--date", "2026-11-10", "--sha256")
         status, text = self.run_cli(*argv, "0" * 64)
         self.assertEqual(status, 5, text)
         self.assertEqual(builds.pinned_description(self.repo.paths).name, "good")
@@ -1542,7 +1542,15 @@ class CommandLineTests(RepoCase):
 
     def test_pin_no_pin_records_the_test_and_keeps_the_pinned_build(self) -> None:
         pointer = self.repo.paths.pinned.read_bytes()
-        argv = ("pin", "new", "--date", "2026-11-10", "--sha256", self.repo.sha256)
+        argv = (
+            "build",
+            "pin",
+            "new",
+            "--date",
+            "2026-11-10",
+            "--sha256",
+            self.repo.sha256,
+        )
         status, text = self.run_cli(*argv, "--no-pin")
         self.assertEqual(status, 0, text)
         self.assertIn("recorded: new", text)
@@ -1551,28 +1559,28 @@ class CommandLineTests(RepoCase):
         self.assertEqual(
             (recorded.sha256, recorded.camera_tested), (self.repo.sha256, "2026-11-10")
         )
-        status, text = self.run_cli(*argv[:3], "2026-11-11", *argv[4:], "--no-pin")
+        status, text = self.run_cli(*argv[:4], "2026-11-11", *argv[5:], "--no-pin")
         self.assertEqual(status, 7, text)  # a test record is never rewritten
 
     def test_fetch_stock(self) -> None:
         path = stock.stock_path(self.repo.paths, TINY_STOCK)
         path.unlink()
         with answers(catalog_answer(), TINY):
-            status, text = self.run_cli("fetch-stock")
+            status, text = self.run_cli("repo", "fetch-stock")
         self.assertEqual(status, 0, text)
         self.assertEqual(path.read_bytes(), TINY)
         with answers() as opened:
-            status, text = self.run_cli("fetch-stock")
+            status, text = self.run_cli("repo", "fetch-stock")
             opened.assert_not_called()
         self.assertEqual(status, 0, text)
         self.assertIn("already there", text)
         path.unlink()
         with answers(catalog_answer(), TINY[:-1]):
-            status, text = self.run_cli("fetch-stock")
+            status, text = self.run_cli("repo", "fetch-stock")
         self.assertEqual(status, 5, text)
         self.assertFalse(path.exists())
         with answers(OSError):
-            status, text = self.run_cli("fetch-stock")
+            status, text = self.run_cli("repo", "fetch-stock")
         self.assertEqual(status, 6, text)
 
     def test_apply(self) -> None:
@@ -1581,7 +1589,7 @@ class CommandLineTests(RepoCase):
         start = self.repo.write("start.BIN", TINY)
         with mock.patch("epm2mod.cli.write_bytes", wraps=fileio.write_bytes) as write:
             status, text = self.run_cli(
-                "apply", spec_file, "--from", str(start), "-o", str(out), "-v"
+                "build", "apply", spec_file, "--from", str(start), "-o", str(out), "-v"
             )
         self.assertIs(write.call_args.kwargs.get("read_back"), True)
         self.assertEqual(status, 0, text)
@@ -1589,12 +1597,18 @@ class CommandLineTests(RepoCase):
         self.assertIn("[a]", text)
         self.assertIn(f"sha256 {self.repo.sha256}", text)
         status, text = self.run_cli(
-            "apply", spec_file, "-o", str(out), "--from", str(start) + ".missing"
+            "build",
+            "apply",
+            spec_file,
+            "-o",
+            str(out),
+            "--from",
+            str(start) + ".missing",
         )
         self.assertEqual(status, 3, text)
         with self.assertRaises(SystemExit) as raised:  # --from is needed
             with contextlib.redirect_stderr(io.StringIO()):
-                self.run_cli("apply", spec_file, "-o", str(out))
+                self.run_cli("build", "apply", spec_file, "-o", str(out))
         self.assertEqual(raised.exception.code, 2)
 
     def test_apply_checks_the_sha256_that_a_single_spec_states(self) -> None:
@@ -1604,7 +1618,7 @@ class CommandLineTests(RepoCase):
             raw = {**spec_json("b", [BYTE_OP]), "expected_sha256": expected}
             spec_file = str(self.repo.write_json("data/specs/b.json", raw))
             status, text = self.run_cli(
-                "apply", spec_file, "--from", start, "-o", str(out)
+                "build", "apply", spec_file, "--from", start, "-o", str(out)
             )
             self.assertEqual(status, status_wanted, text)
             self.assertEqual(out.exists(), status_wanted == 0)
@@ -1618,7 +1632,9 @@ class CommandLineTests(RepoCase):
         ]
         out = self.repo.paths.root / "x.BIN"
         start = str(stock.stock_path(self.repo.paths, TINY_STOCK))
-        status, text = self.run_cli("apply", *files, "--from", start, "-o", str(out))
+        status, text = self.run_cli(
+            "build", "apply", *files, "--from", start, "-o", str(out)
+        )
         self.assertEqual(status, 0, text)
         self.assertTrue(out.exists())
 
@@ -1630,7 +1646,13 @@ class CommandLineTests(RepoCase):
         for out in (stock_file, stock_file.parent / ".." / stock_file, link):
             with self.subTest(out=out.name):
                 status, text = self.run_cli(
-                    "apply", spec_file, "--from", str(stock_file), "-o", str(out)
+                    "build",
+                    "apply",
+                    spec_file,
+                    "--from",
+                    str(stock_file),
+                    "-o",
+                    str(out),
                 )
                 self.assertEqual(status, 2, text)
                 self.assertEqual(stock_file.read_bytes(), TINY)
@@ -1651,13 +1673,13 @@ class CommandLineTests(RepoCase):
         self.assertIs(signal.getsignal(signal.SIGTERM), before)
 
     def test_an_interrupted_command_leaves_no_output_and_says_so(self) -> None:
-        self.assertEqual(self.run_cli("make", "good")[0], 0)
+        self.assertEqual(self.run_cli("build", "make", "good")[0], 0)
 
         def terminate(*args: Any, **kw: Any) -> None:
             signal.raise_signal(signal.SIGTERM)
 
         with mock.patch("epm2mod.pipeline.write_bytes", side_effect=terminate):
-            status, text = self.run_cli("make", "good")
+            status, text = self.run_cli("build", "make", "good")
         self.assertEqual(status, 130, text)
         self.assertIn("interrupted", text)
         self.assertEqual(self.repo.outputs(), [])
@@ -1676,11 +1698,25 @@ class CommandLineTests(RepoCase):
 
     def test_errors_are_one_message_and_their_status(self) -> None:
         cases = [
-            (("pin", "new", "--date", "2026-13-40", "--sha256", "0" * 64), 2),
-            (("pin", "new", "--date", "2999-01-01", "--sha256", self.repo.sha256), 2),
+            (("build", "pin", "new", "--date", "2026-13-40", "--sha256", "0" * 64), 2),
+            (
+                (
+                    "build",
+                    "pin",
+                    "new",
+                    "--date",
+                    "2999-01-01",
+                    "--sha256",
+                    self.repo.sha256,
+                ),
+                2,
+            ),
             (("inspect", str(self.repo.paths.root)), 3),
             (("inspect", "no-such-file"), 3),
-            (("apply", "no-such-spec.json", "--from", "x", "-o", "out.BIN"), 3),
+            (
+                ("build", "apply", "no-such-spec.json", "--from", "x", "-o", "out.BIN"),
+                3,
+            ),
         ]
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.repo.paths.root)
@@ -1696,10 +1732,10 @@ class CommandLineTests(RepoCase):
         for argv in (
             (),
             ("nope",),
-            ("pin", "new"),
+            ("build", "pin", "new"),
             ("readme",),
             ("info", "x"),
-            ("make", "--card", "x"),
+            ("build", "make", "--card", "x"),
             ("install",),
             ("restore",),
         ):
@@ -1711,14 +1747,14 @@ class CommandLineTests(RepoCase):
     def test_not_in_a_project(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             with contextlib.redirect_stderr(io.StringIO()) as err:
-                self.assertEqual(cli.main(["--project", folder, "builds"]), 6)
+                self.assertEqual(cli.main(["--project", folder, "build", "list"]), 6)
             self.assertIn(f"{folder}: no {MANIFEST} there", err.getvalue())
             # no --project: the search goes up from the current folder and finds none
             here = os.getcwd()
             os.chdir(folder)
             try:
                 with contextlib.redirect_stderr(io.StringIO()) as err:
-                    status = cli.main(["builds", "--json"])
+                    status = cli.main(["build", "list", "--json"])
             finally:
                 os.chdir(here)
             self.assertEqual(status, 6)
@@ -1731,14 +1767,14 @@ class CommandLineTests(RepoCase):
         os.chdir(inside)
         try:
             with contextlib.redirect_stdout(io.StringIO()) as out:
-                self.assertEqual(cli.main(["builds"]), 0)
+                self.assertEqual(cli.main(["build", "list"]), 0)
         finally:
             os.chdir(here)
         self.assertIn("good (pinned): A tiny build", out.getvalue())
 
     def test_out_dir_names_the_output_folder(self) -> None:
         out = self.card.parent / "elsewhere"
-        status, text = self.run_cli("make", "good", "--out-dir", str(out))
+        status, text = self.run_cli("build", "make", "good", "--out-dir", str(out))
         self.assertEqual(status, 0, text)
         self.assertEqual((out / "good.BIN").read_bytes(), self.repo.image)
         self.assertEqual(
@@ -1748,7 +1784,7 @@ class CommandLineTests(RepoCase):
 
     def test_a_renamed_output_folder_in_the_manifest(self) -> None:
         write_manifest(self.repo.paths.root, cache="firmware", output="made")
-        status, text = self.run_cli("make", "good")
+        status, text = self.run_cli("build", "make", "good")
         self.assertEqual(status, 0, text)
         made = self.repo.paths.root / "made"
         self.assertEqual((made / "good.BIN").read_bytes(), self.repo.image)
@@ -1757,33 +1793,40 @@ class CommandLineTests(RepoCase):
 
     def test_cache_names_the_folder_of_the_stock_firmware(self) -> None:
         cache = self.card.parent / "cache"
-        status, text = self.run_cli("make", "good", "--cache", str(cache), "--dry-run")
+        status, text = self.run_cli(
+            "build", "make", "good", "--cache", str(cache), "--dry-run"
+        )
         self.assertEqual(status, 0, text)
         with answers(catalog_answer(), TINY):
-            status, text = self.run_cli("fetch-stock", "--cache", str(cache))
+            status, text = self.run_cli("repo", "fetch-stock", "--cache", str(cache))
         self.assertEqual(status, 0, text)
         self.assertIn(f"kept at {cache / TINY_STOCK.file_name}", text)
         self.assertEqual((cache / TINY_STOCK.file_name).read_bytes(), TINY)
         stock.stock_path(self.repo.paths, TINY_STOCK).unlink()
-        status, text = self.run_cli("make", "good", "--cache", str(cache))
+        status, text = self.run_cli("build", "make", "good", "--cache", str(cache))
         self.assertEqual(status, 0, text)
 
     def test_stock_uses_a_copy_and_downloads_nothing(self) -> None:
         copy = self.repo.write("copy.BIN", TINY)
         stock.stock_path(self.repo.paths, TINY_STOCK).unlink()
         with answers() as opened:
-            status, text = self.run_cli("make", "good", "--stock", str(copy))
+            status, text = self.run_cli("build", "make", "good", "--stock", str(copy))
             self.assertEqual(status, 0, text)
-            status, text = self.run_cli("fetch-stock", "--stock", str(copy))
+            status, text = self.run_cli("repo", "fetch-stock", "--stock", str(copy))
             self.assertEqual(status, 0, text)
             self.assertIn(f"kept at {copy}", text)
             missing = self.repo.paths.root / "none.BIN"
-            status, text = self.run_cli("make", "good", "--stock", str(missing))
+            status, text = self.run_cli(
+                "build", "make", "good", "--stock", str(missing)
+            )
             self.assertEqual(status, 3, text)
             wrong = self.repo.write("wrong.BIN", TINY[:-1] + b"\0")
             for argv in (
-                ("make", "good"),
-                ("fetch-stock",),
+                ("build", "make", "good"),
+                (
+                    "repo",
+                    "fetch-stock",
+                ),
                 ("restore", "-o", str(self.card.parent / "x.BIN")),
             ):
                 with self.subTest(argv=argv):
@@ -1825,13 +1868,13 @@ class CommandLineTests(RepoCase):
 
     def test_the_docs_check_of_this_repository(self) -> None:
         with contextlib.redirect_stdout(io.StringIO()):
-            argv = ["--project", str(ROOT), "generate", "--check"]
+            argv = ["--project", str(ROOT), "repo", "generate", "--check"]
             self.assertEqual(cli.main(argv), 0)
 
 
 class ReadmeTests(unittest.TestCase):
     def test_the_readme_is_up_to_date(self) -> None:
-        self.assertTrue(readme.is_current(PATHS), "run: uv run epm2mod generate")
+        self.assertTrue(readme.is_current(PATHS), "run: uv run epm2mod repo generate")
 
     def test_marker_problems(self) -> None:
         text = readme.generated_text(PATHS)
@@ -1932,7 +1975,10 @@ class ReadmeTests(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 with contextlib.redirect_stderr(io.StringIO()):
                     project = ["--project", str(paths.root)]
-                    return cli.main([*project, "generate", *argv]), out.getvalue()
+                    return (
+                        cli.main([*project, "repo", "generate", *argv]),
+                        out.getvalue(),
+                    )
 
         status, text = run("--check")
         self.assertEqual(status, 1)
@@ -2016,7 +2062,7 @@ class RealFirmwareTests(unittest.TestCase):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 self.assertEqual(
-                    cli.main(["--project", folder, "make", pinned.name]), 0
+                    cli.main(["--project", folder, "build", "make", pinned.name]), 0
                 )
             image = paths.output / f"{pinned.name}.BIN"
             self.assertEqual(sha256_bytes(image.read_bytes()), pinned.sha256)

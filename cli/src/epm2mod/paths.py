@@ -144,7 +144,7 @@ class RepoPaths:
 
     @property
     def card_looks(self) -> Path:
-        """A developer look list of fit files (the input of ``films pack``)."""
+        """A developer look list of fit files (the input of ``look pack``)."""
         return self.location("card_looks")
 
     @property
@@ -189,7 +189,7 @@ class RepoPaths:
 
     @property
     def cam_allow(self) -> Path:
-        """The allow-list of ``epm2mod cam``: the shell lines it may send, setting values and names, memdump limits."""
+        """The allow-list of ``epm2mod camera``: the shell lines it may send, setting values and names, memdump limits."""
         return self.location("cam_allow")
 
     @property
@@ -204,7 +204,7 @@ class RepoPaths:
 
     @property
     def cam_guide(self) -> Path:
-        """The developer guide of the camera's shell and ``epm2mod cam``."""
+        """The developer guide of the camera's shell and ``epm2mod camera``."""
         return self.location("cam_guide")
 
     @property
@@ -319,7 +319,7 @@ class RepoPaths:
         path = description_path(self, name) if is_build_name(name) else None
         if path is None or not path.is_file():
             raise NotFoundError(
-                f"no build description '{name}'; 'epm2mod builds' lists them"
+                f"no build description '{name}'; 'epm2mod build list' lists them"
             )
         return load_checked(self, path)
 

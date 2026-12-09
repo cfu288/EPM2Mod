@@ -3,7 +3,7 @@
 
     python3 emulator/patchblock.py data/specs/film-portra.json [more.json ...] -o OUT.block0.bin
 
-Uses the same spec format and the same checks as epm2mod make (base sha256, every op's expected bytes, bytes that
+Uses the same spec format and the same checks as epm2mod build make (base sha256, every op's expected bytes, bytes that
 an earlier spec keeps), through the package's apply_specs. Only block 0 is written; ops on other blocks are still
 checked and applied, then reported as "not emulated". Prints the changed block-0 ranges as runtime addresses.
 """

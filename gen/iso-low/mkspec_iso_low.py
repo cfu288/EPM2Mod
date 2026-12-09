@@ -18,8 +18,8 @@ are its base. It holds:
   3. the build id of the build's event list, data/logdict/events-BUILD_ID.json, in the
      log's block header.
 
-Needs the MN103 binutils (uv run epm2mod init) and Olympus's firmware
-(uv run epm2mod fetch-stock).
+Needs the MN103 binutils (uv run epm2mod repo init) and Olympus's firmware
+(uv run epm2mod repo fetch-stock).
 """
 
 from __future__ import annotations

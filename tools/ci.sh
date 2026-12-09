@@ -1,18 +1,17 @@
 #!/usr/bin/env bash
-# tools/ci.sh [python|web]: the hard checks, the same in CI and locally; run it before a pull request.
-# tools/ci.sh quick NAME [--disable-ibis]: the checks before a flash: make that one build (or its variant) with its
-# checks, and start it on the update path, which is the way back from a bad flash.
+# tools/ci.sh [python|web]: the hard checks, the same in CI and locally; `uv run epm2mod repo check [python|web]` runs
+# it. Run it before a pull request.
 #
-# Needs jq and a clone that is set up: uv run epm2mod init.
+# Needs jq and a clone that is set up: uv run epm2mod repo init.
 # A check that cannot run is a failure, not a skip. The python part makes and checks the pinned build, the one that
 # ships; a candidate is checked by `tools/ci.sh quick NAME` before its flash. The base commit is CI_BASE (default:
 # origin's main). Nothing here warns:
-# the soft report of a build is `uv run epm2mod lint NAME`. Steps that do not read what another step writes run at
+# the soft report of a build is `uv run epm2mod build lint NAME`. Steps that do not read what another step writes run at
 # the same time; the output of a step that fails is shown whole.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 part=${1:-all}
-case $part in all|python|web|quick) ;; *) echo "usage: tools/ci.sh [python|web], or tools/ci.sh quick NAME [--disable-ibis]" >&2; exit 2 ;; esac
+case $part in all|python|web) ;; *) echo "usage: tools/ci.sh [python|web]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;; esac
 export UV_LOCKED=1  # an out-of-date uv.lock is an error here, as in CI
 export CI=1  # the unit tests then fail where they would skip (cli/tests/support.py, needs)
 tmp=$(mktemp -d)
@@ -33,18 +32,6 @@ join() {
   [ "$failed" = 0 ] || exit 1
 }
 
-if [ "$part" = quick ]; then
-  name=${2:?tools/ci.sh quick NAME [--disable-ibis]}
-  variant=${3:-}
-  case $variant in ""|--disable-ibis) ;; *) echo "tools/ci.sh quick: unknown option $variant" >&2; exit 2 ;; esac
-  step "build $name $variant: make with its checks, start on the update path"
-  # shellcheck disable=SC2086
-  uv run epm2mod make "$name" $variant 2>&1 | tee "$tmp/make"
-  # make starts a candidate on the update path itself; it compares a camera-tested build with its sha256 only
-  grep -q "^ *update-path-test: PASS" "$tmp/make" ||
-    uv run python emulator/update-path-test "build/$name${variant:+-no-stabilizer}.BIN"
-  exit 0
-fi
 
 if [ "$part" != python ]; then
   step "web: npm ci, check, e2e"
@@ -59,7 +46,7 @@ fi
 [ "$part" = web ] && exit 0
 
 step "the set-up is the pinned one"
-quiet uv run epm2mod init --check
+quiet uv run epm2mod repo init --check
 
 if [ -z "${CI_BASE:-}" ]; then
   git fetch --quiet origin main || { echo "tools/ci.sh: origin's main cannot be fetched, so the base commit is not known. Set CI_BASE to the commit your work starts from" >&2; exit 1; }
@@ -90,7 +77,7 @@ oldest_python() {
   quiet env -u UV_LOCKED PYTHONPYCACHEPREFIX="$tmp/pycache" \
     uv run --no-project --python 3.10.22 python -m compileall -q cli/src/epm2mod
 }
-generated() { quiet uv run epm2mod generate --check; quiet gen/run.sh --check; }
+generated() { quiet uv run epm2mod repo generate --check; quiet gen/run.sh --check; }
 step "the installer page, built from this tree (the release tests read it)"
 step "black, mypy (the files that cli/pyproject.toml names)"
 step "the package compiles under Python 3.10, the oldest that cli/pyproject.toml allows"
@@ -99,7 +86,7 @@ bg app_page; bg format_and_types; bg oldest_python; bg generated
 join  # before the next steps: the generators write every spec again, and the tests and the builds read the specs
 
 # only the build that ships, so the time does not grow with the number of candidates
-builds=$(uv run epm2mod builds --json | jq -r .pinned)
+builds=$(uv run epm2mod build list --json | jq -r .pinned)
 # the variant's declared lines are only the variant's: the build itself starts its stabilizer, so its boot check
 # with those lines fails (exit 1: a declared difference did not happen)
 not_the_variant() {
@@ -113,16 +100,14 @@ not_the_variant() {
 # One build after the other, and the variant after its build: each make writes the card folder build/DCOLYMP.
 all_builds() {
   for name in $builds; do
-    quiet uv run epm2mod make "$name"  # a candidate: with the three checks
+    quiet uv run epm2mod build make "$name"  # a candidate: with the three checks
     # make compares a camera-tested build with its sha256 only, so the checks run here.
     if jq -e '.camera_tested != null' "data/builds/$name.json" > /dev/null; then
-      bg quiet uv run python tools/freespace.py check --build "data/builds/$name.json"
-      bg quiet uv run python emulator/boot-test "build/$name.BIN"
-      bg quiet uv run python emulator/update-path-test "build/$name.BIN"
+      bg quiet uv run epm2mod build check "$name"
     fi
     if jq -e '.no_stabilizer != null' "data/builds/$name.json" > /dev/null; then
       bg not_the_variant "$name"
-      quiet uv run epm2mod make "$name" --disable-ibis  # a candidate: its checks get the variant's boot_differs
+      quiet uv run epm2mod build make "$name" --disable-ibis  # a candidate: its checks get the variant's boot_differs
     fi
     join
   done

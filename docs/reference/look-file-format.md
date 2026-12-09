@@ -118,7 +118,7 @@ function crc32(bytes) {
 
 ## Test vector
 
-`uv run epm2mod films pack data/films/card-looks.json -o FILE` gives 20,528 bytes with sha256
+`uv run epm2mod look pack data/films/card-looks.json -o FILE` gives 20,528 bytes with sha256
 `d566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598`. Its first 32 bytes:
 
 ```

@@ -68,8 +68,8 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/), git, gcc
 
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
-uv run epm2mod init            # sets up the assembler, Node, the emulator, Olympus's firmware, the firmware map and the commit hooks (about 3 minutes)
-uv run epm2mod make myset-panel-6  # makes the pinned build, which `uv run epm2mod builds` names
+uv run epm2mod repo init            # sets up the assembler, Node, the emulator, Olympus's firmware, the firmware map and the commit hooks (about 3 minutes)
+uv run epm2mod build make myset-panel-6  # makes the pinned build, which `uv run epm2mod build list` names
 tools/ci.sh quick myset-panel-6    # the quick check before a flash: makes the build with its checks and starts it on the update path
 ```
 

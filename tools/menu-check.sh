@@ -14,7 +14,7 @@
 #   tools/menu-check.sh crawl I/N     part I of N of the crawl; writes the hash lists (CI: one job for each part)
 #   tools/menu-check.sh compare N     compare the hash lists of the N parts (CI: the last job)
 #
-# Needs jq, zsh and a clone that is set up: uv run epm2mod init. Exit status: 0 pass, 1 fail, 2 wrong arguments.
+# Needs jq, zsh and a clone that is set up: uv run epm2mod repo init. Exit status: 0 pass, 1 fail, 2 wrong arguments.
 # The hash lists are build/emu/out/menu-check/BUILD/IofN.tsv: a name and a sha256 for each screen, no picture. To see
 # the screens that differ: uv run python emulator/boot/crawldiff.py build/emu/out/crawl/p-nocard-full/{BASE,BUILD} OUT
 set -euo pipefail
@@ -49,7 +49,7 @@ if [ "${1:-all}" != compare ]; then
   images=()
   for name in $builds; do
     # one after the other: each make writes the card folder build/DCOLYMP
-    log=$(uv run epm2mod make "$name" 2>&1) || { echo "$log"; exit 1; }
+    log=$(uv run epm2mod build make "$name" 2>&1) || { echo "$log"; exit 1; }
     images+=("data/builds/$name.json")
     rm -f "${EMU_STATE:-build/emu/state}/$name-p.json"  # the settings state is made from this image, not an earlier one
   done

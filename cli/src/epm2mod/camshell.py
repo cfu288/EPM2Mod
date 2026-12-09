@@ -92,12 +92,12 @@ RESET = (
 #: When the computer does not give up the camera's interface, do this.
 NO_INTERFACE = (
     "eject the card's disk, unplug and plug in the USB cable, then run again (on macOS with sudo, after "
-    "'uv sync --extra usb' in the checkout: sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam ...)"
+    "'uv sync --extra usb' in the checkout: sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera ...)"
 )
 #: When the USB backend is missing or macOS needs root, set up this way: no root-owned files in the checkout.
 SETUP = (
     "run 'uv sync --extra usb' in the checkout without sudo, then the command with 'uv run --no-sync' "
-    "(on macOS 'sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam ...')"
+    "(on macOS 'sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera ...')"
 )
 #: A shell variable in a script: ``{NAME}``, a name that starts with a letter or ``_`` (``{8}`` is a quantifier).
 NAME = r"\{([A-Za-z_]\w*)\}"

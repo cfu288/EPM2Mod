@@ -202,7 +202,7 @@ def check_free_space(paths: RepoPaths, description: BuildDescription) -> str:
         if not paths.firmware_map.exists():
             hint = (
                 f"\nThe firmware map ({paths.relative(paths.firmware_map)}) is "
-                "missing. A new build needs it: run 'epm2mod init'."
+                "missing. A new build needs it: run 'epm2mod repo init'."
             )
         # The failures can be anywhere in a long report: show them, then the summary.
         lines = output.splitlines()
@@ -269,7 +269,7 @@ def _run_emulator_check(
     """Run one emulator check as ``CHECK IMAGE [--declared FILE]`` and return its result line."""
     not_run = UnavailableError(
         f"{tool.name} cannot run: the emulator is not set up "
-        "(run 'epm2mod init'). The build was not made."
+        "(run 'epm2mod repo init'). The build was not made."
     )
     if not tool.exists():
         raise not_run
@@ -590,9 +590,9 @@ def set_films(
     is_card: Callable[[Path], bool] = cardio.is_card,
     looks: Sequence[lookfile.Look] | None = None,
 ) -> Outcome:
-    """Write only the film file, to a card or a file (``epm2mod films set``, ``films pack``).
+    """Write only the film file, to a card or a file (``epm2mod films set``, ``look pack``).
 
-    ``choices`` as for ``install``. ``looks``, if given, are written in place of the choices (``films pack``: a look
+    ``choices`` as for ``install``. ``looks``, if given, are written in place of the choices (``look pack``: a look
     list of fit files, for developers). With neither ``card`` nor ``out``, the file is only returned (the installer
     page's zip).
 
@@ -979,7 +979,7 @@ def make(
     step: Callable[[int], None] = no_step,
     dry_run: bool = False,
 ) -> MakeResult:
-    """Make a firmware build into the output folder (``epm2mod make``).
+    """Make a firmware build into the output folder (``epm2mod build make``).
 
     It writes ``NAME.BIN`` and ``DCOLYMP/E1019999.BIN`` in the output folder, and one more copy to the file
     ``output`` if given. It writes no film file.
@@ -1077,6 +1077,6 @@ def record_test(
     done = "recorded" if keep_pinned else "pinned"
     log(
         f"{done}: {tested.name}, camera-tested {date}, sha256 {digest}. "
-        "Run 'epm2mod generate', write the result in the camera log, and commit."
+        "Run 'epm2mod repo generate', write the result in the camera log, and commit."
     )
     return tested

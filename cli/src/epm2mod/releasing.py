@@ -1,7 +1,7 @@
-"""Plan a release (``epm2mod release``): check and name the next release of the pinned build.
+"""Plan a release (``epm2mod release check``): check and name the next release of the pinned build.
 
 The release workflow on GitHub (started by hand, ``workflow_dispatch``) runs
-the hard checks and this, makes the zip with ``epm2mod package``, tests it on
+the hard checks and this, makes the zip with ``epm2mod release package``, tests it on
 three systems, and then publishes the GitHub release, which creates the tag. No
 person pushes a tag. This module only decides whether the repository is ready,
 which version comes next, and what the notes say.
@@ -258,7 +258,7 @@ def plan(
         problems.append(f"HEAD is not {rc}: check it out")
     if not readme.is_current(paths):
         problems.append(
-            "the generated documents are out of date: run 'epm2mod generate'"
+            "the generated documents are out of date: run 'epm2mod repo generate'"
         )
     problems += [f"feature list: {p}" for p in readme.feature_problems(paths)]
     try:
