@@ -592,6 +592,7 @@ SITE_IDS: dict[str, str | None] = {
     "iso-low": "iso-low",
     "mysets": None,
     "disable-ibis": "disable-ibis",
+    "command-line": None,
 }
 
 

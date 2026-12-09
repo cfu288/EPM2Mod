@@ -184,6 +184,8 @@ Linux was not tried with the camera.
 
 ## Using `epm2mod camera`
 
+### camera run
+
 To check a script and see what it would send, run it with `--dry-run`. It sends nothing.
 
 ```sh
@@ -197,14 +199,18 @@ To run it on the camera, leave out `--dry-run`. The transcript goes to `/path/to
 sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera run /path/to/script.txt
 ```
 
+### camera snapshot
+
 To save the settings, counters, battery, lens and adapter, take a snapshot.
 
 ```sh
 sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /path/to/before.json
 ```
 
+### camera diff
+
 To compare two snapshots, use `diff`. Each changed value prints on one line, with the setting's name where
-`allow.json` has one. The exit status is 1 when they differ.
+`allow.json` has one. The exit status is 1 when they differ. With `--json`, the lines are the list `differences`.
 
 ```sh
 uv run epm2mod camera diff /path/to/before.json /path/to/after.json
