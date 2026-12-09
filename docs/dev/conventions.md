@@ -49,10 +49,9 @@ This PR <introduces|changes|fixes|removes> _. This was an issue because _. These
 to _. We were able to do this by _.
 ```
 
-Three sections may follow, each only when it has something to say: `## Things to know` (limits, what is not tested,
-what else changes), `## Implementation details` (only what a reader needs to judge the change) and `## Instructions`
-(the steps for the user or the developer who uses the change). Before `gh pr create` or `gh pr edit`, check the
-title and the body:
+There are three optional sections below it: `## Things to know` (limits, what is not tested, what else changes),
+`## Implementation details` (what a reader needs to judge the change) and `## Instructions` (the steps for the user
+or the developer who uses the change). Before `gh pr create` or `gh pr edit`, check the title and the body:
 
 ```bash
 uv run python tools/check_pr_text.py --title "feat(web): add the LUT tool" --body-file body.md
