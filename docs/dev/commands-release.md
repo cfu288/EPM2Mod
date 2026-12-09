@@ -15,10 +15,19 @@ last release. `release check` refuses a release without it, and refuses a final 
 1. `release plan` writes the plan with one row per change. Fill in each row: the criterion ids of the camera script
    that check it, what a program decides, and whether that is deterministic.
 2. Write the camera script that checks every criterion, and check it in the emulator (`script check`).
-3. Merge the plan to `main`, then make the release candidate with the release workflow (kind rc).
-4. Flash the release candidate's Disable IBIS firmware, and run the script on the camera.
-5. Read the log with `script read`, and record the result with `release record`. Merge it to `main`.
-6. `release check --final --from TAG` passes, and the release workflow publishes the final release.
+3. Compare the menus with the build of the last final release: declare the screens that change in
+   `docs/release-tests/NAME.menus.json`, and run `tools/menu-check.sh release NAME`. It crawls every menu screen of
+   both builds in the emulator, and on a pass it records the pass in that file.
+4. Merge the plan to `main`, then make the release candidate with the release workflow (kind rc).
+5. Flash the release candidate's Disable IBIS firmware, and run the script on the camera.
+6. Read the log with `script read`, and record the result with `release record`. Merge it to `main`.
+7. `release check --final --from TAG` passes, and the release workflow publishes the final release.
+
+`release check` refuses a release while the plan does not cover every change, or while the menu comparison has not
+passed for the build and the screens that its file declares. The menu comparison workflow runs the comparison again on
+each pull request that changes `docs/release-tests/`, and fails when it does not pass or records something else. The
+screens and the camera's screen dumps stay on the computer that made them: they show Olympus's menus. Only the
+names of the screens, their pass or failure and the list of camera stops go into the repository.
 
 The workflow reads the plan from `main`, because a final release is made from the commit of its release candidate,
 which comes before the run. Pull request checks do not need a plan: only `release check` needs one, so CI refuses a
