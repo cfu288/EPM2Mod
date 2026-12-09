@@ -1,0 +1,19 @@
+Checks of myset-panel-2 (2026-12-09), run in the remote checkout's copy of exp/myset-panel. Exit status 0 = pass.
+
+check                                                                                  exit  time
+epm2mod make myset-panel-2 --disable-ibis (free space, load order, boot-test, update path)  0   22 s   sha256 2ffb3c42b329d792d3ba51141cf5cb51a5bc5fec305e239d7e2d0cf958d05b65
+epm2mod make myset-panel-2                                                                   0   12 s   sha256 d6a84c9318a564ba374d192582a36ddb56fde5d24b0b045d81578141e770336b
+emulator/hookcheck.py data/builds/myset-panel-2.json                                         0    4 s   62 transfers from early-loaded to late-loaded code, 0 of them not in the pinned build
+emulator/update-path-test, Disable IBIS image and standard image                             0, 0  13 s, 3 s
+emulator/boot-test --ref armed-2 (Disable IBIS images)                                       0    2 s
+tools/freespace.py check --build data/builds/myset-panel-2.json, and --no-stabilizer         0, 0   6 s, 7 s
+experiments/2026-12-07-myset-issue40/scripts/scen40.sh (A to J), Disable IBIS image          0  104 s   every line equal to armed-2's
+script.py --build myset-panel-2 --disable-ibis blocklist                                     0   34 s
+script.py --build myset-panel-2 --disable-ibis stage myset-panel-2.src (three lab runs)        0   66 s   PASS; 303 operations, 1021 B
+gen/run.sh, then the files of data/specs, data/builds, data/logdict against the commit       0   55 s   no file differs (the copy has no git: compared by checksum)
+menu crawl p-nocard-full, units tabs, cust, custrows00-15, armed-2 against myset-panel-2     0  245 s   2,431 screens each, 2,431 equal (crawldiff.py exit 0)
+unit tests test_camshell, test_gen_card_runner, test_card_runner_source, test_package        0, 0, 0, 0   59, 10, 4 tests and the package test
+states2.sh: the pictures and their comparisons                                               0   40 s   49 comparisons, all equal (states.txt)
+
+Not run: the full unit tests, tools/ci.sh, the other crawl units (Shooting Menu, Playback, Setup, Accessory Port),
+a crawl in another language, the mode screen in another language, the standard variant in the lab beyond its build.

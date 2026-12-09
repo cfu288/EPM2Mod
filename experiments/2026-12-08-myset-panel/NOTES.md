@@ -126,3 +126,67 @@ check with its exit status. Image: Disable IBIS, sha256 `c0c8b070e40d497242b3cfe
 - A grab write can fail with status 0x1418 (section 6). Then criterion GRB fails and a grab lacks a part; when
   `EPM2S2B.BIN` is missing, grab 2 converts with `EPM2S1B.BIN` (the same screen's palette).
 - Every defect of `experiments/2026-12-07-myset-issue40/NOTES.md` section 8 that is not about the picture stands.
+
+## 9. The camera run of myset-panel-1, the owner's photos, and version 2 (2026-12-09)
+
+### 9.1 The camera run
+
+`myset-panel-1` (Disable IBIS, sha256 `c0c8b070…abf9e`) ran on the owner's camera on 2026-12-09 with the staged
+script, started by the stored arm. `script.py read`: 134 expectations PASS, 0 FAIL; every criterion PASS (PRE, C1 to
+C11, PNL, GRB, B50, CUR). So on a real body (V camera): the code in p29 to p31 runs; the list's record names the four
+Mysets and the highlighted one at each visit, its removal on SCN and its return; all six grab writes gave status 0
+with a menu open (the two failures of section 6 were the lab's); the PNG made from the camera's grab 1 is the lab's
+picture byte for byte, so the planes' addresses, the palette's RAM copy and its numbers are the camera's. The play
+buffer table (part C) is all zero on the camera too: it does not name the mode screen's picture.
+
+### 9.2 What the photos show (14 photos, `build/fw-test/myset-panel-1/owner-photos/`, not in the repository)
+
+| Finding | Label |
+|---|---|
+| The labels ART, iAUTO (a white rounded box), SCN, the movie icon, P, A, S, M with their lines, SETUP, the pale strip of the chosen place, the chosen label's blue and the hint "P/A/S/M" with an up/down glyph are **in the picture** of each place: the lab's layers hold none of them, and their look changes with the picture (faded on movie's and SETUP's) | V photos, V lab |
+| The picture is 640 wide and fills the screen, and the menu plane is 720 wide: a label's record x is plane x less 40, and plane x = picture x times 1.125. Version 1 took the stock labels' x as the picture's, so its column stood 26 to the right of the strip and left the edge of the blue "iAUTO" uncovered | V photos (rectified to 720 x 480: the dividing lines are at plane x 118, 237, 356; the P/A/S/M strip 475 to 600; the text line's bar 105 to 612, the label's rectangle says 106 to 616) |
+| The places' columns are the view's six touch columns (widgets 1 to 6: picture x 0, 105, 212, 319, 426, 533). The place of iAUTO is plane x 118 to 240 | V records, V photos |
+| The P/A/S/M column's letters stand at plane y 132, 232, 330, 430 with lines at 183, 282, 381 (87 wide, 20 in from the strip's edges): four cells of the 394 lines under the text line. The stock labels' y (140, 211, 282, 353) is not the picture's | V photos |
+| "iAUTO" is at plane x 131 to 223, y 212 to 256 | V photos, within about 3 |
+| The hint is at plane x 299 to 414, y 436 to 470: it ends 61 left of the strip | V photos |
+| The label class has one text font and size: record +62 (0 to 32), +60 and +20 change nothing | V lab |
+
+### 9.3 Version 2: `myset-panel-2` (spec `myset-panel-2`, code `gen/myset/panel2.s`)
+
+| The cursor | The screen |
+|---|---|
+| On the place, two to four saved | The strip under the text line (plane x 118 to 240, y 86 to 480) is covered in white and split into one cell per saved Myset, in order; each reads My1 to My4 in plain text, the one that OK loads in blue, the others in gray blue, a thin gray line between cells (84 wide, 20 in). Right of the strip, at the hint's height, "My" and the font's up/down glyph |
+| On the place, one saved | One cell over the whole strip with its name in blue, at the height of the other places' labels. No hint |
+| On another place | A white label with black text My1 to My4 (the Myset OK would load) covers the picture's "iAUTO" (plane x 128 to 226, y 209 to 259). On movie's and SETUP's picture, which show the other labels faded: half-clear white with gray text |
+| Row Off, or none saved | Stock |
+
+All nine unused labels are used: 8 to 11 the cells, 12 to 14 the lines, 15 the hint, 16 the place's label. 652 B in
+p29 to p31 (29 B left); the two call sites are version 1's. `myset_panel` now has `place.shown` none, list or label.
+
+### 9.4 What still differs from the stock column
+
+| Difference | Why |
+|---|---|
+| The letters are smaller and lighter than P, A, S, M | The stock letters are drawn in the picture. The label class has one font and size (9.2) |
+| The strip is flat white 0xFEFEFE; the picture's has a soft gradient | The palette's other pale colours are 0xDAE4FD (blue) or half clear, which would let the blue "iAUTO" show |
+| The chosen blue is 0x1374F7, lighter than the picture's (about 0x1846AB); the others are 0x808BA7 (picture: about 0xA2AEBD) | The nearest palette numbers that are the first of three text shades |
+| The hint is right of the strip and reads "My"; the stock one is left and reads "P/A/S/M" | Left of this strip are the ART label and the MENU icon. No stock text says "Myset" alone in every language |
+| The strip above the text line's lower edge (y 0 to 85) is the picture's | A fill there would cover the text line |
+| The place's label is a square white box with regular text; "iAUTO" is rounded with bold text, and its tint follows the picture | A label is a rectangle. Two looks (plain, faded) stand for the eight pictures |
+| The picture behind is iAUTO's (a hand holding a camera, a child in a field): it says "simple shooting", not "your settings" | The picture cannot change (section 5) |
+
+### 9.5 Lab results and checks of version 2
+
+Image: Disable IBIS, sha256 `2ffb3c42b329d792d3ba51141cf5cb51a5bc5fec305e239d7e2d0cf958d05b65` (standard:
+`d6a84c9318a564ba374d192582a36ddb56fde5d24b0b045d81578141e770336b`). `results-2/checks.txt` has each check with its exit
+status (all 0), `results-2/README.md` the pictures. Every picture of `scripts/states2.sh` was looked at (the row Off,
+and On with 0 to 4 saved; 22 pictures a state): nothing cut off, nothing over the text line or the MENU icon,
+nothing left in live view; 49 comparisons equal (row Off = armed-2; an empty store = Olympus's firmware; none saved
+= row Off in every picture; live view after = before). `scen40.sh` equals armed-2's lines. The test script
+`scripts/myset-panel-2.src` (version 1's, with the record's new names and the label expected on SCN) passes three
+times, with six grab writes at status 0, and the grabs' pictures equal the lab's. The Custom Menu crawl equals
+armed-2's (2,431 screens). hookcheck: 62 transfers, 0 new.
+
+Only the camera can show: how the white fill sits on the picture's strip (the edges, and the seam at the text
+line's lower edge), the label over each of the eight pictures, the hint's white text on the picture's field, and
+whether the half-clear white of the faded label is half clear on the real panel.
