@@ -1,0 +1,44 @@
+# Release test plan for myset-panel-6
+
+Build: `myset-panel-6`.
+Since: `v2026.11.30`.
+
+This plan is written before the camera run. The run is one or two camera scripts on the release candidate firmware
+(the Disable IBIS variant), written in `gen/card-runner/tests/` on the branch `test/release-test`. A program decides
+every criterion: `epm2mod script read` for the log and the settings, and a host check for the pictures and the screen
+dumps, which prints its result in the same form (`PASS ID` or `FAIL ID`). `epm2mod release record` writes both into
+the section Result.
+
+Screen dumps are compared with a reference that the emulator makes by replaying the same script to the same stop,
+with the same settings. Only the menu and information planes are compared (parts A and B of the screen grab: what
+Olympus's menus and our code draw), and no pixel may differ. The video plane (live view, playback, the mode screen's
+picture) is never compared. The panel-6 run showed why: its Button Function dump differed from a lab picture made with
+other settings in 777 pixels, and its B list dump differed in 59,761 pixels because the help box had not opened yet.
+
+A step waits for a GUI state or a log event, with a time limit, where the runner can see one. Where it cannot, the row
+says so and the step waits long.
+
+| Spec | For the photographer | Criterion | Success | Deterministic | Other evidence |
+|---|---|---|---|---|---|
+| `card-runner-10` | Run Custom Script (Custom Menu J, Off by default) runs a checked script from the card | PRE | The run ends with status 0, and the first `expect state == 0x5100` passes | yes | |
+| `custom-menu-rows-9` | The row Mysets for iAUTO is the fifth row of Custom Menu B, with its help sentence | C1, HLP | C1: after the row's keys, `get 442 == 1`. HLP: with the cursor on the row, the menu planes equal the emulator replay of the same stop, which shows the help box "Show saved Mysets on the mode screen in place of iAUTO." | no (the runner sees no state or event when the help box opens, so the step waits 10 s: the box was open after 3 s in the emulator and not yet after 3.5 s on the camera; the comparison itself is exact) | The other seven rows: the menu comparison in CI (`tools/menu-check.sh`) |
+| `card-looks-10` | Load Looks puts the film simulations of the look pack in the ART menu, and the added rows have their help texts | LOOK | After Load Looks with the release look pack and one picture per new film simulation, each JPEG's EXIF ImageDescription is exactly `Nostalgic Neg.`, `Classic Neg.` or `Bleach Bypass`, for the ART entry the script chose | yes | |
+| `log-menu-4` | The Debug Log no longer fills with the same entry while the peaking lines show | LINES, GATE | LINES: `get 291 == 1`, `get 25 == 1`, `get 458 == 2`, and 10 or more `pk_stats` events in 30 s. GATE: 120 or fewer `film_stage` events in the same 30 s (myset-panel-4 had 0, log-menu-3 about 365) | no (the number of `pk_stats` events depends on the scene, so the bound is wide; the rig's LED panel with a test chart at a fixed distance makes it a fixed target) | |
+| `raw-edit-film-name` | A JPEG that RAW Data Edit develops with Custom1 records the film simulation's name | RAW | The developed JPEG's EXIF ImageDescription is exactly the name of the film simulation that Custom1 holds | yes | If the script cannot reach RAW Data Edit: the camera test of 2026-12-02 ([camera log](../camera-log/2026-12-02-raw-edit-film-name-2.md)), and RAW stays a FAIL |
+| `snap-menu` | Custom Menu A has the row Preset MF distance | PMF | After the row's keys, `get 451` equals the value of 2m | yes | |
+| `snap-focus` | Fn set to Preset MF switches to MF at the preset distance, and the next press goes back | PMF | After one press of Fn, `get 291 == 1` (MF), and the information planes of live view equal the emulator replay in the area of the distance text at the top left; after the second press AF Mode reads its value from before | yes | |
+| `iso-low` | ISO LOW (about ISO 100) below 200 for stills | ISO | With ISO set to LOW, one picture: its `iso_frame` event has the Sv of LOW (0x0500), and its JPEG's EXIF ISO is 100 | yes | |
+| `iso-low-play` | Playback information shows ISO LOW for a picture taken at LOW | ISOP | In playback with the information screen: one or more Debug Log events of the ISO LOW label, and the information planes equal the emulator replay in the area of the ISO text (the other values of the screen belong to the picture) | yes | |
+| `artbkt-names` | With ART BKT while shooting, each JPEG records its film simulation's name | B50 | Four `bkt_name` events, one per bracket entry, each with `frame.named == 1` and the expected name's first word | yes | |
+| `myset-button-2` | Fn set to a Myset switches to it with one press and back with the next; the record button too | FN, REC, MOV, FNF | FN: two presses give `myset_press` with `press.outcome` `on` then `off`, and the settings from before are back. REC: the same with ◉ Function set to Myset2 (`press.key == 0x22`). MOV: a press of Fn in movie mode leaves no `myset_press` event and the mode does not change. FNF: with Myset1 on, setting Fn Function to Live Guide gives a `myset_check` event and the mode from before | yes | The Myset stays on after a restart: the camera test of 2026-12-07 ([camera log](../camera-log/2026-12-06-myset-button-4.md)); the runner cannot switch the camera off |
+| `myset-coverage` | A Myset also holds Peaking, Preset MF distance, Lowest S/S Setting and the three Spot Metering rows; a change made in a Myset is dropped | ROWS, DROP | ROWS: with the Myset on, the six rows read the values saved in it; after leaving, the values from before. DROP: a row changed while the Myset is on reads its saved value the next time the Myset is on | yes | |
+| `myset-log-2` | The Debug Log records each Myset press, save, recall and mode change | FN | The events of FN are in the log with their `myset_rows` records | yes | |
+| `myset-modescreen-3` | Mysets on the top menu: the place of iAUTO offers the saved Mysets, and OK loads one with its shooting mode | C2, C3, C4, C5, C6, C7, C8, C11, BTN, STK | As the myset-panel-6 run: four saves, each Myset loaded and left with its values, and BTN: a Myset entered on the top menu is left by one press of Fn. STK: the Button Function dump, with Fn Function at Myset1, equals the emulator replay of the same stop | yes | |
+| `myset-panel-4` | The top menu shows the saved Mysets on the strip of iAUTO, with a label where the cursor is not | PNL, GRB | PNL: each `myset_panel` event has the place and label the step expects. GRB: every screen dump file has its full size, and the menu planes of the five mode screen stops equal the emulator replay of the same stops | yes | |
+
+## Not firmware
+
+| Part | Check | Success | Deterministic |
+|---|---|---|---|
+| Installer | The owner installs the release candidate once with the installer from the release page, with the release look pack | After the install, the arm and after scripts read over USB the Firmware label of the release candidate and the sha256 of EPM2LOOK.BIN on the card, and both equal the release's | yes |
+| Website and installer page | The web tests in CI | The CI run of the release commit passes | yes |

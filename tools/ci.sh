@@ -112,6 +112,12 @@ all_builds() {
     join
   done
 }
+# A release refuses a build without a test plan (epm2mod release check). A pull request needs none; once the pinned
+# build has one, a change that it does not cover is found here, before the release.
+if [ -f "docs/release-tests/$pinned.md" ]; then
+  step "the release test plan of $pinned covers every firmware change since the last release"
+  bg quiet uv run epm2mod release plan "$pinned" --check
+fi
 step "unit tests (they also run pyflakes on the scripts, and hold the feature lists)"
 # shellcheck disable=SC2086
 step "each of the builds" $builds: "make, free-space check, load-order check, start in the emulator;" \
