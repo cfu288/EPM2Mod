@@ -1,10 +1,10 @@
-# Release test plan for myset-panel-7
+# Release test plan for iso-low-5
 
-Build: `myset-panel-7`.
+Build: `iso-low-5` (myset-panel-8 with the ISO LOW of iso-low-5).
 Since: `v2026.11.30`.
 
 This plan is written before the camera run. The run is one or two camera scripts on the release candidate firmware
-(the Disable IBIS variant), on the branch `test/release-test` (commit 0e5ec5ca; three scripts, stamped for myset-panel-7). A program decides
+(the Disable IBIS variant), on the branch `test/release-test` (commit e3083eca; four scripts, stamped for iso-low-5). A program decides
 every criterion: `epm2mod script read` for the log and the settings, and a host check for the pictures and the screen
 dumps, which prints its result in the same form (`PASS ID` or `FAIL ID`). `epm2mod release record` writes both into
 the section Result.
@@ -34,15 +34,16 @@ says so and the step waits long.
 | `myset-coverage` | A Myset also holds Peaking, Preset MF distance, Lowest S/S Setting and the three Spot Metering rows; a change made in a Myset is dropped | ROWS, DROP | ROWS: with the Myset on, the six rows read the values saved in it; after leaving, the values from before. DROP: a row changed while the Myset is on reads its saved value the next time the Myset is on | yes | |
 | `myset-log-2` | The Debug Log records each Myset press, save, recall and mode change | FN | The events of FN are in the log with their `myset_rows` records | yes | |
 | `myset-modescreen-3` | Mysets on the top menu: the place of iAUTO offers the saved Mysets, and OK loads one with its shooting mode | C2, C3, C4, C5, C6, C7, C8, C11, BTN, STK | As the myset-panel-6 run: four saves, each Myset loaded and left with its values, and BTN: a Myset entered on the top menu is left by one press of Fn. STK: the Button Function dump, with Fn Function at Myset1, equals the emulator replay of the same stop | yes | |
-| `lv-closeup-texts` | The row LV Close Up Mode of Custom Menu D reads its own name and help again; since the pre-release v2026.12.02-rc.1 it read Hyperfocal | — | — | yes | The menu comparison against the build of v2026.11.30 (`tools/menu-check.sh release myset-panel-7`, which `release check` requires) passes with no Custom Menu D screen declared: every screen of that menu equals the last release's, in every language the crawl shows |
+| `lv-closeup-texts` | The row LV Close Up Mode of Custom Menu D reads its own name and help again; since the pre-release v2026.12.02-rc.1 it read Hyperfocal | — | — | yes | The menu comparison against the build of v2026.11.30 (`tools/menu-check.sh release iso-low-5`, which `release check` requires) passes with no Custom Menu D screen declared: every screen of that menu equals the last release's, in every language the crawl shows |
 | `myset-panel-4` | The top menu shows the saved Mysets on the strip of iAUTO, with a label where the cursor is not | PNL, GRB | PNL: each `myset_panel` event has the place and label the step expects. GRB: every screen dump file has its full size, and the menu planes of the five mode screen stops equal the emulator replay of the same stops | yes | |
 | `console-restore` | Every console and `sdk api` command answers as on the stock camera; the code it moved keeps working | PRE, C1-C11, PNL, GRB, BTN, STK, ISO, ISOP, B50, PMF, FN, ROWS, LINES, LOOK; CON | The criteria of the moved code pass at its new places: the card runner (PRE), the mode screen (C1-C11, PNL, BTN, STK), the item table (C1, HLP), the ISO LOW log (ISO, ISOP), BKNAME (B50), Preset MF's texts (PMF), the Myset log (FN, ROWS), peaking's T_MF (LINES) and the loader's data (LOOK). Lowest S/S Setting and spot metering run at every exposure calculation of live view, so every step of the run executes them. CON: in the emulator, each of the 1,546 inventory lines and the sequence `exp still on`, a shot, `exp still info` answer as on stock, apart from the IBIS state of the Disable IBIS variant and 12 lines that myset-panel-7 changes the same way (event order, timing, the flash exposure bias) | yes | `experiments/2026-12-09-exp-restore/NOTES.md`; the console cannot be read on the camera until the cable tool's allow list has the `exp` lines (after the release) |
+| `iso-low-5` | ISO LOW uses ISO 200's sensor gain and a tone curve one stop above ISO 200's, so it costs one stop of highlight room in place of 1.33 | MET, BURST, SER; ILOW | MET, BURST, SER (release-4): the metered pairs in A, a burst of Sequential H at LOW and the M series at ISO 200 and LOW from 1/4000 s to 1/4 s are shot (shutter speeds by setting writes, read back), with an `iso_frame` event per picture. ILOW (host): every LOW ORF has ISO 200's sensor value (maker note FocusInfo 0x0201 starts with 1195), SensorCalibration 512 and EXIF ISO 100; in the M series the LOW RAW over the ISO 200 RAW at the same speed is 0 +- 0.05 stop; the metered exposure difference in A plus that ratio is 1.0 +- 0.1 stop; the LN JPEGs of the metered pair are within 0.1 stop | yes | `build/iso-low-5/SHEET.md` and `experiments/2026-12-04-iso-low/NOTES.md` section 13; the burst's frame count depends on how long Sequential H runs in 1.5 s, so BURST asks for 2 or more frames |
 
 ## Invariance
 
 What must not change in the run. The arm script reads the "before" values over USB, and the after script reads the
 "after" values, so the run needs no extra step. Between releases, the menu comparison (`tools/menu-check.sh release
-myset-panel-7`) fails on any screen that `myset-panel-7.json` does not declare.
+iso-low-5`) fails on any screen that `iso-low-5.json` does not declare.
 
 | Criterion | What must not change | Success | Deterministic |
 |---|---|---|---|
