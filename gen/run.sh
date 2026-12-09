@@ -45,13 +45,15 @@ uv run python gen/myset/mkspec_button2.py "$work/myset-button-2"
 uv run python gen/myset/mkspec_coverage.py
 uv run python gen/myset/mkspec_log2.py
 uv run python gen/myset/mkspec_modescreen2.py "$work/myset-modescreen-2"
+# then myset-modescreen-3: myset-modescreen-2 less its row in Button Function (the row is in Custom Menu B)
+uv run python gen/myset/mkspec_modescreen3.py
 # then the Myset place of the mode screen, versions 1 and 2: their base is data/builds/iso-low-4.json with artbkt-names
 # and the Myset specs before their own; each writes a log dictionary
 uv run python gen/myset/mkspec_panel.py "$work/myset-panel"
 uv run python gen/myset/mkspec_panel2.py "$work/myset-panel-2"
 # then card-runner (a developer test build: its description says "developer_tool"): its base is
 # data/builds/iso-low-4.json with the specs of EXTRA in mkspec.py (artbkt-names, the Myset specs); it writes
-# data/builds/myset-panel-4.json; its deny-list is data/cam/script-deny.json and its operation codes are data/cam/script.json
+# data/builds/myset-panel-6.json; its deny-list is data/cam/script-deny.json and its operation codes are data/cam/script.json
 uv run python gen/card-runner/mkspec.py "$work/card-runner"
 # then the destructive screens of `epm2mod script check`: each walk of data/cam/script-screens.json, run by the card
 # runner in the emulator on that build (this step needs the emulator: uv run epm2mod init)

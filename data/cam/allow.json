@@ -1180,7 +1180,10 @@
    "name": "Image quality"
   },
   "47": {
-   "name": "Fn Function"
+   "name": "Fn Function (2263 Myset1)",
+   "values": [
+    2263
+   ]
   },
   "82": {
    "name": "USB Mode (255 Auto: the camera asks at each connection; 0 Storage: it connects as a disk at once)",

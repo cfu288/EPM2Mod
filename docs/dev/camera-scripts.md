@@ -8,15 +8,12 @@ reader on the computer turns the log into one verdict per acceptance criterion: 
 Use a script to test a feature on the camera with no hands on it, and to repeat a test exactly. Over USB the camera
 takes no keys ([camera-shell.md](camera-shell.md)), so a test with menus or pictures needs a script.
 
-The part in the firmware is the **card runner**, version 2. It is a developer tool: the build `runner-2` holds it,
-the build's description says `"developer_tool": true`, and no user document names it. This page describes the runner as
-it is in `runner-2`.
-
-The test build `myset-panel-4` holds version 4 of the runner. It adds a start with no key
-([Start a run with no key](#start-a-run-with-no-key)) and names the row **Run Custom Script**. A script for it can
-also copy the screen to the card ([Copy the screen to the card](#copy-the-screen-to-the-card)). Both ran on a camera on
-2026-12-09 ([camera log](../camera-log/2026-12-09-myset-panel-4.md)). The sections on them say so; every other
-section describes `runner-2`.
+The part in the firmware is the **card runner**. It is a developer tool: the pinned build `myset-panel-6` holds
+version 4 of it, the build's description says `"developer_tool": true`, and no user document names it. Version 4
+names the row **Run Custom Script**, starts a run with no key ([Start a run with no key](#start-a-run-with-no-key)),
+and lets a script copy the screen to the card ([Copy the screen to the card](#copy-the-screen-to-the-card)). It ran on
+a camera on 2026-12-09 ([camera log](../camera-log/2026-12-09-myset-panel-6.md)). The worked example below was made
+on `runner-2`, the build pinned before, which holds version 2.
 
 Evidence labels: **camera** (the run of 2026-12-08 on an E-PM2, with this runner and the script `myset40.src` inside
 the build usb-live-2), **lab** (the emulator), **code**. The measurements are in
@@ -37,7 +34,7 @@ the build usb-live-2), **lab** (the emulator), **code**. The measurements are in
 | Emulator check | `epm2mod script check` (`cli/src/epm2mod/scriptlab.py`), `emulator/script-replay.mjs` | The Node helper is beside the emulator's other drivers, because the emulator is a Node program; the command writes its configuration and reads its record. Runs the compiled file by the runner itself in the emulator, three times, and refuses it for the reasons under [What the check refuses](#what-the-check-refuses) |
 | Destructive-screen list | `data/cam/script-screens.json`, written by `gen/card-runner/screens.py` | Ten screens that are one **OK** away from erasing, resetting, overwriting a Myset, pixel mapping, and the Firmware screen |
 | Staging | `epm2mod script stage` | Checks, then writes `EPM2CMD.BIN` to a card folder |
-| Run | the row **Run EPM2CMD.BIN** in Custom Menu J (**Run Custom Script** in `myset-panel-4`) | One run per arm, when live view next shows |
+| Run | the row **Run EPM2CMD.BIN** in Custom Menu J (**Run Custom Script** in `myset-panel-6`) | One run per arm, when live view next shows |
 | Step records | the Debug Log, `EPM2LOG.BIN` | One `cmd_op` record before each operation, written to the card during the run |
 | Reader | `epm2mod script read` | The transcript and the verdict per criterion |
 
@@ -361,7 +358,7 @@ reason for each).
 | `cmd_data` | `text0`, `text4` | Eight bytes of a shell line's answer, in order after its `cmd_val` |
 | `cmd_end` | `end.status`, `end.offset` (the last operation looked at), `state` | The run ended. The log's last write and the end signal follow |
 
-The dictionary of `myset-panel-4` is `data/logdict/events-89a8d9a41211de44.json`. Its runner has two more records.
+The dictionary of `myset-panel-6` is `data/logdict/events-89a8d9a41211de44.json`. Its runner has two more records.
 
 | Event | Fields | When |
 |---|---|---|
@@ -443,7 +440,7 @@ Read the emulator's log with the same command. It is `cardout/EPM2LOG.BIN` in th
 
 ### Start a run with no key
 
-This needs a build whose runner has the stored arm: `myset-panel-4`. A value written over the USB cable starts one
+This needs a build whose runner has the stored arm: `myset-panel-6`. A value written over the USB cable starts one
 run at the next live view, so a test rig needs no hand on the menu keys. Camera: the run of 2026-12-09 started this
 way, and so did the run of the test build `armed-1` on 2026-12-08.
 
@@ -454,8 +451,8 @@ way, and so did the run of the test build `armed-1` on 2026-12-08.
    uv run epm2mod cam run data/cam/script-arm.txt
    ```
 
-   The script checks the build's label in the camera's memory (EPM2Mod 2027.01.07, the label of
-   `myset-panel-4`) and that the card holds `EPM2CMD.BIN`. It sets USB Mode to Storage, so that the next start from
+   The script checks the build's label in the camera's memory (EPM2Mod 2027.01.09, the label of
+   `myset-panel-6`) and that the card holds `EPM2CMD.BIN`. It sets USB Mode to Storage, so that the next start from
    the cable shows no selection screen. Then it writes the value 2 to setting 448, the stored arm, and reads it back.
    For another build, change the three `expect` lines of the label.
 3. Pull the cable. The camera switches off. Press **ON/OFF**.
@@ -530,7 +527,7 @@ computer, so a new value needs no new firmware.
 
 ## Limits and known gaps
 
-- On `runner-2` a run needs a hand to start it: only the menu row arms a run, once per arm. On `myset-panel-4` a
+- On `runner-2` a run needs a hand to start it: only the menu row arms a run, once per arm. On `myset-panel-6` a
   value written over the cable arms one run too. A script cannot arm the next run.
 - The log holds the GUI state and two cursor bytes (the menu's tab and the row in the tab's page). A row inside a
   deeper page is not in them, so a walk that goes wrong inside a page shows only in what its later `get` and
@@ -562,7 +559,7 @@ edit a staged file by hand.
 - A camera that hangs during a run: take the battery out and put it back, then copy `EPM2LOG.BIN` from the card. The
   log says how far the run came.
 - Take `EPM2CMD.BIN` off the card when the test is done. Without the file an armed run ends with status 3.
-- To go back, flash `iso-low-4`, the build that was pinned before `runner-2`, or the stock firmware
+- To go back, flash `runner-2`, the build that was pinned before `myset-panel-6`, or the stock firmware
   ([install.md](../user/install.md)).
 - A build with the runner is not for a release. Its description carries `"developer_tool": true`, and a description
   that lists a `card-runner` spec without the key does not load (`cli/src/epm2mod/builds.py`). `epm2mod release`

@@ -8,7 +8,7 @@
   "warn",
   "error"
  ],
- "note": "The dictionary of data/builds/myset-panel-4.json (a developer test build, not for release): the events of data/logdict/events-1cb4a101dfc0829c.json (data/specs/myset-panel-4.json) and the card runner's 7 events (experiments/2026-12-08-armed-start/NOTES.md, experiments/2026-12-08-runner-2/NOTES.md, experiments/2026-12-07-card-runner/NOTES.md). Written by gen/card-runner/mkspec.py.",
+ "note": "The dictionary of data/builds/myset-panel-6.json (a developer test build, not for release): the events of data/logdict/events-1cb4a101dfc0829c.json (data/specs/myset-panel-4.json) and the card runner's 7 events (experiments/2026-12-08-armed-start/NOTES.md, experiments/2026-12-08-runner-2/NOTES.md, experiments/2026-12-07-card-runner/NOTES.md). Written by gen/card-runner/mkspec.py.",
  "tables": {
   "bank_status": "bank_status-0adbad04",
   "card_status": "card_status-e0d07863",
@@ -104,12 +104,12 @@
   "myset_vals2-69e16ee7",
   "myset_screen-42ff0625",
   "myset_panel-c7f70198",
-  "cmd_arm-8e27e27f",
-  "cmd_start-b94ab556",
-  "cmd_op-066fca36",
-  "cmd_val-0158147b",
-  "cmd_data-19c65aac",
-  "cmd_end-5fc753b3",
-  "cmd_armrun-8eabf83e"
+  "cmd_arm-c85d5dfc",
+  "cmd_start-d348e463",
+  "cmd_op-358cf653",
+  "cmd_val-ef65940a",
+  "cmd_data-f7e72c6f",
+  "cmd_end-af969ef0",
+  "cmd_armrun-e7a51220"
  ]
 }

@@ -234,3 +234,73 @@ place, SCN, movie, SETUP) with the parts of `experiments/2026-12-08-screen-grab/
 18,334,496 bytes. The video pages (part E) are dumped at stop 1 only; part H (the memory table) gives the camera's
 addresses when the picture is not where the lab has it. Unproven until the run: the opaque label's look on the two
 pictures, that the lines show once MF is set, and the picture's addresses on the camera.
+
+### 9.8 The camera run of myset-panel-4, and myset-panel-5: the row in Custom Menu B (2026-12-09)
+
+**The run of myset-panel-4** (through the owner's Mac; `build/fw-test/myset-panel-4/`): 16 criteria PASS, 166
+expectations, 234 s. LINES: AF Mode and the focus mode in use read MF, 38 `pk_stats` records in the 30 s. GATE: 0
+`film_stage` records in them, so `log-menu-4`'s gate holds on the camera (V camera). The five whole-screen dumps
+converted: `shot2png.py` found the JPEG in part D at each stop and took the shown video page as packed YUYV (mean
+difference 0.4 to 0.8 of 255 against the JPEG), so the picture's addresses and layout are the camera's (V camera).
+The opaque faded label covers the picture's box on movie's and SETUP's picture (`shot-4.png`, `shot-5.png`). The
+owner: "screenshots look amazing".
+
+**The owner's decision** after the review against the E-PL5 (`build/myset-epl5-review/REVIEW.md`): the row Mysets
+for iAUTO leaves Button Function and becomes a row of Custom Menu B. Button/Dial itself, after Button Function, Dial
+Function, Dial Direction and the lock row, where the E-PL5 has Mode Dial Function.
+
+**That the list takes the row, as data** (V bytes, V lab):
+
+| Point | Finding |
+|---|---|
+| The rows of Custom Menu A to K are one item table of 16-byte records `{group, text, setting, order, help, value list, flag}` with a parallel child list `{list, setting}`; the mod added eight rows to it before (`custom-menu-rows` to `-7`), one of them in the middle (Lowest S/S Setting) | the specs; camera-tested |
+| Group B (1) has four rows at index 12 to 15: Button Function, Dial Function, Dial Direction, the lock row (setting 386). The new record `{1, 1511, 442, 3, 1511, 652, 0}` goes to index 16 and the child `(652, 442)` to the same index; the rows after it move one index down | the table of `custom-menu-rows-7` |
+| What moved in memory: nothing new. The table (now 87 rows, 1,394 B) is where `custom-menu-rows-7` has it, in the handlers n13 to n26 (the strict test passes, n27 is not reached); the child list (88 entries) at 0x7EBF1FC0. Nine constants go from 85/86 to 86/87 (last index, count, the row-state array 172 -> 174 B, in RAM up to 0x606A31C5; the next object is at 0x606A32F0), and the .data word of group B's row count (0x7E8EE852) from 4 to 5 | `data/specs/custom-menu-rows-8.json` |
+| The page: five rows on a page of seven, no scrolling; DOWN from the row goes on to group C as it did from the lock row; the picker is list 652's Off / On as before | lab pictures, `results-5/menu-before-after.png` |
+| Both variants: the Disable IBIS variant's missing row is Image Stabilizer in Shooting Menu 2, not in this table; the B pictures of the two variants are equal in every pixel | lab |
+| Button Function: `myset-modescreen-3` is `myset-modescreen-2` less the sub-item records 111 to 116 and panel 114's child list pointer, so both are Olympus's bytes; its pictures equal stock's in every pixel, both variants | lab |
+
+**The help line** is the row's own name (text 1511). A Custom Menu row always shows a help box after a pause (in
+Button Function the row had none); with help 0 the box is empty (lab). No free text id has room for a sentence in
+every language, and 1354, the E-PL5's help of this row, is Preset MF's label at run time. A real sentence needs a
+run-time text (code), which was not built.
+
+`scripts/myset-panel-5.src`: the row is switched On at its new place; stop 6 (the B list, the cursor on the row) and
+stop 7 (Button Function) dump the menu's layers (parts A and B); **BTN**: with Fn set to Myset1 (the value, then OK
+on the picker of its row so that the menu commits it), Myset1 entered by the mode screen is left by one press of Fn.
+The press is the key task's own (`ui key skey 11`, press, 0.3 s, release): the runner's key operation posts the key
+event past the button's handler, and with it nothing happens (lab). With the lab's physical Fn the press leaves the
+Myset on armed-2 and on this build. The probe CUR is left out (the script is 2047 of 2048 bytes). 27 dump files,
+22,637,664 bytes; about 250 s.
+
+### 9.9 myset-panel-6: a help sentence for the row Mysets for iAUTO (2026-12-09)
+
+**The owner's decision** on myset-panel-5's help box (it read the row's name, section 9.8): the row gets a real
+sentence before the flash. myset-panel-6 is myset-panel-5 with that one change.
+
+**The sentence:** "Show saved Mysets on the mode screen in place of iAUTO.", on two lines as the stock help boxes
+wrap ("Show saved Mysets on the mode" / "screen in place of iAUTO."). The owner's starting point was "Choose a saved
+Myset in place of iAUTO"; the row does not choose a Myset, it makes the mode screen's iAUTO position offer the saved
+ones, and the stock help texts of On/Off rows say what the setting turns on ("Set registered Mysets to the mode
+dial.", the E-PL5's for its row; "Enable or disable movie effect in ... mode.").
+
+**How** (V bytes, V lab):
+
+| Point | Finding |
+|---|---|
+| No text id has room for a sentence in every language blob (section 9.8), so the text is written at run time: the film loader (`card-looks`) already points ids of its text table at English texts in the loaded language's table at the first GUI state of a session and after a language change; the rows Peaking, Lowest S/S Setting and Spot Metering get their texts this way | `gen/stock-films/loader.py`, camera-tested since `films-start-texts` |
+| The id: 1512, the E-M5's Multi Function help of its second button, which no E-PM2 screen shows (as 1511, the row's label) | stock English text table |
+| `card-looks-10` is `card-looks-9` with one more row in that text table; the code is the same but for the table's address and row count. The loader's three data areas are full (the third ends where `snap-focus` begins, 0x7EE54860; the generator's bound for it was 0x7EE548B0 and is corrected), so a fourth area is the bytes of the `sdk api` handler p32 (after `myset-panel-4`'s p29 to p31): the new text takes area 3's last bytes, and the text table (11 rows, 88 B) and the Picture Mode map (40 B) move to p32, 129 B at 0x7E9BB3FF of 349 with one byte of alignment; the handler's table word points at the stock stub, and the strict single-reference test passes for it | `tools/freespace.py`: USABLE-DATA |
+| `custom-menu-rows-9` is `custom-menu-rows-8` with help 1512 on the row | one op differs |
+| `card-runner-10` is `card-runner-9` with myset-panel-6's stamp; label 2027.01.09 | |
+
+`scripts/myset-panel-6.src` is `myset-panel-5.src` with stop 6 waiting 3.5 s in place of 1 s: the help box opens
+after the pause, and myset-panel-5's stop 6 dump came before it (`stop-6-b-list-lab.png` has no box). The script
+keeps every criterion and its size.
+
+**Checks** (`results-6/checks.txt`): both variants made with boot-test and update path PASS, hookcheck 0 new
+transfers, free space PASS, the script PASS in three lab runs. In the lab the B list with the cursor on the row
+shows the sentence after the pause, in English and in Deutsch (`results-6/help-before-after.png`: myset-panel-5 left,
+myset-panel-6 right); only the box's text differs from myset-panel-5. The menu crawl of both builds is equal in all
+2934 screens (it shoots before the help pause), and the 11 texts of the loader's table decode from the image as
+written. The staged run's stop 6 dump shows the box (`results-6/stop-6-b-list-lab.png`).

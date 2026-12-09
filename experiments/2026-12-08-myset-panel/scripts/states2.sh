@@ -8,6 +8,8 @@ set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 . "$HERE/../../2026-12-07-myset-issue40/scripts/keys.sh"
+# ROW=b: the row is the fifth of Custom Menu B (myset-panel-5); without it the seventh of Button Function
+if [ "${ROW:-}" = b ]; then ROWON="$CM DOWN RIGHT DOWN DOWN DOWN DOWN RIGHT DOWN OK MENU MENU"; ROWOFF="$ROWON"; fi
 img=$1 base=$2 stock=$3 st=$4
 L=$HERE/../../2026-12-06-myset-button-4/scripts/lab.sh
 O=$ROOT/build/emu/out

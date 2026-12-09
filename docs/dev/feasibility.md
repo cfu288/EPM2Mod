@@ -157,23 +157,29 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
   ImageDescription (Portra 400, Velvia, Gold 200, Superia 400) and the current Picture Mode's frame with Olympus's
   text. Not measured on a camera: a frame of an Olympus art filter
   (`experiments/2026-12-07-artbkt-capture-names/NOTES.md`).
-- The Myset place of the mode screen: camera-tested on 2026-12-09 on the test build `myset-panel-4` (Disable IBIS
-  variant), not pinned. With the cursor on the place of iAUTO the saved Mysets stand there as My1 to My4, as the
-  screen shows P, A, S and M; on another place a label names the Myset that OK would load (`myset-panel-4`, 652 B in
-  `sdk api` handlers from p29 on). Camera (verified, Debug Log and screenshots from the camera's memory): four saved
-  Mysets, the place's record at each visit, each Myset loaded and left; the owner approved the look. Not run on a
-  camera: the layouts with one, two and three saved Mysets, other languages, touch, the standard variant. The owner
-  then moved the row Mysets for iAUTO out of Button Function; the build with that change, `myset-panel-5`, is the
-  one to pin after its camera run (`experiments/2026-12-08-myset-panel/NOTES.md` section 9).
-- A run of the card runner without a key: camera-tested on 2026-12-08 (`armed-1`) and 2026-12-09 (`myset-panel-4`).
+- ~~The Myset place of the mode screen, and the row Mysets for iAUTO in Custom Menu B~~ **Pinned on 2026-12-09**
+  (`myset-panel-6`: `myset-panel-4`, `myset-modescreen-3`, `custom-menu-rows-9`, `card-looks-10`;
+  `docs/guide/mysets.md`). With the cursor on the place of iAUTO the saved Mysets stand there as My1 to My4, as the
+  screen shows P, A, S and M; on another place a label names the Myset that OK would load (652 B in `sdk api`
+  handlers from p29 on). The row Mysets for iAUTO is the fifth row of Custom Menu B. Button/Dial, and Button Function
+  has Olympus's rows again. Its help text, "Show saved Mysets on the mode screen in place of iAUTO.", is written by
+  the film loader in every menu language (text 1512; the loader's text table and Picture Mode map in handler p32).
+  Camera (verified, Debug Log and screenshots from the camera's memory, `myset-panel-6`, 16 criteria PASS): four
+  saved Mysets, the place's record at each visit, each Myset loaded and left, the row set On at its new place, Button
+  Function with Olympus's six rows, and a Myset entered by the mode screen left with one press of Fn set to that
+  Myset; the owner approved the look on `myset-panel-4`. The help box itself is verified in the emulator only
+  (English and Deutsch): the camera's dump 3.5 s after the cursor reached the row showed no box yet. Not run on a
+  camera: the layouts with one, two and three saved Mysets, other languages, touch, the standard variant
+  (`experiments/2026-12-08-myset-panel/NOTES.md` sections 9.8 and 9.9).
+- A run of the card runner without a key: camera-tested on 2026-12-08 (`armed-1`) and 2026-12-09 (`myset-panel-4`, `myset-panel-6`).
   The value 2 written to setting 448 over the USB cable survives the cable pull and the power-off, starts one run at
   the next live view, and the camera clears it first ([camera-scripts.md](camera-scripts.md#start-a-run-with-no-key)).
 - The Debug Log's `film_stage` record with one gate per processor (`log-menu-4`): camera-tested on 2026-12-09
   (`myset-panel-4`). In 30 s of live view with the peaking lines on the log held 0 `film_stage` records and 38
-  `pk_stats`; `log-menu-3`, which the pinned build has, wrote about 365.
-- The pinned build `runner-2` also holds a developer tool, the card runner: a compiled script from the card drives
-  the keys, settings and shell and logs each step ([camera-scripts.md](camera-scripts.md)). Camera-run on 2026-12-08:
-  270 of 270 operations, status 0. `epm2mod release` refuses this build unless `--developer-tool` is given.
+  `pk_stats`; `log-menu-3` wrote about 365. Pinned with `myset-panel-6`.
+- The pinned build `myset-panel-6` also holds a developer tool, the card runner: a compiled script from the card drives
+  the keys, settings and shell and logs each step ([camera-scripts.md](camera-scripts.md)). Camera-run on 2026-12-09:
+  status 0, 16 criteria PASS. `epm2mod release` refuses this build unless `--developer-tool` is given.
 - The other E-PL6 addition (small AF target), ported as interval shooting was.
 - A simple on-camera editor made from existing menu lists.
 

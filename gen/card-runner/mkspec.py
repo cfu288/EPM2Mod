@@ -13,7 +13,7 @@ at the end of group J, after Debug Log (setting 448, list 595).
     re-pointed;
   row constants: last index 85, count 86, row-state array 172 B; rows in group J 8 -> 9.
 
-data/specs/card-runner-8.json goes last: the row's picker (list 595's descriptor re-keyed to setting 448 with Off = 1
+data/specs/card-runner-10.json goes last: the row's picker (list 595's descriptor re-keyed to setting 448 with Off = 1
 and On = 0, its value -> text list), the code and the deny-list in the bytes of `sdk api` handlers from p13 on (as
 many as the code needs), the jump of log-menu's T_GUI to card-looks' T_GUI re-pointed through R_GUI, the log flush's
 first instruction a jump to R_TASK, and the dictionary's build id in the flush's block header. The deny-list comes
@@ -22,8 +22,8 @@ build: the seed plus the byte at an address that the Disable IBIS variant's spec
 table, the magic and the size limit of runner.s come from data/cam/script.json, which `epm2mod script` reads too. data/specs/card-runner.json (the text runner of the build combined-2) and
 data/specs/card-runner-2.json (runner 2 of the build runner-2, without the stored arm) and
 data/specs/card-runner-3.json (the build armed-1, camera-tested 2026-12-08: the row is named Run EPM2CMD.BIN and
-shows no value while the arm is stored) and data/specs/card-runner-4.json to data/specs/card-runner-7.json (the builds
-armed-2, myset-panel-1, myset-panel-2 and myset-panel-3; myset-panel-1 and myset-panel-3 ran on the camera on
+shows no value while the arm is stored) and data/specs/card-runner-4.json to data/specs/card-runner-9.json (the builds
+armed-2 and myset-panel-1 to myset-panel-5; myset-panel-1, -3 and -4 ran on the camera on
 2026-12-09: this version's code with those builds' log dictionary and stamp) are committed spec files; this script made them at earlier commits and no
 longer does.
 """
@@ -51,9 +51,9 @@ sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
 _s.loader.exec_module(_m)
 BASE, Ops, image, spec = _m.BASE, _m.Ops, _m.image, _m.spec
 
-BUILD, NAME, LABEL = "iso-low-4", "myset-panel-4", "2027.01.07"
-# the test record that `epm2mod pin` wrote into data/builds/myset-panel-4.json (docs/camera-log/2026-12-09-myset-panel-4.md)
-PINNED_SHA256, CAMERA_TESTED = "7b652d62494850ec7269c396f7050c282bb5fb21b005081ae82dc70fceb5bdf2", "2026-12-09"
+BUILD, NAME, LABEL = "iso-low-4", "myset-panel-6", "2027.01.09"
+# the test record that `epm2mod pin` wrote into data/builds/myset-panel-6.json (docs/camera-log/2026-12-09-myset-panel-6.md)
+PINNED_SHA256, CAMERA_TESTED = "05e4375895271a932e1d4bd9777cb5fd8088fcd212ff31f859cba0d66d8f6199", "2026-12-09"
 # the menu screens that differ from the base build's on purpose (the menu comparison; names of the emulator's menu crawl)
 MENU_DIFFERS = (
     ("custrows01.04", "Custom Menu B, Button Function: the row Mysets for iAUTO, and the help text of the entries "
@@ -63,9 +63,10 @@ MENU_DIFFERS = (
 )
 # the features this test build carries besides the runner, after the base build's specs (experiments/2026-12-08-combined-1)
 EXTRA = ["data/specs/%s.json" % s for s in ("artbkt-names", "myset-button-2", "myset-coverage", "myset-log-2",
-                                             "myset-modescreen-2", "myset-panel-4")]
+                                             "myset-modescreen-3", "myset-panel-4")]
 LOG_OLD, LOG_NEW = "log-menu-3", "log-menu-4"     # the base build's log spec, and the one this build has in its place
-OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-7", "card-runner-8"
+OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-9", "card-runner-10"
+LOOKS_OLD, LOOKS_NEW = "card-looks-9", "card-looks-10"   # the film loader with the help text 1512 in its text table
 NOTES = ("experiments/2026-12-08-armed-start/NOTES.md, experiments/2026-12-08-runner-2/NOTES.md, "
          "experiments/2026-12-07-card-runner/NOTES.md")
 # custom-menu-rows-7 is also the text runner's (data/builds/combined-2.json): its description stays as it was made
@@ -73,19 +74,28 @@ NOTES7 = "experiments/2026-12-07-card-runner/NOTES.md, experiments/2026-12-08-co
 
 # custom-menu-rows-7
 OLD_ITEMS, OLD_KIDS = 0x7EBF1FC0, 0x7EE3CBF4
-OLD_ROWS, ROWS = 85, 86
+B_HELP = 1512                                    # "Show saved Mysets on the mode / screen in place of iAUTO.": the film loader's text
+                                                 # table (gen/stock-films/loader.py) points the id at it in the loaded
+                                                 # language; no free text id has room for a sentence in every language
+                                                 # (experiments/2026-12-07-myset-issue40/NOTES.md section 2)
+OLD_ROWS, ROWS = 85, 87
+# the row Mysets for iAUTO in group B (Button/Dial), after its four stock rows (Button Function, Dial Function, Dial
+# Direction, the lock row), where the E-PL5 has Mode Dial Function: {group 1, text 1511, setting 442, order 3, help
+# 1512, value list 652}; data/specs/myset-modescreen-3.json has the text and the list
+B_AT, B_ROW, B_KID = 16, (1, 1511, 442, 3, B_HELP, 652, 0), (652, 442)
+GROUP_B = 0x7E8EE850 + 2 * 1
 SETTING, TAG, LIST = 448, 0xD7A1, 595            # tier-1 dormant setting (look-editor settings.md), a list page no
                                                  # table names (spot-af's scripts/menu_free_lists.py on snap-focus)
 T_LABEL, T_HELP = 1475, 1477                     # E-M5 texts in no E-PM2 row: the help of Half Way Rls With IS and
                                                  # of LV Close Up Mode (1474 and 1476, their labels, are snap-focus's)
 GROUP_J = 0x7E8EE850 + 2 * 9
 CONSTS = {                                       # custom-menu-rows-6's value -> this spec's value
-    "2daa00": ("2dac00", "clear the row-state array, 170 -> 172 bytes"),
-    "a554": ("a555", "cmp last index 84 -> 85"),
-    "aa55": ("aa56", "cmp row count 85 -> 86"),
-    "8554": ("8555", "wrap to last index 84 -> 85"),
-    "8054": ("8055", "wrap to last index 84 -> 85"),
-    "a054": ("a055", "cmp last index 84 -> 85"),
+    "2daa00": ("2dae00", "clear the row-state array, 170 -> 174 bytes"),
+    "a554": ("a556", "cmp last index 84 -> 86"),
+    "aa55": ("aa57", "cmp row count 85 -> 87"),
+    "8554": ("8556", "wrap to last index 84 -> 86"),
+    "8054": ("8056", "wrap to last index 84 -> 86"),
+    "a054": ("a056", "cmp last index 84 -> 86"),
 }
 
 # the `sdk api` table: 636 x {name, method name, handler}
@@ -153,7 +163,7 @@ KEYS = tuple(k["code"] for k in FORMAT["keys"])   # OK, up, down, left, right, M
 OPCODES = FORMAT["ops"]
 assert [OPCODES[k] for k in ("wait", "pace", "set", "set_current", "get")] == list(range(OPCODES["wait"], OPCODES["wait"] + 5))
 assert len(KEYS) <= OPCODES["wait"] < OPCODES["shell"] == 0x80    # runner.s tells the kinds apart by these ranges
-EXTRA_WHAT = ("; with ART BKT while shooting, each JPEG records the name of the film simulation it is developed with, and with Debug Log On the log records each frame's entry and the name written; Myset button: a button set to Myset1 to Myset4 switches to that Myset with one press and back with the next, instead of working only while it is held; the screen that MENU opens can leave a Myset, and a Myset is left when no button is set to it; a Myset stores Peaking, Lowest S/S Setting, the three Spot Metering rows and Preset MF distance; Spot Hilight is no longer set to On by Reset/Myset, Myset n, Yes; with Debug Log On the log records each press of a Myset button, each Myset save and recall, each start, the values of the six rows at each of them and every write of the Spot Hilight setting; the shooting icons show again after a press; Mysets on the top menu: Custom Menu B, Button Function, has a row Mysets for iAUTO (Off by default); with it On the top menu's iAUTO position offers the saved Mysets (up and down step through them, the text line names the Myset), and OK loads one with its own shooting mode; the top menu leaves it; with Debug Log On the log records each top-menu open, step and choice and, at each Myset record, the shooting mode, Picture Mode, ART entry, WB, WB shift, exposure compensation, AF target and tone curve; on that position the top menu shows the saved Mysets as My1 to My4 on the position's pale strip, as it shows P, A, S and M, the one that OK loads in blue, and while the cursor is on another position a label with that Myset's name stands over iAUTO's; with Debug Log On the log records each time these are drawn or removed, with the Mysets listed and the one chosen; with Debug Log On the log writes the film_stage record once per change on each processor, not once per frame while the peaking lines show")
+EXTRA_WHAT = ("; with ART BKT while shooting, each JPEG records the name of the film simulation it is developed with, and with Debug Log On the log records each frame's entry and the name written; Myset button: a button set to Myset1 to Myset4 switches to that Myset with one press and back with the next, instead of working only while it is held; the screen that MENU opens can leave a Myset, and a Myset is left when no button is set to it; a Myset stores Peaking, Lowest S/S Setting, the three Spot Metering rows and Preset MF distance; Spot Hilight is no longer set to On by Reset/Myset, Myset n, Yes; with Debug Log On the log records each press of a Myset button, each Myset save and recall, each start, the values of the six rows at each of them and every write of the Spot Hilight setting; the shooting icons show again after a press; Mysets on the top menu: Custom Menu B. Button/Dial has a row Mysets for iAUTO (Off by default), whose help reads \"Show saved Mysets on the mode screen in place of iAUTO.\" in every menu language; with it On the top menu's iAUTO position offers the saved Mysets (up and down step through them, the text line names the Myset), and OK loads one with its own shooting mode; the top menu leaves it; with Debug Log On the log records each top-menu open, step and choice and, at each Myset record, the shooting mode, Picture Mode, ART entry, WB, WB shift, exposure compensation, AF target and tone curve; on that position the top menu shows the saved Mysets as My1 to My4 on the position's pale strip, as it shows P, A, S and M, the one that OK loads in blue, and while the cursor is on another position a label with that Myset's name stands over iAUTO's; with Debug Log On the log records each time these are drawn or removed, with the Mysets listed and the one chosen; with Debug Log On the log writes the film_stage record once per change on each processor, not once per frame while the peaking lines show")
 # the description leads with what a photographer gets; the test tool's row is its last clause
 WHAT = ("; a test tool: Custom Menu J has a row Run Custom Script (Off by default) that runs only script files that "
         "carry the stamp of the computer's check, when it is set to On or, once, when its stored value is written "
@@ -262,17 +272,26 @@ def rows7(specs, blk, hs, work):
             last = struct.unpack_from("<HHIHHHH", t, (OLD_ROWS - 1) * 16)
             assert last == (9, 1507, 447, 7, 1508, 608, 0), "the last row is not Debug Log: %s" % (last,)
             row = struct.pack("<HHIHHHH", 9, T_LABEL, SETTING, 8, T_HELP, LIST, 0)
-            o.add(items, t[:-2] + row + t[-2:], "Custom Menu item table, 86 rows + the end group 98: the 85 rows of "
-                  "custom-menu-rows-6 and {group 9 (J), text %d 'Run EPM2CMD.TXT', setting %d, order 8, help %d, "
-                  "value list %d, 0} at index 85, after Debug Log; in the bytes of the `sdk api` handlers %s-%s "
+            t = t[:-2] + row + t[-2:]
+            at = B_AT * 16
+            assert [struct.unpack_from("<H", t, i * 16)[0] for i in range(B_AT - 4, B_AT + 1)] == [1, 1, 1, 1, 2]
+            t = t[:at] + struct.pack("<HHIHHHH", *B_ROW) + t[at:]
+            o.add(items, t, "Custom Menu item table, 87 rows + the end group 98: the 85 rows of "
+                  "custom-menu-rows-6, {group 1 (B), text 1511 'Mysets for iAUTO', setting 442, order 3, help 1512, "
+                  "value list 652, 0} at index 16, after B's four stock rows, and {group 9 (J), text %d 'Run "
+                  "EPM2CMD.TXT', setting %d, order 8, help %d, "
+                  "value list %d, 0} at the end, after Debug Log; in the bytes of the `sdk api` handlers %s-%s "
                   "(0x%08X-0x%08X, %d B, the table needs %d B)" % (T_LABEL, SETTING, T_HELP, LIST, names[0],
                                                                     names[-1], lo, hi, hi - lo, need))
         elif a == "0x%08X" % OLD_KIDS:
             k = bytes.fromhex(x["new"])
             assert len(k) == (OLD_ROWS + 1) * 8 and k[-8:] == bytes(8)
             assert struct.unpack_from("<II", k, (OLD_ROWS - 1) * 8) == (608, 447)
-            o.add(kids_new, k[:-8] + struct.pack("<II", LIST, SETTING) + bytes(8), "Custom Menu child list, 87 "
-                  "entries + zero entry, moved from 0x%08X to 0x%08X (custom-menu-rows-6's item table was here): "
+            k = k[:-8] + struct.pack("<II", LIST, SETTING) + bytes(8)
+            assert struct.unpack_from("<II", k, (B_AT - 1) * 8) == (116, 386)
+            k = k[:B_AT * 8] + struct.pack("<II", *B_KID) + k[B_AT * 8:]
+            o.add(kids_new, k, "Custom Menu child list, 88 "
+                  "entries + zero entry, with (list 652, setting 442) at index 16, moved from 0x%08X to 0x%08X (custom-menu-rows-6's item table was here): "
                   "custom-menu-rows-6's list and (list %d, setting %d) at index 85" % (OLD_KIDS, kids_new, LIST,
                                                                                        SETTING))
         elif note.startswith("item-table address"):
@@ -300,20 +319,24 @@ def rows7(specs, blk, hs, work):
         "<I", kids_new).hex()) == 11
     assert sum(1 for x in o.ops if x["new"] in [v[0] for v in CONSTS.values()]) == 9
     assert len(o.ops) == len(old["ops"])
+    stock0 = image([])[0]
+    assert o.get(GROUP_B, 2) == struct.pack("<H", 4) == stock0[GROUP_B - BASE:GROUP_B - BASE + 2]
+    o.add(GROUP_B, struct.pack("<H", 5), ".data image (RAM 0x602BE392): rows in group 1 (B), 4 -> 5 (Mysets for iAUTO)")
     for n in names:
         o.add(hs[n][2], struct.pack("<I", STUB), "`sdk api` table 0x%08X, %s's handler word: 0x%08X -> 0x%08X, a "
               "stock `clr d0; retf`: the shell command cannot enter the item table" % (SDK_TABLE, n, hs[n][0], STUB))
-    spec(ROWS7, "The Custom Menu with seven added rows: Peaking and Preset MF distance in A, Lowest S/S Setting and "
+    spec(ROWS7, "The Custom Menu with eight added rows: Mysets for iAUTO at the end of B (setting 442, list 652: "
+         "data/specs/myset-modescreen-3.json has its text and picker), Peaking and Preset MF distance in A, Lowest S/S Setting and "
          "Spot Metering in E, Load Looks and Debug Log in J (all six as data/specs/custom-menu-rows-6.json, whose "
          "place this spec takes) and Run EPM2CMD.TXT at the end of J (setting %d, list %d; the list and the code are "
-         "in data/specs/card-runner.json, which a build with this spec needs). No stock row is changed. An 86-row "
+         "in the card-runner spec, which a build with this spec needs). No stock row is changed. An 87-row "
          "copy of the item table in the bytes of the `sdk api` handlers %s-%s (0x%08X, 10 address loads "
          "re-pointed; the handlers' table words point at a stock stub; the strict reference test of "
-         "gen/card-runner/mkspec.py), the 87-entry child list at 0x%08X (11 page records re-pointed), 9 row "
-         "constants (last index 85, count 86, row-state array 172 B), the group sizes of A (12), E (15) and J (9). "
+         "gen/card-runner/mkspec.py), the 88-entry child list at 0x%08X (11 page records re-pointed), 9 row "
+         "constants (last index 86, count 87, row-state array 174 B), the group sizes of A (12), B (5), E (15) and J (9). "
          "Every expect is a byte string of the specs before custom-menu-rows-6 in data/builds/%s.json. A developer "
          "test tool: %s." % (SETTING, LIST, names[0], names[-1], items, kids_new, BUILD, NOTES7), o.ops,
-         _ram="the row-state array of the Custom Menu page grows by 14 bytes (158 -> 172) into 0x606A31B6-C3 (the "
+         _ram="the row-state array of the Custom Menu page grows by 16 bytes (158 -> 174) into 0x606A31B6-C5 (the "
               "next addressed object is 0x606A32F0)")
     return items, kids_new
 
@@ -543,7 +566,7 @@ def main():
     blk, _ = image(specs)
     hs = handlers(image([])[0])                  # the handlers' bounds from the stock table (a base may stub words)
     _, kids_new = rows7(specs, blk, hs, work)
-    specs = [s.replace(OLD, ROWS7) for s in specs]
+    specs = [s.replace(OLD, ROWS7).replace(LOOKS_OLD, LOOKS_NEW) for s in specs]
     blk7, _ = image(specs)
     bid = code(specs, blk7, hs, kids_new, work)
     assert build["label"] in build["what"]

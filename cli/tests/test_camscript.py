@@ -98,7 +98,7 @@ class CompileTests(unittest.TestCase):
 
     def test_round_trip(self) -> None:
         # the decoded file gives the source's operations again (the shutter halves as their shell lines)
-        for name in ("smoke.src", "myset40.src", "myset-panel-4.src"):
+        for name in ("smoke.src", "myset40.src", "myset-panel-4.src", "myset-panel-6.src"):
             t = S.parse((TESTS / name).read_text(), FORM)
             data, at = S.compile_test(t, 1, FORM)
             got = S.decode(data, FORM)
@@ -122,12 +122,13 @@ class CompileTests(unittest.TestCase):
 
     def test_the_staged_script_of_the_camera_run(self) -> None:
         # each test compiles, for its build's Disable IBIS variant, to the file that ran on the camera
-        # (runner-2 on 2026-12-08, myset-panel-4 on 2026-12-09)
+        # (runner-2 on 2026-12-08, myset-panel-4 and myset-panel-6 on 2026-12-09)
         import hashlib
 
         for build, source, sha256 in (
             ("runner-2", "myset40.src", "bc70427aeafb2ba41b0581209179699f9323d6d6662b695142af30ba67bc324d"),
             ("myset-panel-4", "myset-panel-4.src", "88926b223c7e5513f0c46840bbd4c6a5516572ab8595740fbbbc24d031dfbca7"),
+            ("myset-panel-6", "myset-panel-6.src", "3bfbd72efd154f7c2c614f55e0ae930a5f38b4acb3d49e674589da97b4669376"),
         ):
             description = load_description(description_path(PATHS, build))
             text = (TESTS / source).read_text().replace("build    runner-2\n", f"build    {build}\n")
@@ -153,7 +154,7 @@ class GuardTests(unittest.TestCase):
         return scriptlab.static_check(t, lab)
 
     def test_the_committed_tests_pass(self) -> None:
-        for name in ("smoke.src", "myset40.src", "myset-panel-4.src"):
+        for name in ("smoke.src", "myset40.src", "myset-panel-4.src", "myset-panel-6.src"):
             self.assertEqual(self.check(S.parse((TESTS / name).read_text(), FORM)), [], name)
 
     def test_refusals(self) -> None:
@@ -270,7 +271,7 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             log = Path(folder, "EPM2LOG.BIN")
             log.write_bytes(b"")
-            status, _ = self.run_cli("script", "read", str(log), str(TESTS / "smoke.src"))
+            status, _ = self.run_cli("script", "read", str(log), str(TESTS / "smoke.src"), "--build", "runner-2")
             self.assertEqual(status, 7)
             status, _ = self.run_cli("script", "read", str(log), str(TESTS / "smoke.src"), "--build", "iso-low-4")
             self.assertEqual(status, 7)  # a build without the card runner
