@@ -13,7 +13,7 @@ at the end of group J, after Debug Log (setting 448, list 595).
     re-pointed;
   row constants: last index 85, count 86, row-state array 172 B; rows in group J 8 -> 9.
 
-data/specs/card-runner-9.json goes last: the row's picker (list 595's descriptor re-keyed to setting 448 with Off = 1
+data/specs/card-runner-10.json goes last: the row's picker (list 595's descriptor re-keyed to setting 448 with Off = 1
 and On = 0, its value -> text list), the code and the deny-list in the bytes of `sdk api` handlers from p13 on (as
 many as the code needs), the jump of log-menu's T_GUI to card-looks' T_GUI re-pointed through R_GUI, the log flush's
 first instruction a jump to R_TASK, and the dictionary's build id in the flush's block header. The deny-list comes
@@ -21,8 +21,8 @@ from deny.json. The spec's keys `_stamp_seed` and `_stamp_byte` give the start v
 build: the seed plus the byte at an address that the Disable IBIS variant's specs change (gen/card-runner/script.py). data/specs/card-runner.json (the text runner of the build combined-2) and
 data/specs/card-runner-2.json (runner 2 of the build runner-2, without the stored arm) and
 data/specs/card-runner-3.json (the build armed-1, camera-tested 2026-12-08: the row is named Run EPM2CMD.BIN and
-shows no value while the arm is stored) and data/specs/card-runner-4.json to data/specs/card-runner-8.json (the builds
-armed-2 and myset-panel-1 to myset-panel-4; myset-panel-1, -3 and -4 ran on the camera on
+shows no value while the arm is stored) and data/specs/card-runner-4.json to data/specs/card-runner-9.json (the builds
+armed-2 and myset-panel-1 to myset-panel-5; myset-panel-1, -3 and -4 ran on the camera on
 2026-12-09: this version's code with those builds' log dictionary and stamp) are committed spec files; this script made them at earlier commits and no
 longer does.
 """
@@ -49,12 +49,13 @@ sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
 _s.loader.exec_module(_m)
 BASE, Ops, image, spec = _m.BASE, _m.Ops, _m.image, _m.spec
 
-BUILD, NAME, LABEL = "iso-low-4", "myset-panel-5", "2027.01.08"
+BUILD, NAME, LABEL = "iso-low-4", "myset-panel-6", "2027.01.09"
 # the features this test build carries besides the runner, after the base build's specs (experiments/2026-12-08-combined-1)
 EXTRA = ["data/specs/%s.json" % s for s in ("artbkt-names", "myset-button-2", "myset-coverage", "myset-log-2",
                                              "myset-modescreen-3", "myset-panel-4")]
 LOG_OLD, LOG_NEW = "log-menu-3", "log-menu-4"     # the base build's log spec, and the one this build has in its place
-OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-8", "card-runner-9"
+OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-9", "card-runner-10"
+LOOKS_OLD, LOOKS_NEW = "card-looks-9", "card-looks-10"   # the film loader with the help text 1512 in its text table
 NOTES = ("experiments/2026-12-08-armed-start/NOTES.md, experiments/2026-12-08-runner-2/NOTES.md, "
          "experiments/2026-12-07-card-runner/NOTES.md")
 # custom-menu-rows-7 is also the text runner's (data/builds/combined-2.json): its description stays as it was made
@@ -62,13 +63,14 @@ NOTES7 = "experiments/2026-12-07-card-runner/NOTES.md, experiments/2026-12-08-co
 
 # custom-menu-rows-7
 OLD_ITEMS, OLD_KIDS = 0x7EBF1FC0, 0x7EE3CBF4
-B_HELP = 1511                                    # the help line is the row's own name: with 0 the page shows an empty
-                                                 # help box (lab), and no free text id has room for a sentence in every
-                                                 # language (experiments/2026-12-07-myset-issue40/NOTES.md section 2)
+B_HELP = 1512                                    # "Show saved Mysets on the mode / screen in place of iAUTO.": the film loader's text
+                                                 # table (gen/stock-films/loader.py) points the id at it in the loaded
+                                                 # language; no free text id has room for a sentence in every language
+                                                 # (experiments/2026-12-07-myset-issue40/NOTES.md section 2)
 OLD_ROWS, ROWS = 85, 87
 # the row Mysets for iAUTO in group B (Button/Dial), after its four stock rows (Button Function, Dial Function, Dial
 # Direction, the lock row), where the E-PL5 has Mode Dial Function: {group 1, text 1511, setting 442, order 3, help
-# 1511, value list 652}; data/specs/myset-modescreen-3.json has the text and the list
+# 1512, value list 652}; data/specs/myset-modescreen-3.json has the text and the list
 B_AT, B_ROW, B_KID = 16, (1, 1511, 442, 3, B_HELP, 652, 0), (652, 442)
 GROUP_B = 0x7E8EE850 + 2 * 1
 SETTING, TAG, LIST = 448, 0xD7A1, 595            # tier-1 dormant setting (look-editor settings.md), a list page no
@@ -145,7 +147,7 @@ TEXTS = {T_LABEL: "Run Custom Script",
 VARB = 0x7EC1C7C0                                # the check list of the Image Stabilizer row: 0x54, and 0x3E in the
                                                  # Disable IBIS variant (data/specs/no-ibis-menu.json), whose menus differ
 KEYS = (4, 5, 6, 7, 8, 0x89, 0x1205, 0x0B)       # OK, up, down, left, right, MENU, INFO, Fn: operations 0x00-0x07
-EXTRA_WHAT = ("; with ART BKT while shooting, each JPEG records the name of the film simulation it is developed with, and with Debug Log On the log records each frame's entry and the name written; Myset button: a button set to Myset1 to Myset4 switches to that Myset with one press and back with the next, instead of working only while it is held; the screen that MENU opens can leave a Myset, and a Myset is left when no button is set to it; a Myset stores Peaking, Lowest S/S Setting, the three Spot Metering rows and Preset MF distance; Spot Hilight is no longer set to On by Reset/Myset, Myset n, Yes; with Debug Log On the log records each press of a Myset button, each Myset save and recall, each start, the values of the six rows at each of them and every write of the Spot Hilight setting; the shooting icons show again after a press; Mysets on the mode screen: Custom Menu B, Button Function, has a row Mysets for iAUTO (Off by default); with it On the mode screen's iAUTO position offers the saved Mysets (up and down step through them, the text line names the Myset), and OK loads one with its own shooting mode; the mode screen leaves it; with Debug Log On the log records each mode-screen open, step and choice and, at each Myset record, the shooting mode, Picture Mode, ART entry, WB, WB shift, exposure compensation, AF target and tone curve; on that position the mode screen shows the saved Mysets as My1 to My4 on the position's pale strip, as it shows P, A, S and M, the one that OK loads in blue, and while the cursor is on another position a label with that Myset's name stands over iAUTO's; with Debug Log On the log records each time these are drawn or removed, with the Mysets listed and the one chosen; with Debug Log On the log writes the film_stage record once per change on each processor, not once per frame while the peaking lines show")
+EXTRA_WHAT = ("; with ART BKT while shooting, each JPEG records the name of the film simulation it is developed with, and with Debug Log On the log records each frame's entry and the name written; Myset button: a button set to Myset1 to Myset4 switches to that Myset with one press and back with the next, instead of working only while it is held; the screen that MENU opens can leave a Myset, and a Myset is left when no button is set to it; a Myset stores Peaking, Lowest S/S Setting, the three Spot Metering rows and Preset MF distance; Spot Hilight is no longer set to On by Reset/Myset, Myset n, Yes; with Debug Log On the log records each press of a Myset button, each Myset save and recall, each start, the values of the six rows at each of them and every write of the Spot Hilight setting; the shooting icons show again after a press; Mysets on the mode screen: Custom Menu B. Button/Dial has a row Mysets for iAUTO (Off by default), whose help reads \"Show saved Mysets on the mode screen in place of iAUTO.\" in every menu language; with it On the mode screen's iAUTO position offers the saved Mysets (up and down step through them, the text line names the Myset), and OK loads one with its own shooting mode; the mode screen leaves it; with Debug Log On the log records each mode-screen open, step and choice and, at each Myset record, the shooting mode, Picture Mode, ART entry, WB, WB shift, exposure compensation, AF target and tone curve; on that position the mode screen shows the saved Mysets as My1 to My4 on the position's pale strip, as it shows P, A, S and M, the one that OK loads in blue, and while the cursor is on another position a label with that Myset's name stands over iAUTO's; with Debug Log On the log records each time these are drawn or removed, with the Mysets listed and the one chosen; with Debug Log On the log writes the film_stage record once per change on each processor, not once per frame while the peaking lines show")
 WHAT = ("; TEST BUILD, a developer tool not for release: Custom Menu J has a row Run Custom Script after Debug Log; "
         "set to On, or with the row's stored value written as 2 over the USB cable (once: the camera sets it back "
         "before the run), the camera runs the compiled test script EPM2CMD.BIN of the card's root when live view "
@@ -260,7 +262,7 @@ def rows7(specs, blk, hs, work):
             assert [struct.unpack_from("<H", t, i * 16)[0] for i in range(B_AT - 4, B_AT + 1)] == [1, 1, 1, 1, 2]
             t = t[:at] + struct.pack("<HHIHHHH", *B_ROW) + t[at:]
             o.add(items, t, "Custom Menu item table, 87 rows + the end group 98: the 85 rows of "
-                  "custom-menu-rows-6, {group 1 (B), text 1511 'Mysets for iAUTO', setting 442, order 3, help 1511, "
+                  "custom-menu-rows-6, {group 1 (B), text 1511 'Mysets for iAUTO', setting 442, order 3, help 1512, "
                   "value list 652, 0} at index 16, after B's four stock rows, and {group 9 (J), text %d 'Run "
                   "EPM2CMD.TXT', setting %d, order 8, help %d, "
                   "value list %d, 0} at the end, after Debug Log; in the bytes of the `sdk api` handlers %s-%s "
@@ -543,7 +545,7 @@ def main():
     blk, _ = image(specs)
     hs = handlers(image([])[0])                  # the handlers' bounds from the stock table (a base may stub words)
     _, kids_new = rows7(specs, blk, hs, work)
-    specs = [s.replace(OLD, ROWS7) for s in specs]
+    specs = [s.replace(OLD, ROWS7).replace(LOOKS_OLD, LOOKS_NEW) for s in specs]
     blk7, _ = image(specs)
     bid = code(specs, blk7, hs, kids_new, work)
     assert build["label"] in build["what"]

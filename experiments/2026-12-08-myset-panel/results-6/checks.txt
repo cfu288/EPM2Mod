@@ -1,0 +1,18 @@
+Checks of myset-panel-6 (2026-12-09), run on this host in .claude/worktrees/myset-panel (exp/myset-panel). Exit status 0 = pass.
+
+check                                                                                   exit
+gen/run.sh (every generator, card-looks-10 and custom-menu-rows-9 among them)                0
+epm2mod make myset-panel-6 --disable-ibis (free space, load order, boot-test, update path)   0   sha256 c544b5915c1073d89f1345effe8c6ea785c22bd3031b80469596f1a6d771ba98
+epm2mod make myset-panel-6                                                                    0   sha256 05e4375895271a932e1d4bd9777cb5fd8088fcd212ff31f859cba0d66d8f6199
+emulator/hookcheck.py data/builds/myset-panel-6.json                                          0   62 transfers, 0 new
+emulator/boot-test, Disable IBIS image, --ref myset-panel-5's Disable IBIS image              0
+tools/freespace.py check --build data/builds/myset-panel-6.json, and --no-stabilizer          0, 0   card-looks-10 in p32: 129 B at 0x7E9BB3FF, USABLE-DATA
+script.py --build myset-panel-6 --disable-ibis blocklist                                      0
+script.py --build myset-panel-6 --disable-ibis stage myset-panel-6.src (three lab runs)       0   PASS; 2047 B of 2048; stop 6's dump shows the help box with the sentence
+lab: the B list, cursor on the row after 3.5 s, myset-panel-5 against myset-panel-6, English and Deutsch   only the help box's text differs (y 164-223, x 231-649); live view and Button Function's help box equal
+lab: stop 7 (Button Function) of the staged run against myset-panel-5's lab picture           0   equal in every pixel
+menu crawl p-nocard-full, myset-panel-5 against myset-panel-6, Disable IBIS (crawlcmp.py)     0   2934 screens each, every one equal (the crawl shoots before the help delay)
+the loader's 11 texts decoded from the myset-panel-6 image                                    -   each id reads its text; 1512 reads the sentence
+unit tests test_camshell, test_gen_card_runner, test_card_runner_source (pytest)             73 passed; 1 error: pytest collects the helper test_of in test_gen_card_runner.py as a test (as before this change)
+
+Skipped: the crawl of the standard variant; scen_log_gate.py (the log code is unchanged); states2.sh (no mode-screen byte changed); the full unit tests, test_package, tools/ci.sh.

@@ -43,13 +43,13 @@ uv run python gen/myset/mkspec_panel.py "$work/myset-panel"
 uv run python gen/myset/mkspec_panel2.py "$work/myset-panel-2"
 # then card-runner (a developer test build: its description says "developer_tool"): its base is
 # data/builds/iso-low-4.json with the specs of EXTRA in mkspec.py (artbkt-names, the Myset specs); it writes
-# data/builds/myset-panel-5.json; its deny-list comes from gen/card-runner/deny.json
+# data/builds/myset-panel-6.json; its deny-list comes from gen/card-runner/deny.json
 uv run python gen/card-runner/mkspec.py "$work/card-runner"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ || { echo "gen/run.sh: a committed spec differs from its generator's output" >&2; exit 1; }
   # the card runner also writes its build description and a log dictionary named by its build id (a new file when the
   # events change): neither may differ from the committed files or be new
-  changed=$(git status --porcelain -- data/builds/myset-panel-5.json 'data/logdict/events-*.json')
+  changed=$(git status --porcelain -- data/builds/myset-panel-6.json 'data/logdict/events-*.json')
   [ -z "$changed" ] || { echo "gen/run.sh: a generated build description or log dictionary differs or is new:" >&2; echo "$changed" >&2; exit 1; }
   echo "gen/run.sh: every generated spec is as committed"
 fi

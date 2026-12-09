@@ -1,4 +1,4 @@
-"""Write data/specs/looks-menu-4.json and data/specs/card-looks-9.json: the loader of film simulations for the
+"""Write data/specs/looks-menu-4.json and data/specs/card-looks-10.json: the loader of film simulations for the
 stock-filters firmware (experiments/2026-11-18-stock-filters/design.md). Needs build/stock-films/layout.json
 (gen/stock-films/structure.py).
 
@@ -15,8 +15,8 @@ writes the two specs. What the code does:
     file lists the entry, else the stock bytes. At the first GUI state of a session it writes the texts and names,
     and applies the stored file only if C_START found none;
   * the menu texts: a loaded entry shows its film's name; the row shows Loaded, No file or Bad file. The texts of the
-    rows Peaking, Lowest S/S Setting and Spot Metering are written the same way (TEXTS), so they show in every menu
-    language.
+    rows Peaking, Lowest S/S Setting, Spot Metering and Mysets for iAUTO (its help) are written the same way (TEXTS),
+    so they show in every menu language.
 The spec's key `_symbols` holds the labels that gen/log-menu/mkspec.py hooks.
 A camera-tested version stays as its committed spec file (a build names it); this file makes only the current one.
 """
@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.join(ROOT, "cli", "src"))
 from epm2mod.container import parse  # noqa: E402
 from epm2mod.looks import lookfile, slots  # noqa: E402
 
-SPEC, MENU = "card-looks-9", "looks-menu-4"
+SPEC, MENU = "card-looks-10", "looks-menu-4"
 OUT = "stock-films"   # build/OUT: layout.json in, syms.json out
 CTOR_ENTRY, CTOR = 0x7F033AC8 + 4 * 44, 0x7EEC05FF   # segment 3's constructor table (45 entries; walker 0x7E44B6B0,
 # called by Usr1 at 0x7E504D81 with d0 = 3): its last entry. It stores a pointer and 0 in two globals
@@ -58,7 +58,9 @@ RUNS = {
     ".aq": (0x7EBF29C0, 0x7EBF2A00),
     ".ds": (0x7EBF3B10, 0x7EBF3B52),
 }
-DATA = [(0x7EE40B18, 0x7EE411F6), (0x7F033B7C, 0x7F034000), (0x7EE546C4, 0x7EE548B0)]
+DATA = [(0x7EE40B18, 0x7EE411F6), (0x7F033B7C, 0x7F034000), (0x7EE546C4, 0x7EE54860),   # 0x7EE54860-: snap-focus
+        (0x7E9BB3FF, 0x7E9BB55C)]    # the bytes of the `sdk api` handler p32 (segment 2), after myset-panel's p29-p31
+P32 = ("p32", 0x7E9BB3FF, 0x7E9BB55C)    # its name and bytes; its table word goes to a stock stub when the data uses it
 PMSETTINGS = (111, 509, 510)                  # info ids that hold a stored Picture Mode value
 HOOK = (0x7ECDF6E4, 5, bytes.fromhex("cd4f6cb010"))     # GUI state setter 0x7ECDF5E9, its last trace call
 TASK_ENTRY = 0x7E439C80                                   # CPU0 task table, row of id 0x90 (USRTEST_A): the entry word
@@ -80,7 +82,10 @@ TEXTS = ((1505, "Peaking"),                                                   # 
          (1503, "Lowest S/S Setting"),                                        # lss-menu: label and help
          (1504, "Choose the shutter speed at\r\nwhich the camera raises\r\nISO in P and A."),
          (1494, "Spot Metering"),                                             # spot-menu: label and help (unused
-         (1509, "Spot modes set to On meter\r\nat the selected AF target\r\nin single-target AF."))   # EVF texts)
+         (1509, "Spot modes set to On meter\r\nat the selected AF target\r\nin single-target AF."),   # EVF texts)
+         (1512, "Show saved Mysets on the mode\r\nscreen in place of iAUTO."))   # custom-menu-rows-9: the help of
+         # the row Mysets for iAUTO (1512: the E-M5 Multi Function help of a second button, which no E-PM2 screen
+         # shows, as 1511)
 RAM = 0x7E4D0000            # the RAM gap (cached address); the code uses the uncached alias
 ENGLISH = (0x38B758, 0xBFBC4E20)   # pointer array of the English blob in block 1, and its load bias
 
@@ -287,6 +292,17 @@ def main():
         op(lo, code, "new code, %s (%d B)" % ("segment 3, reclaimed code area" if lo >= 0x7EE00000 else "segment 2",
                                              len(code)))
         print("%s: %4d B at %#x, %4d B free after" % (name, len(code), lo, hi - lo - len(code)))
+    if areas[3]:                                  # p32 holds data: no shell command may enter it
+        import importlib.util
+        sp = importlib.util.spec_from_file_location("card_runner", os.path.join(ROOT, "gen", "card-runner", "mkspec.py"))
+        CR = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(CR)
+        hs = CR.handlers(bytes(stock_blk))
+        assert hs[P32[0]][:2] == P32[1:], hs[P32[0]]
+        CR.strict(bytes(stock_blk), hs, [P32[0]], work)
+        op(hs[P32[0]][2], struct.pack("<I", CR.STUB), "`sdk api` table 0x%08X, %s's handler word: 0x%08X -> 0x%08X, a "
+           "stock `clr d0` / `retf`: the shell command cannot enter the text in its bytes" % (
+               CR.SDK_TABLE, P32[0], P32[1], CR.STUB))
     for k, blob in enumerate(areas):
         if blob:
             op(DATA[k][0], bytes(blob), "data (%d B): the loader's slot table, CRC table, operation list, RAM blocks, "
@@ -328,7 +344,11 @@ def main():
         "labels that data/specs/log-menu-3.json hooks." % (CTOR_ENTRY, CTOR)) + (" Version 9 (experiments/"
         "2026-11-24-af-spot-metering/NOTES.md, build spot-af): the text table also points the ids 1494 and 1509 "
         "(unused built-in EVF texts) at the label and help of the row Spot Metering (data/specs/spot-menu.json) in "
-        "the loaded language.")),
+        "the loaded language.") + (" Version 10 (experiments/2026-12-08-myset-panel/NOTES.md section 9.9, build "
+        "myset-panel-6): the text table also points the id 1512 (the E-M5 Multi Function help of a second button, "
+        "which no E-PM2 screen shows) at the help of the row Mysets for iAUTO (data/specs/custom-menu-rows-9.json) "
+        "in the loaded language. The three data areas are full with it, so the text table and the Picture Mode map go "
+        "into the bytes of the `sdk api` handler p32, whose table word points at a stock stub. The code is card-looks-9's but for the table's address and row count.")),
         "base": STOCK, "base_sha256": sha,
         "_symbols": hooked,
         "_ram": "the EEROM bank's unused tail: store 0x%08X, scratch 0x%08X; RAM: status, names 0x%08X-0x%08X; the "

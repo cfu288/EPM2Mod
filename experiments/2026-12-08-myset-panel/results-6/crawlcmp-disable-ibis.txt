@@ -1,0 +1,11 @@
+pinned build/emu/out/crawl/p-nocard-full/myset-panel-5-no-stabilizer: 2934 screens; new build/emu/out/crawl/p-nocard-full/myset-panel-6-no-stabilizer: 2934 screens
+1. units other than custrowsNN, by name: same 551, differ 0, only pinned 0, only new 0
+2. custrowsNN units, by content: pinned 2383 screens / 1608 distinct, new 2383 / 1608 distinct; in both 1608, lost 0, new 0
+   lost (pinned only), by the top row of the first sighting: 
+   new (new image only), by the top row of the first sighting: 
+3. logs pinned: distinct firmware errors {'0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9': 92}
+   notes: {'custrows: BUDGET': 5, 'custrows: DOWN wraps to position 1': 1, 'custrows: continued here after the child left more than one ': 1, 'custrows: leaving this screen went up more than one level': 1, 'setup: DOWN leaves to an ancestor': 2, 'setup: DOWN wraps to position 1': 1, 'setup: UNIT ENDED EARLY': 1, 'setup: continued here after the child left more than one ': 2, 'setup: leaving this screen went up more than one level': 1}
+   stops: ['setup UNIT ENDED EARLY']
+3. logs new: distinct firmware errors {'0x2a001001 from 7e579dcc args 0x8ff00004 0x7e5075f9': 92}
+   notes: {'custrows: BUDGET': 5, 'custrows: DOWN wraps to position 1': 1, 'custrows: continued here after the child left more than one ': 1, 'custrows: leaving this screen went up more than one level': 1, 'setup: DOWN leaves to an ancestor': 2, 'setup: DOWN wraps to position 1': 1, 'setup: UNIT ENDED EARLY': 1, 'setup: continued here after the child left more than one ': 2, 'setup: leaving this screen went up more than one level': 1}
+   stops: ['setup UNIT ENDED EARLY']
