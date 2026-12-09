@@ -34,9 +34,12 @@ def main() -> int:
         too_long = writing.length_problem(body)
         if too_long:
             print(f"body: warning: {too_long}", file=sys.stderr)
-    style = [f"title: warning: {p.split(': ', 1)[1]}" for p in plain_style.problems(args.title)]
+    style = [
+        f"title: warning: {p.split(': ', 1)[1]}"
+        for p in plain_style.problems(args.title) + plain_style.colon_problems(args.title)
+    ]
     if args.body_file:
-        style += [f"body: warning: {p}" for p in plain_style.problems(body)]
+        style += [f"body: warning: {p}" for p in plain_style.problems(body) + plain_style.colon_problems(body)]
     for line in style:
         print(line, file=sys.stderr)
     for error in errors:

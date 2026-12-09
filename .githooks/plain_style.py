@@ -14,6 +14,9 @@ The kinds, each with the fixed phrases of RULES:
   often a coined name for something that has a plain description ("switch with one button press"). When the word is
   standard, add it to that file.
 
+colon_problems(text) asks, for a pull request title or body, whether each colon inside a sentence is the best way
+to write it.
+
 Each rule has an example of the fault and of the plain form. The rules find fixed phrases only: a roundabout
 sentence in other words passes. When one gets through, add its phrase and an example here.
 shortcut: no grammar, so a person as the subject of a hedge or a quoted phrase is also reported; add a parser when
@@ -80,6 +83,32 @@ def problems(text: str) -> list[str]:
                 "plain_style_compounds.txt"
             )
     return sorted(found, key=lambda message: int(message.split()[1].rstrip(":")))
+
+
+#: A colon in a sentence. Not: a time or a ratio (12:30), and a line that ends with a colon before a list.
+COLON = re.compile(r"(?<!\d):(?!\d)(?!\s*$)(?!//)", re.M)
+COLON_EXAMPLE = '(not "Do not merge yet: the screen is unclear." but "Do not merge yet, because the screen is unclear.")'
+
+
+def colon_problems(text: str) -> list[str]:
+    """Return one question for each colon inside a sentence of a pull request title or body.
+
+    The type and scope of a title ("feat(web): ") are not checked. shortcut: a colon at the end of a line passes
+    also when no list follows it, tighten when one gets through.
+    """
+    prose = NOT_PROSE.sub(lambda match: re.sub(r"[^\n]", " ", match.group(0)), text)
+    found = []
+    for match in COLON.finditer(prose):
+        start = prose.rfind("\n", 0, match.start()) + 1
+        if re.fullmatch(r"[a-z]+(\([^)]*\))?!?", prose[start : match.start()]):
+            continue
+        line = prose.count("\n", 0, match.start()) + 1
+        before = " ".join(prose[start : match.start()].split())[-40:]
+        found.append(
+            f"line {line}: colon: after '{before}': is a colon the best way to write this? "
+            f"Try two sentences, or 'because' or 'so' {COLON_EXAMPLE}"
+        )
+    return found
 
 
 def main(argv: list[str]) -> int:

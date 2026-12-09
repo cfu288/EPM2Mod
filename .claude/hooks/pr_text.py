@@ -82,8 +82,8 @@ def warnings(title: str | None, body: str | None) -> list[str]:
     too_long = writing.length_problem(body) if body else None
     if too_long:
         lines.append(f"body: warning: {too_long}")
-    lines += [f"title: warning: {p.split(': ', 1)[1]}" for p in plain_style.problems(title or "")]
-    lines += [f"body: warning: {p}" for p in plain_style.problems(body or "")]
+    lines += [f"title: warning: {p.split(': ', 1)[1]}" for p in plain_style.problems(title or "") + plain_style.colon_problems(title or "")]
+    lines += [f"body: warning: {p}" for p in plain_style.problems(body or "") + plain_style.colon_problems(body or "")]
     return lines
 
 

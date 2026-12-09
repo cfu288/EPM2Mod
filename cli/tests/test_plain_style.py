@@ -38,6 +38,20 @@ class RuleTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(plain_style.problems(text), [])
 
+    def test_a_colon_inside_a_sentence_gets_a_question(self) -> None:
+        found = plain_style.colon_problems("Do not merge yet: the screen is unclear.")
+        self.assertEqual(len(found), 1)
+        self.assertIn("is a colon the best way to write this?", found[0])
+        for text in (
+            "feat(web): add the LUT tool",
+            "The steps are:\n\n- one\n- two",
+            "It ran at 12:30 with a 3:2 picture and `a: b`.",
+            "See [the notes](https://example.com/a).",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(plain_style.colon_problems(text), [])
+        self.assertEqual(len(plain_style.colon_problems("feat: add a row: the first")), 1)
+
     def test_a_message_names_the_line_and_gives_an_example(self) -> None:
         found = plain_style.problems("Plain.\n\nRun it in order to check.")
         self.assertEqual(len(found), 1)

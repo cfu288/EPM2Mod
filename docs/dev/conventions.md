@@ -85,6 +85,9 @@ of the fault and of the plain form, are in `.githooks/plain_style.py`:
 | Possessive stack | "Record each picture's own film simulation name." | "Record the right film simulation name in each picture." |
 | Coined compound: a hyphenated word that `.githooks/plain_style_compounds.txt` does not list | "one-press Mysets" | "switch to a Myset with one button press" |
 
+A pull request title or body also gets a warning for each colon inside a sentence, which asks whether two
+sentences, or "because" or "so", would say it better. A colon at the end of a line before a list passes.
+
 The rules find fixed phrases. A roundabout sentence in other words passes, and so does a title with the wrong verb
 ("install the firmware" for a change that lets the photographer do something). When one gets through, add its
 phrase and an example to the rules. When a compound is a standard word, add it to the list.
