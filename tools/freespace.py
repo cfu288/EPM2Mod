@@ -1036,6 +1036,8 @@ class Space:
                         tailb.hex(), h(o), h(s), h(bd), ev, info)
             s = a.lo - BASE - 1
             if b[s] == 0:
+                while s > 0 and b[s - 1] == 0:          # NUL padding after the string's own NUL is not read either
+                    s -= 1
                 while s > 0 and (0x20 <= b[s - 1] < 0x7F or b[s - 1] in (9, 10, 13)):
                     s -= 1
                 if BASE + s == before[0] and a.lo - BASE - 1 - s >= 2:

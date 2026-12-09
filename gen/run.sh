@@ -58,6 +58,9 @@ uv run python gen/card-runner/mkspec.py "$work/card-runner"
 # then lv-closeup-texts: its base is data/builds/myset-panel-6.json; it moves the texts Hyperfocal and the card
 # runner's help off the stock row LV Close Up Mode and writes data/builds/myset-panel-7.json
 uv run python gen/lv-closeup-texts/mkspec.py
+# then console-restore: its base is data/builds/myset-panel-7.json; it moves the code and data that build keeps in
+# Olympus's console code to string pools of segment 1 that nothing reads, and writes data/builds/myset-panel-8.json
+uv run python gen/console-restore/mkspec.py
 # then the destructive screens of `epm2mod script check`: each walk of data/cam/script-screens.json, run by the card
 # runner in the emulator on that build (this step needs the emulator: uv run epm2mod init)
 uv run python gen/card-runner/screens.py "$work/card-runner-screens"
