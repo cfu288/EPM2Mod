@@ -1114,6 +1114,12 @@
     101
    ]
   },
+  "291": {
+   "name": "AF Mode, Still Picture (0 S-AF, 1 MF)",
+   "values": [
+    0
+   ]
+  },
   "363": {
    "name": "Picture Mode, ART companion (the GUI writes 1 with ART1, 0 with ART2; meaning unknown)",
    "values": [
@@ -1249,7 +1255,10 @@
    ]
   },
   "458": {
-   "name": "Peaking"
+   "name": "Peaking (1 Off, 3 White, 2 Red)",
+   "values": [
+    3
+   ]
   },
   "469": {
    "name": "ART BKT, Watercolor (ART12)",
