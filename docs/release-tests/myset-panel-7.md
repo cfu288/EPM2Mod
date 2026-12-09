@@ -1,10 +1,10 @@
-# Release test plan for myset-panel-6
+# Release test plan for myset-panel-7
 
-Build: `myset-panel-6`.
+Build: `myset-panel-7`.
 Since: `v2026.11.30`.
 
 This plan is written before the camera run. The run is one or two camera scripts on the release candidate firmware
-(the Disable IBIS variant), on the branch `test/release-test` (commit 4b1fe504; three scripts). A program decides
+(the Disable IBIS variant), on the branch `test/release-test` (commit 0e5ec5ca; three scripts, stamped for myset-panel-7). A program decides
 every criterion: `epm2mod script read` for the log and the settings, and a host check for the pictures and the screen
 dumps, which prints its result in the same form (`PASS ID` or `FAIL ID`). `epm2mod release record` writes both into
 the section Result.
@@ -30,17 +30,18 @@ says so and the step waits long.
 | `iso-low` | ISO LOW (about ISO 100) below 200 for stills | ISO | With ISO set to LOW, one picture: its `iso_frame` event has the Sv of LOW (0x0500), and its JPEG's EXIF ISO is 100 | yes | |
 | `iso-low-play` | Playback information shows ISO LOW for a picture taken at LOW | ISOP | In playback with the information screen, an `iso_playback` event with `iso == 100`. The three screen dumps of the step are kept for the record and not compared | yes | |
 | `artbkt-names` | With ART BKT while shooting, each JPEG records its film simulation's name | B50 | Four `bkt_name` events, one per bracket entry, each with `frame.named == 1` and the expected name's first word | yes | |
-| `myset-button-2` | Fn set to a Myset switches to it with one press and back with the next; the record button too | FN, REC, MOV, FNF | FN: two presses give `myset_press` with `press.outcome` `on` then `off`, and the settings from before are back. REC: the same with ◉ Function set to Myset1 (`press.key == 0x22`). MOV: a press of Fn in movie mode leaves no `myset_press` event and the mode does not change. Not in the script: in the emulator this press with Fn = Myset1 stops the GUI and the camera does not start again (with Fn = AEL/AFL it works), so MOV is a FAIL until that defect is fixed. FNF: with Myset1 on, setting Fn Function to Live Guide gives a `myset_check` event and the mode from before | yes | The Myset stays on after a restart: the camera test of 2026-12-07 ([camera log](../camera-log/2026-12-06-myset-button-4.md)); the runner cannot switch the camera off |
+| `myset-button-2` | Fn set to a Myset switches to it with one press and back with the next; the record button too | FN, REC, MOV, FNF | FN: two presses give `myset_press` with `press.outcome` `on` then `off`, and the settings from before are back. REC: the same with ◉ Function set to Myset1 (`press.key == 0x22`). MOV: a press of Fn in movie mode leaves no `myset_press` event and the mode does not change. In the emulator this press first stopped the GUI, on stock firmware too: the lab did not answer the camera task's command 0x2A. The lab answers it now (`experiments/2026-12-09-myset-movie/NOTES.md`), and MOV is in the second script. FNF: with Myset1 on, setting Fn Function to Live Guide gives a `myset_check` event and the mode from before | yes | The Myset stays on after a restart: the camera test of 2026-12-07 ([camera log](../camera-log/2026-12-06-myset-button-4.md)); the runner cannot switch the camera off |
 | `myset-coverage` | A Myset also holds Peaking, Preset MF distance, Lowest S/S Setting and the three Spot Metering rows; a change made in a Myset is dropped | ROWS, DROP | ROWS: with the Myset on, the six rows read the values saved in it; after leaving, the values from before. DROP: a row changed while the Myset is on reads its saved value the next time the Myset is on | yes | |
 | `myset-log-2` | The Debug Log records each Myset press, save, recall and mode change | FN | The events of FN are in the log with their `myset_rows` records | yes | |
 | `myset-modescreen-3` | Mysets on the top menu: the place of iAUTO offers the saved Mysets, and OK loads one with its shooting mode | C2, C3, C4, C5, C6, C7, C8, C11, BTN, STK | As the myset-panel-6 run: four saves, each Myset loaded and left with its values, and BTN: a Myset entered on the top menu is left by one press of Fn. STK: the Button Function dump, with Fn Function at Myset1, equals the emulator replay of the same stop | yes | |
+| `lv-closeup-texts` | The row LV Close Up Mode of Custom Menu D reads its own name and help again; since the pre-release v2026.12.02-rc.1 it read Hyperfocal | — | — | yes | The menu comparison against the build of v2026.11.30 (`tools/menu-check.sh release myset-panel-7`, which `release check` requires) passes with no Custom Menu D screen declared: every screen of that menu equals the last release's, in every language the crawl shows |
 | `myset-panel-4` | The top menu shows the saved Mysets on the strip of iAUTO, with a label where the cursor is not | PNL, GRB | PNL: each `myset_panel` event has the place and label the step expects. GRB: every screen dump file has its full size, and the menu planes of the five mode screen stops equal the emulator replay of the same stops | yes | |
 
 ## Invariance
 
 What must not change in the run. The arm script reads the "before" values over USB, and the after script reads the
 "after" values, so the run needs no extra step. Between releases, the menu comparison (`tools/menu-check.sh release
-myset-panel-6`) fails on any screen that `myset-panel-6.json` does not declare.
+myset-panel-7`) fails on any screen that `myset-panel-7.json` does not declare.
 
 | Criterion | What must not change | Success | Deterministic |
 |---|---|---|---|
