@@ -13,6 +13,9 @@
 #   tools/menu-check.sh               everything on this computer: about 3 minutes for each build on 24 processors
 #   tools/menu-check.sh crawl I/N     part I of N of the crawl; writes the hash lists (CI: one job for each part)
 #   tools/menu-check.sh compare N     compare the hash lists of the N parts (CI: the last job)
+#   tools/menu-check.sh release NAME  the build NAME against the build of the last final release, with the screens that
+#                                     docs/release-tests/NAME.menus.json declares; on a pass, it records the pass there
+#                                     ("passed"), which epm2mod release check requires
 #
 # Needs jq, zsh and a clone that is set up: uv run epm2mod repo init. Exit status: 0 pass, 1 fail, 2 wrong arguments.
 # The hash lists are build/emu/out/menu-check/BUILD/IofN.tsv: a name and a sha256 for each screen, no picture. To see
@@ -26,9 +29,36 @@ case "${1:-all} ${2:-}" in
   "all ") part=1; parts=1 ;;
   crawl\ [1-9]*/[1-9]*) shard=$2; part=${2%/*}; parts=${2#*/} ;;
   compare\ [1-9]*) parts=$2 ;;
-  *) sed -n '13,15p' "$0" >&2; exit 2 ;;
+  release\ ?*) part=1; parts=1 ;;
+  *) sed -n '13,18p' "$0" >&2; exit 2 ;;
 esac
 export UV_LOCKED=1
+
+if [ "$1" = release ]; then
+  name=$2; declared=docs/release-tests/$name.menus.json
+  [ -f "$declared" ] || { echo "tools/menu-check.sh: no $declared: declare the screens that differ since the last release" >&2; exit 1; }
+  tag=$(git describe --tags --abbrev=0 --match 'v????.??.??' --match 'v????.??.??.*' HEAD) || { echo "tools/menu-check.sh: no final release before HEAD" >&2; exit 1; }
+  base=$(git show "$tag:data/pinned-build.json" | jq -r .build | xargs basename -s .json)
+  for b in "$base" "$name"; do
+    log=$(uv run epm2mod build make "$b" 2>&1) || { echo "$log"; exit 1; }
+    rm -f "${EMU_STATE:-build/emu/state}/$b-p.json"
+  done
+  emulator/boot/crawl-all.sh $config "data/builds/$base.json" "data/builds/$name.json"
+  for b in "$base" "$name"; do
+    mkdir -p "$lists/$b"; rm -f "$lists/$b"/*.tsv
+    uv run python emulator/menucheck.py hashes "$out/crawl/$config/$b" "$lists/$b/1of1.tsv"
+  done
+  echo; echo "== $name against $base, the build of $tag"
+  uv run python emulator/menucheck.py compare "$lists/$base" "$lists/$name" --description "$declared" | tee "$out/release-compare.txt"
+  [ "${PIPESTATUS[0]}" = 0 ] || exit 1
+  sha() { jq -r .sha256 "data/builds/$1.json"; }
+  screens=$(jq -cS '.menu_differs.screens' "$declared" | sha256sum | cut -c1-64)
+  jq --arg tag "$tag" --arg base "$base" --arg bsha "$(sha "$base")" --arg sha "$(sha "$name")" --arg screens "$screens" \
+    '.passed = {since: $tag, base: $base, base_sha256: $bsha, sha256: $sha, screens_sha256: $screens}' \
+    "$declared" > "$declared.new" && mv "$declared.new" "$declared"
+  echo "tools/menu-check.sh: passed; recorded in $declared"
+  exit 0
+fi
 
 if [ -z "${CI_BASE:-}" ]; then
   git fetch --quiet origin main || { echo "tools/menu-check.sh: origin's main cannot be fetched, so the base commit is not known. Set CI_BASE to the commit your work starts from" >&2; exit 1; }

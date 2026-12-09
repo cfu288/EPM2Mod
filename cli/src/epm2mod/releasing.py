@@ -266,6 +266,15 @@ def plan(
     problems += [
         f"test plan: {p}" for p in testplan.problems(paths, chosen, plan_text, None)
     ]
+    try:
+        menus: str | None = _git(
+            paths,
+            "show",
+            f"origin/main:{paths.relative(testplan.menus_path(paths, chosen.name))}",
+        )
+    except BuildError:
+        menus = None
+    problems += [f"menus: {p}" for p in testplan.menu_problems(paths, chosen, menus)]
     if not readme.is_current(paths):
         problems.append(
             "the generated documents are out of date: run 'epm2mod repo generate'"
