@@ -1,4 +1,4 @@
-"""Write data/specs/myset-panel-2.json and its log dictionary: the Myset place of the mode screen, version 2 (GitHub
+"""Write data/specs/myset-panel-2.json, data/specs/myset-panel-4.json and their log dictionary: the Myset place of the mode screen, version 2 (GitHub
 issue #40; experiments/2026-12-08-myset-panel/NOTES.md section 9). It takes the place of myset-panel (the build
 myset-panel-1, camera-tested 2026-12-09), which gen/myset/mkspec_panel.py still makes.
 
@@ -33,7 +33,10 @@ CR = importlib.util.module_from_spec(_cr)
 _cr.loader.exec_module(CR)
 BASE = CR.BASE
 
-BASE_BUILD, SPEC = "iso-low-4", "myset-panel-2"
+BASE_BUILD = "iso-low-4"
+# myset-panel-2 (the builds myset-panel-2 and myset-panel-3, camera-tested 2026-12-09) has the half-clear faded label,
+# through which the picture's iAUTO showed; myset-panel-4 has an opaque one. Each: (BG_BOXF, ST_BOXF).
+SPECS = {"myset-panel-2": (23, 10), "myset-panel-4": (19, 20)}
 EXTRA = ["data/specs/%s.json" % s for s in ("artbkt-names", "myset-button-2", "myset-coverage", "myset-log-2",
                                              "myset-modescreen-2")]
 FIRST = "p29"                                    # gen/card-runner/mkspec.py takes p13-p28
@@ -64,8 +67,10 @@ ST_ROW, ST_CUR = 20, 30                          # text colours (palette numbers
 BG_CELL, BG_LINE = 4, 5                          # the strip: white 0xFEFEFE (the photo's strip: about 0xE0E5E7 beside
                                                  # white text at 0xFFFFFF; the palette's other pale colours are blue
                                                  # 0xDAE4FD or half clear); a line: 0xAAAAAA
-BG_BOX, ST_BOX, BG_BOXF, ST_BOXF = 22, 16, 23, 10   # the label: white with black text; half-clear white with gray
-KNOBS = ("BOTTOM", "ST_ROW", "ST_CUR", "BG_BOX", "ST_BOX", "BG_BOXF", "ST_BOXF")
+BG_BOX, ST_BOX = 22, 16                          # the label: white with black text. Faded (on movie's and SETUP's
+                                                 # picture), myset-panel-4: pale blue white 0xDAE4FD with gray blue
+                                                 # 0x808BA7 text, both opaque; myset-panel-2: half-clear white, gray
+KNOBS = ("BOTTOM", "ST_ROW", "ST_CUR", "BG_BOX", "ST_BOX")
 EVENT = {"id": 2830, "name": "myset_panel", "level": "info",
          "doc": "What the mode screen draws for the Myset place (the place of iAUTO with the row Mysets for iAUTO On "
          "and a Myset saved). place.shown: list = the cursor is on the place and the saved Mysets stand on its strip "
@@ -94,7 +99,7 @@ def widgets():
     return out
 
 
-def dictionary(prev):
+def dictionary(prev, SPEC):
     """Write the dictionary: the events of the spec `prev` and this spec's. Return the two build ids."""
     old = json.load(open(os.path.join(ROOT, prev)))["_build_id"]
     d = json.load(open(os.path.join(ROOT, "data", "logdict", "events-%s.json" % old)))
@@ -114,7 +119,11 @@ def dictionary(prev):
 
 
 def main():
-    work = sys.argv[1]
+    for spec, boxf in SPECS.items():
+        one(os.path.join(sys.argv[1], spec), spec, boxf)
+
+
+def one(work, SPEC, boxf):
     os.makedirs(work, exist_ok=True)
     build = json.load(open(os.path.join(ROOT, "data", "builds", BASE_BUILD + ".json")))
     specs = build["specs"] + EXTRA
@@ -122,7 +131,7 @@ def main():
     stock = CR.image([])[0]
     hs = CR.handlers(stock)
     o = CR.Ops(blk, b"")
-    old_id, bid = dictionary(EXTRA[-1])
+    old_id, bid = dictionary(EXTRA[-1], SPEC)
 
     lo_put = 0x7E4C9514                          # log_put: the third `movm [d2,d3,a2,a3],(sp); mov psw,d2` of log-menu
     at = [lo_put + i for i in range(0x40) if o.get(lo_put + i, 4) == bytes.fromhex("cff0f2e6")]
@@ -130,7 +139,7 @@ def main():
 
     asm = open(os.path.join(HERE, "panel2.s")).read()
     targets = sorted(set(re.findall(r"s_([0-9a-f]{8})", asm)))
-    asm = ".equ EV_PANEL, %d\n" % EVENT["id"] + "".join(".equ %s, %d\n" % (k, globals()[k]) for k in KNOBS) + "".join(
+    asm = ".equ EV_PANEL, %d\n.equ BG_BOXF, %d\n.equ ST_BOXF, %d\n" % (EVENT["id"], *boxf) + "".join(".equ %s, %d\n" % (k, globals()[k]) for k in KNOBS) + "".join(
         ".equ CELL%d, %d\n" % (k + 1, h) for k, h in enumerate(CELLS)) + asm
     lo = hs[FIRST][0]
     args = ["--defsym=s_%s=0x%s" % (t, t) for t in targets] + ["--defsym=log_put=%#x" % at[2]]

@@ -1359,6 +1359,18 @@
   },
   "555": {
    "name": "Drive"
+  },
+  "672": {
+   "name": "AF Mode S-AF+MF (1 with AF Mode S-AF = S-AF+MF)",
+   "values": [
+    0
+   ]
+  },
+  "677": {
+   "name": "AF Mode C-AF+TR (1 with AF Mode C-AF = C-AF+TR)",
+   "values": [
+    0
+   ]
   }
  },
  "memdump": {

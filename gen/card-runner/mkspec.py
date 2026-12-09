@@ -13,7 +13,7 @@ at the end of group J, after Debug Log (setting 448, list 595).
     re-pointed;
   row constants: last index 85, count 86, row-state array 172 B; rows in group J 8 -> 9.
 
-data/specs/card-runner-7.json goes last: the row's picker (list 595's descriptor re-keyed to setting 448 with Off = 1
+data/specs/card-runner-8.json goes last: the row's picker (list 595's descriptor re-keyed to setting 448 with Off = 1
 and On = 0, its value -> text list), the code and the deny-list in the bytes of `sdk api` handlers from p13 on (as
 many as the code needs), the jump of log-menu's T_GUI to card-looks' T_GUI re-pointed through R_GUI, the log flush's
 first instruction a jump to R_TASK, and the dictionary's build id in the flush's block header. The deny-list comes
@@ -21,9 +21,9 @@ from deny.json. The spec's keys `_stamp_seed` and `_stamp_byte` give the start v
 build: the seed plus the byte at an address that the Disable IBIS variant's specs change (gen/card-runner/script.py). data/specs/card-runner.json (the text runner of the build combined-2) and
 data/specs/card-runner-2.json (runner 2 of the build runner-2, without the stored arm) and
 data/specs/card-runner-3.json (the build armed-1, camera-tested 2026-12-08: the row is named Run EPM2CMD.BIN and
-shows no value while the arm is stored) and data/specs/card-runner-4.json, data/specs/card-runner-5.json and
-data/specs/card-runner-6.json (the builds armed-2, myset-panel-1, camera-tested 2026-12-09, and myset-panel-2: this
-version's code with those builds' log dictionary and stamp) are committed spec files; this script made them at earlier commits and no
+shows no value while the arm is stored) and data/specs/card-runner-4.json to data/specs/card-runner-7.json (the builds
+armed-2, myset-panel-1, myset-panel-2 and myset-panel-3; myset-panel-1 and myset-panel-3 ran on the camera on
+2026-12-09: this version's code with those builds' log dictionary and stamp) are committed spec files; this script made them at earlier commits and no
 longer does.
 """
 
@@ -49,12 +49,12 @@ sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
 _s.loader.exec_module(_m)
 BASE, Ops, image, spec = _m.BASE, _m.Ops, _m.image, _m.spec
 
-BUILD, NAME, LABEL = "iso-low-4", "myset-panel-3", "2027.01.06"
+BUILD, NAME, LABEL = "iso-low-4", "myset-panel-4", "2027.01.07"
 # the features this test build carries besides the runner, after the base build's specs (experiments/2026-12-08-combined-1)
 EXTRA = ["data/specs/%s.json" % s for s in ("artbkt-names", "myset-button-2", "myset-coverage", "myset-log-2",
-                                             "myset-modescreen-2", "myset-panel-2")]
+                                             "myset-modescreen-2", "myset-panel-4")]
 LOG_OLD, LOG_NEW = "log-menu-3", "log-menu-4"     # the base build's log spec, and the one this build has in its place
-OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-7", "card-runner-7"
+OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-7", "card-runner-8"
 NOTES = ("experiments/2026-12-08-armed-start/NOTES.md, experiments/2026-12-08-runner-2/NOTES.md, "
          "experiments/2026-12-07-card-runner/NOTES.md")
 # custom-menu-rows-7 is also the text runner's (data/builds/combined-2.json): its description stays as it was made

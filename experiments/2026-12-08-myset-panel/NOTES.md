@@ -202,3 +202,35 @@ camera check: it sets AF Mode to MF and Peaking to Red by their rows in Custom M
 again. LINES: the two settings read back and `pk_stats` was written 10 times or more (the lines showed). GATE:
 `film_stage` was written at most 120 times in the 30 s (log-menu-3: about 365). Whether the lines show after the
 menu sets MF is U until the run: LINES is the control. Checks: `build/myset-panel-3/checks.txt` (fast path; no crawl).
+
+### 9.7 The camera run of myset-panel-3, and myset-panel-4 (2026-12-09)
+
+**The run** (through the Raspberry Pi; `build/fw-test/myset-panel-3/`): end status 0; PRE, C1 to C8, C11, PNL, GRB,
+B50 and CUR pass; both grabs equal the lab's. So version 2 of the Myset place and `log-menu-4` run on a real body (V
+camera). The owner's verdict from seven photos: "Visually very good. Only issue minor is that on movie select iauto
+can still be seen partially". The strip sits on the picture's strip and covers "iAUTO"; the plain label covers the
+picture's box (photo 1). On movie's and SETUP's picture the faded label's half-clear white let the picture's box
+show through ("iMy1O", photos 2 and 7): palette alpha is real on the panel (V camera).
+
+**LINES failed, so GATE proved nothing.** After the key path `get 291` read 0. The GUI states of the camera's keys
+equal the lab's at every operation, so the keys went the same way. Cause (V lab, I camera): the camera's AF Mode was
+S-AF+MF, which is 291 = 0 with the flag setting 672 = 1 (prm 0x5011; C-AF+TR is 291 = 2 with 677, prm 0x6771). The
+script's `set 291 0` left the flag, the picker opened on S-AF+MF, and two steps down from there wrap to S-AF. In the
+lab the same keys from S-AF+MF give 291 = 0 and 672 = 0, as the camera read; from S-AF they give MF. `set 291 1`
+alone is not reliable either: with the flag set the picker then opens on C-AF+TR. The script of myset-panel-4 sets
+291, 672 and 677 to 0 first (three allowed values) and then uses the row; from both starts the lab gives 291 = 1 and
+the focus mode in use (info 25) = 1. It ends with S-AF+MF by the row.
+
+**myset-panel-4** = myset-panel-3 with the spec `myset-panel-4` in place of `myset-panel-2`: two bytes of the
+label's colour table. The faded label (the cursor on movie or SETUP) is opaque pale blue white 0xDAE4FD (palette 19)
+with gray blue text 0x808BA7 (20), in the same rectangle (plane x 128 to 226, y 209 to 259), which covers the
+picture's box in photo 1. Why this pair: it is the palette's one opaque pale colour that is not white, so the label
+reads as faded beside the pale labels on both pictures, and 20 is a text colour with its own three shades.
+Disable IBIS sha256 `a8f50bb83201fd6273f5cb731ef9c1c3e7b680685b9709639f7b21455bda52da`. Lab: of the 143 pictures of
+`states2.sh` 12 differ from myset-panel-3's, all of them the faded label. Checks: `build/myset-panel-4/checks.txt`.
+
+`scripts/myset-panel-4.src` also dumps the whole screen at five stops (the cursor on the start mode, the Myset
+place, SCN, movie, SETUP) with the parts of `experiments/2026-12-08-screen-grab/NOTES.md` section 6: 23 files,
+18,334,496 bytes. The video pages (part E) are dumped at stop 1 only; part H (the memory table) gives the camera's
+addresses when the picture is not where the lab has it. Unproven until the run: the opaque label's look on the two
+pictures, that the lines show once MF is set, and the picture's addresses on the camera.

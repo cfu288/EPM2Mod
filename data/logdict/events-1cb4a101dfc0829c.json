@@ -8,7 +8,7 @@
   "warn",
   "error"
  ],
- "note": "The events of data/logdict/events-d20a652cbe347de4.json (data/specs/myset-modescreen-2.json) and myset_panel of data/specs/myset-panel-2.json (experiments/2026-12-08-myset-panel/NOTES.md). Written by gen/myset/mkspec_panel2.py.",
+ "note": "The events of data/logdict/events-d20a652cbe347de4.json (data/specs/myset-modescreen-2.json) and myset_panel of data/specs/myset-panel-4.json (experiments/2026-12-08-myset-panel/NOTES.md). Written by gen/myset/mkspec_panel2.py.",
  "tables": {
   "bank_status": {
    "0": "applied",
@@ -2796,7 +2796,7 @@
      ]
     }
    ],
-   "spec": "myset-panel-2",
+   "spec": "myset-panel-4",
    "feature": "myset"
   }
  ]
