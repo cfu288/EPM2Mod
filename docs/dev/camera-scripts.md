@@ -12,6 +12,12 @@ The part in the firmware is the **card runner**, version 2. It is a developer to
 the build's description says `"developer_tool": true`, and no user document names it. This page describes the runner as
 it is in `runner-2`.
 
+The test build `myset-panel-4` holds version 4 of the runner. It adds a start with no key
+([Start a run with no key](#start-a-run-with-no-key)) and names the row **Run Custom Script**. A script for it can
+also copy the screen to the card ([Copy the screen to the card](#copy-the-screen-to-the-card)). Both ran on a camera on
+2026-12-09 ([camera log](../camera-log/2026-12-09-myset-panel-4.md)). The sections on them say so; every other
+section describes `runner-2`.
+
 Evidence labels: **camera** (the run of 2026-12-08 on an E-PM2, with this runner and the script `myset40.src` inside
 the build usb-live-2), **lab** (the emulator), **code**. The measurements are in
 [the runner's notes](../../experiments/2026-12-08-runner-2/NOTES.md); the design is in the script format review
@@ -31,7 +37,7 @@ the build usb-live-2), **lab** (the emulator), **code**. The measurements are in
 | Emulator check | `epm2mod script check` (`cli/src/epm2mod/scriptlab.py`), `emulator/script-replay.mjs` | The Node helper is beside the emulator's other drivers, because the emulator is a Node program; the command writes its configuration and reads its record. Runs the compiled file by the runner itself in the emulator, three times, and refuses it for the reasons under [What the check refuses](#what-the-check-refuses) |
 | Destructive-screen list | `data/cam/script-screens.json`, written by `gen/card-runner/screens.py` | Ten screens that are one **OK** away from erasing, resetting, overwriting a Myset, pixel mapping, and the Firmware screen |
 | Staging | `epm2mod script stage` | Checks, then writes `EPM2CMD.BIN` to a card folder |
-| Run | the row **Run EPM2CMD.BIN** in Custom Menu J | One run per arm, when live view next shows |
+| Run | the row **Run EPM2CMD.BIN** in Custom Menu J (**Run Custom Script** in `myset-panel-4`) | One run per arm, when live view next shows |
 | Step records | the Debug Log, `EPM2LOG.BIN` | One `cmd_op` record before each operation, written to the card during the run |
 | Reader | `epm2mod script read` | The transcript and the verdict per criterion |
 
@@ -334,7 +340,8 @@ reason for each).
 | An operation's shell line does not pass the computer's guard, or starts with a deny-list prefix | nothing; for a new line or value see [camera-shell.md, Adding a command](camera-shell.md#adding-a-command) |
 | A run does not end with status 0, or the emulator stops | nothing |
 | A run reaches a screen of the destructive-screen list | that screen's name in `changes` |
-| A card file other than `EPM2LOG.BIN` changes or goes (new files under `DCIM` are let through) | nothing |
+| A card file other than `EPM2LOG.BIN` changes or goes (new files under `DCIM` and the screen copies `EPM2S1A.BIN` to `EPM2S9H.BIN` are let through) | nothing |
+| An operation writes setting 448, the runner's own row: it would arm another run | nothing |
 | A Myset bank changes | `changes Myset banks` |
 | A stored setting differs at the end from its value before | `changes settings` |
 | The camera does not start again after the run with the values the script stored | nothing |
@@ -353,6 +360,13 @@ reason for each).
 | `cmd_val` | `op.offset`, `op.length` (the answer's bytes), `value` (a get's value, or a shell line's return value) | After a get or a shell line. A `cmd_op` of a shell line without its `cmd_val` is a line that did not return |
 | `cmd_data` | `text0`, `text4` | Eight bytes of a shell line's answer, in order after its `cmd_val` |
 | `cmd_end` | `end.status`, `end.offset` (the last operation looked at), `state` | The run ended. The log's last write and the end signal follow |
+
+The dictionary of `myset-panel-4` is `data/logdict/events-89a8d9a41211de44.json`. Its runner has two more records.
+
+| Event | Fields | When |
+|---|---|---|
+| `cmd_arm` | `what` 4 | The stored arm was seen at live view |
+| `cmd_armrun` | `stored` (the row's stored value read back: 1 when the arm is cleared), `save` (the result of the settings save: 0 saved) | Before the `cmd_start` of a run that the stored arm started |
 
 The state a key produced is `at.state` of the next `cmd_op`. Every other event between two `cmd_op` records belongs
 to the step of the first one: that is what `expect event` reads.
@@ -427,6 +441,85 @@ script cannot write a value it read: `set` takes numbers only.
 Read the emulator's log with the same command. It is `cardout/EPM2LOG.BIN` in the run's folder under
 `build/emu/check-cache/`, and `transcript.txt` there is the reader's output for it.
 
+### Start a run with no key
+
+This needs a build whose runner has the stored arm: `myset-panel-4`. A value written over the USB cable starts one
+run at the next live view, so a test rig needs no hand on the menu keys. Camera: the run of 2026-12-09 started this
+way, and so did the run of the test build `armed-1` on 2026-12-08.
+
+1. Flash the build. Put `EPM2CMD.BIN`, staged for that build and its variant, in the card's root.
+2. Connect the camera in USB mode Storage, with the card's disk not mounted on the computer, and run:
+
+   ```sh
+   uv run epm2mod cam run data/cam/script-arm.txt
+   ```
+
+   The script checks the build's label in the camera's memory (EPM2Mod 2027.01.07, the label of
+   `myset-panel-4`) and that the card holds `EPM2CMD.BIN`. It sets USB Mode to Storage, so that the next start from
+   the cable shows no selection screen. Then it writes the value 2 to setting 448, the stored arm, and reads it back.
+   For another build, change the three `expect` lines of the label.
+3. Pull the cable. The camera switches off. Press **ON/OFF**.
+4. The run starts about 3 seconds after live view shows. The camera sets the arm back to 1 and saves the settings
+   before the first step, so the next start runs nothing.
+5. After the end signal, connect the camera again and run `uv run epm2mod cam run data/cam/script-after.txt`. It
+   prints the arm's two values and USB Mode, writes the arm to 1 in case a value was left, and checks that the card
+   lists `EPM2LOG.BIN`.
+
+While the arm is stored, the row reads **On** (lab). A script cannot arm the next run: `epm2mod script check` refuses a
+write of setting 448. `epm2mod cam` allows it over the cable only.
+
+### Copy the screen to the card
+
+The camera has no screenshot function. A script can write the display's memory to card files with `file memdump`,
+and a converter on the computer makes a PNG of them. Camera: the script
+[myset-panel-4.src](../../gen/card-runner/tests/myset-panel-4.src) wrote 23 files at five stops on the mode screen
+on 2026-12-09, each with status 0 and the length asked for.
+
+A copy is up to eight files, `EPM2S<n><part>.BIN` in the card's root, with n from 1 to 9 for the stop.
+[camera-shell.md](camera-shell.md) lists each line with its one address and length. Send `shell file cd /` first.
+A file is written once in a run. Only a script may write them: `epm2mod cam` refuses them over the cable, where the
+screen is black.
+
+| Part | Line | Holds |
+|---|---|---|
+| A | `shell file memdump EPM2S1A.BIN be1f4200 2150400` | The three display planes, two pages each: menus and icons, the shade behind a menu, the AF frames |
+| B | `shell file memdump EPM2S1B.BIN 605afaf4 1184` | The palettes of the first two planes |
+| D | `shell file memdump EPM2S1D.BIN be016000 883200` | The picture behind the mode screen, and the JPEG file it was decoded from |
+| E | `shell file memdump EPM2S1E.BIN bd73e000 3145728` | The two pages of the video plane |
+| F | `shell file memdump EPM2S1F.BIN 60505f40 512` | The display driver's state |
+| C, G, H | see camera-shell.md | Tables that were dumped to find the picture; a screenshot does not need them |
+
+Parts A and B give a menu as the emulator shows it:
+
+```sh
+uv run python tools/grab2png.py /path/to/EPM2S1A.BIN /path/to/EPM2S1B.BIN /path/to/out
+```
+
+Parts A, B and D, with E and F when they are there, give the whole screen with the picture behind it:
+
+```sh
+uv run python tools/shot2png.py /path/to/folder 1 /path/to/shot-1.png
+```
+
+Its first output line says where the picture came from: the video page, or the JPEG file stretched to 720 × 480.
+
+**The dumped files and the PNGs made from them hold Olympus's pictures. Keep them out of the repository**, in
+`build/`, which git ignores. Guides use the emulator's screenshots, which have a flat gray in the picture's place.
+
+What the camera run showed, and what it did not:
+
+- The planes and palettes are at the emulator's addresses (camera, also on `myset-panel-1` and `myset-panel-3`,
+  whose copies equal the emulator's in every pixel).
+- Part D holds a whole JPEG file of 720 × 480 and its decoded picture, 2 bytes a pixel in the order Y, Cb, Y, Cr
+  (camera: the decoded picture differs from the JPEG by 0.4 to 0.8 of 255 on average at the five stops).
+- Part E was written at one stop. One of its pages held the same picture in the same order (camera, one stop).
+- The word at offset 0 of part F was 0xBE016000, the address of part D, at all five stops. Whether the display
+  shows that buffer or a video page is not known.
+- Nine of the 23 answers had a line `NO_FAT_CHAIN ?? ...` before `status = 0x0000`. Each file was whole. The cause
+  is not known.
+- The frame plane's colors are not in any dump. The converter draws its pixels magenta and counts them. Live view was
+  not copied on a camera.
+
 ### Add a setting value or a shell line
 
 A `set` takes only a value that `data/cam/allow.json` lists for that setting. A wrong stored value stopped the
@@ -437,10 +530,12 @@ computer, so a new value needs no new firmware.
 
 ## Limits and known gaps
 
-- A run needs a hand to start it. Only the menu row arms a run, once per arm. A script cannot arm the next run.
-- The camera makes no screenshots. The log holds the GUI state and two cursor bytes (the menu's tab and the row in
-  the tab's page). A row inside a deeper page is not in them, so a walk that goes wrong inside a page shows only in
-  what its later `get` and `expect event` lines read. The pictures come from the emulator.
+- On `runner-2` a run needs a hand to start it: only the menu row arms a run, once per arm. On `myset-panel-4` a
+  value written over the cable arms one run too. A script cannot arm the next run.
+- The log holds the GUI state and two cursor bytes (the menu's tab and the row in the tab's page). A row inside a
+  deeper page is not in them, so a walk that goes wrong inside a page shows only in what its later `get` and
+  `expect event` lines read. The pictures come from the emulator, or from a copy of the screen that the script
+  writes at that point.
 - The camera's guard is small. The deny-list covers shell lines only. It does not stop keys: a script can walk to
   Format or Reset and press **OK**, and only the emulator check stands in the way. It does not hold the settings
   reset and the Myset writes of `sdk api`, and it does not look at the values of `set`. The camera trusts the stamp,

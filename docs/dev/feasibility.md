@@ -57,6 +57,7 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
 | Load a card file by name pattern | 0x7E5437F0, used by the lens update for `DCOLYMP/L???????BIN` on a normally booted camera | Verified |
 | Menus | Data tables (list table 0x7F00D710); value records can be re-pointed | Camera-tested for one setting |
 | Menu texts at run time | The loaded language's text table is in RAM (blob 0xBFF3D000, its pointer array at the address in its first word); re-pointing a string id changes the text on screen, also after a language change when written again | Camera-tested 2026-11-17 (`card-looks-4`: loaded film simulations show their own names) |
+| Screenshots off the camera | A card runner script writes the display's memory to card files with `file memdump`, and `tools/shot2png.py` makes a PNG ([camera-scripts.md](camera-scripts.md#copy-the-screen-to-the-card)). The three display planes are at 0xBE1F4200 (2,150,400 B: two pages each of the 8-bit menu plane and of two 4-bit planes) and their palettes at 0x605AFAF4. The picture behind the mode screen is in the memory area MENU_BG at 0xBE016000 (883,200 B): the decoded picture, 2 bytes a pixel in the order Y, Cb, Y, Cr, and from offset 0xAC840 the 720 × 480 JPEG file it came from | Verified on the camera 2026-12-09 (`myset-panel-4`: 23 dumps at five stops, status 0 each; the decoded picture is within 0.8 of 255 of the JPEG on average). Inferred: the video plane's two pages at 0xBD73E000 hold the same picture (one page at one stop did). Unknown: which buffer the display shows (the driver's word at 0x60505F40 read 0xBE016000), the frame plane's colors, a copy of live view. The dumped pictures are Olympus's and stay out of the repository |
 | A dormant setting as an own menu row, kept after power-off | Setting 447 with the stock Off / On panel 608 (Custom Menu J, Debug Log); the firmware never writes it at start | Camera-tested 2026-11-18 (`log-menu`: On kept after power-off and after a flash) |
 | RAM kept across power-off | The log's ring RAM 0x7E4F9000 keeps its content; bits can turn from 0 to 1 while the camera is off (seen twice, both before a start from USB) | Camera-tested 2026-11-18; the ring has a check word since `log-menu` |
 | Settings memory for own data | The EEROM settings bank's unused tail, 53,680 bytes, saved by the firmware and by the bank save API 0x7E680272 | Camera-tested 2026-11-17 (looks kept after power-off without the card) |
@@ -156,6 +157,20 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
   ImageDescription (Portra 400, Velvia, Gold 200, Superia 400) and the current Picture Mode's frame with Olympus's
   text. Not measured on a camera: a frame of an Olympus art filter
   (`experiments/2026-12-07-artbkt-capture-names/NOTES.md`).
+- The Myset place of the mode screen: camera-tested on 2026-12-09 on the test build `myset-panel-4` (Disable IBIS
+  variant), not pinned. With the cursor on the place of iAUTO the saved Mysets stand there as My1 to My4, as the
+  screen shows P, A, S and M; on another place a label names the Myset that OK would load (`myset-panel-4`, 652 B in
+  `sdk api` handlers from p29 on). Camera (verified, Debug Log and screenshots from the camera's memory): four saved
+  Mysets, the place's record at each visit, each Myset loaded and left; the owner approved the look. Not run on a
+  camera: the layouts with one, two and three saved Mysets, other languages, touch, the standard variant. The owner
+  then moved the row Mysets for iAUTO out of Button Function; the build with that change, `myset-panel-5`, is the
+  one to pin after its camera run (`experiments/2026-12-08-myset-panel/NOTES.md` section 9).
+- A run of the card runner without a key: camera-tested on 2026-12-08 (`armed-1`) and 2026-12-09 (`myset-panel-4`).
+  The value 2 written to setting 448 over the USB cable survives the cable pull and the power-off, starts one run at
+  the next live view, and the camera clears it first ([camera-scripts.md](camera-scripts.md#start-a-run-with-no-key)).
+- The Debug Log's `film_stage` record with one gate per processor (`log-menu-4`): camera-tested on 2026-12-09
+  (`myset-panel-4`). In 30 s of live view with the peaking lines on the log held 0 `film_stage` records and 38
+  `pk_stats`; `log-menu-3`, which the pinned build has, wrote about 365.
 - The pinned build `runner-2` also holds a developer tool, the card runner: a compiled script from the card drives
   the keys, settings and shell and logs each step ([camera-scripts.md](camera-scripts.md)). Camera-run on 2026-12-08:
   270 of 270 operations, status 0. `epm2mod release` refuses this build unless `--developer-tool` is given.
@@ -218,6 +233,7 @@ movies. The stage, its table and Natural's values in detail: [colour-pipeline.md
 | Can the load range be made longer to reach the unloaded 1.59 MB? | The Caduceus method: move the end word in steps, with a pattern and a checksum reported to a card file |
 | Does the updater write the blank tails of blocks 1 to 3? | Write a marker there, read it back with 0x7E6756B5 |
 | Does this body recover from a boot loop by card update? | Owner's decision |
+| Why did the Raspberry Pi Zero's USB host link to the camera fail on 2026-12-09? The link reset again and again through a hub adapter. The camera's side is healthy: the same camera and cable work on a Mac | Unknown. Connect the camera to the Pi's port with a plain OTG cable and no hub, then with a powered hub, and read `dmesg` for each |
 | Can the E-PM2 have zero-second anti-shock (electronic first curtain)? | Needs a sensor probe (`experiments/2026-11-17-anti-shock/NOTES.md`). Deferred by the owner |
 
 ## Where code may go

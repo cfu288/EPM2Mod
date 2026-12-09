@@ -1,7 +1,7 @@
 """The change gate of the Debug Log event film_stage, run by hand for a build that changes it. A few seconds.
 
     uv run python emulator/scenarios/scen_log_gate.py REFERENCE CANDIDATE
-    REFERENCE, CANDIDATE: names of build descriptions (myset-panel-2 myset-panel-4)
+    REFERENCE, CANDIDATE: names of build descriptions (runner-2 log-gate-1)
 
 Each case runs the hook of the colour-matrix stage (the jump at 0x7E56C68B, the routine T_STAGE, the replaced
 instructions, back at 0x7E56C692) once per call, as CPU 0 or as CPU 1, with an art code in the job parameters, and

@@ -1,11 +1,12 @@
 # Mysets
 
 A Myset is a saved set of camera settings, and the camera has four. With EPM2Mod one press of **Fn** switches to a
-Myset and the next press switches back. You can also choose a Myset on the mode screen, where it comes with its own
-shooting mode. Use it to change between two ways of shooting without going through the menus.
+Myset and the next press switches back. You can also choose a Myset on the top menu, the screen that **MENU** opens
+from live view, where it comes with its own shooting mode. Use it to change between two ways of shooting without
+going through the menus.
 
-On the stock camera a button set to a Myset works only while you hold it down, and a Myset recalled from the menu
-keeps the shooting mode you are in.
+On the stock camera a button set to a Myset works only while you hold it down. A Myset recalled from **Reset/Myset**
+keeps the shooting mode you are in, with or without EPM2Mod.
 
 ## Setup
 
@@ -19,7 +20,7 @@ keeps the shooting mode you are in.
 
    <img src="../images/ui/myset-fn-function.png" width="320" alt="The Fn Function picker at Myset1 with its help text">
 
-3. For the mode screen, go to **MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Mysets for iAUTO**,
+3. For the top menu, go to **MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Mysets for iAUTO**,
    press **RIGHT**, choose **On**, and press **OK**.
 
    <img src="../images/ui/mysets-for-iauto-row.png" width="320" alt="Button Function with Mysets for iAUTO set to On">
@@ -37,7 +38,7 @@ If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP �
 
 <img src="../images/ui/myset-live-view.png" width="320" alt="Live view in A with My1 above the mode letter">
 
-### On the mode screen
+### On the top menu
 
 1. In live view press **MENU**. Press **RIGHT** three times, to the place where iAUTO was. The text line names the
    Myset, for example **Myset1**.
@@ -49,9 +50,9 @@ From P, A, S or M it takes five presses to switch to the first Myset and two to 
 
 ### Settings a Myset holds
 
-A stock Myset already holds the shooting mode, Picture Mode and the ART entry, white balance, exposure compensation,
-the AF target and the highlight and shadow curve.
-In EPM2Mod it also holds these rows.
+A Myset holds Picture Mode and the ART entry, white balance, exposure compensation, the AF target and the highlight
+and shadow curve. A Myset chosen on the top menu also switches to the shooting mode it was saved in.
+In EPM2Mod a Myset also holds these rows.
 
 | Menu row | Feature |
 |---|---|
@@ -62,9 +63,9 @@ In EPM2Mod it also holds these rows.
 
 ## Limits
 
-- With **Mysets for iAUTO** set to **On**, the mode screen does not offer iAUTO.
+- With **Mysets for iAUTO** set to **On**, the top menu does not offer iAUTO.
 - **Fn** does nothing when its Myset was never saved.
 
 For implementation details, see the notes on [the Myset button](../../experiments/2026-12-06-myset-button-4/NOTES.md),
 [the settings a Myset holds](../../experiments/2026-12-06-myset-coverage/NOTES.md) and
-[Mysets on the mode screen](../../experiments/2026-12-07-myset-issue40/NOTES.md).
+[Mysets on the top menu](../../experiments/2026-12-07-myset-issue40/NOTES.md).

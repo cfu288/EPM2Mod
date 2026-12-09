@@ -14,6 +14,16 @@ Open work. When an item is done, move its result to the camera log or the README
   the Myset's value (`docs/camera-log/2026-12-06-myset-button-4.md`). The camera run of `runner-2` made no menu
   recall. The item is done when a release holds the fix.
 
+- **Pin `myset-panel-5`.** The Myset place of the top menu passed its camera run on `myset-panel-4` (2026-12-09,
+  `docs/camera-log/2026-12-09-myset-panel-4.md`). The owner then moved the row Mysets for iAUTO out of Button
+  Function into the list of Custom Menu B. `myset-panel-5` has that move and needs one camera run. After it: pin the
+  build, rewrite `docs/guide/mysets.md` for the new screen and the new menu path, and regenerate the documents.
+- **A Myset that is reset while it is on stays on.** Reset/Myset → Myset n → Reset while the camera is in Myset n
+  leaves the camera in the Myset with default settings until the Myset is left (emulator; not camera-tested). Leaving
+  the Myset at the reset would take about 20 to 30 B of code. Not asked for.
+- **The Myset place with one, two and three saved Mysets, in other languages and by touch.** The camera run had four
+  saved Mysets, in English, with keys. Add a stop for each layout to the camera script of the next run.
+
 ## Stabilizer
 
 - **Skip a broken stabilizer with no separate version.** Today a broken body needs the Disable IBIS version. Next:

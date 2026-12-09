@@ -54,4 +54,8 @@ path that moved. A folder row covers every file in it.
 | `experiments/2026-12-04-myset-latch/` to `experiments/2026-12-08-runner-2/`: every file that is not a script or a note | removed; the files are in git at ef5ea69 | 2026-12-08 |
 | `data/builds/myset-button-4.json`, `data/builds/myset-issue40.json` | removed: candidates whose specs the pinned build `runner-2` replaces (`myset-log-2`, `myset-modescreen-2`), so they can no longer be made; the camera log keeps their rows, and the files are in git at ef5ea69 | 2026-12-08 |
 | `gen/card-runner/script.py`, `gen/card-runner/source.py` | the command `uv run epm2mod script` (`cli/src/epm2mod/camscript.py`, `cli/src/epm2mod/scriptlab.py`); `script.py blocklist` is `gen/card-runner/screens.py` | 2026-12-08 |
+| `experiments/2026-12-08-myset-panel/scripts/myset-panel-4.src` | `gen/card-runner/tests/myset-panel-4.src` (the unit tests and the guide read it) | 2026-12-09 |
+| `experiments/2026-12-08-myset-panel/scripts/arm-4.txt`, `experiments/2026-12-08-armed-start/scripts/after.txt` | `data/cam/script-arm.txt` (without the check of the script's length), `data/cam/script-after.txt` | 2026-12-09 |
+| `experiments/2026-12-08-screen-grab/scripts/grab2png.py`, `experiments/2026-12-08-screen-grab/scripts/shot2png.py` | `tools/grab2png.py`, `tools/shot2png.py` | 2026-12-09 |
+| `experiments/2026-12-08-armed-start/` to `experiments/2026-12-08-screen-grab/`: every result file, the other test sources (`*.src`) and the other arm scripts (`arm*.txt`) | removed; the files are in git at 5918889 | 2026-12-09 |
 | `gen/card-runner/replay.mjs`, `gen/card-runner/deny.json`, `gen/card-runner/destructive.json` | `emulator/script-replay.mjs`, `data/cam/script-deny.json`, `data/cam/script-screens.json` | 2026-12-08 |

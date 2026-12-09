@@ -1,4 +1,4 @@
-# Arm one run of the card's EPM2CMD.BIN over the USB cable, for the build myset-panel-4 (`epm2mod cam run`;
+# Arm one run of the card's EPM2CMD.BIN over the USB cable, for the build myset-panel-4, whose runner has the stored arm (`epm2mod cam run`;
 # docs/dev/camera-scripts.md, "Start a run with no key"). The camera is in USB mode Storage and the card's disk is not
 # mounted on the computer. The script checks the build label (EPM2Mod 2027.01.07) and that the card's root holds
 # EPM2CMD.BIN, sets USB Mode to Storage so that the next start from the cable asks nothing, then writes the stored

@@ -16,7 +16,7 @@ from typing import Any
 
 from epm2mod import camscript as S
 from epm2mod import camshell, cli, scriptlab
-from epm2mod.builds import pinned_description
+from epm2mod.builds import description_path, load_description
 from epm2mod.paths import RepoPaths
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -121,15 +121,21 @@ class CompileTests(unittest.TestCase):
                 S.decode(data, FORM)
 
     def test_the_staged_script_of_the_camera_run(self) -> None:
-        # the Myset test compiles, for the pinned build's variant, to the file that ran on the camera on 2026-12-09
+        # each test compiles, for its build's Disable IBIS variant, to the file that ran on the camera
+        # (runner-2 on 2026-12-08, myset-panel-4 on 2026-12-09)
         import hashlib
 
-        seed = scriptlab.stamp_seed(PATHS, pinned_description(PATHS), True)
-        t = S.parse((TESTS / "myset-panel-4.src").read_text(), FORM)
-        data, _ = S.compile_test(t, seed, FORM)
-        self.assertEqual(hashlib.sha256(data).hexdigest(), "88926b223c7e5513f0c46840bbd4c6a5516572ab8595740fbbbc24d031dfbca7")
-        other, _ = S.compile_test(t, scriptlab.stamp_seed(PATHS, pinned_description(PATHS), False), FORM)
-        self.assertNotEqual(data[4:8], other[4:8])  # the build's own stamp differs from its variant's
+        for build, source, sha256 in (
+            ("runner-2", "myset40.src", "bc70427aeafb2ba41b0581209179699f9323d6d6662b695142af30ba67bc324d"),
+            ("myset-panel-4", "myset-panel-4.src", "88926b223c7e5513f0c46840bbd4c6a5516572ab8595740fbbbc24d031dfbca7"),
+        ):
+            description = load_description(description_path(PATHS, build))
+            text = (TESTS / source).read_text().replace("build    runner-2\n", f"build    {build}\n")
+            t = S.parse(text, FORM)
+            data, _ = S.compile_test(t, scriptlab.stamp_seed(PATHS, description, True), FORM)
+            self.assertEqual(hashlib.sha256(data).hexdigest(), sha256, build)
+            other, _ = S.compile_test(t, scriptlab.stamp_seed(PATHS, description, False), FORM)
+            self.assertNotEqual(data[4:8], other[4:8])  # the build's own stamp differs from its variant's
 
 
 class GuardTests(unittest.TestCase):

@@ -1,6 +1,6 @@
 # The smoke test of runner 2: every kind of operation once, with what it must give in the emulator and on the camera.
 test     smoke
-build    myset-panel-4
+build    runner-2
 criteria KEY SET GET SHELL
 changes  settings
 pace     0.6
