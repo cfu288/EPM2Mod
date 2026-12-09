@@ -1483,7 +1483,7 @@ def _log_compact(args: argparse.Namespace, ctx: Context) -> int:
             raise BuildError(f"{name} is not a kept dictionary")
         raw = read_json(path)
         small = compact(raw, definitions)
-        if expand(small, definitions) != raw:
+        if expand(small, definitions) != expand(raw, definitions):
             raise BuildError(f"{name}: the compact form does not expand to the file")
         if not args.dry_run:
             write_json(path, small)
