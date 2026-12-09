@@ -45,11 +45,14 @@ uv run python gen/myset/mkspec_panel2.py "$work/myset-panel-2"
 # data/builds/iso-low-4.json with the specs of EXTRA in mkspec.py (artbkt-names, the Myset specs); it writes
 # data/builds/myset-panel-6.json; its deny-list comes from gen/card-runner/deny.json
 uv run python gen/card-runner/mkspec.py "$work/card-runner"
+# then lv-closeup-texts: its base is data/builds/myset-panel-6.json; it moves the texts Hyperfocal and the card
+# runner's help off the stock row LV Close Up Mode and writes data/builds/myset-panel-7.json
+uv run python gen/lv-closeup-texts/mkspec.py
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ || { echo "gen/run.sh: a committed spec differs from its generator's output" >&2; exit 1; }
   # the card runner also writes its build description and a log dictionary named by its build id (a new file when the
   # events change): neither may differ from the committed files or be new
-  changed=$(git status --porcelain -- data/builds/myset-panel-6.json 'data/logdict/events-*.json')
+  changed=$(git status --porcelain -- data/builds/myset-panel-6.json data/builds/myset-panel-7.json 'data/logdict/events-*.json')
   [ -z "$changed" ] || { echo "gen/run.sh: a generated build description or log dictionary differs or is new:" >&2; echo "$changed" >&2; exit 1; }
   echo "gen/run.sh: every generated spec is as committed"
 fi
