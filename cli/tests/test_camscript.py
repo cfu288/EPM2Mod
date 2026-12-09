@@ -98,7 +98,7 @@ class CompileTests(unittest.TestCase):
 
     def test_round_trip(self) -> None:
         # the decoded file gives the source's operations again (the shutter halves as their shell lines)
-        for name in ("smoke.src", "myset40.src"):
+        for name in ("smoke.src", "myset40.src", "myset-panel-4.src"):
             t = S.parse((TESTS / name).read_text(), FORM)
             data, at = S.compile_test(t, 1, FORM)
             got = S.decode(data, FORM)
@@ -121,13 +121,13 @@ class CompileTests(unittest.TestCase):
                 S.decode(data, FORM)
 
     def test_the_staged_script_of_the_camera_run(self) -> None:
-        # the Myset test compiles, for the pinned build's variant, to the file that ran on the camera on 2026-12-08
+        # the Myset test compiles, for the pinned build's variant, to the file that ran on the camera on 2026-12-09
         import hashlib
 
         seed = scriptlab.stamp_seed(PATHS, pinned_description(PATHS), True)
-        t = S.parse((TESTS / "myset40.src").read_text(), FORM)
+        t = S.parse((TESTS / "myset-panel-4.src").read_text(), FORM)
         data, _ = S.compile_test(t, seed, FORM)
-        self.assertEqual(hashlib.sha256(data).hexdigest(), "bc70427aeafb2ba41b0581209179699f9323d6d6662b695142af30ba67bc324d")
+        self.assertEqual(hashlib.sha256(data).hexdigest(), "88926b223c7e5513f0c46840bbd4c6a5516572ab8595740fbbbc24d031dfbca7")
         other, _ = S.compile_test(t, scriptlab.stamp_seed(PATHS, pinned_description(PATHS), False), FORM)
         self.assertNotEqual(data[4:8], other[4:8])  # the build's own stamp differs from its variant's
 
@@ -147,7 +147,7 @@ class GuardTests(unittest.TestCase):
         return scriptlab.static_check(t, lab)
 
     def test_the_committed_tests_pass(self) -> None:
-        for name in ("smoke.src", "myset40.src"):
+        for name in ("smoke.src", "myset40.src", "myset-panel-4.src"):
             self.assertEqual(self.check(S.parse((TESTS / name).read_text(), FORM)), [], name)
 
     def test_refusals(self) -> None:
@@ -157,6 +157,8 @@ class GuardTests(unittest.TestCase):
             ("shell mec info x", "not in the allow-list"),
             ("set 216 0", "not in the allow-list"),
             ("set 111 3", "neither seen in the lab"),
+            ("set 448 2", "arm another run"),
+            ("shell app Set_CameraInfo 448 0", "arm another run"),
         ):
             bad = self.check(test_of(line + "\n"))
             self.assertTrue(bad and why in bad[0], (line, bad))

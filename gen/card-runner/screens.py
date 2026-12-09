@@ -19,7 +19,7 @@ import _package  # noqa: E402,F401
 from epm2mod import scriptlab  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 
-NAME = "runner-2"             # as mkspec.py
+NAME = "myset-panel-4"            # as mkspec.py
 
 
 def main():

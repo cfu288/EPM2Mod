@@ -1,0 +1,287 @@
+{
+ "name": "card-runner-4",
+ "description": "The card runner, version 4, a developer test tool (experiments/2026-12-08-armed-start/NOTES.md, experiments/2026-12-08-runner-2/NOTES.md, experiments/2026-12-07-card-runner/NOTES.md): a build description that names it carries \"developer_tool\": true. Custom Menu J, Run Custom Script (setting 448, prm tag 0xD7A1; data/specs/custom-menu-rows-7.json adds the row; its picker is list 595, re-keyed here; the row shows On while the stored arm is set): when the row is set to On, R_GUI (from the end of log-menu's T_GUI, task CA_MAIN) sets it back to Off and arms the run; when it reads 2 (the stored arm, written over the USB cable with `app Set_CameraUserInfo` and `app Set_CameraInfo`) at a still-shooting live view state with no run armed or under way, R_GUI does the same, and the task writes the stored value back to 1 (0x7E67FC78), saves the settings bank (0x7E680272), writes the record cmd_armrun and waits 3 s before anything else; task USRTEST_B (the log flush's task: its first instruction jumps to R_TASK, which runs the flush when no run is armed) waits for still-shooting live view (GUI state 0x51xx, at most 120 s), sets Debug Log to On, reads C:\\EPM2CMD.BIN (at most 2048 B) and runs it only when its stamp (h = h * 33 + byte over the bytes from offset 8, from the start value 0x5D12E8DE of this build plus the byte at 0x7EC1C7C0, which the Disable IBIS variant changes) fits, every operation is well formed and no shell line starts with an entry of the deny-list (gen/card-runner/deny.json). The operations: a key press and release through the event post 0x7E880EFF, wait, set (0x7E67F882 and 0x7E67FC78), get (0x7E67F822), a shell line through the U_SHELL parser 0x7E503CB7 with the console capture of ADJ sub-op 15. Each operation but a wait writes one record before it runs; a get and a shell line write their result, a shell line the first 96 bytes of its answer. The log flush runs inside the run whenever a ring holds 128 records that are not in EPM2LOG.BIN, and at the end, before three half presses of the shutter button (`ui key skey 256`). Events cmd_arm 3328, cmd_start 3329, cmd_op 3330, cmd_val 3331, cmd_data 3332, cmd_end 3333, cmd_armrun 3334. RAM: 0x7E4F6800-0x7E4F7198 (uncached alias), PST+84..87, PST+101. 2166 B in the bytes of the `sdk api` handlers p13-p28 (their table words point at a stock stub). The build id 65f5764ec1356e7f of data/logdict/events-65f5764ec1356e7f.json goes into the flush's block header. Needs the specs of data/builds/armed-2.json with custom-menu-rows-7 in place of custom-menu-rows-6.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "65f5764ec1356e7f",
+ "_stamp_seed": "0x5D12E8DE",
+ "_stamp_byte": {
+  "address": "0x7EC1C7C0",
+  "value": "0x54"
+ },
+ "_ram": "0x7E4F6800-0x7E4F7198 (uncached 0xBE4F6800): EPM2CMD.BIN 2,049 B, the shell line 128 B, 24 B of state; PST+84 armed, +85 running, +86 the last GUI state, +101 armed by the stored arm (cleared at every start by log-menu-3's T_BOOT); a 16 KiB block of the stock pool for the console capture during a run",
+ "_symbols": {
+  "DENY": "0x7E9BAEE7",
+  "DENYT": "0x7E9BAF4C",
+  "F_ORIG": "0x7E9BAA5E",
+  "PICK": "0x7E9BA8A4",
+  "RUNNER": "0x7E9BAA68",
+  "R_END": "0x7E9BAE1E",
+  "R_GUI": "0x7E9BA924",
+  "R_REC": "0x7E9BAC2C",
+  "R_TASK": "0x7E9BAA29"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x599882",
+   "expect": "cfa0fafe54fea004c2483e2210fccce0cbbf7e4204fcccaf79bf7e420898dd2355b4ff000c98dd5e27feff3014fcdc50c1bf7edd5127feff3014fcdccab2c07edd4427feff3014fcdcdab2c07eccb2003df8200c210cfccc39b4bf7e42044708ddfc54b4ff000c580ca001c9443cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540dd3d64b4ff2004fcdd4fb2c07e800b98dded63b4ff30088001ca46a002c9483cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540ddf763b4ff2004fcdd5ab2c07e800b98dda763b4ff30088002fa919801ca11fcdc5d0fc07edd8526feff3014ca35cdf9530004f008f1e9f82a30fcccc30f9a7e04f0f282fccc0d040500dd2a3cfbff800488dd9026feffb01c88ddb560feff800800fafeac01dfa008cfa0f8fefccdb9530004f008fcddc30f9a7ef82a3400f0f282fccc0e040500ddec3bfbff800488dd5226feffb01c88dd7760feff800800dfa00ccfa0f8fefccd7f530004f008fcddc30f9a7ef82a3800f0f282fccc0f040500ddb23bfbff800488dd1826feffb01c88dd3d60feff800800dfa00ccfa0f8fefccd45530004f008fcddc30f9a7ef82a3c00f0f282fccc10040500dd783bfbff800488ddde25feffb01c88dd0360feff800800dfa00ccfa0fafe54fea004c2483e2210fccce0cbbf7e4204fcccfd79bf7e420898dd3253b4ff000c98dd6d25feff3014fcdc50c1bf7edd6025feff3014fcdccab2c07edd5325feff3014fcdcdab2c07eccb2003df8200c210cfccc39b4bf7e42044708dd0b53b4ff000c580ca001c9443cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540dd4c62b4ff2004fcdd4fb2c07e800b98ddfc61b4ff30088001ca46a002c9483cf1d2fac2100100fa921001fa921101fa921201fa921301fa921401fa9215019a06f16a988540dd0662b4ff2004fcdd4fb2c07e800b98ddb661b4ff30088002fa919801ca11fcdc5d0fc07edd9424feff3014ca35cd08520004f008f1e9f82a40fcccc30f9a7e04f0f282fccc11040500dd393afbff800488dd9f24feffb01c88ddc45efeff800800fafeac01dfa008cfa0f8fefccdc8510004f008fcddc30f9a7ef82a4400f0f282fccc12040500ddfb39fbff800488dd6124feffb01c88dd865efeff800800dfa00ccfa0fafe54fea004c23a3e2210fccceab2c07e4204fccc257abf7e420898ddb551b4ff000c98ddf023feff3014fcdcc473bf7edde323feff3014fcdc02b3c07eca293df8200c210cfccc39b4bf7e42044708dd9c51b4ff000c580ca000c806a010c711fcdc11b3c07eddad23feff3014ca398501f104fa919c01cd19510004f0083df82a48fad11001f0f282fccc13040500dd4e39fbff800488ddb423feffb01c88ddd95dfeff800800fafeac01dfa008cfa0fafeecfea004c2473e2210fccce0cbbf7e4204fccc3d7abf7e420898dd0451b4ff000c98dd3f23feff3014fcdc50c1bf7edd3223feff3014fcdccab2c07edd2523feff3014fcdcdab2c07eca633df8200c210cfccc39b4bf7e42044708ddde50b4ff000c580ca001c91d3efad21001800afa9210018014fa9211018028fa9212018050ca1fa002c9213efad21001800cfa9210018017fa921101802cfa9212018055fa921301ca11fcdc5d0fc07eddb522feff3014ca2dcd2950000499f008f82a4cf0f282fccc14040500dd6238fbff800488ddc822feffb01c88dded5cfeff800800fafe1401dfa008cf80f8fefccdf14f0004f004f82550f0f182fccc15040500dd2b38fbff800488dd9122feffb01c88ddb65cfeff800800df8008cfa0f8fef8cdbe4f0004f0083df82a5451f0f282fccc16040500ddf637fbff800488dd5c22feffb01c88dd815cfeff8008f8bc04fcdcce45c07edd4422feffb01c00dfa010cfb0fafe30f5a004c2423e2210fccc1eb3c07e4204fccc7a7abf7e420898dda04fb4ff000c98dddb21feff3014fcdc38b3c07eddce21feff3014fcdc40b3c07eddc121feff3014cc8b003df8200c210cfccc42babf7e42044708dd7f4fb4ff000ccd1d4f0004f8bc0c3ef1d9290ef0083ff82a58fad310019df0f2f1e2fccc17040500dd4837fbff8004f1d8ddad21feffb01cf1d8ddd15bfeff8008f8bc0efcdc5eb3c07edd9421feffb01cf8bc0e08a8c32188fcdc68b3c07edd7f21feffb01c9ccdd5f2b00cf8bc0e48fad39c00a2c0e300fafed00adfb00ccfa0f8fef8cd9f4e0004f0083df82a5c51f0f282fccc18040500ddd736fbff800488dd3d21feffb01c88dd625bfeff8008f8bc04fcdcce45c07edd2521feffb01c00dfa010cfb0fafe30f5a004c2423e2210fccc1eb3c07e4204fcccac7abf7e420898dd814eb4ff000c98ddbc20feff3014fcdc38b3c07eddaf20feff3014fcdc40b3c07edda220feff3014cc8b003df8200c210cfccc42babf7e42044708dd604eb4ff000ccdfe4d0004f8bc0c3ef1d9290ef0083ff82a60fad310019df0f2f1e2fccc19040500dd2936fbff8004f1d8dd8e20feffb01cf1d8ddb25afeff8008f8bc0efcdc5eb3c07edd7520feffb01cf8bc0e08a8c32188fcdc68b3c07edd6020feffb01c9ccdb6f1b00cf8bc0e48fad39c00a2c0e300fafed00adfb00ccfa0fafe60ffcd7f4d0004f0083df82a64f1d62a04f1e9f0f2f1e2fccc1a040500ddb135fbff8004f1d8dd1620feffb01cf1d8dd3a5afeff8008f1e8cd62f1b00c00dfa0a8cfa0fafe60ffcd3a4d0004f0083df82a68f1d62a04f1e9f0f2f1e2fccc1b040500dd6c35fbff8004f1d8ddd11ffeffb01cf1d8ddf559feff8008f1e8cd1df1b00c00dfa0a8cfa0fafef0fea004c25b3e2210fccc44d7bf7e4204fcccf37abf7e420898dd1d4db4ff000c98dd581ffeff3014fcdcf2d7bf7edd4b1ffeff3014fcdc6eb3c07edd3e1ffeff3014fcdc8ab3c07edd311ffeff3014fcdca6b3c07edd241ffeff3014ca453df8200c210cfccc39b4bf7e42",
+   "new": "000000025b050000000000000000d007000001000000c0000000c50000000002c6000000000000000000d007000000000000c0000000c500000001000000020000005b0500000000000000000000000000000000000002000000c6000000000000000000000000000000f1ffffff0000000000000000000000000000000000000000cfc8f2e683fc8f96d04fbefca000d0f3bff1d0fcc000300c40fcc800300400c622fa000c17fcc8fcaf9b7ec816fcccfcaf9b7efa100c17fccc20b09b7efa1014178cf8c40ca002c905ccb100fccca1d70000900004ddfcd2a9ffc00ca000c829a002c9728cf8c408a051c96afca895d04fbea000c960fca894d04fbea000c95640fc82a5d04fbe2cc0018501dd9e734400e02090038cf8c40ca001c82e9002fca895d04fbea000c922fca894d04fbea000c9188001fc8294d04fbe9001fca8a5d04fbea000c80490048d2c000ddd40ebb0ff0000fca894d04fbea000c81efca840d04fbea000c9148001fc8240d04fbe2c9100dd2aeba8ffc00cf2fbcbcbcec8dcc4642f00cff0f8fef0fca894d04fbea000c907cd26000000fca894d04fbea000c8168001fc8240d04fbecd1900f03000fc8240d04fbedff020cff0f8fec0dc868123008001fc8295d04fbe00fc8294d04fbefcdc80714fbe8506605029ffc9fcfca8a5d04fbea000c83e00fc82a5d04fbe2cc0018501dddd51ccff0004ddd057ccff0030822cc001dda551ccff000481f1e82c060ddd77eab0ff00002cb80bdd41eba8ff80088f052eb004fcac96d04fbef8c408a051c8128064dd26eba8ff80082affc9e8cc34032cbf018501dd5c724400e0208001fc8242d04fbecd2104f020fcdcdaaf9b7efcdde9af9b7eddcaa7c0ff0014938f03bf00c905cc3102fcdc00684fbe80012d01089ddd40a8c0ff0018829cddd0a7c0ff000c8f07aa0cc205cc0c028f04faca0008c305cc01028f08fca400684fbefcc845504302c805ccee01fcac08684fbe280ca8c805cce001fcdf00684fbef16bfcdc08684fbefcccdee8125dfca9c0c7c17ee481f8c105e4f044e441bcc9f68f09fca504684fbea4c805ccab01f1e0892c010ddd82e9b0ff0000fcde0c684fbebec405cc24028f08f1d8fcc400684fbefc8184714fbef04a49faca8000c405cc7901aa08c42eaa30c605cc6b01aa35c405cc6401cdae020004fc8188714fbeaa32c411aa34c80dcd9b020004fc818c714fbebec705cc4001fca880714fbea000c8a0aa30c905cc1801aa31c905cc0201fca404904fbefca508904fbef104fac88000c618fca424b04fbefca528b04fbef1042880fac88001c514cdcc02f020cd03fe00008001fc8240d04fbefca88ce42b60f8c008fca990e42b60e4f8c010fcad96d04fbee4f1e089f8c110fca484714fbee12c020ddd9fe8b0ff0000aa08c457faca8000c905ccdf00aa34c832fca488714fbefca58c714fbeddcc4bccffc00caa33c905ccfbfefca488714fbefca58c714fbedda84fccff0004cce5fefca488714fbedd424bccff0004f1e004cdc2010004cccdfefcdccaaf9b7ef168f168f048f84001f8c008e2fccc00000002e804ddf261ecff8008fccc00000102e804dde361ecff8008fca490714fbeca17fca488714fbefc8190714fbecc85fefca488714fbea000c905cc78feddbee8a8ff8008cc6efecccd00f8e27fc8fa99f16abec5f489cd63010004fca880714fbea000c90fcd7801f0208f02a000c9d9cad42e8000ccadfecda001f020fca0649b2a6000f050fcdc00714fbedd218fb4ff2048fc8188714fbefca1649b2a609408f040a000c80a4148facaff3fc4f4fca088714fbe89cdec000004aa60c7048a60aa00c38175f821042c040ddd5be7b0ff000021082af8caeafca880714fbea000c93240fc8280714fbe8f06dd85b6b4ff0000b000c91fdd24c5b4ff0004b000c814fc80649b2a608001fc8281714fbecc9cfd0cfcac96d04fbef1e0fca584714fbef8c110ed2c050dddfee6b0ff0000cde800f020cd1ffc00008001fc8240d04fbe8f038a30fcddebaf9b7e8510cd6b000004fc8a10714fbefcdc00714fbedd4e8eb4ff20482ce803dd92e7a8ff800848aa32c9d32bffc9cdfca881714fbea000c809ddfbb5b4ff000400fc8295d04fbedff030f042f84601f8c108e42202df0004f8c110fca484714fbee12c030ddd78e6b0ff0000df0004fcdc00714fbe006050fcd880714fbec9f8fcdc00714fbef041f050414529ffc9f8df0004fcdc00714fbefcdd4caf9b7ef045a500c822459792f042f049a8c914494529ffc9f5fcdb99af9b7ec90e9845cae0f165cadc00dff0208001dff0202f2c01fca8bc0fcbbea000c90ddddb8631008008a000c8118064ddc9e6a8ff80082bffc9e08001dff02005666c61736803626173013a057368656c6c0666696c6520660766696c6520726d0966696c65206d656d6c0570726d20730670726d20636c0570726d20650570726d206607646973702074700873646b2061706920000346303703463130034e3130034f313403473031034a3035026930036c3039026c31026b3001710004000500060007000800890005120b00433a5c45504d32434d442e42494e0072007569206b657920736b6579203235362000520075006e00200043007500730074006f006d00200053006300720069007000740000004f006e002c0020007400680065006e0020006c00690076006500200076006900650077003a002000720075006e0073000d000a0074006800650020007300630072006900700074002000450050004d00320043004d0044002e00420049004e000d000a00660072006f006d002000740068006500200063006100720064002e0020005400650073007400200074006f006f006c002e00000001000000020000005b0500000000000000000000000000000000000002000000c60000000000000000000000000000000200000002000000c6000000000000000000000000000000f1ffffff0000000000000000000000000000000000000000",
+   "_addr": "0x7E9BA8A2",
+   "_note": "the card runner: the row's picker, R_GUI, the task, the operations, the deny-list and the row's texts, in the bytes of the `sdk api` handlers p13-p28 (0x7E9BA8A2-0x7E9BB156, 2228 B; 2166 B used, 62 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A04",
+   "expect": "a2a89b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A24",
+   "_note": "`sdk api` table 0x7EBF8180, p13's handler word: 0x7E9BA8A2 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A10",
+   "expect": "e5a99b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A30",
+   "_note": "`sdk api` table 0x7EBF8180, p14's handler word: 0x7E9BA9E5 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A1C",
+   "expect": "1faa9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A3C",
+   "_note": "`sdk api` table 0x7EBF8180, p15's handler word: 0x7E9BAA1F -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A28",
+   "expect": "59aa9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A48",
+   "_note": "`sdk api` table 0x7EBF8180, p16's handler word: 0x7E9BAA59 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A34",
+   "expect": "93aa9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A54",
+   "_note": "`sdk api` table 0x7EBF8180, p17's handler word: 0x7E9BAA93 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A40",
+   "expect": "d6ab9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A60",
+   "_note": "`sdk api` table 0x7EBF8180, p18's handler word: 0x7E9BABD6 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A4C",
+   "expect": "10ac9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A6C",
+   "_note": "`sdk api` table 0x7EBF8180, p19's handler word: 0x7E9BAC10 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A58",
+   "expect": "c1ac9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A78",
+   "_note": "`sdk api` table 0x7EBF8180, p20's handler word: 0x7E9BACC1 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A64",
+   "expect": "adad9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A84",
+   "_note": "`sdk api` table 0x7EBF8180, p21's handler word: 0x7E9BADAD -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A70",
+   "expect": "e0ad9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A90",
+   "_note": "`sdk api` table 0x7EBF8180, p22's handler word: 0x7E9BADE0 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A7C",
+   "expect": "25ae9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9A9C",
+   "_note": "`sdk api` table 0x7EBF8180, p23's handler word: 0x7E9BAE25 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A88",
+   "expect": "ffae9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AA8",
+   "_note": "`sdk api` table 0x7EBF8180, p24's handler word: 0x7E9BAEFF -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8A94",
+   "expect": "44af9b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AB4",
+   "_note": "`sdk api` table 0x7EBF8180, p25's handler word: 0x7E9BAF44 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AA0",
+   "expect": "1eb09b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AC0",
+   "_note": "`sdk api` table 0x7EBF8180, p26's handler word: 0x7E9BB01E -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AAC",
+   "expect": "63b09b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9ACC",
+   "_note": "`sdk api` table 0x7EBF8180, p27's handler word: 0x7E9BB063 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D8AB8",
+   "expect": "a8b09b7e",
+   "new": "e71a617e",
+   "_addr": "0x7EBF9AD8",
+   "_note": "`sdk api` table 0x7EBF8180, p28's handler word: 0x7E9BB0A8 -> 0x7E611AE7, a stock `clr d0; retf`: the shell command cannot enter the runner"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1733",
+   "expect": "dc95e70b00",
+   "new": "dcd181dcff",
+   "_addr": "0x7EBF2753",
+   "_note": "log-menu's T_GUI, last instruction: `jmp 0x7ECB0EE8` (card-looks' T_GUI) -> `jmp R_GUI` 0x7E9BA924, which ends with that jump"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1BC4",
+   "expect": "cff0f8fec0",
+   "new": "dc457edcff",
+   "_addr": "0x7EBF2BE4",
+   "_note": "the log flush (task USRTEST_B's entry), first two instructions `movm [d2,d3,a2,a3],(sp); add -64,sp` -> `jmp R_TASK` 0x7E9BAA29, which runs them (F_ORIG) unless a run is armed"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBEAFDC",
+   "expect": "c201060000000000010000009075007f",
+   "new": "c00102000000000001000000a4a89b7e",
+   "_addr": "0x7F00BFFC",
+   "_note": "list descriptor of 595 (no table names the list): setting 450, 6 items at 0x7F007590 -> setting 448 (prm tag 0xD7A1: 1 Off, 0 On), 2 items at 0x7E9BA8A4"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBF3F40",
+   "expect": "8c40017f",
+   "new": "b8b09b7e",
+   "_addr": "0x7F014F60",
+   "_note": "value -> text list 595: 0x7F01408C (its six stock values) -> 0x7E9BB0B8 (1 Off, 0 On, 2 On)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "d2",
+   "new": "65",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 d2 -> 65 (data/logdict/events-65f5764ec1356e7f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "0a",
+   "new": "f5",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 0a -> f5 (data/logdict/events-65f5764ec1356e7f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "65",
+   "new": "76",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 65 -> 76 (data/logdict/events-65f5764ec1356e7f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "2c",
+   "new": "4e",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 2c -> 4e (data/logdict/events-65f5764ec1356e7f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "be",
+   "new": "c1",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 be -> c1 (data/logdict/events-65f5764ec1356e7f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "34",
+   "new": "35",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 34 -> 35 (data/logdict/events-65f5764ec1356e7f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "7d",
+   "new": "6e",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 7d -> 6e (data/logdict/events-65f5764ec1356e7f.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "e4",
+   "new": "7f",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 e4 -> 7f (data/logdict/events-65f5764ec1356e7f.json)"
+  }
+ ]
+}

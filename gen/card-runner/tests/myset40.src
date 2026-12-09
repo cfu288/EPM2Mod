@@ -10,7 +10,7 @@
 # PRE the run begins in live view; CUR a probe: the menu cursor bytes keep the tab and row after the menu closes, and
 # the menu opens again on Shooting Menu 1's tab (0x00ff), as in the emulator.
 test     myset40
-build    runner-2
+build    myset-panel-4
 criteria PRE C1 C2 C3 C4 C5 C6 C7 C8 C11 B50 CUR
 changes  Reset/Myset, Reset; Reset/Myset, Myset1 (Set, Reset); Reset/Myset, Myset2 (Set, Reset); Reset/Myset, Myset3 (Set, Reset); Reset/Myset, Myset4 (Set, Reset); Myset banks; settings
 pace     0.6

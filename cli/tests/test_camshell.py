@@ -344,6 +344,51 @@ class GuardTests(unittest.TestCase):
         guard.learn(line)
         self.assertIn("one memdump", guard.check(line) or "")
 
+    def test_the_arm_scripts_pass_the_guard(self) -> None:
+        # the stored arm of the card runner (docs/dev/camera-scripts.md): the lines `epm2mod cam run` sends
+        for name in ("script-arm.txt", "script-after.txt"):
+            steps = camshell.parse_script((ROOT / "data" / "cam" / name).read_text("utf-8"))
+            self.assertEqual(camshell.refusals(steps, ALLOW), [], name)
+        arm = (ROOT / "data" / "cam" / "script-arm.txt").read_text("utf-8")
+        self.assertIn("send app Set_CameraUserInfo 448 2\nsend app Set_CameraInfo 448 2\n", arm)
+
+    def test_screen_grab_dumps(self) -> None:
+        planes = "file memdump EPM2S1A.BIN be1f4200 2150400"
+        usb = camshell.Guard(ALLOW)
+        usb.learn("file cd /")
+        self.assertIn("card runner script only", usb.check(planes) or "")
+        guard = camshell.Guard(ALLOW, card_script=True)
+        self.assertIn("file cd /", guard.check(planes) or "")
+        guard.learn("file cd /")
+        parts = [
+            planes,
+            "file memdump EPM2S1B.BIN 605afaf4 1184",
+            "file memdump EPM2S1C.BIN 605d7d48 408",
+            "file memdump EPM2S1D.BIN be016000 883200",
+            "file memdump EPM2S1E.BIN bd73e000 3145728",
+            "file memdump EPM2S1F.BIN 60505f40 512",
+            "file memdump EPM2S1G.BIN 6059a8b0 8192",
+            "file memdump EPM2S1H.BIN 60515000 4096",
+        ]
+        for line in parts:
+            self.assertIsNone(guard.check(line), line)
+            guard.learn(line)
+            self.assertIn("once per run", guard.check(line) or "")
+        self.assertIsNone(guard.check("file memdump EPM2S9A.BIN be1f4200 2150400"))
+        self.assertIsNone(guard.check("file memdump EPM2MEM.BIN 7e47b368 256"))
+        for bad in [
+            "file memdump EPM2S2A.BIN be1f4200 2150401",
+            "file memdump EPM2S2A.BIN be1f4000 2150400",
+            "file memdump EPM2S2B.BIN be1f4200 2150400",
+            "file memdump EPM2S2A.BIN 605afaf4 1184",
+            "file memdump EPM2S0A.BIN be1f4200 2150400",
+            "file memdump EPM2S2D.BIN be1f4200 2150400",
+            "file memdump EPM2S2I.BIN be016000 883200",
+            "file memdump EPM2MEM.BIN be1f4200 2150400",
+            "file memdump EPM2LOG.BIN be1f4200 2150400",
+        ]:
+            self.assertIsNotNone(guard.check(bad), bad)
+
 
 class DataTests(unittest.TestCase):
     def test_every_entry_has_the_reference_fields(self) -> None:

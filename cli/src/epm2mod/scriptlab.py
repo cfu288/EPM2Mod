@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -180,14 +181,22 @@ def deny_prefixes(raw: Any) -> tuple[str, ...]:
     return tuple(shell + ["sdk api " + e["prefix"] for e in raw["sdk_api"]])
 
 
+# the writes of the runner's own row (setting 448): the stored arm is written over the USB cable only
+ARM_WRITES = ("app Set_CameraInfo 448 ", "app Set_CameraUserInfo 448 ")
+# a screen grab's card files, which a script may add
+GRAB_FILE = re.compile("/" + camshell.GRAB_FILE)
+
+
 def static_check(t: Test, lab: Lab) -> list[str]:
     """Return why the guard of the camera shell or the camera's deny-list refuses an operation of the test."""
-    guard, bad = camshell.Guard(lab.guard), []
+    guard, bad = camshell.Guard(lab.guard, card_script=True), []
     for o in t.ops:
         for line in camscript.shell_lines(o, lab.form):
             why = guard.check(line)
             if why is None and any(line.startswith(p) for p in lab.deny):
                 why = "on the camera's deny-list"
+            if why is None and line.startswith(ARM_WRITES):
+                why = "a script must not write the runner's own row: it would arm another run"
             if why:
                 text = camscript.op_text(o, lab.form)
                 bad.append(f"line {o.line} {text!r} ({line!r}): {why}")
@@ -327,7 +336,9 @@ def judge(record: Mapping[str, Any], lab: Lab, allowed: set[str]) -> list[str]:
     before, after = record["card"]["before"], record["card"]["after"]
     keep = set(lab.settings["keep_files"])
     for p in sorted(set(before) | set(after)):
-        if p in keep or (p not in before and p.startswith("/DCIM/")):
+        if p in keep or (
+            p not in before and (p.startswith("/DCIM/") or GRAB_FILE.fullmatch(p))
+        ):
             continue
         if before.get(p) != after.get(p):
             what = (

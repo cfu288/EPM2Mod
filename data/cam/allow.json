@@ -119,12 +119,12 @@
    "line": "app Set_CameraInfo <setting>",
    "class": "SETTING",
    "what": "writes the current value of a setting by info id through 0x7E67F882; no range check (V code). Lab: 6 (ISO) and 447 (Debug Log) read back at once; the GUI shows the value when it next draws the item; 447=1 then MENU wrote EPM2LOG.BIN on iso-low-3. Alone it is lost at the next mode change (lab: P→A→P gave the old ISO back)",
-   "evidence": "V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back in both stores (results/uses/app_Set_CameraInfo_all_values.json); V camera 2026-12-07 for Set_CameraInfo 6 1536 (camera-1); V lab 2026-12-08 (iso-low-4, the P state): ids 111 (2, 100), 363, 406, 414-424, 469, 448 and 449 (0, 1), each value set and read back in both stores (experiments/2026-12-07-sdk-api/results/uses/settings-2026-12-08/), and the GUI writing 111 100 and 363 1 (Picture Mode ART1), 111 101 and 363 0 (ART2), 406 1 (ART BKT On) and 414 0 (ART BKT, Pop Art Off) in a menu diff of the 701 user values (experiments/2026-12-08-combined-1/NOTES.md on exp/combined-1); V lab 2026-12-08 (runner-2, by the card runner's set operation, which calls the same setter): ids 2 (0, 170), 9 (0, 1), 85 (17, 31), 384 (0, 2), 385 (0, 1), 442 (0, 1) and 111 (101), each set in both stores and read back, kept by a Myset, and the camera started again with them stored; 2 170, 85 31, 384 2 and 385 1 are values the GUI wrote by keys (experiments/2026-12-08-runner-2/NOTES.md sections 2 and 4)",
+   "evidence": "V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back in both stores (results/uses/app_Set_CameraInfo_all_values.json); V camera 2026-12-07 for Set_CameraInfo 6 1536 (camera-1); V lab 2026-12-08 (iso-low-4, the P state): ids 111 (2, 100), 363, 406, 414-424, 469, 448 and 449 (0, 1), each value set and read back in both stores (experiments/2026-12-07-sdk-api/results/uses/settings-2026-12-08/), and the GUI writing 111 100 and 363 1 (Picture Mode ART1), 111 101 and 363 0 (ART2), 406 1 (ART BKT On) and 414 0 (ART BKT, Pop Art Off) in a menu diff of the 701 user values (experiments/2026-12-08-combined-1/NOTES.md on exp/combined-1); V lab 2026-12-08 (runner-2, by the card runner's set operation, which calls the same setter): ids 2 (0, 170), 9 (0, 1), 85 (17, 31), 384 (0, 2), 385 (0, 1), 442 (0, 1) and 111 (101), each set in both stores and read back, kept by a Myset, and the camera started again with them stored; 2 170, 85 31, 384 2 and 385 1 are values the GUI wrote by keys (experiments/2026-12-08-runner-2/NOTES.md sections 2 and 4); V lab 2026-12-08 (armed-1, Disable IBIS, typed on the lab's console in the PC sub-app after a plug): 448 2 set and read back in both stores, kept by the power-off of a pull, and the camera started again with it stored, started one run at its first live view and read 1 in both stores after it; with 448 = 2 the row shows no value and its picker opens on Off; 82 0 and 82 255 set and read back in both stores, the camera started again with 82 = 0 stored, and a plug then went to Storage with no selection screen (experiments/2026-12-08-armed-start/NOTES.md sections 3 and 5). On a camera: not run",
    "args": [
     {
      "name": "info",
      "type": "decimal",
-     "range": "an id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks)"
+     "range": "an id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode)"
     },
     {
      "name": "value",
@@ -142,12 +142,12 @@
    "line": "app Set_CameraUserInfo <setting>",
    "class": "SETTING",
    "what": "writes the stored (user) value of the setting; the GUI writes both values (lab diff of a live control ISO change), and with both set the ISO survived a mode change",
-   "evidence": "V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back (results/uses/app_Set_CameraInfo_all_values.json); V lab 2026-12-08 (iso-low-4, the P state): ids 111 (2, 100), 363, 406, 414-424, 469, 448 and 449 (0, 1), each value set and read back in both stores (experiments/2026-12-07-sdk-api/results/uses/settings-2026-12-08/), and the GUI writing 111 100 and 363 1 (Picture Mode ART1), 111 101 and 363 0 (ART2), 406 1 (ART BKT On) and 414 0 (ART BKT, Pop Art Off) in a menu diff of the 701 user values (experiments/2026-12-08-combined-1/NOTES.md on exp/combined-1); V lab 2026-12-08 (runner-2, by the card runner's set operation, which calls the same setter): ids 2 (0, 170), 9 (0, 1), 85 (17, 31), 384 (0, 2), 385 (0, 1), 442 (0, 1) and 111 (101), each set in both stores and read back, kept by a Myset, and the camera started again with them stored; 2 170, 85 31, 384 2 and 385 1 are values the GUI wrote by keys (experiments/2026-12-08-runner-2/NOTES.md sections 2 and 4)",
+   "evidence": "V lab 2026-12-07: every value of `settings` for 6 and 447, set and read back (results/uses/app_Set_CameraInfo_all_values.json); V lab 2026-12-08 (iso-low-4, the P state): ids 111 (2, 100), 363, 406, 414-424, 469, 448 and 449 (0, 1), each value set and read back in both stores (experiments/2026-12-07-sdk-api/results/uses/settings-2026-12-08/), and the GUI writing 111 100 and 363 1 (Picture Mode ART1), 111 101 and 363 0 (ART2), 406 1 (ART BKT On) and 414 0 (ART BKT, Pop Art Off) in a menu diff of the 701 user values (experiments/2026-12-08-combined-1/NOTES.md on exp/combined-1); V lab 2026-12-08 (runner-2, by the card runner's set operation, which calls the same setter): ids 2 (0, 170), 9 (0, 1), 85 (17, 31), 384 (0, 2), 385 (0, 1), 442 (0, 1) and 111 (101), each set in both stores and read back, kept by a Myset, and the camera started again with them stored; 2 170, 85 31, 384 2 and 385 1 are values the GUI wrote by keys (experiments/2026-12-08-runner-2/NOTES.md sections 2 and 4); V lab 2026-12-08 (armed-1, Disable IBIS, typed on the lab's console in the PC sub-app after a plug): 448 2 set and read back in both stores, kept by the power-off of a pull, and the camera started again with it stored, started one run at its first live view and read 1 in both stores after it; with 448 = 2 the row shows no value and its picker opens on Off; 82 0 and 82 255 set and read back in both stores, the camera started again with 82 = 0 stored, and a plug then went to Storage with no selection screen (experiments/2026-12-08-armed-start/NOTES.md sections 3 and 5). On a camera: not run",
    "args": [
     {
      "name": "info",
      "type": "decimal",
-     "range": "an id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks)"
+     "range": "an id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode)"
     },
     {
      "name": "value",
@@ -788,6 +788,150 @@
    "example_source": "camera 2026-12-07"
   },
   {
+   "line": "file memdump EPM2S<grab>A.BIN be1f4200 2150400",
+   "class": "CARD",
+   "what": "writes the display planes to EPM2S<grab>A.BIN in the card's root: two pages each of the 8-bit menu and icon plane (896 x 600 bytes a page) and of the two 4-bit planes (448 x 600 bytes a page), 0xBE1F4200 to 0xBE4011FF",
+   "evidence": "V code 0x7E5C3415 (one write request from the uncached alias, no length limit); V lab 2026-12-08: from a script of runner 2 on armed-2 (Disable IBIS) with the mode screen and two menus showing, 9 dumps in each of 3 runs gave status 0, and the PNG made from parts A and B equals the lab's own screenshot of that moment in every pixel (experiments/2026-12-08-screen-grab/NOTES.md); V camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, and the card file has the length asked for",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "A screen grab from a camera script while a menu shows: tools/grab2png.py turns parts A and B into a PNG",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1A.BIN be1f4200 2150400\nstatus = 0x0000",
+   "example_source": "lab 2026-12-08"
+  },
+  {
+   "line": "file memdump EPM2S<grab>B.BIN 605afaf4 1184",
+   "class": "CARD",
+   "what": "writes the RAM copies of the 8-bit plane's palette (128 words) and of the shade plane's palette (16 words), each twice, to EPM2S<grab>B.BIN",
+   "evidence": "V lab 2026-12-08, as part A: the words equal the display controller's palette registers at each grab; V camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, and the card file has the length asked for",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "The colours of a screen grab (part A holds palette indexes)",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1B.BIN 605afaf4 1184\nstatus = 0x0000",
+   "example_source": "lab 2026-12-08"
+  },
+  {
+   "line": "file memdump EPM2S<grab>C.BIN 605d7d48 408",
+   "class": "CARD",
+   "what": "writes the play buffer table (17 records of 24 bytes: size words and the address of each YC buffer) to EPM2S<grab>C.BIN",
+   "evidence": "V lab 2026-12-08: status 0, the table is all zero in the lab (no picture is played there); not run on a camera",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "Find the buffer that holds the mode screen's picture on a camera: the lab does not fill this table",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1C.BIN 605d7d48 408\nstatus = 0x0000",
+   "example_source": "lab 2026-12-08"
+  },
+  {
+   "line": "file memdump EPM2S<grab>D.BIN be016000 883200",
+   "class": "CARD",
+   "what": "writes the memory area MENU_BG to EPM2S<grab>D.BIN: the buffer a menu's background picture is decoded to (0xBE016000) and, from offset 0xAC840, the buffer the picture's JPEG file was read to",
+   "evidence": "V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the area's address and size are the memory table's (0x60515000), and the JPEG the lab's picture area held was complete at offset 0xAC840 after the load (experiments/2026-12-08-screen-grab/NOTES.md section 6); V camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, and the card file has the length asked for",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "The picture behind the mode screen, for a screen grab: tools/shot2png.py reads the JPEG from it",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1D.BIN be016000 883200\nstatus = 0x0000",
+   "example_source": "lab 2026-12-09"
+  },
+  {
+   "line": "file memdump EPM2S<grab>E.BIN bd73e000 3145728",
+   "class": "CARD",
+   "what": "writes the two pages of the display's video plane (memory area Video, 1024 x 768 pixels of 2 bytes a page) to EPM2S<grab>E.BIN",
+   "evidence": "V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the display controller's register +0x3C names one of the two pages while the mode screen shows, and the picture is resized into it (experiments/2026-12-08-screen-grab/NOTES.md section 6); the lab moves no pixel; V camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at one stop of the mode screen, and the card file has the length asked for",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "The picture behind a menu as the screen shows it, for a screen grab",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1E.BIN bd73e000 3145728\nstatus = 0x0000",
+   "example_source": "lab 2026-12-09"
+  },
+  {
+   "line": "file memdump EPM2S<grab>F.BIN 60505f40 512",
+   "class": "CARD",
+   "what": "writes 512 bytes of the display driver's state to EPM2S<grab>F.BIN: the word at offset 0 is the address of the video page the screen shows",
+   "evidence": "V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the word equals the display controller's register +0x3C after each of three picture loads (experiments/2026-12-08-screen-grab/NOTES.md section 6); V camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, and the card file has the length asked for",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "Tells which of the two pages of part E the screen shows",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1F.BIN 60505f40 512\nstatus = 0x0000",
+   "example_source": "lab 2026-12-09"
+  },
+  {
+   "line": "file memdump EPM2S<grab>G.BIN 6059a8b0 8192",
+   "class": "CARD",
+   "what": "writes the RAM copy of the picture area's directory to EPM2S<grab>G.BIN: a 32-byte head, then one record of 16 bytes per ROM picture (flash address, length)",
+   "evidence": "V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; V code 0x7E674DF5 (the copy from flash 0x41040000) and 0x7E6753CC (the reader); V camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at one stop of the mode screen, and the card file has the length asked for",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "The flash address and the length of each ROM picture",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1G.BIN 6059a8b0 8192\nstatus = 0x0000",
+   "example_source": "lab 2026-12-09"
+  },
+  {
+   "line": "file memdump EPM2S<grab>H.BIN 60515000 4096",
+   "class": "CARD",
+   "what": "writes the memory manager's table of areas to EPM2S<grab>H.BIN: records of 52 bytes, each with an area's name, the address of its first buffer, a buffer's size, the number of buffers and the area's id",
+   "evidence": "V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at the mode screen, status 0 in each of 3 runs; the table's addresses of the areas Osd8, Osd16 and Osd256 are the display planes' (experiments/2026-12-08-screen-grab/NOTES.md section 6); V camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at one stop of the mode screen, and the card file has the length asked for",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "The address and size of each memory area on a camera (Video, MENU_BG): tells where parts D and E must read if a camera's addresses differ from the lab's",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S1H.BIN 60515000 4096\nstatus = 0x0000",
+   "example_source": "lab 2026-12-09"
+  },
+  {
    "line": "mec info",
    "class": "READ",
    "what": "prints shutter client, counters, event semaphores",
@@ -1038,6 +1182,13 @@
   "47": {
    "name": "Fn Function"
   },
+  "82": {
+   "name": "USB Mode (255 Auto: the camera asks at each connection; 0 Storage: it connects as a disk at once)",
+   "values": [
+    0,
+    255
+   ]
+  },
   "85": {
    "name": "AF target",
    "values": [
@@ -1051,6 +1202,12 @@
     2,
     100,
     101
+   ]
+  },
+  "291": {
+   "name": "AF Mode, Still Picture (0 S-AF, 1 MF)",
+   "values": [
+    0
    ]
   },
   "363": {
@@ -1173,10 +1330,11 @@
    ]
   },
   "448": {
-   "name": "The card runner's row (0 arms a run, which starts at live view)",
+   "name": "The card runner's row (0 arms a run, which starts at live view; 2 is the stored arm: written in Storage, it starts one run at the next still-shooting live view and the camera sets it back to 1)",
    "values": [
     0,
-    1
+    1,
+    2
    ]
   },
   "449": {
@@ -1187,7 +1345,10 @@
    ]
   },
   "458": {
-   "name": "Peaking"
+   "name": "Peaking (1 Off, 3 White, 2 Red)",
+   "values": [
+    3
+   ]
   },
   "469": {
    "name": "ART BKT, Watercolor (ART12)",
@@ -1198,6 +1359,18 @@
   },
   "555": {
    "name": "Drive"
+  },
+  "672": {
+   "name": "AF Mode S-AF+MF (1 with AF Mode S-AF = S-AF+MF)",
+   "values": [
+    0
+   ]
+  },
+  "677": {
+   "name": "AF Mode C-AF+TR (1 with AF Mode C-AF = C-AF+TR)",
+   "values": [
+    0
+   ]
   }
  },
  "memdump": {
