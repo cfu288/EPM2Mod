@@ -1142,7 +1142,7 @@ Examples:
 
 ```sh
 epm2mod release plan
-epm2mod release plan myset-panel-6 --check
+epm2mod release plan myset-panel-7 --check
 ```
 
 ### epm2mod release record
@@ -1174,7 +1174,7 @@ epm2mod release record [-h] --read FILE --firmware FILE [--json] [NAME]
 Examples:
 
 ```sh
-epm2mod release record myset-panel-6 --read read.log --firmware E1019999.BIN
+epm2mod release record myset-panel-7 --read read.log --firmware E1019999.BIN
 ```
 
 ### epm2mod release check

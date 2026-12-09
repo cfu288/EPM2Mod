@@ -866,7 +866,7 @@ COMMANDS: dict[str, Command] = {
             "the rows that are missing or incomplete",
             True,
             "",
-            ("epm2mod release plan", "epm2mod release plan myset-panel-6 --check"),
+            ("epm2mod release plan", "epm2mod release plan myset-panel-7 --check"),
             {
                 "plan": "the plan file",
                 "since": "the last final release, like v2026.11.30 (null for none)",
@@ -884,7 +884,7 @@ COMMANDS: dict[str, Command] = {
             True,
             "",
             (
-                "epm2mod release record myset-panel-6 --read read.log --firmware E1019999.BIN",
+                "epm2mod release record myset-panel-7 --read read.log --firmware E1019999.BIN",
             ),
             {
                 "plan": "the plan file",
