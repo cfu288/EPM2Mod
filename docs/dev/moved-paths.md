@@ -59,3 +59,4 @@ path that moved. A folder row covers every file in it.
 | `experiments/2026-12-08-screen-grab/scripts/grab2png.py`, `experiments/2026-12-08-screen-grab/scripts/shot2png.py` | `tools/grab2png.py`, `tools/shot2png.py` | 2026-12-09 |
 | `experiments/2026-12-08-armed-start/` to `experiments/2026-12-08-screen-grab/`: every result file, the other test sources (`*.src`) and the other arm scripts (`arm*.txt`) | removed; the files are in git at 5918889 | 2026-12-09 |
 | `gen/card-runner/replay.mjs`, `gen/card-runner/deny.json`, `gen/card-runner/destructive.json` | `emulator/script-replay.mjs`, `data/cam/script-deny.json`, `data/cam/script-screens.json` | 2026-12-08 |
+| `data/builds/combined-2.json` | removed: a candidate whose text runner (`card-runner`) takes bytes that the pinned build `myset-panel-6` uses for the Myset place (`myset-panel-4`), so it can no longer be made; the camera log keeps its rows, and the file is in git at 1b231d81 | 2026-12-09 |

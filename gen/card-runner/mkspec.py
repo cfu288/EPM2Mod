@@ -69,7 +69,7 @@ OLD, ROWS7, CODE = "custom-menu-rows-6", "custom-menu-rows-9", "card-runner-10"
 LOOKS_OLD, LOOKS_NEW = "card-looks-9", "card-looks-10"   # the film loader with the help text 1512 in its text table
 NOTES = ("experiments/2026-12-08-armed-start/NOTES.md, experiments/2026-12-08-runner-2/NOTES.md, "
          "experiments/2026-12-07-card-runner/NOTES.md")
-# custom-menu-rows-7 is also the text runner's (data/builds/combined-2.json): its description stays as it was made
+# custom-menu-rows-7 is also the text runner's (the test build combined-2, in git at 1b231d81): its description stays as it was made
 NOTES7 = "experiments/2026-12-07-card-runner/NOTES.md, experiments/2026-12-08-combined-1/NOTES.md, experiments/2026-12-08-combined-2/NOTES.md"
 
 # custom-menu-rows-7

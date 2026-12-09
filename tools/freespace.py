@@ -825,7 +825,10 @@ class Space:
     def is_overlay(self, path, op, lo, hi):
         """True if the ledgered spec `path` is an edit of this op's bytes in lo..hi: where its ops meet the range,
         their `expect` is what `op` writes there. Such a spec is made to go on top of the op's spec (a later
-        change of the same routine or table). A build without it does not collide with it."""
+        change of the same routine or table). A build without it does not collide with it. Also True where both
+        expect the same bytes and those are not stock: two alternative in-place edits of a third spec's output (for
+        example the build ids that two log specs write into the flush task). A build cannot hold both, because the
+        second one's `expect` fails. Two specs that both expect stock bytes (free space) still collide."""
         other = next((s for s in self.specs if s.path == path), None)
         if other is None:
             return False
@@ -840,6 +843,8 @@ class Space:
             met = True
             a0 = BASE + op.off
             want, got = q.expect[x - qlo:y - qlo], op.new[x - a0:y - a0]
+            if want == op.expect[x - a0:y - a0] != self.b[x - BASE:y - BASE]:
+                continue  # both edit, in place, the output of a third spec: alternatives
             if want != got and not self._stacked(path, op.spec.path, x, y, got, want):
                 return False
         return met
