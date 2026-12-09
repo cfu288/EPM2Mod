@@ -23,7 +23,7 @@ firmware computes at run time (base + index, heap, memory test) is invisible to 
 This tool never writes under build/ and never changes firmware. It writes docs/code-space-map.*
 only in `map`.
 """
-import argparse, bisect, glob, hashlib, json, mmap, os, re, struct, sys
+import argparse, bisect, functools, glob, hashlib, json, mmap, os, re, struct, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STOCK_FW = "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN"
@@ -73,6 +73,12 @@ def canon(a):
 
 
 # ----------------------------------------------------------------------------- stock block 0
+
+@functools.lru_cache(maxsize=1)
+def stock_block0():
+    """load_block0(), read once."""
+    return load_block0()
+
 
 def load_block0():
     p = rel(STOCK_BLOCK0)
@@ -577,8 +583,11 @@ class Spec:
 
     def spans(self):
         """The whole range of each op that changes a byte. A byte of the op that is equal to stock is still part of
-        the spec (the last byte of a jump displacement can be 0xFF): it is not free."""
-        return [(BASE + o.off, BASE + o.off + len(o.new)) for o in self.ops if o.clo is not None]
+        the spec (the last byte of a jump displacement can be 0xFF): it is not free. An op that writes the stock bytes
+        back (a spec that gives an area back) uses nothing."""
+        stock = stock_block0()
+        return [(BASE + o.off, BASE + o.off + len(o.new)) for o in self.ops
+                if o.clo is not None and o.new != stock[o.off:o.off + len(o.new)]]
 
     def rel_targets(self):
         """Targets of relative jmp/call opcodes (dc, dd, cc, cd) that start a short changed run (<= 8 B): [(site, target)].
