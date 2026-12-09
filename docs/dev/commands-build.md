@@ -48,7 +48,7 @@ uv run epm2mod build make runner-2 --disable-ibis
     update-path-test: PASS: ... finds the update file as stock does ...
 5/5 runner-2-no-stabilizer: For a body whose image stabilizer is broken: ...
     firmware: build/runner-2-no-stabilizer.BIN    for the card: build/DCOLYMP
-To write a card: epm2mod install --card DIR --build runner-2 --disable-ibis
+To write a card: 'uv run epm2mod install --card DIR --build runner-2 --disable-ibis'
 wrote .../build/runner-2-no-stabilizer.BIN (firmware, sha256 c0e7c154...)
 wrote .../build/DCOLYMP/E1019999.BIN (firmware, sha256 c0e7c154...)
 ```

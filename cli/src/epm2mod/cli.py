@@ -106,6 +106,11 @@ def prog() -> str:
     return os.environ.get(PROG_ENV) or PROG
 
 
+def run_name() -> str:
+    """Return how the reader starts the program in a hint or message: the launcher's name, or ``uv run epm2mod``."""
+    return os.environ.get(PROG_ENV) or "uv run " + PROG
+
+
 def named(text: str, name: str) -> str:
     """Return ``text`` with each command line that starts with ``epm2mod`` started with ``name``."""
     if name == PROG:
@@ -928,7 +933,7 @@ def _progress(line: str) -> None:
 
 def _hint(text: str) -> None:
     """Print a hint on stderr, with the program's name in its command lines."""
-    print(named(text, prog()), file=sys.stderr)
+    print(named(text, run_name()), file=sys.stderr)
 
 
 def _print_steps(steps: Sequence[camera_steps.Step]) -> None:
@@ -1267,9 +1272,10 @@ def _make(args: argparse.Namespace, ctx: Context) -> int:
     if not args.dry_run:
         tested = checkout.build(args.build).tested
         _hint(
-            f"To write a card: epm2mod install --card DIR --build {args.build}"
+            f"To write a card: 'epm2mod install --card DIR --build {args.build}"
             + (" --disable-ibis" if args.no_stabilizer else "")
             + ("" if tested else " --allow-untested")
+            + "'"
         )
     return 0
 
@@ -1303,7 +1309,9 @@ def _init(args: argparse.Namespace, ctx: Context) -> int:
 
     missing = init(ctx.checkout(), args.check, print)
     if missing:
-        _hint("missing: " + ", ".join(missing) + ". To set them up: epm2mod repo init")
+        _hint(
+            "missing: " + ", ".join(missing) + ". To set them up: 'epm2mod repo init'"
+        )
     return DIFFERS if missing else 0
 
 
@@ -1378,7 +1386,7 @@ def _pin(args: argparse.Namespace, ctx: Context) -> int:
         checkout.build(args.build),
         args.sha256,
         args.date,
-        log=lambda line: print(named(line, prog())),
+        log=lambda line: print(named(line, run_name())),
         dry_run=args.dry_run,
         keep_pinned=args.no_pin,
     )
@@ -2555,7 +2563,7 @@ def main(argv: Sequence[str] | None = None, context: Context | None = None) -> i
         with interruptible():
             return handler(args, ctx)
     except Epm2ModError as error:
-        message = named(str(error), name)
+        message = named(str(error), run_name())
         return failed(error.code, error.exit_status, message, error.override)
     except KeyboardInterrupt:
         return failed(

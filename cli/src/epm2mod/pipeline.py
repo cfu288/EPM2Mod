@@ -41,6 +41,7 @@ one the build description names, and ``restore`` writes the stock firmware of th
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import shutil
 import subprocess
@@ -86,7 +87,7 @@ from .fileio import (
 )
 from .hashing import sha256_bytes
 from .label import with_label
-from .looks import lookfile
+from .looks import lookfile, records
 from .paths import TESTED_KEY, RepoPaths
 from .spec import Applied, PatchSpec, apply_specs, load_spec
 from .stock import CARD_FOLDER, obtain_stock, read_stock
@@ -701,12 +702,16 @@ def restore(
     )
 
 
-def _picture(look: lookfile.Look) -> str:
+def _picture(look: lookfile.Look, films: Sequence[records.Film]) -> str:
     """Return what a look makes: ``colour`` or ``black-and-white``.
 
-    A black-and-white film is a colour record with saturation gain 0 (the look file format), so the record's kind
-    alone does not say it.
+    A film of the catalogue has its kind there: Tri-X is a colour record whose matrix and curves make grey, with a
+    saturation gain that is not 0. Any other look is black-and-white when it is a mono record or a colour record
+    with saturation gain 0 (the look file format).
     """
+    for film in films:
+        if dataclasses.replace(look, slot=0) == film.look:
+            return "black-and-white" if film.kind == "Black and white" else "colour"
     colour = isinstance(look, lookfile.ColourLook) and look.gain != 0
     return "colour" if colour else "black-and-white"
 
@@ -811,7 +816,7 @@ def _firmware_report(paths: Locator, path: Path, data: bytes) -> FileReport:
     )
 
 
-def _films_report(path: Path, data: bytes) -> FileReport:
+def _films_report(paths: Locator, path: Path, data: bytes) -> FileReport:
     """Return the report of a film file; a damaged one gets a problem."""
     digest = sha256_bytes(data)
     try:
@@ -824,11 +829,12 @@ def _films_report(path: Path, data: bytes) -> FileReport:
             digest,
             problem=f"the look pack is damaged: {error}. The camera shows Bad file",
         )
+    catalogue_films = list(records.load(paths).films.values())
     films = tuple(
         {
             "art": look.slot + 1,
             "name": look.name,
-            "kind": _picture(look),
+            "kind": _picture(look, catalogue_films),
         }
         for look in looks
     )
@@ -845,7 +851,7 @@ def inspect_file(paths: Locator, path: Path) -> Inspection:
         raise NotFoundError(f"{path}: no such file")
     data = read_bytes(path, NotFoundError)
     if data.startswith(lookfile.MAGIC):
-        report = _films_report(path, data)
+        report = _films_report(paths, path, data)
     else:
         try:
             report = _firmware_report(paths, path, data)
@@ -877,7 +883,7 @@ def inspect_card(paths: Locator, card: Path) -> Inspection:
         except ContainerError:
             problems.append(f"{firmware_file}: is not a firmware file")
     if films_file.is_file():
-        reports.append(_films_report(films_file, read_bytes(films_file)))
+        reports.append(_films_report(paths, films_file, read_bytes(films_file)))
     if not reports and not problems:
         raise NotFoundError(f"{card}: holds no firmware file and no look pack")
     problems += [

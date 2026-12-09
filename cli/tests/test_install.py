@@ -483,13 +483,16 @@ class InspectTests(CardCase):
         self.assertEqual(report.build, "films")
         films = self.repo.write(
             "f.BIN",
-            records.pack_choices(self.repo.paths, ["ART2=velvia", "ART5=double-x"])[0],
+            records.pack_choices(
+                self.repo.paths, ["ART2=velvia", "ART3=tri-x", "ART5=double-x"]
+            )[0],
         )
         report = pipeline.inspect_file(self.repo.paths, films).files[0]
-        # Double-X is a colour record with saturation gain 0: the picture is black and white
+        # Double-X is a colour record with saturation gain 0, Tri-X one with a gain whose matrix makes grey: the
+        # catalogue gives both as black and white
         self.assertEqual(
             [(film["art"], film["kind"]) for film in report.films],
-            [(2, "colour"), (5, "black-and-white")],
+            [(2, "colour"), (3, "black-and-white"), (5, "black-and-white")],
         )
         with self.assertRaises(NotFoundError):
             pipeline.inspect_file(self.repo.paths, self.repo.write("x", b"nothing"))

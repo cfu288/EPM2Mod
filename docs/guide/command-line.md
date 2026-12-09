@@ -120,7 +120,7 @@ uv run epm2mod inspect --card /path/to/card
 /path/to/card/DCOLYMP/E1019999.BIN: firmware, 43319360 bytes, sha256 57248eeb...
   model E-PM2, build runner-2, version 2026.12.30
 /path/to/card/EPM2LOOK.BIN: films, 1740 bytes, sha256 c81806a2...
-  ART3  Tri-X (colour)
+  ART3  Tri-X (black-and-white)
 ```
 
 The `build` is the name of the EPM2Mod version. Give a file in place of `--card` to see what one file holds. If a file will not work on the camera, the command prints `will not work` and the reason, and exits with status 1.
