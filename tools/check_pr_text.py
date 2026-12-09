@@ -29,7 +29,7 @@ def main() -> int:
     errors = [f"title: {problem}" for problem in plain_words.title_problems(args.title)]
     if args.body_file:
         body = sys.stdin.read() if args.body_file == "-" else Path(args.body_file).read_text(encoding="utf-8")
-        errors += [f"body: {problem}" for problem in plain_words.body_problems(body)]
+        errors += [f"body: {problem}" for problem in plain_words.body_problems(body) + plain_words.format_problems(body)]
         too_long = writing.length_problem(body)
         if too_long:
             print(f"body: warning: {too_long}", file=sys.stderr)

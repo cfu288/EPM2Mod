@@ -41,7 +41,18 @@ The rules are in `.githooks/writing.py`:
   hook warns on the comments that the staged `.py`, `.sh`, `.ts`, `.tsx`, `.mjs` and `.js` lines add.
 
 Write the title and the body of a pull request for a reader who has never seen the work: what it lets them do and
-why, in plain words. Before `gh pr create` or `gh pr edit`, check them:
+why, in plain words. The body has a fixed form, which `.github/pull_request_template.md` gives to each new pull
+request. Its first paragraph is four sentences, in this order. Do not explain what the project is.
+
+```text
+This PR <introduces|changes|fixes|removes> _. This was an issue because _. These changes enable a <user|developer>
+to _. We were able to do this by _.
+```
+
+Three sections may follow, each only when it has something to say: `## Things to know` (limits, what is not tested,
+what else changes), `## Implementation details` (only what a reader needs to judge the change) and `## Instructions`
+(the steps for the user or the developer who uses the change). Before `gh pr create` or `gh pr edit`, check the
+title and the body:
 
 ```bash
 uv run python tools/check_pr_text.py --title "feat(web): add the LUT tool" --body-file body.md
@@ -54,6 +65,7 @@ title or the body has one of these (the rules are in `.githooks/plain_words.py`)
   text: the target of a link is not checked.
 - a command flag (`--check`), an id or a checksum, or a section number of a note.
 - more than three code spans in the body, or one in the title.
+- a first paragraph without the four sentences of the form, or a heading that is not one of its three sections.
 - a project word of `.githooks/plain_words.txt` (spec, generator, allow-list, ...) that the text does not explain.
   "spec (a patch file)" and "spec, which is a patch file" explain it. When a pull request passes and a stranger
   cannot read it, add the word to that file.

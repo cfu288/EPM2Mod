@@ -69,7 +69,7 @@ def errors(title: str | None, body: str | None) -> list[str]:
     """Return the lines that refuse the command: text that a reader without context cannot understand."""
     lines = [f"title: {p}" for p in plain_words.title_problems(title)] if title else []
     return lines + (
-        [f"body: {p}" for p in plain_words.body_problems(body)] if body else []
+        [f"body: {p}" for p in plain_words.body_problems(body) + plain_words.format_problems(body)] if body else []
     )
 
 

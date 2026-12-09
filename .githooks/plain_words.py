@@ -2,6 +2,7 @@
 """Find the parts of a pull request's title and body that a reader who has never seen the work cannot understand.
 
     title_problems(title), body_problems(body)   each returns a list of messages; an empty list passes
+    format_problems(body)                        the same, for the fixed form of a body (.github/pull_request_template.md)
 
 The rules: file and folder names, command flags, many code spans, ids and checksums, section numbers of notes, and
 the project words of plain_words.txt. A Markdown link with plain words as its text is the way to point at a detail:
@@ -102,6 +103,30 @@ def title_problems(title: str) -> list[str]:
 def body_problems(body: str) -> list[str]:
     """Return the problems of a body."""
     return problems(body)
+
+
+#: The four sentences that open a body, in this order, in its first paragraph.
+OPENERS = ("This PR ", "This was an issue because ", "These changes enable ", "We were able to do this by ")
+#: The only section headings of a body. Each is optional.
+SECTIONS = ("Things to know", "Implementation details", "Instructions")
+
+
+def format_problems(body: str) -> list[str]:
+    """Return where a body leaves the form of .github/pull_request_template.md. An empty body passes."""
+    if not body.strip():
+        return []
+    first = " ".join(body.strip().split("\n\n")[0].split())
+    found, at = [], 0
+    for opener in OPENERS:
+        index = first.find(opener, at)
+        if index < 0 or (opener == OPENERS[0] and index):
+            found.append(f"the first paragraph needs, in the template's order, a sentence that starts '{opener}...'")
+        else:
+            at = index + len(opener)
+    for line in body.splitlines():
+        if line.startswith("#") and line.lstrip("#").strip() not in SECTIONS:
+            found.append(f"'{line.strip()}' is not a section of the template: use {', '.join(SECTIONS)}")
+    return found
 
 
 #: tools/check_pr_text.py prints this line when the text passes: the rules find words, a person finds the rest.
