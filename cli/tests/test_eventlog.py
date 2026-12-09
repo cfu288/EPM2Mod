@@ -925,6 +925,14 @@ class CommandTests(unittest.TestCase):
             status = cli.main(list(argv))
         return status, out.getvalue(), err.getvalue()
 
+    def test_log_compact_keeps_a_compact_file_and_refuses_the_current_one(self) -> None:
+        kept = sorted((ROOT / "data" / "logdict").glob("events-*.json"))[0]
+        status, out, err = self.run_cli("--project", str(ROOT), "log", "compact", str(kept), "--dry-run")
+        self.assertEqual(status, 0, err)
+        self.assertIn(f"would write {kept}", out)
+        current = str(ROOT / "data" / "logdict" / "events.json")
+        self.assertEqual(self.run_cli("--project", str(ROOT), "log", "compact", current)[0], 7)
+
     def test_log_prints_one_json_document(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             words = Path(folder, "events.json")

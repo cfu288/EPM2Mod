@@ -1419,6 +1419,20 @@ class CommandLineTests(RepoCase):
         self.assertIn("install --card DIR --build new --allow-untested", text)
         self.assertEqual(out.read_bytes(), self.repo.image)
 
+    def test_build_check_runs_the_checks_on_a_made_build(self) -> None:
+        self.assertEqual(self.run_cli("build", "check", "good")[0], 3)  # not made yet
+        self.assertEqual(self.run_cli("build", "make", "good")[0], 0)
+        self.repo.free_space_tool(0)
+        status, text = self.run_cli("build", "check", "good")
+        self.assertEqual(status, 0, text)
+        self.assertIn("check: stand-in check --build", text)
+        self.assertIn("update-path-test: stand-in", text)
+        self.repo.emulator_check("boot-test", 1)
+        status, text = self.run_cli("build", "check", "good", "--json")
+        document = json.loads(text[: text.rindex("}") + 1])
+        self.assertEqual((status, document["passed"]), (1, False), text)
+        self.assertIn("boot-test failed", document["problem"])
+
     def test_lint_warnings_do_not_fail_and_a_report_that_cannot_be_made_does(
         self,
     ) -> None:
