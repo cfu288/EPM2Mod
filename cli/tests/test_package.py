@@ -1408,6 +1408,7 @@ class CommandLineTests(RepoCase):
         status, text = self.run_cli("build", "make", "good")
         self.assertEqual(status, 0, text)
         self.assertIn(f"sha256 {self.repo.sha256}", text)
+        self.assertIn("'uv run epm2mod install --card DIR --build good'", text)
         self.assertEqual(self.repo.outputs(), ["DCOLYMP/E1019999.BIN", "good.BIN"])
 
     def test_make_a_candidate_by_its_name(self) -> None:
@@ -1491,7 +1492,7 @@ class CommandLineTests(RepoCase):
             with self.subTest(argv=argv):
                 status, text = self.run_cli(*argv)
                 self.assertEqual(status, 3, text)
-                self.assertIn("'epm2mod build list' lists them", text)
+                self.assertIn("'uv run epm2mod build list' lists them", text)
 
     def test_make_removes_the_old_outputs_before_it_reads_the_description(
         self,
