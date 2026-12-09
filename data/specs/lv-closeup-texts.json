@@ -1,0 +1,53 @@
+{
+ "name": "lv-closeup-texts",
+ "description": "The stock row LV Close Up Mode (Custom Menu D; texts 1476 and 1477) reads as on the stock camera again: snap-focus's text Hyperfocal moves to text 1484 and the card runner's help to text 1485, the E-M5's Battery Priority texts, which no E-PM2 screen shows. Data and two 16-bit displacements, in place. Needs the specs of data/builds/myset-panel-6.json before it. See gen/lv-closeup-texts/mkspec.py.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x27DCDE",
+   "expect": "1017",
+   "new": "3017",
+   "_addr": "0x7E69ECFE",
+   "_note": "snap-focus TXT: the text Hyperfocal: mov d0,(5904,a0) -> (5936,a0), text 1476 -> 1484"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x599943",
+   "expect": "1417",
+   "new": "3417",
+   "_addr": "0x7E9BA963",
+   "_note": "card-runner-10: the row's help: mov d0,(5908,a0) -> (5940,a0), text 1477 -> 1485"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBEAA92",
+   "expect": "c405",
+   "new": "cc05",
+   "_addr": "0x7F00BAB2",
+   "_note": "list 654, item Hyperfocal (kind 2): text 1476 -> 1484"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA1F7C0",
+   "expect": "c405",
+   "new": "cc05",
+   "_addr": "0x7EE407E0",
+   "_note": "value -> text list of 654, Hyperfocal: text 1476 -> 1484"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x598AAE",
+   "expect": "c505",
+   "new": "cd05",
+   "_addr": "0x7E9B9ACE",
+   "_note": "the card runner's row (Custom Menu J): help 1477 -> 1485"
+  }
+ ]
+}

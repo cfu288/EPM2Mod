@@ -55,6 +55,9 @@ uv run python gen/myset/mkspec_panel2.py "$work/myset-panel-2"
 # data/builds/iso-low-4.json with the specs of EXTRA in mkspec.py (artbkt-names, the Myset specs); it writes
 # data/builds/myset-panel-6.json; its deny-list is data/cam/script-deny.json and its operation codes are data/cam/script.json
 uv run python gen/card-runner/mkspec.py "$work/card-runner"
+# then lv-closeup-texts: its base is data/builds/myset-panel-6.json; it moves the texts Hyperfocal and the card
+# runner's help off the stock row LV Close Up Mode and writes data/builds/myset-panel-7.json
+uv run python gen/lv-closeup-texts/mkspec.py
 # then the destructive screens of `epm2mod script check`: each walk of data/cam/script-screens.json, run by the card
 # runner in the emulator on that build (this step needs the emulator: uv run epm2mod init)
 uv run python gen/card-runner/screens.py "$work/card-runner-screens"
