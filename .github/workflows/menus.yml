@@ -95,7 +95,7 @@ jobs:
 
   release:
     # A release needs the pinned build compared with the build of the last final release (epm2mod release check reads
-    # the pass that docs/release-tests/NAME.menus.json records). This job runs that comparison again and fails when
+    # the pass that docs/release-tests/NAME.json records). This job runs that comparison again and fails when
     # it does not pass, or when its record differs from the one in the pull request.
     name: Compare the menus with the last release
     if: ${{ !github.event.pull_request.draft }}
@@ -112,7 +112,7 @@ jobs:
         run: |
           name=$(jq -r .build data/pinned-build.json | xargs basename -s .json)
           echo "name=$name" >> "$GITHUB_OUTPUT"
-          if [ -f "docs/release-tests/$name.menus.json" ]; then echo "declared=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -f "docs/release-tests/$name.json" ]; then echo "declared=true" >> "$GITHUB_OUTPUT"; fi
       - name: Set up the tools
         if: steps.pinned.outputs.declared == 'true'
         uses: ./.github/actions/setup
@@ -129,4 +129,4 @@ jobs:
           NAME: ${{ steps.pinned.outputs.name }}
         run: |
           tools/menu-check.sh release "$NAME"
-          git diff --exit-code "docs/release-tests/$NAME.menus.json"
+          git diff --exit-code "docs/release-tests/$NAME.json"

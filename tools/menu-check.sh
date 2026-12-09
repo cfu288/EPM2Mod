@@ -14,7 +14,7 @@
 #   tools/menu-check.sh crawl I/N     part I of N of the crawl; writes the hash lists (CI: one job for each part)
 #   tools/menu-check.sh compare N     compare the hash lists of the N parts (CI: the last job)
 #   tools/menu-check.sh release NAME  the build NAME against the build of the last final release, with the screens that
-#                                     docs/release-tests/NAME.menus.json declares; on a pass, it records the pass there
+#                                     docs/release-tests/NAME.json declares; on a pass, it records the pass there
 #                                     ("passed"), which epm2mod release check requires
 #
 # Needs jq, zsh and a clone that is set up: uv run epm2mod repo init. Exit status: 0 pass, 1 fail, 2 wrong arguments.
@@ -35,7 +35,7 @@ esac
 export UV_LOCKED=1
 
 if [ "$1" = release ]; then
-  name=$2; declared=docs/release-tests/$name.menus.json
+  name=$2; declared=docs/release-tests/$name.json
   [ -f "$declared" ] || { echo "tools/menu-check.sh: no $declared: declare the screens that differ since the last release" >&2; exit 1; }
   tag=$(git describe --tags --abbrev=0 --match 'v????.??.??' --match 'v????.??.??.*' HEAD) || { echo "tools/menu-check.sh: no final release before HEAD" >&2; exit 1; }
   base=$(git show "$tag:data/pinned-build.json" | jq -r .build | xargs basename -s .json)

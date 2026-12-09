@@ -1174,7 +1174,7 @@ epm2mod release record [-h] --read FILE --firmware FILE [--json] [NAME]
 Examples:
 
 ```sh
-epm2mod release record myset-panel-6 --read read.txt --firmware E1019999.BIN
+epm2mod release record myset-panel-6 --read read.log --firmware E1019999.BIN
 ```
 
 ### epm2mod release check

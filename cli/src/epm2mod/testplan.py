@@ -1,6 +1,6 @@
 """The release test plan: one camera run that checks every firmware change since the last release.
 
-A plan is the Markdown file ``docs/release-tests/BUILD.md`` (manifest key ``release_tests``), written before the run.
+A plan is the Markdown file BUILD in the folder of the manifest key ``release_tests``, written before the run.
 Its table has one row per spec that the build adds or changes since the last final release (``changes``):
 
     | Spec | For the photographer | Criterion | Success | Other evidence |
@@ -89,11 +89,11 @@ def _specs_at(paths: RepoPaths, tag: str) -> list[str]:
 
 def menus_path(paths: RepoPaths, build: str) -> Path:
     """Return the file of the menu screens that ``build`` changes since the last release, and of their check."""
-    return paths.location("release_tests") / f"{build}.menus.json"
+    return plan_path(paths, build).with_suffix(".json")
 
 
 def screens_sha256(screens: Any) -> str:
-    """Return the sha256 of the declared screens as ``jq -cS`` writes them (tools/menu-check.sh records it)."""
+    """Return the sha256 of the declared screens as ``jq -cS`` writes them (the menu check of the manifest key ``menu_check`` records it)."""
     text = json.dumps(
         screens, sort_keys=True, separators=(",", ":"), ensure_ascii=False
     )
@@ -105,12 +105,13 @@ def menu_problems(
 ) -> list[str]:
     """Return why the menu comparison since the last release has not passed for ``build``; empty if it has.
 
-    ``text`` is the build's ``.menus.json``: the screens it declares, and the pass that
-    ``tools/menu-check.sh release NAME`` recorded.
+    ``text`` is the build's menu file (``menus_path``): the screens it declares, and the pass that the menu check
+    (manifest key ``menu_check``) recorded with its action ``release NAME``.
     """
     where = paths.relative(menus_path(paths, build.name))
+    run = f"run '{paths.relative(paths.location('menu_check'))} release {build.name}'"
     if text is None:
-        return [f"no {where}: run 'tools/menu-check.sh release {build.name}'"]
+        return [f"no {where}: {run}"]
     tag = last_release(paths)
     if tag is None:
         return []
@@ -130,7 +131,7 @@ def menu_problems(
     if wrong:
         return [
             f"the menu comparison against {base} of {tag} has not passed for this build and these declared screens "
-            f"({', '.join(wrong)} differ): run 'tools/menu-check.sh release {build.name}'"
+            f"({', '.join(wrong)} differ): {run}"
         ]
     return []
 
@@ -155,6 +156,7 @@ def _bytes_of(paths: RepoPaths, blob: str) -> Any:
     """Return what a spec writes, at ``TAG:PATH``: the spec without its descriptions and notes, which name no bytes."""
 
     def strip(value: Any) -> Any:
+        """Return ``value`` without the keys ``description`` and ``_...``, at every depth."""
         if isinstance(value, dict):
             return {
                 k: strip(v)
