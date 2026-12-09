@@ -138,6 +138,13 @@ class CompileTests(unittest.TestCase):
             other, _ = S.compile_test(t, scriptlab.stamp_seed(PATHS, description, False), FORM)
             self.assertNotEqual(data[4:8], other[4:8])  # the build's own stamp differs from its variant's
 
+    def test_a_spec_after_the_runner_keeps_its_stamp(self) -> None:
+        # myset-panel-7 is myset-panel-6 with a text fix after the runner spec: the same runner and the same stamp
+        six, seven = (load_description(description_path(PATHS, b)) for b in ("myset-panel-6", "myset-panel-7"))
+        self.assertNotEqual(seven.specs[-1], six.specs[-1])
+        for variant in (True, False):
+            self.assertEqual(scriptlab.stamp_seed(PATHS, seven, variant), scriptlab.stamp_seed(PATHS, six, variant))
+
 
 class GuardTests(unittest.TestCase):
     """The computer's guard validates; the camera's deny-list is inside what the guard refuses."""

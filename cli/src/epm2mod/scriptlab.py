@@ -96,6 +96,21 @@ class Lab:
         return str(self.settings[name]).split()
 
 
+def runner_spec(paths: RepoPaths, description: BuildDescription) -> dict[str, Any]:
+    """Return the build's last spec that has a card runner stamp; specs after it (text fixes) leave the runner as is.
+
+    Raises:
+        BuildError: no spec of the build has a card runner stamp.
+    """
+    for spec in reversed(description.specs):
+        raw = read_json(paths.spec_file(spec))
+        if "_stamp_seed" in raw:
+            return dict(raw)
+    raise BuildError(
+        f"the build {description.name} has no card runner spec with a stamp"
+    )
+
+
 def stamp_seed(
     paths: RepoPaths, description: BuildDescription, no_stabilizer: bool
 ) -> int:
@@ -105,13 +120,9 @@ def stamp_seed(
     camera runs only a script that was checked on its own variant.
 
     Raises:
-        BuildError: the build does not end with a card runner spec, or the variant does not change the byte once.
+        BuildError: the build has no card runner spec with a stamp, or the variant does not change the byte once.
     """
-    runner = read_json(paths.spec_file(description.specs[-1]))
-    if "_stamp_seed" not in runner:
-        raise BuildError(
-            f"the build {description.name} does not end with a card runner spec that has a stamp"
-        )
+    runner = runner_spec(paths, description)
     byte = runner["_stamp_byte"]
     add = int(byte["value"], 16)
     if no_stabilizer:
@@ -151,7 +162,7 @@ def open_lab(
     image = paths.output / f"{description.name}{variant}.BIN"
     image.parent.mkdir(parents=True, exist_ok=True)
     image.write_bytes(applied.image)
-    runner = read_json(paths.spec_file(description.specs[-1]))
+    runner = runner_spec(paths, description)
     dictionary = paths.events.with_name(f"events-{runner.get('_build_id')}.json")
     events = expand(read_json(dictionary), read_json(paths.event_definitions))
     return Lab(
