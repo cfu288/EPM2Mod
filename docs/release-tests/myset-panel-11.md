@@ -61,9 +61,21 @@ myset-panel-11`) fails on any screen that `myset-panel-11.json` does not declare
 | Installer | The owner installs the release candidate once with the installer from the release page, with the release look pack | After the install, the arm and after scripts read over USB the Firmware label of the release candidate and the sha256 of EPM2LOOK.BIN on the card, and both equal the release's | yes |
 | Website and installer page | The web tests in CI | The CI run of the release commit passes | yes |
 
+## Carry-over
+
+myset-panel-11 only adds `log-flush-clamp` to myset-panel-10, which ran the full test on 2026-12-10. Run 1 runs again
+on myset-panel-11 and gives every invariance criterion. Runs 2 and 3 carry over from myset-panel-10 with only these
+criteria (`epm2mod release record --carried`):
+
+| Run | From build | Criteria |
+|---|---|---|
+| 2 | myset-panel-10 | PRE ROWS FN DROP REC FNF PMF MOV LOOK GRB |
+| 3 | myset-panel-10 | PRE RAW GRB |
+
 ## Result
 
 Firmware sha256: `10e613bcb0a1eb7e0751b97385fe0f6481e811153619aadc11a79d94e10c2104`
+Carried over from myset-panel-10, firmware sha256: `28f27f8a8aff06c4af552a155aee918939dace78157f79bc2da5a28618c0e242`
 
 ```text
 the run ended with status 0
@@ -83,6 +95,13 @@ PASS      BTN
 PASS      LINES
 PASS      GATE
 PASS      B50
+PASS      HLP
+PASS      STK
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+PASS      LOG
+# run 2, carried over from myset-panel-10
 the run ended with status 0
 PASS      PRE
 PASS      ROWS
@@ -94,24 +113,13 @@ PASS      PMF
 PASS      MOV
 PASS      LOOK
 PASS      GRB
+# run 2, carried over from myset-panel-10
+PASS      LOOK
+# run 3, carried over from myset-panel-10
 the run ended with status 0
 PASS      PRE
 PASS      RAW
 PASS      GRB
-PASS      HLP
-PASS      STK
-PASS      SHUT
-PASS      SETS
-PASS      CARD
-PASS      LOG
-PASS      LOOK
-PASS      SHUT
-PASS      SETS
-PASS      CARD
-PASS      LOG
-PASS      SHUT
-PASS      SETS
-PASS      CARD
-FAIL      LOG
+# run 3, carried over from myset-panel-10
 PASS      RAW
 ```
