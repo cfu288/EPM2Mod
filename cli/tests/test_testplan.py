@@ -186,21 +186,21 @@ OLD = "the run ended with status 0\nPASS      ISO\nFAIL      LOG\nPASS      SHUT
 class CarryOverTests(unittest.TestCase):
     def test_a_carried_run_counts_only_for_its_listed_criteria(self) -> None:
         new = READ.replace("PASS      ISO\n", "")
-        text = testplan.with_result(PLAN + CARRY, SHA, [new], [(2, OLD)], "b" * 64)
+        text = testplan.with_result(PLAN + CARRY, SHA, [new], [(2, OLD)], {"a": "b" * 64})
         self.assertNotIn("FAIL      LOG", text)
         self.assertIn("# run 2, carried over from a", text)
         self.assertIn("Carried over from a, firmware sha256: `" + "b" * 64 + "`", text)
         self.assertEqual(testplan.result_problems(text, {SHA}), [])
 
     def test_the_invariance_criteria_come_from_the_new_runs_only(self) -> None:
-        text = testplan.with_result(PLAN + CARRY, SHA, [READ.replace("PASS      LOG\n", "")], [(2, OLD)], "b" * 64)
+        text = testplan.with_result(PLAN + CARRY, SHA, [READ.replace("PASS      LOG\n", "")], [(2, OLD)], {"a": "b" * 64})
         self.assertIn("the invariance criterion LOG has no PASS", testplan.result_problems(text, {SHA}))
         with self.assertRaises(BuildError):
             testplan.carry_over(CARRY.replace("| ISO |", "| ISO LOG |"))
 
     def test_a_carried_run_needs_its_row_and_the_tested_firmware(self) -> None:
         with self.assertRaises(BuildError):
-            testplan.with_result(PLAN + CARRY, SHA, [READ], [(3, OLD)], "b" * 64)
+            testplan.with_result(PLAN + CARRY, SHA, [READ], [(3, OLD)], {"a": "b" * 64})
         with self.assertRaises(BuildError):
             testplan.with_result(PLAN + CARRY, SHA, [READ], [(2, OLD)])
 
