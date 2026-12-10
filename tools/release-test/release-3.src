@@ -8,7 +8,7 @@
 # LN, ISO Auto, AF Mode S-AF+MF, Natural, ART BKT Off and Custom1's Picture Mode ART6. The shot is in MF (written), as S-AF
 # refused the release in a dim room on the first camera run of 2026-12-09.
 test     release-3
-build    myset-panel-12
+build    myset-panel-13
 criteria PRE RAW GRB END
 changes  settings
 pace     0.6

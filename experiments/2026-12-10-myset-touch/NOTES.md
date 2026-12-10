@@ -59,3 +59,46 @@ panel-11: 7 FAIL, exit 1. panel-12: 15 PASS, exit 0, each with its `myset_touch`
 
 That the screen is panel 24 and the touch reaches the slot as in section 1; the tap's OK; the point's coordinates on
 the real panel. The camera check is criterion TCH of `experiments/2026-12-09-release-test/NOTES.md` section 7.
+
+## 5. The place's label after a Myset is left: myset-label (myset-panel-13)
+
+**The defect (owner, panel-12 run, log session 6):** after Myset1 was left by choosing P on the mode screen, the
+screen opened again with the label "My1" over iAUTO, which reads as Myset1 still being on.
+
+**Where the label comes from (V code, V lab):** OPEN's SETE1 (myset-modescreen) makes the place's record E1 the Myset
+that is on, else the one shown last time, else Myset1, so that OK on the place loads one. With the cursor on another
+place PANEL (myset-panel-4, moved to 0x7E813A26 by console-restore) writes E1's name into widget 16 and shows it
+(`call 0x7EDC1851` at 0x7E813AAA). E1 is right for OK and for the list; it is wrong for a label that says what is on.
+
+**The fix:** SHOWL in place of that call. It asks getModeDialState (CameraCommon vt+68, the call GMD2 uses): 16-19 =
+Myset1-4 on. Then it writes that Myset's name (panel2.s's "My1"-"My4") and shows the label; with no Myset on it
+hides the label, so the picture's own "iAUTO" shows. Why not a neutral word: the firmware's 34 language tables have
+no text "Myset" alone (only "Myset1"-"Myset4" and "Reset/Myset", V: every text of the English table read), and the
+owner's rule was a firmware text or else iAUTO's own label. The cells and the text line on the place are unchanged.
+Because the label follows the mode that is on, every way out of a Myset clears it. 79 B after TOUCH in the same pool;
+Debug Log `myset_label` (2832): shown, the mode dial state. Dictionary `events-177ffd2fb69fe54a.json`.
+
+**Lab (`scripts/label.sh`):** after each way in or out, MENU, then the last `myset_label` record and the screen's box
+at plane x 128-226, y 209-259:
+
+| Case | panel-12 | panel-13 |
+|---|---|---|
+| No Myset on | box shows (My1) | none |
+| Myset1 on by OK on the place / Myset3 by a touch on its row / Myset1 by Fn | box shows | My1 / My3 / My1 |
+| Left by the screen's keys (▼ to A, OK) / MENU, OK / a touch on P / Fn | box shows (FAIL) | none |
+| A touch load and leave change no Myset bank 1-8 | PASS | PASS |
+
+panel-13: 9 of 9 PASS; panel-12: 8 FAIL (it has no `myset_label`, and its box shows in every case). `touch.sh` on
+panel-13: 15 of 15 PASS.
+
+## 6. The settings that release12's run 1 changed (35, 46, 69, 80, 111, 318, 566, 616, 665)
+
+`app tool getmodeinfo` prints per id: GetInfo, GetUser, then 0x7E67FBFD(id, 0) and (id, 1), then 0 (V: printer
+0x7E6FD8C6). In the lab the same ids change in Myset bank 0, plane 1, after one load of a Myset and one leave, on
+panel-11 by keys and on panel-12 by touch alike (V lab: 9 entries each, bank 0 only; banks 1-8, the user plane and
+the working set unchanged). Bank 0 is where a Myset keeps the settings from before it (GMD2's PREV reads it), so
+entering a Myset writes it: stock behaviour of the Myset modes, not of the touch path. release11's run 1 did the same
+loads and showed no change because bank 0 already held the same values; release12's arm found Myset1 on (its current
+values are Myset1's: 2 = 170, 9 = 1, 85 = 31, 111 = 100, 384 = 2, 385 = 1), so the run's first leave and later
+entries wrote other values. The fourth column is that bank's plane 1 (I: the column-to-bank mapping from the lab's
+equal ids).
