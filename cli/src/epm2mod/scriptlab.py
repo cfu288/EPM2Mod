@@ -1,7 +1,8 @@
 """Check a camera script before it goes on a card: the guard of the camera shell, then runs in the emulator.
 
 The compiled script runs by the firmware's own runner in the emulator, armed by its menu row, three times: from the
-lab state (mode P), from a state after a walk that left the menus at other rows, and from mode M. The check refuses a
+lab state (mode P), from a state with the remembered values of the owner's camera and the menus left at other rows
+(the screens of these two runs must be equal), and from mode M. The check refuses a
 script when a run does not end with status 0, the emulator stops, a screen it reaches is a destructive one that the
 source does not allow, a card file other than the log changes or goes, a Myset bank changes, a stored setting differs
 at the end, the camera does not start again after the run, the screens of the first two runs differ, or an
@@ -296,7 +297,8 @@ def _state(lab: Lab, kind: str) -> Path:
 
 def lab_states(lab: Lab, work: Path) -> dict[str, Path]:
     """Return the three states a check starts from, each made once per build: English, mode P, Debug Log On;
-    the same after another menu walk; the same in mode M."""
+    the same after the writes of ``history_sets`` (values the owner's camera holds) and another menu walk; the same
+    in mode M."""
     first = _state(lab, "log")
     if not first.exists():
         base = _state(lab, "p")
@@ -317,15 +319,33 @@ def lab_states(lab: Lab, work: Path) -> dict[str, Path]:
         )
     states = {"lab": first}
     for name, kind, walk in (
-        ("history", "history", "history"),
+        ("history", "history-sets", "history"),
         ("mode M", "mode-m", "mode_m"),
     ):
         path = _state(lab, kind)
         if not path.exists():
             out = work / f"{kind}-state"
-            finish(start(lab, None, lab.walk(walk), out, first, path), out, lab)
+            sets = lab.settings.get(f"{walk}_sets", [])
+            if (
+                sets
+            ):  # the writes need the runner: a script of the writes, then the walk's keys
+                data = history_script(lab, walk, sets)
+                finish(start(lab, data, lab.walk("arm"), out, first, path), out, lab)
+            else:
+                finish(start(lab, None, lab.walk(walk), out, first, path), out, lab)
         states[name] = path
     return states
+
+
+def history_script(lab: Lab, walk: str, sets: list[list[int]]) -> bytes:
+    """Return the compiled script that writes ``sets`` and then presses the keys of the walk ``walk``."""
+    lines = ["test start", "pace 0.6", 'step "the start"']
+    lines += [f"  set {i} {v}" for i, v in sets]
+    lines.append("  key " + " ".join(lab.walk(walk)))
+    data, _ = camscript.compile_test(
+        camscript.parse("\n".join(lines) + "\n", lab.form), lab.seed, lab.form
+    )
+    return data
 
 
 def destructive_screens(lab: Lab, work: Path) -> list[dict[str, str]]:

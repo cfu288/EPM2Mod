@@ -301,6 +301,21 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(status, 7)  # a build without the card runner
 
 
+class HistoryStartTests(unittest.TestCase):
+    """The history start writes the remembered values of the owner's camera before its walk."""
+
+    def test_the_start_script_writes_then_walks(self) -> None:
+        sets = TABLES["lab"]["history_sets"]
+        self.assertIn([527, 1], sets)
+        walk = str(TABLES["lab"]["history"])
+        lab: Any = type("Lab", (), {"form": FORM, "seed": 0, "walk": lambda self, name: str(TABLES["lab"][name]).split()})()
+        text = "test start\npace 0.6\nstep \"the start\"\n"
+        text += "".join(f"  set {i} {v}\n" for i, v in sets) + f"  key {walk}\n"
+        t = S.parse(text, FORM)
+        self.assertEqual([o.kind for o in t.ops if o.kind == "set"], ["set"] * len(sets))
+        self.assertEqual(scriptlab.history_script(lab, "history", sets), S.compile_test(t, 0, FORM)[0])
+
+
 class DestructiveScreenTests(unittest.TestCase):
     """The destructive screens are made once per image and walks, and a walk that reaches no new screen is refused."""
 
