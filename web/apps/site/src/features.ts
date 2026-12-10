@@ -117,9 +117,9 @@ export const features: Feature[] = [
   },
   {
     id: 'snap-focus',
-    name: 'Snap focus (experimental)',
+    name: 'Snap focus',
     summary:
-      'Snap focus sets the lens to a distance you choose in advance with one press of Fn, so you shoot without waiting for AF. Only in the pre-release 2026.12.02-rc.1 and the command line install, not in the latest release.',
+      'Snap focus sets the lens to a distance you choose in advance with one press of Fn, so you shoot without waiting for AF.',
     steps: [
       'MENU → SETUP → Custom Menu → B → Button Function → Fn Function → Preset MF.',
       'To change the distance (2m by default): MENU → SETUP → Custom Menu → A → Preset MF distance.',
@@ -142,6 +142,22 @@ export const features: Feature[] = [
     screens: [
       { src: 'ui/iso-low-live-control.png', alt: 'The live control with LOW selected in the ISO strip' },
       { src: 'ui/iso-low-menu-e.png', alt: 'Custom Menu E with the ISO list open at LOW' },
+    ],
+  },
+  {
+    id: 'mysets',
+    name: 'Mysets on Fn and the mode screen',
+    summary:
+      'Switch to a saved Myset with one press of Fn, or choose it on the mode screen in place of iAUTO.',
+    steps: [
+      'Set the camera, then MENU → SETUP → Shooting Menu 1 → Reset/Myset → Myset1 → Set.',
+      'MENU → SETUP → Custom Menu → B → Button Function → Fn Function → Myset1.',
+      'Press Fn to switch to Myset1. Press Fn again to go back.',
+      'For the top menu: MENU → SETUP → Custom Menu → B → Mysets for iAUTO → On.',
+    ],
+    screens: [
+      { src: 'ui/myset-fn-function.png', alt: 'The Fn Function picker at Myset1 with its help text' },
+      { src: 'ui/myset-live-view.png', alt: 'Live view in A with My1 above the mode letter' },
     ],
   },
   {
