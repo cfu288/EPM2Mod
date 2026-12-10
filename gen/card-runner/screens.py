@@ -19,7 +19,7 @@ import _package  # noqa: E402,F401
 from epm2mod import scriptlab  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 
-NAME = "myset-panel-7"             # the last build with the runner: mkspec.py's myset-panel-6 with lv-closeup-texts
+NAME = "myset-panel-10"                # the release build: myset-panel-9 with the Debug Log kept off the card after a USB session
 
 
 def main():
