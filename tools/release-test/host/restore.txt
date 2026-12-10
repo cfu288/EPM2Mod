@@ -1,4 +1,4 @@
-# Written by tools/release-test/mkflow.py; do not edit. Settings: 2 4 6 9 10 18 25 27 35 46 47 48 57 69 78 80 82 85 111 159 291 318 363 384 385 406 414 415 416 417 418 419 420 421 422 423 424 433 442 447 448 449 451 458 469 509 511 527 549 555 566 616 625 665 672 677 681
+# Written by tools/release-test/mkflow.py; do not edit. Settings: 2 4 6 9 10 18 25 27 35 46 47 48 57 69 78 80 82 85 111 159 291 318 337 363 384 385 406 414 415 416 417 418 419 420 421 422 423 424 433 442 447 448 449 451 458 469 509 511 527 549 555 566 616 625 665 672 677 681
 # The last cable step of a release flow: the camera's own values back, then the outer reads.
 recall u2
 recall c2
@@ -132,6 +132,12 @@ send app Set_CameraUserInfo 318 {u318}
 send app Set_CameraInfo 318 {c318}
 send app Get_CameraUserInfo 318
 expect value:{u318}\b
+recall u337
+recall c337
+send app Set_CameraUserInfo 337 {u337}
+send app Set_CameraInfo 337 {c337}
+send app Get_CameraUserInfo 337
+expect value:{u337}\b
 recall u363
 recall c363
 send app Set_CameraUserInfo 363 {u363}
