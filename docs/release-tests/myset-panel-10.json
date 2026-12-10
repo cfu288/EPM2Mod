@@ -1,0 +1,22 @@
+{
+ "menu_differs": {
+  "screens": [
+   {
+    "prefix": "custrows00",
+    "why": "Custom Menu A: the row Preset MF distance after AF Mode, and its picker (snap-menu); the rows after it move one place down"
+   },
+   {
+    "prefix": "custrows01",
+    "why": "Custom Menu A and B: the rows that moved down; Button Function: the Fn Function entries Preset MF and Myset1 to Myset4 with their help texts (snap-menu, myset-button-2)"
+   },
+   {
+    "prefix": "custrows02",
+    "why": "Custom Menu B: the row Mysets for iAUTO (custom-menu-rows-9, myset-modescreen-3)"
+   },
+   {
+    "prefix": "custrows10",
+    "why": "Custom Menu J: the row Run Custom Script, a developer tool (card-runner-10)"
+   }
+  ]
+ }
+}
