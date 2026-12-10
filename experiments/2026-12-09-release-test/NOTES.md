@@ -180,3 +180,18 @@ saved.
 
 TCH passes when the three taps give these screens and records. If tap 2 does nothing as well, the touch screen is
 off or the screen takes no touch: that is not this fix's fault, and the log has no `myset_touch` record.
+
+## 8. Set to myset-panel-13: TCH with the label, in two phases (2026-12-10)
+
+myset-panel-13 is myset-panel-12 with `myset-label`: the label over iAUTO names the Myset that is on, and with none on
+it is hidden so the picture's iAUTO shows (`experiments/2026-12-10-myset-touch/NOTES.md` section 5). The camera run
+has two phases, so that SETS of run 1 stays apart from what the taps change:
+
+1. Run 1 as before: arm (`host/arm-1.txt`), the run, plug in, `host/after.txt`.
+2. TCH with the cable out: the setup and the three taps of section 7, then one more MENU (expected: the label over
+   iAUTO is gone, since tap 3's MENU, tap P left Myset3). Plug in, `host/after-taps.txt` (the same reads as
+   `after.txt`).
+
+Added log criteria: after tap 1 (My3 on) the next MENU writes `myset_label` shown 1, mode 18; after the final MENU
+`myset_label` shown 0. Loading and leaving a Myset writes Myset bank 0 (the settings from before it; NOTES of
+myset-touch section 6), so the taps' SETS may list ids of that bank; banks 1 to 8 must not change.

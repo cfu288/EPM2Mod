@@ -1,7 +1,7 @@
-# release test on myset-panel-12, run1: arm one run of the card's EPM2CMD.BIN (release-1, 2047 bytes) over the cable. The camera is in
+# release test on myset-panel-13, run1: arm one run of the card's EPM2CMD.BIN (release-1, 2047 bytes) over the cable. The camera is in
 # USB mode Storage and the card's disk is not mounted. First the before reads of the invariance checks: the shutter
 # count (sdk api l06, SHUT) and the settings table (app tool getmodeinfo, SETS; it must end with @E, else run again).
-# Then the build label (EPM2Mod 2027.01.21, myset-panel-12's; change the three label lines for another build), the
+# Then the build label (EPM2Mod 2027.01.22, myset-panel-13's; change the three label lines for another build), the
 # script on the card, USB Mode Storage, and the stored arm (setting 448 = 2). After it: pull the cable, press ON/OFF.
 send sdk api l06
 expect API_MAINTENANCE_RELEASE
@@ -16,7 +16,7 @@ save cls (\d+) +82 [^\n]*EPM2MEM\.BIN
 send file rawread -c {cls} 0
 expect 0000 \| 45 00 50 00 4d 00 32 00  4d 00 6f 00 64 00
 expect 0010 \| 32 00 30 00 32 00 37 00  2e 00 30 00 31 00 2e 00
-expect 0020 \| 32 00 31 00 00 00
+expect 0020 \| 32 00 32 00 00 00
 # Precondition: the script starts in one of P, A, S, M. Setting 43 (shooting mode) must read 3 to 6.
 # A failure here means: choose P, A, S or M on the top menu, switch off, plug in, arm again. Nothing is armed yet.
 send app Get_CameraInfo 43
