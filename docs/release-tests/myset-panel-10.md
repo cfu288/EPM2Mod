@@ -1,10 +1,10 @@
-# Release test plan for myset-panel-9
+# Release test plan for myset-panel-10
 
-Build: `myset-panel-9` (myset-panel-8 with ISO LOW taken out by `iso-low-off`).
+Build: `myset-panel-10` (myset-panel-8 with ISO LOW taken out by `iso-low-off`, and the Debug Log kept off the card after a USB session by `log-pc-off`).
 Since: `v2026.11.30`.
 
 This plan is written before the camera run. The run is one or two camera scripts on the release candidate firmware
-(the Disable IBIS variant), on the branch `test/release-test` (three scripts, stamped for myset-panel-9). A program decides
+(the Disable IBIS variant), on the branch `test/release-test` (three scripts, stamped for myset-panel-10). A program decides
 every criterion: `epm2mod script read` for the log and the settings, and a host check for the pictures and the screen
 dumps, which prints its result in the same form (`PASS ID` or `FAIL ID`). `epm2mod release record` writes both into
 the section Result.
@@ -38,12 +38,13 @@ says so and the step waits long.
 | `myset-panel-4` | The top menu shows the saved Mysets on the strip of iAUTO, with a label where the cursor is not | PNL, GRB | PNL: each `myset_panel` event has the place and label the step expects. GRB: every screen dump file has its full size, and the menu planes of the five mode screen stops equal the emulator replay of the same stops | yes | |
 | `console-restore` | Every console and `sdk api` command answers as on the stock camera; the code it moved keeps working | PRE, C1-C11, PNL, GRB, BTN, STK, B50, PMF, FN, ROWS, LINES, LOOK; CON | The criteria of the moved code pass at its new places: the card runner (PRE), the mode screen (C1-C11, PNL, BTN, STK), the item table (C1, HLP), the ISO LOW log (ISO, ISOP), BKNAME (B50), Preset MF's texts (PMF), the Myset log (FN, ROWS), peaking's T_MF (LINES) and the loader's data (LOOK). Lowest S/S Setting and spot metering run at every exposure calculation of live view, so every step of the run executes them. CON: in the emulator, each of the 1,546 inventory lines and the sequence `exp still on`, a shot, `exp still info` answer as on stock, apart from the IBIS state of the Disable IBIS variant and 12 lines that myset-panel-7 changes the same way (event order, timing, the flash exposure bias) | yes | `experiments/2026-12-09-exp-restore/NOTES.md`; the console cannot be read on the camera until the cable tool's allow list has the `exp` lines (after the release) |
 | `iso-low-off` | The ISO lists, pickers and floors are Olympus's again, so ISO LOW is neither offered nor reached by bracketing | — | — | yes | The menu comparison against myset-panel-8: only the ISO picker of Custom Menu E differs, without LOW |
+| `log-pc-off` | With Debug Log On, the camera writes nothing to the card after a USB session, so a card the computer changed over USB is not damaged at the cable pull | USB | USB: with Debug Log On, a USB Storage session in which the computer deletes EPM2LOG.BIN and copies a 43 MB file, then a cable pull with no camera command; in the computer's card reader `diskutil verifyVolume` exits 0, the copied file's sha256 is unchanged and no EPM2LOG.BIN exists (`experiments/2026-12-10-card-corruption/PROBE.md`). In the emulator, `emulator/scenarios/scen_log_pc.py myset-panel-9 myset-panel-10` passes: no flush after a 0x6xxx state, the usual flushes otherwise | yes | |
 
 ## Invariance
 
 What must not change in the run. The arm script reads the "before" values over USB, and the after script reads the
 "after" values, so the run needs no extra step. Between releases, the menu comparison (`tools/menu-check.sh release
-myset-panel-9`) fails on any screen that `myset-panel-9.json` does not declare.
+myset-panel-10`) fails on any screen that `myset-panel-10.json` does not declare.
 
 | Criterion | What must not change | Success | Deterministic |
 |---|---|---|---|
