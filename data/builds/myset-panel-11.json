@@ -46,6 +46,8 @@
   "data/specs/log-pc-off.json",
   "data/specs/log-flush-clamp.json"
  ],
+ "sha256": "ed88c89d69c39ea8c97d8e90120e9fc577b8e8fed0419b8a6bc88e6a90e2546c",
+ "camera_tested": "2026-12-10",
  "first_code": true,
  "developer_tool": true,
  "label": "2027.01.20",

@@ -183,18 +183,18 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
   (`myset-panel-4`). In 30 s of live view with the peaking lines on the log held 0 `film_stage` records and 38
   `pk_stats`; `log-menu-3` wrote about 365. Pinned with `myset-panel-6`.
 - Every stock console and `sdk api` command answers as on stock again (`console-restore`, pinned with
-  `myset-panel-10`, and in the release build `myset-panel-11`). The features that used Olympus's console code, its exposure debug routines and their strings run
+  `myset-panel-11`). The features that used Olympus's console code, its exposure debug routines and their strings run
   from 18 string pools of segment 1 that nothing reads (no pointer at any alignment, no read in a boot, a card and menu
   session or any of 1,543 console commands; `experiments/2026-12-09-exp-restore/NOTES.md`). Emulator: 1,673 of 1,686
   console lines equal to stock, the rest explained. Camera: the moved code ran in the release test.
 - With Debug Log On, the log stays off the card for the rest of a session once the camera has been in USB mode
-  (`log-pc-off`, pinned with `myset-panel-10`). A ring whose flushed count stands above its written count, after a
-  bit of it changed in RAM while the camera was off, is flushed again from 0 (`log-flush-clamp`, `myset-panel-11`;
-  emulator only). Its power-off write after a USB Storage session went through the
+  (`log-pc-off`, pinned with `myset-panel-11`). A ring whose flushed count stands above its written count, after a
+  bit of it changed in RAM while the camera was off, is flushed again from 0 (`log-flush-clamp`, pinned with
+  `myset-panel-11`; camera: the log of its release run 1 has CPU 0 records again). Its power-off write after a USB Storage session went through the
   camera's view of the card from before the computer's writes and damaged the card twice (2026-12-09/10). A computer
   that writes to the card over USB can still collide with a later camera write: put `.fseventsd/no_log` and
   `.metadata_never_index` on the card, and make the camera list the card after the computer's last write.
-- The pinned build `myset-panel-10` also holds a developer tool, the card runner: a compiled script from the card drives
+- The pinned build `myset-panel-11` also holds a developer tool, the card runner: a compiled script from the card drives
   the keys, settings and shell and logs each step ([camera-scripts.md](camera-scripts.md)). Camera-run on 2026-12-09:
   status 0, 16 criteria PASS. `epm2mod release` refuses this build unless `--developer-tool` is given.
 - The other E-PL6 addition (small AF target), ported as interval shooting was.
