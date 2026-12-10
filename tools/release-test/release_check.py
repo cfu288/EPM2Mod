@@ -1,4 +1,4 @@
-"""release_check.py CAMERA LAB [--run N ...]: the host checks of the release test, one verdict line per criterion. Research code.
+"""release_check.py CAMERA LAB [--run N ...]: the host checks (release_check.py --usb FOLDER: the USB probe) of the release test, one verdict line per criterion. Research code.
 
 CAMERA is the folder with the files of the four camera runs, run1/ to run4/. Each holds the run's EPM2LOG.BIN, its
 EPM2S*.BIN dumps and JPEGs, arm.log and after.log (the transcripts of host/arm-N.txt and host/after.txt) and
@@ -318,6 +318,30 @@ def ilow(run):
 RUNS = [1, 2, 3, 4]
 
 
+def usb(folder):
+    """USB: the reason, or ''. The folder is what usb-probe.sh wrote: the camera wrote nothing to the card after a USB
+    session with Debug Log On (Debug Log On read back, the card verifies after the copy and in the reader, the copied
+    file is unchanged, and there is no EPM2LOG.BIN)."""
+    def text(name):
+        with open(os.path.join(folder, name)) as fh:
+            return fh.read()
+    try:
+        why = []
+        if not text("debug-log-on.log").rstrip().endswith("exit 0"):
+            why.append("Debug Log On did not read back")
+        for name in ("verify-copy.txt", "verify-reader.txt"):
+            if not text(name).rstrip().endswith("exit 0"):
+                why.append("%s: the card does not verify" % name)
+        before, after = text("probe-before.sha256").strip(), text("probe-after.sha256").strip()
+        if before != after:
+            why.append("PROBE.BIN changed: %s -> %s" % (before, after))
+        if any(line.split()[-1] == "EPM2LOG.BIN" for line in text("root-after.txt").splitlines() if line.strip()):
+            why.append("the camera wrote EPM2LOG.BIN after the USB session")
+        return "; ".join(why)
+    except OSError as e:
+        return "a file is missing: %s" % e
+
+
 def per_run(camera, check):
     """Return the reasons of a check over both runs, joined, or ''."""
     why = []
@@ -348,6 +372,12 @@ def main(argv):
     if argv == ["--selftest"]:
         selftest()
         return 0
+    if len(argv) == 2 and argv[0] == "--usb":
+        why = usb(argv[1])
+        print("%-9s %s" % ("FAIL" if why else "PASS", "USB"))
+        if why:
+            print("  " + why)
+        return 1 if why else 0
     global RUNS
     if "--run" in argv:
         RUNS = [int(argv[i + 1]) for i, a in enumerate(argv) if a == "--run"]
