@@ -14,10 +14,12 @@ Open work. When an item is done, move its result to the camera log or the README
   the Myset's value (`docs/camera-log/2026-12-06-myset-button-4.md`). The camera run of `runner-2` made no menu
   recall. The item is done when a release holds the fix.
 
-- **Finish the release test of `myset-panel-10`.** The release build: the Myset features, ART BKT names, snap focus,
-  the LV Close Up Mode label, every stock console command restored and the Debug Log kept off the card after a USB
-  session, without ISO LOW. Runs 1 to 3 of `experiments/2026-12-09-release-test/`, the probe of settings 159 and 681
-  and the USB probe; then fill its row in `docs/camera-log/2026-12-10-myset-panel-10.md`, then the release candidate.
+- **Finish the release test of `myset-panel-10`.** It is the release build without ISO LOW. The camera runs:
+  - runs 1 to 3 of `experiments/2026-12-09-release-test/`
+  - the probe of settings 159 and 681
+  - the USB probe
+
+  Then fill its row in `docs/camera-log/2026-12-10-myset-panel-10.md` and make the release candidate.
 - **Bring ISO LOW back with a JPEG as bright as at ISO 200.** The RAW of the new design is right on the camera, the
   JPEG is 0.2 to 0.7 stop dark (`experiments/2026-12-04-iso-low/NOTES.md` section 13). Run `iso-low-8d`, which logs
   where the still development takes its curve.
