@@ -13,6 +13,7 @@ run them.
 | `release_check.py` | The host checks (HLP, STK, LOOK, SHUT, SETS, CARD, LOG, RAW) on the run folders and the emulator's replay |
 | `usb-probe.sh`, `host/debug-log-on.txt` | The USB probe, run on the Mac: Debug Log On by cable, a 43 MB copy to the card, the owner's cable pull and card move, then the checks in the card reader. `release_check.py --usb OUT` gives the verdict USB |
 | `console_check.py`, `console_run.mjs`, `console-lines.txt` | CON: `uv run python tools/release-test/console_check.py NAME` boots stock and the build's Disable IBIS image in the emulator, 131 times each, types the 1,546 inventory lines and the shot sequence, and compares each answer with stock. Run it on a computer with many cores |
+| `check-scripts.sh` | The emulator check of each release script on the build it names, with the release look pack (made by `epm2mod films set`). `tools/ci.sh` runs it |
 | `lab/run.sh NAME` (`lab/touch.sh`, `lab/label.sh`, `lab/touch-probe.mjs`) | The emulator checks of the Myset touch and label specs on the build NAME's Disable IBIS image: each touch case, the label after each way in and out of a Myset, and the Myset banks after a load and leave. `tools/ci.sh` runs it on the pinned build |
 
 After the runs: `uv run epm2mod script read EPM2LOG.BIN SOURCE --build NAME --disable-ibis` for each run, then
