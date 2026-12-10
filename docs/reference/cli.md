@@ -1152,7 +1152,7 @@ epm2mod release plan myset-panel-7 --check
 Record the result of the camera run in the test plan.
 
 ```
-epm2mod release record [-h] --read FILE --firmware FILE [--json] [NAME]
+epm2mod release record [-h] --read FILE --firmware FILE [--carried RUN:FILE] [--base-firmware FILE] [--json] [NAME]
 ```
 
 - Output: the plan's Result section: the firmware's sha256 and the summary lines of script read.
@@ -1163,6 +1163,8 @@ epm2mod release record [-h] --read FILE --firmware FILE [--json] [NAME]
 | `NAME` | the build to release; default: the pinned build |  |
 | `--read FILE` | the output of 'epm2mod script read' for the run; give it once per script |  |
 | `--firmware FILE` | the firmware file that the camera ran (E1019999.BIN of the card) |  |
+| `--carried RUN:FILE` | a run carried over from the tested build that the plan's section Carry-over names: the output of 'epm2mod script read' or of the host checks; only that run's listed criteria count |  |
+| `--base-firmware FILE` | the firmware file of the tested build that the carried-over runs ran |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
 
 `--json` keys beside the keys of every document:
