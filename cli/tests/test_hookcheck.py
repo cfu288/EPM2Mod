@@ -65,6 +65,11 @@ class BuiltBytes(unittest.TestCase):
         # Only segment-2 and segment-3 code and data enter it, so its transfers to late code are allowed.
         panel8 = json.loads((ROOT / "data" / "builds" / "myset-panel-8.json").read_text())
         specs = [str(ROOT / s) for s in panel8["specs"]]
+        # compared with myset-panel-6, the pinned build before the runner moved; a later pin already has these transfers
+        panel6 = json.loads((ROOT / "data" / "builds" / "myset-panel-6.json").read_text())
+        before = mock.patch.object(hookcheck, "pinned_specs", return_value=[str(ROOT / s) for s in panel6["specs"]])
+        before.start()
+        self.addCleanup(before.stop)
         lines: list[str] = []
         self.assertTrue(hookcheck.check(specs, lines.append), lines)
         self.assertTrue(any(line.startswith("ok    0x7E813172-") for line in lines), lines)
