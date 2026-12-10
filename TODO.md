@@ -2,6 +2,12 @@
 
 Open work. When an item is done, move its result to the camera log or the README and delete the item here.
 
+## Release
+
+- **Myset list: touch on the mode screen.** On myset-panel-11 a touch on the Myset rows of the mode screen does nothing;
+  the keys work (reported by the owner, 2026-12-10). It blocks the release. The fix comes as myset-panel-12, with a
+  touch test.
+
 ## Myset
 
 - **Save the interval shooting settings in a Myset.** A Myset now stores Preset MF distance, Lowest S/S Setting, the
