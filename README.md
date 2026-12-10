@@ -65,8 +65,6 @@ To go back to the original firmware, see [docs/user/install.md](docs/user/instal
 
 Type `epm2mod` commands in a terminal to install EPM2Mod or change its film simulations without the installer.
 
-### Commands for camera owners
-
 The [command line guide](docs/guide/command-line.md) shows each command with its output:
 
 - `epm2mod cards`: list the SD cards in this computer.
@@ -76,18 +74,6 @@ The [command line guide](docs/guide/command-line.md) shows each command with its
 - `epm2mod restore`: write the original Olympus firmware.
 - `epm2mod inspect`: say what a firmware file, a look pack or a card holds.
 - `epm2mod serve`: open the installer page in the browser.
-
-### Commands for developers
-
-To use these, set up a clone as in [For developers](#for-developers). Each namespace below has a guide:
-
-- [`epm2mod build`](docs/dev/commands-build.md): list, make, check, lint and pin firmware builds, and apply patch specs.
-- [`epm2mod repo`](docs/dev/commands-repo.md): set up a clone, generate the documents, run the checks of CI, download Olympus's firmware.
-- [`epm2mod look`](docs/dev/commands-look.md): make a look pack from fit files.
-- [`epm2mod log`](docs/dev/commands-log.md): decode a Debug Log, keep old event dictionaries compact.
-- [`epm2mod camera`](docs/dev/camera-shell.md#using-epm2mod-camera): run shell lines on a camera over USB, save and compare its settings.
-- [`epm2mod script`](docs/dev/camera-scripts.md): check, stage and read a test that the camera runs from its card.
-- [`epm2mod release`](docs/dev/commands-release.md): check that a release can be made, and make its zip.
 
 For help with a command, add `--help`, for example `epm2mod install --help`. The [command-line reference](docs/reference/cli.md) lists every option.
 
@@ -103,7 +89,21 @@ uv run epm2mod build check myset-panel-11  # the check before a flash: free spac
 uv run epm2mod repo check python     # the checks of CI, before a pull request
 ```
 
+### Developer commands
+
+Each namespace has a guide:
+
+- [`epm2mod build`](docs/dev/commands-build.md): list, make, check, lint and pin firmware builds, and apply patch specs.
+- [`epm2mod repo`](docs/dev/commands-repo.md): set up a clone, generate the documents, run the checks of CI, download Olympus's firmware.
+- [`epm2mod look`](docs/dev/commands-look.md): make a look pack from fit files.
+- [`epm2mod log`](docs/dev/commands-log.md): decode a Debug Log, keep old event dictionaries compact.
+- [`epm2mod camera`](docs/dev/camera-shell.md#using-epm2mod-camera): run shell lines on a camera over USB, save and compare its settings.
+- [`epm2mod script`](docs/dev/camera-scripts.md): check, stage and read a test that the camera runs from its card.
+- [`epm2mod release`](docs/dev/commands-release.md): check that a release can be made, and make its zip.
+
 See our [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Documentation
 
 | | |
 |---|---|
