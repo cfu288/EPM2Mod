@@ -19,7 +19,7 @@ import _package  # noqa: E402,F401
 from epm2mod import scriptlab  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 
-NAME = "myset-panel-11"            # the build the release test runs on: its Firmware screen shows its label
+NAME = "myset-panel-12"            # the build the release test runs on: its Firmware screen shows its label
 
 
 def main():
