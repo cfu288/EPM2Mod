@@ -101,6 +101,8 @@ PASS      SHUT
 PASS      SETS
 PASS      CARD
 PASS      LOG
+PASS      USB
+PASS      CON
 # run 2, carried over from myset-panel-10
 the run ended with status 0
 PASS      PRE
