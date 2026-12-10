@@ -27,9 +27,12 @@ const { buildFat16, listFat } = await imp('src/boot/e101card.mjs');
 
 const fw = host.readBin(cfg.bin, 'E101');
 const ids = cfg.ids;
+// takeFake: the lab answers TAKE_FUNC command 0x2A as it answers 0x19 (live view's start, which it fakes): a key
+// function started in movie mode sends 0x2A, and with no live view running nothing else answers it, so the GUI waits
+// for ever (experiments/2026-12-09-myset-movie/NOTES.md; the stock firmware waits the same way in the lab)
 function lab(flashState, card) {
   const e = createE101({
-    rom: fw.rom, blocks: fw.blocks, flashState, card,
+    rom: fw.rom, blocks: fw.blocks, flashState, card, takeFake: [0x19, 0x2A],
     rtc: host.rtcSeconds('2026-12-08T12:00:00'), fast: false, cam: false, img: false, flashWrites: true, tilt: null,
   });
   for (const [a, v] of cfg.setd0 ?? []) e.hook(a, 'setd0', () => { R[D0] = v; });
