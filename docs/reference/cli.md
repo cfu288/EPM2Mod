@@ -966,7 +966,7 @@ epm2mod script check --help
 Compile a script source and run it in the emulator on the build's firmware.
 
 ```
-epm2mod script check [-h] [--build NAME] [--disable-ibis] SOURCE
+epm2mod script check [-h] [--looks FILE] [--build NAME] [--disable-ibis] SOURCE
 ```
 
 - Output: the three emulator runs, then PASS, or REFUSED with each reason.
@@ -975,6 +975,7 @@ epm2mod script check [-h] [--build NAME] [--disable-ibis] SOURCE
 | Argument | What | Default |
 |---|---|---|
 | `SOURCE` | the source of the test |  |
+| `--looks FILE` | a look pack (EPM2LOOK.BIN) on the emulator's card, for a script that uses its films |  |
 | `--build NAME` | the build the script is for; default: the pinned build |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 
@@ -994,7 +995,7 @@ epm2mod script check SOURCE --disable-ibis
 Check a script source, then write the stamped file for the camera into a card folder.
 
 ```
-epm2mod script stage [-h] [--build NAME] [--disable-ibis] SOURCE CARD
+epm2mod script stage [-h] [--looks FILE] [--build NAME] [--disable-ibis] SOURCE CARD
 ```
 
 - Output: as check, then a line with the sha256 of each staged file.
@@ -1004,6 +1005,7 @@ epm2mod script stage [-h] [--build NAME] [--disable-ibis] SOURCE CARD
 |---|---|---|
 | `SOURCE` | the source of the test |  |
 | `CARD` | the card folder to write |  |
+| `--looks FILE` | a look pack (EPM2LOOK.BIN) on the emulator's card, for a script that uses its films |  |
 | `--build NAME` | the build the script is for; default: the pinned build |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 
