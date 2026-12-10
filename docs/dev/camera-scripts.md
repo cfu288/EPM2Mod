@@ -252,6 +252,7 @@ A `#` starts a comment, but not inside a `shell` or `expect answer` line. Number
 | `pace SECONDS` | The wait after each key from here on. The default is 0.3; the menu walks of every test so far use 0.6 |
 | `require ID == VALUE [IDS]` | A `get` and an `expect` before the first step |
 | `step "TITLE"` | Starts a step. Its first operation must be one that leaves a record, not a wait |
+| `camera-only "REASON"` | The first line of a step, once in a script. From this step on the script runs on the camera only. The emulator check replays the steps before it. Each expectation after it is a `camera` one. Only after it may a shell line press the playback key, which stops the emulator |
 | `key K ...` | Press and release each key, each followed by the pace wait. K is OK, UP, DOWN, LEFT, RIGHT, MENU, INFO or FN |
 | `down K`, `up K` | One half of a press of the shutter button. K is HALF or FULL |
 | `wait SECONDS` | 0 to 60, to the millisecond |

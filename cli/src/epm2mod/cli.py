@@ -1640,7 +1640,8 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
             print(camscript.report(test, run, form))
         return 0 if ok else DIFFERS
     lab = scriptlab.open_lab(checkout, description, args.no_stabilizer, decode_log)
-    checked = scriptlab.check(source, lab)
+    looks = Path(args.looks).read_bytes() if args.looks else None
+    checked = scriptlab.check(source, lab, looks)
     print("\n".join(checked.lines))
     if checked.refusals:
         print("REFUSED:\n  " + "\n  ".join(checked.refusals))
@@ -2329,6 +2330,12 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         parser.add_argument("source", metavar="SOURCE", help="the source of the test")
         if action == "stage":
             parser.add_argument("card", metavar="CARD", help="the card folder to write")
+        if action in ("check", "stage"):
+            parser.add_argument(
+                "--looks",
+                metavar="FILE",
+                help="a look pack (EPM2LOOK.BIN) on the emulator's card, for a script that uses its films",
+            )
         parser.add_argument(
             "--build",
             metavar="NAME",

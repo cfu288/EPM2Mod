@@ -28,6 +28,10 @@ The source form::
       expect answer /REGEX/ [IDS]    the answer of the last shell line (its first 96 bytes)
       expect event NAME [FIELD OP VALUE ...] [count OP N] [IDS]
                                      log events of this step with those fields (count >= 1 without ``count``)
+      camera-only "REASON"           the first line of a step, once in a source: from this step on the test runs on
+                                     the camera only. The emulator check replays the operations before it, and every
+                                     expect from this step on is a ``camera`` one. Only after it may a shell line press
+                                     the playback key, which stops the emulator
 
 OP is == != >= <=. [IDS] names the criteria an expectation proves, as ``[C1 C2]``. The word ``camera`` after it marks
 an expectation that the emulator cannot meet (a picture): the emulator check leaves it out.
@@ -140,6 +144,9 @@ class Test:
     ops: list[Op] = field(default_factory=list)
     expects: list[Expect] = field(default_factory=list)
     names: dict[str, int] = field(default_factory=dict)
+    camera_from: int | None = None
+    camera_step: int | None = None
+    camera_reason: str = ""
 
 
 def _seconds(text: str, line: int) -> int:
@@ -210,10 +217,15 @@ def parse(text: str, form: Format) -> Test:
                 t.ops.append(Op("shell", (rest,), n, step))
             elif verb in ("expect", "require"):
                 _expect(t, verb, rest, n, step)
+            elif verb == "camera-only":
+                _camera_only(t, rest, n, step)
             else:
                 raise SourceError(f"line {n}: {line!r} is not a source line")
         except (KeyError, ValueError, IndexError) as error:
             raise SourceError(f"line {n}: {line!r}: {error}") from error
+    if t.camera_step is not None:
+        for e in t.expects:
+            e.camera = e.camera or e.step >= t.camera_step
     proved = {c for e in t.expects for c in e.criteria}
     unknown = sorted(proved - set(t.criteria))
     if unknown:
@@ -224,6 +236,25 @@ def parse(text: str, form: Format) -> Test:
     if missing:
         raise SourceError("no expect proves: " + ", ".join(missing))
     return t
+
+
+def _camera_only(t: Test, rest: str, n: int, step: int) -> None:
+    """Mark the step from which the test runs on the camera only: the emulator check replays the operations before it.
+
+    Raises:
+        SourceError: a second marker, one that is not the first line of a step, or one without a reason.
+    """
+    if t.camera_from is not None:
+        raise SourceError(f"line {n}: `camera-only` is once in a source")
+    if (
+        step == 0
+        or any(o.step == step for o in t.ops)
+        or any(e.step == step for e in t.expects)
+    ):
+        raise SourceError(f"line {n}: `camera-only` is the first line of a step")
+    if not rest.strip('"'):
+        raise SourceError(f'line {n}: camera-only "REASON"')
+    t.camera_from, t.camera_step, t.camera_reason = len(t.ops), step, rest.strip('"')
 
 
 def _expect(t: Test, verb: str, rest: str, n: int, step: int) -> None:
