@@ -89,9 +89,9 @@ uv run epm2mod build check myset-panel-11  # the check before a flash: free spac
 uv run epm2mod repo check python     # the checks of CI, before a pull request
 ```
 
-### Developer commands
+### epm2mod namespaces for developers
 
-Each namespace has a guide:
+Type these in a terminal in the clone, for example `uv run epm2mod build make NAME`. Each namespace has a guide:
 
 - [`epm2mod build`](docs/dev/commands-build.md): list, make, check, lint and pin firmware builds, and apply patch specs.
 - [`epm2mod repo`](docs/dev/commands-repo.md): set up a clone, generate the documents, run the checks of CI, download Olympus's firmware.
