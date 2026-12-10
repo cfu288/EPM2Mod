@@ -4,8 +4,9 @@
 # checks, and start it on the update path, which is the way back from a bad flash.
 #
 # Needs jq and a clone that is set up: uv run epm2mod init.
-# A check that cannot run is a failure, not a skip. The builds that the python part makes and checks: the pinned build,
-# and each data/builds/*.json that differs from the base commit (CI_BASE; default: origin's main). Nothing here warns:
+# A check that cannot run is a failure, not a skip. The python part makes and checks the pinned build, the one that
+# ships; a candidate is checked by `tools/ci.sh quick NAME` before its flash. The base commit is CI_BASE (default:
+# origin's main). Nothing here warns:
 # the soft report of a build is `uv run epm2mod lint NAME`. Steps that do not read what another step writes run at
 # the same time; the output of a step that fails is shown whole.
 set -euo pipefail
@@ -97,11 +98,8 @@ step "generated documents and generated specs"
 bg app_page; bg format_and_types; bg oldest_python; bg generated
 join  # before the next steps: the generators write every spec again, and the tests and the builds read the specs
 
-pinned=$(uv run epm2mod builds --json | jq -r .pinned)
-# the descriptions git holds, against the working tree: an edit is checked before it is committed
-changed=$(git diff --name-only --no-renames --diff-filter=AM "$base" -- 'data/builds/*.json' | xargs -r -n1 basename -s .json)
-# shellcheck disable=SC2086
-builds=$(printf '%s\n' "$pinned" $changed | sort -u)
+# only the build that ships, so the time does not grow with the number of candidates
+builds=$(uv run epm2mod builds --json | jq -r .pinned)
 # the variant's declared lines are only the variant's: the build itself starts its stabilizer, so its boot check
 # with those lines fails (exit 1: a declared difference did not happen)
 not_the_variant() {
