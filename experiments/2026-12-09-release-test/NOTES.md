@@ -163,3 +163,20 @@ EPM2LOOK.BIN` passed for all three from the three starts, with the same files as
 same): release-1 2047 B `a2a48fc2…`, release-2 1070 B `82f548d1…` (with MOV), release-3 703 B `fc7b1fa5…` (camera-only
 from line 44). The emulator's screen dumps of run 1 equal those of myset-panel-6 byte for byte; the references in
 `build/release-test/lab/` are the myset-panel-7 runs.
+
+## 7. Set to myset-panel-12: TCH, a touch on the Myset rows (2026-12-10, camera only)
+
+myset-panel-12 is myset-panel-11 with `myset-touch` (`experiments/2026-12-10-myset-touch/NOTES.md`): a touch on a
+Myset row of the mode screen loads that row's Myset. The runner cannot touch the screen, so TCH is a hand check after
+run 3, read from the same EPM2LOG.BIN with `epm2mod log`. Before it: Custom Menu, B. Button/Dial, Mysets for iAUTO:
+On; Custom Menu, J. Utility, Touch Screen Settings: On; Debug Log On (as in the runs). Run 1 leaves Myset1 to Myset4
+saved.
+
+| Tap | Where | Expected on the camera | Expected in the log |
+|---|---|---|---|
+| 1 | MENU; ▶ until the four rows My1 to My4 show on the place of iAUTO; tap **My3** | live view with My3 | `myset_touch` result picked, code 42, rows 4, cell 2, mode 18; then `myset_screen` choice, mode 18 |
+| 2 | MENU; tap **P** | live view in P, no My badge | `myset_touch` result other_place, code 45; `myset_screen` choice, mode 9 |
+| 3 | MENU; the cursor is on P and the label My3 stands over iAUTO; tap **the label** | live view with My3 | `myset_touch` result elsewhere, code 42, mode 18; `myset_screen` choice, mode 18. Then MENU, tap P to leave |
+
+TCH passes when the three taps give these screens and records. If tap 2 does nothing as well, the touch screen is
+off or the screen takes no touch: that is not this fix's fault, and the log has no `myset_touch` record.
