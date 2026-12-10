@@ -5,7 +5,7 @@
 
 The file's `walks` give the keys from live view to each screen (never the last OK) and the MENU presses back. This
 script runs each walk by the card runner itself in the emulator, on the build of mkspec.py (NAME), and writes the
-frame hash of the screen at the walk's end. It needs the emulator (uv run epm2mod init). It runs after mkspec.py.
+frame hash of the screen at the walk's end. It needs the emulator (uv run epm2mod repo init). It runs after mkspec.py.
 """
 
 import json
@@ -19,7 +19,7 @@ import _package  # noqa: E402,F401
 from epm2mod import scriptlab  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 
-NAME = "myset-panel-7"             # the last build with the runner: mkspec.py's myset-panel-6 with lv-closeup-texts
+NAME = "myset-panel-12"            # the build the release test runs on: its Firmware screen shows its label
 
 
 def main():

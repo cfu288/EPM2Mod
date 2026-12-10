@@ -5,7 +5,7 @@
 data/specs/custom-menu-rows-3.json takes the place of custom-menu-rows-2 in data/builds/stock-films.json. It is
 custom-menu-rows-2 with one row more: "Lowest S/S Setting" in group E before ISO-Auto Set (setting 653, panel 609,
 value -> text list 609). Why a new spec and not a delta: a delta cannot move or grow custom-menu-rows-2's item table,
-because `epm2mod make` refuses a change to a byte that custom-menu-rows-2 covers and keeps (byte 0xBF of the 10
+because `epm2mod build make` refuses a change to a byte that custom-menu-rows-2 covers and keeps (byte 0xBF of the 10
 address loads, and 81 bytes of the table). NOTES.md section 11.
   item table: 83 rows + the end group at 0x7EBF1FE0 (16 B earlier than custom-menu-rows-2's, so it still ends at
     0x7EBF2512, where stock-films-structure's BK0 starts); the 10 address loads point at it;

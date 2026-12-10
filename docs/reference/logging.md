@@ -1,7 +1,7 @@
 # The structured log
 
 For developers. With Custom Menu J → Debug Log On, the firmware writes event records to the file `EPM2LOG.BIN` on the SD
-card. `epm2mod log` turns the file into a short report, or its events into JSON (`--json`). The design notes, the evidence and the camera test
+card. `epm2mod log decode` turns the file into a short report, or its events into JSON (`--json`). The design notes, the evidence and the camera test
 are in [experiments/2026-11-15-log/NOTES.md](../../experiments/2026-11-15-log/NOTES.md).
 
 The pinned build has the log in the firmware, switched by the Custom Menu row **Debug Log**
@@ -22,7 +22,7 @@ with an Off switch ([log-menu design](../../experiments/2026-11-18-log-menu/desi
 | Probes | `data/specs/log-probes.json` | One hook and one small routine per event of a feature |
 | Timing probe of peaking | `data/specs/log-peaking-time.json` | Event `pk_stats`, one record per 8 runs of Key Line pass 9. Written by `mkspec_log.py --peaking-time`. It also puts the build id of `data/logdict/events.json` into the block header |
 | Probe of the save guard of peaking | `data/specs/log-peaking-guard.json` | Event `pk_guard`, one record per hold of the peaking latch after a shot. Written by `mkspec_log.py --peaking-guard`. It puts the build id of `data/logdict/events.json` into the block header |
-| Decoder | `cli/src/epm2mod/eventlog.py`, `cli/src/epm2mod/logsummary.py`, command `epm2mod log` | Reads the file and the dictionary, prints a summary, or the events as JSON |
+| Decoder | `cli/src/epm2mod/eventlog.py`, `cli/src/epm2mod/logsummary.py`, command `epm2mod log decode` | Reads the file and the dictionary, prints a summary, or the events as JSON |
 
 ## The record
 
@@ -74,11 +74,11 @@ not keep them (`flush` then shows `not_saved`).
 
 ```sh
 cp /path/to/card/EPM2LOG.BIN /tmp/scratch/
-uv run epm2mod log /tmp/scratch/EPM2LOG.BIN
-uv run epm2mod log /tmp/scratch/EPM2LOG.BIN --json > /tmp/scratch/log.json
+uv run epm2mod log decode /tmp/scratch/EPM2LOG.BIN
+uv run epm2mod log decode /tmp/scratch/EPM2LOG.BIN --json > /tmp/scratch/log.json
 ```
 
-`epm2mod log` prints a short report: the sessions, lost records, the firmware's error records, the flushes, the
+`epm2mod log decode` prints a short report: the sessions, lost records, the firmware's error records, the flushes, the
 count of each event, the screens, and one or two lines for peaking, the film simulations, shooting, interval shooting
 and the level gauge. Start with it. The evaluation of the first file from a camera is in
 [experiments/2026-11-15-log/evaluation-1.md](../../experiments/2026-11-15-log/evaluation-1.md).
@@ -139,9 +139,9 @@ To filter, use `jq`: `jq -c '.events[] | select(.level == "error")' /tmp/scratch
 **When an id, a name, a level or an argument changes, the build id changes.** A camera may still run the build
 with the old id. So, before the change, copy the event list to `data/logdict/events-BUILDID.json` (the keys `format`,
 `record_size`, `events`; no `tables`: it takes those of `events.json`). When no generator writes the copy and no
-script reads it as plain JSON, make it compact: `uv run python tools/logdict_compact.py data/logdict/events-BUILDID.json`.
+script reads it as plain JSON, make it compact: `uv run epm2mod log compact data/logdict/events-BUILDID.json`.
 A compact copy names each event and table by a key of `data/logdict/definitions.json`, which holds each definition
-once (a script reads one with `epm2mod.eventlog.expand`). `epm2mod log` reads both forms. It reads every
+once (a script reads one with `epm2mod.eventlog.expand`). `epm2mod log decode` reads both forms. It reads every
 `data/logdict/events-*.json` and decodes each block with the dictionary that has the block's build id. A test checks
 that the file name is the build id of its content, and that the two patch specs carry the build id of one of the
 dictionaries in `data/logdict/`.
@@ -189,7 +189,7 @@ the dictionaries of older flashed builds.
    ```sh
    python3 tools/oetool.py unpack build/iso-low-4.BIN /tmp/scratch/pinned
    uv run python experiments/2026-11-15-log/scripts/mkspec_log.py /tmp/scratch/pinned /tmp/scratch/asm
-   uv run epm2mod make debug-log
+   uv run epm2mod build make debug-log
    python3 emulator/hookcheck.py data/specs/log-core.json data/specs/log-probes.json
    ```
 

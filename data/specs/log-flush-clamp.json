@@ -1,0 +1,17 @@
+{
+ "name": "log-flush-clamp",
+ "description": "Debug Log: a ring whose count of flushed records (header +8) is above its count of written records (+4) is flushed again: the flush reads that count as 0, so its wrap path sets it to w - 512 and counts the lost records as dropped. One byte in log-menu-4's flush. Needs the specs of data/builds/myset-panel-10.json before it. See gen/log-flush-clamp/mkspec.py.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1C8F",
+   "expect": "8b",
+   "new": "0c",
+   "_addr": "0x7EBF2CAF",
+   "_note": "flush, f_ring: f above w is read as f = 0 (clr d3 for mov d2,d3), so the wrap path stores a valid f and the ring is flushed again"
+  }
+ ]
+}

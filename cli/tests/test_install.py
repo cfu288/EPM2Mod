@@ -483,13 +483,16 @@ class InspectTests(CardCase):
         self.assertEqual(report.build, "films")
         films = self.repo.write(
             "f.BIN",
-            records.pack_choices(self.repo.paths, ["ART2=velvia", "ART5=double-x"])[0],
+            records.pack_choices(
+                self.repo.paths, ["ART2=velvia", "ART3=tri-x", "ART5=double-x"]
+            )[0],
         )
         report = pipeline.inspect_file(self.repo.paths, films).files[0]
-        # Double-X is a colour record with saturation gain 0: the picture is black and white
+        # Double-X is a colour record with saturation gain 0, Tri-X one with a gain whose matrix makes grey: the
+        # catalogue gives both as black and white
         self.assertEqual(
             [(film["art"], film["kind"]) for film in report.films],
-            [(2, "colour"), (5, "black-and-white")],
+            [(2, "colour"), (3, "black-and-white"), (5, "black-and-white")],
         )
         with self.assertRaises(NotFoundError):
             pipeline.inspect_file(self.repo.paths, self.repo.write("x", b"nothing"))
@@ -599,7 +602,7 @@ class CommandTests(CardCase):
         for argv in (
             ("restore", "-o", str(self.card / "E1019999.BIN")),
             ("films", "set", "--film", "ART1=velvia", "-o", str(self.card / "F.BIN")),
-            ("make", "films", "-o", str(self.card / "DCOLYMP" / "E1019999.BIN")),
+            ("build", "make", "films", "-o", str(self.card / "DCOLYMP" / "E1019999.BIN")),
         ):
             with self.subTest(argv=argv):
                 status, out, err = self.run_cli(*argv)
@@ -733,18 +736,18 @@ class CommandTests(CardCase):
             ("films", "set", "-o", str(out / "F.BIN"), "--film", "ART1=velvia"),
             ("restore", "--card", str(self.card)),
             ("restore", "-o", str(out / "E.BIN")),
-            ("make", "films"),
-            ("make", "films", "-o", str(out / "M.BIN")),
-            ("pin", "new", "--date", "2026-11-10", "--sha256", self.repo.sha256),
+            ("build", "make", "films"),
+            ("build", "make", "films", "-o", str(out / "M.BIN")),
+            ("build", "pin", "new", "--date", "2026-11-10", "--sha256", self.repo.sha256),
             (
-                "apply",
+                "build", "apply",
                 str(self.repo.paths.resolve("data/specs/a.json")),
                 "--from",
                 str(self.repo.paths.stock_file(TINY_STOCK)),
                 "-o",
                 str(out / "A.BIN"),
             ),
-            ("fetch-stock",),
+            ("repo", "fetch-stock",),
         ):
             with self.subTest(argv=argv):
                 status, _, err = self.run_cli(*argv, "--dry-run")
@@ -886,9 +889,9 @@ class JsonTests(CardCase):
             ("restore", ("restore", "--card", card, "--dry-run")),
             ("inspect", ("inspect", str(films_file))),
             ("inspect", ("inspect", "--card", card)),
-            ("make", ("make", "films")),
-            ("builds", ("builds",)),
-            ("fetch-stock", ("fetch-stock", "--dry-run")),
+            ("build make", ("build", "make", "films")),
+            ("build list", ("build", "list")),
+            ("repo fetch-stock", ("repo", "fetch-stock", "--dry-run")),
         ]
         found: dict[str, set[str]] = {}
         for command, argv in runs:
@@ -1058,16 +1061,16 @@ class NoCheckoutTests(unittest.TestCase):
 
     def test_developer_commands_need_a_checkout(self) -> None:
         for argv in (
-            ("make", "x"),
-            ("builds",),
-            ("generate",),
-            ("films", "pack", "x.json", "-o", "y"),
-            ("fetch-stock",),
-            ("log", "x"),
-            ("package", "--release-version", "2026.11.19"),
-            ("release",),
-            ("pin", "x", "--date", "2026-11-10", "--sha256", "0" * 64),
-            ("apply", "x.json", "--from", "x", "-o", "y"),
+            ("build", "make", "x"),
+            ("build", "list",),
+            ("repo", "generate",),
+            ("look", "pack", "x.json", "-o", "y"),
+            ("repo", "fetch-stock",),
+            ("log", "decode", "x"),
+            ("release", "package", "--release-version", "2026.11.19"),
+            ("release", "check",),
+            ("build", "pin", "x", "--date", "2026-11-10", "--sha256", "0" * 64),
+            ("build", "apply", "x.json", "--from", "x", "-o", "y"),
         ):
             with self.subTest(argv=argv):
                 status, _, err = self.run_cli(*argv)

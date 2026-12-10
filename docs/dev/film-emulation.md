@@ -43,7 +43,7 @@ the camera a **synthetic RAW** instead: a file in its own raw format with every 
 (`emulator/testraw/PB130001.ORF`, made by `make_mock2.py` of `experiments/2026-11-09-film-portra/` with our encoder
 `orfcodec.py` and a real photo's header, owner name and serial blanked; the other test RAWs are in git at 0fe516d).
 
-1. Put the film on the card (a look pack, `epm2mod films set` or `films pack`) and the RAW in `DCIM/100OLYMP/`.
+1. Put the film on the card (a look pack, `epm2mod films set` or `epm2mod look pack`) and the RAW in `DCIM/100OLYMP/`.
 2. On the camera: Load Looks; for each ART entry, choose it as Picture Mode, then RAW Data Edit → [Current] on the RAW.
    The camera writes a JPEG as it would for a photo with that film.
 3. `read_mock.py` finds each patch (it undoes the camera's lens distortion correction) and reads its colour, and the
@@ -186,11 +186,11 @@ How to read this:
    with its print (`bake_slide.py` for a slide), or Spectral Film LUT for a film spektrafilm does not have
    (`experiments/2026-11-19-film-sources/scripts/sfl_build.py`, same input and output).
 2. **Fit:** `fit_film2.py --lut TARGET --name NAME --edge-weight 0.25`.
-3. **Try it on the camera without the catalogue:** `uv run epm2mod films pack LIST -o EPM2LOOK.BIN` from a look list
+3. **Try it on the camera without the catalogue:** `uv run epm2mod look pack LIST -o EPM2LOOK.BIN` from a look list
    of fit files; develop the test RAW with it; read and score it.
 4. **Correct** from that reading (§3) and check again.
 5. **Add it:** the fit in `data/films/fits/` (a new file name when a firmware spec already uses the old one), an entry
    in `data/films/catalogue.json`, then `uv run python web/scripts/export_films.py`, `web/scripts/render_previews.py`
-   (the name picture of the menu strip) and `uv run epm2mod generate`.
+   (the name picture of the menu strip) and `uv run epm2mod repo generate`.
 
 To return to the original firmware, flash `firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN`.

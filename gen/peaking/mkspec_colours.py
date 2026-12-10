@@ -41,7 +41,7 @@ THRESHOLD = 64                                                       # a line pi
 HELP_OLD = "Show white or black lines\r\non sharp edges while\r\nMF Assist magnifies."
 HELP_NEW = "Show lines in that color \r\non sharp edges while\r\nMF Assist magnifies."
 # The first line keeps its length and the letter a at index 16: peaking-menu kept that stock byte, and
-# `epm2mod make` refuses a later change of a byte that an earlier spec covers and keeps.
+# `epm2mod build make` refuses a later change of a byte that an earlier spec covers and keeps.
 HELP_OFF = 0x38874C
 
 T_K2, T_K2_OLD = 0x7E4C93D8, "fca8c7e82b60"         # T_K2: movbu (C),d0

@@ -25,7 +25,7 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 }
 
 describe('the look file', () => {
-  it('packs twelve films to the bytes of `epm2mod films pack data/films/card-looks.json` (docs/reference/look-file-format.md)', async () => {
+  it('packs twelve films to the bytes of `epm2mod look pack data/films/card-looks.json` (docs/reference/look-file-format.md)', async () => {
     expect(await sha256(lookFile(twelve()))).toBe('d566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598')
   })
 

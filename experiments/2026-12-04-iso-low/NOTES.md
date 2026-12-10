@@ -1324,3 +1324,574 @@ RAW/JPEG menu with RAW Data Edit first and JPEG Edit second; RAW Data Edit's scr
 screen equals `iso-low-2`'s (crawl, 12.5), so the Debug Log row, the Firmware row, Custom Menu E's list and the top
 menu's texts are those of the runs of 9.10 and 10.7. Not from the emulator: setting the shutter speed and the
 aperture (no lens in the lab), the record button, the playback button, a burst, and what the photos look like.
+
+## 13. A LOW with ISO 200's sensor gain, without the hang: deep dive, 2026-12-09
+
+Research only. No build was made, and nothing was flashed. The shipped LOW (`iso-low`, `iso-low-play`, the 2013
+design of the E-P5 and E-PL6) stays pinned. The goal is a LOW that costs one stop of highlight room, not 1.33.
+Labels as before: **V**, **I**, **U**.
+
+### 13.1 What the stock still recording does with the tone flag
+
+`0x7E7106B9` makes the frame ISO, the digital gain and the tone flag (V listing, read again today):
+
+| Branch | Frame ISO | Effect |
+|---|---|---|
+| Mode 1 (ISO BKT down) | context +16560 − +16498, then raised to 1536 if lower (`cmp 1536; bge`) | never under ISO 200 |
+| Mode 2 (ISO BKT up) | +16560 + +16498, at most 3328 | above ISO 200 |
+| Else | +16560 | the ISO setting |
+
+- d = frame ISO − sensor value. When d ≥ f − 1, d becomes d − f. The digital gain is 256 × 2^(d/256), written to
+  context +4358 and record +120 (V).
+- The tone flag (+4484) is 1 when the frame ISO is 1535 or more, else 0. Only flag 1 adds f to the level at +5730 (V).
+
+So on the stock firmware a capture never has tone flag 0. The ISO lists start at 200, ISO Auto stays at 200 or
+more, and ISO BKT never goes below 200. Curve set 0 and the flag-0 path of the development only run for LOW (I: the
+three branches are V; that no other caller sets +16560 under 0x0600 is not read).
+
+On the 2013 LOW the flag-0 frame has d = 0, so the gain is exactly 256. **`iso-low-3` gave the pipeline a
+combination it never gets on any E-PM2 path:** tone flag 0 with gain 322 (1.26) and the level raised by 85 (V by the
+formula, with sensor value 0x04AB and frame ISO 0x0500).
+
+### 13.2 The preview finding, read again
+
+Section 11.1 found that the six previews of `iso-low-3` were developed without the 1.26 gain. With 13.1 this is a
+fact about the flag-0 path. It looks like it never applies a capture gain, since the stock firmware never needs one
+there (I). Two consequences follow:
+
+- Any design that keeps the 646 curves for LOW and counts on the digital gain makes a JPEG 0.33 stop too dark. That
+  is true even without the hang.
+- The digital gain is the wrong tool for this. Olympus did not use it either.
+
+### 13.3 How Olympus made the 2014 LOW
+
+From `BODIES.md` 3.2: the E-M10 and E-PL7 carry a curve that reaches 472 at **512**, and no 646 curve. The
+SensorCalibration of their LOW files is 512 (V files and bytes). On the E-PM2, SensorCalibration's second number
+is p of the frame's curve set. The stage routine `0x7E562715` reads it through `0x7E576180`, the same curve search
+that f uses (V callers). So **a flag-0 curve set with p = 512 gives the right picture and the right
+SensorCalibration (512, Olympus's own number) by stock code.** No SCAL is needed, and no digital gain.
+
+### 13.4 The E-PM2's curves
+
+Every 256-entry curve in block 0 from 0 to 1023 was scanned, and its p was taken where it reaches 472 (V script,
+the image of the pinned lineage):
+
+- 153 curves. **None has p = 512.** The nearest are 496 to 550 (0x7E7541BC, 0x7E7553BC and others). Their shapes
+  differ, and they belong to other pairs.
+- Set 0 against set 1, the four pairs the development uses: 646/256 = 1.34 stop (the curve f is made from), 646/322
+  = 1.00, 645/358 = 0.85, 646/322 = 1.00. So only the first pair is 1.33 stop apart. The other three are about one
+  stop apart already (V numbers; what each curve does: U).
+
+### 13.5 f is computed at every call
+
+`0x7E550957` (10 callers, among them the offset function, ISO BKT, still recording and the stage routine) calls
+`0x7E550D48`. That function searches the first curve of each set every time (V). Replacing set 0's first curve
+changes f, and with it the sensor value of **every** ISO (sensor value = Sv − f). A new set 0 needs f held at 341.
+That is the firmware's constant on both of the owner's bodies and on the E-PL5, E-PL6 and E-P5 (V, 10.1).
+
+### 13.6 Why `iso-low-3` hung: the causes, ranked
+
+1. **The new pipeline data of 13.1 (most likely).** Tone flag 0 with gain 1.26 and level +85 is data that no E-PM2
+   capture ever had. The preview shows that the flag-0 path treats it differently from the flag-1 path. A step that
+   uses the gain or the level to size or check an image-engine job can wait for ever on a job that never completes.
+   The card-write sign stayed on with no restart, which fits a wait (I). The reader of the gain was not found:
+   +4358 is only written by name, and is read as part of the block at +4352 (V: no direct load of +4358 in the
+   listing).
+2. **SCAL** (11.4), new code in the image task. It is short, has no loop and returned the stock number. Second.
+3. **The changed log routines.** They ran at every start before the burst. Third.
+
+A design that gives the pipeline only stock-shaped data removes cause 1 and needs no SCAL. That is 13.7.
+
+### 13.7 The design: `iso-low-5`
+
+| Piece | What | Why |
+|---|---|---|
+| Sensor value | ISO 200's (0x04AB) at LOW: `iso-low-3`'s ISOOFF rule | one stop more light on ISO 200's gain |
+| Frame ISO for the gain | equal to the sensor value at LOW, so d = 0, gain 256, tone flag 0, level + 0 | the pipeline sees what the 2013 LOW gives it |
+| Set 0 curves | at the start, the four set-0 pointers of the curve table (RAM 0x602AC300) point at RAM copies of the set-1 curves stretched one stop: c(i) = set1(i / 2), the odd entries interpolated | flag-0 frames are developed one stop under ISO 200, as the E-M10's 512 curve does |
+| f | `0x7E550957` returns 341 | keeps every other ISO's sensor value |
+| SensorCalibration | stock code, which then gives 512 | no SCAL |
+| GainControl | `iso-low-3`'s two sites (4 B) | None at LOW, as on the E-M10 III |
+
+Size: about 80 B of code for the copy at the start and 6 B for f. The copies need **2 KiB of free RAM**, four
+curves of 0x200 B. No free RAM area of that size is recorded in this project yet (U). That is the first thing to
+find, and the blocker for building it today.
+
+Not in the design: an Olympus curve copied from another body. The copies are made at run time from the user's own
+firmware, so nothing derived from Olympus data goes into the repository.
+
+Open points before a build:
+
+1. Whether the frame ISO 0x04AB at LOW changes EXIF ISO or a noise-reduction table index. Today LOW's EXIF ISO
+   reads 100 from the setting. The correction-row lookup clamps at 0x0500 (V, 10.1). Read before building.
+2. Whether anything but the development reads set 0, such as live view, movie or ART (U). In live view a LOW frame is
+   not a still, so its brightness is not affected by the still curves (I).
+3. Free RAM for the copies, or another way to get four curves one stop up. One candidate is a shift by the image
+   engine's input gain. Whether a gain under 1.0 works is U.
+
+### 13.8 Why no build is made today
+
+Rule 11.6 asks a capture-path build to change one thing per flash. It also asks for a burst run in a harness with
+the log On, and the task and readers of every changed site. 13.7 changes four sites, and two of its inputs are U:
+the free RAM, and the readers of the frame ISO. A build now would repeat the error of `iso-low-3`, too much unproven
+at once.
+
+The order that keeps each flash to one cause:
+
+| Step | Build | One question | What separates it |
+|---|---|---|---|
+| A | none: `iso-low-2` (`2ff97f0b…`), LF+RAW, one single LOW frame and then a burst of 6, Debug Log On | Does the 2013 LOW hang with JPEGs in a burst? (11.5 step 1) | a hang: the fault is older than `iso-low-3` |
+| B | `iso-low-5a` = the pinned build + the ISOOFF rule + frame ISO = sensor value at LOW (two sites, no SCAL, no new curve) | Was cause 1 the hang? | no hang, RAW one stop over ISO 200's at the camera's exposure, JPEG 0.33 stop dark (expected, 13.2): cause 1 confirmed and avoided |
+| C | `iso-low-5` = B + the stretched set-0 curves + f held at 341 | Is LOW's JPEG as bright as ISO 200's, with 1.0 stop less highlight room? | the measurements below |
+
+How C proves the highlight gain, with no lamp needed:
+
+- An evenly lit wall in M. LOW and ISO 200 at the same aperture, LOW one stop slower. Then a series that brightens
+  the wall by 1/3 stop per frame up to clipping, at both settings.
+- In the RAW (green plane above black), the frame where LOW first clips must be 1.0 stop (±0.1) before ISO 200's.
+  `iso-low-2` gives 1.33.
+- LOW's RAW must equal ISO 200's RAW when both get the same exposure (±0.05 stop). `iso-low-2` gives +0.34.
+- LOW's JPEG mean must equal ISO 200's at each pair's own metered exposure (±0.1 stop).
+- SensorCalibration must read 512, and the maker note 0x0201 must start with 1195 at LOW.
+
+The camera sheets of B and C are written when each build exists. The way back is the pinned build.
+
+### 13.9 What remains unknown
+
+- The reader of the digital gain in the development (the block at +4352), and whether a flag-0 frame with
+  gain ≠ 256 waits (13.6, cause 1).
+- Free RAM for four curves (13.7).
+- What curves 2 to 4 of each set do, and whether stretching all four is right. The E-M10's other curves were not
+  read.
+- Every other reader of the frame ISO at +16560.
+
+### 13.10 Second pass, 2026-12-09: the space, the readers, and step A
+
+**Space.** The gap 0x7E4C9800–0x7E4FE000 between the kernel and segment 1 is RAM that no boot copy loads, no clear
+loop writes and no stack uses (`experiments/2026-11-15-log/NOTES.md`, "Which RAM": V static and V emulator). Three
+parts of it run on the camera:
+
+- the film blocks 0x7E4D1000–0x7E4F6800;
+- the card runner 0x7E4F6800–0x7E4F7198;
+- the log 0x7E4F9000–0x7E4FD2C0.
+
+**0x7E4F7198–0x7E4F9000 (7,784 B) is unused,** and so is 0x7E4C9800–0x7E4D1000 (30 KiB). Four curves need 2 KiB, so
+the curves fit at 0x7E4F7200 through the uncached alias 0xBE4F7200. Whether the image engine reads the cached or the
+uncached alias is U; the curve table today holds flash addresses.
+
+A smaller scheme may do. Only pair 1 is 1.33 stop apart (13.4). On the camera the 2013 LOW JPEG matched ISO 200's
+within 0.03 stop with all four set-0 curves in use (camera log 2026-12-05), so curves 2 to 4 do not set the JPEG's
+brightness (I). Then one shifted curve of 512 B is enough. That is to be confirmed by the reader of the table, which
+was not traced.
+
+**Readers of the frame ISO (+16560), the sensor value (+16556) and the gain (record +120).** These are the direct
+loads in the listing (V):
+
+| Site | Function | What it does with the value |
+|---|---|---|
+| 0x7E7106CF, 0x7E7106E9, 0x7E710701 | still recording 0x7E7106B9 | d, digital gain, tone flag (13.1) |
+| 0x7E710693 | the same caller | the frame ISO is also written to +5730, the level |
+| 0x7E71A9F8 | **REC VIEW pre** 0x7E71A9A5 | its own gain: d = frame ISO − sensor value; when d ≥ 255, d − 256; gain 2^(d/256) into record +120. Stock ISO 200: d = 341 gives 85, so a gain of 1.26. 2013 LOW: 0, so 1.0. `iso-low-3` LOW: 85, so 1.26, the same as stock ISO 200's |
+| 0x7E7190C1 | REC PRECON art 0x7E7190AE | frame ISO into record +122, gain 256 |
+| 0x7E71750F, 0x7E71760B, 0x7E71703A (and the write at 0x7E717056) | REC MULTIEXP | multiple exposure: frame ISO and sensor value into its own block |
+| 0x7E5A5D53 | 0x7E5A5D16 | frame ISO into a record at +62 (reader U) |
+| 0x7E689444 | the api range | frame ISO returned to a caller (U) |
+| 0x7E71ACA6 | REC VIEW | frame ISO into its parameters |
+| 0x7E70AD1D, 0x7E711FC3, 0x7E7160B2, 0x7E716F06, 0x7E718CF5, 0x7E55FF80 | development set-up, REC EXT, MULTIEXP and others | the sensor value |
+
+- The capture's writer of +16560 is not a direct store: only multiple exposure (0x7E717056) and a segment-2 loader
+  (0x7E941FB8, RAW Data Edit by its neighbours) store it by name. The capture fills it through a block copy (U).
+- Rec View treats `iso-low-3`'s LOW like stock ISO 200, so Rec View is not the new data shape of cause 1.
+- The reader of the digital gain in the development (the block at +4352) is still not found.
+
+**Is `iso-low-5a` safe? Not settled, so it is not built.** Its plan was "frame ISO = sensor value at LOW", which
+needs the capture's writer of +16560. That writer is a block copy whose source was not found, and the frame ISO has
+at least six other readers (the table above). Changing it would change data for all of them. The other way to get d
+= 0 is a byte change inside 0x7E7106B9's branch, and no 2-byte form of it was found that only clears d. It needs a
+jump to new code, so a third site. Either way, 5a would not be the one-change flash that 11.6 asks for until the
+block copy is found.
+
+**Step A is covered by the release test.** Run 2 of the release test shoots ISO LOW in RAW+JPEG with a burst on
+myset-panel-7, which has `iso-low` and `iso-low-play` (the 2013 LOW). Its result answers 11.5 step 1: does the 2013
+LOW hang with JPEGs in a burst? No separate `iso-low-2` flash is needed. Read that run's log and files when they
+exist.
+
+**Next desk steps, in order:**
+
+1. Find the block copy that fills +16550…+16562 for a capture (from 0x7E59FED0 backwards: its source is the
+   exposure result, so the frame ISO comes from there or from the ISO setting).
+2. Find the reader of the curve pointer table at RAM 0x602AC300 (set selection by the tone flag) and whether it
+   reads all four curves for a still JPEG.
+3. Then choose: shift one curve (512 B) or four (2 KiB) at 0x7E4F7200, with f held at 341.
+
+### 13.11 Third pass, 2026-12-09: the candidates, and what blocks them
+
+**The frame ISO and the curve table (V listing).**
+
+- A capture's frame ISO (+16560) is copied by 0x7E5A6DBA from the capture control block (+744 +146). The sensor value
+  (+16556) comes from the exposure result.
+- So making "frame ISO = sensor value" would change data for the six readers of 13.10. That plan is dropped. GTAIL
+  (below) makes the frame's digital gain 256 instead, at the end of 0x7E7106B9.
+- 0x7E7106B9 runs only for captures; RAW Data Edit takes the other branch (0x7E71055F). Only LOW gives tone flag 0
+  there (13.1). So GTAIL changes nothing on a 2013 LOW frame and nothing at ISO 200 and above.
+- The class routine 0x7E7107C9 (and ISOFRM's log record) runs only when context +4658 is 0 (0x7E71066C). Some
+  captures skip ISOFRM, which explains doubt 3 of 10.8.
+- The development's curve pointers are in a segment-1 table at 0x7E78B39C (set 0 curve 1, then set 1 curve 1, …;
+  read through 0x7E56B732). The p cache (0xA0750740, 12 B per curve, filled once from the .data copy at RAM
+  0x602AC300) is separate. The cache is refilled when the entry looked up is 0 (0x7E5760BC).
+- Cached or uncached alias: the stock pointers are 0x7E… addresses of RAM-loaded segment 1, so the engine takes
+  that form. MKC writes through the uncached alias 0xBE4F7200 and the tables point at 0x7E4F7200 (I).
+
+**Curve: one, not four.** Only pair 1 is 1.33 stop apart (13.4), and the 2013 LOW JPEG matched ISO 200's with all
+four set-0 curves. So only set 0's first curve is replaced (512 B).
+
+**What was written.** `gen/iso-low-5/isolow5.s` and `gen/iso-low-5/mkspec.py`, for two specs on myset-panel-7:
+
+| Spec | Pieces | Size |
+|---|---|---|
+| `iso-low-5a` | ISOOFF (iso-low-3's sensor rule, camera-run), GTAIL (gain 256, +4486 0, +5730 = +5728 for tone flag 0) | 80 B |
+| `iso-low-5` | the same, plus MKC (builds the curve once, at the first exposure calculation; clears the cache entry), f held at 341 in place at 0x7E550957, two table words to 0x7E4F7200 | 197 B |
+
+Both assemble, disassemble as written, and fit the `sdk api` handler p33 (350 B).
+
+**Both fail the load-order check, so neither was built.** `epm2mod build make` refuses them (V):
+
+- 0x7E69553A (segment 1) jumps into segment 2. exp_cal_still runs in live view, so this is the **unsafe** row of
+  `docs/dev/load-order.md` §2.
+- 0x7E7107C1 (segment 1) jumps into segment 2, on a capture path. Safe by inference, but the hard check fails it.
+- 0x7E78B39C and 0x7E8DC7C0 (`iso-low-5` only) point at RAM that no load fills. MKC fills it at run time, before the
+  first LOW still (I).
+
+The code has to be in early-loaded space. What is left there (V, `tools/freespace.py area`):
+
+| Place | Free |
+|---|---|
+| 0x7E880FDC–0x7E881000 | 36 B |
+| 0x7E880FAE | 2 B |
+| the ISO log area | 10 B |
+| the offset function's own body: its first 5 B become the jump, the rest is dead | 27 B |
+| 0x7E69E92A (the debug dispatcher) | 69 B, NEEDS-DECISION: its one caller is the debug shell command at 0x7E69E772 ("already on/off/info") |
+
+ISOOFF fits in place in the offset function (29 B, with its tail of 25 B elsewhere). With GTAIL (35 B) that is 89 B,
+more than the 36 + 2 + 10 B that are free.
+
+**Ways forward. Each needs a decision, not the camera:**
+
+1. Reclaim the 69 B of the debug dispatcher 0x7E69E92A, whose only caller is a debug shell command. Then iso-low-5a
+   fits in early space: ISOOFF in place, its tail and GTAIL in 0x7E69E92A and 0x7E880FDC.
+2. For iso-low-5, put MKC in segment 2 and call it from an entry of segment 3's constructor table (the load-order
+   doc's way for start code). Accept, as a named case, the two segment-1 data pointers into RAM that MKC fills before
+   any LOW still. The hard check fails them, and the doc says such a case goes to the owner.
+3. Or shrink the ISO log routines of `iso-low-play` (300 B in segment 1) to make room. That changes a released
+   feature's records.
+
+**Diagnostic build `iso-low-5d` (built, all checks pass).** It is `iso-low-3` with the offset function left stock:
+the hung build minus the never-seen gain data (cause 1 of 13.6), on `iso-low-3`'s old base.
+
+- Generator: `scripts/mkspec_iso_low5d.py`. Spec `data/specs/iso-low-gain-d.json`.
+- Disable IBIS sha256 `d14be6d2b6b1fcf7028868ff898da23611df47eefa7519b0ab777e6a5eabac05`; standard
+  `f0c3b2f2646b80a114cd7884ab5224972f25eccf985d1b9fe379f59350f271b8`.
+- Checks: boot-test PASS, update-path-test PASS, hookcheck exit 0 (no new transfer).
+- One flash answers cause 1. With LF+RAW, one LOW frame and then a burst of 6:
+  - no hang means cause 1 was the hang;
+  - a hang means SCAL or the log routines.
+- It is only worth a flash if option 1 or 2 is taken. Otherwise the new design does not depend on its answer.
+
+`tools/freespace.py` changed: two specs that both expect non-stock bytes at a place are in-place edits of other
+specs' output, and do not collide. Before the change the build ids made every older ISO LOW build fail to build;
+`iso-low-3` builds again with it. The selftest passes. A ledger row lists `iso-low-gain-d`.
+
+**Release plan.** Not changed. The plan follows the release build, and no ISO LOW candidate on the release lineage
+exists yet. When one is built, `release plan` regenerates the plan for it, with the ISO rows of the coordinator's
+list (13.8's criteria and the stepped wall series).
+
+### 13.12 Fourth pass, 2026-12-09: iso-low-5a and iso-low-5 built, all code in segment 1
+
+The owner's rules for this pass: all code in segment 1, no exception to the load-order check, no removal of factory
+commands. The Olympus exposure debug code and its strings (0x7E69E299 to 0x7E69EEAF, 0x7E7DF7EA to 0x7E7DFD18) are to
+be given back, so nothing new goes there.
+
+**Free segment-1 space on the release build** (`tools/freespace.py area`, myset-panel-7 specs):
+
+| Area | Free | Verdict |
+|---|---|---|
+| 0x7E880F5C–0x7E881000, the 0xFF tail | 36 B at 0x7E880FDC, 2 B at 0x7E880FAE | USABLE-CODE; too small |
+| 0x7E7DF7EA–0x7E7DFD18 | 612 B | not used: the owner reverses its reuse |
+| 0x7E69E9EA–0x7E69EEAF | 2 B | full |
+| 0x7E50C46E–0x7E50C517 | 169 B | rejected: called at 0x7E50A323, in the sleep routine that the SRAM code calls (V operand scan) |
+| 0x7E7D6717–0x7E7D71FD | 2,790 B | **used**, see below |
+
+**The chosen area: 0x7E7D6717–0x7E7D71FD.** It holds parameter strings of the api_tft_* functions (Set_Color_OSD,
+Get_Area_OSD, Paste_Area_OSD, Clear_Area_OSD and more) whose print code is not in the firmware. It was checked by hand
+(V):
+
+- no code operand in the range (every 10-digit immediate of `build/map/linear.txt`);
+- no word holding an address of the range in any of the four aliases;
+- outside every known write range;
+- the strings just before and after it (0x7E7D66FB, 0x7E7D71FD) are loaded by their own addresses (0x7E68CFBA to
+  0x7E68CFFA).
+
+The ledger row in `tools/space-ledger/candidates.tsv` is now "checked". The builds carry `first_code`, so the flash is
+the area's first code test.
+
+**The design as built** (`gen/iso-low-5/isolow5.s`, `gen/iso-low-5/mkspec.py`):
+
+- **ISOOFF:** the sensor rule of iso-low-3, which ran on the camera. Reached by a jump at 0x7E69553A, segment 1 to
+  segment 1.
+- **GTAIL:** at the end of 0x7E7106B9 (jump at 0x7E7107C1). For tone flag 0 it sets the digital gain to 256, +4486 to
+  0 and +5730 to +5728, which are the 2013 LOW frame's values. For tone flag 1 nothing changes.
+- **MKC (iso-low-5 only):** it runs from ISOOFF, so in segment 1, before any still.
+  - It builds ISO 200's first curve one stop up in RAM at 0x7E4F7200, with a ramp to 1023 from entry 128.
+  - It keeps a copy that is already there.
+  - At run time it points the development's table word 0x7E78B39C at the copy, and fills the stage routine's own p
+    values: 0x6050E088 = 512, 0x6050E08A = 256, 0x6050E084 = 1. Only that routine reads them (V listing), and it
+    gives SensorCalibration from them.
+- **No static pointer into RAM, f unchanged.** The p cache and f keep the stock curves, so f stays 341 and the
+  start-up is unchanged.
+- **An earlier variant held f at 341 in place.** Its start-up ran fewer soft-float calls (S-ROLC 122 → 8), so the
+  boot-test failed: a standard build may not declare start-up differences. That variant was dropped.
+
+**Results** (V):
+
+| Check | iso-low-5a | iso-low-5 |
+|---|---|---|
+| Code | 80 B | 228 B |
+| free-space check | PASS | PASS |
+| boot-test, both variants | PASS | PASS |
+| update-path-test, both variants | PASS | PASS |
+| hookcheck | exit 0, 62 transfers, 0 new | exit 0, 62 transfers, 0 new |
+| sha256, standard | `ca683b4f4725e38a20590a8fb931f71941d11db01bb7c77556238b388fa2a070` | `044f7331d096e08db12a120a6ae834990c123fb490b57b2b2fb0283a0ac99ffa` |
+| sha256, Disable IBIS | `5f12aade001321681058794ef9ec6e0bb0cdefe5d07970d7ee2666097b6632c4` | `7f4012f781b8050258b87cdffb7f73e6b701978a9b6af16a4b67cbe9ef7fc83f` |
+
+**Lab proof of MKC** (`scripts/mkcproof.mjs`, iso-low-5 Disable IBIS, 3 s of lab time):
+
+- ISOOFF and MKC ran 19 times each. The copy was built once and found again after that.
+- The table word reads 0x7E4F7200, and p0 512, p1 256 with the flag 1.
+- The copy at entries 0, 16, 32, 64, 128, 255 reads 0, 276, 472, 690, 893, 1023. ISO 200's curve at 0, 8, 16, 32, 64
+  reads 0, 276, 472, 690, 893. So c(2i) = ISO 200's c(i): p 512, and the ramp ends at 1023.
+- GTAIL ran 0 times: the lab takes no capture.
+
+**Not run:**
+
+- The menu crawl. No spec touches a menu byte, and the Firmware label is the one expected difference.
+- A capture of any kind, so GTAIL and the development's reading of 0x7E78B39C (I) are proven only by the camera.
+
+The camera sheet is `build/iso-low-5/SHEET.md` in the main checkout: 5a first, 5 only if 5a passes, with the
+criteria written before the run.
+
+### 13.13 Rebased onto myset-panel-8, 2026-12-09
+
+myset-panel-8 (branch `feat/exp-restore`, commit ce94a4b1) gives the console and sdk api commands back and moves
+iso-low-play's log code to 0x7E799A27 and further. The ISO LOW specs touch none of its areas:
+
+- the api_tft strings at 0x7E7D6717;
+- the offset function at 0x7E69553A;
+- the end of 0x7E7106B9 at 0x7E7107C1.
+
+The merge needed no change but the base and the labels: iso-low-5a is 2027.01.12 and iso-low-5 is 2027.01.13, after
+panel-8's 2027.01.11.
+
+| Check | iso-low-5a | iso-low-5 |
+|---|---|---|
+| free-space check | PASS | PASS |
+| boot-test, both variants | PASS | PASS |
+| update-path-test, both variants | PASS | PASS |
+| hookcheck | exit 0, 93 transfers, 0 new | exit 0, 93 transfers, 0 new |
+| sha256, standard | `3a1bc1448101d0b7636a242a3c42688f6bff8eb4d0dcb8eb24c657075b149ce3` | `ab475f7de2a56fba2ac965bb7b135f0b09051689e067763dc0735138942befff` |
+| sha256, Disable IBIS | `f803af98309ab9a55c88413e203359fee8f8764ee1f800780506720506403d96` | `fe2bea5e257fb8d628e9961a34d701dfb3be425c6f658d54fc98c73754cf85a3` |
+
+The emulator proof (`scripts/mkcproof.mjs`) gives the same result as 13.12: the copy was built, the table word reads
+0x7E4F7200, and p0 is 512 and p1 256.
+
+### 13.14 Rebuilt on the newer myset-panel-8, 2026-12-09
+
+The exp-restore work changed panel-8 after ce94a4b1. It is now `feat/exp-restore` commit ea3062b8: Disable IBIS
+`2aa7a0016bc3c07aa6076df4a2b16d3eceb39f547c57c96f53599a1b48ce225c`. Merged with no conflict. The ISO LOW specs come out
+byte for byte as before; they touch neither the new pool 0x7E7D8BED–0x7E7D8E54 nor the GUI print routines that went
+back to stock.
+
+| Check | iso-low-5a | iso-low-5 |
+|---|---|---|
+| free-space check | PASS | PASS |
+| boot-test, both variants | PASS | PASS |
+| update-path-test, both variants | PASS | PASS |
+| hookcheck | exit 0 | exit 0 |
+| sha256, standard | `0b2f54beb2e347e90db346439d632d48b201ab7106e62a2a520c35731d6fe250` | `b2eddd266ccf839bed1937660571aa9acacc28f2474ef550b55f737f3df58168` |
+| sha256, Disable IBIS | `e07d560b46238825d5dbf96f54aca7b7fc706098db8e85e01303a2151d2c19e4` | `8410146ec78e957e3fcfeefd0b2154c7ff32ec4aae03e362db35a2f04ac00449` |
+
+The emulator proof gives the same result as 13.12.
+
+### 13.16 Release run 4b: the LOW JPEG is dark, and why; `iso-low-6`, 2026-12-10
+
+Section 13.15 is on branch `test/iso-low-5a`; this section follows it.
+
+**What the camera showed (V, release run 4b, `iso-low-5`, files local in `build/fw-test/release-test/run4b/`).**
+The RAW is right: LOW gets one stop more light on ISO 200's sensor value, SensorCalibration reads 512. But at metered
+exposure the LN JPEG at LOW is 0.67 stop darker than at ISO 200 (centre green, sRGB decoded; PC090055 against
+PC090056).
+
+**Cause (V by the camera data, V by the listing).** The JPEG never went through MKC's copy.
+
+- The development picks its curve through 0x7E56B790 and 0x7E56B732. The curve table at 0x7E78B39C is a run of
+  groups of 32 B. Each group holds four gradation slots, each slot two words: the flag-0 curve (only LOW stills have
+  tone flag 0, 13.1) and the flag-1 curve. 0x7E56B790 takes group 0x7E78B39C or 0x7E78B3BC for the standard
+  Picture Modes (which one depends on an argument of its caller), and the groups 0x7E78B3DC-0x7E78B4DC, one per
+  colour channel, for the ART codes 71-170. 0x7E56B732 takes the slot by the gradation byte and the word by the
+  tone flag.
+- `iso-low-5`'s MKC changed one word, slot 0 of group 0x7E78B39C. Every slot of every group holds a stock flag-0
+  curve about 1.33 stop under its flag-1 partner (p at 472: 646/256, 645/256, 725/288, 498/198 ... 987/393).
+- The camera's LOW previews follow the stock flag-0 curve, not the copy. With the mapping curve output -> preview
+  learned from each run's own ISO 200 frames, the stock curve 0x7E74EBBC predicts the 5a LOW frames within 0.05
+  stop at mid-tones (raw 361, 415, 738), and the 4b frames within 0.25 stop (fewer ISO 200 points there). The copy
+  would have given the 4b LOW frame at raw 424 a preview of 139.5; the camera gave 112, as the stock curve does.
+  So the frame took another slot or group than the one MKC changed (which one is U: the stock flag-0 curves of the
+  other slots have the same shape).
+- 5a's -0.18 and 4b's -0.67 are the same fault (RAW +1.02 stop, curve -1.33 stop); the size in the decoded JPEG
+  depends on where on the curve the scene sits.
+
+**Fix: `iso-low-6`** (`gen/iso-low-5/isolow5.s` with CURVE6, `gen/iso-low-5/mkspec.py`):
+
+- MKC builds, for all 44 slots of the 11 groups (0x7E78B39C-0x7E78B4FB), the slot's own flag-1 curve one stop up
+  (c(i) = s(i / 2), odd entries the mean, the ramp to 1023 from entry 128, as `iso-low-5`), and points the slot's
+  flag-0 word at it. LOW frames in every Picture Mode, gradation and ART code are then developed as ISO 200's.
+- The 44 copies, 22.5 KiB, go in the RAM gap 0x7E4C9800-0x7E4CF000 (no load, clear or stack, 13.10). No spec uses
+  that gap (checked against every spec of this branch, `usb-live-4` and `exp-restore`).
+- MKC runs only when the frame's Sv is under ISO 200's (LOW), so a camera at any other ISO never runs it. The last
+  slot's word, written last, marks the copies as done; they are built once per start, at the first LOW exposure
+  calculation (about 11,000 loop passes, once).
+- Everything else as `iso-low-5`: ISOOFF, GTAIL, the p values 512/256 for SensorCalibration, f held by the stock
+  curves. 274 B of code in the dead api_tft strings.
+
+**Checks.** Both variants: free-space PASS, boot-test PASS, update-path-test PASS; hookcheck exit 0. Emulator proof
+`scripts/mkcproof6.mjs` (Sv forced to LOW at each ISOOFF entry, 3 s of lab time): MKC ran 19 times, all 44 flag-0
+words point at their copies, all 44 copies equal their slot's flag-1 curve one stop up in all 256 entries, p0 512,
+p1 256.
+
+| | standard | Disable IBIS |
+|---|---|---|
+| `iso-low-6`, label 2027.01.14 | `6bf548d9f2ab670b171ae1506a80c16186f9da2b4a4c931e6312047b961a3cb7` | `e7993794789461dbbfea77f237044041b7d8c4a7ef8fcc0f2edd5265e2f41be4` |
+
+**Prediction for the camera** (from each run's own ISO 200 frames, I): the metered LN pair at LOW against ISO 200
+comes out +0.01 stop (5a's pair: 123.5 against 123; 4b's: 139.5 against 139), so B1 (within 0.1 stop) passes. The
+RAW, the highlight cost and SensorCalibration stay as on `iso-low-5`.
+
+**Not checked:** which slot the camera picks (U, and not needed: all are changed); live view and movies at LOW
+(not stills, so not flag 0, I); the ART codes at LOW on the camera.
+
+### 13.17 Release run 4c: iso-low-6's LOW JPEG still dark; the cached table write; `iso-low-7`, 2026-12-10
+
+**Run 4c (V, `iso-low-6`, files local in `build/fw-test/release-test/run4c/`).** No freeze. The RAW is as designed
+(+0.98 and +1.03 stop at metered exposure, SensorCalibration 512, tone 0, gain 256). The metered LN pair PC090118
+(ISO 200, 1/10 s) and PC090119 (LOW, 1/5 s) is -0.31 stop in the JPEG. 13.16 predicted +0.01.
+
+**Correction to 13.16.** The JPEG is not a fixed function of the raw value across frames. Run 4c's ISO 200 frames
+give 146 at raw 227 in the metered pair, but 136 at raw 268 in the series. So the cross-frame curve fits of 13.16
+were weak evidence. Here each pair is fitted within itself instead: 96 x 72 cells of raw green against JPEG green,
+the ISO 200 frame's own transfer H, and the k that best gives H(raw / 2^k) for the LOW frame.
+
+| Pair | build | k fitted (stops) | local k across raw levels | JPEG, centre | predicted with the stock flag-0 curve (k 1.31) | with the copy (k 1.00) |
+|---|---|---|---|---|---|---|
+| 5a PC090003/04 | no curve change | 1.25 | 1.09-1.29 | -0.19 | -0.23 | +0.03 |
+| 4b PC090055/56 | iso-low-5 | 1.39 | 1.21-1.45 | -0.66 | -0.54 | +0.02 |
+| 4c PC090118/19 | iso-low-6 | 1.15 | 1.04-1.22 | -0.27 | -0.45 | +0.07 |
+
+The stock flag-0 curve (k 1.31 to 1.33 at every level) reproduces all three within about 0.15 stop. The copy
+(k 1.00) reproduces none. So **all three builds developed LOW through the stock flag-0 curve** (V by the fit; the
+scatter of about 0.15 stop between scenes is the camera's own frame-to-frame processing, I).
+
+**Why the copy was not used (I, with V parts).**
+
+- The table words the camera could read instead: 0x7E8DC7C0's RAM copy at 0x602AC300 feeds only the p cache
+  (0x7E576079 -> 0x7E575F92, V). The film loader's data (card-looks-10, 0x7EE40BDC-0x7EE40CE4) names the group-0
+  flag-0 curves 12 times (V); what it does with them at a load is U.
+- The CPUs (V, run 4c's log): iso_exposure, where ISOOFF and MKC run, is on CPU 0 only. film_stage, a stage of the
+  development, is on CPU 0 (172 records) and CPU 1 (140 records).
+- MKC writes the curves through the uncached alias (0xBE4C9800), but the 44 table words through the cached alias
+  0x7E78B39C, as `iso-low-5` wrote its one word. A store in CPU 0's write-back data cache does not reach RAM until
+  the line is evicted, so a reader on CPU 1 (or the image engine) keeps reading the stock word (I). The emulator has
+  no caches, so 13.16's proof could not see this.
+
+**Fix: `iso-low-7`** = `iso-low-6` with the guard read and the 44 table writes through the uncached alias
+0xBE78B39C (`.ifdef UNC` in `gen/iso-low-5/isolow5.s`; same size, 274 B, same addresses).
+
+| | standard | Disable IBIS |
+|---|---|---|
+| `iso-low-7`, label 2027.01.15 | `49c48ea1efb074ad07dee920095d36ca45258698e1f0f4207b160e4652c037b1` | `714c2e66a809bbf36a07f6351f055163d6800a0ea14b2718d437030eab7f2802` |
+
+Checks: both variants free-space, boot-test and update-path-test PASS; hookcheck exit 0; `mkcproof6.mjs` exit 0
+(all 44 words and copies right, p 512/256; the emulator maps both aliases to one RAM, so it shows the code, not the
+cache).
+
+**Prediction (I).** If the cache is the cause, the LOW JPEG takes the copy: k 1.00 in the in-pair fit, and the
+metered LN pair about 0 stop, within the 0.15 stop scene scatter seen above (the B1 limit of 0.1 stop is tighter
+than that scatter; compare k from the in-pair fit, not only the centre median). If k stays near 1.3, the cause is
+not the cache: next suspects are the film loader's use of the group-0 flag-0 curves at a load, a reader on CPU 1
+that still holds the old line in its own cache, and a development path that never reads 0x7E78B39C.
+
+### 13.18 Release run 4 of `iso-low-7`: still dark; MATPTR overwritten; `iso-low-8` and the diagnostic `iso-low-8d`, 2026-12-10
+
+**Run 4 (release-4c on `iso-low-7`, files `build/fw-test/release7/run4/`, local only), V.** Metered LN pair
+PC090180 (ISO 200) / PC090181 (LOW), Natural, Gradation Normal: in-pair k 1.22, centre difference −0.41 stop
+(stock-curve prediction −0.47, copy +0.07). RAW at equal speed 0 to −0.04 stop; SensorCalibration 512 on LOW, 256 on
+ISO 200; shutter count +63 for 63 ORFs; no `@D` difference. The uncached table write did not change the JPEG: the
+cache hypothesis of 13.17 is not supported. All four builds (5a, 5, 6, 7) develop the LOW JPEG through the stock
+flag-0 curve (k 1.25, 1.39, 1.15, 1.22).
+
+**MATPTR overwritten by `iso-low-6` and `-7` (V, emulator).** stock-films-structure keeps one u32 matrix pointer per
+in-place ART code at 0x7E4C9FC0 (`gen/stock-films/structure.py`, MATPTR, read uncached). MKC's slot-3 copy covers
+0x7E4C9E00-0x7E4CA000, so after the first LOW calculation the four words hold curve values (`mkcproof6.mjs` on
+`iso-low-7`: 0x03E103E1, 0x03E303E3, ...). Effect: the in-place ART codes 79, 71, 72 and 85 read a wrong matrix pointer
+after a LOW calculation (I: not seen on the camera; the release runs use Natural). It does not touch Natural's
+development. **`iso-low-8`** = `iso-low-7` with the copies at 0x7E4CA000-0x7E4CF800 (still under the film loader's
+0x7E4D0000): same code, same size (274 B); `mkcproof6.mjs` exit 0 with MATPTR 0 (stock) after MKC.
+
+**The film loader's 12 references (V, `gen/stock-films/loader.s`).** The words 0x7EE40BDC-0x7EE40CE4 are the
+`default` field of the loader's tone operations. A_TONE reads the stock curve at that address as a list of indices and
+writes entry k of the film's table into the film block (0x7E4D1000 + 0x3200 i, both aliases). It reads the curve,
+never writes the curve table 0x7E78B39C or a stock curve, and runs at a load of a look pack, not at a capture. It
+cannot change a Natural frame, so `iso-low-8d` has no record there.
+
+**`iso-low-8d`** (DEBUG, not for release) = `iso-low-8` with Debug Log records (dictionary
+`data/logdict/events-739e263bb337e3ae.json`, events 3600-3608) at the three callers of the curve pickers, each hooked on
+the 5 bytes after its call (all in segment 1's dead api_tft strings with the rest, 551 B; no early path, load-order
+check 0 new transfers). A record is written by log_put before the caller goes on; each record carries its CPU.
+
+| Event | Where | Values |
+|---|---|---|
+| curve_pick_a, _a2, _a3 | after 0x7E56AF49 `call 0x7E56B790` | the 3 returned pointers; the object's word +20 (mask 1 = tone flag d1, mask 0x800 = the picker's (24,sp): group 0x7E78B4FC); the picker's 4 stack bytes (ART code among them) and the group selector byte +87 |
+| curve_pick_b, _b2, _b3 | after 0x7E570306 `call 0x7E56B790` | the 3 pointers; caller bytes 88-90 (ART code, group selector, (24,sp)); byte 92 (tone flag); the 2 other stack bytes |
+| curve_pick_c | after 0x7E56A364 `call 0x7E56B886` | the pointer (group 0x7E78B39C, slot 0, by flag); the object's word +20 |
+| mkc_table0, mkc_table4 | MKC, after the 44 copies | slot 0's and slot 4's table word, cached alias and uncached alias |
+
+Emulator (V): `mkcproof6.mjs` with LOGPUT gives mkc_table0 0x7E4CA000 / 0x7E4CA000 and mkc_table4 0x7E4CA800 /
+0x7E4CA800, once. In `artbkt-test` (RAW Data Edit of an ISO 200 test RAW; PASS) caller A runs twice per developed
+frame: Natural p0 = p1 = p2 = 0x7E74E9BC (flag-1 curve), flags 1, ART byte 3; Portra 400 (ART byte 0x4B) and Velvia
+(0x4F) the film block's tables (0x7E4D1200, 0x7E4D2200, 0x7E4D3200 and 0x7E4D4400 ...); group selector 0 each time. Callers B and C do not run in the emulator's development, so their records
+are first seen on the camera (their reads: caller stack slots and, for C, `(20,a3)`, the object the caller read just
+before; registers and the replaced instructions are kept).
+
+| | standard | Disable IBIS |
+|---|---|---|
+| `iso-low-8`, label 2027.01.16 | `f7c42c2ae52866c4cc3ad657bbb242647d5d5b8c265728bab1d46dbfbc0a5973` | `13327ea685b5fd066f4d4d1fb7e761917838ccbcad548662a5d048a6e136bfc7` |
+| `iso-low-8d`, label 2027.01.17 | `94905b3b1eb3acc5fbf79393382edbe55015fae3d7568c01944e810a9c0ccb68` | `48c6b72b2d45a1e92363333aba5ba19c458e6700696e81b63bd5b82f87536c81` |
+
+Checks: both builds, both variants: free-space, boot-test and update-path-test PASS; hookcheck exit 0 (load-order: 0
+new transfers); `mkcproof6.mjs` exit 0; `artbkt-test` on `iso-low-8d` PASS.
+
+**The run:** `gen/card-runner/tests/iso-low-8d.src`, release-4c's start, AF Mode MF and metered LN pair
+(ORF + JPEG each, as in run 4), then its end. Read the log with `epm2mod log`; the frames are matched by time to the
+iso_frame records.
+
+**What each outcome means** (for the LOW frame of the pair; the ISO 200 frame is the control and should show tone
+flag 1 and 0x7E74E9BC-type flag-1 curves):
+
+| Observation | Conclusion | Next fix |
+|---|---|---|
+| mkc_table0 cached ≠ uncached | the table write does not reach RAM as seen by both aliases | write both aliases and flush the line (cache routine of the firmware) |
+| A/B/C records for the LOW frame return 0x7E4CA000 + 512 k (the copy), and the JPEG is still dark (k ≈ 1.3) | the picked curve is not what darkens LOW; flag 0 changes another stage too | find what else the tone flag selects; or keep tone flag 1 for LOW in GTAIL instead of replacing curves |
+| records return the stock flag-0 curve, timestamps before the mkc record | MKC runs too late for the first LOW frame | build the copies at start, not at the first LOW calculation |
+| records return the stock flag-0 curve, after mkc, mask 0x800 set or (24,sp) ≠ 0 | the frame uses group 0x7E78B4FC, which MKC does not patch | patch the 0x7E78B4FC group's flag-0 words too |
+| records return a stock curve from another group (ART code 71-170 or selector byte ≠ 0) | Natural on this camera is routed to a group outside slots 0-43 | patch that group |
+| copy on CPU 0's records, stock on CPU 1's | CPU 1 reads the table through a stale line of its own cache | invalidate CPU 1's line, or hook the picker to return the copy for flag 0 at LOW |
+| tone flag 1 for the LOW frame | the LOW still is developed with the flag-1 curve: the curve table is not the cause | look at the stage that applies p (context +4490) and the digital gain |
+| no curve_pick record for either frame of the pair | the camera's still development does not use these callers (the emulator saw A only in RAW Data Edit) | find the capture path's curve read (start from 0x7E56B732's other callers and the image engine's table loads) |

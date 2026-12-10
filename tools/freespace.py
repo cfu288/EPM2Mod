@@ -23,7 +23,7 @@ firmware computes at run time (base + index, heap, memory test) is invisible to 
 This tool never writes under build/ and never changes firmware. It writes docs/code-space-map.*
 only in `map`.
 """
-import argparse, bisect, glob, hashlib, json, mmap, os, re, struct, sys
+import argparse, bisect, functools, glob, hashlib, json, mmap, os, re, struct, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STOCK_FW = "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN"
@@ -73,6 +73,12 @@ def canon(a):
 
 
 # ----------------------------------------------------------------------------- stock block 0
+
+@functools.lru_cache(maxsize=1)
+def stock_block0():
+    """load_block0(), read once."""
+    return load_block0()
+
 
 def load_block0():
     p = rel(STOCK_BLOCK0)
@@ -577,8 +583,11 @@ class Spec:
 
     def spans(self):
         """The whole range of each op that changes a byte. A byte of the op that is equal to stock is still part of
-        the spec (the last byte of a jump displacement can be 0xFF): it is not free."""
-        return [(BASE + o.off, BASE + o.off + len(o.new)) for o in self.ops if o.clo is not None]
+        the spec (the last byte of a jump displacement can be 0xFF): it is not free. An op that writes the stock bytes
+        back (a spec that gives an area back) uses nothing."""
+        stock = stock_block0()
+        return [(BASE + o.off, BASE + o.off + len(o.new)) for o in self.ops
+                if o.clo is not None and o.new != stock[o.off:o.off + len(o.new)]]
 
     def rel_targets(self):
         """Targets of relative jmp/call opcodes (dc, dd, cc, cd) that start a short changed run (<= 8 B): [(site, target)].
@@ -1036,6 +1045,8 @@ class Space:
                         tailb.hex(), h(o), h(s), h(bd), ev, info)
             s = a.lo - BASE - 1
             if b[s] == 0:
+                while s > 0 and b[s - 1] == 0:          # NUL padding after the string's own NUL is not read either
+                    s -= 1
                 while s > 0 and (0x20 <= b[s - 1] < 0x7F or b[s - 1] in (9, 10, 13)):
                     s -= 1
                 if BASE + s == before[0] and a.lo - BASE - 1 - s >= 2:
@@ -1211,7 +1222,7 @@ def write_map(sp):
       "A PASS means \"no constant found\", not \"proven unused\".")
     w("- **Before a build:** run `python3 tools/freespace.py check SPEC [SPEC ...]` with the same specs, in the same "
       "order, that the build description lists. It exits non-zero if a spec adds bytes in an area that is not usable, or "
-      "in bytes that another current spec claims. `epm2mod make` runs it for a build that has no camera test yet.")
+      "in bytes that another current spec claims. `epm2mod build make` runs it for a build that has no camera test yet.")
     w("- **Sources.** *Derived*: read from the block-0 bytes at a checked site (the tool stops if a site's bytes differ). "
       "*Hand*: `%s` (reclaimed areas), `%s` (proven table bounds), `%s` (explained pointer windows), `%s`. "
       "*Optional decode*: `%s`, `%s` (%s)." % (CANDIDATES, BOUNDS, WAIVERS, SUPERSEDED, LINEAR, FUNCTIONS,

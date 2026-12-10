@@ -1,5 +1,5 @@
 {
- "about": "The shell lines that `epm2mod cam` may send to an E-PM2 over USB (ADJ op 0x902B sub-op 15). Each line ran in the emulator's boot lab with no setting change, no card write and the GUI still answering, except where its class says otherwise (SETTING, KEY, CARD). The placeholders are defined in cli/src/epm2mod/camshell.py, which also holds the lines that are never sent and checks them first. Source: data/cam/family.tsv and experiments/2026-12-07-sdk-api/NOTES.md sections 8 to 12. The fields args, why, use, output and example of each line, and sdk_examples, feed the reference in docs/dev/camera-shell.md (epm2mod generate). sdk_query_args holds the arguments each sdk api query ran with in the lab; a query without an entry is sent without one. info_ids holds the 736 info ids that `app tool getmodeinfo` lists, the same on the camera (camera-2, 2026-12-07) and in the lab. memdump.lengths holds the lengths that ran in the lab.",
+ "about": "The shell lines that `epm2mod camera` may send to an E-PM2 over USB (ADJ op 0x902B sub-op 15). Each line ran in the emulator's boot lab with no setting change, no card write and the GUI still answering, except where its class says otherwise (SETTING, KEY, CARD). The placeholders are defined in cli/src/epm2mod/camshell.py, which also holds the lines that are never sent and checks them first. Source: data/cam/family.tsv and experiments/2026-12-07-sdk-api/NOTES.md sections 8 to 12. The fields args, why, use, output and example of each line, and sdk_examples, feed the reference in docs/dev/camera-shell.md (epm2mod repo generate). sdk_query_args holds the arguments each sdk api query ran with in the lab; a query without an entry is sent without one. info_ids holds the 736 info ids that `app tool getmodeinfo` lists, the same on the camera (camera-2, 2026-12-07) and in the lab. memdump.lengths holds the lengths that ran in the lab.",
  "lines": [
   {
    "line": "app evstat <keyword>",
@@ -264,7 +264,7 @@
    "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0",
    "args": [],
    "why": "Dumps every info id as one `@D` row: the id, the current value, the stored value and three more",
-   "use": "The settings snapshot: `epm2mod cam snapshot` sends it. A diff of two dumps names the id a menu action changed",
+   "use": "The settings snapshot: `epm2mod camera snapshot` sends it. A diff of two dumps names the id a menu action changed",
    "output": "`@S`, 736 `@D` rows, `@E` (about 13 KiB)",
    "example": "> app tool getmodeinfo\n@S\n@D0,0,0,0,0,0\n@D1,2,2,2,2,0\n@D2,-85,-85,-85,0,0\n...",
    "example_source": "camera 2026-12-07"
@@ -1141,6 +1141,22 @@
     170
    ]
   },
+  "4": {
+   "name": "Shutter (Tv in 1/256 EV: 256 per stop, 2048 = 1/250 s, 3072 = 1/4000 s, 512 = 1/4 s; whole stops of the 1/3 EV list of setting 4, experiments/2026-12-04-ss-8000/NOTES.md section 2; written and read back in the lab by the release-4 script check on iso-low-5, 2026-12-09)",
+   "values": [
+    512,
+    768,
+    1024,
+    1280,
+    1536,
+    1792,
+    2048,
+    2304,
+    2560,
+    2816,
+    3072
+   ]
+  },
   "6": {
    "name": "ISO",
    "values": [
@@ -1177,7 +1193,11 @@
    ]
   },
   "10": {
-   "name": "Image quality"
+   "name": "Image quality (1 LN, 4 RAW: Shooting Menu 1's picker wrote 4 in the lab, release-test NOTES)",
+   "values": [
+    1,
+    4
+   ]
   },
   "47": {
    "name": "Fn Function (2263 Myset1)",
@@ -1208,9 +1228,10 @@
    ]
   },
   "291": {
-   "name": "AF Mode, Still Picture (0 S-AF, 1 MF)",
+   "name": "AF Mode, Still Picture (0 S-AF, 1 MF; 1: the row of Custom Menu A wrote it in the lab, the myset-panel-6 script; written by iso-low-5a's script on the camera, 2026-12-09)",
    "values": [
-    0
+    0,
+    1
    ]
   },
   "363": {
@@ -1318,6 +1339,13 @@
     1
    ]
   },
+  "433": {
+   "name": "Menu help box (1 On, the stock default; 0 Off: INFO on a menu with the help box open writes 0, emulator 2026-12-10, experiments/2026-12-10-help-box/NOTES.md)",
+   "values": [
+    0,
+    1
+   ]
+  },
   "442": {
    "name": "Mysets for iAUTO (0 Off, 1 On)",
    "values": [
@@ -1347,6 +1375,14 @@
     1
    ]
   },
+  "451": {
+   "name": "Preset MF distance (0 2m, 1 2.5m, 6 1m: the row's picker wrote each in the lab, release-test NOTES)",
+   "values": [
+    0,
+    1,
+    6
+   ]
+  },
   "458": {
    "name": "Peaking (1 Off, 3 White, 2 Red)",
    "values": [
@@ -1360,13 +1396,50 @@
     1
    ]
   },
-  "555": {
-   "name": "Drive"
+  "509": {
+   "name": "RAW Data Edit, Custom1's Picture Mode (105 ART6: its picker wrote tag 0xDF31 = 105 in the playback harness, release-test NOTES)",
+   "values": [
+    105
+   ]
   },
-  "672": {
-   "name": "AF Mode S-AF+MF (1 with AF Mode S-AF = S-AF+MF)",
+  "511": {
+   "name": "RAW Data Edit, Custom1's Picture Mode companion (its picker wrote tag 0xDF41 = 0 with ART6)",
    "values": [
     0
+   ]
+  },
+  "527": {
+   "name": "RAW Data Edit's cursor (0 the first row, 1 the second: the camera remembers it; read 0, 1 and 2 from the camera's settings tables of the release runs, 2026-12-09/10)",
+   "values": [
+    0
+   ]
+  },
+  "549": {
+   "name": "Drive companion (the live control writes 1 with Sequential H and 0 with Single; lab on iso-low-5, 2026-12-09)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "555": {
+   "name": "Drive (0 Single, 2 Sequential H). The live control (OK, one DOWN, RIGHT) writes 555 = 2 with 549 = 1 and 625 = 1 (lab on iso-low-5, 2026-12-09); a write of 555 alone gives one frame on the camera (iso-low-5a run, experiments/2026-12-04-iso-low/NOTES.md section 13.15), so scripts write all three as the live control does, and 0 back to all three",
+   "values": [
+    0,
+    2
+   ]
+  },
+  "625": {
+   "name": "Drive companion (the live control writes 1 with Sequential H and 0 with Single; lab on iso-low-5, 2026-12-09)",
+   "values": [
+    0,
+    1
+   ]
+  },
+  "672": {
+   "name": "AF Mode S-AF+MF (1 with AF Mode S-AF = S-AF+MF; 1: the row of Custom Menu A wrote it in the lab, the myset-panel-6 script; written by iso-low-5a's script on the camera, 2026-12-09)",
+   "values": [
+    0,
+    1
    ]
   },
   "677": {

@@ -56,3 +56,39 @@ class BuiltBytes(unittest.TestCase):
         fails = [line for line in lines if line.startswith("FAIL")]
         self.assertEqual(len(fails), 1, lines)
         self.assertIn("0x7E78AEBC (segment-1) pointer -> 0x7EBF677A (segment-2)", fails[0])
+
+    def test_late_code_in_segment_1_passes_only_while_late_code_alone_enters_it(self) -> None:
+        import struct
+        import tempfile
+
+        # myset-panel-8 keeps the card runner (late code: it calls segment-3 functions) in a segment-1 string pool.
+        # Only segment-2 and segment-3 code and data enter it, so its transfers to late code are allowed.
+        panel8 = json.loads((ROOT / "data" / "builds" / "myset-panel-8.json").read_text())
+        specs = [str(ROOT / s) for s in panel8["specs"]]
+        # compared with myset-panel-6, the pinned build before the runner moved; a later pin already has these transfers
+        panel6 = json.loads((ROOT / "data" / "builds" / "myset-panel-6.json").read_text())
+        before = mock.patch.object(hookcheck, "pinned_specs", return_value=[str(ROOT / s) for s in panel6["specs"]])
+        before.start()
+        self.addCleanup(before.stop)
+        lines: list[str] = []
+        self.assertTrue(hookcheck.check(specs, lines.append), lines)
+        self.assertTrue(any(line.startswith("ok    0x7E813172-") for line in lines), lines)
+        # one call from segment 1 into the runner (from another dead pool) makes every late transfer of it a FAIL
+        site, runner = 0x7E7D9A0C, 0x7E813172
+        call = b"\xdd" + struct.pack("<i", runner - site) + b"\x00\x00"
+        stock = (ROOT / "firmware" / "stock" / "E-PM2" / BUILD["stock"])
+        _, image, _ = hookcheck.patchblock.patched_block0(specs)
+        spec = {
+            "name": "early-entry",
+            "base": "firmware/stock/E-PM2/" + BUILD["stock"],
+            "base_sha256": json.loads((ROOT / BUILD["specs"][0]).read_text())["base_sha256"],
+            "ops": [{"type": "bytes", "block": 0, "offset": hex(site - hookcheck.BASE),
+                     "expect": image[site - hookcheck.BASE:site - hookcheck.BASE + len(call)].hex(), "new": call.hex()}],
+        }
+        self.assertTrue(stock.exists())
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "early-entry.json"
+            path.write_text(json.dumps(spec))
+            lines = []
+            self.assertFalse(hookcheck.check(specs + [str(path)], lines.append))
+        self.assertTrue(any(line.startswith("FAIL  0x7E8132F4") for line in lines), lines)

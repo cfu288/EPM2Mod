@@ -417,9 +417,17 @@ def count_differences(first: bytes, second: bytes) -> int:
 
 
 def _check_kept_bytes(
-    kept: dict[tuple[int, int], str], name: str, index: int, op: Op
+    kept: dict[tuple[int, int], str],
+    name: str,
+    index: int,
+    op: Op,
+    stock: Sequence[bytes],
 ) -> None:
     """Refuse a change to a byte that an earlier spec covers and keeps.
+
+    Only a byte that is still the stock byte is kept: a later spec's ``expect``
+    of such a byte matches by accident. A byte that an earlier spec changed is
+    protected by the ``expect`` of the spec that changes it next.
 
     Args:
         kept: for each (block, offset) that a spec covered without a change,
@@ -427,6 +435,7 @@ def _check_kept_bytes(
         name: the spec that ``op`` is part of.
         index: the position of ``op`` in its spec.
         op: the operation that is applied next.
+        stock: the stock payload of each block.
 
     Raises:
         SpecError: if ``op`` changes a byte that another spec keeps.
@@ -436,7 +445,8 @@ def _check_kept_bytes(
     for position, (old, new) in enumerate(zip(op.expect, op.new)):
         place = (op.block, op.offset + position)
         if old == new:
-            kept.setdefault(place, name)
+            if old == stock[op.block][place[1]]:
+                kept.setdefault(place, name)
             continue
         owner = kept.pop(place, name)
         if owner != name:
@@ -484,12 +494,13 @@ def apply_specs(stock: bytes, specs: Sequence[PatchSpec]) -> Applied:
     if not container.checksums_ok:
         raise ContainerError("the stock firmware has a block with a wrong checksum")
     payloads = [bytearray(block.payload) for block in container.blocks]
+    stock_payloads = [block.payload for block in container.blocks]
     log: list[str] = []
     kept: dict[tuple[int, int], str] = {}
     for spec in specs:
         log.append(f"[{spec.name}]")
         for index, op in enumerate(spec.ops):
-            _check_kept_bytes(kept, spec.name, index, op)
+            _check_kept_bytes(kept, spec.name, index, op, stock_payloads)
             try:
                 log.append("  " + apply_op(payloads, op))
             except SpecError as error:

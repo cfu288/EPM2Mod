@@ -17,7 +17,7 @@ blocks in use of a pool = u16 (pool + 16) - u16 (pool + 76)):
 No free byte is left in the kernel range of the debug builds, so the new code takes the place of code that
 peaking-fast left without a reader: the row loop of peaking-colours (0x7E4C9496-0x7E4C94F8). The generator checks
 that no instruction and no word of the image names an address inside the bytes it replaces. One byte of that loop
-is 0xFF as in the stock file (0x7E4C94F4, in a jump displacement). `epm2mod make` lets no later spec change such a
+is 0xFF as in the stock file (0x7E4C94F4, in a jump displacement). `epm2mod build make` lets no later spec change such a
 byte, so the code is placed with its end at 0x7E4C94F8 and a 0xFF byte of its own on that address.
 
 Usage: uv run python gen/peaking/mkspec_guard.py WORKDIR [LISTING.txt]

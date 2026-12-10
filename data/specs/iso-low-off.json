@@ -1,0 +1,188 @@
+{
+ "name": "iso-low-off",
+ "description": "Takes ISO LOW out: Olympus's bytes again at every place data/specs/iso-low.json changed (the ISO lists, records, pickers and descriptor, and the exposure, bracketing, recording and flash floors), so LOW is not offered and not reached. In place, no code. Needs the specs of data/builds/myset-panel-8.json before it. See gen/iso-low-off/mkspec.py.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4283F2",
+   "expect": "0000000500065506aa0600075507aa0700085508aa0800095509aa09000a550aaa0a000b550baa0b000c550caa0c000d",
+   "new": "000000065506aa0600075507aa0700085508aa0800095509aa09000a550aaa0a000b550baa0b000c550caa0c000d0000",
+   "_addr": "0x7E849412",
+   "_note": "stock bytes again where iso-low wrote: ISO list, 1/3 EV steps: Auto, LOW (Sv 0x0500), 200 ... 25600 (24 values; E-PL6 1.4 0x7E84A26E). It grows by one value ov"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41EB48",
+   "expect": "0000000002000000c8000000fa0000004001000090010000f40100008002000020030000e8030000e204000040060000d0070000c4090000800c0000a00f00008813000000190000401f00001027000000320000803e0000204e000000640000",
+   "new": "00000000c8000000fa0000004001000090010000f40100008002000020030000e8030000e204000040060000d0070000c4090000800c0000a00f00008813000000190000401f00001027000000320000803e0000204e00000064000000000000",
+   "_addr": "0x7E83FB68",
+   "_note": "stock bytes again where iso-low wrote: the numbers shown for that list: 0 (Auto), 2 (the text LOW), 200 ... 25600 (E-PL6 0x7E8409BC). It grows by one word over"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x41EBA8",
+   "expect": "000000050006000700080009000a000b000c000d",
+   "new": "c8000000900100002003000040060000800c0000",
+   "_addr": "0x7E83FBC8",
+   "_note": "stock bytes again where iso-low wrote: ISO list, 1 EV steps: Auto, LOW, 200 ... 25600 (10 values; E-PL6 0x7E84A29E), in the bytes of the stock 1 EV numbers 200"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x4296F8",
+   "expect": "3000",
+   "new": "2e00",
+   "_addr": "0x7E84A718",
+   "_note": "stock bytes again where iso-low wrote: list record of the 1/3 EV list: 46 -> 48 bytes of values"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x429704",
+   "expect": "c8fb837e50737d7e1400",
+   "new": "4094847ec4fb837e1200",
+   "_addr": "0x7E84A724",
+   "_note": "stock bytes again where iso-low wrote: list record of the 1 EV list: the new places of its values and numbers, 18 -> 20 bytes of values"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9DF497",
+   "expect": "8a0afcde50737d7e",
+   "new": "8a09fcdefcf9007f",
+   "_addr": "0x7EE004B7",
+   "_note": "stock bytes again where iso-low wrote: ISO picker 0x7EE00464, ISO Step 1 EV: `mov 9,d2` -> 10 items, and its number list -> the list above (the E-PL6 has an eq"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x9DF4A1",
+   "expect": "8a18fcde68fb837e",
+   "new": "8a17fcde20fa007f",
+   "_addr": "0x7EE004C1",
+   "_note": "stock bytes again where iso-low wrote: ISO picker, ISO Step 1/3 EV: `mov 23,d2` -> 24 items, and its number list -> the list above (E-PL6 0x7F011154)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBEAF2C",
+   "expect": "06001800000000000100000078737d7e",
+   "new": "0600170000000000010000009c6b007f",
+   "_addr": "0x7F00BF4C",
+   "_note": "stock bytes again where iso-low wrote: list descriptor of list 6 (ISO): 23 -> 24 items, at the new place (E-PL6 0x7F00D67C)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x2734A1",
+   "expect": "2d0005",
+   "new": "2d0006",
+   "_addr": "0x7E6944C1",
+   "_note": "stock bytes again where iso-low wrote: ISO corner resolver 0x7E694474 of the exposure program: the clamp of the ISO to 0x0600...0x0D00 starts at 0x0500 (E-PL6 "
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x274472",
+   "expect": "fac80005",
+   "new": "fac80006",
+   "_addr": "0x7E695492",
+   "_note": "stock bytes again where iso-low wrote: ISO bracketing range 0x7E695483: the low frame's floor, cmp (E-PL6 0x7E695C81)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x274478",
+   "expect": "2f0005",
+   "new": "2f0006",
+   "_addr": "0x7E695498",
+   "_note": "stock bytes again where iso-low wrote: the same floor, mov (E-PL6 0x7E695C87)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x27450C",
+   "expect": "fac90005",
+   "new": "fac90006",
+   "_addr": "0x7E69552C",
+   "_note": "stock bytes again where iso-low wrote: ISO bracketing range, the second floor at the end, cmp: the E-PL6 has removed this test; with 0x0500 it never fires, bec"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x274512",
+   "expect": "2d0005",
+   "new": "2d0006",
+   "_addr": "0x7E695532",
+   "_note": "stock bytes again where iso-low wrote: the same second floor, mov"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x2762B0",
+   "expect": "faca0005",
+   "new": "faca0006",
+   "_addr": "0x7E6972D0",
+   "_note": "stock bytes again where iso-low wrote: exposure helper 0x7E697278: Sv floor, cmp (E-PL6 0x7E697AAB)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x2762C6",
+   "expect": "fac90005",
+   "new": "fac90006",
+   "_addr": "0x7E6972E6",
+   "_note": "stock bytes again where iso-low wrote: the same helper, second cmp (E-PL6 0x7E697AC1)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x2762CC",
+   "expect": "2c0005",
+   "new": "2c0006",
+   "_addr": "0x7E6972EC",
+   "_note": "stock bytes again where iso-low wrote: the same helper, mov (E-PL6 0x7E697AC7)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x2EF6BC",
+   "expect": "fac80005",
+   "new": "fac80006",
+   "_addr": "0x7E7106DC",
+   "_note": "stock bytes again where iso-low wrote: still recording 0x7E7106B9: the floor of the low ISO-bracketing frame, cmp (E-PL6 0x7E710F94)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x2EF6C2",
+   "expect": "2c0005",
+   "new": "2c0006",
+   "_addr": "0x7E7106E2",
+   "_note": "stock bytes again where iso-low wrote: the same floor, mov (E-PL6 0x7E710F9A)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x2EF808",
+   "expect": "2c0005",
+   "new": "2c0006",
+   "_addr": "0x7E710828",
+   "_note": "stock bytes again where iso-low wrote: still recording 0x7E7107C9: the base ISO that the frame's ISO is compared with (E-PL6 0x7E7110E0)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x1B096B",
+   "expect": "2d0005",
+   "new": "2d0006",
+   "_addr": "0x7E5D198B",
+   "_note": "stock bytes again where iso-low wrote: flash exposure 0x7E5D18FD: the ISO floor in d1 (the E-PL6 keeps 0x0500 in a2 for the same three uses, 0x7E5D1F09)"
+  }
+ ]
+}

@@ -177,6 +177,23 @@ class GuardTests(unittest.TestCase):
             bad = self.check(test_of(line + "\n"))
             self.assertTrue(bad and why in bad[0], (line, bad))
 
+    def test_playback_only_after_camera_only(self) -> None:
+        """The playback key passes after the `camera-only` line, is refused before it, and the marker is once."""
+        press = "shell ui key skey 135 0\nshell ui key skey 135 1\n"
+        self.assertTrue(self.check(test_of('step "a"\n' + press)))
+        after = test_of('step "a"\nwait 1\nstep "b"\ncamera-only "playback"\n' + press + "expect ret == 0\n")
+        self.assertEqual(self.check(after), [])
+        self.assertTrue(all(e.camera for e in after.expects))
+        before = test_of('step "a"\n' + press + 'step "b"\ncamera-only "playback"\nwait 1\n')
+        self.assertTrue(self.check(before))
+        for wrong in (
+            'step "a"\nwait 1\ncamera-only "x"\n',
+            'camera-only "x"\n',
+            'step "a"\ncamera-only "x"\nstep "b"\ncamera-only "y"\n',
+        ):
+            with self.assertRaises(S.SourceError):
+                test_of(wrong)
+
     def test_guard_refuses_every_deny_entry(self) -> None:
         self.assertEqual(len(self.deny), 23)
         for prefix in self.deny:

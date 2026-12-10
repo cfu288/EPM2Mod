@@ -1,0 +1,257 @@
+# release-2.src, the second of the two release test scripts (experiments/2026-12-09-release-test/NOTES.md): the
+# Myset button (Fn, the record button, a change of Fn Function), the six rows a Myset holds and a
+# change dropped in a Myset, Preset MF, ISO LOW and the three new film simulations in one ART BKT shot. It saves
+# Myset1 again (ART1, Peaking White, Preset MF distance 1m), starts in any of P, A, S, M, and ends with Fn Function
+# Myset1, ISO Auto, ART BKT Off, Peaking Red, Preset MF distance 2m and AF Mode S-AF. The camera's card needs the
+# release look pack (ART6 Nostalgic Neg., ART7 Classic Neg., ART8 Bleach Bypass). ISOP and RAW are in release-3.src.
+test     release-2
+build    myset-panel-12
+criteria PRE ROWS FN DROP REC FNF PMF MOV LOOK GRB
+changes  Reset/Myset, Reset; Reset/Myset, Myset1 (Set, Reset); Myset banks; settings
+pace     0.6
+
+step "The start: leave a Myset if one is on; START is the shooting mode the run begins in; AF Mode S-AF"
+  key MENU OK
+  wait 1.5
+  get 43 as START
+  set 291 0
+  set 672 0
+  expect state == 0x5100 [PRE]
+
+step "Myset1's values: ART1, Peaking White, Preset MF distance 1m"
+  set 363 1
+  set 111 100
+  set 458 3
+  set 451 6
+  expect get 451 == 6 [ROWS]
+
+step "Save Myset1"
+  key MENU RIGHT OK RIGHT DOWN OK DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 53 [ROWS]
+  get 653 as L1
+  get 593 as S1
+  get 402 as H1
+  get 621 as W1
+
+step "The values outside: Natural, Preset MF distance 2m, Peaking Red (one below White on the row's picker, Custom Menu A)"
+  set 363 0
+  set 111 2
+  set 451 0
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT RIGHT DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN RIGHT DOWN OK MENU MENU
+  expect get 451 == 0 [ROWS PMF]
+  expect get 458 == 2 [ROWS]
+  expect state == 0x5100 [ROWS]
+
+step "Fn Function Myset1, committed by OK on its picker"
+  set 47 2263
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT RIGHT OK MENU MENU MENU
+  expect get 47 == 2263 [FN]
+  expect state == 0x5100 [FN]
+
+step "FN: one press of Fn switches to Myset1: its values and its rows"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_press press.myset == 1 press.outcome == on [FN]
+  expect get 111 == 100 [FN]
+  expect get 458 == 3 [ROWS]
+  expect get 451 == 6 [ROWS]
+  expect get 653 == L1 [ROWS]
+  expect get 593 == S1 [ROWS]
+  expect get 402 == H1 [ROWS]
+  expect get 621 == W1 [ROWS]
+
+step "DROP: Picture Mode changes to ART2 inside Myset1; the next press of Fn goes back to the values from before"
+  set 363 0
+  set 111 101
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_press press.myset == 1 press.outcome == off [FN]
+  expect get 43 == START [FN]
+  expect get 111 == 2 [FN]
+  expect get 458 == 2 [ROWS]
+  expect get 451 == 0 [ROWS]
+
+step "DROP: Fn again: Myset1 has its saved Picture Mode, not the change"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_press press.outcome == on [DROP]
+  expect get 111 == 100 [DROP]
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_press press.outcome == off [DROP]
+  expect get 111 == 2 [DROP]
+
+step "REC: the record button's function (◉ Function) to Myset1, eight below REC on its picker"
+  get 48 as REC0
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT DOWN RIGHT DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN OK MENU MENU MENU
+  expect get 48 == 2263 [REC]
+  expect state == 0x5100 [REC]
+
+step "REC: the record button switches to Myset1 and back"
+  shell ui key skey 4617 0
+  wait 0.3
+  shell ui key skey 4617 1
+  wait 1.5
+  expect event myset_press press.key == 0x22 press.outcome == on [REC]
+  expect get 111 == 100 [REC]
+  shell ui key skey 4617 0
+  wait 0.3
+  shell ui key skey 4617 1
+  wait 1.5
+  expect event myset_press press.key == 0x22 press.outcome == off [REC]
+  expect get 111 == 2 [REC]
+
+step "REC: ◉ Function back to REC"
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT DOWN RIGHT UP UP UP UP UP UP UP UP OK MENU MENU MENU
+  expect get 48 == REC0 [REC]
+  expect state == 0x5100 [REC]
+
+step "FNF: with Mysets for iAUTO Off (with the row On the Myset stays, by design), Fn switches to Myset1; then Fn Function to Live Guide (seven below Myset1) leaves it"
+  set 442 0
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_press press.outcome == on [FNF]
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT RIGHT DOWN DOWN DOWN DOWN DOWN DOWN DOWN OK MENU MENU MENU
+  wait 1.5
+  expect event myset_check [FNF]
+  expect get 43 == START [FNF]
+  expect get 111 == 2 [FNF]
+  expect state == 0x5100 [FNF]
+
+step "PMF: Fn Function to Preset MF, one below Live Guide"
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT RIGHT DOWN OK MENU MENU MENU
+  expect get 47 == 621 [PMF]
+  expect get 25 == 0 [PMF]
+
+step "PMF: one press of Fn: the focus mode in use (setting 25) is MF and the lens is sent to 2m; stop 8, live view with the Preset MF label (the emulator has no lens: its label reads PreMF: no lens and it goes back to AF in the same press)"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 3
+  expect get 25 == 1 [PMF] camera
+  expect event snap_drive [PMF] camera
+  shell file cd /
+  expect ret == 0
+  shell file memdump EPM2S8A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S8B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+
+step "PMF: Fn again: the focus mode from before, AF Mode unchanged"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect get 25 == 0 [PMF]
+  expect get 291 == 0 [PMF]
+
+step "Fn Function Myset1 again"
+  set 47 2263
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT RIGHT OK MENU MENU MENU
+  expect get 47 == 2263 [FN]
+  expect state == 0x5100 [FN]
+
+step "MOV: in movie mode one press of Fn (Myset1) loads no Myset and the camera stays in movie mode; the top menu still opens and goes back to START"
+  key MENU
+  wait 3
+  key RIGHT RIGHT RIGHT RIGHT RIGHT OK
+  wait 3
+  expect state == 0x5300 [MOV]
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 2
+  expect state == 0x5300 [MOV]
+  expect get 111 == 2 [MOV]
+  key MENU
+  wait 3
+  key RIGHT OK
+  wait 1.5
+  expect get 43 == START [MOV]
+  expect state == 0x5100 [MOV]
+
+step "Load Looks, then ISO 200 (the release build has no ISO LOW)"
+  set 449 0 current
+  key MENU MENU
+  wait 8
+  expect get 449 == 1 [LOOK]
+  set 6 1536
+  expect get 6 == 1536 [LOOK]
+  expect state == 0x5100 [LOOK]
+
+step "LOOK: ART BKT On with ART6, ART7 and ART8 only"
+  set 406 0
+  set 414 0
+  set 415 0
+  set 416 0
+  set 417 0
+  set 418 0
+  set 419 1
+  set 420 1
+  set 421 1
+  set 422 0
+  set 423 0
+  set 424 0
+  set 469 0
+  key MENU RIGHT OK DOWN RIGHT DOWN RIGHT DOWN DOWN DOWN DOWN RIGHT DOWN OK MENU MENU
+  expect get 406 == 1 [LOOK]
+  expect state == 0x5100 [LOOK]
+
+step "MF for the shot: the writes, then a mode change there and back, which makes them take effect (release-4c's way; S-AF refused the release in night light on panel-10's run 2)"
+  set 291 1
+  set 672 0
+  set 677 0
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  set 6 1536
+  expect get 291 == 1 [LOOK]
+  expect get 25 == 1 [LOOK] camera
+  expect get 43 == START [LOOK]
+  expect state == 0x5100 [LOOK]
+
+step "One shutter press at ISO 200: each bracket frame records its film simulation's name"
+  down HALF
+  wait 1
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 30
+  expect event bkt_name frame.entry == 5 frame.named == 1 text == 0x74736F4E [LOOK] camera
+  expect event bkt_name frame.entry == 6 frame.named == 1 text == 0x73616C43 [LOOK] camera
+  expect event bkt_name frame.entry == 7 frame.named == 1 text == 0x61656C42 [LOOK] camera
+
+step "The end: ART BKT Off, ISO Auto, AF Mode S-AF+MF (the writes, made effective by a mode change there and back), live view"
+  set 406 0
+  set 291 0
+  set 672 1
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  set 6 0
+  expect get 406 == 0
+  expect get 6 == 0
+  expect get 291 == 0
+  expect get 672 == 1
+  expect state == 0x5100

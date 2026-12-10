@@ -1,4 +1,4 @@
-"""Tests of the camera's shell over USB (``epm2mod.camshell`` and ``epm2mod cam``), without a camera.
+"""Tests of the camera's shell over USB (``epm2mod.camshell`` and ``epm2mod camera``), without a camera.
 
     uv run python -m unittest discover -s cli/tests
 
@@ -345,7 +345,7 @@ class GuardTests(unittest.TestCase):
         self.assertIn("one memdump", guard.check(line) or "")
 
     def test_the_arm_scripts_pass_the_guard(self) -> None:
-        # the stored arm of the card runner (docs/dev/camera-scripts.md): the lines `epm2mod cam run` sends
+        # the stored arm of the card runner (docs/dev/camera-scripts.md): the lines `epm2mod camera run` sends
         for name in ("script-arm.txt", "script-after.txt"):
             steps = camshell.parse_script((ROOT / "data" / "cam" / name).read_text("utf-8"))
             self.assertEqual(camshell.refusals(steps, ALLOW), [], name)
@@ -581,12 +581,12 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             good = Path(tmp, "good.txt")
             good.write_text("send file cd /\nsend file memdump EPM2MEM.BIN 7e47b368 256\n")
-            status, text = self.run_cli("cam", "run", str(good), "--dry-run")
+            status, text = self.run_cli("camera", "run", str(good), "--dry-run")
             self.assertEqual(status, 0, text)
             self.assertIn("line 2: would send 'file memdump EPM2MEM.BIN 7e47b368 256'", text)
             bad = Path(tmp, "bad.txt")
             bad.write_text("send help\nsend sdk api F07\n")
-            status, text = self.run_cli("cam", "run", str(bad), "--dry-run")
+            status, text = self.run_cli("camera", "run", str(bad), "--dry-run")
             self.assertEqual(status, 7, text)
             self.assertIn("line 2 'sdk api F07': on the never-send list", text)
 
@@ -594,7 +594,7 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp, "bad.txt")
             bad.write_text("bogus x\n")
-            status, text = self.run_cli("cam", "run", str(bad), "--dry-run")
+            status, text = self.run_cli("camera", "run", str(bad), "--dry-run")
         self.assertEqual(status, 7, text)
         self.assertIn("is not one of", text)
 
@@ -610,7 +610,7 @@ class CommandTests(unittest.TestCase):
             with mock.patch.object(
                 camshell, "open_camera", lambda: (session, lambda: closed.append(True))
             ):
-                status, text = self.run_cli("cam", "run", str(script))
+                status, text = self.run_cli("camera", "run", str(script))
             log = Path(tmp, "s.log").read_text()
         self.assertEqual(status, 6, text)
         self.assertIn("pull the USB cable", text)
@@ -631,7 +631,7 @@ class CommandTests(unittest.TestCase):
                     return "x"
 
             with mock.patch.object(camshell, "open_camera", lambda: (Camera(), lambda: None)):
-                status, text = self.run_cli("cam", "run", str(script))
+                status, text = self.run_cli("camera", "run", str(script))
         self.assertEqual(status, 0, text)
         self.assertTrue(seen[0].endswith("# first\n> help\n"), seen)
 
@@ -641,7 +641,7 @@ class CommandTests(unittest.TestCase):
             script.write_text("send help\nsend echo {nope}\n")
             with mock.patch.object(camshell, "open_camera", side_effect=AssertionError("opened")):
                 for extra in ([], ["--dry-run"]):
-                    status, text = self.run_cli("cam", "run", str(script), *extra)
+                    status, text = self.run_cli("camera", "run", str(script), *extra)
                     self.assertEqual(status, 7, text)
                     self.assertIn("{nope}", text)
 
@@ -649,7 +649,7 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
             camshell, "SNAPSHOT_LINES", ("pwr vbat", "sdk api F07")
         ):
-            status, text = self.run_cli("cam", "snapshot", str(Path(tmp, "a.json")), "--dry-run")
+            status, text = self.run_cli("camera", "snapshot", str(Path(tmp, "a.json")), "--dry-run")
         self.assertEqual(status, 7, text)
         self.assertIn("never-send", text)
 
@@ -664,7 +664,7 @@ class CommandTests(unittest.TestCase):
             script = Path(tmp, "s.txt")
             script.write_text("send help\n")
             with mock.patch.object(camshell, "open_camera", side_effect=AssertionError("opened")):
-                status, text = self.run_cli("cam", "run", str(script), "--out", str(script))
+                status, text = self.run_cli("camera", "run", str(script), "--out", str(script))
             self.assertEqual(script.read_text(), "send help\n")
         self.assertNotEqual(status, 0, text)
 
@@ -678,7 +678,7 @@ class CommandTests(unittest.TestCase):
                     return "value:5"  # 5 is no ISO value: the Set is refused after the Get was sent
 
             with mock.patch.object(camshell, "open_camera", lambda: (Camera(), lambda: None)):
-                status, text = self.run_cli("cam", "run", str(script))
+                status, text = self.run_cli("camera", "run", str(script))
         self.assertEqual(status, 7, text)
         self.assertIn("refused during the run; the lines before it were sent", text)
 
@@ -687,7 +687,7 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
             camshell, "open_camera", lambda: (session, lambda: None)
         ):
-            status, text = self.run_cli("cam", "snapshot", str(Path(tmp, "a.json")))
+            status, text = self.run_cli("camera", "snapshot", str(Path(tmp, "a.json")))
         self.assertEqual(status, 6, text)
         self.assertIn("pull the USB cable", text)
         self.assertNotIn("script", text)
@@ -697,7 +697,7 @@ class CommandTests(unittest.TestCase):
             pa, pb = Path(tmp, "a.json"), Path(tmp, "b.json")
             pa.write_text("[1, 2]")
             pb.write_text("{}")
-            status, text = self.run_cli("cam", "diff", str(pa), str(pb))
+            status, text = self.run_cli("camera", "diff", str(pa), str(pb))
         self.assertEqual(status, 2, text)
         self.assertNotIn("Traceback", text)
 
@@ -708,7 +708,7 @@ class CommandTests(unittest.TestCase):
     def test_snapshot_dry_run(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp, "a.json")
-            status, text = self.run_cli("cam", "snapshot", str(out), "--dry-run")
+            status, text = self.run_cli("camera", "snapshot", str(out), "--dry-run")
             self.assertEqual(status, 0, text)
             self.assertIn("would send 'app tool getmodeinfo'", text)
             self.assertFalse(out.exists())
@@ -721,10 +721,10 @@ class CommandTests(unittest.TestCase):
             pa, pb = Path(tmp, "a.json"), Path(tmp, "b.json")
             pa.write_text(json.dumps(a))
             pb.write_text(json.dumps(b))
-            status, text = self.run_cli("cam", "diff", str(pa), str(pb))
+            status, text = self.run_cli("camera", "diff", str(pa), str(pb))
             self.assertEqual(status, 1, text)
             self.assertIn("setting 447 (Debug Log): 0,0,0,0,0 -> 1,1,0,0,0", text)
-            self.assertEqual(self.run_cli("cam", "diff", str(pa), str(pa))[0], 0)
+            self.assertEqual(self.run_cli("camera", "diff", str(pa), str(pa))[0], 0)
 
     def test_no_usb_backend(self) -> None:
         with mock.patch.dict(sys.modules, {"usb": None, "usb.core": None}), mock.patch.object(
@@ -795,7 +795,7 @@ class CommandTests(unittest.TestCase):
             script.write_text("send help\n")
             log.write_text("the last run\n")
             with mock.patch.object(camshell, "open_camera", side_effect=UnavailableError("no camera 07b4:012e")):
-                status, text = self.run_cli("cam", "run", str(script))
+                status, text = self.run_cli("camera", "run", str(script))
             self.assertEqual(log.read_text(), "the last run\n")
         self.assertEqual(status, 6, text)
 

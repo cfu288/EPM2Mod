@@ -1,14 +1,14 @@
 """Paths and images for the emulator tools. Python standard library only.
 
     OM_EMU_DIR    the om-emu checkout: the fork with the E-PM2's boot lab. Default: the submodule
-                  emulator/om-emu (uv run epm2mod init initialises it).
+                  emulator/om-emu (uv run epm2mod repo init initialises it).
     OM_EMU_NODE   a Node executable. Default: the Node of the version in .nvmrc, from PATH or nvm
-                  (tools/node.sh; uv run epm2mod init installs it).
+                  (tools/node.sh; uv run epm2mod repo init installs it).
     EMU_IMAGES    where unpacked images go. Default: build/emu (ignored by git).
 
 An IMAGE argument of the tools is one of:
     stock                the stock firmware, firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN
-    data/builds/NAME.json     a build description; its image is build/NAME.BIN (made by `epm2mod make NAME`)
+    data/builds/NAME.json     a build description; its image is build/NAME.BIN (made by `epm2mod build make NAME`)
     PATH.BIN             a firmware file
     FOLDER               a folder that `tools/oetool.py unpack` made (it has manifest.json)
 No firmware is in the repository: the tools unpack an image into EMU_IMAGES/NAME-SHA8/ when needed.
@@ -40,7 +40,7 @@ def require_om_emu():
     """Return om_emu_dir(), or raise EmuSetupError when there is no om-emu with the boot lab at that place."""
     d = om_emu_dir()
     if not os.path.exists(os.path.join(d, "emu", "bin", "boot.mjs")):
-        raise EmuSetupError(f"no om-emu with the boot lab at {d}: run uv run epm2mod init (or set OM_EMU_DIR)")
+        raise EmuSetupError(f"no om-emu with the boot lab at {d}: run uv run epm2mod repo init (or set OM_EMU_DIR)")
     return d
 
 
@@ -74,7 +74,7 @@ def image_bin(image):
         name = os.path.splitext(os.path.basename(image))[0]
         path = os.path.join(REPO, "build", name + ".BIN")
         if not os.path.exists(path):
-            raise EmuSetupError(f"{image}: its image {os.path.relpath(path, REPO)} does not exist (make it with `epm2mod make {name}`)")
+            raise EmuSetupError(f"{image}: its image {os.path.relpath(path, REPO)} does not exist (make it with `epm2mod build make {name}`)")
         want = desc.get("sha256")
         if want and sha256(path) != want:
             raise EmuSetupError(f"{image}: {os.path.relpath(path, REPO)} does not have the sha256 the description gives (make the build again)")

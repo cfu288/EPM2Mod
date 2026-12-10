@@ -56,7 +56,7 @@
    ],
    "regenerate": [
     "uv run python web/scripts/export_films.py (film-records.json from catalogue.json)",
-    "uv run epm2mod generate (the film table in docs/guide/film-looks.md)"
+    "uv run epm2mod repo generate (the film table in docs/guide/film-looks.md)"
    ]
   },
   {
@@ -74,7 +74,7 @@
     "release/README.txt"
    ],
    "regenerate": [
-    "uv run epm2mod generate (the camera steps in README.md)"
+    "uv run epm2mod repo generate (the camera steps in README.md)"
    ]
   },
   {
@@ -100,7 +100,7 @@
     "cli/src/epm2mod/readme.py"
    ],
    "regenerate": [
-    "uv run epm2mod generate (docs/user/install.md and data/builds/README.md blocks)"
+    "uv run epm2mod repo generate (docs/user/install.md and data/builds/README.md blocks)"
    ]
   },
   {
@@ -143,7 +143,7 @@
     "web/apps/site/src/pages/Install.tsx"
    ],
    "regenerate": [
-    "uv run epm2mod generate (docs/reference/cli.md, from the command definitions)"
+    "uv run epm2mod repo generate (docs/reference/cli.md, from the command definitions)"
    ]
   },
   {

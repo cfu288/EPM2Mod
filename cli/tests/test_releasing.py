@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import hashlib
 import io
 import json
 import sys
@@ -19,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from support import ROOT, write_manifest  # noqa: E402
 
-from epm2mod import builds, cli, readme, releasing, stock  # noqa: E402
+from epm2mod import builds, cli, readme, releasing, stock, testplan  # noqa: E402
 from epm2mod.errors import BuildError  # noqa: E402
 from epm2mod.paths import RepoPaths  # noqa: E402
 from epm2mod.releasing import next_version, release_notes  # noqa: E402
@@ -65,17 +66,36 @@ class FakedRepository(unittest.TestCase):
         self.answers = {
             "status": "", "fetch": "", "rev-parse": "c0ffee", "describe": "v2026.11.20-rc.5",
             "tag": "v2026.11.20-rc.5 v2026.11.20-probe.9 v2026.11.25-probe.1", "log": "feat: a probe\nchore: x",
+            "show": "the test plan",
         }  # fmt: skip
+        self.coverage: list[str] = []  # what the faked test plan check finds
+        self.result: list[str] = []
+        self.menus: list[str] = []  # what the faked menu comparison check finds
+        self.firmware: set[str] = set()  # the firmware the result check was given
         for fake in (
             mock.patch.object(releasing, "_git", lambda paths, *args: self.answers[args[0]]),
             mock.patch.object(releasing, "stamp", self.stamp),
             mock.patch.object(releasing, "check_free_space", lambda paths, build: self.checked.append(build.label)),
-            mock.patch.object(releasing, "check_in_emulator", lambda paths, image: self.checked.append(image.name)),
+            mock.patch.object(releasing, "check_in_emulator", lambda paths, image, *differs: self.checked.append(image.name)),
             mock.patch.object(readme, "is_current", return_value=True),
             mock.patch.object(readme, "feature_problems", return_value=[]),
+            mock.patch.object(testplan, "problems", self.plan_problems),
+            mock.patch.object(testplan, "result_problems", self.result_problems),
+            mock.patch.object(testplan, "menu_problems", lambda paths, build, text: self.menus),
         ):
             fake.start()
             self.addCleanup(fake.stop)
+
+    def plan_problems(
+        self, paths: RepoPaths, build: builds.BuildDescription, text: str | None, firmware: set[str] | None
+    ) -> list[str]:
+        """The faked coverage check of the test plan."""
+        return self.coverage if text == "the test plan" else ["no test plan"]
+
+    def result_problems(self, text: str, firmware: set[str]) -> list[str]:
+        """The faked result check of the test plan."""
+        self.firmware = firmware
+        return self.result
 
     def stamp(self, paths: RepoPaths, build: builds.BuildDescription, day: str) -> tuple[builds.BuildDescription, bytes]:
         """Stand in for ``release.stamp``: the build with the label ``day`` and another sha256."""
@@ -144,14 +164,14 @@ class PlanTests(FakedRepository):
 
     def test_the_hint_is_the_command_for_the_release_that_was_planned(self) -> None:
         self.checked = []
-        argv = ["--project", str(self.paths.root), "release", "--build", "probe"]
+        argv = ["--project", str(self.paths.root), "release", "check", "--build", "probe"]
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(cli.main(argv), 0, err.getvalue())
         self.assertIn("release -f kind=rc -f build=probe -f dry_run=false", err.getvalue())
 
     def test_the_hint_passes_the_summary_quoted(self) -> None:
         self.checked = []
-        argv = ["--project", str(self.paths.root), "release", "--build", "probe", "--summary", "It's new."]
+        argv = ["--project", str(self.paths.root), "release", "check", "--build", "probe", "--summary", "It's new."]
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(cli.main(argv), 0, err.getvalue())
         self.assertIn("""-f build=probe -f summary='It'"'"'s new.' -f dry_run=false""", err.getvalue())
@@ -159,7 +179,7 @@ class PlanTests(FakedRepository):
         self.assertIn("\nIt's new.\n\n", out.getvalue())
 
     def test_the_json_of_a_plan_that_is_not_ready_has_no_prerelease(self) -> None:
-        argv = ["--project", str(self.paths.root), "release", "--build", "untested", "--json"]
+        argv = ["--project", str(self.paths.root), "release", "check", "--build", "untested", "--json"]
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(cli.main(argv), 1)
         document = json.loads(out.getvalue())
@@ -167,7 +187,7 @@ class PlanTests(FakedRepository):
 
     def test_the_json_names_the_title_that_the_preview_prints(self) -> None:
         self.checked = []
-        argv = ["--project", str(self.paths.root), "release", "--build", "probe"]
+        argv = ["--project", str(self.paths.root), "release", "check", "--build", "probe"]
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(cli.main([*argv, "--json"]), 0)
         document = json.loads(out.getvalue())
@@ -176,6 +196,23 @@ class PlanTests(FakedRepository):
             self.assertEqual(cli.main(argv), 0)
         self.assertTrue(out.getvalue().startswith(document["title"] + "\n\n"))
 
+    def test_a_release_whose_test_plan_does_not_cover_its_changes_is_refused(self) -> None:
+        self.coverage = ["the change iso-low has no row"]
+        release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
+        self.assertIsNone(release)
+        self.assertEqual(problems, ["test plan: the change iso-low has no row"])
+
+    def test_a_release_whose_menu_comparison_since_the_last_release_has_not_passed_is_refused(self) -> None:
+        self.menus = ["the menu comparison has not passed"]
+        release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
+        self.assertIsNone(release)
+        self.assertEqual(problems, ["menus: the menu comparison has not passed"])
+
+    def test_a_test_release_needs_no_result_of_the_camera_run(self) -> None:
+        self.result, self.checked = ["the plan has no result"], []
+        release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
+        self.assertEqual(problems, [])
+
     def test_an_untested_build_is_not_released(self) -> None:
         self.assertEqual(
             releasing.plan(self.paths, build="untested"),
@@ -183,7 +220,7 @@ class PlanTests(FakedRepository):
         )
 
     def test_a_named_build_is_never_a_final_release(self) -> None:
-        argv = ["--project", str(self.paths.root), "release", "--build", "probe", "--final"]
+        argv = ["--project", str(self.paths.root), "release", "check", "--build", "probe", "--final"]
         err = io.StringIO()
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
             self.assertEqual(cli.main(argv), 2)
@@ -225,6 +262,43 @@ class PromoteTests(FakedRepository):
         self.assertTrue(release.notes.startswith("New dial.\n\nFirmware: EPM2Mod 2026.11.29, sha256 `" + RC_SHA))
         self.assertNotIn("Changes", release.notes)
         self.assertTrue(release.notes.endswith("\n**Install**\n"))
+
+    def test_a_final_release_needs_a_passed_camera_run_on_the_rc_firmware(self) -> None:
+        self.result = ["the criterion ISO: FAIL"]
+        release, problems = self.promote()
+        self.assertIsNone(release)
+        self.assertEqual(problems, ["test plan: the criterion ISO: FAIL"])
+        self.assertIn(RC_SHA, self.firmware)
+
+    def with_variant(self, label_differs: bool) -> None:
+        """Make the pinned build one with a Disable IBIS variant, whose tested and relabelled images are faked."""
+        probe = dataclasses.replace(self.paths.build("probe"), no_stabilizer=builds.Variant(("data/specs/b.json",)))
+        images = iter((b"variant with the rc date", b"tested variant"))
+
+        def label_check(paths: RepoPaths, tested: bytes, stamped: bytes) -> None:
+            if not label_differs:
+                raise BuildError("differs outside the date")
+
+        for fake in (
+            mock.patch.object(releasing, "pinned_description", lambda paths: probe),
+            mock.patch.object(releasing, "no_stabilizer_image", lambda paths, build: (next(images), "")),
+            mock.patch.object(releasing, "check_only_the_label_differs", label_check),
+        ):
+            fake.start()
+            self.addCleanup(fake.stop)
+
+    def test_the_camera_run_of_the_tested_build_counts_for_its_relabelled_rc(self) -> None:
+        self.with_variant(label_differs=True)
+        release, problems = self.promote()
+        self.assertEqual(problems, [])
+        tested_variant = hashlib.sha256(b"tested variant").hexdigest()
+        self.assertTrue({"ab" * 32, tested_variant, RC_SHA} <= self.firmware, self.firmware)
+
+    def test_a_tested_variant_that_differs_outside_the_date_is_refused(self) -> None:
+        self.with_variant(label_differs=False)
+        release, problems = self.promote()
+        self.assertIsNone(release)
+        self.assertEqual(problems, ["the build with the label 2026.11.29: differs outside the date"])
 
     def test_only_a_tagged_rc_of_the_pinned_build_is_promoted(self) -> None:
         for rc, problem in (
@@ -269,13 +343,13 @@ class PromoteTests(FakedRepository):
 
     def test_a_final_release_needs_from_and_from_needs_final(self) -> None:
         for flags in (["--final"], ["--from", "v2026.11.29-rc.1"]):
-            argv = ["--project", str(self.paths.root), "release", *flags]
+            argv = ["--project", str(self.paths.root), "release", "check", *flags]
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
                 self.assertEqual(cli.main(argv), 2)
             self.assertIn("give --final with --from TAG", err.getvalue())
 
     def test_the_json_and_the_hint_name_the_rc(self) -> None:
-        argv = ["--project", str(self.paths.root), "release", "--final", "--from", "v2026.11.29-rc.1"]
+        argv = ["--project", str(self.paths.root), "release", "check", "--final", "--from", "v2026.11.29-rc.1"]
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(cli.main([*argv, "--json"]), 0)
         document = json.loads(out.getvalue())

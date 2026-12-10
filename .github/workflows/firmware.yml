@@ -39,7 +39,7 @@ jobs:
           path: build/toolchain
           key: mn103-binutils-${{ runner.os }}-${{ runner.arch }}-${{ steps.binutils.outputs.commit }}-${{ hashFiles('cli/src/epm2mod/init.py') }}
       - name: Build the objdump and get the emulator and Olympus's firmware
-        run: uv run epm2mod init
+        run: uv run epm2mod repo init
       - name: Run the checks
         env:
           # A pull request is compared with its base branch. A push to main is compared with the commit before it.

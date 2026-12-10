@@ -198,12 +198,24 @@ ARM_WRITES = ("app Set_CameraInfo 448 ", "app Set_CameraUserInfo 448 ")
 GRAB_FILE = re.compile("/" + camshell.GRAB_FILE)
 
 
+#: The playback key, which faults the emulator, so the guard refuses it. A source may press it only after its
+#: ``camera-only`` line, which the emulator check does not replay; the camera's deny-list still applies.
+PLAYBACK = ("ui key skey 135 0", "ui key skey 135 1")
+
+
 def static_check(t: Test, lab: Lab) -> list[str]:
     """Return why the guard of the camera shell or the camera's deny-list refuses an operation of the test."""
     guard, bad = camshell.Guard(lab.guard, card_script=True), []
-    for o in t.ops:
+    for i, o in enumerate(t.ops):
         for line in camscript.shell_lines(o, lab.form):
             why = guard.check(line)
+            if (
+                why
+                and line in PLAYBACK
+                and t.camera_from is not None
+                and i >= t.camera_from
+            ):
+                why = None
             if why is None and any(line.startswith(p) for p in lab.deny):
                 why = "on the camera's deny-list"
             if why is None and line.startswith(ARM_WRITES):
@@ -222,12 +234,15 @@ def start(
     out: Path,
     state: Path,
     state_out: Path | None = None,
+    looks: bytes | None = None,
 ) -> subprocess.Popen[str]:
     """Start the emulator helper: the walk ``keys``, then the run of the script ``data`` (None: the walk only)."""
     card = out / "card"
     card.mkdir(parents=True, exist_ok=True)
     if data:
         (card / SCRIPT_FILE).write_bytes(data)
+    if looks:
+        (card / "EPM2LOOK.BIN").write_bytes(looks)
     cfg: dict[str, Any] = {
         "bin": str(lab.image),
         "state": str(state),
@@ -400,8 +415,8 @@ def compiled(text: str, lab: Lab) -> tuple[Test, bytes, dict[int, int]]:
     return t, data, at
 
 
-def check(text: str, lab: Lab) -> Checked:
-    """Check a source: the guard, then the three emulator runs.
+def check(text: str, lab: Lab, looks: bytes | None = None) -> Checked:
+    """Check a source: the guard, then the three emulator runs (with ``looks`` as the card's look pack, if given).
 
     Raises:
         SourceError: the source does not compile.
@@ -416,6 +431,18 @@ def check(text: str, lab: Lab) -> Checked:
     bad = static_check(t, lab)
     if bad:
         return Checked(t, data, lines, bad)
+    full = data
+    if t.camera_from is not None:
+        # the lab replays the part before `camera-only`: the same bytes up to there, so the offsets are the same
+        head = Test(
+            name=t.name, build=t.build, steps=t.steps, ops=t.ops[: t.camera_from]
+        )
+        data, at = camscript.compile_test(head, lab.seed, lab.form)
+        lines.append(
+            f"camera-only from line {t.ops[t.camera_from].line if t.camera_from < len(t.ops) else 0} "
+            f"({t.camera_reason}): {len(t.ops) - t.camera_from} operations, "
+            f"{len(full) - len(data)} B not replayed in the emulator"
+        )
     with tempfile.TemporaryDirectory(prefix="scriptcheck-") as folder:
         states = lab_states(lab, Path(folder))
     arm = lab.walk("arm")
@@ -430,6 +457,7 @@ def check(text: str, lab: Lab) -> Checked:
             state.read_bytes(),
             lab.helper.read_bytes(),
             json.dumps(arm).encode(),
+            looks or b"",
         ):
             h.update(hashlib.sha256(part).digest())
         kept = lab.cache / h.hexdigest()[:24]
@@ -439,7 +467,7 @@ def check(text: str, lab: Lab) -> Checked:
                 kept,
             )
         else:
-            started[name] = (start(lab, data, arm, kept, state), kept)
+            started[name] = (start(lab, data, arm, kept, state, looks=looks), kept)
     for name, (process, kept) in started.items():  # the runs at the same time
         runs[name] = (finish(process, kept, lab), kept)
     for name in states:
@@ -481,7 +509,7 @@ def check(text: str, lab: Lab) -> Checked:
     if skipped:
         texts = "; ".join(f"{e.text} [{' '.join(e.criteria)}]" for e in skipped)
         lines.append("left to the camera: " + texts)
-    return Checked(t, data, lines, bad)
+    return Checked(t, full, lines, bad)
 
 
 def stage(checked: Checked, card: Path) -> list[str]:

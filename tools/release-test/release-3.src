@@ -1,0 +1,142 @@
+# release-3.src, the third release test script (experiments/2026-12-09-release-test/NOTES.md), run after release-2 on
+# the same flash: playback. One RAW at ISO LOW in Natural; in playback the information displays (ISOP: the
+# iso_playback event; three screen dumps for the record) and RAW Data Edit with Custom1 set to ART6, Nostalgic Neg.
+# (RAW: the developed JPEG's ImageDescription, host side, and the iso_frame_tone record of a RAW development). From
+# the `camera-only` line on, the emulator check does not replay: the playback key faults the emulator. The keys of
+# that part are the ones the playback harness emulator/boot/artbkt.mjs ran on myset-panel-6 (NOTES section 5); the
+# camera has not run them. One exposure; pictures: one ORF and one JPEG (the development). It ends with Image quality
+# LN, ISO Auto, AF Mode S-AF+MF, Natural, ART BKT Off and Custom1's Picture Mode ART6. The shot is in MF (written), as S-AF
+# refused the release in a dim room on the first camera run of 2026-12-09.
+test     release-3
+build    myset-panel-12
+criteria PRE RAW GRB END
+changes  settings
+pace     0.6
+
+step "The start: leave a Myset if one is on; setting 27 recorded (it changed 7 to 0 and 0 to 7 over the camera-only part of earlier run 3s)"
+  key MENU OK
+  wait 1.5
+  get 27 as I27
+  expect state == 0x5100 [PRE]
+
+step "Natural, ART BKT Off, ISO LOW, Image quality RAW, and Custom1's Picture Mode for RAW Data Edit ART6"
+  set 363 0
+  set 111 2
+  set 406 0
+  set 6 1536
+  set 10 4
+  set 509 105
+  set 511 0
+  expect get 10 == 4 [RAW]
+  expect get 509 == 105 [RAW]
+  expect get 6 == 1536 [RAW]
+  get 43 as START
+
+step "MF for the shot: the writes, then a mode change there and back, which makes them take effect (release-2b's way; the writes alone left S-AF on panel-10's run 3)"
+  set 291 1
+  set 672 0
+  set 677 0
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  set 6 1536
+  expect get 291 == 1 [RAW]
+  expect get 25 == 1 [RAW] camera
+  expect get 43 == START [RAW]
+  expect state == 0x5100 [RAW]
+
+step "One shutter press in MF (S-AF refused the release in a dim room): one RAW"
+  down HALF
+  wait 1
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 10
+  expect event shoot_cbs cbs == 219 [RAW] camera
+
+step "Playback of the RAW, stop 1"
+  camera-only "playback: the playback key faults the emulator"
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 3
+  shell file cd /
+  shell file memdump EPM2S1A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1E.BIN bd73e000 3145728
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+
+step "INFO three times, stops 2 and 3: the three presses pass every display once, so the information display with ISO LOW shows in this step whichever display playback opened in"
+  key INFO
+  wait 2
+  shell file memdump EPM2S2A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S2B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S2E.BIN bd73e000 3145728
+  expect ret == 0 [GRB]
+  key INFO
+  wait 2
+  shell file memdump EPM2S3A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S3B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S3E.BIN bd73e000 3145728
+  expect ret == 0 [GRB]
+  key INFO
+  wait 2
+
+step "RAW: the RAW Data Edit cursor on its first row (setting 527 is remembered: at 1, one down reached Custom2), then OK, RAW Data Edit, Custom1 (one down), its column, OK, Yes; the development"
+  set 527 0
+  expect get 527 == 0 [RAW]
+  key OK
+  wait 0.8
+  key OK
+  wait 1.5
+  key DOWN RIGHT
+  wait 0.8
+  key OK
+  wait 1.5
+  key OK
+  wait 30
+  expect event iso_frame_tone flags.from_raw == 1 [RAW]
+  expect event film_stage art == 92 [RAW] camera
+
+step "RAW: No (do not reset), back to playback, then live view"
+  key DOWN OK
+  wait 2
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 3
+  expect state == 0x5100 [RAW]
+
+step "The end: Image quality LN, AF Mode S-AF+MF (the writes, made effective by a mode change there and back), then ISO Auto"
+  set 10 1
+  set 291 0
+  set 672 1
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  set 6 0
+  expect get 10 == 1
+  expect get 6 == 0
+  expect get 291 == 0
+  expect get 672 == 1
+  expect state == 0x5100
+  expect get 27 == I27 [END] camera

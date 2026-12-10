@@ -10,6 +10,7 @@ on:
       - 'gen/**'
       - 'emulator/**'
       - 'tools/menu-check.sh'
+      - 'docs/release-tests/**'
       - '.github/workflows/menus.yml'
 
 permissions:
@@ -56,7 +57,7 @@ jobs:
           key: mn103-binutils-${{ runner.os }}-${{ runner.arch }}-${{ steps.binutils.outputs.commit }}-${{ hashFiles('cli/src/epm2mod/init.py') }}
       # Each job downloads Olympus's firmware itself. The firmware is never cached and never uploaded.
       - name: Build the objdump and get the emulator and Olympus's firmware
-        run: uv run epm2mod init
+        run: uv run epm2mod repo init
       - name: Make the builds and crawl this part of their menus
         env:
           PART: ${{ matrix.part }}
@@ -91,3 +92,41 @@ jobs:
           path: build/emu/out/menu-check
       - name: Compare each changed build with its base build
         run: tools/menu-check.sh compare "$PARTS"
+
+  release:
+    # A release needs the pinned build compared with the build of the last final release (epm2mod release check reads
+    # the pass that docs/release-tests/NAME.json records). This job runs that comparison again and fails when
+    # it does not pass, or when its record differs from the one in the pull request.
+    name: Compare the menus with the last release
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # The comparison needs the tag of the last release.
+      - name: Find the pinned build and its declaration
+        id: pinned
+        run: |
+          name=$(jq -r .build data/pinned-build.json | xargs basename -s .json)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          if [ -f "docs/release-tests/$name.json" ]; then echo "declared=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Set up the tools
+        if: steps.pinned.outputs.declared == 'true'
+        uses: ./.github/actions/setup
+      - name: Install zsh
+        if: steps.pinned.outputs.declared == 'true'
+        run: sudo apt-get install -y --no-install-recommends zsh
+      # Olympus's firmware is downloaded by the job, never cached and never uploaded.
+      - name: Build the objdump and get the emulator and Olympus's firmware
+        if: steps.pinned.outputs.declared == 'true'
+        run: uv run epm2mod repo init
+      - name: Compare the menus with the build of the last final release
+        if: steps.pinned.outputs.declared == 'true'
+        env:
+          NAME: ${{ steps.pinned.outputs.name }}
+        run: |
+          tools/menu-check.sh release "$NAME"
+          git diff --exit-code "docs/release-tests/$NAME.json"

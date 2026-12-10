@@ -7,7 +7,7 @@
   - Block 0 has no independent reference. The camera ran it (2026-11-08) and stock behaviour looked normal.
 - **Tool:** `oetool` unpack→pack reproduces all six stock files exactly.
 - **Camera:** see the [camera log](../camera-log/README.md). Modified firmware is accepted.
-- **Camera state around a flash:** take `epm2mod cam snapshot` before and after the flash. Then compare the two with `epm2mod cam diff` ([camera-shell.md](camera-shell.md#snapshot-the-camera-before-and-after-a-flash)). A setting that changed is one the flash reset or the build touched.
+- **Camera state around a flash:** take `epm2mod camera snapshot` before and after the flash. Then compare the two with `epm2mod camera diff` ([camera-shell.md](camera-shell.md#snapshot-the-camera-before-and-after-a-flash)). A setting that changed is one the flash reset or the build touched.
 
 ## Flash procedure sources (checked 2026-11-08)
 

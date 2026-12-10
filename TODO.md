@@ -2,6 +2,21 @@
 
 Open work. When an item is done, move its result to the camera log or the README and delete the item here.
 
+## Release
+
+- **Myset list: touch on the mode screen.** On myset-panel-11 a touch on the Myset rows of the mode screen does nothing;
+  the keys work (reported by the owner, 2026-12-10). It blocks the release. The fix comes as myset-panel-12, with a
+  touch test.
+
+## Experiments after the release
+
+- **Tethering and live USB control.** Probe: one camera run of `usb-live-4` (branch `exp/usb-live-4`,
+  `experiments/2026-12-09-usb-live-4/SHEET.md`). If it works, the release test runs over the cable with no pulls.
+- **Highlight-weighted metering.** Probe: find where the metering modes compute the exposure (spot metering at the AF
+  point shows the path), and whether a highlight-weighted calculation fits there.
+- **Crop modes with framelines.** Probe: find the crop and aspect path, and draw framelines with the live-view overlay
+  that peaking and the level gauge use.
+
 ## Myset
 
 - **Save the interval shooting settings in a Myset.** A Myset now stores Preset MF distance, Lowest S/S Setting, the
@@ -14,13 +29,9 @@ Open work. When an item is done, move its result to the camera log or the README
   the Myset's value (`docs/camera-log/2026-12-06-myset-button-4.md`). The camera run of `runner-2` made no menu
   recall. The item is done when a release holds the fix.
 
-- **Run the release test on `myset-panel-7` and pin it.** The build fixes the row LV Close Up Mode, which read
-  Hyperfocal since the pre-release v2026.12.02-rc.1. A release needs a camera-tested pinned build, so the release test
-  (`release-1.src` to `release-3.src`) is its camera test; then `epm2mod pin myset-panel-7`, then the release candidate.
-- **Check on the camera what the Mysets guide states from the emulator.** The help box of Mysets for iAUTO (the
-  camera run of `myset-panel-6` dumped the screen 3.5 s after the cursor reached the row, before the box opened),
-  a change made while a Myset is on is not kept, the record button set to a Myset, and Fn Function set to another
-  function leaves the Myset. Add these to the camera script of the release test.
+- **Bring ISO LOW back with a JPEG as bright as at ISO 200.** The RAW of the new design is right on the camera, the
+  JPEG is 0.2 to 0.7 stop dark (`experiments/2026-12-04-iso-low/NOTES.md` section 13). Run `iso-low-8d`, which logs
+  where the still development takes its curve.
 - **A Myset that is reset while it is on stays on.** Reset/Myset → Myset n → Reset while the camera is in Myset n
   leaves the camera in the Myset with default settings until the Myset is left (emulator; not camera-tested). Leaving
   the Myset at the reset would take about 20 to 30 B of code. Not asked for.
@@ -95,7 +106,7 @@ From the review of 2026-11-25. First decide if each check is worth having.
 
 - CI does not check a build when only one of its specs changes. The test of the build selection matches text only.
 - The pre-commit hook reads the working tree, not the staged content, for documents and web files.
-- `epm2mod init` accepts an edited binutils source as the pinned one.
+- `epm2mod repo init` accepts an edited binutils source as the pinned one.
 - Untracked files under `cli/`, `tools/`, `emulator/` and `gen/` take part in local checks.
 - The log's build id names the dictionary, not the firmware: put a firmware id in the `boot` event.
 

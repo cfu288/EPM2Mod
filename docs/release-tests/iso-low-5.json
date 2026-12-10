@@ -1,0 +1,33 @@
+{
+  "menu_differs": {
+    "screens": [
+      {
+        "prefix": "custrows00",
+        "why": "Custom Menu A: the row Preset MF distance after AF Mode, and its picker (snap-menu); the rows after it move one place down"
+      },
+      {
+        "prefix": "custrows01",
+        "why": "Custom Menu A and B: the rows that moved down; Button Function: the Fn Function entries Preset MF and Myset1 to Myset4 with their help texts (snap-menu, myset-button-2)"
+      },
+      {
+        "prefix": "custrows02",
+        "why": "Custom Menu B: the row Mysets for iAUTO (custom-menu-rows-9, myset-modescreen-3)"
+      },
+      {
+        "prefix": "custrows05",
+        "why": "Custom Menu E: ISO LOW in the ISO list (iso-low)"
+      },
+      {
+        "prefix": "custrows10",
+        "why": "Custom Menu J: the row Run Custom Script, a developer tool (card-runner-10)"
+      }
+    ]
+  },
+  "passed": {
+    "since": "v2026.11.30",
+    "base": "light-box-dial",
+    "base_sha256": "1b45771d883b80ec66d5cf79aa00665e714846c68ad473c9c548b2975f45c770",
+    "sha256": "b2eddd266ccf839bed1937660571aa9acacc28f2474ef550b55f737f3df58168",
+    "screens_sha256": "2991444dba91552a5e909201808056e2263361f9121fc36e674477e20bc29365"
+  }
+}

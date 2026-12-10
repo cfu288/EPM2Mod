@@ -50,7 +50,7 @@ the build usb-live-2), **lab** (the emulator), **code**. The measurements are in
 
 This tutorial writes a five-step script, checks it, stages it, runs it and reads the result. The script reads the ISO
 setting, sets ISO 200, reads it back, takes one picture and sets ISO Auto again. You need a checkout with the
-emulator and Olympus's firmware (`uv run epm2mod init`, `uv run epm2mod fetch-stock`). The camera run also needs an
+emulator and Olympus's firmware (`uv run epm2mod repo init`, `uv run epm2mod repo fetch-stock`). The camera run also needs an
 E-PM2 that runs `runner-2`, its card and a lens.
 
 The commands below were run on 2026-12-08 and the outputs are theirs, with folder names shortened. The camera run of
@@ -61,7 +61,7 @@ this script was not done: the output of step 6 is the reader's on the emulator's
 The check runs the script on the image the camera runs.
 
 ```sh
-uv run epm2mod make runner-2
+uv run epm2mod build make runner-2
 ```
 
 ```text
@@ -69,7 +69,7 @@ wrote /path/to/epm2-tools/build/runner-2.BIN (firmware, sha256 57248eeb205963b02
 ```
 
 When the camera runs the Disable IBIS variant, add `--disable-ibis` to every `epm2mod script` line below. The
-commands make the image themselves; `make` is here only to show its sha256. The variant's image is
+commands make the image themselves; `build make` is here only to show its sha256. The variant's image is
 `runner-2-no-stabilizer.BIN`, sha256 `c0e7c154ec0fab2b8e77bbfb433837621fa8873ad38ef7105184b1a989993df0`.
 
 ### 2. Write the script
@@ -112,7 +112,7 @@ Setting 6 is ISO; 1536 is ISO 200 and 0 is Auto. `criteria` names what the test 
 the ids it proves. The camera focuses during `wait 2`. `iso_frame` is the Debug Log event of a recorded frame. The
 emulator takes no picture, so that line carries the word `camera`: the check leaves it out.
 
-### 3. Check it in the emulator
+### 3. Check it in the emulator with script check
 
 ```sh
 uv run epm2mod script check /path/to/hello.src
@@ -140,7 +140,7 @@ REFUSED:
   line 12 'set 6 1500' ('app Set_CameraUserInfo 6 1500'): value 1500 for info 6 was neither seen in the lab nor read from this camera
 ```
 
-### 4. Stage it
+### 4. Stage it with script stage and list it with script show
 
 ```sh
 uv run epm2mod script stage /path/to/hello.src /path/to/card
@@ -192,7 +192,7 @@ The camera runs `runner-2` ([install.md](../user/install.md) says how to flash a
 If the menu has no Custom Menu tab, set it to show in **MENU** → Setup Menu (wrench tab) → **Menu Display**. The
 runner sets Debug Log to On by itself and leaves it On. The row is Off again after the arm.
 
-### 6. Read the result
+### 6. Read the result with script read
 
 ```sh
 uv run epm2mod script read /path/to/EPM2LOG.BIN /path/to/hello.src
@@ -252,6 +252,7 @@ A `#` starts a comment, but not inside a `shell` or `expect answer` line. Number
 | `pace SECONDS` | The wait after each key from here on. The default is 0.3; the menu walks of every test so far use 0.6 |
 | `require ID == VALUE [IDS]` | A `get` and an `expect` before the first step |
 | `step "TITLE"` | Starts a step. Its first operation must be one that leaves a record, not a wait |
+| `camera-only "REASON"` | The first line of a step, once in a script. From this step on the script runs on the camera only. The emulator check replays the steps before it. Each expectation after it is a `camera` one. Only after it may a shell line press the playback key, which stops the emulator |
 | `key K ...` | Press and release each key, each followed by the pace wait. K is OK, UP, DOWN, LEFT, RIGHT, MENU, INFO or FN |
 | `down K`, `up K` | One half of a press of the shutter button. K is HALF or FULL |
 | `wait SECONDS` | 0 to 60, to the millisecond |
@@ -266,7 +267,7 @@ A `#` starts a comment, but not inside a `shell` or `expect answer` line. Number
 | `expect cursor OP VALUE [IDS]` | The menu cursor bytes after it: tab × 256 + row |
 | `expect ret OP VALUE [IDS]` | The return value of the last shell line |
 | `expect answer /REGEX/ [IDS]` | The first 96 bytes of the last shell line's answer |
-| `expect event NAME [FIELD OP VALUE ...] [count OP N] [IDS]` | Debug Log events of this step with those fields; at least one without `count`. The field names are those of `uv run epm2mod log FILE --json` |
+| `expect event NAME [FIELD OP VALUE ...] [count OP N] [IDS]` | Debug Log events of this step with those fields; at least one without `count`. The field names are those of `uv run epm2mod log decode FILE --json` |
 
 OP is `==`, `!=`, `>=` or `<=`. `[IDS]` is the criteria the line proves, as `[C1 C2]`; it may be left out. The word
 `camera` after it marks an expectation that the emulator cannot meet. A criterion fails when one of its expectations
@@ -347,7 +348,7 @@ reason for each).
 
 ### Debug Log records
 
-`uv run epm2mod log /path/to/EPM2LOG.BIN` decodes them. The dictionary is `data/logdict/events-7a4402936b3c91f4.json`.
+`uv run epm2mod log decode /path/to/EPM2LOG.BIN` decodes them. The dictionary is `data/logdict/events-7a4402936b3c91f4.json`.
 
 | Event | Fields | When |
 |---|---|---|
@@ -448,7 +449,7 @@ way, and so did the run of the test build `armed-1` on 2026-12-08.
 2. Connect the camera in USB mode Storage, with the card's disk not mounted on the computer, and run:
 
    ```sh
-   uv run epm2mod cam run data/cam/script-arm.txt
+   uv run epm2mod camera run data/cam/script-arm.txt
    ```
 
    The script checks the build's label in the camera's memory (EPM2Mod 2027.01.09, the label of
@@ -458,12 +459,12 @@ way, and so did the run of the test build `armed-1` on 2026-12-08.
 3. Pull the cable. The camera switches off. Press **ON/OFF**.
 4. The run starts about 3 seconds after live view shows. The camera sets the arm back to 1 and saves the settings
    before the first step, so the next start runs nothing.
-5. After the end signal, connect the camera again and run `uv run epm2mod cam run data/cam/script-after.txt`. It
+5. After the end signal, connect the camera again and run `uv run epm2mod camera run data/cam/script-after.txt`. It
    prints the arm's two values and USB Mode, writes the arm to 1 in case a value was left, and checks that the card
    lists `EPM2LOG.BIN`.
 
 While the arm is stored, the row reads **On** (lab). A script cannot arm the next run: `epm2mod script check` refuses a
-write of setting 448. `epm2mod cam` allows it over the cable only.
+write of setting 448. `epm2mod camera` allows it over the cable only.
 
 ### Copy the screen to the card
 
@@ -474,7 +475,7 @@ on 2026-12-09, each with status 0 and the length asked for.
 
 A copy is up to eight files, `EPM2S<n><part>.BIN` in the card's root, with n from 1 to 9 for the stop.
 [camera-shell.md](camera-shell.md) lists each line with its one address and length. Send `shell file cd /` first.
-A file is written once in a run. Only a script may write them: `epm2mod cam` refuses them over the cable, where the
+A file is written once in a run. Only a script may write them: `epm2mod camera` refuses them over the cable, where the
 screen is black.
 
 | Part | Line | Holds |
@@ -562,5 +563,5 @@ edit a staged file by hand.
 - To go back, flash `runner-2`, the build that was pinned before `myset-panel-6`, or the stock firmware
   ([install.md](../user/install.md)).
 - A build with the runner is not for a release. Its description carries `"developer_tool": true`, and a description
-  that lists a `card-runner` spec without the key does not load (`cli/src/epm2mod/builds.py`). `epm2mod release`
+  that lists a `card-runner` spec without the key does not load (`cli/src/epm2mod/builds.py`). `epm2mod release check`
   refuses a build that has the key unless `--developer-tool` is given.

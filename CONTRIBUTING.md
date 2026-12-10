@@ -11,19 +11,19 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/), git, gcc
 
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
-uv run epm2mod init           # the MN103 assembler, Node, the emulator, Olympus's firmware, the firmware map, the commit hooks
-uv run epm2mod init --check   # changes nothing: says what is present and what is missing
+uv run epm2mod repo init           # the MN103 assembler, Node, the emulator, Olympus's firmware, the firmware map, the commit hooks
+uv run epm2mod repo init --check   # changes nothing: says what is present and what is missing
 ```
 
-`uv run epm2mod init` takes about 3 minutes. It puts everything inside the repository, but a Node version through nvm.
+`uv run epm2mod repo init` takes about 3 minutes. It puts everything inside the repository, but a Node version through nvm.
 On Debian and Ubuntu it gets a missing bison or flex by itself.
 
 ## Check your clone
 
 ```sh
-tools/ci.sh python   # what CI runs: format, types, tests, generators, the pinned build and each build you changed
-tools/ci.sh web      # only for a change in web/
-tools/ci.sh quick NAME [--disable-ibis]   # before a flash: makes that build with its checks, starts it on the update path
+uv run epm2mod repo check python   # what CI runs: format, types, tests, generators, the pinned build and each build you changed
+uv run epm2mod repo check web      # only for a change in web/
+uv run epm2mod build make NAME --disable-ibis && uv run epm2mod build check NAME --disable-ibis   # before a flash: that build with its checks, started on the update path
 tools/menu-check.sh  # the menu comparison of each build you changed; a pull request runs it, so you rarely need to
 ```
 
@@ -40,17 +40,17 @@ A feature is one or more patch specs in `data/specs/` and a build description in
    [cli/src/epm2mod/spec.py](cli/src/epm2mod/spec.py). Each operation gives the bytes that it expects and the new
    bytes. For new code, [docs/reference/code-space-map.md](docs/reference/code-space-map.md) lists the free space.
    A spec with more than a few bytes gets a generator in [gen/](gen/README.md).
-3. **Write the build description.** `uv run epm2mod builds` names the pinned build. Copy its description to `data/builds/NAME.json`, remove
+3. **Write the build description.** `uv run epm2mod build list` names the pinned build. Copy its description to `data/builds/NAME.json`, remove
    `sha256` and `camera_tested`, and add your spec at the end of `specs`.
 4. **Make it and check it.**
 
    ```sh
-   uv run epm2mod make NAME
-   uv run epm2mod lint NAME
+   uv run epm2mod build make NAME
+   uv run epm2mod build lint NAME
    ```
 
-   `make` runs the free-space check, which holds the load-order check, and starts the result in the emulator. A
-   build that fails, or that cannot be started in the emulator, is not written. `lint` prints what may be harmful
+   `build make` runs the free-space check, which holds the load-order check, and starts the result in the emulator. A
+   build that fails, or that cannot be started in the emulator, is not written. `build lint` prints what may be harmful
    and is not proven safe; read each warning, it does not fail. The rule behind the load-order warnings is in
    [docs/dev/load-order.md](docs/dev/load-order.md).
 5. **Declare the menu screens it changes.** A pull request crawls every menu screen of your build and of the pinned

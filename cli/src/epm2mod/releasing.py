@@ -1,7 +1,7 @@
-"""Plan a release (``epm2mod release``): check and name the next release of the pinned build.
+"""Plan a release (``epm2mod release check``): check and name the next release of the pinned build.
 
 The release workflow on GitHub (started by hand, ``workflow_dispatch``) runs
-the hard checks and this, makes the zip with ``epm2mod package``, tests it on
+the hard checks and this, makes the zip with ``epm2mod release package``, tests it on
 three systems, and then publishes the GitHub release, which creates the tag. No
 person pushes a tag. This module only decides whether the repository is ready,
 which version comes next, and what the notes say.
@@ -32,13 +32,14 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import readme
+from . import readme, testplan
 from .builds import pinned_description
 from .errors import BuildError, Epm2ModError
 from .fileio import read_text, write_bytes
+from .hashing import sha256_bytes
 from .paths import RepoPaths
 from .pipeline import check_free_space, check_in_emulator, no_stabilizer_image
-from .release import check_version, stamp
+from .release import check_only_the_label_differs, check_version, stamp
 
 #: The tags of the pinned build's releases (final, second of a day, rc), as git globs. A test release of a named
 #: build (``vLABEL-NAME.N``) matches none, so the next release's changes are counted from the last of these.
@@ -256,9 +257,27 @@ def plan(
         problems.append("HEAD is not origin/main: push, or check out main")
     if rc is not None and commit != _git(paths, "rev-parse", f"{rc}^{{commit}}"):
         problems.append(f"HEAD is not {rc}: check it out")
+    # the plan is read from main: a final release is made from the rc's commit, and the run's result comes after it
+    plan_file = paths.relative(testplan.plan_path(paths, chosen.name))
+    try:
+        plan_text: str | None = _git(paths, "show", f"origin/main:{plan_file}")
+    except BuildError:
+        plan_text = None
+    problems += [
+        f"test plan: {p}" for p in testplan.problems(paths, chosen, plan_text, None)
+    ]
+    try:
+        menus: str | None = _git(
+            paths,
+            "show",
+            f"origin/main:{paths.relative(testplan.menus_path(paths, chosen.name))}",
+        )
+    except BuildError:
+        menus = None
+    problems += [f"menus: {p}" for p in testplan.menu_problems(paths, chosen, menus)]
     if not readme.is_current(paths):
         problems.append(
-            "the generated documents are out of date: run 'epm2mod generate'"
+            "the generated documents are out of date: run 'epm2mod repo generate'"
         )
     problems += [f"feature list: {p}" for p in readme.feature_problems(paths)]
     try:
@@ -267,6 +286,9 @@ def plan(
     except BuildError as error:
         return None, problems + [str(error)]
     released, tested = chosen, None
+    firmware: set[str] = (
+        set()
+    )  # the sha256 of the released image and of its Disable IBIS variant
     if not problems:
         # the image that is released, with the label of the day or as tested: checked here, on this computer
         try:
@@ -279,12 +301,18 @@ def plan(
                 if released.no_stabilizer is not None:
                     variant = released.with_no_stabilizer()
                     check_free_space(paths, variant)
-                    write_bytes(
-                        path, no_stabilizer_image(paths, released)[0], BuildError
-                    )
+                    variant_image = no_stabilizer_image(paths, released)[0]
+                    firmware.add(sha256_bytes(variant_image))
+                    write_bytes(path, variant_image, BuildError)
                     check_in_emulator(paths, path, variant.boot_differs)
             if released.sha256 != chosen.sha256:
                 tested = (chosen.sha256, chosen.label)
+                # When the rc only relabels the tested build, count the camera run of the tested build (stamp checked it).
+                firmware.add(str(chosen.sha256))
+                if released.no_stabilizer is not None:
+                    tested_variant = no_stabilizer_image(paths, chosen)[0]
+                    check_only_the_label_differs(paths, tested_variant, variant_image)
+                    firmware.add(sha256_bytes(tested_variant))
         except Epm2ModError as error:
             problems.append(f"the build with the label {day}: {error}")
         else:
@@ -292,6 +320,12 @@ def plan(
                 problems.append(
                     f"the firmware {released.sha256} is not the firmware of {rc} ({rc_sha256})"
                 )
+            if rc is not None and plan_text is not None and released.sha256 is not None:
+                firmware.add(released.sha256)
+                problems += [
+                    f"test plan: {p}"
+                    for p in testplan.result_problems(plan_text, firmware)
+                ]
     if problems or released.sha256 is None or released.label is None:
         return None, problems
     previous: str | None = rc

@@ -372,7 +372,7 @@
     },
     {
       "name": "quick check time",
-      "what": "tools/ci.sh quick NAME, the check before a flash",
+      "what": "epm2mod build make NAME and build check NAME, the check before a flash",
       "unit": "seconds",
       "limit": null,
       "limit_source": "",

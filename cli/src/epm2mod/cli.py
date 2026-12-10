@@ -59,13 +59,14 @@ from .errors import (
     UnavailableError,
     UsageError,
 )
-from .eventlog import Dictionary, decode, expand, load_dictionary
+from .eventlog import Dictionary, compact, decode, expand, load_dictionary
 from .fileio import (
     read_bytes,
     read_json,
     read_text,
     write_bytes,
     write_json,
+    write_text,
 )
 from .hashing import sha256_bytes
 from .logsummary import summarize
@@ -76,7 +77,10 @@ from .pipeline import (
     Inspection,
     MakeResult,
     Outcome,
+    check_free_space,
+    check_in_emulator,
     clear_outputs,
+    image_path,
     inspect_card,
     inspect_file,
     install,
@@ -100,6 +104,11 @@ PROG = "epm2mod"
 def prog() -> str:
     """Return the program's name for usage lines, examples and hints: the launcher's (``PROG_ENV``), or ``epm2mod``."""
     return os.environ.get(PROG_ENV) or PROG
+
+
+def run_name() -> str:
+    """Return how the reader starts the program in a hint or message: the launcher's name, or ``uv run epm2mod``."""
+    return os.environ.get(PROG_ENV) or "uv run " + PROG
 
 
 def named(text: str, name: str) -> str:
@@ -438,15 +447,25 @@ COMMANDS: dict[str, Command] = {
             ("epm2mod serve", "epm2mod serve --no-browser --port 8765"),
         ),
         Command(
-            "make",
+            "build",
+            DEVELOPERS,
+            "Make, check and pin firmware builds (list, make, lint, check, pin, apply).",
+            "nothing by itself: give an action",
+            True,
+            "",
+            ("epm2mod build --help",),
+            guide="build_guide",
+        ),
+        Command(
+            "build make",
             DEVELOPERS,
             "Make a build into the output folder.",
             "NAME.BIN, and DCOLYMP with the firmware as on the card, in the output folder",
             True,
             _DOWNLOAD,
             (
-                "epm2mod make epm2mod-2026.11.19",
-                "epm2mod make debug-log -o E1019999.BIN",
+                "epm2mod build make epm2mod-2026.11.19",
+                "epm2mod build make debug-log -o E1019999.BIN",
             ),
             {
                 "dry_run": "true if nothing was written",
@@ -457,13 +476,13 @@ COMMANDS: dict[str, Command] = {
             {3: "no build of that name", 5: "the result is not the recorded build"},
         ),
         Command(
-            "builds",
+            "build list",
             DEVELOPERS,
             "List the build descriptions and the pinned one.",
             "a line per build",
             True,
             "",
-            ("epm2mod builds",),
+            ("epm2mod build list",),
             {
                 "pinned": "the name of the pinned build",
                 "builds": "the builds",
@@ -476,50 +495,83 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
-            "init",
+            "repo",
+            DEVELOPERS,
+            "Set up and check the checkout (init, generate, check, fetch-stock).",
+            "nothing by itself: give an action",
+            True,
+            "",
+            ("epm2mod repo --help",),
+            guide="repo_guide",
+        ),
+        Command(
+            "repo init",
             DEVELOPERS,
             "Set up a checkout: the MN103 binutils, Node, the emulator, Olympus's firmware, "
             "the firmware map, the commit hooks.",
             "a line per item; with --check, what is present and what is missing, and nothing is changed",
             True,
             "for what is missing: Olympus's firmware, the git submodules, a Node version through nvm",
-            ("epm2mod init", "epm2mod init --check"),
+            ("epm2mod repo init", "epm2mod repo init --check"),
             {},
             {1: "with --check: an item is missing"},
         ),
         Command(
-            "lint",
+            "build lint",
             DEVELOPERS,
             "Print what in a build may be harmful and is not proven safe.",
             "WARN lines: jumps from early-loaded to late-loaded code, first code. "
             "Warnings do not change the exit status",
             True,
             "",
-            ("epm2mod lint NAME",),
+            ("epm2mod build lint NAME",),
             {},
             {
                 6: "the report cannot be made (Olympus's firmware or the MN103 objdump is missing)"
             },
         ),
         Command(
-            "pin",
+            "build check",
+            DEVELOPERS,
+            "Run the hard checks on a made build: free space and load order, the start-up and the update path "
+            "in the emulator.",
+            "a line per check; nothing is written",
+            True,
+            "",
+            ("epm2mod build check NAME", "epm2mod build check NAME --disable-ibis"),
+            {
+                "build": "the name of the build, with the variant's ending",
+                "passed": "true if every check passed",
+                "checks": "the result line of each check that ran, in order",
+                "problem": "the report of the check that failed, else null",
+            },
+            {
+                1: "a check failed: do not flash the build",
+                3: "no build of that name, or it is not made yet",
+                6: "the emulator is not set up",
+            },
+        ),
+        Command(
+            "build pin",
             DEVELOPERS,
             "Record a passed camera test and pin the build.",
             "the build description with the test record, and the pointer to the pinned build",
             True,
             "",
-            ("epm2mod pin NAME --date 2026-11-19 --sha256 HEX",),
+            ("epm2mod build pin NAME --date 2026-11-19 --sha256 HEX",),
             {},
             {5: "the build does not give that sha256"},
         ),
         Command(
-            "apply",
+            "build apply",
             DEVELOPERS,
             "Apply patch specs without a build description.",
             "the firmware file at FILE",
             True,
             "",
-            ("epm2mod apply SPEC --from OLY_E_101_1600_0000_0000.BIN -o test.BIN",),
+            (
+                "epm2mod build apply SPEC --from OLY_E_101_1600_0000_0000.BIN -o test.BIN",
+            ),
             {},
             {
                 3: "the --from file is missing",
@@ -527,13 +579,28 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
-            "fetch-stock",
+            "repo check",
+            DEVELOPERS,
+            "Run the hard checks that CI runs (the project's CI script): run it before a pull request.",
+            "a heading per step, and the whole output of a step that fails",
+            True,
+            "for the base commit (origin's main) and, the first time, the web packages",
+            (
+                "epm2mod repo check",
+                "epm2mod repo check python",
+                "epm2mod repo check web",
+            ),
+            {},
+            {1: "a check failed or could not run"},
+        ),
+        Command(
+            "repo fetch-stock",
             DEVELOPERS,
             "Download Olympus's firmware of the pinned build and check it.",
             "the firmware in the cache folder, and its path",
             True,
             _DOWNLOAD,
-            ("epm2mod fetch-stock",),
+            ("epm2mod repo fetch-stock",),
             {
                 "path": "where the file is kept",
                 "sha256": "its sha256",
@@ -543,60 +610,93 @@ COMMANDS: dict[str, Command] = {
             {5: "the download is not the right file", 6: "no network"},
         ),
         Command(
-            "films pack",
+            "look",
+            DEVELOPERS,
+            "Make a look pack from fit files (pack).",
+            "nothing by itself: give an action",
+            True,
+            "",
+            ("epm2mod look --help",),
+            guide="look_guide",
+        ),
+        Command(
+            "look pack",
             DEVELOPERS,
             "Write a look pack from a look list of fit files, for films that are not in the catalogue yet.",
             "the look pack on the card or at FILE; then the camera steps",
             True,
             "",
-            ("epm2mod films pack LIST --card /path/to/card",),
+            ("epm2mod look pack LIST --card /path/to/card",),
             _FILMS_SET_JSON,
             _SET_EXITS,
         ),
         Command(
-            "generate",
+            "repo generate",
             DEVELOPERS,
             "Write the generated parts of the documents and the CLI reference.",
             "the files it wrote; with --check, the files that differ",
             True,
             "",
-            ("epm2mod generate", "epm2mod generate --check"),
+            ("epm2mod repo generate", "epm2mod repo generate --check"),
             {},
             {1: "with --check: a file differs from the generated one"},
         ),
         Command(
             "log",
             DEVELOPERS,
+            "Read camera logs and keep their dictionaries (decode, compact).",
+            "nothing by itself: give an action",
+            True,
+            "",
+            ("epm2mod log --help",),
+            guide="log_guide",
+        ),
+        Command(
+            "log decode",
+            DEVELOPERS,
             "Decode a camera log file (EPM2LOG.BIN).",
             "a short report",
             True,
             "",
-            ("epm2mod log EPM2LOG.BIN", "epm2mod log EPM2LOG.BIN --json"),
+            ("epm2mod log decode EPM2LOG.BIN", "epm2mod log decode EPM2LOG.BIN --json"),
             {
                 "events": "the events in order, each an object with the keys that the event dictionary gives it",
             },
         ),
         Command(
-            "cam",
+            "log compact",
+            DEVELOPERS,
+            "Make kept event dictionaries compact: each event and table once, in the definitions file.",
+            "a line per file it wrote; with --dry-run, per file it would write",
+            True,
+            "",
+            ("epm2mod log compact FILE",),
+            {},
+            {
+                7: "a file is the current dictionary or the definitions file, or is not there"
+            },
+        ),
+        Command(
+            "camera",
             DEVELOPERS,
             "Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff).",
             "nothing by itself: give an action (run, snapshot or diff)",
             True,
             "",
-            ("epm2mod cam run --help",),
+            ("epm2mod camera run --help",),
             guide="cam_guide",
         ),
         Command(
-            "cam run",
+            "camera run",
             DEVELOPERS,
             "Run a script of allow-listed shell lines on the camera over USB (camera in USB mode Storage).",
             "each line and its answer, also in the transcript file; with --dry-run, the lines it would send",
             True,
             "",
             (
-                "epm2mod cam run SCRIPT --dry-run",
+                "epm2mod camera run SCRIPT --dry-run",
                 "uv sync --extra usb",
-                "sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam run SCRIPT",
+                "sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera run SCRIPT",
             ),
             {},
             {
@@ -608,16 +708,16 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
-            "cam snapshot",
+            "camera snapshot",
             DEVELOPERS,
             "Save the camera's settings, counters, lens data and battery over USB to a JSON file.",
             "the JSON file; with --dry-run, the lines it would send",
             True,
             "",
             (
-                "epm2mod cam snapshot BEFORE --dry-run",
+                "epm2mod camera snapshot BEFORE --dry-run",
                 "uv sync --extra usb",
-                "sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod cam snapshot BEFORE",
+                "sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot BEFORE",
             ),
             {},
             {
@@ -627,14 +727,16 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
-            "cam diff",
+            "camera diff",
             DEVELOPERS,
             "Show the settings and values that differ between two snapshots.",
             "a line per changed setting (with its name where the project has one) or value",
             True,
             "",
-            ("epm2mod cam diff BEFORE AFTER",),
-            {},
+            ("epm2mod camera diff BEFORE AFTER",),
+            {
+                "differences": "a line per changed setting or value, as the text output shows them"
+            },
             {1: "the snapshots differ"},
         ),
         Command(
@@ -691,7 +793,11 @@ COMMANDS: dict[str, Command] = {
             True,
             "",
             ("epm2mod script show EPM2CMD.BIN",),
-            {},
+            {
+                "operations": "the operations in order",
+                "operations[].offset": "its offset in the file",
+                "operations[].text": "its source line",
+            },
             {7: "the file is not a compiled script"},
         ),
         Command(
@@ -726,13 +832,24 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
-            "package",
+            "release",
+            RELEASES,
+            "Plan the camera test of a release, check that it can be made, and make its zip "
+            "(plan, record, check, package).",
+            "nothing by itself: give an action",
+            True,
+            "",
+            ("epm2mod release --help",),
+            guide="release_guide",
+        ),
+        Command(
+            "release package",
             RELEASES,
             "Write the release zip.",
             "EPM2Mod-VERSION.zip in the output folder",
             True,
             "",
-            ("epm2mod package --release-version 2026.11.19-dev",),
+            ("epm2mod release package --release-version 2026.11.19-dev",),
             {
                 "dry_run": "true if nothing was written",
                 "zip": "the zip's path",
@@ -742,7 +859,43 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
-            "release",
+            "release plan",
+            RELEASES,
+            "Write the test plan of a release, or check that it covers every firmware change.",
+            "a new plan file with one row per change since the last release; for a plan that exists, "
+            "the rows that are missing or incomplete",
+            True,
+            "",
+            ("epm2mod release plan", "epm2mod release plan myset-panel-7 --check"),
+            {
+                "plan": "the plan file",
+                "since": "the last final release, like v2026.11.30 (null for none)",
+                "changes": "the specs that the build adds or changes since then",
+                "written": "true if the plan file was written now",
+                "problems": "why the plan does not cover the changes (empty if it does)",
+            },
+            {1: "the plan does not cover every change, or with --check it is missing"},
+        ),
+        Command(
+            "release record",
+            RELEASES,
+            "Record the result of the camera run in the test plan.",
+            "the plan's Result section: the firmware's sha256 and the summary lines of script read",
+            True,
+            "",
+            (
+                "epm2mod release record myset-panel-7 --read read.log --firmware E1019999.BIN",
+            ),
+            {
+                "plan": "the plan file",
+                "sha256": "the sha256 of the firmware",
+                "problems": "why the result "
+                "does not allow a release (empty if it does)",
+            },
+            {1: "the result is not all PASS, or the plan does not cover every change"},
+        ),
+        Command(
+            "release check",
             RELEASES,
             "Check that the repository is ready for the next release, and name it.",
             "the release notes and the tag's name. It creates no tag: the release workflow on GitHub "
@@ -750,9 +903,9 @@ COMMANDS: dict[str, Command] = {
             True,
             "the network, for the tags and main of origin",
             (
-                "epm2mod release",
-                "epm2mod release --final --from v2026.11.29-rc.1",
-                "epm2mod release --build NAME",
+                "epm2mod release check",
+                "epm2mod release check --final --from v2026.11.29-rc.1",
+                "epm2mod release check --build NAME",
             ),
             {
                 "ready": "true if the release can be made",
@@ -780,7 +933,7 @@ def _progress(line: str) -> None:
 
 def _hint(text: str) -> None:
     """Print a hint on stderr, with the program's name in its command lines."""
-    print(named(text, prog()), file=sys.stderr)
+    print(named(text, run_name()), file=sys.stderr)
 
 
 def _print_steps(steps: Sequence[camera_steps.Step]) -> None:
@@ -943,11 +1096,9 @@ def _install(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _films(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod films`` (the list), ``films set`` or ``films pack``."""
+    """Run ``epm2mod films`` (the list) or ``films set``."""
     if args.action == "set":
         return _films_set(args, ctx)
-    if args.action == "pack":
-        return _films_pack(args, ctx)
     films = catalogue.films(ctx.locator)
     if args.json:
         _document(
@@ -980,13 +1131,12 @@ def _films(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _films_pack(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod films pack``: a film file from a look list of fit files (developers)."""
+    """Run ``epm2mod look pack``: a film file from a look list of fit files (developers)."""
     checkout = ctx.checkout()
     try:
         from .looks import lookpack
     except ModuleNotFoundError as error:
         raise _numpy_needed(error) from None
-    args.command_name = "films pack"
     looks = lookpack.load_list(checkout, Path(args.list))
     outcome = set_films(
         ctx.locator,
@@ -1088,7 +1238,7 @@ def _serve(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _make(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod make``.
+    """Run ``epm2mod build make``.
 
     What an earlier run left is removed before the description is read: first the card folder, then the image of
     the build.
@@ -1122,15 +1272,16 @@ def _make(args: argparse.Namespace, ctx: Context) -> int:
     if not args.dry_run:
         tested = checkout.build(args.build).tested
         _hint(
-            f"To write a card: epm2mod install --card DIR --build {args.build}"
+            f"To write a card: 'epm2mod install --card DIR --build {args.build}"
             + (" --disable-ibis" if args.no_stabilizer else "")
             + ("" if tested else " --allow-untested")
+            + "'"
         )
     return 0
 
 
 def _builds(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod builds``."""
+    """Run ``epm2mod build list``."""
     checkout = ctx.checkout()
     pinned = checkout.pinned_build().name
     found = checkout.all_builds()
@@ -1153,17 +1304,19 @@ def _builds(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _init(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod init``: set up the checkout, or with ``--check`` report what is missing."""
+    """Run ``epm2mod repo init``: set up the checkout, or with ``--check`` report what is missing."""
     from .init import init
 
     missing = init(ctx.checkout(), args.check, print)
     if missing:
-        _hint("missing: " + ", ".join(missing) + ". To set them up: epm2mod init")
+        _hint(
+            "missing: " + ", ".join(missing) + ". To set them up: 'epm2mod repo init'"
+        )
     return DIFFERS if missing else 0
 
 
 def _lint(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod lint``: the project's lint tool, ``TOOL DESCRIPTION``.
+    """Run ``epm2mod build lint``: the project's lint tool, ``TOOL DESCRIPTION``.
 
     Warnings do not fail the command. A report that cannot be made does (exit status 6): no warning is not the
     same as no report.
@@ -1183,13 +1336,46 @@ def _lint(args: argparse.Namespace, ctx: Context) -> int:
     if done.returncode != 0:
         raise UnavailableError(
             f"{args.build} is not linted: {checkout.relative(tool)} could not make its report "
-            "(run 'epm2mod init --check')"
+            "(run 'epm2mod repo init --check')"
         )
     return 0
 
 
+def _build_check(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod build check``: the hard checks on the image that ``build make`` left in the output folder."""
+    checkout = ctx.checkout()
+    description = checkout.build(args.build)
+    if args.no_stabilizer:
+        description = description.with_no_stabilizer()
+    image = image_path(checkout, description.name)
+    if not image.is_file():
+        raise NotFoundError(
+            f"{checkout.relative(image)} is not made yet: epm2mod build make {args.build}"
+            + (" --disable-ibis" if args.no_stabilizer else "")
+        )
+    lines: list[str] = []
+    problem = None
+    try:
+        lines.append(check_free_space(checkout, description))
+        lines += check_in_emulator(checkout, image, description.boot_differs)
+    except BuildError as error:
+        problem = str(error)
+    if args.json:
+        _document(
+            args.command_name,
+            True,
+            build=description.name,
+            passed=problem is None,
+            checks=lines,
+            problem=problem,
+        )
+    else:
+        print("\n".join(lines + ([problem] if problem else [])))
+    return DIFFERS if problem else 0
+
+
 def _pin(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod pin``."""
+    """Run ``epm2mod build pin``."""
     checkout = ctx.checkout()
     try:
         check_test_date(args.date, datetime.date.today())
@@ -1200,7 +1386,7 @@ def _pin(args: argparse.Namespace, ctx: Context) -> int:
         checkout.build(args.build),
         args.sha256,
         args.date,
-        log=lambda line: print(named(line, prog())),
+        log=lambda line: print(named(line, run_name())),
         dry_run=args.dry_run,
         keep_pinned=args.no_pin,
     )
@@ -1208,7 +1394,7 @@ def _pin(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _apply(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod apply``."""
+    """Run ``epm2mod build apply``."""
     checkout = ctx.checkout()
     out = output_path(args.out)
     specs = [load_spec(Path(spec)) for spec in args.specs]
@@ -1242,7 +1428,7 @@ def _apply(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _fetch_stock(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod fetch-stock``: the stock firmware of the pinned build."""
+    """Run ``epm2mod repo fetch-stock``: the stock firmware of the pinned build."""
     checkout = ctx.checkout()
     stock = checkout.pinned_build().stock_firmware
     path = stock_path(checkout, stock)
@@ -1277,7 +1463,7 @@ def _numpy_needed(error: ModuleNotFoundError) -> UnavailableError:
 
 
 def _generate(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod generate``: write (or, with ``--check``, compare) the generated parts of the documents."""
+    """Run ``epm2mod repo generate``: write (or, with ``--check``, compare) the generated parts of the documents."""
     checkout = ctx.checkout()
     if not args.check:
         written = readme.rewrite(checkout)
@@ -1290,7 +1476,7 @@ def _generate(args: argparse.Namespace, ctx: Context) -> int:
     for path in stale_documents:
         print(f"{path}: the generated parts are out of date")
     if stale_documents:
-        _hint("run 'epm2mod generate'")
+        _hint("run 'epm2mod repo generate'")
     if stale_documents or problems:
         return DIFFERS
     print("the generated parts of the documents are up to date")
@@ -1298,7 +1484,7 @@ def _generate(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _dictionaries(args: argparse.Namespace, checkout: RepoPaths) -> list[Dictionary]:
-    """Return the dictionaries for ``epm2mod log``, the main one first.
+    """Return the dictionaries for ``epm2mod log decode``, the main one first.
 
     Without ``--dict`` these are the locator's event dictionaries: the current one and, for the logs of older
     builds, the older ones. The art codes of the film slots get the film labels of the film list, if it is there.
@@ -1315,7 +1501,7 @@ def _dictionaries(args: argparse.Namespace, checkout: RepoPaths) -> list[Diction
 
 
 def _log(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod log``: print a short report on a camera log, or its events as one ``--json`` document."""
+    """Run ``epm2mod log decode``: print a short report on a camera log, or its events as one ``--json`` document."""
     words, *older = _dictionaries(args, ctx.checkout())
     others = {other.build_id: other for other in older}
     lines = list(decode(read_bytes(Path(args.file)), words, others))
@@ -1326,6 +1512,56 @@ def _log(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+def _log_compact(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod log compact``: move the events and tables of kept dictionaries into the definitions file.
+
+    ``log decode`` reads both forms. A file that is compact already does not change. Name a file only when no
+    generator writes it and no script reads it without ``eventlog.expand``.
+    """
+    checkout = ctx.checkout()
+    kept = checkout.event_definitions
+    definitions = read_json(kept) if kept.is_file() else {}
+    current = checkout.location("events").resolve()
+    verb = "would write" if args.dry_run else "wrote"
+    for name in args.files:
+        path = Path(name).resolve()
+        if path in (current, kept.resolve()) or not path.is_file():
+            raise BuildError(f"{name} is not a kept dictionary")
+        raw = read_json(path)
+        small = compact(raw, definitions)
+        if expand(small, definitions) != expand(raw, definitions):
+            raise BuildError(f"{name}: the compact form does not expand to the file")
+        if not args.dry_run:
+            write_json(path, small)
+        print(f"{verb} {name}")
+    # one definition per line: a new build adds lines and changes none
+    lines = [
+        f" {json.dumps(key)}: {json.dumps(definitions[key], ensure_ascii=False, separators=(',', ':'))}"
+        for key in sorted(definitions)
+    ]
+    if not args.dry_run:
+        kept.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
+    print(f"{verb} {checkout.relative(kept)}")
+    return 0
+
+
+def _repo_check(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod repo check``: the project's CI script, ``TOOL [PART]``; its exit status other than 0 is 1."""
+    checkout = ctx.checkout()
+    tool = checkout.location("ci_tool")
+    try:
+        done = subprocess.run(
+            [str(tool), *([args.part] if args.part else [])],
+            cwd=checkout.root,
+            check=False,
+        )
+    except OSError as error:
+        raise UnavailableError(
+            f"{checkout.relative(tool)} cannot run: {error}"
+        ) from None
+    return DIFFERS if done.returncode else 0
+
+
 def _script(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod script check``, ``stage``, ``show`` or ``read`` (developers)."""
     from . import camscript, scriptlab
@@ -1333,8 +1569,19 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
     checkout = ctx.checkout()
     form = camscript.Format.load(read_json(checkout.location("script_tables")))
     if args.action == "show":
-        for offset, op in camscript.decode(read_bytes(Path(args.file)), form):
-            print(f"{offset:4d}  {camscript.op_text(op, form)}")
+        ops = [
+            (offset, camscript.op_text(op, form))
+            for offset, op in camscript.decode(read_bytes(Path(args.file)), form)
+        ]
+        if args.json:
+            _document(
+                args.command_name,
+                True,
+                operations=[{"offset": offset, "text": text} for offset, text in ops],
+            )
+        else:
+            for offset, text in ops:
+                print(f"{offset:4d}  {text}")
         return 0
     description = (
         pinned_description(checkout)
@@ -1393,7 +1640,8 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
             print(camscript.report(test, run, form))
         return 0 if ok else DIFFERS
     lab = scriptlab.open_lab(checkout, description, args.no_stabilizer, decode_log)
-    checked = scriptlab.check(source, lab)
+    looks = Path(args.looks).read_bytes() if args.looks else None
+    checked = scriptlab.check(source, lab, looks)
     print("\n".join(checked.lines))
     if checked.refusals:
         print("REFUSED:\n  " + "\n  ".join(checked.refusals))
@@ -1407,7 +1655,7 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod cam run``, ``cam snapshot`` or ``cam diff`` (developers)."""
+    """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
     from . import camshell
 
     allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
@@ -1417,8 +1665,10 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
             if not isinstance(doc, dict):
                 raise UsageError(f"{path}: not a snapshot (a JSON object)")
         lines = camshell.diff(snapshots[0], snapshots[1], allow.names)
-        for line in lines:
-            print(line)
+        if args.json:
+            _document(args.command_name, True, differences=lines)
+        else:
+            print("\n".join(lines), end="\n" if lines else "")
         return DIFFERS if lines else 0
     if args.action == "snapshot":
         if args.dry_run:
@@ -1488,7 +1738,7 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _package(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod package``: write the release zip."""
+    """Run ``epm2mod release package``: write the release zip."""
     from .release import make_release, release_description, release_files, zip_path
 
     checkout = ctx.checkout()
@@ -1519,7 +1769,7 @@ def _package(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _release(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod release``: check the repository and show the next release. The release workflow makes it."""
+    """Run ``epm2mod release check``: check the repository and show the next release. The release workflow makes it."""
     from .releasing import plan
 
     checkout = ctx.checkout()
@@ -1571,7 +1821,92 @@ def _release(args: argparse.Namespace, ctx: Context) -> int:
     return DIFFERS if release is None else 0
 
 
-#: The handler of each command.
+def _plan_build(
+    args: argparse.Namespace, ctx: Context
+) -> tuple[RepoPaths, BuildDescription, Path]:
+    """Return the checkout, the build that ``args.build`` names (default: the pinned build) and its plan file."""
+    from .testplan import plan_path
+
+    checkout = ctx.checkout()
+    build = (
+        checkout.pinned_build() if args.build is None else checkout.build(args.build)
+    )
+    return checkout, build, plan_path(checkout, build.name)
+
+
+def _release_plan(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod release plan``: write a new test plan, or check the one there is."""
+    from . import testplan
+
+    checkout, build, path = _plan_build(args, ctx)
+    since = testplan.last_release(checkout)
+    specs = testplan.changes(checkout, build, since)
+    written = not path.exists() and not args.check
+    if written:
+        write_text(path, testplan.skeleton(build.name, since, specs), BuildError)
+    text = path.read_text(encoding="utf-8") if path.exists() else None
+    problems = testplan.problems(checkout, build, text, None)
+    if args.json:
+        _document(
+            args.command_name,
+            True,
+            plan=str(path),
+            since=since,
+            changes=specs,
+            written=written,
+            problems=problems,
+        )
+    else:
+        if written:
+            print(
+                f"wrote {checkout.relative(path)}: {len(specs)} changes since {since}; fill in every row"
+            )
+        for problem in problems:
+            print(f"not covered: {problem}")
+        if not problems:
+            print(
+                f"{checkout.relative(path)} covers the {len(specs)} changes since {since}"
+            )
+    return DIFFERS if problems and not written else 0
+
+
+def _release_record(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod release record``: write the run's result into the test plan."""
+    from . import testplan
+
+    checkout, build, path = _plan_build(args, ctx)
+    text = read_text(path, NotFoundError)
+    digest = sha256_bytes(read_bytes(Path(args.firmware), NotFoundError))
+    reads = [read_text(Path(name), NotFoundError) for name in args.read]
+    carried = []
+    for item in args.carried or []:
+        run, _, name = item.partition(":")
+        if not run.isdigit() or not name:
+            raise UsageError(f"--carried {item}: give RUN:FILE")
+        carried.append((int(run), read_text(Path(name), NotFoundError)))
+    bases = {}
+    for item in args.base_firmware or []:
+        name, _, file = item.partition("=")
+        if not name or not file:
+            raise UsageError(f"--base-firmware {item}: give BUILD=FILE")
+        bases[name] = sha256_bytes(read_bytes(Path(file), NotFoundError))
+    text = testplan.with_result(text, digest, reads, carried, bases)
+    write_text(path, text, BuildError)
+    problems = testplan.problems(checkout, build, text, {digest})
+    if args.json:
+        _document(
+            args.command_name, True, plan=str(path), sha256=digest, problems=problems
+        )
+    else:
+        print(
+            f"wrote the result into {checkout.relative(path)}: firmware sha256 {digest}"
+        )
+        for problem in problems:
+            print(f"not passed: {problem}")
+    return DIFFERS if problems else 0
+
+
+#: The handler of each command that runs: a flat command, or an action of a namespace. ``films`` runs ``films set``.
 HANDLERS: dict[str, Handler] = {
     "cards": _cards,
     "install": _install,
@@ -1579,20 +1914,49 @@ HANDLERS: dict[str, Handler] = {
     "restore": _restore,
     "inspect": _inspect,
     "serve": _serve,
-    "make": _make,
-    "builds": _builds,
-    "init": _init,
-    "lint": _lint,
-    "pin": _pin,
-    "apply": _apply,
-    "fetch-stock": _fetch_stock,
-    "generate": _generate,
-    "log": _log,
-    "cam": _cam,
-    "script": _script,
-    "package": _package,
-    "release": _release,
+    "build list": _builds,
+    "build make": _make,
+    "build lint": _lint,
+    "build check": _build_check,
+    "build pin": _pin,
+    "build apply": _apply,
+    "repo init": _init,
+    "repo generate": _generate,
+    "repo check": _repo_check,
+    "repo fetch-stock": _fetch_stock,
+    "look pack": _films_pack,
+    "log decode": _log,
+    "log compact": _log_compact,
+    "camera run": _cam,
+    "camera snapshot": _cam,
+    "camera diff": _cam,
+    "script check": _script,
+    "script stage": _script,
+    "script show": _script,
+    "script read": _script,
+    "release plan": _release_plan,
+    "release record": _release_record,
+    "release check": _release,
+    "release package": _package,
 }
+#: The first word of each command, in the order ``--help`` and the reference show them.
+TOP = (
+    *("cards", "install", "films", "restore", "inspect", "serve"),
+    *("build", "repo", "look", "log", "camera", "script", "release"),
+)
+_ORDER = list(HANDLERS)
+# a namespace before its actions, the actions in the order of HANDLERS; ``films set`` after ``films``
+COMMANDS = dict(
+    sorted(
+        COMMANDS.items(),
+        key=lambda item: (
+            TOP.index(item[0].split()[0]),
+            " " in item[0],
+            _ORDER.index(item[0]) if item[0] in _ORDER else 0,
+        ),
+    )
+)
+assert set(TOP) == {name.split()[0] for name in COMMANDS}, "TOP names each first word"
 
 
 def _text(command: Command) -> str:
@@ -1616,9 +1980,16 @@ def _text(command: Command) -> str:
 
 def _epilog(command: Command, name: str) -> str:
     """Return the examples at the end of a command's ``--help``."""
-    return "examples:\n" + "\n".join(
-        f"  {named(line, name)}" for line in command.examples
-    )
+    examples = command.examples
+    if (
+        command.name not in HANDLERS
+    ):  # a namespace: the first example of each of its actions
+        examples = tuple(
+            COMMANDS[action].examples[0]
+            for action in HANDLERS
+            if action.startswith(command.name + " ")
+        )
+    return "examples:\n" + "\n".join(f"  {named(line, name)}" for line in examples)
 
 
 def _top_help(name: str, developer: bool) -> str:
@@ -1629,10 +2000,14 @@ def _top_help(name: str, developer: bool) -> str:
             continue
         lines = [f"{group} ({note}):"]
         for command in COMMANDS.values():
-            if command.group == group:
+            # of a namespace, the list shows the namespace only: its --help lists its actions
+            if command.group == group and (group == OWNERS or " " not in command.name):
                 lines.append(f"  {command.name:<12} {command.summary}")
         blocks.append("\n".join(lines))
-    blocks.append(f"examples:\n  {name} install --card /path/to/card\n  {name} films")
+    examples = [f"{name} install --card /path/to/card", f"{name} films"]
+    if developer:
+        examples += [f"{name} build --help", f"{name} build make NAME"]
+    blocks.append("examples:\n  " + "\n  ".join(examples))
     return "\n\n".join(blocks)
 
 
@@ -1735,25 +2110,20 @@ def _add_destination(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _add_action(
-    actions: Any, action: str, name: str, developer: bool, parent: str = "films"
-) -> argparse.ArgumentParser:
-    """Add the sub-command ``PARENT ACTION``; a developer sub-command is listed only in a checkout."""
-    command = COMMANDS[f"{parent} {action}"]
-    listed = developer or command.group == OWNERS
+def _add_action(actions: Any, command_name: str, name: str) -> argparse.ArgumentParser:
+    """Add the parser of the two-word command ``command_name`` to the sub-commands of its first word."""
+    command = COMMANDS[command_name]
     return actions.add_parser(  # type: ignore[no-any-return]
-        action,
-        prog=f"{name} {parent} {action}",
+        command_name.split()[1],
+        prog=f"{name} {command_name}",
+        help=command.summary,
         description=_text(command),
         epilog=_epilog(command, name),
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        **({"help": command.summary} if listed else {}),
     )
 
 
-def _arguments(
-    command: str, parser: argparse.ArgumentParser, name: str, developer: bool
-) -> None:
+def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None:
     """Add the arguments of one command."""
     if command == "cards":
         _add_json(parser)
@@ -1780,15 +2150,9 @@ def _arguments(
     elif command == "films":
         _add_json(parser)
         actions = parser.add_subparsers(dest="action", metavar="[ACTION]")
-        sub = _add_action(actions, "set", name, developer)
+        sub = _add_action(actions, "films set", name)
         _add_destination(sub)
         _add_films(sub, name, required=True)
-        _add_dry_run(sub)
-        _add_eject(sub)
-        _add_json(sub)
-        sub = _add_action(actions, "pack", name, developer)
-        sub.add_argument("list", metavar="LIST", help="a look list (JSON) of fit files")
-        _add_destination(sub)
         _add_dry_run(sub)
         _add_eject(sub)
         _add_json(sub)
@@ -1818,8 +2182,16 @@ def _arguments(
             action="store_true",
             help="print the page's address in place of opening the browser",
         )
-    elif command == "make":
-        parser.add_argument("build", metavar="BUILD", help="the name of a build")
+    elif command == "look pack":
+        parser.add_argument(
+            "list", metavar="LIST", help="a look list (JSON) of fit files"
+        )
+        _add_destination(parser)
+        _add_dry_run(parser)
+        _add_eject(parser)
+        _add_json(parser)
+    elif command == "build make":
+        parser.add_argument("build", metavar="NAME", help="the name of a build")
         parser.add_argument(
             "-o",
             "--out",
@@ -1835,19 +2207,39 @@ def _arguments(
         _add_stock(parser)
         _add_dry_run(parser)
         _add_json(parser)
-    elif command == "builds":
+    elif command == "build list":
         _add_json(parser)
-    elif command == "init":
+    elif command == "repo init":
         parser.add_argument(
             "--check",
             action="store_true",
             help="change nothing; say what is present and what is missing, and exit 1 if an item is missing",
         )
-    elif command == "lint":
-        parser.add_argument("build", metavar="BUILD", help="the name of a build")
-    elif command == "pin":
+    elif command == "build lint":
+        parser.add_argument("build", metavar="NAME", help="the name of a build")
+    elif command == "build check":
+        parser.add_argument("build", metavar="NAME", help="the name of a made build")
+        _add_no_stabilizer(parser)
+        _add_json(parser)
+    elif command == "repo check":
         parser.add_argument(
-            "build", metavar="BUILD", help="the name of the tested build"
+            "part",
+            nargs="?",
+            choices=("python", "web"),
+            metavar="PART",
+            help="python or web: that part only; default: both",
+        )
+    elif command == "log compact":
+        parser.add_argument(
+            "files",
+            nargs="+",
+            metavar="FILE",
+            help="a kept event dictionary: the dictionary of an older build",
+        )
+        _add_dry_run(parser)
+    elif command == "build pin":
+        parser.add_argument(
+            "build", metavar="NAME", help="the name of the tested build"
         )
         parser.add_argument(
             "--date",
@@ -1867,7 +2259,7 @@ def _arguments(
             help="record the camera test; leave the pinned build as it is",
         )
         _add_dry_run(parser)
-    elif command == "apply":
+    elif command == "build apply":
         parser.add_argument(
             "specs", nargs="+", metavar="SPEC", help="patch spec files, in order"
         )
@@ -1890,17 +2282,17 @@ def _arguments(
         )
         _add_stock(parser)
         _add_dry_run(parser)
-    elif command == "fetch-stock":
+    elif command == "repo fetch-stock":
         _add_stock(parser)
         _add_dry_run(parser)
         _add_json(parser)
-    elif command == "generate":
+    elif command == "repo generate":
         parser.add_argument(
             "--check",
             action="store_true",
             help="write nothing; list the files that differ from the generated ones, and exit 1 if any does",
         )
-    elif command == "log":
+    elif command == "log decode":
         parser.add_argument(
             "file", metavar="FILE", help="the log file from the SD card"
         )
@@ -1910,9 +2302,8 @@ def _arguments(
             help="the event dictionary; default: the current one, and those of older builds",
         )
         _add_json(parser)
-    elif command == "cam":
-        actions = parser.add_subparsers(dest="action", metavar="ACTION", required=True)
-        sub = _add_action(actions, "run", name, developer, "cam")
+    elif command == "camera run":
+        sub = parser
         sub.add_argument(
             "script",
             metavar="SCRIPT",
@@ -1929,40 +2320,44 @@ def _arguments(
             action="store_true",
             help="check the script and print the lines it would send; send nothing",
         )
-        sub = _add_action(actions, "snapshot", name, developer, "cam")
+    elif command == "camera snapshot":
+        sub = parser
         sub.add_argument("out", metavar="OUT", help="the JSON file to write")
         sub.add_argument(
             "--dry-run",
             action="store_true",
             help="print the lines it would send; send and write nothing",
         )
-        sub = _add_action(actions, "diff", name, developer, "cam")
-        sub.add_argument("a", metavar="A", help="the earlier snapshot")
-        sub.add_argument("b", metavar="B", help="the later snapshot")
-    elif command == "script":
-        actions = parser.add_subparsers(dest="action", metavar="ACTION", required=True)
-        for action in ("check", "stage", "show", "read"):
-            sub = _add_action(actions, action, name, developer, "script")
-            if action == "show":
-                sub.add_argument("file", metavar="FILE", help="a compiled script")
-                continue
-            if action == "read":
-                sub.add_argument("log", metavar="LOG", help="the camera's log file")
-            sub.add_argument("source", metavar="SOURCE", help="the source of the test")
-            if action == "stage":
-                sub.add_argument(
-                    "card", metavar="CARD", help="the card folder to write"
-                )
-            sub.add_argument(
-                "--build",
-                metavar="NAME",
-                help="the build the script is for; default: the pinned build",
+    elif command == "camera diff":
+        parser.add_argument("a", metavar="A", help="the earlier snapshot")
+        parser.add_argument("b", metavar="B", help="the later snapshot")
+        _add_json(parser)
+    elif command == "script show":
+        parser.add_argument("file", metavar="FILE", help="a compiled script")
+        _add_json(parser)
+    elif command.startswith("script "):
+        action = command.split()[1]
+        if action == "read":
+            parser.add_argument("log", metavar="LOG", help="the camera's log file")
+        parser.add_argument("source", metavar="SOURCE", help="the source of the test")
+        if action == "stage":
+            parser.add_argument("card", metavar="CARD", help="the card folder to write")
+        if action in ("check", "stage"):
+            parser.add_argument(
+                "--looks",
+                metavar="FILE",
+                help="a look pack (EPM2LOOK.BIN) on the emulator's card, for a script that uses its films",
             )
-            _add_no_stabilizer(sub)
-            if action == "read":
-                _add_json(sub)
-            sub.set_defaults(dict=None)
-    elif command == "package":
+        parser.add_argument(
+            "--build",
+            metavar="NAME",
+            help="the build the script is for; default: the pinned build",
+        )
+        _add_no_stabilizer(parser)
+        if action == "read":
+            _add_json(parser)
+        parser.set_defaults(dict=None)
+    elif command == "release package":
         parser.add_argument(
             "--out-dir",
             metavar="DIR",
@@ -1977,7 +2372,48 @@ def _arguments(
         )
         _add_dry_run(parser)
         _add_json(parser)
-    elif command == "release":
+    elif command in ("release plan", "release record"):
+        parser.add_argument(
+            "build",
+            nargs="?",
+            metavar="NAME",
+            help="the build to release; default: the pinned build",
+        )
+        if command == "release plan":
+            parser.add_argument(
+                "--check",
+                action="store_true",
+                help="check the plan that is there and write nothing; a missing plan is a problem",
+            )
+        else:
+            parser.add_argument(
+                "--read",
+                action="append",
+                required=True,
+                metavar="FILE",
+                help="the output of 'epm2mod script read' for the run; give it once per script",
+            )
+            parser.add_argument(
+                "--firmware",
+                required=True,
+                metavar="FILE",
+                help="the firmware file that the camera ran (E1019999.BIN of the card)",
+            )
+            parser.add_argument(
+                "--carried",
+                action="append",
+                metavar="RUN:FILE",
+                help="a run carried over from the tested build that the plan's section Carry-over names: "
+                "the output of 'epm2mod script read' or of the host checks; only that run's listed criteria count",
+            )
+            parser.add_argument(
+                "--base-firmware",
+                action="append",
+                metavar="BUILD=FILE",
+                help="the firmware file that the carried-over runs of the tested build BUILD ran; once per build",
+            )
+        _add_json(parser)
+    elif command == "release check":
         parser.add_argument(
             "--final",
             action="store_true",
@@ -2038,17 +2474,25 @@ def build_parser(name: str, developer: bool) -> argparse.ArgumentParser:
         metavar="COMMAND",
         help="one of the commands below",
     )
-    for command_name, handler in HANDLERS.items():
-        command = COMMANDS[command_name]
+    for top in TOP:
+        command = COMMANDS[top]
         sub = commands.add_parser(
-            command_name,
-            prog=f"{name} {command_name}",
+            top,
+            prog=f"{name} {top}",
             description=_text(command),
             epilog=_epilog(command, name),
             formatter_class=argparse.RawDescriptionHelpFormatter,
         )
-        sub.set_defaults(run=handler, command_name=command_name)
-        _arguments(command_name, sub, name, developer)
+        if top in HANDLERS:
+            sub.set_defaults(run=HANDLERS[top], command_name=top)
+            _arguments(top, sub, name)
+            continue
+        actions = sub.add_subparsers(dest="action", metavar="ACTION", required=True)
+        for command_name, handler in HANDLERS.items():
+            if command_name.startswith(top + " "):
+                action = _add_action(actions, command_name, name)
+                action.set_defaults(run=handler, command_name=command_name)
+                _arguments(command_name, action, name)
     return parser
 
 
@@ -2103,7 +2547,7 @@ def _command_of(argv: Sequence[str]) -> str | None:
         for index, word in enumerate(argv)
         if not word.startswith("-") and (index == 0 or argv[index - 1] != "--project")
     ]
-    if not words or words[0] not in HANDLERS:
+    if not words or words[0] not in TOP:
         return None
     if len(words) > 1 and f"{words[0]} {words[1]}" in COMMANDS:
         return f"{words[0]} {words[1]}"
@@ -2146,12 +2590,12 @@ def main(argv: Sequence[str] | None = None, context: Context | None = None) -> i
         ctx.use(
             cache=getattr(args, "cache", None),
             stock=getattr(args, "stock", None),
-            out_dir=args.out_dir if args.command == "make" else None,
+            out_dir=args.out_dir if args.command_name == "build make" else None,
         )
         with interruptible():
             return handler(args, ctx)
     except Epm2ModError as error:
-        message = named(str(error), name)
+        message = named(str(error), run_name())
         return failed(error.code, error.exit_status, message, error.override)
     except KeyboardInterrupt:
         return failed(

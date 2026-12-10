@@ -1,0 +1,5 @@
+# Cable script: menu help On (setting 433) before run 1, read back. Run while the camera is in Storage.
+send app Set_CameraUserInfo 433 1
+send app Set_CameraInfo 433 1
+send app Get_CameraUserInfo 433
+expect value:1\b

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # gen/run.sh [--check]: run every generator of gen/, in order. They write their patch specs into data/specs/.
 # --check: then fail if a committed spec or build description differs from what its generator makes (CI runs this).
-# Needs: the MN103 binutils (uv run epm2mod init) and Olympus's firmware (uv run epm2mod fetch-stock).
+# Needs: the MN103 binutils (uv run epm2mod repo init) and Olympus's firmware (uv run epm2mod repo fetch-stock).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
@@ -58,8 +58,23 @@ uv run python gen/card-runner/mkspec.py "$work/card-runner"
 # then lv-closeup-texts: its base is data/builds/myset-panel-6.json; it moves the texts Hyperfocal and the card
 # runner's help off the stock row LV Close Up Mode and writes data/builds/myset-panel-7.json
 uv run python gen/lv-closeup-texts/mkspec.py
+# then console-restore: its base is data/builds/myset-panel-7.json; it moves the code and data that build keeps in
+# Olympus's console code to string pools of segment 1 that nothing reads, and writes data/builds/myset-panel-8.json
+uv run python gen/console-restore/mkspec.py
+# then iso-low-off: its base is data/builds/myset-panel-8.json; it writes Olympus's bytes back where iso-low changed
+# them, so the release build offers no ISO LOW, and writes data/builds/myset-panel-9.json
+uv run python gen/iso-low-off/mkspec.py
+# then log-pc-off: its base is data/builds/myset-panel-9.json; it keeps the Debug Log off the card after a USB
+# session (the card damage of 2026-12-09/10) and writes data/builds/myset-panel-10.json
+uv run python gen/log-pc-off/mkspec.py
+# then log-flush-clamp: its base is data/builds/myset-panel-10.json; a ring whose flushed count is above its
+# written count is flushed again, and writes data/builds/myset-panel-11.json
+uv run python gen/log-flush-clamp/mkspec.py
+# then myset-touch: its base is data/builds/myset-panel-11.json; a touch on a Myset row of the mode screen picks that
+# row; it writes its log dictionary and data/builds/myset-panel-12.json
+uv run python gen/myset/mkspec_touch.py "$work/myset-touch"
 # then the destructive screens of `epm2mod script check`: each walk of data/cam/script-screens.json, run by the card
-# runner in the emulator on that build (this step needs the emulator: uv run epm2mod init)
+# runner in the emulator on that build (this step needs the emulator: uv run epm2mod repo init)
 uv run python gen/card-runner/screens.py "$work/card-runner-screens"
 if [ "${1:-}" = "--check" ]; then
   git diff --exit-code --stat -- data/specs/ data/builds/ data/cam/script-screens.json || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }

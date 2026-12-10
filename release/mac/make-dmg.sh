@@ -1,5 +1,5 @@
 #!/bin/sh
-# Make EPM2Mod-VERSION.dmg from the release zip (epm2mod package), on a Mac: EPM2Mod.app (EPM2Mod.applescript,
+# Make EPM2Mod-VERSION.dmg from the release zip (epm2mod release package), on a Mac: EPM2Mod.app (EPM2Mod.applescript,
 # launch.sh and the zip's folder) next to a link to Applications. Run the app from the disk image, or drag it to
 # Applications to keep it.
 #   make-dmg.sh ZIP [OUT_DIR]

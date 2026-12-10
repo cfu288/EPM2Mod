@@ -42,14 +42,15 @@ If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP �
 
 The camera stays in the Myset when you turn it off. At the next start live view shows **My1**, and **Fn** goes back.
 
-<!-- emulator-tested on myset-button-4 (NOTES section 6); camera check in the release test -->
+<!-- camera-tested in the release test, run 2 on iso-low-7 (2026-12-10): DROP, REC, FNF with the row Off, MOV -->
 Changes that you make while the Myset is on are not kept. When you go back, the Myset keeps its saved settings. To
 change a Myset, save it again with **Reset/Myset**.
 
 The record button can also switch a Myset. In **Button Function** set **◉ Function** to a Myset the same way as
 **Fn Function**.
 
-You also leave the Myset when you set **Fn Function** to a function that is not a Myset.
+With **Mysets for iAUTO** set to **Off**, you also leave the Myset when you set **Fn Function** to a function that is
+not a Myset. With the row set to **On**, the Myset stays on.
 
 ### On the top menu
 
