@@ -335,12 +335,13 @@ def with_result(
     sha256: str,
     reads: list[str],
     carried: list[tuple[int, str]] | None = None,
-    base_sha256: str | None = None,
+    bases: dict[str, str] | None = None,
 ) -> str:
     """Return the plan with its result section replaced by the summary lines of ``script read`` outputs.
 
-    ``carried`` holds (run, output) of runs on the tested build that the plan's section Carry-over names: of those,
-    only the status lines and the criteria that section lists for the run are kept.
+    ``carried`` holds (run, output) of runs on tested builds that the plan's section Carry-over names: of those,
+    only the status lines and the criteria that section lists for the run are kept. ``bases`` gives the firmware
+    sha256 of each build a carried run comes from.
     """
     lines = [m.group(0).rstrip() for read in reads for m in _SUMMARY.finditer(read)]
     if not lines:
@@ -349,14 +350,13 @@ def with_result(
         )
     rules = carry_over(text)
     head = f"Firmware sha256: `{sha256}`"
-    if carried:
-        if base_sha256 is None:
+    for build in sorted({rules[run][0] for run, _ in carried or [] if run in rules}):
+        if build not in (bases or {}):
             raise BuildError(
-                "a carried-over run needs the firmware of the tested build (--base-firmware)"
+                f"a run carried over from {build} needs its firmware (--base-firmware {build}=FILE)"
             )
-        builds = sorted({rules[run][0] for run, _ in carried if run in rules})
         head += (
-            f"\nCarried over from {', '.join(builds)}, firmware sha256: `{base_sha256}`"
+            f"\nCarried over from {build}, firmware sha256: `{(bases or {})[build]}`"
         )
     for run, read in carried or []:
         if run not in rules:

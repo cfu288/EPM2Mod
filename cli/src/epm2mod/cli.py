@@ -1884,12 +1884,13 @@ def _release_record(args: argparse.Namespace, ctx: Context) -> int:
         if not run.isdigit() or not name:
             raise UsageError(f"--carried {item}: give RUN:FILE")
         carried.append((int(run), read_text(Path(name), NotFoundError)))
-    base = (
-        sha256_bytes(read_bytes(Path(args.base_firmware), NotFoundError))
-        if args.base_firmware
-        else None
-    )
-    text = testplan.with_result(text, digest, reads, carried, base)
+    bases = {}
+    for item in args.base_firmware or []:
+        name, _, file = item.partition("=")
+        if not name or not file:
+            raise UsageError(f"--base-firmware {item}: give BUILD=FILE")
+        bases[name] = sha256_bytes(read_bytes(Path(file), NotFoundError))
+    text = testplan.with_result(text, digest, reads, carried, bases)
     write_text(path, text, BuildError)
     problems = testplan.problems(checkout, build, text, {digest})
     if args.json:
@@ -2407,8 +2408,9 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             )
             parser.add_argument(
                 "--base-firmware",
-                metavar="FILE",
-                help="the firmware file of the tested build that the carried-over runs ran",
+                action="append",
+                metavar="BUILD=FILE",
+                help="the firmware file that the carried-over runs of the tested build BUILD ran; once per build",
             )
         _add_json(parser)
     elif command == "release check":
