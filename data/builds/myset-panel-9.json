@@ -74,5 +74,14 @@
     "why": "No transaction is sent to the stabilizer"
    }
   ]
+ },
+ "menu_differs": {
+  "base": "myset-panel-8",
+  "screens": [
+   {
+    "prefix": "custrows05.03",
+    "why": "Custom Menu E, ISO: the picker lists Auto, 200 ... 25600 again, without LOW"
+   }
+  ]
  }
 }

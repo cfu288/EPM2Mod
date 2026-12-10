@@ -47,7 +47,8 @@ def main():
     desc["label"] = LABEL
     for key in ("sha256", "camera_tested"):
         desc.pop(key, None)
-    desc.pop("menu_differs", None)  # set after the crawl, from the screens that differ
+    desc["menu_differs"] = {"base": BASE_BUILD, "screens": [
+        {"prefix": "custrows05.03", "why": "Custom Menu E, ISO: the picker lists Auto, 200 ... 25600 again, without LOW"}]}
     with open(os.path.join(ROOT, "data", "builds", BUILD + ".json"), "w") as fh:
         json.dump(desc, fh, indent=1)
         fh.write("\n")
