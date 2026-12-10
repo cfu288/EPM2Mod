@@ -863,7 +863,7 @@ epm2mod camera run --help
 Run a script of allow-listed shell lines on the camera over USB (camera in USB mode Storage).
 
 ```
-epm2mod camera run [-h] [--out FILE] [--dry-run] SCRIPT
+epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] SCRIPT
 ```
 
 - Output: each line and its answer, also in the transcript file; with --dry-run, the lines it would send.
@@ -871,7 +871,8 @@ epm2mod camera run [-h] [--out FILE] [--dry-run] SCRIPT
 
 | Argument | What | Default |
 |---|---|---|
-| `SCRIPT` | one step per line: send LINE, expect REGEX, save NAME REGEX, wait SECONDS, until SECONDS /REGEX/ LINE; # lines are copied into the transcript |  |
+| `SCRIPT` | one step per line: send LINE, expect REGEX, save NAME REGEX, recall NAME, wait SECONDS, until SECONDS /REGEX/ LINE; # lines are copied into the transcript |  |
+| `--state FILE` | the values that save steps keep for a recall in a later run; default: %(default)s | ~/.local/state/epm2mod/camera-saved.json |
 | `--out FILE` | the transcript; default: SCRIPT with the suffix .log |  |
 | `--dry-run` | check the script and print the lines it would send; send nothing |  |
 

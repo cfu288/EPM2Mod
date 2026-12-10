@@ -1690,10 +1690,17 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
     problems = camshell.refusals(steps, allow)
     if problems:
         raise Epm2ModError("refused, nothing sent:\n" + "\n".join(problems))
+    state = Path(args.state).expanduser()
     if args.dry_run:
         for number, line in camshell.sent_lines(steps):
             print(f"line {number}: would send {line!r}")
+        for step in steps:
+            if step.verb == "recall":
+                print(f"line {step.number}: would recall {step.rest} from {state}")
         return 0
+    store = read_json(state) if state.exists() else {}
+    if not isinstance(store, dict):
+        raise UsageError(f"{state}: not a store of saved values (a JSON object)")
     transcript = Path(args.out) if args.out else script.with_suffix(".log")
     if transcript.resolve() == script.resolve():
         raise UsageError(f"{transcript}: the transcript would overwrite the script")
@@ -1716,7 +1723,7 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
         try:
             try:
                 status = camshell.run_script(
-                    steps, camshell.Guard(allow), session.run, say
+                    steps, camshell.Guard(allow), session.run, say, store=store
                 )
             except UnavailableError as error:
                 if str(error) == camshell.HUNG:
@@ -1726,6 +1733,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
                 raise
             finally:
                 close()
+                state.parent.mkdir(parents=True, exist_ok=True)
+                write_json(state, store)
         except Epm2ModError as error:
             say(f"# {error}")
             raise
@@ -2307,8 +2316,14 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         sub.add_argument(
             "script",
             metavar="SCRIPT",
-            help="one step per line: send LINE, expect REGEX, save NAME REGEX, wait SECONDS, "
+            help="one step per line: send LINE, expect REGEX, save NAME REGEX, recall NAME, wait SECONDS, "
             "until SECONDS /REGEX/ LINE; # lines are copied into the transcript",
+        )
+        sub.add_argument(
+            "--state",
+            metavar="FILE",
+            default="~/.local/state/epm2mod/camera-saved.json",
+            help="the values that save steps keep for a recall in a later run; default: %(default)s",
         )
         sub.add_argument(
             "--out",

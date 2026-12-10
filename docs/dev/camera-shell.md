@@ -230,6 +230,7 @@ One step per line. Blank lines are skipped. A line that starts with `#` is copie
 | `send LINE` | Sends one shell line and prints its answer |
 | `expect REGEX` | Stops the run with exit status 1 unless the last answer matches |
 | `save NAME REGEX` | Keeps group 1 of the match as `{NAME}`. REGEX must have a group. A later line may use `{NAME}` |
+| `recall NAME` | Sets `{NAME}` to the value that a `save` of an earlier run kept. Each `save` also writes its value into a store, `--state` (default `~/.local/state/epm2mod/camera-saved.json`). The release test's arm saves USB Mode this way, and the after script writes it back |
 | `wait SECONDS` | Waits, at most 60 seconds |
 | `until SECONDS /REGEX/ LINE` | Sends LINE every half second until its answer matches. It fails after SECONDS |
 

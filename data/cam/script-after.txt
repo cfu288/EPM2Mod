@@ -1,6 +1,12 @@
 # After a run that the stored arm started, with the camera in USB mode Storage again (`epm2mod camera run`). The first
 # three answers are the arm's current value, its stored value (both 1 when the camera cleared it) and USB Mode. Then
 # both values of the arm are written to 1, in case one was left, and the card's root must list EPM2LOG.BIN.
+# USB Mode back to the value that the arm saved (recall usb), so the camera asks again at each connection if it did
+recall usb
+send app Set_CameraUserInfo 82 {usb}
+send app Set_CameraInfo 82 {usb}
+send app Get_CameraUserInfo 82
+expect value:{usb}\b
 send app Get_CameraInfo 448
 send app Get_CameraUserInfo 448
 send app Get_CameraInfo 82

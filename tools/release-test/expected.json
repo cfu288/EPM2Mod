@@ -1,5 +1,5 @@
 {
- "about": "What each release test run may change (experiments/2026-12-09-release-test/NOTES.md). release_check.py reads it. settings: the info ids that may differ between the settings table read before the arm and after the run: every id the script writes with set, the ids its menu walks write (48, the record button's function), the ids that changed with them in the emulator's replay (25 the focus mode in use, 57 and 78), and the cable scripts' own (82 USB Mode, 447 Debug Log, 448 the arm). A write of the value an id already holds is no change, so an id of this list may stay the same. shutter: the rise of the shutter count (one ART BKT shot is one exposure). pictures: the JPEGs the shot writes (the current Picture Mode and one per ART BKT entry that is On); one ORF more when the camera records RAW+JPEG; run 3 shoots one RAW (one ORF) and RAW Data Edit writes one JPEG. dumps: the screen dump files the script writes. run4 (release-4, ISO LOW): shutter \"pictures\" means one exposure per picture file the run writes (every shot is RAW or LN, and the burst's frames are each a file); orf \"any\" allows the run's many ORFs. run2 also lists 18 and 616: the script's Reset of Myset1 sets their values in Myset1's bank (the fourth value of the settings table) to the defaults (inferred from the camera run of 2026-12-09: only that value changed, on the run that resets Myset1). run2 also lists 159 and 681: the camera sets both to 0 with Load Looks and ART BKT On (probe-159b on myset-panel-10, 2026-12-10). run3 lists 527, the RAW Data Edit cursor, which the script sets to its first row. run1 and run3 also list 159 and 681 (the camera's own ART settings, which change both ways with ART BKT and RAW Data Edit), run1 lists 433 (menu help, which the script turns On for stop 6 and Off at its end), and run3 lists 27 (unidentified: it toggles between 0 and 7 on every run of release-3, in its playback or RAW Data Edit part, release9 runs 3, 3b and 3c).",
+ "about": "What each release test run may change (experiments/2026-12-09-release-test/NOTES.md). release_check.py reads it. settings: the info ids that may differ between the settings table read before the arm and after the run: every id the script writes with set, the ids its menu walks write (48, the record button's function), the ids that changed with them in the emulator's replay (25 the focus mode in use, 57 and 78), and the cable scripts' own (447 Debug Log, 448 the arm; USB Mode 82 is written back before the after reads). A write of the value an id already holds is no change, so an id of this list may stay the same. shutter: the rise of the shutter count (one ART BKT shot is one exposure). pictures: the JPEGs the shot writes (the current Picture Mode and one per ART BKT entry that is On); one ORF more when the camera records RAW+JPEG; run 3 shoots one RAW (one ORF) and RAW Data Edit writes one JPEG. dumps: the screen dump files the script writes. run4 (release-4, ISO LOW): shutter \"pictures\" means one exposure per picture file the run writes (every shot is RAW or LN, and the burst's frames are each a file); orf \"any\" allows the run's many ORFs. run2 also lists 18 and 616: the script's Reset of Myset1 sets their values in Myset1's bank (the fourth value of the settings table) to the defaults (inferred from the camera run of 2026-12-09: only that value changed, on the run that resets Myset1). run2 also lists 159 and 681: the camera sets both to 0 with Load Looks and ART BKT On (probe-159b on myset-panel-10, 2026-12-10). run3 lists 527, the RAW Data Edit cursor, which the script sets to its first row. run1 and run3 also list 159 and 681 (the camera's own ART settings, which change both ways with ART BKT and RAW Data Edit), run1 lists 433 (menu help, which the script turns On for stop 6 and Off at its end), and run3 lists 27 (unidentified: it toggles between 0 and 7 on every run of release-3, in its playback or RAW Data Edit part, release9 runs 3, 3b and 3c).",
  "run1": {
   "shutter": 1,
   "pictures": 5,
@@ -41,7 +41,6 @@
    48,
    57,
    78,
-   82,
    85,
    111,
    159,
@@ -91,7 +90,6 @@
    48,
    57,
    78,
-   82,
    85,
    111,
    159,
@@ -144,7 +142,6 @@
    10,
    25,
    27,
-   82,
    111,
    159,
    291,
@@ -172,7 +169,6 @@
    25,
    57,
    78,
-   82,
    291,
    447,
    448,
