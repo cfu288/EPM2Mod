@@ -108,7 +108,15 @@ def main():
     desc["label"] = LABEL
     for key in ("sha256", "camera_tested", "menu_differs"):
         desc.pop(key, None)
-    with open(os.path.join(ROOT, "data", "builds", BUILD + ".json"), "w") as fh:
+    out = os.path.join(ROOT, "data", "builds", BUILD + ".json")
+    # the test record is written by `epm2mod build pin`; keep it (a changed build no longer matches its sha256)
+    if os.path.exists(out):
+        with open(out) as fh:
+            old = json.load(fh)
+        record = {key: old[key] for key in ("sha256", "camera_tested") if key in old}
+        at = list(desc).index("specs") + 1
+        desc = dict(list(desc.items())[:at] + list(record.items()) + list(desc.items())[at:])
+    with open(out, "w") as fh:
         json.dump(desc, fh, indent=1)
         fh.write("\n")
     print("wrote data/builds/%s.json, code %d B at %#x" % (BUILD, len(code), CODE))
