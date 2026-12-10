@@ -26,7 +26,7 @@ Repository containing the current work for creating a custom firmware mod for th
 |---|---|
 | [Snap focus](docs/guide/snap-focus.md) (experimental)<br>Only in the pre-release [2026.12.02-rc.1](https://github.com/cfu288/EPM2Mod/releases/tag/v2026.12.02-rc.1) and the command line install, not in the latest release. Tested with some success on three Olympus M.Zuiko lenses: 17 mm f/2.8, 45 mm f/1.8 and 40-150 mm. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
 | [ISO LOW](docs/guide/iso-low.md)<br>One stop more exposure than ISO 200, for a slower shutter speed or a wider aperture in bright light. The RAW has 1.33 stops less highlight room. Not in the latest release or the command line install. | <img src="docs/images/ui/iso-low-live-control.png" width="240" alt="The live control with LOW selected in the ISO strip"> |
-| [Mysets](docs/guide/mysets.md)<br>Switch to a saved set of settings with one press of Fn, or choose it on the top menu with its own shooting mode. Only in the command line install, not in the latest release. | <img src="docs/images/ui/myset-live-view.png" width="240" alt="Live view in A with My1 above the mode letter"> |
+| [Mysets on Fn and the mode screen](docs/guide/mysets.md)<br>Switch to a saved Myset with one press of Fn, or choose it on the mode screen in place of iAUTO. Only in the command line install, not in the latest release. | <img src="docs/images/ui/myset-live-view.png" width="240" alt="Live view in A with My1 above the mode letter"> |
 | [Film simulation names with ART BKT](docs/guide/film-looks.md#usage)<br>With ART BKT while shooting, each JPEG records the name of its own film simulation. Only in the command line install, not in the latest release. | <img src="docs/images/ui/art-bkt-rows.png" width="240" alt="The ART BKT screen with Portra 400 and Velvia set to On"> |
 
 [![Nine photos, each developed in the camera with Natural and the film simulations](docs/images/film-sim-comparison.jpg)](https://cfu288.github.io/EPM2Mod/films)
@@ -57,23 +57,29 @@ uv run epm2mod cards
 uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=gold-200 --film ART3=superia-400 --film ART4=superia-reala --film ART5=natura-1600 --film ART6=kodachrome --film ART7=ektachrome --film ART8=velvia-50 --film ART9=vision3-500t --film ART10=fp-100c --film ART11=tri-x --film ART12=double-x
 ```
 
-`cards` shows the card's folder: write it in place of `/path/to/card`. Do the steps that `install` prints. To use other film simulations, change the names ([film table](docs/guide/film-looks.md#available-film-simulations)). To disable IBIS, add `--disable-ibis`.
+`cards` shows the card's folder. Put that folder in place of `/path/to/card`. Do the steps that `install` prints. To use other film simulations, change the names ([film table](docs/guide/film-looks.md#available-film-simulations)). To disable IBIS, add `--disable-ibis`.
 
 To go back to the original firmware, see [docs/user/install.md](docs/user/install.md).
 
-## Commands
+## The epm2mod CLI
 
-The [command line guide](docs/guide/command-line.md) shows each command for camera owners with its output:
+Type `epm2mod` commands in a terminal to install EPM2Mod or change its film simulations without the installer.
+
+### Commands for camera owners
+
+The [command line guide](docs/guide/command-line.md) shows each command with its output:
 
 - `epm2mod cards`: list the SD cards in this computer.
 - `epm2mod install`: write EPM2Mod and a look pack to the SD card.
 - `epm2mod films`: list the film simulations and their names for `--film`.
-- `epm2mod films set`: write only the look pack.
+- `epm2mod films set`: change the film simulations on a card that already has EPM2Mod, without writing the firmware again.
 - `epm2mod restore`: write the original Olympus firmware.
 - `epm2mod inspect`: say what a firmware file, a look pack or a card holds.
 - `epm2mod serve`: open the installer page in the browser.
 
-Developers have a namespace of commands for each task. Each namespace has a guide:
+### Commands for developers
+
+To use these, set up a clone as in [For developers](#for-developers). Each namespace below has a guide:
 
 - [`epm2mod build`](docs/dev/commands-build.md): list, make, check, lint and pin firmware builds, and apply patch specs.
 - [`epm2mod repo`](docs/dev/commands-repo.md): set up a clone, generate the documents, run the checks of CI, download Olympus's firmware.
@@ -83,12 +89,13 @@ Developers have a namespace of commands for each task. Each namespace has a guid
 - [`epm2mod script`](docs/dev/camera-scripts.md): check, stage and read a test that the camera runs from its card.
 - [`epm2mod release`](docs/dev/commands-release.md): check that a release can be made, and make its zip.
 
-`epm2mod COMMAND --help` describes a command. Every option is in the [command-line reference](docs/reference/cli.md).
+For help with a command, add `--help`, for example `epm2mod install --help`. The [command-line reference](docs/reference/cli.md) lists every option.
 
 ## For developers
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/), git, gcc, make, m4, bison and flex, and [nvm](https://github.com/nvm-sh/nvm) or Node of the version in `.nvmrc`, on Linux or macOS.
-`epm2mod repo init` uses gcc, make, m4, bison and flex to build the assembler for the camera's processor.
+
+`epm2mod repo init` uses those tools to build the assembler for the camera's processor. It also sets up Node, the emulator, Olympus's firmware and the commit hooks.
 
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
@@ -97,8 +104,6 @@ uv run epm2mod build make myset-panel-11  # makes the pinned build, which `uv ru
 uv run epm2mod build check myset-panel-11  # the check before a flash: free space, load order, start-up and the update path in the emulator
 uv run epm2mod repo check python     # the checks of CI, before a pull request
 ```
-
-The guides of the [developer commands](#commands) start from here.
 
 See our [CONTRIBUTING.md](CONTRIBUTING.md).
 
