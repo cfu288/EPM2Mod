@@ -93,7 +93,8 @@ def boot(image, chunk):
         out = p.stdout
     except subprocess.TimeoutExpired as e:
         out = (e.stdout or b"").decode("latin-1") if isinstance(e.stdout, bytes) else (e.stdout or "")
-    return [json.loads(x) for x in out.splitlines() if x.startswith("{")]
+    # Split on newlines only: console text can hold U+0085 or U+2028, which splitlines() also splits on.
+    return [json.loads(x) for x in out.split("\n") if x.startswith("{")]
 
 
 def differences(cs, stock, build):
