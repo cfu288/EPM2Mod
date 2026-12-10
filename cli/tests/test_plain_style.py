@@ -60,3 +60,33 @@ class RuleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SentenceTest(unittest.TestCase):
+    """Each sentence has one comma at most and 35 words at most; 26 to 35 words only warns."""
+
+    def test_two_commas_fail(self) -> None:
+        found = plain_style.sentence_problems("The computer compiles it, the camera runs it, and the log is the result.")
+        self.assertEqual([(hard, m.split(": ")[1]) for _line, hard, m in found], [(True, "commas")])
+
+    def test_one_comma_and_short_sentences_pass(self) -> None:
+        self.assertEqual(plain_style.sentence_problems("The computer compiles it, and the camera runs it."), [])
+        self.assertEqual(plain_style.sentence_problems("The file is 1,000,000 bytes long."), [])
+
+    def test_length(self) -> None:
+        def kinds(words: int) -> list[tuple[bool, str]]:
+            found = plain_style.sentence_problems(" ".join(["word"] * words) + ".")
+            return [(hard, m.split(": ")[1]) for _line, hard, m in found]
+
+        self.assertEqual(kinds(25), [])
+        self.assertEqual(kinds(30), [(False, "long")])
+        self.assertEqual(kinds(36), [(True, "long")])
+
+    def test_markdown_that_is_not_prose_does_not_count(self) -> None:
+        text = "# A, b, c\n\n| a, b, c |\n\n```\nx, y, z\n```\n\nPress **OK, MENU, INFO** with `a, b, c` as [x, y, z](u).\n"
+        found = plain_style.sentence_problems(text)
+        self.assertEqual([m.split(": ")[1] for _line, _hard, m in found], ["commas"])  # the link text stays prose
+        self.assertEqual(found[0][0], 9)
+
+    def test_list_items_are_separate_sentences(self) -> None:
+        self.assertEqual(plain_style.sentence_problems("- One, two\n- Three, four\n"), [])
