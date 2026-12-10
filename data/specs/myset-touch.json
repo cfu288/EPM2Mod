@@ -1,0 +1,102 @@
+{
+ "name": "myset-touch",
+ "description": "A touch on a Myset row of the mode screen picks that row (experiments/2026-12-10-myset-touch/NOTES.md). With the row Mysets for iAUTO On, two or more Mysets saved and the cursor on the place of iAUTO, a press on the place makes the Myset of the row under the press the one that OK loads, and the tap that ends the touch loads it, as a touch on P, A, S or M picks that mode. Any other press is the stock path. The Debug Log writes myset_touch (2831) at each press on a place. 285 B of code in a string pool of segment 1 that nothing reads (from 0x7E79956A); one call site in the mode screen state's touch slot; the build id 76a0f6d2ff15d57e of data/logdict/events-76a0f6d2ff15d57e.json in the log's block header. Needs the specs of data/builds/myset-panel-11.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "76a0f6d2ff15d57e",
+ "_symbols": {
+  "TOUCH": "0x7E79956A"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x37854A",
+   "expect": "6d6528256429202573005345415243482046494c4528256429202573006e65787420737465702e0066696e6973682e203078253038780075706461746520666174006372656174655f656e7472795f66696c65202573006372656174655f656e7472795f66696c65206f75742e20307825303878007472756e636174655f66696c650073746172745f636c73203d3d20300066696c65777261705f666f70656e2025732c2025732c2030782530387800735f66696c655f696e666f5f6c696e6b2e656e7472795f636e742028256429203c3d20735f66696c655f696e666f5f6c696e6b2e757365645f636e7420282564290066696c65777261705f666f70656e20666c616773203078253038780066696c655f696e666f5f6974656d2d",
+   "new": "934204044608460c461046148a05a02ac805ccbd008a01f84310a003c805ccb1008a02fcdedce0007f7228f0a003c705cc9f00080c88fac0ec03dd7e62eeff0004a001c9088501f299f21748aa04c9e74e10048cf8ec01c80344f8c401c9f746148a03a502c46a8a04fca0b45e2b60b000c85ef8601c420c00f2f22c8a01f27483f24d2ce001f104590c08a1c413f10100f2f284f27c825814a2c40528ff824a085b10048cf2a4f8ec01c808aa00c8072aff44caf1087228f0a4c81584281062fac15c02f876049cddfc446600f01858049cdd3b486600f018fca842d04fbea002c8395914f8c1085808f211f8c1085804f211f8c108f219fca4dce0007ff8c0085c10f1d3f21cf8c0105b0cf21cf1e02c0f0bddb4fed2ff0000dff028",
+   "_addr": "0x7E79956A",
+   "_note": "TOUCH: a press on a Myset row of the mode screen picks that row; in a string pool of segment 1 that nothing reads, after log-pc-off's code (free 0x7E79956A-0x7E799A10, 905 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x992228",
+   "expect": "dd2fac0400f018",
+   "new": "dd22639efff028",
+   "_addr": "0x7EDB3248",
+   "_note": "the mode screen state's touch slot 0x7EDB3239: `call 0x7EDFDE77,[d2,d3,a2,a3],24` (the cursor to the pressed place) -> `call TOUCH,[d2,d3,a2,a3],40` (picks the Myset row under the press, then calls 0x7EDFDE77)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "89",
+   "new": "76",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 89 -> 76 (data/logdict/events-76a0f6d2ff15d57e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "a8",
+   "new": "a0",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 a8 -> a0 (data/logdict/events-76a0f6d2ff15d57e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "d9",
+   "new": "f6",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 d9 -> f6 (data/logdict/events-76a0f6d2ff15d57e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "a4",
+   "new": "d2",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 a4 -> d2 (data/logdict/events-76a0f6d2ff15d57e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "12",
+   "new": "ff",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 12 -> ff (data/logdict/events-76a0f6d2ff15d57e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "11",
+   "new": "15",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 11 -> 15 (data/logdict/events-76a0f6d2ff15d57e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "de",
+   "new": "d5",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 de -> d5 (data/logdict/events-76a0f6d2ff15d57e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "44",
+   "new": "7e",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 44 -> 7e (data/logdict/events-76a0f6d2ff15d57e.json)"
+  }
+ ]
+}
