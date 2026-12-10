@@ -8,6 +8,15 @@ Open work. When an item is done, move its result to the camera log or the README
   the keys work (reported by the owner, 2026-12-10). It blocks the release. The fix comes as myset-panel-12, with a
   touch test.
 
+## Experiments after the release
+
+- **Tethering and live USB control.** Probe: one camera run of `usb-live-4` (branch `exp/usb-live-4`,
+  `experiments/2026-12-09-usb-live-4/SHEET.md`). If it works, the release test runs over the cable with no pulls.
+- **Highlight-weighted metering.** Probe: find where the metering modes compute the exposure (spot metering at the AF
+  point shows the path), and whether a highlight-weighted calculation fits there.
+- **Crop modes with framelines.** Probe: find the crop and aspect path, and draw framelines with the live-view overlay
+  that peaking and the level gauge use.
+
 ## Myset
 
 - **Save the interval shooting settings in a Myset.** A Myset now stores Preset MF distance, Lowest S/S Setting, the
