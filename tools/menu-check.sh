@@ -34,7 +34,7 @@ case "${1:-all} ${2:-}" in
 esac
 export UV_LOCKED=1
 
-if [ "$1" = release ]; then
+if [ "${1:-all}" = release ]; then
   name=$2; declared=docs/release-tests/$name.json
   [ -f "$declared" ] || { echo "tools/menu-check.sh: no $declared: declare the screens that differ since the last release" >&2; exit 1; }
   tag=$(git describe --tags --abbrev=0 --match 'v????.??.??' --match 'v????.??.??.*' HEAD) || { echo "tools/menu-check.sh: no final release before HEAD" >&2; exit 1; }
