@@ -4,7 +4,7 @@ Build: `myset-panel-10` (myset-panel-8 with ISO LOW taken out by `iso-low-off`, 
 Since: `v2026.11.30`.
 
 This plan is written before the camera run. The run is one or two camera scripts on the release candidate firmware
-(the Disable IBIS variant), on the branch `test/release-test` (three scripts, stamped for myset-panel-10). A program decides
+(the Disable IBIS variant), in `tools/release-test/` (three scripts, stamped for myset-panel-10). A program decides
 every criterion: `epm2mod script read` for the log and the settings, and a host check for the pictures and the screen
 dumps, which prints its result in the same form (`PASS ID` or `FAIL ID`). `epm2mod release record` writes both into
 the section Result.
