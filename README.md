@@ -73,7 +73,7 @@ The [command line guide](docs/guide/command-line.md) shows each command for came
 - `epm2mod inspect`: say what a firmware file, a look pack or a card holds.
 - `epm2mod serve`: open the installer page in the browser.
 
-Developers have a group of commands for each task. Each group has a guide:
+Developers have a namespace of commands for each task. Each namespace has a guide:
 
 - [`epm2mod build`](docs/dev/commands-build.md): list, make, check, lint and pin firmware builds, and apply patch specs.
 - [`epm2mod repo`](docs/dev/commands-repo.md): set up a clone, generate the documents, run the checks of CI, download Olympus's firmware.

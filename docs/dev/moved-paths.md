@@ -62,3 +62,24 @@ path that moved. A folder row covers every file in it.
 | `data/builds/combined-2.json` | removed: a candidate whose text runner (`card-runner`) takes bytes that the pinned build `myset-panel-6` uses for the Myset place (`myset-panel-4`), so it can no longer be made; the camera log keeps its rows, and the file is in git at 1b231d81 | 2026-12-09 |
 | `experiments/2026-12-09-release-test/scripts/` (`release-1.src` to `release-3.src`, `release_check.py`), `expected.json`, `host/` | `tools/release-test/`; the ISO LOW scripts `release-4*.src` are removed (in git at test/release-test 8d0d2dd8) | 2026-12-10 |
 | `experiments/2026-12-10-probe-159/probe-159.src`, `probe-159b.src`, `experiments/2026-12-10-help-box/scripts/help-box.src`, `experiments/2026-12-10-card-corruption/usb-probe-on.txt` | removed: one-time probes, recorded in their notes; the files are in git at c0b0f007 | 2026-12-10 |
+
+## Renamed commands
+
+The developer commands moved into namespaces on 2026-12-10. The old names no longer work. The commands for camera
+owners kept their names.
+
+| Old command | New command |
+|---|---|
+| `epm2mod builds` | `epm2mod build list` |
+| `epm2mod make` | `epm2mod build make` |
+| `epm2mod lint` | `epm2mod build lint` |
+| `epm2mod pin` | `epm2mod build pin` |
+| `epm2mod apply` | `epm2mod build apply` |
+| `epm2mod init` | `epm2mod repo init` |
+| `epm2mod generate` | `epm2mod repo generate` |
+| `epm2mod fetch-stock` | `epm2mod repo fetch-stock` |
+| `epm2mod films pack` | `epm2mod look pack` |
+| `epm2mod log` | `epm2mod log decode` |
+| `epm2mod cam run, cam snapshot, cam diff` | `epm2mod camera run, camera snapshot, camera diff` |
+| `epm2mod package` | `epm2mod release package` |
+| `epm2mod release` | `epm2mod release check` |
