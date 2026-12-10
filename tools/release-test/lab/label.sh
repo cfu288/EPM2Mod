@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# label.sh IMAGE.BIN STATES OUT: the label of the Myset place after each way in and out of a Myset (NOTES.md section 5).
-# Research code. STATES is the OUT folder of touch.sh on the same image (s4.json: the row On, Myset1-4 saved, mode P).
+# label.sh IMAGE.BIN STATES OUT: the label of the Myset place after each way in and out of a Myset
+# (experiments/2026-12-10-myset-touch/NOTES.md section 5).
+# STATES is the OUT folder of touch.sh on the same image (s4.json: the row On, Myset1-4 saved, mode P).
 # Each case ends with MENU: the mode screen opens with the cursor on another place, and PANEL draws the place's label;
 # the last myset_label record of that MENU must be `shown 1 mode 16+N` while Myset N is on and `shown 0` when none is.
 # A load and a leave must also leave the Myset banks 1-8 as they were (bank 0 holds the settings from before a Myset).

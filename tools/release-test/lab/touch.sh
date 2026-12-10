@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# touch.sh IMAGE.BIN STATE OUT: the touch scenarios of NOTES.md section 3 in the boot lab. Research code.
+# touch.sh IMAGE.BIN STATE OUT: the touch scenarios of experiments/2026-12-10-myset-touch/NOTES.md section 3 in the
+# boot lab.
 # STATE is a settings state of IMAGE in mode P (emulator/mkstate IMAGE STATE p). OUT is a scratch folder.
 # Prints one line per case, "PASS" or "FAIL", and exits 1 when a case fails. The dial state after OK (prm tag 0x9954):
 # 53-56 = Myset1-4, 49 = iAUTO; P is read from the same state's key path (MENU, OK on P).

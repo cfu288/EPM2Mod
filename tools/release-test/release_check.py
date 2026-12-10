@@ -1,4 +1,4 @@
-"""release_check.py CAMERA LAB [--run N ...]: the host checks (release_check.py --usb FOLDER: the USB probe; --tch EPM2LOG.BIN: the taps of TCH) of the release test, one verdict line per criterion. Research code.
+"""release_check.py CAMERA LAB [--run N ...]: the host checks (release_check.py --usb FOLDER: the USB probe; --tch EPM2LOG.BIN: the taps of TCH; --lbl EPM2LOG.BIN: the Myset label LBL) of the release test, one verdict line per criterion. Research code.
 
 CAMERA is the folder with the files of the four camera runs, run1/ to run4/. Each holds the run's EPM2LOG.BIN, its
 EPM2S*.BIN dumps and JPEGs, arm.log and after.log (the transcripts of host/arm-N.txt and host/after.txt) and
@@ -134,16 +134,26 @@ def shut(run, want):
         after - before, before, after, want)
 
 
-def sets(run, allowed):
-    """SETS of one run: the reason, or ''."""
-    before, after = (settings(answers(read(os.path.join(run, f))).get("app tool getmodeinfo", ""))
-                     for f in ("arm.log", "after.log"))
-    if not before or not after:
-        return "no settings table in arm.log or after.log"
-    changed = sorted(i for i in set(before) | set(after) if before.get(i) != after.get(i))
-    extra = [i for i in changed if i not in allowed]
-    return "" if not extra else "changed and not declared: %s" % ", ".join(
-        "%d (%s -> %s)" % (i, before.get(i), after.get(i)) for i in extra)
+def sets(run, allowed, taps=()):
+    """SETS of one run: the reason, or ''. Two phases when the run folder has after-taps.log (the reads after the taps
+    of TCH): the run from arm.log to after.log with ``allowed``, then the taps from after.log to after-taps.log with
+    ``taps``, the ids a Myset load and leave may change (expected.json "taps")."""
+    phases = [("arm.log", "after.log", set(allowed), "")]
+    if os.path.isfile(os.path.join(run, "after-taps.log")):
+        phases.append(("after.log", "after-taps.log", set(taps), "the taps: "))
+    why = []
+    for first, last, ok, label in phases:
+        before, after = (settings(answers(read(os.path.join(run, f))).get("app tool getmodeinfo", ""))
+                         for f in (first, last))
+        if not before or not after:
+            why.append("%sno settings table in %s or %s" % (label, first, last))
+            continue
+        changed = sorted(i for i in set(before) | set(after) if before.get(i) != after.get(i))
+        extra = [i for i in changed if i not in ok]
+        if extra:
+            why.append("%schanged and not declared: %s" % (label, ", ".join(
+                "%d (%s -> %s)" % (i, before.get(i), after.get(i)) for i in extra)))
+    return "; ".join(why)
 
 
 def card(run, want):
@@ -378,6 +388,44 @@ def taps(events):
     return "; ".join(why)
 
 
+def labels(events):
+    """LBL from decoded log events: the reason, or ''. The mode dial state comes from the myset_mode records (dial
+    53-56 = Myset1-4, 1-4 = P, A, S, M). Each myset_label after a known state must agree with it: shown 1 with mode
+    16-19 of that Myset while a Myset is on, shown 0 while none is. At least one label after a Myset was left, and one
+    while a Myset is on."""
+    dial, left, why, after_leave, while_on = None, False, [], 0, 0
+    for e in events:
+        if e.get("event") == "myset_mode":
+            mode = e["args"]["mode"]
+            left = mode["last"] in range(53, 57) and mode["dial"] not in range(53, 57)
+            dial = mode["dial"]
+        elif e.get("event") == "myset_label" and dial is not None:
+            label, at = e["args"]["label"], "myset_label seq %s" % e.get("seq")
+            if dial in range(53, 57):
+                while_on += 1
+                if label["shown"] != 1 or label["mode"] != dial - 37:
+                    why.append("%s: Myset%d is on, the label shows %s mode %s" % (at, dial - 52, label["shown"], label["mode"]))
+            else:
+                after_leave += left
+                if label["shown"] != 0:
+                    why.append("%s: no Myset is on, the label shows Myset mode %s" % (at, label["mode"]))
+    if not after_leave:
+        why.append("no myset_label record after a Myset was left")
+    if not while_on:
+        why.append("no myset_label record while a Myset is on")
+    return "; ".join(why)
+
+
+def lbl(path):
+    """LBL of a camera log file: the reason, or ''."""
+    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path, "--json"], capture_output=True, text=True)
+    try:
+        events = json.loads(done.stdout)["events"]
+    except (ValueError, KeyError):
+        return "the log does not decode: %s" % done.stderr.strip()[-200:]
+    return labels(events)
+
+
 def tch(path):
     """TCH of a camera log file: the reason, or ''."""
     done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path, "--json"], capture_output=True, text=True)
@@ -435,6 +483,18 @@ def selftest():
     early = good[:5] + [ev("myset_mode")] + good[5:]
     assert "a mode change before" in taps(early), taps(early)
     assert "2 or more" in taps([]) and "stock choice" in taps([])
+    def mode(dial, last):
+        return {"event": "myset_mode", "args": {"mode": {"dial": dial, "last": last}}}
+
+    def label(shown, m):
+        return {"event": "myset_label", "seq": 0, "args": {"label": {"shown": shown, "mode": m}}}
+    on_off = [label(1, 16), mode(53, 1), label(1, 16), mode(1, 53), label(0, 9)]
+    assert labels(on_off) == "", labels(on_off)
+    assert "the label shows Myset" in labels(on_off[:4] + [label(1, 16)])
+    assert "after a Myset was left" in labels(on_off[:3])
+    assert "while a Myset is on" in labels([mode(1, 53), label(0, 9)])
+    assert "shows 1 mode 17" in labels([mode(53, 1), label(1, 17), mode(1, 53), label(0, 9)])
+    assert "after a Myset was left" in labels([])
     print("release_check selftest: ok")
 
 
@@ -443,9 +503,10 @@ def main(argv):
     if argv == ["--selftest"]:
         selftest()
         return 0
-    if len(argv) == 2 and argv[0] == "--tch":
-        why = tch(argv[1])
-        print("%-9s %s" % ("FAIL" if why else "PASS", "TCH"))
+    if len(argv) == 2 and argv[0] in ("--tch", "--lbl"):
+        cid = argv[0][2:].upper()
+        why = (tch if cid == "TCH" else lbl)(argv[1])
+        print("%-9s %s" % ("FAIL" if why else "PASS", cid))
         if why:
             print("  " + why)
         return 1 if why else 0
@@ -479,7 +540,7 @@ def main(argv):
         ("STK", 1, lambda: same(os.path.join(camera, "run1"), os.path.join(lab, "run1"), 7)),
         ("LOOK", 2, look),
         ("SHUT", 0, lambda: per_run(camera, lambda run, n: shut(run, want["run%d" % n]["shutter"]))),
-        ("SETS", 0, lambda: per_run(camera, lambda run, n: sets(run, set(want["run%d" % n]["settings"])))),
+        ("SETS", 0, lambda: per_run(camera, lambda run, n: sets(run, want["run%d" % n]["settings"], want.get("taps", {}).get("settings", ())))),
         ("CARD", 0, lambda: per_run(camera, lambda run, n: card(run, want["run%d" % n]))),
         ("LOG", 0, lambda: per_run(camera, lambda run, n: log(run))),
         ("RAW", 3, lambda: raw(os.path.join(camera, "run3"))),

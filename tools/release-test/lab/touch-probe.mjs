@@ -1,4 +1,5 @@
-// touch-probe.mjs BIN STATE_IN STEP...: the boot lab with a touch on the mode screen (NOTES.md section 3). Research code.
+// touch-probe.mjs BIN STATE_IN STEP...: the boot lab with a touch on the mode screen
+// (experiments/2026-12-10-myset-touch/NOTES.md section 3).
 // STATE_IN '-' is an empty settings store; STATE_OUT=file saves the settings at the end.
 // Steps: w:MS, key:NAME (press, 120 ms, release, 400 ms), shot:FILE.png, tag:HEX (u8 prm value), mem:HEXADDR:LEN,
 //   touch:CODE:X:Y  the press of a touch on the mode screen: the press point (X, Y) goes where the touch listener
