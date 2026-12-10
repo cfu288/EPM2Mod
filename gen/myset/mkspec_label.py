@@ -64,7 +64,8 @@ def dictionary(specs):
     with open(out, "w") as fh:
         json.dump(d, fh, indent=1, ensure_ascii=False)
         fh.write("\n")
-    subprocess.run([sys.executable, os.path.join(ROOT, "tools", "logdict_compact.py"), out], check=True)
+    # the kept form: each event and table once, in data/logdict/definitions.json
+    subprocess.run([sys.executable, "-m", "epm2mod", "--project", ROOT, "log", "compact", out], check=True, stdout=subprocess.DEVNULL)
     print("wrote", os.path.relpath(out, ROOT))
     return bytes.fromhex(old), bid
 
