@@ -10,7 +10,8 @@ Its table has one row per spec that the build adds or changes since the last fin
 A row names the criterion ids of the camera script that check it (as ``script read`` prints them), or other
 evidence (a camera-log link) when the script cannot check it. Its Success cell says what a program decides.
 ``epm2mod release record`` writes the section ``## Result``: the firmware's sha256 and the summary lines of
-``script read``. ``epm2mod release check`` refuses a release whose plan is missing or does not cover every change,
+``script read``; a section ``## Carry-over`` lets a build that only adds specs keep runs of the tested build
+(``carry_over``). ``epm2mod release check`` refuses a release whose plan is missing or does not cover every change,
 and a final release whose result is missing, not all PASS, or for other firmware (``problems``).
 """
 
@@ -42,6 +43,13 @@ _SUMMARY = re.compile(
 )
 _SHA = re.compile(r"^Firmware sha256: `([0-9a-f]{64})`", re.M)
 RESULT = "## Result"
+#: A build that only adds specs to a camera-tested build reruns the added specs' criteria and the invariance criteria
+#: on its own runs. Its other runs carry over from the tested build, with only the criteria this section lists:
+#:     ## Carry-over
+#:     | Run | From build | Criteria |
+#:     | 2 | myset-panel-10 | PRE ROWS LOOK |
+CARRY = "## Carry-over"
+_CARRY_ROW = re.compile(r"^\|\s*(\d+)\s*\|\s*([A-Za-z0-9._-]+)\s*\|([^|]*)\|\s*$", re.M)
 #: The criteria that every plan has in its section Invariance: what must not change in the run. SHUT: the shutter count
 #: rises by the number of pictures taken. SETS: only the settings the script writes change. CARD: only the expected
 #: files are written. LOG: no firmware error, one start, no gap.
@@ -304,12 +312,61 @@ def problems(
     return found + (result_problems(text, firmware) if firmware is not None else [])
 
 
-def with_result(text: str, sha256: str, reads: list[str]) -> str:
-    """Return the plan with its result section replaced by the summary lines of ``script read`` outputs."""
+def carry_over(text: str) -> dict[int, tuple[str, set[str]]]:
+    """Return {run: (the tested build it comes from, its criteria)} of the plan's section Carry-over."""
+    if CARRY not in text:
+        return {}
+    section = text.split(CARRY, 1)[1].split("\n## ", 1)[0]
+    found = {}
+    for match in _CARRY_ROW.finditer(section):
+        ids = set(_ID.findall(match.group(3)))
+        bad = ids & set(INVARIANTS)
+        if bad:
+            raise BuildError(
+                f"the carry-over of run {match.group(1)} lists {', '.join(sorted(bad))}: "
+                "the invariance criteria come from the new build's runs only"
+            )
+        found[int(match.group(1))] = (match.group(2), ids)
+    return found
+
+
+def with_result(
+    text: str,
+    sha256: str,
+    reads: list[str],
+    carried: list[tuple[int, str]] | None = None,
+    base_sha256: str | None = None,
+) -> str:
+    """Return the plan with its result section replaced by the summary lines of ``script read`` outputs.
+
+    ``carried`` holds (run, output) of runs on the tested build that the plan's section Carry-over names: of those,
+    only the status lines and the criteria that section lists for the run are kept.
+    """
     lines = [m.group(0).rstrip() for read in reads for m in _SUMMARY.finditer(read)]
     if not lines:
         raise BuildError(
             "the read output has no summary lines: give the output of 'epm2mod script read'"
         )
+    rules = carry_over(text)
+    head = f"Firmware sha256: `{sha256}`"
+    if carried:
+        if base_sha256 is None:
+            raise BuildError(
+                "a carried-over run needs the firmware of the tested build (--base-firmware)"
+            )
+        builds = sorted({rules[run][0] for run, _ in carried if run in rules})
+        head += (
+            f"\nCarried over from {', '.join(builds)}, firmware sha256: `{base_sha256}`"
+        )
+    for run, read in carried or []:
+        if run not in rules:
+            raise BuildError(f"run {run} is not in the plan's section Carry-over")
+        build, ids = rules[run]
+        lines.append(f"# run {run}, carried over from {build}")
+        lines += [
+            m.group(0).rstrip()
+            for m in _SUMMARY.finditer(read)
+            if m.group(3) is not None or m.group(2) in ids
+        ]
     body = "\n".join(lines)
-    return f"{text.split(RESULT, 1)[0].rstrip()}\n\n{RESULT}\n\nFirmware sha256: `{sha256}`\n\n```text\n{body}\n```\n"
+    return f"{text.split(RESULT, 1)[0].rstrip()}\n\n{RESULT}\n\n{head}\n\n```text\n{body}\n```\n"

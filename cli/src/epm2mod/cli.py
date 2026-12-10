@@ -1878,7 +1878,18 @@ def _release_record(args: argparse.Namespace, ctx: Context) -> int:
     text = read_text(path, NotFoundError)
     digest = sha256_bytes(read_bytes(Path(args.firmware), NotFoundError))
     reads = [read_text(Path(name), NotFoundError) for name in args.read]
-    text = testplan.with_result(text, digest, reads)
+    carried = []
+    for item in args.carried or []:
+        run, _, name = item.partition(":")
+        if not run.isdigit() or not name:
+            raise UsageError(f"--carried {item}: give RUN:FILE")
+        carried.append((int(run), read_text(Path(name), NotFoundError)))
+    base = (
+        sha256_bytes(read_bytes(Path(args.base_firmware), NotFoundError))
+        if args.base_firmware
+        else None
+    )
+    text = testplan.with_result(text, digest, reads, carried, base)
     write_text(path, text, BuildError)
     problems = testplan.problems(checkout, build, text, {digest})
     if args.json:
@@ -2386,6 +2397,18 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
                 required=True,
                 metavar="FILE",
                 help="the firmware file that the camera ran (E1019999.BIN of the card)",
+            )
+            parser.add_argument(
+                "--carried",
+                action="append",
+                metavar="RUN:FILE",
+                help="a run carried over from the tested build that the plan's section Carry-over names: "
+                "the output of 'epm2mod script read' or of the host checks; only that run's listed criteria count",
+            )
+            parser.add_argument(
+                "--base-firmware",
+                metavar="FILE",
+                help="the firmware file of the tested build that the carried-over runs ran",
             )
         _add_json(parser)
     elif command == "release check":
