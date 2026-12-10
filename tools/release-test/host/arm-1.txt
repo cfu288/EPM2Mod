@@ -22,8 +22,6 @@ expect 0020 \| 32 00 32 00 00 00
 send app Get_CameraInfo 43
 expect value:[3-6]\b
 send app Get_CameraInfo 82
-# the owner's USB Mode, which after.txt writes back (recall usb)
-save usb value:(\d+)
 send app Set_CameraUserInfo 82 0
 send app Set_CameraInfo 82 0
 send app Get_CameraUserInfo 82

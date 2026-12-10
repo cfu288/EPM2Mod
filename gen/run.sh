@@ -76,11 +76,13 @@ uv run python gen/myset/mkspec_touch.py "$work/myset-touch"
 # then myset-label: its base is data/builds/myset-panel-12.json; the label over iAUTO names the Myset that is on, or
 # is hidden; it writes its log dictionary and data/builds/myset-panel-13.json
 uv run python gen/myset/mkspec_label.py "$work/myset-label"
+# then the first and last cable steps of a release flow, from the settings that the release test may change
+uv run python tools/release-test/mkflow.py
 # then the destructive screens of `epm2mod script check`: each walk of data/cam/script-screens.json, run by the card
 # runner in the emulator on that build (this step needs the emulator: uv run epm2mod repo init)
 uv run python gen/card-runner/screens.py "$work/card-runner-screens"
 if [ "${1:-}" = "--check" ]; then
-  git diff --exit-code --stat -- data/specs/ data/builds/ data/cam/script-screens.json || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
+  git diff --exit-code --stat -- data/specs/ data/builds/ data/cam/script-screens.json tools/release-test/host/ || { echo "gen/run.sh: a committed spec or build description differs from its generator's output" >&2; exit 1; }
   # the generators also write a log dictionary named by its build id (a new file when the events change): none may
   # differ from the committed files or be new
   changed=$(git status --porcelain -- data/builds/ 'data/logdict/events-*.json')

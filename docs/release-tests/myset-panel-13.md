@@ -55,6 +55,7 @@ myset-panel-13`) fails on any screen that `myset-panel-13.json` does not declare
 | SETS | Every setting the script does not write | `camera diff` of the snapshots before the arm and after the run lists no setting id outside the script's list of writes; a listed id may keep its value, because writing the value it holds is not a change | yes |
 | CARD | The files on the card | After the run the card holds the files from before, plus EPM2LOG.BIN, the listed screen dumps and the pictures the script takes, by name and count; nothing else is written and nothing is deleted | yes |
 | LOG | The run's Debug Log | The decoded log has no firmware error event, one start for the run, and no gap marker | yes |
+| FLOW | The camera after the whole flow | `host/before-flow.txt` is the first cable step, `host/restore.txt` the last: it writes back every setting the flow may change. From one to the other the shutter count rises by the runs' shots, and no setting differs unless `expected.json` "flow" declares it (`release_check.py --flow FOLDER --run 1`) | yes |
 
 ## Not firmware
 

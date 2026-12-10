@@ -1,4 +1,4 @@
-"""release_check.py CAMERA LAB [--run N ...]: the host checks (release_check.py --usb FOLDER: the USB probe; --tch EPM2LOG.BIN: the taps of TCH; --lbl EPM2LOG.BIN: the Myset label LBL) of the release test, one verdict line per criterion. Research code.
+"""release_check.py CAMERA LAB [--run N ...]: the host checks (release_check.py --usb FOLDER: the USB probe; --tch EPM2LOG.BIN: the taps of TCH; --lbl EPM2LOG.BIN: the Myset label LBL; --flow FOLDER [--run N ...]: the whole flow FLOW) of the release test, one verdict line per criterion. Research code.
 
 CAMERA is the folder with the files of the four camera runs, run1/ to run4/. Each holds the run's EPM2LOG.BIN, its
 EPM2S*.BIN dumps and JPEGs, arm.log and after.log (the transcripts of host/arm-N.txt and host/after.txt) and
@@ -89,7 +89,7 @@ def answers(transcript):
         if text.startswith("> "):
             line = text[2:]
             out[line] = ""
-        elif line is not None and not text.startswith(("  expect ", "  save ")):
+        elif line is not None and not text.startswith(("  expect ", "  save ", "  recall ")):
             out[line] += text + "\n"
     return out
 
@@ -436,6 +436,34 @@ def tch(path):
     return taps(events)
 
 
+def flow(folder, want, runs):
+    """FLOW of a whole release flow: the reason, or ''. The folder holds before-flow.log and restore.log, the
+    transcripts of the first and the last cable step. The shutter count must rise by the shutter values of ``runs``,
+    and no setting may differ unless expected.json "flow" declares it: restore.txt has put back every setting that the
+    flow may change, so a difference is a change the photographer would find."""
+    try:
+        first, last = (answers(read(os.path.join(folder, f))) for f in ("before-flow.log", "restore.log"))
+    except OSError as e:
+        return "a file is missing: %s" % e
+    why = []
+    before, after = (release(t.get("sdk api l06", "")) for t in (first, last))
+    rise = sum(want["run%d" % n]["shutter"] for n in runs)
+    if before is None or after is None:
+        why.append("no shutter count in before-flow.log or restore.log")
+    elif after - before != rise:
+        why.append("the shutter count rose by %d, expected %d" % (after - before, rise))
+    a, b = (settings(t.get("app tool getmodeinfo", "")) for t in (first, last))
+    if not a or not b:
+        why.append("no settings table in before-flow.log or restore.log")
+    else:
+        ok = set(want.get("flow", {}).get("settings", []))
+        changed = [i for i in sorted(set(a) | set(b)) if a.get(i) != b.get(i) and i not in ok]
+        if changed:
+            why.append("changed by the flow and not declared: %s" % ", ".join(
+                "%d (%s -> %s)" % (i, a.get(i), b.get(i)) for i in changed))
+    return "; ".join(why)
+
+
 def per_run(camera, check):
     """Return the reasons of a check over both runs, joined, or ''."""
     why = []
@@ -495,6 +523,22 @@ def selftest():
     assert "while a Myset is on" in labels([mode(1, 53), label(0, 9)])
     assert "shows 1 mode 17" in labels([mode(53, 1), label(1, 17), mode(1, 53), label(0, 9)])
     assert "after a Myset was left" in labels([])
+    import tempfile
+
+    def transcript(count, table):
+        return "> sdk api l06\nAPI_MAINTENANCE_RELEASE 0x%X\n> app tool getmodeinfo\n%s@E\n" % (
+            count, "".join("@D%d,%s\n" % kv for kv in table.items()))
+    plan = {"run1": {"shutter": 1}, "run2": {"shutter": 2}, "flow": {"settings": [9]}}
+    with tempfile.TemporaryDirectory() as folder:
+        def flow_of(before, after, runs):
+            for name, text in (("before-flow.log", before), ("restore.log", after)):
+                with open(os.path.join(folder, name), "w") as fh:
+                    fh.write(text)
+            return flow(folder, plan, runs)
+        same = {6: "0,0,0,0,0", 9: "1,1,1,1,0"}
+        assert flow_of(transcript(10, same), transcript(13, {**same, 9: "2,2,2,2,0"}), [1, 2]) == ""
+        assert "rose by 2, expected 3" in flow_of(transcript(10, same), transcript(12, same), [1, 2])
+        assert "6 (0,0,0,0,0 -> 1,1,1,1,0)" in flow_of(transcript(10, same), transcript(11, {**same, 6: "1,1,1,1,0"}), [1])
     print("release_check selftest: ok")
 
 
@@ -507,6 +551,15 @@ def main(argv):
         cid = argv[0][2:].upper()
         why = (tch if cid == "TCH" else lbl)(argv[1])
         print("%-9s %s" % ("FAIL" if why else "PASS", cid))
+        if why:
+            print("  " + why)
+        return 1 if why else 0
+    if argv and argv[0] == "--flow" and len(argv) >= 2:
+        with open(EXPECTED) as fh:
+            want = json.load(fh)
+        runs = [int(argv[i + 1]) for i, a in enumerate(argv) if a == "--run"] or [1, 2, 3]
+        why = flow(argv[1], want, runs)
+        print("%-9s %s" % ("FAIL" if why else "PASS", "FLOW"))
         if why:
             print("  " + why)
         return 1 if why else 0

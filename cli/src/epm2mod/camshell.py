@@ -381,15 +381,17 @@ def run_script(
     shell: Callable[[str], str],
     say: Callable[[str], None],
     sleep: Callable[[float], None] = time.sleep,
-    store: dict[str, str] | None = None,
+    store: dict[str, dict[str, str]] | None = None,
 ) -> int:
     """Run a script's steps; ``shell(line)`` returns the camera's answer. Return ``PASSED``, ``FAILED`` or ``REFUSED``.
 
-    ``store`` keeps saved values from one run to the next: each ``save`` writes its value into it, and ``recall NAME``
-    reads the value that an earlier run saved (for example a setting that an arm changes and a later script puts back).
+    ``store`` keeps saved values from one run to the next: each ``save`` writes its value and the line it was read
+    from into it, and ``recall NAME`` reads the value that an earlier run saved. When that line was a setting read, the
+    guard learns the value as read from this camera, so a later Set may write it back (``restore.txt`` of the release
+    test puts the settings of the camera's owner back this way).
     """
     env: dict[str, str] = {}
-    last = ""
+    last, sent = "", ""
 
     def fill(text: str, regex: bool = False) -> str:
         """Return ``text`` with each ``{NAME}`` replaced by its saved value (escaped in a regular expression)."""
@@ -416,7 +418,7 @@ def run_script(
             got = send(line)
             if got is None:
                 return REFUSED
-            last = got
+            last, sent = got, line
             say(last.rstrip())
         elif step.verb == "expect":
             ok = re.search(fill(step.rest, regex=True), last) is not None
@@ -431,14 +433,16 @@ def run_script(
                 return FAILED
             env[name] = match[1]
             if store is not None:
-                store[name] = match[1]
+                store[name] = {"value": match[1], "read": sent}
             say(f"  save {name} = {match[1]}")
         elif step.verb == "recall":
-            if store is None or step.rest not in store:
+            kept = (store or {}).get(step.rest)
+            if kept is None:
                 say(f"  recall {step.rest}: no earlier run saved it: FAILED")
                 return FAILED
-            env[step.rest] = store[step.rest]
-            say(f"  recall {step.rest} = {store[step.rest]}")
+            env[step.rest] = kept["value"]
+            guard.learn(kept["read"], f"value:{kept['value']}")
+            say(f"  recall {step.rest} = {kept['value']}")
         elif step.verb == "wait":
             sleep(float(step.rest))
         else:  # until SECONDS /REGEX/ LINE
@@ -453,7 +457,7 @@ def run_script(
                 got = send(line)
                 if got is None:
                     return REFUSED
-                last = got
+                last, sent = got, line
                 if re.search(rx, last):
                     say(f"{last.rstrip()}\n  until /{rx}/: ok")
                     break

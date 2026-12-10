@@ -1,12 +1,6 @@
 # release test, after each run, with the camera in USB mode Storage again: the after reads of the invariance checks
 # (shutter count, settings table), then the arm's two values and USB Mode, both values of the arm written to 1 in case
 # one was left, and the card's root listing (Block C has already copied EPM2LOG.BIN and, before runs 2 to 4, removed it).
-# USB Mode back to the owner's value, which the arm saved, before the settings table is read: SETS expects it unchanged
-recall usb
-send app Set_CameraUserInfo 82 {usb}
-send app Set_CameraInfo 82 {usb}
-send app Get_CameraUserInfo 82
-expect value:{usb}\b
 send sdk api l06
 expect API_MAINTENANCE_RELEASE
 send app tool getmodeinfo

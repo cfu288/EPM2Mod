@@ -57,6 +57,16 @@ INVARIANTS = ("SHUT", "SETS", "CARD", "LOG")
 _INVARIANT = re.compile(r"^\|\s*([A-Z][A-Z0-9]*)\s*\|", re.M)
 
 
+def invariants(text: str) -> list[str]:
+    """Return the invariance criteria of a plan: ``INVARIANTS`` and any more rows its section Invariance has (FLOW)."""
+    if "## Invariance" not in text:
+        return list(INVARIANTS)
+    section = text.split(RESULT, 1)[0].split("## Invariance", 1)[1].split("\n## ", 1)[0]
+    return list(INVARIANTS) + [
+        c for c in _INVARIANT.findall(section) if c not in INVARIANTS
+    ]
+
+
 def _git(paths: RepoPaths, *args: str) -> subprocess.CompletedProcess[str]:
     """Run git in the repository; the caller reads the status."""
     return subprocess.run(
@@ -281,7 +291,7 @@ def result_problems(text: str, firmware: set[str]) -> list[str]:
         )
     problems += [
         f"the invariance criterion {cid} has no PASS"
-        for cid in INVARIANTS
+        for cid in invariants(text)
         if cid not in passed
     ]
     for spec, cells in rows(text).items():
@@ -320,7 +330,7 @@ def carry_over(text: str) -> dict[int, tuple[str, set[str]]]:
     found = {}
     for match in _CARRY_ROW.finditer(section):
         ids = set(_ID.findall(match.group(3)))
-        bad = ids & set(INVARIANTS)
+        bad = ids & set(invariants(text))
         if bad:
             raise BuildError(
                 f"the carry-over of run {match.group(1)} lists {', '.join(sorted(bad))}: "
