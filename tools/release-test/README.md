@@ -11,6 +11,7 @@ run them.
 | `expected.json` | What each run may change: pictures, settings and files |
 | `release_check.py` | The host checks (HLP, STK, LOOK, SHUT, SETS, CARD, LOG, RAW) on the run folders and the emulator's replay |
 | `usb-probe.sh`, `host/debug-log-on.txt` | The USB probe, run on the Mac: Debug Log On by cable, a 43 MB copy to the card, the owner's cable pull and card move, then the checks in the card reader. `release_check.py --usb OUT` gives the verdict USB |
+| `console_check.py`, `console_run.mjs`, `console-lines.txt` | CON: `uv run python tools/release-test/console_check.py NAME` boots stock and the build's Disable IBIS image in the emulator, 131 times each, types the 1,546 inventory lines and the shot sequence, and compares each answer with stock. Run it on a computer with many cores |
 
 After the runs: `uv run epm2mod script read EPM2LOG.BIN SOURCE --build NAME --disable-ibis` for each run, then
 `uv run epm2mod release record NAME --read FILE ... --firmware E1019999.BIN`. The background is in
