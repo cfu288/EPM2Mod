@@ -77,5 +77,22 @@
     "why": "No transaction is sent to the stabilizer"
    }
   ]
+ },
+ "menu_differs": {
+  "base": "myset-panel-6",
+  "screens": [
+   {
+    "prefix": "custrows03",
+    "why": "Custom Menu D: the row LV Close Up Mode reads its own name and help again, not Hyperfocal"
+   },
+   {
+    "prefix": "custrows04",
+    "why": "Custom Menu D: the row LV Close Up Mode reads its own name and help again, not Hyperfocal"
+   },
+   {
+    "prefix": "custrows05.03",
+    "why": "Custom Menu E, ISO: the picker lists Auto, 200 ... 25600 again, without LOW"
+   }
+  ]
  }
 }

@@ -47,8 +47,8 @@ def main():
                      "written to the card again (data/specs/%s.json)" % NAME)
     desc["specs"] = desc["specs"] + ["data/specs/%s.json" % NAME]
     desc["label"] = LABEL
-    for key in ("sha256", "camera_tested", "menu_differs"):
-        desc.pop(key, None)
+    for key in ("sha256", "camera_tested"):
+        desc.pop(key, None)  # menu_differs stays: log-flush-clamp changes no menu, so the base build's declaration holds
     out = os.path.join(ROOT, "data", "builds", BUILD + ".json")
     # the test record is written by `epm2mod build pin`; keep it (a changed build no longer matches its sha256)
     if os.path.exists(out):

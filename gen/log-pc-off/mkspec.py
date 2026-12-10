@@ -108,6 +108,10 @@ def main():
     desc["label"] = LABEL
     for key in ("sha256", "camera_tested", "menu_differs"):
         desc.pop(key, None)
+    # log-pc-off changes no menu; the menus differ from myset-panel-6 (main's pin) by panel-8's and panel-9's changes
+    chain = [json.load(open(os.path.join(ROOT, "data", "builds", b + ".json")))["menu_differs"]
+             for b in ("myset-panel-8", "myset-panel-9")]
+    desc["menu_differs"] = {"base": chain[0]["base"], "screens": chain[0]["screens"] + chain[1]["screens"]}
     out = os.path.join(ROOT, "data", "builds", BUILD + ".json")
     # the test record is written by `epm2mod build pin`; keep it (a changed build no longer matches its sha256)
     if os.path.exists(out):
