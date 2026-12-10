@@ -57,49 +57,47 @@ uv run epm2mod cards
 uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=gold-200 --film ART3=superia-400 --film ART4=superia-reala --film ART5=natura-1600 --film ART6=kodachrome --film ART7=ektachrome --film ART8=velvia-50 --film ART9=vision3-500t --film ART10=fp-100c --film ART11=tri-x --film ART12=double-x
 ```
 
-`cards` shows the card's folder. Put that folder in place of `/path/to/card`. Do the steps that `install` prints. To use other film simulations, change the names ([film table](docs/guide/film-looks.md#available-film-simulations)). To disable IBIS, add `--disable-ibis`.
+To find your card's folder, run `epm2mod cards`. Then use that folder in place of `/path/to/card`. When `install` finishes, follow the steps it prints. To use other film simulations, change the names (see the [film table](docs/guide/film-looks.md#available-film-simulations)). If your camera's stabilizer is broken, add `--disable-ibis`.
 
 To go back to the original firmware, see [docs/user/install.md](docs/user/install.md).
 
 ## The epm2mod CLI
 
-Type `epm2mod` commands in a terminal to install EPM2Mod or change its film simulations without the installer.
+Install EPM2Mod and change its film simulations from a terminal with `epm2mod`. The [command line guide](docs/guide/command-line.md) shows an example of each command:
 
-The [command line guide](docs/guide/command-line.md) shows each command with its output:
+- `epm2mod cards`: List the SD cards in your computer.
+- `epm2mod install`: Install EPM2Mod and a look pack on a card.
+- `epm2mod films`: List the film simulations and the names to use with `--film`.
+- `epm2mod films set`: Change the film simulations on a card that already has EPM2Mod.
+- `epm2mod restore`: Put the original Olympus firmware back on a card.
+- `epm2mod inspect`: Show what a firmware file, a look pack or a card contains.
+- `epm2mod serve`: Open the installer in your browser.
 
-- `epm2mod cards`: list the SD cards in this computer.
-- `epm2mod install`: write EPM2Mod and a look pack to the SD card.
-- `epm2mod films`: list the film simulations and their names for `--film`.
-- `epm2mod films set`: change the film simulations on a card that already has EPM2Mod, without writing the firmware again.
-- `epm2mod restore`: write the original Olympus firmware.
-- `epm2mod inspect`: say what a firmware file, a look pack or a card holds.
-- `epm2mod serve`: open the installer page in the browser.
-
-For help with a command, add `--help`, for example `epm2mod install --help`. The [command-line reference](docs/reference/cli.md) lists every option.
+To see a command's options, add `--help`, as in `epm2mod install --help`. The [command-line reference](docs/reference/cli.md) lists every option.
 
 ## For developers
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/), git, and [nvm](https://github.com/nvm-sh/nvm) or Node of the version in `.nvmrc`, on Linux or macOS. `epm2mod repo init` also needs gcc, make, m4, bison and flex to build the assembler for the camera's processor.
+You need uv, git and Node on Linux or macOS. Use the Node version in `.nvmrc`, or let [nvm](https://github.com/nvm-sh/nvm) install it. To build the assembler for the camera's processor, `repo init` also needs gcc, make, m4, bison and flex.
 
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
-uv run epm2mod repo init            # sets up the assembler, Node, the emulator, Olympus's firmware, the firmware map and the commit hooks (about 3 minutes)
-uv run epm2mod build make myset-panel-11  # makes the pinned build, which `uv run epm2mod build list` names
-uv run epm2mod build check myset-panel-11  # the check before a flash: free space, load order, start-up and the update path in the emulator
-uv run epm2mod repo check python     # the checks of CI, before a pull request
+uv run epm2mod repo init                   # sets up the assembler, Node, the emulator, the Olympus firmware and the commit hooks (about 3 minutes)
+uv run epm2mod build make myset-panel-11   # builds the pinned firmware; `uv run epm2mod build list` shows its name
+uv run epm2mod build check myset-panel-11  # checks the build in the emulator before you flash it
+uv run epm2mod repo check python           # runs the CI checks before you open a pull request
 ```
 
-### Developer tools
+### Developer commands
 
-`epm2mod` has one tool for each developer task. Type them in a terminal in the clone, for example `uv run epm2mod build make NAME`. Each has a guide:
+Run these from your clone, as in `uv run epm2mod build make NAME`. Each command has a guide:
 
-- [`epm2mod build`](docs/dev/commands-build.md): list, make, check, lint and pin firmware builds, and apply patch specs.
-- [`epm2mod repo`](docs/dev/commands-repo.md): set up a clone, generate the documents, run the checks of CI, download Olympus's firmware.
-- [`epm2mod look`](docs/dev/commands-look.md): make a look pack from fit files.
-- [`epm2mod log`](docs/dev/commands-log.md): decode a Debug Log, keep old event dictionaries compact.
-- [`epm2mod camera`](docs/dev/camera-shell.md#using-epm2mod-camera): run shell lines on a camera over USB, save and compare its settings.
-- [`epm2mod script`](docs/dev/camera-scripts.md): check, stage and read a test that the camera runs from its card.
-- [`epm2mod release`](docs/dev/commands-release.md): check that a release can be made, and make its zip.
+- [`epm2mod build`](docs/dev/commands-build.md): Make, check, lint and pin firmware builds, and apply patch specs.
+- [`epm2mod repo`](docs/dev/commands-repo.md): Set up a clone, regenerate the docs, run the CI checks and download the Olympus firmware.
+- [`epm2mod look`](docs/dev/commands-look.md): Make a look pack from fit files.
+- [`epm2mod log`](docs/dev/commands-log.md): Decode a Debug Log and keep old event dictionaries compact.
+- [`epm2mod camera`](docs/dev/camera-shell.md#using-epm2mod-camera): Run shell commands on a camera over USB, and save and compare its settings.
+- [`epm2mod script`](docs/dev/camera-scripts.md): Check, stage and read a test script that the camera runs from its card.
+- [`epm2mod release`](docs/dev/commands-release.md): Check that a release can be made, and build its zip.
 
 See our [CONTRIBUTING.md](CONTRIBUTING.md).
 
