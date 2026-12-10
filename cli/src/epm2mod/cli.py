@@ -2322,7 +2322,7 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         sub.add_argument(
             "--state",
             metavar="FILE",
-            default="~/.local/state/epm2mod/camera-saved.json",
+            default="~/.local/state/epm2mod/camera-saved",
             help="the values that save steps keep for a recall in a later run; default: %(default)s",
         )
         sub.add_argument(

@@ -387,8 +387,8 @@ def run_script(
 
     ``store`` keeps saved values from one run to the next: each ``save`` writes its value and the line it was read
     from into it, and ``recall NAME`` reads the value that an earlier run saved. When that line was a setting read, the
-    guard learns the value as read from this camera, so a later Set may write it back (``restore.txt`` of the release
-    test puts the settings of the camera's owner back this way).
+    guard learns the value as read from this camera, so a later Set may write it back (a release test puts the
+    settings of the camera's owner back this way).
     """
     env: dict[str, str] = {}
     last, sent = "", ""
