@@ -399,6 +399,13 @@ def labels(events):
             mode = e["args"]["mode"]
             left = mode["last"] in range(53, 57) and mode["dial"] not in range(53, 57)
             dial = mode["dial"]
+        elif e.get("event") == "myset_screen" and e["args"]["what"].get("kind") == "choice":
+            # The mode screen's choice comes before the myset_mode record of the switch, and the label is drawn
+            # between them, so a choice already sets the state the label must show.
+            chosen = e["args"]["what"]["mode"]
+            if dial in range(53, 57) and chosen not in range(16, 20):
+                left = True
+            dial = chosen + 37 if chosen in range(16, 20) else 0
         elif e.get("event") == "myset_label" and dial is not None:
             label, at = e["args"]["label"], "myset_label seq %s" % e.get("seq")
             if dial in range(53, 57):
