@@ -88,7 +88,7 @@ Developers have a group of commands for each task. Each group has a guide:
 ## For developers
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/), git, gcc, make, m4, bison and flex, and [nvm](https://github.com/nvm-sh/nvm) or Node of the version in `.nvmrc`, on Linux or macOS.
-`epm2mod init` uses gcc, make, m4, bison and flex to build the assembler for the camera's processor.
+`epm2mod repo init` uses gcc, make, m4, bison and flex to build the assembler for the camera's processor.
 
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
