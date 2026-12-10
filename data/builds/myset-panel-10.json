@@ -45,6 +45,8 @@
   "data/specs/iso-low-off.json",
   "data/specs/log-pc-off.json"
  ],
+ "sha256": "1130b1016b6d08cdc016b4a769d823ba72c391945437d4d8dd6df35e03eba99f",
+ "camera_tested": "2026-12-10",
  "first_code": true,
  "developer_tool": true,
  "label": "2027.01.19",
