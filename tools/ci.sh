@@ -86,7 +86,8 @@ bg app_page; bg format_and_types; bg oldest_python; bg generated
 join  # before the next steps: the generators write every spec again, and the tests and the builds read the specs
 
 # only the build that ships, so the time does not grow with the number of candidates
-builds=$(uv run epm2mod build list --json | jq -r .pinned)
+pinned=$(uv run epm2mod build list --json | jq -r .pinned)
+builds=$pinned
 # the variant's declared lines are only the variant's: the build itself starts its stabilizer, so its boot check
 # with those lines fails (exit 1: a declared difference did not happen)
 not_the_variant() {
