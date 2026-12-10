@@ -60,3 +60,58 @@ myset-panel-11`) fails on any screen that `myset-panel-11.json` does not declare
 |---|---|---|---|
 | Installer | The owner installs the release candidate once with the installer from the release page, with the release look pack | After the install, the arm and after scripts read over USB the Firmware label of the release candidate and the sha256 of EPM2LOOK.BIN on the card, and both equal the release's | yes |
 | Website and installer page | The web tests in CI | The CI run of the release commit passes | yes |
+
+## Result
+
+Firmware sha256: `10e613bcb0a1eb7e0751b97385fe0f6481e811153619aadc11a79d94e10c2104`
+
+```text
+the run ended with status 0
+PASS      PRE
+PASS      C1
+PASS      C2
+PASS      C3
+PASS      C4
+PASS      C5
+PASS      C6
+PASS      C7
+PASS      C8
+PASS      C11
+PASS      PNL
+PASS      GRB
+PASS      BTN
+PASS      LINES
+PASS      GATE
+PASS      B50
+the run ended with status 0
+PASS      PRE
+PASS      ROWS
+PASS      FN
+PASS      DROP
+PASS      REC
+PASS      FNF
+PASS      PMF
+PASS      MOV
+PASS      LOOK
+PASS      GRB
+the run ended with status 0
+PASS      PRE
+PASS      RAW
+PASS      GRB
+PASS      HLP
+PASS      STK
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+PASS      LOG
+PASS      LOOK
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+PASS      LOG
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+FAIL      LOG
+PASS      RAW
+```
