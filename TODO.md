@@ -7,6 +7,9 @@ Open work. When an item is done, move its result to the camera log or the README
 - **Myset list: touch on the mode screen.** On myset-panel-11 a touch on the Myset rows of the mode screen does nothing;
   the keys work (reported by the owner, 2026-12-10). It blocks the release. The fix comes as myset-panel-12, with a
   touch test.
+- **Mode screen: the iAUTO place keeps the MyN label after leaving the Myset.** On myset-panel-12, after leaving a
+  Myset by choosing P, the mode screen still labels the place of iAUTO My1, which reads as My1 still on (reported by
+  the owner, 2026-12-10). It blocks the release.
 
 ## Experiments after the release
 
