@@ -1,4 +1,4 @@
-# Mysets
+# Mysets on Fn and the mode screen
 
 A Myset is a saved set of camera settings, and the camera has four. On the stock camera a button set to a Myset
 works only while you hold it down. The stock top menu has no place for a Myset. The top menu is the screen that
