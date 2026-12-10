@@ -1,0 +1,35 @@
+{
+ "name": "log-pc-off",
+ "description": "Debug Log: after the GUI has been in a USB state (0x6xxx) in this session, no flush to the card and no new read of the row until the next start; records stay in the RAM ring. Two 8-byte jumps in log-menu-4's T_GUI and 58 B of code in console-restore's string pool. Needs the specs of data/builds/myset-panel-9.json before it. See gen/log-pc-off/mkspec.py.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x378510",
+   "expect": "4c455f414354494f4e5f5345545f464c470046494c455f414354494f4e5f4d4f44494659007365617263685f66696c65203a2062617365206e61",
+   "new": "a002c817a003c813a006c90a8003fc8242d04fbedc09924500dccd914500fca842d04fbea003c80f8cf8c408a057c907dc12914500dc43914500",
+   "_addr": "0x7E799530",
+   "_note": "code: P_FLUSH and P_MENU (58 B), late code entered only from T_GUI (segment 2): a 0x6xxx GUI state sets LOGON 3; with 3 no flush and no new read of the row for the rest of the session"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D16EE",
+   "expect": "a002c806a003c939",
+   "new": "dc226ebaffcbcbcb",
+   "_addr": "0x7EBF270E",
+   "_note": "T_GUI, the state test before the flush: jmp P_FLUSH"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D164A",
+   "expect": "8cf8c408a057c938",
+   "new": "dce46ebaffcbcbcb",
+   "_addr": "0x7EBF266A",
+   "_note": "T_GUI, the menu test before the row is read again: jmp P_MENU"
+  }
+ ]
+}

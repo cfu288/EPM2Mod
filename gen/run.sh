@@ -64,6 +64,9 @@ uv run python gen/console-restore/mkspec.py
 # then iso-low-off: its base is data/builds/myset-panel-8.json; it writes Olympus's bytes back where iso-low changed
 # them, so the release build offers no ISO LOW, and writes data/builds/myset-panel-9.json
 uv run python gen/iso-low-off/mkspec.py
+# then log-pc-off: its base is data/builds/myset-panel-9.json; it keeps the Debug Log off the card after a USB
+# session (the card damage of 2026-12-09/10) and writes data/builds/myset-panel-10.json
+uv run python gen/log-pc-off/mkspec.py
 # then the destructive screens of `epm2mod script check`: each walk of data/cam/script-screens.json, run by the card
 # runner in the emulator on that build (this step needs the emulator: uv run epm2mod init)
 uv run python gen/card-runner/screens.py "$work/card-runner-screens"
