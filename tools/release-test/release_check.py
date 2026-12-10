@@ -1,4 +1,4 @@
-"""release_check.py CAMERA LAB: the host checks of the release test, one verdict line per criterion. Research code.
+"""release_check.py CAMERA LAB [--run N ...]: the host checks of the release test, one verdict line per criterion. Research code.
 
 CAMERA is the folder with the files of the four camera runs, run1/ to run4/. Each holds the run's EPM2LOG.BIN, its
 EPM2S*.BIN dumps and JPEGs, arm.log and after.log (the transcripts of host/arm-N.txt and host/after.txt) and
@@ -83,7 +83,7 @@ def jpegs(folder):
 
 
 def answers(transcript):
-    """Return {line: answer} of a `epm2mod cam run` transcript (`> LINE`, then the answer, then expect lines)."""
+    """Return {line: answer} of a `epm2mod camera run` transcript (`> LINE`, then the answer, then expect lines)."""
     out, line = {}, None
     for text in transcript.splitlines():
         if text.startswith("> "):
@@ -172,8 +172,8 @@ def card(run, want):
 def log(run):
     """LOG of one run: the reason, or ''."""
     path = os.path.join(run, "EPM2LOG.BIN")
-    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", path, "--json"], capture_output=True, text=True)
-    text = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", path], capture_output=True, text=True).stdout
+    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path, "--json"], capture_output=True, text=True)
+    text = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path], capture_output=True, text=True).stdout
     try:
         events = json.loads(done.stdout)["events"]
     except (ValueError, KeyError):
@@ -289,7 +289,7 @@ def ilow(run):
     for n in jl:
         if t[n].get("ISO") != 100:
             why.append("%s: EXIF ISO %s" % (n, t[n].get("ISO")))
-    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", os.path.join(run, "EPM2LOG.BIN"), "--json"],
+    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", os.path.join(run, "EPM2LOG.BIN"), "--json"],
                           capture_output=True, text=True)
     try:
         ev = json.loads(done.stdout)["events"]
@@ -313,10 +313,15 @@ def ilow(run):
     return "; ".join(why)
 
 
+#: The runs to check (--run N, repeatable); default all. A build that only adds specs to a camera-tested build reruns
+#: the added specs' criteria and SHUT, SETS, CARD and LOG; its other runs carry over from the tested build.
+RUNS = [1, 2, 3, 4]
+
+
 def per_run(camera, check):
     """Return the reasons of a check over both runs, joined, or ''."""
     why = []
-    for n in (1, 2, 3, 4):
+    for n in RUNS:
         if n == 4 and not os.path.isdir(os.path.join(camera, "run4")):
             continue  # run 4 is the ISO LOW run; a build without ISO LOW has none
         try:
@@ -329,7 +334,7 @@ def per_run(camera, check):
 
 
 def selftest():
-    """Check the parsers on a transcript in the form `epm2mod cam run` writes."""
+    """Check the parsers on a transcript in the form `epm2mod camera run` writes."""
     t = ("> sdk api l06\nAPI_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE 0x0000339E\n"
          "  expect /API_MAINTENANCE_RELEASE/: ok\n> app tool getmodeinfo\n@D6,0,0\n@D47,2263,2263\n@E\n")
     a = answers(t)
@@ -343,6 +348,10 @@ def main(argv):
     if argv == ["--selftest"]:
         selftest()
         return 0
+    global RUNS
+    if "--run" in argv:
+        RUNS = [int(argv[i + 1]) for i, a in enumerate(argv) if a == "--run"]
+        argv = [a for i, a in enumerate(argv) if a != "--run" and (i == 0 or argv[i - 1] != "--run")]
     if len(argv) != 2:
         sys.exit(__doc__)
     camera, lab = argv
@@ -368,6 +377,8 @@ def main(argv):
         verdicts.append(("ILOW", ilow(os.path.join(camera, "run4"))))
     else:
         verdicts = [v for v in verdicts if v[0] != "ISO"]
+    of_run = {"HLP": 1, "STK": 1, "LOOK": 2, "ISO": 2, "RAW": 3, "ILOW": 4}
+    verdicts = [v for v in verdicts if of_run.get(v[0], 0) in RUNS or v[0] not in of_run]
     for cid, why in verdicts:
         print("%-9s %s" % ("FAIL" if why else "PASS", cid))
         if why:
