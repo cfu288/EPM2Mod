@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# tools/menu-check.sh: the menu comparison. For each build description that differs from the base commit (CI_BASE;
-# default: origin's main, as tools/ci.sh), crawl every menu screen of the build and of its base build in the
-# emulator, and fail when a screen differs, is lost or is added outside the build's "menu_differs". The base build
-# is the "base" of "menu_differs", or else the build that the base commit pins. With no changed description, only
-# the pinned build is crawled, which shows that every crawl unit still runs. The rule:
+# tools/menu-check.sh: the menu comparison of the build that ships. When the pinned build (data/pinned-build.json)
+# differs from the base commit's (CI_BASE; default: origin's main, as tools/ci.sh), or its description changed, crawl
+# every menu screen of it and of its base build in the emulator, and fail when a screen differs, is lost or is added
+# outside the build's "menu_differs". The base build is the "base" of "menu_differs", or else the build that the base
+# commit pins. Otherwise only the base commit's pinned build is crawled, which shows that every crawl unit still runs.
+# A candidate that is not pinned is not crawled, so the time does not grow with the number of candidates. To compare
+# a candidate NAME by hand: emulator/boot/crawl-all.sh p-nocard-full data/builds/{BASE,NAME}.json, menucheck.py hashes
+# for each of the two output folders, then menucheck.py compare BASE.tsv NAME.tsv --description data/builds/NAME.json.
+# The rule:
 # uv run python emulator/menucheck.py --rule
 #
 #   tools/menu-check.sh               everything on this computer: about 3 minutes for each build on 24 processors
@@ -22,7 +26,7 @@ case "${1:-all} ${2:-}" in
   "all ") part=1; parts=1 ;;
   crawl\ [1-9]*/[1-9]*) shard=$2; part=${2%/*}; parts=${2#*/} ;;
   compare\ [1-9]*) parts=$2 ;;
-  *) sed -n '9,11p' "$0" >&2; exit 2 ;;
+  *) sed -n '13,15p' "$0" >&2; exit 2 ;;
 esac
 export UV_LOCKED=1
 
@@ -32,11 +36,14 @@ if [ -z "${CI_BASE:-}" ]; then
 fi
 base=$(git merge-base "$CI_BASE" HEAD) || { echo "tools/menu-check.sh: the base $CI_BASE is not a commit of this clone" >&2; exit 1; }
 pinned=$(git show "$base:data/pinned-build.json" | jq -r .build | xargs basename -s .json)
+shipped=$(jq -r .build data/pinned-build.json | xargs basename -s .json)
 # as tools/ci.sh: the descriptions git holds, against the working tree
-changed=$(git diff --name-only --no-renames --diff-filter=AM "$base" -- 'data/builds/*.json' | xargs -r -n1 basename -s .json)
+edited=$(git diff --name-only --no-renames --diff-filter=AM "$base" -- 'data/builds/*.json' | xargs -r -n1 basename -s .json)
+changed=
+if [ "$shipped" != "$pinned" ] || grep -qx "$shipped" <<< "$edited"; then changed=$shipped; fi
 base_of() { jq -r --arg pinned "$pinned" '.menu_differs.base // $pinned' "data/builds/$1.json"; }
 # shellcheck disable=SC2086
-builds=$({ echo "$pinned"; for name in $changed; do echo "$name"; base_of "$name"; done; } | sort -u)
+builds=$({ [ -n "$changed" ] || echo "$pinned"; for name in $changed; do echo "$name"; base_of "$name"; done; } | sort -u)
 
 if [ "${1:-all}" != compare ]; then
   images=()
@@ -64,5 +71,5 @@ for name in $changed; do
   echo; echo "== $name against $(base_of "$name")"
   uv run python emulator/menucheck.py compare "$lists/$(base_of "$name")" "$lists/$name" --description "data/builds/$name.json" || failed=1
 done
-[ -n "$changed" ] || { echo; echo "tools/menu-check.sh: no build description differs from the base commit; every unit of $pinned ran"; }
+[ -n "$changed" ] || { echo; echo "tools/menu-check.sh: the pinned build $pinned is the base commit's and its description is the same; every unit of it ran"; }
 exit $failed

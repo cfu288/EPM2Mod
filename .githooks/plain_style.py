@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Find three kinds of roundabout sentence in prose: commit and pull request text, comments and documents.
+
+    problems(text)   returns a list of messages; an empty list passes
+    python3 .githooks/plain_style.py FILE ...   print the messages for each file (exit status 1 when there are any)
+
+The kinds, each with the fixed phrases of RULES:
+
+- circumlocution: several words where one says it ("in order to" for "to").
+- personification: a thing with a mind ("the section has something to say", "the script knows the path").
+- hedge: a verb that does not commit ("could potentially fail", "seems to work").
+- possessive: a stack of possessives ("each picture's own film simulation name").
+- compound: a hyphenated word that plain_style_compounds.txt does not list ("one-press Mysets"). A new compound is
+  often a coined name for something that has a plain description ("switch with one button press"). When the word is
+  standard, add it to that file.
+
+colon_problems(text) asks, for a pull request title or body, whether each colon inside a sentence is the best way
+to write it.
+
+Each rule has an example of the fault and of the plain form. The rules find fixed phrases only: a roundabout
+sentence in other words passes. When one gets through, add its phrase and an example here.
+shortcut: no grammar, so a person as the subject of a hedge or a quoted phrase is also reported; add a parser when
+the false reports cost more than the misses.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+#: People have minds: "the owner decides" is not personification.
+PEOPLE = "owner|user|reader|developer|photographer|person|reviewer|agent|maintainer|author|people|you|we|they|who"
+MIND = "knows|wants|thinks|believes|understands|cares|decides|hopes|has something to say"
+
+#: (kind, pattern, what to write, the fault, the plain form)
+RULES: list[tuple[str, str, str, str, str]] = [
+    ("circumlocution", r"\bin order to\b", "'to'", "Run it in order to check.", "Run it to check."),
+    ("circumlocution", r"\bdue to the fact that\b", "'because'", "It fails due to the fact that X.", "It fails because X."),
+    ("circumlocution", r"\bin the event that\b", "'if'", "In the event that it fails, stop.", "If it fails, stop."),
+    ("circumlocution", r"\bat this point in time\b", "'now'", "At this point in time it works.", "It works now."),
+    ("circumlocution", r"\b(is|are) able to\b|\bha(s|ve) the ability to\b", "'can'", "The tool is able to read it.", "The tool can read it."),
+    ("circumlocution", r"\bfor the purpose of\b", "'to' or 'for'", "A row for the purpose of testing.", "A row for testing."),
+    ("circumlocution", r"\bwith (regard|respect) to\b|\bin terms of\b", "'about' or 'for'", "Fast in terms of start-up.", "Fast at start-up."),
+    ("circumlocution", r"\b(make|makes|made|making) use of\b", "'use'", "It makes use of the table.", "It uses the table."),
+    ("circumlocution", r"\bit (is|should be) (important|worth) (to note|noting|to mention|mentioning)\b|\bnote that\b", "the fact alone", "Note that the row is off.", "The row is off."),
+    ("circumlocution", r"\b(each|only|and) only when (it|they) (has|have)\b|\bwhen there is something to\b", "'optional'", "Three sections may follow, each only when it has something to say.", "There are three optional sections below."),
+    ("circumlocution", r"\ba (large |small |great )?number of\b", "the number, or 'several' or 'many'", "A number of files changed.", "Four files changed."),
+    ("circumlocution", r"\bprior to\b|\bsubsequent to\b", "'before' or 'after'", "Prior to the flash, unplug.", "Before the flash, unplug."),
+    ("personification", rf"\b(it|(the|this|that|each|a|an) (?!(?:{PEOPLE})\b)[a-z]+) ({MIND})\b", "what the thing does, or name the person", "The script knows the path.", "The script has the path."),
+    ("hedge", r"\b(could|may|might|can) (potentially|possibly|perhaps)\b|\b(potentially|possibly) (could|may|might)\b", "what happens and when", "It could potentially fail.", "It fails when the card is full."),
+    ("hedge", r"\bmay or may not\b", "which one, or 'unknown'", "It may or may not start.", "Whether it starts is unknown."),
+    ("hedge", r"\b(seems?|appears?) to\b", "the fact, or 'inferred' with the reason", "It seems to work.", "It works in the emulator."),
+    ("hedge", r"\bsomewhat\b|\bmore or less\b|\barguably\b", "the plain word", "It is somewhat slow.", "It takes 6 s."),
+    ("hedge", r"\bshould (probably|perhaps|maybe)\b|\bit is possible that\b", "the decision or the condition", "We should probably check.", "Check it."),
+    ("possessive", r"\b[a-z]+['’]s own\b", "'its' or 'the Y of X', or say the result", "Record each picture's own film simulation name.", "Record the right film simulation name in each picture."),
+    ("possessive", r"\b[a-z]+['’]s [a-z]+['’]s\b", "'the Z of the Y of X', or two sentences", "Read the build's script's stamp.", "Read the stamp of the script."),
+    ("hedge", r"\bmay follow\b|\bmay be found\b", "'there are' or 'is in'", "Three sections may follow.", "There are three sections below."),
+]
+COMPILED = [(kind, re.compile(pattern, re.I), fix, bad, good) for kind, pattern, fix, bad, good in RULES]
+COMPOUND = re.compile(r"(?<![\w/.@#-])[A-Za-z]+(?:-[A-Za-z]+)+(?![\w/.-])")
+KNOWN_COMPOUNDS = set(Path(__file__).with_name("plain_style_compounds.txt").read_text(encoding="utf-8").split())
+#: Code spans, quoted text and links are not prose.
+NOT_PROSE = re.compile(r"```.*?```|`[^`\n]*`|\"[^\"\n]*\"|“[^”\n]*”|(?<![A-Za-z])'[^'\n]{3,}'(?![A-Za-z])|\([^)\n]*://[^)\n]*\)", re.S)
+
+
+def problems(text: str) -> list[str]:
+    """Return one message for each roundabout phrase of `text`, with what to write and an example."""
+    prose = NOT_PROSE.sub(lambda match: re.sub(r"[^\n]", " ", match.group(0)), text)
+    found = []
+    for kind, pattern, fix, bad, good in COMPILED:
+        for match in pattern.finditer(prose):
+            line = prose.count("\n", 0, match.start()) + 1
+            phrase = " ".join(match.group(0).split())
+            found.append(f"line {line}: {kind}: '{phrase}': write {fix} (not \"{bad}\" but \"{good}\")")
+    for match in COMPOUND.finditer(prose):
+        word = match.group(0)
+        if word.lower() not in KNOWN_COMPOUNDS and not any(part[:1].isupper() for part in word.split("-")[1:]):
+            line = prose.count("\n", 0, match.start()) + 1
+            found.append(
+                f"line {line}: compound: '{word}' is not a listed compound: describe it in plain words "
+                '(not "one-press Mysets" but "switch to a Myset with one button press"), or add a standard word to '
+                "plain_style_compounds.txt"
+            )
+    return sorted(found, key=lambda message: int(message.split()[1].rstrip(":")))
+
+
+#: A colon in a sentence. Not: a time or a ratio (12:30), and a line that ends with a colon before a list.
+COLON = re.compile(r"(?<!\d):(?!\d)(?!\s*$)(?!//)", re.M)
+COLON_EXAMPLE = '(not "Do not merge yet: the screen is unclear." but "Do not merge yet, because the screen is unclear.")'
+
+
+def colon_problems(text: str) -> list[str]:
+    """Return one question for each colon inside a sentence of a pull request title or body.
+
+    The type and scope of a title ("feat(web): ") are not checked. shortcut: a colon at the end of a line passes
+    also when no list follows it, tighten when one gets through.
+    """
+    prose = NOT_PROSE.sub(lambda match: re.sub(r"[^\n]", " ", match.group(0)), text)
+    found = []
+    for match in COLON.finditer(prose):
+        start = prose.rfind("\n", 0, match.start()) + 1
+        if re.fullmatch(r"[a-z]+(\([^)]*\))?!?", prose[start : match.start()]):
+            continue
+        line = prose.count("\n", 0, match.start()) + 1
+        before = " ".join(prose[start : match.start()].split())[-40:]
+        found.append(
+            f"line {line}: colon: after '{before}': is a colon the best way to write this? "
+            f"Try two sentences, or 'because' or 'so' {COLON_EXAMPLE}"
+        )
+    return found
+
+
+def main(argv: list[str]) -> int:
+    """Print the messages for each file; return 1 when there are any."""
+    count = 0
+    for name in argv:
+        with open(name, encoding="utf-8") as handle:
+            for message in problems(handle.read()):
+                print(f"{name}: {message}")
+                count += 1
+    return 1 if count else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

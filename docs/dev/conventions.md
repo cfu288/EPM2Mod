@@ -41,7 +41,17 @@ The rules are in `.githooks/writing.py`:
   hook warns on the comments that the staged `.py`, `.sh`, `.ts`, `.tsx`, `.mjs` and `.js` lines add.
 
 Write the title and the body of a pull request for a reader who has never seen the work: what it lets them do and
-why, in plain words. Before `gh pr create` or `gh pr edit`, check them:
+why, in plain words. The body has a fixed form, which `.github/pull_request_template.md` gives to each new pull
+request. Its first paragraph is four sentences, in this order. Do not explain what the project is.
+
+```text
+This PR <introduces|changes|fixes|removes> _. This was an issue because _. These changes enable a <user|developer>
+to _. We were able to do this by _.
+```
+
+There are three optional sections below it: `## Things to know` (limits, what is not tested, what else changes),
+`## Implementation details` (what a reader needs to judge the change) and `## Instructions` (the steps for the user
+or the developer who uses the change). Before `gh pr create` or `gh pr edit`, check the title and the body:
 
 ```bash
 uv run python tools/check_pr_text.py --title "feat(web): add the LUT tool" --body-file body.md
@@ -54,6 +64,7 @@ title or the body has one of these (the rules are in `.githooks/plain_words.py`)
   text: the target of a link is not checked.
 - a command flag (`--check`), an id or a checksum, or a section number of a note.
 - more than three code spans in the body, or one in the title.
+- a first paragraph without the four sentences of the form, or a heading that is not one of its three sections.
 - a project word of `.githooks/plain_words.txt` (spec, generator, allow-list, ...) that the text does not explain.
   "spec (a patch file)" and "spec, which is a patch file" explain it. When a pull request passes and a stranger
   cannot read it, add the word to that file.
@@ -61,6 +72,25 @@ title or the body has one of these (the rules are in `.githooks/plain_words.py`)
 A body over 500 words gets a warning. The sentence rule of commit bodies does not run on a pull request body: on
 ten bodies it warned on 47% of the sentences of the good ones and 60% of the bad ones. The rules find words only.
 After they pass, read the text once as a stranger, or give it to a reader with no context.
+
+Commit messages, pull request titles and bodies, added code comments and the documents that users read also get
+warnings for five kinds of roundabout phrase. The warnings do not refuse anything. The rules, each with an example
+of the fault and of the plain form, are in `.githooks/plain_style.py`:
+
+| Kind | The fault | Write |
+|---|---|---|
+| Circumlocution: several words where one says it | "Three sections may follow, each only when it has something to say." | "There are three optional sections below." |
+| Personification: a thing with a mind | "The script knows the path." | "The script has the path." |
+| Hedge: a verb that does not commit | "It could potentially fail." | "It fails when the card is full." |
+| Possessive stack | "Record each picture's own film simulation name." | "Record the right film simulation name in each picture." |
+| Coined compound: a hyphenated word that `.githooks/plain_style_compounds.txt` does not list | "one-press Mysets" | "switch to a Myset with one button press" |
+
+A pull request title or body also gets a warning for each colon inside a sentence, which asks whether two
+sentences, or "because" or "so", would say it better. A colon at the end of a line before a list passes.
+
+The rules find fixed phrases. A roundabout sentence in other words passes, and so does a title with the wrong verb
+("install the firmware" for a change that lets the photographer do something). When one gets through, add its
+phrase and an example to the rules. When a compound is a standard word, add it to the list.
 
 ## Where things go
 
@@ -287,7 +317,7 @@ Each check is in one layer.
 | Before a flash | `tools/ci.sh quick NAME [--disable-ibis]` makes that one build, or its no-stabilizer version, with the checks of a candidate, and starts it on the update path | By hand, before a build is offered for a flash |
 | Pull request title and body | The title follows the subject rule of the commit-msg hook, because it becomes the commit subject of a squash merge. The title and the body have no text that needs project knowledge (see *Commit messages*). `tools/check_pr_text.py` is the check, and it runs before a pull request is opened too | PR title, on draft pull requests too, and again when the title or the body is edited |
 | Checks of a candidate | The free-space check (with the load-order check), `boot-test` and `update-path-test`. A start whose time stamps moved (TIMES MOVED) fails. `boot-test` passes a no-stabilizer version whose report differs from stock's only in the lines of its `boot_differs`, each present | `epm2mod make NAME`: a candidate is not made without them |
-| Menu comparison | Every menu screen of each changed build, against the pinned build of the base commit (or the `base` of the build's `menu_differs`), from a crawl in the emulator. A screen that differs, is lost or is added outside the prefixes of `menu_differs` fails, and so does a prefix that no such screen has, and a crawl unit that fails. Not in `tools/ci.sh` | The pull request (Menu comparison) when it changes `data/specs/`, `data/builds/`, `gen/` or `emulator/`. By hand: `tools/menu-check.sh` |
+| Menu comparison | Every menu screen of the pinned build, when the change pins another build or changes its description, against the pinned build of the base commit (or the `base` of the build's `menu_differs`), from a crawl in the emulator. A candidate that is not pinned is not crawled. A screen that differs, is lost or is added outside the prefixes of `menu_differs` fails, and so does a prefix that no such screen has, and a crawl unit that fails. Not in `tools/ci.sh` | The pull request (Menu comparison) when it changes `data/specs/`, `data/builds/`, `gen/` or `emulator/`. By hand: `tools/menu-check.sh` |
 | Soft report | Load-order transfers that the pinned build does not have, first code. Exit status 0 with any number of warnings | `uv run epm2mod lint NAME`, by hand and from the commit hook. Never in CI |
 | By hand | `emulator/scenarios/scen_guard.py`, before a build that changes peaking is offered for a flash; `emulator/filmcheck.py`, before one that changes the film structure or the loader; `emulator/artbkt-test`, before one with a `raw-edit-art-bkt` spec; `uv run python tools/freespace.py map`, when the code-space map is needed | the script's first lines |
 
@@ -296,7 +326,7 @@ The workflows in `.github/workflows/`, by the name that GitHub shows:
 | Workflow | File | What it does |
 |---|---|---|
 | Firmware checks | `firmware.yml` | It makes sure every change still builds working firmware: `tools/ci.sh python` on each pull request and on main |
-| Menu comparison | `menus.yml` | It makes sure a firmware change alters only the menu screens that its build description declares: `tools/menu-check.sh`, the crawl in 5 jobs and one job that compares. The jobs pass hash lists of the screens, no screenshots |
+| Menu comparison | `menus.yml` | It makes sure a firmware change alters only the menu screens that its build description declares: `tools/menu-check.sh`, the crawl in 10 jobs and one job that compares. The jobs pass hash lists of the screens, no screenshots |
 | Website | `site.yml` | It checks the website and the installer page (`tools/ci.sh web`) and publishes the website from main |
 | Installer | `installer.yml` | It builds the release zip and the Mac disk image and starts them on Linux, macOS and Windows. Release runs it too |
 | PR title | `pr-title.yml` | It checks that the title of a pull request follows the subject rule of the commit-msg hook, and that a reader who has never seen the work can understand the title and the body |

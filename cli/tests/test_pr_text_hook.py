@@ -65,7 +65,9 @@ class HookTests(unittest.TestCase):
     def test_a_long_body_warns_without_blocking(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "b.md").write_text(
-                "When the site loads, show the tool. " * 80, encoding="utf-8"
+                "This PR adds a tool. This was an issue because none existed. These changes enable a user to fit a look. We were able to do this by adding one page."
+                + " When the site loads, show the tool." * 80,
+                encoding="utf-8",
             )
             out = json.loads(
                 run_hook(
@@ -90,7 +92,7 @@ class HookTests(unittest.TestCase):
     def test_plain_text_passes_with_the_reminder(self) -> None:
         out = json.loads(
             run_hook(
-                'gh pr create --title "feat(web): add the LUT tool" --body "Short."'
+                'gh pr create --title "feat(web): add the LUT tool" --body "This PR adds a tool. This was an issue because none existed. These changes enable a user to fit a look. We were able to do this by adding one page."'
             )
         )
         self.assertNotIn("systemMessage", out)
