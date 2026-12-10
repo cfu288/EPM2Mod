@@ -1,6 +1,6 @@
 # Google developer documentation style guide
 
-Pages from https://developers.google.com/style, saved 2026-12-10 as Markdown. Google licenses the guide under CC BY 4.0, and each page ends with its source link.
+Pages from https://developers.google.com/style, saved 2026-12-10 as Markdown. Google publishes the guide under CC BY 4.0.
 
 Read these first when you write or edit a README:
 
