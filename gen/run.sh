@@ -67,6 +67,9 @@ uv run python gen/iso-low-off/mkspec.py
 # then log-pc-off: its base is data/builds/myset-panel-9.json; it keeps the Debug Log off the card after a USB
 # session (the card damage of 2026-12-09/10) and writes data/builds/myset-panel-10.json
 uv run python gen/log-pc-off/mkspec.py
+# then log-flush-clamp: its base is data/builds/myset-panel-10.json; a ring whose flushed count is above its
+# written count is flushed again, and writes data/builds/myset-panel-11.json
+uv run python gen/log-flush-clamp/mkspec.py
 # then the destructive screens of `epm2mod script check`: each walk of data/cam/script-screens.json, run by the card
 # runner in the emulator on that build (this step needs the emulator: uv run epm2mod init)
 uv run python gen/card-runner/screens.py "$work/card-runner-screens"
