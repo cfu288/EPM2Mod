@@ -27,18 +27,43 @@ import emuenv  # noqa: E402
 
 RUNNER = os.path.join(HERE, "console_run.mjs")
 CHUNK = 12
-SHOT = ["exp still on", "@hold S1", "@hold S2", "@wait 1500", "@free S2", "@free S1", "exp still info",
-        "exp movie aeprm", "exp all", "sdk 1 dispHistory"]
+SHOT = [
+    "exp still on",
+    "@hold S1",
+    "@hold S2",
+    "@wait 1500",
+    "@free S2",
+    "@free S1",
+    "exp still info",
+    "exp movie aeprm",
+    "exp all",
+    "sdk 1 dispHistory",
+]
 
-_P7 = ("myset-panel-7 changes it the same way: event order, timing or the flash exposure bias",
-       "experiments/2026-12-09-exp-restore/NOTES.md section 6 (stock against stock: 0 differences)")
+_P7 = (
+    "myset-panel-7 changes it the same way: event order, timing or the flash exposure bias",
+    "experiments/2026-12-09-exp-restore/NOTES.md section 6 (stock against stock: 0 differences)",
+)
 # The only lines that may differ: (line, why, evidence).
 DECLARED = [
     ("bc dbginfo", "the IBIS state of the Disable IBIS variant; equal with the standard variant", _P7[1]),
-    *((line, *_P7) for line in (
-        "sdk dbgall", "sdk dbgfw", "sdk shutdown_api", "dbgall", "sdk api M09 1 1 1 1",
-        "sdk api l10 1 1 1 1 1 1 1", "sdk api l11", "sdk api l11 1 1 1 1 1 1 1", "sdk api l12",
-        "sdk api m01", "sdk api m01 1 1 1 1", "sdk api m02")),
+    *(
+        (line, *_P7)
+        for line in (
+            "sdk dbgall",
+            "sdk dbgfw",
+            "sdk shutdown_api",
+            "dbgall",
+            "sdk api M09 1 1 1 1",
+            "sdk api l10 1 1 1 1 1 1 1",
+            "sdk api l11",
+            "sdk api l11 1 1 1 1 1 1 1",
+            "sdk api l12",
+            "sdk api m01",
+            "sdk api m01 1 1 1 1",
+            "sdk api m02",
+        )
+    ),
 ]
 
 MASK = re.compile(r"0x[0-9a-fA-F]+|\b[0-9a-fA-F]{5,}\b|\b\d{4,}\b")
@@ -58,8 +83,13 @@ def chunks():
 def boot(image, chunk):
     """Run one chunk in a fresh boot of IMAGE; return its report lines, `:` first."""
     try:
-        p = subprocess.run(emuenv.tool_command(RUNNER, [":", *chunk]), env=emuenv.tool_env(image),
-                           capture_output=True, text=True, timeout=1800)
+        p = subprocess.run(
+            emuenv.tool_command(RUNNER, [":", *chunk]),
+            env=emuenv.tool_env(image),
+            capture_output=True,
+            text=True,
+            timeout=1800,
+        )
         out = p.stdout
     except subprocess.TimeoutExpired as e:
         out = (e.stdout or b"").decode("latin-1") if isinstance(e.stdout, bytes) else (e.stdout or "")
@@ -90,7 +120,10 @@ def selftest():
     rep = lambda c, p=True: {"line": "x", "prompt": p, "console": c}  # noqa: E731
     cs = [["bc dbginfo", "a"]]
     st = [[rep(""), rep("enable: 1"), rep("t 1911")]]
-    assert differences(cs, st, [[rep(""), rep("enable: 0"), rep("t 1942")]]) == (3, [("bc dbginfo", "boot 0: the console text differs")])
+    assert differences(cs, st, [[rep(""), rep("enable: 0"), rep("t 1942")]]) == (
+        3,
+        [("bc dbginfo", "boot 0: the console text differs")],
+    )
     assert differences(cs, st, [[rep(""), rep("enable: 1")]])[1] == [("a", "boot 0: no report on the build")]
     assert len(DECLARED) == 13
     print("selftest ok")
@@ -110,8 +143,9 @@ def main():
         ap.error("give NAME or --image")
     image = a.image or os.path.join(REPO, "build", f"{a.name}-no-stabilizer.BIN")
     if not a.image and not os.path.exists(image):
-        subprocess.run(["uv", "run", "epm2mod", "build", "make", a.name, "--disable-ibis"], cwd=REPO, check=True,
-                       stdout=sys.stderr)
+        subprocess.run(
+            ["uv", "run", "epm2mod", "build", "make", a.name, "--disable-ibis"], cwd=REPO, check=True, stdout=sys.stderr
+        )
     images = ["stock", image]
     for im in images:
         emuenv.blocks(im)  # unpack once, before the parallel boots
@@ -126,7 +160,9 @@ def main():
     n, diff = differences(cs, reps["stock"], reps[image])
     allowed = {d[0] for d in DECLARED}
     bad = [d for d in diff if d[0] not in allowed]
-    print(f"{n} lines compared in {len(cs)} boots per image, {len(diff) - len(bad)} declared differences", file=sys.stderr)
+    print(
+        f"{n} lines compared in {len(cs)} boots per image, {len(diff) - len(bad)} declared differences", file=sys.stderr
+    )
     print(f"{'FAIL' if bad else 'PASS'}      CON")
     for line, what in bad:
         print(f"          {line}: {what}")
