@@ -4,8 +4,7 @@
 #
 # 1. Machine-specific details in the staged changes: home folders, session scratch paths, user@host targets. Use
 #    placeholders (/path/to/..., USER@HOST, /tmp/scratch). It is a reminder, not a proof: CI does not run it.
-# 2. Every staged .md file outside third_party/: the writing rules (.githooks/doclint.py --help). Each sentence has
-#    one comma at most and 35 words at most; a dated record or a generated file only warns.
+# 2. Staged documents that users read: the writing rules (.githooks/doclint.py --help).
 # 3. Staged files of web/: prettier, when web/node_modules is there (else CI checks them).
 # 4. The Python project cli/: when a staged change adds, changes or deletes one of its files, black formats the
 #    staged files that cli/pyproject.toml covers and stages the result, then mypy checks the types.

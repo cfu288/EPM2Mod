@@ -1,4 +1,4 @@
-"""release_check.py CAMERA LAB [--run N ...]: the host checks (release_check.py --usb FOLDER: the USB probe; --tch EPM2LOG.BIN: the three taps of TCH) of the release test, one verdict line per criterion. Research code.
+"""release_check.py CAMERA LAB [--run N ...]: the host checks (release_check.py --usb FOLDER: the USB probe; --tch EPM2LOG.BIN: the taps of TCH; --lbl EPM2LOG.BIN: the Myset label LBL; --flow FOLDER [--run N ...]: the whole flow FLOW) of the release test, one verdict line per criterion. Research code.
 
 CAMERA is the folder with the files of the four camera runs, run1/ to run4/. Each holds the run's EPM2LOG.BIN, its
 EPM2S*.BIN dumps and JPEGs, arm.log and after.log (the transcripts of host/arm-N.txt and host/after.txt) and
@@ -89,7 +89,7 @@ def answers(transcript):
         if text.startswith("> "):
             line = text[2:]
             out[line] = ""
-        elif line is not None and not text.startswith(("  expect ", "  save ")):
+        elif line is not None and not text.startswith(("  expect ", "  save ", "  recall ")):
             out[line] += text + "\n"
     return out
 
@@ -134,16 +134,26 @@ def shut(run, want):
         after - before, before, after, want)
 
 
-def sets(run, allowed):
-    """SETS of one run: the reason, or ''."""
-    before, after = (settings(answers(read(os.path.join(run, f))).get("app tool getmodeinfo", ""))
-                     for f in ("arm.log", "after.log"))
-    if not before or not after:
-        return "no settings table in arm.log or after.log"
-    changed = sorted(i for i in set(before) | set(after) if before.get(i) != after.get(i))
-    extra = [i for i in changed if i not in allowed]
-    return "" if not extra else "changed and not declared: %s" % ", ".join(
-        "%d (%s -> %s)" % (i, before.get(i), after.get(i)) for i in extra)
+def sets(run, allowed, taps=()):
+    """SETS of one run: the reason, or ''. Two phases when the run folder has after-taps.log (the reads after the taps
+    of TCH): the run from arm.log to after.log with ``allowed``, then the taps from after.log to after-taps.log with
+    ``taps``, the ids a Myset load and leave may change (expected.json "taps")."""
+    phases = [("arm.log", "after.log", set(allowed), "")]
+    if os.path.isfile(os.path.join(run, "after-taps.log")):
+        phases.append(("after.log", "after-taps.log", set(taps), "the taps: "))
+    why = []
+    for first, last, ok, label in phases:
+        before, after = (settings(answers(read(os.path.join(run, f))).get("app tool getmodeinfo", ""))
+                         for f in (first, last))
+        if not before or not after:
+            why.append("%sno settings table in %s or %s" % (label, first, last))
+            continue
+        changed = sorted(i for i in set(before) | set(after) if before.get(i) != after.get(i))
+        extra = [i for i in changed if i not in ok]
+        if extra:
+            why.append("%schanged and not declared: %s" % (label, ", ".join(
+                "%d (%s -> %s)" % (i, before.get(i), after.get(i)) for i in extra)))
+    return "; ".join(why)
 
 
 def card(run, want):
@@ -342,39 +352,78 @@ def usb(folder):
         return "a file is missing: %s" % e
 
 
-#: TCH: the three taps of release-test NOTES section 7, in order: (the myset_touch fields, the mode of the
-#: myset_screen choice after it). Tap 1 picks My3 on the Myset rows, tap 2 picks P, tap 3 taps the My3 label.
-TAPS = [
-    ({"result": "picked", "code": 42, "rows": 4, "cell": 2, "mode": 18}, 18),
-    ({"result": "other_place", "code": 45}, 9),
-    ({"result": "elsewhere", "code": 42, "mode": 18}, 18),
-]
-
-
 def taps(events):
-    """TCH from decoded log events: the reason, or ''. Each tap is a myset_touch with the expected fields, followed by
-    the next myset_screen choice with the expected mode; the taps come in order, other records may lie between."""
-    flat = []
+    """TCH from decoded log events: the reason, or ''. In any order of taps:
+    - each `picked` myset_touch has mode 16 + cell, and the next myset_screen record is a choice of that mode;
+    - each `other_place` or `elsewhere` myset_touch changes nothing itself: no myset_mode record before the next
+      myset_screen record;
+    - picks of at least two different rows, and at least one `other_place` on P, A, S or M (code 45-48) whose next
+      myset_screen record is the stock choice of that mode (9-12)."""
+    seq = [e for e in events if e.get("event") in ("myset_touch", "myset_screen", "myset_mode")]
+    why, cells, stock = [], set(), False
+    for i, e in enumerate(seq):
+        if e["event"] != "myset_touch":
+            continue
+        what, mode = e["args"]["what"], e["args"]["touch"]["mode"]
+        after = seq[i + 1:]
+        screen = next((x for x in after if x["event"] == "myset_screen"), None)
+        before = after[: after.index(screen)] if screen else after
+        choice = screen["args"]["what"] if screen and screen["args"]["what"].get("kind") == "choice" else None
+        at = "myset_touch seq %s" % e.get("seq")
+        if what["result"] == "picked":
+            cells.add(what["cell"])
+            if mode != 16 + what["cell"]:
+                why.append("%s: row %d gave mode %d, expected %d" % (at, what["cell"], mode, 16 + what["cell"]))
+            if choice is None or choice["mode"] != mode:
+                why.append("%s: the next mode screen record is not the choice of mode %d" % (at, mode))
+        elif what["result"] in ("other_place", "elsewhere"):
+            if any(x["event"] == "myset_mode" for x in before):
+                why.append("%s: a mode change before the mode screen's own record" % at)
+            if what["result"] == "other_place" and 45 <= what["code"] <= 48 and choice and choice["mode"] == what["code"] - 36:
+                stock = True
+    if len(cells) < 2:
+        why.append("picks of %d different rows, expected 2 or more" % len(cells))
+    if not stock:
+        why.append("no tap on P, A, S or M that ends in the stock choice of that mode")
+    return "; ".join(why)
+
+
+def labels(events):
+    """LBL from decoded log events: the reason, or ''. The mode dial state comes from the myset_mode records (dial
+    53-56 = Myset1-4, 1-4 = P, A, S, M). Each myset_label after a known state must agree with it: shown 1 with mode
+    16-19 of that Myset while a Myset is on, shown 0 while none is. At least one label after a Myset was left, and one
+    while a Myset is on."""
+    dial, left, why, after_leave, while_on = None, False, [], 0, 0
     for e in events:
-        if e.get("event") == "myset_touch":
-            a = e["args"]
-            flat.append(("touch", dict(a["what"], mode=a["touch"]["mode"])))
-        elif e.get("event") == "myset_screen" and e["args"]["what"].get("kind") == "choice":
-            flat.append(("choice", e["args"]["what"]["mode"]))
-    i = 0
-    for n, (want, mode) in enumerate(TAPS, 1):
-        while i < len(flat) and not (flat[i][0] == "touch" and all(flat[i][1].get(k) == v for k, v in want.items())):
-            i += 1
-        if i == len(flat):
-            return "tap %d: no myset_touch with %s" % (n, want)
-        i += 1
-        while i < len(flat) and flat[i][0] != "choice":
-            i += 1
-        if i == len(flat) or flat[i][1] != mode:
-            return "tap %d: the mode screen's choice after it is %s, expected mode %d" % (
-                n, flat[i][1] if i < len(flat) else "missing", mode)
-        i += 1
-    return ""
+        if e.get("event") == "myset_mode":
+            mode = e["args"]["mode"]
+            left = mode["last"] in range(53, 57) and mode["dial"] not in range(53, 57)
+            dial = mode["dial"]
+        elif e.get("event") == "myset_label" and dial is not None:
+            label, at = e["args"]["label"], "myset_label seq %s" % e.get("seq")
+            if dial in range(53, 57):
+                while_on += 1
+                if label["shown"] != 1 or label["mode"] != dial - 37:
+                    why.append("%s: Myset%d is on, the label shows %s mode %s" % (at, dial - 52, label["shown"], label["mode"]))
+            else:
+                after_leave += left
+                if label["shown"] != 0:
+                    why.append("%s: no Myset is on, the label shows Myset mode %s" % (at, label["mode"]))
+    if not after_leave:
+        why.append("no myset_label record after a Myset was left")
+    if not while_on:
+        why.append("no myset_label record while a Myset is on")
+    return "; ".join(why)
+
+
+def lbl(path):
+    """LBL of a camera log file: the reason, or ''."""
+    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path, "--json"], capture_output=True, text=True)
+    try:
+        events = json.loads(done.stdout)["events"]
+    except (ValueError, KeyError):
+        return "the log does not decode: %s" % done.stderr.strip()[-200:]
+    return labels(events)
 
 
 def tch(path):
@@ -385,6 +434,34 @@ def tch(path):
     except (ValueError, KeyError):
         return "the log does not decode: %s" % done.stderr.strip()[-200:]
     return taps(events)
+
+
+def flow(folder, want, runs):
+    """FLOW of a whole release flow: the reason, or ''. The folder holds before-flow.log and restore.log, the
+    transcripts of the first and the last cable step. The shutter count must rise by the shutter values of ``runs``,
+    and no setting may differ unless expected.json "flow" declares it: restore.txt has put back every setting that the
+    flow may change, so a difference is a change the photographer would find."""
+    try:
+        first, last = (answers(read(os.path.join(folder, f))) for f in ("before-flow.log", "restore.log"))
+    except OSError as e:
+        return "a file is missing: %s" % e
+    why = []
+    before, after = (release(t.get("sdk api l06", "")) for t in (first, last))
+    rise = sum(want["run%d" % n]["shutter"] for n in runs)
+    if before is None or after is None:
+        why.append("no shutter count in before-flow.log or restore.log")
+    elif after - before != rise:
+        why.append("the shutter count rose by %d, expected %d" % (after - before, rise))
+    a, b = (settings(t.get("app tool getmodeinfo", "")) for t in (first, last))
+    if not a or not b:
+        why.append("no settings table in before-flow.log or restore.log")
+    else:
+        ok = set(want.get("flow", {}).get("settings", []))
+        changed = [i for i in sorted(set(a) | set(b)) if a.get(i) != b.get(i) and i not in ok]
+        if changed:
+            why.append("changed by the flow and not declared: %s" % ", ".join(
+                "%d (%s -> %s)" % (i, a.get(i), b.get(i)) for i in changed))
+    return "; ".join(why)
 
 
 def per_run(camera, check):
@@ -409,19 +486,59 @@ def selftest():
     a = answers(t)
     assert release(a["sdk api l06"]) == 0x339E, a
     assert settings(a["app tool getmodeinfo"]) == {6: "0,0", 47: "2263,2263"}
-    def ev(name, **what):
-        touch = {"mode": what.pop("mode", 0)} if name == "myset_touch" else None
-        args = {"what": what, "touch": touch} if touch else {"what": what}
-        return {"event": name, "args": args}
-    good = [ev("myset_screen", kind="open", mode=2),
-            ev("myset_touch", result="picked", code=42, rows=4, cell=2, mode=18), ev("myset_screen", kind="choice", mode=18),
-            ev("myset_touch", result="other_place", code=45, rows=4, cell=0, mode=9), ev("myset_screen", kind="choice", mode=9),
-            ev("myset_touch", result="elsewhere", code=42, rows=4, cell=0, mode=18), ev("myset_screen", kind="choice", mode=18)]
+    def ev(name, **f):
+        if name == "myset_touch":
+            mode = f.pop("mode")
+            return {"event": name, "seq": 0, "args": {"what": f, "touch": {"mode": mode}}}
+        if name == "myset_mode":
+            return {"event": name, "args": {}}
+        return {"event": name, "args": {"what": f}}
+    good = [ev("myset_screen", kind="open", mode=16),
+            ev("myset_touch", result="picked", code=42, cell=1, rows=4, mode=17), ev("myset_screen", kind="choice", mode=17),
+            ev("myset_mode"),
+            ev("myset_touch", result="elsewhere", code=42, cell=0, rows=0, mode=17), ev("myset_screen", kind="choice", mode=17),
+            ev("myset_touch", result="picked", code=42, cell=3, rows=4, mode=19), ev("myset_screen", kind="choice", mode=19),
+            ev("myset_mode"),
+            ev("myset_touch", result="other_place", code=45, cell=0, rows=0, mode=19), ev("myset_screen", kind="open", mode=19),
+            ev("myset_touch", result="other_place", code=45, cell=0, rows=0, mode=19), ev("myset_screen", kind="choice", mode=9),
+            ev("myset_mode")]
     assert taps(good) == "", taps(good)
-    assert taps(good[:5]).startswith("tap 3"), taps(good[:5])
-    bad = list(good)
-    bad[2] = ev("myset_screen", kind="choice", mode=2)
-    assert taps(bad).startswith("tap 1"), taps(bad)
+    assert "2 or more" in taps(good[:4] + good[9:])
+    assert "stock choice" in taps(good[:9])
+    wrong = list(good)
+    wrong[2] = ev("myset_screen", kind="choice", mode=16)
+    assert "not the choice of mode 17" in taps(wrong), taps(wrong)
+    early = good[:5] + [ev("myset_mode")] + good[5:]
+    assert "a mode change before" in taps(early), taps(early)
+    assert "2 or more" in taps([]) and "stock choice" in taps([])
+    def mode(dial, last):
+        return {"event": "myset_mode", "args": {"mode": {"dial": dial, "last": last}}}
+
+    def label(shown, m):
+        return {"event": "myset_label", "seq": 0, "args": {"label": {"shown": shown, "mode": m}}}
+    on_off = [label(1, 16), mode(53, 1), label(1, 16), mode(1, 53), label(0, 9)]
+    assert labels(on_off) == "", labels(on_off)
+    assert "the label shows Myset" in labels(on_off[:4] + [label(1, 16)])
+    assert "after a Myset was left" in labels(on_off[:3])
+    assert "while a Myset is on" in labels([mode(1, 53), label(0, 9)])
+    assert "shows 1 mode 17" in labels([mode(53, 1), label(1, 17), mode(1, 53), label(0, 9)])
+    assert "after a Myset was left" in labels([])
+    import tempfile
+
+    def transcript(count, table):
+        return "> sdk api l06\nAPI_MAINTENANCE_RELEASE 0x%X\n> app tool getmodeinfo\n%s@E\n" % (
+            count, "".join("@D%d,%s\n" % kv for kv in table.items()))
+    plan = {"run1": {"shutter": 1}, "run2": {"shutter": 2}, "flow": {"settings": [9]}}
+    with tempfile.TemporaryDirectory() as folder:
+        def flow_of(before, after, runs):
+            for name, text in (("before-flow.log", before), ("restore.log", after)):
+                with open(os.path.join(folder, name), "w") as fh:
+                    fh.write(text)
+            return flow(folder, plan, runs)
+        same = {6: "0,0,0,0,0", 9: "1,1,1,1,0"}
+        assert flow_of(transcript(10, same), transcript(13, {**same, 9: "2,2,2,2,0"}), [1, 2]) == ""
+        assert "rose by 2, expected 3" in flow_of(transcript(10, same), transcript(12, same), [1, 2])
+        assert "6 (0,0,0,0,0 -> 1,1,1,1,0)" in flow_of(transcript(10, same), transcript(11, {**same, 6: "1,1,1,1,0"}), [1])
     print("release_check selftest: ok")
 
 
@@ -430,9 +547,19 @@ def main(argv):
     if argv == ["--selftest"]:
         selftest()
         return 0
-    if len(argv) == 2 and argv[0] == "--tch":
-        why = tch(argv[1])
-        print("%-9s %s" % ("FAIL" if why else "PASS", "TCH"))
+    if len(argv) == 2 and argv[0] in ("--tch", "--lbl"):
+        cid = argv[0][2:].upper()
+        why = (tch if cid == "TCH" else lbl)(argv[1])
+        print("%-9s %s" % ("FAIL" if why else "PASS", cid))
+        if why:
+            print("  " + why)
+        return 1 if why else 0
+    if argv and argv[0] == "--flow" and len(argv) >= 2:
+        with open(EXPECTED) as fh:
+            want = json.load(fh)
+        runs = [int(argv[i + 1]) for i, a in enumerate(argv) if a == "--run"] or [1, 2, 3]
+        why = flow(argv[1], want, runs)
+        print("%-9s %s" % ("FAIL" if why else "PASS", "FLOW"))
         if why:
             print("  " + why)
         return 1 if why else 0
@@ -451,28 +578,30 @@ def main(argv):
     camera, lab = argv
     with open(EXPECTED) as fh:
         want = json.load(fh)
-    shots = jpegs(os.path.join(camera, "run2"))
-    found = {desc for _, desc, _ in shots}
-    verdicts = [
-        ("HLP", same(os.path.join(camera, "run1"), os.path.join(lab, "run1"), 6)),
-        ("STK", same(os.path.join(camera, "run1"), os.path.join(lab, "run1"), 7)),
-        ("LOOK", "" if set(NAMES) <= found else "names missing: %s; found %s" % (
-            sorted(set(NAMES) - found), sorted(found))),
-        ("ISO", "" if shots and all(iso == 100 for _, _, iso in shots) else "ISO of the run's JPEGs: %s" % (
-            [(n, iso) for n, _, iso in shots] or "no JPEG")),
-        ("SHUT", per_run(camera, lambda run, n: shut(run, want["run%d" % n]["shutter"]))),
-        ("SETS", per_run(camera, lambda run, n: sets(run, set(want["run%d" % n]["settings"])))),
-        ("CARD", per_run(camera, lambda run, n: card(run, want["run%d" % n]))),
-        ("LOG", per_run(camera, lambda run, n: log(run))),
-        ("RAW", raw(os.path.join(camera, "run3"))),
+    def look():
+        found = {desc for _, desc, _ in jpegs(os.path.join(camera, "run2"))}
+        return "" if set(NAMES) <= found else "names missing: %s; found %s" % (sorted(set(NAMES) - found), sorted(found))
+
+    def iso():
+        shots = jpegs(os.path.join(camera, "run2"))
+        ok = shots and all(i == 100 for _, _, i in shots)
+        return "" if ok else "ISO of the run's JPEGs: %s" % ([(n, i) for n, _, i in shots] or "no JPEG")
+
+    # (criterion, its run or 0 for every run, the check); a check runs only when its run is chosen (--run)
+    checks = [
+        ("HLP", 1, lambda: same(os.path.join(camera, "run1"), os.path.join(lab, "run1"), 6)),
+        ("STK", 1, lambda: same(os.path.join(camera, "run1"), os.path.join(lab, "run1"), 7)),
+        ("LOOK", 2, look),
+        ("SHUT", 0, lambda: per_run(camera, lambda run, n: shut(run, want["run%d" % n]["shutter"]))),
+        ("SETS", 0, lambda: per_run(camera, lambda run, n: sets(run, want["run%d" % n]["settings"], want.get("taps", {}).get("settings", ())))),
+        ("CARD", 0, lambda: per_run(camera, lambda run, n: card(run, want["run%d" % n]))),
+        ("LOG", 0, lambda: per_run(camera, lambda run, n: log(run))),
+        ("RAW", 3, lambda: raw(os.path.join(camera, "run3"))),
     ]
-    # ISO and ILOW belong to the ISO LOW builds; myset-panel-10 has no ISO LOW and no run 4
+    # ISO and ILOW belong to the ISO LOW builds, the only ones with a run 4
     if os.path.isdir(os.path.join(camera, "run4")):
-        verdicts.append(("ILOW", ilow(os.path.join(camera, "run4"))))
-    else:
-        verdicts = [v for v in verdicts if v[0] != "ISO"]
-    of_run = {"HLP": 1, "STK": 1, "LOOK": 2, "ISO": 2, "RAW": 3, "ILOW": 4}
-    verdicts = [v for v in verdicts if of_run.get(v[0], 0) in RUNS or v[0] not in of_run]
+        checks += [("ISO", 2, iso), ("ILOW", 4, lambda: ilow(os.path.join(camera, "run4")))]
+    verdicts = [(cid, check()) for cid, run, check in checks if run == 0 or run in RUNS]
     for cid, why in verdicts:
         print("%-9s %s" % ("FAIL" if why else "PASS", cid))
         if why:

@@ -1,0 +1,234 @@
+# Written by tools/release-test/mkflow.py; do not edit. Settings: 2 4 6 9 10 18 25 27 35 46 47 48 57 69 78 80 82 85 111 159 291 318 363 384 385 406 414 415 416 417 418 419 420 421 422 423 424 433 442 447 448 449 451 458 469 509 511 527 549 555 566 616 625 665 672 677 681
+# The first cable step of a release flow: what the camera holds before the test.
+send sdk api l06
+expect API_MAINTENANCE_RELEASE
+send app tool getmodeinfo
+expect @E
+send app Get_CameraUserInfo 2
+save u2 value:(-?\d+)
+send app Get_CameraInfo 2
+save c2 value:(-?\d+)
+send app Get_CameraUserInfo 4
+save u4 value:(-?\d+)
+send app Get_CameraInfo 4
+save c4 value:(-?\d+)
+send app Get_CameraUserInfo 6
+save u6 value:(-?\d+)
+send app Get_CameraInfo 6
+save c6 value:(-?\d+)
+send app Get_CameraUserInfo 9
+save u9 value:(-?\d+)
+send app Get_CameraInfo 9
+save c9 value:(-?\d+)
+send app Get_CameraUserInfo 10
+save u10 value:(-?\d+)
+send app Get_CameraInfo 10
+save c10 value:(-?\d+)
+send app Get_CameraUserInfo 18
+save u18 value:(-?\d+)
+send app Get_CameraInfo 18
+save c18 value:(-?\d+)
+send app Get_CameraUserInfo 25
+save u25 value:(-?\d+)
+send app Get_CameraInfo 25
+save c25 value:(-?\d+)
+send app Get_CameraUserInfo 27
+save u27 value:(-?\d+)
+send app Get_CameraInfo 27
+save c27 value:(-?\d+)
+send app Get_CameraUserInfo 35
+save u35 value:(-?\d+)
+send app Get_CameraInfo 35
+save c35 value:(-?\d+)
+send app Get_CameraUserInfo 46
+save u46 value:(-?\d+)
+send app Get_CameraInfo 46
+save c46 value:(-?\d+)
+send app Get_CameraUserInfo 47
+save u47 value:(-?\d+)
+send app Get_CameraInfo 47
+save c47 value:(-?\d+)
+send app Get_CameraUserInfo 48
+save u48 value:(-?\d+)
+send app Get_CameraInfo 48
+save c48 value:(-?\d+)
+send app Get_CameraUserInfo 57
+save u57 value:(-?\d+)
+send app Get_CameraInfo 57
+save c57 value:(-?\d+)
+send app Get_CameraUserInfo 69
+save u69 value:(-?\d+)
+send app Get_CameraInfo 69
+save c69 value:(-?\d+)
+send app Get_CameraUserInfo 78
+save u78 value:(-?\d+)
+send app Get_CameraInfo 78
+save c78 value:(-?\d+)
+send app Get_CameraUserInfo 80
+save u80 value:(-?\d+)
+send app Get_CameraInfo 80
+save c80 value:(-?\d+)
+send app Get_CameraUserInfo 82
+save u82 value:(-?\d+)
+send app Get_CameraInfo 82
+save c82 value:(-?\d+)
+send app Get_CameraUserInfo 85
+save u85 value:(-?\d+)
+send app Get_CameraInfo 85
+save c85 value:(-?\d+)
+send app Get_CameraUserInfo 111
+save u111 value:(-?\d+)
+send app Get_CameraInfo 111
+save c111 value:(-?\d+)
+send app Get_CameraUserInfo 159
+save u159 value:(-?\d+)
+send app Get_CameraInfo 159
+save c159 value:(-?\d+)
+send app Get_CameraUserInfo 291
+save u291 value:(-?\d+)
+send app Get_CameraInfo 291
+save c291 value:(-?\d+)
+send app Get_CameraUserInfo 318
+save u318 value:(-?\d+)
+send app Get_CameraInfo 318
+save c318 value:(-?\d+)
+send app Get_CameraUserInfo 363
+save u363 value:(-?\d+)
+send app Get_CameraInfo 363
+save c363 value:(-?\d+)
+send app Get_CameraUserInfo 384
+save u384 value:(-?\d+)
+send app Get_CameraInfo 384
+save c384 value:(-?\d+)
+send app Get_CameraUserInfo 385
+save u385 value:(-?\d+)
+send app Get_CameraInfo 385
+save c385 value:(-?\d+)
+send app Get_CameraUserInfo 406
+save u406 value:(-?\d+)
+send app Get_CameraInfo 406
+save c406 value:(-?\d+)
+send app Get_CameraUserInfo 414
+save u414 value:(-?\d+)
+send app Get_CameraInfo 414
+save c414 value:(-?\d+)
+send app Get_CameraUserInfo 415
+save u415 value:(-?\d+)
+send app Get_CameraInfo 415
+save c415 value:(-?\d+)
+send app Get_CameraUserInfo 416
+save u416 value:(-?\d+)
+send app Get_CameraInfo 416
+save c416 value:(-?\d+)
+send app Get_CameraUserInfo 417
+save u417 value:(-?\d+)
+send app Get_CameraInfo 417
+save c417 value:(-?\d+)
+send app Get_CameraUserInfo 418
+save u418 value:(-?\d+)
+send app Get_CameraInfo 418
+save c418 value:(-?\d+)
+send app Get_CameraUserInfo 419
+save u419 value:(-?\d+)
+send app Get_CameraInfo 419
+save c419 value:(-?\d+)
+send app Get_CameraUserInfo 420
+save u420 value:(-?\d+)
+send app Get_CameraInfo 420
+save c420 value:(-?\d+)
+send app Get_CameraUserInfo 421
+save u421 value:(-?\d+)
+send app Get_CameraInfo 421
+save c421 value:(-?\d+)
+send app Get_CameraUserInfo 422
+save u422 value:(-?\d+)
+send app Get_CameraInfo 422
+save c422 value:(-?\d+)
+send app Get_CameraUserInfo 423
+save u423 value:(-?\d+)
+send app Get_CameraInfo 423
+save c423 value:(-?\d+)
+send app Get_CameraUserInfo 424
+save u424 value:(-?\d+)
+send app Get_CameraInfo 424
+save c424 value:(-?\d+)
+send app Get_CameraUserInfo 433
+save u433 value:(-?\d+)
+send app Get_CameraInfo 433
+save c433 value:(-?\d+)
+send app Get_CameraUserInfo 442
+save u442 value:(-?\d+)
+send app Get_CameraInfo 442
+save c442 value:(-?\d+)
+send app Get_CameraUserInfo 447
+save u447 value:(-?\d+)
+send app Get_CameraInfo 447
+save c447 value:(-?\d+)
+send app Get_CameraUserInfo 448
+save u448 value:(-?\d+)
+send app Get_CameraInfo 448
+save c448 value:(-?\d+)
+send app Get_CameraUserInfo 449
+save u449 value:(-?\d+)
+send app Get_CameraInfo 449
+save c449 value:(-?\d+)
+send app Get_CameraUserInfo 451
+save u451 value:(-?\d+)
+send app Get_CameraInfo 451
+save c451 value:(-?\d+)
+send app Get_CameraUserInfo 458
+save u458 value:(-?\d+)
+send app Get_CameraInfo 458
+save c458 value:(-?\d+)
+send app Get_CameraUserInfo 469
+save u469 value:(-?\d+)
+send app Get_CameraInfo 469
+save c469 value:(-?\d+)
+send app Get_CameraUserInfo 509
+save u509 value:(-?\d+)
+send app Get_CameraInfo 509
+save c509 value:(-?\d+)
+send app Get_CameraUserInfo 511
+save u511 value:(-?\d+)
+send app Get_CameraInfo 511
+save c511 value:(-?\d+)
+send app Get_CameraUserInfo 527
+save u527 value:(-?\d+)
+send app Get_CameraInfo 527
+save c527 value:(-?\d+)
+send app Get_CameraUserInfo 549
+save u549 value:(-?\d+)
+send app Get_CameraInfo 549
+save c549 value:(-?\d+)
+send app Get_CameraUserInfo 555
+save u555 value:(-?\d+)
+send app Get_CameraInfo 555
+save c555 value:(-?\d+)
+send app Get_CameraUserInfo 566
+save u566 value:(-?\d+)
+send app Get_CameraInfo 566
+save c566 value:(-?\d+)
+send app Get_CameraUserInfo 616
+save u616 value:(-?\d+)
+send app Get_CameraInfo 616
+save c616 value:(-?\d+)
+send app Get_CameraUserInfo 625
+save u625 value:(-?\d+)
+send app Get_CameraInfo 625
+save c625 value:(-?\d+)
+send app Get_CameraUserInfo 665
+save u665 value:(-?\d+)
+send app Get_CameraInfo 665
+save c665 value:(-?\d+)
+send app Get_CameraUserInfo 672
+save u672 value:(-?\d+)
+send app Get_CameraInfo 672
+save c672 value:(-?\d+)
+send app Get_CameraUserInfo 677
+save u677 value:(-?\d+)
+send app Get_CameraInfo 677
+save c677 value:(-?\d+)
+send app Get_CameraUserInfo 681
+save u681 value:(-?\d+)
+send app Get_CameraInfo 681
+save c681 value:(-?\d+)

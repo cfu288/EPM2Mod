@@ -182,5 +182,23 @@
    672,
    677
   ]
+ },
+ "taps": {
+  "about": "The taps of TCH after run 1: a Myset load and leave writes Myset bank 0, the settings from before a Myset (experiments/2026-12-10-myset-touch/NOTES.md section 6; lab: the same ids on panel-11 by keys and panel-12 by touch, banks 1-8 unchanged)",
+  "settings": [
+   35,
+   46,
+   69,
+   80,
+   111,
+   318,
+   566,
+   616,
+   665
+  ]
+ },
+ "flow": {
+  "about": "FLOW: what a whole release flow may leave changed on the camera, from before-flow.log (the first cable step) to restore.log (the last, after restore.txt has written the saved settings back). The shutter count rises by the runs' shutter values; no setting may differ unless listed here with its reason.",
+  "settings": []
  }
 }

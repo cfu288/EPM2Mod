@@ -40,7 +40,7 @@ says so and the step waits long.
 | `iso-low-off` | The ISO lists, pickers and floors are Olympus's again, so ISO LOW is neither offered nor reached by bracketing | — | — | yes | The menu comparison against myset-panel-8: only the ISO picker of Custom Menu E differs, without LOW |
 | `log-pc-off` | With Debug Log On, the camera writes nothing to the card after a USB session, so a card the computer changed over USB is not damaged at the cable pull | USB | USB: with Debug Log On, a USB Storage session in which the computer deletes EPM2LOG.BIN and copies a 43 MB file, then a cable pull with no camera command; in the computer's card reader `diskutil verifyVolume` exits 0, the copied file's sha256 is unchanged and no EPM2LOG.BIN exists (`experiments/2026-12-10-card-corruption/PROBE.md`). In the emulator, `emulator/scenarios/scen_log_pc.py myset-panel-9 myset-panel-10` passes: no flush after a 0x6xxx state, the usual flushes otherwise | yes | |
 | `log-flush-clamp` | With Debug Log On, the log keeps every record after a power cycle, even when a count of its ring changed in RAM while the camera was off | LOG | Each run's decoded log holds records of both processors, with no firmware error and no gap marker | yes | Emulator: `scen_log_clamp.py` passes on myset-panel-11 and fails on myset-panel-10 |
-| `myset-touch` | A touch on a Myset row of the mode screen loads that Myset, as OK does | TCH | TCH: three taps after run 3 (`experiments/2026-12-09-release-test/NOTES.md` section 7): My3 on the Myset rows, then P, then the My3 label. The Debug Log holds, in order, three `myset_touch` records with the expected place, row and mode, each followed by the mode screen's choice of the expected mode (`release_check.py --tch EPM2LOG.BIN`) | yes | Lab: the touch test of `experiments/2026-12-10-myset-touch/NOTES.md` |
+| `myset-touch` | A touch on a Myset row of the mode screen loads that Myset, as OK does | TCH | TCH: after run 1, taps on the mode screen in any order (`experiments/2026-12-09-release-test/NOTES.md` section 7). In the Debug Log each `picked` `myset_touch` has mode 16 + its row and is followed by the mode screen's choice of that mode. Each `other_place` or `elsewhere` record changes no mode itself. Picks of two or more rows, and one tap on P, A, S or M that ends in the stock choice of that mode (`release_check.py --tch EPM2LOG.BIN`) | yes | Lab: the touch test of `experiments/2026-12-10-myset-touch/NOTES.md` |
 
 ## Invariance
 
@@ -65,7 +65,7 @@ myset-panel-12`) fails on any screen that `myset-panel-12.json` does not declare
 ## Carry-over
 
 myset-panel-12 only adds `myset-touch` to myset-panel-11. Run 1 runs again on myset-panel-12 and gives every invariance
-criterion; the taps of TCH follow run 3 on myset-panel-12. These carry over (`epm2mod release record --carried`):
+criterion; the taps of TCH follow it on myset-panel-12. These carry over (`epm2mod release record --carried`):
 runs 2 and 3 from myset-panel-10, as for myset-panel-11, and the USB probe and the console check of myset-panel-11
 (run 4 below).
 
@@ -74,3 +74,60 @@ runs 2 and 3 from myset-panel-10, as for myset-panel-11, and the USB probe and t
 | 2 | myset-panel-10 | PRE ROWS FN DROP REC FNF PMF MOV LOOK GRB |
 | 3 | myset-panel-10 | PRE RAW GRB |
 | 4 | myset-panel-11 | USB CON |
+
+## Result
+
+Firmware sha256: `57f9ca75c7c3164a2a1efec70ff071fe132e3a05fc486adde3e5a0f4a59940f4`
+Carried over from myset-panel-10, firmware sha256: `28f27f8a8aff06c4af552a155aee918939dace78157f79bc2da5a28618c0e242`
+Carried over from myset-panel-11, firmware sha256: `10e613bcb0a1eb7e0751b97385fe0f6481e811153619aadc11a79d94e10c2104`
+
+```text
+the run ended with status 0
+PASS      PRE
+PASS      C1
+PASS      C2
+PASS      C3
+PASS      C4
+PASS      C5
+PASS      C6
+PASS      C7
+PASS      C8
+PASS      C11
+PASS      PNL
+PASS      GRB
+PASS      BTN
+PASS      LINES
+PASS      GATE
+PASS      B50
+PASS      HLP
+PASS      STK
+PASS      SHUT
+FAIL      SETS
+PASS      CARD
+PASS      LOG
+PASS      TCH
+# run 2, carried over from myset-panel-10
+the run ended with status 0
+PASS      PRE
+PASS      ROWS
+PASS      FN
+PASS      DROP
+PASS      REC
+PASS      FNF
+PASS      PMF
+PASS      MOV
+PASS      LOOK
+PASS      GRB
+# run 2, carried over from myset-panel-10
+PASS      LOOK
+# run 3, carried over from myset-panel-10
+the run ended with status 0
+PASS      PRE
+PASS      RAW
+PASS      GRB
+# run 3, carried over from myset-panel-10
+PASS      RAW
+# run 4, carried over from myset-panel-11
+PASS      USB
+PASS      CON
+```
