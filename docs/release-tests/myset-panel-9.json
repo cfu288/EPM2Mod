@@ -1,22 +1,29 @@
 {
- "menu_differs": {
-  "screens": [
-   {
-    "prefix": "custrows00",
-    "why": "Custom Menu A: the row Preset MF distance after AF Mode, and its picker (snap-menu); the rows after it move one place down"
-   },
-   {
-    "prefix": "custrows01",
-    "why": "Custom Menu A and B: the rows that moved down; Button Function: the Fn Function entries Preset MF and Myset1 to Myset4 with their help texts (snap-menu, myset-button-2)"
-   },
-   {
-    "prefix": "custrows02",
-    "why": "Custom Menu B: the row Mysets for iAUTO (custom-menu-rows-9, myset-modescreen-3)"
-   },
-   {
-    "prefix": "custrows10",
-    "why": "Custom Menu J: the row Run Custom Script, a developer tool (card-runner-10)"
-   }
-  ]
- }
+  "menu_differs": {
+    "screens": [
+      {
+        "prefix": "custrows00",
+        "why": "Custom Menu A: the row Preset MF distance after AF Mode, and its picker (snap-menu); the rows after it move one place down"
+      },
+      {
+        "prefix": "custrows01",
+        "why": "Custom Menu A and B: the rows that moved down; Button Function: the Fn Function entries Preset MF and Myset1 to Myset4 with their help texts (snap-menu, myset-button-2)"
+      },
+      {
+        "prefix": "custrows02",
+        "why": "Custom Menu B: the row Mysets for iAUTO (custom-menu-rows-9, myset-modescreen-3)"
+      },
+      {
+        "prefix": "custrows10",
+        "why": "Custom Menu J: the row Run Custom Script, a developer tool (card-runner-10)"
+      }
+    ]
+  },
+  "passed": {
+    "since": "v2026.11.30",
+    "base": "light-box-dial",
+    "base_sha256": "1b45771d883b80ec66d5cf79aa00665e714846c68ad473c9c548b2975f45c770",
+    "sha256": "32e79a6595272d9c41b0e9374599798198be86a5c6a5fe1ea2b69b933bb96656",
+    "screens_sha256": "6df581fe39ff61e9541e58253609f859f2f5ef5a616b67a38860e474fed733b5"
+  }
 }
