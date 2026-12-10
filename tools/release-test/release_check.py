@@ -1,4 +1,4 @@
-"""release_check.py CAMERA LAB [--run N ...]: the host checks (release_check.py --usb FOLDER: the USB probe) of the release test, one verdict line per criterion. Research code.
+"""release_check.py CAMERA LAB [--run N ...]: the host checks (release_check.py --usb FOLDER: the USB probe; --tch EPM2LOG.BIN: the three taps of TCH) of the release test, one verdict line per criterion. Research code.
 
 CAMERA is the folder with the files of the four camera runs, run1/ to run4/. Each holds the run's EPM2LOG.BIN, its
 EPM2S*.BIN dumps and JPEGs, arm.log and after.log (the transcripts of host/arm-N.txt and host/after.txt) and
@@ -342,6 +342,51 @@ def usb(folder):
         return "a file is missing: %s" % e
 
 
+#: TCH: the three taps of release-test NOTES section 7, in order: (the myset_touch fields, the mode of the
+#: myset_screen choice after it). Tap 1 picks My3 on the Myset rows, tap 2 picks P, tap 3 taps the My3 label.
+TAPS = [
+    ({"result": "picked", "code": 42, "rows": 4, "cell": 2, "mode": 18}, 18),
+    ({"result": "other_place", "code": 45}, 9),
+    ({"result": "elsewhere", "code": 42, "mode": 18}, 18),
+]
+
+
+def taps(events):
+    """TCH from decoded log events: the reason, or ''. Each tap is a myset_touch with the expected fields, followed by
+    the next myset_screen choice with the expected mode; the taps come in order, other records may lie between."""
+    flat = []
+    for e in events:
+        if e.get("event") == "myset_touch":
+            a = e["args"]
+            flat.append(("touch", dict(a["what"], mode=a["touch"]["mode"])))
+        elif e.get("event") == "myset_screen" and e["args"]["what"].get("kind") == "choice":
+            flat.append(("choice", e["args"]["what"]["mode"]))
+    i = 0
+    for n, (want, mode) in enumerate(TAPS, 1):
+        while i < len(flat) and not (flat[i][0] == "touch" and all(flat[i][1].get(k) == v for k, v in want.items())):
+            i += 1
+        if i == len(flat):
+            return "tap %d: no myset_touch with %s" % (n, want)
+        i += 1
+        while i < len(flat) and flat[i][0] != "choice":
+            i += 1
+        if i == len(flat) or flat[i][1] != mode:
+            return "tap %d: the mode screen's choice after it is %s, expected mode %d" % (
+                n, flat[i][1] if i < len(flat) else "missing", mode)
+        i += 1
+    return ""
+
+
+def tch(path):
+    """TCH of a camera log file: the reason, or ''."""
+    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path, "--json"], capture_output=True, text=True)
+    try:
+        events = json.loads(done.stdout)["events"]
+    except (ValueError, KeyError):
+        return "the log does not decode: %s" % done.stderr.strip()[-200:]
+    return taps(events)
+
+
 def per_run(camera, check):
     """Return the reasons of a check over both runs, joined, or ''."""
     why = []
@@ -364,6 +409,19 @@ def selftest():
     a = answers(t)
     assert release(a["sdk api l06"]) == 0x339E, a
     assert settings(a["app tool getmodeinfo"]) == {6: "0,0", 47: "2263,2263"}
+    def ev(name, **what):
+        touch = {"mode": what.pop("mode", 0)} if name == "myset_touch" else None
+        args = {"what": what, "touch": touch} if touch else {"what": what}
+        return {"event": name, "args": args}
+    good = [ev("myset_screen", kind="open", mode=2),
+            ev("myset_touch", result="picked", code=42, rows=4, cell=2, mode=18), ev("myset_screen", kind="choice", mode=18),
+            ev("myset_touch", result="other_place", code=45, rows=4, cell=0, mode=9), ev("myset_screen", kind="choice", mode=9),
+            ev("myset_touch", result="elsewhere", code=42, rows=4, cell=0, mode=18), ev("myset_screen", kind="choice", mode=18)]
+    assert taps(good) == "", taps(good)
+    assert taps(good[:5]).startswith("tap 3"), taps(good[:5])
+    bad = list(good)
+    bad[2] = ev("myset_screen", kind="choice", mode=2)
+    assert taps(bad).startswith("tap 1"), taps(bad)
     print("release_check selftest: ok")
 
 
@@ -372,6 +430,12 @@ def main(argv):
     if argv == ["--selftest"]:
         selftest()
         return 0
+    if len(argv) == 2 and argv[0] == "--tch":
+        why = tch(argv[1])
+        print("%-9s %s" % ("FAIL" if why else "PASS", "TCH"))
+        if why:
+            print("  " + why)
+        return 1 if why else 0
     if len(argv) == 2 and argv[0] == "--usb":
         why = usb(argv[1])
         print("%-9s %s" % ("FAIL" if why else "PASS", "USB"))
