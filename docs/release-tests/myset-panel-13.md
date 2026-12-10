@@ -69,10 +69,73 @@ myset-panel-13`) fails on any screen that `myset-panel-13.json` does not declare
 myset-panel-13 only adds `myset-label` to myset-panel-12. Run 1 runs again on myset-panel-13 and gives every invariance
 criterion. The taps of TCH follow it, and their reads (`host/after-taps.txt`) let SETS check the run and the taps
 apart. These carry over (`epm2mod release record --carried`): runs 2 and 3 from myset-panel-10, as for myset-panel-11,
-and the USB probe and the console check of myset-panel-11 (run 4 below).
+the USB probe and the console check of myset-panel-11 (run 4 below), and TCH from myset-panel-12 (run 5 below), because
+myset-label does not change the touch code. The taps on myset-panel-13 also ran, but its Debug Log kept no record of them.
 
 | Run | From build | Criteria |
 |---|---|---|
 | 2 | myset-panel-10 | PRE ROWS FN DROP REC FNF PMF MOV LOOK GRB |
 | 3 | myset-panel-10 | PRE RAW GRB |
 | 4 | myset-panel-11 | USB CON |
+| 5 | myset-panel-12 | TCH |
+
+## Result
+
+Firmware sha256: `944d5bc848436773964e4590abe10bd859dc665c0facfe2de666b154ff9ae039`
+Carried over from myset-panel-10, firmware sha256: `28f27f8a8aff06c4af552a155aee918939dace78157f79bc2da5a28618c0e242`
+Carried over from myset-panel-11, firmware sha256: `10e613bcb0a1eb7e0751b97385fe0f6481e811153619aadc11a79d94e10c2104`
+Carried over from myset-panel-12, firmware sha256: `57f9ca75c7c3164a2a1efec70ff071fe132e3a05fc486adde3e5a0f4a59940f4`
+
+```text
+the run ended with status 0
+PASS      PRE
+PASS      C1
+PASS      C2
+PASS      C3
+PASS      C4
+PASS      C5
+PASS      C6
+PASS      C7
+PASS      C8
+PASS      C11
+PASS      PNL
+PASS      GRB
+PASS      BTN
+PASS      LINES
+PASS      GATE
+PASS      B50
+PASS      HLP
+PASS      STK
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+PASS      LOG
+PASS      LBL
+PASS      FLOW
+# run 2, carried over from myset-panel-10
+the run ended with status 0
+PASS      PRE
+PASS      ROWS
+PASS      FN
+PASS      DROP
+PASS      REC
+PASS      FNF
+PASS      PMF
+PASS      MOV
+PASS      LOOK
+PASS      GRB
+# run 2, carried over from myset-panel-10
+PASS      LOOK
+# run 3, carried over from myset-panel-10
+the run ended with status 0
+PASS      PRE
+PASS      RAW
+PASS      GRB
+# run 3, carried over from myset-panel-10
+PASS      RAW
+# run 4, carried over from myset-panel-11
+PASS      USB
+PASS      CON
+# run 5, carried over from myset-panel-12
+PASS      TCH
+```

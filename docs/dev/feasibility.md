@@ -194,7 +194,7 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
   camera's view of the card from before the computer's writes and damaged the card twice (2026-12-09/10). A computer
   that writes to the card over USB can still collide with a later camera write: put `.fseventsd/no_log` and
   `.metadata_never_index` on the card, and make the camera list the card after the computer's last write.
-- The pinned build `myset-panel-11` also holds a developer tool, the card runner: a compiled script from the card drives
+- The pinned build `myset-panel-13` also holds a developer tool, the card runner: a compiled script from the card drives
   the keys, settings and shell and logs each step ([camera-scripts.md](camera-scripts.md)). Camera-run on 2026-12-09:
   status 0, 16 criteria PASS. `epm2mod release` refuses this build unless `--developer-tool` is given.
 - The other E-PL6 addition (small AF target), ported as interval shooting was.

@@ -48,6 +48,8 @@
   "data/specs/myset-touch.json",
   "data/specs/myset-label.json"
  ],
+ "sha256": "c29bdf70407efd1c2137c6a45041da7e37218e3fcc9b35f59474e33fc14b55a1",
+ "camera_tested": "2026-12-10",
  "first_code": true,
  "developer_tool": true,
  "label": "2027.01.22",
