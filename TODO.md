@@ -14,13 +14,13 @@ Open work. When an item is done, move its result to the camera log or the README
   the Myset's value (`docs/camera-log/2026-12-06-myset-button-4.md`). The camera run of `runner-2` made no menu
   recall. The item is done when a release holds the fix.
 
-- **Run the release test on `myset-panel-7` and pin it.** The build fixes the row LV Close Up Mode, which read
-  Hyperfocal since the pre-release v2026.12.02-rc.1. A release needs a camera-tested pinned build, so the release test
-  (`release-1.src` to `release-3.src`) is its camera test; then `epm2mod pin myset-panel-7`, then the release candidate.
-- **Check on the camera what the Mysets guide states from the emulator.** The help box of Mysets for iAUTO (the
-  camera run of `myset-panel-6` dumped the screen 3.5 s after the cursor reached the row, before the box opened),
-  a change made while a Myset is on is not kept, the record button set to a Myset, and Fn Function set to another
-  function leaves the Myset. Add these to the camera script of the release test.
+- **Finish the release test of `myset-panel-10`.** The release build: the Myset features, ART BKT names, snap focus,
+  the LV Close Up Mode label, every stock console command restored and the Debug Log kept off the card after a USB
+  session, without ISO LOW. Runs 1 to 3 of `experiments/2026-12-09-release-test/`, the probe of settings 159 and 681
+  and the USB probe; then fill its row in `docs/camera-log/2026-12-10-myset-panel-10.md`, then the release candidate.
+- **Bring ISO LOW back with a JPEG as bright as at ISO 200.** The RAW of the new design is right on the camera, the
+  JPEG is 0.2 to 0.7 stop dark (`experiments/2026-12-04-iso-low/NOTES.md` section 13). Run `iso-low-8d`, which logs
+  where the still development takes its curve.
 - **A Myset that is reset while it is on stays on.** Reset/Myset → Myset n → Reset while the camera is in Myset n
   leaves the camera in the Myset with default settings until the Myset is left (emulator; not camera-tested). Leaving
   the Myset at the reset would take about 20 to 30 B of code. Not asked for.
