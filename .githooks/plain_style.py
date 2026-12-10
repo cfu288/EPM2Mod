@@ -19,7 +19,8 @@ to write it.
 
 sentence_problems(text) returns, for prose or Markdown, each sentence with more than one comma or more than
 SOFT_WORDS words, as (line, hard, message). A hard one fails the check: more than one comma (one point per
-sentence) or more than HARD_WORDS words. A sentence of SOFT_WORDS to HARD_WORDS words only warns. A list of
+sentence) or more than HARD_WORDS words. A sentence of SOFT_WORDS to HARD_WORDS words only warns, and so does a
+sentence with one comma: the part after it is often a fact the reader does not need. A list of
 plain nouns ("ISO LOW, Mysets and snap focus") is flagged too: no rule tells it reliably from a chain of clauses,
 so write a long list as a bulleted list.
 
@@ -93,6 +94,9 @@ def markdown_prose(text: str) -> str:
 
 #: The house rule: a sentence under SOFT_WORDS words, never over HARD_WORDS, and with one comma at most.
 SOFT_WORDS, HARD_WORDS, MAX_COMMAS = 25, 35, 1
+#: A sentence that opens with its condition or goal ("When the LUT is empty, show the hint.") keeps its one comma
+#: without a warning: that is the order the style guide asks for.
+LEAD_CLAUSE = re.compile(r"(When|If|To|After|Before|While|Once|Unless|Because|Although|Since|For example|On|In|With|Without)\b")
 #: A list item, a quote or a table row starts a new block: a sentence never runs across it.
 NEW_BLOCK = re.compile(r"\s*(([-*+>]|\d+\.)\s|\|)")
 
@@ -132,6 +136,9 @@ def sentence_problems(text: str) -> list[tuple[int, bool, str]]:
             if commas > MAX_COMMAS:
                 found.append((line, True, f"line {line}: commas: {commas} commas in '{short}...': one point per "
                               "sentence; split it, cut the clause that restates, or make a list a bulleted list"))
+            elif commas == 1 and not LEAD_CLAUSE.match(sentence.lstrip("-*0123456789. ")):
+                found.append((line, False, f"line {line}: comma: '{short}...': does the part after the comma add "
+                              "something the reader needs? If not, cut it; if it is a second point, make it a sentence"))
             if words > HARD_WORDS:
                 found.append((line, True, f"line {line}: long: {words} words in '{short}...': split it "
                               f"(under {SOFT_WORDS}, never over {HARD_WORDS})"))
