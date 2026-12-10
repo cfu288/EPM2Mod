@@ -1,0 +1,379 @@
+"""release_check.py CAMERA LAB: the host checks of the release test, one verdict line per criterion. Research code.
+
+CAMERA is the folder with the files of the four camera runs, run1/ to run4/. Each holds the run's EPM2LOG.BIN, its
+EPM2S*.BIN dumps and JPEGs, arm.log and after.log (the transcripts of host/arm-N.txt and host/after.txt) and
+card-before.txt and card-after.txt (the card's files as `SIZE PATH` lines, from the sheet's blocks). LAB holds the
+`cardout` folder of each script's emulator lab run, as run1/ to run3/. Prints `PASS      ID` or `FAIL      ID`
+as `epm2mod script read` does, with the reason on the next line, indented. Exit status 0 when every line passes.
+
+HLP   run 1, stop 6: the menu planes (parts A and B) equal the emulator replay's in every pixel (help box open)
+STK   run 1, stop 7: Button Function, the same
+LOOK  run 2: the JPEGs' EXIF ImageDescription holds each of the three new film simulations' names exactly
+ISO   run 2: every JPEG has EXIF ISO 100 (the bracket was shot at ISO LOW)
+SHUT  each run: the shutter count (sdk api l06, RELEASE) rose by the number in expected.json
+SETS  each run: every info id whose values differ between the settings tables of arm.log and after.log is in
+      expected.json (a write of the value an id already holds is no change, so a listed id may stay the same)
+CARD  each run: no file was deleted, and the files added or changed are EPM2LOG.BIN, EPM2MEM.BIN (the arm's label
+      read), the run's dumps and its pictures under DCIM (the JPEGs of expected.json, and at most one ORF)
+LOG   each run: one session holds the run (cmd_start), with one boot record, no firmware error other than the two
+      stock DMA codes of every start, and no gap marker
+RAW   run 3: the JPEG that RAW Data Edit wrote with Custom1 (Picture Mode ART6) has the ImageDescription
+      "Nostalgic Neg." (ISOP is the script's alone: the iso_playback event)
+ILOW  run 4 (release-4, ISO LOW of iso-low-5; build/iso-low-5/SHEET.md): every LOW ORF carries ISO 200's sensor value
+      (maker note FocusInfo 0x0201 starts with 1195), SensorCalibration 512 (256 at ISO 200) and EXIF ISO 100; in
+      the M series the LOW RAW over the ISO 200 RAW at the same shutter speed is within 0.05 stop; in A the LOW
+      shot took 1.0 +- 0.1 stop more exposure plus that RAW ratio (the highlight cost, 1.33 on the 2013 design);
+      and the LN pair's JPEGs are within 0.1 stop of each other; pairs faster than 1/60 s are left out (lamp
+      flicker); every LOW iso_frame with the iso_frame_tone after it has gain 256 and tone 0; cmd_end is logged and
+      the pictures are at least the logged frames (no hang). Needs exiftool and rawpy.
+PMF is not checked here: the emulator has no lens, so its live view reads "PreMF: no lens" where the camera shows
+the distance; the script proves PMF by the focus mode in use and the snap_drive event, and stop 8 is kept as a picture.
+Needs Pillow, numpy, rawpy and exiftool: uv run --with pillow --with numpy --with rawpy python release_check.py CAMERA LAB; --selftest checks the parsers.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+from PIL import Image, ImageChops
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GRAB = os.path.join(HERE, "..", "..", "..", "tools", "grab2png.py")
+EXPECTED = os.path.join(HERE, "..", "expected.json")
+NAMES = ("Nostalgic Neg.", "Classic Neg.", "Bleach Bypass")
+STOCK_ERRORS = {"0x19000C02", "0x19000C03"}  # DMA copy with cached addresses: stock, every start
+RAW_NAME = "Nostalgic Neg."  # ART6 of the release look pack, Custom1's Picture Mode in release-3.src
+
+def pages(folder, stop, out):
+    """Return the two page pictures of a dump's parts A and B, or None when a part is missing."""
+    a, b = (os.path.join(folder, "EPM2S%d%s.BIN" % (stop, p)) for p in "AB")
+    if not (os.path.isfile(a) and os.path.isfile(b)):
+        return None
+    subprocess.run([sys.executable, GRAB, a, b, out], check=True, capture_output=True)
+    return [Image.open("%s-p%d.png" % (out, n)).convert("RGB") for n in (0, 1)]
+
+
+def same(camera, lab, stop):
+    """Return the reason the dumps of a stop differ, or '' when every pixel is equal."""
+    with tempfile.TemporaryDirectory() as tmp:
+        cam, ref = pages(camera, stop, os.path.join(tmp, "c")), pages(lab, stop, os.path.join(tmp, "l"))
+        if cam is None or ref is None:
+            return "stop %d: a dump is missing (camera %s, lab %s)" % (stop, cam is not None, ref is not None)
+        for n, (c, r) in enumerate(zip(cam, ref)):
+            diff = ImageChops.difference(c, r)
+            if diff.getbbox():
+                r, g, b = diff.split()
+                hist = ImageChops.lighter(ImageChops.lighter(r, g), b).histogram()
+                count = sum(hist) - hist[0]
+                return "stop %d page %d: %d pixels differ, in %s" % (stop, n, count, diff.getbbox())
+    return ""
+
+
+def jpegs(folder):
+    """Return (name, ImageDescription, ISO) of each JPEG in a folder."""
+    out = []
+    for name in sorted(os.listdir(folder)):
+        if name.upper().endswith(".JPG"):
+            exif = Image.open(os.path.join(folder, name)).getexif()
+            out.append((name, str(exif.get(0x010E, "")).strip(), exif.get_ifd(0x8769).get(0x8827)))
+    return out
+
+
+def answers(transcript):
+    """Return {line: answer} of a `epm2mod cam run` transcript (`> LINE`, then the answer, then expect lines)."""
+    out, line = {}, None
+    for text in transcript.splitlines():
+        if text.startswith("> "):
+            line = text[2:]
+            out[line] = ""
+        elif line is not None and not text.startswith(("  expect ", "  save ")):
+            out[line] += text + "\n"
+    return out
+
+
+def settings(answer):
+    """Return {info id: values} of an `app tool getmodeinfo` answer (`@D<id>,<current>,<stored>,...`)."""
+    return {int(m[1]): m[2] for m in re.finditer(r"^@D(\d+),(-?\d+(?:,-?\d+)*)\s*$", answer, re.M)}
+
+
+def release(answer):
+    """Return the shutter count of an `sdk api l06` answer, or None."""
+    m = re.search(r"API_MAINTENANCE_RELEASE\s+0x([0-9A-Fa-f]+)", answer)
+    return int(m[1], 16) if m else None
+
+
+def listing(path):
+    """Return {path: size} of a card listing (`SIZE PATH` lines)."""
+    out = {}
+    with open(path) as fh:
+        for text in fh.read().splitlines():
+            if text.strip():
+                size, name = text.strip().split(" ", 1)
+                out[name] = int(size)
+    return out
+
+
+def read(path):
+    """Return a text file's content."""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return fh.read()
+
+
+def shut(run, want):
+    """SHUT of one run: the reason, or ''."""
+    before, after = (release(answers(read(os.path.join(run, f))).get("sdk api l06", "")) for f in ("arm.log", "after.log"))
+    if before is None or after is None:
+        return "no shutter count in arm.log or after.log"
+    if want == "pictures":
+        new = set(listing(os.path.join(run, "card-after.txt"))) - set(listing(os.path.join(run, "card-before.txt")))
+        want = len([p for p in new if p.startswith("/DCIM/") and p.upper().endswith((".JPG", ".ORF"))])
+    return "" if after - before == want else "the shutter count rose by %d (%d to %d), expected %d" % (
+        after - before, before, after, want)
+
+
+def sets(run, allowed):
+    """SETS of one run: the reason, or ''."""
+    before, after = (settings(answers(read(os.path.join(run, f))).get("app tool getmodeinfo", ""))
+                     for f in ("arm.log", "after.log"))
+    if not before or not after:
+        return "no settings table in arm.log or after.log"
+    changed = sorted(i for i in set(before) | set(after) if before.get(i) != after.get(i))
+    extra = [i for i in changed if i not in allowed]
+    return "" if not extra else "changed and not declared: %s" % ", ".join(
+        "%d (%s -> %s)" % (i, before.get(i), after.get(i)) for i in extra)
+
+
+def card(run, want):
+    """CARD of one run: the reason, or ''."""
+    before, after = (listing(os.path.join(run, f)) for f in ("card-before.txt", "card-after.txt"))
+    gone = sorted(set(before) - set(after))
+    touched = sorted(p for p in after if before.get(p) != after[p])
+    allowed = {"/EPM2LOG.BIN", "/EPM2MEM.BIN"} | {"/" + d for d in want["dumps"]}
+    pictures = [p for p in touched if p.startswith("/DCIM/")]
+    jpg = [p for p in pictures if p.upper().endswith(".JPG")]
+    orf = [p for p in pictures if p.upper().endswith(".ORF")]
+    other = [p for p in touched if p not in allowed and p not in jpg and p not in orf]
+    missing = [d for d in want["dumps"] if "/" + d not in after]
+    why = []
+    if gone:
+        why.append("deleted: %s" % gone)
+    if other:
+        why.append("written and not expected: %s" % other)
+    if missing:
+        why.append("dumps missing: %s" % missing)
+    if len(jpg) != want["pictures"] or (len(orf) > 1 and want.get("orf") != "any"):
+        why.append("%d JPEG and %d ORF written, expected %d JPEG and at most 1 ORF" % (len(jpg), len(orf), want["pictures"]))
+    return "; ".join(why)
+
+
+def log(run):
+    """LOG of one run: the reason, or ''."""
+    path = os.path.join(run, "EPM2LOG.BIN")
+    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", path, "--json"], capture_output=True, text=True)
+    text = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", path], capture_output=True, text=True).stdout
+    try:
+        events = json.loads(done.stdout)["events"]
+    except (ValueError, KeyError):
+        return "the log does not decode: %s" % done.stderr.strip()[-200:]
+    runs = sorted({e.get("session") for e in events if e.get("event") == "cmd_start"})
+    if len(runs) != 1:
+        return "%d sessions hold a cmd_start, expected 1" % len(runs)
+    mine = [e for e in events if e.get("session") == runs[0]]
+    why = []
+    boots = sum(1 for e in mine if e.get("event") == "boot")
+    if boots != 1:
+        why.append("%d boot records in the run's session" % boots)
+    errors = [e["args"].get("code") for e in mine if e.get("event") == "fw_error" and e["args"].get("code") not in STOCK_ERRORS]
+    if errors:
+        why.append("firmware errors: %s" % errors)
+    gaps = [t for t in text.splitlines() if re.search(r"\bgap\b", t)]
+    if gaps:
+        why.append("gap markers: %s" % gaps[:3])
+    return "; ".join(why)
+
+
+def raw(run):
+    """RAW: the reason, or ''."""
+    try:
+        shots = jpegs(run)
+    except OSError as e:
+        return "a file is missing: %s" % e
+    if len(shots) != 1:
+        return "%d JPEGs in run 3, expected 1 (the development)" % len(shots)
+    return "" if shots[0][1] == RAW_NAME else "ImageDescription %r, expected %r" % (shots[0][1], RAW_NAME)
+
+
+def tags(folder):
+    """Return {file: exiftool's -n tags} of each picture in a folder."""
+    names = sorted(n for n in os.listdir(folder) if n.upper().endswith((".ORF", ".JPG")))
+    if not names:
+        return {}
+    done = subprocess.run(["exiftool", "-j", "-n", "-U", "-ISO", "-ExposureTime", "-ExposureMode", "-SensorCalibration",
+                           "-Olympus_FocusInfo_0x0201", "-DateTimeOriginal"] + [os.path.join(folder, n) for n in names],
+                          capture_output=True, text=True)
+    return {os.path.basename(r["SourceFile"]): r for r in json.loads(done.stdout or "[]")}
+
+
+def green(path):
+    """Mean of the RAW green pixels above black, from the middle half of the frame."""
+    import numpy
+    import rawpy
+    with rawpy.imread(path) as r:
+        img, col = r.raw_image_visible.astype(numpy.float64), r.raw_colors_visible
+        black = float(numpy.mean(r.black_level_per_channel))
+        h, w = img.shape
+        box = (slice(h // 4, 3 * h // 4), slice(w // 4, 3 * w // 4))
+        g = img[box][numpy.isin(col[box], (1, 3))]
+        return float(numpy.mean(g)) - black, float(r.white_level) - black
+
+
+def jpeg_green(path):
+    """Mean linear green of a JPEG's middle half (sRGB decoded)."""
+    import numpy
+    a = numpy.asarray(Image.open(path).convert("RGB"), dtype=numpy.float64)[..., 1] / 255.0
+    h, w = a.shape
+    a = a[h // 4: 3 * h // 4, w // 4: 3 * w // 4]
+    return float(numpy.mean(numpy.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)))
+
+
+def ilow(run):
+    """ILOW: the reason, or ''."""
+    import math
+    t = tags(run)
+    orf = {n: r for n, r in t.items() if n.upper().endswith(".ORF")}
+    low = {n: r for n, r in orf.items() if r.get("ISO") == 100}
+    std = {n: r for n, r in orf.items() if r.get("ISO") == 200}
+    why = []
+    if not low or not std:
+        return "%d LOW and %d ISO 200 ORFs, expected both" % (len(low), len(std))
+    for n, r in sorted(low.items()):
+        if not str(r.get("Olympus_FocusInfo_0x0201", "")).startswith("1195"):
+            why.append("%s: sensor value %s, expected 1195 (ISO 200's)" % (n, r.get("Olympus_FocusInfo_0x0201")))
+        if str(r.get("SensorCalibration", "")).split()[-1:] != ["512"]:
+            why.append("%s: SensorCalibration %s, expected ... 512" % (n, r.get("SensorCalibration")))
+    manual = lambda d: {r.get("ExposureTime"): n for n, r in sorted(d.items()) if r.get("ExposureMode") == 1}
+    ml, ms = manual(low), manual(std)
+    ratios = []
+    for tv in sorted(set(ml) & set(ms)):
+        if tv < 1 / 60 - 1e-6:
+            continue  # lamp flicker scatters faster pairs by up to 0.25 stop (iso-low NOTES section 13.15)
+        (gl, wl), (gs, ws) = green(os.path.join(run, ml[tv])), green(os.path.join(run, ms[tv]))
+        if 0.02 * ws < gs < 0.5 * ws and 0.02 * wl < gl < 0.5 * wl:
+            ratios.append(math.log2(gl / gs))
+    if not ratios:
+        why.append("no M pair at one shutter speed with both RAWs between 2 and 50 per cent of white")
+    gain = sorted(ratios)[len(ratios) // 2] if ratios else 0.0
+    if ratios and abs(gain) > 0.05:
+        why.append("LOW RAW over ISO 200 RAW at equal exposure %+.2f stop (median of %d pairs), expected 0 +- 0.05"
+                   % (gain, len(ratios)))
+    auto = lambda d: [(n, r) for n, r in sorted(d.items()) if r.get("ExposureMode") == 0]
+    al, as_ = auto(low), auto(std)
+    if al and as_:
+        cost = math.log2(al[0][1]["ExposureTime"] / as_[0][1]["ExposureTime"]) + gain
+        if abs(cost - 1.0) > 0.1:
+            why.append("highlight cost %.2f stop (metered %s s against %s s, plus the RAW ratio), expected 1.0 +- 0.1"
+                       % (cost, al[0][1]["ExposureTime"], as_[0][1]["ExposureTime"]))
+    else:
+        why.append("no metered (A mode) RAW pair")
+    jl = [n for n, r in sorted(t.items()) if n.upper().endswith(".JPG") and r.get("ISO") == 100]
+    js = [n for n, r in sorted(t.items()) if n.upper().endswith(".JPG") and r.get("ISO") == 200]
+    if jl and js:
+        d = math.log2(jpeg_green(os.path.join(run, jl[0])) / jpeg_green(os.path.join(run, js[0])))
+        if abs(d) > 0.1:
+            why.append("LN JPEG at LOW against ISO 200 %+.2f stop, expected within 0.1" % d)
+    else:
+        why.append("no LN JPEG pair")
+    for n in jl:
+        if t[n].get("ISO") != 100:
+            why.append("%s: EXIF ISO %s" % (n, t[n].get("ISO")))
+    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", os.path.join(run, "EPM2LOG.BIN"), "--json"],
+                          capture_output=True, text=True)
+    try:
+        ev = json.loads(done.stdout)["events"]
+    except (ValueError, KeyError):
+        return "; ".join(why + ["the log does not decode"])
+    frames = [e["args"] for e in ev if e.get("event") == "iso_frame"]
+    if not any(e.get("event") == "cmd_end" for e in ev) or len(t) < len(frames):
+        why.append("no hang check: cmd_end %s, %d frames logged, %d pictures" % (
+            any(e.get("event") == "cmd_end" for e in ev), len(frames), len(t)))
+    pairs, last = [], None
+    for e in ev:  # each iso_frame with the iso_frame_tone after it
+        if e.get("event") == "iso_frame":
+            last = e["args"]
+        elif e.get("event") == "iso_frame_tone" and last is not None:
+            pairs.append((last, e["args"]))
+            last = None
+    lowp = [(f, g) for f, g in pairs if str(f.get("iso", {}).get("frame", "")).lower() == "0x0500"]
+    badp = [(f, g) for f, g in lowp if f.get("gain", {}).get("digital") != 256 or g.get("flags", {}).get("tone") != 0]
+    if not lowp or badp:
+        why.append("LOW frame records with gain 256 and tone 0: %s" % ("none" if not lowp else badp[:2]))
+    return "; ".join(why)
+
+
+def per_run(camera, check):
+    """Return the reasons of a check over both runs, joined, or ''."""
+    why = []
+    for n in (1, 2, 3, 4):
+        if n == 4 and not os.path.isdir(os.path.join(camera, "run4")):
+            continue  # run 4 is the ISO LOW run; a build without ISO LOW has none
+        try:
+            r = check(os.path.join(camera, "run%d" % n), n)
+        except OSError as e:
+            r = "a file is missing: %s" % e
+        if r:
+            why.append("run %d: %s" % (n, r))
+    return "; ".join(why)
+
+
+def selftest():
+    """Check the parsers on a transcript in the form `epm2mod cam run` writes."""
+    t = ("> sdk api l06\nAPI_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE 0x0000339E\n"
+         "  expect /API_MAINTENANCE_RELEASE/: ok\n> app tool getmodeinfo\n@D6,0,0\n@D47,2263,2263\n@E\n")
+    a = answers(t)
+    assert release(a["sdk api l06"]) == 0x339E, a
+    assert settings(a["app tool getmodeinfo"]) == {6: "0,0", 47: "2263,2263"}
+    print("release_check selftest: ok")
+
+
+def main(argv):
+    """Print one verdict per criterion; return 1 when one fails."""
+    if argv == ["--selftest"]:
+        selftest()
+        return 0
+    if len(argv) != 2:
+        sys.exit(__doc__)
+    camera, lab = argv
+    with open(EXPECTED) as fh:
+        want = json.load(fh)
+    shots = jpegs(os.path.join(camera, "run2"))
+    found = {desc for _, desc, _ in shots}
+    verdicts = [
+        ("HLP", same(os.path.join(camera, "run1"), os.path.join(lab, "run1"), 6)),
+        ("STK", same(os.path.join(camera, "run1"), os.path.join(lab, "run1"), 7)),
+        ("LOOK", "" if set(NAMES) <= found else "names missing: %s; found %s" % (
+            sorted(set(NAMES) - found), sorted(found))),
+        ("ISO", "" if shots and all(iso == 100 for _, _, iso in shots) else "ISO of the run's JPEGs: %s" % (
+            [(n, iso) for n, _, iso in shots] or "no JPEG")),
+        ("SHUT", per_run(camera, lambda run, n: shut(run, want["run%d" % n]["shutter"]))),
+        ("SETS", per_run(camera, lambda run, n: sets(run, set(want["run%d" % n]["settings"])))),
+        ("CARD", per_run(camera, lambda run, n: card(run, want["run%d" % n]))),
+        ("LOG", per_run(camera, lambda run, n: log(run))),
+        ("RAW", raw(os.path.join(camera, "run3"))),
+    ]
+    # ISO and ILOW belong to the ISO LOW builds; myset-panel-10 has no ISO LOW and no run 4
+    if os.path.isdir(os.path.join(camera, "run4")):
+        verdicts.append(("ILOW", ilow(os.path.join(camera, "run4"))))
+    else:
+        verdicts = [v for v in verdicts if v[0] != "ISO"]
+    for cid, why in verdicts:
+        print("%-9s %s" % ("FAIL" if why else "PASS", cid))
+        if why:
+            print("  " + why)
+    return 1 if any(why for _, why in verdicts) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

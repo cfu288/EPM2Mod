@@ -1,0 +1,76 @@
+# probe-159.src: reads settings 159 and 681 after each key of release-1's walk to the row Mysets for iAUTO (stop 6),
+# to see which of them follows the menu's position (a probe proposed after the release runs of 2026-12-10). It writes
+# no setting; the log holds one get record per read. It leaves the menu with two MENU presses, as help-box.src does.
+test     probe-159
+build    iso-low-7
+criteria PRE END
+changes  settings
+pace     0.6
+
+step "The start: leave a Myset if one is on; the values in live view"
+  key MENU OK
+  wait 1.5
+  get 159
+  get 681
+  expect state == 0x5100 [PRE]
+
+step "The walk of release-1's stop 6, one key at a time, both values after each"
+  key MENU
+  wait 1
+  get 159
+  get 681
+  key RIGHT
+  wait 1
+  get 159
+  get 681
+  key OK
+  wait 1
+  get 159
+  get 681
+  key DOWN
+  wait 1
+  get 159
+  get 681
+  key DOWN
+  wait 1
+  get 159
+  get 681
+  key DOWN
+  wait 1
+  get 159
+  get 681
+  key RIGHT
+  wait 1
+  get 159
+  get 681
+  key DOWN
+  wait 1
+  get 159
+  get 681
+  key RIGHT
+  wait 1
+  get 159
+  get 681
+  key DOWN
+  wait 1
+  get 159
+  get 681
+  key DOWN
+  wait 1
+  get 159
+  get 681
+  key DOWN
+  wait 1
+  get 159
+  get 681
+  key DOWN
+  wait 1
+  get 159
+  get 681
+
+step "The end: out of the menu"
+  key MENU MENU
+  wait 1.5
+  get 159
+  get 681
+  expect state == 0x5100 [END]
