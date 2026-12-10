@@ -53,7 +53,7 @@ class Lab:
         settings: the emulator set-up of the build (the ``lab`` part of the table file).
         guard: the allow-list of the camera shell.
         deny: the line prefixes the camera refuses.
-        screens: the destructive screens: the build they were made on, and name and frame hash of each.
+        screens: the walks to the destructive screens (`destructive_screens` makes their frame hashes).
         event_ids: the event numbers of the build's log dictionary.
         decode: turns the bytes of a log file into its decoded records.
         states: the folder of emulator states.
@@ -328,8 +328,37 @@ def lab_states(lab: Lab, work: Path) -> dict[str, Path]:
     return states
 
 
-def judge(record: Mapping[str, Any], lab: Lab, allowed: set[str]) -> list[str]:
-    """Return the refusals of one run's record."""
+def destructive_screens(lab: Lab, work: Path) -> list[dict[str, str]]:
+    """Return the name and frame hash of each destructive screen on the lab's image, made once per image and walks.
+
+    The hashes are kept beside the emulator states, so a new build needs no step of its own.
+
+    Raises:
+        Epm2ModError: a walk's run did not end with status 0.
+    """
+    h = hashlib.sha256()
+    for part in (
+        lab.image.read_bytes(),
+        json.dumps(lab.screens["walks"]).encode(),
+        lab.helper.read_bytes(),
+    ):
+        h.update(hashlib.sha256(part).digest())
+    kept = lab.states / f"screens-{h.hexdigest()[:24]}.json"
+    if kept.exists():
+        return list(json.loads(kept.read_text(encoding="utf-8")))
+    screens = screen_hashes(lab, list(lab.screens["walks"]), work)
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    kept.write_text(json.dumps(screens, indent=1) + "\n", encoding="utf-8")
+    return screens
+
+
+def judge(
+    record: Mapping[str, Any],
+    lab: Lab,
+    allowed: set[str],
+    screens: list[dict[str, str]],
+) -> list[str]:
+    """Return the refusals of one run's record; ``screens`` are the destructive screens of the lab's image."""
     bad = []
     status = lab.form.status
     if record.get("stop"):
@@ -346,14 +375,7 @@ def judge(record: Mapping[str, Any], lab: Lab, allowed: set[str]) -> list[str]:
     restart = record.get("restart")
     if restart is not None and (restart["stop"] or not restart["live_view"]):
         bad.append(f"the camera does not start again after the run: {restart}")
-    if lab.screens.get("build") != lab.base:
-        bad.append(
-            f"the destructive screens are of build {lab.screens.get('build')}, not {lab.base}: "
-            "make the list again for this build"
-        )
-    listed = {
-        x["hash"]: x["name"] for x in lab.screens["screens"] if x["name"] not in allowed
-    }
+    listed = {x["hash"]: x["name"] for x in screens if x["name"] not in allowed}
     for x in list(record["ops"]) + ([end] if end else []):
         if x["screen"] in listed:
             bad.append(
@@ -445,6 +467,7 @@ def check(text: str, lab: Lab, looks: bytes | None = None) -> Checked:
         )
     with tempfile.TemporaryDirectory(prefix="scriptcheck-") as folder:
         states = lab_states(lab, Path(folder))
+        destructive = destructive_screens(lab, Path(folder))
     arm = lab.walk("arm")
     runs: dict[str, tuple[dict[str, Any], Path]] = {}
     started: dict[str, tuple[subprocess.Popen[str], Path]] = {}
@@ -472,7 +495,7 @@ def check(text: str, lab: Lab, looks: bytes | None = None) -> Checked:
         runs[name] = (finish(process, kept, lab), kept)
     for name in states:
         record, kept = runs[name]
-        bad += [f"{name} run: {b}" for b in judge(record, lab, t.changes)]
+        bad += [f"{name} run: {b}" for b in judge(record, lab, t.changes, destructive)]
         log = kept / "cardout" / LOG_FILE
         if not log.exists():
             bad.append(f"{name} run: no {LOG_FILE} on the card")
@@ -557,5 +580,14 @@ def screen_hashes(
             raise Epm2ModError(
                 f"the walk to {w['name']} did not run: {end}, {record['stop']}"
             )
+        if row["screen"] == record["ops"][0]["screen"]:
+            raise Epm2ModError(
+                f"the walk to {w['name']} ends on the screen it started from"
+            )
         screens.append({"name": str(w["name"]), "hash": str(row["screen"])})
+    hashes = [x["hash"] for x in screens]
+    if len(set(hashes)) != len(hashes):
+        raise Epm2ModError(
+            f"two walks to destructive screens end on the same screen: {hashes}"
+        )
     return screens

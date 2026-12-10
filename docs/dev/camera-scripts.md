@@ -18,7 +18,7 @@ The firmware component is the **card runner**. Builds from `myset-panel-6` onwar
 | Computer validator | `data/cam/allow.json`, `NEVER` in `cli/src/epm2mod/camshell.py` | Validates every shell command and setting value before staging |
 | On-camera denylist | `data/cam/script-deny.json` compiled into firmware | 23 command prefixes refused by the camera regardless of checksum |
 | Emulator check | `epm2mod script check` (`scriptlab.py`, `emulator/script-replay.mjs`) | Replays the compiled binary in the emulator three times and rejects unsafe scripts |
-| Destructive-screen list | `data/cam/script-screens.json` (`gen/card-runner/screens.py`) | Ten screens one **OK** away from formatting, resetting, overwriting a Myset, pixel mapping, or Firmware screen |
+| Destructive-screen list | `data/cam/script-screens.json` (the walks; `epm2mod script check` makes the frame hashes once per firmware image) | Ten screens one **OK** away from formatting, resetting, overwriting a Myset, pixel mapping, or Firmware screen |
 | Staging | `epm2mod script stage` | Validates, replays in emulator, and writes checksummed `EPM2CMD.BIN` to a card folder |
 | Execution | **Run Custom Script** in Custom Menu J (**Run EPM2CMD.BIN** on `runner-2`) | Runs once per scheduled start when live view opens |
 | Log output | `EPM2LOG.BIN` | Records one `cmd_op` before each operation and flushes to the card during the run |
@@ -349,7 +349,7 @@ To allow a test to reach a screen in `data/cam/script-screens.json`, list its ex
 changes  Reset/Myset, Myset1 (Set, Reset); Myset banks; settings
 ```
 
-When menus change, regenerate hashes with `gen/run.sh` (`gen/card-runner/screens.py`) and inspect each end PNG.
+The check walks to each screen in the emulator once per firmware image and keeps the frame hashes in `build/emu/state`. It refuses a walk that ends on its start screen or on another walk's screen. When menus change, inspect the PNG at each walk's end.
 
 ### Test Mysets and pictures
 
