@@ -134,7 +134,7 @@ export const features: Feature[] = [
     id: 'iso-low',
     name: 'ISO LOW',
     summary:
-      'ISO LOW gives a photo one stop more exposure than ISO 200, for a slower shutter speed or a wider aperture in bright light. The RAW has less highlight room, and ISO Auto and movies do not use it. Only in the command line install, not in the latest release.',
+      'ISO LOW gives a photo one stop more exposure than ISO 200, for a slower shutter speed or a wider aperture in bright light. The RAW has less highlight room, and ISO Auto and movies do not use it. Not in the current build. It comes back in a later release.',
     steps: [
       'In live view press OK, select the ISO strip with UP/DOWN, and choose LOW.',
       'Or MENU → SETUP → Custom Menu → E → ISO → LOW.',

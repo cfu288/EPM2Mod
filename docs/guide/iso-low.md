@@ -3,7 +3,7 @@
 ISO LOW gives a photo one stop more exposure than ISO 200, as ISO 100 would. In bright light it lets you use a slower
 shutter speed or a wider aperture.
 
-Only in the command line install, not in the latest release.
+Not in the current build. It comes back in a later release.
 
 ## Limits
 

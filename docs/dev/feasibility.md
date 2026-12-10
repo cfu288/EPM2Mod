@@ -130,7 +130,8 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
   and the stock menu recall of Myset n writes n into 660. The row then reads On in the emulator (verified). The
   write is verified on the camera on a test build, and the row on a camera with the pinned build is inferred. The
   item is in [TODO.md](../../TODO.md).
-- ~~ISO LOW~~ **Pinned on 2026-12-07** (`iso-low-4`: `iso-low`, `iso-low-play`; `docs/guide/iso-low.md`). The E-PL6's
+- ISO LOW: **taken out of the release build on 2026-12-10** (`iso-low-off` in `myset-panel-9` and `-10` writes
+  Olympus's bytes back; it was never in a release). Pinned on 2026-12-07 (`iso-low-4`: `iso-low`, `iso-low-play`; `docs/guide/iso-low.md`). The E-PL6's
   LOW item (Sv 0x0500) in the ISO lists for stills, in the 2013 design of the E-P5 and E-PL6: LOW meters one stop more
   than ISO 200 and has 0.33 stop more sensor gain, so 1.33 stops less highlight room in the RAW (SensorCalibration
   646 against 256). 64 B in segment 2 show ISO LOW in playback information. Camera (verified, files and Debug Log):
@@ -140,7 +141,11 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
   is the E-P5's (ISO 200 Low gain up, stock None); Rec View keeps its stock code, so it shows ISO 100 (inferred).
   The 2014 design (LOW with ISO 200's sensor gain, `iso-low-3`) hung the camera at its first LOW burst; cause
   unknown (`experiments/2026-12-04-iso-low/NOTES.md` sections 11 and 12, `BODIES.md`). Not measured: highlights with
-  a lamp.
+  a lamp. The new design (ISO 200's sensor gain, a tone curve one stop up; `iso-low-5` to `-8d`, NOTES section 13)
+  gives the right RAW on the camera (sensor value 1195, RAW within 0.04 stop of ISO 200 at equal speed,
+  SensorCalibration 512, 1.0 stop highlight cost, no hang), but its JPEGs come out 0.2 to 0.7 stop dark: the
+  development keeps the stock curve below ISO 200 (fits within each metered pair, four builds). Where the still development takes
+  its curve is unknown; `iso-low-8d` logs it.
 - ~~Mysets with one press, and on the mode screen~~ **Pinned on 2026-12-08** (`runner-2`: `myset-button-2`,
   `myset-coverage`, `myset-log-2`, `myset-modescreen-2`; `docs/guide/mysets.md`; GitHub issue #40). A button set to
   Myset1 to Myset4 switches with one press and back with the next. A Myset stores Peaking, Lowest S/S Setting, the
@@ -177,7 +182,17 @@ Other Olympus generations, and what each can be modded to do: [model-matrix.md](
 - The Debug Log's `film_stage` record with one gate per processor (`log-menu-4`): camera-tested on 2026-12-09
   (`myset-panel-4`). In 30 s of live view with the peaking lines on the log held 0 `film_stage` records and 38
   `pk_stats`; `log-menu-3` wrote about 365. Pinned with `myset-panel-6`.
-- The pinned build `myset-panel-6` also holds a developer tool, the card runner: a compiled script from the card drives
+- Every stock console and `sdk api` command answers as on stock again (`console-restore`, pinned with
+  `myset-panel-10`). The features that used Olympus's console code, its exposure debug routines and their strings run
+  from 18 string pools of segment 1 that nothing reads (no pointer at any alignment, no read in a boot, a card and menu
+  session or any of 1,543 console commands; `experiments/2026-12-09-exp-restore/NOTES.md`). Emulator: 1,673 of 1,686
+  console lines equal to stock, the rest explained. Camera: the moved code ran in the release test.
+- With Debug Log On, the log stays off the card for the rest of a session once the camera has been in USB mode
+  (`log-pc-off`, pinned with `myset-panel-10`). Its power-off write after a USB Storage session went through the
+  camera's view of the card from before the computer's writes and damaged the card twice (2026-12-09/10). A computer
+  that writes to the card over USB can still collide with a later camera write: put `.fseventsd/no_log` and
+  `.metadata_never_index` on the card, and make the camera list the card after the computer's last write.
+- The pinned build `myset-panel-10` also holds a developer tool, the card runner: a compiled script from the card drives
   the keys, settings and shell and logs each step ([camera-scripts.md](camera-scripts.md)). Camera-run on 2026-12-09:
   status 0, 16 criteria PASS. `epm2mod release` refuses this build unless `--developer-tool` is given.
 - The other E-PL6 addition (small AF target), ported as interval shooting was.
