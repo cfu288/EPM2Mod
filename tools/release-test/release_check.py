@@ -41,8 +41,8 @@ import tempfile
 from PIL import Image, ImageChops
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GRAB = os.path.join(HERE, "..", "..", "..", "tools", "grab2png.py")
-EXPECTED = os.path.join(HERE, "..", "expected.json")
+GRAB = os.path.join(HERE, "..", "grab2png.py")
+EXPECTED = os.path.join(HERE, "expected.json")
 NAMES = ("Nostalgic Neg.", "Classic Neg.", "Bleach Bypass")
 STOCK_ERRORS = {"0x19000C02", "0x19000C03"}  # DMA copy with cached addresses: stock, every start
 RAW_NAME = "Nostalgic Neg."  # ART6 of the release look pack, Custom1's Picture Mode in release-3.src

@@ -1,5 +1,0 @@
-# Cable script of the USB probe: Debug Log On (setting 447), read back. Run while the camera is in Storage.
-send app Set_CameraUserInfo 447 1
-send app Set_CameraInfo 447 1
-send app Get_CameraUserInfo 447
-expect value:1\b

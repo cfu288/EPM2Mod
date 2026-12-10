@@ -11,7 +11,15 @@ This probe settles it on the camera. It needs no camera script and no extra flas
 
 1. Card freshly formatted in the computer (exFAT), with the firmware files reloaded as usual.
 2. Plug the camera in with the camera off (Storage). The helper `serve.sh` runs on the Mac.
-3. The Mac runs `usb-probe-on.txt` through `~/usb-live/in/`: Debug Log On, read back (`exit 0`).
+3. The Mac runs this cable script through `~/usb-live/in/`: Debug Log On, read back (`exit 0`).
+
+   ```
+   send app Set_CameraUserInfo 447 1
+   send app Set_CameraInfo 447 1
+   send app Get_CameraUserInfo 447
+   expect value:1\b
+   ```
+
 4. The Mac, on the mounted card: delete `EPM2LOG.BIN` if it is there, copy a 43 MB file (the firmware file under
    another name, `PROBE.BIN`), `sync`, unmount without force, `diskutil verifyVolume` (exit 0), write down the sha256.
 5. The owner pulls the cable. No camera command runs between the unmount and the pull.
@@ -27,3 +35,9 @@ This probe settles it on the camera. It needs no camera script and no extra flas
 
 Control (optional): the same steps with one camera command (`file ls -l`) before the pull. On myset-panel-9 the
 command refreshes the camera's view, so the power-off flush lands cleanly; on myset-panel-10 there is no flush either way.
+
+## Result on myset-panel-10 (2026-12-10)
+
+Debug Log On by cable (exit 0), the 43 MB PROBE.BIN copied, unmount without force, verify exit 0, cable pulled with
+no camera command. In the Mac's reader: verify exit 0, PROBE.BIN's sha256 unchanged, no EPM2LOG.BIN. **Pass.** The
+card was not freshly formatted; it passed verify before the copy.
