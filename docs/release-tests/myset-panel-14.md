@@ -78,3 +78,63 @@ runs 2 and 3 from myset-panel-10 and the USB probe and the console check of myse
 | 2 | myset-panel-10 | PRE ROWS FN DROP REC FNF PMF MOV LOOK GRB |
 | 3 | myset-panel-10 | PRE RAW GRB |
 | 4 | myset-panel-11 | USB CON |
+
+## Result
+
+Firmware sha256: `ee02e44f04effa4b0d2a8d86e04f5ca87881cf9988a960ecc92be02d8a66d28e`
+Carried over from myset-panel-10, firmware sha256: `28f27f8a8aff06c4af552a155aee918939dace78157f79bc2da5a28618c0e242`
+Carried over from myset-panel-11, firmware sha256: `10e613bcb0a1eb7e0751b97385fe0f6481e811153619aadc11a79d94e10c2104`
+
+```text
+the run ended with status 0
+PASS      PRE
+PASS      C1
+PASS      C2
+PASS      C3
+PASS      C4
+PASS      C5
+PASS      C6
+PASS      C7
+PASS      C8
+PASS      C11
+PASS      PNL
+PASS      GRB
+PASS      BTN
+PASS      LINES
+PASS      GATE
+PASS      B50
+PASS      LIST
+PASS      HLP
+PASS      STK
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+PASS      LOG
+PASS      TCH
+PASS      LIST
+PASS      FLOW
+# run 2, carried over from myset-panel-10
+the run ended with status 0
+PASS      PRE
+PASS      ROWS
+PASS      FN
+PASS      DROP
+PASS      REC
+PASS      FNF
+PASS      PMF
+PASS      MOV
+PASS      LOOK
+PASS      GRB
+# run 2, carried over from myset-panel-10
+PASS      LOOK
+# run 3, carried over from myset-panel-10
+the run ended with status 0
+PASS      PRE
+PASS      RAW
+PASS      GRB
+# run 3, carried over from myset-panel-10
+PASS      RAW
+# run 4, carried over from myset-panel-11
+PASS      USB
+PASS      CON
+```

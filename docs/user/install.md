@@ -1,12 +1,12 @@
 # Install
 
 <!-- BEGIN GENERATED: pinned-build -->
-`install` on the command line writes the firmware **`myset-panel-13`**, with every feature in the [feature list](../../README.md#added-features). The [camera log](../camera-log/) records its camera test of 2026-12-10. The installer writes the build of its release, and the first part of the feature list names the features of the latest release.
+`install` on the command line writes the firmware **`myset-panel-14`**, with every feature in the [feature list](../../README.md#added-features). The [camera log](../camera-log/) records its camera test of 2026-12-11. The installer writes the build of its release, and the first part of the feature list names the features of the latest release.
 
 | | sha256 |
 |---|---|
 | Stock firmware, `OLY_E_101_1600_0000_0000.BIN` | `34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300` |
-| Pinned build, `myset-panel-13` | `c29bdf70407efd1c2137c6a45041da7e37218e3fcc9b35f59474e33fc14b55a1` |
+| Pinned build, `myset-panel-14` | `1ea258a6775d1ded2930be0fdb7a136b1e000e5ad27c8f617d8a912a78c48873` |
 
 A release holds this build with the day of the release on the Firmware screen. Its sha256 is then another one: the release notes give both.
 <!-- END GENERATED: pinned-build -->

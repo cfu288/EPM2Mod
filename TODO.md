@@ -4,8 +4,8 @@ Open work. When an item is done, move its result to the camera log or the README
 
 ## Release
 
-- **Make the release candidate.** myset-panel-13 is pinned and camera-tested. After this PR merges, dry-run the release workflow from main, then make the release candidate.
-- **Find why the taps after a release run left no Debug Log record** on myset-panel-13. TCH carried over from myset-panel-12 for this release.
+- **Make the release candidate.** myset-panel-14 is pinned and camera-tested. After this PR merges, dry-run the release workflow from main, then make the release candidate.
+- **Find why the taps after a release run left no Debug Log record** on myset-panel-13. On myset-panel-14 the taps after an off and on were logged.
 
 ## Experiments after the release
 

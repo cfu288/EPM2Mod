@@ -49,6 +49,8 @@
   "data/specs/myset-label.json",
   "data/specs/myset-list.json"
  ],
+ "sha256": "1ea258a6775d1ded2930be0fdb7a136b1e000e5ad27c8f617d8a912a78c48873",
+ "camera_tested": "2026-12-11",
  "first_code": true,
  "developer_tool": true,
  "label": "2027.01.23",
