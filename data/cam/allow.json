@@ -1134,6 +1134,10 @@
   "257": "shutter full"
  },
  "settings": {
+  "337": {
+   "name": "setting 337: the last place touched on the top menu; written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
   "18": {
    "name": "setting 18: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
    "values": []
