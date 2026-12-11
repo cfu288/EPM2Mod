@@ -1,0 +1,80 @@
+# regression-lss.src: the LSS part of regression-shipped.src alone, for a rerun (docs/release-tests/regression-shipped.md).
+# Two JPEGs in MF, P or A, ISO Auto: one with Lowest S/S Setting Auto, one with 60" set by the row. The Debug Log logs
+# iso_exposure only after a start, a frame or an ISO change, not at a half press (regression run 1, 2026-12-11), so each
+# case takes a picture and reads its iso_frame record. Ends with Lowest S/S 1/100, AF Mode S-AF+MF, ISO Auto, LN.
+test     regression-lss
+build    myset-panel-14
+criteria PRE LSS
+changes  settings
+pace     0.6
+
+step "The start: leave a Myset if one is on; START (P or A) is the mode the run begins in"
+  key MENU OK
+  wait 1.5
+  get 43 as START
+  expect value START <= 4 [LSS] camera
+  expect state == 0x5100 [PRE]
+  set 6 0
+  set 10 1
+  set 406 0
+  set 653 0
+
+step "MF: the writes, then a mode change there and back"
+  set 291 1
+  set 672 0
+  set 677 0
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  set 6 0
+  expect get 291 == 1 [PRE]
+  expect get 43 == START [PRE]
+  expect state == 0x5100 [PRE]
+
+step "Lowest S/S Setting Auto, one JPEG: ISO Auto goes above ISO 200 in the room's light"
+  down HALF
+  wait 1
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 4
+  expect event iso_frame iso.frame >= 0x700 [LSS] camera
+
+step "Lowest S/S Setting 60\" by its row in Custom Menu E"
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN RIGHT DOWN OK MENU MENU
+  expect get 653 == 1 [LSS]
+  expect state == 0x5100 [LSS]
+
+step "One JPEG: the camera keeps ISO 200 and slows the shutter"
+  down HALF
+  wait 1
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 6
+  expect event iso_frame iso.frame == 0x600 [LSS] camera
+
+step "The end: Lowest S/S 1/100, AF Mode S-AF+MF (a mode change there and back), ISO Auto"
+  set 653 39
+  set 291 0
+  set 672 1
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  set 6 0
+  expect get 653 == 39
+  expect get 291 == 0
+  expect get 672 == 1
+  expect state == 0x5100

@@ -3,9 +3,9 @@
 before-flow.txt reads the camera before the first arm: the shutter count, the whole settings table, and each setting
 that the flow may change, both stores, with a save step each. restore.txt, the last step of the flow, recalls those
 values, writes them back, reads them back, then reads the shutter count and the settings table again: the outer check
-FLOW (release_check.py --flow) compares the two tables. The settings are every id that the release scripts set, that
-the cable scripts set, that expected.json lets a run or the taps change, and Debug Log (447), which the card runner
-turns On. Run it again when a script changes: `uv run python tools/release-test/mkflow.py`.
+FLOW (release_check.py --flow) compares the two tables. The settings are every id that the camera scripts here
+(release-*.src, regression-shipped.src) set, that the cable scripts set, that expected.json lets a run or the taps
+change, and Debug Log (447), which the card runner turns On. Run it again when a script changes: `uv run python tools/release-test/mkflow.py`.
 """
 
 import glob
@@ -20,7 +20,7 @@ RUNNER = {447}  # the card runner turns Debug Log On by itself
 def ids():
     """Return the sorted setting ids that a release flow may change."""
     found = set(RUNNER)
-    for path in glob.glob(os.path.join(HERE, "release-*.src")):
+    for path in glob.glob(os.path.join(HERE, "*.src")):
         found |= {int(m) for m in re.findall(r"^\s*set (\d+) ", open(path).read(), re.M)}
     for path in glob.glob(os.path.join(HERE, "host", "*.txt")):
         if os.path.basename(path) in ("before-flow.txt", "restore.txt"):

@@ -1,4 +1,4 @@
-# Written by tools/release-test/mkflow.py; do not edit. Settings: 2 4 6 9 10 18 25 27 35 46 47 48 57 69 78 80 82 85 111 159 291 318 337 363 384 385 406 414 415 416 417 418 419 420 421 422 423 424 433 442 447 448 449 451 458 469 509 511 527 549 555 566 616 625 665 672 677 681
+# Written by tools/release-test/mkflow.py; do not edit. Settings: 2 4 6 9 10 18 25 27 35 46 47 48 57 69 78 80 82 85 111 159 257 273 291 318 337 363 384 385 406 414 415 416 417 418 419 420 421 422 423 424 433 442 447 448 449 451 458 469 482 488 509 511 527 549 555 566 593 616 625 653 665 672 677 681
 # The last cable step of a release flow: the camera's own values back, then the outer reads.
 recall u2
 recall c2
@@ -120,6 +120,18 @@ send app Set_CameraUserInfo 159 {u159}
 send app Set_CameraInfo 159 {c159}
 send app Get_CameraUserInfo 159
 expect value:{u159}\b
+recall u257
+recall c257
+send app Set_CameraUserInfo 257 {u257}
+send app Set_CameraInfo 257 {c257}
+send app Get_CameraUserInfo 257
+expect value:{u257}\b
+recall u273
+recall c273
+send app Set_CameraUserInfo 273 {u273}
+send app Set_CameraInfo 273 {c273}
+send app Get_CameraUserInfo 273
+expect value:{u273}\b
 recall u291
 recall c291
 send app Set_CameraUserInfo 291 {u291}
@@ -276,6 +288,18 @@ send app Set_CameraUserInfo 469 {u469}
 send app Set_CameraInfo 469 {c469}
 send app Get_CameraUserInfo 469
 expect value:{u469}\b
+recall u482
+recall c482
+send app Set_CameraUserInfo 482 {u482}
+send app Set_CameraInfo 482 {c482}
+send app Get_CameraUserInfo 482
+expect value:{u482}\b
+recall u488
+recall c488
+send app Set_CameraUserInfo 488 {u488}
+send app Set_CameraInfo 488 {c488}
+send app Get_CameraUserInfo 488
+expect value:{u488}\b
 recall u509
 recall c509
 send app Set_CameraUserInfo 509 {u509}
@@ -312,6 +336,12 @@ send app Set_CameraUserInfo 566 {u566}
 send app Set_CameraInfo 566 {c566}
 send app Get_CameraUserInfo 566
 expect value:{u566}\b
+recall u593
+recall c593
+send app Set_CameraUserInfo 593 {u593}
+send app Set_CameraInfo 593 {c593}
+send app Get_CameraUserInfo 593
+expect value:{u593}\b
 recall u616
 recall c616
 send app Set_CameraUserInfo 616 {u616}
@@ -324,6 +354,12 @@ send app Set_CameraUserInfo 625 {u625}
 send app Set_CameraInfo 625 {c625}
 send app Get_CameraUserInfo 625
 expect value:{u625}\b
+recall u653
+recall c653
+send app Set_CameraUserInfo 653 {u653}
+send app Set_CameraInfo 653 {c653}
+send app Get_CameraUserInfo 653
+expect value:{u653}\b
 recall u665
 recall c665
 send app Set_CameraUserInfo 665 {u665}
