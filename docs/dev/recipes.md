@@ -122,6 +122,10 @@ In a script:
 Set the shutter speed in mode M. This is a script step.
 
 ```text
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
   expect get 43 == 6 [PRE]
   set 4 2048
   expect get 4 == 2048 [SPEED]
@@ -136,7 +140,7 @@ Setting 43 is the shooting mode and 6 is M. Setting 4 counts 256 per stop.
 | | |
 |---|---|
 | Success | `expect get 4` passes and the next picture is taken at that speed |
-| Limits | Only whole stops from 1/4 s to 1/4000 s are allowed. A script reaches M on the mode screen only from a known mode. From A it is **MENU**, ▼ ▼, **OK**. Check the mode with the first `expect`. Take the next picture with a half press before the full press. A full press alone took its frame at the speed set before |
+| Limits | Only whole stops from 1/4 s to 1/4000 s are allowed. The keys above reach M from A only, so start the run in A. The `expect` on setting 43 stops a wrong start. Over the cable `Set_CameraInfo 4` is allowed but never ran on a camera. Take the next picture with a half press before the full press. A full press alone took its frame at the speed set before |
 | Proof | Camera: the M series of `iso-low-5a` on 2026-12-09 ([camera log](../camera-log/2026-12-09-iso-low-5a.md)) |
 
 ### save_settings
@@ -171,7 +175,10 @@ script `tools/release-test/host/before-flow.txt` and the restore script `host/re
 
 ### restore_settings
 
-Write back the settings that `save_settings` kept.
+Write back the settings that `save_settings` kept. This is also the way to reset the camera after a test: the tools never send Olympus's settings reset.
+
+`recall NAME` reads the value that a `save` of an earlier run kept. `{NAME}` puts it into a line
+([The script format](camera-shell.md#the-script-format)).
 
 ```text
 recall u6
@@ -189,7 +196,7 @@ settings tables of the two transcripts in FOLDER (FLOW).
 | | |
 |---|---|
 | Success | Every `expect` passes and the exit status is 0 |
-| Limits | Only the ids under `settings` in `allow.json` can be written. Run the restore in a new connection. On 2026-12-11 a restore sent straight after a read in the same connection stopped with exit status 6: the SCSI status of command 0xC0 carried a stale tag. Then pull the cable, switch the camera off and on and run the restore again. The tools never send Olympus's settings reset, so a restore is the only way back |
+| Limits | Only the ids under `settings` in `allow.json` can be written. Run the restore in a connection of its own, not in the one that ran `save_settings`. On 2026-12-11 a restore sent straight after the save's reads in the same connection stopped with exit status 6: the SCSI status of command 0xC0 carried a stale tag. Then pull the cable, switch the camera off and on and run the restore again |
 | Proof | Camera: FLOW passed after `restore.txt` on `myset-panel-13` and `myset-panel-14` |
 
 ### enable_debug_log
@@ -227,7 +234,13 @@ uv run epm2mod log decode /path/to/EPM2LOG.BIN --json > /path/to/log.json
 
 ## Script recipes
 
-A script recipe is a step in a `.src` file. [run_script](#run_script) puts the file on the camera.
+A script recipe is a step in a `.src` file. [run_script](#run_script) puts the file on the camera. The terms come from
+[Source statements](camera-scripts.md#source-statements).
+
+- `[C1]` at the end of an `expect` names the criterion it proves. The `criteria` line at the top lists them.
+- `camera` after it marks an expectation that the emulator check cannot meet.
+- `pace SECONDS` at the top sets the wait after each `key`.
+- `get ID as NAME` keeps the value under NAME for a later `expect`.
 
 ### press_key
 
@@ -287,7 +300,10 @@ Open a menu page from live view.
   key MENU OK
   wait 1.5
   expect state == 0x5100 [PRE]
-  key MENU RIGHT OK
+  key MENU
+  wait 3
+  expect state == 0x5701 [C1]
+  key RIGHT OK
 ```
 
 The first two keys leave a Myset if one is on and come back to live view. Then **MENU** opens the mode screen. ▶ and
@@ -295,7 +311,7 @@ The first two keys leave a Myset if one is on and come back to live view. Then *
 
 | | |
 |---|---|
-| Success | `expect state == 0x5701` passes. That state is a menu page or the mode screen |
+| Success | `expect state == 0x5701` passes on the mode screen. A menu page has the same state |
 | Limits | Custom Menu shows only when **Menu Display** in the Setup Menu has it On. To find a route, look at its screens in the emulator check ([Find a route through the menus](camera-scripts.md#find-a-route-through-the-menus)) |
 | Proof | Camera: `release-1` to `release-3` on `myset-panel-14` and `myset-panel-10` |
 
@@ -348,7 +364,7 @@ picture behind a menu.
 | | |
 |---|---|
 | Success | Both `expect ret` lines pass. The files have 2,150,400 B and 1,184 B |
-| Limits | A script writes each file once per run, at stops 1 to 9. The cable route refuses these lines. Live view was never copied on a camera. The files hold Olympus's pictures: keep them in `build/` and out of git |
+| Limits | A script writes each file once per run. The digit in the name numbers the copy (a stop), from 1 to 9. `epm2mod camera` refuses these lines over the cable. Live view was never copied on a camera. The files hold Olympus's pictures: keep them in `build/` and out of git |
 | Proof | Camera: criteria GRB, HLP and STK of the `myset-panel-14` release test |
 
 ## Cable and script
