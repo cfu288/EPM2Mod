@@ -117,6 +117,17 @@ In a script:
 | Limits | Only a value that `allow.json` lists for that id is sent. Over the cable a value read earlier from this camera is sent too. Any other value is refused before anything is sent (exit status 7). `Set_CameraInfo` alone is lost at the next mode change. A script cannot write a value it read, because `set` takes numbers only |
 | Proof | Camera. The arm scripts write USB Mode (82) and the stored arm (448) this way in every release run. The release scripts write 34 settings with `set` |
 
+To give the camera its USB menu back after a test run (the screen stays black on USB plug while USB Mode is Storage), set USB Mode to Auto:
+
+```text
+send app Set_CameraUserInfo 82 255
+send app Set_CameraInfo 82 255
+send app Get_CameraUserInfo 82
+expect value:255\b
+```
+
+Proof: camera, 2026-12-11. A test run's arm script sets 82 to 0 (Storage) so the run starts without a press on the camera.
+
 ### set_shutter_speed
 
 Set the shutter speed in mode M. This is a script step.

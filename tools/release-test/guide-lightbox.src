@@ -1,0 +1,119 @@
+# guide-lightbox.src: the Light Box screen for the user guide. Two LN JPEGs in S-AF+MF, focused by a half press, then
+# playback opened in its first display (setting 27 = 0) and a screen copy at it and after each of five INFO presses:
+# Light Box is in the INFO cycle with its ▶ Info row On (docs/guide/light-box.md), and runs 1 and 2 of guide-shots
+# showed the cycle image only, simple, overall, histogram, Shadow/Highlight in the first four presses, so six copies
+# hold the whole cycle. Each copy has parts A, B, E, F (the planes, the video page, the shown address) and I (the
+# picture playback shows from the area HIGH_ISO). The mode is read back after each block (43 == START): a runner
+# cannot stop, so a changed mode fails PRE and the flow's final read. host/restore.txt writes 22 and 27 back.
+test     guide-lightbox
+build    myset-panel-14
+criteria PRE GRB
+changes  settings
+pace     0.6
+
+step "The start: LN (RAW Off), ART BKT Off, Light Box On, playback display 0; AF Mode S-AF+MF (the camera's own, written)"
+  key MENU OK
+  wait 1.5
+  get 43 as START
+  expect state == 0x5100 [PRE]
+  set 22 0
+  set 10 1
+  set 406 0
+  set 257 1
+  set 27 0
+  set 291 0
+  set 672 1
+  set 677 0
+  expect get 22 == 0 [PRE]
+  expect get 43 == START [PRE]
+
+step "Two pictures, each focused by a half press first"
+  down HALF
+  wait 2
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 4
+  down HALF
+  wait 2
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 4
+  expect event shoot_cbs cbs == 219 count >= 2 camera
+  expect get 43 == START [PRE]
+  expect state == 0x5100 [PRE]
+
+step "Stop 1: playback of the second picture"
+  camera-only "playback: the playback key faults the emulator"
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 3
+  shell file cd /
+  shell file memdump EPM2S1A.BIN be1f4200 2150400
+  shell file memdump EPM2S1B.BIN 605afaf4 1184
+  shell file memdump EPM2S1E.BIN bd73e000 3145728
+  shell file memdump EPM2S1F.BIN 60505f40 512
+  shell file memdump EPM2S1I.BIN b7636200 1048576
+  expect ret == 0 [GRB]
+
+step "Stop 2: INFO"
+  key INFO
+  wait 3
+  shell file memdump EPM2S2A.BIN be1f4200 2150400
+  shell file memdump EPM2S2B.BIN 605afaf4 1184
+  shell file memdump EPM2S2E.BIN bd73e000 3145728
+  shell file memdump EPM2S2F.BIN 60505f40 512
+  shell file memdump EPM2S2I.BIN b7636200 1048576
+  expect ret == 0 [GRB]
+
+step "Stop 3: INFO"
+  key INFO
+  wait 3
+  shell file memdump EPM2S3A.BIN be1f4200 2150400
+  shell file memdump EPM2S3B.BIN 605afaf4 1184
+  shell file memdump EPM2S3E.BIN bd73e000 3145728
+  shell file memdump EPM2S3F.BIN 60505f40 512
+  shell file memdump EPM2S3I.BIN b7636200 1048576
+  expect ret == 0 [GRB]
+
+step "Stop 4: INFO"
+  key INFO
+  wait 3
+  shell file memdump EPM2S4A.BIN be1f4200 2150400
+  shell file memdump EPM2S4B.BIN 605afaf4 1184
+  shell file memdump EPM2S4E.BIN bd73e000 3145728
+  shell file memdump EPM2S4F.BIN 60505f40 512
+  shell file memdump EPM2S4I.BIN b7636200 1048576
+  expect ret == 0 [GRB]
+
+step "Stop 5: INFO"
+  key INFO
+  wait 3
+  shell file memdump EPM2S5A.BIN be1f4200 2150400
+  shell file memdump EPM2S5B.BIN 605afaf4 1184
+  shell file memdump EPM2S5E.BIN bd73e000 3145728
+  shell file memdump EPM2S5F.BIN 60505f40 512
+  shell file memdump EPM2S5I.BIN b7636200 1048576
+  expect ret == 0 [GRB]
+
+step "Stop 6: INFO"
+  key INFO
+  wait 3
+  shell file memdump EPM2S6A.BIN be1f4200 2150400
+  shell file memdump EPM2S6B.BIN 605afaf4 1184
+  shell file memdump EPM2S6E.BIN bd73e000 3145728
+  shell file memdump EPM2S6F.BIN 60505f40 512
+  shell file memdump EPM2S6I.BIN b7636200 1048576
+  expect ret == 0 [GRB]
+
+step "The end: live view; the mode unchanged"
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 3
+  expect get 43 == START [PRE]
+  expect state == 0x5100 [PRE]

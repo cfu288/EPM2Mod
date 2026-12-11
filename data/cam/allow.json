@@ -165,7 +165,7 @@
     {
      "name": "value",
      "type": "decimal",
-     "range": "a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros"
+     "range": "a value of `settings` for that id, or one this camera answered to a Get earlier in the run (signed: the camera answered -85 for setting 2); no leading zeros"
     }
    ],
    "why": "Writes a setting's current value through the setter the GUI calls (0x7E67F882)",
@@ -191,7 +191,7 @@
     {
      "name": "value",
      "type": "decimal",
-     "range": "a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros"
+     "range": "a value of `settings` for that id, or one this camera answered to a Get earlier in the run (signed: the camera answered -85 for setting 2); no leading zeros"
     }
    ],
    "why": "Writes a setting's stored (user) value; the GUI writes both values on a change",

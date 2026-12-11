@@ -131,14 +131,20 @@ def read(path):
         return fh.read()
 
 
+def exposures(run, want):
+    """Return a run's expected shutter rise: ``want``, or for "pictures" the picture files the run added to the card."""
+    if want != "pictures":
+        return want
+    new = set(listing(os.path.join(run, "card-after.txt"))) - set(listing(os.path.join(run, "card-before.txt")))
+    return len([p for p in new if p.startswith("/DCIM/") and p.upper().endswith((".JPG", ".ORF"))])
+
+
 def shut(run, want):
     """SHUT of one run: the reason, or ''."""
     before, after = (release(answers(read(os.path.join(run, f))).get("sdk api l06", "")) for f in ("arm.log", "after.log"))
     if before is None or after is None:
         return "no shutter count in arm.log or after.log"
-    if want == "pictures":
-        new = set(listing(os.path.join(run, "card-after.txt"))) - set(listing(os.path.join(run, "card-before.txt")))
-        want = len([p for p in new if p.startswith("/DCIM/") and p.upper().endswith((".JPG", ".ORF"))])
+    want = exposures(run, want)
     return "" if after - before == want else "the shutter count rose by %d (%d to %d), expected %d" % (
         after - before, before, after, want)
 
@@ -190,13 +196,12 @@ def card(run, want):
 
 def log(run):
     """LOG of one run: the reason, or ''."""
-    path = os.path.join(run, "EPM2LOG.BIN")
-    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path, "--json"], capture_output=True, text=True)
-    text = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path], capture_output=True, text=True).stdout
-    try:
-        events = json.loads(done.stdout)["events"]
-    except (ValueError, KeyError):
-        return "the log does not decode: %s" % done.stderr.strip()[-200:]
+    events = decoded(os.path.join(run, "EPM2LOG.BIN"))
+    return events if isinstance(events, str) else log_events(events)
+
+
+def log_events(events):
+    """LOG from decoded log events: the reason, or ''."""
     runs = sorted({e.get("session") for e in events if e.get("event") == "cmd_start"})
     if len(runs) != 1:
         return "%d sessions hold a cmd_start, expected 1" % len(runs)
@@ -208,7 +213,9 @@ def log(run):
     errors = [e["args"].get("code") for e in mine if e.get("event") == "fw_error" and e["args"].get("code") not in STOCK_ERRORS]
     if errors:
         why.append("firmware errors: %s" % errors)
-    gaps = [t for t in text.splitlines() if re.search(r"\bgap\b", t)]
+    # When a gap marker comes before a record of the run, count it (a marker has no session of its own).
+    gaps = [e for i, e in enumerate(events) if e.get("marker") == "gap"
+            and next((x.get("session") for x in events[i + 1:] if "session" in x), None) == runs[0]]
     if gaps:
         why.append("gap markers: %s" % gaps[:3])
     return "; ".join(why)
@@ -227,9 +234,12 @@ def raw(run):
 
 def abk(run):
     """ABK: the reason, or ''. RAW Data Edit's ART BKT row developed the run's RAW three times: the JPEGs numbered after
-    the ORF (the run's LSS shots come before it)."""
-    orf = sorted(n for n in os.listdir(run) if n.upper().endswith(".ORF"))
-    names = [desc for name, desc, _ in jpegs(run) if orf and name > orf[-1]]
+    the ORF (the run's LSS shots come before it), in the card's order: DCIM folder number, then file number (a file name
+    holds the month and day, so a run across 31 December sorts out of order by name)."""
+    order = {os.path.basename(p): (int(p.split("/")[2][:3]), int(os.path.splitext(p)[0][-4:]))
+             for p in listing(os.path.join(run, "card-after.txt")) if p.startswith("/DCIM/")}
+    orf = max((order[n] for n in os.listdir(run) if n.upper().endswith(".ORF") and n in order), default=None)
+    names = [desc for name, desc, _ in jpegs(run) if orf and order.get(name, orf) > orf]
     if len(names) != 1 + len(ABK_NAMES):
         return "%d JPEGs, expected %d: %s" % (len(names), 1 + len(ABK_NAMES), names)
     wrong = [n for n in ABK_NAMES if names.count(n) != 1]
@@ -538,7 +548,8 @@ def tch(path):
 
 def flow(folder, want, runs):
     """FLOW of a whole release flow: the reason, or ''. The folder holds before-flow.log and final-read.log (else
-    restore.log), the transcripts of the first and the last cable step. The shutter count must rise by the shutter values of ``runs``,
+    restore.log), the transcripts of the first and the last cable step, and for a run whose shutter value is
+    "pictures" (run 4) its run folder with card-before.txt and card-after.txt. The shutter count must rise by the shutter values of ``runs``,
     and no setting may differ unless expected.json "flow" declares it: restore.txt has put back every setting that the
     flow may change, so a difference is a change the photographer would find."""
     try:
@@ -548,7 +559,10 @@ def flow(folder, want, runs):
         return "a file is missing: %s" % e
     why = []
     before, after = (release(t.get("sdk api l06", "")) for t in (first, last))
-    rise = sum(want[key]["shutter"] for key in runs)
+    try:
+        rise = sum(exposures(os.path.join(folder, key), want[key]["shutter"]) for key in runs)
+    except OSError as e:
+        return "a file is missing: %s" % e
     if before is None or after is None:
         why.append("no shutter count in before-flow.log or restore.log")
     elif after - before != rise:
@@ -639,7 +653,7 @@ def selftest():
     def transcript(count, table):
         return "> sdk api l06\nAPI_MAINTENANCE_RELEASE 0x%X\n> app tool getmodeinfo\n%s@E\n" % (
             count, "".join("@D%d,%s\n" % kv for kv in table.items()))
-    plan = {"run1": {"shutter": 1}, "run2": {"shutter": 2}, "flow": {"settings": [9]}}
+    plan = {"run1": {"shutter": 1}, "run2": {"shutter": 2}, "run4": {"shutter": "pictures"}, "flow": {"settings": [9]}}
     with tempfile.TemporaryDirectory() as folder:
         def flow_of(before, after, runs):
             for name, text in (("before-flow.log", before), ("restore.log", after)):
@@ -650,16 +664,34 @@ def selftest():
         assert flow_of(transcript(10, same), transcript(13, {**same, 9: "2,2,2,2,0"}), [1, 2]) == ""
         assert "rose by 2, expected 3" in flow_of(transcript(10, same), transcript(12, same), [1, 2])
         assert "6 (0,0,0,0,0 -> 1,1,1,1,0)" in flow_of(transcript(10, same), transcript(11, {**same, 6: "1,1,1,1,0"}), [1])
+        os.mkdir(os.path.join(folder, "run4"))
+        for name, text in (("card-before.txt", ""), ("card-after.txt", "1 /DCIM/100OLYMP/P1010001.ORF\n1 /DCIM/100OLYMP/P1010002.JPG\n")):
+            with open(os.path.join(folder, "run4", name), "w") as fh:
+                fh.write(text)
+        assert flow_of(transcript(10, same), transcript(13, same), [1, 4]) == "", "run 4 rises by its 2 pictures"
+    gap = {"marker": "gap", "cpu": 1, "seq": 9, "lost": 4}
+    run = [{"session": 2, "event": "boot", "args": {}}, {"session": 2, "event": "cmd_start", "args": {}}]
+    assert log_events([gap, {"session": 1, "event": "boot", "args": {}}] + run) == ""
+    assert "gap markers" in log_events(run[:1] + [gap] + run[1:])
+    with open(os.path.join(HERE, "host", "restore.txt")) as fh:
+        steps = fh.read().splitlines()
+    writes = [i for i, t in enumerate(steps) if t.startswith("send app Set_")]
+    checks = [i for i, t in enumerate(steps) if t.startswith("expect value:")]
+    table = steps.index("send app tool getmodeinfo")
+    assert writes and checks and writes[-1] < table < checks[0], "restore.txt: every write, the table, then the checks"
     with tempfile.TemporaryDirectory() as folder:
         def shoot(*names):
-            """Write an LSS JPEG, the ORF, then a JPEG per name after it; return ABK's reason."""
+            """Write an LSS JPEG and the ORF on 31 December, then a JPEG per name on 1 January; return ABK's reason."""
             for f in os.listdir(folder):
                 os.remove(os.path.join(folder, f))
-            for i, name in enumerate(("LSS",) + names):
+            files = ["PC310001.JPG", "PC310002.ORF"] + ["P101%04d.JPG" % (i + 3) for i in range(len(names))]
+            for f, name in zip(files[:1] + files[2:], ("LSS",) + names):
                 exif = Image.Exif()
                 exif[0x010E] = name
-                Image.new("RGB", (8, 8)).save(os.path.join(folder, "P%d.JPG" % (i * 2)), exif=exif)
-            Image.new("RGB", (8, 8)).save(os.path.join(folder, "P1.ORF"), "PNG")
+                Image.new("RGB", (8, 8)).save(os.path.join(folder, f), exif=exif)
+            Image.new("RGB", (8, 8)).save(os.path.join(folder, files[1]), "PNG")
+            with open(os.path.join(folder, "card-after.txt"), "w") as fh:
+                fh.write("".join("1 /DCIM/100OLYMP/%s\n" % f for f in files))
             return abk(folder)
         assert shoot("OLYMPUS DIGITAL CAMERA", "Portra 400", "Velvia") == ""
         assert "found once" in shoot("OLYMPUS DIGITAL CAMERA", "Portra 400", "Portra 400")
@@ -683,7 +715,8 @@ def main(argv):
         with open(EXPECTED) as fh:
             want = json.load(fh)
         runs = [("run" + argv[i + 1]) if argv[i + 1].isdigit() else argv[i + 1]
-                for i, a in enumerate(argv) if a == "--run"] or ["run1", "run2", "run3"]
+                for i, a in enumerate(argv) if a == "--run"] or ["run1", "run2", "run3"] + (
+                    ["run4"] if os.path.isdir(os.path.join(argv[1], "run4")) else [])
         why = flow(argv[1], want, runs)
         print("%-9s %s" % ("FAIL" if why else "PASS", "FLOW"))
         if why:

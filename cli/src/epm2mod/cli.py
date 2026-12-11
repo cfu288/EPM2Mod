@@ -1686,10 +1686,13 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
         return 0
     script = Path(args.script)
     steps = camshell.parse_script(read_text(script))
-    problems = camshell.refusals(steps, allow)
+    state = Path(args.state).expanduser()
+    store = read_json(state) if state.exists() else {}
+    if not isinstance(store, dict):
+        raise UsageError(f"{state}: not a store of saved values (a JSON object)")
+    problems = camshell.refusals(steps, allow, store)
     if problems:
         raise Epm2ModError("refused, nothing sent:\n" + "\n".join(problems))
-    state = Path(args.state).expanduser()
     if args.dry_run:
         for number, line in camshell.sent_lines(steps):
             print(f"line {number}: would send {line!r}")
@@ -1697,9 +1700,7 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
             if step.verb == "recall":
                 print(f"line {step.number}: would recall {step.rest} from {state}")
         return 0
-    store = read_json(state) if state.exists() else {}
-    if not isinstance(store, dict):
-        raise UsageError(f"{state}: not a store of saved values (a JSON object)")
+    earlier = dict(store)
     transcript = Path(args.out) if args.out else script.with_suffix(".log")
     if transcript.resolve() == script.resolve():
         raise UsageError(f"{transcript}: the transcript would overwrite the script")
@@ -1733,6 +1734,9 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
             finally:
                 close()
                 state.parent.mkdir(parents=True, exist_ok=True)
+                if any(earlier.get(k, v) != v for k, v in store.items()):
+                    # A rerun after a failed restore would otherwise overwrite the values saved first.
+                    write_json(state.with_suffix(".prev" + state.suffix), earlier)
                 write_json(state, store)
         except Epm2ModError as error:
             say(f"# {error}")
@@ -2340,7 +2344,8 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--state",
             metavar="FILE",
             default="~/.local/state/epm2mod/camera-saved",
-            help="the values that save steps keep for a recall in a later run; default: %(default)s",
+            help="the values that save steps keep for a recall in a later run; when a run changes a value "
+            "the file holds, the file before the run is kept beside it, with .prev added before its suffix; default: %(default)s",
         )
         sub.add_argument(
             "--out",
