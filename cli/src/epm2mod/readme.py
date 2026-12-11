@@ -235,8 +235,11 @@ def cli_reference(paths: RepoPaths) -> str:
                     if action.default in (None, False, argparse.SUPPRESS)
                     else str(action.default)
                 )
+                help_text = action.help or ""
+                if default:
+                    help_text = help_text.replace("%(default)s", default)
                 rows.append(
-                    f"| {_code(str(flags))} | {cell(action.help or '')} | {cell(default)} |"
+                    f"| {_code(str(flags))} | {cell(help_text)} | {cell(default)} |"
                 )
             if rows:
                 lines += ["", "| Argument | What | Default |", "|---|---|---|", *rows]

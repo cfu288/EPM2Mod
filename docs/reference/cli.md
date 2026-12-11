@@ -20,12 +20,12 @@ Run a command with `uv run epm2mod COMMAND` in a checkout, or with the launcher 
 | 0 | done (also: an empty cards list) |  |
 | 1 | a check found a difference or a problem (generate --check, inspect "will not work", release not ready) | show it; like diff and grep |
 | 2 | wrong usage | fix the command |
-| 3 | not found: no such path, file not recognised, unknown build | fix the name or path |
+| 3 | not found: no such path, file not recognized, unknown build | fix the name or path |
 | 4 | refused; a named flag overrides it (--allow-untested) | ask the user, then pass the flag |
 | 5 | not safe: a checksum, read-back or download sha256 differs, firmware for another model | stop; never retry with a flag |
 | 6 | environment: no network, no checkout, the card is not a camera card, not writable or full | fix the setup, then retry |
 | 7 | failed: an input is wrong (a build description, a patch spec, a fit, a file that does not fit) | fix the input |
-| 70 | internal error (an uncaught exception) | report |
+| 70 | internal error (an uncaught exception) | check the traceback |
 | 130 | interrupted (any signal); no file half-written |  |
 
 ## JSON documents
@@ -85,7 +85,7 @@ epm2mod install [-h] --card DIR [--film ARTn=FILM | --olympus-filters] [--build 
 ```
 
 - Output: the firmware on the card, the look pack if one is asked for, and what each of the 12 ART slots will hold; then the camera steps.
-- Needs: no checkout. Network: when Olympus's firmware is not downloaded yet.
+- Needs: no checkout. Network: when original Olympus firmware is not downloaded yet.
 
 | Argument | What | Default |
 |---|---|---|
@@ -95,8 +95,8 @@ epm2mod install [-h] --card DIR [--film ARTn=FILM | --olympus-filters] [--build 
 | `--build BUILD` | the name of another build; default: the pinned build |  |
 | `--allow-untested` | allow a build that has no passed camera test |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
-| `--cache DIR` | the folder that keeps Olympus's firmware; default: the project's cache folder |  |
-| `--stock FILE` | use this copy of Olympus's firmware (checked by its sha256); download nothing |  |
+| `--cache DIR` | the folder that caches stock Olympus firmware; default: the project's cache folder |  |
+| `--stock FILE` | use this copy of stock Olympus firmware (verified by sha256); download nothing |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
 | `--eject` | eject the card after the write |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
@@ -120,7 +120,7 @@ epm2mod install [-h] --card DIR [--film ARTn=FILM | --olympus-filters] [--build 
 - `files[].replaced`: true if a different file of that name was there and is replaced
 - `files[].unchanged`: true if that file already held these bytes: it was not written again
 - `removed`: the extra files removed from DCOLYMP
-- `films`: the films of the look pack
+- `films`: the film simulations in the look pack
 - `films[].art`: the ART slot, 1 to 12
 - `films[].name`: the name the camera shows
 - `slots`: the 12 ART slots after Load Looks (an empty list if no look pack is written)
@@ -154,7 +154,7 @@ List the film simulations and the 12 ART slots.
 epm2mod films [-h] [--json] [ACTION] ...
 ```
 
-- Output: a line per film: menu name, command-line name, film, type, and the license of a film with its own terms; then a line per ART slot with its Olympus art filter.
+- Output: a line per film simulation: menu name, command-line name, film, type, and the license of a film simulation with its own terms; then a line per ART slot with its Olympus art filter.
 - Needs: no checkout. Network: never.
 
 | Argument | What | Default |
@@ -163,14 +163,14 @@ epm2mod films [-h] [--json] [ACTION] ...
 
 `--json` keys beside the keys of every document:
 
-- `films`: the films
+- `films`: the film simulations
 - `films[].id`: the command-line name
 - `films[].name`: the menu name
 - `films[].film`: the film
 - `films[].kind`: the type
-- `films[].medium`: how the film was simulated
-- `films[].note`: a remark, or an empty text
-- `films[].license`: the license of a film with its own terms, or an empty text
+- `films[].medium`: how the film simulation was fitted
+- `films[].note`: a remark, or empty text
+- `films[].license`: the license of a film simulation with its own terms, or empty text
 - `slots`: the 12 ART slots
 - `slots[].art`: the slot, 1 to 12
 - `slots[].entry`: its Olympus art filter
@@ -213,7 +213,7 @@ epm2mod films set [-h] (--card DIR | -o FILE) (--film ARTn=FILM | --olympus-filt
 - `files[].sha256`: its sha256 (null for a dry run of a build that is not camera-tested)
 - `files[].replaced`: true if a different file of that name was there and is replaced
 - `files[].unchanged`: true if that file already held these bytes: it was not written again
-- `films`: the films of the look pack
+- `films`: the film simulations in the look pack
 - `films[].art`: the ART slot, 1 to 12
 - `films[].name`: the name the camera shows
 - `slots`: the 12 ART slots after Load Looks (an empty list if no look pack is written)
@@ -238,21 +238,21 @@ epm2mod films set --card /path/to/card --olympus-filters
 
 ### epm2mod restore
 
-Write Olympus's original firmware, to remove EPM2Mod.
+Write original Olympus firmware to remove EPM2Mod.
 
 ```
 epm2mod restore [-h] (--card DIR | -o FILE) [--cache DIR] [--stock FILE] [--dry-run] [--eject] [--json]
 ```
 
 - Output: the original firmware on the card or at FILE; then the camera steps.
-- Needs: no checkout. Network: when Olympus's firmware is not downloaded yet.
+- Needs: no checkout. Network: when original Olympus firmware is not downloaded yet.
 
 | Argument | What | Default |
 |---|---|---|
 | `--card DIR` | the top folder of the SD card |  |
 | `-o, --out FILE` | the file to write; not on an SD card (use --card) |  |
-| `--cache DIR` | the folder that keeps Olympus's firmware; default: the project's cache folder |  |
-| `--stock FILE` | use this copy of Olympus's firmware (checked by its sha256); download nothing |  |
+| `--cache DIR` | the folder that caches stock Olympus firmware; default: the project's cache folder |  |
+| `--stock FILE` | use this copy of stock Olympus firmware (verified by sha256); download nothing |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
 | `--eject` | eject the card after the write |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
@@ -287,13 +287,13 @@ epm2mod restore -o E1019999.BIN
 
 ### epm2mod inspect
 
-Say what a firmware file, a look pack or an SD card holds.
+Inspect a firmware file, look pack, or SD card.
 
 ```
 epm2mod inspect [-h] [--card DIR] [--json] [FILE]
 ```
 
-- Output: a report per file (model, build, version, sha256, films) and what will not work.
+- Output: a report per file (model, build, version, sha256, film simulations) and what will not work.
 - Needs: no checkout. Network: never.
 
 | Argument | What | Default |
@@ -314,10 +314,10 @@ epm2mod inspect [-h] [--card DIR] [--json] [FILE]
 - `files[].build`: the build a firmware file is (a build name, or Olympus original), or null
 - `files[].version`: the firmware's version, or null
 - `files[].checksums_ok`: for a firmware file, true if every block's checksum is right, else null
-- `files[].films`: the films of a look pack
+- `files[].films`: the film simulations in a look pack
 - `files[].films[].art`: the ART slot
 - `files[].films[].name`: the name the camera shows
-- `files[].films[].kind`: colour or black-and-white
+- `files[].films[].kind`: color or black-and-white
 - `files[].problem`: what is wrong with the file, or null
 - `problems`: what will not work, in words
 
@@ -340,7 +340,7 @@ epm2mod serve [-h] [--port PORT] [--no-browser]
 ```
 
 - Output: the page's address; the page writes the card.
-- Needs: no checkout. Network: when Olympus's firmware is not downloaded yet.
+- Needs: no checkout. Network: when original Olympus firmware is not downloaded yet.
 
 | Argument | What | Default |
 |---|---|---|
@@ -418,7 +418,7 @@ epm2mod build make [-h] [-o FILE] [--out-dir DIR] [--disable-ibis] [--cache DIR]
 ```
 
 - Output: NAME.BIN, and DCOLYMP with the firmware as on the card, in the output folder.
-- Needs: a checkout. Network: when Olympus's firmware is not downloaded yet.
+- Needs: a checkout. Network: when original Olympus firmware is not downloaded yet.
 
 | Argument | What | Default |
 |---|---|---|
@@ -426,8 +426,8 @@ epm2mod build make [-h] [-o FILE] [--out-dir DIR] [--disable-ibis] [--cache DIR]
 | `-o, --out FILE` | also write the firmware to FILE; not on an SD card |  |
 | `--out-dir DIR` | the output folder; default: the project's output folder |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
-| `--cache DIR` | the folder that keeps Olympus's firmware; default: the project's cache folder |  |
-| `--stock FILE` | use this copy of Olympus's firmware (checked by its sha256); download nothing |  |
+| `--cache DIR` | the folder that caches stock Olympus firmware; default: the project's cache folder |  |
+| `--stock FILE` | use this copy of stock Olympus firmware (verified by sha256); download nothing |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
 
@@ -475,7 +475,7 @@ epm2mod build lint [-h] NAME
 |---|---|---|
 | `NAME` | the name of a build |  |
 
-- Exit 6: the report cannot be made (Olympus's firmware or the MN103 objdump is missing).
+- Exit 6: the report cannot be made (stock Olympus firmware or MN103 objdump is missing).
 
 Examples:
 
@@ -485,7 +485,7 @@ epm2mod build lint NAME
 
 ### epm2mod build check
 
-Run the hard checks on a made build: free space and load order, the start-up and the update path in the emulator.
+Run free-space, load-order, boot, and update-path checks on a built firmware image in the emulator.
 
 ```
 epm2mod build check [-h] [--disable-ibis] [--json] NAME
@@ -496,7 +496,7 @@ epm2mod build check [-h] [--disable-ibis] [--json] NAME
 
 | Argument | What | Default |
 |---|---|---|
-| `NAME` | the name of a made build |  |
+| `NAME` | the name of a built firmware image |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
 
@@ -562,8 +562,8 @@ epm2mod build apply [-h] -o FILE --from FILE [-v] [--cache DIR] [--stock FILE] [
 | `-o, --out FILE` | the firmware file to write; not on an SD card |  |
 | `--from FILE` | the firmware to start from |  |
 | `-v, --verbose` | print each change |  |
-| `--cache DIR` | the folder that keeps Olympus's firmware; default: the project's cache folder |  |
-| `--stock FILE` | use this copy of Olympus's firmware (checked by its sha256); download nothing |  |
+| `--cache DIR` | the folder that caches stock Olympus firmware; default: the project's cache folder |  |
+| `--stock FILE` | use this copy of stock Olympus firmware (verified by sha256); download nothing |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
 
 - Exit 3: the --from file is missing.
@@ -595,14 +595,14 @@ epm2mod repo --help
 
 ### epm2mod repo init
 
-Set up a checkout: the MN103 binutils, Node, the emulator, Olympus's firmware, the firmware map, the commit hooks.
+Set up a checkout: MN103 binutils, Node, emulator, stock Olympus firmware, firmware map, and commit hooks.
 
 ```
 epm2mod repo init [-h] [--check]
 ```
 
 - Output: a line per item; with --check, what is present and what is missing, and nothing is changed.
-- Needs: a checkout. Network: for what is missing: Olympus's firmware, the git submodules, a Node version through nvm.
+- Needs: a checkout. Network: for what is missing: stock Olympus firmware, git submodules, and a Node version through nvm.
 
 | Argument | What | Default |
 |---|---|---|
@@ -668,19 +668,19 @@ epm2mod repo check web
 
 ### epm2mod repo fetch-stock
 
-Download Olympus's firmware of the pinned build and check it.
+Download stock Olympus firmware for the pinned build and verify it.
 
 ```
 epm2mod repo fetch-stock [-h] [--cache DIR] [--stock FILE] [--dry-run] [--json]
 ```
 
 - Output: the firmware in the cache folder, and its path.
-- Needs: a checkout. Network: when Olympus's firmware is not downloaded yet.
+- Needs: a checkout. Network: when original Olympus firmware is not downloaded yet.
 
 | Argument | What | Default |
 |---|---|---|
-| `--cache DIR` | the folder that keeps Olympus's firmware; default: the project's cache folder |  |
-| `--stock FILE` | use this copy of Olympus's firmware (checked by its sha256); download nothing |  |
+| `--cache DIR` | the folder that caches stock Olympus firmware; default: the project's cache folder |  |
+| `--stock FILE` | use this copy of stock Olympus firmware (verified by sha256); download nothing |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
 
@@ -720,7 +720,7 @@ epm2mod look --help
 
 ### epm2mod look pack
 
-Write a look pack from a look list of fit files, for films that are not in the catalogue yet.
+Write a look pack from a look list of fit files for film simulations not in the catalog yet.
 
 ```
 epm2mod look pack [-h] (--card DIR | -o FILE) [--dry-run] [--eject] [--json] LIST
@@ -749,7 +749,7 @@ epm2mod look pack [-h] (--card DIR | -o FILE) [--dry-run] [--eject] [--json] LIS
 - `files[].sha256`: its sha256 (null for a dry run of a build that is not camera-tested)
 - `files[].replaced`: true if a different file of that name was there and is replaced
 - `files[].unchanged`: true if that file already held these bytes: it was not written again
-- `films`: the films of the look pack
+- `films`: the film simulations in the look pack
 - `films[].art`: the ART slot, 1 to 12
 - `films[].name`: the name the camera shows
 - `slots`: the 12 ART slots after Load Looks (an empty list if no look pack is written)
@@ -818,7 +818,7 @@ epm2mod log decode EPM2LOG.BIN --json
 
 ### epm2mod log compact
 
-Make kept event dictionaries compact: each event and table once, in the definitions file.
+Compact archived event dictionaries by moving shared events and tables into the definitions file.
 
 ```
 epm2mod log compact [-h] [--dry-run] FILE [FILE ...]
@@ -860,7 +860,7 @@ epm2mod camera run --help
 
 ### epm2mod camera run
 
-Run a script of allow-listed shell lines on the camera over USB (camera in USB mode Storage).
+Run a script of allowlisted shell lines on the camera over USB (camera in USB mode Storage).
 
 ```
 epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] SCRIPT
@@ -872,7 +872,7 @@ epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] SCRIPT
 | Argument | What | Default |
 |---|---|---|
 | `SCRIPT` | one step per line: send LINE, expect REGEX, save NAME REGEX, recall NAME, wait SECONDS, until SECONDS /REGEX/ LINE; # lines are copied into the transcript |  |
-| `--state FILE` | the values that save steps keep for a recall in a later run; default: %(default)s | ~/.local/state/epm2mod/camera-saved |
+| `--state FILE` | the values that save steps keep for a recall in a later run; default: ~/.local/state/epm2mod/camera-saved | ~/.local/state/epm2mod/camera-saved |
 | `--out FILE` | the transcript; default: SCRIPT with the suffix .log |  |
 | `--dry-run` | check the script and print the lines it would send; send nothing |  |
 
@@ -971,16 +971,16 @@ epm2mod script check [-h] [--looks FILE] [--build NAME] [--disable-ibis] SOURCE
 ```
 
 - Output: the three emulator runs, then PASS, or REFUSED with each reason.
-- Needs: a checkout. Network: when Olympus's firmware is not downloaded yet.
+- Needs: a checkout. Network: when original Olympus firmware is not downloaded yet.
 
 | Argument | What | Default |
 |---|---|---|
 | `SOURCE` | the source of the test |  |
-| `--looks FILE` | a look pack (EPM2LOOK.BIN) on the emulator's card, for a script that uses its films |  |
+| `--looks FILE` | a look pack (EPM2LOOK.BIN) on the emulator's card for a script that uses its film simulations |  |
 | `--build NAME` | the build the script is for; default: the pinned build |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 
-- Exit 1: refused: a line the guard or the camera's deny-list refuses, a run that does not end with status 0, a destructive screen, a changed card file, Myset or setting, or an expectation that does not pass.
+- Exit 1: refused: a line the guard or the camera's denylist refuses, a run that does not end with status 0, a destructive screen, a changed card file, Myset or setting, or an expectation that does not pass.
 - Exit 6: the emulator does not run.
 - Exit 7: the source does not compile, or the build has no card runner.
 
@@ -1000,13 +1000,13 @@ epm2mod script stage [-h] [--looks FILE] [--build NAME] [--disable-ibis] SOURCE 
 ```
 
 - Output: as check, then a line with the sha256 of each staged file.
-- Needs: a checkout. Network: when Olympus's firmware is not downloaded yet.
+- Needs: a checkout. Network: when original Olympus firmware is not downloaded yet.
 
 | Argument | What | Default |
 |---|---|---|
 | `SOURCE` | the source of the test |  |
 | `CARD` | the card folder to write |  |
-| `--looks FILE` | a look pack (EPM2LOOK.BIN) on the emulator's card, for a script that uses its films |  |
+| `--looks FILE` | a look pack (EPM2LOOK.BIN) on the emulator's card for a script that uses its film simulations |  |
 | `--build NAME` | the build the script is for; default: the pinned build |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 
@@ -1184,7 +1184,7 @@ epm2mod release record myset-panel-7 --read read.log --firmware E1019999.BIN
 
 ### epm2mod release check
 
-Check that the repository is ready for the next release, and name it.
+Verify release readiness and print the next tag and release notes.
 
 ```
 epm2mod release check [-h] [--final] [--from TAG] [--build NAME] [--developer-tool] [--summary TEXT] [--json]

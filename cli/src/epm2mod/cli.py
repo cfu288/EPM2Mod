@@ -222,7 +222,7 @@ EXIT_STATUSES: dict[int, tuple[str, str]] = {
     ),
     2: ("wrong usage", "fix the command"),
     3: (
-        "not found: no such path, file not recognised, unknown build",
+        "not found: no such path, file not recognized, unknown build",
         "fix the name or path",
     ),
     4: (
@@ -241,7 +241,7 @@ EXIT_STATUSES: dict[int, tuple[str, str]] = {
         "failed: an input is wrong (a build description, a patch spec, a fit, a file that does not fit)",
         "fix the input",
     ),
-    INTERNAL: ("internal error (an uncaught exception)", "report"),
+    INTERNAL: ("internal error (an uncaught exception)", "check the traceback"),
     INTERRUPTED: ("interrupted (any signal); no file half-written", ""),
 }
 #: The keys of every ``--json`` document.
@@ -256,7 +256,7 @@ COMMON_JSON = {
     "error.message": "the message, as on stderr",
     "error.override": "the flag that overrides a refusal (exit status 4), else null",
 }
-_DOWNLOAD = "when Olympus's firmware is not downloaded yet"
+_DOWNLOAD = "when original Olympus firmware is not downloaded yet"
 _FILES = {
     "files": "each file written, or with --dry-run to be written",
     "files[].path": "where it goes",
@@ -281,7 +281,7 @@ _BUILD = {
     "build.label": "the label on the camera's Firmware screen, or null",
 }
 _FILMS = {
-    "films": "the films of the look pack",
+    "films": "the film simulations in the look pack",
     "films[].art": "the ART slot, 1 to 12",
     "films[].name": "the name the camera shows",
     "slots": "the 12 ART slots after Load Looks (an empty list if no look pack is written)",
@@ -354,20 +354,20 @@ COMMANDS: dict[str, Command] = {
             "films",
             OWNERS,
             "List the film simulations and the 12 ART slots.",
-            "a line per film: menu name, command-line name, film, type, and the license of a film with its own "
-            "terms; then a line per ART slot with its Olympus art filter",
+            "a line per film simulation: menu name, command-line name, film, type, and the license of a film "
+            "simulation with its own terms; then a line per ART slot with its Olympus art filter",
             False,
             "",
             ("epm2mod films",),
             {
-                "films": "the films",
+                "films": "the film simulations",
                 "films[].id": "the command-line name",
                 "films[].name": "the menu name",
                 "films[].film": "the film",
                 "films[].kind": "the type",
-                "films[].medium": "how the film was simulated",
-                "films[].note": "a remark, or an empty text",
-                "films[].license": "the license of a film with its own terms, or an empty text",
+                "films[].medium": "how the film simulation was fitted",
+                "films[].note": "a remark, or empty text",
+                "films[].license": "the license of a film simulation with its own terms, or empty text",
                 "slots": "the 12 ART slots",
                 "slots[].art": "the slot, 1 to 12",
                 "slots[].entry": "its Olympus art filter",
@@ -392,7 +392,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "restore",
             OWNERS,
-            "Write Olympus's original firmware, to remove EPM2Mod.",
+            "Write original Olympus firmware to remove EPM2Mod.",
             "the original firmware on the card or at FILE; then the camera steps",
             False,
             _DOWNLOAD,
@@ -409,8 +409,8 @@ COMMANDS: dict[str, Command] = {
         Command(
             "inspect",
             OWNERS,
-            "Say what a firmware file, a look pack or an SD card holds.",
-            "a report per file (model, build, version, sha256, films) and what will not work",
+            "Inspect a firmware file, look pack, or SD card.",
+            "a report per file (model, build, version, sha256, film simulations) and what will not work",
             False,
             "",
             ("epm2mod inspect --card /path/to/card", "epm2mod inspect E1019999.BIN"),
@@ -425,10 +425,10 @@ COMMANDS: dict[str, Command] = {
                 "files[].build": "the build a firmware file is (a build name, or Olympus original), or null",
                 "files[].version": "the firmware's version, or null",
                 "files[].checksums_ok": "for a firmware file, true if every block's checksum is right, else null",
-                "files[].films": "the films of a look pack",
+                "files[].films": "the film simulations in a look pack",
                 "files[].films[].art": "the ART slot",
                 "files[].films[].name": "the name the camera shows",
-                "files[].films[].kind": "colour or black-and-white",
+                "files[].films[].kind": "color or black-and-white",
                 "files[].problem": "what is wrong with the file, or null",
                 "problems": "what will not work, in words",
             },
@@ -507,11 +507,11 @@ COMMANDS: dict[str, Command] = {
         Command(
             "repo init",
             DEVELOPERS,
-            "Set up a checkout: the MN103 binutils, Node, the emulator, Olympus's firmware, "
-            "the firmware map, the commit hooks.",
+            "Set up a checkout: MN103 binutils, Node, emulator, stock Olympus firmware, "
+            "firmware map, and commit hooks.",
             "a line per item; with --check, what is present and what is missing, and nothing is changed",
             True,
-            "for what is missing: Olympus's firmware, the git submodules, a Node version through nvm",
+            "for what is missing: stock Olympus firmware, git submodules, and a Node version through nvm",
             ("epm2mod repo init", "epm2mod repo init --check"),
             {},
             {1: "with --check: an item is missing"},
@@ -527,14 +527,13 @@ COMMANDS: dict[str, Command] = {
             ("epm2mod build lint NAME",),
             {},
             {
-                6: "the report cannot be made (Olympus's firmware or the MN103 objdump is missing)"
+                6: "the report cannot be made (stock Olympus firmware or MN103 objdump is missing)"
             },
         ),
         Command(
             "build check",
             DEVELOPERS,
-            "Run the hard checks on a made build: free space and load order, the start-up and the update path "
-            "in the emulator.",
+            "Run free-space, load-order, boot, and update-path checks on a built firmware image in the emulator.",
             "a line per check; nothing is written",
             True,
             "",
@@ -596,7 +595,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "repo fetch-stock",
             DEVELOPERS,
-            "Download Olympus's firmware of the pinned build and check it.",
+            "Download stock Olympus firmware for the pinned build and verify it.",
             "the firmware in the cache folder, and its path",
             True,
             _DOWNLOAD,
@@ -622,7 +621,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "look pack",
             DEVELOPERS,
-            "Write a look pack from a look list of fit files, for films that are not in the catalogue yet.",
+            "Write a look pack from a look list of fit files for film simulations not in the catalog yet.",
             "the look pack on the card or at FILE; then the camera steps",
             True,
             "",
@@ -666,7 +665,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "log compact",
             DEVELOPERS,
-            "Make kept event dictionaries compact: each event and table once, in the definitions file.",
+            "Compact archived event dictionaries by moving shared events and tables into the definitions file.",
             "a line per file it wrote; with --dry-run, per file it would write",
             True,
             "",
@@ -689,7 +688,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "camera run",
             DEVELOPERS,
-            "Run a script of allow-listed shell lines on the camera over USB (camera in USB mode Storage).",
+            "Run a script of allowlisted shell lines on the camera over USB (camera in USB mode Storage).",
             "each line and its answer, also in the transcript file; with --dry-run, the lines it would send",
             True,
             "",
@@ -756,14 +755,14 @@ COMMANDS: dict[str, Command] = {
             "Compile a script source and run it in the emulator on the build's firmware.",
             "the three emulator runs, then PASS, or REFUSED with each reason",
             True,
-            "when Olympus's firmware is not downloaded yet",
+            _DOWNLOAD,
             (
                 "epm2mod script check SOURCE",
                 "epm2mod script check SOURCE --disable-ibis",
             ),
             {},
             {
-                1: "refused: a line the guard or the camera's deny-list refuses, a run that does not end with "
+                1: "refused: a line the guard or the camera's denylist refuses, a run that does not end with "
                 "status 0, a destructive screen, a changed card file, Myset or setting, or an expectation "
                 "that does not pass",
                 6: "the emulator does not run",
@@ -776,7 +775,7 @@ COMMANDS: dict[str, Command] = {
             "Check a script source, then write the stamped file for the camera into a card folder.",
             "as check, then a line with the sha256 of each staged file",
             True,
-            "when Olympus's firmware is not downloaded yet",
+            _DOWNLOAD,
             ("epm2mod script stage SOURCE CARD --disable-ibis",),
             {},
             {
@@ -897,7 +896,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "release check",
             RELEASES,
-            "Check that the repository is ready for the next release, and name it.",
+            "Verify release readiness and print the next tag and release notes.",
             "the release notes and the tag's name. It creates no tag: the release workflow on GitHub "
             "runs this command, then makes, tests, tags and publishes the release",
             True,
@@ -2098,12 +2097,12 @@ def _add_stock(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--cache",
         metavar="DIR",
-        help="the folder that keeps Olympus's firmware; default: the project's cache folder",
+        help="the folder that caches stock Olympus firmware; default: the project's cache folder",
     )
     parser.add_argument(
         "--stock",
         metavar="FILE",
-        help="use this copy of Olympus's firmware (checked by its sha256); download nothing",
+        help="use this copy of stock Olympus firmware (verified by sha256); download nothing",
     )
 
 
@@ -2227,7 +2226,9 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
     elif command == "build lint":
         parser.add_argument("build", metavar="NAME", help="the name of a build")
     elif command == "build check":
-        parser.add_argument("build", metavar="NAME", help="the name of a made build")
+        parser.add_argument(
+            "build", metavar="NAME", help="the name of a built firmware image"
+        )
         _add_no_stabilizer(parser)
         _add_json(parser)
     elif command == "repo check":
@@ -2361,7 +2362,7 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             parser.add_argument(
                 "--looks",
                 metavar="FILE",
-                help="a look pack (EPM2LOOK.BIN) on the emulator's card, for a script that uses its films",
+                help="a look pack (EPM2LOOK.BIN) on the emulator's card for a script that uses its film simulations",
             )
         parser.add_argument(
             "--build",
