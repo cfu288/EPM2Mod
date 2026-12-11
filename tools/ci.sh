@@ -127,6 +127,11 @@ step "each of the builds" $builds: "make, free-space check, load-order check, st
 for file in cli/tests/test*.py; do bg quiet uv run python -m unittest discover -s cli/tests -p "$(basename "$file")"; done
 bg all_builds
 join
+# after the builds: run.sh makes the Disable IBIS image again, and a make writes the card folder build/DCOLYMP
+step "the release test's emulator checks of $pinned (tools/release-test/lab/run.sh: touch and label, by its specs)"
+quiet tools/release-test/lab/run.sh "$pinned"
+step "the release test scripts in the emulator, each on the build it names (tools/release-test/check-scripts.sh)"
+quiet tools/release-test/check-scripts.sh
 echo
 # shellcheck disable=SC2086
 echo "tools/ci.sh: every check passed. Builds made and checked:" $builds

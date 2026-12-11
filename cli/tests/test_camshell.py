@@ -499,6 +499,31 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(status, camshell.PASSED, said)
         self.assertIn("  save b = 7", said)
 
+    def test_a_recall_reads_the_value_an_earlier_run_saved(self) -> None:
+        store: dict[str, dict[str, str]] = {}
+        arm = camshell.parse_script("send app Get_CameraInfo 82\nsave usb value:(\\d+)\n")
+        said: list[str] = []
+        status = camshell.run_script(arm, camshell.Guard(ALLOW), lambda line: "value:255", said.append, store=store)
+        self.assertEqual(
+            (status, store), (camshell.PASSED, {"usb": {"value": "255", "read": "app Get_CameraInfo 82"}}), said
+        )
+        # 7 is no value of the allow-list for setting 82: only the recall, a value read from this camera, allows it
+        store["usb"]["value"] = "7"
+        after = camshell.parse_script("recall usb\nsend app Set_CameraInfo 82 {usb}\n")
+        sent: list[str] = []
+
+        def shell(line: str) -> str:
+            sent.append(line)
+            return "ok"
+
+        status = camshell.run_script(after, camshell.Guard(ALLOW), shell, said.append, store=store)
+        self.assertEqual((status, sent), (camshell.PASSED, ["app Set_CameraInfo 82 7"]), said)
+        self.assertIsNotNone(camshell.Guard(ALLOW).check("app Set_CameraInfo 82 7"))
+        self.assertEqual(
+            camshell.run_script(after, camshell.Guard(ALLOW), lambda line: "ok", said.append, store={}),
+            camshell.FAILED,
+        )
+
     def test_until_is_read_one_way(self) -> None:
         steps = camshell.parse_script("until 1 /x/y/ help\n")
         sent: list[str] = []

@@ -5,7 +5,7 @@
 # Myset1, ISO Auto, ART BKT Off, Peaking Red, Preset MF distance 2m and AF Mode S-AF. The camera's card needs the
 # release look pack (ART6 Nostalgic Neg., ART7 Classic Neg., ART8 Bleach Bypass). ISOP and RAW are in release-3.src.
 test     release-2
-build    myset-panel-12
+build    myset-panel-14
 criteria PRE ROWS FN DROP REC FNF PMF MOV LOOK GRB
 changes  Reset/Myset, Reset; Reset/Myset, Myset1 (Set, Reset); Myset banks; settings
 pace     0.6

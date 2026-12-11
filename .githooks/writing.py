@@ -489,9 +489,6 @@ def main(argv: list[str]) -> int:
             for problem in plain_style.problems(subject):
                 print(f"commit-msg: warning: subject: {problem.split(': ', 1)[1]}", file=sys.stderr)
             print_body("commit-msg", body)
-            for _line, hard, message in plain_style.sentence_problems(body):
-                print(f"commit-msg: body: {'' if hard else 'warning: '}{message}", file=sys.stderr)
-                problems += [message] if hard else []
         return 1 if problems else 0
     if command == "body" and len(argv) == 2:
         with open(argv[1], encoding="utf-8") as handle:

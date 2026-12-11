@@ -180,3 +180,38 @@ saved.
 
 TCH passes when the three taps give these screens and records. If tap 2 does nothing as well, the touch screen is
 off or the screen takes no touch: that is not this fix's fault, and the log has no `myset_touch` record.
+
+## 8. Set to myset-panel-13: TCH with the label, in two phases (2026-12-10)
+
+myset-panel-13 is myset-panel-12 with `myset-label`: the label over iAUTO names the Myset that is on, and with none on
+it is hidden so the picture's iAUTO shows (`experiments/2026-12-10-myset-touch/NOTES.md` section 5). The camera run
+has two phases, so that SETS of run 1 stays apart from what the taps change:
+
+1. Run 1 as before: arm (`host/arm-1.txt`), the run, plug in, `host/after.txt`.
+2. TCH with the cable out: the setup and the three taps of section 7, then one more MENU (expected: the label over
+   iAUTO is gone, since tap 3's MENU, tap P left Myset3). Plug in, `host/after-taps.txt` (the same reads as
+   `after.txt`).
+
+Added log criteria: after tap 1 (My3 on) the next MENU writes `myset_label` shown 1, mode 18; after the final MENU
+`myset_label` shown 0. Loading and leaving a Myset writes Myset bank 0 (the settings from before it; NOTES of
+myset-touch section 6), so the taps' SETS may list ids of that bank; banks 1 to 8 must not change.
+
+## 9. Set to myset-panel-14: TCH and LIST, the taps with the cursor elsewhere (2026-12-10)
+
+myset-panel-14 is myset-panel-13 with `myset-list`: the place of iAUTO shows the saved Mysets at every cursor place,
+the Myset that is on is marked, and a touch on a row loads it from any cursor place
+(`experiments/2026-12-10-myset-touch/NOTES.md` section 7). The flow is as in section 8: run 1, after, then the taps
+with the cable out, then after-taps. Before the taps the camera is switched off and on, so the screen opens as a user
+finds it. Run 1 leaves Myset1 to Myset4 saved, Mysets for iAUTO On, Touch Screen Settings On and Debug Log On.
+
+| Tap | Where | Expected on the camera | Expected in the log |
+|---|---|---|---|
+| 1 | MENU | the cursor on the shooting mode; My1 to My4 in the place of iAUTO, dark gray, no row pale | `myset_list` entry not 3, mode of the shooting mode |
+| | tap **My3** | live view with My3 | `myset_touch` picked, cell 2, mode 18; `myset_screen` choice 18; `myset_mode` dial 55 |
+| 2 | MENU | My3 pale, the others dark | `myset_list` mode 18, entry not 3 |
+| | tap **My2** | live view with My2 | `myset_touch` picked, cell 1, mode 17; choice 17; `myset_mode` dial 54 |
+| 3 | MENU; tap **My2** (pale) | live view with My2 | `myset_touch` picked, cell 1, mode 17; choice 17; no `myset_mode` (lab: nothing is loaded again) |
+| 4 | MENU; tap **P** | live view in P, no My badge | `myset_touch` other_place, code 45; choice 9; `myset_mode` dial 1 |
+| 5 | MENU | My1 to My4 dark, no row pale; shutter button halfway | `myset_list` mode 9, entry not 3 |
+
+LIST (`release_check.py --list EPM2LOG.BIN`) and TCH (`--tch`) read the log of run 1 and the taps.

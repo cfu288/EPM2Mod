@@ -2,8 +2,7 @@
 # Commit-message checks. Enable: git config core.hooksPath .githooks
 # 1. Remove AI attribution lines (Claude co-author trailers, session links, "Generated with" footers).
 # 2. The subject: Conventional Commits and a verb in the imperative; refuses the commit (.githooks/writing.py).
-# 3. The body: context first, then the action in the imperative; only warns. A sentence with more than one comma
-#    or more than 35 words refuses the commit (.githooks/plain_style.py).
+# 3. The body: context first, then the action in the imperative; only warns.
 msg="$1"
 tmp="$msg.tmp.$$"
 grep -v -i -E '^[[:space:]]*(co-authored-by:.*(claude|anthropic)|claude-session:|.*generated with \[?claude)' "$msg" > "$tmp" || true

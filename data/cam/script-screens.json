@@ -91,8 +91,8 @@
   },
   {
    "name": "Firmware",
-   "hash": "72345357573a4b31"
+   "hash": "f6378c5d44deac84"
   }
  ],
- "build": "myset-panel-12"
+ "build": "myset-panel-14"
 }

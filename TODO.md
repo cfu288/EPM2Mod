@@ -4,9 +4,8 @@ Open work. When an item is done, move its result to the camera log or the README
 
 ## Release
 
-- **Myset list: touch on the mode screen.** On myset-panel-11 a touch on the Myset rows of the mode screen does nothing;
-  the keys work (reported by the owner, 2026-12-10). It blocks the release. The fix comes as myset-panel-12, with a
-  touch test.
+- **Make the release candidate.** myset-panel-14 is pinned and camera-tested. After this PR merges, dry-run the release workflow from main, then make the release candidate.
+- **Find why the taps after a release run left no Debug Log record** on myset-panel-13. On myset-panel-14 the taps after an off and on were logged.
 
 ## Experiments after the release
 

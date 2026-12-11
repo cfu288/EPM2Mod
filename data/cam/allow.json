@@ -1134,6 +1134,70 @@
   "257": "shutter full"
  },
  "settings": {
+  "18": {
+   "name": "setting 18: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "25": {
+   "name": "setting 25: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "27": {
+   "name": "setting 27: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "35": {
+   "name": "setting 35: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "46": {
+   "name": "setting 46: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "48": {
+   "name": "setting 48: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "57": {
+   "name": "setting 57: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "69": {
+   "name": "setting 69: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "78": {
+   "name": "setting 78: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "80": {
+   "name": "setting 80: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "159": {
+   "name": "setting 159: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "318": {
+   "name": "setting 318: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "566": {
+   "name": "setting 566: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "616": {
+   "name": "setting 616: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "665": {
+   "name": "setting 665: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "681": {
+   "name": "setting 681: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
   "2": {
    "name": "Exposure compensation (1/256 EV: 170 is +0.7)",
    "values": [

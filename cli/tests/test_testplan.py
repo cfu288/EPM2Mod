@@ -205,5 +205,15 @@ class CarryOverTests(unittest.TestCase):
             testplan.with_result(PLAN + CARRY, SHA, [READ], [(2, OLD)])
 
 
+class FlowTests(unittest.TestCase):
+    def test_a_further_invariance_row_needs_its_pass(self) -> None:
+        plan = PLAN + "| FLOW | x | y |\n"
+        self.assertEqual(testplan.invariants(plan), [*testplan.INVARIANTS, "FLOW"])
+        found = testplan.result_problems(testplan.with_result(plan, SHA, [READ]), {SHA})
+        self.assertEqual(found, ["the invariance criterion FLOW has no PASS"])
+        passed = testplan.with_result(plan, SHA, [READ + "PASS      FLOW\n"])
+        self.assertEqual(testplan.result_problems(passed, {SHA}), [])
+
+
 if __name__ == "__main__":
     unittest.main()

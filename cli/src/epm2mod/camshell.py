@@ -102,7 +102,7 @@ SETUP = (
 #: A shell variable in a script: ``{NAME}``, a name that starts with a letter or ``_`` (``{8}`` is a quantifier).
 NAME = r"\{([A-Za-z_]\w*)\}"
 #: The steps of a script.
-VERBS = ("send", "expect", "save", "wait", "until")
+VERBS = ("send", "expect", "save", "recall", "wait", "until")
 #: Exit statuses of ``run_script``: passed, an expect or until failed, a line refused during the run.
 PASSED, FAILED, REFUSED = 0, 1, 2
 
@@ -307,6 +307,7 @@ def parse_script(text: str) -> list[Step]:
         verb, _, rest = line.partition(" ")
         bad = verb not in VERBS or not rest
         bad = bad or (verb == "save" and not re.fullmatch(r"[A-Za-z_]\w* .+", rest))
+        bad = bad or (verb == "recall" and not re.fullmatch(r"[A-Za-z_]\w*", rest))
         bad = bad or (
             verb == "wait"
             and not (re.fullmatch(r"\d+(\.\d+)?", rest) and float(rest) <= 60)
@@ -315,7 +316,7 @@ def parse_script(text: str) -> list[Step]:
         if bad:
             raise Epm2ModError(
                 f"line {number}: {line!r} is not one of: send LINE, expect REGEX, save NAME REGEX, "
-                "wait SECONDS (at most 60), until SECONDS /REGEX/ LINE"
+                "recall NAME, wait SECONDS (at most 60), until SECONDS /REGEX/ LINE"
             )
         unset = sorted(set(re.findall(NAME, rest)) - saved)
         if unset and verb != "wait":
@@ -332,6 +333,8 @@ def parse_script(text: str) -> list[Step]:
             raise Epm2ModError(f"line {number}: {why}")
         if verb == "save":
             saved.add(rest.partition(" ")[0])
+        if verb == "recall":
+            saved.add(rest)
         steps.append(Step(number, verb, rest))
     return steps
 
@@ -378,10 +381,17 @@ def run_script(
     shell: Callable[[str], str],
     say: Callable[[str], None],
     sleep: Callable[[float], None] = time.sleep,
+    store: dict[str, dict[str, str]] | None = None,
 ) -> int:
-    """Run a script's steps; ``shell(line)`` returns the camera's answer. Return ``PASSED``, ``FAILED`` or ``REFUSED``."""
+    """Run a script's steps; ``shell(line)`` returns the camera's answer. Return ``PASSED``, ``FAILED`` or ``REFUSED``.
+
+    ``store`` keeps saved values from one run to the next: each ``save`` writes its value and the line it was read
+    from into it, and ``recall NAME`` reads the value that an earlier run saved. When that line was a setting read, the
+    guard learns the value as read from this camera, so a later Set may write it back (a release test puts the
+    settings of the camera's owner back this way).
+    """
     env: dict[str, str] = {}
-    last = ""
+    last, sent = "", ""
 
     def fill(text: str, regex: bool = False) -> str:
         """Return ``text`` with each ``{NAME}`` replaced by its saved value (escaped in a regular expression)."""
@@ -408,7 +418,7 @@ def run_script(
             got = send(line)
             if got is None:
                 return REFUSED
-            last = got
+            last, sent = got, line
             say(last.rstrip())
         elif step.verb == "expect":
             ok = re.search(fill(step.rest, regex=True), last) is not None
@@ -422,7 +432,17 @@ def run_script(
                 say(f"  save {name}: /{rx}/ not found: FAILED")
                 return FAILED
             env[name] = match[1]
+            if store is not None:
+                store[name] = {"value": match[1], "read": sent}
             say(f"  save {name} = {match[1]}")
+        elif step.verb == "recall":
+            kept = (store or {}).get(step.rest)
+            if kept is None:
+                say(f"  recall {step.rest}: no earlier run saved it: FAILED")
+                return FAILED
+            env[step.rest] = kept["value"]
+            guard.learn(kept["read"], f"value:{kept['value']}")
+            say(f"  recall {step.rest} = {kept['value']}")
         elif step.verb == "wait":
             sleep(float(step.rest))
         else:  # until SECONDS /REGEX/ LINE
@@ -437,7 +457,7 @@ def run_script(
                 got = send(line)
                 if got is None:
                     return REFUSED
-                last = got
+                last, sent = got, line
                 if re.search(rx, last):
                     say(f"{last.rstrip()}\n  until /{rx}/: ok")
                     break

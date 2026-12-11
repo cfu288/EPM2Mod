@@ -1,0 +1,101 @@
+{
+ "what": "The twelve Olympus art filters unchanged; film simulations loaded from the SD card with Custom Menu J, Load Looks, overwrite the entries the file lists, without Natural's selective colour changes on top, are applied at power-on before the first picture, and a photo taken with one, and a JPEG that RAW Data Edit develops with one (Current, Custom1, Custom2), records the film's name (EXIF ImageDescription); interval shooting with up to 240 frames, a level gauge with calibration that keeps the shooting information of the histogram screen (as the PEN-F does), and focus peaking, which in MF shows the lines in the normal live view the whole time (no magnified view needed, with any lens) and with MF Assist when the focus ring turns; a Debug Log row in Custom Menu J (Off by default) that writes EPM2LOG.BIN to the card for developers; a Lowest S/S Setting row in Custom Menu E (the shutter speed at which ISO Auto starts to rise in P and A); spot metering at the AF target: Custom Menu E, Spot Metering, has an On/Off row each for Spot, Spot Hilight and Spot Shadow (all Off by default); a variant set to On meters at the AF point set by a touch on the screen, or else at the selected AF target in single-target AF; Light Box, as on the E-M10 and later bodies: Custom Menu D, \u25b6/Info Settings, \u25b6 Info has a Light Box row (Off by default); with it On, INFO in playback shows two pictures side by side, to compare them, and the control dial zooms both one step per detent; RAW Data Edit has an ART BKT row, which develops a RAW once in the current Picture Mode and once per film simulation or art filter that is On in Shooting Menu 2, Bracketing, ART BKT, each as its own JPEG that records its film's name (EXIF ImageDescription); Preset MF (experimental, snap focus): Fn Function has a Preset MF entry right after Live Guide, and Custom Menu A a Preset MF distance row right after AF Mode (1m, 1.5m, 2m (default), 2.5m, 3.5m, 5m, INF, Hyperfocal); Fn switches to MF and the lens goes to that distance, the top left of live view shows the distance and the zone of sharpness, and Fn again returns to the AF mode before; ISO LOW (about ISO 100) below 200 in the ISO list for stills, as the E-PL6 has it: one stop more exposure and a third of a stop more sensor gain than ISO 200 (as the E-P5 and E-PL6; camera-measured on iso-low-2) and less highlight range; ISO Auto does not use it; the names of the added menu rows read the same in every menu language; the Firmware screen shows the build's label (Body : 1.6  EPM2Mod 2027.01.22); with Debug Log On the log records each still exposure, each recorded or developed frame and each change of the ISO setting with the ISO, the sensor gain and the digital gain it used; playback information shows ISO LOW for a photo taken at LOW, and with Debug Log On the log records each time it does; with ART BKT while shooting, each JPEG records the name of the film simulation it is developed with, and with Debug Log On the log records each frame's entry and the name written; Myset button: a button set to Myset1 to Myset4 switches to that Myset with one press and back with the next, instead of working only while it is held; the screen that MENU opens can leave a Myset, and a Myset is left when no button is set to it; a Myset stores Peaking, Lowest S/S Setting, the three Spot Metering rows and Preset MF distance; Spot Hilight is no longer set to On by Reset/Myset, Myset n, Yes; with Debug Log On the log records each press of a Myset button, each Myset save and recall, each start, the values of the six rows at each of them and every write of the Spot Hilight setting; the shooting icons show again after a press; Mysets on the top menu: Custom Menu B. Button/Dial has a row Mysets for iAUTO (Off by default), whose help reads \"Show saved Mysets on the mode screen in place of iAUTO.\" in every menu language; with it On the top menu's iAUTO position offers the saved Mysets (up and down step through them, the text line names the Myset), and OK loads one with its own shooting mode; the top menu leaves it; with Debug Log On the log records each top-menu open, step and choice and, at each Myset record, the shooting mode, Picture Mode, ART entry, WB, WB shift, exposure compensation, AF target and tone curve; on that position the top menu shows the saved Mysets as My1 to My4 on the position's pale strip, as it shows P, A, S and M, the one that OK loads in blue, and while the cursor is on another position a label with that Myset's name stands over iAUTO's; with Debug Log On the log records each time these are drawn or removed, with the Mysets listed and the one chosen; with Debug Log On the log writes the film_stage record once per change on each processor, not once per frame while the peaking lines show; a test tool: Custom Menu J has a row Run Custom Script (Off by default) that runs only script files that carry the stamp of the computer's check, when it is set to On or, once, when its stored value is written as 2 over the USB cable; the stock row LV Close Up Mode in Custom Menu D shows its own name and help again (data/specs/lv-closeup-texts.json); every console and `sdk api` command answers as on the stock camera: the code and data the build kept in them moved to string pools of segment 1 that nothing reads (data/specs/console-restore.json); ISO LOW is taken out: the ISO lists, pickers and floors are stock again (data/specs/iso-low-off.json); with Debug Log On the log is not written to the card after a USB session until the next start (data/specs/log-pc-off.json); with Debug Log On a ring whose flushed count was changed in RAM while the camera was off is written to the card again (data/specs/log-flush-clamp.json); on the mode screen a touch on a Myset row loads that Myset, as a touch on P, A, S or M loads that mode, and with Debug Log On the log records each press on the screen (data/specs/myset-touch.json); the label over iAUTO names the Myset that is on, and with no Myset on the place shows iAUTO's own label (data/specs/myset-label.json)",
+ "stock": "OLY_E_101_1600_0000_0000.BIN",
+ "specs": [
+  "data/specs/interval-timelapse-v2.json",
+  "data/specs/interval-frames-240.json",
+  "data/specs/level-gauge-lvinfo-row.json",
+  "data/specs/level-adjust-row.json",
+  "data/specs/peaking-direct-4.json",
+  "data/specs/peaking-gain-2x.json",
+  "data/specs/custom-menu-rows-9.json",
+  "data/specs/peaking-colours.json",
+  "data/specs/peaking-fast.json",
+  "data/specs/peaking-save-guard.json",
+  "data/specs/looks-menu-4.json",
+  "data/specs/stock-films-structure-4.json",
+  "data/specs/card-looks-10.json",
+  "data/specs/log-menu-4.json",
+  "data/specs/lss-menu.json",
+  "data/specs/lss-core.json",
+  "data/specs/build-label.json",
+  "data/specs/gauge-info.json",
+  "data/specs/gauge-bar-left-2.json",
+  "data/specs/peaking-mf-2.json",
+  "data/specs/spot-core-2.json",
+  "data/specs/spot-menu.json",
+  "data/specs/light-box-row-2.json",
+  "data/specs/light-box-switch.json",
+  "data/specs/raw-edit-art-bkt-3.json",
+  "data/specs/light-box-dial.json",
+  "data/specs/raw-edit-film-name.json",
+  "data/specs/snap-menu.json",
+  "data/specs/snap-focus.json",
+  "data/specs/iso-low.json",
+  "data/specs/iso-low-play.json",
+  "data/specs/artbkt-names.json",
+  "data/specs/myset-button-2.json",
+  "data/specs/myset-coverage.json",
+  "data/specs/myset-log-2.json",
+  "data/specs/myset-modescreen-3.json",
+  "data/specs/myset-panel-4.json",
+  "data/specs/card-runner-10.json",
+  "data/specs/lv-closeup-texts.json",
+  "data/specs/console-restore.json",
+  "data/specs/iso-low-off.json",
+  "data/specs/log-pc-off.json",
+  "data/specs/log-flush-clamp.json",
+  "data/specs/myset-touch.json",
+  "data/specs/myset-label.json"
+ ],
+ "sha256": "c29bdf70407efd1c2137c6a45041da7e37218e3fcc9b35f59474e33fc14b55a1",
+ "camera_tested": "2026-12-10",
+ "first_code": true,
+ "developer_tool": true,
+ "label": "2027.01.22",
+ "no_stabilizer": {
+  "specs": [
+   "data/specs/no-ibis.json",
+   "data/specs/no-ibis-menu.json"
+  ],
+  "boot_differs": [
+   {
+    "reference": "  BS.wb 2A001001 00007102",
+    "image": "  wb 2A001001 00007102",
+    "why": "The stabilizer is not started, so its fault report (error 0x8228 in the emulator) and the settings save that goes with it do not happen; 'BS.' is printed with that save"
+   },
+   {
+    "reference": "file task: 16.5 cmd 0x00000031 0x00000006 0xf0000000 0x60002740",
+    "image": "file task: 16.4 cmd 0x00000031 0x00000006 0xf0000000 0x60002440",
+    "why": "A buffer address of the file task's first command is 0x300 lower: the stabilizer start's memory is not allocated"
+   },
+   {
+    "reference": "stand-ins and observers hit: S-GIOTIMER x3216, S-CONSOLE x389, boot-mark x173, S-OSDFILL x4, S-FLASHREAD0 x31, S-BANKRESTORE x2, S-FLASHWRITE x3, S-FLASHERASE x6, idle x275, idle x9096, S-ROLC x122, S-DIV0 x1, S-GIOIN x3180, S-PWM x2, S-PWM-duty x2, S-BC x9, S-BATT x2, errlog x2, oxf-event x259, api_exec_start x8, api_exec_post x8, fileclbk-cmd x1, usrfast-log x18, S-DMA-reserve x246, S-DMA x246, S-DMA-finish x246, S-IIC-write x31, S-IIC-read x50, S-SIO x70, S-SIORAW-tx x8, S-SIORAW-rx x7, S-CAM x2, S-TAKEAPI x8, S-ACC-out x20, S-OSDFILL(cpu1) x2",
+    "image": "stand-ins and observers hit: S-GIOTIMER x3216, S-CONSOLE x386, boot-mark x173, S-OSDFILL x4, S-FLASHREAD0 x31, S-BANKRESTORE x1, S-FLASHWRITE x3, S-FLASHERASE x6, idle x275, idle x9091, S-ROLC x122, S-DIV0 x1, S-GIOIN x3180, S-PWM x2, S-PWM-duty x2, S-BATT x2, errlog x2, oxf-event x259, api_exec_start x8, api_exec_post x8, fileclbk-cmd x1, usrfast-log x18, S-DMA-reserve x246, S-DMA x246, S-DMA-finish x246, S-IIC-write x31, S-IIC-read x50, S-SIO x70, S-SIORAW-tx x8, S-SIORAW-rx x7, S-CAM x2, S-TAKEAPI x8, S-ACC-out x20, S-OSDFILL(cpu1) x2",
+    "why": "S-BC, the stand-in for the stabilizer, is not called; one bank save fewer (the fault report's) and 3 console characters fewer ('BS.')"
+   },
+   {
+    "reference": "I2C transfers 81 | SIO client transfers 70 | BC transactions 9 | SD commands 0 | DMA 246 | S-DIV0 1 | refused MMIO 0",
+    "image": "I2C transfers 81 | SIO client transfers 70 | BC transactions 0 | SD commands 0 | DMA 246 | S-DIV0 1 | refused MMIO 0",
+    "why": "No transaction is sent to the stabilizer"
+   }
+  ]
+ },
+ "menu_differs": {
+  "base": "myset-panel-6",
+  "screens": [
+   {
+    "prefix": "custrows03",
+    "why": "Custom Menu D: the row LV Close Up Mode reads its own name and help again, not Hyperfocal"
+   },
+   {
+    "prefix": "custrows04",
+    "why": "Custom Menu D: the row LV Close Up Mode reads its own name and help again, not Hyperfocal"
+   },
+   {
+    "prefix": "custrows05.03",
+    "why": "Custom Menu E, ISO: the picker lists Auto, 200 ... 25600 again, without LOW"
+   }
+  ]
+ }
+}

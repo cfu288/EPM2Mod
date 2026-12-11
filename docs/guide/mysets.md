@@ -63,9 +63,10 @@ not a Myset. With the row set to **On**, the Myset stays on.
 3. Press **OK**. The camera switches to the Myset and its shooting mode.
 4. To go back, press **MENU** and then **OK**. The camera returns to the mode and settings you had before.
 
-When the cursor is on another place, the Myset place shows a label with the Myset that **OK** loads.
+The saved Mysets show in the place of iAUTO whenever the top menu opens, so you can also tap one to switch to it. The
+Myset that is on shows in a pale row.
 
-<img src="../images/ui/myset-top-menu-label.png" width="320" alt="The top menu with the cursor on SCN and the label My2 on the Myset place">
+<img src="../images/ui/myset-top-menu-list.png" width="320" alt="The top menu with My1 to My4 in the place of iAUTO and My3 in a pale row">
 
 When **Fn Function** is set to the same Myset, one press of **Fn** also goes back.
 
