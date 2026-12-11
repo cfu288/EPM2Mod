@@ -90,6 +90,7 @@ step "PARTIAL: save Myset4 (ART1), reset Myset1 and Myset3 so only Myset2 and My
 step "PARTIAL: open top menu with 2 saved Mysets, select second row (Myset4), verify load and exit"
   key MENU RIGHT RIGHT RIGHT DOWN OK
   wait 1.5
+  expect event myset_panel place.rows == 2 place.mysets == 0x0A [PARTIAL]
   expect event myset_mode mode.dial == 56 [PARTIAL]
   expect get 111 == 100 [PARTIAL]
   key MENU OK
