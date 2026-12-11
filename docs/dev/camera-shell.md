@@ -163,7 +163,7 @@ Write one step per line. Blank lines are ignored and lines starting with `#` are
 | `send LINE` | Send one shell line and print its answer |
 | `expect REGEX` | Exit 1 unless the last answer matches |
 | `save NAME REGEX` | Store capture group 1 as `{NAME}` for later steps (`REGEX` must have a capture group) |
-| `recall NAME` | Load `{NAME}` from the state store (`--state`, default `~/.local/state/epm2mod/camera-saved`). When a run changes a value the store holds, the store before the run is kept next to it with the suffix `.prev.json`, so a rerun cannot lose the values saved first |
+| `recall NAME` | Load `{NAME}` from the state store (`--state`, default `~/.local/state/epm2mod/camera-saved`). When a run changes a value the store holds, the store from before the run is kept alongside it with `.prev` inserted before its suffix (`camera-saved.prev` for the default), so a rerun cannot lose the values saved first |
 | `wait SECONDS` | Pause up to 60 seconds |
 | `until SECONDS /REGEX/ LINE` | Poll `LINE` every 0.5 s until it matches or times out |
 

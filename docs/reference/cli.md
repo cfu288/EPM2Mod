@@ -872,7 +872,7 @@ epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] SCRIPT
 | Argument | What | Default |
 |---|---|---|
 | `SCRIPT` | one step per line: send LINE, expect REGEX, save NAME REGEX, recall NAME, wait SECONDS, until SECONDS /REGEX/ LINE; # lines are copied into the transcript |  |
-| `--state FILE` | the values that save steps keep for a recall in a later run; when a run changes a value the file holds, the file before the run is kept as FILE with the suffix .prev.json; default: ~/.local/state/epm2mod/camera-saved | ~/.local/state/epm2mod/camera-saved |
+| `--state FILE` | the values that save steps keep for a recall in a later run; when a run changes a value the file holds, the file before the run is kept beside it, with .prev added before its suffix; default: ~/.local/state/epm2mod/camera-saved | ~/.local/state/epm2mod/camera-saved |
 | `--out FILE` | the transcript; default: SCRIPT with the suffix .log |  |
 | `--dry-run` | check the script and print the lines it would send; send nothing |  |
 

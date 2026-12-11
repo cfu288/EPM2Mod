@@ -726,7 +726,7 @@ class CommandTests(unittest.TestCase):
                 status, text = self.run_cli("camera", "run", str(script), "--state", str(state))
             self.assertEqual(status, 1, text)
             self.assertEqual(json.loads(state.read_text())["c2"]["value"], "0")
-            self.assertEqual(json.loads(Path(tmp, "saved.prev.json").read_text()), first)
+            self.assertEqual(json.loads(state.with_suffix(".prev" + state.suffix).read_text()), first)
 
     def test_the_dry_run_fills_names_from_the_store(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

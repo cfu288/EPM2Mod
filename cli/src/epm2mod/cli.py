@@ -1736,7 +1736,7 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
                 state.parent.mkdir(parents=True, exist_ok=True)
                 if any(earlier.get(k, v) != v for k, v in store.items()):
                     # A rerun after a failed restore would otherwise overwrite the values saved first.
-                    write_json(state.with_suffix(".prev.json"), earlier)
+                    write_json(state.with_suffix(".prev" + state.suffix), earlier)
                 write_json(state, store)
         except Epm2ModError as error:
             say(f"# {error}")
@@ -2345,7 +2345,7 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             metavar="FILE",
             default="~/.local/state/epm2mod/camera-saved",
             help="the values that save steps keep for a recall in a later run; when a run changes a value "
-            "the file holds, the file before the run is kept as FILE with the suffix .prev.json; default: %(default)s",
+            "the file holds, the file before the run is kept beside it, with .prev added before its suffix; default: %(default)s",
         )
         sub.add_argument(
             "--out",
