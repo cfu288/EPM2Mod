@@ -210,6 +210,8 @@ FAIL      SHOT
 
 ## Reference
 
+The [camera API reference](../reference/camera-api.md) gives each step's arguments, Debug Log records and results. It also gives the meaning of each setting id.
+
 ### Source statements
 
 `#` starts a comment except inside `shell` or `expect answer` lines. Numbers are decimal or `0x` hexadecimal.

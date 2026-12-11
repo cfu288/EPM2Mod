@@ -12,6 +12,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import struct
 import sys
 import tempfile
@@ -401,6 +402,8 @@ class DataTests(unittest.TestCase):
                 self.assertIn(entry["class"], readme.CAM_EFFECTS)
                 for arg in entry["args"]:
                     self.assertEqual(sorted(arg), ["name", "range", "type"])
+                for ret in entry["returns"]:
+                    self.assertEqual(sorted(ret), ["field", "meaning", "type"])
                 for key in ("why", "use", "output", "example"):
                     self.assertTrue(entry[key].strip())
                 self.assertRegex(entry["example_source"], rf"\A({source})\Z")
@@ -409,6 +412,12 @@ class DataTests(unittest.TestCase):
                 self.assertIn(name, DATA["sdk_queries"])
                 self.assertEqual(sorted(entry), ["example", "example_source", "use"])
                 self.assertRegex(entry["example_source"], rf"\A({source})\Z")
+
+    def test_the_api_reference_has_a_row_for_each_setting(self) -> None:
+        page = (ROOT / "docs" / "reference" / "camera-api.md").read_text("utf-8")
+        rows = set(re.findall(r"^\| (\d+)(?: to (\d+))? \|", page, re.M))
+        ids = {n for a, b in rows for n in range(int(a), int(b or a) + 1)}
+        self.assertEqual(sorted({int(k) for k in DATA["settings"]} - ids), [])
 
     def test_the_query_arguments_belong_to_queries(self) -> None:
         self.assertLessEqual(set(DATA["sdk_query_args"]), set(DATA["sdk_queries"]))

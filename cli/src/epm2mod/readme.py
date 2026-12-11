@@ -272,6 +272,7 @@ CAM_FIELDS = (
     "why",
     "use",
     "output",
+    "returns",
     "example",
     "example_source",
 )
@@ -359,6 +360,39 @@ def cam_reference_block(paths: RepoPaths, folder: Path) -> str:
         for entry in group:
             out += _example(entry["line"], entry)
     out += _sdk_queries(paths, data, folder)
+    return "\n".join(out).lstrip("\n") + "\n"
+
+
+def cam_api_block(paths: RepoPaths, folder: Path) -> str:
+    """Return each line that ``epm2mod camera`` may send as a call: its arguments with types, and its answer field by field."""
+    _, entries = _cam_entries(paths)
+    out: list[str] = []
+    family = ""
+    for entry in entries:
+        if entry["line"].split()[0] != family:
+            family = entry["line"].split()[0]
+            out += [
+                "",
+                f"### {family}",
+                "",
+                "| Command | Class | Arguments | Returns | What it does |",
+                "|---|---|---|---|---|",
+            ]
+        args = "; ".join(
+            f"{_code(a['name'])}: {cell(a['type'])}, {cell(a['range'])}"
+            for a in entry["args"]
+        )
+        returns = "; ".join(
+            f"{_code(r['field'])} ({cell(r['type'])}): {cell(r['meaning'])}"
+            for r in entry["returns"]
+        )
+        cells = [
+            entry["class"],
+            args or "none",
+            returns or "nothing (an empty answer)",
+            cell(entry["why"]),
+        ]
+        out.append(f"| {_code(entry['line'])} | " + " | ".join(cells) + " |")
     return "\n".join(out).lstrip("\n") + "\n"
 
 
@@ -468,6 +502,7 @@ BLOCKS: dict[str, Callable[[RepoPaths, Path], str]] = {
     "builds": builds_block,
     "films": films_block,
     "cam-reference": cam_reference_block,
+    "cam-api": cam_api_block,
     "cam-never": cam_never_block,
     "cam-others": cam_others_block,
     "cam-sdk-groups": cam_sdk_groups_block,
