@@ -1,7 +1,7 @@
 # Install
 
 <!-- BEGIN GENERATED: pinned-build -->
-`install` on the command line writes the firmware **`myset-panel-14`**, with every feature in the [feature list](../../README.md#added-features). It passed its camera test on 2026-12-11 ([camera log](../camera-log/)). The installer writes the firmware of its release. The [latest release table](../../README.md#in-the-latest-release) in the README lists the features of that firmware.
+`install` on the command line writes the firmware **`myset-panel-14`**, with every feature in the [feature list](../../README.md#added-features). It passed its camera test on 2026-12-11 ([camera log](../camera-log/)). The installer writes the firmware of its release.
 
 | | sha256 |
 |---|---|
