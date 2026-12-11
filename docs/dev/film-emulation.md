@@ -29,7 +29,7 @@ A group score (such as "natural colors 1.2") is the mean ΔE across all patches 
 
 ## 2. Measure a film simulation with a synthetic test RAW
 
-Photographing physical charts introduces lighting and lens and white-balance errors as large as the differences being measured. Instead, we feed the camera a **synthetic RAW** (`emulator/testraw/PB130001.ORF`) with exact known pixel values. `make_mock2.py` and `orfcodec.py` in `experiments/2026-11-09-film-portra/` generate it using a real photo header with personal metadata blanked (older test RAWs are in git at `0fe516d`).
+Photographing physical charts introduces lighting and lens and white-balance errors as large as the differences being measured. Instead, we feed the camera a **synthetic RAW** ([emulator/testraw/PB130001.ORF](../../emulator/testraw/PB130001.ORF)) with exact known pixel values. [make_mock2.py](../../experiments/2026-11-09-film-portra/make_mock2.py) and `orfcodec.py` generate it using a real photo header with personal metadata blanked. For patch layouts and camera usage, see [testraw/README.md](../../experiments/2026-11-09-film-portra/testraw/README.md).
 
 1. Write the look pack to the SD card (`epm2mod films set` or `epm2mod look pack`) and copy the test RAW into `DCIM/100OLYMP/`.
 2. On the camera, run **Load Looks**. Select each ART entry as **Picture Mode** and develop the RAW with **RAW Data Edit → Current**.
@@ -51,7 +51,7 @@ Main test image (`PB130001.ORF`):
 | Edge-of-gamut colors | 300 | extreme saturated colors |
 | Coarse color cube, markers, repeats | about 480 | coverage, patch location, uniformity |
 
-A second test RAW (`PB130002.ORF`) fills two thirds of the frame with blue sky and sea and repeats main patches in the remaining third. A scene-independent film simulation produces identical patch colors in both files.
+A second test RAW ([emulator/testraw/PB130002.ORF](../../emulator/testraw/PB130002.ORF)) fills two thirds of the frame with blue sky and sea and repeats main patches in the remaining third. A scene-independent film simulation produces identical patch colors in both files.
 
 Synthetic RAW tests do not measure real-world light spectra or scene-dependent sharpening and noise reduction or live view and movie rendering.
 

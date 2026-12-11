@@ -8,7 +8,7 @@ Files in this folder store film simulation metadata and fitted parameters:
 - `fits/*.npz`: Fitted camera parameters per film simulation. Each file stores three 1,024-point tone curves plus a saturation gain and six-axis saturation/hue values and a 3 × 3 matrix and two chroma curves.
   - `fits/doublex3.npz` encodes Double-X as a color look with saturation gain `0` and an art matrix gray mix (`experiments/2026-11-17-card-looks/design.md`).
   - `fits/*-n2.npz` are the active catalog fits calibrated without the 12-region stage (`films-twelve-off`, measured 2026-11-21 in `experiments/2026-11-20-model-calibration/NOTES.md` §9–11).
-  - Remaining `.npz` files are earlier fits still referenced by older specs or tests (unreferenced fits were removed on 2026-11-21; see `docs/dev/moved-paths.md`).
+  - Remaining `.npz` files are earlier fits still referenced by older specs or tests (unreferenced fits were removed on 2026-11-21).
 - `lut-model.json`: Camera model used by the website "Bring your own LUT" fitter. It bundles `lut-model-calib.npz` constants and stock Natural test-RAW patches and a Portra 400 starting fit (derived from spektrafilm under CC BY-SA 4.0). Regenerate with `uv run python web/scripts/export_lut_model.py --outputs DIR`. The script also writes stock tone tables to git-ignored `web/apps/site/public/lut/firmware-tables.json` for local dev. On the public site, the browser extracts those tables locally from a firmware file the user selects ([web/README.md](../../web/README.md)).
 - `lut-model-accuracy.json`: Measured camera ΔE2000 error on unseen film simulations (2026-12-01), shown next to computed fit metrics on the site.
 
