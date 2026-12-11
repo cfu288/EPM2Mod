@@ -3,8 +3,9 @@
 
     uv run python tools/check_pr_text.py --title "feat(web): add the LUT tool" --body-file body.md
 
-Exit status 1 when the title breaks the subject rule of the commit-msg hook (.githooks/writing.py), or when the
-title or the body has text that a reader who has never seen the work cannot understand (.githooks/plain_words.py).
+Exit status 1 when the title breaks the subject rule of the commit-msg hook (.githooks/writing.py), when the
+title or the body has text that a reader who has never seen the work cannot understand (.githooks/plain_words.py),
+or when a sentence of the body has more than one comma or more than 35 words (.githooks/plain_style.py).
 A body over 500 words gets a warning, which does not change the exit status.
 `--body-file -` reads the body from standard input. CI's PR title workflow runs this script on each pull request.
 """
@@ -31,6 +32,11 @@ def main() -> int:
     if args.body_file:
         body = sys.stdin.read() if args.body_file == "-" else Path(args.body_file).read_text(encoding="utf-8")
         errors += [f"body: {problem}" for problem in plain_words.body_problems(body) + plain_words.format_problems(body)]
+        sentences = plain_style.sentence_problems(body)
+        errors += [f"body: {message}" for _line, hard, message in sentences if hard]
+        for _line, hard, message in sentences:
+            if not hard:
+                print(f"body: warning: {message}", file=sys.stderr)
         too_long = writing.length_problem(body)
         if too_long:
             print(f"body: warning: {too_long}", file=sys.stderr)

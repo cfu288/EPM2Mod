@@ -17,6 +17,12 @@ The kinds, each with the fixed phrases of RULES:
 colon_problems(text) asks, for a pull request title or body, whether each colon inside a sentence is the best way
 to write it.
 
+sentence_problems(text) returns, for prose or Markdown, each sentence with more than one comma or more than
+SOFT_WORDS words, as (line, hard, message). A hard one fails the check: more than one comma (one point per
+sentence) or more than HARD_WORDS words. A sentence of SOFT_WORDS to HARD_WORDS words only warns. A list of
+plain nouns ("ISO LOW, Mysets and snap focus") is flagged too: no rule tells it reliably from a chain of clauses,
+so write a long list as a bulleted list.
+
 Each rule has an example of the fault and of the plain form. The rules find fixed phrases only: a roundabout
 sentence in other words passes. When one gets through, add its phrase and an example here.
 shortcut: no grammar, so a person as the subject of a hedge or a quoted phrase is also reported; add a parser when
@@ -62,6 +68,77 @@ COMPOUND = re.compile(r"(?<![\w/.@#-])[A-Za-z]+(?:-[A-Za-z]+)+(?![\w/.-])")
 KNOWN_COMPOUNDS = set(Path(__file__).with_name("plain_style_compounds.txt").read_text(encoding="utf-8").split())
 #: Code spans, quoted text and links are not prose.
 NOT_PROSE = re.compile(r"```.*?```|`[^`\n]*`|\"[^\"\n]*\"|“[^”\n]*”|(?<![A-Za-z])'[^'\n]{3,}'(?![A-Za-z])|\([^)\n]*://[^)\n]*\)", re.S)
+
+
+def markdown_prose(text: str) -> str:
+    """Return Markdown with everything that is not prose blanked; line numbers stay the same.
+
+    Blanked: generated blocks, fenced code, HTML comments, pictures, link targets (the link text stays), inline code,
+    words in bold (button and menu names as the camera shows them), table rows and headings.
+    """
+
+    def blank(match: re.Match[str]) -> str:
+        return re.sub(r"[^\n]", " ", match.group(0))
+
+    text = re.sub(r"<!-- BEGIN GENERATED: ([a-z-]+) -->.*?<!-- END GENERATED: \1 -->", blank, text, flags=re.S)
+    text = re.sub(r"```.*?```", blank, text, flags=re.S)
+    text = re.sub(r"<!--.*?-->", blank, text, flags=re.S)
+    text = re.sub(r"<img[^>]*>|!\[[^\]]*\]\([^)]*\)", blank, text)
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", lambda m: m.group(1) + " " * (len(m.group(0)) - len(m.group(1))), text)
+    text = re.sub(r"`[^`\n]*`", blank, text)
+    text = re.sub(r"\*\*[^*\n]*\*\*", blank, text)
+    lines = [" " * len(line) if line.lstrip().startswith(("|", "#")) else line for line in text.split("\n")]
+    return "\n".join(lines)
+
+
+#: The house rule: a sentence under SOFT_WORDS words, never over HARD_WORDS, and with one comma at most.
+SOFT_WORDS, HARD_WORDS, MAX_COMMAS = 25, 35, 1
+#: A list item, a quote or a table row starts a new block: a sentence never runs across it.
+NEW_BLOCK = re.compile(r"\s*(([-*+>]|\d+\.)\s|\|)")
+
+
+def _blocks(prose: str) -> list[tuple[int, str]]:
+    """Return (first line number, paragraph) for each paragraph and each list item of `prose`."""
+    found: list[tuple[int, str]] = []
+    start, buf = 0, list[str]()
+    for number, line in enumerate(prose.split("\n"), 1):
+        if (not line.strip() or NEW_BLOCK.match(line)) and buf:
+            found.append((start, "\n".join(buf)))
+            buf = []
+        if line.strip():
+            start = start if buf else number
+            buf.append(line)
+    if buf:
+        found.append((start, "\n".join(buf)))
+    return found
+
+
+def sentence_problems(text: str) -> list[tuple[int, bool, str]]:
+    """Return (line, hard, message) for each sentence of `text` with too many commas or words.
+
+    `text` is Markdown or plain prose; code, links, bold names, tables, headings and quoted text do not count.
+    """
+    prose = NOT_PROSE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), markdown_prose(text))
+    found = []
+    for start, para in _blocks(prose):
+        offset = 0
+        for sentence in re.split(r"(?<=[.!?])\s+", para):
+            at = para.find(sentence, offset)
+            offset = at + len(sentence)
+            line = start + para.count("\n", 0, at)
+            short = " ".join(sentence.split())[:50]
+            commas = len(re.findall(r",(?!\d)", sentence))  # a comma inside a number (1,000) does not count
+            words = len(re.findall(r"\w+", sentence))
+            if commas > MAX_COMMAS:
+                found.append((line, True, f"line {line}: commas: {commas} commas in '{short}...': one point per "
+                              "sentence; split it, cut the clause that restates, or make a list a bulleted list"))
+            if words > HARD_WORDS:
+                found.append((line, True, f"line {line}: long: {words} words in '{short}...': split it "
+                              f"(under {SOFT_WORDS}, never over {HARD_WORDS})"))
+            elif words > SOFT_WORDS:
+                found.append((line, False, f"line {line}: long: {words} words in '{short}...': split it "
+                              f"(under {SOFT_WORDS})"))
+    return found
 
 
 def problems(text: str) -> list[str]:
