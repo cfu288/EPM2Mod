@@ -23,12 +23,6 @@ Repository containing the current work for creating a custom firmware mod for th
 | [Film simulation names with ART BKT](docs/guide/film-looks.md#usage)<br>With ART BKT while shooting, each JPEG records the name of its own film simulation. | <img src="docs/images/ui/art-bkt-rows.png" width="240" alt="The ART BKT screen with Portra 400 and Velvia set to On"> |
 | [Snap focus](docs/guide/snap-focus.md)<br>Focus at a distance you set in advance with one press of Fn, to shoot without waiting for AF. Tested on three Olympus M.Zuiko lenses: 17 mm f/2.8, 45 mm f/1.8 and 40-150 mm. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
 
-### Experimental or not yet released
-
-| Feature | |
-|---|---|
-| [ISO LOW](docs/guide/iso-low.md)<br>One stop more exposure than ISO 200, for a slower shutter speed or a wider aperture in bright light. The RAW has 1.33 stops less highlight room. Not in the latest release or the command line install. | <img src="docs/images/ui/iso-low-live-control.png" width="240" alt="The live control with LOW selected in the ISO strip"> |
-
 [![Nine photos, each developed in the camera with Natural and the film simulations](docs/images/film-sim-comparison.jpg)](https://cfu288.github.io/EPM2Mod/films)
 
 ## Landscape of Olympus Custom Firmware

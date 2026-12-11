@@ -592,7 +592,6 @@ SITE_IDS: dict[str, str | None] = {
     "light-box": "light-box",
     "art-bkt": "art-bkt",
     "snap-focus": "snap-focus",
-    "iso-low": "iso-low",
     "mysets": "mysets",
     "disable-ibis": "disable-ibis",
     "command-line": None,
