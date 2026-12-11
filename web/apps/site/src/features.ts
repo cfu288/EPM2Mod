@@ -146,7 +146,6 @@ export const features: Feature[] = [
         alt: 'The top menu with My1 to My4 in place of iAUTO and My3 in a light blue row',
       },
       { src: 'ui/myset-fn-function.png', alt: 'The Fn Function picker at Myset1 with its help text' },
-      { src: 'ui/myset-live-view.png', alt: 'Live view in A with My1 above the mode letter' },
     ],
   },
   {
