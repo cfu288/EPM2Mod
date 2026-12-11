@@ -1449,6 +1449,17 @@ class CommandLineTests(RepoCase):
         self.assertEqual((status, document["passed"]), (1, False), text)
         self.assertIn("boot-test failed", document["problem"])
 
+    def test_build_check_refuses_an_image_that_its_specs_no_longer_make(self) -> None:
+        self.repo.free_space_tool(0)
+        self.assertEqual(self.run_cli("build", "make", "new")[0], 0)
+        self.assertEqual(self.run_cli("build", "check", "new")[0], 0)
+        self.repo.write_json(
+            "data/specs/a.json", spec_json("a", [{**BYTE_OP, "new": "cccc"}])
+        )
+        status, text = self.run_cli("build", "check", "new")
+        self.assertEqual(status, 1, text)
+        self.assertIn("is not what its specs make now", text)
+
     def test_lint_warnings_do_not_fail_and_a_report_that_cannot_be_made_does(
         self,
     ) -> None:

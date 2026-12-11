@@ -78,12 +78,14 @@ from .pipeline import (
     MakeResult,
     Outcome,
     check_free_space,
+    build_image,
     check_in_emulator,
     clear_outputs,
     image_path,
     inspect_card,
     inspect_file,
     install,
+    load_specs,
     make,
     record_test,
     restore,
@@ -1355,7 +1357,19 @@ def _build_check(args: argparse.Namespace, ctx: Context) -> int:
         )
     lines: list[str] = []
     problem = None
+    stock_data = read_stock(checkout, description.stock_firmware)
     try:
+        # When the spec files changed after build make, refuse the image: the checks would pass a stale build.
+        _, digest = build_image(
+            description, load_specs(checkout, description), stock_data
+        )
+        if digest != sha256_bytes(read_bytes(image, NotFoundError)):
+            raise BuildError(
+                f"{checkout.relative(image)} is not what its specs make now (sha256 {digest}): "
+                f"make it again with 'epm2mod build make {args.build}"
+                + (" --disable-ibis" if args.no_stabilizer else "")
+                + "'"
+            )
         lines.append(check_free_space(checkout, description))
         lines += check_in_emulator(checkout, image, description.boot_differs)
     except BuildError as error:
