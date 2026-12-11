@@ -263,9 +263,11 @@ def plan(
         plan_text: str | None = _git(paths, "show", f"origin/main:{plan_file}")
     except BuildError:
         plan_text = None
-    problems += [
-        f"test plan: {p}" for p in testplan.problems(paths, chosen, plan_text, None)
-    ]
+    # the plan of the build of the last final release was checked for that release: no change since
+    if not testplan.released_in(paths, chosen.name):
+        problems += [
+            f"test plan: {p}" for p in testplan.problems(paths, chosen, plan_text, None)
+        ]
     try:
         menus: str | None = _git(
             paths,

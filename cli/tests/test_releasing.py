@@ -71,6 +71,7 @@ class FakedRepository(unittest.TestCase):
         self.coverage: list[str] = []  # what the faked test plan check finds
         self.result: list[str] = []
         self.menus: list[str] = []  # what the faked menu comparison check finds
+        self.released: str | None = None  # the final release that pinned the build, if any
         self.firmware: set[str] = set()  # the firmware the result check was given
         for fake in (
             mock.patch.object(releasing, "_git", lambda paths, *args: self.answers[args[0]]),
@@ -82,6 +83,7 @@ class FakedRepository(unittest.TestCase):
             mock.patch.object(testplan, "problems", self.plan_problems),
             mock.patch.object(testplan, "result_problems", self.result_problems),
             mock.patch.object(testplan, "menu_problems", lambda paths, build, text: self.menus),
+            mock.patch.object(testplan, "released_in", lambda paths, name: self.released),
         ):
             fake.start()
             self.addCleanup(fake.stop)
@@ -201,6 +203,11 @@ class PlanTests(FakedRepository):
         release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
         self.assertIsNone(release)
         self.assertEqual(problems, ["test plan: the change iso-low has no row"])
+
+    def test_an_rc_of_the_build_of_the_last_final_release_skips_the_coverage_check(self) -> None:
+        self.coverage, self.released, self.checked = ["the row a is not a change since v2026.11.20"], "v2026.11.20", []
+        release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")
+        self.assertEqual(problems, [])
 
     def test_a_release_whose_menu_comparison_since_the_last_release_has_not_passed_is_refused(self) -> None:
         self.menus = ["the menu comparison has not passed"]
