@@ -305,7 +305,7 @@ The camera rejects any shell line starting with these prefixes with status 2 (se
 | Shell line fails computer validator or matches denylist | Nothing ([camera-shell.md](camera-shell.md#adding-a-command)) |
 | Run ends with non-zero status or emulator faults | Nothing |
 | Run reaches a screen in `data/cam/script-screens.json` | Naming that screen in `changes` |
-| Card file other than `EPM2LOG.BIN` changes (new `DCIM` photos and `EPM2S[1-9][A-H].BIN` captures allowed) | Nothing |
+| Card file other than `EPM2LOG.BIN` changes (new `DCIM` photos and `EPM2S[1-9][A-I].BIN` captures allowed) | Nothing |
 | Operation writes setting 448 (the runner's own flag) | Nothing |
 | Myset bank changes | `changes Myset banks` |
 | Stored setting differs at end of run | `changes settings` |

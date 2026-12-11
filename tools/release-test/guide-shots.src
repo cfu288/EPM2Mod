@@ -1,0 +1,160 @@
+# guide-shots.src: screen copies for the user guides of screens the emulator cannot show. Run 2 (the owner's list of
+# 2026-12-11): 1 live view in ART1 (a film simulation) after an AF half press, 2 MF live view with the peaking lines,
+# focused by AF first, 3 and 4 playback after five and six INFO presses (Light Box: run 2's four presses showed
+# simple, overall, histogram and Shadow/Highlight; part I copies the memory area HIGH_ISO, which playback showed). Two LN JPEGs in S-AF+MF.
+# Stops 1 and 2: `tools/shot2png.py --video DIR N OUT.png`. It starts in P, A, S or M and ends with Natural, AF Mode
+# S-AF+MF and ISO Auto; host/restore.txt writes back RAW (22), the playback display (27) and setting 1034.
+test     guide-shots
+build    myset-panel-14
+criteria PRE GRB
+changes  settings
+pace     0.6
+
+step "The start: LN (RAW Off), ART BKT Off, ISO Auto, ART1, Light Box On, Peaking Red, playback display 0, AF Mode S-AF+MF, made effective by a mode change there and back"
+  key MENU OK
+  wait 1.5
+  get 43 as START
+  expect state == 0x5100 [PRE]
+  set 22 0
+  set 10 1
+  set 406 0
+  set 6 0
+  set 363 1
+  set 111 100
+  set 257 1
+  set 458 2
+  set 27 0
+  set 291 0
+  set 672 1
+  set 677 0
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 3
+  expect get 22 == 0 [PRE]
+  expect get 10 == 1 [PRE]
+  expect get 111 == 100 [PRE]
+  expect get 43 == START [PRE]
+  expect state == 0x5100 [PRE]
+
+step "Stop 1: an AF half press, then live view in ART1 (Portra 400 with the release look pack)"
+  down HALF
+  wait 2
+  up HALF
+  wait 1
+  shell file cd /
+  expect ret == 0
+  shell file memdump EPM2S1A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1E.BIN bd73e000 3145728
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+
+step "Two pictures, each focused by a half press first, for Light Box"
+  down HALF
+  wait 2
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 4
+  down HALF
+  wait 2
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 4
+  expect event shoot_cbs cbs == 219 count >= 2 camera
+
+step "Stop 2: an AF half press, then MF (the writes, then a mode change there and back; the lens stays where AF left it): the peaking lines"
+  down HALF
+  wait 2
+  up HALF
+  wait 1
+  set 291 1
+  set 672 0
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 3
+  expect get 291 == 1 [PRE]
+  expect state == 0x5100 [PRE]
+  shell file memdump EPM2S2A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S2B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S2E.BIN bd73e000 3145728
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S2F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+
+step "Stop 3: playback of the second picture, then INFO five times: past image only, simple, overall, histogram and Shadow/Highlight (run 2), to Light Box"
+  camera-only "playback: the playback key faults the emulator"
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 3
+  key INFO
+  wait 2
+  key INFO
+  wait 2
+  key INFO
+  wait 2
+  key INFO
+  wait 2
+  key INFO
+  wait 3
+  shell file memdump EPM2S3A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S3B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S3E.BIN bd73e000 3145728
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S3F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S3I.BIN b7636200 1048576
+  expect ret == 0 [GRB]
+
+step "Stop 4: INFO once more, in case Light Box comes one press later"
+  key INFO
+  wait 3
+  shell file memdump EPM2S4A.BIN be1f4200 2150400
+  shell file memdump EPM2S4B.BIN 605afaf4 1184
+  shell file memdump EPM2S4F.BIN 60505f40 512
+  shell file memdump EPM2S4I.BIN b7636200 1048576
+  expect ret == 0 [GRB]
+
+step "The end: live view; Natural, AF Mode S-AF+MF (a mode change there and back), ISO Auto"
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 3
+  set 363 0
+  set 111 2
+  set 291 0
+  set 672 1
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  set 6 0
+  expect get 111 == 2
+  expect get 291 == 0
+  expect get 672 == 1
+  expect state == 0x5100

@@ -1,4 +1,4 @@
-"""shot2png.py DIR N OUT.png: one stop of a camera script that dumps the whole screen as a full screenshot (docs/dev/camera-scripts.md).
+"""shot2png.py [--video] DIR N OUT.png: one stop of a camera script that dumps the whole screen as a full screenshot (docs/dev/camera-scripts.md).
 shot2png.py --selftest: the format code on made-up input (exit status 0 = pass).
 
 It reads DIR/EPM2SnA.BIN and B (the display planes and palettes: grab2png.py), D (`file memdump` of the memory area
@@ -10,6 +10,11 @@ The picture behind the planes is taken (1) from the shown video page, the true p
 layouts gives a picture that is near the JPEG's, else (2) from the JPEG, decoded here and stretched to 720 x 480,
 else (3) a flat gray (the emulator has no picture). The output's first line says which. The layout of the camera's
 buffers is not known before a camera run (experiments/2026-12-08-screen-grab/NOTES.md section 6): the JPEG is the reference that picks it.
+--video: for a stop with no fresh JPEG in part D (live view, playback), decode the shown video page as packed
+YUYV, the layout the camera's mode screen stop of release14 run 1 had (difference 0.4); part D may be left out.
+Part I (0xB7636200, 1 MiB, the memory area HIGH_ISO), when part F names an address in it: playback showed a
+picture from there on the camera (guide-shots run 2, stop 3: 640 x 480, packed YUYV, 1,280 bytes a line, from
+the named address), drawn into the display window that part F's words 8 and 11 give (480 x 540 there, centred).
 shortcut: full-range BT.601 for every buffer, and a bilinear stretch in case 2; change them when a camera dump
 shows another range or filter (the printed error of case 1 is the measure).
 """
@@ -99,14 +104,44 @@ def behind(area, video, shown):
     return ref, ["picture: the JPEG, stretched to 720 x 480 here (the video page is missing or not understood)"] + says
 
 
-def shot(folder, n, out):
+def video_page(video, shown):
+    """Return the shown video page decoded as packed YUYV, and the line that says so."""
+    n = PAGES.index(shown) if shown in PAGES else 0
+    dec = dict(layouts(768, G.H))["packed YUYV"]
+    return dec(video[n * PAGE:(n + 1) * PAGE], 1024, G.W, G.H), ["picture: video page %d (%s), packed YUYV (--video)" % (
+        n, "named by part F" if shown in PAGES else "part F names none: page 0")]
+
+
+HIGH_ISO, PART_I = 0xB7636200, 1048576
+
+
+def high_iso(buf, shown, state):
+    """Return the picture part F names inside part I, placed as the display shows it, and the line that says so."""
+    at = shown - HIGH_ISO
+    if not 0 <= at <= len(buf) - 1280 * 480:
+        return None, []
+    a = np.frombuffer(buf, np.uint8, 1280 * 480, at).reshape(480, 640, 2)
+    c = a[:, :, 1]
+    pic = rgb_of(a[:, :, 0], np.repeat(c[:, 0::2], 2, axis=1), np.repeat(c[:, 1::2], 2, axis=1))
+    h, w = (struct.unpack_from("<I", state, 32)[0] >> 16) & 0xFFFF, struct.unpack_from("<I", state, 32)[0] & 0xFFFF
+    h, w = (h, w) if 0 < w <= G.W and 0 < h <= G.H else (G.H, G.W)
+    out = np.zeros((G.H, G.W, 3), np.float32)
+    x, y = (G.W - w) // 2, (G.H - h) // 2
+    out[y:y + h, x:x + w] = np.asarray(Image.fromarray(pic.astype(np.uint8)).resize((w, h), Image.BILINEAR), np.float32)
+    return out, ["picture: part I at 0x%08X, 640 x 480 packed YUYV, shown %d x %d at %d, %d" % (shown, w, h, x, y)]
+
+
+def shot(folder, n, out, video_only=False):
     def part(letter, need=True):
         path = os.path.join(folder, "EPM2S%s%s.BIN" % (n, letter))
         if not need and not os.path.exists(path):
             return b""
         return open(path, "rb").read()
-    planes, pals, area, video, state = part("A"), part("B"), part("D"), part("E", False), part("F", False)
-    pic, says = behind(area, video, struct.unpack_from("<I", state)[0] if len(state) >= 4 else 0)
+    planes, pals, area, video, state = part("A"), part("B"), part("D", not video_only), part("E", False), part("F", False)
+    shown = struct.unpack_from("<I", state)[0] if len(state) >= 4 else 0
+    pic, says = high_iso(part("I", False), shown, state)
+    if pic is None:
+        pic, says = video_page(video, shown) if video_only and video else behind(area, video, shown)
     pal8, pal4b = G.colors(struct.unpack_from("<128I", pals, 0)), G.colors(struct.unpack_from("<16I", pals, 512))
     back = [176, 176, 176] if pic is None else pic.astype(np.uint8).reshape(-1, 3).tolist()
     rgb, frames = G.page(planes, pal8, pal4b, 0, back)
@@ -170,6 +205,16 @@ def selftest():
     pic, says = behind(bytes(area), bytes(2 * PAGE), PAGES[0])   # a video page that holds no picture: the JPEG
     assert says[0].startswith("picture: the JPEG"), says
     assert behind(bytes(883200), b"", 0)[0] is None          # the emulator's dump: no picture
+    src = np.asarray(Image.fromarray(ref640.astype(np.uint8)), np.float32)
+    part_i = bytearray(PART_I)
+    part_i[0x40:0x40 + 1280 * 480] = build(src.astype(np.uint8), 640, 480, "YUYV")[:1280 * 480]
+    state = bytearray(512)
+    struct.pack_into("<I", state, 0, HIGH_ISO + 0x40)
+    struct.pack_into("<I", state, 32, 480 << 16 | 540)
+    pic, says = high_iso(bytes(part_i), HIGH_ISO + 0x40, bytes(state))
+    want = np.asarray(Image.fromarray(src.astype(np.uint8)).resize((540, 480), Image.BILINEAR), np.float32)
+    assert says and np.abs(pic[:, 90:630] - want).mean() < 3 and pic[:, :90].max() == 0, says
+    assert high_iso(bytes(part_i), PAGES[0], bytes(state))[0] is None   # F names a video page: not part I
     print("selftest: pass")
 
 
@@ -178,5 +223,7 @@ if __name__ == "__main__":
         selftest()
     elif len(sys.argv) == 4:
         shot(*sys.argv[1:])
+    elif len(sys.argv) == 5 and sys.argv[1] == "--video":
+        shot(*sys.argv[2:], video_only=True)
     else:
         sys.exit(__doc__)

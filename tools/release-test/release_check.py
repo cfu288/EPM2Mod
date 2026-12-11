@@ -32,6 +32,8 @@ the run wrote 3 JPEGs after its ORF (RAW Data Edit, ART BKT: the current Picture
 ImageDescriptions hold "Portra 400" and "Velvia" once each. SHUT, SETS, CARD and LOG as above, with expected.json
 "regression". Its JPEGs numbered before the ORF are the LSS shots.
 --lss RUN: SHUT, SETS, CARD and LOG of a run of regression-lss.src, with expected.json "lss".
+--shots RUN: SHUT, SETS, CARD and LOG of a run of guide-shots.src (the screen copies for the guides), with
+expected.json "shots".
 PMF is not checked here: the emulator has no lens, so its live view reads "PreMF: no lens" where the camera shows
 the distance; the script proves PMF by the focus mode in use and the snap_drive event, and stop 8 is kept as a picture.
 Needs Pillow, numpy, rawpy and exiftool: uv run --with pillow --with numpy --with rawpy python release_check.py CAMERA LAB; --selftest checks the parsers.
@@ -690,6 +692,18 @@ def main(argv):
         with open(EXPECTED) as fh:
             want = json.load(fh)
         verdicts = regression(argv[1], argv[2], want) if len(argv) == 3 else regression(argv[1], None, want, "lss")
+        for cid, why in verdicts:
+            print("%-9s %s" % ("FAIL" if why else "PASS", cid))
+            if why:
+                print("  " + why)
+        return 1 if any(why for _, why in verdicts) else 0
+    if len(argv) == 2 and argv[0] == "--shots":
+        with open(EXPECTED) as fh:
+            part = json.load(fh)["shots"]
+        run = argv[1]
+        verdicts = [(cid, check()) for cid, check in (
+            ("SHUT", lambda: shut(run, part["shutter"])), ("SETS", lambda: sets(run, part["settings"])),
+            ("CARD", lambda: card(run, part)), ("LOG", lambda: log(run)))]
         for cid, why in verdicts:
             print("%-9s %s" % ("FAIL" if why else "PASS", cid))
             if why:
