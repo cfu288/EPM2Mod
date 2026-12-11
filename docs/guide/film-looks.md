@@ -1,45 +1,50 @@
-# Film Simulations
+# Film simulations
 
-The camera comes with the Olympus art filters. A **look pack** (the file EPM2LOOK.BIN on the SD card) puts a film
-simulation in each ART entry it lists. The camera keeps them, with their names, after power-off and without the card. They work for photos and live
-view.
+The E-PM2 ships with 12 Olympus art filters. A **look pack** (`EPM2LOOK.BIN` on the SD card) loads film simulations into the ART entries it lists. The camera keeps the film simulations and their names after power-off and without the card. They work for photos and live view.
+
+## Create a look pack
+
+You can build `EPM2LOOK.BIN` in three ways:
+
+- **Website tool.** Open the [Film Simulations page](https://cfu288.github.io/EPM2Mod/films) in your browser to pick film simulations or fit a `.cube` LUT. Download `EPM2LOOK.BIN` and copy it to the top folder of your SD card.
+- **Downloadable installer.** Download the [latest release](https://github.com/cfu288/EPM2Mod/releases/latest) and open the installer ([steps](../../README.md#using-the-installer)). Choose **Film simulations only** to write a look pack straight to your SD card without flashing firmware.
+- **Command line.** Run `epm2mod films set` to write a look pack from your terminal ([install](../../README.md#using-the-command-line)):
+
+  ```sh
+  uv run epm2mod films set --card /path/to/card --film ART2=velvia-50
+  ```
 
 ## Usage
 
-1. Put the look pack on the card with the installer, or on the command line with `--film`
-   ([install](../../README.md#using-the-command-line)). To change only the film simulations later, choose **Film
-   simulations only** in the installer, or run `uv run epm2mod films set --card /path/to/card --film ART2=velvia`.
-2. MENU → SETUP → Custom Menu → J → **Load Looks** → **Load** → OK. The row reads Loading, then **Loaded**.
+1. Put `EPM2LOOK.BIN` in the top folder of your SD card using one of the options above.
+2. Go to **MENU → SETUP → Custom Menu → J → Load Looks → Load** and press **OK**. The row reads **Loading** and then **Loaded**.
 
    <img src="../images/ui/load-looks-list.png" width="320" alt="Load Looks with Off and Load">
    <img src="../images/ui/load-looks-loaded.png" width="320" alt="Load Looks reads Loaded">
-3. In P, A, S or M mode, press **OK**, select **Picture Mode**, and scroll right past Custom. The film simulations
-   are also in the **ART** mode list.
+3. In P or A or S or M mode, press **OK** and select **Picture Mode**. Scroll right past **Custom**. The film simulations also appear in the **ART** mode list.
 
    <img src="../images/ui/quick-menu-portra.png" width="320" alt="The quick menu with Picture Mode on Portra 400">
 
 If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP → Setup Menu (wrench tab) → Menu Display**.
 
-Each Load replaces the last one: an ART entry the file leaves out goes back to its Olympus art filter.
+Each load replaces the previous one. Any ART entry left out of the look pack reverts to its Olympus art filter.
 
-To keep an Olympus art filter, remove the film simulation from its row (×) in the installer, or write
-`--film ART6=olympus` on the command line.
+To keep an Olympus art filter, remove the film simulation from its row (**×**) in the installer. On the command line, pass `--film ART6=olympus`.
 
-To get all 12 Olympus art filters back, choose **Film simulations only** in the installer and set all 12 to
-**Olympus art filters**, or run `uv run epm2mod films set --card /path/to/card --olympus-filters`. Then do step 2.
+To restore all 12 Olympus art filters in the installer, select **Film simulations only** and set all 12 rows to **Olympus art filters**. On the command line, run `uv run epm2mod films set --card /path/to/card --olympus-filters`. Then load the file as in step 2.
 
-A photo taken with a film simulation records the film's name in its metadata (EXIF Image Description, the caption in
-Lightroom) and its art filter as Off. A JPEG made with **ART BKT** in RAW Data Edit
-records the name of the film simulation it is developed with, not the name in the RAW file. **Current**, **Custom1** and
-**Custom2** record it only in the pre-release
-[2026.12.02-rc.1](https://github.com/cfu288/EPM2Mod/releases/tag/v2026.12.02-rc.1) and the command line install, not in
-the latest release.
+A photo taken with a film simulation records the film simulation name in its EXIF Image Description. The metadata lists Art Filter as Off.
 
-With [ART BKT](art-bkt.md#setup) while shooting, one press of the shutter button gives one JPEG in the current Picture
-Mode and one per row that is On. Each JPEG of a film simulation records the name of its own film simulation, so a
-photo viewer shows which is which.
+Every JPEG that RAW Data Edit creates records the name of the film simulation it was developed with. It does not copy the name stored in the RAW file. This applies to all four options:
 
-## Available Film Simulations
+- **Current**
+- **Custom1**
+- **Custom2**
+- **ART BKT**
+
+With [ART BKT](art-bkt.md#setup) while shooting, one shutter press saves one JPEG in the current Picture Mode and one for each enabled row. Each JPEG records the name of its film simulation so a photo viewer shows which is which.
+
+## Available film simulations
 
 <!-- BEGIN GENERATED: films -->
 | Menu name | Command-line name | Film | Type |
@@ -81,19 +86,14 @@ photo viewer shows which is which.
 | Bleach Bypass | `bleach-bypass` | Fujifilm Eterna Bleach Bypass (Fujifilm Camera Profiles by abpy) | Cinema, bleach bypass |
 <!-- END GENERATED: films -->
 
-The installer of the latest release does not list Nostalgic Neg., Classic Neg. and Bleach Bypass. To use them with
-that release, make a look pack on the [Films page](https://cfu288.github.io/EPM2Mod/films/) and load it with
-**Load Looks**. The command line install lists them. They come from
-[Fujifilm Camera Profiles](https://github.com/abpy/FujifilmCameraProfiles) by abpy and are for non-commercial use only
-([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). They are not made or endorsed by Fujifilm.
+Nostalgic Neg. and Classic Neg. and Bleach Bypass come from [Fujifilm Camera Profiles](https://github.com/abpy/FujifilmCameraProfiles) by abpy. They are for non-commercial use only ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). Fujifilm does not make or endorse them.
 
 ## Limits
 
-- The simulations change color and tone only. There is no halation and no grain.
-- There is no color wheel. The camera has a 12-color stage for photos only (not live view or movies), and EPM2Mod does not change it ([more](../dev/feasibility.md#colour-wheel-and-twelve-colour-editors)).
-- Movies only get part of each simulation.
-- Filter Type and Add Effects are not tested with the film simulations.
-- The Load Looks row's texts are English in every menu language.
+- Film simulations change color and tone only. There is no halation and no grain.
+- There is no color wheel. The camera has a 12-color stage for photos only (not live view or movies). EPM2Mod does not change it ([details](../dev/feasibility.md#color-wheel-and-twelve-color-editors)).
+- Movies apply only part of each film simulation.
+- Filter Type and Add Effects are not tested with film simulations.
+- The **Load Looks** row text stays in English in every menu language.
 
-How the simulations were made and measured: [film emulation](../dev/film-emulation.md). The look pack's format:
-[look-file-format.md](../reference/look-file-format.md).
+To learn how the film simulations are fitted and measured, see [film emulation](../dev/film-emulation.md). For the binary layout, see the [look pack format](../reference/look-file-format.md).

@@ -1,20 +1,15 @@
 # Patch history
 
-The specs below are from the film-look work: superseded, experimental or failed. They sit in this folder with the
-current specs; `tools/space-ledger/superseded.tsv` marks each one `history`.
-They are a record of what we flashed (see `docs/camera-log/`) and of the steps in
-`experiments/2026-11-09-film-portra/NOTES.md`. They are not part of the current build.
+The specs below are superseded or experimental or failed specs from early film simulation work. They stay in this folder marked `history` in `tools/space-ledger/superseded.tsv` as a record of flashed builds ([camera log](../../docs/camera-log/README.md)) and `experiments/2026-11-09-film-portra/NOTES.md`. They are not part of the current build.
 
-Do not flash these specs before you read the camera log. In particular:
+Read the camera log before flashing any historical spec:
 
-- `slots7-*`, `remap7-code`, `remap7-neutral`: live view freezes in Soft Focus, Pin Hole and Diorama.
-- `slots12-*`, `film-pro400h-pa2-s12`: never flashed. They use effect-filter numbers that are known
-  to freeze live view.
+- `slots7-*` and `remap7-code` and `remap7-neutral`: freeze live view in Soft Focus and Pin Hole and Diorama.
+- `slots12-*` and `film-pro400h-pa2-s12`: never flashed because they use effect-filter numbers known to freeze live view.
 
-Many of these specs change the same bytes, because each film patch was written to work alone in its
-slot. You cannot combine them freely.
+Many of these specs modify overlapping bytes because each early patch targeted its slot alone. You cannot combine them freely.
 
-The current builds are in [`data/builds/`](../builds/). The top-level `README.md` lists them.
+Current builds live in [data/builds/](../builds/README.md).
 
 ## Development history
 

@@ -1,29 +1,22 @@
-# Mysets on Fn and the mode screen
+# Mysets on Fn and the top menu
 
-A Myset is a saved set of camera settings, and the camera has four. On the stock camera a button set to a Myset
-works only while you hold it down. The stock top menu has no place for a Myset. The top menu is the screen that
-**MENU** opens from live view.
+A Myset is a saved group of camera settings. The E-PM2 provides four Myset slots. On stock firmware, a button assigned to a Myset works only while you hold it down. The top menu (the screen **MENU** opens in live view) has no Myset entry.
 
-With EPM2Mod one press of **Fn** switches to a Myset and the next press switches back. You can also choose a Myset on
-the top menu in the place of iAUTO. The Myset then comes with its own shooting mode. Use it to change between two
-ways of shooting without going through the menus.
-
-A Myset recalled from **Reset/Myset** keeps the shooting mode you are in, with or without EPM2Mod.
+With EPM2Mod, one press of **Fn** switches to a Myset and the next press switches back. You can also select a Myset on the top menu in place of iAUTO. Selecting a Myset on the top menu also switches to its saved shooting mode. Use this to switch between two shooting setups without navigating menus.
 
 ## Setup
 
-1. Set the camera the way you want it. Go to **MENU → SETUP → Shooting Menu 1 → Reset/Myset** and press **OK**. Select
-   **Myset1** and press **RIGHT**. Press **OK** on **Set**. The row reads **Set**.
+1. Configure the camera with the settings you want to save.
+2. Go to **MENU → SETUP → Shooting Menu 1 → Reset/Myset** and press **OK**.
+3. Select **Myset1** and press **RIGHT**. Select **Set** and press **OK**. The row now reads **Set**.
 
    <img src="../images/ui/myset-saved.png" width="320" alt="Reset/Myset with Myset1 reading Set">
 
-2. For the button, go to **MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function** and press
-   **RIGHT**. Choose **Myset1** with **UP/DOWN** and press **OK**.
+4. To assign a Myset to **Fn**, go to **MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function** and press **RIGHT**. Select **Myset1** with **UP/DOWN** and press **OK**.
 
    <img src="../images/ui/myset-fn-function.png" width="320" alt="The Fn Function picker at Myset1 with its help text">
 
-3. For the top menu, go to **MENU → SETUP → Custom Menu → B. Button/Dial → Mysets for iAUTO** and press **RIGHT**.
-   Choose **On** and press **OK**.
+5. To show Mysets on the top menu, go to **MENU → SETUP → Custom Menu → B. Button/Dial → Mysets for iAUTO** and press **RIGHT**. Select **On** and press **OK**. The top menu shows only Mysets you have saved. Until you save at least one Myset, iAUTO remains in its original position.
 
    <img src="../images/ui/mysets-for-iauto-row.png" width="320" alt="B. Button/Dial with the cursor on Mysets for iAUTO and its help text">
 
@@ -35,55 +28,50 @@ If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP �
 
 <!-- camera-tested on the build myset-button-4 (2026-12-07); the camera run of runner-2 did not press Fn -->
 
-1. Press **Fn**. The camera switches to Myset1, and live view shows **My1** above the mode letter.
-2. Press **Fn** again to go back to the settings you had before.
+1. Press **Fn**. The camera switches to Myset1 and live view shows **My1** above the mode letter.
+2. Press **Fn** again to return to your previous settings.
 
 <img src="../images/ui/myset-live-view.png" width="320" alt="Live view in A with My1 above the mode letter">
 
-The camera stays in the Myset when you turn it off. At the next start live view shows **My1**, and **Fn** goes back.
+The camera stays in the Myset when you turn it off. When you turn the camera on again, live view still shows **My1**. Press **Fn** to go back.
 
 <!-- camera-tested in the release test, run 2 on iso-low-7 (2026-12-10): DROP, REC, FNF with the row Off, MOV -->
-Changes that you make while the Myset is on are not kept. When you go back, the Myset keeps its saved settings. To
-change a Myset, save it again with **Reset/Myset**.
+The camera does not save changes you make while a Myset is in use. The next time you activate that Myset, it loads its saved settings. To update a Myset, save it again in **Reset/Myset**.
 
-The record button can also switch a Myset. In **Button Function** set **◉ Function** to a Myset the same way as
-**Fn Function**.
+You can also assign a Myset to the movie button (**◉**). In **Button Function**, set **◉ Function** to a Myset the same way as **Fn Function**.
 
-With **Mysets for iAUTO** set to **Off**, you also leave the Myset when you set **Fn Function** to a function that is
-not a Myset. With the row set to **On**, the Myset stays on.
+If you assign **Fn Function** to something other than a Myset while **Mysets for iAUTO** is **Off**, the camera exits the Myset and returns to your previous shooting mode.
 
 ### On the top menu
 
-1. In live view press **MENU**. Press **RIGHT** three times, to the place where iAUTO was. The text line names the
-   Myset, for example **Myset1**.
-2. Press **DOWN** to step to the next saved Myset. The chosen Myset is blue.
+1. In live view, press **MENU**.
+2. Press **RIGHT** three times to move to where iAUTO was. The line at the top of the screen names the highlighted Myset (for example **Myset1**).
+3. Press **DOWN** to move to the next saved Myset. The highlighted Myset appears in blue.
 
-   <img src="../images/ui/myset-top-menu-place.png" width="320" alt="The top menu with the cursor on the Myset place: My1 in blue above My2, My3 and My4, and the text line reading Myset1">
+   <img src="../images/ui/myset-top-menu-place.png" width="320" alt="The top menu with the cursor where iAUTO was: My1 in blue above My2, My3 and My4, and Myset1 at the top of the screen">
 
-3. Press **OK**. The camera switches to the Myset and its shooting mode.
-4. To go back, press **MENU** and then **OK**. The camera returns to the mode and settings you had before.
+4. Press **OK**. The camera switches to the Myset and its saved shooting mode.
+5. To exit the Myset, press **MENU** and then **OK**. The camera returns to your previous mode and settings.
 
-The saved Mysets show in the place of iAUTO whenever the top menu opens, so you can also tap one to switch to it. The
-Myset that is on shows in a pale row.
+Saved Mysets appear in place of iAUTO whenever you open the top menu. Each saved Myset has its own row and unsaved Mysets are hidden. You can also tap a Myset row on the touchscreen to activate it. The active Myset has a light blue row.
 
-<img src="../images/ui/myset-top-menu-list.png" width="320" alt="The top menu with My1 to My4 in the place of iAUTO and My3 in a pale row">
+<img src="../images/ui/myset-top-menu-list.png" width="320" alt="The top menu with My1 to My4 in place of iAUTO and My3 in a light blue row">
 
-When **Fn Function** is set to the same Myset, one press of **Fn** also goes back.
+If **Fn Function** is set to the active Myset, one press of **Fn** also exits it.
 
-From P/A/S/M it takes five presses to switch to the first Myset and two to go back.
+From P or A or S or M mode, switching to the first Myset takes five button presses and exiting takes two.
 
-### Settings a Myset holds
+### Settings saved in a Myset
 
-A Myset holds these settings:
+A Myset stores these settings:
 
-- Picture Mode and the ART entry
-- white balance
-- exposure compensation
-- the AF target
-- the highlight and shadow curve
+- Picture Mode and ART entry
+- White balance
+- Exposure compensation
+- AF target
+- Highlight and shadow curve
 
-A Myset chosen on the top menu also switches to the shooting mode it was saved in.
-In EPM2Mod a Myset also holds these rows.
+With EPM2Mod, a Myset also stores these custom rows:
 
 | Menu row | Feature |
 |---|---|
@@ -94,12 +82,10 @@ In EPM2Mod a Myset also holds these rows.
 
 ## Limits
 
-- With **Mysets for iAUTO** set to **On**, the top menu does not offer iAUTO.
-- **Fn** does nothing when its Myset was never saved.
+- While at least one Myset is saved and **Mysets for iAUTO** is **On**, iAUTO does not appear on the top menu.
+- Recalling a Myset from **Reset/Myset** does not change your current shooting mode.
+- **Fn** does nothing if the assigned Myset has not been saved.
 - **Fn** does nothing in movie mode.
-- A button set to a different Myset does nothing while a Myset is on. Press the button of the Myset that is on to go
-  back first.
+- A button assigned to a different Myset does nothing while another Myset is active. Press the active Myset button first to exit.
 
-The notes on the implementation are on [the Myset button](../../experiments/2026-12-06-myset-button-4/NOTES.md),
-[the settings a Myset holds](../../experiments/2026-12-06-myset-coverage/NOTES.md) and
-[Mysets on the top menu](../../experiments/2026-12-07-myset-issue40/NOTES.md).
+For implementation details, see the notes on [the Myset button](../../experiments/2026-12-06-myset-button-4/NOTES.md) and [Myset settings coverage](../../experiments/2026-12-06-myset-coverage/NOTES.md) and [Mysets on the top menu](../../experiments/2026-12-07-myset-issue40/NOTES.md).

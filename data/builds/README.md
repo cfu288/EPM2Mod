@@ -1,17 +1,14 @@
 # Build descriptions
 
-One file per firmware build: what the build is, the patch specs in order, and, once the build has
-been tested on a camera, the sha256 of the result and the date of the test. The build's name is the
-file name. Every build starts from the stock E-PM2 v1.6 firmware.
+Each JSON file in this folder describes one firmware build built from stock E-PM2 v1.6 firmware. It lists the build summary and ordered patch specs. After a build passes a camera test, it also stores the output sha256 and test date. The build name is the filename without `.json`.
 
 ```bash
-uv run epm2mod build make NAME                           # a build
-uv run epm2mod install --card DIR --build NAME --allow-untested   # a candidate on the SD card
-uv run epm2mod build pin NAME --date YYYY-MM-DD --sha256 HEX      # after a passed camera test
+uv run epm2mod build make NAME                                    # build firmware
+uv run epm2mod install --card DIR --build NAME --allow-untested   # write an untested candidate to SD card
+uv run epm2mod build pin NAME --date YYYY-MM-DD --sha256 HEX      # pin after a passed camera test
 ```
 
-All firmware that goes on a camera is made this way. The procedure for a new build is in
-[`docs/dev/conventions.md`](../../docs/dev/conventions.md), "Making firmware".
+Build all camera firmware with these commands. For the full procedure, see [Making firmware](../../docs/dev/conventions.md#making-firmware).
 
 ## Tested builds
 

@@ -117,13 +117,13 @@ export const features: Feature[] = [
   },
   {
     id: 'snap-focus',
-    name: 'Snap focus (experimental)',
+    name: 'Snap focus',
     summary:
-      'Snap focus sets the lens to a distance you choose in advance with one press of Fn, so you shoot without waiting for AF. Only in the pre-release 2026.12.02-rc.1 and the command line install, not in the latest release.',
+      'Snap focus sets the lens to a distance you choose in advance with one press of Fn, so you shoot without waiting for AF.',
     steps: [
-      'MENU → SETUP → Custom Menu → B → Button Function → Fn Function → Preset MF.',
-      'To change the distance (2m by default): MENU → SETUP → Custom Menu → A → Preset MF distance.',
-      'Press Fn: the lens goes to the distance in MF. Press Fn again for AF.',
+      'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Preset MF.',
+      'To change the distance (2m by default): MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance.',
+      'Press Fn: the lens goes to the distance in MF. Press Fn again to go back to the AF mode you had before.',
     ],
     screens: [
       { src: 'ui/preset-mf-fn-function.png', alt: 'The Fn Function picker at Preset MF with its help text' },
@@ -131,17 +131,18 @@ export const features: Feature[] = [
     ],
   },
   {
-    id: 'iso-low',
-    name: 'ISO LOW',
-    summary:
-      'ISO LOW gives a photo one stop more exposure than ISO 200, for a slower shutter speed or a wider aperture in bright light. The RAW has less highlight room, and ISO Auto and movies do not use it. Not in the latest release or the command line install.',
+    id: 'mysets',
+    name: 'Mysets on Fn and the top menu',
+    summary: 'Switch to a saved Myset with one press of Fn, or choose it on the top menu in place of iAUTO.',
     steps: [
-      'In live view press OK, select the ISO strip with UP/DOWN, and choose LOW.',
-      'Or MENU → SETUP → Custom Menu → E → ISO → LOW.',
+      'Set the camera the way you want it. Then MENU → SETUP → Shooting Menu 1 → Reset/Myset → Myset1 → Set.',
+      'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Myset1.',
+      'Press Fn to switch to Myset1. Press Fn again to go back.',
+      'For the top menu: MENU → SETUP → Custom Menu → B. Button/Dial → Mysets for iAUTO → On.',
     ],
     screens: [
-      { src: 'ui/iso-low-live-control.png', alt: 'The live control with LOW selected in the ISO strip' },
-      { src: 'ui/iso-low-menu-e.png', alt: 'Custom Menu E with the ISO list open at LOW' },
+      { src: 'ui/myset-fn-function.png', alt: 'The Fn Function picker at Myset1 with its help text' },
+      { src: 'ui/myset-live-view.png', alt: 'Live view in A with My1 above the mode letter' },
     ],
   },
   {
