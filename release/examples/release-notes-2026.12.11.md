@@ -15,8 +15,8 @@ whether the notes tell a photographer what changed for them.
 - It says what a change does for the user, not how the tool shows it. The look pack line says it is easier to see the
   default Olympus art filters and keep them.
 - It drops detail that nobody asked for. An example is what a LUT file is.
-- Neither version lists the changes for developers. The release added commands that read and test the camera over
-  USB and run camera scripts. Release notes list every change that a reader can use.
+- It adds a section for developers that the draft left out. It covers the USB commands, camera scripts and the
+  grouped developer commands. Release notes list every change that a reader can use.
 
 ## The draft
 
@@ -54,6 +54,11 @@ Fixes:
 - We fixed a bug with [ART BKT](https://github.com/cfu288/EPM2Mod/blob/main/docs/guide/film-looks.md#usage) where now the picture metadata now reflects the film sim used. 
 - The row LV Close Up Mode in Custom Menu D had the name of a different setting, fixed.
 - With Debug Log turned on, a USB connection to a computer could damage the SD card. This release fixes that.
+
+For developers:
+- The epm2mod command-line tool can read and send commands to the camera over USB, which is handy for automated testing and control. With the camera connected in Storage mode, epm2mod camera run reads its settings, shutter count, lens and battery. You can also use commands like `camera snapshot` and `camera diff` save every setting and show what changed between two snapshots. Note some things such as taking photos over USB are still not implemented.
+- We've enabled developers to write custom camera scripts that run in camera automatically when enabled. Scripts can do many things such as "click" buttons, navigate menus, change settings, take pictures, and save screenshots. 
+- The developer commands are grouped by namespace: build, repo, look, log, camera, script and release. 
 
 Firmware: EPM2Mod 2026.12.11, sha256 `23f1e1a26b86f2312ed187e837a62ee4f22dca6617c53e07f2793c24b00fd688`. It is the camera-tested build (sha256 `1ea258a6775d1ded2930be0fdb7a136b1e000e5ad27c8f617d8a912a78c48873`) with the release's date on the Firmware screen.
 

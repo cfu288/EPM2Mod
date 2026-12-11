@@ -130,11 +130,15 @@ def is_series(sentence: str) -> bool:
     as an item; add a parser when such a sentence gets through often.
     """
     pieces = re.split(r",(?!\d)", sentence)
-    if len(pieces) < 3 or not re.match(r"\s+(and|or)\s", pieces[-1]):
+    last = re.sub(r"^\s+(and|or)\s", " ", pieces[-1])  # "A, B, and C" or "A, B and C"
+    if len(pieces) < 3 or not re.search(r"\b(and|or)\b", pieces[-1]):
+        return False
+    if len(re.findall(r"\w+", last)) > 2 * SERIES_ITEM_WORDS:
         return False
     lead = 1 if LEAD_CLAUSE.match(sentence.lstrip("-*0123456789. ")) else 0
-    items = pieces[lead + 1 : -1] + [re.sub(r"^\s+(and|or)\s", " ", pieces[-1])]
-    return all(len(re.findall(r"\w+", item)) <= SERIES_ITEM_WORDS and not CLAUSE.match(item) for item in items)
+    items = pieces[lead + 1 : -1]
+    short = all(len(re.findall(r"\w+", item)) <= SERIES_ITEM_WORDS for item in items)
+    return short and not any(CLAUSE.match(item) for item in items + [last])
 
 
 def sentence_problems(text: str) -> list[tuple[int, bool, str]]:

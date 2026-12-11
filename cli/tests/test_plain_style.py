@@ -53,6 +53,13 @@ class RuleTests(unittest.TestCase):
         hard = [m for _line, h, m in plain_style.sentence_problems(notes.read_text(encoding="utf-8")) if h]
         self.assertEqual(hard, [])
 
+    def test_a_list_without_a_comma_before_and_is_a_series(self) -> None:
+        for text in (
+            "With the camera connected in Storage mode, the command reads its settings, shutter count, lens and battery.",
+            "The developer commands are grouped by namespace: build, repo, look, log, camera, script and release.",
+        ):
+            self.assertFalse(any(h for _l, h, _m in plain_style.sentence_problems(text)), text)
+
     def test_a_long_sentence_refuses_only_with_more_than_one_point(self) -> None:
         one_point = "When you build a look pack with the installer, it is now easier to see which Olympus art filters are in each of the twelve slots and to keep them instead of replacing them."
         self.assertFalse(any(h for _l, h, _m in plain_style.sentence_problems(one_point)))
