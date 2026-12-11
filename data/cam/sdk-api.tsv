@@ -28,7 +28,7 @@ A26	endHighlightShadow	0x7e9a2641	47	1	0	0	yes			`A26`	CameraCommon::endHighligh
 A27	getTemperatureState	0x7e9a2670	94	1	0	0	yes			`A27`	CameraCommon::getTemperatureState, 1 / CAMERA_TEMP_SAFE	0x7e99dd32	boot,liveview,menu	QUERY	by name
 A28	setDispSync	0x7e9a26ce	152	1	0	0	yes	4	usage: sdk api A28 flag flag OLY_TRUE  = , 1 OLY_FALSE = , 0	`A28 1`	CameraCommon::setDispSync, 0 / API_SUCCESS	0x7e99ddf3	boot,menu,play	ACTION-SAFE	by name
 A29	getISStatus	0x7e9a2766	82	1	0	0	yes			`A29`	CameraCommon::getISStatus, 0 / IS_STATUS_IDLE	0x7e99de5c	boot,liveview,menu	QUERY	by name
-A30	setModeDialState	0x7e9a27b8	116	1	0	0	yes	4	usage: sdk api A30 dial	`A30 1`	CameraCommon::setModeDialState, 0 / API_SUCCESS	0x7e99deba		ACTION-SAFE	sets the mode dial state the API reports
+A30	setModeDialState	0x7e9a27b8	116	1	0	0	yes	4	usage: sdk api A30 dial	`A30 1`	CameraCommon::setModeDialState, 0 / API_SUCCESS	0x7e99deba		ACTION-DESTRUCTIVE	sets the stored mode dial state in the SDK's numbers (3 stored 42); lab 2026-12-11 (myset-panel-14, a card script): after `sdk api A30 3` the camera did not start again (GUI state 0x5002)
 A31	getDispSync	0x7e9a282c	47	1	0	0	yes			`A31`	CameraCommon::getDispSync, 0 / OLY_FALSE	0x7e99df23	boot,liveview,menu,play	QUERY	by name
 A32	cancelDispSync	0x7e9a285b	47	1	0	0	yes			`A32`	CameraCommon::cancelDispSync, 0 / API_SUCCESS	0x7e99df86		QUERY	by name
 A34	getEyeSensorState	0x7e9a288a	48	1	0	0	yes			`A34`	CameraCommon::getEyeSensorState, 0 / OLY_FALSE	0x7e99e0b4		QUERY	by name

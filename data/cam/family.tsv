@@ -237,7 +237,7 @@ mcon	Get_CameraInfo / Get_CameraUserInfo / *_Simple	<info>	reads a setting	no	RE
 mcon	Set_CameraInfo / Set_CameraUserInfo / *_Simple	<info> <val>	writes a setting	power-off save (I)	SETTING	I help text	
 mcon	if camera_get		prints the mcon camera state (0 P, 1 after a mode change in the lab)	no	READ	V lab	mcon if camera_get
 mcon	if camera_get2		prints the shooting mode: 1 P, 2 A, 4 M (lab)	no	READ	V lab	mcon if camera_get2
-mcon	if camera_set	<mode>	sets the shooting mode (lab: 4 showed M, 2 showed A in live view) but sdk api A21 kept P	power-off save (I)	SETTING	V lab	
+mcon	if camera_set	<mode>	sets the shooting mode of the mode controller (1 P, 2 A, 3 S, 4 M): setting 43 and the settings that follow it (16, 24, 26, 108) and `mcon if camera_get2`, but not the mode dial state (prm tag 0x9954) that the start-up rebuilds the mode from: lab 2026-12-11 (myset-panel-14, a card script and a restart): 3 gave 43 = 5, and after the restart 43 = 3 again, dial 1; sdk api A21 kept P	no (lab 2026-12-11)	SETTING	V lab	
 mcon	if camera_start / camera_end	<mode>	starts or ends the camera mode	no	RAM	I help text	
 mcon	if load_mymode / load_custom	<mode>	applies a shortcut Myset / custom reset	power-off save (I)	SETTING	I help text	
 mcon	if save_mymode / clear_mymode / save_custom / clear_custom	<mode>	writes or clears a Myset bank	yes (Myset)	FLASH	I help text	

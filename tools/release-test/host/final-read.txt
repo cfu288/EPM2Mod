@@ -1,6 +1,9 @@
 # Written by tools/release-test/mkflow.py; do not edit.
-# After restore.txt, a power cycle and a fresh USB session: the outer reads, with the flash columns as power-off left them.
+# After restore.txt, a power cycle and a fresh USB session: the outer reads, with the flash columns as power-off left them, and the shooting mode.
 send sdk api l06
 expect API_MAINTENANCE_RELEASE
 send app tool getmodeinfo
 expect @E
+recall c43
+send app Get_CameraInfo 43
+expect value:{c43}\b

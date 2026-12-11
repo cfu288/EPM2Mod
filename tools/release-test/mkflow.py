@@ -17,8 +17,11 @@ import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNNER = {447}  # the card runner turns Debug Log On by itself
-#: The shooting mode and the settings that changed with it when a lost MENU changed the mode (guide-shots run 2,
-#: 2026-12-11), written back first, the mode before the others.
+#: The shooting mode and the settings that follow it (16, 24, 26, 108; guide-shots run 2, 2026-12-11). No cable
+#: command sets the mode so that it lasts: the start rebuilds it from the mode dial state (prm tag 0x9954), which only
+#: the top menu writes (lab 2026-12-11: Set_CameraInfo 43 and `mcon if camera_set` were undone by a restart, and
+#: `sdk api A30` stopped the start). So before-flow.txt saves them, restore.txt does not write them, and
+#: final-read.txt checks the mode after the power cycle: when it fails, choose the saved mode on the top menu.
 MODE = [43, 24, 26, 108, 16]
 
 
@@ -54,12 +57,15 @@ def main():
     for i in settings:
         before += ["send app Get_CameraUserInfo %d" % i, "save u%d value:(-?\\d+)" % i,
                    "send app Get_CameraInfo %d" % i, "save c%d value:(-?\\d+)" % i]
+        if i in MODE:
+            continue
         restore += ["recall u%d" % i, "recall c%d" % i,
                     "send app Set_CameraUserInfo %d {u%d}" % (i, i), "send app Set_CameraInfo %d {c%d}" % (i, i),
                     "send app Get_CameraUserInfo %d" % i, "expect value:{u%d}\\b" % i]
     restore += reads()
     final = ["# Written by tools/release-test/mkflow.py; do not edit.\n# After restore.txt, a power cycle and a fresh USB"
-             " session: the outer reads, with the flash columns as power-off left them.", *reads()]
+             " session: the outer reads, with the flash columns as power-off left them, and the shooting mode.",
+             *reads(), "recall c43", "send app Get_CameraInfo 43", "expect value:{c43}\\b"]
     for name, lines in (("before-flow.txt", before), ("restore.txt", restore), ("final-read.txt", final)):
         with open(os.path.join(HERE, "host", name), "w") as fh:
             fh.write("\n".join(lines) + "\n")
