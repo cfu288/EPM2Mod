@@ -1,4 +1,4 @@
-# Written by tools/release-test/mkflow.py; do not edit. Settings: 2 4 6 9 10 18 25 27 35 46 47 48 57 69 78 80 82 85 111 159 291 318 337 363 384 385 406 414 415 416 417 418 419 420 421 422 423 424 433 442 447 448 449 451 458 469 509 511 527 549 555 566 616 625 665 672 677 681
+# Written by tools/release-test/mkflow.py; do not edit. Settings: 2 4 6 9 10 18 25 27 35 46 47 48 57 69 78 80 82 85 111 159 257 273 291 318 337 363 384 385 406 414 415 416 417 418 419 420 421 422 423 424 433 442 447 448 449 451 458 469 482 488 509 511 527 549 555 566 593 616 625 653 665 672 677 681
 # The first cable step of a release flow: what the camera holds before the test.
 send sdk api l06
 expect API_MAINTENANCE_RELEASE
@@ -84,6 +84,14 @@ send app Get_CameraUserInfo 159
 save u159 value:(-?\d+)
 send app Get_CameraInfo 159
 save c159 value:(-?\d+)
+send app Get_CameraUserInfo 257
+save u257 value:(-?\d+)
+send app Get_CameraInfo 257
+save c257 value:(-?\d+)
+send app Get_CameraUserInfo 273
+save u273 value:(-?\d+)
+send app Get_CameraInfo 273
+save c273 value:(-?\d+)
 send app Get_CameraUserInfo 291
 save u291 value:(-?\d+)
 send app Get_CameraInfo 291
@@ -188,6 +196,14 @@ send app Get_CameraUserInfo 469
 save u469 value:(-?\d+)
 send app Get_CameraInfo 469
 save c469 value:(-?\d+)
+send app Get_CameraUserInfo 482
+save u482 value:(-?\d+)
+send app Get_CameraInfo 482
+save c482 value:(-?\d+)
+send app Get_CameraUserInfo 488
+save u488 value:(-?\d+)
+send app Get_CameraInfo 488
+save c488 value:(-?\d+)
 send app Get_CameraUserInfo 509
 save u509 value:(-?\d+)
 send app Get_CameraInfo 509
@@ -212,6 +228,10 @@ send app Get_CameraUserInfo 566
 save u566 value:(-?\d+)
 send app Get_CameraInfo 566
 save c566 value:(-?\d+)
+send app Get_CameraUserInfo 593
+save u593 value:(-?\d+)
+send app Get_CameraInfo 593
+save c593 value:(-?\d+)
 send app Get_CameraUserInfo 616
 save u616 value:(-?\d+)
 send app Get_CameraInfo 616
@@ -220,6 +240,10 @@ send app Get_CameraUserInfo 625
 save u625 value:(-?\d+)
 send app Get_CameraInfo 625
 save c625 value:(-?\d+)
+send app Get_CameraUserInfo 653
+save u653 value:(-?\d+)
+send app Get_CameraInfo 653
+save c653 value:(-?\d+)
 send app Get_CameraUserInfo 665
 save u665 value:(-?\d+)
 send app Get_CameraInfo 665

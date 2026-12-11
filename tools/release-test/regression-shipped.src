@@ -1,0 +1,198 @@
+# regression-shipped.src: one run over the features EPM2Mod shipped before the Myset release
+# (docs/release-tests/regression-shipped.md). Starts in P or A; ends with the values the owner's camera held after the
+# myset-panel-14 flow: Mysets for iAUTO On, Light Box, Level Gauge and Spot On, Lowest S/S 1/100, Peaking Red, AF Mode
+# S-AF+MF, ISO Auto, Image quality LN, ART BKT Off with ART1, ART2, ART4, ART5, menu help Off, drive Single. Needs the
+# release look pack on the card.
+test     regression-shipped
+build    myset-panel-14
+criteria PRE IBS IV LG LBX SPT LSS PK LOOK ABK
+changes  settings
+pace     0.6
+
+step "The start: leave a Myset if one is on; START (P or A) is the mode the run begins in; menu help Off and drive Single, so the dump of stop 1 matches the emulator's"
+  key MENU OK
+  wait 1.5
+  get 43 as START
+  expect value START <= 4 [LSS] camera
+  expect state == 0x5100 [PRE]
+  set 442 1
+  set 482 0
+  set 273 0
+  set 257 0
+  set 593 0
+  set 653 0
+  set 6 0
+  set 433 0
+  set 555 0
+  set 549 0
+  set 625 0
+
+step "IBS: Shooting Menu 2 with Image Stabilizer gray and the Time Lapse Settings row, stop 1"
+  key MENU RIGHT OK DOWN RIGHT
+  wait 1
+  shell file cd /
+  expect ret == 0
+  shell file memdump EPM2S1A.BIN be1f4200 2150400
+  expect ret == 0 [IBS]
+  shell file memdump EPM2S1B.BIN 605afaf4 1184
+  expect ret == 0 [IBS]
+
+step "IV: Time Lapse Settings On; live view becomes the interval standby"
+  key DOWN DOWN DOWN RIGHT DOWN OK MENU
+  wait 2
+  expect get 482 == 1 [IV]
+  expect state == 0x5B00 [IV]
+
+step "IV: Time Lapse Settings Off, the menu ends the standby"
+  set 482 0
+  key MENU OK
+  wait 1.5
+  expect event iv_end [IV]
+  expect state == 0x5100 [IV]
+
+step "LG and LBX: Level Gauge (LV-Info) and Light Box (▶ Info) On by their rows in Custom Menu D"
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN DOWN DOWN RIGHT DOWN DOWN DOWN RIGHT DOWN RIGHT DOWN DOWN DOWN RIGHT DOWN OK
+  key MENU UP RIGHT DOWN DOWN DOWN DOWN RIGHT DOWN OK
+  key MENU MENU MENU MENU
+  expect get 273 == 1 [LG]
+  expect get 257 == 1 [LBX]
+  expect state == 0x5100 [LG LBX]
+
+step "PK: AF Mode MF (the writes, made effective by a mode change there and back), Peaking Red, ISO Auto"
+  set 458 2
+  set 291 1
+  set 672 0
+  set 677 0
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  set 6 0
+  expect get 291 == 1 [PK]
+  expect get 25 == 1 [PK] camera
+  expect get 43 == START [PK]
+  expect state == 0x5100 [PK]
+
+step "PK: live view for 10 s with the peaking lines on"
+  get 458
+  wait 10
+  expect event pk_stats count >= 3 [PK] camera
+
+step "LSS: Lowest S/S Setting Auto, a half press: ISO Auto goes above ISO 200 in the room's light"
+  down HALF
+  wait 1.5
+  up HALF
+  wait 1
+  expect event iso_exposure iso.used >= 0x700 [LSS] camera
+
+step "LSS and SPT: Lowest S/S Setting 60\" and Spot On by their rows in Custom Menu E"
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN RIGHT DOWN OK
+  key DOWN DOWN DOWN DOWN DOWN RIGHT RIGHT DOWN OK MENU MENU MENU
+  expect get 653 == 1 [LSS]
+  expect get 593 == 1 [SPT]
+  expect state == 0x5100 [LSS SPT]
+
+step "LSS: a half press: the camera keeps ISO 200 and slows the shutter"
+  down HALF
+  wait 1.5
+  up HALF
+  wait 1
+  expect event iso_exposure iso.used == 0x600 [LSS] camera
+
+step "LOOK: Load Looks with the release look pack"
+  set 653 0
+  set 449 0 current
+  key MENU MENU
+  wait 8
+  expect get 449 == 1 [LOOK]
+  expect event card_task flags.mode == load [LOOK]
+
+step "ABK: Image quality RAW, Natural, ART BKT Off with ART1 (Portra 400) and ART2 (Velvia) On"
+  set 10 4
+  set 363 0
+  set 111 2
+  set 406 0
+  set 414 1
+  set 415 1
+  set 416 0
+  set 417 0
+  set 418 0
+  set 419 0
+  set 420 0
+  set 421 0
+  set 422 0
+  set 423 0
+  set 424 0
+  set 469 0
+  set 527 0
+  expect get 10 == 4 [ABK]
+  expect state == 0x5100 [ABK]
+
+step "ABK: one shutter press in MF: one RAW"
+  down HALF
+  wait 1
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 8
+  expect event shoot_cbs cbs == 219 [ABK] camera
+
+step "ABK: playback, INFO three times (release-3's way), then RAW Data Edit, ART BKT (three down), OK, Yes"
+  camera-only "playback: the playback key faults the emulator"
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 3
+  key INFO
+  wait 1
+  key INFO
+  wait 1
+  key INFO
+  wait 1
+  key OK
+  wait 0.8
+  key OK
+  wait 1.5
+  key DOWN DOWN DOWN
+  wait 0.8
+  key OK
+  wait 1.5
+  key OK
+  wait 40
+  expect event iso_frame_tone flags.from_raw == 1 count >= 3 [ABK]
+
+step "ABK: No (do not reset), back to playback, then live view"
+  key DOWN OK
+  wait 2
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 3
+  expect state == 0x5100 [ABK]
+
+step "The end: Image quality LN, ART4 and ART5 On again, Lowest S/S 1/100, AF Mode S-AF+MF (a mode change there and back), ISO Auto"
+  set 10 1
+  set 417 1
+  set 418 1
+  set 653 39
+  set 291 0
+  set 672 1
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  set 6 0
+  expect get 10 == 1
+  expect get 653 == 39
+  expect get 291 == 0
+  expect get 672 == 1
+  expect state == 0x5100

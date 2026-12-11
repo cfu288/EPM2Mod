@@ -7,6 +7,7 @@ run them.
 |---|---|
 | `release-1.src` to `release-3.src` | The three camera scripts. Stage each with `uv run epm2mod script stage FILE CARD --build NAME --disable-ibis`; release-2 also needs `--looks EPM2LOOK.BIN` |
 | `host/arm-1.txt` to `arm-3.txt`, `host/after.txt`, `host/after-taps.txt` | The cable scripts before and after each run, and after the taps of TCH that follow run 1: they read the settings, the shutter count and the label, and arm the run. Save the taps' transcript as `after-taps.log` in the run 1 folder: SETS then checks the run and the taps apart |
+| `regression-shipped.src`, `host/arm-regression.txt` | The regression run over the features shipped before the Myset release, and its arm. Its plan is `docs/release-tests/regression-shipped.md`; `release_check.py --regression RUN LAB` gives its host checks, `--flow OUT --run regression` its FLOW |
 | `host/help-on.txt` | The cable script before run 1 that turns menu help On, so the help box of stop 6 can open |
 | `host/before-flow.txt`, `host/restore.txt`, `mkflow.py` | The first and the last cable step of a release flow, written by `mkflow.py` from the settings the test may change (`gen/run.sh` runs it). `before-flow.txt` reads the camera and saves those settings. The runs keep their test values. `restore.txt` writes the saved values back and reads the camera again. `release_check.py --flow FOLDER` compares the two reads (FLOW) |
 | `expected.json` | What each run may change: pictures, settings and files; `taps`: the settings the taps of TCH may change |

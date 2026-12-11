@@ -1182,6 +1182,10 @@
    "name": "setting 318: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
    "values": []
   },
+  "488": {
+   "name": "setting 488: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
   "566": {
    "name": "setting 566: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
    "values": []
@@ -1289,6 +1293,18 @@
     2,
     100,
     101
+   ]
+  },
+  "257": {
+   "name": "Light Box, the fifth row of ▶ Info (0 Off, 1 On; the lab reads 0 with the row Off and 1 after its picker wrote On, the regression-shipped script; the camera read 1 after the myset-panel-14 flow, 2026-12-11)",
+   "values": [
+    0
+   ]
+  },
+  "273": {
+   "name": "Level Gauge, the fourth row of LV-Info (0 Off, 1 On; the lab reads 0 with the row Off and 1 after its picker wrote On, the regression-shipped script; the camera read 1 after the myset-panel-14 flow, 2026-12-11)",
+   "values": [
+    0
    ]
   },
   "291": {
@@ -1448,8 +1464,9 @@
    ]
   },
   "458": {
-   "name": "Peaking (1 Off, 3 White, 2 Red)",
+   "name": "Peaking (1 Off, 3 White, 2 Red; 2: the row of Custom Menu A wrote it in the lab, the release-1 script, and the camera read 2 after the myset-panel-14 flow, 2026-12-11)",
    "values": [
+    2,
     3
    ]
   },
@@ -1458,6 +1475,12 @@
    "values": [
     0,
     1
+   ]
+  },
+  "482": {
+   "name": "Time Lapse Settings (0 Off, 1 On; 0: the stored default in the lab, and the camera read 0 after the myset-panel-14 flow, 2026-12-11)",
+   "values": [
+    0
    ]
   },
   "509": {
@@ -1492,11 +1515,25 @@
     2
    ]
   },
+  "593": {
+   "name": "Spot Metering, the row Spot (0 Off, 1 On; 0 is the ROM default; the row's picker wrote 1 in the lab; the camera read 1 after the myset-panel-14 flow, 2026-12-11)",
+   "values": [
+    0
+   ]
+  },
   "625": {
    "name": "Drive companion (the live control writes 1 with Sequential H and 0 with Single; lab on iso-low-5, 2026-12-09)",
    "values": [
     0,
     1
+   ]
+  },
+  "653": {
+   "name": "Lowest S/S Setting (the list index: 0 Auto, 1 60\", 39 1/100; 0 is the ROM default; the row's picker wrote 1 in the lab; the camera read 39 after the myset-panel-14 flow, 2026-12-11)",
+   "values": [
+    0,
+    1,
+    39
    ]
   },
   "672": {
