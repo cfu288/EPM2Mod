@@ -1248,7 +1248,8 @@ def _make(args: argparse.Namespace, ctx: Context) -> int:
         clear_outputs(checkout, None)
         clear_outputs(checkout, name)
     description = checkout.build(args.build)
-    if args.no_stabilizer:  # a candidate, so that make runs the checks on it
+    # When the variant is asked for, check it as the build: by its recorded sha256, or as a candidate.
+    if args.no_stabilizer:
         description = description.with_no_stabilizer()
     result: MakeResult = make(
         checkout,

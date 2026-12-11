@@ -1375,6 +1375,21 @@ class RecordTestTests(RepoCase):
             self.repo.candidate,
         )
 
+    def test_the_variant_sha256_is_recorded_with_the_test(self) -> None:
+        op = {**BYTE_OP, "offset": "0x12", "expect": "1213", "new": "eeff"}
+        self.repo.write_json("data/specs/b.json", spec_json("b", [op]))
+        candidate = dataclasses.replace(
+            self.repo.candidate,
+            no_stabilizer=builds.Variant(("data/specs/b.json",)),
+        )
+        tested = self.record(candidate, self.repo.sha256, "2026-11-10")
+        image, digest = pipeline.no_stabilizer_image(self.repo.paths, candidate)
+        assert tested.no_stabilizer is not None
+        self.assertEqual(tested.no_stabilizer.sha256, digest)
+        self.assertEqual(tested.with_no_stabilizer().sha256, sha256_bytes(image))
+        saved = builds.pinned_description(self.repo.paths)
+        self.assertEqual(saved, tested)
+
     def test_a_spec_changed_after_the_flash_cannot_be_recorded(self) -> None:
         flashed = self.repo.sha256
         self.repo.write_json(

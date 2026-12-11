@@ -244,8 +244,8 @@ def stamp(
     """Return a camera-tested build with the label ``day``, and its image.
 
     The camera's Firmware screen then shows the date of the release. The result
-    has the sha256 of the new image; it is released only because
-    ``check_only_the_label_differs`` passed. Its text (``what``) names the new
+    has the sha256 of the new image, and of its no-stabilizer variant if the variant's is recorded; it is released
+    only because ``check_only_the_label_differs`` passed on each. Its text (``what``) names the new
     label where it named the old one. A build whose label is ``day`` already
     is returned as it is, with the image that was tested.
 
@@ -254,7 +254,7 @@ def stamp(
             new image differs outside the date.
         StockError: if Olympus's firmware is not downloaded.
     """
-    from .pipeline import build_image, load_specs
+    from .pipeline import build_image, load_specs, no_stabilizer_image
     from .stock import read_stock
 
     if description.label is None or not description.tested:
@@ -263,17 +263,27 @@ def stamp(
     tested, _ = build_image(description, load_specs(paths, description), stock_data)
     if description.label == day:
         return description, tested.image
+    variant = description.no_stabilizer
     relabelled = replace(
         description,
         label=day,
         sha256=None,
         camera_tested=None,
         what=description.what.replace(description.label, day),
+        no_stabilizer=None if variant is None else replace(variant, sha256=None),
     )
     applied, digest = build_image(relabelled, load_specs(paths, relabelled), stock_data)
     check_only_the_label_differs(paths, tested.image, applied.image)
+    if variant is not None and variant.sha256 is not None:
+        tested_variant = no_stabilizer_image(paths, description)[0]
+        stamped_variant, variant_digest = no_stabilizer_image(paths, relabelled)
+        check_only_the_label_differs(paths, tested_variant, stamped_variant)
+        variant = replace(variant, sha256=variant_digest)
     stamped = replace(
-        relabelled, sha256=digest, camera_tested=description.camera_tested
+        relabelled,
+        sha256=digest,
+        camera_tested=description.camera_tested,
+        no_stabilizer=variant,
     )
     return stamped, applied.image
 

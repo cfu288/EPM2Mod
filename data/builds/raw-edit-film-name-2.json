@@ -60,6 +60,7 @@
     "image": "I2C transfers 81 | SIO client transfers 70 | BC transactions 0 | SD commands 0 | DMA 246 | S-DIV0 1 | refused MMIO 0",
     "why": "No transaction is sent to the stabilizer"
    }
-  ]
+  ],
+  "sha256": "2b5dc80b1f546f51b32fcb0a2202465814979edbb5c33479ed67479efa68809c"
  }
 }
