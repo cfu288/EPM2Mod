@@ -1,8 +1,8 @@
 # Mysets on Fn and the top menu
 
 A Myset is a saved set of camera settings, and the camera has four. On the stock camera a button set to a Myset
-works only while you hold it down. The top menu, the screen that **MENU** opens in live view, has no entry for a
-Myset.
+works only while you hold it down. The top menu has no entry for a Myset.
+The top menu is the screen that **MENU** opens in live view.
 
 With EPM2Mod one press of **Fn** switches to a Myset and the next press switches back. You can also choose a Myset on
 the top menu in place of iAUTO. The camera then also switches to the Myset's shooting mode. Use it to change between two

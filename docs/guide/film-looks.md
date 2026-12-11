@@ -31,8 +31,14 @@ To get all 12 Olympus art filters back, choose **Film simulations only** in the 
 
 A photo taken with a film simulation records the film simulation's name in its metadata as the EXIF Image
 Description, which a photo editor can show as the caption. The metadata gives its art filter as Off. Each JPEG that RAW Data Edit
-makes records the name of the film simulation it is developed with, not the name in the RAW file. This holds for
-**Current**, **Custom1**, **Custom2** and **ART BKT**.
+makes records the name of the film simulation it is developed with, not the name in the RAW file. This holds for each of these
+choices:
+
+- **Current**
+- **Custom1**
+- **Custom2**
+- **ART BKT**
+
 
 With [ART BKT](art-bkt.md#setup) while shooting, one press of the shutter button gives one JPEG in the current Picture
 Mode and one per row that is On. Each JPEG of a film simulation records the name of its own film simulation, so a

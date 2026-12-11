@@ -25,7 +25,7 @@ If the menu has no Custom Menu tab (gears icon), enable it in **MENU â†’ SETUP â
 
 <img src="../images/ui/preset-mf-live-view.png" width="320" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left">
 
-The distances are 1m, 1.5m, 2m, 2.5m, 3.5m, 5m, INF and Hyperfocal. Hyperfocal is the closest distance at which the
+The distances run from 1m to 5m (1m 1.5m 2m 2.5m 3.5m 5m), then INF and Hyperfocal. Hyperfocal is the closest distance at which the
 sharp zone reaches infinity, for the aperture and focal length in use. A sharp zone that reaches infinity ends with
 `+`, for example `PreMF H 9.6m 4.8m+`.
 
