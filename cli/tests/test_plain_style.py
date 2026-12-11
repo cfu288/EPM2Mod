@@ -60,6 +60,16 @@ class RuleTests(unittest.TestCase):
         ):
             self.assertFalse(any(h for _l, h, _m in plain_style.sentence_problems(text)), text)
 
+    def test_lists_of_noun_phrases_and_a_list_before_the_main_clause_pass(self) -> None:
+        for text in (
+            "- Each setting id used by the command line, the scripts, and the release test.",
+            "For the shell's design, safety rules, and example responses, see the shell page.",
+            "Exit statuses: 0 when every step passes, 1 when a step fails, 6 on a USB or camera error, and 7 for a bad step.",
+        ):
+            self.assertFalse(any(h for _l, h, _m in plain_style.sentence_problems(text)), text)
+        clauses = "The computer compiles it, the camera runs it, and the log is the result."
+        self.assertTrue(any(h for _l, h, _m in plain_style.sentence_problems(clauses)))
+
     def test_a_long_sentence_refuses_only_with_more_than_one_point(self) -> None:
         one_point = "When you build a look pack with the installer, it is now easier to see which Olympus art filters are in each of the twelve slots and to keep them instead of replacing them."
         self.assertFalse(any(h for _l, h, _m in plain_style.sentence_problems(one_point)))

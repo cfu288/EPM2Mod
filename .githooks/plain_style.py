@@ -96,7 +96,7 @@ def markdown_prose(text: str) -> str:
 SOFT_WORDS, HARD_WORDS, MAX_COMMAS = 25, 35, 1
 #: A sentence that opens with its condition or goal ("When the LUT is empty, show the hint.") keeps its one comma
 #: without a warning: that is the order the style guide asks for.
-LEAD_CLAUSE = re.compile(r"(When|If|To|After|Before|While|Once|Unless|Because|Although|Since|For example|On|In|With|Without)\b")
+LEAD_CLAUSE = re.compile(r"(When|If|To|After|Before|While|Once|Unless|Because|Although|Since|For|On|In|With|Without)\b")
 #: A list item, a quote or a table row starts a new block: a sentence never runs across it.
 NEW_BLOCK = re.compile(r"\s*(([-*+>]|\d+\.)\s|\|)")
 
@@ -118,9 +118,13 @@ def _blocks(prose: str) -> list[tuple[int, str]]:
 
 
 #: An item that opens with its own subject and has a verb after it ("the camera runs it") is a clause.
-CLAUSE = re.compile(r"\s*(the|a|an|this|that|these|it|we|you|they|he|she|i|there)\s+\w+\s+\w+", re.I)
+VERB = r"(?:is|are|was|were|has|have|had|does|do|did|can|could|will|would|must|\w+s|\w+ed)\b"
+CLAUSE = re.compile(
+    rf"\s*(?:(?:the|a|an|this|that|these|those)\s+\w+(?:\s+\w+)?\s+{VERB}|(?:it|we|you|they|he|she|i|there)\s+{VERB})",
+    re.I,
+)
 #: The items of a series are short; a longer piece between commas is a clause, not an item.
-SERIES_ITEM_WORDS = 6
+SERIES_ITEM_WORDS = 8
 
 
 def is_series(sentence: str) -> bool:
@@ -130,13 +134,17 @@ def is_series(sentence: str) -> bool:
     as an item; add a parser when such a sentence gets through often.
     """
     pieces = re.split(r",(?!\d)", sentence)
-    last = re.sub(r"^\s+(and|or)\s", " ", pieces[-1])  # "A, B, and C" or "A, B and C"
-    if len(pieces) < 3 or not re.search(r"\b(and|or)\b", pieces[-1]):
+    # the series ends at its "and"/"or" item; one main clause may follow it ("For A, B, and C, see X.")
+    end = next((i for i in range(2, len(pieces)) if re.match(r"\s+(and|or)\s", pieces[i])), len(pieces) - 1)
+    if end < len(pieces) - 2:
         return False
+    if len(pieces) < 3 or not re.search(r"\b(and|or)\b", pieces[end]):
+        return False
+    last = re.sub(r"^\s+(and|or)\s", " ", pieces[end])  # "A, B, and C" or "A, B and C"
     if len(re.findall(r"\w+", last)) > 2 * SERIES_ITEM_WORDS:
         return False
-    lead = 1 if LEAD_CLAUSE.match(sentence.lstrip("-*0123456789. ")) else 0
-    items = pieces[lead + 1 : -1]
+    lead = 1 if LEAD_CLAUSE.match(sentence.lstrip("-*0123456789. ")) and end == len(pieces) - 1 else 0
+    items = pieces[lead + 1 : end]
     short = all(len(re.findall(r"\w+", item)) <= SERIES_ITEM_WORDS for item in items)
     return short and not any(CLAUSE.match(item) for item in items + [last])
 

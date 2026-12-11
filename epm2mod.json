@@ -12,7 +12,7 @@
  "cam_families": "data/cam/family.tsv",
  "cam_sdk_api": "data/cam/sdk-api.tsv",
  "readme": "README.md",
- "documents": ["README.md", "docs/user/install.md", "docs/guide/film-looks.md", "data/builds/README.md", "docs/dev/camera-shell.md"],
+ "documents": ["README.md", "docs/user/install.md", "docs/guide/film-looks.md", "data/builds/README.md", "docs/dev/camera-shell.md", "docs/reference/camera-api.md"],
  "cli_reference": "docs/reference/cli.md",
  "cam_guide": "docs/dev/camera-shell.md",
  "build_guide": "docs/dev/commands-build.md",
