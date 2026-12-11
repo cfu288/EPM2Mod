@@ -1,4 +1,4 @@
-"""release_check.py CAMERA LAB [--run N ...]: the host checks (release_check.py --usb FOLDER: the USB probe; --tch EPM2LOG.BIN: the taps of TCH; --lbl EPM2LOG.BIN: the Myset label LBL; --flow FOLDER [--run N ...]: the whole flow FLOW) of the release test, one verdict line per criterion. Research code.
+"""release_check.py CAMERA LAB [--run N ...]: the host checks (release_check.py --usb FOLDER: the USB probe; --tch EPM2LOG.BIN: the taps of TCH; --lbl EPM2LOG.BIN: the Myset label LBL; --list EPM2LOG.BIN: the Myset list LIST; --flow FOLDER [--run N ...]: the whole flow FLOW) of the release test, one verdict line per criterion. Research code.
 
 CAMERA is the folder with the files of the four camera runs, run1/ to run4/. Each holds the run's EPM2LOG.BIN, its
 EPM2S*.BIN dumps and JPEGs, arm.log and after.log (the transcripts of host/arm-N.txt and host/after.txt) and
@@ -423,6 +423,63 @@ def labels(events):
     return "; ".join(why)
 
 
+def lists(events):
+    """LIST from decoded log events: the reason, or ''. The mode dial state comes from the myset_mode records (dial
+    53-56 = Myset1-4, 1-4 = P, A, S, M) and the mode screen's choices (16-19 = Myset1-4, 9-12 = P, A, S, M), as in
+    labels(). Each myset_list record after a known state must mark that state: list.mode equal to it. The list must be
+    drawn with the cursor on another place (list.entry not 3) while a Myset is on, after a Myset was left, and with
+    none on; and one `picked` myset_touch must come while the last list was drawn with the cursor elsewhere, followed by
+    the mode screen's choice of that Myset (a row loaded with one tap, wherever the cursor was)."""
+    state, left, why = None, False, []
+    seen = {"on": 0, "left": 0, "none": 0}
+    entry, picked = None, 0
+    for i, e in enumerate(events):
+        kind = e.get("event")
+        if kind == "myset_mode":
+            mode = e["args"]["mode"]
+            left = mode["last"] in range(53, 57) and mode["dial"] not in range(53, 57)
+            dial = mode["dial"]
+            state = dial - 37 if dial in range(53, 57) else dial + 8 if dial in range(1, 5) else None
+        elif kind == "myset_screen" and e["args"]["what"].get("kind") == "choice":
+            chosen = e["args"]["what"]["mode"]
+            if state in range(16, 20) and chosen not in range(16, 20):
+                left = True
+            state = chosen
+        elif kind == "myset_list":
+            lst, at = e["args"]["list"], "myset_list seq %s" % e.get("seq")
+            entry = lst["entry"]
+            if state is not None and lst["mode"] != state:
+                why.append("%s: the mode is %d, the list marks mode %d" % (at, state, lst["mode"]))
+            if state is not None and entry != 3:
+                seen["on" if state in range(16, 20) else "left" if left else "none"] += 1
+        elif kind == "myset_touch" and e["args"]["what"]["result"] == "picked" and entry not in (None, 3):
+            mode = e["args"]["touch"]["mode"]
+            screen = next((x for x in events[i + 1:] if x.get("event") == "myset_screen"), None)
+            if screen and screen["args"]["what"].get("kind") == "choice" and screen["args"]["what"]["mode"] == mode:
+                picked += 1
+    for k, text in (("on", "while a Myset is on"), ("left", "after a Myset was left"), ("none", "with no Myset on")):
+        if not seen[k]:
+            why.append("no list drawn with the cursor elsewhere %s" % text)
+    if not picked:
+        why.append("no row picked and loaded with the cursor on another place")
+    return "; ".join(why)
+
+
+def decoded(path):
+    """The decoded events of a camera log file, or the reason it does not decode."""
+    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path, "--json"], capture_output=True, text=True)
+    try:
+        return json.loads(done.stdout)["events"]
+    except (ValueError, KeyError):
+        return "the log does not decode: %s" % done.stderr.strip()[-200:]
+
+
+def lst(path):
+    """LIST of a camera log file: the reason, or ''."""
+    events = decoded(path)
+    return events if isinstance(events, str) else lists(events)
+
+
 def lbl(path):
     """LBL of a camera log file: the reason, or ''."""
     done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path, "--json"], capture_output=True, text=True)
@@ -530,6 +587,16 @@ def selftest():
     assert "while a Myset is on" in labels([mode(1, 53), label(0, 9)])
     assert "shows 1 mode 17" in labels([mode(53, 1), label(1, 17), mode(1, 53), label(0, 9)])
     assert "after a Myset was left" in labels([])
+    def lrec(m, entry):
+        return {"event": "myset_list", "seq": 0, "args": {"list": {"mode": m, "entry": entry, "current": 16, "rows": 4}}}
+
+    pick = ev("myset_touch", result="picked", code=42, cell=2, rows=4, mode=18)
+    flow_ok = [mode(1, 0), lrec(9, 6), pick, ev("myset_screen", kind="choice", mode=18), lrec(18, 3), mode(53 + 2, 1),
+               lrec(18, 6), ev("myset_screen", kind="choice", mode=9), mode(1, 55), lrec(9, 6)]
+    assert lists(flow_ok) == "", lists(flow_ok)
+    assert "the list marks mode 16" in lists(flow_ok + [lrec(16, 6)])
+    assert "while a Myset is on" in lists(flow_ok[:5] + flow_ok[7:])
+    assert "no row picked" in lists([mode(1, 0), lrec(9, 3), pick] + flow_ok[3:])
     import tempfile
 
     def transcript(count, table):
@@ -554,9 +621,9 @@ def main(argv):
     if argv == ["--selftest"]:
         selftest()
         return 0
-    if len(argv) == 2 and argv[0] in ("--tch", "--lbl"):
+    if len(argv) == 2 and argv[0] in ("--tch", "--lbl", "--list"):
         cid = argv[0][2:].upper()
-        why = (tch if cid == "TCH" else lbl)(argv[1])
+        why = {"TCH": tch, "LBL": lbl, "LIST": lst}[cid](argv[1])
         print("%-9s %s" % ("FAIL" if why else "PASS", cid))
         if why:
             print("  " + why)

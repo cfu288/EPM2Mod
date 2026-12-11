@@ -7,11 +7,12 @@
 //                   UP key's call of its state slot 0x7EDB2AC0 enters the touch slot 0x7EDB3239 instead, with a1 =
 //                   CODE: the call that event 0x9A45 makes (the press handler 0x7EDDEB3C posts it with the place's
 //                   code). The tap that ends a touch posts OK: the step after it is key:OK.
-//   logon           TOUCH's test of the Debug Log's switch (`movbu (PST+2),d0; cmp 2,d0` at LOGAT, default
+//   logon           TOUCH's test of the Debug Log's switch (`movbu (PST+2),dN` at each address of LOGAT, default
 //                   myset-panel-13's TOUCH 0x7E799643 and SHOWL 0x7E7996B3) reads On, so its record reaches log_put (the lab has no card for the row)
 //   dump:FILE       the user plane, the working set (2 planes) and the 9 Myset banks as JSON
 //   slots           print which of the state's slot functions run (a check that UP reaches 0x7EDB2AC0)
-// Prints: each touch's redirect, `tag` values, and `log myset_touch` / `log myset_label` lines (log_put with 2831 / 2832).
+// Prints: each touch's redirect, `tag` values, and `log myset_touch` / `log myset_label` / `log myset_list` /
+//   `log myset_mode` lines (log_put with 2831 / 2832 / 2833 / 2817).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -48,14 +49,19 @@ for (const a of SLOTS.slice(1)) e.hook(a, 'slot', () => { if (slots) out.push(`s
 e.hook(0x7E4C9531, 'log', () => {
   const w = R[D1] >>> 0, t = R[A0] >>> 0;
   if ((R[D0] & 0xffff) === 2832) { out.push(`log myset_label shown ${w & 255} mode ${(w >> 8) & 255}`); return; }
+  if ((R[D0] & 0xffff) === 2833) { out.push(`log myset_list mode ${w & 255} entry ${(w >> 8) & 255} current ${(w >> 16) & 255} rows ${w >>> 24} mysets ${h(t)}`); return; }
+  if ((R[D0] & 0xffff) === 2817) { out.push(`log myset_mode dial ${w & 255} last ${(w >> 8) & 255}`); return; }
   if ((R[D0] & 0xffff) !== 2831) return;
   out.push(`log myset_touch result ${w & 255} code ${(w >> 8) & 255} cell ${(w >> 16) & 255} rows ${w >>> 24} y ${t & 0xffff} mysets ${h((t >> 16) & 255)} mode ${t >>> 24}`);
 });
 // TRACE=addr,...: print d0 d1 d2 a0 a1 when the address runs
 for (const a of (process.env.TRACE ?? '').split(',').filter(Boolean)) e.hook(parseInt(a, 16), 'trace', () => out.push(`${a}: d0 ${h(R[D0])} d1 ${h(R[D1])} d2 ${h(R[2])} a0 ${h(R[A0])} a1 ${h(R[A1])}`));
-const logTest = [0xfc, 0xa8, 0x42, 0xd0, 0x4f, 0xbe, 0xa0, 0x02];   // movbu (0xBE4FD042),d0; cmp 2,d0
+const logTest = [0xfc, null, 0x42, 0xd0, 0x4f, 0xbe];   // movbu (0xBE4FD042),dN (0xA8 + N)
 for (const at of (process.env.LOGAT ?? '7E799643,7E7996B3').split(',').map((x) => parseInt(x, 16)))
-  e.hook(at + 6, 'logon', () => { if (logon && logTest.every((b, i) => u8(at + i) === b)) R[D0] = 1; });
+  e.hook(at + 6, 'logon', () => {
+    const n = u8(at + 1) - 0xa8;
+    if (logon && n >= 0 && n < 4 && logTest.every((b, i) => b === null || u8(at + i) === b)) R[n] = 1;
+  });
 const run = (ms) => { const r = e.run({ maxLabMs: ms, maxMs: 600000 }); if (r.why !== 'labtime') { console.log('STOP', JSON.stringify(r), 'pc', h(r.pc ?? 0)); process.exit(2); } };
 run(Number(process.env.BOOTMS ?? 1500));
 for (const step of steps) {

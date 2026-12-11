@@ -1,0 +1,131 @@
+{
+ "name": "myset-list",
+ "description": "The Myset place of the mode screen shows the saved Mysets wherever the cursor is, and a touch on a row loads it from any cursor place (experiments/2026-12-10-myset-touch/NOTES.md). With the cursor on the place the list is as before (the strip, the row that OK loads in blue) and the Myset that is on is black; with the cursor on another place the rows are dark gray with white text and the Myset that is on is pale blue white with black text (myset-panel-1's row in use); no label. A press on a row makes its Myset the one that OK loads for any cursor place, and the tap loads it. The Debug Log writes myset_list (2833) at each draw of the list. 185 B of code in a string pool of segment 1 (from 0x7E7996D6); two call sites and one branch in PANEL, one branch in TOUCH; the build id 292f62eee74e996a of data/logdict/events-292f62eee74e996a.json in the log's block header. Needs the specs of data/builds/myset-panel-13.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "292f62eee74e996a",
+ "_symbols": {
+  "COLOR": "0x7E7996D6",
+  "HINTL": "0x7E799739",
+  "ONNOW": "0x7E799726"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x3786B6",
+   "expect": "4552524f5200616e6f74686572206368616e63652e004920747269656420616761696e20627574204920636f756e6c64206e6f742066696e642074686520646573696e617465642066696c652e0070726f63656564206e6578742e0066696c65777261705f666f70656e2073756363657373203078253038780066696c65777261705f666f70656e206572722e2e2e0066696c65777261705f66636c6f7365203a20257300696e666f2d3e68696e745f76616c696420256420",
+   "new": "cd500000044204fa436c03a003c91f80045c18ddf03d5900300c801e5914a6c82e80105904a6c8278014ca235904a6c91180135c18ddce3d5900300c8010ca0f800b5c18ddbf3d5900300c8016df000cddb73b20000004f004f82544f0f128f0df000400fa476c03a503c908af01c80480014204fca842d04fbea002c8358df8c108fca4dce0007f14f211f8c108fa436c03f211f8c1084608cdb7ff00042810145908f2115c102c110bddb1fdd2ff0000f8221c5804df000c",
+   "_addr": "0x7E7996D6",
+   "_note": "COLOR, ONNOW, HINTL: the Myset list on the mode screen for every cursor place, with the Myset that is on marked; in a string pool of segment 1 that nothing reads, after myset-label's SHOWL (free 0x7E7996D6-0x7E799A10, 641 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x3F2B37",
+   "expect": "5c0c80145908a6c904801e",
+   "new": "dd7f5bf8ff000c5c0ccbcb",
+   "_addr": "0x7E813B57",
+   "_note": "PANEL's choice of a cell's text colour: `mov (12,sp),a0; mov 20,d0; mov (8,sp),d1; cmp d1,d2; bne; mov 30,d0` -> `call COLOR,[],12; mov (12,sp),a0; nop; nop` (each cell's colours: the cursor's or the Myset that is on)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x3F2BD9",
+   "expect": "00af01c8048001",
+   "new": "dd405bf8ff000c",
+   "_addr": "0x7E813BF9",
+   "_note": "PANEL's hint: `clr d0; cmp 1,d3; beq; mov 1,d0` -> `call HINTL,[],12` (the hint only with the cursor on the place; writes myset_list)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x3F2A33",
+   "expect": "c905",
+   "new": "cbcb",
+   "_addr": "0x7E813A53",
+   "_note": "PANEL: `bne` to the label path after `cmp 3` (the cursor on the place) -> two nops: the list is drawn for every cursor place, and the label (myset-label's SHOWL) is no longer shown"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x378566",
+   "expect": "c8",
+   "new": "ca",
+   "_addr": "0x7E799586",
+   "_note": "TOUCH (myset-touch): `beq` past the jump out when the cursor is not on the place -> `bra`: a press on a Myset row picks that row wherever the cursor is"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "17",
+   "new": "29",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 17 -> 29 (data/logdict/events-292f62eee74e996a.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "7f",
+   "new": "2f",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 7f -> 2f (data/logdict/events-292f62eee74e996a.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "fd",
+   "new": "62",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 fd -> 62 (data/logdict/events-292f62eee74e996a.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "2f",
+   "new": "ee",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 2f -> ee (data/logdict/events-292f62eee74e996a.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "b6",
+   "new": "e7",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 b6 -> e7 (data/logdict/events-292f62eee74e996a.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "9f",
+   "new": "4e",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 9f -> 4e (data/logdict/events-292f62eee74e996a.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "e5",
+   "new": "99",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 e5 -> 99 (data/logdict/events-292f62eee74e996a.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "4a",
+   "new": "6a",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 4a -> 6a (data/logdict/events-292f62eee74e996a.json)"
+  }
+ ]
+}

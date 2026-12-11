@@ -45,8 +45,7 @@ check "3 saved, row 3 (y 400): Myset4" 56 "$out/s3.json" $L $(k $PLACE) w:600 to
 check "2 saved, row 1 (y 200)" 53 "$out/s2.json" $L $(k $PLACE) w:600 touch:42:180:200 key:OK w:1500 &
 check "2 saved, row 2 (y 400)" 54 "$out/s2.json" $L $(k $PLACE) w:600 touch:42:180:400 key:OK w:1500 &
 wait
-# the stock path: the cursor elsewhere (the label: Myset1 loads), another place, one saved, none saved
-check "cursor on P, press on the place's label (y 430): its Myset1" 53 "$out/s4.json" $L key:MENU w:600 touch:42:180:430 key:OK w:1500 &
+# the stock path: another place, one saved, none saved (a touch with the cursor elsewhere: list.sh)
 ref=$(P "$out/s4.json" w:1500 key:MENU w:600 key:OK w:1500 tag:9954 | sed -n 's/^tag 0x9954 = //p')
 check "cursor on the place, press on P (code 45): P" "$ref" "$out/s4.json" $L $(k $PLACE) w:600 touch:45:540:90 key:OK w:1500 &
 check "1 saved (Myset2), y 430: Myset2" 54 "$out/s1.json" $L $(k $PLACE) w:600 touch:42:180:430 key:OK w:1500 &
