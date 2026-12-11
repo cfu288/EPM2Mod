@@ -1477,7 +1477,7 @@ the following.
 | `mcon` | tool getmodeinfo |  | READ | prints mode-controller tables | I help text |
 | `mcon` | tool getmodeconf |  | READ | prints mode-controller tables | I help text |
 | `mcon` | Set_CameraInfo / Set_CameraUserInfo / *_Simple | &lt;info&gt; &lt;val&gt; | SETTING | writes a setting | I help text |
-| `mcon` | if camera_set | &lt;mode&gt; | SETTING | sets the shooting mode (lab: 4 showed M, 2 showed A in live view) but sdk api A21 kept P | V lab |
+| `mcon` | if camera_set | &lt;mode&gt; | SETTING | sets the shooting mode of the mode controller (1 P, 2 A, 3 S, 4 M): setting 43 and the settings that follow it (16, 24, 26, 108) and `mcon if camera_get2`, but not the mode dial state (prm tag 0x9954) that the start-up rebuilds the mode from: lab 2026-12-11 (myset-panel-14, a card script and a restart): 3 gave 43 = 5, and after the restart 43 = 3 again, dial 1; sdk api A21 kept P | V lab |
 | `mcon` | if camera_start / camera_end | &lt;mode&gt; | RAM | starts or ends the camera mode | I help text |
 | `mcon` | if load_mymode / load_custom | &lt;mode&gt; | SETTING | applies a shortcut Myset / custom reset | I help text |
 | `mcon` | if save_mymode / clear_mymode / save_custom / clear_custom | &lt;mode&gt; | FLASH | writes or clears a Myset bank | I help text |
@@ -1583,7 +1583,7 @@ Every command is in [data/cam/sdk-api.tsv](../../data/cam/sdk-api.tsv) with its 
 <!-- BEGIN GENERATED: cam-sdk-groups -->
 | Group | API class | Commands | QUERY | ACTION-SAFE | ACTION-DESTRUCTIVE | NEEDS-HARDWARE | DEAD | Allowed |
 |---|---|---|---|---|---|---|---|---|
-| `A` | CameraCommon | 40 | 17 | 12 | 3 | 8 | 0 | 11 |
+| `A` | CameraCommon | 40 | 17 | 11 | 4 | 8 | 0 | 11 |
 | `B` | SettingController | 28 | 12 | 10 | 6 | 0 | 0 | 4 |
 | `C` | BackGroundCtrl | 5 | 1 | 4 | 0 | 0 | 0 | 0 |
 | `D` | SoundCtrl | 11 | 3 | 3 | 5 | 0 | 0 | 0 |
