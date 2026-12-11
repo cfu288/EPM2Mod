@@ -1,17 +1,15 @@
 # Snap focus
 
-Snap focus sets the lens to a distance you choose in advance, with one press of **Fn**, so the camera shoots at once
-without waiting for AF. The camera's menus call it **Preset MF**. Snap focus is experimental: it is only as accurate as the distance
-the lens reports, and it is tested on three lenses ([Tested lenses](#tested-lenses)).
-
-Only in the pre-release [2026.12.02-rc.1](https://github.com/cfu288/EPM2Mod/releases/tag/v2026.12.02-rc.1) and the command line install, not in the latest release.
+Snap focus sets the lens to a distance you choose in advance with one press of **Fn**. You can then shoot at once
+without waiting for AF. The camera's menus call it **Preset MF**. How close the lens gets to the distance depends on the lens
+([Tested lenses](#tested-lenses)).
 
 ## Setup
 
-1. Go to **MENU → SETUP → Custom Menu → B → Button Function → Fn Function**, press **RIGHT**, press
+1. Go to **MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function** and press **RIGHT**. Press
    **DOWN** until **Preset MF** shows (it comes right after **Live Guide**), and press **OK**.
-2. To change the distance, go to **MENU → SETUP → Custom Menu → A → Preset MF distance**, press **RIGHT**,
-   choose a distance with **UP/DOWN**, and press **OK**. The default is **2m**.
+2. To change the distance, go to **MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance** and press **RIGHT**.
+   Choose a distance with **UP/DOWN** and press **OK**. The default is **2m**.
 
 <img src="../images/ui/preset-mf-fn-function.png" width="320" alt="The Fn Function picker at Preset MF with its help text">
 <img src="../images/ui/preset-mf-distance-row.png" width="320" alt="Custom Menu A with the Preset MF distance row set to 2m">
@@ -20,14 +18,14 @@ If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP �
 
 ## Usage
 
-1. Press **Fn**. The camera switches to **MF**, the lens moves to the distance, and the top left of live view shows
-   it: `PreMF 2m 1.7-2.5m` means the lens is at 2 m and everything from 1.7 m to 2.5 m is sharp.
+1. Press **Fn**. The camera switches to **MF** and the lens moves to the distance. The top left of live view shows
+   it. `PreMF 2m 1.7-2.5m` means the lens is at 2 m and everything from 1.7 m to 2.5 m is sharp.
 2. Take the picture.
 3. Press **Fn** again to go back to the AF mode you had before.
 
 <img src="../images/ui/preset-mf-live-view.png" width="320" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left">
 
-The distances are 1m, 1.5m, 2m, 2.5m, 3.5m, 5m, INF and Hyperfocal. Hyperfocal is the closest distance at which the
+The distances run from 1m to 5m (1m 1.5m 2m 2.5m 3.5m 5m), then INF and Hyperfocal. Hyperfocal is the closest distance at which the
 sharp zone reaches infinity, for the aperture and focal length in use. A sharp zone that reaches infinity ends with
 `+`, for example `PreMF H 9.6m 4.8m+`.
 
