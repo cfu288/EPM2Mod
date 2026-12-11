@@ -30,18 +30,32 @@ jobs:
           fetch-depth: 0 # tools/ci.sh compares the tree with the base commit.
       - name: Set up the tools
         uses: ./.github/actions/setup
+      - name: Find whether the change touches only documents
+        id: scope
+        env:
+          CI_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        # Markdown and images only: the firmware, emulator and installer checks cannot change, so only the document
+        # checks run (tools/ci.sh docs).
+        run: |
+          base=$(git merge-base "$CI_BASE" HEAD 2>/dev/null) || { echo "part=python" >> "$GITHUB_OUTPUT"; exit 0; }
+          other=$(git diff --name-only "$base" HEAD | grep -vE '\.(md|png|jpe?g|svg|gif)$' || true)
+          if [ -z "$other" ] && [ -n "$(git diff --name-only "$base" HEAD)" ]; then part=docs; else part=python; fi
+          echo "part=$part" >> "$GITHUB_OUTPUT"
       - name: Find the binutils commit
+        if: steps.scope.outputs.part == 'python'
         id: binutils
         run: echo "commit=$(git rev-parse HEAD:third_party/binutils-gdb)" >> "$GITHUB_OUTPUT"
       - name: Cache the objdump
+        if: steps.scope.outputs.part == 'python'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/toolchain
           key: mn103-binutils-${{ runner.os }}-${{ runner.arch }}-${{ steps.binutils.outputs.commit }}-${{ hashFiles('cli/src/epm2mod/init.py') }}
       - name: Build the objdump and get the emulator and Olympus's firmware
+        if: steps.scope.outputs.part == 'python'
         run: uv run epm2mod repo init
       - name: Run the checks
         env:
           # A pull request is compared with its base branch. A push to main is compared with the commit before it.
           CI_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-        run: tools/ci.sh python
+        run: tools/ci.sh ${{ steps.scope.outputs.part }}

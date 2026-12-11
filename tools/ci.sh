@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tools/ci.sh [python|web]: the hard checks, the same in CI and locally; `uv run epm2mod repo check [python|web]` runs
+# tools/ci.sh [python|web|docs]: the hard checks, the same in CI and locally; `uv run epm2mod repo check [python|web]` runs
 # it. Run it before a pull request.
 #
 # Needs jq and a clone that is set up: uv run epm2mod repo init.
@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 part=${1:-all}
-case $part in all|python|web) ;; *) echo "usage: tools/ci.sh [python|web]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;; esac
+case $part in all|python|web|docs) ;; *) echo "usage: tools/ci.sh [python|web|docs]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;; esac
 export UV_LOCKED=1  # an out-of-date uv.lock is an error here, as in CI
 export CI=1  # the unit tests then fail where they would skip (cli/tests/support.py, needs)
 tmp=$(mktemp -d)
@@ -33,7 +33,7 @@ join() {
 }
 
 
-if [ "$part" != python ]; then
+if [ "$part" = all ] || [ "$part" = web ]; then
   step "web: npm ci, check, e2e"
   cd web
   quiet ../tools/node.sh npm ci --ignore-scripts
@@ -45,8 +45,11 @@ if [ "$part" != python ]; then
 fi
 [ "$part" = web ] && exit 0
 
-step "the set-up is the pinned one"
-quiet uv run epm2mod repo init --check
+# docs: the checks of a change to documents only (Markdown and images), which need no firmware, emulator or browser
+if [ "$part" != docs ]; then
+  step "the set-up is the pinned one"
+  quiet uv run epm2mod repo init --check
+fi
 
 if [ -z "${CI_BASE:-}" ]; then
   git fetch --quiet origin main || { echo "tools/ci.sh: origin's main cannot be fetched, so the base commit is not known. Set CI_BASE to the commit your work starts from" >&2; exit 1; }
@@ -71,6 +74,12 @@ reads=$(git grep -noE "[\"']?experiments/[A-Za-z0-9_./*-]+" -- cli gen tools emu
   sed -E 's/[.,)]+$//' | grep -v '/out/' |
   grep -E "\.(json|jsonl|tsv|csv|txt|lst|log|npz|png|jpe?g|orf|bin)$|:[\"']experiments/.*[^d]$" || true)
 [ -z "$reads" ] || { echo "$reads"; exit 1; }
+if [ "$part" = docs ]; then
+  step "generated documents, and the links of every document"
+  quiet uv run epm2mod repo generate --check
+  quiet uv run python -m unittest cli.tests.test_doc_links
+  exit 0
+fi
 
 # always: git ignores the page, so one that an earlier run built can be stale
 app_page() { cd web; quiet ../tools/node.sh npm ci --ignore-scripts; quiet ../tools/node.sh npm run build:app; }
