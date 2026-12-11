@@ -105,7 +105,13 @@ export const features: Feature[] = [
       'In playback, press INFO until two pictures show. RIGHT or LEFT changes the right picture, OK moves it to the left.',
       'Turn the control dial to zoom in on both pictures.',
     ],
-    screens: [{ src: 'ui/light-box-info.png', alt: 'The ▶ Info list with Light Box set to On' }],
+    screens: [
+      {
+        src: 'ui/light-box-camera.png',
+        alt: 'Light Box on the camera: two photos of a color chart side by side, the right one framed in green',
+      },
+      { src: 'ui/light-box-info.png', alt: 'The ▶ Info list with Light Box set to On' },
+    ],
   },
   {
     id: 'art-bkt',
