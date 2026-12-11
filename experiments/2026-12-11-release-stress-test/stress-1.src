@@ -1,0 +1,106 @@
+# stress-1.src: real-world Myset adversarial stress test for v2026.12.11 (myset-panel-14).
+#   UNSAVED:  Fn bound to an unsaved Myset does nothing
+#   CONFLICT: pressing Rec (Myset2) while Myset1 is active does nothing; Fn exits cleanly
+#   PARTIAL:  Mysets for iAUTO with 2 saved Mysets (Myset2, Myset4) and with 0 saved Mysets
+test     stress-1
+build    myset-panel-14
+criteria PRE UNSAVED CONFLICT PARTIAL
+changes  Reset/Myset, Reset; Reset/Myset, Myset1 (Set, Reset); Reset/Myset, Myset2 (Set, Reset); Reset/Myset, Myset3 (Set, Reset); Reset/Myset, Myset4 (Set, Reset); Myset banks; settings
+pace     0.6
+
+step "Start in live view, leave any active Myset, record starting mode"
+  key MENU OK
+  wait 1.5
+  get 43 as START
+  set 442 0
+  set 291 0
+  set 672 0
+  set 363 0
+  set 111 2
+  expect state == 0x5100 [PRE]
+
+step "UNSAVED: reset Myset1, bind Fn to Myset1, press Fn"
+  key MENU RIGHT OK RIGHT DOWN OK DOWN RIGHT DOWN OK MENU MENU
+  set 47 2263
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT RIGHT OK MENU MENU MENU
+  expect get 47 == 2263 [UNSAVED]
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect get 43 == START [UNSAVED]
+  expect get 111 == 2 [UNSAVED]
+  expect state == 0x5100 [UNSAVED]
+
+step "CONFLICT: save Myset1 (ART1) and Myset2 (ART2)"
+  set 363 1
+  set 111 100
+  key MENU RIGHT OK RIGHT DOWN OK DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 53 [CONFLICT]
+  set 363 0
+  set 111 101
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 54 [CONFLICT]
+  set 363 0
+  set 111 2
+
+step "CONFLICT: bind Rec (◉ Function) to Myset2 (9 below REC), enter Myset1 via Fn, press Rec, exit via Fn"
+  get 48 as REC0
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT DOWN RIGHT DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN OK MENU MENU MENU
+  expect state == 0x5100 [CONFLICT]
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_press press.myset == 1 press.outcome == on [CONFLICT]
+  expect get 111 == 100 [CONFLICT]
+  shell ui key skey 4617 0
+  wait 0.3
+  shell ui key skey 4617 1
+  wait 1.5
+  expect get 111 == 100 [CONFLICT]
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_press press.myset == 1 press.outcome == off [CONFLICT]
+  expect get 111 == 2 [CONFLICT]
+  expect get 43 == START [CONFLICT]
+
+step "CONFLICT: restore Rec (◉ Function) back to REC"
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT DOWN RIGHT UP UP UP UP UP UP UP UP UP OK MENU MENU MENU
+  expect get 48 == REC0 [CONFLICT]
+  expect state == 0x5100 [CONFLICT]
+
+step "PARTIAL: save Myset4 (ART1), reset Myset1 and Myset3 so only Myset2 and Myset4 exist, enable Mysets for iAUTO"
+  set 363 1
+  set 111 100
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 56 [PARTIAL]
+  set 363 0
+  set 111 2
+  key MENU RIGHT OK RIGHT DOWN OK DOWN RIGHT DOWN OK MENU MENU
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN RIGHT DOWN OK MENU MENU
+  set 442 1
+
+step "PARTIAL: open top menu with 2 saved Mysets, select second row (Myset4), verify load and exit"
+  key MENU RIGHT RIGHT RIGHT DOWN OK
+  wait 1.5
+  expect event myset_mode mode.dial == 56 [PARTIAL]
+  expect get 111 == 100 [PARTIAL]
+  key MENU OK
+  wait 1.5
+  expect event myset_mode mode.last == 56 [PARTIAL]
+  expect get 111 == 2 [PARTIAL]
+  expect get 43 == START [PARTIAL]
+
+step "PARTIAL: reset Myset2 and Myset4 (0 saved), open top menu and verify stock iAUTO"
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN RIGHT DOWN OK MENU MENU
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN DOWN RIGHT DOWN OK MENU MENU
+  key MENU RIGHT RIGHT RIGHT OK
+  wait 1.5
+  expect state == 0x5100 [PARTIAL]
+  key MENU RIGHT RIGHT RIGHT OK
+  wait 1.5
+  expect get 43 == START [PARTIAL]
+  set 442 0

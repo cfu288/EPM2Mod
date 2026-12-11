@@ -27,6 +27,10 @@ Two routes reach the camera.
 | [`open_menu`](#open_menu) | script | camera |
 | [`take_picture`](#take_picture) | script | camera |
 | [`dump_screen`](#dump_screen) | script | camera |
+| [`save_myset`](#save_myset) | script | camera |
+| [`reset_myset`](#reset_myset) | script | emulator |
+| [`toggle_myset_button`](#toggle_myset_button) | script | camera |
+| [`load_looks`](#load_looks) | script | camera |
 | [`run_script`](#run_script) | cable and script | camera |
 
 The release test of `myset-panel-14` ([record](../release-tests/myset-panel-14.md)) ran most of them. These cable
@@ -388,6 +392,76 @@ picture behind a menu.
 | Success | Both `expect ret` lines pass. The files have 2,150,400 B and 1,184 B |
 | Limits | A script writes each file once per run. The digit in the name numbers the copy (a stop), from 1 to 9. `epm2mod camera` refuses these lines over the cable. Live view was never copied on a camera. The files hold Olympus's pictures: keep them in `build/` and out of git |
 | Proof | Camera: criteria GRB, HLP and STK of the `myset-panel-14` release test |
+
+### save_myset
+
+Save the current camera settings into Myset1 through Myset4.
+
+```text
+  key MENU RIGHT OK RIGHT DOWN OK DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 53 [C2]
+```
+
+Add one `DOWN` before the second `RIGHT` for each next Myset (1 `DOWN` for Myset1 through 4 for Myset4). Expected `saved.myset` values are `53` to `56` for Myset1 to Myset4.
+
+| | |
+|---|---|
+| Success | `myset_save` records `53` (Myset1) through `56` (Myset4) |
+| Limits | Requires `changes Reset/Myset, MysetN (Set, Reset); Myset banks` in the script header. Start from live view with **Mysets for iAUTO** Off if you also switch shooting modes through the top menu |
+| Proof | Camera: criteria C2 and ROWS of the `myset-panel-14` release test |
+
+### reset_myset
+
+Clear a saved Myset bank back to unsaved.
+
+```text
+  key MENU RIGHT OK RIGHT DOWN OK DOWN RIGHT DOWN OK MENU MENU
+```
+
+Add one `DOWN` before the second `RIGHT` for each next Myset (1 `DOWN` for Myset1 through 4 for Myset4). The final `DOWN OK` selects **Reset** instead of **Set**.
+
+| | |
+|---|---|
+| Success | The Myset bank clears and no longer appears in **Mysets for iAUTO** |
+| Limits | Requires `changes Reset/Myset, MysetN (Set, Reset); Myset banks` in the script header. Start from live view |
+| Proof | Emulator: `experiments/2026-12-11-release-stress-test/stress-1.src` (not yet camera-tested) |
+
+### toggle_myset_button
+
+Press **Fn** (`11`) or **◉ Rec** (`4617`) in a script to enter or exit a Myset.
+
+```text
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_press press.myset == 1 press.outcome == on [FN]
+```
+
+Use `4617` instead of `11` for the **◉ Rec** button. Bind the button first through Custom Menu B → **Button Function**.
+
+| | |
+|---|---|
+| Success | `myset_press` records `outcome == on` on entry and `outcome == off` on exit |
+| Limits | Does nothing if the assigned Myset is unsaved, in movie mode, or while another Myset is active |
+| Proof | Camera: criteria FN, REC, BTN and MOV of the `myset-panel-14` release test |
+
+### load_looks
+
+Trigger **Load Looks** in a camera script to load `EPM2LOOK.BIN` from the card root.
+
+```text
+  set 449 0 current
+  key MENU MENU
+  wait 8
+  expect get 449 == 1 [LOOK]
+```
+
+| | |
+|---|---|
+| Success | Setting `449` returns to `1` (`Loaded`) after `EPM2LOOK.BIN` loads |
+| Limits | When `EPM2LOOK.BIN` is missing or invalid, the loader refuses the file and keeps existing film simulations intact. Stage with `--looks FILE` to test loading a look pack in the emulator |
+| Proof | Camera: criteria B50 and LOOK of the `myset-panel-14` release test |
 
 ## Cable and script
 
