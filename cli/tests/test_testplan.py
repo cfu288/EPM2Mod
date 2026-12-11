@@ -177,6 +177,11 @@ class ResultTests(unittest.TestCase):
         text = testplan.with_result(PLAN, SHA, [READ.replace("status 0", "status 3")])
         self.assertEqual(testplan.result_problems(text, {SHA}), ["a run did not end with status 0 (statuses: [3])"])
 
+    def test_a_run_cut_short_is_refused_beside_a_run_with_status_0(self) -> None:
+        cut = "the run has no end record: it was cut short after operation 4 (x)\n"
+        text = testplan.with_result(PLAN, SHA, [READ, cut])
+        self.assertEqual(testplan.result_problems(text, {SHA}), [f"a run was cut short: {cut.strip()}"])
+
     def test_a_criterion_of_the_plan_missing_from_the_run_is_refused(self) -> None:
         text = testplan.with_result(PLAN, SHA, [READ.replace("PASS      ISO\n", "")])
         self.assertEqual(
