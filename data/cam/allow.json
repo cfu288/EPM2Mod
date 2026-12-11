@@ -1308,6 +1308,30 @@
     14
    ]
   },
+  "16": {
+   "name": "setting 16 (0: read from this camera before guide-shots run 2 (arm.log, 2026-12-11); the run's lost MENU changed it, and the restore writes it back)",
+   "values": [
+    0
+   ]
+  },
+  "24": {
+   "name": "setting 24, changes with the shooting mode (3: read from this camera before guide-shots run 2 (arm.log, 2026-12-11); the run's lost MENU changed it, and the restore writes it back)",
+   "values": [
+    3
+   ]
+  },
+  "26": {
+   "name": "setting 26, changes with the shooting mode (3: read from this camera before guide-shots run 2 (arm.log, 2026-12-11); the run's lost MENU changed it, and the restore writes it back)",
+   "values": [
+    3
+   ]
+  },
+  "43": {
+   "name": "Shooting mode (3 P; 3: read from this camera before guide-shots run 2 (arm.log, 2026-12-11); the run's lost MENU changed it, and the restore writes it back)",
+   "values": [
+    3
+   ]
+  },
   "47": {
    "name": "Fn Function (2263 Myset1, 621 Preset MF: its picker wrote 621 in the lab and on the camera, the release-2 script)",
    "values": [
@@ -1327,6 +1351,12 @@
    "values": [
     17,
     31
+   ]
+  },
+  "108": {
+   "name": "setting 108, changes with the shooting mode (3: read from this camera before guide-shots run 2 (arm.log, 2026-12-11); the run's lost MENU changed it, and the restore writes it back)",
+   "values": [
+    3
    ]
   },
   "111": {

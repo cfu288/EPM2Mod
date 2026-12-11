@@ -15,6 +15,9 @@ import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNNER = {447}  # the card runner turns Debug Log On by itself
+#: The shooting mode and the settings that changed with it when a lost MENU changed the mode (guide-shots run 2,
+#: 2026-12-11), written back first, the mode before the others.
+MODE = [43, 24, 26, 108, 16]
 
 
 def ids():
@@ -31,7 +34,7 @@ def ids():
     for key, part in want.items():
         if isinstance(part, dict):
             found |= set(part.get("settings", []))
-    return sorted(found)
+    return MODE + sorted(found - set(MODE))
 
 
 def reads():
