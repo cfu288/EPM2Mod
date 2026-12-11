@@ -921,6 +921,17 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("flushes: none", text)
         self.assertFalse(any(line.startswith("peaking") for line in text))
 
+    def test_a_new_ring_that_lost_its_first_records_is_a_cold_start(self) -> None:
+        one = block(0, [record(1, 0, 100)] + [record(3, n, 200) for n in range(1, 60)])
+        two = block(40, [record(1, 40, 150), record(3, 41, 160)], drops=40)
+        text = logsummary.summarize(lines(one + two))
+        self.assertIn(
+            "session 2: 0.0 s, 2 records (CPU 0: 2); cold start (new ring); "
+            "no flush at the end",
+            text,
+        )
+        self.assertIn("gaps: 1 (40 records lost)", text)
+
     def test_a_session_that_wrote_the_records_of_the_one_before(self) -> None:
         old = [record(1, 0, 100), record(5, 1, 200)]
         new = [record(5, 2, 300), record(1, 3, 50, 1)]
