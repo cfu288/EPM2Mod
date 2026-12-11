@@ -52,6 +52,9 @@ A new description is not a change. When the plan exists, the command checks it a
 starts with `not covered` is a row to fill in, and the exit status is 1. `--check` never writes: a missing plan is
 then a problem. [myset-panel-7.md](../release-tests/myset-panel-7.md) is a plan that is filled in.
 
+When the build is the one that the last final release shipped, `--check` reports that and exits with status 0:
+its plan was checked for that release.
+
 ## release record
 
 Record the result of the camera run:
