@@ -2,8 +2,9 @@
 
 before-flow.txt reads the camera before the first arm: the shutter count, the whole settings table, and each setting
 that the flow may change, both stores, with a save step each. restore.txt, the last step of the flow, recalls those
-values, writes them back, reads them back, then reads the shutter count and the settings table again: the outer check
-FLOW (release_check.py --flow) compares the two tables. final-read.txt reads them once more, in a fresh USB session
+values and writes them all back, reads the shutter count and the settings table again, then reads each value back: the
+outer check FLOW (release_check.py --flow) compares the two tables and names every id that differs. The writes come
+before the first check because a cable script stops at its first failed expect line. final-read.txt reads them once more, in a fresh USB session
 after a power cycle: power-off copies the current values into the flash columns 3 and 4 of the table, which no cable
 command writes, so only that read shows a restored camera whole. The settings are every id that the camera scripts here
 (release-*.src, regression-shipped.src) set, that the cable scripts set, that expected.json lets a run or the taps
@@ -54,15 +55,16 @@ def main():
     before = [head + "# The first cable step of a release flow: what the camera holds before the test.",
               *reads()]
     restore = [head + "# The last cable step of a release flow: the camera's own values back, then the outer reads."]
+    checks = []
     for i in settings:
         before += ["send app Get_CameraUserInfo %d" % i, "save u%d value:(-?\\d+)" % i,
                    "send app Get_CameraInfo %d" % i, "save c%d value:(-?\\d+)" % i]
         if i in MODE:
             continue
         restore += ["recall u%d" % i, "recall c%d" % i,
-                    "send app Set_CameraUserInfo %d {u%d}" % (i, i), "send app Set_CameraInfo %d {c%d}" % (i, i),
-                    "send app Get_CameraUserInfo %d" % i, "expect value:{u%d}\\b" % i]
-    restore += reads()
+                    "send app Set_CameraUserInfo %d {u%d}" % (i, i), "send app Set_CameraInfo %d {c%d}" % (i, i)]
+        checks += ["send app Get_CameraUserInfo %d" % i, "expect value:{u%d}\\b" % i]
+    restore += reads() + checks
     final = ["# Written by tools/release-test/mkflow.py; do not edit.\n# After restore.txt, a power cycle and a fresh USB"
              " session: the outer reads, with the flash columns as power-off left them, and the shooting mode.",
              *reads(), "recall c43", "send app Get_CameraInfo 43", "expect value:{c43}\\b"]

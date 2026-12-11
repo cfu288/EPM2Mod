@@ -4,399 +4,399 @@ recall u2
 recall c2
 send app Set_CameraUserInfo 2 {u2}
 send app Set_CameraInfo 2 {c2}
-send app Get_CameraUserInfo 2
-expect value:{u2}\b
 recall u4
 recall c4
 send app Set_CameraUserInfo 4 {u4}
 send app Set_CameraInfo 4 {c4}
-send app Get_CameraUserInfo 4
-expect value:{u4}\b
 recall u6
 recall c6
 send app Set_CameraUserInfo 6 {u6}
 send app Set_CameraInfo 6 {c6}
-send app Get_CameraUserInfo 6
-expect value:{u6}\b
 recall u9
 recall c9
 send app Set_CameraUserInfo 9 {u9}
 send app Set_CameraInfo 9 {c9}
-send app Get_CameraUserInfo 9
-expect value:{u9}\b
 recall u10
 recall c10
 send app Set_CameraUserInfo 10 {u10}
 send app Set_CameraInfo 10 {c10}
-send app Get_CameraUserInfo 10
-expect value:{u10}\b
 recall u18
 recall c18
 send app Set_CameraUserInfo 18 {u18}
 send app Set_CameraInfo 18 {c18}
-send app Get_CameraUserInfo 18
-expect value:{u18}\b
 recall u22
 recall c22
 send app Set_CameraUserInfo 22 {u22}
 send app Set_CameraInfo 22 {c22}
-send app Get_CameraUserInfo 22
-expect value:{u22}\b
 recall u25
 recall c25
 send app Set_CameraUserInfo 25 {u25}
 send app Set_CameraInfo 25 {c25}
-send app Get_CameraUserInfo 25
-expect value:{u25}\b
 recall u27
 recall c27
 send app Set_CameraUserInfo 27 {u27}
 send app Set_CameraInfo 27 {c27}
-send app Get_CameraUserInfo 27
-expect value:{u27}\b
 recall u35
 recall c35
 send app Set_CameraUserInfo 35 {u35}
 send app Set_CameraInfo 35 {c35}
-send app Get_CameraUserInfo 35
-expect value:{u35}\b
 recall u46
 recall c46
 send app Set_CameraUserInfo 46 {u46}
 send app Set_CameraInfo 46 {c46}
-send app Get_CameraUserInfo 46
-expect value:{u46}\b
 recall u47
 recall c47
 send app Set_CameraUserInfo 47 {u47}
 send app Set_CameraInfo 47 {c47}
-send app Get_CameraUserInfo 47
-expect value:{u47}\b
 recall u48
 recall c48
 send app Set_CameraUserInfo 48 {u48}
 send app Set_CameraInfo 48 {c48}
-send app Get_CameraUserInfo 48
-expect value:{u48}\b
 recall u57
 recall c57
 send app Set_CameraUserInfo 57 {u57}
 send app Set_CameraInfo 57 {c57}
-send app Get_CameraUserInfo 57
-expect value:{u57}\b
 recall u69
 recall c69
 send app Set_CameraUserInfo 69 {u69}
 send app Set_CameraInfo 69 {c69}
-send app Get_CameraUserInfo 69
-expect value:{u69}\b
 recall u78
 recall c78
 send app Set_CameraUserInfo 78 {u78}
 send app Set_CameraInfo 78 {c78}
-send app Get_CameraUserInfo 78
-expect value:{u78}\b
 recall u80
 recall c80
 send app Set_CameraUserInfo 80 {u80}
 send app Set_CameraInfo 80 {c80}
-send app Get_CameraUserInfo 80
-expect value:{u80}\b
 recall u82
 recall c82
 send app Set_CameraUserInfo 82 {u82}
 send app Set_CameraInfo 82 {c82}
-send app Get_CameraUserInfo 82
-expect value:{u82}\b
 recall u85
 recall c85
 send app Set_CameraUserInfo 85 {u85}
 send app Set_CameraInfo 85 {c85}
-send app Get_CameraUserInfo 85
-expect value:{u85}\b
 recall u111
 recall c111
 send app Set_CameraUserInfo 111 {u111}
 send app Set_CameraInfo 111 {c111}
-send app Get_CameraUserInfo 111
-expect value:{u111}\b
 recall u159
 recall c159
 send app Set_CameraUserInfo 159 {u159}
 send app Set_CameraInfo 159 {c159}
-send app Get_CameraUserInfo 159
-expect value:{u159}\b
 recall u257
 recall c257
 send app Set_CameraUserInfo 257 {u257}
 send app Set_CameraInfo 257 {c257}
-send app Get_CameraUserInfo 257
-expect value:{u257}\b
 recall u273
 recall c273
 send app Set_CameraUserInfo 273 {u273}
 send app Set_CameraInfo 273 {c273}
-send app Get_CameraUserInfo 273
-expect value:{u273}\b
 recall u291
 recall c291
 send app Set_CameraUserInfo 291 {u291}
 send app Set_CameraInfo 291 {c291}
-send app Get_CameraUserInfo 291
-expect value:{u291}\b
 recall u318
 recall c318
 send app Set_CameraUserInfo 318 {u318}
 send app Set_CameraInfo 318 {c318}
-send app Get_CameraUserInfo 318
-expect value:{u318}\b
 recall u337
 recall c337
 send app Set_CameraUserInfo 337 {u337}
 send app Set_CameraInfo 337 {c337}
-send app Get_CameraUserInfo 337
-expect value:{u337}\b
 recall u363
 recall c363
 send app Set_CameraUserInfo 363 {u363}
 send app Set_CameraInfo 363 {c363}
-send app Get_CameraUserInfo 363
-expect value:{u363}\b
 recall u384
 recall c384
 send app Set_CameraUserInfo 384 {u384}
 send app Set_CameraInfo 384 {c384}
-send app Get_CameraUserInfo 384
-expect value:{u384}\b
 recall u385
 recall c385
 send app Set_CameraUserInfo 385 {u385}
 send app Set_CameraInfo 385 {c385}
-send app Get_CameraUserInfo 385
-expect value:{u385}\b
 recall u406
 recall c406
 send app Set_CameraUserInfo 406 {u406}
 send app Set_CameraInfo 406 {c406}
-send app Get_CameraUserInfo 406
-expect value:{u406}\b
 recall u414
 recall c414
 send app Set_CameraUserInfo 414 {u414}
 send app Set_CameraInfo 414 {c414}
-send app Get_CameraUserInfo 414
-expect value:{u414}\b
 recall u415
 recall c415
 send app Set_CameraUserInfo 415 {u415}
 send app Set_CameraInfo 415 {c415}
-send app Get_CameraUserInfo 415
-expect value:{u415}\b
 recall u416
 recall c416
 send app Set_CameraUserInfo 416 {u416}
 send app Set_CameraInfo 416 {c416}
-send app Get_CameraUserInfo 416
-expect value:{u416}\b
 recall u417
 recall c417
 send app Set_CameraUserInfo 417 {u417}
 send app Set_CameraInfo 417 {c417}
-send app Get_CameraUserInfo 417
-expect value:{u417}\b
 recall u418
 recall c418
 send app Set_CameraUserInfo 418 {u418}
 send app Set_CameraInfo 418 {c418}
-send app Get_CameraUserInfo 418
-expect value:{u418}\b
 recall u419
 recall c419
 send app Set_CameraUserInfo 419 {u419}
 send app Set_CameraInfo 419 {c419}
-send app Get_CameraUserInfo 419
-expect value:{u419}\b
 recall u420
 recall c420
 send app Set_CameraUserInfo 420 {u420}
 send app Set_CameraInfo 420 {c420}
-send app Get_CameraUserInfo 420
-expect value:{u420}\b
 recall u421
 recall c421
 send app Set_CameraUserInfo 421 {u421}
 send app Set_CameraInfo 421 {c421}
-send app Get_CameraUserInfo 421
-expect value:{u421}\b
 recall u422
 recall c422
 send app Set_CameraUserInfo 422 {u422}
 send app Set_CameraInfo 422 {c422}
-send app Get_CameraUserInfo 422
-expect value:{u422}\b
 recall u423
 recall c423
 send app Set_CameraUserInfo 423 {u423}
 send app Set_CameraInfo 423 {c423}
-send app Get_CameraUserInfo 423
-expect value:{u423}\b
 recall u424
 recall c424
 send app Set_CameraUserInfo 424 {u424}
 send app Set_CameraInfo 424 {c424}
-send app Get_CameraUserInfo 424
-expect value:{u424}\b
 recall u433
 recall c433
 send app Set_CameraUserInfo 433 {u433}
 send app Set_CameraInfo 433 {c433}
-send app Get_CameraUserInfo 433
-expect value:{u433}\b
 recall u442
 recall c442
 send app Set_CameraUserInfo 442 {u442}
 send app Set_CameraInfo 442 {c442}
-send app Get_CameraUserInfo 442
-expect value:{u442}\b
 recall u447
 recall c447
 send app Set_CameraUserInfo 447 {u447}
 send app Set_CameraInfo 447 {c447}
-send app Get_CameraUserInfo 447
-expect value:{u447}\b
 recall u448
 recall c448
 send app Set_CameraUserInfo 448 {u448}
 send app Set_CameraInfo 448 {c448}
-send app Get_CameraUserInfo 448
-expect value:{u448}\b
 recall u449
 recall c449
 send app Set_CameraUserInfo 449 {u449}
 send app Set_CameraInfo 449 {c449}
-send app Get_CameraUserInfo 449
-expect value:{u449}\b
 recall u451
 recall c451
 send app Set_CameraUserInfo 451 {u451}
 send app Set_CameraInfo 451 {c451}
-send app Get_CameraUserInfo 451
-expect value:{u451}\b
 recall u458
 recall c458
 send app Set_CameraUserInfo 458 {u458}
 send app Set_CameraInfo 458 {c458}
-send app Get_CameraUserInfo 458
-expect value:{u458}\b
 recall u469
 recall c469
 send app Set_CameraUserInfo 469 {u469}
 send app Set_CameraInfo 469 {c469}
-send app Get_CameraUserInfo 469
-expect value:{u469}\b
 recall u482
 recall c482
 send app Set_CameraUserInfo 482 {u482}
 send app Set_CameraInfo 482 {c482}
-send app Get_CameraUserInfo 482
-expect value:{u482}\b
 recall u488
 recall c488
 send app Set_CameraUserInfo 488 {u488}
 send app Set_CameraInfo 488 {c488}
-send app Get_CameraUserInfo 488
-expect value:{u488}\b
 recall u509
 recall c509
 send app Set_CameraUserInfo 509 {u509}
 send app Set_CameraInfo 509 {c509}
-send app Get_CameraUserInfo 509
-expect value:{u509}\b
 recall u511
 recall c511
 send app Set_CameraUserInfo 511 {u511}
 send app Set_CameraInfo 511 {c511}
-send app Get_CameraUserInfo 511
-expect value:{u511}\b
 recall u527
 recall c527
 send app Set_CameraUserInfo 527 {u527}
 send app Set_CameraInfo 527 {c527}
-send app Get_CameraUserInfo 527
-expect value:{u527}\b
 recall u549
 recall c549
 send app Set_CameraUserInfo 549 {u549}
 send app Set_CameraInfo 549 {c549}
-send app Get_CameraUserInfo 549
-expect value:{u549}\b
 recall u555
 recall c555
 send app Set_CameraUserInfo 555 {u555}
 send app Set_CameraInfo 555 {c555}
-send app Get_CameraUserInfo 555
-expect value:{u555}\b
 recall u566
 recall c566
 send app Set_CameraUserInfo 566 {u566}
 send app Set_CameraInfo 566 {c566}
-send app Get_CameraUserInfo 566
-expect value:{u566}\b
 recall u593
 recall c593
 send app Set_CameraUserInfo 593 {u593}
 send app Set_CameraInfo 593 {c593}
-send app Get_CameraUserInfo 593
-expect value:{u593}\b
 recall u616
 recall c616
 send app Set_CameraUserInfo 616 {u616}
 send app Set_CameraInfo 616 {c616}
-send app Get_CameraUserInfo 616
-expect value:{u616}\b
 recall u625
 recall c625
 send app Set_CameraUserInfo 625 {u625}
 send app Set_CameraInfo 625 {c625}
-send app Get_CameraUserInfo 625
-expect value:{u625}\b
 recall u653
 recall c653
 send app Set_CameraUserInfo 653 {u653}
 send app Set_CameraInfo 653 {c653}
-send app Get_CameraUserInfo 653
-expect value:{u653}\b
 recall u665
 recall c665
 send app Set_CameraUserInfo 665 {u665}
 send app Set_CameraInfo 665 {c665}
-send app Get_CameraUserInfo 665
-expect value:{u665}\b
 recall u672
 recall c672
 send app Set_CameraUserInfo 672 {u672}
 send app Set_CameraInfo 672 {c672}
-send app Get_CameraUserInfo 672
-expect value:{u672}\b
 recall u677
 recall c677
 send app Set_CameraUserInfo 677 {u677}
 send app Set_CameraInfo 677 {c677}
-send app Get_CameraUserInfo 677
-expect value:{u677}\b
 recall u681
 recall c681
 send app Set_CameraUserInfo 681 {u681}
 send app Set_CameraInfo 681 {c681}
-send app Get_CameraUserInfo 681
-expect value:{u681}\b
 recall u1034
 recall c1034
 send app Set_CameraUserInfo 1034 {u1034}
 send app Set_CameraInfo 1034 {c1034}
-send app Get_CameraUserInfo 1034
-expect value:{u1034}\b
 send sdk api l06
 expect API_MAINTENANCE_RELEASE
 send app tool getmodeinfo
 expect @E
+send app Get_CameraUserInfo 2
+expect value:{u2}\b
+send app Get_CameraUserInfo 4
+expect value:{u4}\b
+send app Get_CameraUserInfo 6
+expect value:{u6}\b
+send app Get_CameraUserInfo 9
+expect value:{u9}\b
+send app Get_CameraUserInfo 10
+expect value:{u10}\b
+send app Get_CameraUserInfo 18
+expect value:{u18}\b
+send app Get_CameraUserInfo 22
+expect value:{u22}\b
+send app Get_CameraUserInfo 25
+expect value:{u25}\b
+send app Get_CameraUserInfo 27
+expect value:{u27}\b
+send app Get_CameraUserInfo 35
+expect value:{u35}\b
+send app Get_CameraUserInfo 46
+expect value:{u46}\b
+send app Get_CameraUserInfo 47
+expect value:{u47}\b
+send app Get_CameraUserInfo 48
+expect value:{u48}\b
+send app Get_CameraUserInfo 57
+expect value:{u57}\b
+send app Get_CameraUserInfo 69
+expect value:{u69}\b
+send app Get_CameraUserInfo 78
+expect value:{u78}\b
+send app Get_CameraUserInfo 80
+expect value:{u80}\b
+send app Get_CameraUserInfo 82
+expect value:{u82}\b
+send app Get_CameraUserInfo 85
+expect value:{u85}\b
+send app Get_CameraUserInfo 111
+expect value:{u111}\b
+send app Get_CameraUserInfo 159
+expect value:{u159}\b
+send app Get_CameraUserInfo 257
+expect value:{u257}\b
+send app Get_CameraUserInfo 273
+expect value:{u273}\b
+send app Get_CameraUserInfo 291
+expect value:{u291}\b
+send app Get_CameraUserInfo 318
+expect value:{u318}\b
+send app Get_CameraUserInfo 337
+expect value:{u337}\b
+send app Get_CameraUserInfo 363
+expect value:{u363}\b
+send app Get_CameraUserInfo 384
+expect value:{u384}\b
+send app Get_CameraUserInfo 385
+expect value:{u385}\b
+send app Get_CameraUserInfo 406
+expect value:{u406}\b
+send app Get_CameraUserInfo 414
+expect value:{u414}\b
+send app Get_CameraUserInfo 415
+expect value:{u415}\b
+send app Get_CameraUserInfo 416
+expect value:{u416}\b
+send app Get_CameraUserInfo 417
+expect value:{u417}\b
+send app Get_CameraUserInfo 418
+expect value:{u418}\b
+send app Get_CameraUserInfo 419
+expect value:{u419}\b
+send app Get_CameraUserInfo 420
+expect value:{u420}\b
+send app Get_CameraUserInfo 421
+expect value:{u421}\b
+send app Get_CameraUserInfo 422
+expect value:{u422}\b
+send app Get_CameraUserInfo 423
+expect value:{u423}\b
+send app Get_CameraUserInfo 424
+expect value:{u424}\b
+send app Get_CameraUserInfo 433
+expect value:{u433}\b
+send app Get_CameraUserInfo 442
+expect value:{u442}\b
+send app Get_CameraUserInfo 447
+expect value:{u447}\b
+send app Get_CameraUserInfo 448
+expect value:{u448}\b
+send app Get_CameraUserInfo 449
+expect value:{u449}\b
+send app Get_CameraUserInfo 451
+expect value:{u451}\b
+send app Get_CameraUserInfo 458
+expect value:{u458}\b
+send app Get_CameraUserInfo 469
+expect value:{u469}\b
+send app Get_CameraUserInfo 482
+expect value:{u482}\b
+send app Get_CameraUserInfo 488
+expect value:{u488}\b
+send app Get_CameraUserInfo 509
+expect value:{u509}\b
+send app Get_CameraUserInfo 511
+expect value:{u511}\b
+send app Get_CameraUserInfo 527
+expect value:{u527}\b
+send app Get_CameraUserInfo 549
+expect value:{u549}\b
+send app Get_CameraUserInfo 555
+expect value:{u555}\b
+send app Get_CameraUserInfo 566
+expect value:{u566}\b
+send app Get_CameraUserInfo 593
+expect value:{u593}\b
+send app Get_CameraUserInfo 616
+expect value:{u616}\b
+send app Get_CameraUserInfo 625
+expect value:{u625}\b
+send app Get_CameraUserInfo 653
+expect value:{u653}\b
+send app Get_CameraUserInfo 665
+expect value:{u665}\b
+send app Get_CameraUserInfo 672
+expect value:{u672}\b
+send app Get_CameraUserInfo 677
+expect value:{u677}\b
+send app Get_CameraUserInfo 681
+expect value:{u681}\b
+send app Get_CameraUserInfo 1034
+expect value:{u1034}\b
