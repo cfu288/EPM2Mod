@@ -23,7 +23,8 @@ A Myset recalled from **Reset/Myset** keeps the shooting mode you are in, with o
    <img src="../images/ui/myset-fn-function.png" width="320" alt="The Fn Function picker at Myset1 with its help text">
 
 3. For the top menu, go to **MENU → SETUP → Custom Menu → B. Button/Dial → Mysets for iAUTO** and press **RIGHT**.
-   Choose **On** and press **OK**.
+   Choose **On** and press **OK**. The top menu shows only the Mysets you have saved. Until you save one, iAUTO stays in
+   its place and works as before.
 
    <img src="../images/ui/mysets-for-iauto-row.png" width="320" alt="B. Button/Dial with the cursor on Mysets for iAUTO and its help text">
 
@@ -94,7 +95,6 @@ In EPM2Mod a Myset also holds these rows.
 
 ## Limits
 
-- Until you save a Myset, the top menu still shows iAUTO in that place.
 - While a Myset is saved and **Mysets for iAUTO** is **On**, the top menu does not offer iAUTO.
 - **Fn** does nothing when its Myset was never saved.
 - **Fn** does nothing in movie mode.
