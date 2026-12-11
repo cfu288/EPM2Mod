@@ -22,7 +22,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from support import ROOT  # noqa: E402
+from support import ROOT, write_manifest  # noqa: E402
 
 from epm2mod import cli, eventlog, logsummary  # noqa: E402
 from epm2mod.errors import LogError  # noqa: E402
@@ -932,6 +932,27 @@ class CommandTests(unittest.TestCase):
         self.assertIn(f"would write {kept}", out)
         current = str(ROOT / "data" / "logdict" / "events.json")
         self.assertEqual(self.run_cli("--project", str(ROOT), "log", "compact", current)[0], 7)
+
+    def test_log_compact_writes_nothing_when_a_file_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = write_manifest(Path(folder))
+            words = root / "data" / "logdict"
+            words.mkdir(parents=True)
+            (words / "events.json").write_text(json.dumps(RAW), encoding="utf-8")
+            kept = words / "events-old.json"
+            kept.write_text(json.dumps(RAW), encoding="utf-8")
+            before = kept.read_bytes()
+            status, _, err = self.run_cli(
+                "--project", str(root), "log", "compact", str(kept), str(words / "none.json")
+            )
+            self.assertEqual(status, 7, err)
+            self.assertEqual(kept.read_bytes(), before)
+            self.assertFalse((words / "definitions.json").exists())
+            status, _, err = self.run_cli("--project", str(root), "log", "compact", str(kept))
+            self.assertEqual(status, 0, err)
+            definitions = json.loads((words / "definitions.json").read_text(encoding="utf-8"))
+            small = json.loads(kept.read_text(encoding="utf-8"))
+            self.assertEqual(eventlog.expand(small, definitions), eventlog.expand(RAW, {}))
 
     def test_log_prints_one_json_document(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

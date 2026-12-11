@@ -1523,7 +1523,8 @@ def _log_compact(args: argparse.Namespace, ctx: Context) -> int:
     definitions = read_json(kept) if kept.is_file() else {}
     current = checkout.location("events").resolve()
     verb = "would write" if args.dry_run else "wrote"
-    for name in args.files:
+    small_files = []
+    for name in args.files:  # check every file before anything is written
         path = Path(name).resolve()
         if path in (current, kept.resolve()) or not path.is_file():
             raise BuildError(f"{name} is not a kept dictionary")
@@ -1531,17 +1532,20 @@ def _log_compact(args: argparse.Namespace, ctx: Context) -> int:
         small = compact(raw, definitions)
         if expand(small, definitions) != expand(raw, definitions):
             raise BuildError(f"{name}: the compact form does not expand to the file")
-        if not args.dry_run:
-            write_json(path, small)
-        print(f"{verb} {name}")
+        small_files.append((name, path, small))
     # one definition per line: a new build adds lines and changes none
     lines = [
         f" {json.dumps(key)}: {json.dumps(definitions[key], ensure_ascii=False, separators=(',', ':'))}"
         for key in sorted(definitions)
     ]
+    # Write the definitions first: a kept file must never name a definition that is not written.
     if not args.dry_run:
-        kept.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
+        write_text(kept, "{\n" + ",\n".join(lines) + "\n}\n", BuildError)
     print(f"{verb} {checkout.relative(kept)}")
+    for name, path, small in small_files:
+        if not args.dry_run:
+            write_json(path, small)
+        print(f"{verb} {name}")
     return 0
 
 
