@@ -139,7 +139,9 @@ def placeholders(data: dict[str, Any]) -> dict[str, str]:
         "<keyword>": "(?:%s)"
         % "|".join(f"{0x02000000 | s | k:x}" for k in keys for s in (0, 0x10000)),
         "<skey>": "(?:%s)" % "|".join(str(k) for k in keys),
-        "<setting>": "(?:%s) (?:0|[1-9]\\d{0,4})"
+        # 32 bits, signed (the firmware prints value:%d; the camera reported -85 for setting 2): up to 10 digits
+        # and a minus sign. The guard still checks the value itself.
+        "<setting>": "(?:%s) (?:0|-?[1-9]\\d{0,9})"
         % "|".join(k for k, v in data["settings"].items() if "values" in v),
     }
 
@@ -208,7 +210,7 @@ class Guard:
             return "on the never-send list"
         if not any(p.match(line) for p in self.allow.patterns):
             return "not in the allow-list"
-        setting = re.fullmatch(r"app Set_Camera(User)?Info (\d+) (\d+)", line)
+        setting = re.fullmatch(r"app Set_Camera(User)?Info (\d+) (-?\d+)", line)
         if setting:
             store, info, value = setting[1] or "", int(setting[2]), int(setting[3])
             known = self.allow.values.get(info, frozenset()) | self.seen.get(
@@ -350,26 +352,50 @@ def sent_lines(steps: Iterable[Step]) -> list[tuple[int, str]]:
     return out
 
 
-def refusals(steps: Sequence[Step], allow: AllowList) -> list[str]:
+def refusals(
+    steps: Sequence[Step],
+    allow: AllowList,
+    store: dict[str, dict[str, str]] | None = None,
+) -> list[str]:
     """Return why each line of a script would be refused, in order (an empty list: all may be sent).
 
-    A line with ``{NAME}`` is checked against the never-send list now, assumed to do the worst a line of its form
-    may do (change the folder, write the memdump), and checked in full when it is filled in.
+    A ``{NAME}`` that a ``recall`` reads from ``store`` is filled in, and the line is checked in full. A line with a
+    ``{NAME}`` whose value is known only at run time is checked against the never-send list, refused if no allowed
+    value makes it a line of the allow-list, and assumed to do the worst a line of its form may do (change the
+    folder, write the memdump); it is checked in full when it is filled in.
     """
     guard, found = Guard(allow), []
-    repeated = {step.number for step in steps if step.verb == "until"}
-    for number, line in sent_lines(steps):
+    env: dict[str, str] = {}
+    # Any value that the allow-list's lines may hold in place of a name whose value is not known yet.
+    anything = {"0", "1"} | {str(v) for vs in allow.values.values() for v in vs}
+    for step in steps:
+        if step.verb == "recall" and step.rest in (store or {}):
+            kept = (store or {})[step.rest]
+            env[step.rest] = kept["value"]
+            guard.learn(kept["read"], f"value:{kept['value']}")
+        elif step.verb == "save":
+            env.pop(step.rest.partition(" ")[0], None)
+        if step.verb not in ("send", "until"):
+            continue
+        line = step.rest if step.verb == "send" else split_until(step.rest)[2]  # type: ignore[index]
+        line = re.sub(NAME, lambda m: env.get(m[1], m[0]), line)
         why = None
-        if number in repeated and line.startswith("file memdump"):
+        if step.verb == "until" and line.startswith("file memdump"):
             why = "until repeats its line, and memdump is sent once per run"
         elif re.search(NAME, line):
             if any(re.search(rule, line) for rule in NEVER):
                 why = "on the never-send list"
+            elif not any(
+                p.match(re.sub(NAME, value, line))
+                for value in anything
+                for p in allow.patterns
+            ):
+                why = "not in the allow-list for any value of its {NAME}"
             guard.learn_template(line)
         else:
             why = guard.check(line)
         if why:
-            found.append(f"line {number} {line!r}: {why}")
+            found.append(f"line {step.number} {line!r}: {why}")
         else:
             guard.learn(line)
     return found
@@ -628,6 +654,23 @@ class Session:
         return text
 
 
+def reset_bulk(dev: Any, number: int, endpoints: Sequence[Any]) -> None:
+    """Send the mass-storage class reset to interface ``number`` and clear both bulk endpoints.
+
+    A status block left in the camera's queue by an earlier command (a run that ended early, or a reply of another
+    size than asked) is then dropped, so the next command reads its own status. Without it every later command
+    of the session reads one status behind and fails with the tag of another command, until a power cycle.
+    The camera may stall the class request; the endpoints are cleared anyway.
+    """
+    with contextlib.suppress(OSError):
+        dev.ctrl_transfer(
+            0x21, 0xFF, 0, number, None
+        )  # Bulk-Only Mass Storage Reset (USB MSC BBB 3.1)
+    for endpoint in endpoints:
+        with contextlib.suppress(OSError):
+            dev.clear_halt(endpoint)
+
+
 def open_camera() -> tuple[Session, Callable[[], None]]:
     """Find the camera, take its mass-storage interface and open an ADJ session; return it and its closer.
 
@@ -683,6 +726,7 @@ def open_camera() -> tuple[Session, Callable[[], None]]:
                 f"the camera's USB interface: {error}: {NO_INTERFACE}"
             ) from None
         eps = {usb.util.endpoint_direction(e.bEndpointAddress): e for e in intf}
+        reset_bulk(dev, number, list(eps.values()))
         session = Session(Wrap(eps[usb.util.ENDPOINT_OUT], eps[usb.util.ENDPOINT_IN]))
         code, _, _ = session.request(OPEN, [1])
         if code != 0x2001:

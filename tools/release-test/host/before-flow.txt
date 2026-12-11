@@ -1,4 +1,4 @@
-# Written by tools/release-test/mkflow.py; do not edit. Settings: 2 4 6 9 10 18 25 27 35 46 47 48 57 69 78 80 82 85 111 159 291 318 337 363 384 385 406 414 415 416 417 418 419 420 421 422 423 424 433 442 447 448 449 451 458 469 509 511 527 549 555 566 616 625 665 672 677 681
+# Written by tools/release-test/mkflow.py; do not edit. Settings: 2 4 6 9 10 18 25 27 35 46 47 48 57 69 78 80 82 85 111 159 291 318 363 384 385 406 414 415 416 417 418 419 420 421 422 423 424 433 442 447 448 449 451 458 469 509 511 527 549 555 566 616 625 665 672 677 681
 # The first cable step of a release flow: what the camera holds before the test.
 send sdk api l06
 expect API_MAINTENANCE_RELEASE
@@ -92,10 +92,6 @@ send app Get_CameraUserInfo 318
 save u318 value:(-?\d+)
 send app Get_CameraInfo 318
 save c318 value:(-?\d+)
-send app Get_CameraUserInfo 337
-save u337 value:(-?\d+)
-send app Get_CameraInfo 337
-save c337 value:(-?\d+)
 send app Get_CameraUserInfo 363
 save u363 value:(-?\d+)
 send app Get_CameraInfo 363

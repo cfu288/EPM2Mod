@@ -250,6 +250,22 @@ class FramingTests(unittest.TestCase):
                 session.request(code, params)
 
 
+class ResetTests(unittest.TestCase):
+    def test_the_class_reset_and_both_clears_are_sent_even_when_the_camera_stalls(self) -> None:
+        calls: list[tuple[Any, ...]] = []
+
+        class Dev:
+            def ctrl_transfer(self, *args: Any) -> None:
+                calls.append(("ctrl", *args))
+                raise OSError("pipe stalled")
+
+            def clear_halt(self, endpoint: Any) -> None:
+                calls.append(("clear", endpoint))
+
+        camshell.reset_bulk(Dev(), 0, ["out", "in"])
+        self.assertEqual(calls, [("ctrl", 0x21, 0xFF, 0, 0, None), ("clear", "out"), ("clear", "in")])
+
+
 class GuardTests(unittest.TestCase):
     def test_allowed(self) -> None:
         guard = camshell.Guard(ALLOW)
@@ -308,6 +324,20 @@ class GuardTests(unittest.TestCase):
         self.assertIsNotNone(guard.check("app Set_CameraInfo 6 1280"))
         self.assertIsNone(guard.check("app Set_CameraUserInfo 6 1280"))
 
+    def test_a_large_value_read_from_the_camera_may_be_set_back(self) -> None:
+        guard = camshell.Guard(ALLOW)
+        guard.learn("app Get_CameraUserInfo 6", "value:3670010\n")  # setting 337 held this on the camera
+        self.assertIsNone(guard.check("app Set_CameraUserInfo 6 3670010"))
+        self.assertIsNotNone(guard.check("app Set_CameraUserInfo 6 3670011"))
+        self.assertIsNotNone(guard.check("app Set_CameraUserInfo 6 12345678901"))  # more than a u32 has digits
+
+    def test_a_negative_value_read_from_the_camera_may_be_set_back(self) -> None:
+        guard = camshell.Guard(ALLOW)
+        guard.learn("app Get_CameraUserInfo 2", "value:-85\n")  # the camera reported @D2,-85
+        self.assertIsNone(guard.check("app Set_CameraUserInfo 2 -85"))
+        self.assertIsNotNone(guard.check("app Set_CameraUserInfo 2 -86"))
+        self.assertIsNotNone(guard.check("app Set_CameraUserInfo 2 -0"))
+
     def test_never_is_checked_first(self) -> None:
         data = json.loads(json.dumps(DATA))
         data["lines"].append({"line": "flash addr", "class": "READ"})
@@ -349,6 +379,9 @@ class GuardTests(unittest.TestCase):
         for name in ("script-arm.txt", "script-after.txt"):
             steps = camshell.parse_script((ROOT / "data" / "cam" / name).read_text("utf-8"))
             self.assertEqual(camshell.refusals(steps, ALLOW), [], name)
+        for path in sorted((ROOT / "tools" / "release-test" / "host").glob("*.txt")):
+            steps = camshell.parse_script(path.read_text("utf-8"))
+            self.assertEqual(camshell.refusals(steps, ALLOW), [], path.name)
         arm = (ROOT / "data" / "cam" / "script-arm.txt").read_text("utf-8")
         self.assertIn("send app Set_CameraUserInfo 448 2\nsend app Set_CameraInfo 448 2\n", arm)
 
@@ -553,6 +586,24 @@ class ScriptTests(unittest.TestCase):
             with self.subTest(text):
                 self.assertNotEqual(camshell.refusals(camshell.parse_script(text), ALLOW), [])
 
+    def test_refusals_fill_names_from_the_store(self) -> None:
+        steps = camshell.parse_script("recall u2\nsend app Set_CameraUserInfo 2 {u2}\n")
+        read = "app Get_CameraUserInfo 2"
+        self.assertEqual(camshell.refusals(steps, ALLOW, {"u2": {"value": "-85", "read": read}}), [])
+        # A value read for another setting may not be written to this one.
+        wrong = {"u2": {"value": "-85", "read": "app Get_CameraUserInfo 4"}}
+        problems = camshell.refusals(steps, ALLOW, wrong)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("line 2 'app Set_CameraUserInfo 2 -85'", problems[0])
+
+    def test_refusals_check_the_form_of_a_line_with_an_unknown_value(self) -> None:
+        good = "send app Get_CameraInfo 2\nsave c2 value:(-?\\d+)\nsend app Set_CameraInfo 2 {c2}\n"
+        self.assertEqual(camshell.refusals(camshell.parse_script(good), ALLOW), [])
+        bad = "send app Get_CameraInfo 2\nsave c2 value:(-?\\d+)\nsend app Set_CameraInfo 99999 {c2}\n"
+        problems = camshell.refusals(camshell.parse_script(bad), ALLOW)
+        self.assertEqual(len(problems), 1)
+        self.assertTrue(problems[0].startswith("line 3 "), problems)
+
     def test_refusals_follow_the_folder(self) -> None:
         steps = camshell.parse_script(
             "send file memdump EPM2MEM.BIN 7e47b368 16\nsend file cd /\n"
@@ -659,6 +710,32 @@ class CommandTests(unittest.TestCase):
                 status, text = self.run_cli("camera", "run", str(script))
         self.assertEqual(status, 0, text)
         self.assertTrue(seen[0].endswith("# first\n> help\n"), seen)
+
+    def test_a_rerun_keeps_the_values_saved_first(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            script, state = Path(tmp, "s.txt"), Path(tmp, "saved")
+            script.write_text("send app Get_CameraInfo 2\nsave c2 value:(-?\\d+)\nexpect never\n")
+            first = {"c2": {"value": "-85", "read": "app Get_CameraInfo 2"}}
+            state.write_text(json.dumps(first))
+
+            class Camera:
+                def run(self, line: str) -> str:
+                    return "value:0"
+
+            with mock.patch.object(camshell, "open_camera", lambda: (Camera(), lambda: None)):
+                status, text = self.run_cli("camera", "run", str(script), "--state", str(state))
+            self.assertEqual(status, 1, text)
+            self.assertEqual(json.loads(state.read_text())["c2"]["value"], "0")
+            self.assertEqual(json.loads(state.with_suffix(".prev" + state.suffix).read_text()), first)
+
+    def test_the_dry_run_fills_names_from_the_store(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            script, state = Path(tmp, "s.txt"), Path(tmp, "saved")
+            script.write_text("recall u2\nsend app Set_CameraUserInfo 2 {u2}\n")
+            state.write_text(json.dumps({"u2": {"value": "-85", "read": "app Get_CameraUserInfo 4"}}))
+            status, text = self.run_cli("camera", "run", str(script), "--state", str(state), "--dry-run")
+        self.assertEqual(status, 7, text)
+        self.assertIn("line 2 'app Set_CameraUserInfo 2 -85'", text)
 
     def test_an_unfilled_name_is_refused_before_the_session(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

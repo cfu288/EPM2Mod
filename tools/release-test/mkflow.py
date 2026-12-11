@@ -5,7 +5,7 @@ that the flow may change, both stores, with a save step each. restore.txt, the l
 values, writes them back, reads them back, then reads the shutter count and the settings table again: the outer check
 FLOW (release_check.py --flow) compares the two tables. The settings are every id that the release scripts set, that
 the cable scripts set, that expected.json lets a run or the taps change, and Debug Log (447), which the card runner
-turns On. Run it again when a script changes: `uv run python tools/release-test/mkflow.py`.
+turns On, less the ids that the camera guard (data/cam/allow.json) does not let a script write. Run it again when a script changes: `uv run python tools/release-test/mkflow.py`.
 """
 
 import glob
@@ -31,7 +31,10 @@ def ids():
     for key, part in want.items():
         if isinstance(part, dict):
             found |= set(part.get("settings", []))
-    return sorted(found)
+    # The camera guard refuses a Set of an id that the allow-list does not let a value be written to (337).
+    with open(os.path.join(HERE, "..", "..", "data", "cam", "allow.json")) as fh:
+        writable = {int(k) for k, v in json.load(fh)["settings"].items() if "values" in v}
+    return sorted(found & writable)
 
 
 def reads():
