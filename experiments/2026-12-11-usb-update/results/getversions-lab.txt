@@ -1,0 +1,5 @@
+$ emulator/emu-run stock $PWD/experiments/2026-12-11-usb-update/scripts/getversions.mjs   (2026-12-11, stock v1.6)
+boot {"why":"labtime","pc":2118424173} handler bytes: cff0f8fe
+{"done":true,"stop":{"why":"done","pc":81927},"sent":{"ptr":90112,"chunk":75,"total":75},"response":"2001","nparams":0}
+hex: 01000000234f004c00590045003100300031003000300030003000300030003000300030002d00300030003000300031003600300030002d00300030003000300030003000300031000000
+strings: ["OLYE101000000000-00001600-00000001"]
