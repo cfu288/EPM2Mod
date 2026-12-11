@@ -26,6 +26,8 @@ step "The start: leave a Myset if one is on; START (P or A) is the mode the run 
   set 555 0
   set 549 0
   set 625 0
+  set 10 1
+  set 406 0
 
 step "IBS: Shooting Menu 2 with Image Stabilizer gray and the Time Lapse Settings row, stop 1"
   key MENU RIGHT OK DOWN RIGHT
@@ -82,12 +84,15 @@ step "PK: live view for 10 s with the peaking lines on"
   wait 10
   expect event pk_stats count >= 3 [PK] camera
 
-step "LSS: Lowest S/S Setting Auto, a half press: ISO Auto goes above ISO 200 in the room's light"
+step "LSS: Lowest S/S Setting Auto, one JPEG: ISO Auto goes above ISO 200 in the room's light (a half press logs no iso_exposure: the log takes those only after a start, a frame or an ISO change)"
   down HALF
-  wait 1.5
-  up HALF
   wait 1
-  expect event iso_exposure iso.used >= 0x700 [LSS] camera
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 4
+  expect event iso_frame iso.frame >= 0x700 [LSS] camera
 
 step "LSS and SPT: Lowest S/S Setting 60\" and Spot On by their rows in Custom Menu E"
   key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN RIGHT DOWN OK
@@ -96,12 +101,15 @@ step "LSS and SPT: Lowest S/S Setting 60\" and Spot On by their rows in Custom M
   expect get 593 == 1 [SPT]
   expect state == 0x5100 [LSS SPT]
 
-step "LSS: a half press: the camera keeps ISO 200 and slows the shutter"
+step "LSS: one JPEG: the camera keeps ISO 200 and slows the shutter"
   down HALF
-  wait 1.5
-  up HALF
   wait 1
-  expect event iso_exposure iso.used == 0x600 [LSS] camera
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 6
+  expect event iso_frame iso.frame == 0x600 [LSS] camera
 
 step "LOOK: Load Looks with the release look pack"
   set 653 0

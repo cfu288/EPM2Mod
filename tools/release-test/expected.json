@@ -1,5 +1,5 @@
 {
- "about": "What each release test run may change (experiments/2026-12-09-release-test/NOTES.md). release_check.py reads it. settings: the info ids that may differ between the settings table read before the arm and after the run: every id the script writes with set, the ids its menu walks write (48, the record button's function), the ids that changed with them in the emulator's replay (25 the focus mode in use, 57 and 78), and the cable scripts' own (82 USB Mode, 447 Debug Log, 448 the arm). A write of the value an id already holds is no change, so an id of this list may stay the same. shutter: the rise of the shutter count (one ART BKT shot is one exposure). pictures: the JPEGs the shot writes (the current Picture Mode and one per ART BKT entry that is On); one ORF more when the camera records RAW+JPEG; run 3 shoots one RAW (one ORF) and RAW Data Edit writes one JPEG. dumps: the screen dump files the script writes. run4 (release-4, ISO LOW): shutter \"pictures\" means one exposure per picture file the run writes (every shot is RAW or LN, and the burst's frames are each a file); orf \"any\" allows the run's many ORFs. run2 also lists 18 and 616: the script's Reset of Myset1 sets their values in Myset1's bank (the fourth value of the settings table) to the defaults (inferred from the camera run of 2026-12-09: only that value changed, on the run that resets Myset1). run2 also lists 159 and 681: the camera sets both to 0 with Load Looks and ART BKT On (probe-159b on myset-panel-10, 2026-12-10). run3 lists 527, the RAW Data Edit cursor, which the script sets to its first row. run1 and run3 also list 159 and 681 (the camera's own ART settings, which change both ways with ART BKT and RAW Data Edit), run1 lists 433 (menu help, which the script turns On for stop 6 and Off at its end), and run3 lists 27 (unidentified: it toggles between 0 and 7 on every run of release-3, in its playback or RAW Data Edit part, release9 runs 3, 3b and 3c). run1 lists 337: its low half holds the code of the last place touched on the mode screen (4, then 42 after touches on the place of iAUTO, read on myset-panel-12), and the run's Reset/Myset puts it back to 0 (myset-panel-13 run 1, 2026-12-10). Inferred from the values, not read in the firmware. flow lists 159 and 337, which restore.txt cannot write back: run 1 saves the four test Mysets, and their bank value of 159 (the third value of the settings table) stays; its Reset/Myset clears 337, the last place touched on the mode screen (myset-panel-13 flow, 2026-12-10). The taps may also change 442, because the taps steps turn Mysets for iAUTO On again after run 1 turns it Off, and 159 and 681, the camera's own ART settings, which a Myset load and leave change (myset-panel-14, 2026-12-11). regression (regression-shipped.src, docs/release-tests/regression-shipped.md): one RAW (one ORF), which RAW Data Edit's ART BKT row develops into 3 JPEGs (the current Picture Mode, ART1 and ART2); the ids its set lines and menu walks write (257 Light Box, 273 Level Gauge, 482 Time Lapse Settings, 593 Spot, 653 Lowest S/S Setting and the rest as in runs 1 to 3), 488, which the Time Lapse On and Off of the run sets from 1 to 0 in the emulator (myset-panel-14, 2026-12-11; an interval setting of 0xDE74, meaning unknown), and 27, 57, 78, 159 and 681 as in the release runs.",
+ "about": "What each release test run may change (experiments/2026-12-09-release-test/NOTES.md). release_check.py reads it. settings: the info ids that may differ between the settings table read before the arm and after the run: every id the script writes with set, the ids its menu walks write (48, the record button's function), the ids that changed with them in the emulator's replay (25 the focus mode in use, 57 and 78), and the cable scripts' own (82 USB Mode, 447 Debug Log, 448 the arm). A write of the value an id already holds is no change, so an id of this list may stay the same. shutter: the rise of the shutter count (one ART BKT shot is one exposure). pictures: the JPEGs the shot writes (the current Picture Mode and one per ART BKT entry that is On); one ORF more when the camera records RAW+JPEG; run 3 shoots one RAW (one ORF) and RAW Data Edit writes one JPEG. dumps: the screen dump files the script writes. run4 (release-4, ISO LOW): shutter \"pictures\" means one exposure per picture file the run writes (every shot is RAW or LN, and the burst's frames are each a file); orf \"any\" allows the run's many ORFs. run2 also lists 18 and 616: the script's Reset of Myset1 sets their values in Myset1's bank (the fourth value of the settings table) to the defaults (inferred from the camera run of 2026-12-09: only that value changed, on the run that resets Myset1). run2 also lists 159 and 681: the camera sets both to 0 with Load Looks and ART BKT On (probe-159b on myset-panel-10, 2026-12-10). run3 lists 527, the RAW Data Edit cursor, which the script sets to its first row. run1 and run3 also list 159 and 681 (the camera's own ART settings, which change both ways with ART BKT and RAW Data Edit), run1 lists 433 (menu help, which the script turns On for stop 6 and Off at its end), and run3 lists 27 (unidentified: it toggles between 0 and 7 on every run of release-3, in its playback or RAW Data Edit part, release9 runs 3, 3b and 3c). run1 lists 337: its low half holds the code of the last place touched on the mode screen (4, then 42 after touches on the place of iAUTO, read on myset-panel-12), and the run's Reset/Myset puts it back to 0 (myset-panel-13 run 1, 2026-12-10). Inferred from the values, not read in the firmware. flow lists 159 and 337, which restore.txt cannot write back: run 1 saves the four test Mysets, and their bank value of 159 (the third value of the settings table) stays; its Reset/Myset clears 337, the last place touched on the mode screen (myset-panel-13 flow, 2026-12-10). The taps may also change 442, because the taps steps turn Mysets for iAUTO On again after run 1 turns it Off, and 159 and 681, the camera's own ART settings, which a Myset load and leave change (myset-panel-14, 2026-12-11). regression (regression-shipped.src, docs/release-tests/regression-shipped.md): two LN JPEGs for LSS, then one RAW (one ORF), which RAW Data Edit's ART BKT row develops into 3 JPEGs (the current Picture Mode, ART1 and ART2); the ids its set lines and menu walks write (257 Light Box, 273 Level Gauge, 482 Time Lapse Settings, 593 Spot, 653 Lowest S/S Setting and the rest as in runs 1 to 3), 488, which the Time Lapse On and Off of the run sets from 1 to 0 in the emulator (myset-panel-14, 2026-12-11; an interval setting of 0xDE74, meaning unknown), and 27, 57, 78, 159 and 681 as in the release runs. lss (regression-lss.src, the LSS part alone): two LN JPEGs; the ids it writes and 25, 57, 78 with the mode changes.",
  "run1": {
   "shutter": 1,
   "pictures": 5,
@@ -185,8 +185,8 @@
   ]
  },
  "regression": {
-  "shutter": 1,
-  "pictures": 3,
+  "shutter": 3,
+  "pictures": 5,
   "dumps": [
    "EPM2S1A.BIN",
    "EPM2S1B.BIN"
@@ -235,6 +235,26 @@
    672,
    677,
    681
+  ]
+ },
+ "lss": {
+  "shutter": 2,
+  "pictures": 2,
+  "dumps": [],
+  "settings": [
+   6,
+   10,
+   25,
+   57,
+   78,
+   82,
+   291,
+   406,
+   447,
+   448,
+   653,
+   672,
+   677
   ]
  },
  "taps": {

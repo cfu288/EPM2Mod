@@ -19,20 +19,20 @@ emulator has no picture pipeline, autofocus or playback.
 | [Level gauge](../guide/level-gauge.md) | LG | Level Gauge On by its row in LV-Info: `get 273 == 1` | yes | The gauge display: its bars depend on the camera's tilt, and it has no log event |
 | [Light Box](../guide/light-box.md) | LBX | Light Box On by its row in ▶ Info: `get 257 == 1` | yes | The two-picture display: playback has one GUI state (0x3000) for every display, and no log event |
 | [Spot metering](../guide/spot-metering.md) | SPT | Spot On by its row on the Spot Metering page: `get 593 == 1` | yes | Where the camera meters: the reading depends on the scene |
-| [Lowest S/S Setting](../guide/lowest-shutter-speed.md) | LSS | The row's picker one step down from Auto: `get 653 == 1` (60"). Camera: START is P or A; a half press with Auto gives an `iso_exposure` with `iso.used >= 0x700` (ISO 400 or more); a half press with 60" gives `iso.used == 0x600` (ISO 200) | yes, in a room where ISO Auto goes above ISO 200 (myset-panel-14 run 1: ISO 3200 at 1/54 s) | |
+| [Lowest S/S Setting](../guide/lowest-shutter-speed.md) | LSS | The row's picker one step down from Auto: `get 653 == 1` (60"). Camera: START is P or A; one JPEG with Auto has an `iso_frame` with `iso.frame >= 0x700` (ISO 400 or more); one JPEG with 60" has `iso.frame == 0x600` (ISO 200). A half press logs no `iso_exposure`, because the log takes those only after a start, a frame or an ISO change (run 1, 2026-12-11) | yes, in a room where ISO Auto goes above ISO 200 (myset-panel-14 run 1: ISO 3200 at 1/54 s) | |
 | [Focus peaking](../guide/focus-peaking.md) | PK | AF Mode MF (written, then a mode change there and back) and Peaking Red: `get 291 == 1`; camera: `get 25 == 1` and 3 or more `pk_stats` events in 10 s (myset-panel-14 run 1: 38 in 30 s) | yes | |
 | [Load Looks](../guide/film-looks.md) | LOOK | Load Looks: `get 449 == 1` and a `card_task` event with `flags.mode == load`. The names of the film simulations: ABK | yes | |
-| [ART BKT in RAW Data Edit](../guide/art-bkt.md) | ABK | Image quality RAW: `get 10 == 4`. Camera: one RAW (`shoot_cbs` 219); playback, RAW Data Edit, ART BKT, Yes: three or more `iso_frame_tone` events with `flags.from_raw == 1`, and live view after. Host: the run wrote 3 JPEGs, and their ImageDescriptions hold `Portra 400` and `Velvia` (ART1 and ART2) once each | yes | |
+| [ART BKT in RAW Data Edit](../guide/art-bkt.md) | ABK | Image quality RAW: `get 10 == 4`. Camera: one RAW (`shoot_cbs` 219); playback, RAW Data Edit, ART BKT, Yes: three or more `iso_frame_tone` events with `flags.from_raw == 1`, and live view after. Host: the run wrote 3 JPEGs after its ORF, and their ImageDescriptions hold `Portra 400` and `Velvia` (ART1 and ART2) once each | yes | |
 
 ## Invariance
 
 | Criterion | What must not change | Success | Deterministic |
 |---|---|---|---|
-| SHUT | The shutter count | It rises by 1 from the arm to the after read | yes |
+| SHUT | The shutter count | It rises by 3 from the arm to the after read (two LSS JPEGs and the RAW) | yes |
 | SETS | Every setting the script does not write | No setting outside `expected.json` "regression" differs between the arm and the after read | yes |
-| CARD | The files on the card | Only EPM2LOG.BIN, EPM2MEM.BIN, EPM2S1A.BIN, EPM2S1B.BIN, 3 JPEGs and at most 1 ORF are new or changed; nothing is deleted | yes |
+| CARD | The files on the card | Only EPM2LOG.BIN, EPM2MEM.BIN, EPM2S1A.BIN, EPM2S1B.BIN, 5 JPEGs and at most 1 ORF are new or changed; nothing is deleted | yes |
 | LOG | The run's Debug Log | One session holds the run, with one boot record, no firmware error other than the two stock DMA codes, and no gap marker | yes |
-| FLOW | The camera after the whole flow | From `host/before-flow.txt` to `host/restore.txt` the shutter count rises by 1, and no setting differs unless `expected.json` "flow" declares it | yes |
+| FLOW | The camera after the whole flow | From `host/before-flow.txt` to `host/restore.txt` the shutter count rises by 3, and no setting differs unless `expected.json` "flow" declares it | yes |
 
 ## Emulator check
 
@@ -51,6 +51,25 @@ uv run --with pillow --with numpy python tools/release-test/release_check.py --f
 `RUN` is the run's folder, with the files that run 1 of the release test has. `LAB` is the `cardout` folder of the
 script's emulator lab run. `OUT` holds the transcripts before-flow.log and restore.log.
 
+To rerun LSS alone, use [regression-lss.src](../../tools/release-test/regression-lss.src) with the arm
+`host/arm-lss.txt`. `release_check.py --lss RUN` gives the invariance checks of that run.
+
 ## Result
 
-Not run yet.
+Run 1 on 2026-12-11 used the script before the LSS pictures were added.
+
+```text
+PASS      PRE
+PASS      IBS
+PASS      IV
+PASS      LG
+PASS      LBX
+PASS      SPT
+FAIL      LSS
+PASS      PK
+PASS      LOOK
+PASS      ABK
+host: PASS IBS ABK SHUT SETS CARD LOG
+```
+
+LSS had no record because its half presses logged no `iso_exposure`.
