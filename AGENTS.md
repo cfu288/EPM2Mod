@@ -63,7 +63,7 @@ it is done.
     scope or changes a decision to the owner first. A renamed command or flag is changed everywhere in the same
     change, with no alias.
 20. **Dated notes are records.** Do not edit `experiments/*/NOTES.md`, design notes or `docs/camera-log/` to match
-    later changes. Where a path has moved since, [docs/dev/moved-paths.md](docs/dev/moved-paths.md) gives the new one.
+    later changes.
 21. **Do not polish while a feature question is open.** Fit accuracy and tooling reviews come after the feature works
     on the camera.
 

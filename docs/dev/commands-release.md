@@ -1,41 +1,29 @@
-# The release commands
+# Release commands
 
-`uv run epm2mod release ACTION` plans the camera test of a release and checks that the release can be made. It
-also makes its zip. You run them on your computer to
-see the result in advance. Only the release workflow on GitHub makes a public release. It runs both
-commands and tests the zip. Then it tags the commit and publishes the release page. How releases are made is in
-[conventions.md](conventions.md#releases). Every option is in the
-[command-line reference](../reference/cli.md#epm2mod-release).
+Use `uv run epm2mod release ACTION` to create a release test plan and verify release readiness and build the release zip locally. Run these commands on your computer to preview results before releasing. Only the GitHub Actions release workflow publishes a public release. It runs `release check` and `release package` and tests the zip and tags the commit and publishes the release page. For the full release process, see [conventions.md](conventions.md#releases). For every option, see the [command-line reference](../reference/cli.md#epm2mod-release).
 
-## The order of a release
+## Order of a release
 
-Before any release, a test plan for one camera run on the release candidate covers every firmware change since the
-last release. `release check` refuses a release without it, and refuses a final release until the run has passed.
+Before any release, you need a test plan for a camera run on the release candidate covering every firmware change since the last final release. `release check` refuses a release without a complete plan and refuses a final release until the run passes.
 
-1. `release plan` writes the plan with one row per change. In each row, fill in the criterion ids of the
-   camera script that check it. Add what a program decides and whether that is deterministic.
-2. Write the camera script that checks every criterion, and check it in the emulator (`script check`).
-3. Compare the menus with the build of the last final release: declare the screens that change in
-   `docs/release-tests/NAME.json`, and run `tools/menu-check.sh release NAME`. It crawls every menu screen of
-   both builds in the emulator, and on a pass it records the pass in that file.
-4. Merge the plan to `main`, then make the release candidate with the release workflow (kind rc).
-5. Flash the release candidate's Disable IBIS firmware, and run the script on the camera.
-6. Read the log with `script read`, and record the result with `release record`. Merge it to `main`.
-7. `release check --final --from TAG` passes, and the release workflow publishes the final release.
+1. Run `epm2mod release plan` to generate the test plan with one row per firmware change.
+2. Fill in each row with the acceptance criterion IDs from your camera script (the short names in brackets on each `expect` line such as `[TCH]`). Describe what the automated check verifies and whether the check is deterministic.
+3. Write the camera script covering every criterion and verify it in the emulator with `epm2mod script check`.
+4. Declare any intentional menu screen changes in `docs/release-tests/NAME.json`.
+5. Run `tools/menu-check.sh release NAME` to compare every menu screen against the last final release in the emulator. When it passes, it records the pass in that JSON file.
+6. Merge the test plan to `main`. Then run the GitHub release workflow with `kind=rc` to publish the release candidate.
+7. Flash the release candidate Disable IBIS variant and run the camera scripts.
+8. Decode the logs with `epm2mod script read` and record the results in the plan with `epm2mod release record`. Merge the updated plan to `main`.
+9. Run `epm2mod release check --final --from TAG` to verify the final release.
+10. Run the GitHub release workflow with `kind=final` to publish the final release.
 
-`release check` refuses a release while the plan does not cover every change, or while the menu comparison has not
-passed for the build and the screens that its file declares. The menu comparison workflow runs the comparison again on
-each pull request that changes `docs/release-tests/`, and fails when it does not pass or records something else. The
-screens and the camera's screen dumps stay on the computer that made them: they show Olympus's menus. Only the
-names of the screens, their pass or failure and the list of camera stops go into the repository.
+`release check` fails if the test plan misses any change or if the menu comparison has not passed for the declared screens. The Menu comparison workflow re-runs the comparison on any pull request that edits `docs/release-tests/` and fails if the recorded pass disagrees. Menu screenshots and camera screen dumps stay on your computer because they show Olympus UI graphics. Only screen names and pass status and script capture points go into git.
 
-The workflow reads the plan from `main`. A final release is made from the commit of its release candidate, which comes
-before the run. Only `release check` needs a plan. So CI refuses a release without one, and never an ordinary pull
-request.
+The workflow reads the test plan from `main` even when promoting a final release from an earlier release candidate commit. CI checks the test plan only during releases. Ordinary pull requests do not need one.
 
 ## release plan
 
-Write the test plan of the pinned build, or of the build that NAME gives:
+Create or check the test plan for the pinned build (or for a named build):
 
 ```sh
 uv run epm2mod release plan
@@ -47,14 +35,11 @@ not covered: the row custom-menu-rows-7 does not say what it does for the photog
 not covered: the row custom-menu-rows-7 names no criterion and no other evidence
 ```
 
-A change is a spec of the build that the last final release did not have, or whose bytes differ from that release.
-A new description is not a change. When the plan exists, the command checks it and writes nothing. Each line that
-starts with `not covered` is a row to fill in, and the exit status is 1. `--check` never writes: a missing plan is
-then a problem. [myset-panel-7.md](../release-tests/myset-panel-7.md) is a plan that is filled in.
+A change is any spec added since the last final release or whose bytes differ from that release. Updating a description alone is not a change. If the plan already exists, `release plan` checks coverage without modifying it. Any line starting with `not covered` identifies a row you must complete (exit status 1). Pass `--check` to verify without creating a file. See [myset-panel-14.md](../release-tests/myset-panel-14.md) for a completed plan.
 
 ## release record
 
-Record the result of the camera run:
+Record camera run results in the test plan:
 
 ```sh
 uv run epm2mod release record --read read.log --firmware /path/to/card/DCOLYMP/E1019999.BIN
@@ -65,14 +50,11 @@ wrote the result into docs/release-tests/runner-2.md: firmware sha256 c544b5915c
 not passed: the row custom-menu-rows-7 does not say what it does for the photographer
 ```
 
-`--read` takes the output of `script read`, or of a check of the pictures that prints the same `PASS ID` and
-`FAIL ID` lines. Give it once per file. `--firmware` is the firmware file that the camera ran: its sha256 must be
-the release candidate's, or that of its Disable IBIS variant. Each line that starts with `not passed` is a reason, and
-the exit status is 1. Recording again replaces the result.
+Pass `--read` once for each `epm2mod script read` output file (or any script check output that prints `PASS ID` and `FAIL ID` lines). Pass `--firmware` with the firmware file flashed to the camera. Its sha256 must match the release candidate or its Disable IBIS variant. To reuse results from an earlier tested build listed under `Carry-over`, pass `--carried RUN:FILE` and `--base-firmware BUILD=FILE`. Any line starting with `not passed` explains why the result is incomplete (exit status 1). Running `release record` again overwrites the previous result.
 
 ## release check
 
-Check the repository and see the notes of the next test release (an rc, a release candidate):
+Verify that the repository is ready for a release candidate and preview the release notes:
 
 ```sh
 uv run epm2mod release check
@@ -82,17 +64,16 @@ uv run epm2mod release check
 not ready: the pinned build runner-2 holds a developer tool and is not for a release; to release it this once, give --developer-tool
 ```
 
-Each line that starts with `not ready` is a reason, and the exit status is 1. When the repository is ready, the
-command prints the title and the notes of the release. It also prints the `gh workflow run release` command that
-makes it.
-That command publishes a release for everyone to download: run it only when you mean to.
+Each line starting with `not ready` lists a blocker (exit status 1). When everything passes, `release check` prints the release title and notes and the `gh workflow run release` command. Run that workflow command only when you are ready to publish a public release.
 
-- `--build NAME` makes a test release of another camera-tested build.
-- `--final --from TAG` promotes a tested rc to a release for everyone.
-- `--developer-tool` allows a build that holds a developer tool (such as the card script runner), for this release only.
-- `--summary TEXT` adds what is new, in plain sentences for users.
+Common options:
 
-The commit must be the newest commit of `main` on GitHub. Run `git checkout main && git pull` first:
+- `--build NAME` prepares a test release for another camera-tested build.
+- `--final --from TAG` promotes a tested release candidate to a final release.
+- `--developer-tool` allows releasing a build that includes a developer tool (such as the card runner) for this release only.
+- `--summary TEXT` adds a plain-language summary of what is new for users.
+
+`HEAD` must match `origin/main` on GitHub. Run `git checkout main && git pull` first:
 
 ```sh
 uv run epm2mod release check --build runner-2 --developer-tool
@@ -104,8 +85,7 @@ not ready: HEAD is not origin/main: push, or check out main
 
 ## release package
 
-Make the release zip locally, without a release. It needs the installer page, which `repo init` does not make. Make it
-once in the clone with `cd web && npm ci && npm run build:app`.
+Build the release zip archive locally without publishing. First build the installer page once in your clone with `cd web && npm ci && npm run build:app` (`repo init` does not build it).
 
 ```sh
 uv run epm2mod release package --release-version 2026.12.09-rc.1 --dry-run
@@ -115,5 +95,4 @@ uv run epm2mod release package --release-version 2026.12.09-rc.1 --dry-run
 would write /path/to/clone/build/EPM2Mod-2026.12.09-rc.1.zip: 139 files
 ```
 
-Leave out `--dry-run` to write the zip. The version `2026.12.09-NAME.1` holds the build NAME in place of the pinned
-one.
+Omit `--dry-run` to write the zip file. A version formatted as `2026.12.09-NAME.1` packages build `NAME` instead of the pinned build.

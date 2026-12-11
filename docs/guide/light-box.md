@@ -1,11 +1,12 @@
 # Light Box
 
-Light Box shows two pictures side by side in playback, so you can compare two similar shots for focus or expression.
+Light Box displays two photos side by side in playback so you can compare similar shots for focus or expression.
 
 ## Setup
 
-Go to **MENU → SETUP → Custom Menu → D → ▶/Info Settings → ▶ Info → Light Box**, press **RIGHT**, choose **On**, and
-press **OK** twice.
+1. Go to **MENU → SETUP → Custom Menu → D → ▶/Info Settings → ▶ Info → Light Box**.
+2. Press **RIGHT** and select **On**.
+3. Press **OK** twice.
 
 <img src="../images/ui/light-box-info.png" width="320" alt="The ▶ Info list with Light Box set to On">
 
@@ -13,13 +14,13 @@ If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP �
 
 ## Usage
 
-1. Press the playback button, then press **INFO** until two pictures show side by side.
-2. Press **RIGHT** or **LEFT** to change the picture on the right, in the green frame.
-3. Press **OK** to move that picture to the left side. Then step through the others on the right.
-4. Turn the control dial to zoom in on both pictures, and scroll both with the arrow pad.
+1. Press the playback button and press **INFO** until two photos appear side by side.
+2. Press **RIGHT** or **LEFT** to change the photo on the right (inside the green frame).
+3. Press **OK** to copy the highlighted photo to the left side. Then browse other photos on the right.
+4. Turn the control dial to zoom in on both photos. Use the arrow pad to pan both together.
 
 ## Limits
 
-- An **Fn** button set to **Magnify** does not zoom in playback. Zoom with the control dial.
+- An **Fn** button assigned to **Magnify** does not zoom in playback. Use the control dial to zoom.
 
-For implementation details, see the [notes](../../experiments/2026-11-19-light-box/NOTES.md).
+For implementation details, see the [Light Box notes](../../experiments/2026-11-19-light-box/NOTES.md).
