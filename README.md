@@ -1,10 +1,10 @@
 <h1><img src="docs/images/banner.png" alt="EPM2Mod"></h1>
 
-Repository containing the current work for creating a custom firmware mod for the Olympus PEN **E-PM2**. It swaps the art filters for [film simulations](https://cfu288.github.io/EPM2Mod/films) and adds interval shooting, a level gauge, focus peaking, a lowest shutter speed and AF-point spot metering. Light Box shows two photos side by side in playback, and ART BKT in RAW Data Edit develops one RAW in several film simulations. For a camera with a broken stabilizer, the installer can disable IBIS.
+EPM2Mod is custom firmware for the Olympus PEN **E-PM2**. It replaces the art filters with [film simulations](https://cfu288.github.io/EPM2Mod/films) and adds modern shooting tools from newer Olympus cameras.
 
 > This project was created with heavy use of AI assistance.
 
-## Added Features
+## Added features
 
 ### In the latest release
 
@@ -18,60 +18,79 @@ Repository containing the current work for creating a custom firmware mod for th
 | [Spot metering at the AF point](docs/guide/spot-metering.md) | <img src="docs/images/ui/spot-metering-page.png" width="240" alt="The Spot Metering page with Spot, Spot Hilight and Spot Shadow"> |
 | [Light Box](docs/guide/light-box.md) | <img src="docs/images/ui/light-box-info.png" width="240" alt="The ▶ Info list with Light Box set to On"> |
 | [ART BKT in RAW Data Edit](docs/guide/art-bkt.md) | <img src="docs/images/ui/art-bkt-raw-edit.png" width="240" alt="RAW Data Edit with Current, Custom1, Custom2, ART BKT and No"> |
-| [Disable IBIS](docs/guide/disable-ibis.md)<br>For a camera whose stabilizer is broken. | <img src="docs/images/ui/image-stabilizer-gray.png" width="240" alt="Shooting Menu 2 with Image Stabilizer grayed out"> |
-| [Mysets on Fn and the top menu](docs/guide/mysets.md)<br>Switch to a saved Myset with one press of Fn, or choose it on the top menu in place of iAUTO. | <img src="docs/images/ui/myset-live-view.png" width="240" alt="Live view in A with My1 above the mode letter"> |
-| [Film simulation names with ART BKT](docs/guide/film-looks.md#usage)<br>With ART BKT while shooting, each JPEG records the name of its own film simulation. | <img src="docs/images/ui/art-bkt-rows.png" width="240" alt="The ART BKT screen with Portra 400 and Velvia set to On"> |
-| [Snap focus](docs/guide/snap-focus.md)<br>Focus at a distance you set in advance with one press of Fn, to shoot without waiting for AF. Tested on three Olympus M.Zuiko lenses: 17 mm f/2.8, 45 mm f/1.8 and 40-150 mm. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
+| [Disable IBIS](docs/guide/disable-ibis.md)<br>Turn off a broken image stabilizer so the camera starts faster without a blinking icon. | <img src="docs/images/ui/image-stabilizer-gray.png" width="240" alt="Shooting Menu 2 with Image Stabilizer grayed out"> |
+| [Mysets on Fn and the top menu](docs/guide/mysets.md)<br>Switch to a saved Myset with one press of Fn or select it on the top menu in place of iAUTO. | <img src="docs/images/ui/myset-top-menu-list.png" width="240" alt="The top menu with My1 to My4 in place of iAUTO and My3 in a light blue row"> |
+| [Film simulation names with ART BKT](docs/guide/film-looks.md#usage)<br>When you shoot with ART BKT, each JPEG records the name of its film simulation. | <img src="docs/images/ui/art-bkt-rows.png" width="240" alt="The ART BKT screen with Portra 400 and Velvia set to On"> |
+| [Snap focus](docs/guide/snap-focus.md)<br>Focus at a preset distance with one press of Fn so you can shoot without waiting for AF. Tested on three Olympus M.Zuiko lenses: 17 mm f/2.8, 45 mm f/1.8, and 40-150 mm. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
 
 [![Nine photos, each developed in the camera with Natural and the film simulations](docs/images/film-sim-comparison.jpg)](https://cfu288.github.io/EPM2Mod/films)
 
-## Landscape of Olympus Custom Firmware
+## Landscape of Olympus custom firmware
 
-The E-PM2 came out in 2012. The [landscape page](docs/reference/landscape.md) lists the other Olympus custom firmware projects we know of. One of them, [pen-ep-mods](https://github.com/Ilia/pen-ep-mods), is a port of EPM2Mod to the E-P1, E-P2 and E-P3.
+Olympus released the E-PM2 in 2012. The [landscape page](docs/reference/landscape.md) lists other Olympus custom firmware projects. One of them is [pen-ep-mods](https://github.com/Ilia/pen-ep-mods). It ports EPM2Mod to the E-P1, E-P2, and E-P3.
 
 [![A timeline of Olympus and OM SYSTEM cameras that have custom firmware projects, one lane per TruePic generation, from the E-P1 in 2009 to the OM-5 Mark II in 2025](docs/images/landscape.png)](docs/reference/landscape.md)
 
 ## Install
 
-This firmware is only for an E-PM2. The firmware is unofficial, use it at your own risk. Ensure your battery is full prior to flashing. You can either use the installer or the CLI/command line. CLI is preferred.
+This firmware is only for the Olympus PEN E-PM2. It is unofficial software that you use at your own risk. Charge your battery fully before you flash the camera. You can install EPM2Mod with the graphical installer or the command line. The command line is preferred.
 
 ### Using the installer
 
-Download from the [latest release](https://github.com/cfu288/EPM2Mod/releases/latest): the `.dmg` for a Mac, the zip for Windows and Linux. On a Mac, open the `.dmg` and double-click **EPM2Mod** (drag it to Applications to keep it), then select **Open** when macOS asks. On Windows, unzip and double-click **Start (Windows).bat** (Linux: `./start.sh`). Follow the page that opens.
+1. Download the [latest release](https://github.com/cfu288/EPM2Mod/releases/latest). Choose the `.dmg` file for macOS or the zip archive for Windows and Linux.
+2. Start the installer:
+   - On macOS, open the `.dmg` file and double-click **EPM2Mod**. Drag it to Applications if you want to keep it. Select **Open** when macOS prompts you.
+   - On Windows, unzip the archive and double-click **Start (Windows).bat**.
+   - On Linux, unzip the archive and run `./start.sh`.
+3. Follow the instructions on the page that opens in your browser.
 
 ### Using the command line
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and [git](https://git-scm.com/downloads).
 
-Format the card in the camera and put it in the computer. Then:
+1. Format your SD card in the camera and insert it into your computer.
+2. Clone the repository and list your SD cards:
 
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
 uv run epm2mod cards
+```
+
+3. Replace `/path/to/card` with the folder that `epm2mod cards` prints and run `install`:
+
+```sh
 uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=gold-200 --film ART3=superia-400 --film ART4=superia-reala --film ART5=natura-1600 --film ART6=kodachrome --film ART7=ektachrome --film ART8=velvia-50 --film ART9=vision3-500t --film ART10=fp-100c --film ART11=tri-x --film ART12=double-x
 ```
 
-To find your card's folder, run `epm2mod cards`. Then use that folder in place of `/path/to/card`. When `install` finishes, follow the steps it prints. To use other film simulations, change the names (see the [film table](docs/guide/film-looks.md#available-film-simulations)). If your camera's stabilizer is broken, add `--disable-ibis`.
+4. When `install` finishes, follow the camera steps it prints.
 
-To go back to the original firmware, see [docs/user/install.md](docs/user/install.md).
+To use other film simulations, change the names in the `--film` options. The [film simulation table](docs/guide/film-looks.md#available-film-simulations) lists every name. If your camera has a broken stabilizer, add `--disable-ibis`.
+
+To restore the original Olympus firmware, see the [install guide](docs/user/install.md).
 
 ## The epm2mod CLI
 
-Install EPM2Mod and change its film simulations from a terminal with `epm2mod`. The [command line guide](docs/guide/command-line.md) shows an example of each command:
+Use `epm2mod` in a terminal to install EPM2Mod and change film simulations without the graphical installer. The [command-line guide](docs/guide/command-line.md) shows an example of each command:
 
-- `epm2mod cards`: List the SD cards in your computer.
-- `epm2mod install`: Install EPM2Mod and a look pack on a card.
-- `epm2mod films`: List the film simulations and the names to use with `--film`.
+- `epm2mod cards`: List the SD cards connected to your computer.
+- `epm2mod install`: Write EPM2Mod and a [look pack](docs/guide/film-looks.md) to an SD card.
+- `epm2mod films`: List the available film simulations and their command-line names.
 - `epm2mod films set`: Change the film simulations on a card that already has EPM2Mod.
-- `epm2mod restore`: Put the original Olympus firmware back on a card.
-- `epm2mod inspect`: Show what a firmware file, a look pack or a card contains.
-- `epm2mod serve`: Open the installer in your browser.
+- `epm2mod restore`: Write the original Olympus firmware to an SD card.
+- `epm2mod inspect`: Show what a firmware file or look pack or SD card contains.
+- `epm2mod serve`: Open the installer page in your browser.
 
-To see a command's options, add `--help`, as in `epm2mod install --help`. The [command-line reference](docs/reference/cli.md) lists every option.
+To see the options for any command, add `--help` (for example `epm2mod install --help`). The [command-line reference](docs/reference/cli.md) documents every option.
 
 ## For developers
 
-You need uv, git and Node on Linux or macOS. Use the Node version in `.nvmrc`, or let [nvm](https://github.com/nvm-sh/nvm) install it. To build the assembler for the camera's processor, `repo init` also needs gcc, make, m4, bison and flex.
+On Linux or macOS, install uv and git. You also need Node at the version in `.nvmrc` (or install it with [nvm](https://github.com/nvm-sh/nvm)). To build the assembler for the camera processor, `repo init` also requires these tools:
+
+- gcc
+- make
+- m4
+- bison
+- flex
 
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
@@ -83,24 +102,24 @@ uv run epm2mod repo check python           # runs the CI checks before you open 
 
 ### Developer commands
 
-Run these from your clone, as in `uv run epm2mod build make NAME`. Each command has a guide:
+Run these commands from your clone (for example `uv run epm2mod build make NAME`). Each command group has a guide:
 
-- [`epm2mod build`](docs/dev/commands-build.md): Make, check, lint and pin firmware builds, and apply patch specs.
-- [`epm2mod repo`](docs/dev/commands-repo.md): Set up a clone, regenerate the docs, run the CI checks and download the Olympus firmware.
-- [`epm2mod look`](docs/dev/commands-look.md): Make a look pack from fit files.
-- [`epm2mod log`](docs/dev/commands-log.md): Decode a Debug Log and keep old event dictionaries compact.
-- [`epm2mod camera`](docs/dev/camera-shell.md#using-epm2mod-camera): Run shell commands on a camera over USB, and save and compare its settings.
-- [`epm2mod script`](docs/dev/camera-scripts.md): Check, stage and read a test script that the camera runs from its card.
-- [`epm2mod release`](docs/dev/commands-release.md): Check that a release can be made, and build its zip.
+- [`epm2mod build`](docs/dev/commands-build.md): Build and check and lint and pin firmware builds. Apply patch specs directly.
+- [`epm2mod repo`](docs/dev/commands-repo.md): Set up a clone and regenerate docs. Run CI checks and download Olympus firmware.
+- [`epm2mod look`](docs/dev/commands-look.md): Build a look pack from fit files.
+- [`epm2mod log`](docs/dev/commands-log.md): Decode a Debug Log and compact old event dictionaries.
+- [`epm2mod camera`](docs/dev/camera-shell.md#using-epm2mod-camera): Run shell commands on a camera over USB. Save and compare camera settings.
+- [`epm2mod script`](docs/dev/camera-scripts.md): Check and stage and read a test script that runs on the camera.
+- [`epm2mod release`](docs/dev/commands-release.md): Check release readiness and build the release zip archive.
 
-See our [CONTRIBUTING.md](CONTRIBUTING.md).
+For the full contribution workflow, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Documentation
 
-| | |
+| Topic | Pages |
 |---|---|
 | Rules and limits | [Conventions](docs/dev/conventions.md), [what the camera can do](docs/dev/feasibility.md), [rules for AI agents](AGENTS.md), [open work](TODO.md) |
-| Firmware | [Format](docs/reference/firmware-format.md), [map](docs/reference/firmware-map.md), [free code space](docs/reference/code-space-map.md), [load order](docs/dev/load-order.md), [color pipeline](docs/dev/colour-pipeline.md), [how the film simulations are fitted](docs/dev/film-emulation.md), [look pack format](docs/reference/look-file-format.md) |
+| Firmware | [Format](docs/reference/firmware-format.md), [map](docs/reference/firmware-map.md), [free code space](docs/reference/code-space-map.md), [load order](docs/dev/load-order.md), [color pipeline](docs/dev/colour-pipeline.md), [how film simulations are fitted](docs/dev/film-emulation.md), [look pack format](docs/reference/look-file-format.md) |
 | Tools | [Developer recipes](docs/dev/recipes.md), [camera shell over USB](docs/dev/camera-shell.md), [Debug Log](docs/user/debug-log.md) and [its format](docs/reference/logging.md), [emulator](emulator/README.md), [spec generators](gen/README.md), [website and installer page](web/README.md) |
 | Test logs | [Camera log](docs/camera-log/README.md), [tested builds](data/builds/README.md), [experiments](experiments/README.md) |
 | Reference data | [Film data](data/films/README.md), [features of other Olympus bodies](docs/reference/model-matrix.md) |

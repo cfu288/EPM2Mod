@@ -1,76 +1,66 @@
-# The structured log
+# Structured log
 
-For developers. With Custom Menu J → Debug Log On, the firmware writes event records to the file `EPM2LOG.BIN` on the SD
-card. `epm2mod log decode` turns the file into a short report, or its events into JSON (`--json`). The design notes, the evidence and the camera test
-are in [experiments/2026-11-15-log/NOTES.md](../../experiments/2026-11-15-log/NOTES.md).
+This reference explains the binary event log written by the custom firmware to `EPM2LOG.BIN` on the SD card. When **Debug Log** is On in Custom Menu J, the firmware records events to RAM and flushes them to the card. Run `epm2mod log decode` to print a report or `--json` for raw JSON output.
 
-The pinned build has the log in the firmware, switched by the Custom Menu row **Debug Log**
-(MENU → SETUP → Custom Menu → J → Debug Log → On; Off by default; [setup](../user/debug-log.md)): `data/specs/log-menu-3.json`, the code of the four specs below
-with an Off switch ([log-menu design](../../experiments/2026-11-18-log-menu/design.md)). It was first pinned in
-`data/builds/log-menu.json`.
+Design notes and camera tests are in [experiments/2026-11-15-log/NOTES.md](../../experiments/2026-11-15-log/NOTES.md) and [log-menu design](../../experiments/2026-11-18-log-menu/design.md). For user setup steps, see [Debug log](../user/debug-log.md).
 
-## The parts
+The pinned build includes `data/specs/log-menu-3.json`, which combines the log specs below behind the **Debug Log** switch (Off by default). It was first pinned in `data/builds/log-menu.json`.
+
+## Components
 
 | Part | Where | What it does |
 |---|---|---|
-| Dictionary | `data/logdict/events.json` | The id, name, level and argument formats of each event, and name tables for values. The camera stores no text |
-| Dictionaries of flashed builds | `data/logdict/events-BUILDID.json` | The event list of a build that was on a camera, kept when `events.json` changes |
-| Definitions | `data/logdict/definitions.json` | The events and tables of the compact dictionaries of flashed builds, each once, by key |
-| Generator | `experiments/2026-11-15-log/scripts/mkspec_log.py` | Reads the dictionary and writes the two patch specs |
-| Generator of the release log | `gen/log-menu/mkspec.py` | Writes `data/specs/log-menu-3.json`. It imports `gen/log-menu/mkspec_log.py` and reads the film loader's symbols from `data/specs/card-looks-8.json` |
-| Log core | `data/specs/log-core.json` | `log_put`, `log_chg`, `log_cnt`, the flush task, and the events boot, firmware error and GUI state |
-| Probes | `data/specs/log-probes.json` | One hook and one small routine per event of a feature |
-| Timing probe of peaking | `data/specs/log-peaking-time.json` | Event `pk_stats`, one record per 8 runs of Key Line pass 9. Written by `mkspec_log.py --peaking-time`. It also puts the build id of `data/logdict/events.json` into the block header |
-| Probe of the save guard of peaking | `data/specs/log-peaking-guard.json` | Event `pk_guard`, one record per hold of the peaking latch after a shot. Written by `mkspec_log.py --peaking-guard`. It puts the build id of `data/logdict/events.json` into the block header |
-| Decoder | `cli/src/epm2mod/eventlog.py`, `cli/src/epm2mod/logsummary.py`, command `epm2mod log decode` | Reads the file and the dictionary, prints a summary, or the events as JSON |
+| Dictionary | `data/logdict/events.json` | Event IDs, names, levels, argument formats, and value name tables. The camera stores no text |
+| Flashed build dictionaries | `data/logdict/events-BUILDID.json` | Event lists preserved for builds that ran on a camera |
+| Definitions | `data/logdict/definitions.json` | Deduplicated event and table definitions referenced by compact dictionaries |
+| Prototype generator | `experiments/2026-11-15-log/scripts/mkspec_log.py` | Reads the dictionary and writes `log-core.json` and `log-probes.json` |
+| Release log generator | `gen/log-menu/mkspec.py` | Writes `data/specs/log-menu-3.json` using `gen/log-menu/mkspec_log.py` and symbols from `data/specs/card-looks-8.json` |
+| Log core | `data/specs/log-core.json` | `log_put`, `log_chg`, `log_cnt`, flush task, and core boot/error/GUI events |
+| Probes | `data/specs/log-probes.json` | One hook and trampoline per feature event |
+| Peaking timing probe | `data/specs/log-peaking-time.json` | `pk_stats` (one record per 8 runs of Key Line pass 9), written by `mkspec_log.py --peaking-time`. Writes the build ID of `data/logdict/events.json` into the block header |
+| Peaking guard probe | `data/specs/log-peaking-guard.json` | `pk_guard` (one record per peaking latch hold after a shot), written by `mkspec_log.py --peaking-guard`. Writes the build ID of `data/logdict/events.json` into the block header |
+| Decoder | `cli/src/epm2mod/eventlog.py`, `cli/src/epm2mod/logsummary.py`, `epm2mod log decode` | Reads `EPM2LOG.BIN` and dictionaries to print a summary or JSON |
 
-## The record
+## Record format
 
-A record has 16 bytes, little endian:
-
-| Offset | Size | Field |
-|---|---|---|
-| 0 | 2 | event id |
-| 2 | 2 | sequence number: the low 16 bits of the record's number on its CPU |
-| 4 | 4 | time: the raw value of timer channel 9 (0x98900074). It counts down, one step per microsecond, 30 bits |
-| 8 | 4 | arg0 |
-| 12 | 4 | arg1 |
-
-Each CPU has its own ring of 512 records in RAM. A new record replaces the oldest one. `log_put` never
-calls the file system and never waits. In `log-menu` the ring header also keeps the complement of its record count
-at +24. A ring whose count and complement do not match (cleared RAM, the ring of an older build, bits that changed
-while the camera was off) is not trusted: `log_put` starts a new ring and the flush skips it. The ring of the older
-builds had only a magic word, and a camera log of 2026-11-18 shows what that let through: after bits changed while
-the camera was off, a flush wrote 512 stale slots.
-
-## The file
-
-The flush task appends blocks of 512 bytes: a 32-byte header, at most 30 records, then zero bytes. A flush
-writes as many blocks as it needs for each CPU that has new records. The header:
+Each record is 16 bytes, little-endian:
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 4 | `EPLG` |
-| 4 | 1 | format version, 1 |
-| 5 | 1 | record size, 16 |
+| 0 | 2 | Event ID |
+| 2 | 2 | Sequence number: low 16 bits of the record count on this CPU |
+| 4 | 4 | Timestamp: raw 30-bit timer channel 9 (`0x98900074`), counting down at 1 MHz |
+| 8 | 4 | `arg0` |
+| 12 | 4 | `arg1` |
+
+Each CPU keeps its own 512-record ring buffer in RAM. New records overwrite the oldest ones. `log_put` never calls the file system and never blocks.
+
+In `log-menu`, the ring header stores the bitwise complement of the record count at offset `+24`. If the count and complement do not match, `log_put` starts a fresh ring and the flush task skips it. Older builds checked only a magic word, which allowed stale RAM slots to flush after bit flips during power-off.
+
+## File format
+
+The flush task appends 512-byte blocks. Each block has a 32-byte header and up to 30 records followed by zero padding.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | Magic `EPLG` |
+| 4 | 1 | Format version (`1`) |
+| 5 | 1 | Record size (`16`) |
 | 6 | 1 | CPU number |
-| 7 | 1 | header size, 32 |
-| 8 | 8 | build id: the first 8 bytes of a sha256 of the dictionary's events (id, name, level, args) |
-| 16 | 4 | number of the first record |
-| 20 | 4 | number of records |
-| 24 | 4 | records lost on this CPU since the ring was started |
-| 28 | 4 | how often the boot hook found a ring in RAM (CPU 0; see `boot` below) |
+| 7 | 1 | Header size (`32`) |
+| 8 | 8 | Build ID: first 8 bytes of SHA-256 of dictionary event definitions |
+| 16 | 4 | Sequence number of the first record |
+| 20 | 4 | Record count in this block |
+| 24 | 4 | Records lost on this CPU since the ring started |
+| 28 | 4 | Count of boot hooks that found an existing ring in RAM (CPU 0) |
 
-The flush runs when the GUI enters a menu, playback or the power-off state, and only if the GUI's
-`isMediaWriting` says that the card is idle and neither the card nor card-looks' task is busy. It stops when the file has 4 MiB: delete the file to go on.
+The flush runs when the GUI enters a menu or playback or power-off. It runs only when `isMediaWriting` reports the card is idle and the look-loader task is idle. Logging stops when `EPM2LOG.BIN` reaches 4 MiB; delete the file to continue.
 
-Why whole 512-byte blocks: the stock `fileif_fwrite` reads a sector before it changes a part of it, and that
-read fails for a sector that is past the end of the file. An append that starts and ends on a sector boundary
-needs no read. A write that gives 0 is tried three times, 100 ms apart. `fileif_fclose` does not report a
-failed directory update, so the next flush checks the file size and writes the records again if the file did
-not keep them (`flush` then shows `not_saved`).
+The flush writes whole 512-byte sectors because stock `fileif_fwrite` reads a sector before modifying part of it. That read fails past the end of the file, whereas sector-aligned appends need no read. A zero-byte write retries three times at 100 ms intervals. Because `fileif_fclose` ignores failed directory updates, the next flush checks the file size and rewrites dropped records (`not_saved`).
 
-## How to read a log
+## Read a log
+
+Copy `EPM2LOG.BIN` off the card and decode it:
 
 ```sh
 cp /path/to/card/EPM2LOG.BIN /tmp/scratch/
@@ -78,94 +68,67 @@ uv run epm2mod log decode /tmp/scratch/EPM2LOG.BIN
 uv run epm2mod log decode /tmp/scratch/EPM2LOG.BIN --json > /tmp/scratch/log.json
 ```
 
-`epm2mod log decode` prints a short report: the sessions, lost records, the firmware's error records, the flushes, the
-count of each event, the screens, and one or two lines for peaking, the film simulations, shooting, interval shooting
-and the level gauge. Start with it. The evaluation of the first file from a camera is in
-[experiments/2026-11-15-log/evaluation-1.md](../../experiments/2026-11-15-log/evaluation-1.md).
+The default report summarizes sessions and lost records and firmware errors and flushes. It also shows event counts and screens and feature activity. See [evaluation-1.md](../../experiments/2026-11-15-log/evaluation-1.md) for an example analysis.
 
-Without the option, one line is one record:
+With `--json`, each event record has this shape:
 
 ```json
 {"seq": 100, "cpu": 0, "session": 1, "time_us": 34432550, "event": "shoot_cbs", "level": "info", "args": {"cbs": 136, "result": "0x00000000"}, "names": {"cbs": "capture starts (inferred)"}, "build": "d1ddd46b4dac2414"}
 ```
 
-- `seq` is the record's number on its CPU.
-- `session` counts the starts of the camera in the file, from 1. A session begins at its `boot` record, or at
-  the records that the same start put before it: the camera's firmware records errors 19 ms after power-on, and
-  the boot task runs at 101 ms.
-- `time_us` starts near 0 at power-on. Both CPUs read the same timer.
-- `names` gives the name of a value where the dictionary has a table for it: GUI states, shooting callbacks,
-  art codes, matrix tables, the peaking colour. The key is the argument, or
-  `argument.field`. `args` always holds the number.
-- `recovered: true`: the record was still in RAM after a restart and the next session wrote it. It has the
-  session number of the session that logged it. These are the last events before a crash. The decoder finds
-  them like this: they are in the same write as the new session's start, after the old session's last `flush`
-  record, and their time is later than the new `boot` record's time (or more than 1 s before it). For CPU 1 the
-  border is the record at which the time goes back.
-- A record with an id that is not in the dictionary has `unknown: true` and its two raw arguments, when the
-  block's build has no dictionary in `data/logdict/`.
-- A line with `marker` is not a record: `gap` (records were lost, with the count), `ring_restart` (RAM was
-  clear at a start), `repeat` (records that are in the file twice; they are given once), `damaged` (records that
-  cannot be real were dropped: the sequence number in the record is not its place in the block, or the id is not in
-  the dictionary of the block's build; stale or changed slots of the ring give them), `truncated`,
-  `garbage`, `dictionary_mismatch` (the file comes from a firmware whose dictionary is not in `data/logdict/`: use the
-  `data/logdict/events.json` of that commit, `--dict FILE`).
+- `seq`: Record number on its CPU.
+- `session`: Camera boot count in the file, starting at 1. Firmware errors can appear at 19 ms after power-on, before the boot task runs at 101 ms.
+- `time_us`: Microseconds since power-on from the shared timer.
+- `names`: Human-readable labels from dictionary tables for arguments or bitfields (`argument.field`). `args` always keeps the raw number.
+- `recovered: true`: A record that survived in RAM across a restart and flushed in the next session. These are typically the last events before a crash.
+- `unknown: true`: An event ID missing from the dictionary, shown with raw arguments when no matching build dictionary exists in `data/logdict/`.
+- `marker`: Non-record stream markers:
+  - `gap`: Lost records with a count.
+  - `ring_restart`: RAM was cleared at startup.
+  - `repeat`: Duplicate records in the file, emitted once.
+  - `damaged`: Invalid records dropped because of a sequence mismatch or unknown ID in a known build.
+  - `truncated` or `garbage`: Incomplete or corrupt block data.
+  - `dictionary_mismatch`: No dictionary in `data/logdict/` matches the block's build ID. Pass `--dict FILE` from that build's commit.
 
-`boot` has the argument `ring_found` (`session` in the build `d1ddd46b4dac2414`). It is not the session number.
-The boot hook adds 1 when it finds a ring in RAM. On the camera the error records of the same start have
-already made the ring, so a power-on gives 1. A restart that kept the RAM gives 2 or more. The ring RAM keeps
-its content at power-off, and bits can change while the camera is off: the check word decides whether the ring is
-used (section "The record").
+The `boot` event argument `ring_found` (`session` in build `d1ddd46b4dac2414`) counts how often the boot hook found a valid ring in RAM. On a normal power-on, early firmware error records create the ring first so `ring_found` is `1`. A warm restart that preserves RAM gives `2` or higher.
 
-To filter, use `jq`: `jq -c '.events[] | select(.level == "error")' /tmp/scratch/log.json`.
+Filter JSON output with `jq`:
 
-## The dictionary, name tables and older builds
+```sh
+jq -c '.events[] | select(.level == "error")' /tmp/scratch/log.json
+```
 
-`data/logdict/events.json` has three kinds of content:
+## Dictionaries and older builds
 
-| Key | Use | Part of the build id |
+`data/logdict/events.json` holds three kinds of entries:
+
+| Key | Purpose | Affects build ID |
 |---|---|---|
-| `events[].id`, `name`, `level`, `args` | what the firmware writes and how the decoder shows it | yes |
-| `events[].doc`, `spec`, `feature` | notes | no |
-| `events[].names`, `tables`, `film_entries` | names for values | no |
+| `events[].id`, `name`, `level`, `args` | Firmware encoding and decoder layout | Yes |
+| `events[].doc`, `spec`, `feature` | Documentation notes | No |
+| `events[].names`, `tables`, `film_entries` | Value labels | No |
 
-- `tables` maps a table name to `{value: text}`. A value is decimal (`"259"`), hexadecimal (`"0x5B00"`) or a
-  group of 256 values (`"0x5Bxx"`, used when the value has no entry of its own).
-- `names` of an event maps an argument (`"state"`) or a field (`"latch.C"`) to a table name.
-- `film_entries` is no longer read. The dictionaries of the older seven-film builds have it.
-- A name that is inferred says so in its text. Correct a name, a `doc` text or a table at any time: the build
-  id stays, and old log files decode with the new names.
+- `tables` maps a table name to `{value: text}` entries. Keys can be decimal (`"259"`) or hexadecimal (`"0x5B00"`) or a 256-value wildcard (`"0x5Bxx"`).
+- `names` maps an argument (`"state"`) or field (`"latch.C"`) to a table name.
+- `film_entries` is legacy metadata kept only in older seven-simulation dictionaries.
+- Inferred names state `(inferred)` in their text. You can update `doc` text or `names` or `tables` without changing the build ID.
 
-**When an id, a name, a level or an argument changes, the build id changes.** A camera may still run the build
-with the old id. So, before the change, copy the event list to `data/logdict/events-BUILDID.json` (the keys `format`,
-`record_size`, `events`; no `tables`: it takes those of `events.json`). When no generator writes the copy and no
-script reads it as plain JSON, make it compact: `uv run epm2mod log compact data/logdict/events-BUILDID.json`.
-A compact copy names each event and table by a key of `data/logdict/definitions.json`, which holds each definition
-once (a script reads one with `epm2mod.eventlog.expand`). `epm2mod log decode` reads both forms. It reads every
-`data/logdict/events-*.json` and decodes each block with the dictionary that has the block's build id. A test checks
-that the file name is the build id of its content, and that the two patch specs carry the build id of one of the
-dictionaries in `data/logdict/`.
+Changing an event `id` or `name` or `level` or `args` changes the build ID. Before making such a change, preserve the old event list for any flashed build:
 
-The pinned build `iso-low-4` writes the build id `3ad11fb97713be8b` (carried by `data/specs/iso-low-play.json`; dictionary
-`data/logdict/events-3ad11fb97713be8b.json`). `data/logdict/events.json` has the id `b51eb85720bb3c66` (carried by
-`data/specs/snap-focus.json`) and lacks the pinned build's `iso_*` events. The other `data/logdict/events-*.json` hold
-the dictionaries of older flashed builds.
+1. Copy `format` and `record_size` and `events` (omit `tables`) to `data/logdict/events-BUILDID.json`.
+2. When no generator writes the copy and no script reads it as plain JSON, compact the file with `uv run epm2mod log compact data/logdict/events-BUILDID.json`.
 
-## How to add an event and a probe
+Compacting moves shared definitions into `data/logdict/definitions.json`. `epm2mod log decode` reads both full and compact dictionaries and matches each block by build ID. Unit tests verify that each filename matches its content's build ID and that patch specs reference a known dictionary.
 
-1. **Add the event to `data/logdict/events.json`.** Take the next id in the range of the feature (1 to 255 core,
-   256 peaking, 512 picture mode, 768 level gauge, 1024 interval, 1280 film looks, 1536 shooting, 1792 card
-   looks; a new feature takes the next multiple of 256). Give `name`, `level`, `spec`, `doc` and at most two
-   `args`. An
-   argument has a `name`, a `format` (`hex`, `dec`, `sdec`, `addr`) and, for packed values, `fields` (name,
-   shift, bits, and if needed `format` or `enum`).
-2. **Choose the hook site.** It is 5 or more bytes of whole instructions in the pinned build, with no
-   branch into them but at the first byte. A replaced `call` is allowed; no other pc-relative instruction
-   is. A site in the kernel or in segment 1 needs its routine in the kernel range (`PROBES_K`); a site in
-   segment 2 or 3 uses `PROBES_U`.
-3. **Write the routine in `mkspec_log.py`** and add a row to `HOOKS`:
+The pinned build `iso-low-4` writes build ID `3ad11fb97713be8b` (`data/logdict/events-3ad11fb97713be8b.json`). `data/logdict/events.json` has build ID `b51eb85720bb3c66` (`data/specs/snap-focus.json`) and omits the `iso_*` events.
 
-   ```
+## Add an event and a probe
+
+1. **Add the event to `data/logdict/events.json`**: Pick the next ID in the feature's 256-ID block (1 core / 256 peaking / 512 picture mode / 768 level gauge / 1024 interval / 1280 film simulations / 1536 shooting / 1792 card looks). Set `name` / `level` / `spec` / `doc` and up to two `args`. Each argument specifies `name` and `format` (`hex` / `dec` / `sdec` / `addr`) and optional `fields` (`name` / `shift` / `bits` / `format` / `enum`).
+2. **Choose a hook site**: Pick at least 5 bytes of whole instructions with no branch target after the first byte. A displaced `call` is allowed, but no other PC-relative instruction is allowed. Kernel or segment-1 sites use `PROBES_K`, and segment-2 or segment-3 sites use `PROBES_U`.
+3. **Write the trampoline in `mkspec_log.py`** and add an entry to `HOOKS`:
+
+   ```asm
    T_NAME:
        movm [other],(sp)        # saves d0, d1, a0, a1, mdr, lir, lar
        mov ...,d1               # arg0
@@ -177,14 +140,10 @@ the dictionaries of older flashed builds.
        jmp %(back_NAME)s
    ```
 
-   The routine must leave every register and the flags as they were. Load the arguments with `mov`, `movbu`
-   and `movhu` only (they keep the flags), or save the PSW in d2 as `T_GUI` does. Scenario S17
-   (`scripts/scen_log.py`) checks this for every hook: add a case for the new one.
+   Preserve every register and CPU flag. Load arguments with `mov` / `movbu` / `movhu`, or save PSW in `d2` as `T_GUI` does. Add a test case for the new hook in scenario S17 (`scripts/scen_log.py`).
 
-   Use `log_chg` (a1 = gate) for code that runs in every frame: it logs only when arg0 changes. Use
-   `log_cnt` (a1 = gate) to log a fixed number of times after another probe gives the gate a budget.
-   A gate is 8 bytes of the state block `PST`.
-4. **Generate, build, check:**
+   For per-frame code, use `log_chg` (`a1` = gate) to log only when `arg0` changes. Use `log_cnt` (`a1` = gate) to log a fixed count after another probe budgets the gate. Each gate uses 8 bytes in `PST`.
+4. **Generate, build, and check**:
 
    ```sh
    python3 tools/oetool.py unpack build/iso-low-4.BIN /tmp/scratch/pinned
@@ -193,14 +152,8 @@ the dictionaries of older flashed builds.
    python3 emulator/hookcheck.py data/specs/log-core.json data/specs/log-probes.json
    ```
 
-   `gen/log-menu/mkspec.py` imports `gen/log-menu/mkspec_log.py`
-   and writes `data/specs/log-menu-3.json`, the log of the pinned build. Then run the emulator checks of the notes. The generator refuses a site that is not on an instruction
-   boundary, a pc-relative instruction other than `call`, and a branch target inside the replaced bytes.
-5. A change of an id, name, level or argument gives a new build id. If the old build was flashed, keep its
-   event list first (section "The dictionary, name tables and older builds"). The `doc` texts, `names` and
-   `tables` do not count. A test fails when the two specs carry a build id that no dictionary in `data/logdict/` has.
-6. Give the enumerated values of a new event a table, so that the JSON and the summary show names.
+   `gen/log-menu/mkspec.py` writes `data/specs/log-menu-3.json` for the pinned build. The generator rejects unaligned sites and disallowed PC-relative instructions and internal branch targets.
+5. **Preserve older dictionaries**: If your change alters the build ID and the previous build was flashed, save its dictionary first.
+6. **Add name tables**: Define a table for any enumerated argument so JSON and summary output show readable labels.
 
-A probe costs 31 to 66 bytes for its routine and 5 to 10 bytes at its site, and no RAM, or 8 bytes of RAM for
-a gate. One `log_put` call runs about
-40 instructions with the interrupts off on its CPU.
+Each probe uses 31–66 bytes of code and 5–10 bytes at the hook site plus 0 or 8 bytes of RAM. One `log_put` call runs about 40 instructions with interrupts disabled on that CPU.

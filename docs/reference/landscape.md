@@ -1,15 +1,15 @@
-# Olympus Custom Firmware
+# Olympus custom firmware landscape
 
 ![A timeline of Olympus and OM SYSTEM cameras that have custom firmware projects, one lane per TruePic generation, from the E-P1 in 2009 to the OM-5 Mark II in 2025](../images/landscape.png)
 
-The list holds the Olympus custom firmware projects we know of on 2026-12-10. It draws on these sources:
+This list tracks known Olympus custom firmware projects as of 2026-12-10 from these sources:
 
-- projects on GitHub;
-- the [OM Firmware Atlas](https://xulfr.github.io/om-firmware-atlas/);
-- Caduceus's [list of ports](https://github.com/cakelesscoder/caduceus-ep7/blob/main/docs/BODIES.md);
-- the 43rumors roundups of [2026-11-21](https://www.43rumors.com/new-mft-hacking-roundup-e-pm2-gains-focus-peaking-e-p7-gets-150mbps-4k-and-more-om-3-upgrades/) and [2026-11-27](https://www.43rumors.com/micro-four-thirds-hacking-update-new-film-controls-focus-stacking-and-more/).
+- Projects on GitHub
+- The [OM Firmware Atlas](https://xulfr.github.io/om-firmware-atlas/)
+- Caduceus's [list of ports](https://github.com/cakelesscoder/caduceus-ep7/blob/main/docs/BODIES.md)
+- 43rumors roundups on [2026-11-21](https://www.43rumors.com/new-mft-hacking-roundup-e-pm2-gains-focus-peaking-e-p7-gets-150mbps-4k-and-more-om-3-upgrades/) and [2026-11-27](https://www.43rumors.com/micro-four-thirds-hacking-update-new-film-controls-focus-stacking-and-more/)
 
-[db firmware](https://db-firmware-support.vercel.app/en) ([releases](https://github.com/azqeurio/om-c-firmware/releases)) is one desktop tool that patches 24 bodies, from the E-M5 to the OM-5 Mark II. The E-PM2 is not one of them. It is not repeated in each row below.
+[db firmware](https://db-firmware-support.vercel.app/en) ([releases](https://github.com/azqeurio/om-c-firmware/releases)) patches 24 bodies from the E-M5 to the OM-5 Mark II (excluding the E-PM2) and is not repeated in each row below.
 
 | Announced | Camera | TruePic | Projects |
 |---|---|---|---|
@@ -40,9 +40,9 @@ The list holds the Olympus custom firmware projects we know of on 2026-12-10. It
 | 2025 | OM-3 | X | [Caduceus](https://androidfanman.github.io/caduceus-om3/), [Nostalgia-OM](https://github.com/SengokuCola/Nostalgia-OM/releases) |
 | 2025 | OM-5 Mark II | IX | [Caduceus](https://xulfr.github.io/caduceus-om5/), [OMKit](https://github.com/necrostaz/omkit/releases), [JP English research](https://github.com/aabramovsky/om5-ii-jp-english-research) (research only) |
 
-Sources for the years:
+Sources for announcement years:
 
-- [E-P1 to E-M10 Mark IV, from the OM Firmware Atlas](https://github.com/xulfr/om-firmware-atlas/blob/main/docs/truepic-generations.md)
+- [E-P1 to E-M10 Mark IV (OM Firmware Atlas)](https://github.com/xulfr/om-firmware-atlas/blob/main/docs/truepic-generations.md)
 - [E-PL3](https://petapixel.com/2011/06/30/olympus-announces-three-new-pens-the-e-p3-e-pl3-and-e-pm1/)
 - [E-PM2](https://www.bgr.com/general/olympus-pen-e-pl5-and-e-pm2-release-date-october/)
 - [PEN-F](https://old.imaging-resource.com/news/2016/01/27/brains-meets-beauty-new-olympus-pen-f-offers-premium-design-with-a-healthy)
@@ -57,12 +57,9 @@ Sources for the years:
 - [OM-3](https://petapixel.com/2025/02/05/om-system-om-3-is-a-stylish-more-fun-om-1-ii-with-nearly-all-the-performance)
 - [OM-5 Mark II](https://petapixel.com/2025/06/16/the-om-system-om-5-mark-ii-is-a-refined-compact-travel-camera)
 
-## Features by Generation
+## Features by generation
 
-Each cell first gives the default: Yes or Some bodies or No, or Unknown where no source says. After + come the mods that add the feature. Features
-that more generations have by default come first. In the VI
-column the default is the E-PM2's. The [model matrix](model-matrix.md#2-features-by-generation) gives what each
-feature needs, the evidence and a link for each cell.
+Each cell lists stock status first (`Yes` or `Some bodies` or `No` or `Unknown`) followed by `+` and any mods that add it. In the `VI` column, stock status is the E-PM2's. For requirements and evidence and manual links, see the [model matrix](model-matrix.md#2-features-by-generation).
 
 ![Features by generation: what each TruePic generation has by default, and what mods add on top](../images/features-by-generation.png)
 
@@ -97,12 +94,11 @@ feature needs, the evidence and a link for each cell.
 | Star tracking | No | No | No | No | No + OM Startrack |
 | Start-up with a broken stabilizer (Disable IBIS) | No + EPM2Mod | No | No | No | No |
 
-## Why EPM2Mod Is Not a Fork
+## Why EPM2Mod is not a fork
 
-EPM2Mod is not a fork of other custom firmware, but it takes ideas from others. We weighed a port against new firmware
-and found new firmware simpler, because the color engines differ.
+EPM2Mod is an independent implementation that draws ideas from other projects. Writing it from scratch was simpler than porting because TruePic VI has a different color engine.
 
-## Projects That Use EPM2Mod
+## Projects that use EPM2Mod
 
-- [pen-ep-mods](https://github.com/Ilia/pen-ep-mods) calls itself a port of EPM2Mod to the E-P line. It has Disable IBIS builds for the E-P1, E-P2 and E-P3. It also has one film simulation for the E-P3. By its own report its E-P1 build runs on two cameras, and the others are not camera-tested.
-- [ep1-no-ibis-mod](https://github.com/MrJoshMurray/ep1-no-ibis-mod) is its author's own Disable IBIS mod for the E-P1. It uses EPM2Mod's container code.
+- [pen-ep-mods](https://github.com/Ilia/pen-ep-mods) ports EPM2Mod to the E-P1 and E-P2 and E-P3 with Disable IBIS builds and one E-P3 film simulation (its E-P1 build is reported running on two cameras).
+- [ep1-no-ibis-mod](https://github.com/MrJoshMurray/ep1-no-ibis-mod) is a Disable IBIS mod for the E-P1 using EPM2Mod's container code.

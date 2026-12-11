@@ -1,10 +1,10 @@
 # Camera log
 
-Every flash on real hardware gets a file here, `YYYY-MM-DD-BUILD.md`, with one row: what was flashed, the sha256, the lamp timings, and the result. Times are in UTC.
+Every flash on real E-PM2 hardware gets a log file here named `YYYY-MM-DD-BUILD.md`. All timestamps are in UTC.
 
-Body: Olympus PEN E-PM2. It was on body 1.6 and lens 1.1 before the first flash.
+Camera body: Olympus PEN E-PM2 (initially on body firmware 1.6 and lens 1.1).
 
-Each file holds one row of the table below, with these columns. Write the file before the flash (result: **Candidate, not flashed.**) and fill the result after it. `tools/freespace.py` and `epm2mod release` read every file of this folder.
+Create the file before flashing with result **Candidate, not flashed.** and record the outcome after flashing. `tools/freespace.py` and `epm2mod release` read every file in this folder.
 
 | Date (UTC) | Build | sha256 | Result |
 |---|---|---|---|
