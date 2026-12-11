@@ -77,7 +77,7 @@ The computer denylist is generated from `NEVER`:
 | Refused lines (regular expression) | Why |
 |---|---|
 | `^file (memload\|mount\|umount\|format\|rm\|rmdir\|mkdir\|chmod\|perf\|chdev)\b` | memload copies a card file into any RAM address with no check; the others format the card, remove or change files and folders, unmount the card or switch the medium |
-| `^file memdump(?! EPM2MEM\.BIN [0-9a-f]{8} \d{1,4}\Z)(?! EPM2S[1-9][A-H]\.BIN [0-9a-f]{8} \d{3,7}\Z)` | memdump writes a card file and replaces a file of the same name; only the forms of the allow-list are sent |
+| `^file memdump(?! EPM2MEM\.BIN [0-9a-f]{8} \d{1,4}\Z)(?! EPM2S[1-9][A-I]\.BIN [0-9a-f]{8} \d{3,7}\Z)` | memdump writes a card file and replaces a file of the same name; only the forms of the allow-list are sent |
 | `^(rec (write\|dump)\|play (yc\|load))\b` | rec writes memory or image data to card files; play decodes or loads a picture into raw memory addresses |
 | `^sdk api (F07\|F10\|N10\|O14\|B12\|B13\|B19\|B20\|G01\|J05\|i0[12]\|j01\|k0[12]\|l09\|l1[01]\|A0[12]\|q)` | F07 formats the card, F10, N10 and O14 erase pictures, B12 and B13 reset the settings, B19 and B20 overwrite a Myset, G01 runs pixel mapping, J05 calibrates the level, i01 and i02 run a self adjustment, j01 starts the life test, k01 and k02 store or erase a BASIC script in flash, l09 clears the damage record, l10 and l11 update the firmware, A01 never gives the shell back, A02 powers off, the q group drives tasks, timers and raw memory copies |
 | `^prm (setval\|setstr\|set_def\|clear\|psave\|pload\|erase\|fmem)` | writes, clears, erases or reloads the parameter stores; some of them are kept in flash |
@@ -823,6 +823,7 @@ Level : 00000064
 | `file memdump EPM2S<grab>F.BIN 60505f40 512` | CARD | `grab` (decimal): 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | Writes a range of memory to a card file, for factory debugging | Tells which of the two pages of part E the screen shows | `status = 0x0000` when the file was written | one card file | V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the word equals the display controller's register +0x3C after each of three picture loads (experiments/2026-12-08-screen-grab/NOTES.md section 6); V camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, and the card file has the length asked for |
 | `file memdump EPM2S<grab>G.BIN 6059a8b0 8192` | CARD | `grab` (decimal): 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | Writes a range of memory to a card file, for factory debugging | The flash address and the length of each ROM picture | `status = 0x0000` when the file was written | one card file | V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; V code 0x7E674DF5 (the copy from flash 0x41040000) and 0x7E6753CC (the reader); V camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at one stop of the mode screen, and the card file has the length asked for |
 | `file memdump EPM2S<grab>H.BIN 60515000 4096` | CARD | `grab` (decimal): 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | Writes a range of memory to a card file, for factory debugging | The address and size of each memory area on a camera (Video, MENU_BG): tells where parts D and E must read if a camera's addresses differ from the lab's | `status = 0x0000` when the file was written | one card file | V lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at the mode screen, status 0 in each of 3 runs; the table's addresses of the areas Osd8, Osd16 and Osd256 are the display planes' (experiments/2026-12-08-screen-grab/NOTES.md section 6); V camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at one stop of the mode screen, and the card file has the length asked for |
+| `file memdump EPM2S<grab>I.BIN b7636200 1048576` | CARD | `grab` (decimal): 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | Writes a range of memory to a card file, for factory debugging | The picture Light Box shows, for a screen grab of it | `status = 0x0000` when the file was written | one card file | V camera 2026-12-11: part F of the guide-shots run 1, stop 8 (Light Box after three INFO presses), names 0xB7636240, and the memory table (part H, release14 run 1) lists HIGH_ISO's first buffer at 0xB7636200, size 0x43C80, 71 buffers; V lab 2026-12-11: status 0 in a one-line probe script at live view, 3 runs, and the camera started again |
 
 `file pwd`, lab 2026-12-07:
 
@@ -943,6 +944,13 @@ status = 0x0000
 
 ```text
 > file memdump EPM2S1H.BIN 60515000 4096
+status = 0x0000
+```
+
+`file memdump EPM2S<grab>I.BIN b7636200 1048576`, lab 2026-12-11:
+
+```text
+> file memdump EPM2S8I.BIN b7636200 1048576
 status = 0x0000
 ```
 

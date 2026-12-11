@@ -932,6 +932,24 @@
    "example_source": "lab 2026-12-09"
   },
   {
+   "line": "file memdump EPM2S<grab>I.BIN b7636200 1048576",
+   "class": "CARD",
+   "what": "writes 1 MiB from the first buffer of the memory area HIGH_ISO (0xB7636200, buffers of 0x43C80 bytes) to EPM2S<grab>I.BIN: on the camera the display showed 0xB7636240 in playback's Light Box",
+   "evidence": "V camera 2026-12-11: part F of the guide-shots run 1, stop 8 (Light Box after three INFO presses), names 0xB7636240, and the memory table (part H, release14 run 1) lists HIGH_ISO's first buffer at 0xB7636200, size 0x43C80, 71 buffers; V lab 2026-12-11: status 0 in a one-line probe script at live view, 3 runs, and the camera started again",
+   "args": [
+    {
+     "name": "grab",
+     "type": "decimal",
+     "range": "1 to 9: the number of the screen grab in the file name; the address and the length are fixed"
+    }
+   ],
+   "why": "Writes a range of memory to a card file, for factory debugging",
+   "use": "The picture Light Box shows, for a screen grab of it",
+   "output": "`status = 0x0000` when the file was written",
+   "example": "> file memdump EPM2S8I.BIN b7636200 1048576\nstatus = 0x0000",
+   "example_source": "lab 2026-12-11"
+  },
+  {
    "line": "mec info",
    "class": "READ",
    "what": "prints shutter client, counters, event semaphores",
@@ -1138,13 +1156,21 @@
    "name": "setting 18: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
    "values": []
   },
+  "22": {
+   "name": "RAW with the JPEG (0 Off: LN; 1 On: LN+RAW; the Still Picture picker of Shooting Menu 1 wrote 1 with LN+RAW and 10 = 0 in the lab, and the lab reads 0 with LN; the camera read 1 with 10 = 1 and wrote LN+RAW, guide-shots run 1, 2026-12-11)",
+   "values": [
+    0
+   ]
+  },
   "25": {
    "name": "setting 25: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
    "values": []
   },
   "27": {
-   "name": "setting 27: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
-   "values": []
+   "name": "Playback's display (info 27: 11 is the step before Light Box, experiments/2026-11-19-light-box/NOTES.md); 0: the camera read it before guide-shots run 1, 2026-12-11; restore.txt writes back the value a release flow read",
+   "values": [
+    0
+   ]
   },
   "35": {
    "name": "setting 35: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
@@ -1180,6 +1206,18 @@
   },
   "318": {
    "name": "setting 318: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "488": {
+   "name": "setting 488: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": []
+  },
+  "1034": {
+   "name": "setting 1034: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt); playback's INFO presses of guide-shots run 1 changed it from 0 to 3 (2026-12-11)",
+   "values": []
+  },
+  "337": {
+   "name": "setting 337: the last place touched on the top menu; written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
    "values": []
   },
   "566": {
@@ -1481,6 +1519,12 @@
     1
    ]
   },
+  "482": {
+   "name": "Time Lapse Settings (0 Off, 1 On; 0: the stored default in the lab, and the camera read 0 after the myset-panel-14 flow, 2026-12-11)",
+   "values": [
+    0
+   ]
+  },
   "509": {
    "name": "RAW Data Edit, Custom1's Picture Mode (105 ART6: its picker wrote tag 0xDF31 = 105 in the playback harness, release-test NOTES)",
    "values": [
@@ -1513,11 +1557,25 @@
     2
    ]
   },
+  "593": {
+   "name": "Spot Metering, the row Spot (0 Off, 1 On; 0 is the ROM default; the row's picker wrote 1 in the lab; the camera read 1 after the myset-panel-14 flow, 2026-12-11)",
+   "values": [
+    0
+   ]
+  },
   "625": {
    "name": "Drive companion (the live control writes 1 with Sequential H and 0 with Single; lab on iso-low-5, 2026-12-09)",
    "values": [
     0,
     1
+   ]
+  },
+  "653": {
+   "name": "Lowest S/S Setting (the list index: 0 Auto, 1 60\", 39 1/100; 0 is the ROM default; the row's picker wrote 1 in the lab; the camera read 39 after the myset-panel-14 flow, 2026-12-11)",
+   "values": [
+    0,
+    1,
+    39
    ]
   },
   "672": {
