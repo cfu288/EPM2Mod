@@ -1,4 +1,4 @@
-# guide screenshots on myset-panel-14: arm one run of the card's EPM2CMD.BIN (guide-shots run 2, 1241 bytes) over the cable. The camera is in
+# guide screenshots on myset-panel-14: arm one run of the card's EPM2CMD.BIN (guide-shots run 3, 1252 bytes) over the cable. The camera is in
 # USB mode Storage and the card's disk is not mounted. First the before reads of the invariance checks: the shutter
 # count (sdk api l06, SHUT) and the settings table (app tool getmodeinfo, SETS; it must end with @E, else run again).
 # Then the build label (EPM2Mod 2027.01.23, myset-panel-14's; change the three label lines for another build), the
@@ -11,7 +11,7 @@ send file cd /
 send file memdump EPM2MEM.BIN 7ebb2ffa 82
 expect status = 0x0000
 send file ls -l
-expect  1241 [^\n]*EPM2CMD\.BIN
+expect  1252 [^\n]*EPM2CMD\.BIN
 save cls (\d+) +82 [^\n]*EPM2MEM\.BIN
 send file rawread -c {cls} 0
 expect 0000 \| 45 00 50 00 4d 00 32 00  4d 00 6f 00 64 00

@@ -46,7 +46,7 @@ DUMP_FILE = "EPM2MEM.BIN"
 #: The card files of a screen grab, in the card's root: grab 1 to 9, part A to I. The allow-list holds each part's
 #: one address and length (the display planes, their palettes, the play buffer table, the menu picture's buffer,
 #: the two video pages, the word that names the shown page, the picture directory, the memory table, and the
-#: buffers of the area HIGH_ISO, which playback's Light Box shows).
+#: buffers of the area HIGH_ISO, which playback shows).
 GRAB_FILE = r"EPM2S[1-9][A-I]\.BIN"
 #: Never sent, whatever the allow-list says: each pattern and why it is dangerous. They cover data loss, flash and
 #: adjustment writes, raw memory writes, power off, the S_SHELL pass-through, and card writes other than the one

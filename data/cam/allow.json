@@ -934,8 +934,8 @@
   {
    "line": "file memdump EPM2S<grab>I.BIN b7636200 1048576",
    "class": "CARD",
-   "what": "writes 1 MiB from the first buffer of the memory area HIGH_ISO (0xB7636200, buffers of 0x43C80 bytes) to EPM2S<grab>I.BIN: on the camera the display showed 0xB7636240 in playback's Light Box",
-   "evidence": "V camera 2026-12-11: part F of the guide-shots run 1, stop 8 (Light Box after three INFO presses), names 0xB7636240, and the memory table (part H, release14 run 1) lists HIGH_ISO's first buffer at 0xB7636200, size 0x43C80, 71 buffers; V lab 2026-12-11: status 0 in a one-line probe script at live view, 3 runs, and the camera started again",
+   "what": "writes 1 MiB from the first buffer of the memory area HIGH_ISO (0xB7636200, buffers of 0x43C80 bytes) to EPM2S<grab>I.BIN: on the camera playback's histogram display showed 0xB7636240, a 640 x 480 picture",
+   "evidence": "V camera 2026-12-11: part F of guide-shots run 1, stop 8, and run 2, stop 3 (playback's histogram display) names 0xB7636240; run 2's part I held the picture there, and the memory table (part H, release14 run 1) lists HIGH_ISO's first buffer at 0xB7636200, size 0x43C80, 71 buffers; V lab 2026-12-11: status 0 in a one-line probe script at live view, 3 runs, and the camera started again",
    "args": [
     {
      "name": "grab",
@@ -944,7 +944,7 @@
     }
    ],
    "why": "Writes a range of memory to a card file, for factory debugging",
-   "use": "The picture Light Box shows, for a screen grab of it",
+   "use": "The picture that playback shows from the area HIGH_ISO, for a screen grab of it (tools/shot2png.py)",
    "output": "`status = 0x0000` when the file was written",
    "example": "> file memdump EPM2S8I.BIN b7636200 1048576\nstatus = 0x0000",
    "example_source": "lab 2026-12-11"

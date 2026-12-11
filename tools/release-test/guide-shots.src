@@ -1,7 +1,7 @@
 # guide-shots.src: screen copies for the user guides of screens the emulator cannot show. Run 2 (the owner's list of
 # 2026-12-11): 1 live view in ART1 (a film simulation) after an AF half press, 2 MF live view with the peaking lines,
-# focused by AF first, 3 and 4 playback after three and four INFO presses (Light Box: on run 1 the third press showed
-# it, and the screen showed a buffer of the memory area HIGH_ISO, which part I copies). Two LN JPEGs in S-AF+MF.
+# focused by AF first, 3 and 4 playback after five and six INFO presses (Light Box: run 2's four presses showed
+# simple, overall, histogram and Shadow/Highlight; part I copies the memory area HIGH_ISO, which playback showed). Two LN JPEGs in S-AF+MF.
 # Stops 1 and 2: `tools/shot2png.py --video DIR N OUT.png`. It starts in P, A, S or M and ends with Natural, AF Mode
 # S-AF+MF and ISO Auto; host/restore.txt writes back RAW (22), the playback display (27) and setting 1034.
 test     guide-shots
@@ -78,6 +78,7 @@ step "Stop 2: an AF half press, then MF (the writes, then a mode change there an
   down HALF
   wait 2
   up HALF
+  wait 1
   set 291 1
   set 672 0
   key MENU
@@ -99,12 +100,16 @@ step "Stop 2: an AF half press, then MF (the writes, then a mode change there an
   shell file memdump EPM2S2F.BIN 60505f40 512
   expect ret == 0 [GRB]
 
-step "Stop 3: playback of the second picture, then INFO three times: Light Box (run 1's stop 8), with the buffer it shows"
+step "Stop 3: playback of the second picture, then INFO five times: past image only, simple, overall, histogram and Shadow/Highlight (run 2), to Light Box"
   camera-only "playback: the playback key faults the emulator"
   shell ui key skey 135 0
   wait 0.3
   shell ui key skey 135 1
   wait 3
+  key INFO
+  wait 2
+  key INFO
+  wait 2
   key INFO
   wait 2
   key INFO
@@ -122,7 +127,7 @@ step "Stop 3: playback of the second picture, then INFO three times: Light Box (
   shell file memdump EPM2S3I.BIN b7636200 1048576
   expect ret == 0 [GRB]
 
-step "Stop 4: INFO once more, in case Light Box comes one press later on this camera"
+step "Stop 4: INFO once more, in case Light Box comes one press later"
   key INFO
   wait 3
   shell file memdump EPM2S4A.BIN be1f4200 2150400
