@@ -1,4 +1,4 @@
-"""release_check.py CAMERA LAB [--run N ...]: the host checks (release_check.py --usb FOLDER: the USB probe; --tch EPM2LOG.BIN: the taps of TCH; --lbl EPM2LOG.BIN: the Myset label LBL; --list EPM2LOG.BIN: the Myset list LIST; --flow FOLDER [--run N ...]: the whole flow FLOW) of the release test, one verdict line per criterion. Research code.
+"""release_check.py CAMERA LAB [--run N ...]: the host checks (release_check.py --usb FOLDER: the USB probe; --tch EPM2LOG.BIN: the taps of TCH; --lbl EPM2LOG.BIN: the Myset label LBL; --list EPM2LOG.BIN: the Myset list LIST; --flow FOLDER [--run N ...]: the whole flow FLOW, where N is a run number or `regression`; --regression RUN LAB: the run of regression-shipped.src; --lss RUN: the run of regression-lss.src) of the release test, one verdict line per criterion. Research code.
 
 CAMERA is the folder with the files of the four camera runs, run1/ to run4/. Each holds the run's EPM2LOG.BIN, its
 EPM2S*.BIN dumps and JPEGs, arm.log and after.log (the transcripts of host/arm-N.txt and host/after.txt) and
@@ -26,6 +26,14 @@ ILOW  run 4 (release-4, ISO LOW of iso-low-5; build/iso-low-5/SHEET.md): every L
       and the LN pair's JPEGs are within 0.1 stop of each other; pairs faster than 1/60 s are left out (lamp
       flicker); every LOW iso_frame with the iso_frame_tone after it has gain 256 and tone 0; cmd_end is logged and
       the pictures are at least the logged frames (no hang). Needs exiftool and rawpy.
+--regression RUN LAB: RUN is the run's folder (as run1/ above), LAB the `cardout` folder of the script's emulator lab
+run. IBS: stop 1, Shooting Menu 2 with Image Stabilizer gray, equals the lab's in every pixel of the menu planes. ABK:
+the run wrote 3 JPEGs after its ORF (RAW Data Edit, ART BKT: the current Picture Mode, then ART1 and ART2) and their
+ImageDescriptions hold "Portra 400" and "Velvia" once each. SHUT, SETS, CARD and LOG as above, with expected.json
+"regression". Its JPEGs numbered before the ORF are the LSS shots.
+--lss RUN: SHUT, SETS, CARD and LOG of a run of regression-lss.src, with expected.json "lss".
+--shots RUN: SHUT, SETS, CARD and LOG of a run of guide-shots.src (the screen copies for the guides), with
+expected.json "shots".
 PMF is not checked here: the emulator has no lens, so its live view reads "PreMF: no lens" where the camera shows
 the distance; the script proves PMF by the focus mode in use and the snap_drive event, and stop 8 is kept as a picture.
 Needs Pillow, numpy, rawpy and exiftool: uv run --with pillow --with numpy --with rawpy python release_check.py CAMERA LAB; --selftest checks the parsers.
@@ -46,6 +54,7 @@ EXPECTED = os.path.join(HERE, "expected.json")
 NAMES = ("Nostalgic Neg.", "Classic Neg.", "Bleach Bypass")
 STOCK_ERRORS = {"0x19000C02", "0x19000C03"}  # DMA copy with cached addresses: stock, every start
 RAW_NAME = "Nostalgic Neg."  # ART6 of the release look pack, Custom1's Picture Mode in release-3.src
+ABK_NAMES = ("Portra 400", "Velvia")  # ART1 and ART2 of the release look pack, On in regression-shipped.src
 
 def pages(folder, stop, out):
     """Return the two page pictures of a dump's parts A and B, or None when a part is missing."""
@@ -122,14 +131,20 @@ def read(path):
         return fh.read()
 
 
+def exposures(run, want):
+    """Return a run's expected shutter rise: ``want``, or for "pictures" the picture files the run added to the card."""
+    if want != "pictures":
+        return want
+    new = set(listing(os.path.join(run, "card-after.txt"))) - set(listing(os.path.join(run, "card-before.txt")))
+    return len([p for p in new if p.startswith("/DCIM/") and p.upper().endswith((".JPG", ".ORF"))])
+
+
 def shut(run, want):
     """SHUT of one run: the reason, or ''."""
     before, after = (release(answers(read(os.path.join(run, f))).get("sdk api l06", "")) for f in ("arm.log", "after.log"))
     if before is None or after is None:
         return "no shutter count in arm.log or after.log"
-    if want == "pictures":
-        new = set(listing(os.path.join(run, "card-after.txt"))) - set(listing(os.path.join(run, "card-before.txt")))
-        want = len([p for p in new if p.startswith("/DCIM/") and p.upper().endswith((".JPG", ".ORF"))])
+    want = exposures(run, want)
     return "" if after - before == want else "the shutter count rose by %d (%d to %d), expected %d" % (
         after - before, before, after, want)
 
@@ -181,13 +196,12 @@ def card(run, want):
 
 def log(run):
     """LOG of one run: the reason, or ''."""
-    path = os.path.join(run, "EPM2LOG.BIN")
-    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path, "--json"], capture_output=True, text=True)
-    text = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path], capture_output=True, text=True).stdout
-    try:
-        events = json.loads(done.stdout)["events"]
-    except (ValueError, KeyError):
-        return "the log does not decode: %s" % done.stderr.strip()[-200:]
+    events = decoded(os.path.join(run, "EPM2LOG.BIN"))
+    return events if isinstance(events, str) else log_events(events)
+
+
+def log_events(events):
+    """LOG from decoded log events: the reason, or ''."""
     runs = sorted({e.get("session") for e in events if e.get("event") == "cmd_start"})
     if len(runs) != 1:
         return "%d sessions hold a cmd_start, expected 1" % len(runs)
@@ -199,7 +213,9 @@ def log(run):
     errors = [e["args"].get("code") for e in mine if e.get("event") == "fw_error" and e["args"].get("code") not in STOCK_ERRORS]
     if errors:
         why.append("firmware errors: %s" % errors)
-    gaps = [t for t in text.splitlines() if re.search(r"\bgap\b", t)]
+    # When a gap marker comes before a record of the run, count it (a marker has no session of its own).
+    gaps = [e for i, e in enumerate(events) if e.get("marker") == "gap"
+            and next((x.get("session") for x in events[i + 1:] if "session" in x), None) == runs[0]]
     if gaps:
         why.append("gap markers: %s" % gaps[:3])
     return "; ".join(why)
@@ -214,6 +230,36 @@ def raw(run):
     if len(shots) != 1:
         return "%d JPEGs in run 3, expected 1 (the development)" % len(shots)
     return "" if shots[0][1] == RAW_NAME else "ImageDescription %r, expected %r" % (shots[0][1], RAW_NAME)
+
+
+def abk(run):
+    """ABK: the reason, or ''. RAW Data Edit's ART BKT row developed the run's RAW three times: the JPEGs numbered after
+    the ORF (the run's LSS shots come before it), in the card's order: DCIM folder number, then file number (a file name
+    holds the month and day, so a run across 31 December sorts out of order by name)."""
+    order = {os.path.basename(p): (int(p.split("/")[2][:3]), int(os.path.splitext(p)[0][-4:]))
+             for p in listing(os.path.join(run, "card-after.txt")) if p.startswith("/DCIM/")}
+    orf = max((order[n] for n in os.listdir(run) if n.upper().endswith(".ORF") and n in order), default=None)
+    names = [desc for name, desc, _ in jpegs(run) if orf and order.get(name, orf) > orf]
+    if len(names) != 1 + len(ABK_NAMES):
+        return "%d JPEGs, expected %d: %s" % (len(names), 1 + len(ABK_NAMES), names)
+    wrong = [n for n in ABK_NAMES if names.count(n) != 1]
+    return "names not found once each: %s; found %s" % (wrong, names) if wrong else ""
+
+
+def regression(run, lab, want, key="regression"):
+    """The verdicts of a regression run: [(criterion, reason or '')]. With ``lab`` None, only the invariance checks."""
+    def guard(check):
+        try:
+            return check()
+        except OSError as e:
+            return "a file is missing: %s" % e
+    part = want[key]
+    own = [("IBS", lambda: same(run, lab, 1)), ("ABK", lambda: abk(run))] if lab else []
+    return [(cid, guard(check)) for cid, check in own + [
+        ("SHUT", lambda: shut(run, part["shutter"])),
+        ("SETS", lambda: sets(run, part["settings"])),
+        ("CARD", lambda: card(run, part)),
+        ("LOG", lambda: log(run))]]
 
 
 def tags(folder):
@@ -501,17 +547,22 @@ def tch(path):
 
 
 def flow(folder, want, runs):
-    """FLOW of a whole release flow: the reason, or ''. The folder holds before-flow.log and restore.log, the
-    transcripts of the first and the last cable step. The shutter count must rise by the shutter values of ``runs``,
+    """FLOW of a whole release flow: the reason, or ''. The folder holds before-flow.log and final-read.log (else
+    restore.log), the transcripts of the first and the last cable step, and for a run whose shutter value is
+    "pictures" (run 4) its run folder with card-before.txt and card-after.txt. The shutter count must rise by the shutter values of ``runs``,
     and no setting may differ unless expected.json "flow" declares it: restore.txt has put back every setting that the
     flow may change, so a difference is a change the photographer would find."""
     try:
-        first, last = (answers(read(os.path.join(folder, f))) for f in ("before-flow.log", "restore.log"))
+        end = "final-read.log" if os.path.isfile(os.path.join(folder, "final-read.log")) else "restore.log"
+        first, last = (answers(read(os.path.join(folder, f))) for f in ("before-flow.log", end))
     except OSError as e:
         return "a file is missing: %s" % e
     why = []
     before, after = (release(t.get("sdk api l06", "")) for t in (first, last))
-    rise = sum(want["run%d" % n]["shutter"] for n in runs)
+    try:
+        rise = sum(exposures(os.path.join(folder, key), want[key]["shutter"]) for key in runs)
+    except OSError as e:
+        return "a file is missing: %s" % e
     if before is None or after is None:
         why.append("no shutter count in before-flow.log or restore.log")
     elif after - before != rise:
@@ -602,17 +653,49 @@ def selftest():
     def transcript(count, table):
         return "> sdk api l06\nAPI_MAINTENANCE_RELEASE 0x%X\n> app tool getmodeinfo\n%s@E\n" % (
             count, "".join("@D%d,%s\n" % kv for kv in table.items()))
-    plan = {"run1": {"shutter": 1}, "run2": {"shutter": 2}, "flow": {"settings": [9]}}
+    plan = {"run1": {"shutter": 1}, "run2": {"shutter": 2}, "run4": {"shutter": "pictures"}, "flow": {"settings": [9]}}
     with tempfile.TemporaryDirectory() as folder:
         def flow_of(before, after, runs):
             for name, text in (("before-flow.log", before), ("restore.log", after)):
                 with open(os.path.join(folder, name), "w") as fh:
                     fh.write(text)
-            return flow(folder, plan, runs)
+            return flow(folder, plan, ["run%d" % n for n in runs])
         same = {6: "0,0,0,0,0", 9: "1,1,1,1,0"}
         assert flow_of(transcript(10, same), transcript(13, {**same, 9: "2,2,2,2,0"}), [1, 2]) == ""
         assert "rose by 2, expected 3" in flow_of(transcript(10, same), transcript(12, same), [1, 2])
         assert "6 (0,0,0,0,0 -> 1,1,1,1,0)" in flow_of(transcript(10, same), transcript(11, {**same, 6: "1,1,1,1,0"}), [1])
+        os.mkdir(os.path.join(folder, "run4"))
+        for name, text in (("card-before.txt", ""), ("card-after.txt", "1 /DCIM/100OLYMP/P1010001.ORF\n1 /DCIM/100OLYMP/P1010002.JPG\n")):
+            with open(os.path.join(folder, "run4", name), "w") as fh:
+                fh.write(text)
+        assert flow_of(transcript(10, same), transcript(13, same), [1, 4]) == "", "run 4 rises by its 2 pictures"
+    gap = {"marker": "gap", "cpu": 1, "seq": 9, "lost": 4}
+    run = [{"session": 2, "event": "boot", "args": {}}, {"session": 2, "event": "cmd_start", "args": {}}]
+    assert log_events([gap, {"session": 1, "event": "boot", "args": {}}] + run) == ""
+    assert "gap markers" in log_events(run[:1] + [gap] + run[1:])
+    with open(os.path.join(HERE, "host", "restore.txt")) as fh:
+        steps = fh.read().splitlines()
+    writes = [i for i, t in enumerate(steps) if t.startswith("send app Set_")]
+    checks = [i for i, t in enumerate(steps) if t.startswith("expect value:")]
+    table = steps.index("send app tool getmodeinfo")
+    assert writes and checks and writes[-1] < table < checks[0], "restore.txt: every write, the table, then the checks"
+    with tempfile.TemporaryDirectory() as folder:
+        def shoot(*names):
+            """Write an LSS JPEG and the ORF on 31 December, then a JPEG per name on 1 January; return ABK's reason."""
+            for f in os.listdir(folder):
+                os.remove(os.path.join(folder, f))
+            files = ["PC310001.JPG", "PC310002.ORF"] + ["P101%04d.JPG" % (i + 3) for i in range(len(names))]
+            for f, name in zip(files[:1] + files[2:], ("LSS",) + names):
+                exif = Image.Exif()
+                exif[0x010E] = name
+                Image.new("RGB", (8, 8)).save(os.path.join(folder, f), exif=exif)
+            Image.new("RGB", (8, 8)).save(os.path.join(folder, files[1]), "PNG")
+            with open(os.path.join(folder, "card-after.txt"), "w") as fh:
+                fh.write("".join("1 /DCIM/100OLYMP/%s\n" % f for f in files))
+            return abk(folder)
+        assert shoot("OLYMPUS DIGITAL CAMERA", "Portra 400", "Velvia") == ""
+        assert "found once" in shoot("OLYMPUS DIGITAL CAMERA", "Portra 400", "Portra 400")
+        assert "2 JPEGs" in shoot("Portra 400", "Velvia")
     print("release_check selftest: ok")
 
 
@@ -631,12 +714,35 @@ def main(argv):
     if argv and argv[0] == "--flow" and len(argv) >= 2:
         with open(EXPECTED) as fh:
             want = json.load(fh)
-        runs = [int(argv[i + 1]) for i, a in enumerate(argv) if a == "--run"] or [1, 2, 3]
+        runs = [("run" + argv[i + 1]) if argv[i + 1].isdigit() else argv[i + 1]
+                for i, a in enumerate(argv) if a == "--run"] or ["run1", "run2", "run3"] + (
+                    ["run4"] if os.path.isdir(os.path.join(argv[1], "run4")) else [])
         why = flow(argv[1], want, runs)
         print("%-9s %s" % ("FAIL" if why else "PASS", "FLOW"))
         if why:
             print("  " + why)
         return 1 if why else 0
+    if (len(argv), argv[:1]) in ((3, ["--regression"]), (2, ["--lss"])):
+        with open(EXPECTED) as fh:
+            want = json.load(fh)
+        verdicts = regression(argv[1], argv[2], want) if len(argv) == 3 else regression(argv[1], None, want, "lss")
+        for cid, why in verdicts:
+            print("%-9s %s" % ("FAIL" if why else "PASS", cid))
+            if why:
+                print("  " + why)
+        return 1 if any(why for _, why in verdicts) else 0
+    if len(argv) == 2 and argv[0] == "--shots":
+        with open(EXPECTED) as fh:
+            part = json.load(fh)["shots"]
+        run = argv[1]
+        verdicts = [(cid, check()) for cid, check in (
+            ("SHUT", lambda: shut(run, part["shutter"])), ("SETS", lambda: sets(run, part["settings"])),
+            ("CARD", lambda: card(run, part)), ("LOG", lambda: log(run)))]
+        for cid, why in verdicts:
+            print("%-9s %s" % ("FAIL" if why else "PASS", cid))
+            if why:
+                print("  " + why)
+        return 1 if any(why for _, why in verdicts) else 0
     if len(argv) == 2 and argv[0] == "--usb":
         why = usb(argv[1])
         print("%-9s %s" % ("FAIL" if why else "PASS", "USB"))

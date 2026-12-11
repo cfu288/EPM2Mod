@@ -39,6 +39,8 @@ if [ "${1:-all}" = release ]; then
   [ -f "$declared" ] || { echo "tools/menu-check.sh: no $declared: declare the screens that differ since the last release" >&2; exit 1; }
   tag=$(git describe --tags --abbrev=0 --match 'v????.??.??' --match 'v????.??.??.*' HEAD) || { echo "tools/menu-check.sh: no final release before HEAD" >&2; exit 1; }
   base=$(git show "$tag:data/pinned-build.json" | jq -r .build | xargs basename -s .json)
+  # the build of the last release was compared for that release; until a new build is pinned there is nothing new
+  [ "$base" = "$name" ] && { echo "$name is the build of $tag: its menus were compared for that release"; exit 0; }
   for b in "$base" "$name"; do
     log=$(uv run epm2mod build make "$b" 2>&1) || { echo "$log"; exit 1; }
     rm -f "${EMU_STATE:-build/emu/state}/$b-p.json"
