@@ -385,6 +385,35 @@ class DecodeTests(unittest.TestCase):
         )
         self.assertTrue(all("recovered" not in line for line in got))
 
+    def test_a_restart_counts_the_records_its_new_ring_lost(self) -> None:
+        one = block(0, [record(1, 0, 100)] + [record(3, n, 200) for n in range(1, 60)])
+        # the new ring lost 40 records before its first flush: its numbers go back
+        two = block(40, [record(1, 40, 150), record(3, 41, 160)], drops=40)
+        marks = [line for line in lines(one + two) if "marker" in line]
+        self.assertEqual(
+            marks,
+            [
+                {"marker": "ring_restart", "cpu": 0, "seq": 40},
+                {"marker": "gap", "cpu": 0, "seq": 40, "lost": 40},
+            ],
+        )
+        # the new ring lost 100 records: its numbers go past the old ring's end
+        short = block(0, [record(1, 0, 100), record(3, 1, 200)])
+        lost = block(100, [record(1, 100, 150), record(3, 101, 160)], drops=100)
+        marks = [line for line in lines(short + lost) if "marker" in line]
+        self.assertEqual(
+            marks,
+            [
+                {"marker": "ring_restart", "cpu": 0, "seq": 100},
+                {"marker": "gap", "cpu": 0, "seq": 100, "lost": 100},
+            ],
+        )
+        # the drop count goes down: a new ring
+        dropped = block(0, [record(1, 0, 100), record(3, 1, 200)], drops=5)
+        fewer = block(2, [record(1, 2, 150)], drops=2)
+        got = lines(dropped + fewer)
+        self.assertIn({"marker": "ring_restart", "cpu": 0, "seq": 2}, got)
+
     def test_records_recovered_after_a_restart(self) -> None:
         # Session 1 flushed records 0 and 1, logged 2 and 3 and crashed. The
         # ring was still in RAM: the next session's first flush writes 2 and 3

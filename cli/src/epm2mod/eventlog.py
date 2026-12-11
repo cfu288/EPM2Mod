@@ -540,8 +540,19 @@ def _read(
             offset += RECORD_SIZE * repeated
             first += repeated
             count -= repeated
-        if ring.expected is not None and first < ring.expected:
+        if ring.expected is not None and (
+            first < ring.expected
+            or drops < ring.drops
+            # A new ring's first block starts after the records it lost, which a gap in the old ring does not explain.
+            or (
+                first > ring.expected
+                and first == drops
+                and drops - ring.drops != first - ring.expected
+            )
+        ):
             items.append({"marker": "ring_restart", "cpu": cpu, "seq": first})
+            if drops:
+                items.append({"marker": "gap", "cpu": cpu, "seq": first, "lost": drops})
             ring.drops = 0
             ring.seen.clear()
             ring.generation += 1
@@ -812,7 +823,10 @@ def decode(
     Marker objects have a ``marker`` key:
 
     - ``gap``: records were overwritten in the ring before a flush (``lost``).
-    - ``ring_restart``: the ring began again at record 0 (RAM was clear).
+    - ``ring_restart``: the ring began again at record 0 (RAM was clear). The
+      block's record numbers go back or its drop count goes down, or the block
+      starts at its drop count after a gap that the drop count does not explain.
+      A ``gap`` follows it when the new ring lost records before its first flush.
     - ``repeat``: the firmware wrote records a second time, because the file
       did not seem to keep the first write; they are given once. A block
       counts as a repeat only when all its records up to the last one read
