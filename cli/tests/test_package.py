@@ -1474,6 +1474,25 @@ class CommandLineTests(RepoCase):
         self.assertIn("new is not linted", text)
         self.assertEqual(self.run_cli("build", "lint", "none")[0], 3)
 
+    def test_init_fetches_flex_when_only_bison_was_unpacked(self) -> None:
+        from epm2mod import init
+
+        paths = self.repo.paths
+        bison = (
+            paths.location("toolchain").parent / "hostdeps" / "usr" / "bin" / "bison"
+        )
+        bison.parent.mkdir(parents=True)
+        bison.write_text("")
+        found = {"gcc", "make", "m4", "bison"}  # no flex, and no apt-get to fetch it
+        with (
+            mock.patch("shutil.which", lambda tool: tool if tool in found else None),
+            mock.patch.object(
+                init, "_run", side_effect=AssertionError("built without flex")
+            ),
+            self.assertRaisesRegex(UnavailableError, "bison and flex are needed"),
+        ):
+            init._build_binutils(paths)
+
     def test_init_check_reports_an_incomplete_map_and_a_toolchain_of_another_source(
         self,
     ) -> None:
