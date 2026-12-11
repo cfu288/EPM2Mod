@@ -139,7 +139,8 @@ def placeholders(data: dict[str, Any]) -> dict[str, str]:
         "<keyword>": "(?:%s)"
         % "|".join(f"{0x02000000 | s | k:x}" for k in keys for s in (0, 0x10000)),
         "<skey>": "(?:%s)" % "|".join(str(k) for k in keys),
-        "<setting>": "(?:%s) (?:0|[1-9]\\d{0,4})"
+        # u32: up to 10 digits (setting 337 held 3670010 on the camera); the guard still checks the value itself
+        "<setting>": "(?:%s) (?:0|[1-9]\\d{0,9})"
         % "|".join(k for k, v in data["settings"].items() if "values" in v),
     }
 
@@ -628,6 +629,23 @@ class Session:
         return text
 
 
+def reset_bulk(dev: Any, number: int, endpoints: Sequence[Any]) -> None:
+    """Send the mass-storage class reset to interface ``number`` and clear both bulk endpoints.
+
+    A status block left in the camera's queue by an earlier command (a run that ended early, or a reply of another
+    size than asked) is then dropped, so the next command reads its own status. Without it every later command
+    of the session reads one status behind and fails with the tag of another command, until a power cycle.
+    The camera may stall the class request; the endpoints are cleared anyway.
+    """
+    with contextlib.suppress(OSError):
+        dev.ctrl_transfer(
+            0x21, 0xFF, 0, number, None
+        )  # Bulk-Only Mass Storage Reset (USB MSC BBB 3.1)
+    for endpoint in endpoints:
+        with contextlib.suppress(OSError):
+            dev.clear_halt(endpoint)
+
+
 def open_camera() -> tuple[Session, Callable[[], None]]:
     """Find the camera, take its mass-storage interface and open an ADJ session; return it and its closer.
 
@@ -683,6 +701,7 @@ def open_camera() -> tuple[Session, Callable[[], None]]:
                 f"the camera's USB interface: {error}: {NO_INTERFACE}"
             ) from None
         eps = {usb.util.endpoint_direction(e.bEndpointAddress): e for e in intf}
+        reset_bulk(dev, number, list(eps.values()))
         session = Session(Wrap(eps[usb.util.ENDPOINT_OUT], eps[usb.util.ENDPOINT_IN]))
         code, _, _ = session.request(OPEN, [1])
         if code != 0x2001:

@@ -250,6 +250,22 @@ class FramingTests(unittest.TestCase):
                 session.request(code, params)
 
 
+class ResetTests(unittest.TestCase):
+    def test_the_class_reset_and_both_clears_are_sent_even_when_the_camera_stalls(self) -> None:
+        calls: list[tuple[Any, ...]] = []
+
+        class Dev:
+            def ctrl_transfer(self, *args: Any) -> None:
+                calls.append(("ctrl", *args))
+                raise OSError("pipe stalled")
+
+            def clear_halt(self, endpoint: Any) -> None:
+                calls.append(("clear", endpoint))
+
+        camshell.reset_bulk(Dev(), 0, ["out", "in"])
+        self.assertEqual(calls, [("ctrl", 0x21, 0xFF, 0, 0, None), ("clear", "out"), ("clear", "in")])
+
+
 class GuardTests(unittest.TestCase):
     def test_allowed(self) -> None:
         guard = camshell.Guard(ALLOW)
@@ -307,6 +323,13 @@ class GuardTests(unittest.TestCase):
         guard.learn("app Get_CameraUserInfo 6", "value:1280\n")
         self.assertIsNotNone(guard.check("app Set_CameraInfo 6 1280"))
         self.assertIsNone(guard.check("app Set_CameraUserInfo 6 1280"))
+
+    def test_a_large_value_read_from_the_camera_may_be_set_back(self) -> None:
+        guard = camshell.Guard(ALLOW)
+        guard.learn("app Get_CameraUserInfo 6", "value:3670010\n")  # setting 337 held this on the camera
+        self.assertIsNone(guard.check("app Set_CameraUserInfo 6 3670010"))
+        self.assertIsNotNone(guard.check("app Set_CameraUserInfo 6 3670011"))
+        self.assertIsNotNone(guard.check("app Set_CameraUserInfo 6 12345678901"))  # more than a u32 has digits
 
     def test_never_is_checked_first(self) -> None:
         data = json.loads(json.dumps(DATA))
