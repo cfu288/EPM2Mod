@@ -58,6 +58,10 @@ step "experiments/ gets only scripts and notes (experiments/README.md: outputs g
 added=$(git diff --name-only --no-renames --diff-filter=A "$base" HEAD -- experiments | grep -vE '\.(md|py|sh|mjs|js|s|html|gitignore)$' || true)
 [ -z "$added" ] || { echo "$added"; exit 1; }
 
+step "the writing rules on the documents this change adds or edits (.githooks/doclint.py, as the pre-commit hook runs it)"
+docs=$(git diff --name-only --no-renames --diff-filter=AM "$base" HEAD -- '*.md')
+[ -z "$docs" ] || python3 .githooks/doclint.py $docs
+
 step "nothing outside experiments/ reads a file of experiments/ (docs/dev/conventions.md)"
 # A hit is a path of experiments/ that names a data file, or that starts a string and is not a note. The camera log,
 # the moved-paths table, the review ledger and the texts of specs and event dictionaries are records and may cite one;
