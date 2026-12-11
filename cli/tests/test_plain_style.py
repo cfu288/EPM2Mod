@@ -38,6 +38,14 @@ class RuleTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(plain_style.problems(text), [])
 
+    def test_one_comma_warns_and_two_fail(self) -> None:
+        one = plain_style.sentence_problems("Google publishes the guide, and each page has its link.")
+        self.assertEqual([(hard, "comma:" in message) for _line, hard, message in one], [(False, True)])
+        two = plain_style.sentence_problems("We read it, fixed it, and sent it.")
+        self.assertTrue(any(hard and "commas:" in message for _line, hard, message in two))
+        self.assertEqual(plain_style.sentence_problems("A sentence with no comma."), [])
+        self.assertEqual(plain_style.sentence_problems("When the LUT is empty, show the hint."), [])
+
     def test_a_colon_inside_a_sentence_gets_a_question(self) -> None:
         found = plain_style.colon_problems("Do not merge yet: the screen is unclear.")
         self.assertEqual(len(found), 1)
@@ -70,7 +78,7 @@ class SentenceTest(unittest.TestCase):
         self.assertEqual([(hard, m.split(": ")[1]) for _line, hard, m in found], [(True, "commas")])
 
     def test_one_comma_and_short_sentences_pass(self) -> None:
-        self.assertEqual(plain_style.sentence_problems("The computer compiles it, and the camera runs it."), [])
+        self.assertEqual([p for p in plain_style.sentence_problems("The computer compiles it, and the camera runs it.") if p[1]], [])
         self.assertEqual(plain_style.sentence_problems("The file is 1,000,000 bytes long."), [])
 
     def test_length(self) -> None:
@@ -89,4 +97,4 @@ class SentenceTest(unittest.TestCase):
         self.assertEqual(found[0][0], 9)
 
     def test_list_items_are_separate_sentences(self) -> None:
-        self.assertEqual(plain_style.sentence_problems("- One, two\n- Three, four\n"), [])
+        self.assertEqual([p for p in plain_style.sentence_problems("- One, two\n- Three, four\n") if p[1]], [])
