@@ -151,7 +151,8 @@ export const features: Feature[] = [
   {
     id: 'disable-ibis',
     name: 'Disable IBIS',
-    summary: 'Turn off a broken IBIS so the camera starts faster and without the blinking IS icon.',
+    summary:
+      'A version of the firmware for a camera with a broken stabilizer. It never starts IBIS, so the camera starts faster and the IS icon does not blink.',
     steps: [
       'In the installer, select EPM2Mod and open Other options.',
       'Select Disable IBIS and install as usual.',
