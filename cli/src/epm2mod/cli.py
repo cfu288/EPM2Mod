@@ -365,7 +365,7 @@ COMMANDS: dict[str, Command] = {
                 "films[].name": "the menu name",
                 "films[].film": "the film",
                 "films[].kind": "the type",
-                "films[].medium": "how the film simulation was fitted",
+                "films[].medium": "the film and print stock it simulates, such as slide or negative on a named paper",
                 "films[].note": "a remark, or empty text",
                 "films[].license": "the license of a film simulation with its own terms, or empty text",
                 "slots": "the 12 ART slots",
@@ -665,7 +665,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "log compact",
             DEVELOPERS,
-            "Compact archived event dictionaries by moving shared events and tables into the definitions file.",
+            "Compact archived event dictionaries by storing each event and table once in the definitions file.",
             "a line per file it wrote; with --dry-run, per file it would write",
             True,
             "",
