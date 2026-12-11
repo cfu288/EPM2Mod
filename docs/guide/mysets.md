@@ -63,8 +63,8 @@ than a Myset, for example **Live Guide**. The camera goes back to the shooting m
 3. Press **OK**. The camera switches to the Myset and its shooting mode.
 4. To go back, press **MENU** and then **OK**. The camera returns to the mode and settings you had before.
 
-The saved Mysets show in place of iAUTO whenever the top menu opens. You can also tap one on the
-screen to switch to it. The Myset in use has a light blue row.
+The saved Mysets show in place of iAUTO whenever the top menu opens. Each saved Myset has its own row. A Myset that you
+have not saved is left out. You can also tap one on the screen to switch to it. The Myset in use has a light blue row.
 
 <img src="../images/ui/myset-top-menu-list.png" width="320" alt="The top menu with My1 to My4 in place of iAUTO and My3 in a light blue row">
 
@@ -94,7 +94,8 @@ In EPM2Mod a Myset also holds these rows.
 
 ## Limits
 
-- With **Mysets for iAUTO** set to **On**, the top menu does not offer iAUTO.
+- Until you save a Myset, the top menu still shows iAUTO in that place.
+- While a Myset is saved and **Mysets for iAUTO** is **On**, the top menu does not offer iAUTO.
 - **Fn** does nothing when its Myset was never saved.
 - **Fn** does nothing in movie mode.
 - A button set to a different Myset does nothing while a Myset is in use. To go back first, press the button of the
