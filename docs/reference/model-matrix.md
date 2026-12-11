@@ -205,7 +205,7 @@ Each cell ends with its evidence label (`V` or `X` or `I`).
   - Slow per-pixel effects on stills.
 - **Settled by one camera probe.** Whether the sensor can end an exposure via electronic readout (decides silent shutter and Live ND and Pro Capture).
 - **Hard limits.** Live view has no 12-region color stage and movies have no per-pixel effects and the body has no Wi-Fi radio.
-- **Best donor bodies.** E-PL6 and E-P5 share the sensor and TruePic VI (interval shooting and level gauge came from E-PL6; focus peaking came from E-P5).
+- **Best donor bodies.** E-PL6 and E-P5 share the sensor and TruePic VI. Interval shooting and the level gauge (shipped on E-PL6) and focus peaking (shipped on E-P5) are already rebuilt here.
 
 ## 4. Gaps
 

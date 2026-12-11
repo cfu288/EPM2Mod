@@ -63,7 +63,7 @@ From P or A or S or M mode, switching to the first Myset takes five button press
 
 ### Settings saved in a Myset
 
-A Myset stores most shooting settings. Camera tests verified these stock settings:
+A Myset stores these settings:
 
 - Picture Mode and ART entry
 - White balance
@@ -75,10 +75,10 @@ With EPM2Mod, a Myset also stores these custom rows:
 
 | Menu row | Feature |
 |---|---|
-| Custom Menu A. AF/MF → Peaking | [Focus peaking](focus-peaking.md) |
-| Custom Menu A. AF/MF → Preset MF distance | [Snap focus](snap-focus.md) |
-| Custom Menu E. Exp/ISO/BULB → Lowest S/S Setting | [Lowest shutter speed for ISO Auto](lowest-shutter-speed.md) |
-| Custom Menu E. Exp/ISO/BULB → Spot Metering → Spot, Spot Hilight, Spot Shadow | [Spot metering at the AF point](spot-metering.md) |
+| Custom Menu A → Peaking | [Focus peaking](focus-peaking.md) |
+| Custom Menu A → Preset MF distance | [Snap focus](snap-focus.md) |
+| Custom Menu E → Lowest S/S Setting | [Lowest shutter speed for ISO Auto](lowest-shutter-speed.md) |
+| Custom Menu E → Spot Metering → Spot, Spot Hilight, Spot Shadow | [Spot metering at the AF point](spot-metering.md) |
 
 ## Limits
 

@@ -11,7 +11,7 @@ For other Olympus generations and what each body supports, see [model-matrix.md]
 ## What the evidence says about risk
 
 - **Every bad flash here has been recoverable.** Five builds failed (three froze live view: `slots7-code` and `slots7-kind` and `remap7-code`; two crashed: `peaking-direct-1` and `peaking-direct-3`). A normal SD card update recovered every one.
-- **New machine code works.** More than ten patch specs with custom MN103 code run in the pinned build and passed camera tests.
+- **New machine code works.** Ten patch specs with custom MN103 code passed camera tests (`interval-timelapse-v2` / `peaking-direct-4` / `peaking-colours` / `peaking-fast` / `peaking-save-guard` / `stock-films-structure` / `card-looks-5` / `log-menu-2` / `lss-core` / `spot-core-2`).
 - **Other projects went further on the same family.** Caduceus mods for the OM-3 and E-P7 add an on-camera editor and card file loading and new menu entries (8.2 KB of code in their first camera-tested editor). They reported one boot loop on each body with full recovery via normal card update and zero permanent bricks.
 - **One real gap remains.** This body has no recorded recovery from a boot loop. Code and hooks kept in segments 2 and 3 do not run on the update path (inferred from the load map) so the updater stays reachable. A deliberate boot-loop test requires the owner's agreement.
 
@@ -19,7 +19,7 @@ For other Olympus generations and what each body supports, see [model-matrix.md]
 
 | Limit | Kind | Basis |
 |---|---|---|
-| 1/4000 s shutter, 1/250 s flash sync | Hardware | Measured for the shutter speed (2026-12-04, two bodies): raising the limit to 1/8000 s gives about 1/13500 s and 0.8 to 1.4 stop uneven exposure across the frame; stock 1/4000 s is already about 1/3 stop short and 0.3 to 0.5 stop uneven (`experiments/2026-12-04-ss-8000/NOTES.md` section 11, `docs/camera-log/2026-12-04-ss-8000.md`). Flash sync: manual |
+| 1/4000 s shutter, 1/250 s flash sync | Hardware | Measured for the shutter speed (2026-12-04, two bodies): raising the limit to 1/8000 s gives about 1/13500 s and 0.8 to 1.4 stop uneven exposure across the frame; stock 1/4000 s is already about 1/3 stop short and 0.3 to 0.5 stop uneven. Every speed loses a fixed 20 to 90 µs that grows across the frame, and the driver sets one delay for the whole frame (`experiments/2026-12-04-ss-8000/NOTES.md` section 11, `docs/camera-log/2026-12-04-ss-8000.md`). Flash sync: manual |
 | 2-axis stabilizer: no 5-axis, no high-res shot | Hardware | Manual, firmware strings |
 | No radio, no viewfinder, no microphone jack | Hardware | Manual |
 | No 4K, no RAW video | Hardware | Sensor modes in the firmware (table 0x7E7BA370); card path about 25 to 28 MB/s (measured on the E-M5) |
@@ -45,9 +45,9 @@ For other Olympus generations and what each body supports, see [model-matrix.md]
 | Memory allocator | `scheap` pools (`0x7E7348E4`); 16 KB blocks (`alloc 0x7E507325`, `free 0x7E507333`) | Verified |
 | File routines | `open 0x7E5C52DC`, `write 0x7E5C5339`, `seek 0x7E5C53A5`, `close 0x7E5C5308`, `read 0x7E5C536F` | Verified from stock caller (`read` arg order inferred) |
 | Load card file by pattern | `0x7E5437F0` (used by lens update for `DCOLYMP/L???????BIN`) | Verified |
-| Menus | Data tables (`0x7F00D710`); value records can be re-pointed | Camera-tested |
+| Menus | Data tables (`0x7F00D710`); value records can be re-pointed | Camera-tested for one setting |
 | Runtime menu texts | Active language string table in RAM (`0xBFF3D000`); re-pointing a string ID changes on-screen text across language switches when reapplied | Camera-tested 2026-11-17 (`card-looks-4`) |
-| On-camera screenshots | Card runner dumps display planes (`0xBE1F4200`, 2,150,400 B), palettes (`0x605AFAF4`), and `MENU_BG` (`0xBE016000`, 883,200 B); `tools/shot2png.py` converts to PNG ([camera-scripts.md](camera-scripts.md#copy-the-screen-to-the-card)). Dumped images belong to Olympus and stay out of git | Verified on camera 2026-12-09 (`myset-panel-4`) |
+| On-camera screenshots | Card runner dumps display planes (`0xBE1F4200`, 2,150,400 B), palettes (`0x605AFAF4`), and `MENU_BG` (`0xBE016000`, 883,200 B); `tools/shot2png.py` converts to PNG ([camera-scripts.md](camera-scripts.md#copy-the-screen-to-the-card)). Dumped images belong to Olympus and stay out of git | Verified on camera 2026-12-09 (`myset-panel-4`). Inferred: video plane pages at `0xBD73E000` hold the same picture. Unknown: which buffer displays (`0x60505F40` read `0xBE016000`), frame plane colors, live-view copy |
 | Persistent custom menu row | Setting 447 with stock Off/On panel 608 (Custom Menu J, Debug Log); firmware never resets it at boot | Camera-tested 2026-11-18 (`log-menu`) |
 | RAM kept across power-off | Log ring RAM (`0x7E4F9000`) retains contents across power-off; bits can flip 0→1 while off (seen twice before USB start). Guarded by check word since `log-menu` | Camera-tested 2026-11-18 |
 | Persistent settings storage | Unused 53,680 B tail of EEROM settings bank saved via `0x7E680272` | Camera-tested 2026-11-17 |
@@ -65,23 +65,23 @@ For other Olympus generations and what each body supports, see [model-matrix.md]
 
 ### Medium effort new code
 
-- **RAW Data Edit with ART BKT (done 2026-11-27, `artbkt`, [guide](../guide/art-bkt.md)).** Adds a fifth row in RAW Data Edit (596 B in segment 2) that develops each enabled ART BKT entry with its film simulation name in EXIF. Dramatic Tone and Key Line and Watercolor render like Natural (`experiments/2026-11-24-artbkt-production/NOTES.md`).
+- **RAW Data Edit with ART BKT (done 2026-11-27, `artbkt`, [guide](../guide/art-bkt.md)).** Adds a fifth row in RAW Data Edit (596 B in segment 2) that develops each enabled ART BKT entry with its film simulation name in EXIF. Dramatic Tone and Key Line and Watercolor render like Natural. Not camera-tested: keys and power-off during the run and a full card (`experiments/2026-11-24-artbkt-production/NOTES.md`).
 - **RAW Data Edit film simulation names (done 2026-12-02, `raw-edit-film-name-2`).** 69 B in segment 2 write the developed film simulation name to EXIF ImageDescription for Current and Custom1 and Custom2 (`experiments/2026-12-01-raw-edit-film-name/NOTES.md` §6).
-- **Snap focus / Preset MF (pinned 2026-12-02, `snap-focus`, [guide](../guide/snap-focus.md)).** Adds **Preset MF** to Fn Function and **Preset MF distance** to Custom Menu A. Sends `LENS_FOCUS_MODE_DST_ABS` and displays distance and depth of field. Tested on three Olympus M.Zuiko lenses; third-party lenses are unknown.
+- **Snap focus / Preset MF (pinned 2026-12-02, `snap-focus`, [guide](../guide/snap-focus.md)).** Adds **Preset MF** to Fn Function and **Preset MF distance** to Custom Menu A. Sends `LENS_FOCUS_MODE_DST_ABS` and displays distance and depth of field. Tested on three Olympus M.Zuiko lenses; third-party lenses are unknown and the fallback for lenses that refuse the request is designed but unbuilt.
 - **Look packs loaded from SD card (done 2026-11-17, [guide](../guide/film-looks.md)).** Loads `EPM2LOOK.BIN` into the 53,680 B EEROM settings tail and populates RAM tables on every boot.
 - **Lowest shutter speed for ISO Auto (done 2026-11-19, `lss-menu` + `lss-core`, [guide](../guide/lowest-shutter-speed.md)).** Ports PEN-F 3.1 logic in 641 B of segment-1 code (`experiments/2026-11-17-auto-iso-min-shutter/NOTES.md` sections 11–12).
 - **Level gauge (done 2026-11-14, [guide](../guide/level-gauge.md)).** Enabled with three data edits and no new code because the feature was already present in firmware.
 - **Shooting info on level gauge screen (done 2026-11-19, `gauge-info` + `gauge-bar-left-2`).** Data edits adding live-view shooting info and PEN-F vertical bar placement (`experiments/2026-11-19-gauge-info/NOTES.md`).
 - **Film simulations without Natural's 12-region table and with EXIF names (done 2026-11-20 and 2026-11-21).** Switched to identity look curve and disabled Natural's 12-region table (`films-twelve-off`), improving median natural-color ΔE from 1.19 to 1.04 ([film-emulation.md](film-emulation.md) §4).
-- **Spot metering at the AF point (done 2026-11-24, `spot-core-2` + `spot-menu`, [guide](../guide/spot-metering.md)).** 5-byte hook in segment 1 plus 291 B of code (`experiments/2026-11-24-af-spot-metering/NOTES.md`).
+- **Spot metering at the AF point (done 2026-11-24, `spot-core-2` + `spot-menu`, [guide](../guide/spot-metering.md)).** 5-byte hook in segment 1 plus 291 B of code (`experiments/2026-11-24-af-spot-metering/NOTES.md`). Known defect on **Spot Hilight** (setting 660): stock menu recall of Myset `n` writes `n` into setting 660 so the row reads On in the emulator (verified). The write is verified on a test build and the row is inferred on the pinned build ([TODO.md](../../TODO.md)).
 - **ISO LOW (removed from release build on 2026-12-10 via `iso-low-off`).**
   - **2013 E-P5/E-PL6 design (`iso-low-4`, camera-tested 2026-12-07).** Meters +1.0 stop with +0.33 stop sensor gain (1.33 stops less RAW highlight headroom) and 64 B in segment 2 for playback text. Never shipped in a release.
   - **2014 design (`iso-low-3`).** Using ISO 200 sensor gain directly hung the camera on bursts (cause unknown; `experiments/2026-12-04-iso-low/NOTES.md` sections 11–12).
   - **New tone-curve design (`iso-low-5` to `-8d`).** Produces the right RAW exposure (+1.0 stop highlight cost, no hang) but JPEGs render 0.2–0.7 stop dark. `iso-low-8d` logs where still development selects its curve.
-- **Mysets on Fn and the top menu (pinned 2026-12-08 and 2026-12-09, [guide](../guide/mysets.md)).** Adds one-press Myset toggle on Fn and the movie button plus Myset coverage for six EPM2Mod rows and **Mysets for iAUTO** with touch selection (`myset-touch` and `myset-list`). Camera-tested in the `myset-panel-14` release test (`experiments/2026-12-08-myset-panel/NOTES.md`).
-- **Film simulation names with ART BKT while shooting (pinned 2026-12-08, `artbkt-names`).** 219 B in segment 1 record each bracket JPEG's film simulation name in EXIF (`experiments/2026-12-07-artbkt-capture-names/NOTES.md`).
+- **Mysets on Fn and the top menu (pinned 2026-12-08 and 2026-12-09, [guide](../guide/mysets.md)).** Adds one-press Myset toggle on Fn and the movie button plus Myset coverage for six EPM2Mod rows and **Mysets for iAUTO** with touch selection (`myset-touch` and `myset-list`). Camera-tested in the `myset-panel-14` release test (`experiments/2026-12-08-myset-panel/NOTES.md`). Not camera-tested: WB shift and a never-saved Myset on the mode screen and the row Off. Also not camera-tested: layouts with 1–3 saved Mysets and other languages and the standard variant (help box verified in emulator only).
+- **Film simulation names with ART BKT while shooting (pinned 2026-12-08, `artbkt-names`).** 219 B in segment 1 record each bracket JPEG's film simulation name in EXIF. Not camera-tested: a frame of an Olympus art filter (`experiments/2026-12-07-artbkt-capture-names/NOTES.md`).
 - **Card runner and scheduled runs (camera-tested 2026-12-08 and 2026-12-09).** Developer tool in `myset-panel-14` that runs compiled `EPM2CMD.BIN` test scripts from the card ([camera-scripts.md](camera-scripts.md)). `epm2mod release check` requires `--developer-tool` for builds containing it.
-- **Debug Log fixes (`log-menu-4`, `log-pc-off`, `log-flush-clamp`, `console-restore`).** Per-CPU `film_stage` filtering reduces log flood during peaking. `log-pc-off` suppresses card flushes after USB sessions to prevent FAT corruption. `log-flush-clamp` recovers rings whose flush counter drifted in RAM while powered off. `console-restore` restores stock console and `sdk api` commands by moving mod code into unused segment-1 string pools (`experiments/2026-12-09-exp-restore/NOTES.md`).
+- **Debug Log fixes (`log-menu-4` / `log-pc-off` / `log-flush-clamp` / `console-restore`).** Per-CPU `film_stage` filtering reduces log flood during peaking. `log-pc-off` suppresses card flushes after USB sessions to prevent FAT corruption. A computer writing to the card over USB can still collide with later camera writes: place `.fseventsd/no_log` and `.metadata_never_index` on the card and make the camera list the card after the computer's last write. `log-flush-clamp` recovers rings whose flush counter drifted in RAM while powered off. `console-restore` restores stock console and `sdk api` commands by moving mod code into unused segment-1 string pools (`experiments/2026-12-09-exp-restore/NOTES.md`).
 - **Unbuilt medium-effort candidates.** Small AF target from E-PL6 and a simple on-camera menu editor.
 
 ### High effort port or write
@@ -113,7 +113,7 @@ Checked on 2026-11-18 against four public Olympus mods. Each mod writes hue and 
 
 What is possible in live view and movies:
 
-- A six-color hue and saturation editor using the six-axis stage (60-degree spacing).
+- A six-color hue and saturation editor using the six-axis stage (60-degree spacing). Green and cyan and magenta are approximate in our model (`experiments/2026-11-14-feasibility/firmware.md` §5).
 - Global hue and saturation control via the 3×3 color matrix.
 - Per-color lightness is not possible in live view or movies.
 

@@ -38,7 +38,7 @@ Workflow stages:
 
 This tutorial writes a five-step script that reads ISO and sets ISO 200 and reads it back and takes a photo and restores ISO Auto. You need an initialized clone (`uv run epm2mod repo init`). To run on hardware, you also need an E-PM2 running `runner-2` with an SD card and lens.
 
-The outputs below come from running on 2026-12-08 (step 6 shows reader output on the emulator log).
+The outputs below come from running on 2026-12-08 (step 6 shows reader output on the emulator log). The camera run of this tutorial script was not done.
 
 ### 1. Build the firmware
 
@@ -164,7 +164,7 @@ Flash `runner-2` ([install.md](../user/install.md)) and aim the camera at a lit 
 4. Wait for the end signal (three autofocus half-presses in a row). The camera flushes every log record before signaling completion.
 5. Turn the camera off and insert the SD card into your computer.
 
-If the Custom Menu tab is hidden, enable it in **MENU → SETUP → Setup Menu (wrench tab) → Menu Display**. The card runner turns **Debug Log** on automatically and resets its own row back to **Off** when the run starts.
+If the Custom Menu tab is hidden, enable it in **MENU → SETUP → Setup Menu (wrench tab) → Menu Display**. The card runner turns **Debug Log** on automatically and resets its own row back to **Off** when you set the row **On** (at the arm).
 
 ### 6. Read results with script read
 
@@ -206,7 +206,7 @@ PASS      SET
 FAIL      SHOT
 ```
 
-`SHOT` fails on the emulator log because the emulator takes no photos (exit status 1). On a real camera, the recorded `iso_frame` event passes `SHOT` and exits with status 0.
+`SHOT` fails on the emulator log because the emulator takes no photos (exit status 1). The camera run of this script was not done. On a real camera, a recorded `iso_frame` event would pass `SHOT` and exit with status 0.
 
 ## Reference
 
@@ -319,8 +319,8 @@ Decode logs with `uv run epm2mod log decode /path/to/EPM2LOG.BIN`:
 
 | Event | Fields | When emitted |
 |---|---|---|
-| `cmd_arm` | `state`, `what` (`1` scheduled, `2` already active, `3` On at initial state, `4` scheduled via setting 448) | Runner triggered |
-| `cmd_armrun` | `stored` (`1` cleared), `save` (`0` saved) | Before `cmd_start` of a USB-scheduled run |
+| `cmd_arm` | `state`, `what` (`1` armed, `2` not armed: already active, `3` not armed: On at initial GUI state, `4` armed via setting 448 in `myset-panel-6` dictionary only) | Runner triggered |
+| `cmd_armrun` | `stored` (`1` cleared), `save` (`0` saved) (`myset-panel-6` dictionary only) | Before `cmd_start` of a USB-scheduled run |
 | `cmd_start` | `size`, `stamp` | Valid `EPM2CMD.BIN` loaded and checksum matched |
 | `cmd_op` | `op.offset`, `op.code`, `at.state`, `at.row`, `at.tab` | Before each key, set, get, or shell op (not `wait`) |
 | `cmd_val` | `op.offset`, `op.length`, `value` | After `get` or `shell` (missing `cmd_val` means shell line did not return) |
@@ -353,9 +353,9 @@ When menus change, regenerate hashes with `gen/run.sh` (`gen/card-runner/screens
 
 See [myset40.src](../../gen/card-runner/tests/myset40.src) for a full example that saves and loads all four Mysets and runs an ART BKT shot. Put a look pack on the card when testing **Load Looks** and mark photo-dependent expectations with `camera`. Always add a `wait` after shutter presses so camera writes complete before any `get` or `set`.
 
-### Use dynamic runtime values
+### Read and compare values after the run
 
-Use `get ID as NAME` to avoid manual preconditions before a run:
+The camera has no branches and no variables. `get ID as NAME` records a value that `epm2mod script read` compares after the run so you avoid manual preconditions:
 
 ```text
   get 43 as START
@@ -364,7 +364,7 @@ Use `get ID as NAME` to avoid manual preconditions before a run:
   expect value M1 != START [C4]
 ```
 
-`set` accepts numeric constants only (not saved variable names).
+`set` accepts numeric constants only (not saved names).
 
 ### Start a run with no key
 
@@ -407,12 +407,15 @@ Convert parts A and B and D (plus E and F if present) to full composited PNGs:
 uv run python tools/shot2png.py /path/to/folder 1 /path/to/shot-1.png
 ```
 
-**Keep dumped files and resulting PNGs out of git** (save them in git-ignored `build/`) because they contain Olympus background images.
+**Keep dumped files and resulting PNGs out of git** (save them in git-ignored `build/`) because they contain Olympus background images. Each dump filename can be written only once per run. Open questions from the camera run: whether the display shows buffer `0xBE016000` or a video page is unknown. The cause of `NO_FAT_CHAIN ??` lines before `status = 0x0000` is also unknown. Frame plane colors are not in any dump and live view was not copied on a camera.
 
 ## Limits and safety
 
-- **On-camera denylist scope.** The camera checks only shell command prefixes. It does not inspect key presses or `set` values. Only `epm2mod script check` prevents a script from navigating to Format or Reset and pressing **OK**. Never edit a staged `EPM2CMD.BIN` by hand.
+- **On-camera denylist scope.** The camera checks only shell command prefixes. It does not inspect key presses or `set` values and does not stop `sdk api` settings resets or Myset writes. Only `epm2mod script check` prevents a script from navigating to Format or Reset and pressing **OK**. Never edit a staged `EPM2CMD.BIN` by hand.
+- **Validated setting values.** A wrong stored value stopped start-up in the emulator (ISO BKT = `0`; `experiments/2026-12-08-runner-2/NOTES.md` §2). Add new values to `data/cam/allow.json` only with emulator evidence.
+- **No camera variables.** A script has no branches and no variables on the camera (`get ID as NAME` is evaluated by `epm2mod script read` after the run).
+- **Cases not measured on a camera.** Three cases have not been measured on hardware: a refused script (status 2 to 9) and a run cut short and a start with **Debug Log** **Off**.
 - **Variant-specific staging.** Standard and Disable IBIS images have different Shooting Menu 2 layouts. Always stage for the exact variant installed on the camera (otherwise status 9 refuses the script).
 - **Interrupted runs.** If the camera stops responding during a run, remove and reinsert the battery and decode `EPM2LOG.BIN` to see the last logged operation.
-- **Clean up after testing.** Delete `EPM2CMD.BIN` from the card when finished.
+- **Clean up and recovery.** Delete `EPM2CMD.BIN` from the card when finished. To go back from a runner build, flash `runner-2` or stock firmware ([install.md](../user/install.md)).
 - **Release guard.** `epm2mod release check` refuses any build with `"developer_tool": true` unless you pass `--developer-tool`.

@@ -34,7 +34,7 @@ Use `--out DIR` to save raw reports and `--ref IMAGE` to change the baseline (de
 |---|---|---|
 | `PASS` | Every line matches under the rule | 0 |
 | `FAIL` | Boot did not finish or lines differ or fault occurred | 1 |
-| `TIMES MOVED` | Same lines and order but at least one timestamp shifted by > 0.2 ms | 1 |
+| `TIMES MOVED` | Same lines and order but at least one timestamp shifted by > 0.2 ms (a long delay can also change a hit count and cause `FAIL`) | 1 |
 
 **`update-path-test`** boots with **OK** held and `DCOLYMP/E1019999.BIN` on the card. It passes when the image locates the update file like stock without loading segment 2.
 
@@ -49,7 +49,7 @@ Run any tool with `emulator/emu-run IMAGE TOOL ARGS...`:
 | `play.mjs OUTDIR STEP...` | Drive keys and capture PNG screenshots (`boot.mjs play`) |
 | `shot.mjs LABMS OUT.png` | Capture one screenshot after `LABMS` |
 | `crawl.mjs OUTDIR NAME STEP...` | Menu crawler (`boot.mjs crawl`): one PNG per cursor position without pressing **OK** |
-| `../mkstate IMAGE OUT.json [MODE]` | Build a saved settings state (English, Custom Menu enabled, mode `iauto`/`p`/`art`/`scn`/`movie`) |
+| `../mkstate IMAGE OUT.json [MODE]` | Build a saved settings state (English, Custom Menu and Accessory Port Menu enabled, mode `iauto`/`p`/`art`/`scn`/`movie`) |
 | `shotdiff.sh A B OUTDIR STEP...` | Run identical steps on two images and list differing PNGs (exit 0 if identical) |
 | `crawl-all.sh CONFIG IMAGE...` | Run all crawl units for `CONFIG` (cached; set `NO_CACHE=1` to force, `SHARD=i/n` to shard) |
 | `crawldiff.py`, `crawlcmp.py` | Compare two crawls by filename (`crawldiff.py`) or pixel content (`crawlcmp.py`) |
@@ -58,7 +58,7 @@ Run any tool with `emulator/emu-run IMAGE TOOL ARGS...`:
 | `logplay.mjs OUTDIR STEP...` | `play.mjs` variant reporting Debug Log ring headers and card files |
 | `canexec.mjs`, `rtcpeek.mjs` | Inspect why a menu row is grayed out or inspect RTC state |
 
-Step syntax:
+Step syntax (the first step runs after 1,500 ms, `BOOTMS`):
 - `w:MS` / `key:NAME[:MS]` / `shot:NAME` / `pin:HEX:LEVEL` / `adc:CH:VALUE` / `port:HEX` / `tilt:X:Y:Z` / `tilt:off`
 
 Keys:

@@ -85,7 +85,7 @@ Three checks missed it:
 
 - `emulator/hookcheck.py` previously decoded each spec independently instead of the built image. Because `peaking-mf` patched bytes written by an earlier spec, the check missed the jump. Fixed on 2026-11-25 (**V**).
 - `emulator/boot-test` and `update-path-test` passed because the emulator has no live view (**V**).
-- Camera testing ran on bodies whose live view started after Usr1 finished.
+- Camera testing ran on the owner's two bodies where the race did not occur (why bodies differ is **U**, §1).
 
 `peaking-mf-2` fixed it by moving `T_MF` (61 B) into segment 1 (slow-boot notes §8).
 
@@ -176,7 +176,7 @@ State: 2026-11-25. For check layers, see [conventions.md](conventions.md#checks)
 
 Implemented:
 
-- **Every changed build runs the load-order check.** `epm2mod build make` runs `freespace.py check` (which invokes `emulator/hookcheck.py`) on candidates. `tools/ci.sh` runs it on the pinned build (**V tool**).
+- **Every changed build runs the load-order check.** `epm2mod build make` runs `freespace.py check` (which invokes `emulator/hookcheck.py`) on candidates. `tools/ci.sh` runs it on every camera-tested build (**V tool**).
 - **Comparison against the pinned build.** Any early-to-late transfer not in the pinned build fails. `spot-af-2` (which introduced issue #6 via `0x7E4C93A4 → 0x7ECB0B81`) fails on that transfer (**V tool**).
 - **Partial pointer rewrites.** `hookcheck.py` inspects every 4-byte word overlapping a patched early-loaded range and fails if a stock early pointer now targets late-loaded space (**V tool**, covered by unit tests).
 

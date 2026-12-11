@@ -4,7 +4,7 @@ Light Box displays two photos side by side in playback so you can compare simila
 
 ## Setup
 
-1. Go to **MENU → SETUP → Custom Menu → D. Disp/Beep/PC → ▶/Info Settings → ▶ Info → Light Box**.
+1. Go to **MENU → SETUP → Custom Menu → D → ▶/Info Settings → ▶ Info → Light Box**.
 2. Press **RIGHT** and select **On**.
 3. Press **OK** twice.
 

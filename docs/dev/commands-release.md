@@ -50,7 +50,7 @@ wrote the result into docs/release-tests/runner-2.md: firmware sha256 c544b5915c
 not passed: the row custom-menu-rows-7 does not say what it does for the photographer
 ```
 
-Pass `--read` once for each `epm2mod script read` output file (or any script check output that prints `PASS ID` and `FAIL ID` lines). Pass `--firmware` with the firmware file flashed to the camera. Its sha256 must match the release candidate or its Disable IBIS variant. To reuse results from an earlier tested build listed under `Carry-over`, pass `--carried RUN:FILE` and `--base-firmware BUILD:FILE`. Any line starting with `not passed` explains why the result is incomplete (exit status 1). Running `release record` again overwrites the previous result.
+Pass `--read` once for each `epm2mod script read` output file (or any script check output that prints `PASS ID` and `FAIL ID` lines). Pass `--firmware` with the firmware file flashed to the camera. Its sha256 must match the release candidate or its Disable IBIS variant. To reuse results from an earlier tested build listed under `Carry-over`, pass `--carried RUN:FILE` and `--base-firmware BUILD=FILE`. Any line starting with `not passed` explains why the result is incomplete (exit status 1). Running `release record` again overwrites the previous result.
 
 ## release check
 

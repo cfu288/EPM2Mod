@@ -51,6 +51,7 @@ The USB interface is the factory PTP responder `ADJ` with no password or setting
 | Take photos | No (card unmounted and no PTP capture op) | Camera and code |
 | Read lens data block (`lens data lens 255`) | No (USB timeout) | Camera (camera-3) |
 | Print more than 16 KiB (`app show modeinfo`) | No (USB timeout) | Camera (camera-2) |
+| Copy a file | No (no PTP file read on this route; card disk can mount again after the session) | Code; mount inferred |
 
 In USB Storage mode, the host computer owns the card so the camera application sees `MOUNT_STATE_UNMOUNTED` and 0 shots left (camera). The shell can still access the card through its own filesystem layer. Tests that press keys or take photos require the card runner off the USB cable ([camera-scripts.md](camera-scripts.md)).
 
@@ -67,6 +68,8 @@ Three guards apply in order:
 3. **PTP guard.** Allows only `OpenSession` and `CloseSession` and op `0x902B` (`15`, `1`) and op `0x902A` (`47`).
 
 Guard state resets per run so a second run in the same session can write a second memory dump. Playback (`key 135`) and magnify (`key 10`) are on the denylist because they stopped the emulator shell.
+
+The guard checks single lines rather than sequences. A sequence of allowed keys can still walk camera menus and change any setting or write a card file. The card runner adds its own refusals on top of `epm2mod camera`. It refuses values read earlier in the run (only values in `settings` are allowed) and `file memdump` (except screen captures). It also refuses keys other than shutter halves and Fn and writes to its own flag.
 
 The computer denylist is generated from `NEVER`:
 
@@ -159,10 +162,12 @@ Write one step per line. Blank lines are ignored and lines starting with `#` are
 |---|---|
 | `send LINE` | Send one shell line and print its answer |
 | `expect REGEX` | Exit 1 unless the last answer matches |
-| `save NAME REGEX` | Store capture group 1 as `{NAME}` for later steps |
+| `save NAME REGEX` | Store capture group 1 as `{NAME}` for later steps (`REGEX` must have a capture group) |
 | `recall NAME` | Load `{NAME}` from the state store (`--state`, default `~/.local/state/epm2mod/camera-saved`) |
 | `wait SECONDS` | Pause up to 60 seconds |
 | `until SECONDS /REGEX/ LINE` | Poll `LINE` every 0.5 s until it matches or times out |
+
+An unset `{NAME}` is a bad step (exit 7). Names start with a letter so regex quantifiers like `{8}` remain part of the pattern.
 
 Example (shortened `camera-1` test):
 
@@ -199,7 +204,7 @@ If a command does not respond within 5 seconds, `epm2mod camera` times out with 
 
 ### Replay a script in the emulator
 
-To preview a USB script in the emulator before running on hardware, check it first with `uv run epm2mod camera run /path/to/script.txt --dry-run` and then run:
+To preview a USB script in the emulator before running on hardware, check it first with `uv run epm2mod camera run /path/to/script.txt --dry-run`. The replay needs the emulator (`uv run epm2mod repo init`) and a P-mode state from `emulator/mkstate` and a card folder containing the test RAW from `emulator/testraw/`:
 
 ```sh
 export E101_STATE=/path/to/state-p.json E101_CARD=/path/to/card E101_RTC=2026-12-07T12:00:00

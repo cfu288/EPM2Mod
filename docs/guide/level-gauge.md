@@ -4,7 +4,7 @@ The level gauge displays horizontal and vertical tilt bars in live view so you c
 
 ## Setup
 
-1. Go to **MENU → SETUP → Custom Menu → D. Disp/Beep/PC → ▶/Info Settings → LV-Info → Level Gauge**.
+1. Go to **MENU → SETUP → Custom Menu → D → ▶/Info Settings → LV-Info → Level Gauge**.
 2. Press **RIGHT** and select **On**.
 3. Press **OK**.
 

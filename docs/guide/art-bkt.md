@@ -20,7 +20,7 @@ The **ART BKT** screen lists the 12 ART entries under your film simulation names
 
 1. Set the Picture Mode you want as your reference (for example **Natural**).
 2. Press the playback button and open a RAW photo.
-3. Press **OK** and select **RAW Data Edit → ART BKT**. Press **OK** to confirm.
+3. Press **OK** and select **RAW Data Edit**. Press **OK** to open it. Select **ART BKT** and press **OK**.
 
    <img src="../images/ui/art-bkt-raw-edit.png" width="320" alt="RAW Data Edit with Current, Custom1, Custom2, ART BKT and No">
 4. Select **Yes** and press **OK**. Wait until the camera asks **Reset** or **No**.

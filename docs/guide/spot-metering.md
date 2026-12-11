@@ -4,7 +4,7 @@ Spot metering reads exposure at your focus point so an off-center subject is exp
 
 ## Setup
 
-1. Go to **MENU → SETUP → Custom Menu → E. Exp/ISO/BULB → Spot Metering** and press **RIGHT**.
+1. Go to **MENU → SETUP → Custom Menu → E → Spot Metering** and press **RIGHT**.
 2. Select **Spot** or **Spot Hilight** or **Spot Shadow** with **UP/DOWN** and press **RIGHT**.
 3. Select **On** and press **OK**.
 

@@ -74,7 +74,7 @@ Commit messages and PR text and added comments and documents also check for five
 | Possessive stack | "Record each picture's own film simulation name." | "Record the right film simulation name in each picture." |
 | Coined compound (not in `.githooks/plain_style_compounds.txt`) | "one-press Mysets" | "switch to a Myset with one button press" |
 
-Colons inside a sentence also trigger a warning suggesting two sentences or `because` or `so`. A colon at the end of a line before a list passes.
+Colons inside a sentence also trigger a warning in PR titles and bodies suggesting two sentences or `because` or `so`. A colon at the end of a line before a list passes.
 
 ## Where things go
 
@@ -125,7 +125,7 @@ The manifest is a flat JSON object mapping keys to paths relative to the manifes
 
 ## Production code and research code
 
-- **`cli/src/epm2mod/` is production code.** Format with black (line length 88) and type-check with `mypy --strict`. Every module and class and function requires a docstring (checked by tests) and unit test coverage. The pre-commit hook runs black and mypy on staged production files. It also blocks machine-specific paths and runs `.githooks/doclint.py` on staged Markdown files and prettier on staged `web/` files. Always run `git add` first and commit without file arguments so black reformats are staged properly.
+- **`cli/src/epm2mod/` is production code.** Format with black (line length 88) and type-check with `mypy --strict`. Every module and class and function requires a docstring (checked by tests) and unit test coverage. The pre-commit hook runs black and mypy on staged production files. It also blocks machine-specific paths and runs `.githooks/doclint.py` on staged Markdown files and prettier on staged `web/` files. `.githooks/commit-msg` checks the subject and warns on the body and removes AI attribution lines. Always run `git add` first and commit without file arguments so black reformats are staged properly.
 - **`experiments/` is research code.** It may import `epm2mod` but production code and build descriptions never import or reference `experiments/`. Promote proven specs to `data/specs/` and code to `cli/` or `tools/` or `gen/`.
 - **`tools/`** holds standalone analysis and CI scripts (`freespace.py` and `fwmap.py` and `disasm.py` and `memmap_svg.py` and `toolchain.py` and `oetool.py`). The emulator harness lives in `emulator/`.
 - **Generated files.** Never hand-edit blocks between `GENERATED` markers or [cli.md](../reference/cli.md). Run `uv run epm2mod repo generate` to update them. Run `uv run python web/scripts/export_films.py` to update `data/films/film-records.json`. Tests fail if any generated file is stale.
@@ -138,13 +138,13 @@ The manifest is a flat JSON object mapping keys to paths relative to the manifes
 1. **Create a build description.** Copy the pinned build description to `data/builds/NAME.json` and update `what` and `specs`. Omit `sha256` and `camera_tested`.
 2. **Build and check.** Run `uv run epm2mod build make NAME`. For an untested candidate, it runs `tools/freespace.py check` (which requires `build/map/` from `uv run epm2mod repo init`) followed by `emulator/boot-test` and `emulator/update-path-test`. If any check fails or cannot run, no image is written (exit status 6 if prerequisites are missing). Tested builds skip the map and emulator and verify the recorded sha256 only. If a build introduces code into a statically checked area where no camera-tested build has run yet, add `"first_code": true` to its description and note the new area in the camera log.
 3. **Log and flash.** Record the candidate sha256 in the [camera log](../camera-log/README.md). Write it to the SD card with `uv run epm2mod install --card DIR --build NAME --allow-untested` and flash it.
-4. **If the camera test passes.** Run `uv run epm2mod build pin NAME --date YYYY-MM-DD --sha256 HEX`. It rebuilds in memory and verifies the sha256 matches and updates `data/pinned-build.json`. Then:
+4. **If the camera test passes.** Run the full test suite (`uv run python -m unittest discover -s cli/tests`) before pinning. Then run `uv run epm2mod build pin NAME --date YYYY-MM-DD --sha256 HEX`. It rebuilds in memory and verifies the sha256 matches and updates `data/pinned-build.json`. Then:
    - Run `uv run epm2mod repo generate` to refresh generated documents.
    - Update the feature table in `README.md` and write or update the feature guide in `docs/guide/` with emulator screenshots and limits.
    - Update the camera log and commit.
 5. **If the camera test fails.** Record the failure in the camera log. Never pin a failed build.
 
-To support cameras with a broken image stabilizer, copy the `"no_stabilizer"` key into every build description you plan to pin. It lists the Disable IBIS specs (`data/specs/no-ibis.json` and `data/specs/no-ibis-menu.json`) and their expected `"boot_differs"` lines. `uv run epm2mod build make NAME --disable-ibis` builds and checks that variant. `tools/ci.sh` also verifies that the standard build fails `boot-test` when given those variant `boot_differs` lines (proving the standard build still initializes IBIS).
+To support cameras with a broken image stabilizer, copy the `"no_stabilizer"` key into every build description you plan to pin. It lists the Disable IBIS specs (`data/specs/no-ibis.json` and `data/specs/no-ibis-menu.json`) and their expected `"boot_differs"` lines. `uv run epm2mod build make NAME --disable-ibis` builds and checks that variant. `tools/ci.sh` also verifies that the standard build fails `boot-test` when given those variant `boot_differs` lines (proving the standard build still initializes IBIS). Camera-test the Disable IBIS variant on a body with a broken stabilizer whenever its specs change and record its sha256 in the camera log.
 
 Never modify an existing camera test record. Any changed build gets a new description filename.
 
@@ -164,7 +164,7 @@ git checkout v2026.11.29-rc.1 && uv run epm2mod release check --final --from v20
 gh workflow run release.yml -f kind=final -f from=v2026.11.29-rc.1 -f summary="TEXT" -f dry_run=false
 ```
 
-1. **Versioning.** Release candidates use UTC date tags `vYYYY.MM.DD-rc.N`. Named test releases (`-f build=NAME`) use `vYYYY.MM.DD-NAME.N` (record their camera test first with `build pin NAME --no-pin`). Final releases (`-f kind=final -f from=TAG`) promote a published rc commit to `vYYYY.MM.DD` with byte-identical firmware verified against the rc's sha256.
+1. **Versioning.** Release candidates use UTC date tags `vYYYY.MM.DD-rc.N`. Named test releases (`-f build=NAME`) use `vYYYY.MM.DD-NAME.N` (record their camera test first with `uv run epm2mod build pin NAME --no-pin --date YYYY-MM-DD --sha256 HEX`). Final releases (`-f kind=final -f from=TAG`) promote a published rc commit to `vYYYY.MM.DD` keeping the rc's date on whatever day it is published, with byte-identical firmware verified against the rc's sha256.
 2. **Firmware label.** Each release stamps its UTC date onto the Firmware screen (`Body : 1.6  EPM2Mod YYYY.MM.DD`) via `release.stamp`.
 3. **Label-only verification.** Before publishing a stamped image, `release.check_only_the_label_differs` verifies that only the 20 date bytes and block-0 checksum differ from the camera-tested sha256. The workflow also runs free-space and load-order checks plus `boot-test` and `update-path-test`. Release notes report both the released and camera-tested sha256 values.
 4. **Release notes.** `epm2mod release check` verifies the camera test and clean `origin/main` checkout and current generated docs and test plan. It builds the release notes from `--summary` plus feat/fix commits since the last release and the firmware sha256 line and `release/NOTES.md`.
@@ -181,7 +181,7 @@ Each verification check belongs to one layer:
 | Layer | What it checks | Where |
 |---|---|---|
 | Commit hooks | Staged files: machine paths, `doclint.py`, prettier, black, mypy, commit subject. Warnings only for `build lint`, new code comments, and commit bodies | `.githooks/` |
-| Hard checks | `tools/ci.sh` with zero warnings (`epm2mod repo check`) | CI (Firmware checks, Website, Release) and locally before a PR |
+| Hard checks | No warnings: `tools/ci.sh` (`epm2mod repo check`). CI skips draft pull requests and runs when a draft is marked ready | CI (Firmware checks, Website, Release) and locally before a PR |
 | Before a flash | `epm2mod build make NAME [--disable-ibis]` and `epm2mod build check NAME [--disable-ibis]` | Manual before offering a build to flash |
 | Pull request text | Commit-subject title rule and plain-language body rules (`tools/check_pr_text.py`) | PR title workflow (including drafts) and locally |
 | Candidate checks | Free-space, load-order, `boot-test` (`TIMES MOVED` fails), `update-path-test` | `epm2mod build make NAME` |
@@ -202,7 +202,7 @@ GitHub Actions workflows in `.github/workflows/`:
 
 Tool versions are pinned in `.nvmrc` and `.python-version` and `uv.lock` and `web/package-lock.json` plus git submodules and GitHub Actions versions (updated weekly by `.github/dependabot.yml`). `tools/ci.sh` also requires `jq`.
 
-Production tools and CI checks never import or read files under `experiments/`.
+Production tools and CI checks never import or read files under `experiments/`. When a newer check refuses a camera-tested build that a pull request must touch, the pull request notes this and the owner decides.
 
 ## Tests
 

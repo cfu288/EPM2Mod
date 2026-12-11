@@ -22,7 +22,7 @@ This map documents what the stock E-PM2 v1.6 firmware contains and where each su
   4. **C camera API**: About 640 `api_*` functions at `0x7E675E64–0x7E68F048`. Asynchronous calls go through `api_exec_start` using a 36-entry `funcno`-to-queue table (section 03).
   5. **C++ application**: Statecharts on IBM Rhapsody's OXF runtime (inferred, strong). `HIGHLEVEL_MAIN` runs one event loop with 1,273 event classes and 1,268 IDs (section 13c; D1 2026-11-09).
   6. **GUI**: `GUI App` (`CA_MAIN`) lives at `0x7ECCB800–0x7EE02094` (D2 2026-11-09). The rest of `0x7ECA–0x7EE2` is data and a C3D GL library (section 13d). Settings go through an API object to `Get/Set_CameraInfo` and the `prm` store (section 07).
-- **Link order is preserved**: Code from each source file is contiguous, and its strings follow in the same order (verified). The module table in the map notes places 152 source files (git commit `b1b8b1e`). Round D2 added 11 `cam_*.c` rows and two unnamed modules (`sc` and `wb`) and moved 22 `first_fn` entries to the real file starts (D2 2026-11-09). Round D3 added six camera-core rows and three unnamed modules (`SDET` / `mdet` / `res`). It also expanded `cam_lens.c` / `cam_set.c` / `cam_still_live_bulb.c` and aligned `Cmp_PlayComponentBase` and `CmpPEvV` (D3 2026-11-09).
+- **Link order is preserved**: Code from each source file is contiguous, and its strings follow in the same order (verified). The module table in the map notes places 152 source files (git commit `b1b8b1e`). Round D2 added 11 `cam_*.c` rows (placement `inferred-14b`) and two unnamed modules (`sc` and `wb`) and moved 22 `first_fn` entries to the real file starts (D2 2026-11-09). Round D3 added six camera-core rows and three unnamed modules (`SDET` / `mdet` / `res`, placement `inferred-15b`). It also expanded `cam_lens.c` / `cam_set.c` / `cam_still_live_bulb.c` and aligned `Cmp_PlayComponentBase` and `CmpPEvV` (D3 2026-11-09).
 - **Overlays and `.data` init**: Boot copies part of block 0 from flash (`Usr1`). BASIC/DPS and ADJ/PTP/USB load on demand (verified, section 01). Reset code copies the `.data` init image `0x7E8DA000–0x7E8F3113` to RAM `0x602A9B40–0x602C2C53` (`ROM = RAM + 0x1E6304C0`). The walker at `0x7E44B6B0` runs one static-constructor table per segment (14d §1, verified; D2 2026-11-09).
 
 ### Address regions of block 0
@@ -53,26 +53,31 @@ This map documents what the stock E-PM2 v1.6 firmware contains and where each su
 **Round D1 (2026-11-09; sections 13a–13f)** — already reflected in the table above:
 
 - **C runtime `0x7E4FE000–0x7E501C5A`**: `0x7E4C90CA–0x7E4FDFFF` is padding. `0x7E501C5B` is `USRTEST` task A (13a, verified).
-- **IMG image-job library `0x7E544AA9–~0x7E576D58`**: Contains the job API and `IMG_PRECON` (pixel-defect correction in cmd 0 and WB/color calibration in cmds 1–4). Also contains `IMG_ART_P` and `IMG0_LOCAL` and art CPU kernels. The `buff` manager (`~0x7E576D59–0x7E579C33`) is a separate module (13a, 14b).
+- **IMG image-job library `0x7E544AA9–~0x7E576D58`**: Contains the job API and `IMG_PRECON` (pixel-defect correction in cmd 0 and WB/color calibration in cmds 1–4). Also contains `IMG_ART_P` and `IMG0_LOCAL` and art CPU kernels. The `buff` manager (`~0x7E576D59–0x7E579C33`) is a separate module (13a/14b; anchors verified and whole-range membership inferred from call graph).
 - **Face and `mcon`**: `FACE_*` code (to `0x7E6FCA5F`) and `mcon` (`0x7E6FCA60–0x7E70787F`) sit in the movie region rather than still recording (13e, verified).
 - **OKAO PT `0x7E72CFA1–0x7E731584`**: Ends at `ret` at `0x7E731582`. `libc` `_ctype` follows at `0x7E731588` (13b, verified).
-- **Statechart / `Com_` / `Dev` / `Ctg`**: `CmpSts_SingleStillShootingSequence_NEW` ends at `0x7EB84344` and `Com_` starts at `0x7EB84345`. `Dev*` part 1 ends at `0x7EB93422` and categories start at `0x7EB93423` (13c, 14c).
+- **Statechart / `Com_` / `Dev` / `Ctg`**: `CmpSts_SingleStillShootingSequence_NEW` ends at `0x7EB84344` and `Com_` starts at `0x7EB84345`. `Dev*` part 1 ends at `0x7EB93422` and categories start at `0x7EB93423` (13c/14c, verified call edges).
 - **OXF runtime `0x7EBA48BC–0x7EBA7BC0`**: `0x7EBA4868–0x7EBA48BB` belongs to `Dev*` part 2. **OKAO Smart Skin `0x7EBA7BC1–0x7EBABF8D`** follows OXF (13b/13c, verified bounds).
-- **C3D GL library `0x7EE02095–0x7EE294B4`**: The 223-slot `{name, fn}` table at `0x7F023B8C` has 29 `egl*` and 194 `gl*` entries. Only the 3D engine GL backend and overlay C3D bridges call it (13d, D2).
-- **zlib and C3D framework**: `zlib` is `0x7EE5F5F3–0x7EE619C6`. The C3D framework is one module from `0x7EE619C7` to `0x7EE8F4F3` (08 §5, D2).
+- **C3D GL library `0x7EE02095–0x7EE294B4`**: The 223-slot `{name, fn}` table at `0x7F023B8C` has 29 `egl*` and 194 `gl*` entries. Only the 3D engine GL backend and overlay C3D bridges call it (13d/D2, verified call edges and bytes).
+- **zlib and C3D framework**: `zlib` is `0x7EE5F5F3–0x7EE619C6`. The C3D framework is one module from `0x7EE619C7` to `0x7EE8F4F3` (08 §5/D2, verified).
 - **AVPI `0x7EE8F4F4–0x7EECE318`**: Block-0 code ends at `0x7EECE318` (13b, verified).
-- **Rodata `0x7F021020–0x7F034000`**: Contains GL name pools and libpng/zlib strings and AVPI tables from `0x7F02F684` (13b, 14a).
+- **Rodata `0x7F021020–0x7F034000`**: Contains GL name pools and libpng/zlib strings and AVPI tables from `0x7F02F684` (13b/14a, verified).
 
 **Round D2 (2026-11-09; sections 14a–14e)** — already reflected in the table above:
 
 - **Load segments (14d §1, verified)**: Each code segment is followed by its rodata and static-constructor table run by `0x7E44B6B0`. Segment 1 has code `0x7E4FE000–0x7E731584` (plus `0x7E8808C0–0x7E880F43`) and rodata `0x7E731588–0x7E8808BF` and constructors at `0x7E880F44` (24 B). Segment 2 has code `0x7E8F5800–0x7EBABF8D` and rodata `0x7EBABF90–0x7ECB083B` and constructors at `0x7ECB083C` (76 B). Segment 3 starts with GUI code at `0x7ECCB800` and has constructors at `0x7F033AC8` (180 B). Segment 4 (`0x7F06ADC4`) and segment 5 (`0x7F0EB484`) constructor tables are empty.
 - **`.data` init image**: `0x7E8DA000–0x7E8F3113` (102,676 B) copies to RAM `0x602A9B40–0x602C2C53` (constants at `0x7E4212B8–0x7E4212E0`, verified). Subtract `0x1E6304C0` from a `.data` ROM address to search for RAM references (14d §3.8).
 - **3D stack (14a §1, verified)**: DMP EGL/GL (`0x7EE02095`) → 3D engine core (`0x7EE294B5`) → image decoders (`0x7EE5B5BC`) → libpng (`0x7EE5D00D`) → zlib (`0x7EE5F5F3`) → C3D framework (`0x7EE619C7`) → AVPI. Only overlay B calls C3D, and the GUI never calls GL.
-- **GUI entry points**: GUI code starts at `0x7ECCB800` (14d). `CCommon` starts at its constructor `0x7ECFF983` (14e §1).
-- **CMIO blob `0x7E86DD80–0x7E8808BF`**: A 76,608-byte high-entropy blob (`CMIO` + `0xDC090001`). `0x7E5586B9` copies it for the ORF header builder `0x7E71969F` (14d §3.2).
+- **GUI entry points**: GUI code starts at `0x7ECCB800` (14d, verified). `CCommon` starts at its constructor `0x7ECFF983` (14e §1, verified).
+- **CMIO blob `0x7E86DD80–0x7E8808BF`**: A 76,608-byte high-entropy blob (`CMIO` + `0xDC090001`; inferred `UnknownBlock2`). `0x7E5586B9` copies it for the ORF header builder `0x7E71969F` (14d §3.2, verified).
 - **Overlay A**: DPS ends at `0x7F0645C0`. `0x7F0645C1–0x7F0691C5` is the red-eye correction library (`FACE` cmd 5) and the BASIC keyword table starts at `0x7F0691C8` (13b, verified).
 
-**Row edges from round L1 (2026-11-09)**: The 1-MB offsets fell inside functions, so the table rows now align to function edges. Four code ranges run into data or padding in the function database: OKAO PT (`0x7E731584`) and code block `0x7E880F43` and Smart Skin (`0x7EBABF8D`) and AVPI (`0x7EECE318`). Each end address marks the last verified `ret`.
+**Row edges from round L1 (2026-11-09)**: The 1-MB offsets fell inside functions, so the table rows align to function edges:
+- Lens function `0x7E520E2D` ends at `0x7E521132` and `fcs` function `0x7E620C6F` ends at `0x7E6211E0`.
+- The PrintIM/Exif/MakerNote writer ends at `0x7E70B3F7` (`0x7E70B3F8` is a `rec` init, inferred) and code segment 1 ends with OKAO PT at `0x7E731584`.
+- User-shell support starts at `0x7E965FD1` and categories end at `0x7EBA0AA8`.
+- Segment-2 rodata ends at `0x7ECB083B` and the GL library ends at `0x7EE294B4`.
+- Four code ranges run into data or padding in the function database: OKAO PT (`0x7E731584`) and code block `0x7E880F43` and Smart Skin (`0x7EBABF8D`) and AVPI (`0x7EECE318`). Each end address marks the last verified `ret`.
 
 ## Firmware package and blocks
 

@@ -66,7 +66,7 @@ The harness reserves scratch RAM at `0x7D000000–0x7D2FFFFF` (stack at `0x7D100
 | `memcpy` | 0x7E5081FA | 7 | none | Matches model; guard bytes, `d2`, `a2` preserved (**V**) |
 | `strlen` | 0x7E508346 | 5 | none | Matches model (**V**) |
 | `rec_limit` | 0x7E6EDE08 | 48 | 4 (`0x7E6ED536`, `0x7E457C75`, `0x7E6D13E0`, `0x7E6D1429`) | Matches model on stock and patched (**V**); `rec-limit-3600.json` changes exactly the 6 rows clamped at 1740 s on 64 GiB |
-| `curve_select` | 0x7E56E837 | 229 | none | All 52 modeled rows match (**V**); `film-portra-xp.json` changes only art codes 85 and 87 |
+| `curve_select` | 0x7E56E837 | 229 | none | All 52 modeled rows match (**V**); `film-portra.json` changes Portrait plus art codes 9, 13, 55, 129, and 133 (**V**); `film-portra-xp.json` changes only art codes 85 and 87 |
 | `rate_table` | 0x7E6EE4D5 | 18 | none | Peak/average writes to `0xA0753564/68` match table immediates (**V**) |
 | `enc_param_check` | 0x7EEA338C | 23 | none | Accept/reject matches image cap (**V**) |
 | `enc_rate_fields` | 0x7EEA57D4 / 0x7EEA5C4C | 22 | as `qp_setup` | Bitrate fields and 6/2 class match model (**V**) |
@@ -105,6 +105,7 @@ Compare two images with `diff_writes` and `diff_pcs`. See `emulator/scenarios/sc
 - **No hardware modeling.** Device register writes are logged and dropped. Image-processor jobs complete instantly with zeroed buffers.
 - **Cooperative kernel model.** Tasks run until blocked with no preemption or interrupts so task races cannot appear.
 - **Static `hookcheck.py` scope.** Sees only constant-target branches and rewritten stock pointers (not indirect register jumps or new data reads).
+- **Full block mapped.** Single-function cases map the entire block at `0x7E421020`, whereas boot copies only up to `0x7E881000` (later parts load as overlays). A case reading above `0x7E881000` can see bytes that are not loaded at run time.
 - **No proof of hardware safety.** Passing emulator tests verifies only the exercised code paths under simulated inputs.
 
 `uv run python tools/freespace.py check SPEC...` runs both the load-order and SRAM-caller checks (`epm2mod build make` invokes it automatically for untested builds).

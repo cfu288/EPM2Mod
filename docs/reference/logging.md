@@ -17,8 +17,8 @@ The pinned build includes `data/specs/log-menu-3.json`, which combines the log s
 | Release log generator | `gen/log-menu/mkspec.py` | Writes `data/specs/log-menu-3.json` using `gen/log-menu/mkspec_log.py` and symbols from `data/specs/card-looks-8.json` |
 | Log core | `data/specs/log-core.json` | `log_put`, `log_chg`, `log_cnt`, flush task, and core boot/error/GUI events |
 | Probes | `data/specs/log-probes.json` | One hook and trampoline per feature event |
-| Peaking timing probe | `data/specs/log-peaking-time.json` | `pk_stats` event written by `mkspec_log.py --peaking-time` |
-| Peaking guard probe | `data/specs/log-peaking-guard.json` | `pk_guard` event written by `mkspec_log.py --peaking-guard` |
+| Peaking timing probe | `data/specs/log-peaking-time.json` | `pk_stats` (one record per 8 runs of Key Line pass 9), written by `mkspec_log.py --peaking-time`. Writes the build ID of `data/logdict/events.json` into the block header |
+| Peaking guard probe | `data/specs/log-peaking-guard.json` | `pk_guard` (one record per peaking latch hold after a shot), written by `mkspec_log.py --peaking-guard`. Writes the build ID of `data/logdict/events.json` into the block header |
 | Decoder | `cli/src/epm2mod/eventlog.py`, `cli/src/epm2mod/logsummary.py`, `epm2mod log decode` | Reads `EPM2LOG.BIN` and dictionaries to print a summary or JSON |
 
 ## Record format
@@ -90,7 +90,7 @@ With `--json`, each event record has this shape:
   - `truncated` or `garbage`: Incomplete or corrupt block data.
   - `dictionary_mismatch`: No dictionary in `data/logdict/` matches the block's build ID. Pass `--dict FILE` from that build's commit.
 
-The `boot` event argument `ring_found` counts how often the boot hook found a valid ring in RAM. On a normal power-on, early firmware error records create the ring first so `ring_found` is `1`. A warm restart that preserves RAM gives `2` or higher.
+The `boot` event argument `ring_found` (`session` in build `d1ddd46b4dac2414`) counts how often the boot hook found a valid ring in RAM. On a normal power-on, early firmware error records create the ring first so `ring_found` is `1`. A warm restart that preserves RAM gives `2` or higher.
 
 Filter JSON output with `jq`:
 
@@ -116,7 +116,7 @@ jq -c '.events[] | select(.level == "error")' /tmp/scratch/log.json
 Changing an event `id` or `name` or `level` or `args` changes the build ID. Before making such a change, preserve the old event list for any flashed build:
 
 1. Copy `format` and `record_size` and `events` (omit `tables`) to `data/logdict/events-BUILDID.json`.
-2. Compact the file with `uv run epm2mod log compact data/logdict/events-BUILDID.json`.
+2. When no generator writes the copy and no script reads it as plain JSON, compact the file with `uv run epm2mod log compact data/logdict/events-BUILDID.json`.
 
 Compacting moves shared definitions into `data/logdict/definitions.json`. `epm2mod log decode` reads both full and compact dictionaries and matches each block by build ID. Unit tests verify that each filename matches its content's build ID and that patch specs reference a known dictionary.
 

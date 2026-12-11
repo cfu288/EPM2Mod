@@ -4,7 +4,7 @@ In P and A modes with ISO Auto, Lowest S/S Setting sets the shutter speed at whi
 
 ## Setup
 
-1. Go to **MENU → SETUP → Custom Menu → E. Exp/ISO/BULB → Lowest S/S Setting**.
+1. Go to **MENU → SETUP → Custom Menu → E → Lowest S/S Setting**.
 2. Press **RIGHT** and choose a shutter speed with **UP/DOWN**.
 3. Press **OK**.
 

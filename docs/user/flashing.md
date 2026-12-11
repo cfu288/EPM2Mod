@@ -20,6 +20,6 @@ The owner tested this procedure on an E-PM2 with both stock and modified firmwar
 
 If the camera boots straight to live view at step 4, it did not recognize the file and wrote nothing. You can try the fallback name `E1011600.BIN`. However, the camera may ignore it as an equal version.
 
-**Never** put an E-PL5 file (`E100…`) on the card. The E-PM2 updater searches for `E100????BIN` and accepts the E-PL5 model ID `0x1000` (verified in code, see [firmware-map.md](../reference/firmware-map.md)). Check that header bytes 2 and 3 read `10 10` before every flash.
+**Never** put an E-PL5 file (`E100…`) on the card. The E-PM2 updater searches for `E100????BIN` and accepts the E-PL5 model ID `0x1000` for main packages (verified in code, see [firmware-map.md](../reference/firmware-map.md)). Check that header bytes 2 and 3 read `10 10` before every flash.
 
 For the sources of this procedure, see the [verification notes](../dev/verification.md#flash-procedure-sources-checked-2026-11-08).
