@@ -147,8 +147,7 @@ export const features: Feature[] = [
   {
     id: 'mysets',
     name: 'Mysets on Fn and the top menu',
-    summary:
-      'Switch to a saved Myset with one press of Fn, or choose it on the top menu in place of iAUTO.',
+    summary: 'Switch to a saved Myset with one press of Fn, or choose it on the top menu in place of iAUTO.',
     steps: [
       'Set the camera the way you want it. Then MENU → SETUP → Shooting Menu 1 → Reset/Myset → Myset1 → Set.',
       'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Myset1.',
