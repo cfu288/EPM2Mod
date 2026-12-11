@@ -195,7 +195,7 @@ export function Install() {
           </p>
         ) : (
           <div className="text-ink-soft mt-3 max-w-2xl space-y-2">
-            <Code>{'uv run epm2mod films set --card /path/to/card --film ART2=velvia-50'}</Code>
+            <Code>{'uv run epm2mod films set --card /path/to/card --film ART2=velvia'}</Code>
             <p>
               This writes a new look pack. List every ART entry you want to keep; any entry you leave out returns to its
               Olympus art filter. Load the look pack with Load Looks without flashing the firmware again.

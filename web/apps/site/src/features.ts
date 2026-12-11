@@ -16,7 +16,7 @@ export const features: Feature[] = [
     name: 'Film simulations',
     summary: 'Film simulations such as Portra and Ektachrome replace the Olympus art filters.',
     steps: [
-      'Write a look pack to your SD card with the installer or the Film Simulations page.',
+      'Install EPM2Mod with the installer. It writes the firmware and the film simulations to the SD card.',
       'MENU → SETUP → Custom Menu → J → Load Looks → Load.',
       'Press OK, select Picture Mode, and scroll right past Custom.',
     ],
@@ -121,8 +121,8 @@ export const features: Feature[] = [
     summary:
       'Snap focus sets the lens to a distance you choose in advance with one press of Fn, so you shoot without waiting for AF.',
     steps: [
-      'MENU → SETUP → Custom Menu → B → Button Function → Fn Function → Preset MF.',
-      'To change the distance (2m by default): MENU → SETUP → Custom Menu → A → Preset MF distance.',
+      'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Preset MF.',
+      'To change the distance (2m by default): MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance.',
       'Press Fn to focus at the preset distance in MF. Press Fn again to return to your previous AF mode.',
     ],
     screens: [
@@ -136,9 +136,9 @@ export const features: Feature[] = [
     summary: 'Switch to a saved Myset with one press of Fn, or choose it on the top menu in place of iAUTO.',
     steps: [
       'Set the camera the way you want it. Then MENU → SETUP → Shooting Menu 1 → Reset/Myset → Myset1 → Set.',
-      'MENU → SETUP → Custom Menu → B → Button Function → Fn Function → Myset1.',
-      'Press Fn to switch to Myset1. Press Fn again to exit.',
-      'For the top menu: MENU → SETUP → Custom Menu → B → Mysets for iAUTO → On.',
+      'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Myset1.',
+      'Press Fn to switch to Myset1. Press Fn again to go back.',
+      'For the top menu: MENU → SETUP → Custom Menu → B. Button/Dial → Mysets for iAUTO → On.',
     ],
     screens: [
       { src: 'ui/myset-fn-function.png', alt: 'The Fn Function picker at Myset1 with its help text' },
