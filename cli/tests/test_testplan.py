@@ -82,6 +82,15 @@ class CoverageTests(unittest.TestCase):
 
 
 class ChangesTests(unittest.TestCase):
+    def test_the_build_of_the_last_release_is_found_and_another_build_is_not(self) -> None:
+        with mock.patch.object(testplan, "last_release", return_value="v1"), mock.patch.object(
+            testplan, "_pinned_at", return_value=("shipped", {})
+        ):
+            self.assertEqual(testplan.released_in(mock.sentinel.paths, "shipped"), "v1")
+            self.assertIsNone(testplan.released_in(mock.sentinel.paths, "next"))
+        with mock.patch.object(testplan, "last_release", return_value=None):
+            self.assertIsNone(testplan.released_in(mock.sentinel.paths, "shipped"))
+
     def test_a_new_spec_and_a_spec_with_new_bytes_are_changes_and_new_words_are_not(self) -> None:
         old_spec = {"description": "old words", "ops": [{"at": 1, "_note": "x"}]}
         blobs = {
