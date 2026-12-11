@@ -121,8 +121,8 @@ export const features: Feature[] = [
     summary:
       'Snap focus sets the lens to a distance you choose in advance with one press of Fn, so you shoot without waiting for AF.',
     steps: [
-      'MENU → SETUP → Custom Menu → B → Button Function → Fn Function → Preset MF.',
-      'To change the distance (2m by default): MENU → SETUP → Custom Menu → A → Preset MF distance.',
+      'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Preset MF.',
+      'To change the distance (2m by default): MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance.',
       'Press Fn: the lens goes to the distance in MF. Press Fn again for AF.',
     ],
     screens: [
@@ -146,14 +146,14 @@ export const features: Feature[] = [
   },
   {
     id: 'mysets',
-    name: 'Mysets on Fn and the mode screen',
+    name: 'Mysets on Fn and the top menu',
     summary:
-      'Switch to a saved Myset with one press of Fn, or choose it on the mode screen in place of iAUTO.',
+      'Switch to a saved Myset with one press of Fn, or choose it on the top menu in place of iAUTO.',
     steps: [
-      'Set the camera, then MENU → SETUP → Shooting Menu 1 → Reset/Myset → Myset1 → Set.',
-      'MENU → SETUP → Custom Menu → B → Button Function → Fn Function → Myset1.',
+      'Set the camera the way you want it. Then MENU → SETUP → Shooting Menu 1 → Reset/Myset → Myset1 → Set.',
+      'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Myset1.',
       'Press Fn to switch to Myset1. Press Fn again to go back.',
-      'For the top menu: MENU → SETUP → Custom Menu → B → Mysets for iAUTO → On.',
+      'For the top menu: MENU → SETUP → Custom Menu → B. Button/Dial → Mysets for iAUTO → On.',
     ],
     screens: [
       { src: 'ui/myset-fn-function.png', alt: 'The Fn Function picker at Myset1 with its help text' },

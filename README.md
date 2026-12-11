@@ -19,9 +19,9 @@ Repository containing the current work for creating a custom firmware mod for th
 | [Light Box](docs/guide/light-box.md) | <img src="docs/images/ui/light-box-info.png" width="240" alt="The ▶ Info list with Light Box set to On"> |
 | [ART BKT in RAW Data Edit](docs/guide/art-bkt.md) | <img src="docs/images/ui/art-bkt-raw-edit.png" width="240" alt="RAW Data Edit with Current, Custom1, Custom2, ART BKT and No"> |
 | [Disable IBIS](docs/guide/disable-ibis.md)<br>For a camera whose stabilizer is broken. | <img src="docs/images/ui/image-stabilizer-gray.png" width="240" alt="Shooting Menu 2 with Image Stabilizer grayed out"> |
-| [Mysets on Fn and the mode screen](docs/guide/mysets.md)<br>Switch to a saved Myset with one press of Fn, or choose it on the mode screen in place of iAUTO. | <img src="docs/images/ui/myset-live-view.png" width="240" alt="Live view in A with My1 above the mode letter"> |
+| [Mysets on Fn and the top menu](docs/guide/mysets.md)<br>Switch to a saved Myset with one press of Fn, or choose it on the top menu in place of iAUTO. | <img src="docs/images/ui/myset-live-view.png" width="240" alt="Live view in A with My1 above the mode letter"> |
 | [Film simulation names with ART BKT](docs/guide/film-looks.md#usage)<br>With ART BKT while shooting, each JPEG records the name of its own film simulation. | <img src="docs/images/ui/art-bkt-rows.png" width="240" alt="The ART BKT screen with Portra 400 and Velvia set to On"> |
-| [Snap focus](docs/guide/snap-focus.md)<br>Tested with some success on three Olympus M.Zuiko lenses: 17 mm f/2.8, 45 mm f/1.8 and 40-150 mm. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
+| [Snap focus](docs/guide/snap-focus.md)<br>Focus at a distance you set in advance with one press of Fn, to shoot without waiting for AF. Tested on three Olympus M.Zuiko lenses: 17 mm f/2.8, 45 mm f/1.8 and 40-150 mm. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
 
 ### Experimental or not yet released
 
