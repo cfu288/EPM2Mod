@@ -17,6 +17,7 @@ step "Start in live view, leave any active Myset, record starting mode"
   set 672 0
   set 363 0
   set 111 2
+  expect get 48 == 44 [PRE]
   expect state == 0x5100 [PRE]
 
 step "UNSAVED: reset Myset1, bind Fn to Myset1, press Fn"
@@ -28,6 +29,7 @@ step "UNSAVED: reset Myset1, bind Fn to Myset1, press Fn"
   wait 0.3
   shell ui key skey 11 1
   wait 1.5
+  expect event myset_press press.myset == 1 press.outcome == refused_never_saved [UNSAVED]
   expect get 43 == START [UNSAVED]
   expect get 111 == 2 [UNSAVED]
   expect state == 0x5100 [UNSAVED]
@@ -46,6 +48,7 @@ step "CONFLICT: save Myset1 (ART1) and Myset2 (ART2)"
 
 step "CONFLICT: bind Rec (◉ Function) to Myset2 (9 below REC), enter Myset1 via Fn, press Rec, exit via Fn"
   get 48 as REC0
+  expect get 48 == 44 [CONFLICT]
   key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT DOWN RIGHT DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN OK MENU MENU MENU
   expect state == 0x5100 [CONFLICT]
   shell ui key skey 11 0
@@ -58,6 +61,7 @@ step "CONFLICT: bind Rec (◉ Function) to Myset2 (9 below REC), enter Myset1 vi
   wait 0.3
   shell ui key skey 4617 1
   wait 1.5
+  expect event myset_press press.myset == 2 press.outcome == refused_wrong_mode [CONFLICT]
   expect get 111 == 100 [CONFLICT]
   shell ui key skey 11 0
   wait 0.3
@@ -99,8 +103,10 @@ step "PARTIAL: reset Myset2 and Myset4 (0 saved), open top menu and verify stock
   key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN DOWN RIGHT DOWN OK MENU MENU
   key MENU RIGHT RIGHT RIGHT OK
   wait 1.5
+  expect event myset_mode mode.dial == 49 [PARTIAL]
   expect state == 0x5100 [PARTIAL]
   key MENU RIGHT RIGHT RIGHT OK
   wait 1.5
+  expect event myset_mode mode.last == 49 [PARTIAL]
   expect get 43 == START [PARTIAL]
   set 442 0

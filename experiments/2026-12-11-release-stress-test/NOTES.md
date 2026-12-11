@@ -1,89 +1,154 @@
 # Release stress test plan for v2026.12.11 (`myset-panel-14`)
 
-Date: 2026-12-11. Target build: `myset-panel-14` (`v2026.12.11`, Disable IBIS sha256 `ee02e44f04effa4b0d2a8d86e04f5ca87881cf9988a960ecc92be02d8a66d28e` and standard sha256 `1ea258a6775d1ded2930be0fdb7a136b1e000e5ad27c8f617d8a912a78c48873`).
+Date: 2026-12-11. Target build: `myset-panel-14` (`v2026.12.11`, Disable IBIS sha256 `ee02e44f04effa4b0d2a8d86e04f5ca87881cf9988a960ecc92be02d8a66d28e`).
+
+All available test bodies have disabled/broken stabilizers, so this plan targets the Disable IBIS variant only.
 
 ## Goal
 
-Stress-test `v2026.12.11` with realistic adversarial flows a photographer can actually hit in normal use. This complements the happy-path release acceptance test in [docs/release-tests/myset-panel-14.md](../../docs/release-tests/myset-panel-14.md) without using artificial shell commands or destructive boot-loop tests.
+Stress-test `v2026.12.11` with realistic adversarial flows a photographer can hit in normal use. This complements the happy-path release acceptance test in [docs/release-tests/myset-panel-14.md](../../docs/release-tests/myset-panel-14.md) without using artificial shell commands or destructive boot-loop tests.
 
-Before starting:
+## Prerequisites and safety
 
-1. Turn **Debug Log** On: **MENU → SETUP → Custom Menu → J → Debug Log → On**.
-2. Keep the stock E-PM2 v1.6 BIN file on a spare SD card for recovery.
-3. After each session, decode `EPM2LOG.BIN` with `uv run epm2mod log decode` and confirm zero firmware error events.
+1. **Flash target build**: Camera must run `myset-panel-14` (Disable IBIS, `ee02e44f...`). Other builds (such as `usb-tools-2`) refuse release scripts.
+2. **Stock recovery card**: Keep the stock E-PM2 v1.6 BIN file on a spare SD card.
+3. **Save and restore your settings**: `stress-1.src` erases all four Myset banks (`Myset1`–`Myset4`) and changes **Fn Function**, **AF Mode**, and **Picture Mode**. Before starting Part 1, save your settings over USB with [before-flow.txt](../../tools/release-test/host/before-flow.txt); after Part 1 finishes, restore them with [restore.txt](../../tools/release-test/host/restore.txt). Re-save any personal Mysets afterward (`restore.txt` cannot restore Myset banks).
+4. **Movie button precondition (freeze prevention)**: `stress-1.src` steps **◉ Function** (setting `48`) down 9 places from `REC` (`44`) to `Myset2`. Pressing **◉** when it is still mapped to movie recording outside live view can freeze the camera. [host/arm-stress-1.txt](host/arm-stress-1.txt) checks `Get_CameraInfo 48` == `44` over USB and refuses to arm if it is anything else. Do not arm `stress-1.src` manually without verifying setting `48` is `44`.
+5. **Log verification rule**: In every check below, "zero firmware errors" means `epm2mod log decode <EPM2LOG.BIN> --json` contains zero `fw_error` events other than the two stock boot DMA codes (`0x19000C02`, `0x19000C03`), and zero gap markers (`gaps == 0`).
 
 ## Part 1 — Automated adversarial scripts (`stress-1.src` and `stress-2.src`)
 
-Two camera scripts run five real-world negative and edge flows via the card runner:
+Two camera scripts (~3 minutes of camera time total) test five negative and edge flows via the card runner:
 
 - [stress-1.src](stress-1.src): Myset negative and partial-state flows (`UNSAVED`, `CONFLICT`, `PARTIAL`).
 - [stress-2.src](stress-2.src): Preset MF mode guards and missing look-pack handling (`PMFMODES`, `MISSING`).
 
-| Criterion | Script | Real user scenario | What it verifies | Failure means |
+| Criterion | Script | Real user scenario | Programmatic assertion | Failure means |
 |---|---|---|---|---|
-| `UNSAVED` | `stress-1.src` | Photographer binds **Fn** to an unsaved Myset (Myset1 after Reset) and presses **Fn** | Mode and Picture Mode stay unchanged; no `myset_press` activation | Missing saved-bit guard on button press |
-| `CONFLICT` | `stress-1.src` | Photographer binds **Fn** to Myset1 and **◉ (Rec)** to Myset2, enters Myset1 via **Fn**, presses **◉**, then exits via **Fn** | Pressing **◉** while Myset1 is active does nothing; second **Fn** restores prior settings | Re-entry bug or corrupted prior-state latch |
-| `PARTIAL` | `stress-1.src` | Photographer keeps **Mysets for iAUTO** On with only 2 saved Mysets (Myset2 and Myset4), loads Myset4 from the top menu, then resets all Mysets (0 saved) | Top menu shows 2 rows and loads Myset4; with 0 saved, stock **iAUTO** returns | Row-index or saved-bitmask mismatch in `myset-list` |
-| `PMFMODES` | `stress-2.src` | Photographer presses **Preset MF** (**Fn**) while already in **MF** and while in **Movie** mode | Camera does not hang or corrupt focus mode and returns cleanly to live view | Missing mode guard in `snap-focus` |
-| `MISSING` | `stress-2.src` | Photographer runs **Load Looks → Load** with no `EPM2LOOK.BIN` on the SD card | Camera refuses cleanly without freezing or crashing | Missing file-open error path in loader |
+| `PRE` | `stress-1.src`, `stress-2.src` | Starting state check | Live view (`0x5100`); `stress-1` also requires `48 == 44` (`REC`) | Wrong starting mode or `◉ Function` not on `REC` |
+| `UNSAVED` | `stress-1.src` | Photographer binds **Fn** to an unsaved Myset (`Myset1` after Reset) and presses **Fn** | `myset_press` logs `press.myset == 1`, `press.outcome == refused_never_saved`; mode (`43`) and Picture Mode (`111`) unchanged | Missing saved-bit guard on button press |
+| `CONFLICT` | `stress-1.src` | Photographer binds **Fn** to `Myset1` and **◉ (Rec)** to `Myset2`, enters `Myset1` via **Fn**, presses **◉**, then exits via **Fn** | `myset_press` logs `on` for `Myset1`, `refused_wrong_mode` for `Myset2` on **◉**, and `off` for `Myset1` on second **Fn**; `48` restored to `REC0` | Re-entry bug or corrupted prior-state latch |
+| `PARTIAL` | `stress-1.src` | Photographer keeps **Mysets for iAUTO** On with 2 saved Mysets (`Myset2`, `Myset4`), loads `Myset4`, then resets all Mysets (0 saved) | 2-saved path logs `myset_mode mode.dial == 56` and `111 == 100`; 0-saved path logs `myset_mode mode.dial == 49` (stock **iAUTO**) and `mode.last == 49` on exit | Row-index or saved-bitmask mismatch in `myset-list`, or stock **iAUTO** fails to return |
+| `PMFMODES` | `stress-2.src` | Photographer presses **Preset MF** (**Fn**) while already in **MF** and while in **Movie** mode | First **Fn** in MF logs `snap_drive target == 2000` and `get 25 == 1` (camera); second **Fn** leaves `291 == 1` and `0x5100`; **Fn** in Movie keeps `0x5300` and returns cleanly to `START` | Preset MF did not drive lens, or missing Movie mode guard |
+| `MISSING` | `stress-2.src` | Photographer runs **Load Looks → Load** with no `EPM2LOOK.BIN` on the SD card | `get 449 == 1` and `card_task` logs `flags.mode == load` with `status == 0x7F033EC8` (`No file` in `myset-panel-14`) | `EPM2LOOK.BIN` was still on card, or missing file-open refusal path |
 
-Run both in the emulator first (see `run_script` in [docs/dev/recipes.md](../../docs/dev/recipes.md#run_script)):
+### Running and checking Part 1
 
-```sh
-uv run epm2mod script check experiments/2026-12-11-release-stress-test/stress-1.src --build myset-panel-14 --disable-ibis
-uv run epm2mod script check experiments/2026-12-11-release-stress-test/stress-2.src --build myset-panel-14 --disable-ibis
-uv run epm2mod script stage experiments/2026-12-11-release-stress-test/stress-1.src /path/to/stage-1 --build myset-panel-14 --disable-ibis
-uv run epm2mod script stage experiments/2026-12-11-release-stress-test/stress-2.src /path/to/stage-2 --build myset-panel-14 --disable-ibis
-```
+1. **Emulator check and stage**:
 
-Delete `EPM2LOOK.BIN` from the test card before running `stress-2.src` so `MISSING` exercises the no-file path.
+   ```sh
+   uv run epm2mod script check experiments/2026-12-11-release-stress-test/stress-1.src --build myset-panel-14 --disable-ibis
+   uv run epm2mod script check experiments/2026-12-11-release-stress-test/stress-2.src --build myset-panel-14 --disable-ibis
+   uv run epm2mod script stage experiments/2026-12-11-release-stress-test/stress-1.src /path/to/stage-1 --build myset-panel-14 --disable-ibis
+   uv run epm2mod script stage experiments/2026-12-11-release-stress-test/stress-2.src /path/to/stage-2 --build myset-panel-14 --disable-ibis
+   ```
 
-## Part 2 — Hands-on camera flows
+2. **Save settings before run 1** (camera connected in **Storage**, disk unmounted):
 
-The card runner cannot power-cycle the camera, swap lenses, turn the focus ring, or switch languages mid-test. Run these flows by hand (~10–15 minutes) and decode `EPM2LOG.BIN` afterward.
+   ```sh
+   uv run epm2mod camera run tools/release-test/host/before-flow.txt > /path/to/session/before-flow.log
+   ```
+
+3. **Run `stress-1`**:
+   - Mount card, copy `/path/to/stage-1/EPM2CMD.BIN` to card root, delete any old `EPM2LOG.BIN`, record `card-before.txt`, unmount.
+   - Arm over USB: `uv run epm2mod camera run experiments/2026-12-11-release-stress-test/host/arm-stress-1.txt > /path/to/session/stress1/arm.log`
+   - Unplug USB, power **ON**, wait for three focus moves (end of run), power **OFF**.
+   - Reconnect in **Storage** (unmounted): `uv run epm2mod camera run tools/release-test/host/after.txt > /path/to/session/stress1/after.log`
+   - Mount card, copy `EPM2LOG.BIN` to `/path/to/session/stress1/`, record `card-after.txt`, unmount.
+
+4. **Run `stress-2`**:
+   - Mount card, **delete `EPM2LOOK.BIN`** from the card root (so `MISSING` exercises the no-file path), copy `/path/to/stage-2/EPM2CMD.BIN` to card root, delete old `EPM2LOG.BIN`, record `card-before.txt`, unmount.
+   - Arm over USB: `uv run epm2mod camera run experiments/2026-12-11-release-stress-test/host/arm-stress-2.txt > /path/to/session/stress2/arm.log`
+   - Unplug USB, power **ON**, wait for three focus moves, power **OFF**.
+   - Reconnect in **Storage** (unmounted): `uv run epm2mod camera run tools/release-test/host/after.txt > /path/to/session/stress2/after.log`
+   - Mount card, copy `EPM2LOG.BIN` to `/path/to/session/stress2/`, record `card-after.txt`, unmount.
+
+5. **Restore settings after run 2** (camera connected in **Storage**, disk unmounted):
+
+   ```sh
+   uv run epm2mod camera run tools/release-test/host/restore.txt > /path/to/session/restore.log
+   ```
+
+6. **Verify verdicts and invariance checks**:
+
+   ```sh
+   uv run epm2mod script read /path/to/session/stress1/EPM2LOG.BIN experiments/2026-12-11-release-stress-test/stress-1.src --build myset-panel-14 --disable-ibis
+   uv run epm2mod script read /path/to/session/stress2/EPM2LOG.BIN experiments/2026-12-11-release-stress-test/stress-2.src --build myset-panel-14 --disable-ibis
+   uv run python experiments/2026-12-11-release-stress-test/check.py --run stress1 /path/to/session/stress1
+   uv run python experiments/2026-12-11-release-stress-test/check.py --run stress2 /path/to/session/stress2
+   uv run python experiments/2026-12-11-release-stress-test/check.py --flow /path/to/session
+   ```
+
+   Every line must print `PASS` and exit with status `0`.
+
+## Part 2 — Hands-on camera flows (60–90 minutes)
+
+The card runner cannot power-cycle the camera, swap lenses, lock an SD card, or interrupt a write mid-stream. Turn **Debug Log** On before starting (**MENU → SETUP → Custom Menu → J → Debug Log → On**), delete `EPM2LOG.BIN` between sections, and check each section's pass/fail criteria with `epm2mod log decode` and `exiftool`.
 
 ### 1. Power cycles, cold starts, and sleep/wake
 
-- **Active Myset across power-off.** Save Myset1 (A mode, ART1 Portra 400, Peaking Red, Spot Metering On, Lowest S/S 1/125). Press **Fn** to enter Myset1 → take 1 photo → turn camera **OFF** → wait 10 s → turn **ON**.
-  - *Expected*: Camera boots into Myset1 (`My1` shown) with all saved settings active. Pressing **Fn** exits back to pre-Myset mode and settings.
-  - *Other result*: Drops out of Myset1 or loses pre-Myset restore values.
-- **Cold boot after battery pull.** With ART1 (a loaded film simulation) selected and **Peaking Red** On in MF, remove the battery for **2 minutes**, reinsert it, and switch **ON** while **half-pressing the shutter** immediately.
-  - *Expected*: Boots cleanly to live view with Portra 400 and peaking lines; `EPM2LOG.BIN` shows `seg_loaded` before `film_stage` and zero firmware errors.
-  - *Other result*: Restart or 10-second delay indicates a segment load-order race.
-- **Sleep and wake.** Set **MENU → SETUP → Custom Menu → J → Sleep → 1 min**. Enter Myset1 with the **Level Gauge** visible, wait for sleep, half-press shutter to wake, and take 1 photo.
-  - *Expected*: Wakes cleanly in Myset1 with level gauge active.
+- **Active Myset across power-off**:
+  - Save `Myset1` (A mode, ART1 Portra 400, Peaking Red, Spot Metering On, Lowest S/S 1/125). Press **Fn** to enter `Myset1` → take 1 photo → power **OFF** → wait 10 s → power **ON** → take 1 photo → press **Fn** to exit → take 1 photo.
+  - *Pass criteria*: `EPM2LOG.BIN` has 2 sessions, `boot` in session 2 followed by `myset_mode` with `dial == 53`, then `myset_press` `outcome == off`; zero non-stock `fw_error`; photos 1 and 2 have `exiftool -s3 -ImageDescription` == `Portra 400`, photo 3 does not.
+- **Cold boot after battery pull**:
+  - With ART1 (`Portra 400`) selected and **Peaking Red** On in MF, remove the battery for 2 minutes, reinsert, and switch **ON** while half-pressing the shutter immediately.
+  - *Pass criteria*: `EPM2LOG.BIN` records `seg_loaded` before `film_applied` (`store_ok == 1`), `gui_state` reaches `0x5100` within 5 s of `boot`, zero non-stock `fw_error`.
+- **Sleep and wake**:
+  - Set **MENU → SETUP → Custom Menu → D → Sleep → 1 min**. Enter `Myset1` with **Level Gauge** visible, wait until screen sleeps, half-press shutter to wake, take 1 photo.
+  - *Pass criteria*: `exiftool -s3 -ImageDescription` == `Portra 400`; `EPM2LOG.BIN` records `iso_frame` for the shot and zero non-stock `fw_error`. Restore **Sleep** afterward.
 
-### 2. Rapid burst + manual focus ring + peaking
+### 2. Rapid burst, focus ring, and rapid Fn presses
 
-- **Setup**: Set Drive to **Sequential H**, Quality to **RAW+JPEG**, AF Mode to **S-AF+MF**, Peaking to **Red**, Picture Mode to **Portra 400** (ART1).
-- **Steps**: Shoot a 5-frame burst. While the card-write icon is still blinking, **turn the focus ring** immediately to trigger peaking/MF Assist, then half-press and shoot another frame.
-- **Expected**: No freeze or restart; every JPEG and RAW saves cleanly with `Portra 400` in EXIF ImageDescription.
-- **Other result**: Restart on focus-ring turn indicates a peaking heap save-guard regression.
+- **Burst + focus ring + peaking**:
+  - Set Drive to **Sequential H**, Quality to **RAW+JPEG**, AF Mode to **S-AF+MF**, Peaking to **Red**, Picture Mode to **Portra 400** (ART1).
+  - Shoot a 5-frame burst. While the card-write icon is blinking, turn the focus ring to trigger peaking, then half-press and shoot 1 more frame (6 frames total).
+  - *Pass criteria*: 6 `.JPG` and 6 `.ORF` files added to `DCIM/`; all 6 JPEGs have `exiftool -s3 -ImageDescription` == `Portra 400`; `EPM2LOG.BIN` has 1 `boot` (no restart) and zero non-stock `fw_error`.
+- **Rapid Fn presses (Myset toggle and Preset MF)**:
+  - With **Fn** bound to `Myset1`, press **Fn** 6 times in ~2 seconds. Then rebind **Fn** to **Preset MF** (**MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Preset MF**) and press **Fn** 6 times in ~2 seconds.
+  - *Pass criteria*: `EPM2LOG.BIN` shows matching `myset_press` `on`/`off` transitions (final state back to starting mode), `snap_drive` events without hang, 1 `boot`, zero non-stock `fw_error`.
 
-### 3. Snap focus (`Preset MF`) with real lenses and manual overrides
+### 3. Look pack error handling and mid-load interruption
 
-- **Manual focus override.** Assign **Fn** to **Preset MF** (`MENU → SETUP → Custom Menu → B → Button Function → Fn Function → Preset MF`). Press **Fn** (2 m) → turn the focus ring to infinity → take 1 photo → press **Fn** again.
-  - *Expected*: Exits cleanly back to prior AF mode and focuses normally on the next half-press.
-- **No lens or manual lens.** Detach the lens (or mount an unchipped manual lens) and press **Fn** twice.
-  - *Expected*: Shows `PreMF: no lens` (or fails gracefully) without hanging or leaving focus mode stuck.
-- **Non-Olympus AF lens (if available).** Mount a Panasonic MFT lens and press **Fn** at 2 m. Record whether the lens drives to 2 m or refuses cleanly.
+- **Bad-version, bad-checksum, and truncated look pack**:
+  - Stage three invalid `EPM2LOOK.BIN` files one at a time: (a) truncated to 100 bytes, (b) valid file with header version byte incremented by 1, (c) valid file with last byte flipped (bad CRC). For each, run **MENU → SETUP → Custom Menu → J → Load Looks → Load → OK**, then take 1 photo in ART1.
+  - *Pass criteria*: For each file, `EPM2LOG.BIN` logs `card_task` with `flags.mode == load` and `status == 0x7F033ED8` (`Bad file`), zero non-stock `fw_error`, and `exiftool -s3 -ImageDescription` on the ART1 photo still matches the previously loaded film simulation.
+- **Power loss or card removal during Load Looks** (use a disposable test SD card; keep stock BIN on a spare card):
+  - Copy a valid `EPM2LOOK.BIN` to the test card root. Run **Load Looks → Load → OK** and immediately switch power **OFF** (or eject the card) ~0.5 s later while `Loading` is shown. Wait 5 s, reinsert card, power **ON**, take 1 photo in ART1, then run **Load Looks → Load → OK** to completion and take 1 more photo in ART1.
+  - *Pass criteria*: Camera boots to `0x5100` without hanging (zero non-stock `fw_error`), first photo has either the previous or new valid EXIF `ImageDescription` (never garbage bytes), and the clean reload logs `card_task` with `flags.mode == load` and `flags.store_ok == 1`.
+- **Restore Olympus art filters and language switch**:
+  - Write an `--olympus-filters` look pack and run **Load Looks → Load → OK**. Take 1 photo in ART1 (`exiftool -s3 -ImageDescription` must equal `OLYMPUS DIGITAL CAMERA`). Reload your normal look pack afterward.
+  - Switch language (**MENU → SETUP → Setup Menu (wrench tab) → language row → Deutsch → back to English**). Confirm `EPM2LOG.BIN` logs `card_task` with `flags.mode == texts` and zero non-stock `fw_error`.
 
-### 4. Look pack error handling and language switching
+### 4. Interval shooting (Time Lapse) under interruption and low space/battery
 
-- **Truncated look pack.** Write a 100-byte truncated `EPM2LOOK.BIN` to the SD card root and run **MENU → SETUP → Custom Menu → J → Load Looks → Load → OK**.
-  - *Expected*: Camera rejects the file; existing loaded film simulations stay intact; no freeze.
-- **Restore all 12 Olympus art filters.** Write an `--olympus-filters` look pack and run **Load Looks → Load → OK**. Verify **MENU → ART** shows stock Olympus names (Pop Art … Watercolor) and a photo in ART1 records stock Olympus EXIF. Reload your normal look pack afterward.
-- **Language switch.** With film simulations loaded, switch language (**MENU → SETUP → Setup Menu (wrench tab) → 言語** → Deutsch or 日本語 → back to English). Check Picture Mode, ART menu, and Custom Menu rows (`Peaking`, `Lowest S/S Setting`, `Spot Metering`, `Mysets for iAUTO`, `Load Looks`).
-  - *Expected*: Film simulation names and added rows render cleanly without garbled text or crash.
+- **Mid-run interruption**:
+  - Enable **MENU → SETUP → Shooting Menu 2 → Time Lapse Settings → On** (10 frames, 1 s interval). Start the sequence and interrupt after 3–4 frames (press **MENU** or half-press shutter).
+  - *Pass criteria*: Number of new JPEGs in `DCIM/` equals the number of `iso_frame` events in `EPM2LOG.BIN`; every JPEG parses cleanly with `exiftool`; camera returns to `0x5100` with zero non-stock `fw_error`.
+- **Low card space / low battery mid-run**:
+  - Fill a small test SD card so space remains for ~3 frames (or run on a nearly depleted battery). Start a 10-frame Time Lapse sequence and let it hit card-full or low-battery shutdown.
+  - *Pass criteria*: All written frames before exhaustion open cleanly (`exiftool` exits 0 with no truncated-file warnings); camera does not freeze; after swapping to a card with free space / charged battery, camera boots cleanly to `0x5100` with zero non-stock `fw_error`.
 
-### 5. Playback, Light Box, and RAW Data Edit
+### 5. Full or write-protected (locked) SD card
 
-- **Light Box + zoom + return to shooting.** Enable **MENU → SETUP → Custom Menu → D → ▶/Info Settings → ▶ Info → Light Box → On**. In playback, press **INFO** until two photos appear, turn the control dial to zoom, pan with the arrow pad, press **OK** to move the right photo to the left, then half-press shutter to return to live view and take 1 photo.
-- **ART BKT with stock + film simulations.** Enable ART BKT on one loaded film simulation and one restored Olympus art filter. Develop a RAW via Playback → **OK** → **RAW Data Edit** → **OK** → **ART BKT** → **OK** → **Yes** → **OK**. Select **No** at the Reset prompt, then shoot 1 live-view photo.
-  - *Expected*: Film simulation JPEG records its film simulation name; stock filter JPEG records stock EXIF; next live-view photo uses the selected Picture Mode (not the last bracket entry).
+- **Write-protected (locked) card during ART BKT, burst, and Debug Log On**:
+  - With **Debug Log** On and **ART BKT** On (2 entries), slide the SD card's physical write-protect lock switch to **LOCK**, insert the card, power **ON**, and press the shutter (single shot and Sequential H burst).
+  - *Pass criteria*: Camera displays the card-locked warning without freezing or restarting, returns to live view (`0x5100`) when menus/shutter are released, and after unlocking the card and power-cycling, a normal ART BKT shot writes all expected JPEGs with zero non-stock `fw_error`.
+- **Full card during ART BKT and burst**:
+  - Fill a test SD card until only ~2 MB remains (less than a full ART BKT set or burst). Take an ART BKT shot and a Sequential H burst with Debug Log On.
+  - *Pass criteria*: Camera stops cleanly with card-full warning without freezing; existing files on the card keep identical `sha256sum`; deleting the filler file restores normal shooting.
 
-### 6. Full camera Reset and standard (IBIS-enabled) variant
+### 6. Lowest S/S Setting, Spot Metering, Preset MF lenses, Playback, and Full Reset
 
-- **Full Reset.** With Mysets saved and EPM2Mod features enabled, run **MENU → SETUP → Shooting Menu 1 → Reset/Myset → Reset → Full** (or **Basic**), then power-cycle.
-  - *Expected*: Camera boots cleanly and features can be re-enabled without stale state.
-- **Standard IBIS-enabled variant (if a body with working IBIS is available).** Flash the standard `myset-panel-14` image (`1ea258a6...`), confirm IBIS stabilizes with no blinking IS icon, and run a quick smoke pass (Myset toggle, Preset MF, Peaking, Load Looks, 1 photo).
+- **Lowest S/S Setting + Spot Metering**:
+  - In **A** mode with Auto ISO On, set **MENU → SETUP → Custom Menu → E → Lowest S/S Setting → 1/125** and **Spot Metering → Spot Hilight** (and then **Spot Shadow**). Shoot 1 frame in dim light for each.
+  - *Pass criteria*: `exiftool -s3 -ExposureTime` is `1/125` or faster while ISO rises below ISO ceiling; Spot Hilight shot has shorter exposure / lower EV than Spot Shadow shot on the same target; zero non-stock `fw_error`.
+- **Preset MF with manual override and unchipped / non-Olympus lenses**:
+  - With **Fn** on **Preset MF** (2 m): press **Fn** → turn focus ring to infinity → take 1 photo → press **Fn** again → half-press shutter to AF. Detach lens (or mount unchipped manual lens) and press **Fn** twice. If a Panasonic MFT AF lens is available, repeat at 2 m.
+  - *Pass criteria*: `EPM2LOG.BIN` logs `snap_drive` (`target == 2000`) with lens mounted, `obj_dst == -1` with no lens, camera returns to prior AF mode after second **Fn**, zero non-stock `fw_error`.
+- **Light Box + RAW Data Edit ART BKT**:
+  - Enable **MENU → SETUP → Custom Menu → D → ▶/Info Settings → ▶ Info → Light Box → On**. In playback, press **INFO** for two-up view, zoom, pan, press **OK** to swap, half-press to return to live view, shoot 1 photo.
+  - Develop a RAW via Playback → **OK** → **RAW Data Edit** → **OK** → **ART BKT** → **OK** → **Yes** → **OK** → select **No** at Reset prompt → shoot 1 live-view photo.
+  - *Pass criteria*: Developed JPEGs carry the exact configured film simulation `ImageDescription`; following live-view photo carries the active Picture Mode's `ImageDescription` (not the last bracket entry); zero non-stock `fw_error`.
+- **Full Reset**:
+  - Run **MENU → SETUP → Shooting Menu 1 → Reset/Myset → Reset → Full → OK → Yes → OK**, then power-cycle.
+  - *Pass criteria*: Camera boots cleanly to `0x5100`, **Debug Log** and EPM2Mod features re-enable cleanly, zero non-stock `fw_error`.

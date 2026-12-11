@@ -438,7 +438,7 @@ Press **Fn** (`11`) or **◉ Rec** (`4617`) in a script to enter or exit a Myset
   expect event myset_press press.myset == 1 press.outcome == on [FN]
 ```
 
-Use `4617` instead of `11` for the **◉ Rec** button. Bind the button first through Custom Menu B → **Button Function**.
+Use `4617` instead of `11` for the **◉ Rec** button. Bind the button first through **Custom Menu → B. Button/Dial → Button Function**.
 
 | | |
 |---|---|
@@ -460,7 +460,7 @@ Trigger **Load Looks** in a camera script to load `EPM2LOOK.BIN` from the card r
 | | |
 |---|---|
 | Success | Setting `449` returns to `1` (`Loaded`) after `EPM2LOOK.BIN` loads |
-| Limits | When `EPM2LOOK.BIN` is missing or invalid, the loader refuses the file and keeps existing film simulations intact. Stage with `--looks FILE` to test loading a look pack in the emulator |
+| Limits | Missing or invalid `EPM2LOOK.BIN` error paths have not been camera-tested yet (unmeasured on camera). Stage with `--looks FILE` to test loading a look pack in the emulator |
 | Proof | Camera: criteria B50 and LOOK of the `myset-panel-14` release test |
 
 ## Cable and script

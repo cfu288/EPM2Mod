@@ -1,0 +1,58 @@
+{
+ "about": "Expected invariance bounds for the v2026.12.11 (myset-panel-14) adversarial stress test (experiments/2026-12-11-release-stress-test/NOTES.md). check.py reads this file and delegates SHUT, SETS, CARD, LOG, and FLOW to tools/release-test/release_check.py. Neither stress-1 nor stress-2 takes a photo or writes screen dumps (shutter: 0, pictures: 0, dumps: []). settings lists every info id written by set lines or menu walks, plus the known mode-transition and Myset-reset side-effect ids (18, 25, 57, 78, 159, 337, 616, 681) and the cable scripts' own ids (82, 447, 448). flow lists the ids that tools/release-test/host/restore.txt cannot write back (159, 337, 681, and Myset bank defaults 18, 616 after Reset/Myset).",
+ "stress1": {
+  "shutter": 0,
+  "pictures": 0,
+  "dumps": [],
+  "settings": [
+   18,
+   25,
+   47,
+   48,
+   57,
+   78,
+   82,
+   111,
+   159,
+   291,
+   337,
+   363,
+   442,
+   447,
+   448,
+   616,
+   672,
+   681
+  ]
+ },
+ "stress2": {
+  "shutter": 0,
+  "pictures": 0,
+  "dumps": [],
+  "settings": [
+   25,
+   47,
+   57,
+   78,
+   82,
+   159,
+   291,
+   442,
+   447,
+   448,
+   449,
+   672,
+   677,
+   681
+  ]
+ },
+ "flow": {
+  "settings": [
+   18,
+   159,
+   337,
+   616,
+   681
+  ]
+ }
+}
