@@ -23,7 +23,7 @@ Evidence labels:
 | decimal | Base-10 integer, a minus sign when negative | `-85` |
 | hex word | 8 hex digits, no `0x` | `0000339E` |
 | info id | Decimal, one of the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `6` |
-| setting value | Decimal. Settings are stored as `u8`, `s8`, `u16`, `s16` or `u32` (prm store, [07-settings.tsv](../../experiments/2026-11-08-feature-map/sections/07-settings.tsv)) | `1536` |
+| setting value | Decimal. Settings are stored as `u8`, `s8`, `u16`, `s16` or `u32` (prm store, [the feature map's settings section](../../experiments/2026-11-08-feature-map/sections/)) | `1536` |
 | text | Printable characters, as the camera prints them | `sd: /` |
 | prm tag | Hex digits, with or without `0x`: `3505` is tag 0x3505 | `0x0db1` |
 
