@@ -60,7 +60,13 @@ export const features: Feature[] = [
       'To change the color: MENU → SETUP → Custom Menu → A → Peaking.',
       'To also zoom in when you turn the focus ring: MENU → SETUP → Custom Menu → A → MF Assist → On.',
     ],
-    screens: [{ src: 'ui/peaking-list.png', alt: 'Custom Menu A with the Peaking list' }],
+    screens: [
+      {
+        src: 'ui/peaking-live-view.png',
+        alt: 'Live view in MF on the camera, with red peaking lines around each patch of a color chart',
+      },
+      { src: 'ui/peaking-list.png', alt: 'Custom Menu A with the Peaking list' },
+    ],
   },
   {
     id: 'lowest-shutter-speed',
