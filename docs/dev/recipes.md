@@ -126,7 +126,18 @@ send app Get_CameraUserInfo 82
 expect value:255\b
 ```
 
-Proof: camera, 2026-12-11. A test run's arm script sets 82 to 0 (Storage) so the run starts without a press on the camera.
+Proof: camera, 2026-12-11. The arm script for a test run sets 82 to 0 (Storage) so the run starts without pressing anything on the camera.
+
+Before running a session of several cable tests, set USB Mode to Storage so the camera connects as a disk each time it is plugged in, without showing its USB menu. Set it back to Auto when the session ends.
+
+```text
+send app Set_CameraUserInfo 82 0
+send app Set_CameraInfo 82 0
+send app Get_CameraUserInfo 82
+expect value:0\b
+```
+
+Proof: camera, 2026-12-11.
 
 ### set_shutter_speed
 
