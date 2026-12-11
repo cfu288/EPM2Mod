@@ -500,11 +500,12 @@ def apply_specs(stock: bytes, specs: Sequence[PatchSpec]) -> Applied:
     for spec in specs:
         log.append(f"[{spec.name}]")
         for index, op in enumerate(spec.ops):
-            _check_kept_bytes(kept, spec.name, index, op, stock_payloads)
             try:
                 log.append("  " + apply_op(payloads, op))
             except SpecError as error:
                 raise SpecError(f"{spec.name} op {index}: {error}") from None
+            # When the op fits (apply_op checked the block and the offset), check the bytes that earlier specs keep.
+            _check_kept_bytes(kept, spec.name, index, op, stock_payloads)
     image = serialize(container.with_payloads([bytes(p) for p in payloads]))
     return Applied(image, tuple(log), count_differences(stock, image))
 
