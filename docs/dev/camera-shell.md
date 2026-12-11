@@ -215,6 +215,8 @@ The emulator has no lens or sensor or USB (battery and counters return constants
 
 ## Recipes
 
+These recipes use the cable only. [Developer recipes](recipes.md) adds the tasks that need keys or pictures.
+
 ### Snapshot the camera before and after a flash
 
 1. Before flashing, run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /path/to/before.json`.
