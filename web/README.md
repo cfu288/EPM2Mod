@@ -2,11 +2,11 @@
 
 Two web applications share one UI package:
 
-| Folder | Purpose | Served by |
-|---|---|---|
-| `packages/ui` (`@epm2mod/ui`) | ART menu editor (`MenuEditor`, `useLooks`), preview (`StripPreview`), page frame, film simulation data, look-pack builder | Both apps |
-| `apps/site` | Public site: Home, Features, Film Simulations, Install | GitHub Pages (`https://cfu288.github.io/EPM2Mod/`, `.github/workflows/site.yml`) |
-| `apps/local` | Local installer app: build firmware, select film simulations, write to SD card or download zip | `epm2mod serve` (`cli/src/epm2mod/serve.py`) from git-ignored `cli/src/epm2mod/app/` |
+| Folder                        | Purpose                                                                                                                   | Served by                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `packages/ui` (`@epm2mod/ui`) | ART menu editor (`MenuEditor`, `useLooks`), preview (`StripPreview`), page frame, film simulation data, look-pack builder | Both apps                                                                            |
+| `apps/site`                   | Public site: Home, Features, Film Simulations, Install                                                                    | GitHub Pages (`https://cfu288.github.io/EPM2Mod/`, `.github/workflows/site.yml`)     |
+| `apps/local`                  | Local installer app: build firmware, select film simulations, write to SD card or download zip                            | `epm2mod serve` (`cli/src/epm2mod/serve.py`) from git-ignored `cli/src/epm2mod/app/` |
 
 **Import rules (enforced by lint).** Apps import shared code only from `@epm2mod/ui` and `@epm2mod/ui/theme.css`. Never import from another app or from internal paths inside `packages/ui`. Put shared code in `packages/ui` and export it from `src/index.ts`.
 
