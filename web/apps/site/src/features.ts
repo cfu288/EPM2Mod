@@ -16,7 +16,7 @@ export const features: Feature[] = [
     name: 'Film simulations',
     summary: 'Film simulations such as Portra and Ektachrome replace the Olympus art filters.',
     steps: [
-      'Install EPM2Mod with the installer. It puts the film simulations on the SD card.',
+      'Write a look pack to your SD card with the installer or the Film Simulations page.',
       'MENU → SETUP → Custom Menu → J → Load Looks → Load.',
       'Press OK, select Picture Mode, and scroll right past Custom.',
     ],
@@ -40,7 +40,7 @@ export const features: Feature[] = [
   {
     id: 'level-gauge',
     name: 'Level gauge',
-    summary: 'A level gauge helps you keep horizons straight by showing you when you are tilted.',
+    summary: 'Shows horizontal and vertical tilt bars in live view so you can keep horizons straight.',
     steps: [
       'MENU → SETUP → Custom Menu → D → ▶/Info Settings → LV-Info → Level Gauge. Press RIGHT, choose On, and press OK.',
       'In live view, press INFO until the bars appear.',
@@ -108,7 +108,7 @@ export const features: Feature[] = [
     steps: [
       'MENU → SETUP → Shooting Menu 2 → Bracketing → ART BKT. Press RIGHT, highlight On without pressing OK, and press RIGHT again.',
       'Set each film simulation you want to On.',
-      'In playback, show a RAW photo, press OK, and select RAW Data Edit → ART BKT → Yes.',
+      'In playback, open a RAW photo, press OK, select RAW Data Edit, and press OK. Select ART BKT, press OK, then select Yes and press OK.',
     ],
     screens: [
       { src: 'ui/art-bkt-rows.png', alt: 'The ART BKT screen with Portra 400 and Velvia set to On' },
@@ -121,9 +121,9 @@ export const features: Feature[] = [
     summary:
       'Snap focus sets the lens to a distance you choose in advance with one press of Fn, so you shoot without waiting for AF.',
     steps: [
-      'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Preset MF.',
-      'To change the distance (2m by default): MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance.',
-      'Press Fn: the lens goes to the distance in MF. Press Fn again to go back to the AF mode you had before.',
+      'MENU → SETUP → Custom Menu → B → Button Function → Fn Function → Preset MF.',
+      'To change the distance (2m by default): MENU → SETUP → Custom Menu → A → Preset MF distance.',
+      'Press Fn to focus at the preset distance in MF. Press Fn again to return to your previous AF mode.',
     ],
     screens: [
       { src: 'ui/preset-mf-fn-function.png', alt: 'The Fn Function picker at Preset MF with its help text' },
@@ -136,9 +136,9 @@ export const features: Feature[] = [
     summary: 'Switch to a saved Myset with one press of Fn, or choose it on the top menu in place of iAUTO.',
     steps: [
       'Set the camera the way you want it. Then MENU → SETUP → Shooting Menu 1 → Reset/Myset → Myset1 → Set.',
-      'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Myset1.',
-      'Press Fn to switch to Myset1. Press Fn again to go back.',
-      'For the top menu: MENU → SETUP → Custom Menu → B. Button/Dial → Mysets for iAUTO → On.',
+      'MENU → SETUP → Custom Menu → B → Button Function → Fn Function → Myset1.',
+      'Press Fn to switch to Myset1. Press Fn again to exit.',
+      'For the top menu: MENU → SETUP → Custom Menu → B → Mysets for iAUTO → On.',
     ],
     screens: [
       { src: 'ui/myset-fn-function.png', alt: 'The Fn Function picker at Myset1 with its help text' },

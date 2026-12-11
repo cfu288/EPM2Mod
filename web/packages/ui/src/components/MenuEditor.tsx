@@ -108,7 +108,7 @@ export function MenuEditor({ looks, liked, place = null, onPlaced }: Props) {
                 }}
                 className="btn bg-ink hover:text-ink px-4 text-white hover:bg-white disabled:bg-white disabled:opacity-100"
               >
-                Put it there
+                Add to entry
               </button>
               <button type="button" onClick={onPlaced} className="btn px-4">
                 Cancel

@@ -11,9 +11,9 @@ export function Home() {
         <div>
           <h1 className="font-display text-5xl font-extrabold tracking-tight sm:text-6xl">EPM2Mod</h1>
           <p className="text-ink-soft mt-6 max-w-md text-lg">
-            Custom firmware for the E-PM2 that adds film simulations, interval shooting, a level gauge, focus peaking, a
-            lowest shutter speed for ISO Auto and spot metering at the AF point. In playback, it can compare two photos
-            side by side and develop one RAW in several film simulations.
+            Custom firmware for the Olympus PEN E-PM2. Adds film simulations, interval shooting, a level gauge, focus
+            peaking, lowest shutter speed for ISO Auto, spot metering at the AF point, snap focus, Mysets, and Disable
+            IBIS. In playback, compare two photos side by side or develop one RAW in multiple film simulations.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href={href('install')} className="btn bg-ink hover:text-ink py-3 text-white hover:bg-white">

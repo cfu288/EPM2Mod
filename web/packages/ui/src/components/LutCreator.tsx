@@ -143,7 +143,7 @@ function Rows({ fit }: { fit: FitDone }) {
   return (
     <section aria-labelledby="lut-rows-heading" className="max-w-3xl">
       <h3 id="lut-rows-heading" className="font-display text-xl font-extrabold tracking-tight">
-        Attempted LUT conversion results
+        LUT fit results
       </h3>
       <div className="mt-3 grid gap-y-2 pb-2 text-sm font-bold sm:grid-cols-[10rem_11rem_minmax(0,1fr)] sm:gap-x-4">
         <span className="hidden sm:block" />
@@ -213,7 +213,9 @@ function Result({ fit }: { fit: FitDone }) {
     <div className="space-y-4">
       <Rows fit={fit} />
       {warn && (
-        <p className="border-ink max-w-2xl border-l-4 pl-4">The camera may be further off for this LUT than shown.</p>
+        <p className="border-ink max-w-2xl border-l-4 pl-4">
+          Actual camera colors may differ more than this estimate shows.
+        </p>
       )}
       <details className="max-w-3xl">
         <summary className="cursor-pointer text-sm font-bold">Show the numbers</summary>
@@ -351,12 +353,12 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
       {missing ? (
         <>
           <p className="max-w-2xl">
-            First choose the firmware file of your camera. It is E1019999.BIN in the DCOLYMP folder of the SD card that
-            you installed EPM2Mod with. If it is no longer there, the{' '}
+            Select your camera&apos;s firmware file (DCOLYMP/E1019999.BIN from the SD card you used to install EPM2Mod).
+            If you deleted it, the{' '}
             <a href={installHref} className="hover:text-ink-soft underline">
               installer
             </a>{' '}
-            writes it again. Nothing is uploaded.
+            can write a fresh copy. Your file stays in your browser and is never uploaded.
           </p>
           <label
             onDragOver={(event) => {
@@ -439,7 +441,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
       {step !== null && (
         <div className="max-w-2xl">
           <p>
-            Generating your film simulation. This takes about half a minute on a fast computer and longer on a slow one.
+            Fitting your film simulation. This takes about 30 seconds on a fast computer and longer on older hardware.
           </p>
           <progress className="accent-ink mt-2 w-full" max={FIT_STEPS} value={step} aria-label="Fit progress" />
         </div>

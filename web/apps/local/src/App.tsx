@@ -32,11 +32,11 @@ function stages(job: Job | null, firmware: Firmware) {
   if (firmware === 'films') return [{ label: write, step: 1 }]
   if (firmware === 'original')
     return [
-      { label: "Download Olympus's firmware and check it", step: 1 },
+      { label: 'Download and verify original Olympus firmware', step: 1 },
       { label: write, step: 2 },
     ]
   return [
-    { label: "Download Olympus's firmware", step: 1 },
+    { label: 'Download original Olympus firmware', step: 1 },
     { label: 'Add EPM2Mod', step: 3 },
     { label: 'Check the result', step: 4 },
     { label: write, step: 5 },
@@ -189,7 +189,7 @@ function StartStep(props: {
                 </select>
                 {props.cards.length > 1 && (
                   <p className="text-ink-soft">
-                    To find the camera&apos;s card, take it out and see which entry goes away.
+                    To identify your camera&apos;s SD card, remove it and see which entry disappears.
                   </p>
                 )}
               </>
@@ -253,8 +253,8 @@ function StabilizerOption(props: { on: boolean; onChange: (on: boolean) => void 
               Disable IBIS
             </label>
             <p id={`${id}-line`} className="text-ink-soft text-sm">
-              Choose this if your camera's IBIS is broken. This turns IBIS off everywhere on the camera, so you cannot
-              use it. The camera starts faster.
+              Select this if your camera&apos;s image stabilizer is broken. It disables IBIS everywhere so the camera
+              starts faster without a blinking IS icon.
             </p>
           </div>
         </div>
@@ -299,7 +299,7 @@ function FirmwareStep(props: {
         <Choice
           group="firmware"
           title="Film simulations only"
-          line="Change the film simulations or put the Olympus art filters back (only if EPM2Mod is already installed)."
+          line="Change your film simulations or restore the Olympus art filters (requires EPM2Mod on the camera)."
           checked={props.firmware === 'films'}
           onChoose={() => {
             props.onFirmware('films')
@@ -358,8 +358,8 @@ function FilmsStep(props: {
         }
       >
         <p>
-          The default film simulations replace the 12 Olympus art filters. Customize to choose others or to keep Olympus
-          art filters.
+          The default film simulations replace all 12 Olympus art filters. Select Customize to choose others or keep
+          stock Olympus art filters.
         </p>
         <ArtMenu title="The default film simulations" slots={DEFAULT_MENU} />
         <FilmCredit />
@@ -384,7 +384,7 @@ function FilmsStep(props: {
             }}
             className={primary}
           >
-            {props.zip ? 'Make the zip' : 'Write to the card'}
+            {props.zip ? 'Create zip' : 'Write to SD card'}
           </button>
         </>
       }
@@ -418,11 +418,11 @@ function BuildStep(props: {
   const failedTitle =
     doneCount === list.length - 1
       ? job?.card == null
-        ? 'Could not make the zip'
-        : 'Could not write to the card'
+        ? 'Could not create the zip'
+        : 'Could not write to the SD card'
       : doneCount === 0
         ? 'Could not download the firmware'
-        : 'The firmware could not be made'
+        : 'Could not build the firmware'
   return (
     <Step
       title={failed ? failedTitle : title}
@@ -463,7 +463,7 @@ function BuildStep(props: {
       ) : (
         <p className="text-ink-soft text-sm">
           {props.firmware !== 'films' && 'This takes about a minute. '}
-          {job?.card != null && 'Do not take the card out.'}
+          {job?.card != null && 'Do not remove the SD card.'}
         </p>
       )}
     </Step>
@@ -485,7 +485,7 @@ function InstallStep(props: {
   const what = props.noStabilizer
     ? `${NO_STABILIZER} is`
     : {
-        original: "Olympus's original firmware is",
+        original: 'Original Olympus firmware is',
         epm2mod: 'EPM2Mod is',
         films: job.slots.some((slot) => slot.film !== null)
           ? 'The film simulations are'
@@ -528,7 +528,7 @@ function InstallStep(props: {
       <p className="text-ink-soft text-sm">
         {films
           ? 'If there is no Load Looks row, install EPM2Mod first.'
-          : `If the camera starts normally, turn it off and do step ${String(flash)} again.`}{' '}
+          : `If the camera starts normally, turn it off and repeat step ${String(flash)}.`}{' '}
         <a className="hover:text-ink underline" href={HELP}>
           Install guide
         </a>
@@ -628,7 +628,7 @@ export default function App() {
     return (
       <PageFrame subtitle="Installer">
         <main className="mx-auto max-w-3xl px-4 py-10">
-          <Step title="The installer is finished">
+          <Step title="Installation complete">
             <p>You can close this tab.</p>
           </Step>
         </main>
