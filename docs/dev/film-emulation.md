@@ -1,99 +1,73 @@
-# Film simulations: how they are made and measured
+# Film simulations how they are made and measured
 
-A film simulation is a set of numbers for the camera's own colour stages (matrix, six-axis, tone curves, saturation,
-chroma curves), fitted so that the camera's JPEG matches a simulation of the film. The firmware keeps Olympus's 12
-art filters; a look pack on the SD card puts a film into the ART entries it lists
-([guide](../guide/film-looks.md)). The stages and how a film reaches them: [colour-pipeline.md](colour-pipeline.md).
-The lab notes: `experiments/2026-11-09-film-portra/NOTES.md` (method, model) and
-`experiments/2026-11-20-film-camera-round/NOTES.md` (the latest round); every flash is in the
-[camera log](../camera-log/README.md).
+A film simulation is a set of parameters for the camera's color stages (matrix and six-axis and tone curves and saturation and chroma curves) fitted so the camera JPEG matches a target simulation. The firmware keeps all 12 Olympus art filters. A look pack on the SD card overwrites the ART entries it lists ([film simulations guide](../guide/film-looks.md)).
 
-The catalogue has 35 films (`data/films/catalogue.json`). 22 are fitted to simulations of **spektrafilm**
-(CC BY-SA 4.0), 10 to **Spectral Film LUT** (MIT); the second simulator renders the same film differently (ΔE 5–9),
-so its films carry the note "simulated with Spectral Film LUT" (`experiments/2026-11-19-film-sources/NOTES.md`).
-Three more (Nostalgic Neg., Classic Neg., Bleach Bypass, added 2026-12-07) are fitted to LUTs of **Fujifilm Camera
-Profiles** by abpy (CC BY-NC-SA 4.0: no commercial use) that convert a finished picture; their target is the LUT applied
-to stock Natural. Each was fitted four ways and all twelve fits were developed on the camera on 2026-12-07; the catalogue
-holds the best of each (`experiments/2026-12-07-fuji-films/NOTES.md`).
-No grain, halation or other texture: only colour and tone.
+For pipeline stage details, see [colour-pipeline.md](colour-pipeline.md). For research notes, see `experiments/2026-11-09-film-portra/NOTES.md` (method and model) and `experiments/2026-11-20-film-camera-round/NOTES.md` (latest calibration round). Every flash is recorded in the [camera log](../camera-log/README.md).
 
-## 1. What "accurate" means
+The catalog (`data/films/catalogue.json`) contains 35 film simulations:
 
-**The target.** For each film, a 3-D table that says which output colour each input colour should give: the
-simulator's rendering of the film (a negative printed on its paper or print film, a slide viewed directly), with
-V-Log/V-Gamut input and sRGB output. It is a simulation, not a scan of real film: everything below measures how
-close the camera comes to the simulation, not how close the simulation is to the film.
+- 22 fitted to **spektrafilm** (CC BY-SA 4.0).
+- 10 fitted to **Spectral Film LUT** (MIT). Because Spectral Film LUT renders the same stocks differently (ΔE 5–9), its catalog entries note "simulated with Spectral Film LUT" (`experiments/2026-11-19-film-sources/NOTES.md`).
+- 3 (Nostalgic Neg. and Classic Neg. and Bleach Bypass, added 2026-12-07) fitted to **Fujifilm Camera Profiles** by abpy under CC BY-NC-SA 4.0 (no commercial use). Their target is the LUT applied to stock Natural. Each was fitted four ways and developed on the camera on 2026-12-07 (`experiments/2026-12-07-fuji-films/NOTES.md`).
 
-**The score.** For each colour patch, the difference between the camera's colour and the target's in **ΔE**
-(CIEDE2000):
+All film simulations adjust color and tone only. None add grain or halation.
+
+## 1. What accurate means
+
+**Target.** Each film simulation uses a 3D LUT mapping V-Log/V-Gamut input colors to sRGB output colors (a negative printed on paper or print film, or a slide viewed directly). Every measurement below compares the camera output against that software simulation rather than against physical film scans.
+
+**Score.** Color accuracy is measured in **ΔE** (CIEDE2000) between each camera patch and its target patch:
 
 | ΔE | What it looks like |
 |---|---|
 | below 1 | no visible difference, even side by side |
 | 1 to 2 | visible only side by side, if you look for it |
 | 2 to 3 | visible at a glance side by side |
-| 5 and up | clearly a different colour |
+| 5 and up | clearly a different color |
 
-A group's score ("natural colours 1.2") is the mean over its patches.
+A group score (such as "natural colors 1.2") is the mean ΔE across all patches in that group.
 
-## 2. How a film is measured: a synthetic test RAW
+## 2. Measure a film simulation with a synthetic test RAW
 
-Photographing charts brings errors as large as what is measured (light, lens, patch finding, white balance). We give
-the camera a **synthetic RAW** instead: a file in its own raw format with every pixel value known
-(`emulator/testraw/PB130001.ORF`, made by `make_mock2.py` of `experiments/2026-11-09-film-portra/` with our encoder
-`orfcodec.py` and a real photo's header, owner name and serial blanked; the other test RAWs are in git at 0fe516d).
+Photographing physical charts introduces lighting and lens and white-balance errors as large as the differences being measured. Instead, we feed the camera a **synthetic RAW** (`emulator/testraw/PB130001.ORF`) with exact known pixel values. `make_mock2.py` and `orfcodec.py` in `experiments/2026-11-09-film-portra/` generate it using a real photo header with personal metadata blanked (older test RAWs are in git at `0fe516d`).
 
-1. Put the film on the card (a look pack, `epm2mod films set` or `epm2mod look pack`) and the RAW in `DCIM/100OLYMP/`.
-2. On the camera: Load Looks; for each ART entry, choose it as Picture Mode, then RAW Data Edit → [Current] on the RAW.
-   The camera writes a JPEG as it would for a photo with that film.
-3. `read_mock.py` finds each patch (it undoes the camera's lens distortion correction) and reads its colour, and the
-   white balance and colour matrix the camera applied (EXIF).
-4. `check_film.py` scores the JPEG against the target and against the model's prediction.
+1. Write the look pack to the SD card (`epm2mod films set` or `epm2mod look pack`) and copy the test RAW into `DCIM/100OLYMP/`.
+2. On the camera, run **Load Looks**. Select each ART entry as **Picture Mode** and develop the RAW with **RAW Data Edit → Current**.
+3. Run `read_mock.py` to undo lens distortion correction and read each patch color plus the EXIF white balance and color matrix.
+4. Run `check_film.py` to score the JPEG against both the target LUT and the model prediction.
 
-The file never changes, so builds can be compared directly; two developments with one build give the same colours
-(2026-11-20: pixel-equal).
+Because the synthetic RAW never changes, builds are directly comparable. Developing the same RAW twice on the same build produces pixel-identical JPEGs (verified 2026-11-20).
 
-`PB130001.ORF`, the main image:
+Main test image (`PB130001.ORF`):
 
-| Group | Patches | Why |
+| Group | Patches | Purpose |
 |---|---|---|
-| Natural colours | 3,535 | ordinary colours at ordinary brightness; the best single summary |
-| Hold-out colours | 1,000 | ordinary colours the fitting never uses; an honesty check |
+| Natural colors | 3,535 | ordinary colors at ordinary brightness; best single summary |
+| Hold-out colors | 1,000 | ordinary colors excluded from fitting; honesty check |
 | Gray ramps | 644 | neutral tones from black to clipping; tints in shadows and highlights |
-| Near-neutrals | 576 | almost-gray colours, where small tints show |
-| ColorChecker at five exposures | 336 | the 24-colour chart, two stops under to two stops over |
+| Near-neutrals | 576 | almost-gray colors where small tints show |
+| ColorChecker at five exposures | 336 | 24-color chart from two stops under to two stops over |
 | Skin series | 45 | skin tones from dark to bright |
-| Edge-of-gamut colours | 300 | extreme colours |
-| Coarse colour cube, markers, repeats | about 480 | coverage, patch location, uniformity |
+| Edge-of-gamut colors | 300 | extreme saturated colors |
+| Coarse color cube, markers, repeats | about 480 | coverage, patch location, uniformity |
 
-`PB130002.ORF` is two thirds sky and sea blue and one third repeats of the main patches: some processing depends on
-the whole picture, and a film free of it gives the repeats the same colours in both files.
+A second test RAW (`PB130002.ORF`) fills two thirds of the frame with blue sky and sea and repeats main patches in the remaining third. A scene-independent film simulation produces identical patch colors in both files.
 
-What it cannot test: real light and spectra (the patches are written as camera raw values under one light), the
-processing of real scenes (flat patches: no noise reduction, sharpening or local contrast), live view and movies.
+Synthetic RAW tests do not measure real-world light spectra or scene-dependent sharpening and noise reduction or live view and movie rendering.
 
-## 3. How a film is fitted
+## 3. Fit a film simulation
 
-1. **Model fit.** A model of the camera (`model2.py`: it predicts the JPEG of any raw input for given stage values)
-   is fitted to the target with no camera involved: `fit_film2.py --lut TARGET --name NAME`. The model's constants
-   come from developments of the test RAW alone: `calib/model3.npz`, fitted on the 31 colour films developed on the
-   camera without the 12-region stage (`experiments/2026-11-20-model-calibration/NOTES.md` §10); on films it was not
-   fitted to it predicts the camera to 0.6–0.7 ΔE on natural colours.
-2. **Camera reading.** Develop the test RAW with the film, read it.
-3. **Correction.** Refit, predicting each patch as "what the camera measured, plus the change the model expects":
-   `fit_film2.py --name NAME2 --anchor READING FIT.npz`. Only the change relies on the model. Develop again and score.
+1. **Model fit.** Run `fit_film2.py --lut TARGET --name NAME` to optimize stage parameters against the camera model (`model2.py`). The model constants (`calib/model3.npz`) were calibrated on 31 color film simulations developed without the 12-region stage (`experiments/2026-11-20-model-calibration/NOTES.md` §10). On unseen film simulations, it predicts camera output to within 0.6–0.7 ΔE on natural colors.
+2. **Camera reading.** Develop `PB130001.ORF` on the camera and read the patches.
+3. **Correction.** Refit with `fit_film2.py --name NAME2 --anchor READING FIT.npz`. This predicts each patch as the camera reading plus the modeled delta so only the delta depends on the model. Develop again and score.
 
-One correction is normally enough: in the round of 2026-11-21 every film landed within 0.02 of its prediction on natural
-colours.
+One correction round is usually enough. In the 2026-11-21 round, every film simulation landed within 0.02 ΔE of its prediction on natural colors.
 
-## 4. Results (2026-11-21, all 32 films on `films-twelve-off`; 2026-12-07, three more)
+## 4. Camera results
 
-Each film's camera development of `PB130001.ORF` against its target, ΔE2000, mean over the group
-(`experiments/2026-11-20-model-calibration/NOTES.md` §11). The film simulations get no 12-region table on this build
-([colour-pipeline.md](colour-pipeline.md) §1); each fit was corrected from a camera reading on it. Tri-X: measured again on
-2026-11-22 (`trix-n3`), after its target was corrected by two stops (the same NOTES, §12).
+Mean ΔE2000 for camera developments of `PB130001.ORF` on `films-twelve-off` (32 film simulations on 2026-11-21) and `snap-focus` (3 Fujifilm-derived film simulations on 2026-12-07). See `experiments/2026-11-20-model-calibration/NOTES.md` §11. Tri-X (`trix-n3`) was re-measured on 2026-11-22 after correcting its target exposure by two stops (§12).
 
-| Film simulation | Target | Natural colours | ColorChecker × 5 | Skin | Grays |
+| Film simulation | Target | Natural colors | ColorChecker × 5 | Skin | Grays |
 |---|---|---|---|---|---|
 | Portra 400 | spektrafilm | 1.08 | 1.53 | 1.21 | 0.85 |
 | Ektachrome | spektrafilm | 1.13 | 1.65 | 1.32 | 0.72 |
@@ -131,66 +105,45 @@ Each film's camera development of `PB130001.ORF` against its target, ΔE2000, me
 | Classic Neg. | Fujifilm Camera Profiles | 1.28 | 2.07 | 2.27 | 0.79 |
 | Bleach Bypass | Fujifilm Camera Profiles | 1.22 | 2.09 | 1.72 | 0.60 |
 
-The last three rows: measured on 2026-12-07 on `snap-focus` (RAW Data Edit → ART BKT), first fits with no camera
-correction; their target is the LUT applied to the camera's own Natural development of the same RAW.
+The last three rows were measured on 2026-12-07 on `snap-focus` using **RAW Data Edit → ART BKT** without a camera correction round. Their target is each LUT applied to the camera's Natural development of the same RAW.
 
-Median over the 31 colour films of 2026-11-21: natural colours 1.04 (0.89–1.36), hold-out colours 1.06, ColorChecker 1.72
-(1.28–2.53), skin 1.08, grays 0.75. On `films-look-exif` (Natural's 12-region table on every film) the same films gave
-1.19, 1.23, 1.82, 1.14 and 0.84; every film is closer to its target on natural colours, hold-out colours and the
-ColorChecker. Stock Natural against the same targets: 3.9–6.0 on natural colours. Double-X is scored in black and white: the camera
-matches its model to 0.11, and the fit is 0.07 L* from its target.
+Medians across the 31 color film simulations (2026-11-21):
 
-How to read this:
+- Natural colors: 1.04 (range 0.89–1.36)
+- Hold-out colors: 1.06
+- ColorChecker: 1.72 (range 1.28–2.53)
+- Skin: 1.08
+- Grays: 0.75
 
-- **Ordinary colours, skin and grays are at "visible only side by side" or better** for every film.
-- **Saturated chart colours are the weak spot** (single patches 3 to 10 off, worst when overexposed): the six-axis
-  stage cannot treat neighbouring hues or dark and bright colours separately. The camera's 12-region stage could, but
-  a table for it cannot yet be predicted well enough to fit one per film
-  (`experiments/2026-11-20-model-calibration/NOTES.md` §6).
-- **Edge-of-gamut colours stay 11 to 17 off** for every film (stock Natural 14 to 22): after the colour matrix one
-  channel goes negative, the tone curves darken it and the camera caps chroma. A limit of the camera.
-- **Floor:** about 0.7 on natural colours (8-bit JPEG and the camera's rounding): the camera matches the model to
-  0.6–0.7 on films it was not fitted to.
-- **For scale:** a tenth of a stop of exposure moves the picture about 1.2; auto white balance drifting 2 % about 0.7.
-- **Scene independence:** in the blue-scene test all 2,194 repeated patches matched the main image (Portra,
-  Ektachrome, Pro 400H, 2026-11-12).
-- **Weakest:** Portra 800 +2 (ColorChecker 2.53, skin 1.78) and Portra 800 +1 (2.11; their catalogue note says
-  "less accurate"), and among the Spectral Film LUT films Natura 1600, FP-100C, Vericolor III and Agfa Vista 100
-  (ColorChecker 2.0–2.3). Nostalgic Neg. (natural colours 1.49) and Classic Neg. (skin 2.27) are outside the range of
-  the others (section 5); for Classic Neg. no fit of the camera's stages reached skin 1.78
-  (`experiments/2026-12-07-fuji-films/NOTES.md` §3).
+Before disabling Natural's 12-region table (`films-look-exif`), those medians were 1.19 and 1.23 and 1.82 and 1.14 and 0.84. Stock Natural against the same targets scores 3.9–6.0 on natural colors. Double-X is scored in black and white (camera matches model to 0.11; fit is 0.07 L* from target).
+
+How to interpret these scores:
+
+- **Ordinary colors and skin and grays** are at "visible only side by side" or better for almost every film simulation.
+- **Saturated chart colors are the weak spot** (individual patches 3–10 ΔE off, worst when overexposed). The six-axis stage cannot separate neighboring hues or brightness levels. The 12-region stage could help once its model is accurate enough (`experiments/2026-11-20-model-calibration/NOTES.md` §6).
+- **Edge-of-gamut colors stay 11–17 ΔE off** (stock Natural 14–22 ΔE). After the color matrix, negative channels are darkened by tone curves and capped in chroma by the hardware.
+- **Measurement floor is about 0.7 ΔE** on natural colors due to 8-bit JPEG quantization and camera rounding.
+- **Reference scale.** A 1/10 stop exposure shift moves colors by about 1.2 ΔE. A 2% auto white balance drift moves them by about 0.7 ΔE.
+- **Scene independence.** In the blue-scene test, all 2,194 repeated patches matched the main image (Portra and Ektachrome and Pro 400H on 2026-11-12).
+- **Weakest fits.** Portra 800 +2 (ColorChecker 2.53, skin 1.78) and Portra 800 +1 (2.11) note lower accuracy in the catalog. Among Spectral Film LUT fits, Natura 1600 and FP-100C and Vericolor III and Agfa Vista 100 score 2.0–2.3 on ColorChecker. Nostalgic Neg. (natural 1.49) and Classic Neg. (skin 2.27) fall outside the usual range because of brightness-dependent hue shifts (`experiments/2026-12-07-fuji-films/NOTES.md` §3).
 
 ## 5. Limits and open points
 
-- The films match a **simulation**; nobody has compared them with real film here.
-- **Nostalgic Neg. and Classic Neg. ship at their best fit, outside the limits the other films meet.** Their looks
-  change a colour differently in shadows and in highlights. The six-axis stage moves a hue the same way at every
-  brightness, so the fitter trades ordinary colours against skin: 21 fits lay on one line between the two. The camera
-  matched the model to 0.60–0.65 on all twelve test fits, so the gap is the stages, not the measurement
-  (`experiments/2026-12-07-fuji-films/NOTES.md` §3 and §9).
-- **The Fujifilm Camera Profiles targets** are the LUTs applied to the camera's Natural development. The LUTs are made
-  for a Provia picture, so the target is the look on an Olympus picture, not a Fujifilm camera's own rendering.
-- No grain or halation.
-- Live view and movies show the film (camera-tested 2026-11-18) through stages 1 to 6, as the photo now does (no
-  12-region table for the films); how close they are to the photo is not measured.
-- White balance presets Shade (7500 K) and Incandescent (3000 K) were measured, and the films hold
-  (`experiments/2026-11-09-film-portra/NOTES.md` §44).
-- RAW Data Edit froze and restarted the camera twice (2026-11-12): one cause was found and fixed (`seven-fixes-1`);
-  the other is open (camera log).
-- Deep shadows are a little darker than negative-film targets ask for (lifted blacks are not fully reproduced).
-- A photo records the film's name in ImageDescription; RAW Data Edit keeps the RAW's own name.
+- Every fit targets a **software simulation** rather than physical film scans.
+- **Nostalgic Neg. and Classic Neg. ship at their hardware-limited best fit.** Their targets shift hue differently in shadows and highlights. Because the six-axis stage shifts a hue identically at every brightness, the fitter trades ordinary colors against skin (`experiments/2026-12-07-fuji-films/NOTES.md` §3 and §9).
+- **Fujifilm Camera Profiles targets** apply Provia-to-film LUTs onto Olympus Natural rather than a Fujifilm camera's own Provia rendering.
+- Film simulations add no grain or halation.
+- Live view and movies display film simulations through stages 1–6 (camera-tested 2026-11-18). Their exact accuracy compared to stills is not measured.
+- Shade (7500 K) and Incandescent (3000 K) white-balance presets were measured and hold accuracy (`experiments/2026-11-09-film-portra/NOTES.md` §44).
+- RAW Data Edit froze and restarted the camera twice on 2026-11-12. One cause was fixed (`seven-fixes-1`); the other remains open in the camera log.
+- Deep shadows render slightly darker than negative-film targets request (lifted blacks are not fully reproduced).
 
-## 6. Adding or changing a film
+## 6. Add or change a film simulation
 
-1. **Target:** `spektrafilm-lut build --film F --print P --input vlog --output srgb --resolution 33` for a negative
-   with its print (`bake_slide.py` for a slide), or Spectral Film LUT for a film spektrafilm does not have
-   (`experiments/2026-11-19-film-sources/scripts/sfl_build.py`, same input and output).
-2. **Fit:** `fit_film2.py --lut TARGET --name NAME --edge-weight 0.25`.
-3. **Try it on the camera without the catalogue:** `uv run epm2mod look pack LIST -o EPM2LOOK.BIN` from a look list
-   of fit files; develop the test RAW with it; read and score it.
-4. **Correct** from that reading (§3) and check again.
-5. **Add it:** the fit in `data/films/fits/` (a new file name when a firmware spec already uses the old one), an entry
-   in `data/films/catalogue.json`, then `uv run python web/scripts/export_films.py`, `web/scripts/render_previews.py`
-   (the name picture of the menu strip) and `uv run epm2mod repo generate`.
+1. **Generate the target LUT.** For spektrafilm negatives, run `spektrafilm-lut build --film F --print P --input vlog --output srgb --resolution 33` (or `bake_slide.py` for slides). For Spectral Film LUT, use `experiments/2026-11-19-film-sources/scripts/sfl_build.py`.
+2. **Fit the model.** Run `fit_film2.py --lut TARGET --name NAME --edge-weight 0.25`.
+3. **Test on the camera.** Pack a look file with `uv run epm2mod look pack LIST -o EPM2LOOK.BIN`. Develop `PB130001.ORF` on the camera and score the JPEG.
+4. **Correct and re-verify.** Run a camera-anchored correction (§3) and score again.
+5. **Commit to the catalog.** Save the `.npz` fit in `data/films/fits/` (use a new filename if an older spec references the previous one) and add an entry to `data/films/catalogue.json`. Then run `uv run python web/scripts/export_films.py` and `web/scripts/render_previews.py` and `uv run epm2mod repo generate`.
 
-To return to the original firmware, flash `firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN`.
+To restore stock firmware at any time, flash `firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN`.

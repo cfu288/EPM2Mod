@@ -1,64 +1,48 @@
 # Camera scripts
 
-A **camera script** is a test that the camera runs by itself. You write it as a text file on the computer: press
-these keys, set this setting, read that one, take a picture, and what each step must give. The computer compiles it
-to `EPM2CMD.BIN`, the camera runs that file from the card, and the Debug Log file `EPM2LOG.BIN` is the result. A
-reader on the computer turns the log into one verdict per acceptance criterion: PASS, FAIL or NO RECORD.
+A **camera script** is an automated test that runs directly on the E-PM2 without pressing buttons by hand. Write the test as a plain text file listing keys to press and settings to read or write and pictures to take and expected outcomes. `epm2mod script stage` compiles it into `EPM2CMD.BIN` on the SD card. The camera executes that file and writes events to `EPM2LOG.BIN`. `epm2mod script read` turns the log into one result per acceptance criterion (`PASS` or `FAIL` or `NO RECORD`).
 
-Use a script to test a feature on the camera with no hands on it, and to repeat a test exactly. Over USB the camera
-takes no keys ([camera-shell.md](camera-shell.md)), so a test with menus or pictures needs a script.
+Use camera scripts to repeat menu and shooting tests exactly. Over USB, the camera ignores key presses ([camera-shell.md](camera-shell.md)) so any test involving menus or shooting requires a card script.
 
-The part in the firmware is the **card runner**. It is a developer tool: the pinned build `myset-panel-6` holds
-version 4 of it, the build's description says `"developer_tool": true`, and no user document names it. Version 4
-names the row **Run Custom Script**, starts a run with no key ([Start a run with no key](#start-a-run-with-no-key)),
-and lets a script copy the screen to the card ([Copy the screen to the card](#copy-the-screen-to-the-card)). It ran on
-a camera on 2026-12-09 ([camera log](../camera-log/2026-12-09-myset-panel-6.md)). The worked example below was made
-on `runner-2`, the build pinned before, which holds version 2.
+The firmware component is the **card runner**. Builds from `myset-panel-6` onward include version 4 of the card runner (`"developer_tool": true` in the build description). Its menu row is **Run Custom Script** in Custom Menu J. Version 4 supports scheduled starts without pressing keys ([Start a run with no key](#start-a-run-with-no-key)) and screen captures ([Copy the screen to the card](#copy-the-screen-to-the-card)). The worked tutorial below uses `runner-2` (an older build whose row is **Run EPM2CMD.BIN**). Research notes are in [experiments/2026-12-08-runner-2/NOTES.md](../../experiments/2026-12-08-runner-2/NOTES.md).
 
-Evidence labels: **camera** (the run of 2026-12-08 on an E-PM2, with this runner and the script `myset40.src` inside
-the build usb-live-2), **lab** (the emulator), **code**. The measurements are in
-[the runner's notes](../../experiments/2026-12-08-runner-2/NOTES.md); the design is in the script format review
-(`experiments/2026-12-08-script-format-review/REVIEW.md` on the review's branch).
+## Architecture
 
-## How it is structured
-
-| Part | Where | What it does |
+| Part | Location | Role |
 |---|---|---|
-| Source | your `.src` file | The test: steps, operations, `expect` lines, criterion ids |
-| Compiler | `cli/src/epm2mod/camscript.py` | Parses the source and writes each operation as one to 128 bytes |
-| Table file | `data/cam/script.json` | The operation codes, the key table, the magic and the size limit. The firmware generator `gen/card-runner/mkspec.py` and the compiler both read it, so the two cannot differ |
-| Binary file | `EPM2CMD.BIN` in the card's root | A 12-byte header and the operations, at most 2,048 B |
-| Stamp | 4 bytes of the header | A checksum of the file that starts from a value of the build and its variant. The camera runs only a file whose stamp fits. `epm2mod script stage` is the only command that writes a stamped file |
-| Computer's guard | `data/cam/allow.json`, `NEVER` in `cli/src/epm2mod/camshell.py` | The shell lines and setting values a script may hold. This is where a script is validated |
-| Deny-list on the camera | `data/cam/script-deny.json`, compiled into the firmware | 23 line prefixes the camera refuses whatever the stamp says: a backstop |
-| Emulator check | `epm2mod script check` (`cli/src/epm2mod/scriptlab.py`), `emulator/script-replay.mjs` | The Node helper is beside the emulator's other drivers, because the emulator is a Node program; the command writes its configuration and reads its record. Runs the compiled file by the runner itself in the emulator, three times, and refuses it for the reasons under [What the check refuses](#what-the-check-refuses) |
-| Destructive-screen list | `data/cam/script-screens.json`, written by `gen/card-runner/screens.py` | Ten screens that are one **OK** away from erasing, resetting, overwriting a Myset, pixel mapping, and the Firmware screen |
-| Staging | `epm2mod script stage` | Checks, then writes `EPM2CMD.BIN` to a card folder |
-| Run | the row **Run EPM2CMD.BIN** in Custom Menu J (**Run Custom Script** in `myset-panel-6`) | One run per arm, when live view next shows |
-| Step records | the Debug Log, `EPM2LOG.BIN` | One `cmd_op` record before each operation, written to the card during the run |
-| Reader | `epm2mod script read` | The transcript and the verdict per criterion |
+| Source | your `.src` file | Steps, operations, `expect` lines, and acceptance criterion IDs |
+| Compiler | `cli/src/epm2mod/camscript.py` | Parses source text and encodes each operation as 1 to 128 bytes |
+| Table file | `data/cam/script.json` | Shared opcodes, key table, magic, and size limit read by both `gen/card-runner/mkspec.py` and the compiler |
+| Binary file | `EPM2CMD.BIN` in card root | 12-byte header plus operations (2,048 B maximum) |
+| Build checksum | 4 bytes in header | Checksum seeded with a value unique to the build and variant. The camera runs a script only when its checksum matches (`epm2mod script stage` computes it) |
+| Computer validator | `data/cam/allow.json`, `NEVER` in `cli/src/epm2mod/camshell.py` | Validates every shell command and setting value before staging |
+| On-camera denylist | `data/cam/script-deny.json` compiled into firmware | 23 command prefixes refused by the camera regardless of checksum |
+| Emulator check | `epm2mod script check` (`scriptlab.py`, `emulator/script-replay.mjs`) | Replays the compiled binary in the emulator three times and rejects unsafe scripts |
+| Destructive-screen list | `data/cam/script-screens.json` (`gen/card-runner/screens.py`) | Ten screens one **OK** away from formatting, resetting, overwriting a Myset, pixel mapping, or Firmware screen |
+| Staging | `epm2mod script stage` | Validates, replays in emulator, and writes checksummed `EPM2CMD.BIN` to a card folder |
+| Execution | **Run Custom Script** in Custom Menu J (**Run EPM2CMD.BIN** on `runner-2`) | Runs once per scheduled start when live view opens |
+| Log output | `EPM2LOG.BIN` | Records one `cmd_op` before each operation and flushes to the card during the run |
+| Reader | `epm2mod script read` | Prints transcript and per-criterion results (exit 0 when all pass) |
 
-| Stage | Command or action | Gives |
+Workflow stages:
+
+| Stage | Command or action | Output |
 |---|---|---|
-| 1. Write | an editor | `hello.src` |
-| 2. Check | `epm2mod script check hello.src` | PASS or REFUSED, and the emulator's screens |
-| 3. Stage | `epm2mod script stage hello.src CARDDIR` | `CARDDIR/EPM2CMD.BIN` with its stamp |
-| 4. Run | the camera: set **Run EPM2CMD.BIN** to **On**, then **MENU** until live view | `EPM2LOG.BIN` on the card; three half presses at the end |
-| 5. Read | `epm2mod script read EPM2LOG.BIN hello.src` | one verdict per criterion; exit status 0 when every one passes |
+| 1. Write | Text editor | `hello.src` |
+| 2. Check | `epm2mod script check hello.src` | PASS or REFUSED plus emulator screenshots |
+| 3. Stage | `epm2mod script stage hello.src CARDDIR` | Checksummed `CARDDIR/EPM2CMD.BIN` |
+| 4. Run | Set **Run Custom Script** to **On** and press **MENU** to live view | `EPM2LOG.BIN` on card; three half-presses signal completion |
+| 5. Read | `epm2mod script read EPM2LOG.BIN hello.src` | Per-criterion results (exit 0 on full pass) |
 
 ## Getting started
 
-This tutorial writes a five-step script, checks it, stages it, runs it and reads the result. The script reads the ISO
-setting, sets ISO 200, reads it back, takes one picture and sets ISO Auto again. You need a checkout with the
-emulator and Olympus's firmware (`uv run epm2mod repo init`, `uv run epm2mod repo fetch-stock`). The camera run also needs an
-E-PM2 that runs `runner-2`, its card and a lens.
+This tutorial writes a five-step script that reads ISO and sets ISO 200 and reads it back and takes a photo and restores ISO Auto. You need an initialized clone (`uv run epm2mod repo init`). To run on hardware, you also need an E-PM2 running `runner-2` with an SD card and lens.
 
-The commands below were run on 2026-12-08 and the outputs are theirs, with folder names shortened. The camera run of
-this script was not done: the output of step 6 is the reader's on the emulator's log.
+The outputs below come from running on 2026-12-08 (step 6 shows reader output on the emulator log).
 
-### 1. Make the firmware
+### 1. Build the firmware
 
-The check runs the script on the image the camera runs.
+`script check` runs your script against the exact firmware image installed on the camera:
 
 ```sh
 uv run epm2mod build make runner-2
@@ -68,13 +52,11 @@ uv run epm2mod build make runner-2
 wrote /path/to/epm2-tools/build/runner-2.BIN (firmware, sha256 57248eeb205963b02e3fa92908f09ac9c01ce7ec266697816ccae748bc3917cc)
 ```
 
-When the camera runs the Disable IBIS variant, add `--disable-ibis` to every `epm2mod script` line below. The
-commands make the image themselves; `build make` is here only to show its sha256. The variant's image is
-`runner-2-no-stabilizer.BIN`, sha256 `c0e7c154ec0fab2b8e77bbfb433837621fa8873ad38ef7105184b1a989993df0`.
+If your camera runs the Disable IBIS variant, add `--disable-ibis` to every `epm2mod script` command below. The script commands build the image automatically (`build make` is shown only to display the sha256).
 
 ### 2. Write the script
 
-Save this as `/path/to/hello.src`.
+Save this file as `/path/to/hello.src`:
 
 ```text
 # hello: read ISO, set ISO 200, read it back, take one picture, set ISO Auto again
@@ -108,11 +90,9 @@ step "ISO Auto again"
   expect get 6 == 0 [SET]
 ```
 
-Setting 6 is ISO; 1536 is ISO 200 and 0 is Auto. `criteria` names what the test proves, and each `expect` ends with
-the ids it proves. The camera focuses during `wait 2`. `iso_frame` is the Debug Log event of a recorded frame. The
-emulator takes no picture, so that line carries the word `camera`: the check leaves it out.
+Setting `6` is ISO (`1536` is ISO 200 and `0` is Auto). `criteria` declares the test IDs and each `expect` ends with the IDs it verifies. Because the emulator cannot take photos, the `iso_frame` expectation carries `camera` so `script check` skips it.
 
-### 3. Check it in the emulator with script check
+### 3. Check in the emulator with script check
 
 ```sh
 uv run epm2mod script check /path/to/hello.src
@@ -127,12 +107,9 @@ left to the camera: event iso_frame count >= 1 [SHOT]
 PASS
 ```
 
-The first check of an image makes three emulator states in `build/emu/state/`; with them it took 66 s on a 24-core
-computer. A repeated check of the same image and script reads its result from `build/emu/check-cache/`. Each run's
-folder holds `shots/op-NNN-OFFSET.png`, the screen before each operation, and `transcript.txt`.
+The first check for an image creates three emulator states under `build/emu/state/`. Repeated checks read cached results from `build/emu/check-cache/`. Each run folder holds `shots/op-NNN-OFFSET.png` (the screen before each operation) and `transcript.txt`.
 
-A value that the guard does not know is refused before any emulator run. With `set 6 1500` in place of
-`set 6 1536`:
+`script check` rejects any unvalidated setting value before starting the emulator (for example `set 6 1500`):
 
 ```text
 REFUSED:
@@ -140,20 +117,20 @@ REFUSED:
   line 12 'set 6 1500' ('app Set_CameraUserInfo 6 1500'): value 1500 for info 6 was neither seen in the lab nor read from this camera
 ```
 
-### 4. Stage it with script stage and list it with script show
+### 4. Stage with script stage and inspect with script show
 
 ```sh
 uv run epm2mod script stage /path/to/hello.src /path/to/card
 ```
 
-`stage` runs the check again, then writes the stamped file:
+`script stage` re-runs the check and writes the checksummed binary:
 
 ```text
 PASS
 staged /path/to/card/EPM2CMD.BIN 115 B sha256 f2c9aaefa8705c42f9bc1e8c246bc995cbb714bb2c6470cc343d3a4f47289049
 ```
 
-`/path/to/card` is a folder. Copy `EPM2CMD.BIN` to the card's root and delete an old `EPM2LOG.BIN` there. To see what a compiled file holds:
+Copy `EPM2CMD.BIN` to the root of your SD card and delete any old `EPM2LOG.BIN`. To inspect a compiled script, run:
 
 ```sh
 uv run epm2mod script show /path/to/card/EPM2CMD.BIN
@@ -175,30 +152,27 @@ uv run epm2mod script show /path/to/card/EPM2CMD.BIN
  112  get 6
 ```
 
-The number is the operation's offset in the file. The records in the log name an operation by this offset.
+The left column shows each operation's byte offset in `EPM2CMD.BIN`. Debug Log records reference operations by this offset.
 
-### 5. Run it on the camera
+### 5. Run on the camera
 
-The camera runs `runner-2` ([install.md](../user/install.md) says how to flash a build). Aim it at a lit object about
-1 m away.
+Flash `runner-2` ([install.md](../user/install.md)) and aim the camera at a lit subject about 1 m away:
 
-1. **MENU**, ▶, **OK**, ▼ to the gears tab (**Custom Menu**), ▶, ▼ to **J. Utility**, ▶, ▼ to **Run EPM2CMD.BIN**
-   (the last row), ▶, ▼ to **On**, **OK**.
-2. Press **MENU** until live view shows, then put the camera down. The run starts. A key pressed by hand during the
-   run goes into the run too.
-3. Wait for the end signal: the camera focuses three times in a row. Every record is on the card before it.
-4. Switch the camera off and put the card in the computer.
+1. Go to **MENU → SETUP → Custom Menu → J. Utility → Run EPM2CMD.BIN** (or **Run Custom Script** on newer builds).
+2. Select **On** and press **OK**.
+3. Press **MENU** until live view opens and set the camera down. Do not press buttons during the run because the camera injects manual presses into the sequence.
+4. Wait for the end signal (three autofocus half-presses in a row). The camera flushes every log record before signaling completion.
+5. Turn the camera off and insert the SD card into your computer.
 
-If the menu has no Custom Menu tab, set it to show in **MENU** → Setup Menu (wrench tab) → **Menu Display**. The
-runner sets Debug Log to On by itself and leaves it On. The row is Off again after the arm.
+If the Custom Menu tab is hidden, enable it in **MENU → SETUP → Setup Menu (wrench tab) → Menu Display**. The card runner turns **Debug Log** on automatically and resets its own row back to **Off** when the run starts.
 
-### 6. Read the result with script read
+### 6. Read results with script read
 
 ```sh
 uv run epm2mod script read /path/to/EPM2LOG.BIN /path/to/hello.src
 ```
 
-The reader's output on the emulator's log of step 3 (`build/emu/check-cache/2059.../cardout/EPM2LOG.BIN`):
+Example output on the emulator log from step 3:
 
 ```text
 test hello
@@ -232,197 +206,156 @@ PASS      SET
 FAIL      SHOT
 ```
 
-SHOT fails here because the emulator takes no picture; the exit status is 1. On a camera the frame's `iso_frame`
-record makes it pass, and the exit status is 0 when every criterion passes. In the camera run of `myset40.src` the
-GUI state differed from the emulator's at the three operations after the half press (0x5101 while the camera
-focuses) and nowhere else.
+`SHOT` fails on the emulator log because the emulator takes no photos (exit status 1). On a real camera, the recorded `iso_frame` event passes `SHOT` and exits with status 0.
 
 ## Reference
 
 ### Source statements
 
-A `#` starts a comment, but not inside a `shell` or `expect answer` line. Numbers are decimal or `0x` hexadecimal.
+`#` starts a comment except inside `shell` or `expect answer` lines. Numbers are decimal or `0x` hexadecimal.
 
 | Line | Meaning |
 |---|---|
-| `test NAME` | The test's name, printed by every command |
-| `build NAME` | The build the test is for. The commands take the pinned build, or the one `--build NAME` gives, and refuse a source that names another |
-| `criteria ID ...` | The acceptance criteria. The compile fails when an id has no `expect`, or an `expect` names an id that is not here |
-| `changes NAME; NAME` | What the check lets this script do: a screen of `data/cam/script-screens.json` by its name, `Myset banks`, `settings` |
-| `pace SECONDS` | The wait after each key from here on. The default is 0.3; the menu walks of every test so far use 0.6 |
-| `require ID == VALUE [IDS]` | A `get` and an `expect` before the first step |
-| `step "TITLE"` | Starts a step. Its first operation must be one that leaves a record, not a wait |
-| `camera-only "REASON"` | The first line of a step, once in a script. From this step on the script runs on the camera only. The emulator check replays the steps before it. Each expectation after it is a `camera` one. Only after it may a shell line press the playback key, which stops the emulator |
-| `key K ...` | Press and release each key, each followed by the pace wait. K is OK, UP, DOWN, LEFT, RIGHT, MENU, INFO or FN |
-| `down K`, `up K` | One half of a press of the shutter button. K is HALF or FULL |
-| `wait SECONDS` | 0 to 60, to the millisecond |
-| `set ID VALUE` | Write a setting in the current and the stored bank, as a menu change does |
-| `set ID VALUE current` | Write the current bank only. The value is lost at the next mode change |
-| `get ID` | Read a setting's current value |
-| `get ID as NAME` | The same; NAME stands for the value this run reads, in a later `expect` |
-| `shell LINE` | One line for the camera's shell, 1 to 127 printable ASCII characters |
-| `expect get ID OP VALUE [IDS]` | A `get`, and what it must answer. VALUE is a number or a NAME |
-| `expect value NAME OP VALUE [IDS]` | The value a named `get` read, against a number or another NAME. No operation |
-| `expect state OP VALUE [IDS]` | The GUI state after the operation before this line (0x5100 live view, 0x5701 a menu or the mode screen) |
-| `expect cursor OP VALUE [IDS]` | The menu cursor bytes after it: tab × 256 + row |
-| `expect ret OP VALUE [IDS]` | The return value of the last shell line |
-| `expect answer /REGEX/ [IDS]` | The first 96 bytes of the last shell line's answer |
-| `expect event NAME [FIELD OP VALUE ...] [count OP N] [IDS]` | Debug Log events of this step with those fields; at least one without `count`. The field names are those of `uv run epm2mod log decode FILE --json` |
+| `test NAME` | Test name printed by every command |
+| `build NAME` | Target build name (must match the pinned build or `--build NAME`) |
+| `criteria ID ...` | Acceptance criteria (compile fails if any ID has no `expect` or an `expect` names an undeclared ID) |
+| `changes NAME; NAME` | Allowed side effects: named screen from `data/cam/script-screens.json`, `Myset banks`, `settings` |
+| `pace SECONDS` | Delay after each `key` press (default 0.3 s; menu routes usually use 0.6 s) |
+| `require ID == VALUE [IDS]` | Precondition `get` and `expect` before the first step |
+| `step "TITLE"` | Starts a step (its first operation must leave a log record, not `wait`) |
+| `camera-only "REASON"` | Marks the start of camera-only steps skipped by emulator replay (allowed once; required before playback key presses) |
+| `key K ...` | Press and release each key (`OK`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `MENU`, `INFO`, `FN`) |
+| `down K`, `up K` | Shutter half-press (`HALF`) or full-press (`FULL`) press or release |
+| `wait SECONDS` | Wait 0 to 60 s (millisecond resolution) |
+| `set ID VALUE` | Write setting to both current and stored banks |
+| `set ID VALUE current` | Write setting to current bank only (lost at next mode change) |
+| `get ID` | Read current setting value |
+| `get ID as NAME` | Read setting and bind to `NAME` for later `expect` comparisons |
+| `shell LINE` | Send 1 to 127 printable ASCII characters to U_SHELL |
+| `expect get ID OP VALUE [IDS]` | Read setting and compare against a number or `NAME` |
+| `expect value NAME OP VALUE [IDS]` | Compare a saved `NAME` against a number or another `NAME` |
+| `expect state OP VALUE [IDS]` | Assert GUI state after previous operation (`0x5100` live view, `0x5701` menu or top menu) |
+| `expect cursor OP VALUE [IDS]` | Assert menu cursor (`tab * 256 + row`) |
+| `expect ret OP VALUE [IDS]` | Assert return code of the last `shell` line |
+| `expect answer /REGEX/ [IDS]` | Match regex against the first 96 bytes of the last `shell` answer |
+| `expect event NAME [FIELD OP VALUE ...] [count OP N] [IDS]` | Match Debug Log events emitted during this step |
 
-OP is `==`, `!=`, `>=` or `<=`. `[IDS]` is the criteria the line proves, as `[C1 C2]`; it may be left out. The word
-`camera` after it marks an expectation that the emulator cannot meet. A criterion fails when one of its expectations
-fails, has NO RECORD when one of them has no record and none fails, and passes otherwise.
+`OP` is `==` or `!=` or `>=` or `<=`. `[IDS]` lists the criteria verified by the line (optional). Append `camera` for expectations the emulator cannot satisfy. A criterion gets `FAIL` if any expectation fails. It gets `NO RECORD` if none fails and at least one has no record. Otherwise it gets `PASS`.
 
 ### Compiled operations
 
-The file is the header `{"EPC" 2, u32 stamp, u16 bytes of operations, u16 number of operations}` and the operations.
+The binary layout is a 12-byte header (`{"EPC", 2, u32 checksum, u16 op_bytes, u16 op_count}`) followed by packed operations:
 
-| First byte | Operands | Source | The camera |
+| First byte | Operands | Source | Camera action |
 |---|---|---|---|
-| 0x00 to 0x07 | none | `key` OK, UP, DOWN, LEFT, RIGHT, MENU, INFO, FN | posts the key's press and release event (0x7E880EFF), then waits the pace |
-| 0x30 | u16 ms | `wait` | waits |
-| 0x31 | u16 ms | `pace` | sets the wait after a key |
-| 0x32 | u16 id, u16 value | `set` | calls the setters 0x7E67F882 and 0x7E67FC78 |
-| 0x33 | u16 id, u16 value | `set ... current` | calls 0x7E67F882 only |
-| 0x34 | u16 id | `get`, `expect get` | calls the getter 0x7E67F822 |
-| 0x80 + n | n characters | `shell`; `down` and `up` as `ui key skey 256` or `257`, then `0` (press) or `1` (release) | waits until no card write is under way (at most 30 s), then gives the line to the shell parser and captures its answer |
+| 0x00 to 0x07 | none | `key` OK, UP, DOWN, LEFT, RIGHT, MENU, INFO, FN | Posts key press/release (`0x7E880EFF`) then waits `pace` |
+| 0x30 | u16 ms | `wait` | Sleeps |
+| 0x31 | u16 ms | `pace` | Sets post-key delay |
+| 0x32 | u16 id, u16 value | `set` | Calls `0x7E67F882` and `0x7E67FC78` |
+| 0x33 | u16 id, u16 value | `set ... current` | Calls `0x7E67F882` only |
+| 0x34 | u16 id | `get`, `expect get` | Calls `0x7E67F822` |
+| 0x80 + n | n chars | `shell`, `down`, `up` | Waits for idle card (up to 30 s), executes shell line, captures answer |
 
-The stamp is h = the build's start value + the byte at 0x7EC1C7C0, then h = h × 33 + byte over the file from
-offset 8. That byte is 0x54 in the build and 0x3E in its Disable IBIS variant.
+The build checksum starts at `h = build_seed + byte_at_0x7EC1C7C0` (`0x54` standard, `0x3E` Disable IBIS) and iterates `h = h * 33 + byte` from offset 8 to EOF.
 
 ### Limits
 
-| What | Limit |
+| Item | Limit |
 |---|---|
-| `EPM2CMD.BIN` | 2,048 B. The Myset test has 288 operations in 746 B |
-| A shell line | 127 characters |
-| A setting's id and value | 0 to 65,535. A negative value cannot be written |
-| A wait | 60 s |
-| An answer in the log | its first 96 bytes |
-| The wait for live view at the start | 120 s |
-| `EPM2LOG.BIN` | 4 MiB; a full file takes no more records |
-| Records not yet on the card | the runner writes the log to the card when 128 records wait |
+| `EPM2CMD.BIN` | 2,048 B maximum |
+| Shell line | 127 characters |
+| Setting ID and value | 0 to 65,535 (unsigned) |
+| Single `wait` | 60 s |
+| Logged shell answer | First 96 bytes |
+| Wait for live view at start | 120 s |
+| `EPM2LOG.BIN` | 4 MiB maximum |
+| Buffered records | Flushed to card every 128 records |
 
 ### Status numbers
 
-The end record carries the status, and `epm2mod script read` prints its text. Nothing ran unless the status is 0.
+The `cmd_end` record carries the exit status printed by `epm2mod script read`. Zero operations execute unless status is `0`:
 
 | Status | Meaning |
 |---|---|
-| 0 | every operation ran |
-| 2 | a shell line is on the camera's deny-list |
-| 3 | no `EPM2CMD.BIN` in the card's root |
-| 4 | the file is longer than 2,048 B |
-| 5 | live view did not show within 120 s |
-| 6 | the console capture is in use or has no memory |
-| 7 | the file does not read, or is shorter than its header |
-| 8 | not a script of this format, or an operation is malformed |
-| 9 | the stamp is not this build's stamp of the file: stage the script again for this build and variant |
+| 0 | Every operation ran |
+| 2 | A shell line matched the on-camera denylist |
+| 3 | `EPM2CMD.BIN` not found in card root |
+| 4 | File exceeds 2,048 B |
+| 5 | Live view did not open within 120 s |
+| 6 | Console capture busy or out of memory |
+| 7 | File unreadable or shorter than header |
+| 8 | Invalid format or malformed operation |
+| 9 | Build checksum mismatch (re-stage for the installed build and variant) |
 
-### The deny-list on the camera
+### On-camera denylist
 
-The camera refuses a shell line that starts with one of these, with status 2 (`data/cam/script-deny.json` has the
-reason for each).
+The camera rejects any shell line starting with these prefixes with status 2 (see `data/cam/script-deny.json` for reasons):
 
 | Kind | Prefixes |
 |---|---|
 | Shell line | `flash`, `bas`, `:`, `shell`, `file f`, `file rm`, `file meml`, `prm s`, `prm cl`, `prm e`, `prm f`, `disp tp` |
 | After `sdk api ` | `F07`, `F10`, `N10`, `O14`, `G01`, `J05`, `i0`, `l09`, `l1`, `k0`, `q` |
 
-### What the check refuses
+### What script check refuses
 
-`epm2mod script check` exits with status 1 and prints each reason.
+`epm2mod script check` exits with status 1 and prints each failure:
 
-| Reason | Let through by |
+| Refusal reason | Allowed by |
 |---|---|
-| An operation's shell line does not pass the computer's guard, or starts with a deny-list prefix | nothing; for a new line or value see [camera-shell.md, Adding a command](camera-shell.md#adding-a-command) |
-| A run does not end with status 0, or the emulator stops | nothing |
-| A run reaches a screen of the destructive-screen list | that screen's name in `changes` |
-| A card file other than `EPM2LOG.BIN` changes or goes (new files under `DCIM` and the screen copies `EPM2S1A.BIN` to `EPM2S9H.BIN` are let through) | nothing |
-| An operation writes setting 448, the runner's own row: it would arm another run | nothing |
-| A Myset bank changes | `changes Myset banks` |
-| A stored setting differs at the end from its value before | `changes settings` |
-| The camera does not start again after the run with the values the script stored | nothing |
-| The screens of the first two runs differ: the script depends on where the menus were left | nothing |
-| An `expect` without `camera` does not pass on the emulator's log | nothing |
+| Shell line fails computer validator or matches denylist | Nothing ([camera-shell.md](camera-shell.md#adding-a-command)) |
+| Run ends with non-zero status or emulator faults | Nothing |
+| Run reaches a screen in `data/cam/script-screens.json` | Naming that screen in `changes` |
+| Card file other than `EPM2LOG.BIN` changes (new `DCIM` photos and `EPM2S[1-9][A-H].BIN` captures allowed) | Nothing |
+| Operation writes setting 448 (the runner's own flag) | Nothing |
+| Myset bank changes | `changes Myset banks` |
+| Stored setting differs at end of run | `changes settings` |
+| Camera fails to reboot cleanly with the stored settings | Nothing |
+| First two runs produce different screens (menu-history dependence) | Nothing |
+| Non-`camera` expectation fails on emulator log | Nothing |
 
 ### Debug Log records
 
-`uv run epm2mod log decode /path/to/EPM2LOG.BIN` decodes them. The dictionary is `data/logdict/events-7a4402936b3c91f4.json`.
+Decode logs with `uv run epm2mod log decode /path/to/EPM2LOG.BIN`:
 
-| Event | Fields | When |
+| Event | Fields | When emitted |
 |---|---|---|
-| `cmd_arm` | `state` (the GUI state), `what` (1 armed, 2 not armed: a run is armed or under way, 3 not armed: On at a session's first GUI state) | The row was set to On |
-| `cmd_start` | `size` (bytes), `stamp` | The runner read the file and its stamp fits |
-| `cmd_op` | `op.offset`, `op.code` (the first byte; 128 for a shell line), `at.state` (the GUI state before it), `at.row`, `at.tab` (the menu cursor bytes) | Before each key, set, get and shell line. A wait has no record |
-| `cmd_val` | `op.offset`, `op.length` (the answer's bytes), `value` (a get's value, or a shell line's return value) | After a get or a shell line. A `cmd_op` of a shell line without its `cmd_val` is a line that did not return |
-| `cmd_data` | `text0`, `text4` | Eight bytes of a shell line's answer, in order after its `cmd_val` |
-| `cmd_end` | `end.status`, `end.offset` (the last operation looked at), `state` | The run ended. The log's last write and the end signal follow |
+| `cmd_arm` | `state`, `what` (`1` scheduled, `2` already active, `3` On at initial state, `4` scheduled via setting 448) | Runner triggered |
+| `cmd_armrun` | `stored` (`1` cleared), `save` (`0` saved) | Before `cmd_start` of a USB-scheduled run |
+| `cmd_start` | `size`, `stamp` | Valid `EPM2CMD.BIN` loaded and checksum matched |
+| `cmd_op` | `op.offset`, `op.code`, `at.state`, `at.row`, `at.tab` | Before each key, set, get, or shell op (not `wait`) |
+| `cmd_val` | `op.offset`, `op.length`, `value` | After `get` or `shell` (missing `cmd_val` means shell line did not return) |
+| `cmd_data` | `text0`, `text4` | 8-byte chunks of shell answer after `cmd_val` |
+| `cmd_end` | `end.status`, `end.offset`, `state` | Run ended before final flush and end signal |
 
-The dictionary of `myset-panel-6` is `data/logdict/events-89a8d9a41211de44.json`. Its runner has two more records.
+## Advanced recipes
 
-| Event | Fields | When |
-|---|---|---|
-| `cmd_arm` | `what` 4 | The stored arm was seen at live view |
-| `cmd_armrun` | `stored` (the row's stored value read back: 1 when the arm is cleared), `save` (the result of the settings save: 0 saved) | Before the `cmd_start` of a run that the stored arm started |
+### Find a menu route
 
-The state a key produced is `at.state` of the next `cmd_op`. Every other event between two `cmd_op` records belongs
-to the step of the first one: that is what `expect event` reads.
+Write the route as `key` lines and run `epm2mod script check`. Open `shots/op-NNN-OFFSET.png` in the run folder to see the screen before each operation:
 
-## Doing more
+- From live view, **MENU** opens the top menu. **RIGHT** then **OK** enters Shooting Menu 1.
+- Always start menu routes from live view because `script check` verifies menu-history independence across two starting states.
+- Use `set` before opening Off/On pickers when the setting is validated because pickers open on their current value.
 
-### Find a route through the menus
+For full emulator menu crawls, see [emulator/boot/README.md](../../emulator/boot/README.md).
 
-Write the route as `key` lines, check the script and look at the PNGs of the lab run's folder. `op-NNN-OFFSET.png` is
-the screen before that operation, so the screen a key made is the next PNG. Three rules held in every walk so far
-(lab, and camera for the Myset test):
+### Allow a destructive screen
 
-- From live view, **MENU** opens the mode screen. ▶ and **OK** open the menus at Shooting Menu 1.
-- A menu page can open on the row where an earlier walk left it. Start each walk from live view; the check's second
-  run starts from another menu history and refuses a script whose screens then differ.
-- An Off/On picker opens on its current value. Set the value with `set` first when the guard knows the setting.
-
-The emulator's menu crawl has a picture of every cursor position: [emulator/boot/README.md](../../emulator/boot/README.md).
-
-### Allow a named screen
-
-To let a test reach a screen of `data/cam/script-screens.json`, name it in `changes` exactly as the file does:
+To allow a test to reach a screen in `data/cam/script-screens.json`, list its exact name in `changes`:
 
 ```text
 changes  Reset/Myset, Myset1 (Set, Reset); Myset banks; settings
 ```
 
-Every other screen of the list stays refused. The screen hashes are generated: `gen/run.sh` runs `gen/card-runner/screens.py`, which walks to each screen of the
-file's `walks` in the emulator. When the menus of a build change, run it and look at the PNG of each walk's end.
+When menus change, regenerate hashes with `gen/run.sh` (`gen/card-runner/screens.py`) and inspect each end PNG.
 
-### Mysets
+### Test Mysets and pictures
 
-[myset40.src](../../gen/card-runner/tests/myset40.src) saves all four Mysets through Reset/Myset.
-It then loads each from the mode screen and leaves it, and checks seven settings after each load and each leave. Use
-it as the model for a test that saves state on the camera. The script sets every value it needs, and its `changes`
-line names the four Myset screens, `Myset banks` and `settings`.
+See [myset40.src](../../gen/card-runner/tests/myset40.src) for a full example that saves and loads all four Mysets and runs an ART BKT shot. Put a look pack on the card when testing **Load Looks** and mark photo-dependent expectations with `camera`. Always add a `wait` after shutter presses so camera writes complete before any `get` or `set`.
 
-Its last step runs Load Looks and takes one ART BKT shot, so the camera's card needs a look pack beside the script
-([film-looks.md](../guide/film-looks.md)). The check runs with no look pack on the emulator's card, and the four
-`bkt_name` expectations carry the word `camera`.
+### Use dynamic runtime values
 
-### Take pictures and wait
-
-Write a shutter press as in the tutorial: `down HALF`, a wait for the focus, `down FULL`, a wait, `up FULL`,
-`up HALF`. Before each later shell line the runner waits until the card writes end. A `get` or a `set` does not
-wait, so put a `wait` after the press that covers the camera's work. The ART BKT shot of the Myset test waits 30 s
-for five frames. Mark each expectation that needs the picture with `camera`.
-
-### Write expectations with criterion ids
-
-Give each acceptance criterion an id in `criteria` and put the ids on every `expect` that proves it. Prefer a Debug
-Log event that the feature writes (`expect event myset_save saved.myset == 53 [C2]`) to a screen: the camera's log
-has no picture. A feature without a log event cannot be proven by a script, so add the event to the feature first.
-
-### Use a value read during the run
-
-A test must not need a hand step before the run. When a value depends on how the camera was left, read it and
-compare against it:
+Use `get ID as NAME` to avoid manual preconditions before a run:
 
 ```text
   get 43 as START
@@ -431,137 +364,55 @@ compare against it:
   expect value M1 != START [C4]
 ```
 
-The Myset test reads the shooting mode this way and passes from any of P, A, S and M (camera: it began in M). A
-script cannot write a value it read: `set` takes numbers only.
-
-### Compare with the emulator's run
-
-Read the emulator's log with the same command. It is `cardout/EPM2LOG.BIN` in the run's folder under
-`build/emu/check-cache/`, and `transcript.txt` there is the reader's output for it.
+`set` accepts numeric constants only (not saved variable names).
 
 ### Start a run with no key
 
-This needs a build whose runner has the stored arm: `myset-panel-6`. A value written over the USB cable starts one
-run at the next live view, so a test rig needs no hand on the menu keys. Camera: the run of 2026-12-09 started this
-way, and so did the run of the test build `armed-1` on 2026-12-08.
+Builds from `myset-panel-6` onward support scheduling one run over USB via setting 448 (verified on camera 2026-12-08 and 2026-12-09):
 
-1. Flash the build. Put `EPM2CMD.BIN`, staged for that build and its variant, in the card's root.
-2. Connect the camera in USB mode Storage, with the card's disk not mounted on the computer, and run:
+1. Flash the build and copy a staged `EPM2CMD.BIN` to the SD card root.
+2. Connect the camera in USB Storage mode with the card unmounted on your computer and run:
 
    ```sh
    uv run epm2mod camera run data/cam/script-arm.txt
    ```
 
-   The script checks the build's label in the camera's memory (EPM2Mod 2027.01.09, the label of
-   `myset-panel-6`) and that the card holds `EPM2CMD.BIN`. It sets USB Mode to Storage, so that the next start from
-   the cable shows no selection screen. Then it writes the value 2 to setting 448, the stored arm, and reads it back.
-   For another build, change the three `expect` lines of the label.
-3. Pull the cable. The camera switches off. Press **ON/OFF**.
-4. The run starts about 3 seconds after live view shows. The camera sets the arm back to 1 and saves the settings
-   before the first step, so the next start runs nothing.
-5. After the end signal, connect the camera again and run `uv run epm2mod camera run data/cam/script-after.txt`. It
-   prints the arm's two values and USB Mode, writes the arm to 1 in case a value was left, and checks that the card
-   lists `EPM2LOG.BIN`.
-
-While the arm is stored, the row reads **On** (lab). A script cannot arm the next run: `epm2mod script check` refuses a
-write of setting 448. `epm2mod camera` allows it over the cable only.
+   This verifies the build label and `EPM2CMD.BIN` and sets USB mode to Storage and writes `2` to setting 448. Update the label `expect` lines when testing another build.
+3. Unplug the USB cable (the camera powers off) and press **ON/OFF**.
+4. The run starts about 3 seconds after live view opens. The camera resets setting 448 to `1` and saves settings before executing step 1 so the next boot runs normally.
+5. After the end signal, reconnect over USB and run `uv run epm2mod camera run data/cam/script-after.txt` to verify setting 448 is cleared and `EPM2LOG.BIN` exists.
 
 ### Copy the screen to the card
 
-The camera has no screenshot function. A script can write the display's memory to card files with `file memdump`,
-and a converter on the computer makes a PNG of them. Camera: the script
-[myset-panel-4.src](../../gen/card-runner/tests/myset-panel-4.src) wrote 23 files at five stops on the mode screen
-on 2026-12-09, each with status 0 and the length asked for.
+Scripts can dump display memory to up to eight card files (`EPM2S<n><part>.BIN`, `n = 1..9`) using `shell file memdump` (verified on camera 2026-12-09 on [myset-panel-4.src](../../gen/card-runner/tests/myset-panel-4.src)). Send `shell file cd /` first. `epm2mod camera` refuses screen-dump commands over USB because the screen is blank in Storage mode.
 
-A copy is up to eight files, `EPM2S<n><part>.BIN` in the card's root, with n from 1 to 9 for the stop.
-[camera-shell.md](camera-shell.md) lists each line with its one address and length. Send `shell file cd /` first.
-A file is written once in a run. Only a script may write them: `epm2mod camera` refuses them over the cable, where the
-screen is black.
-
-| Part | Line | Holds |
+| Part | Command | Contents |
 |---|---|---|
-| A | `shell file memdump EPM2S1A.BIN be1f4200 2150400` | The three display planes, two pages each: menus and icons, the shade behind a menu, the AF frames |
-| B | `shell file memdump EPM2S1B.BIN 605afaf4 1184` | The palettes of the first two planes |
-| D | `shell file memdump EPM2S1D.BIN be016000 883200` | The picture behind the mode screen, and the JPEG file it was decoded from |
-| E | `shell file memdump EPM2S1E.BIN bd73e000 3145728` | The two pages of the video plane |
-| F | `shell file memdump EPM2S1F.BIN 60505f40 512` | The display driver's state |
-| C, G, H | see camera-shell.md | Tables that were dumped to find the picture; a screenshot does not need them |
+| A | `shell file memdump EPM2S1A.BIN be1f4200 2150400` | Three display planes (2 pages each: menus/icons, shade, AF frames) |
+| B | `shell file memdump EPM2S1B.BIN 605afaf4 1184` | Palettes for the first two planes |
+| D | `shell file memdump EPM2S1D.BIN be016000 883200` | Background picture behind the top menu plus source 720 × 480 JPEG |
+| E | `shell file memdump EPM2S1E.BIN bd73e000 3145728` | Two pages of the video plane |
+| F | `shell file memdump EPM2S1F.BIN 60505f40 512` | Display driver state |
+| C, G, H | See `camera-shell.md` | Diagnostic tables not needed for screenshots |
 
-Parts A and B give a menu as the emulator shows it:
+Convert parts A and B to menu PNGs:
 
 ```sh
 uv run python tools/grab2png.py /path/to/EPM2S1A.BIN /path/to/EPM2S1B.BIN /path/to/out
 ```
 
-Parts A, B and D, with E and F when they are there, give the whole screen with the picture behind it:
+Convert parts A and B and D (plus E and F if present) to full composited PNGs:
 
 ```sh
 uv run python tools/shot2png.py /path/to/folder 1 /path/to/shot-1.png
 ```
 
-Its first output line says where the picture came from: the video page, or the JPEG file stretched to 720 × 480.
+**Keep dumped files and resulting PNGs out of git** (save them in git-ignored `build/`) because they contain Olympus background images.
 
-**The dumped files and the PNGs made from them hold Olympus's pictures. Keep them out of the repository**, in
-`build/`, which git ignores. Guides use the emulator's screenshots, which have a flat gray in the picture's place.
+## Limits and safety
 
-What the camera run showed, and what it did not:
-
-- The planes and palettes are at the emulator's addresses (camera, also on `myset-panel-1` and `myset-panel-3`,
-  whose copies equal the emulator's in every pixel).
-- Part D holds a whole JPEG file of 720 × 480 and its decoded picture, 2 bytes a pixel in the order Y, Cb, Y, Cr
-  (camera: the decoded picture differs from the JPEG by 0.4 to 0.8 of 255 on average at the five stops).
-- Part E was written at one stop. One of its pages held the same picture in the same order (camera, one stop).
-- The word at offset 0 of part F was 0xBE016000, the address of part D, at all five stops. Whether the display
-  shows that buffer or a video page is not known.
-- Nine of the 23 answers had a line `NO_FAT_CHAIN ?? ...` before `status = 0x0000`. Each file was whole. The cause
-  is not known.
-- The frame plane's colors are not in any dump. The converter draws its pixels magenta and counts them. Live view was
-  not copied on a camera.
-
-### Add a setting value or a shell line
-
-A `set` takes only a value that `data/cam/allow.json` lists for that setting. A wrong stored value stopped the
-start-up in the emulator (ISO BKT = 0; [notes](../../experiments/2026-12-08-runner-2/NOTES.md), section 2). Add a
-value only with its evidence from the emulator: the GUI wrote it there, or it was set, read back and kept through a
-restart. [camera-shell.md, Adding a command](camera-shell.md#adding-a-command) has the steps. The list is on the
-computer, so a new value needs no new firmware.
-
-## Limits and known gaps
-
-- On `runner-2` a run needs a hand to start it: only the menu row arms a run, once per arm. On `myset-panel-6` a
-  value written over the cable arms one run too. A script cannot arm the next run.
-- The log holds the GUI state and two cursor bytes (the menu's tab and the row in the tab's page). A row inside a
-  deeper page is not in them, so a walk that goes wrong inside a page shows only in what its later `get` and
-  `expect event` lines read. The pictures come from the emulator, or from a copy of the screen that the script
-  writes at that point.
-- The camera's guard is small. The deny-list covers shell lines only. It does not stop keys: a script can walk to
-  Format or Reset and press **OK**, and only the emulator check stands in the way. It does not hold the settings
-  reset and the Myset writes of `sdk api`, and it does not look at the values of `set`. The camera trusts the stamp,
-  and the stamp is a checksum, not a signature.
-- A script is checked per firmware variant. The Disable IBIS image has no Image Stabilizer row in Shooting Menu 2, so
-  the same keys reach another row there. Check and stage a script for the variant the camera runs: the other
-  variant's camera refuses it with status 9.
-- The emulator has no picture pipeline and no autofocus. Expectations on a picture are `camera` only, and the
-  check cannot show that they pass.
-- A script has no branches and no variables on the camera. `get ID as NAME` is the reader's, after the run.
-- A cut-short run has no end record. The reader says which operation was the last with a record and gives each
-  criterion the verdict its records allow. In the emulator, a run stopped after 145 operations had 94 of them on the
-  card.
-- Three cases are not measured on a camera: a refusal (status 2 to 9), a cut-short run and a start with Debug Log Off.
-- WB shift has no validated value, so the Myset test does not set or read it.
-
-## Safety and the way back
-
-A script can do what a hand can do with the same keys, and it can store setting values. Four things stand between a
-script and harm. The computer's guard checks lines and values. The emulator check has the destructive-screen list and
-the restart after the run. The stamp ties the file to its check, and the camera's deny-list is the backstop. Do not
-edit a staged file by hand.
-
-- A camera that hangs during a run: take the battery out and put it back, then copy `EPM2LOG.BIN` from the card. The
-  log says how far the run came.
-- Take `EPM2CMD.BIN` off the card when the test is done. Without the file an armed run ends with status 3.
-- To go back, flash `runner-2`, the build that was pinned before `myset-panel-6`, or the stock firmware
-  ([install.md](../user/install.md)).
-- A build with the runner is not for a release. Its description carries `"developer_tool": true`, and a description
-  that lists a `card-runner` spec without the key does not load (`cli/src/epm2mod/builds.py`). `epm2mod release check`
-  refuses a build that has the key unless `--developer-tool` is given.
+- **On-camera denylist scope.** The camera checks only shell command prefixes. It does not inspect key presses or `set` values. Only `epm2mod script check` prevents a script from navigating to Format or Reset and pressing **OK**. Never edit a staged `EPM2CMD.BIN` by hand.
+- **Variant-specific staging.** Standard and Disable IBIS images have different Shooting Menu 2 layouts. Always stage for the exact variant installed on the camera (otherwise status 9 refuses the script).
+- **Interrupted runs.** If the camera stops responding during a run, remove and reinsert the battery and decode `EPM2LOG.BIN` to see the last logged operation.
+- **Clean up after testing.** Delete `EPM2CMD.BIN` from the card when finished.
+- **Release guard.** `epm2mod release check` refuses any build with `"developer_tool": true` unless you pass `--developer-tool`.

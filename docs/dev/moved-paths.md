@@ -1,7 +1,6 @@
 # Moved paths
 
-Dated notes (`experiments/`, the camera log) keep the paths of their time. This table gives the new place of each
-path that moved. A folder row covers every file in it.
+Dated notes (`experiments/` and `docs/camera-log/`) keep the paths that existed when they were written. This table maps each moved path to its current location. A folder row covers every file inside it.
 
 | Old path | New path | Since |
 |---|---|---|
@@ -34,7 +33,7 @@ path that moved. A folder row covers every file in it.
 | `pyproject.toml` (the package) | `cli/pyproject.toml`; the root `pyproject.toml` is the uv workspace | 2026-11-19 |
 | `docs/dev/art-filter-slots.md` | removed (the compiled-slot design of 2026-11-12); the stage dispatch and today's routing are in `docs/dev/colour-pipeline.md` §2; the old text is in git at d7dc900 | 2026-11-20 |
 | `docs/dev/art-slots-evaluation.md` | removed (a dated evaluation of 2026-11-12, superseded by films-12 and the card path); the text is in git at d7dc900 | 2026-11-20 |
-| `data/films/fits/`: 33 fits no list names (the films' fits before 2026-11-21 and their `-c1` corrections, e.g. `portra.npz`, `portra160-c1.npz`) | removed; the catalogue uses `*-n2.npz` (`data/films/README.md`); the files are in git at d38cf0a | 2026-11-21 |
+| `data/films/fits/`: 33 fits no list names (the films' fits before 2026-11-21 and their `-c1` corrections, e.g. `portra.npz`, `portra160-c1.npz`) | removed; the catalog uses `*-n2.npz` (`data/films/README.md`); the files are in git at d38cf0a | 2026-11-21 |
 | `experiments/2026-11-21-peaking-mf/scripts/mkspec.py` | `gen/peaking/mkspec_mf.py` (writes only the spec; the build description is `data/builds/peaking-mf.json`) | 2026-11-21 |
 | `tools/setup.sh`, `emulator/setup.sh` | removed: `uv run epm2mod init` | 2026-11-25 |
 | `tools/checks.py`, `emulator/opcheck.py` | removed: `uv run epm2mod make NAME` holds these checks of a candidate, `tools/ci.sh` runs them on a tested build | 2026-11-25 |
@@ -66,8 +65,7 @@ path that moved. A folder row covers every file in it.
 
 ## Renamed commands
 
-The developer commands moved into namespaces on 2026-12-10. The old names no longer work. The commands for camera
-owners kept their names.
+Developer commands moved into command groups on 2026-12-10. The old command names no longer work. Commands for camera owners kept their original names.
 
 | Old command | New command |
 |---|---|

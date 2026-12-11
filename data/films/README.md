@@ -1,54 +1,23 @@
 # Film simulation data
 
-- `catalogue.json`: every fitted film that a look pack for the SD card can hold, with the short id that
-  `epm2mod install --film ART2=velvia` and `epm2mod films set --film ART2=velvia` use and the name the camera shows (`epm2mod films`).
-- `card-looks.json`: a developer look list of fit files, one per ART entry, the input of `epm2mod look pack`.
-- `film-records.json`: each film of the catalogue with its look record, and the Olympus art filter of each ART entry.
-  `epm2mod install`, `epm2mod films set`, the local app and the web site make look packs from it, without numpy. Made from the fits
-  by `uv run python web/scripts/export_films.py`; a test fails when it is out of date.
-- `fits/*.npz`: the fitted values of each look. One file holds three tone curves of 1,024 points, a
-  saturation gain, six saturation values and six hue values, a 3 × 3 matrix, and two chroma curves.
-  `fits/doublex3.npz` is Double-X as a colour look: saturation gain 0, the art matrix sets the grey mix, one tone
-  curve for the three channels (`experiments/2026-11-17-card-looks/design.md`).
-  `fits/*-n2.npz` are the fits the catalogue uses: corrected for the camera without the 12-region stage
-  (`films-twelve-off`) and measured on it (2026-11-21, `experiments/2026-11-20-model-calibration/NOTES.md` §9-11).
-  The other files are earlier fits that a spec, a test or a list still names (the specs of older builds in
-  `data/specs/` were made from them); earlier fits that nothing names were removed on 2026-11-21
-  (`docs/dev/moved-paths.md`).
+Files in this folder store film simulation metadata and fitted parameters:
 
-How the fits were made: `experiments/2026-11-09-film-portra/`, `experiments/2026-11-16-films-max/` and
-`experiments/2026-11-18-more-films/`.
+- `catalogue.json`: Lists every fitted film simulation available for look packs with its CLI ID (such as `velvia-50`) and camera menu name (`epm2mod films`).
+- `card-looks.json`: Developer look list mapping each ART slot to a fit file for `epm2mod look pack`.
+- `film-records.json`: Generated look records for every catalog entry plus stock Olympus art filter metadata. `epm2mod install` and `epm2mod films set` and the web apps read this file without `numpy`. Regenerate it with `uv run python web/scripts/export_films.py` (CI fails if stale).
+- `fits/*.npz`: Fitted camera parameters per film simulation. Each file stores three 1,024-point tone curves plus a saturation gain and six-axis saturation/hue values and a 3 × 3 matrix and two chroma curves.
+  - `fits/doublex3.npz` encodes Double-X as a color look with saturation gain `0` and an art matrix gray mix (`experiments/2026-11-17-card-looks/design.md`).
+  - `fits/*-n2.npz` are the active catalog fits calibrated without the 12-region stage (`films-twelve-off`, measured 2026-11-21 in `experiments/2026-11-20-model-calibration/NOTES.md` §9–11).
+  - Remaining `.npz` files are earlier fits still referenced by older specs or tests (unreferenced fits were removed on 2026-11-21; see `docs/dev/moved-paths.md`).
+- `lut-model.json`: Camera model used by the website "Bring your own LUT" fitter. It bundles `lut-model-calib.npz` constants and stock Natural test-RAW patches and a Portra 400 starting fit (derived from spektrafilm under CC BY-SA 4.0). Regenerate with `uv run python web/scripts/export_lut_model.py --outputs DIR`. The script also writes stock tone tables to git-ignored `web/apps/site/public/lut/firmware-tables.json` for local dev. On the public site, the browser extracts those tables locally from a firmware file the user selects ([web/README.md](../../web/README.md)).
+- `lut-model-accuracy.json`: Measured camera ΔE2000 error on unseen film simulations (2026-12-01), shown next to computed fit metrics on the site.
 
-Except the thirteen fits listed below, the fit data is derived from [spektrafilm](https://github.com/andreavolpato/spektrafilm) by Andrea
-Volpato, licensed CC BY-SA 4.0. We modified it: we fitted it to the stages of the Olympus E-PM2
-that can be adjusted. See `NOTICE.md`.
-`fits/doublex.npz`, `fits/doublex2.npz` and `fits/doublex3.npz` are derived from the profiles `kodak_doublex` and `kodak_2302` of spektrafilm's `dev` branch
-(commit `6cd00c8d4f30b5b550f50f4bbd3753c9f2a48507`, CC BY-SA 4.0). Modified: fitted to this camera.
-`fits/trix-n3.npz` is derived from the profile `kodak_trix` (Tri-X Reversal 7266) of the same commit, rendered as a
-reversal film with no print (`experiments/2026-11-18-more-films/NOTES.md`). Modified: fitted to this camera.
+For fitting procedures, see `experiments/2026-11-09-film-portra/` and `experiments/2026-11-16-films-max/` and `experiments/2026-11-18-more-films/`.
 
-`fits/velvia-50.npz`, `fits/natura-1600.npz`, `fits/pro-160s.npz`, `fits/superia-reala.npz`, `fits/agfa-vista-100.npz`, `fits/vericolor-iii.npz`, `fits/aerocolor-iv.npz`, `fits/eterna-500.npz`, `fits/exr-200t.npz`, `fits/fp-100c.npz` are derived from film simulations of [Spectral Film LUT](https://github.com/JanLohse/spectral_film_lut) by
-Jan Lohse (version 0.18.14), MIT License, Copyright (c) 2026 Jan Lohse (`third_party/spectral_film_lut/LICENSE`).
-Modified: fitted to this camera (`experiments/2026-11-19-film-sources/NOTES.md`). Their catalogue entries say
-"simulated with Spectral Film LUT".
+## Licensing of fit data
 
-`fits/nostalgic-neg.npz`, `fits/classic-neg.npz` and `fits/bleach-bypass.npz` are derived from the LUTs
-"Provia to Nostalgic Neg sRGB.cube", "Provia to Classic Neg sRGB.cube" and "Provia to Bleach Bypass sRGB.cube" (folder
-`provia conversion luts/`) of [Fujifilm Camera Profiles](https://github.com/abpy/FujifilmCameraProfiles) by abpy
-(commit `b5a1f16abfb2759b337c83d69d9dc49470e7e518`), licensed
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): no commercial use, and adaptations under the
-same license. Modified: fitted to this camera with `web/scripts/fit_lut_lm.py`, with the patch weights that did best on the camera
-(`experiments/2026-12-07-fuji-films/NOTES.md` §9).
-These three fits are licensed CC BY-NC-SA 4.0, not MIT. Their catalogue entries carry `"license": "CC BY-NC-SA 4.0"`.
-They are not made or endorsed by Fujifilm.
-
-`lut-model.json`: the camera model that the site's "Bring your own LUT" page fits with: the constants of
-`lut-model-calib.npz`, the patches of the test RAW as stock Natural develops them, and the
-second start of the fit (a Portra 400 fit, derived from spektrafilm, CC BY-SA 4.0). Made by
-`uv run python web/scripts/export_lut_model.py --outputs DIR` (DIR: the output folder of the film fit). The model also needs two stock tone tables of the firmware; the same
-script writes them to `web/apps/site/public/lut/firmware-tables.json`, which git ignores. The public site has no
-such file: its page reads the tables from a firmware file that the reader chooses ([web/README.md](../../web/README.md)).
-
-`lut-model-accuracy.json`: how far the camera was from that model, measured on camera JPEGs of the test RAWs
-(ΔE2000 on looks the model was not fitted to, overall, per colour group, by lightness and by the gap between the
-tone curves; 2026-12-01). The page shows it next to each fit's computed numbers.
+- **spektrafilm (CC BY-SA 4.0).** Unless listed below, all fit data is derived from [spektrafilm](https://github.com/andreavolpato/spektrafilm) by Andrea Volpato and modified by fitting to the Olympus E-PM2 (see [NOTICE.md](../../NOTICE.md)). `fits/doublex.npz` and `fits/doublex2.npz` and `fits/doublex3.npz` derive from `kodak_doublex` and `kodak_2302` (`dev` commit `6cd00c8d4f30b5b550f50f4bbd3753c9f2a48507`). `fits/trix-n3.npz` derives from `kodak_trix` of the same commit rendered as reversal film (`experiments/2026-11-18-more-films/NOTES.md`).
+- **Spectral Film LUT (MIT).** Ten fits derive from [Spectral Film LUT](https://github.com/JanLohse/spectral_film_lut) by Jan Lohse (version 0.18.14; Copyright (c) 2026 Jan Lohse; `third_party/spectral_film_lut/LICENSE`):
+  - `velvia-50.npz` and `natura-1600.npz` and `pro-160s.npz` and `superia-reala.npz` and `agfa-vista-100.npz`
+  - `vericolor-iii.npz` and `aerocolor-iv.npz` and `eterna-500.npz` and `exr-200t.npz` and `fp-100c.npz`
+- **Fujifilm Camera Profiles (CC BY-NC-SA 4.0).** `fits/nostalgic-neg.npz` and `fits/classic-neg.npz` and `fits/bleach-bypass.npz` derive from Provia conversion LUTs in [Fujifilm Camera Profiles](https://github.com/abpy/FujifilmCameraProfiles) by abpy (commit `b5a1f16abfb2759b337c83d69d9dc49470e7e518`), fitted with `web/scripts/fit_lut_lm.py` (`experiments/2026-12-07-fuji-films/NOTES.md` §9). These three fits are licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (non-commercial use only; not MIT) and are not made or endorsed by Fujifilm.

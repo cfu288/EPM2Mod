@@ -1,18 +1,17 @@
-# Olympus generations and what each can be modded to do
+# Olympus generations and mod capabilities
 
-Written 2026-11-18, updated 2026-12-05. Labels: **V** = read in firmware, measured or in a maker manual, **X** = stated by another project or source,
-**I** = inferred, **?** = unknown.
+Updated 2026-12-05. Evidence labels: **V** read in firmware or measured or in a maker manual; **X** stated by another project or source; **I** inferred; **?** unknown.
 
 Sources:
-- `emulator/om-emu/docs/model-survey.md`: 32 firmware files from OM's update server, E100 to E148.
-- `emulator/om-emu/docs/a53-spec.md`: the second processors.
-- `experiments/2026-11-15-feature-survey/mods-and-web.md`: other mods, sweep of 2026-11-15.
-- `experiments/2026-11-11-caduceus-review/05-imaging-pipeline-and-limits.md`: limits of the E-PM2 pipeline.
 
-The hardware rows (video, shutter, Wi-Fi) come from manuals and reviews, not from the firmware.
+- `emulator/om-emu/docs/model-survey.md` (32 firmware files from OM's update server, E100 to E148)
+- `emulator/om-emu/docs/a53-spec.md` (second processors)
+- `experiments/2026-11-15-feature-survey/mods-and-web.md` (external mods)
+- `experiments/2026-11-11-caduceus-review/05-imaging-pipeline-and-limits.md` (E-PM2 pipeline limits)
 
-All 32 surveyed files (2012 to 2025) use one container format and one main CPU family, Panasonic MN103/AM33 (V).
-The differences that matter for mods are in the columns below.
+Hardware rows (video and shutter and Wi-Fi) come from manuals and reviews rather than firmware disassembly.
+
+All 32 surveyed firmware files (2012 to 2025) share one container format and one main CPU family (Panasonic MN103/AM33, **V**).
 
 ## 1. The generations
 
@@ -26,17 +25,17 @@ The differences that matter for mods are in the columns below.
 
 ## 2. Features by generation
 
-What each feature needs, and for each generation whether the stock firmware has it, a mod adds it, or what stops it.
-Stock values for the E-PL3, E-PM2, E-M10, E-M5 II, E-M10 II, PEN-F, E-M1 II, E-M10 III, E-PL9, E-M1X, E-M5 III, E-P7,
-E-M1 III, OM-5, OM-5 II, OM-1, OM-1 II and OM-3 come from a survey of their manuals and reviews of 2026-11-27. The
-E-M5 is counted as TruePic VI (I). The rows from Interval shooting down were read in the makers' manuals on
-2026-12-05: each page number is the printed page and links to that body's manual. "Not in" a list means the
-manual's list of that menu does not have the entry.
+Stock values come from a manual and review survey (2026-11-27 and 2026-12-05). Each page number links to the body's manual. The E-M5 is grouped under TruePic VI (**I**).
 
-**Key.** **Stock** (on: the bodies, if only some) · **Mod:** project (body) · **Not done:** the parts are present
-and no mod has it; what a port needs · **Not possible:** a part is missing, with the evidence · **Unknown:** no
-source settles it; the smallest test. Where the bodies of a generation differ, a cell gives a second value for the
-other bodies. Each value ends with its label (V, X or I).
+Key:
+
+- **Stock.** Present in stock firmware (`on:` lists specific bodies when not universal).
+- **Mod.** Added by the named project.
+- **Not done.** Required hardware or firmware parts exist and no mod implements it yet.
+- **Not possible.** Required hardware or pipeline stage is missing (with evidence).
+- **Unknown.** No source settles it (lists the smallest test).
+
+Each cell ends with its evidence label (`V` or `X` or `I`).
 
 | Feature | Needs | VI | VII | VIII | IX | X |
 |---|---|---|---|---|---|---|
@@ -73,89 +72,144 @@ other bodies. Each value ends with its label (V, X or I).
 | Light Box (two photos side by side in playback) | A playback display that draws two pictures; an entry in the playback information list | **Stock on:** E-PL3 ([p. 33][m-epl3]), E-M5 ([p. 40][m-em5]), E-P5 ([p. 90][m-ep5]), E-PL6 ([p. 86][m-epl6]) (V). **Mod:** EPM2Mod (E-PM2): the display was in the firmware and the menu row was missing ([guide](../guide/light-box.md), [camera log][log-lightbox]) (V) | **Stock:** E-M10 ([p. 105][m-em10]), E-M5 II ([p. 114][m-em5m2]), E-M10 II ([p. 113][m-em10m2]), PEN-F ([p. 124][m-penf]) (V) | **Stock on:** E-M1 II ([p. 127][m-em1m2]), E-M10 III ([p. 116][m-em10m3]), E-M1X ([p. 518][m-em1x]), E-M5 III ([p. 188][m-em5m3]) (V). E-PL9 ([p. 128][m-epl9]), E-P7 ([p. 152][m-ep7]): **Not done:** not in their ▶ Info list (V) | **Stock on:** E-M1 III ([p. 226][m-em1m3]) (V). OM-5 ([p. 332][m-om5]), OM-5 II ([p. 327][m-om5m2]): **Not done:** not in their playback information lists (V) | **Not done:** not in the ▶ Info Settings of the OM-1 ([p. 206][m-om1]), OM-1 II ([p. 331][m-om1m2]), OM-3 ([p. 336][m-om3]) (V) |
 
 [antishock]: ../../experiments/2026-11-17-anti-shock/NOTES.md
+
 [modern]: ../../experiments/2026-11-19-modern-features/NOTES.md
+
 [survey]: ../../experiments/2026-11-15-feature-survey/mods-and-web.md
+
 [hw]: ../../experiments/2026-11-14-feasibility/hardware.md
+
 [cad05]: ../../experiments/2026-11-11-caduceus-review/05-imaging-pipeline-and-limits.md
+
 [pana]: ../../experiments/2026-11-22-pana-aperture-ring/NOTES.md
+
 [i3]: https://github.com/cfu288/EPM2Mod/issues/3
+
 [i7]: https://github.com/cfu288/EPM2Mod/issues/7
+
 [db]: https://github.com/azqeurio/om-c-firmware
+
 [fenykl]: https://github.com/atx/fenykl
+
 [fovea]: https://github.com/leanderkuehnel0/fovea
+
 [em10fw]: https://github.com/cmdada/em10-fw
+
 [om10mi]: https://github.com/Meghnus/om10mi-mods
+
 [penf]: https://github.com/fishcu/oly_fw_analysis
+
 [hacks]: https://github.com/fishcu/oly_fw_analysis/blob/main/docs/features/HISTORICAL_HACKS.md
+
 [tether]: https://github.com/fishcu/oly_fw_analysis/blob/main/docs/protocols/om-3/TETHERING.md
+
 [cad-ep7]: https://github.com/cakelesscoder/caduceus-ep7
+
 [bodies]: https://github.com/cakelesscoder/caduceus-ep7/blob/main/docs/BODIES.md
+
 [em1ii]: https://github.com/emudojo/caduceus/tree/omdem12-implement-colors-more
+
 [epl9]: https://github.com/RemeraLl1/epl9-lab
+
 [em1x]: https://github.com/bk2gf59w5d-ui/em1x-mod
+
 [em5iii]: https://github.com/nsud-dev/olympus-firmware-notes
+
 [em1iii]: https://github.com/dfeldt91-blip/E-M1-Miii
+
 [cad-om5]: https://github.com/xulfr/caduceus-om5
+
 [omkit]: https://github.com/necrostaz/omkit
+
 [cad-om3]: https://github.com/androidfanman/caduceus-om3
+
 [nostalgia]: https://github.com/SengokuCola/Nostalgia-OM
+
 [startrack]: https://github.com/kingoflolz/om-startrack
+
 [omcapture]: https://software.omsystem.com/omcapture/
+
 [om1ii-movie]: https://learning.omsystem.com/OM-1MarkII/zz_html_manual/en/memory_card_capacity_movies_332.html
+
 [em1x-bird]: https://petapixel.com/2020/11/17/olympus-adds-bird-detection-af-and-raw-video-support-to-e-m1x
+
 [pr43]: https://github.com/cfu288/EPM2Mod/pull/43
+
 [ss8000]: ../../experiments/2026-12-04-ss-8000/NOTES.md
+
 [fw-em5]: https://dl01.om-digitalsolutions.net/ww/ud2/ENU/0001/0970/index23a.html
+
 [log-interval]: ../camera-log/2026-11-13-interval-timelapse-v2.md
+
 [log-level]: ../camera-log/2026-11-14-level-gauge-lvinfo-row.md
+
 [log-grain]: ../camera-log/2026-11-16-debug-log-films-12c-2.md
+
 [log-bitrate]: ../camera-log/2026-11-19-debug-log-movie-bitrate.md
+
 [log-spot]: ../camera-log/2026-11-24-spot-af-2.md
+
 [log-artbkt]: ../camera-log/2026-11-26-artbkt.md
+
 [log-lightbox]: ../camera-log/2026-11-26-light-box-2.md
+
 [log-snap]: ../camera-log/2026-12-02-snap-focus.md
+
 [m-epl3]: https://download.omsystem.com/pages/inst/epl3/manual_epl3_ENU.pdf
+
 [m-ep5]: https://download.omsystem.com/pages/inst/ep5/manual_ep5_ENU.pdf
+
 [m-epl6]: https://download.omsystem.com/pages/inst/epl6/manual_epl6_ENU.pdf
+
 [m-em5]: https://download.omsystem.com/pages/inst/em5/manual_em5_ENU.pdf
+
 [m-em10]: https://download.omsystem.com/pages/inst/em10/manual_em10_ENU.pdf
+
 [m-em5m2]: https://download.omsystem.com/pages/inst/em5m2/manual_em5m2_ENU.pdf
+
 [m-em10m2]: https://download.omsystem.com/pages/inst/em10m2/manual_em10m2_ENU.pdf
+
 [m-penf]: https://download.omsystem.com/pages/inst/penf/manual_penf_ENU.pdf
+
 [m-em1m2]: https://download.omsystem.com/pages/inst/em1m2/manual_em1m2_ENU.pdf
+
 [m-em10m3]: https://download.omsystem.com/pages/inst/em10m3/manual_em10m3_ENU.pdf
+
 [m-epl9]: https://download.omsystem.com/pages/inst/epl9/manual_epl9_ENU.pdf
+
 [m-em1x]: https://download.omsystem.com/pages/inst/em1x/manual_em1x_ENU.pdf
+
 [m-em5m3]: https://download.omsystem.com/pages/inst/em5m3/manual_em5m3_ENU.pdf
+
 [m-ep7]: https://download.omsystem.com/pages/inst/ep7/manual_ep7_ENU.pdf
+
 [m-em1m3]: https://download.omsystem.com/pages/inst/em1m3/manual_em1m3_ENU.pdf
+
 [m-om5]: https://download.omsystem.com/pages/inst/om5/manual_om5_ENU.pdf
+
 [m-om5m2]: https://download.omsystem.com/pages/inst/om5m2/manual_om5m2_ENU.pdf
+
 [m-om1]: https://learning.omsystem.com/OM-1/zz_pdf/OM-1_ENU_02_FW170.pdf
+
 [m-om1m2]: https://learning.omsystem.com/OM-1MarkII/zz_pdf/OM-1Mk2_ENU_03_FW120.pdf
+
 [m-om3]: https://download.omsystem.com/pages/inst/om3/manual_om3_ENU.pdf
 
 ## 3. What this means for the E-PM2
 
-- **Proven on TruePic VI:** looks from data, a card loader, new menu rows, code in segment 2.
-- **Possible but unbuilt:**
-  - 12-colour data per film, which would show in stills only.
-  - Alternative aspect ratios: the codes exist, but every crop table needs new geometry.
-  - A log-like movie curve.
+- **Proven on TruePic VI.** Look packs from data and a card loader and custom menu rows and new code in segment 2.
+- **Possible but unbuilt.**
+  - Stills-only 12-color data per film simulation.
+  - Extra aspect ratios (requires new crop geometry tables).
+  - Flat or log-like movie tone curve.
   - Slow per-pixel effects on stills.
-- **Decided by one camera probe:** whether the sensor can end an exposure by readout. That single test settles
-  silent shutter, Live ND and Pro Capture.
-- **Hard limits:** live view never gets the 12-region colour stage, movie gets no per-pixel effect, and there is
-  no Wi-Fi (no radio; section 2).
-- **Best sources of code to port:** the E-PL6 and E-P5 share the sensor and TruePic VI. Of what the E-PL6 has,
-  interval shooting and the level gauge are already rebuilt here. The E-P5 has peaking on a button. Focus peaking
-  is already rebuilt here.
+- **Settled by one camera probe.** Whether the sensor can end an exposure via electronic readout (decides silent shutter and Live ND and Pro Capture).
+- **Hard limits.** Live view has no 12-region color stage and movies have no per-pixel effects and the body has no Wi-Fi radio.
+- **Best donor bodies.** E-PL6 and E-P5 share the sensor and TruePic VI (interval shooting and level gauge came from E-PL6; focus peaking came from E-P5).
 
 ## 4. Gaps
 
-- **Free code space and settings memory per body:** measured only for the E-PM2 (code space:
-  [code-space-map.md §4](code-space-map.md#4-totals-bytes); a 53,680-byte unused tail in the settings memory, see [feasibility.md](../dev/feasibility.md)). The same
-  free-space scan could run on all 32 firmware files.
-- **RAM per body:** unknown. The 512 MiB for the E-PM2 is the emulator's setting, not a measurement.
-- **CPU clock:** inferred, not measured. A timing probe on the camera would settle it.
-- **Hardware rows (video, shutter, Wi-Fi):** from manuals and reviews, not checked in the firmware.
+- **Free code space and settings memory.** Measured only for the E-PM2 ([code-space-map.md §4](code-space-map.md#4-totals-bytes) and [feasibility.md](../dev/feasibility.md)).
+- **RAM per body.** Unknown (512 MiB on E-PM2 is the emulator setting rather than a hardware measurement).
+- **CPU clock.** Inferred rather than measured.
+- **Hardware rows.** Taken from manuals and reviews rather than firmware disassembly.

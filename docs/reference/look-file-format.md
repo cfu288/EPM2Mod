@@ -1,78 +1,67 @@
-# The look pack (EPM2LOOK.BIN), version 1
+# Look pack format EPM2LOOK.BIN version 1
 
-A look pack holds up to twelve film simulations, one per art-filter menu entry. The pinned build reads
-it from the top folder of the SD card when Load Looks runs, checks it, writes the looks into the entries it lists and keeps a copy in its settings
-memory. The looks then stay after a restart and without the card, until another file is loaded.
+A **look pack** (`EPM2LOOK.BIN`) stores up to 12 film simulations (one per ART menu entry). When you run **Load Looks**, the firmware reads the file from the SD card root and validates it and copies it into persistent settings memory. The loaded film simulations persist across restarts without the card until you load another file.
 
-Make one with `uv run epm2mod films set -o EPM2LOOK.BIN --film ARTn=FILM` (one `--film` per ART slot).
-Check one with `uv run epm2mod inspect FILE`. The flags are in the [command-line reference](cli.md). Code:
-`cli/src/epm2mod/looks/lookfile.py` (the format), `cli/src/epm2mod/looks/records.py` (from the film records), `cli/src/epm2mod/looks/lookpack.py` (from the fit files). Why the format
-is this way: `experiments/2026-11-17-card-looks/design.md` section 5.
+To create a look pack, run `uv run epm2mod films set -o EPM2LOOK.BIN --film ARTn=FILM`. To inspect one, run `uv run epm2mod inspect FILE`. See [cli.md](cli.md) for all flags. Implementation lives in `cli/src/epm2mod/looks/` (`lookfile.py` and `records.py` and `lookpack.py`). Design notes are in `experiments/2026-11-17-card-looks/design.md` §5.
 
-## Layout
+## Binary layout
 
-Little-endian. Offsets in bytes. Reserved bytes are 0.
+All integers are little-endian and offsets are in bytes. Reserved bytes must be `0`.
 
-Header, 32 bytes:
+Header (32 bytes):
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 4 | magic `EPLK` |
-| 4 | 1 | format version: 1 |
-| 5 | 1 | number of looks: 0 to 12 |
-| 6 | 2 | record size: 1,708 |
-| 8 | 4 | file length: 32 + number x 1,708 |
-| 12 | 4 | CRC-32 of bytes 16 to the end (zlib's CRC-32, as `zlib.crc32`) |
-| 16 | 2 | camera model: 0x0101 (E-PM2) |
-| 18 | 2 | firmware version: 0x0160 (1.6) |
-| 20 | 12 | reserved |
+| 0 | 4 | Magic `EPLK` |
+| 4 | 1 | Format version (`1`) |
+| 5 | 1 | Number of records (`0` to `12`) |
+| 6 | 2 | Record size (`1708`) |
+| 8 | 4 | File length (`32 + count * 1708`) |
+| 12 | 4 | CRC-32 of bytes 16 to EOF (`zlib.crc32`) |
+| 16 | 2 | Camera model (`0x0101` for E-PM2) |
+| 18 | 2 | Firmware version (`0x0160` for v1.6) |
+| 20 | 12 | Reserved |
 
-Then the looks, 1,708 bytes each, in any order.
+Records (1,708 bytes each, in any order):
 
-Look record, the parts that both kinds have:
-
-| Offset | Size | Field |
-|---|---|---|
-| 0 | 1 | slot: the menu entry, 0 to 11 (table below) |
-| 1 | 1 | kind: 1 colour, 2 black-and-white |
-| 2 | 2 | reserved |
-| 4 | 16 | name: ASCII, padded with 0. The menus show it (camera log, card-looks-3 and -4) |
-| 46 | 18 | art matrix, 9 x s16, by rows; each row sums to 256 |
-
-Kind 1, colour:
+Common fields:
 
 | Offset | Size | Field |
 |---|---|---|
-| 20 | 2 | saturation gain, u16 |
-| 22 | 12 | six-axis saturation, 6 x s16 |
-| 34 | 12 | six-axis hue, 6 x s16 |
-| 64 | 97 | chroma curves, u8 each: Cb x[16], y[16], slope[17], then Cr x[16], y[16], slope[16] |
-| 161 | 3 | reserved |
-| 164 | 3 x 514 | tone curves red, green, blue (below) |
-| 1706 | 2 | reserved |
+| 0 | 1 | Slot index (`0` to `11`) |
+| 1 | 1 | Kind (`1` color, `2` legacy black-and-white) |
+| 2 | 2 | Reserved |
+| 4 | 16 | Menu name (ASCII, null-padded) |
+| 46 | 18 | Art matrix (`9 × s16`, row-major; each row sums to `256`) |
 
-A tone curve has 1,024 points with values 0 to 1,023 that never fall. It is stored as its first value (u16) and
-then the 1,023 steps between neighbouring points, 4 bits each (0 to 15), low nibble first; the last nibble is 0.
-The camera makes each tone table of the slot from the curve: entry k of a table is the curve at entry k of the
-stock default table, kept rising (as the film generator does; the built-in looks give the same bytes).
-
-Kind 2, black-and-white (only build `card-looks`, slot 4; in `card-looks-2` a black-and-white film is a colour look):
+Kind 1 (color, used for all current color and black-and-white film simulations):
 
 | Offset | Size | Field |
 |---|---|---|
-| 20 | 44 | reserved |
-| 64 | 100 | reserved |
-| 164 | 512 | grain table: 256 x u16, 0 to 1,023, never falling (the tone of still pictures) |
-| 676 | 512 | live table: 256 x u16, the same kind (the tone of live view and movies) |
-| 1188 | 520 | reserved |
+| 20 | 2 | Saturation gain (`u16`) |
+| 22 | 12 | Six-axis saturation (`6 × s16`) |
+| 34 | 12 | Six-axis hue (`6 × s16`) |
+| 64 | 97 | Chroma curves (`u8`: Cb `x[16]`, `y[16]`, `slope[17]`, then Cr `x[16]`, `y[16]`, `slope[16]`) |
+| 161 | 3 | Reserved |
+| 164 | 3 × 514 | Red, green, and blue tone curves |
+| 1706 | 2 | Reserved |
+
+Each tone curve encodes 1,024 non-decreasing points in `0..1023` as an initial `u16` followed by 1,023 4-bit deltas (`0..15`, low nibble first with final nibble `0`). The camera derives each slot's tone tables by sampling the curve at the stock default table entries.
+
+Kind 2 (legacy black-and-white, used only on build `card-looks` slot 4):
+
+| Offset | Size | Field |
+|---|---|---|
+| 20 | 144 | Reserved |
+| 164 | 512 | Still grain table (`256 × u16`, `0..1023`, non-decreasing) |
+| 676 | 512 | Live-view and movie table (`256 × u16`, `0..1023`, non-decreasing) |
+| 1188 | 520 | Reserved |
 
 ## Slots
 
-The slot is the place of the entry in the art-filter menu. Each slot takes the kind of look it has in the build: in
-`card-looks-4` and the pinned build (`card-looks-5`) every slot takes a colour look (a black-and-white film is a colour look with saturation gain 0); in
-`card-looks` slot 4 (Grainy Film) takes only a black-and-white look (kind 2) and the others only colour looks.
+In all current builds, every slot accepts a kind-1 record (black-and-white film simulations use saturation gain `0`). Any slot omitted from the file reverts to its stock Olympus art filter.
 
-| Slot | Menu entry | Look in `data/films/card-looks.json` |
+| Slot | Menu entry | Default in `data/films/card-looks.json` |
 |---|---|---|
 | 0 | Pop Art | Portra 400 |
 | 1 | Soft Focus | Gold 200 |
@@ -85,25 +74,16 @@ The slot is the place of the entry in the art-filter menu. Each slot takes the k
 | 8 | Gentle Sepia | Vis 500T |
 | 9 | Dramatic Tone | FP-100C |
 | 10 | Key Line | Tri-X |
-| 11 | Watercolor | Double-X (a colour look with saturation 0, `data/films/fits/doublex3.npz`) |
+| 11 | Watercolor | Double-X (`data/films/fits/doublex3.npz`) |
 
-A file may hold fewer looks: an entry the file leaves out has its Olympus art filter again (`card-looks-5` writes
-its stock words).
+## Validation
 
-## Checks
+If any check fails, the camera rejects the entire file and changes nothing:
 
-A file that fails a check is refused whole: nothing is written or kept.
+- **Camera checks.** Magic and version `1` and record size `1708` and count `0..12` and exact file length and CRC-32 and model/firmware IDs and unique slots `0..11` and slot kind. Curve values above `1023` clamp to `1023`.
+- **Tool checks.** Printable ASCII name and in-range gain/six-axis values and matrix row sums within `256 ± 8` and non-decreasing chroma `x` values and curve deltas in `0..15`.
 
-- The camera checks: magic, version 1, record size 1,708, number 0 to 12, file length, the CRC-32, model and
-  firmware, every slot 0 to 11 and none twice, the kind of each slot. Curve values above 1,023 are cut to 1,023;
-  the tables of kind 2 are copied as they are.
-- The tools check also: the name is printable ASCII, the gain and the six-axis values fit their types, each matrix
-  row sums to 256 +/- 8, the chroma x values do not fall, every curve step is 0 to 15.
-
-## Writing one in a web page
-
-Build the 1,024-point curves, round them, keep them rising, write the steps; fill a 1,708-byte record per look with
-a `DataView` (little-endian); write the header with the CRC of bytes 16 to the end. The CRC-32 in JavaScript:
+## JavaScript CRC-32 reference
 
 ```js
 function crc32(bytes) {
@@ -118,13 +98,11 @@ function crc32(bytes) {
 
 ## Test vector
 
-`uv run epm2mod look pack data/films/card-looks.json -o FILE` gives 20,528 bytes with sha256
-`d566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598`. Its first 32 bytes:
+`uv run epm2mod look pack data/films/card-looks.json -o FILE` writes 20,528 bytes with sha256 `d566f667f563bf7f5f201f9603d50b7f3536d0886482b2561b311955c0e82598`. First 32 bytes:
 
-```
+```text
 00000000: 45 50 4c 4b 01 0c ac 06 30 50 00 00 a5 e2 95 74
 00000010: 01 01 60 01 00 00 00 00 00 00 00 00 00 00 00 00
 ```
 
-`cli/tests/test_lookfile.py` checks this file, the layout, the refusals, and that the tables the camera makes from each
-look are the bytes of the built-in looks.
+`cli/tests/test_lookfile.py` verifies this vector and all validation rules.

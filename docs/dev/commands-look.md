@@ -1,16 +1,10 @@
-# The look command
+# Look command
 
-`uv run epm2mod look pack` writes a look pack (`EPM2LOOK.BIN`) from a look list of fit files. Use it to try a film
-simulation that is not in the catalogue yet. For the films of the catalogue, use `epm2mod films set`
-([command line](../guide/command-line.md#films-set)). How a film is fitted is in
-[film-emulation.md](film-emulation.md), and the file format in [look-file-format.md](../reference/look-file-format.md).
-Every option is in the [command-line reference](../reference/cli.md#epm2mod-look-pack).
+Use `uv run epm2mod look pack` to build a look pack (`EPM2LOOK.BIN`) from a list of fit files. Use this command to test a film simulation that is not in the catalog yet. For film simulations already in the catalog, use `epm2mod films set` ([command-line guide](../guide/command-line.md#films-set)). See [film-emulation.md](film-emulation.md) for how fits are generated and [look-file-format.md](../reference/look-file-format.md) for the binary format. For every option, see the [command-line reference](../reference/cli.md#epm2mod-look-pack).
 
 ## look pack
 
-A fit file holds the color curves of one film simulation; [film-emulation.md](film-emulation.md) says how to make
-one. A look list is a JSON file in the clone that names one fit file for each ART slot. Copy
-`data/films/card-looks.json` and change its file names to make your own.
+A fit file stores the color curves and matrix of one film simulation ([film-emulation.md](film-emulation.md)). A look list is a JSON file that maps each ART slot to a fit file. To create your own look list, copy `data/films/card-looks.json` and update its fit file paths.
 
 ```sh
 uv run epm2mod look pack data/films/card-looks.json -o /path/to/EPM2LOOK.BIN
@@ -30,5 +24,4 @@ wrote /path/to/EPM2LOOK.BIN (films, sha256 d566f667f563bf7f5f201f9603d50b7f3536d
   ART12 Double-X
 ```
 
-The file is `films` in the output: a look pack holds film simulations. Use `--card /path/to/card` in place of
-`-o FILE` to write the pack to the top folder of a card that `epm2mod cards` lists. Step 1 is then left out.
+The command labels the file `films` in its output because a look pack holds film simulations. To write the look pack directly to an SD card listed by `epm2mod cards`, use `--card /path/to/card` instead of `-o FILE`. The printed steps then start at ejecting the card.
