@@ -29,10 +29,10 @@ write `--film ART6=olympus`.
 To get all 12 Olympus art filters back, choose **Film simulations only** in the installer. Set all 12 to
 **Olympus art filters**. On the command line, run `uv run epm2mod films set --card /path/to/card --olympus-filters`. Then do step 2.
 
-A photo taken with a film simulation records the film's name in its metadata (EXIF Image Description, the caption in
-Lightroom) and its art filter as Off. A JPEG made with **ART BKT** in RAW Data Edit
-records the name of the film simulation it is developed with, not the name in the RAW file. So do **Current**,
-**Custom1** and **Custom2**.
+A photo taken with a film simulation records the film simulation's name in its metadata as the EXIF Image
+Description, which a photo editor can show as the caption. Its art filter reads Off. Each JPEG that RAW Data Edit
+makes records the name of the film simulation it is developed with, not the name in the RAW file. This holds for
+**Current**, **Custom1**, **Custom2** and **ART BKT**.
 
 With [ART BKT](art-bkt.md#setup) while shooting, one press of the shutter button gives one JPEG in the current Picture
 Mode and one per row that is On. Each JPEG of a film simulation records the name of its own film simulation, so a

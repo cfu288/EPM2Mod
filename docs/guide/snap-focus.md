@@ -1,14 +1,14 @@
 # Snap focus
 
-Snap focus sets the lens to a distance you choose in advance with one press of **Fn**. The camera then shoots at once
+Snap focus sets the lens to a distance you choose in advance with one press of **Fn**. You can then shoot at once
 without waiting for AF. The camera's menus call it **Preset MF**. How close the lens gets to the distance depends on the lens
 ([Tested lenses](#tested-lenses)).
 
 ## Setup
 
-1. Go to **MENU → SETUP → Custom Menu → B → Button Function → Fn Function** and press **RIGHT**. Press
+1. Go to **MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function** and press **RIGHT**. Press
    **DOWN** until **Preset MF** shows (it comes right after **Live Guide**), and press **OK**.
-2. To change the distance, go to **MENU → SETUP → Custom Menu → A → Preset MF distance** and press **RIGHT**.
+2. To change the distance, go to **MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance** and press **RIGHT**.
    Choose a distance with **UP/DOWN** and press **OK**. The default is **2m**.
 
 <img src="../images/ui/preset-mf-fn-function.png" width="320" alt="The Fn Function picker at Preset MF with its help text">
@@ -25,7 +25,7 @@ If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP �
 
 <img src="../images/ui/preset-mf-live-view.png" width="320" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left">
 
-The distances go from 1m to 5m in six steps, then INF and Hyperfocal. Hyperfocal is the closest distance at which the
+The distances are 1m, 1.5m, 2m, 2.5m, 3.5m, 5m, INF and Hyperfocal. Hyperfocal is the closest distance at which the
 sharp zone reaches infinity, for the aperture and focal length in use. A sharp zone that reaches infinity ends with
 `+`, for example `PreMF H 9.6m 4.8m+`.
 
@@ -42,8 +42,6 @@ Lenses from other makers are not tested.
 
 ## Limits
 
-- How close the lens gets to the set distance varies by lens. The table in [Tested lenses](#tested-lenses) lists the
-  lenses measured so far.
 - Only the **Fn** button has **Preset MF**.
 
 For implementation details, see the [design notes](../../experiments/2026-11-28-snap-focus/design.md) (sections 5.10
