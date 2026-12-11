@@ -193,7 +193,7 @@ GitHub Actions workflows in `.github/workflows/`:
 
 | Workflow | File | Purpose |
 |---|---|---|
-| Firmware checks | `firmware.yml` | Runs `tools/ci.sh python` on pull requests and `main` |
+| Firmware checks | `firmware.yml` | Runs `tools/ci.sh python` on pull requests and `main`, or `tools/ci.sh docs` when a change touches only Markdown and images |
 | Menu comparison | `menus.yml` | Runs `tools/menu-check.sh` across 10 sharded crawl jobs plus a comparison job |
 | Website | `site.yml` | Runs `tools/ci.sh web` and deploys GitHub Pages from `main` |
 | Installer | `installer.yml` | Builds and smoke-tests the release zip and macOS `.dmg` on Linux, macOS, and Windows |
