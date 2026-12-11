@@ -1263,9 +1263,17 @@
     4
    ]
   },
-  "47": {
-   "name": "Fn Function (2263 Myset1)",
+  "28": {
+   "name": "Live view display mode, the one INFO steps through (1 the camera read after the myset-panel-14 flow, 2026-12-11, and the lab reads at start; 14 Level Gauge: INFO wrote it in the lab with Level Gauge On, experiments/2026-11-14-level-gauge/NOTES.md section 3.3)",
    "values": [
+    1,
+    14
+   ]
+  },
+  "47": {
+   "name": "Fn Function (2263 Myset1, 621 Preset MF: its picker wrote 621 in the lab and on the camera, the release-2 script)",
+   "values": [
+    621,
     2263
    ]
   },
@@ -1289,6 +1297,18 @@
     2,
     100,
     101
+   ]
+  },
+  "257": {
+   "name": "Light Box, the fifth row of ▶ Info (0 Off, 1 On; its picker wrote 1 in the lab; the camera read 1 after the myset-panel-14 flow, 2026-12-11)",
+   "values": [
+    1
+   ]
+  },
+  "273": {
+   "name": "Level Gauge, the fourth row of LV-Info (0 Off, 1 On; its picker wrote 1 in the lab; the camera read 1 after the myset-panel-14 flow, 2026-12-11)",
+   "values": [
+    1
    ]
   },
   "291": {
@@ -1448,8 +1468,9 @@
    ]
   },
   "458": {
-   "name": "Peaking (1 Off, 3 White, 2 Red)",
+   "name": "Peaking (1 Off, 3 White, 2 Red; 2: the row of Custom Menu A wrote it in the lab, the release-1 script, and the camera read 2 after the myset-panel-14 flow, 2026-12-11)",
    "values": [
+    2,
     3
    ]
   },

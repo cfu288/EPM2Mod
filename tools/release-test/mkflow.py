@@ -20,7 +20,7 @@ RUNNER = {447}  # the card runner turns Debug Log On by itself
 def ids():
     """Return the sorted setting ids that a release flow may change."""
     found = set(RUNNER)
-    for path in glob.glob(os.path.join(HERE, "release-*.src")):
+    for path in glob.glob(os.path.join(HERE, "*.src")):
         found |= {int(m) for m in re.findall(r"^\s*set (\d+) ", open(path).read(), re.M)}
     for path in glob.glob(os.path.join(HERE, "host", "*.txt")):
         if os.path.basename(path) in ("before-flow.txt", "restore.txt"):

@@ -26,6 +26,8 @@ ILOW  run 4 (release-4, ISO LOW of iso-low-5; build/iso-low-5/SHEET.md): every L
       and the LN pair's JPEGs are within 0.1 stop of each other; pairs faster than 1/60 s are left out (lamp
       flicker); every LOW iso_frame with the iso_frame_tone after it has gain 256 and tone 0; cmd_end is logged and
       the pictures are at least the logged frames (no hang). Needs exiftool and rawpy.
+--shots RUN: SHUT, SETS, CARD and LOG of a run of guide-shots.src (the screen copies for the guides), with
+expected.json "shots".
 PMF is not checked here: the emulator has no lens, so its live view reads "PreMF: no lens" where the camera shows
 the distance; the script proves PMF by the focus mode in use and the snap_drive event, and stop 8 is kept as a picture.
 Needs Pillow, numpy, rawpy and exiftool: uv run --with pillow --with numpy --with rawpy python release_check.py CAMERA LAB; --selftest checks the parsers.
@@ -637,6 +639,18 @@ def main(argv):
         if why:
             print("  " + why)
         return 1 if why else 0
+    if len(argv) == 2 and argv[0] == "--shots":
+        with open(EXPECTED) as fh:
+            part = json.load(fh)["shots"]
+        run = argv[1]
+        verdicts = [(cid, check()) for cid, check in (
+            ("SHUT", lambda: shut(run, part["shutter"])), ("SETS", lambda: sets(run, part["settings"])),
+            ("CARD", lambda: card(run, part)), ("LOG", lambda: log(run)))]
+        for cid, why in verdicts:
+            print("%-9s %s" % ("FAIL" if why else "PASS", cid))
+            if why:
+                print("  " + why)
+        return 1 if any(why for _, why in verdicts) else 0
     if len(argv) == 2 and argv[0] == "--usb":
         why = usb(argv[1])
         print("%-9s %s" % ("FAIL" if why else "PASS", "USB"))

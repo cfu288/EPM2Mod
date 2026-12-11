@@ -1,0 +1,198 @@
+# guide-shots.src: screen copies for the user guides of screens the emulator cannot show (live view, playback). Each
+# stop writes parts A, B, E and F; `tools/shot2png.py --video DIR N OUT.png` makes the picture. Stops: 1 live view in
+# ART1 (a film simulation), 2 the level gauge, 3 Preset MF's label, 4 the peaking lines, 5 playback of the last of two
+# pictures, 6 to 9 the next four INFO displays of playback (one of them is Light Box). Two LN JPEGs. It starts in P, A,
+# S or M and ends with Natural, AF Mode S-AF+MF, ISO Auto, live view display 1 and Fn Function Preset MF, which
+# host/restore.txt writes back.
+test     guide-shots
+build    myset-panel-14
+criteria PRE GRB
+changes  settings
+pace     0.6
+
+step "The start: LN, ART BKT Off, ISO Auto, ART1, Level Gauge and Light Box On, Peaking Red, display 1, AF Mode S-AF+MF"
+  key MENU OK
+  wait 1.5
+  get 43 as START
+  expect state == 0x5100 [PRE]
+  set 10 1
+  set 406 0
+  set 6 0
+  set 363 1
+  set 111 100
+  set 273 1
+  set 257 1
+  set 458 2
+  set 28 1
+  set 291 0
+  set 672 1
+  set 677 0
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 3
+  expect get 43 == START [PRE]
+  expect get 111 == 100 [PRE]
+  expect state == 0x5100 [PRE]
+
+step "Stop 1: live view in ART1 (Portra 400 with the release look pack)"
+  shell file cd /
+  expect ret == 0
+  shell file memdump EPM2S1A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1E.BIN bd73e000 3145728
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S1F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+
+step "Stop 2: the level gauge (display 14, which live view takes at its next start: the mode screen and back; part A's write gave status 0x1418 in two of the three lab starts, the lab card model's known fault (experiments/2026-12-08-myset-panel/NOTES.md), so its expect is the camera's)"
+  set 28 14
+  key MENU OK
+  wait 3
+  expect get 28 == 14 [PRE]
+  shell file memdump EPM2S2A.BIN be1f4200 2150400
+  expect ret == 0 [GRB] camera
+  shell file memdump EPM2S2B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S2E.BIN bd73e000 3145728
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S2F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+
+step "Display 1 again; Fn Function Preset MF (eight below Myset1 on its picker, as release-2)"
+  set 28 1
+  set 47 2263
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT RIGHT DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN OK MENU MENU MENU
+  expect get 47 == 621 [PRE]
+  expect state == 0x5100 [PRE]
+
+step "Stop 3: one press of Fn: MF at the preset distance, with the label (the emulator has no lens: PreMF: no lens)"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 3
+  shell file memdump EPM2S3A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S3B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S3E.BIN bd73e000 3145728
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S3F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+
+step "Fn again: the focus mode from before (restore.txt writes Fn Function back: the script has no bytes left for its walk)"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect state == 0x5100 [PRE]
+
+step "Stop 4: MF (the writes, then a mode change there and back): the peaking lines, Red"
+  set 291 1
+  set 672 0
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 3
+  expect get 291 == 1 [PRE]
+  expect state == 0x5100 [PRE]
+  shell file memdump EPM2S4A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S4B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S4E.BIN bd73e000 3145728
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S4F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+
+step "Two pictures in MF, LN, ART1, for playback and Light Box"
+  down HALF
+  wait 1
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 4
+  down HALF
+  wait 1
+  down FULL
+  wait 1
+  up FULL
+  up HALF
+  wait 4
+  expect event shoot_cbs cbs == 219 count >= 2 camera
+
+step "Stop 5: playback of the second picture"
+  camera-only "playback: the playback key faults the emulator"
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 3
+  shell file memdump EPM2S5A.BIN be1f4200 2150400
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S5B.BIN 605afaf4 1184
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S5E.BIN bd73e000 3145728
+  expect ret == 0 [GRB]
+  shell file memdump EPM2S5F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+
+step "Stops 6 to 9: INFO four times, a copy after each: the displays that follow, Light Box among them"
+  key INFO
+  wait 2
+  shell file memdump EPM2S6A.BIN be1f4200 2150400
+  shell file memdump EPM2S6B.BIN 605afaf4 1184
+  shell file memdump EPM2S6E.BIN bd73e000 3145728
+  shell file memdump EPM2S6F.BIN 60505f40 512
+  key INFO
+  wait 2
+  shell file memdump EPM2S7A.BIN be1f4200 2150400
+  shell file memdump EPM2S7B.BIN 605afaf4 1184
+  shell file memdump EPM2S7E.BIN bd73e000 3145728
+  shell file memdump EPM2S7F.BIN 60505f40 512
+  key INFO
+  wait 2
+  shell file memdump EPM2S8A.BIN be1f4200 2150400
+  shell file memdump EPM2S8B.BIN 605afaf4 1184
+  shell file memdump EPM2S8E.BIN bd73e000 3145728
+  shell file memdump EPM2S8F.BIN 60505f40 512
+  key INFO
+  wait 2
+  shell file memdump EPM2S9A.BIN be1f4200 2150400
+  shell file memdump EPM2S9B.BIN 605afaf4 1184
+  shell file memdump EPM2S9E.BIN bd73e000 3145728
+  shell file memdump EPM2S9F.BIN 60505f40 512
+  expect ret == 0 [GRB]
+
+step "The end: live view; Natural, AF Mode S-AF+MF (a mode change there and back), ISO Auto"
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 3
+  set 363 0
+  set 111 2
+  set 291 0
+  set 672 1
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  key MENU
+  wait 2
+  key DOWN DOWN OK
+  wait 2
+  set 6 0
+  expect get 111 == 2
+  expect get 291 == 0
+  expect get 672 == 1
+  expect state == 0x5100

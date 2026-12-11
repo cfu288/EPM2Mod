@@ -1,4 +1,4 @@
-"""shot2png.py DIR N OUT.png: one stop of a camera script that dumps the whole screen as a full screenshot (docs/dev/camera-scripts.md).
+"""shot2png.py [--video] DIR N OUT.png: one stop of a camera script that dumps the whole screen as a full screenshot (docs/dev/camera-scripts.md).
 shot2png.py --selftest: the format code on made-up input (exit status 0 = pass).
 
 It reads DIR/EPM2SnA.BIN and B (the display planes and palettes: grab2png.py), D (`file memdump` of the memory area
@@ -10,6 +10,8 @@ The picture behind the planes is taken (1) from the shown video page, the true p
 layouts gives a picture that is near the JPEG's, else (2) from the JPEG, decoded here and stretched to 720 x 480,
 else (3) a flat gray (the emulator has no picture). The output's first line says which. The layout of the camera's
 buffers is not known before a camera run (experiments/2026-12-08-screen-grab/NOTES.md section 6): the JPEG is the reference that picks it.
+--video: for a stop with no fresh JPEG in part D (live view, playback), decode the shown video page as packed
+YUYV, the layout the camera's mode screen stop of release14 run 1 had (difference 0.4); part D may be left out.
 shortcut: full-range BT.601 for every buffer, and a bilinear stretch in case 2; change them when a camera dump
 shows another range or filter (the printed error of case 1 is the measure).
 """
@@ -99,14 +101,23 @@ def behind(area, video, shown):
     return ref, ["picture: the JPEG, stretched to 720 x 480 here (the video page is missing or not understood)"] + says
 
 
-def shot(folder, n, out):
+def video_page(video, shown):
+    """Return the shown video page decoded as packed YUYV, and the line that says so."""
+    n = PAGES.index(shown) if shown in PAGES else 0
+    dec = dict(layouts(768, G.H))["packed YUYV"]
+    return dec(video[n * PAGE:(n + 1) * PAGE], 1024, G.W, G.H), ["picture: video page %d (%s), packed YUYV (--video)" % (
+        n, "named by part F" if shown in PAGES else "part F names none: page 0")]
+
+
+def shot(folder, n, out, video_only=False):
     def part(letter, need=True):
         path = os.path.join(folder, "EPM2S%s%s.BIN" % (n, letter))
         if not need and not os.path.exists(path):
             return b""
         return open(path, "rb").read()
-    planes, pals, area, video, state = part("A"), part("B"), part("D"), part("E", False), part("F", False)
-    pic, says = behind(area, video, struct.unpack_from("<I", state)[0] if len(state) >= 4 else 0)
+    planes, pals, area, video, state = part("A"), part("B"), part("D", not video_only), part("E", False), part("F", False)
+    shown = struct.unpack_from("<I", state)[0] if len(state) >= 4 else 0
+    pic, says = video_page(video, shown) if video_only and video else behind(area, video, shown)
     pal8, pal4b = G.colors(struct.unpack_from("<128I", pals, 0)), G.colors(struct.unpack_from("<16I", pals, 512))
     back = [176, 176, 176] if pic is None else pic.astype(np.uint8).reshape(-1, 3).tolist()
     rgb, frames = G.page(planes, pal8, pal4b, 0, back)
@@ -178,5 +189,7 @@ if __name__ == "__main__":
         selftest()
     elif len(sys.argv) == 4:
         shot(*sys.argv[1:])
+    elif len(sys.argv) == 5 and sys.argv[1] == "--video":
+        shot(*sys.argv[2:], video_only=True)
     else:
         sys.exit(__doc__)
