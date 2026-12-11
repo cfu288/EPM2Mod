@@ -143,11 +143,11 @@ describe('the local app', () => {
     expect(steps).toHaveTextContent('MENU → SETUP → gears tab → J → Load Looks → Load → OK.')
     expect(steps).toHaveTextContent('Check that MENU → ART shows portra-400 in ART 1.')
     expect(steps).not.toHaveTextContent('Copy')
-    expect(screen.getByText(/do step 2 again/)).toBeInTheDocument()
+    expect(screen.getByText(/repeat step 2/)).toBeInTheDocument()
     expect(screen.queryByText(/derived from/)).toBeNull()
     const close = vi.spyOn(window, 'close').mockImplementation(() => undefined)
     await user.click(screen.getByRole('button', { name: 'Close the installer' }))
-    expect(await screen.findByRole('heading', { name: 'The installer is finished' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Installation complete' })).toBeInTheDocument()
     expect(close).toHaveBeenCalledOnce()
   })
 
@@ -163,7 +163,7 @@ describe('the local app', () => {
     expect(screen.getByText("This list replaces the camera's ART menu.")).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove Kodak Gold 200 from ART 2' }))
     await user.click(screen.getByRole('button', { name: /^Add Fujifilm C200 to ART/ }))
-    await user.click(screen.getByRole('button', { name: 'Write to the card' }))
+    await user.click(screen.getByRole('button', { name: 'Write to SD card' }))
     await waitFor(() => {
       expect(made).toHaveLength(1)
     })
@@ -173,7 +173,7 @@ describe('the local app', () => {
     expect(screen.getByText('The film simulations are on the SD card CARD.')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Install steps' })).toHaveTextContent('Load Looks → Load → OK.')
     expect(screen.getByText(/If there is no Load Looks row, install EPM2Mod first./)).toBeInTheDocument()
-    expect(screen.queryByText(/do step/)).toBeNull()
+    expect(screen.queryByText(/repeat step/)).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Start over' }))
     await next(user)
     await next(user)
@@ -274,7 +274,7 @@ describe('the local app', () => {
     expect(
       screen.getByText(/^Add puts a film simulation into ART 1, in place of .+\. Select another row of the menu/),
     ).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Write to the card' }))
+    await user.click(screen.getByRole('button', { name: 'Write to SD card' }))
     await waitFor(() => {
       expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: false }])
     })
@@ -313,7 +313,7 @@ describe('the local app', () => {
     await user.click(screen.getByRole('button', { name: 'Default film simulations' }))
     expect(screen.getByText('12 film simulations · 0 Olympus art filters')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Olympus art filters' }))
-    await user.click(screen.getByRole('button', { name: 'Write to the card' }))
+    await user.click(screen.getByRole('button', { name: 'Write to SD card' }))
     await waitFor(() => {
       expect(made).toHaveLength(1)
     })
@@ -334,7 +334,7 @@ describe('the local app', () => {
     await user.click(screen.getByRole('button', { name: 'Remove Kodak Gold 200 from ART 2' }))
     expect(screen.getByText('11 film simulations · 1 Olympus art filter')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Add Fujifilm C200 to ART/ }))
-    await user.click(screen.getByRole('button', { name: 'Make the zip' }))
+    await user.click(screen.getByRole('button', { name: 'Create zip' }))
     await waitFor(() => {
       expect(made).toHaveLength(1)
     })
@@ -345,6 +345,6 @@ describe('the local app', () => {
     const steps = screen.getByRole('list', { name: 'Install steps' })
     expect(steps).toHaveTextContent('Copy DCOLYMP and EPM2LOOK.BIN to the top of the SD card.')
     expect(steps).toHaveTextContent('MENU → SETUP → gears tab → J → Load Looks → Load → OK.')
-    expect(screen.getByText(/do step 3 again/)).toBeInTheDocument()
+    expect(screen.getByText(/repeat step 3/)).toBeInTheDocument()
   })
 })

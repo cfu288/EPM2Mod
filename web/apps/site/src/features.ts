@@ -16,7 +16,7 @@ export const features: Feature[] = [
     name: 'Film simulations',
     summary: 'Film simulations such as Portra and Ektachrome replace the Olympus art filters.',
     steps: [
-      'Install EPM2Mod with the installer. It puts the film simulations on the SD card.',
+      'Install EPM2Mod with the installer. It writes the firmware and the film simulations to the SD card.',
       'MENU → SETUP → Custom Menu → J → Load Looks → Load.',
       'Press OK, select Picture Mode, and scroll right past Custom.',
     ],
@@ -40,7 +40,7 @@ export const features: Feature[] = [
   {
     id: 'level-gauge',
     name: 'Level gauge',
-    summary: 'A level gauge helps you keep horizons straight by showing you when you are tilted.',
+    summary: 'Shows horizontal and vertical tilt bars in live view so you can keep horizons straight.',
     steps: [
       'MENU → SETUP → Custom Menu → D → ▶/Info Settings → LV-Info → Level Gauge. Press RIGHT, choose On, and press OK.',
       'In live view, press INFO until the bars appear.',
@@ -108,7 +108,7 @@ export const features: Feature[] = [
     steps: [
       'MENU → SETUP → Shooting Menu 2 → Bracketing → ART BKT. Press RIGHT, highlight On without pressing OK, and press RIGHT again.',
       'Set each film simulation you want to On.',
-      'In playback, show a RAW photo, press OK, and select RAW Data Edit → ART BKT → Yes.',
+      'In playback, open a RAW photo, press OK, select RAW Data Edit, and press OK. Select ART BKT, press OK, then select Yes and press OK.',
     ],
     screens: [
       { src: 'ui/art-bkt-rows.png', alt: 'The ART BKT screen with Portra 400 and Velvia set to On' },
@@ -123,7 +123,7 @@ export const features: Feature[] = [
     steps: [
       'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Preset MF.',
       'To change the distance (2m by default): MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance.',
-      'Press Fn: the lens goes to the distance in MF. Press Fn again to go back to the AF mode you had before.',
+      'Press Fn to focus at the preset distance in MF. Press Fn again to return to your previous AF mode.',
     ],
     screens: [
       { src: 'ui/preset-mf-fn-function.png', alt: 'The Fn Function picker at Preset MF with its help text' },
@@ -141,14 +141,15 @@ export const features: Feature[] = [
       'For the top menu: MENU → SETUP → Custom Menu → B. Button/Dial → Mysets for iAUTO → On.',
     ],
     screens: [
+      { src: 'ui/myset-top-menu-camera.png', alt: "The camera's top menu with My1 to My4 where iAUTO was" },
       { src: 'ui/myset-fn-function.png', alt: 'The Fn Function picker at Myset1 with its help text' },
-      { src: 'ui/myset-live-view.png', alt: 'Live view in A with My1 above the mode letter' },
     ],
   },
   {
     id: 'disable-ibis',
     name: 'Disable IBIS',
-    summary: 'Turn off a broken IBIS so the camera starts faster and without the blinking IS icon.',
+    summary:
+      'A version of the firmware for a camera with a broken stabilizer. It never starts IBIS, so the camera starts faster and the IS icon does not blink.',
     steps: [
       'In the installer, select EPM2Mod and open Other options.',
       'Select Disable IBIS and install as usual.',

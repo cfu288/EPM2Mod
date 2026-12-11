@@ -27,7 +27,7 @@ export function Films() {
 
       <section aria-labelledby="look-pack" className="mt-20">
         <h2 id="look-pack" className="section-title">
-          Create a Look Pack
+          Create a look pack
         </h2>
         {packOpen ? (
           <Suspense fallback={<p className="text-muted mt-6">Loading…</p>}>

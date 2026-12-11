@@ -54,7 +54,7 @@ test('making a film simulation from a LUT asks for the firmware file first, and 
   page,
 }) => {
   await openLutSection(page)
-  await expect(page.getByText('Nothing is uploaded.')).toBeVisible()
+  await expect(page.getByText('Your file stays in your browser and is never uploaded.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'installer' })).toHaveAttribute('href', /\/install$/)
   await expect(page.getByRole('button', { name: 'Generate film simulation from LUT' })).toHaveCount(0)
   await page
@@ -279,9 +279,9 @@ test('a LUT is fitted, scored and saved, and the builder lists it', async ({ pag
   const entry = page.getByLabel('Choose the ART entry for Plain. It replaces what the entry holds.')
   await expect(entry).toBeFocused()
   await expect(entry).toBeInViewport()
-  await expect(page.getByRole('button', { name: 'Put it there' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Add to entry' })).toBeDisabled()
   await entry.selectOption({ index: 5 })
-  await page.getByRole('button', { name: 'Put it there' }).click()
+  await page.getByRole('button', { name: 'Add to entry' }).click()
   await expect(
     page.getByRole('status').filter({ hasText: 'Plain is in ART 5. Now download the look pack.' }),
   ).toBeVisible()
@@ -344,9 +344,9 @@ test('with made-up tone tables a wrong LUT is refused, and a LUT is fitted, save
   await page.getByRole('button', { name: 'Add Plain to look pack' }).click()
   const entry = page.getByLabel('Choose the ART entry for Plain. It replaces what the entry holds.')
   await expect(entry).toBeFocused()
-  await expect(page.getByRole('button', { name: 'Put it there' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Add to entry' })).toBeDisabled()
   await entry.selectOption({ index: 5 })
-  await page.getByRole('button', { name: 'Put it there' }).click()
+  await page.getByRole('button', { name: 'Add to entry' }).click()
   await expect(
     page.getByRole('status').filter({ hasText: 'Plain is in ART 5. Now download the look pack.' }),
   ).toBeVisible()

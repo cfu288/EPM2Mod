@@ -39,7 +39,7 @@ function Flash({ n, date }: { n: number; date: string }) {
       </p>
       <p>Writing takes 1 to 2 minutes. Do not switch the camera off until the lamp blinks.</p>
       <p>When the lamp blinks, switch the camera off and on again.</p>
-      <p>Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6 EPM2Mod and {date}.</p>
+      <p>Check that MENU → SETUP → Setup Menu (wrench tab) → Firmware reads Body : 1.6 EPM2Mod and {date}.</p>
     </Step>
   )
 }
@@ -59,7 +59,7 @@ function InstallerSteps() {
   return (
     <ol>
       <Step n={1} title="Download">
-        <p>Mac: get the EPM2Mod .dmg. Windows and Linux: get the zip and unzip it.</p>
+        <p>Download the .dmg for macOS or the zip archive for Windows and Linux.</p>
         <a href={DOWNLOAD} className="btn bg-ink hover:text-ink mt-2 py-3 text-white hover:bg-white">
           Download from GitHub
           <ArrowDownTrayIcon aria-hidden="true" className="size-5" />
@@ -67,25 +67,26 @@ function InstallerSteps() {
       </Step>
       <Step n={2} title="Start">
         <dl className="grid grid-cols-[6rem_1fr] gap-y-2">
-          <dt className="font-bold">Mac</dt>
+          <dt className="font-bold">macOS</dt>
           <dd>
-            Open the .dmg and double-click EPM2Mod. To keep it, drag it to Applications first. When macOS asks, select
-            Open.
+            Open the .dmg and double-click EPM2Mod. Drag it to Applications if you want to keep it. When macOS prompts
+            you, select Open.
           </dd>
           <dt className="font-bold">Windows</dt>
           <dd>
-            Double-click <code>Start (Windows).bat</code>. If Windows warns you: More info → Run anyway.
+            Unzip the archive and double-click <code>Start (Windows).bat</code>. If Windows SmartScreen warns you,
+            select More info → Run anyway.
           </dd>
           <dt className="font-bold">Linux</dt>
           <dd>
-            Run <code>./start.sh</code>.
+            Unzip the archive and run <code>./start.sh</code>.
           </dd>
         </dl>
       </Step>
-      <Step n={3} title="Make the firmware">
+      <Step n={3} title="Write the SD card">
         <p>
-          Format the SD card in the camera first. A page opens in your browser: follow it to write the firmware to the
-          card.
+          Format the SD card in the camera first. Follow the page that opens in your browser to write the firmware to
+          the card.
         </p>
       </Step>
       <Flash n={4} date="the release date" />
@@ -189,15 +190,15 @@ export function Install() {
         <h2 className="section-title border-t-[6px] pt-4 text-lg">Change the film simulations</h2>
         {way === 'installer' ? (
           <p className="text-ink-soft mt-3">
-            Start the installer again and pick Film simulations only: it writes a new look pack. Load it with Load
-            Looks, without flashing the firmware again.
+            Create a new look pack on the Film Simulations page, or start the installer again and select Film
+            simulations only. Load the new look pack with Load Looks without flashing the firmware again.
           </p>
         ) : (
           <div className="text-ink-soft mt-3 max-w-2xl space-y-2">
             <Code>{'uv run epm2mod films set --card /path/to/card --film ART2=velvia'}</Code>
             <p>
-              It writes a new look pack. Name every ART entry you want to keep: an entry you leave out goes back to its
-              Olympus art filter. Load the look pack with Load Looks, without flashing the firmware again.
+              This writes a new look pack. List every ART entry you want to keep; any entry you leave out returns to its
+              Olympus art filter. Load the look pack with Load Looks without flashing the firmware again.
             </p>
           </div>
         )}
@@ -207,13 +208,13 @@ export function Install() {
         <h2 className="section-title border-t-[6px] pt-4 text-lg">Remove EPM2Mod</h2>
         {way === 'installer' ? (
           <p className="text-ink-soft mt-3">
-            Start the installer again and pick Olympus original as the firmware. Flash it the same way.
+            Start the installer again and select Olympus original as the firmware. Flash it the same way.
           </p>
         ) : (
           <div className="text-ink-soft mt-3 max-w-2xl space-y-2">
             <Code>{'uv run epm2mod restore --card /path/to/card'}</Code>
             <p>
-              Then do the steps that <code>restore</code> prints.
+              Then follow the steps that <code>restore</code> prints.
             </p>
           </div>
         )}

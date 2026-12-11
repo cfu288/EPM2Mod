@@ -97,7 +97,7 @@ describe('Films', () => {
     }
     URL.revokeObjectURL = () => undefined
     render(<App />)
-    const pack = () => screen.getByRole('region', { name: 'Create a Look Pack' })
+    const pack = () => screen.getByRole('region', { name: 'Create a look pack' })
     expect(within(pack()).queryByRole('button', { name: /^Move ART/ })).toBeNull()
     await user.click(within(pack()).getByRole('button', { name: 'Choose film simulations' }))
     expect(await within(pack()).findByRole('button', { name: /^Move ART 1,/ })).toHaveAccessibleName(
@@ -130,7 +130,7 @@ describe('Films', () => {
 
   it('lists all 35 film simulations in the look pack: 12 in the ART menu, the rest to add', async () => {
     render(<App />)
-    const pack = screen.getByRole('region', { name: 'Create a Look Pack' })
+    const pack = screen.getByRole('region', { name: 'Create a look pack' })
     await userEvent.click(within(pack).getByRole('button', { name: 'Choose film simulations' }))
     expect(await within(pack).findAllByRole('button', { name: /^Move ART/ })).toHaveLength(12)
     expect(within(pack).getAllByRole('button', { name: /^Add / })).toHaveLength(23)
@@ -138,7 +138,7 @@ describe('Films', () => {
 
   it('shows the license of each film simulation with its own terms', async () => {
     render(<App />)
-    const pack = screen.getByRole('region', { name: 'Create a Look Pack' })
+    const pack = screen.getByRole('region', { name: 'Create a look pack' })
     await userEvent.click(within(pack).getByRole('button', { name: 'Choose film simulations' }))
     expect(await within(pack).findAllByText('From Fujifilm Camera Profiles by abpy · CC BY-NC-SA 4.0')).toHaveLength(3)
     expect(screen.getByText(/are for non-commercial use only/)).toBeInTheDocument()

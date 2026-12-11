@@ -20,8 +20,8 @@ export function FilmCredit() {
       <a className="hover:text-ink underline" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">
         CC BY-NC-SA 4.0
       </a>
-      ). Nostalgic Neg., Classic Neg. and Bleach Bypass are for non-commercial use only. They come from abpy&apos;s
-      profiles and are not made or endorsed by Fujifilm.
+      ), modified by fitting to the Olympus E-PM2. Nostalgic Neg., Classic Neg. and Bleach Bypass are for non-commercial
+      use only. They come from abpy&apos;s profiles and are not made or endorsed by Fujifilm.
     </p>
   )
 }

@@ -79,7 +79,7 @@ test('writes EPM2Mod with the default films to the card and shows the progress',
     page
       .getByRole('list', { name: 'Progress' })
       .getByRole('listitem')
-      .filter({ hasText: "Download Olympus's firmware" }),
+      .filter({ hasText: 'Download original Olympus firmware' }),
   ).toContainText('✓')
   await expect(page.getByRole('heading', { name: 'Install on the camera' })).toBeVisible()
   expect(made[0]?.choices).toHaveLength(12)
@@ -96,7 +96,7 @@ test('customizes the films and downloads the zip', async ({ page }) => {
   await page.getByRole('button', { name: /^Remove Kodak Gold 200/ }).click()
   await page.getByRole('button', { name: 'Add Fujifilm C200' }).click()
   await expect(page.getByRole('img', { name: /ART 2, C200, selected/ })).toBeVisible()
-  await page.getByRole('button', { name: 'Make the zip' }).click()
+  await page.getByRole('button', { name: 'Create zip' }).click()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download EPM2Mod-card.zip' }).click()
   expect((await download).suggestedFilename()).toBe('EPM2Mod-card.zip')
