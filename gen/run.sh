@@ -76,6 +76,10 @@ uv run python gen/myset/mkspec_touch.py "$work/myset-touch"
 # then myset-label: its base is data/builds/myset-panel-12.json; the label over iAUTO names the Myset that is on, or
 # is hidden; it writes its log dictionary and data/builds/myset-panel-13.json
 uv run python gen/myset/mkspec_label.py "$work/myset-label"
+# then myset-list: its base is data/builds/myset-panel-13.json; the place of iAUTO shows the saved Mysets at every
+# cursor place, marks the Myset that is on, and a touch on a row picks it from any cursor place; it writes its log
+# dictionary and data/builds/myset-panel-14.json
+uv run python gen/myset/mkspec_list.py "$work/myset-list"
 # then the first and last cable steps of a release flow, from the settings that the release test may change
 uv run python tools/release-test/mkflow.py
 # then the destructive screens of `epm2mod script check`: each walk of data/cam/script-screens.json, run by the card

@@ -102,3 +102,74 @@ loads and showed no change because bank 0 already held the same values; release1
 values are Myset1's: 2 = 170, 9 = 1, 85 = 31, 111 = 100, 384 = 2, 385 = 1), so the run's first leave and later
 entries wrote other values. The fourth column is that bank's plane 1 (I: the column-to-bank mapping from the lab's
 equal ids).
+
+## 7. The list at every cursor place: myset-list (myset-panel-14)
+
+**The defect (owner, camera, 2026-12-10, myset-panel-13):** with Mysets for iAUTO On, the mode screen opens with
+iAUTO's picture (or no label) in the place of iAUTO. The saved Mysets show only after the arrow keys move the cursor
+onto the place, so a touch on a row works only after the keys.
+
+**Cause (V code, V lab):** PANEL (panel2.s) draws the cells only when the entry under the cursor is 3 (the place);
+for any other entry it draws myset-label's label or nothing. TOUCH (touch.s) passes through unless the cursor is on
+entry 3, so a press with the cursor on P moves the cursor to the place and the tap loads E1, the Myset the place held.
+
+### Acceptance criteria (written before the build)
+
+"On" means: the mode dial state is Myset1-4 (prm 0x9954 53-56; getModeDialState 16-19, the same state).
+
+| Id | Criterion |
+|---|---|
+| L1 | Mysets for iAUTO On, two or more saved: the mode screen opens with the list of saved Mysets in the place of iAUTO, with the cursor on P, A, S, M, ART, SCN, movie, SETUP or the place |
+| L2 | One saved: its row shows the same way. None saved: the place is stock iAUTO |
+| L3 | With the cursor on the place: the strip, the row that OK loads in blue, as before |
+| L4 | With the cursor elsewhere, the Myset that is on is marked in a way that is not the cursor's (no white strip, no blue); with no Myset on, no row is marked. Also while the cursor moves through the list, the Myset that is on stays marked |
+| L5 | A touch on a row loads that Myset in one tap, wherever the cursor is; the press picks the row, the tap's OK loads it, the screen closes and live view shows the Myset. A touch on P, A, S, M, SCN, ART, movie or SETUP is stock |
+| L6 | A tap on the row of the Myset that is on: the screen closes, nothing is loaded again |
+| L7 | Keys unchanged: ▲▼ on the place move between rows, OK loads |
+| L8 | Every way out of a Myset clears the mark: Fn, MENU-OK, a key or touch choice of another mode |
+| L9 | A load and a leave change no Myset bank 1-8 |
+| L10 | The Debug Log records each list draw (rows, the mark, the cursor), each touch decision (row or pass-through reason) and each load |
+
+### The change (`gen/myset/list.s`, `gen/myset/mkspec_list.py`)
+
+- PANEL: the branch to the label path after `cmp 3` (0x7E813A53) becomes two nops: LIST runs for every cursor place.
+  The label (widget 16) is hidden at LIST's start, so myset-label's SHOWL no longer runs.
+- COLOR replaces PANEL's choice of a cell's text colour (0x7E813B57, 11 B) and also sets the cell's background each
+  draw. Cursor on the place: background white (4); the row that OK loads blue (30), the Myset that is on black (16),
+  the others gray blue (20). Cursor elsewhere: myset-panel-1's list, camera-tested 2026-12-09: a row dark gray
+  0x44474C (11) with white text (22), the Myset that is on that list's "row in use", pale blue white 0xDAE4FD (19)
+  with black text (16). The firmware's own mode screen has no list state for this: the stock picture draws an
+  unselected place as white letters on the photo, which would not cover the picture's "iAUTO".
+- HINTL replaces PANEL's hint test (0x7E813BF9, 7 B): the "My ▲▼" hint shows only with the cursor on the place.
+  It writes `myset_list` (2833): list.mode (getModeDialState), list.entry, list.current (E1's mode), list.rows;
+  the Mysets listed.
+- TOUCH: the `beq` past the jump out when the cursor is not on the place (0x7E799586) becomes `bra`. The press
+  picks the row and sets E1 before the stock routine moves the cursor; the tap's OK loads E1. `myset_touch` gives
+  `picked` for such a press; `elsewhere` no longer occurs.
+
+185 B after SHOWL in the pool 0x7E79944E-0x7E79A16B (from 0x7E7996D6; 641 B of the free run left). hookcheck: the
+code is entered only from late code (PANEL). Dictionary `data/logdict/events-292f62eee74e996a.json`.
+
+### Lab (`tools/release-test/lab/list.sh`, Disable IBIS images)
+
+36 cases: the list on open with the cursor on P, A, S, M, movie, SETUP and the place (picture: each row's background
+and text colour; log: `myset_list`); one and none saved; the mark after a load by keys, by Fn and by a touch, and
+none after a leave by Fn, MENU-OK and the keys; a touch on each row with the cursor on P, A, S, M and SETUP, at
+row 1's bottom edge (y 185) and row 2's top and bottom edges (y 186, 283), with 1, 2, 3 and 4 saved; after each
+load the screen is closed (no cell on the live view picture) and the dial state is the Myset's; a tap on the Myset
+that is on loads nothing (no `myset_mode`); a touch on P from S and from the place; the keys; the banks.
+
+| | myset-panel-13 | myset-panel-14 |
+|---|---|---|
+| `list.sh` | 9 PASS, 27 FAIL, exit 1 (the stock paths pass) | 36 PASS, exit 0 |
+| `touch.sh` (without its case of a touch with the cursor elsewhere, now in list.sh) | 14 PASS, exit 0 | 14 PASS, exit 0 |
+
+After a load the screen opens next with the cursor on the Myset's own shooting mode (P in the lab, where the Mysets
+were saved in P), as the stock screen opens on the mode in use, with that Myset marked. `label.sh` fails on
+myset-panel-14 by design: no `myset_label` record and no label.
+
+### Unknown until the camera run
+
+The look of the dark list and the pale row on the real panel (the lab has no picture behind the screen); that the
+press with the cursor elsewhere reaches TOUCH as in section 1 (the panel-12 camera run pressed the rows only with the
+cursor on the place); flicker while the cursor moves. Criteria LIST and TCH of `docs/release-tests/myset-panel-14.md`.
