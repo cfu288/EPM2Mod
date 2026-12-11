@@ -12,7 +12,8 @@ A build description is a JSON file in the project's build folder (``RepoPaths.bu
       "developer_tool": true,          (optional; see below)
       "no_stabilizer": {               (optional; see below)
         "specs": [SPEC, ...],
-        "boot_differs": [{"reference": LINE, "image": LINE, "why": TEXT}, ...]
+        "boot_differs": [{"reference": LINE, "image": LINE, "why": TEXT}, ...],
+        "sha256": "..."                (only after a camera test of the build)
       },
       "menu_differs": {                (optional; see below)
         "base": NAME,                  (optional)
@@ -38,7 +39,8 @@ factory shell commands from a card file. A description that lists a spec whose f
 ``no_stabilizer`` describes the build's variant for a body whose image stabilizer is broken
 (``BuildDescription.with_no_stabilizer``): the build with ``specs`` added. ``boot_differs`` lists each line of the
 emulator's boot report that those specs change on purpose: the stock report's line, the variant's line, and why. Only
-the variant's boot check gets them, so the build's own check still fails if its stabilizer does not start.
+the variant's boot check gets them, so the build's own check still fails if its stabilizer does not start. ``sha256``
+is the variant's SHA-256, recorded with the build's camera test: with it the variant is a tested build too.
 
 ``menu_differs`` lists the menu screens that the build changes on purpose, for the menu comparison
 (the menu comparison of the repository has the rule). ``prefix`` is the start of the names of those screens in the menu
@@ -136,10 +138,12 @@ def check_spec_path(text: object, where: str) -> str:
 
 @dataclass(frozen=True)
 class Variant:
-    """The no-stabilizer variant of a build: the specs added to it, and the boot report lines they change."""
+    """The no-stabilizer variant of a build: the specs added to it, the boot report lines they change, and its
+    SHA-256 if the build is camera-tested and it is recorded."""
 
     specs: tuple[str, ...]
     boot_differs: BootDiffers = ()
+    sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -232,6 +236,12 @@ class BuildDescription:
         if self.sha256 is not None:
             _check_sha256(self.sha256, self.name)
             _check_date(self.camera_tested, self.name)
+        if self.no_stabilizer is not None and self.no_stabilizer.sha256 is not None:
+            if self.sha256 is None:
+                raise BuildError(
+                    f"{self.name}: the 'sha256' of 'no_stabilizer' needs a camera test of the build"
+                )
+            _check_sha256(self.no_stabilizer.sha256, self.name)
         if self.label is not None:
             check_label(self.label, self.name)
 
@@ -269,6 +279,8 @@ class BuildDescription:
             stock=self.stock,
             boot_differs=self.no_stabilizer.boot_differs,
             developer_tool=self.developer_tool,
+            sha256=self.no_stabilizer.sha256,
+            camera_tested=self.camera_tested if self.no_stabilizer.sha256 else None,
         )
 
     def as_tested(self, sha256: str, date: str) -> BuildDescription:
@@ -316,6 +328,8 @@ class BuildDescription:
                     for line in self.no_stabilizer.boot_differs
                 ],
             }
+            if self.no_stabilizer.sha256 is not None:
+                raw["no_stabilizer"]["sha256"] = self.no_stabilizer.sha256
         if self.menu_differs is not None:
             raw["menu_differs"] = {
                 **({"base": b} if (b := self.menu_differs.base) is not None else {}),
@@ -413,9 +427,9 @@ def _menu_differs(raw: object, where: str) -> MenuDiffers:
 
 def _variant(raw: object, where: str) -> Variant:
     """Return the ``no_stabilizer`` variant of its JSON form, else raise."""
-    if not isinstance(raw, dict) or set(raw) != {"specs", "boot_differs"}:
+    if not isinstance(raw, dict) or set(raw) - {"sha256"} != {"specs", "boot_differs"}:
         raise BuildError(
-            f"{where}: 'no_stabilizer' is an object with 'specs' and 'boot_differs'"
+            f"{where}: 'no_stabilizer' is an object with 'specs', 'boot_differs' and an optional 'sha256'"
         )
     specs, differs = raw["specs"], raw["boot_differs"]
     if not isinstance(specs, list) or not specs or not isinstance(differs, list):
@@ -434,7 +448,12 @@ def _variant(raw: object, where: str) -> Variant:
                 "'reference', 'image' and 'why'"
             )
         lines.append((entry["reference"], entry["image"], entry["why"]))
-    return Variant(tuple(check_spec_path(s, where) for s in specs), tuple(lines))
+    sha256 = raw.get("sha256")
+    return Variant(
+        tuple(check_spec_path(s, where) for s in specs),
+        tuple(lines),
+        None if sha256 is None else _check_sha256(sha256, where),
+    )
 
 
 def load_description(path: Path) -> BuildDescription:

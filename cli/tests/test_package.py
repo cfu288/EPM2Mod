@@ -1375,6 +1375,21 @@ class RecordTestTests(RepoCase):
             self.repo.candidate,
         )
 
+    def test_the_variant_sha256_is_recorded_with_the_test(self) -> None:
+        op = {**BYTE_OP, "offset": "0x12", "expect": "1213", "new": "eeff"}
+        self.repo.write_json("data/specs/b.json", spec_json("b", [op]))
+        candidate = dataclasses.replace(
+            self.repo.candidate,
+            no_stabilizer=builds.Variant(("data/specs/b.json",)),
+        )
+        tested = self.record(candidate, self.repo.sha256, "2026-11-10")
+        image, digest = pipeline.no_stabilizer_image(self.repo.paths, candidate)
+        assert tested.no_stabilizer is not None
+        self.assertEqual(tested.no_stabilizer.sha256, digest)
+        self.assertEqual(tested.with_no_stabilizer().sha256, sha256_bytes(image))
+        saved = builds.pinned_description(self.repo.paths)
+        self.assertEqual(saved, tested)
+
     def test_a_spec_changed_after_the_flash_cannot_be_recorded(self) -> None:
         flashed = self.repo.sha256
         self.repo.write_json(
@@ -1434,6 +1449,17 @@ class CommandLineTests(RepoCase):
         self.assertEqual((status, document["passed"]), (1, False), text)
         self.assertIn("boot-test failed", document["problem"])
 
+    def test_build_check_refuses_an_image_that_its_specs_no_longer_make(self) -> None:
+        self.repo.free_space_tool(0)
+        self.assertEqual(self.run_cli("build", "make", "new")[0], 0)
+        self.assertEqual(self.run_cli("build", "check", "new")[0], 0)
+        self.repo.write_json(
+            "data/specs/a.json", spec_json("a", [{**BYTE_OP, "new": "cccc"}])
+        )
+        status, text = self.run_cli("build", "check", "new")
+        self.assertEqual(status, 1, text)
+        self.assertIn("is not what its specs make now", text)
+
     def test_lint_warnings_do_not_fail_and_a_report_that_cannot_be_made_does(
         self,
     ) -> None:
@@ -1447,6 +1473,25 @@ class CommandLineTests(RepoCase):
             self.assertEqual(code, expected, text)
         self.assertIn("new is not linted", text)
         self.assertEqual(self.run_cli("build", "lint", "none")[0], 3)
+
+    def test_init_fetches_flex_when_only_bison_was_unpacked(self) -> None:
+        from epm2mod import init
+
+        paths = self.repo.paths
+        bison = (
+            paths.location("toolchain").parent / "hostdeps" / "usr" / "bin" / "bison"
+        )
+        bison.parent.mkdir(parents=True)
+        bison.write_text("")
+        found = {"gcc", "make", "m4", "bison"}  # no flex, and no apt-get to fetch it
+        with (
+            mock.patch("shutil.which", lambda tool: tool if tool in found else None),
+            mock.patch.object(
+                init, "_run", side_effect=AssertionError("built without flex")
+            ),
+            self.assertRaisesRegex(UnavailableError, "bison and flex are needed"),
+        ):
+            init._build_binutils(paths)
 
     def test_init_check_reports_an_incomplete_map_and_a_toolchain_of_another_source(
         self,

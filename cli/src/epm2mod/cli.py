@@ -78,12 +78,14 @@ from .pipeline import (
     MakeResult,
     Outcome,
     check_free_space,
+    build_image,
     check_in_emulator,
     clear_outputs,
     image_path,
     inspect_card,
     inspect_file,
     install,
+    load_specs,
     make,
     record_test,
     restore,
@@ -1248,7 +1250,8 @@ def _make(args: argparse.Namespace, ctx: Context) -> int:
         clear_outputs(checkout, None)
         clear_outputs(checkout, name)
     description = checkout.build(args.build)
-    if args.no_stabilizer:  # a candidate, so that make runs the checks on it
+    # When the variant is asked for, check it as the build: by its recorded sha256, or as a candidate.
+    if args.no_stabilizer:
         description = description.with_no_stabilizer()
     result: MakeResult = make(
         checkout,
@@ -1354,7 +1357,19 @@ def _build_check(args: argparse.Namespace, ctx: Context) -> int:
         )
     lines: list[str] = []
     problem = None
+    stock_data = read_stock(checkout, description.stock_firmware)
     try:
+        # When the spec files changed after build make, refuse the image: the checks would pass a stale build.
+        _, digest = build_image(
+            description, load_specs(checkout, description), stock_data
+        )
+        if digest != sha256_bytes(read_bytes(image, NotFoundError)):
+            raise BuildError(
+                f"{checkout.relative(image)} is not what its specs make now (sha256 {digest}): "
+                f"make it again with 'epm2mod build make {args.build}"
+                + (" --disable-ibis" if args.no_stabilizer else "")
+                + "'"
+            )
         lines.append(check_free_space(checkout, description))
         lines += check_in_emulator(checkout, image, description.boot_differs)
     except BuildError as error:
@@ -1522,7 +1537,8 @@ def _log_compact(args: argparse.Namespace, ctx: Context) -> int:
     definitions = read_json(kept) if kept.is_file() else {}
     current = checkout.location("events").resolve()
     verb = "would write" if args.dry_run else "wrote"
-    for name in args.files:
+    small_files = []
+    for name in args.files:  # check every file before anything is written
         path = Path(name).resolve()
         if path in (current, kept.resolve()) or not path.is_file():
             raise BuildError(f"{name} is not a kept dictionary")
@@ -1530,17 +1546,20 @@ def _log_compact(args: argparse.Namespace, ctx: Context) -> int:
         small = compact(raw, definitions)
         if expand(small, definitions) != expand(raw, definitions):
             raise BuildError(f"{name}: the compact form does not expand to the file")
-        if not args.dry_run:
-            write_json(path, small)
-        print(f"{verb} {name}")
+        small_files.append((name, path, small))
     # one definition per line: a new build adds lines and changes none
     lines = [
         f" {json.dumps(key)}: {json.dumps(definitions[key], ensure_ascii=False, separators=(',', ':'))}"
         for key in sorted(definitions)
     ]
+    # Write the definitions first: a kept file must never name a definition that is not written.
     if not args.dry_run:
-        kept.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
+        write_text(kept, "{\n" + ",\n".join(lines) + "\n}\n", BuildError)
     print(f"{verb} {checkout.relative(kept)}")
+    for name, path, small in small_files:
+        if not args.dry_run:
+            write_json(path, small)
+        print(f"{verb} {name}")
     return 0
 
 

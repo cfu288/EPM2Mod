@@ -1,9 +1,12 @@
 """epm2mod.spec._check_kept_bytes: a later spec may not change a stock byte that an earlier spec covers."""
 
+import struct
 import unittest
 
+from epm2mod.container import Block, Container, serialize
 from epm2mod.errors import SpecError
-from epm2mod.spec import BytesOp, _check_kept_bytes
+from epm2mod.hashing import sha256_bytes
+from epm2mod.spec import BytesOp, PatchSpec, _check_kept_bytes, apply_specs
 
 STOCK = [bytes([1, 2, 3, 4])]
 
@@ -22,6 +25,18 @@ class KeptBytesTest(unittest.TestCase):
         _check_kept_bytes(kept, "a", 0, BytesOp(0, 2, bytes([3]), bytes([8])), STOCK)
         _check_kept_bytes(kept, "b", 0, BytesOp(0, 1, bytes([2, 8]), bytes([5, 8])), STOCK)
         _check_kept_bytes(kept, "c", 0, BytesOp(0, 2, bytes([8]), bytes([3])), STOCK)
+
+    def test_an_op_outside_the_firmware_is_a_spec_error(self) -> None:
+        payload = bytes(range(32))
+        header = bytearray(32)
+        header[0:2] = b"OE"
+        struct.pack_into("<I", header, 12, len(payload))
+        block = Block(0, bytes(header), bytes(header[:28]) + bytes(4), payload, False)
+        image = serialize(Container((block,), b""))
+        for op in (BytesOp(0, 31, bytes([31, 0]), bytes([31, 0])), BytesOp(3, 0, b"\0", b"\0")):
+            spec = PatchSpec("a", "", "", sha256_bytes(image), (op,))
+            with self.subTest(op=op), self.assertRaisesRegex(SpecError, "a op 0: "):
+                apply_specs(image, [spec])
 
 
 if __name__ == "__main__":

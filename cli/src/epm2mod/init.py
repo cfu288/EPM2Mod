@@ -105,7 +105,9 @@ def _build_binutils(paths: RepoPaths) -> None:
     if shutil.which("bison") is None or shutil.which("flex") is None:
         # No bison or flex on this computer. Without root: fetch the two packages and unpack them.
         deps = prefix.parent / "hostdeps"
-        if not (deps / "usr" / "bin" / "bison").exists():
+        if not all(
+            (deps / "usr" / "bin" / tool).exists() for tool in ("bison", "flex")
+        ):
             if shutil.which("apt-get") is None:
                 raise UnavailableError(
                     "bison and flex are needed to build binutils: install them"

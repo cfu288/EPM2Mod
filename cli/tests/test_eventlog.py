@@ -22,7 +22,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from support import ROOT  # noqa: E402
+from support import ROOT, write_manifest  # noqa: E402
 
 from epm2mod import cli, eventlog, logsummary  # noqa: E402
 from epm2mod.errors import LogError  # noqa: E402
@@ -384,6 +384,35 @@ class DecodeTests(unittest.TestCase):
             [(1, None), (1, None), (None, "ring_restart"), (2, None), (2, None)],
         )
         self.assertTrue(all("recovered" not in line for line in got))
+
+    def test_a_restart_counts_the_records_its_new_ring_lost(self) -> None:
+        one = block(0, [record(1, 0, 100)] + [record(3, n, 200) for n in range(1, 60)])
+        # the new ring lost 40 records before its first flush: its numbers go back
+        two = block(40, [record(1, 40, 150), record(3, 41, 160)], drops=40)
+        marks = [line for line in lines(one + two) if "marker" in line]
+        self.assertEqual(
+            marks,
+            [
+                {"marker": "ring_restart", "cpu": 0, "seq": 40},
+                {"marker": "gap", "cpu": 0, "seq": 40, "lost": 40},
+            ],
+        )
+        # the new ring lost 100 records: its numbers go past the old ring's end
+        short = block(0, [record(1, 0, 100), record(3, 1, 200)])
+        lost = block(100, [record(1, 100, 150), record(3, 101, 160)], drops=100)
+        marks = [line for line in lines(short + lost) if "marker" in line]
+        self.assertEqual(
+            marks,
+            [
+                {"marker": "ring_restart", "cpu": 0, "seq": 100},
+                {"marker": "gap", "cpu": 0, "seq": 100, "lost": 100},
+            ],
+        )
+        # the drop count goes down: a new ring
+        dropped = block(0, [record(1, 0, 100), record(3, 1, 200)], drops=5)
+        fewer = block(2, [record(1, 2, 150)], drops=2)
+        got = lines(dropped + fewer)
+        self.assertIn({"marker": "ring_restart", "cpu": 0, "seq": 2}, got)
 
     def test_records_recovered_after_a_restart(self) -> None:
         # Session 1 flushed records 0 and 1, logged 2 and 3 and crashed. The
@@ -892,6 +921,17 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("flushes: none", text)
         self.assertFalse(any(line.startswith("peaking") for line in text))
 
+    def test_a_new_ring_that_lost_its_first_records_is_a_cold_start(self) -> None:
+        one = block(0, [record(1, 0, 100)] + [record(3, n, 200) for n in range(1, 60)])
+        two = block(40, [record(1, 40, 150), record(3, 41, 160)], drops=40)
+        text = logsummary.summarize(lines(one + two))
+        self.assertIn(
+            "session 2: 0.0 s, 2 records (CPU 0: 2); cold start (new ring); "
+            "no flush at the end",
+            text,
+        )
+        self.assertIn("gaps: 1 (40 records lost)", text)
+
     def test_a_session_that_wrote_the_records_of_the_one_before(self) -> None:
         old = [record(1, 0, 100), record(5, 1, 200)]
         new = [record(5, 2, 300), record(1, 3, 50, 1)]
@@ -932,6 +972,27 @@ class CommandTests(unittest.TestCase):
         self.assertIn(f"would write {kept}", out)
         current = str(ROOT / "data" / "logdict" / "events.json")
         self.assertEqual(self.run_cli("--project", str(ROOT), "log", "compact", current)[0], 7)
+
+    def test_log_compact_writes_nothing_when_a_file_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = write_manifest(Path(folder))
+            words = root / "data" / "logdict"
+            words.mkdir(parents=True)
+            (words / "events.json").write_text(json.dumps(RAW), encoding="utf-8")
+            kept = words / "events-old.json"
+            kept.write_text(json.dumps(RAW), encoding="utf-8")
+            before = kept.read_bytes()
+            status, _, err = self.run_cli(
+                "--project", str(root), "log", "compact", str(kept), str(words / "none.json")
+            )
+            self.assertEqual(status, 7, err)
+            self.assertEqual(kept.read_bytes(), before)
+            self.assertFalse((words / "definitions.json").exists())
+            status, _, err = self.run_cli("--project", str(root), "log", "compact", str(kept))
+            self.assertEqual(status, 0, err)
+            definitions = json.loads((words / "definitions.json").read_text(encoding="utf-8"))
+            small = json.loads(kept.read_text(encoding="utf-8"))
+            self.assertEqual(eventlog.expand(small, definitions), eventlog.expand(RAW, {}))
 
     def test_log_prints_one_json_document(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

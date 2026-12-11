@@ -376,13 +376,14 @@ def firmware(
 def no_stabilizer_image(
     paths: Locator, description: BuildDescription
 ) -> tuple[bytes, str]:
-    """Return the image of a build's no-stabilizer variant, and its SHA-256, with no checks.
+    """Return the image of a build's no-stabilizer variant, and its SHA-256, with no emulator checks.
 
-    The caller has made the build itself with ``firmware``, so the stock firmware is on this computer and the build
-    gives its recorded SHA-256. The variant's emulator checks run with ``make`` and when a release is planned.
+    The caller has made the build itself with ``firmware``, so the stock firmware is on this computer. The variant's
+    emulator checks run with ``make`` and when a release is planned.
 
     Raises:
         BuildError: if the build has no variant (``BuildDescription.with_no_stabilizer``).
+        BuildCheckError: if the variant's SHA-256 is recorded and the result has another.
         SpecError: if a spec of the variant does not fit the firmware.
     """
     variant = description.with_no_stabilizer()
@@ -540,10 +541,8 @@ def install(
     if card is not None:
         cardio.plan(card, planned_files, is_card)
     if not dry_run:
-        image, _ = firmware(paths, description, log, step)
-        if no_stabilizer:
-            image, digest = no_stabilizer_image(paths, description)
-            log(f"    sha256 {digest}: this build with the image stabilizer off")
+        # When the variant is written, check it as the build: by its recorded sha256, or as a candidate.
+        image, _ = firmware(paths, written, log, step)
         cardio.check_model(image)
         planned_files[FIRMWARE] = Content.of(image)
     eject_error = None
@@ -1072,6 +1071,12 @@ def record_test(
     tested = description.as_tested(sha256, date)
     stock_data = read_stock(paths, tested.stock_firmware)
     _, digest = build_image(tested, load_specs(paths, tested), stock_data)
+    if tested.no_stabilizer is not None:  # record the variant's sha256 (or check it)
+        variant = no_stabilizer_image(paths, tested)[1]
+        tested = dataclasses.replace(
+            tested,
+            no_stabilizer=dataclasses.replace(tested.no_stabilizer, sha256=variant),
+        )
     if dry_run:
         verb = "record" if keep_pinned else "pin"
         log(f"would {verb}: {tested.name}, camera-tested {date}, sha256 {digest}")

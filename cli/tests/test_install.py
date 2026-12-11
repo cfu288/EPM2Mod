@@ -344,23 +344,42 @@ class InstallTests(CardCase):
             self.install(no_stabilizer=True)  # this build has no variant
         variant_op = {**BYTE_OP, "offset": "0x12", "expect": "1213", "new": "eeff"}
         self.repo.write_json("data/specs/b.json", spec_json("b", [variant_op]))
-        pinned = dataclasses.replace(
-            self.repo.films_build,
-            no_stabilizer=builds.Variant(("data/specs/b.json",)),
-        )
+        names = (*self.repo.films_build.specs, "data/specs/b.json")
+        specs = [spec.load_spec(self.repo.paths.resolve(name)) for name in names]
+        expected = spec.apply_specs(TINY, specs).image
+        variant = builds.Variant(("data/specs/b.json",), sha256=sha256_bytes(expected))
+        pinned = dataclasses.replace(self.repo.films_build, no_stabilizer=variant)
         builds.pin(self.repo.paths, pinned)
         lines: list[str] = []
         outcome = self.install(no_stabilizer=True, log=lines.append)
         written = (self.card / FIRMWARE).read_bytes()
-        names = (*self.repo.films_build.specs, "data/specs/b.json")
-        specs = [spec.load_spec(self.repo.paths.resolve(name)) for name in names]
-        expected = spec.apply_specs(TINY, specs).image
         self.assertEqual(written, expected)
         self.assertNotEqual(written, self.repo.films_image)
         self.assertIn("this is the build that was tested on 2026-11-14", "\n".join(lines))
         self.assertIn(f"sha256 {sha256_bytes(expected)}", "\n".join(lines))
         assert outcome.build is not None
         self.assertEqual(outcome.build.name, "films-no-stabilizer")
+
+    def test_no_stabilizer_checks_the_variant_as_the_build(self) -> None:
+        variant_op = {**BYTE_OP, "offset": "0x12", "expect": "1213", "new": "eeff"}
+        self.repo.write_json("data/specs/b.json", spec_json("b", [variant_op]))
+        wrong = builds.Variant(("data/specs/b.json",), sha256="0" * 64)
+        builds.pin(
+            self.repo.paths,
+            dataclasses.replace(self.repo.films_build, no_stabilizer=wrong),
+        )
+        with self.assertRaisesRegex(BuildError, "not the recorded build"):
+            self.install(no_stabilizer=True)
+        self.assertEqual(self.card_files(), [])
+        # When the variant has no recorded sha256, run the checks of a candidate.
+        unrecorded = builds.Variant(("data/specs/b.json",))
+        builds.pin(
+            self.repo.paths,
+            dataclasses.replace(self.repo.films_build, no_stabilizer=unrecorded),
+        )
+        with self.assertRaisesRegex(BuildError, "free-space check"):
+            self.install(no_stabilizer=True)
+        self.assertEqual(self.card_files(), [])
 
     def test_an_untested_build_needs_allow_untested(self) -> None:
         self.repo.free_space_tool(0)

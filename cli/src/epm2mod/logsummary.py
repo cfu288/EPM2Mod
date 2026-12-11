@@ -64,8 +64,29 @@ def _raw(line: Line, key: str) -> int:
     return int(value, 16) if isinstance(value, str) else int(value)
 
 
-def _sessions(records: list[Line]) -> list[str]:
-    """Return one line per session."""
+def _new_rings(lines: list[Line]) -> set[int]:
+    """Return the sessions whose CPU 0 records start a new ring.
+
+    A ring is new after the decoder's ``ring_restart`` marker. The file's first ring is new if its first record's
+    number is the count of records lost before it: the decoder has no ring before it to compare with.
+    """
+    sessions: set[int] = set()
+    restart, first, lost = False, True, 0
+    for line in lines:
+        if line.get("cpu") != 0:
+            continue
+        if "marker" in line:
+            restart = restart or line["marker"] == "ring_restart"
+            lost += int(line["lost"]) if line["marker"] == "gap" else 0
+            continue
+        if restart or (first and line["seq"] == lost):
+            sessions.add(line["session"])
+        restart = first = False
+    return sessions
+
+
+def _sessions(records: list[Line], new_rings: set[int]) -> list[str]:
+    """Return one line per session; ``new_rings`` as ``_new_rings`` gives."""
     out: list[str] = []
     for number in sorted({line["session"] for line in records}):
         mine = [line for line in records if line["session"] == number]
@@ -78,8 +99,7 @@ def _sessions(records: list[Line]) -> list[str]:
         if number == 0 or not boots:
             out.append(text + "; no boot record")
             continue
-        first = min(ring0, key=lambda line: int(line["seq"]))
-        text += "; cold start (new ring)" if first["seq"] == 0 else "; RAM was kept"
+        text += "; cold start (new ring)" if number in new_rings else "; RAM was kept"
         early = sum(1 for line in ring0 if line["seq"] < boots[0]["seq"])
         early -= sum(1 for line in ring0 if line.get("recovered"))
         if early > 0:
@@ -449,7 +469,7 @@ def summarize(lines: Iterable[Line]) -> list[str]:
         f"{_count(len(records), 'record')}, {_count(len(sessions), 'session')}, "
         f"build id {', '.join(builds) or 'none'}"
     ]
-    out += _sessions(records) + _markers(every) + _errors(records)
+    out += _sessions(records, _new_rings(every)) + _markers(every) + _errors(records)
     out += _flushes(records)
     events = Counter(str(line["event"]) for line in records)
     out.append(
