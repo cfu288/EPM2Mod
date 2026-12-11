@@ -82,8 +82,8 @@ You need uv, git and Node on Linux or macOS. Use the Node version in `.nvmrc`, o
 ```sh
 git clone https://github.com/cfu288/EPM2Mod.git && cd EPM2Mod
 uv run epm2mod repo init                   # sets up the assembler, Node, the emulator, the Olympus firmware and the commit hooks (about 3 minutes)
-uv run epm2mod build make myset-panel-11   # builds the pinned firmware; `uv run epm2mod build list` shows its name
-uv run epm2mod build check myset-panel-11  # checks the build in the emulator before you flash it
+uv run epm2mod build make myset-panel-14   # builds the pinned firmware; `uv run epm2mod build list` shows its name
+uv run epm2mod build check myset-panel-14  # checks the build in the emulator before you flash it
 uv run epm2mod repo check python           # runs the CI checks before you open a pull request
 ```
 
