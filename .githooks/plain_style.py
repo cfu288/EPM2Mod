@@ -17,12 +17,12 @@ The kinds, each with the fixed phrases of RULES:
 colon_problems(text) asks, for a pull request title or body, whether each colon inside a sentence is the best way
 to write it.
 
-sentence_problems(text) returns, for prose or Markdown, each sentence with more than one comma or more than
-SOFT_WORDS words, as (line, hard, message). A hard one fails the check: more than one comma (one point per
-sentence) or more than HARD_WORDS words. A sentence of SOFT_WORDS to HARD_WORDS words only warns, and so does a
-sentence with one comma: the part after it is often a fact the reader does not need. A list of
-plain nouns ("ISO LOW, Mysets and snap focus") is flagged too: no rule tells it reliably from a chain of clauses,
-so write a long list as a bulleted list.
+sentence_problems(text) returns, for prose or Markdown, each sentence with more than one point or more than
+SOFT_WORDS words, as (line, hard, message). A comma after an opening condition or goal ("When X, do Y.") is not a
+point, and the commas of a series of short items ("select A, open B, and select C") only warn. A hard one fails the
+check: more than one point, alone or in a sentence over HARD_WORDS words. A long sentence with one point only warns,
+and so does a sentence with one comma: the part after it is often a fact the reader does not need. The owner's
+release notes in release/examples/ are the test of what must pass.
 
 Each rule has an example of the fault and of the plain form. The rules find fixed phrases only: a roundabout
 sentence in other words passes. When one gets through, add its phrase and an example here.
@@ -117,6 +117,26 @@ def _blocks(prose: str) -> list[tuple[int, str]]:
     return found
 
 
+#: An item that opens with its own subject and has a verb after it ("the camera runs it") is a clause.
+CLAUSE = re.compile(r"\s*(the|a|an|this|that|these|it|we|you|they|he|she|i|there)\s+\w+\s+\w+", re.I)
+#: The items of a series are short; a longer piece between commas is a clause, not an item.
+SERIES_ITEM_WORDS = 6
+
+
+def is_series(sentence: str) -> bool:
+    """Return whether the commas of `sentence` separate a series ("select A, open B, and select C").
+
+    shortcut: no grammar, so a short clause between commas ("We read it, which took a day, and sent it.") also counts
+    as an item; add a parser when such a sentence gets through often.
+    """
+    pieces = re.split(r",(?!\d)", sentence)
+    if len(pieces) < 3 or not re.match(r"\s+(and|or)\s", pieces[-1]):
+        return False
+    lead = 1 if LEAD_CLAUSE.match(sentence.lstrip("-*0123456789. ")) else 0
+    items = pieces[lead + 1 : -1] + [re.sub(r"^\s+(and|or)\s", " ", pieces[-1])]
+    return all(len(re.findall(r"\w+", item)) <= SERIES_ITEM_WORDS and not CLAUSE.match(item) for item in items)
+
+
 def sentence_problems(text: str) -> list[tuple[int, bool, str]]:
     """Return (line, hard, message) for each sentence of `text` with too many commas or words.
 
@@ -133,15 +153,21 @@ def sentence_problems(text: str) -> list[tuple[int, bool, str]]:
             short = " ".join(sentence.split())[:50]
             commas = len(re.findall(r",(?!\d)", sentence))  # a comma inside a number (1,000) does not count
             words = len(re.findall(r"\w+", sentence))
-            if commas > MAX_COMMAS:
+            lead = bool(LEAD_CLAUSE.match(sentence.lstrip("-*0123456789. ")))
+            points = commas - (1 if lead and commas else 0)  # the comma after an opening condition is not a point
+            series = points > 1 and is_series(sentence)
+            if points > MAX_COMMAS and not series:
                 found.append((line, True, f"line {line}: commas: {commas} commas in '{short}...': one point per "
                               "sentence; split it, cut the clause that restates, or make a list a bulleted list"))
-            elif commas == 1 and not LEAD_CLAUSE.match(sentence.lstrip("-*0123456789. ")):
+            elif series:
+                found.append((line, False, f"line {line}: list: '{short}...': a list of short items passes; if "
+                              "the items are clauses, split the sentence, and write a long list as a bulleted list"))
+            elif points == 1 and not lead:
                 found.append((line, False, f"line {line}: comma: '{short}...': does the part after the comma add "
                               "something the reader needs? If not, cut it; if it is a second point, make it a sentence"))
-            if words > HARD_WORDS:
+            if words > HARD_WORDS and points > MAX_COMMAS and not series:
                 found.append((line, True, f"line {line}: long: {words} words in '{short}...': split it "
-                              f"(under {SOFT_WORDS}, never over {HARD_WORDS})"))
+                              f"(under {SOFT_WORDS}, never over {HARD_WORDS} with more than one point)"))
             elif words > SOFT_WORDS:
                 found.append((line, False, f"line {line}: long: {words} words in '{short}...': split it "
                               f"(under {SOFT_WORDS})"))
