@@ -72,7 +72,7 @@ When **Fn Function** is set to the same Myset, one press of **Fn** also goes bac
 
 From P/A/S/M it takes five presses to switch to the first Myset and two to go back.
 
-### Settings a Myset holds
+### Settings you can configure with a Myset
 
 A Myset holds these settings:
 
