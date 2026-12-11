@@ -3,7 +3,9 @@
 before-flow.txt reads the camera before the first arm: the shutter count, the whole settings table, and each setting
 that the flow may change, both stores, with a save step each. restore.txt, the last step of the flow, recalls those
 values, writes them back, reads them back, then reads the shutter count and the settings table again: the outer check
-FLOW (release_check.py --flow) compares the two tables. The settings are every id that the camera scripts here
+FLOW (release_check.py --flow) compares the two tables. final-read.txt reads them once more, in a fresh USB session
+after a power cycle: power-off copies the current values into the flash columns 3 and 4 of the table, which no cable
+command writes, so only that read shows a restored camera whole. The settings are every id that the camera scripts here
 (release-*.src, regression-shipped.src) set, that the cable scripts set, that expected.json lets a run or the taps
 change, and Debug Log (447), which the card runner turns On. Run it again when a script changes: `uv run python tools/release-test/mkflow.py`.
 """
@@ -56,10 +58,12 @@ def main():
                     "send app Set_CameraUserInfo %d {u%d}" % (i, i), "send app Set_CameraInfo %d {c%d}" % (i, i),
                     "send app Get_CameraUserInfo %d" % i, "expect value:{u%d}\\b" % i]
     restore += reads()
-    for name, lines in (("before-flow.txt", before), ("restore.txt", restore)):
+    final = ["# Written by tools/release-test/mkflow.py; do not edit.\n# After restore.txt, a power cycle and a fresh USB"
+             " session: the outer reads, with the flash columns as power-off left them.", *reads()]
+    for name, lines in (("before-flow.txt", before), ("restore.txt", restore), ("final-read.txt", final)):
         with open(os.path.join(HERE, "host", name), "w") as fh:
             fh.write("\n".join(lines) + "\n")
-    print("wrote host/before-flow.txt and host/restore.txt: %d settings" % len(settings))
+    print("wrote host/before-flow.txt, host/restore.txt and host/final-read.txt: %d settings" % len(settings))
 
 
 if __name__ == "__main__":

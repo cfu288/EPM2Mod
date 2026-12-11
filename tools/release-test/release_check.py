@@ -537,12 +537,13 @@ def tch(path):
 
 
 def flow(folder, want, runs):
-    """FLOW of a whole release flow: the reason, or ''. The folder holds before-flow.log and restore.log, the
-    transcripts of the first and the last cable step. The shutter count must rise by the shutter values of ``runs``,
+    """FLOW of a whole release flow: the reason, or ''. The folder holds before-flow.log and final-read.log (else
+    restore.log), the transcripts of the first and the last cable step. The shutter count must rise by the shutter values of ``runs``,
     and no setting may differ unless expected.json "flow" declares it: restore.txt has put back every setting that the
     flow may change, so a difference is a change the photographer would find."""
     try:
-        first, last = (answers(read(os.path.join(folder, f))) for f in ("before-flow.log", "restore.log"))
+        end = "final-read.log" if os.path.isfile(os.path.join(folder, "final-read.log")) else "restore.log"
+        first, last = (answers(read(os.path.join(folder, f))) for f in ("before-flow.log", end))
     except OSError as e:
         return "a file is missing: %s" % e
     why = []

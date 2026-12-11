@@ -263,7 +263,7 @@
    "what": "prints @D<id>,<cur>,... for all 736 info ids (about 12 KiB): a settings snapshot",
    "evidence": "V lab; V lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0",
    "args": [],
-   "why": "Dumps every info id as one `@D` row: the id, the current value, the stored value and three more",
+   "why": "Dumps every info id as one `@D` row: the id, then five values. 1: the current value (Set_CameraInfo writes it). 2: the stored value (Set_CameraUserInfo). 3 and 4: the copies in flash of the two banks, one column per id's bank: power-off and a Myset save copy the current value there, and no cable command writes them (lab 2026-12-11: 22 went 1,1,0 to 1,1,1 at power-off; a Myset save moved 22, 109 and 280 in column 3 and 46, 69, 80, 111 and 318 in column 4; camera: guide-shots run 2 left 22 and 43's column 3 changed after a restore). 5: always 0 so far",
    "use": "The settings snapshot: `epm2mod camera snapshot` sends it. A diff of two dumps names the id a menu action changed",
    "output": "`@S`, 736 `@D` rows, `@E` (about 13 KiB)",
    "example": "> app tool getmodeinfo\n@S\n@D0,0,0,0,0,0\n@D1,2,2,2,2,0\n@D2,-85,-85,-85,0,0\n...",
