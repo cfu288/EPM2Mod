@@ -123,7 +123,7 @@ export const features: Feature[] = [
     steps: [
       'MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function → Preset MF.',
       'To change the distance (2m by default): MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance.',
-      'Press Fn: the lens goes to the distance in MF. Press Fn again for AF.',
+      'Press Fn: the lens goes to the distance in MF. Press Fn again to go back to the AF mode you had before.',
     ],
     screens: [
       { src: 'ui/preset-mf-fn-function.png', alt: 'The Fn Function picker at Preset MF with its help text' },
