@@ -23,6 +23,7 @@ Scripts in this folder generate shipping patch specs in `data/specs/` from commi
 | `myset/` | `data/specs/myset-button-2.json`, `myset-coverage.json`, `myset-log-2.json`, `myset-modescreen-2.json`, `myset-panel*.json`, `myset-touch.json`, `myset-label.json`, `myset-list.json`, `data/logdict/events-94121f4d3a8b1d4f.json`, `events-d20a652cbe347de4.json`, `events-5599fe70d5b57907.json`, `events-1cb4a101dfc0829c.json` | One-press Myset toggle, custom-row Myset coverage, top-menu Mysets for iAUTO, panel display, and touch selection |
 | `card-runner/` | `data/specs/custom-menu-rows-9.json`, `data/specs/card-runner-10.json`, `data/logdict/events-89a8d9a41211de44.json`, `data/builds/myset-panel-6.json`, `data/cam/script-screens.json` | On-camera card runner developer tool (`runner.s`, `mkspec.py`, `screens.py`, `tests/`). See [docs/dev/camera-scripts.md](../docs/dev/camera-scripts.md) |
 | `lv-closeup-texts/` | `data/specs/lv-closeup-texts.json`, `data/builds/myset-panel-7.json` | Moves Hyperfocal and Run Custom Script help strings off text IDs 1476–1477 so LV Close Up Mode keeps its stock text |
+| `usb-tools/` | `data/specs/usb-tools.json`, `data/logdict/events-0d924eed590e671c.json`, `data/builds/usb-tools-1.json` | PTP operations 0x9484 peek and 0x9487 live for USB live view (`usb.s`), a developer build. See [docs/dev/usb-live-view.md](../docs/dev/usb-live-view.md) |
 
 To run all generators, run `gen/run.sh`. It requires MN103 binutils (`uv run epm2mod repo init`) and stock Olympus firmware (`uv run epm2mod repo fetch-stock`).
 

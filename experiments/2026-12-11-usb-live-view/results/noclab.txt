@@ -1,0 +1,186 @@
+# noclab.mjs on data/builds/usb-tools-2.json (standard variant; P1.BIN/P2.BIN equal stock bytes in both variants), state: mkstate p, RTC 2026-12-11T12:00:00
+
+## run stock: args call nopress
+PASS boot: labtime at 0x7e44966d
+override 0x602B1FA4 at start: 0xffff
+> sdk mediastatus
+  override now 0xffff
+> sdk mediastatus x f000
+  override now 0xffff
+> sdk mediastatus f000
+  override now 0xf000
+> sdk mediastatus ffff
+  override now 0xffff
+writer call: returned d0=0x0; fileif_fwrite entered 1 times; app events posted 0
+PASS stock writer enters fileif_fwrite once and returns 0
+checks passed
+
+## run patch: args call nopress patch
+PASS boot: labtime at 0x7e44966d
+override 0x602B1FA4 at start: 0xffff
+> sdk mediastatus
+  override now 0xffff
+> sdk mediastatus x f000
+  override now 0xffff
+> sdk mediastatus f000
+  override now 0xf000
+> sdk mediastatus ffff
+  override now 0xffff
+> file cd / -> sd: /
+> file memload P1.BIN 7e6d70a0 512 -> status = 0x0000
+PASS RAM 0x7e6d70a0+512 equals P1.BIN
+PASS 0x7e6d70c6 holds 88cbcbcbcbcbcb
+PASS uncached view 0xbe6d70a0 equals P1.BIN
+> file memload P2.BIN 7e6f26c0 512 -> status = 0x0000
+PASS RAM 0x7e6f26c0+512 equals P2.BIN
+PASS 0x7e6f274c holds 8ccbcbcbcbcbcb
+PASS uncached view 0xbe6f26c0 equals P2.BIN
+writer call: returned d0=0x0; fileif_fwrite entered 0 times; app events posted 0
+PASS patched writer returns 0, never enters fileif_fwrite, posts no error
+checks passed
+
+## run card: args (none)
+PASS boot: labtime at 0x7e44966d
+override 0x602B1FA4 at start: 0xffff
+> sdk mediastatus
+  override now 0xffff
+> sdk mediastatus x f000
+  override now 0xffff
+> sdk mediastatus f000
+  override now 0xf000
+> sdk mediastatus ffff
+  override now 0xffff
+> ui key skey 4617 0 (start) -> event = 00001209
+state = 00000000
+
+take 25001703 00000002
+> ui key skey 4617 1 (start) -> event = 00001209
+state = 00000001
+after 6 s: labtime at 0x7e44966d; GUI state word? override 0xffff; pool id 89 0x0
+> ui key skey 4617 0 (stop) -> event = 00001209
+state = 00000000
+> ui key skey 4617 1 (stop) -> event = 00001209
+state = 00000001
+after 6 s more: labtime at 0x7e44966d
+--- events after the first press
+4901.4 ms app-event2 0x2001209 0x0
+4901.5 ms isTakeEnable kind d0=1 d1=1
+4901.5 ms media-state(4) = 0xf000
+4901.5 ms isMediaFreeMovie 
+4901.9 ms app-event 0x4030020 0x0
+4901.9 ms app-event2 0x4030020 0x0
+4902.2 ms app-event 0x4030020 0x0
+4902.2 ms app-event2 0x4030020 0x0
+4904.7 ms app-event 0x4030020 0x0
+4904.7 ms app-event2 0x4030020 0x0
+4908.5 ms api_movie_Start_Record_Movie 
+5023.5 ms MOV print [MOV] CMD MOV_CMD_RECORD_START
+5023.5 ms MOV_CMD RECORD_START 
+5525.4 ms app-event2 0x2011209 0x0
+11645.6 ms app-event2 0x2001209 0x0
+12206.4 ms app-event2 0x2011209 0x0
+S-DIV0-MOV stood in 655776 times
+--- hit counts
+app-event2: 16
+MOV print: 6
+app-event: 11
+isTakeEnable: 11
+media-state(4): 11
+REFUSAL: 2
+isMediaFreeMovie: 1
+api_movie_Start_Record_Movie: 1
+MOV_CMD RECORD_START: 1
+card: 67 blocks read, 0 written
+checks passed
+
+## run nocard: args (none), E101_CD=0
+PASS boot: labtime at 0x7e44966d
+override 0x602B1FA4 at start: 0xffff
+> sdk mediastatus
+  override now 0xffff
+> sdk mediastatus x f000
+  override now 0xffff
+> sdk mediastatus f000
+  override now 0xf000
+> sdk mediastatus ffff
+  override now 0xffff
+> ui key skey 4617 0 (start) -> event = 00001209
+state = 00000000
+> ui key skey 4617 1 (start) -> event = 00001209
+state = 00000001
+after 6 s: labtime at 0x7e44966d; GUI state word? override 0xffff; pool id 89 0x0
+> ui key skey 4617 0 (stop) -> event = 00001209
+state = 00000000
+> ui key skey 4617 1 (stop) -> event = 00001209
+state = 00000001
+after 6 s more: labtime at 0x7e44966d
+--- events after the first press
+4901.4 ms app-event2 0x2001209 0x0
+4901.5 ms isTakeEnable kind d0=1 d1=1
+4901.5 ms media-state(4) = 0x1001
+4901.5 ms REFUSAL code 0x20007 line 14522 ITE
+4901.5 ms REFUSAL code 0x10002 line 13410 IARM
+5513.4 ms app-event2 0x2011209 0x0
+11633.4 ms app-event2 0x2001209 0x0
+11633.5 ms isTakeEnable kind d0=1 d1=1
+11633.5 ms media-state(4) = 0x1001
+11633.5 ms REFUSAL code 0x20007 line 14522 ITE
+11633.5 ms REFUSAL code 0x10002 line 13410 IARM
+12245.4 ms app-event2 0x2011209 0x0
+S-DIV0-MOV stood in 0 times
+--- hit counts
+app-event2: 13
+MOV print: 5
+app-event: 8
+isTakeEnable: 8
+media-state(4): 8
+REFUSAL: 4
+checks passed
+
+## run nocard-override: args override, E101_CD=0
+PASS boot: labtime at 0x7e44966d
+override 0x602B1FA4 at start: 0xffff
+> sdk mediastatus
+  override now 0xffff
+> sdk mediastatus x f000
+  override now 0xffff
+> sdk mediastatus f000
+  override now 0xf000
+> sdk mediastatus ffff
+  override now 0xffff
+> sdk mediastatus f000 -> [HLS]: Media Info; override 0xf000
+> ui key skey 4617 0 (start) -> event = 00001209
+state = 00000000
+> ui key skey 4617 1 (start) -> event = 00001209
+state = 00000001
+after 6 s: labtime at 0x7e44966d; GUI state word? override 0xf000; pool id 89 0x0
+> ui key skey 4617 0 (stop) -> event = 00001209
+state = 00000000
+> ui key skey 4617 1 (stop) -> event = 00001209
+state = 00000001
+after 6 s more: labtime at 0x7e44966d
+--- events after the first press
+5003.4 ms app-event2 0x2001209 0x0
+5003.5 ms isTakeEnable kind d0=1 d1=1
+5003.5 ms media-state(4) = 0xf000
+5003.5 ms isMediaFreeMovie 
+5003.5 ms REFUSAL code 0x2000a line 14564 ITE
+5003.5 ms REFUSAL code 0x10002 line 13410 IARM
+5624.4 ms app-event2 0x2011209 0x0
+11744.4 ms app-event2 0x2001209 0x0
+11744.4 ms isTakeEnable kind d0=1 d1=1
+11744.4 ms media-state(4) = 0xf000
+11744.4 ms isMediaFreeMovie 
+11744.5 ms REFUSAL code 0x2000a line 14564 ITE
+11744.5 ms REFUSAL code 0x10002 line 13410 IARM
+12314.4 ms app-event2 0x2011209 0x0
+S-DIV0-MOV stood in 0 times
+--- hit counts
+app-event2: 13
+MOV print: 5
+app-event: 8
+isTakeEnable: 8
+media-state(4): 8
+isMediaFreeMovie: 2
+REFUSAL: 4
+checks passed

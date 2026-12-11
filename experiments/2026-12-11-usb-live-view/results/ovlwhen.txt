@@ -1,0 +1,16 @@
+$ emulator/emu-run stock $PWD/experiments/2026-12-11-usb-live-view/scripts/ovlwhen.mjs 6000   (2026-12-11, stock v1.6, no USB cable)
+stop {"why":"labtime","pc":2118424173}
+marks 2_1 2_2 2_3 2_4 2_5 2_*
+flag 0x602A9B48 = 0x3
+word at builder A 0x7F089754 = cda25220
+23.0 ms overlay loader d0=0xffffff from 0x7e68cd1a
+(no TPC_ON, builder A or builder B call in 6 s)
+
+$ NO_OK=1 WATCH=7e505005:ovlload,7e504d6b:seg3copy E101_CARD=<card with DCOLYMP/E1019999.BIN> emulator/emu-run stock update-boot.mjs 3000   (normal start)
+t=10.538 ms first reach 7e504631: boot task takes the NORMAL branch
+t=16.804 ms first reach 7e504c18: segment-2 load call
+t=17.847 ms first reach 7e504d6b: seg3copy
+t=22.809 ms first reach 7e505005: ovlload
+
+$ WATCH=7e505005:ovlload,7e68cd13:ovlwrap E101_CARD=<same card> emulator/emu-run stock update-boot.mjs 3000   (OK held: the update path)
+counts {"7e54398b":1,"7e5056ab":1,"7e54350e":1,"7e5435bd":1}   (the overlay loader 0x7e505005 is never reached)

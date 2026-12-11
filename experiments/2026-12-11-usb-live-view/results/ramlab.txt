@@ -1,0 +1,28 @@
+$ E101_CARD=<card with EPM2RAM.BIN, sha256 aec99ca2...> emulator/emu-run data/builds/myset-panel-14.json $PWD/experiments/2026-12-11-usb-live-view/scripts/ramlab.mjs EPM2RAM.BIN   (2026-12-11)
+cd: "file cd /\r\nsd: /\r\n\r\nUSR>"
+memload 300: "file memload EPM2RAM.BIN 7f092180 300\r\nstatus = 0x0000\r\n\r\nUSR>"
+changed after LEN 300: 480 bytes, 0x7f092182-0x7f09237f
+memload 512: "file memload EPM2RAM.BIN 7f092180 512\r\nstatus = 0x0000\r\n\r\nUSR>"
+changed after LEN 512: 480 bytes, 0x7f092182-0x7f09237f
+PASS RAM 0x7F092180-0x7F092380 equals the blob
+PASS no byte outside 0x7F092180-0x7F092380 changed
+PASS builder A returned to the pad
+list root a06decd8 26 nodes
+PASS op 0x9124: handler 0x7f092180, phase 1
+PASS op 0x9119: handler 0x7f092274, phase 2
+PASS op 0x9121: handler 0x7f092322, phase 0
+PASS no op 0x9484 in stock builder A (the RAM test uses 0x9124)
+lab warm-up call (not a check): answer 0xeeee, entered 0
+PASS peek code at 0xBE421020, 64 B: answer 0x2001, sent {"ptr":3192000544,"chunk":64,"total":64}
+PASS the uncached view 0xBE421020 holds the bytes of 0x7E421020
+PASS peek a video page, 0xBD73E000, 0x180000 B: answer 0x2001, sent {"ptr":3178487808,"chunk":1572864,"total":1572864}
+PASS peek odd address: answer 0x201d, sent null
+PASS peek cached address 0x7E421020: answer 0x201d, sent null
+PASS peek address below 0x80000000: answer 0x201d, sent null
+PASS peek length 0: answer 0x201d, sent null
+PASS peek length 0x200001: answer 0x201d, sent null
+PASS peek range past 0xC0000000: answer 0x201d, sent null
+PASS 0x9119 entry: answer 0x2005
+PASS 0x9121 entry: answer 0x2005
+peek entered 8 times
+all checks passed

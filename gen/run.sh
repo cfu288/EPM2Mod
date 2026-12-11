@@ -80,6 +80,9 @@ uv run python gen/myset/mkspec_label.py "$work/myset-label"
 # cursor place, marks the Myset that is on, and a touch on a row picks it from any cursor place; it writes its log
 # dictionary and data/builds/myset-panel-14.json
 uv run python gen/myset/mkspec_list.py "$work/myset-list"
+# then usb-tools: its base is data/builds/myset-panel-14.json; the PTP operations 0x9484 peek and 0x9487 live for USB
+# live view (and 0x9488 gather) in overlay B's 0xFF tail; it writes usb-tools-2, its log dictionary and data/builds/usb-tools-2.json
+uv run python gen/usb-tools/mkspec.py "$work/usb-tools"
 # then the first and last cable steps of a release flow, from the settings that the release test may change
 uv run python tools/release-test/mkflow.py
 # then the destructive screens of `epm2mod script check`: each walk of data/cam/script-screens.json, run by the card
