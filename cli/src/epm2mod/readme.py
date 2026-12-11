@@ -66,7 +66,7 @@ def pinned_block(paths: RepoPaths, folder: Path) -> str:
     if pinned.label is not None:
         # a release shows its own day on the Firmware screen (release.stamp), so its sha256 is another one
         released = (
-            "\nA release holds this build with the day of the release on the Firmware screen. "
+            "\nA release holds this firmware with the day of the release on the Firmware screen. "
             "Its sha256 is then another one: the release notes give both.\n"
         )
     # the build's description is written for developers; users get the feature list
@@ -74,12 +74,15 @@ def pinned_block(paths: RepoPaths, folder: Path) -> str:
     return (
         f"`install` on the command line writes the firmware **`{pinned.name}`**, with every feature in the "
         f"[feature list]({features}). "
-        f"The [camera log]({link(paths.camera_log, folder)}/) records its camera test of {pinned.camera_tested}. "
-        "The installer writes the build of its release, and the first part of the feature list names the "
-        "features of the latest release.\n\n"
+        f"It passed its camera test on {pinned.camera_tested} ([camera log]({link(paths.camera_log, folder)}/)). "
+        "The installer writes the firmware of its release. "
+        f"The [latest release table]({link(paths.readme, folder)}#in-the-latest-release) in the README lists the "
+        "features of that firmware."
+        "\n\n"
         "| | sha256 |\n|---|---|\n"
         f"| Stock firmware, `{stock.file_name}` | `{stock.sha256}` |\n"
-        f"| Pinned build, `{pinned.name}` | `{pinned.sha256}` |\n" + released
+        f"| Firmware that `install` writes, `{pinned.name}` | `{pinned.sha256}` |\n"
+        + released
     )
 
 

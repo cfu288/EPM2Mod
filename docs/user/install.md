@@ -1,17 +1,17 @@
 # Install
 
 <!-- BEGIN GENERATED: pinned-build -->
-`install` on the command line writes the firmware **`myset-panel-14`**, with every feature in the [feature list](../../README.md#added-features). The [camera log](../camera-log/) records its camera test of 2026-12-11. The installer writes the build of its release, and the first part of the feature list names the features of the latest release.
+`install` on the command line writes the firmware **`myset-panel-14`**, with every feature in the [feature list](../../README.md#added-features). It passed its camera test on 2026-12-11 ([camera log](../camera-log/)). The installer writes the firmware of its release. The [latest release table](../../README.md#in-the-latest-release) in the README lists the features of that firmware.
 
 | | sha256 |
 |---|---|
 | Stock firmware, `OLY_E_101_1600_0000_0000.BIN` | `34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300` |
-| Pinned build, `myset-panel-14` | `1ea258a6775d1ded2930be0fdb7a136b1e000e5ad27c8f617d8a912a78c48873` |
+| Firmware that `install` writes, `myset-panel-14` | `1ea258a6775d1ded2930be0fdb7a136b1e000e5ad27c8f617d8a912a78c48873` |
 
-A release holds this build with the day of the release on the Firmware screen. Its sha256 is then another one: the release notes give both.
+A release holds this firmware with the day of the release on the Firmware screen. Its sha256 is then another one: the release notes give both.
 <!-- END GENERATED: pinned-build -->
 
-The camera test of `myset-panel-6` flashed the file that `install --disable-ibis` writes (sha256 `c544b5915c1073d89f1345effe8c6ea785c22bd3031b80469596f1a6d771ba98`). The file in the table is the one that `install` writes without that option. It was checked in the emulator only.
+The camera test flashed the file that `install --disable-ibis` writes (sha256 `ee02e44f04effa4b0d2a8d86e04f5ca87881cf9988a960ecc92be02d8a66d28e`). The file in the table, which `install` writes without that option, was checked in the emulator only.
 
 The install steps are in the [README](../../README.md#install).
 
