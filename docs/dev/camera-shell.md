@@ -1,33 +1,21 @@
-# The camera shell
+# Camera shell
 
-The E-PM2's firmware has a command shell for its makers. A computer can run its commands over the USB cable, and
-`epm2mod camera` does that from a guarded list. This page explains the shell and the tool. It also says when to use
-each command and what each one prints. The research behind it is in
-[experiments/2026-12-07-sdk-api/NOTES.md](../../experiments/2026-12-07-sdk-api/NOTES.md). The command-line
-details are in [cli.md](../reference/cli.md#epm2mod-cam).
+The E-PM2 firmware includes an internal command shell that Olympus used for factory testing (inferred). A computer can send commands to it over USB, and `epm2mod camera` enforces a tested allowlist. This page explains how the shell works and how to use `epm2mod camera`. For background research, see [experiments/2026-12-07-sdk-api/NOTES.md](../../experiments/2026-12-07-sdk-api/NOTES.md). For CLI flags, see [cli.md](../reference/cli.md#epm2mod-camera).
 
-Evidence labels follow the project's rule. **Camera** means seen on the owner's E-PM2. **Lab** means seen in the
-emulator's boot lab (stock firmware 1.6 in P mode with a test card and no lens). **Code** means read in the firmware's
-bytes. **Inferred** and **unknown** say what is not yet shown.
+Evidence labels:
 
-## The big picture
+- **Camera.** Observed on the owner's E-PM2.
+- **Emulator.** Observed in `om-emu` (stock firmware 1.6 in P mode with a test card and no lens).
+- **Code.** Read from firmware bytes.
+- **Inferred** and **unknown.** Not yet directly verified.
 
-The shell is U_SHELL, the firmware's user shell. It reads one line of text, finds the command family by its first
-word and runs it. It prints its answer as console text. `help` lists its 54 families (camera). Each family has
-sub-commands. For example `app` reads and sets the application's settings and posts key events. `prm` reads the
-parameter store. `file` works on the card. `sdk` holds the SDK test commands.
+## Architecture
 
-The family `sdk` has the sub-command `api`. Its 636 commands are thin test wrappers over the camera's API
-objects. A wrapper parses decimal arguments and gets an API object. It makes one call and prints the result by name.
-Five wrappers were read in the code, and the rest are inferred to be alike. The GUI calls the same objects. So `sdk api l06` shows the counters through the
-same function the camera uses. The commands come in 45 groups, one per API class. A group is named by a letter and a
-number (`A21`, `l06`).
+The shell is `U_SHELL`. It reads one line of text and dispatches on the first word across 54 command families (listed by `help` on camera). Each family contains sub-commands such as `app` (application settings and key events) and `prm` (parameter store) and `file` (SD card I/O) and `sdk` (SDK wrappers).
 
-Why the shell is in the firmware is inferred. Its commands drive the shutter and the sensor. They also drive the lens and the
-factory adjustment steps. The USB side is the factory PTP responder ADJ. So the makers used it for factory tests
-and adjustment. No setting or password guards it (code).
+`sdk api` exposes 636 thin wrappers across 45 API groups (`A21`, `l06`). Each wrapper parses decimal arguments and calls one API object method and prints the result. Because the GUI calls the same objects, `sdk api l06` reads counters through the camera's own code (verified for five wrappers; inferred for the rest).
 
-A line reaches U_SHELL in one of four ways.
+The USB interface is the factory PTP responder `ADJ` with no password or setting gate (code). A command reaches `U_SHELL` through four paths:
 
 ```text
  computer: epm2mod camera ─┐
@@ -39,90 +27,51 @@ A line reaches U_SHELL in one of four ways.
                  op 0x902A sub-op 47: read text ◄┐ │
                                                  │ ▼
  emulator: sdkrun.mjs ──── serial console ───► U_SHELL parser (0x7E503CB7)
- planned: EPM2CMD.TXT ─── card runner ──────►   │ app  prm  file  lens  pwr  sdk api ...
+ card runner: EPM2CMD.BIN ─ card script ─────►   │ app  prm  file  lens  pwr  sdk api ...
                                                  │
                                    16 KiB capture of the console text
 ```
 
-1. Over **USB** (camera), the camera must be in USB mode Storage. The computer sends PTP operations wrapped in the
-   Olympus SCSI vendor commands 0xC0 to 0xC4, as libgphoto2's Olympus wrapper does. OpenSession comes first. Op
-   0x902B with parameters 15 and 1 runs one line of up to 127 characters and captures its console text. Op 0x902A
-   with parameter 47 sends the text back, at most 16,383 bytes. CloseSession ends the session.
-2. In the **emulator** (lab), `experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs` types lines into the boot lab's
-   serial console.
-3. Through the **serial console** (code), the firmware reads a console port. Which pads carry it is unknown.
-4. From a **card file** (planned), a Custom Menu row would run the lines of `EPM2CMD.TXT`
-   ([CARD-RUNNER.md](../../experiments/2026-12-07-sdk-api/CARD-RUNNER.md)).
-
-This project uses the shell for four jobs. It reads runtime state that once needed a RAM search. It takes a
-snapshot of the settings and counters before and after a flash. It copies a memory range to the card and reads it
-back. It runs the parts of a lab test that need no hands.
+1. **USB Storage mode (camera).** The computer wraps PTP operations inside Olympus SCSI vendor commands `0xC0` to `0xC4`. `OpenSession` opens the session. Op `0x902B` (parameters `15` and `1`) runs one line up to 127 characters and captures output. Op `0x902A` (parameter `47`) reads up to 16,383 bytes back. `CloseSession` ends the session.
+2. **Emulator.** `experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs` sends lines to the emulator serial console.
+3. **Serial UART (code).** The firmware reads a hardware console port (board pads unknown).
+4. **Card runner (camera).** Custom Menu J → **Run Custom Script** executes compiled scripts from `EPM2CMD.BIN` ([camera-scripts.md](camera-scripts.md)).
 
 ## What works over USB
 
 | Over USB Storage | Result | Evidence |
 |---|---|---|
 | Run a shell line and read its answer | Yes | Camera |
-| Read and set a setting by info id | Yes. ISO was set to 200 and back | Camera (camera-1) |
-| Read state: counters, versions, battery, task states, the settings table | Yes | Camera (camera-2) |
-| Read memory | Yes, through `file memdump` to a card file and `file rawread` back | Camera (camera-2) |
-| Read the lens identity | Yes: id, serial number, lens firmware | Camera (camera-3) |
-| List the card's files | Yes, through `file ls -l` | Camera |
-| Press keys | No. `app key m` changed nothing on the monitor | Camera (camera-1) |
-| Shoot | No. The application has no card and no PTP capture operation exists | Camera for the card state, code for the operations |
-| Read a lens data block | No. `lens data lens 255` timed out the USB session | Camera (camera-3) |
-| Print more than the capture | No. `app show modeinfo` (about 36 KB) timed out the USB session | Camera (camera-2, first try) |
-| Copy a file | No PTP file read on this route. The card's disk can mount again after the session | Code; the mount is inferred |
+| Read and set a setting by info ID | Yes (ISO set to 200 and back) | Camera (camera-1) |
+| Read counters, versions, battery, tasks, settings table | Yes | Camera (camera-2) |
+| Read memory (`file memdump` + `file rawread`) | Yes | Camera (camera-2) |
+| Read lens identity (ID, serial, firmware) | Yes | Camera (camera-3) |
+| List card files (`file ls -l`) | Yes | Camera |
+| Press keys | No (`app key m` had no effect) | Camera (camera-1) |
+| Take photos | No (card unmounted and no PTP capture op) | Camera and code |
+| Read lens data block (`lens data lens 255`) | No (USB timeout) | Camera (camera-3) |
+| Print more than 16 KiB (`app show modeinfo`) | No (USB timeout) | Camera (camera-2) |
+| Copy a file | No (no PTP file read on this route; card disk can mount again after the session) | Code; mount inferred |
 
-In USB mode Storage the computer owns the card. So the application reads the card as unmounted
-(`MOUNT_STATE_UNMOUNTED`) and has 0 shots left (camera). The monitor shows no live view. The shell still reads and
-writes the card through its own file system (camera). Shots and key presses need the camera off the cable. The
-card runner is the planned route for them.
+In USB Storage mode, the host computer owns the card so the camera application sees `MOUNT_STATE_UNMOUNTED` and 0 shots left (camera). The shell can still access the card through its own filesystem layer. Tests that press keys or take photos require the card runner off the USB cable ([camera-scripts.md](camera-scripts.md)).
 
 ## Safety
 
-`epm2mod camera` checks every line of a script before it opens the USB session. A refused line stops the run before
-anything is sent. A line with a `{NAME}` value is checked against the never-send list at once, and in full when the
-value is filled in. When that later check refuses it, the run stops there. The lines before it were sent. Three
-guards apply, in this order.
+`epm2mod camera` validates every line before opening a USB session. If a line is refused, nothing is sent. Lines containing `{NAME}` placeholders are checked against the denylist immediately and re-checked in full after substitution. If the second check fails, the run stops at that line (earlier lines were already sent).
 
-1. **The never-send list** in `cli/src/epm2mod/camshell.py` (`NEVER`). It wins over the allow-list.
-2. **The allow-list** in [data/cam/allow.json](../../data/cam/allow.json). A line must match one of its patterns.
-   The rule depends on the line's class, which the reference's Class column shows.
-   - **READ and SHELL** lines only read. As a read-only exception they may take any argument their pattern
-     accepts, and a sample of the arguments ran in the lab. For example, `app Get_CameraInfo` takes the 736 ids
-     of `info_ids`. `file rawread` takes any sector or cluster: past the card's end the lab answered a status
-     code and wrote nothing. `file cd` takes only `/`, because memdump writes into the shell's folder.
-   - **SETTING, KEY and CARD** lines write or press. They take only values that ran in the lab, and each line's
-     evidence names the lab record. A setting may also go back to a value that this camera answered to the Get of
-     the same store earlier in the run. `file memdump` has one fixed form with the lengths of `memdump.lengths`. Its
-     range lies in the RAM the lab read. A screen grab has eight more forms for the files `EPM2S1A.BIN` to `EPM2S9H.BIN`. Each
-     part (A to H) has one address and one length. A file is written once in a run. Only a card runner
-     script may write them: `epm2mod camera` refuses them over the USB cable, where the screen is black.
-3. **The PTP guard** sends only four operations: OpenSession and CloseSession, op 0x902B with 15 and 1 and op 0x902A
-   with 47.
-   Every other operation raises an error before a byte goes out.
+Three guards apply in order:
 
-The guard keeps its state per run: the shell's folder, the memdump and the values read. So two runs in one camera
-boot can each write a memdump, which one run refuses. Playback (key 135) and magnify (key 10) are on the
-never-send list. After a playback press the lab faulted and answered no further line, and magnify after playback
-stopped the lab's shell.
+1. **Computer denylist** (`NEVER` in `cli/src/epm2mod/camshell.py`). Always overrides the allowlist.
+2. **Allowlist** ([data/cam/allow.json](../../data/cam/allow.json)). Every line must match a pattern whose rules depend on its class:
+   - **READ and SHELL** lines are read-only and accept any argument matching their pattern (`app Get_CameraInfo` accepts 736 `info_ids`; `file cd` accepts only `/`).
+   - **SETTING and KEY and CARD** lines modify state and accept only emulator-validated values or values read back from the same camera earlier in the run. `file memdump` allows only fixed lengths inside validated RAM ranges. Screen capture dumps (`EPM2S1A.BIN` to `EPM2S9H.BIN`) are allowed in card scripts only and refused over USB ([camera-scripts.md](camera-scripts.md#copy-the-screen-to-the-card)).
+3. **PTP guard.** Allows only `OpenSession` and `CloseSession` and op `0x902B` (`15`, `1`) and op `0x902A` (`47`).
 
-The guard checks each line, not what a sequence of lines does. A script of allowed keys can walk the camera's
-menus and change any setting they hold, or make the camera write a card file. Over USB Storage the camera ignored
-keys (camera-1), so this matters for the planned card runner.
+Guard state resets per run so a second run in the same session can write a second memory dump. Playback (`key 135`) and magnify (`key 10`) are on the denylist because they stopped the emulator shell.
 
-The card runner accepts the lines that `epm2mod camera` sends, minus its own refusals.
+The guard checks single lines rather than sequences. A sequence of allowed keys can still walk camera menus and change any setting or write a card file. The card runner adds its own refusals on top of `epm2mod camera`. It refuses values read earlier in the run (only values in `settings` are allowed) and `file memdump` (except screen captures). It also refuses keys other than shutter halves and Fn and writes to its own flag.
 
-- No setting value read earlier in the run: only the values of `settings`.
-- No `file memdump`.
-- No key but the shutter halves and Fn.
-- No write of its own row Run EPM2CMD.TXT (setting 448).
-
-Over USB `app Set_CameraInfo 448 0` arms one run. The run starts when live view next shows. A script cannot arm the
-next run itself.
-
-The never-send list is generated from `NEVER`.
+The computer denylist is generated from `NEVER`:
 
 <!-- BEGIN GENERATED: cam-never -->
 | Refused lines (regular expression) | Why |
@@ -141,65 +90,47 @@ The never-send list is generated from `NEVER`.
 
 ### Adding a command
 
-1. Run the line in the lab in a fresh boot. Check that the prompt comes back, that no setting changed
-   (`app tool getmodeinfo` before and after) and that nothing was written to the card.
-2. Give its row in [data/cam/family.tsv](../../data/cam/family.tsv) a class, the evidence and a `tool_line`. Only
-   the classes `READ SHELL SETTING KEY` qualify. The one memdump form qualifies too.
-3. Add the entry to `lines` in `data/cam/allow.json` with every field (see the next list). Run
-   `uv run epm2mod repo generate`.
-4. Run it on the camera in a script of its own first. A line that fails only on the camera goes to class HANG in
-   `family.tsv` and leaves the allow-list, as `lens data lens <n>` did. Add it to the refused lines of
-   `cli/tests/test_camshell.py`.
+1. Run the command in a fresh emulator boot. Verify the prompt returns and `app tool getmodeinfo` is unchanged and nothing was written to the card.
+2. Add its class and evidence and `tool_line` in [data/cam/family.tsv](../../data/cam/family.tsv). Only `READ` and `SHELL` and `SETTING` and `KEY` rows qualify (plus the allowed `memdump` forms).
+3. Add an entry to `lines` in `data/cam/allow.json` with all required fields below and run `uv run epm2mod repo generate`.
+4. Test it on the camera in a single-line script first. If it stops responding on hardware, mark it class `HANG` in `family.tsv` and remove it from `allow.json` and add it to the refused tests in `cli/tests/test_camshell.py`.
 
-Each entry of `lines` has these fields. A test checks that every entry has them.
+Required fields for each entry in `allow.json`:
 
-| Field | What it holds |
+| Field | Contents |
 |---|---|
-| `line` | The pattern. Placeholders such as `<info>` are defined in `camshell.placeholders` |
-| `class` | READ, SHELL, SETTING, KEY or CARD |
-| `what`, `evidence` | The effect and its evidence, as in `family.tsv` |
-| `args` | Each argument: `name`, `type` and `range` |
-| `why` | What the firmware has the command for, or "unknown" |
-| `use` | When to use it in this project, or "unknown" |
+| `line` | Pattern with placeholders from `camshell.placeholders` (such as `<info>`) |
+| `class` | `READ`, `SHELL`, `SETTING`, `KEY`, or `CARD` |
+| `what`, `evidence` | Effect and evidence matching `family.tsv` |
+| `args` | List of `name`, `type`, and `range` |
+| `why` | What the firmware uses the command for, or `"unknown"` |
+| `use` | When to use it in this project, or `"unknown"` |
 | `output` | What it prints |
-| `example`, `example_source` | A short answer from a run, and "camera" or "lab" with the date |
-
-`sdk_examples` holds the use and a camera answer of the `sdk api` queries that ran on the camera.
+| `example`, `example_source` | Short sample output and `"camera"` or `"lab"` with date |
 
 ## Set up
 
-These steps ran on the owner's Mac with the camera on 2026-12-07: `camera snapshot` and a four-line `camera run`.
+Verified on macOS with an E-PM2 on 2026-12-07 (Linux has not been tested with hardware):
 
-1. Use uv 0.13 or later: the repository pins a Python release that older uv versions cannot install (uv 0.9.7
-   failed on the Mac; `uv self update` fixed it).
-2. In the checkout's root folder, run `uv sync --extra usb` once as yourself without `sudo`. It installs the
-   USB backend (pyusb with a bundled libusb) next to the dev tools.
-3. Connect the camera and switch it on. On its USB screen choose **Storage**.
-4. Eject the card's disk on the computer (in Finder on a Mac). Otherwise OpenSession answers 0xA000 and the tool
-   cannot use the session (camera-3, first try).
-5. On macOS run the command as `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera ...`. Only root
-   may take the mass-storage interface from macOS. `--no-sync` keeps root from changing the environment, and
-   `PYTHONDONTWRITEBYTECODE=1` keeps root from writing `__pycache__` folders into it. Without them a later
-   `uv sync` fails with Permission denied. When `sudo` cannot find `uv`, write
-   `sudo env PYTHONDONTWRITEBYTECODE=1 "$(command -v uv)" run --no-sync ...`. The transcript and the snapshot file
-   belong to root. To make them yours, run `sudo chown "$USER" FILE`.
-6. If an earlier sudo run already left root's files in the environment, run `sudo chown -R "$USER" .venv` in the
-   checkout's root folder.
-
-Linux was not tried with the camera.
+1. Install `uv` 0.13 or later (`uv self update` if older).
+2. From the repository root, run `uv sync --extra usb` as your normal user (without `sudo`) to install `pyusb` with bundled `libusb`.
+3. Connect the camera via USB and turn it on. Select **Storage** on the camera's USB menu.
+4. Eject the SD card volume in Finder. Otherwise `OpenSession` returns `0xA000`.
+5. On macOS, run commands with `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera ...`. Root privileges are required to detach the macOS mass-storage driver. `--no-sync` and `PYTHONDONTWRITEBYTECODE=1` prevent root from writing root-owned files into `.venv`.
+6. If `sudo` cannot find `uv`, substitute `"$(command -v uv)"` for `uv`.
+7. To reclaim ownership of generated logs or snapshots, run `sudo chown "$USER" FILE`. If a previous `sudo` run left root-owned files in `.venv`, run `sudo chown -R "$USER" .venv`.
 
 ## Using `epm2mod camera`
 
 ### camera run
 
-To check a script and see what it would send, run it with `--dry-run`. It sends nothing.
+Validate a script and preview what it sends without opening USB:
 
 ```sh
 uv run epm2mod camera run /path/to/script.txt --dry-run
 ```
 
-To run it on the camera, leave out `--dry-run`. The transcript goes to `/path/to/script.log`, or to the file of
-`--out FILE`.
+Run it on the camera (writes transcript to `/path/to/script.log` or `--out FILE`):
 
 ```sh
 sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera run /path/to/script.txt
@@ -207,7 +138,7 @@ sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera run /path/to/
 
 ### camera snapshot
 
-A snapshot saves the settings and counters. It also saves the battery, lens and adapter values.
+Save settings and counters and battery and lens and adapter state to JSON:
 
 ```sh
 sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /path/to/before.json
@@ -215,50 +146,30 @@ sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /pat
 
 ### camera diff
 
-To compare two snapshots, use `diff`. Each changed value prints on one line, with the setting's name where
-`allow.json` has one. The exit status is 1 when they differ. With `--json`, the lines are the list `differences`.
+Compare two snapshots and print every changed value with its setting name (exits 1 when differences exist; add `--json` for machine-readable output):
 
 ```sh
 uv run epm2mod camera diff /path/to/before.json /path/to/after.json
 ```
 
-A snapshot sends these 7 lines.
+A snapshot runs seven commands (`pwr vbat` and `pwr level` and `pwr tmp` and `sdk api l06` and `lens confdata lens` and `lens confdata adapter` and `app tool getmodeinfo`). If `getmodeinfo` is truncated (missing `@E`), no file is written and exit status is 6.
 
-```text
-pwr vbat
-pwr level
-pwr tmp
-sdk api l06
-lens confdata lens
-lens confdata adapter
-app tool getmodeinfo
-```
+### Script format
 
-| Key of its JSON | Holds |
+Write one step per line. Blank lines are ignored and lines starting with `#` are copied into the transcript:
+
+| Step | Action |
 |---|---|
-| `settings` | Each info id and its values |
-| `counters` | The counters of `l06` |
-| `battery`, `lens`, `adapter` | The values of those lines |
-| `answers` | The raw text of each line |
+| `send LINE` | Send one shell line and print its answer |
+| `expect REGEX` | Exit 1 unless the last answer matches |
+| `save NAME REGEX` | Store capture group 1 as `{NAME}` for later steps (`REGEX` must have a capture group) |
+| `recall NAME` | Load `{NAME}` from the state store (`--state`, default `~/.local/state/epm2mod/camera-saved`) |
+| `wait SECONDS` | Pause up to 60 seconds |
+| `until SECONDS /REGEX/ LINE` | Poll `LINE` every 0.5 s until it matches or times out |
 
-When the settings table comes back without its last row `@E`, the snapshot is not written and the exit status is 6.
+An unset `{NAME}` is a bad step (exit 7). Names start with a letter so regex quantifiers like `{8}` remain part of the pattern.
 
-### The script format
-
-One step per line. Blank lines are skipped. A line that starts with `#` is copied into the transcript.
-
-| Step | What it does |
-|---|---|
-| `send LINE` | Sends one shell line and prints its answer |
-| `expect REGEX` | Stops the run with exit status 1 unless the last answer matches |
-| `save NAME REGEX` | Keeps group 1 of the match as `{NAME}`. REGEX must have a group. A later line may use `{NAME}` |
-| `recall NAME` | Sets `{NAME}` to the value that a `save` of an earlier run kept. Each `save` also writes its value into a store, `--state` (default `~/.local/state/epm2mod/camera-saved`). The release test's `before-flow.txt` saves the settings this way, and `restore.txt` writes them back |
-| `wait SECONDS` | Waits, at most 60 seconds |
-| `until SECONDS /REGEX/ LINE` | Sends LINE every half second until its answer matches. It fails after SECONDS |
-
-`send`, `expect` and `until` may use `{NAME}` after a `save` step sets it. A `{NAME}` that no earlier `save` sets
-is a bad step. A name starts with a letter, so a quantifier such as `{8}` stays part of the regular expression. A
-line with `{NAME}` is checked again after the value is filled in. This is a shortened camera-1.
+Example (shortened `camera-1` test):
 
 ```text
 send sdk api l06
@@ -273,43 +184,34 @@ send sdk api l06
 expect RELEASE +0x{release0}\b
 ```
 
-| Exit status | Means |
+Exit statuses:
+
+| Exit status | Meaning |
 |---|---|
 | 0 | Every step passed |
-| 1 | An `expect`, `save` or `until` step failed. The transcript says which |
-| 6 | No USB backend, not root on macOS, no camera in USB mode Storage, a refused command or session, a line the shell answered with an error (its text is in the transcript), or a camera that stopped answering |
-| 7 | A bad step or a refused line. Nothing was sent, unless the line held a `{NAME}` value: then it was refused during the run, and the lines before it were sent |
+| 1 | An `expect`, `save`, or `until` step failed |
+| 6 | Missing USB backend, non-root on macOS, camera not in Storage mode, shell error, or timeout |
+| 7 | Invalid step syntax or refused command |
 
-### When a line hangs
+### When a line stops responding
 
-A line that does not answer within 5 seconds ends in a USB timeout. The command then stops with exit status 6 and
-one line that says what to do. The transcript is written as the run goes, and `> LINE` is written before the line
-is sent. So the last `> LINE` in the transcript is the cause. To recover, pull the cable and switch the camera off
-and on. Then take the line out of the script, or move it to class HANG as above.
+If a command does not respond within 5 seconds, `epm2mod camera` times out with exit status 6. Because `> LINE` is flushed to the transcript before sending, the last `> LINE` identifies the cause. Unplug the USB cable and power-cycle the camera. Then remove the line or mark it `HANG` in `family.tsv`.
 
-Two other errors mean the computer and the camera are out of step. Both stop with exit status 6.
-
-| Error | What to do |
+| USB error | Recovery |
 |---|---|
-| OpenSession → 0xA000 | The computer still has the card's disk mounted. Eject it and run again |
-| The status block has the tag of another command, or a PTP answer was too short | Pull the cable and switch the camera off and on. If the card's disk is mounted, eject it. Then run again |
+| `OpenSession → 0xA000` | Eject the SD card volume on your computer and retry |
+| Mismatched status tag or short PTP answer | Unplug USB, power-cycle the camera, eject the card if mounted, and retry |
 
-### The same script in the emulator
+### Replay a script in the emulator
 
-`experiments/2026-12-07-sdk-api/scripts/labreplay.py` runs a script in one fresh lab boot and writes the transcript
-the camera would give. It applies the guard of `epm2usb.py`, the experiment's tool that `epm2mod camera` replaced. That
-guard is a second copy of the rules that nobody keeps current, so check the script first with
-`uv run epm2mod camera run /path/to/script.txt --dry-run`. The replay
-needs the emulator (`uv run epm2mod repo init`), a P-mode state from `emulator/mkstate` and a card folder with the test
-RAW of `emulator/testraw/`.
+To preview a USB script in the emulator before running on hardware, check it first with `uv run epm2mod camera run /path/to/script.txt --dry-run`. The replay needs the emulator (`uv run epm2mod repo init`) and a P-mode state from `emulator/mkstate` and a card folder containing the test RAW from `emulator/testraw/`:
 
 ```sh
 export E101_STATE=/path/to/state-p.json E101_CARD=/path/to/card E101_RTC=2026-12-07T12:00:00
 uv run python experiments/2026-12-07-sdk-api/scripts/labreplay.py /path/to/script.txt /path/to/script-lab.txt
 ```
 
-The lab has no lens, no sensor and no USB. Its battery, temperature and counters are constants. Use it to check a
-script's lines and its card writes before a camera run.
+The emulator has no lens or sensor or USB (battery and counters return constants).
 
 ## Recipes
 
@@ -317,19 +219,16 @@ These recipes use the cable only. [Developer recipes](recipes.md) adds the tasks
 
 ### Snapshot the camera before and after a flash
 
-1. Before the flash, run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /path/to/before.json`.
-2. Flash the build and start the camera.
-3. After the flash, run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /path/to/after.json`.
-4. Compare them with `uv run epm2mod camera diff /path/to/before.json /path/to/after.json`.
+1. Before flashing, run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /path/to/before.json`.
+2. Flash the build and boot the camera.
+3. After flashing, run `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera snapshot /path/to/after.json`.
+4. Compare both snapshots with `uv run epm2mod camera diff /path/to/before.json /path/to/after.json`.
 
-A setting that changed is a setting the flash reset or the build touched. Expect `counters.USF` to go up. It rose
-between sessions on the camera (0x704 to 0x705 to 0x707). USF is the dust reduction. It runs at start-up, so a
-flash adds at least one (inferred). The battery values change too.
+Expect `counters.USF` (dust reduction, inferred) and battery readings to change across restarts.
 
 ### Check that a flash took
 
-The build label sits in the firmware at 0x7EBB2FEC as UTF-16 text (`%X.%X  EPM2Mod YYYY.MM.DD`, see
-`data/specs/build-label.json`). This script reads it back. It ran on the owner's camera on 2026-12-08 and read `EPM2Mod 2026.12.22`.
+The build label sits at `0x7EBB2FEC` as UTF-16LE (`data/specs/build-label.json`). Dump and inspect it:
 
 ```text
 send file cd /
@@ -341,32 +240,25 @@ send file rawread -c {cls} 0
 expect 0000 \| 45 00 50 00 4d 00 32 00  4d 00 6f 00 64 00
 ```
 
-Row 0 reads "EPM2Mod". Row 1 holds the date. `sdk api l05` gives USER 0x1600 for firmware 1.6 in either case.
-
 ### Read the shutter count
 
-Send `sdk api l06`. RELEASE is the shutter count in hex (0x339E = 13,214 on the owner's camera). The other
-counters are `STROBE CLEANING USF LIVEVIEW LIFE_TEST BLUR`, with USF the dust reduction. Their meaning is inferred
-from their names.
+Send `sdk api l06`. `RELEASE` is the shutter count in hex. Other counters are `STROBE` and `CLEANING` and `USF` and `LIVEVIEW` and `LIFE_TEST` and `BLUR` (meanings inferred).
 
-### Read a setting by its id
+### Read a setting by ID
 
-Send `app Get_CameraInfo 6`. It prints `value:0` for ISO Auto. The ids that `allow.json` names are under `settings`.
-To find the id of another setting, diff two `app tool getmodeinfo` answers around one menu change in the lab.
+Send `app Get_CameraInfo 6` (`value:0` is ISO Auto). Named IDs live under `settings` in `allow.json`. To discover an unknown ID, diff two `app tool getmodeinfo` outputs across one menu change in the emulator.
 
 ### Read the lens identity
 
-Send `lens confdata lens`. It gives the lens id, serial number and firmware. With no lens they are 0 and empty.
-`sdk api l05` adds LENS_CPU and LENS_CPU_COMM with a lens. Never send `lens data lens <n>`.
+Send `lens confdata lens` to read lens ID and serial number and firmware version. Never send `lens data lens <n>`.
 
-### Read the memory pools
+### Read memory pools
 
-Send `cam mem`. It prints the camera task's small and large pools. Compare it before and after a test.
+Send `cam mem` to print small and large camera-task memory pools.
 
 ### Dump a memory range
 
-The camera-2 recipe. The range must lie in block 0's RAM (0x7E421020 to 0x7F1A0FE0). Its length is one that ran
-in the lab. That is 16 B, 82 B or 256 B. A multiple of 512 B up to 4096 B also ran. The tool allows one dump per run, in the card's root.
+Dump up to 4,096 bytes from block 0 (`0x7E421020` to `0x7F1A0FE0`) using a validated length (`16` or `82` or `256` or `512` to `4096` in 512-byte steps):
 
 ```text
 send file cd /
@@ -377,22 +269,15 @@ save cls (\d+) +256 [^\n]*EPM2MEM\.BIN
 send file rawread -c {cls} 0
 ```
 
-`file rawread` prints 512 bytes, so a range longer than 512 bytes needs `file rawread -c {cls} 1` up to 7. In the
-lab, sectors 0 to 7 of the file's cluster held the 4096 bytes. The file
-EPM2MEM.BIN stays on the card. A second card write in one lab boot once failed with status 0x1418 and removed the
-file. That is why the tool allows one dump per run.
+`file rawread` prints 512 bytes per sector (use sector offsets `0` through `7` for 4,096 bytes). Only one dump is allowed per run because a second card write in one emulator boot failed with status `0x1418`.
 
-### Check that the card is not busy
+### Check that the card is idle
 
-Send `sdk api F20 2`. It prints `OLY_FALSE` when the card is not being written. To wait for it, use
-`until 30 /OLY_FALSE/ sdk api F20 2`. `file dbginfo` prints `no job` under `fileclbk` when the file system is idle.
+Send `sdk api F20 2` (returns `OLY_FALSE` when idle) or wait with `until 30 /OLY_FALSE/ sdk api F20 2`. `file dbginfo` prints `no job` under `fileclbk` when idle.
 
 ## Command reference
 
-Every line that `epm2mod camera` may send, grouped by family. Generated from `data/cam/allow.json`, with the
-power-off column of `data/cam/family.tsv`. A side effect of "RAM only" is gone after a power cycle. In the
-evidence column V means verified, I inferred and U unknown. An example comes from a camera transcript when there
-is one, else from the lab.
+Generated from `data/cam/allow.json` and `data/cam/family.tsv`. Side effects marked "RAM only" clear when you turn the camera off. In the Evidence column, `V` means verified and `I` means inferred and `U` means unknown.
 
 <!-- BEGIN GENERATED: cam-reference -->
 ### app
@@ -1685,9 +1570,7 @@ the following.
 
 ### The 636 `sdk api` commands
 
-Every command is in [data/cam/sdk-api.tsv](../../data/cam/sdk-api.tsv) with its method and handler. A row also holds the
-usage text, the lab answer and the class. The class of most rows comes from the method's name. Read a row before you rely on it. This
-table counts them by group (generated). The API class is the name that the group's answers print.
+Every command is in [data/cam/sdk-api.tsv](../../data/cam/sdk-api.tsv) with its method and handler and usage text and emulator answer and class. Most classes come from the method name so read each row before relying on it. This generated table counts commands by group and API class.
 
 <!-- BEGIN GENERATED: cam-sdk-groups -->
 | Group | API class | Commands | QUERY | ACTION-SAFE | ACTION-DESTRUCTIVE | NEEDS-HARDWARE | DEAD | Allowed |
@@ -1742,21 +1625,12 @@ table counts them by group (generated). The API class is the name that the group
 
 ## Open questions and limits
 
-- Shots and key presses need the camera off the cable. The card runner is the plan
-  ([CARD-RUNNER.md](../../experiments/2026-12-07-sdk-api/CARD-RUNNER.md)). Whether a posted full press takes a
-  picture is unknown.
-- Why `lens data lens <n>` hangs is unknown. It may be a long print or a call to the lens.
-- `file ls -l` has no bound on its output. At about 56 bytes per row, a folder of about 290 or more entries
-  exceeds the 16 KiB capture (inferred). Whether that cuts the answer or times out the session is unknown. A 36 KB print
-  timed out the session.
-- `app show modeinfo` prints about 36 KB, more than the 16 KiB capture. It timed out the USB session. It is
-  refused (class HANG).
-- In the lab a playback press faulted the emulator. Magnify after playback stopped the shell. Whether the
-  camera does the same is unknown. The tool sends neither key.
-- A setting set with `app Set_CameraInfo` alone is lost at the next mode change (lab). Whether a value set with
-  both Set commands survives power-off is inferred.
-- The asynchronous SDK calls answer API_ERROR_UNRESPONSIVE in the lab. They are the Myset load, the mode change and
-  one shot. They
-  were not tried on the camera.
-- The setting ids that the SDK uses (`sdk api B02`) do not map to the info ids. The map is unknown.
-- The other USB modes were not tried. ADJ answers only in connection types 0, 5 and 6 (code).
+- Shots and key presses require the camera off the USB cable. Use the [card runner](camera-scripts.md) for them.
+- Why `lens data lens <n>` stops responding is unknown.
+- `file ls -l` has no output cap. At about 56 bytes per entry, a folder with 290 or more files exceeds the 16 KiB capture (inferred). Whether it truncates or times out is unknown.
+- `app show modeinfo` prints about 36 KB and times out over USB (class `HANG`).
+- Playback (`key 135`) and magnify (`key 10`) stopped the emulator shell and are on the denylist.
+- Settings written with `app Set_CameraInfo` alone reset on the next mode change (emulator). Whether writing both Set commands persists across power-off is inferred.
+- Asynchronous SDK calls return `API_ERROR_UNRESPONSIVE` in the emulator and are untested on hardware.
+- SDK setting IDs (`sdk api B02`) do not map directly to `info_ids` (mapping unknown).
+- Other USB modes are untested. `ADJ` answers only in connection types 0 and 5 and 6 (code).

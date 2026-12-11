@@ -100,6 +100,20 @@ def _pinned_at(paths: RepoPaths, tag: str) -> tuple[str, dict[str, Any]]:
     return Path(path).stem, dict(json.loads(build.stdout))
 
 
+def released_in(paths: RepoPaths, name: str) -> str | None:
+    """Return the tag of the last final release when it pinned the build ``name``, else None.
+
+    The plan of such a build was checked for that release; the changes since then are none.
+    """
+    tag = last_release(paths)
+    if tag is None:
+        return None
+    try:
+        return tag if _pinned_at(paths, tag)[0] == name else None
+    except BuildError:
+        return None
+
+
 def _specs_at(paths: RepoPaths, tag: str) -> list[str]:
     """Return the specs of the pinned build at ``tag``, as repository paths."""
     return list(_pinned_at(paths, tag)[1]["specs"])

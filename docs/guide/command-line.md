@@ -1,8 +1,8 @@
-# Command Line
+# Command line
 
-These commands put EPM2Mod and film simulations on an SD card. To get the commands, do the first step of [Using the command line](../../README.md#using-the-command-line): it copies the project to your computer. Then run each command in that folder. Each section shows one command and what it prints. All options are in the [command-line reference](../reference/cli.md).
+Use these commands to write EPM2Mod and film simulations to an SD card. First complete the clone step in [Using the command line](../../README.md#using-the-command-line). Run each command from that folder. For every command and option, see the [command-line reference](../reference/cli.md).
 
-Format the card in the camera before you start.
+Format your SD card in the camera before you start.
 
 ## cards
 
@@ -12,11 +12,11 @@ Find the folder of your SD card:
 uv run epm2mod cards
 ```
 
-The command prints one line per card. The line gives the name and size of the card, then its free space and folder. Use the folder at the end of the line in place of `/path/to/card` in the other commands. If no card is found, the command prints `no SD card found: plug one in`.
+The command prints one line per card with its name and size and free space and folder. Use the folder at the end of the line in place of `/path/to/card` in the other commands. If no card is connected, the command prints `no SD card found: plug one in`.
 
 ## install
 
-Write EPM2Mod and a look pack to the card. Give one `--film` for each ART slot that you want to change:
+Write EPM2Mod and a look pack to your SD card. Pass one `--film` option for each ART slot you want to replace:
 
 ```sh
 uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=velvia-50
@@ -45,15 +45,15 @@ wrote /path/to/card/EPM2LOOK.BIN (films, sha256 02e4a8c2...)
   ...
 ```
 
-The command checks each file that it writes against a known checksum (sha256), and reads it back from the card. Do the steps under `On the camera`. Step 7 loads the look pack with **Load Looks**:
+`install` checks each file against a known sha256 checksum and reads it back from the card. Follow the steps printed under `On the camera`. Step 7 loads the look pack with **Load Looks**:
 
 <img src="../images/ui/load-looks-list.png" width="320" alt="Custom Menu J with the Load Looks row">
 
-Add `--disable-ibis` for a camera with a broken image stabilizer ([Disable IBIS](disable-ibis.md) says how to tell). Add `--dry-run` to see what the command writes. It then writes nothing.
+If your camera has a broken image stabilizer, add `--disable-ibis` (see [Disable IBIS](disable-ibis.md)). To preview what the command writes without changing any files, add `--dry-run`.
 
 ## films
 
-List the film simulations and their command-line names:
+List the available film simulations and their command-line names:
 
 ```sh
 uv run epm2mod films
@@ -69,11 +69,11 @@ ART1      Pop Art
 ...
 ```
 
-Use a name of the second column after `ARTn=` in `--film`.
+Use a name from the second column after `ARTn=` in `--film`.
 
 ## films set
 
-Change the film simulations and keep the firmware. The command writes only the look pack:
+Change your film simulations without flashing firmware again. This command writes only the look pack:
 
 ```sh
 uv run epm2mod films set --card /path/to/card --film ART3=tri-x
@@ -90,27 +90,27 @@ replaced /path/to/card/EPM2LOOK.BIN (films, sha256 c81806a2...)
   ...
 ```
 
-A slot that you do not name gets its Olympus art filter again. To put the Olympus art filters back in all 12 slots, use `--olympus-filters` in place of `--film`.
+Any slot you leave out reverts to its Olympus art filter. To restore all 12 Olympus art filters, pass `--olympus-filters` instead of `--film`.
 
 ## restore
 
-Put the original Olympus firmware on the card, to remove EPM2Mod:
+Write the original Olympus firmware to the card so you can remove EPM2Mod:
 
 ```sh
 uv run epm2mod restore --card /path/to/card
 ```
 
-The command downloads the firmware from OM Digital Solutions and checks it. Then it prints the steps on the camera. The last steps reset the camera to its factory settings, also your own settings:
+The command downloads the firmware from OM Digital Solutions and checks its checksum. Then it prints the camera steps. The final step resets the camera to factory defaults (including your personal settings):
 
 ```text
   Reset the settings that EPM2Mod added: MENU → SETUP → camera 1 tab → Reset/Myset → set Reset to Full → OK → Yes → OK. This also resets your own settings.
 ```
 
-Write down the settings that you want to keep before you start.
+Write down any settings you want to keep before you start.
 
 ## inspect
 
-See what a card holds:
+Check what firmware or look pack is on an SD card:
 
 ```sh
 uv run epm2mod inspect --card /path/to/card
@@ -123,14 +123,14 @@ uv run epm2mod inspect --card /path/to/card
   ART3  Tri-X (black-and-white)
 ```
 
-The `build` is the name of the EPM2Mod version. Give a file in place of `--card` to see what one file holds. If a file will not work on the camera, the command prints `will not work` and the reason. It then exits with status 1.
+The `build` field names the EPM2Mod build. To check a single file instead of a card, pass the file path without `--card`. If a file will not work on the camera, `inspect` prints `will not work` with the reason and exits with status 1.
 
 ## serve
 
-Open the installer page in your browser:
+Open the graphical installer in your browser:
 
 ```sh
 uv run epm2mod serve
 ```
 
-The page does the same steps as `install`. Stop the command with Ctrl-C when you are done.
+The installer page performs the same steps as `install`. Press Ctrl-C in the terminal when you are done.

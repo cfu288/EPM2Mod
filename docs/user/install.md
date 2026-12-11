@@ -11,31 +11,31 @@
 A release holds this firmware with the day of the release on the Firmware screen. Its sha256 is then another one: the release notes give both.
 <!-- END GENERATED: pinned-build -->
 
-The camera test flashed the file that `install --disable-ibis` writes (sha256 `ee02e44f04effa4b0d2a8d86e04f5ca87881cf9988a960ecc92be02d8a66d28e`). The file in the table is the one `install` writes without that option. It was checked in the emulator only.
+The camera test flashed the Disable IBIS variant (`install --disable-ibis`, sha256 `ee02e44f04effa4b0d2a8d86e04f5ca87881cf9988a960ecc92be02d8a66d28e`). The standard file in the table passed emulator checks only.
 
-The install steps are in the [README](../../README.md#install).
+For installation steps, see the [README](../../README.md#install).
 
 ## Checksums
 
-`install` verifies the checksum itself and stops if it does not match. It also reads each file back from the SD card and compares the checksum. To see what is on the card, run `uv run epm2mod inspect --card /path/to/card`. All commands and options are in the [command-line reference](../reference/cli.md).
+`install` checks the firmware checksum automatically and stops if it does not match. It also reads each file back from the SD card and compares the checksum. To see what is on your card, run `uv run epm2mod inspect --card /path/to/card`. For all commands and options, see the [command-line reference](../reference/cli.md).
 
-## Restore Original Firmware
+## Restore original firmware
 
-1. Put Olympus's original firmware on the card (it is downloaded from OM Digital Solutions and checked):
+1. Write the original Olympus firmware to your SD card. The command downloads it from OM Digital Solutions and checks its checksum:
 
    ```sh
    uv run epm2mod restore --card /path/to/card
    ```
 
-   Without a card: `uv run epm2mod restore -o FILE`, then copy the file to the card as `DCOLYMP/E1019999.BIN`.
-2. Do the steps that `restore` prints. One step resets the camera's settings, because the settings that EPM2Mod added stay in the camera after the original firmware is installed.
+   To save a file instead of writing to a card, run `uv run epm2mod restore -o FILE`. Then copy that file to the card as `DCOLYMP/E1019999.BIN`.
+2. Follow the steps that `restore` prints. One step resets the camera settings because the settings EPM2Mod added remain after you install the original firmware.
 
-The installer does the same: choose **Olympus original** at the Firmware step.
+In the graphical installer, select **Olympus original** at the Firmware step to do the same thing.
 
 ## Notes
 
-- Your camera settings are kept when you flash.
-- You can leave the firmware file on the card. The camera only reads it when you hold **OK** while switching on.
+- Flashing keeps your camera settings.
+- You can leave the firmware file on the card. The camera reads it only when you hold **OK** while you turn the camera on.
 - Only use firmware built for the E-PM2.
 
-For how the update process works, see [flashing](flashing.md).
+To learn how the update process works, see [flashing](flashing.md).

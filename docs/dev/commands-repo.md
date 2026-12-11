@@ -1,23 +1,22 @@
-# The repository commands
+# Repository commands
 
-`uv run epm2mod repo ACTION` sets up your copy of the repository (the clone). It writes the parts of the documents
-that are made from the data. It also runs the checks that GitHub runs on each pull request (CI).
-Every option is in the [command-line reference](../reference/cli.md#epm2mod-repo).
+Use `uv run epm2mod repo ACTION` to initialize a clone and regenerate generated documentation and run the CI check suite. For every option, see the [command-line reference](../reference/cli.md#epm2mod-repo).
 
 ## repo init
 
-Set up a new clone. The command installs these parts:
+Initialize a fresh clone. This command installs and sets up:
 
-- the MN103 binutils (the assembler for the camera's processor) and Node
-- the emulator and Olympus's firmware
-- the firmware map (a disassembly of the firmware) and the commit hooks
- It takes about 3 minutes.
+- MN103 binutils (the assembler for the camera processor) and Node
+- The emulator submodule and stock Olympus firmware
+- The firmware map (disassembly database) and git commit hooks
+
+Initialization takes about 3 minutes.
 
 ```sh
 uv run epm2mod repo init
 ```
 
-Check a clone without a change:
+To inspect your clone setup without changing anything, run:
 
 ```sh
 uv run epm2mod repo init --check
@@ -32,13 +31,11 @@ the firmware map: present (build/map)
 the commit hooks: present (on)
 ```
 
-An item that is missing reads `MISSING` with the reason, and the exit status is 1. Run `uv run epm2mod repo init`
-to set it up.
+Any missing component prints `MISSING` with a reason and exits with status 1. Run `uv run epm2mod repo init` to install it.
 
 ## repo fetch-stock
 
-Download Olympus's firmware that the pinned build (the build that `install` writes) starts from, and check its
-checksum. `repo init` does this too.
+Download the stock Olympus firmware that the pinned build starts from and verify its checksum (`repo init` also runs this step):
 
 ```sh
 uv run epm2mod repo fetch-stock
@@ -48,12 +45,11 @@ uv run epm2mod repo fetch-stock
 kept at /path/to/clone/firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN
 ```
 
-The file stays on your computer. It is not in git.
+The file stays on your computer and is ignored by git.
 
 ## repo generate
 
-Some documents have generated parts, such as the film table and the [command-line reference](../reference/cli.md).
-Write them again after you change a build, a film or a command.
+Regenerate generated sections of repository documents (such as the film table and the [command-line reference](../reference/cli.md)). Run this after changing a build or film simulation or CLI command:
 
 ```sh
 uv run epm2mod repo generate
@@ -63,7 +59,7 @@ uv run epm2mod repo generate
 wrote /path/to/clone/docs/reference/cli.md
 ```
 
-With `--check`, nothing is written. The exit status is 1 when a document is out of date:
+To verify that generated docs are current without modifying files, add `--check`. It exits with status 1 if any file is out of date:
 
 ```sh
 uv run epm2mod repo generate --check
@@ -75,13 +71,12 @@ the generated parts of the documents are up to date
 
 ## repo check
 
-Run the checks of CI before a pull request. They cover these parts:
+Run the CI checks locally before opening a pull request. The checks cover:
 
-- format, types and unit tests
-- the generated documents
-- the pinned build and each build that your branch changes
-- the website
-
+- Code formatting and type checking and unit tests
+- Generated documents and patch specs
+- The pinned build and any build changed on your branch
+- The website and installer app
 
 ```sh
 uv run epm2mod repo check python
@@ -93,18 +88,13 @@ uv run epm2mod repo check python
 tools/ci.sh: every check passed. Builds made and checked: runner-2
 ```
 
-The first line says that the set-up is the one the repository pins. `python` runs the Python part only and `web` the
-website only. With no part, it runs both. The exit status is 1
-when a check fails, and the output of that check is shown in full.
+To run only the Python checks, pass `python`. To run only the website checks, pass `web`. With no argument, `repo check` runs both. If any check fails, it prints the full failing output and exits with status 1.
 
-Before a flash, check only the build you flash with `uv run epm2mod build check NAME`
-([the build commands](commands-build.md#build-check)).
+Before flashing a build, check that specific build with `uv run epm2mod build check NAME` ([build commands](commands-build.md#build-check)).
 
-## A second worktree for checks
+## Second worktree for checks
 
-You can run CI or a menu crawl in another git worktree, for example on a faster computer. Then link the set-up of a
-checkout where `repo init` ran. A new worktree has no emulator, firmware map or toolchain. Without them `repo check`
-reports the emulator as missing.
+To run CI or a menu crawl in another git worktree (for example on a faster machine), link it to a clone where `repo init` already ran. A new worktree does not include the emulator or firmware map or toolchain so `repo check` reports them as missing without the links.
 
 ```sh
 git worktree add ../epm2-check feat/my-branch
@@ -112,5 +102,4 @@ cd ../epm2-check
 tools/worktree-links.sh /path/to/checkout
 ```
 
-The script ends with `tools/worktree-links.sh: ready`. Over ssh, run it and the checks in a login shell
-(`bash -lc '...'`). There uv and node are on the PATH.
+The script finishes with `tools/worktree-links.sh: ready`. Over SSH, run the script and checks inside a login shell (`bash -lc '...'`) so `uv` and `node` are on `PATH`.

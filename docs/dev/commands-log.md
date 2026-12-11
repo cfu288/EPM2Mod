@@ -1,13 +1,10 @@
-# The log commands
+# Log commands
 
-`uv run epm2mod log ACTION` reads the Debug Log that a camera writes to its card (`EPM2LOG.BIN`) and keeps the event
-dictionaries of older builds small. How to switch the log on is in [Debug Log](../user/debug-log.md). The file format
-and the event dictionary are in [logging.md](../reference/logging.md). Every option is in the
-[command-line reference](../reference/cli.md#epm2mod-log).
+Use `uv run epm2mod log ACTION` to decode a camera Debug Log (`EPM2LOG.BIN`) and compact event dictionaries from older builds. For how to enable logging on the camera, see [Debug Log](../user/debug-log.md). For the binary format and event dictionary layout, see [logging.md](../reference/logging.md). For every option, see the [command-line reference](../reference/cli.md#epm2mod-log).
 
 ## log decode
 
-Copy `EPM2LOG.BIN` from the card, then:
+Copy `EPM2LOG.BIN` from your SD card and decode it:
 
 ```sh
 uv run epm2mod log decode /path/to/EPM2LOG.BIN
@@ -23,12 +20,11 @@ firmware errors: 8
 events: mv_enc 1523, mv_frame 1119, shoot_cbs 106, gui_state 86, film_stage 66, ...
 ```
 
-A session is one power-on. The log is a ring in the camera's memory that is written (flushed) to the card from time
-to time, so records can be lost: `gaps` counts them. `firmware errors` are records that Olympus's firmware writes; a
-few at start-up are normal. The last line counts each event; the events are listed in
-[logging.md](../reference/logging.md). The build id names the list of events (the event dictionary) of the build that wrote the log, and the command
-finds that list by it. For every record
-as JSON, add `--json`:
+Each session is one camera power-on. The firmware writes events to a ring buffer in RAM and flushes them to the card periodically. Because the ring buffer can overflow before a flush, `gaps` reports any lost records. `firmware errors` counts error records written by Olympus firmware (a few at start-up are normal).
+
+The last line summarizes event counts (see [logging.md](../reference/logging.md) for event definitions). The build ID identifies the event dictionary of the build that wrote the log so `log decode` can load the matching dictionary.
+
+To output every record as JSON, add `--json`:
 
 ```sh
 uv run epm2mod log decode /path/to/EPM2LOG.BIN --json > /path/to/log.json
@@ -36,9 +32,7 @@ uv run epm2mod log decode /path/to/EPM2LOG.BIN --json > /path/to/log.json
 
 ## log compact
 
-When a change to the event list changes the build id, a copy of the old list is kept as
-`data/logdict/events-BUILDID.json` ([logging.md](../reference/logging.md)). Make the copy compact, so that each event
-and table is kept once in `data/logdict/definitions.json`:
+When an event list changes and produces a new build ID, keep a copy of the old list as `data/logdict/events-BUILDID.json` ([logging.md](../reference/logging.md)). To save space, compact that copy so each event and table definition is stored once in `data/logdict/definitions.json`:
 
 ```sh
 uv run epm2mod log compact data/logdict/events-1cb4a101dfc0829c.json --dry-run
@@ -49,5 +43,4 @@ would write data/logdict/events-1cb4a101dfc0829c.json
 would write data/logdict/definitions.json
 ```
 
-Run it after you keep such a copy. Leave out `--dry-run` to write the files. A file that is compact already stays the same. The current dictionary
-`data/logdict/events.json` is refused (exit status 7: a wrong input), because the scripts in `gen/` read it as it is.
+Omit `--dry-run` to write the compacted files. Running `log compact` on an already-compact file makes no changes. `log compact` refuses the active dictionary `data/logdict/events.json` (exit status 7) because the generator scripts in `gen/` read it directly.

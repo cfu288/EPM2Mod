@@ -497,7 +497,6 @@ model-only
 monitor-adjust
 more-heading
 motion-detection
-moved-paths
 movie-ab
 movie-art
 movie-context
