@@ -2,13 +2,21 @@
 
 The E-PM2 ships with 12 Olympus art filters. A **look pack** (`EPM2LOOK.BIN` on the SD card) loads film simulations into the ART entries it lists. The camera keeps the film simulations and their names after power-off and without the card. They work for photos and live view.
 
+## Create a look pack
+
+You can build `EPM2LOOK.BIN` in three ways:
+
+- **Website tool.** Open the [Film Simulations page](https://cfu288.github.io/EPM2Mod/films) in your browser to pick film simulations or fit a `.cube` LUT. Download `EPM2LOOK.BIN` and copy it to the top folder of your SD card.
+- **Downloadable installer.** Download the [latest release](https://github.com/cfu288/EPM2Mod/releases/latest) and open the installer ([steps](../../README.md#using-the-installer)). Choose **Film simulations only** to write a look pack straight to your SD card without flashing firmware.
+- **Command line.** Run `epm2mod films set` to write a look pack from your terminal ([install](../../README.md#using-the-command-line)):
+
+  ```sh
+  uv run epm2mod films set --card /path/to/card --film ART2=velvia-50
+  ```
+
 ## Usage
 
-1. Write a look pack to your SD card with the installer or with `--film` on the command line ([install](../../README.md#using-the-command-line)). To change only your film simulations later, select **Film simulations only** in the installer or run:
-
-   ```sh
-   uv run epm2mod films set --card /path/to/card --film ART2=velvia-50
-   ```
+1. Put `EPM2LOOK.BIN` in the top folder of your SD card using one of the options above.
 2. Go to **MENU → SETUP → Custom Menu → J → Load Looks → Load** and press **OK**. The row reads **Loading** and then **Loaded**.
 
    <img src="../images/ui/load-looks-list.png" width="320" alt="Load Looks with Off and Load">
