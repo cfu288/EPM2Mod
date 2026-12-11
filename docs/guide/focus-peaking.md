@@ -10,6 +10,8 @@ In manual focus, focus peaking highlights sharp edges in live view so you can se
 
 <img src="../images/ui/peaking-list.png" width="320" alt="Custom Menu A with the Peaking list">
 
+<img src="../images/ui/peaking-live-view.png" width="320" alt="Live view in MF on the camera, with red peaking lines around each patch of a color chart">
+
 If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP → Setup Menu (wrench tab) → Menu Display**.
 
 ## Usage
