@@ -105,8 +105,8 @@ class HookTests(unittest.TestCase):
             "gh workflow run release.yml -f summary=x",
         ):
             context = json.loads(run_hook(command))["hookSpecificOutput"]["additionalContext"]
-            self.assertIn("release/examples/release-notes-2026.12.11.txt", context)
-        self.assertTrue((ROOT / "release/examples/release-notes-2026.12.11.txt").is_file())
+            self.assertIn("release/examples/release-notes-2026.12.11.md", context)
+        self.assertTrue((ROOT / "release/examples/release-notes-2026.12.11.md").is_file())
 
     def test_an_unrelated_command_prints_nothing(self) -> None:
         self.assertEqual(run_hook("git status"), "")

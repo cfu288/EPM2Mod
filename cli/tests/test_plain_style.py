@@ -49,7 +49,7 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(plain_style.sentence_problems("When the LUT is empty, show the hint."), [])
 
     def test_the_owners_release_notes_pass_without_a_refusal(self) -> None:
-        notes = ROOT / "release" / "examples" / "release-notes-owner-2026.12.11.txt"
+        notes = ROOT / "release" / "examples" / "release-notes-2026.12.11.md"
         hard = [m for _line, h, m in plain_style.sentence_problems(notes.read_text(encoding="utf-8")) if h]
         self.assertEqual(hard, [])
 

@@ -1,6 +1,6 @@
 # Release notes: a draft and the owner's rewrite (v2026.12.11)
 
-This is a text file so that the doc checks leave the quoted notes as written. Read it before you write release notes. The draft passed the writing checks. The owner rewrote it, and the release
+Read this before you write release notes. The draft passed the writing checks. The owner rewrote it, and the release
 published the rewrite. The checks rate the rewrite lower. They measure the form of each sentence. They do not judge
 whether the notes tell a photographer what changed for them.
 
@@ -14,9 +14,9 @@ whether the notes tell a photographer what changed for them.
 - It lists the film simulation name in ART BKT pictures under Fixes.
 - It says what a change does for the user, not how the tool shows it. The look pack line says it is easier to see the
   default Olympus art filters and keep them.
-- It drops detail that nobody asked for, such as where a photo editor shows the name, or what a LUT file is.
-- Neither version lists the changes for developers: the epm2mod commands that read and test the camera over USB,
-  camera scripts, and the regrouped developer commands. Release notes list every change a reader can use.
+- It drops detail that nobody asked for. An example is what a LUT file is.
+- Neither version lists the changes for developers. The release added commands that read and test the camera over
+  USB and run camera scripts. Release notes list every change that a reader can use.
 
 ## The draft
 

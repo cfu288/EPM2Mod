@@ -33,7 +33,7 @@ BODY_FLAGS = ("--body", "-b")
 BODY_FILE_FLAGS = ("--body-file", "-F")
 RELEASE_COMMAND = re.compile(r"\bgh\s+(release\s+(create|edit)|workflow\s+run\s+release)\b")
 RELEASE_NOTE = (
-    "Release notes: read release/examples/release-notes-2026.12.11.txt first. It holds a draft and the owner's rewrite,"
+    "Release notes: read release/examples/release-notes-2026.12.11.md first. It holds a draft and the owner's rewrite,"
     " and says what the rewrite does: compare with the stock camera, state the limit a user meets, drop detail nobody asked for."
 )
 
