@@ -8,7 +8,8 @@ before the first check because a cable script stops at its first failed expect l
 after a power cycle: power-off copies the current values into the flash columns 3 and 4 of the table, which no cable
 command writes, so only that read shows a restored camera whole. The settings are every id that the camera scripts here
 (release-*.src, regression-shipped.src) set, that the cable scripts set, that expected.json lets a run or the taps
-change, and Debug Log (447), which the card runner turns On. Run it again when a script changes: `uv run python tools/release-test/mkflow.py`.
+change, and Debug Log (447), which the card runner turns On, less the ids that the camera guard (data/cam/allow.json)
+does not let a script write. Run it again when a script changes: `uv run python tools/release-test/mkflow.py`.
 """
 
 import glob
@@ -40,7 +41,10 @@ def ids():
     for key, part in want.items():
         if isinstance(part, dict):
             found |= set(part.get("settings", []))
-    return MODE + sorted(found - set(MODE))
+    # The camera guard refuses a Set of an id that the allow-list does not let a value be written to.
+    with open(os.path.join(HERE, "..", "..", "data", "cam", "allow.json")) as fh:
+        writable = {int(k) for k, v in json.load(fh)["settings"].items() if "values" in v}
+    return [i for i in MODE if i in writable] + sorted((found & writable) - set(MODE))
 
 
 def reads():

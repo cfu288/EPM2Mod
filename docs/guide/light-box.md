@@ -10,6 +10,8 @@ Light Box displays two photos side by side in playback so you can compare simila
 
 <img src="../images/ui/light-box-info.png" width="320" alt="The ▶ Info list with Light Box set to On">
 
+<img src="../images/ui/light-box-camera.png" width="320" alt="Light Box on the camera: two photos of a color chart side by side, the right one framed in green">
+
 If the menu has no Custom Menu tab (gears icon), enable it in **MENU → SETUP → Setup Menu (wrench tab) → Menu Display**.
 
 ## Usage

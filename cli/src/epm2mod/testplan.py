@@ -39,7 +39,9 @@ _ROW = re.compile(r"^\|\s*`([^`]+)`\s*\|(.*)\|\s*$")
 _ID = re.compile(r"\b[A-Z][A-Z0-9]*\b")
 _SINCE = re.compile(r"^Since: `([^`]*)`", re.M)
 _SUMMARY = re.compile(
-    r"^(PASS|FAIL|NO RECORD)\s+(\S+)\s*$|^the run ended with status (\d+)\s*$", re.M
+    r"^(PASS|FAIL|NO RECORD)\s+(\S+)\s*$|^the run ended with status (\d+)\s*$"
+    r"|^(the run has no end record\b.*?)\s*$",
+    re.M,
 )
 _SHA = re.compile(r"^Firmware sha256: `([0-9a-f]{64})`", re.M)
 RESULT = "## Result"
@@ -295,6 +297,8 @@ def result_problems(text: str, firmware: set[str]) -> list[str]:
     for match in _SUMMARY.finditer(result):
         if match.group(3) is not None:
             statuses.append(int(match.group(3)))
+        elif match.group(4) is not None:
+            problems.append(f"a run was cut short: {match.group(4)}")
         elif match.group(1) == "PASS":
             passed.add(match.group(2))
         else:
@@ -390,7 +394,7 @@ def with_result(
         lines += [
             m.group(0).rstrip()
             for m in _SUMMARY.finditer(read)
-            if m.group(3) is not None or m.group(2) in ids
+            if m.group(3) is not None or m.group(4) is not None or m.group(2) in ids
         ]
     body = "\n".join(lines)
     return f"{text.split(RESULT, 1)[0].rstrip()}\n\n{RESULT}\n\n{head}\n\n```text\n{body}\n```\n"

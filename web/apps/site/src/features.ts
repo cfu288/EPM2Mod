@@ -60,7 +60,13 @@ export const features: Feature[] = [
       'To change the color: MENU → SETUP → Custom Menu → A → Peaking.',
       'To also zoom in when you turn the focus ring: MENU → SETUP → Custom Menu → A → MF Assist → On.',
     ],
-    screens: [{ src: 'ui/peaking-list.png', alt: 'Custom Menu A with the Peaking list' }],
+    screens: [
+      {
+        src: 'ui/peaking-live-view.png',
+        alt: 'Live view in MF on the camera, with red peaking lines around each patch of a color chart',
+      },
+      { src: 'ui/peaking-list.png', alt: 'Custom Menu A with the Peaking list' },
+    ],
   },
   {
     id: 'lowest-shutter-speed',
@@ -99,7 +105,13 @@ export const features: Feature[] = [
       'In playback, press INFO until two pictures show. RIGHT or LEFT changes the right picture, OK moves it to the left.',
       'Turn the control dial to zoom in on both pictures.',
     ],
-    screens: [{ src: 'ui/light-box-info.png', alt: 'The ▶ Info list with Light Box set to On' }],
+    screens: [
+      {
+        src: 'ui/light-box-camera.png',
+        alt: 'Light Box on the camera: two photos of a color chart side by side, the right one framed in green',
+      },
+      { src: 'ui/light-box-info.png', alt: 'The ▶ Info list with Light Box set to On' },
+    ],
   },
   {
     id: 'art-bkt',
