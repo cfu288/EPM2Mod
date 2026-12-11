@@ -1848,6 +1848,22 @@ def _release_plan(args: argparse.Namespace, ctx: Context) -> int:
     from . import testplan
 
     checkout, build, path = _plan_build(args, ctx)
+    released = testplan.released_in(checkout, build.name) if args.check else None
+    if released:
+        if args.json:
+            _document(
+                args.command_name,
+                True,
+                plan=str(path),
+                since=released,
+                released=True,
+                problems=[],
+            )
+        else:
+            print(
+                f"{build.name} is the build of {released}: its plan was checked for that release"
+            )
+        return 0
     since = testplan.last_release(checkout)
     specs = testplan.changes(checkout, build, since)
     written = not path.exists() and not args.check

@@ -37,6 +37,9 @@ not covered: the row custom-menu-rows-7 names no criterion and no other evidence
 
 A change is any spec added since the last final release or whose bytes differ from that release. Updating a description alone is not a change. If the plan already exists, `release plan` checks coverage without modifying it. Any line starting with `not covered` identifies a row you must complete (exit status 1). Pass `--check` to verify without creating a file. See [myset-panel-14.md](../release-tests/myset-panel-14.md) for a completed plan.
 
+When the build is the one that the last final release shipped, `--check` reports that and exits with status 0:
+its plan was checked for that release.
+
 ## release record
 
 Record camera run results in the test plan:
