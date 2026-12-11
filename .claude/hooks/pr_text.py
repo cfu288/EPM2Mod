@@ -9,11 +9,15 @@ command. The other results (the form of the title, a body over 500 words) are wa
 When the hook itself fails, it prints nothing and the command runs.
 
     python3 .claude/hooks/pr_text.py --command 'gh pr create --title "..." --body-file body.md'   the same check by hand
+
+For `gh release create|edit` and `gh workflow run release...` it checks nothing and points to the example release notes
+in release/examples/.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -27,6 +31,11 @@ import writing  # noqa: E402
 TITLE_FLAGS = ("--title", "-t")
 BODY_FLAGS = ("--body", "-b")
 BODY_FILE_FLAGS = ("--body-file", "-F")
+RELEASE_COMMAND = re.compile(r"\bgh\s+(release\s+(create|edit)|workflow\s+run\s+release)\b")
+RELEASE_NOTE = (
+    "Release notes: read release/examples/release-notes-2026.12.11.md first. It holds a draft and the owner's rewrite,"
+    " and says what the rewrite does: compare with the stock camera, state the limit a user meets, drop detail nobody asked for."
+)
 
 
 def pr_text(command: str, cwd: Path) -> tuple[str | None, str | None] | None:
@@ -96,6 +105,10 @@ def main() -> int:
             data = json.load(sys.stdin)
             command = data.get("tool_input", {}).get("command", "")
             cwd = Path(data.get("cwd") or Path.cwd())
+        if RELEASE_COMMAND.search(command):
+            # Release notes get no check, only the example of what the owner wants.
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": RELEASE_NOTE}}))
+            return 0
         found = pr_text(command, cwd)
         if not found:
             return 0

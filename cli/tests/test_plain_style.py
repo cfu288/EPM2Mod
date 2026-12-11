@@ -41,10 +41,30 @@ class RuleTests(unittest.TestCase):
     def test_one_comma_warns_and_two_fail(self) -> None:
         one = plain_style.sentence_problems("Google publishes the guide, and each page has its link.")
         self.assertEqual([(hard, "comma:" in message) for _line, hard, message in one], [(False, True)])
-        two = plain_style.sentence_problems("We read it, fixed it, and sent it.")
+        two = plain_style.sentence_problems("We read the long report, which took a whole day for both of us, and sent it.")
         self.assertTrue(any(hard and "commas:" in message for _line, hard, message in two))
+        series = plain_style.sentence_problems("In the installer, select EPM2Mod, open Other options, and select Disable IBIS.")
+        self.assertEqual([(hard, "list:" in message) for _line, hard, message in series], [(False, True)])
         self.assertEqual(plain_style.sentence_problems("A sentence with no comma."), [])
         self.assertEqual(plain_style.sentence_problems("When the LUT is empty, show the hint."), [])
+
+    def test_the_owners_release_notes_pass_without_a_refusal(self) -> None:
+        notes = ROOT / "release" / "examples" / "release-notes-2026.12.11.md"
+        hard = [m for _line, h, m in plain_style.sentence_problems(notes.read_text(encoding="utf-8")) if h]
+        self.assertEqual(hard, [])
+
+    def test_a_list_without_a_comma_before_and_is_a_series(self) -> None:
+        for text in (
+            "With the camera connected in Storage mode, the command reads its settings, shutter count, lens and battery.",
+            "The developer commands are grouped by namespace: build, repo, look, log, camera, script and release.",
+        ):
+            self.assertFalse(any(h for _l, h, _m in plain_style.sentence_problems(text)), text)
+
+    def test_a_long_sentence_refuses_only_with_more_than_one_point(self) -> None:
+        one_point = "When you build a look pack with the installer, it is now easier to see which Olympus art filters are in each of the twelve slots and to keep them instead of replacing them."
+        self.assertFalse(any(h for _l, h, _m in plain_style.sentence_problems(one_point)))
+        many = "The tool reads the card and the log from the camera, it writes a new file to the folder that the owner picked, it checks every line of the file against the list, and it stops."
+        self.assertTrue(any(h for _l, h, _m in plain_style.sentence_problems(many)))
 
     def test_a_colon_inside_a_sentence_gets_a_question(self) -> None:
         found = plain_style.colon_problems("Do not merge yet: the screen is unclear.")
@@ -88,7 +108,7 @@ class SentenceTest(unittest.TestCase):
 
         self.assertEqual(kinds(25), [])
         self.assertEqual(kinds(30), [(False, "long")])
-        self.assertEqual(kinds(36), [(True, "long")])
+        self.assertEqual(kinds(36), [(False, "long")])  # one point: the owner's release notes have such a sentence
 
     def test_markdown_that_is_not_prose_does_not_count(self) -> None:
         text = "# A, b, c\n\n| a, b, c |\n\n```\nx, y, z\n```\n\nPress **OK, MENU, INFO** with `a, b, c` as [x, y, z](u).\n"
