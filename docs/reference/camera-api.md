@@ -13,6 +13,7 @@ Evidence labels:
 - **camera.** Observed on the owner's E-PM2.
 - **lab.** Observed in the emulator (`om-emu`, P-mode state).
 - **code.** Read from the firmware bytes; not run.
+- **inferred.** Concluded from names or nearby evidence; not checked.
 - **unknown.** Not settled. The entry says what is known.
 
 ## Types
@@ -24,6 +25,7 @@ Evidence labels:
 | info id | Decimal, one of the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `6` |
 | setting value | Decimal. Settings are stored as `u8`, `s8`, `u16`, `s16` or `u32` (prm store, [07-settings.tsv](../../experiments/2026-11-08-feature-map/sections/07-settings.tsv)) | `1536` |
 | text | Printable characters, as the camera prints them | `sd: /` |
+| prm tag | Hex digits, with or without `0x`: `3505` is tag 0x3505 | `0x0db1` |
 
 ## Shell commands
 
@@ -32,7 +34,7 @@ These are the commands that `epm2mod camera` and a card script's `shell` step ma
 | Class | Changes |
 |---|---|
 | READ | Nothing |
-| SHELL | A debug state in RAM |
+| SHELL | A debug state or the shell's folder, in RAM only |
 | SETTING | A setting |
 | KEY | What the hand key changes |
 | CARD | One card file |
@@ -50,7 +52,7 @@ The tables come from the `args`, `returns` and `why` fields of [data/cam/allow.j
 | `app show imdfunc` | READ | none | `imdfunc last point->` (8 hex digits): index of the last request (inferred); `[n]` (decimal, 0 to 126): the slot number; `flag` (0 or 1): 1 while the slot is busy (inferred); `req_qname` (hex word): the request queue's name; meaning unknown; `com` (decimal): command code; meaning unknown; `packet_addr` (8 hex digits): RAM address of the request's packet | unknown |
 | `app show hist` | READ | none | `-- app debug history --` (text): header; no entries were seen on the camera or in the lab | Shows the application's debug history |
 | `app show evque` | READ | none | `state event list` (hex address): address of the queue; `start, end` (hex address and decimal index): the read and write positions; `data` (hex address): the slot array; `max` (hex): slot count, 0x12c = 300; `count` (hex): events waiting; `n 0x...` (decimal index, 8-hex-digit event word): one slot each: an event word the application received (0x0200xxxx key press, 0x0201xxxx key release) | Shows the application's event queue: 300 slots and the last event words |
-| `app Get_CameraInfo <info>` | READ | `info`: decimal, one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `value:` (decimal integer, signed): the setting's value (see the settings reference for its meaning) | Reads a setting's current value through the getter the GUI uses (0x7E67F822) |
+| `app Get_CameraInfo <info>` | READ | `info`: decimal, one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `value:` (decimal integer, signed): the setting's value; its meaning is in the Settings table of docs/reference/camera-api.md | Reads a setting's current value through the getter the GUI uses (0x7E67F822) |
 | `app Get_CameraUserInfo <info>` | READ | `info`: decimal, one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `value:` (decimal integer, signed): the stored value (column 2 of `app tool getmodeinfo`) | Reads a setting's stored (user) value, the one a mode change brings back |
 | `app Set_CameraInfo <setting>` | SETTING | `info`: decimal, an id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode); `value`: decimal, a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros | `value:` (decimal integer): the value written, read back from the current value | Writes a setting's current value through the setter the GUI calls (0x7E67F882) |
 | `app Set_CameraUserInfo <setting>` | SETTING | `info`: decimal, an id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode); `value`: decimal, a value of `settings` for that id, or one this camera answered to a Get earlier in the run; no leading zeros | `value:` (decimal integer): the value written, read back from the stored value | Writes a setting's stored (user) value; the GUI writes both values on a change |
@@ -194,7 +196,7 @@ The tables come from the `args`, `returns` and `why` fields of [data/cam/allow.j
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
-| `mcon Get_CameraInfo <info>` | READ | `info`: decimal, one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `value:` (decimal integer, signed): the setting's value (see the settings reference for its meaning) | Reads a setting through the mode controller |
+| `mcon Get_CameraInfo <info>` | READ | `info`: decimal, one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `value:` (decimal integer, signed): the setting's value; its meaning is in the Settings table of docs/reference/camera-api.md | Reads a setting through the mode controller |
 | `mcon if camera_get` | READ | none | `value:` (decimal): 0 in P at start, 1 after a mode change in the lab; meaning unknown | Prints the mode controller's camera state |
 | `mcon if camera_get2` | READ | none | `value:` (decimal): a mode number; meaning of each number unknown | Prints the shooting mode as the mode controller numbers it |
 
@@ -211,13 +213,15 @@ The tables come from the `args`, `returns` and `why` fields of [data/cam/allow.j
 
 | Column | Name | What writes it | Evidence |
 |---|---|---|---|
-| 1 | Current value | `app Set_CameraInfo`, a card script's `set`, the menus and keys. The camera uses this value now | camera, lab |
+| 1 | Current value | `app Set_CameraInfo`, a card script's `set` and `set ... current`, the menus and keys. The camera uses this value now | camera, lab |
 | 2 | Stored value | `app Set_CameraUserInfo`, a card script's `set` (not `set ... current`), the menus. A mode change brings it back into column 1 | camera, lab |
 | 3 | Bank 0 copy (flash) | A bank save: a mode change, power-off or a Myset save copies the stored value of each id that the current mode's bank list puts in bank 0. No cable command writes it | lab (mode change: 22 and 43, 2026-12-11), code (0x7E706B75) |
 | 4 | Bank 1 copy (flash) | The same bank save, for ids in bank 1 (scene, ART, movie, and some groups of P) | lab (Myset save), code |
 | 5 | Unknown | Always 0 so far | camera, lab |
 
 Ids that no bank list names keep columns 3 and 4 at the value a reset wrote. On the camera, 82 reads `0,0,255,255` and 447 reads `1,1,0,0` after a power cycle (2026-12-11).
+
+The bank of an id depends on the shooting mode. In P it also depends on the value of info 109. Info 109 selects one of P's three bank lists (code); which menu sets it is unknown. The Settings table below gives the column for each id in P.
 
 Two consequences for a test:
 
@@ -282,7 +286,7 @@ Each `cmd_op` record has `op.offset` (the operation's byte offset in `EPM2CMD.BI
 
 ### Checks
 
-Each check names the criteria it proves in `[IDS]`. `OP` is `==`, `!=`, `>=` or `<=`. `script read` prints `PASS`, `FAIL` or `NO RECORD` for each check. A criterion gets `FAIL` if any of its checks failed. It gets `NO RECORD` if a check had no record, and `PASS` otherwise. A check that ends in `camera` is skipped by `script check` in the emulator.
+Each check names the criteria it proves in `[IDS]`. `OP` is `==`, `!=`, `>=` or `<=`. `script read` prints `PASS`, `FAIL` or `NO RECORD` for each check. A criterion gets `FAIL` if any of its checks failed. It gets `NO RECORD` if a check had no record, and `PASS` otherwise. A check with the word `camera` at the end of its line is skipped by `script check` in the emulator.
 
 | Check | Arguments | Reads | Passes when |
 |---|---|---|---|
@@ -315,22 +319,22 @@ Menu paths come from the guides in `docs/guide/` or the firmware's menu table.
 | 6 | ISO | 0 Auto; 1536 = ISO 200, 85 or 86 per 1/3 stop up to 3328 | s16, 0 | 3 (4 when info 109 = 2) | camera (camera-1), lab |
 | 9 | White balance | 0 Auto; 1 is a value the runner-2 script wrote (which entry is unknown) | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab |
 | 10 | Image quality, Still Picture (Shooting Menu 1) | 1 LN, 4 RAW | u8, 1 | 3 | lab |
-| 16 | Unknown; changes with the shooting mode | 0 in P, 1 in S and M; column 1 only | u8, 0 | 3 (4 when info 109 = 2) | lab (2026-12-11) |
-| 18 | Unknown | A Reset of Myset1 sets its Myset bank value to the default | u8, 1 | 3 | unknown (camera release-2 run) |
+| 16 | Unknown; changes with the shooting mode | 0 in P, 1 in S and M; only column 1 changes | u8, 0 | 3 (4 when info 109 = 2) | lab (2026-12-11) |
+| 18 | Unknown | A Reset of Myset1 sets its Myset bank value to the default | u8, 1 | 3 | camera (the Reset effect); meaning unknown |
 | 22 | RAW with the JPEG | 0 Off (LN), 1 On (LN+RAW) | u8, 0 | 3 | camera (guide-shots run 1), lab |
 | 24 | Shooting mode in use | As 43 | u8, 0 | none | lab (2026-12-11) |
 | 25 | Focus mode in use | 1 with AF Mode MF; 2 with touch tracking | u8, 0 | 3 | lab (myset-panel tests, spot-metering notes) |
 | 26 | Mode code | As 43 in P, A, S, M; 115 is the 3D lens mode | u8, 2 | none | lab, code |
-| 27 | Playback display | 0, 4, 7, 8, 10 are the stock list; 11 is the step before Light Box | u8, 0 | none | unknown (camera: toggles 0 and 7 in release-3) |
+| 27 | Playback display | 0, 4, 7, 8, 10 are the stock list; 11 is the step before Light Box | u8, 0 | none | code (the list); camera (toggles 0 and 7 in release-3); meaning of each value unknown |
 | 28 | Live view display, the one INFO steps through | 1 the start value; 14 Level Gauge | u8, 5 | 3 | camera, lab |
 | 35 | Unknown | The firmware's list: 0, 1, 16 | u8, 0 | 3 (4 when info 109 = 1 or 2) | unknown |
 | 43 | Shooting mode | 3 P, 4 A, 5 S, 6 M | u8, 0 | 3 | camera (3), lab (4, 5, 6: MENU from live view in P, then one, two or three DOWN and OK) |
 | 46 | Unknown | A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 47 | Fn Function: MENU → SETUP → Custom Menu → B. Button/Dial → Button Function → Fn Function | A function code: 2263 Myset1, 621 Preset MF | u16, 94 | none | camera, lab (release-2) |
 | 48 | The second row of Button Function (the record button's function) | A function code (camera: 44) | u16, 512 | none | code (menu table), camera value |
-| 57 | Unknown; changes with mode changes in the emulator's replay | | u16, 35 | 3 | unknown |
+| 57 | Unknown; changes with mode changes in the emulator's replay | unknown | u16, 35 | 3 | unknown |
 | 69 | Unknown | A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
-| 78 | Unknown; changes with mode changes in the emulator's replay | | u8, 0 | 3 | unknown |
+| 78 | Unknown; changes with mode changes in the emulator's replay | unknown | u8, 0 | 3 | unknown |
 | 80 | Unknown; the focus packet builder reads it | The firmware's list: 0, 1. A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 82 | USB Mode | 0 Storage (a disk at once), 255 Auto (the camera asks) | u8, 255 | none | camera (arm scripts) |
 | 85 | AF target position | A position code; 17 and 31 are values the keys wrote | u16, 0 | 3 (4 when info 109 = 2) | lab |
@@ -363,17 +367,17 @@ Menu paths come from the guides in `docs/guide/` or the firmware's menu table.
 | 527 | RAW Data Edit's cursor | 0 the first row, 1 the second; the camera remembers it | u16, 0 | none | camera |
 | 549 | Drive companion | 1 with Sequential H, 0 with Single | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab |
 | 555 | Drive | 0 Single, 2 Sequential H. Write 549 and 625 with it, as the live control does | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera, lab |
-| 566 | Unknown | | u8, 0 | 3 (4 when info 109 = 2) | unknown |
+| 566 | Unknown | unknown | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 593 | Spot: MENU → SETUP → Custom Menu → E → Spot Metering → Spot | 0 Off, 1 On | u8, 0 | 3 (myset-coverage) | camera, lab |
-| 616 | Unknown | A Reset of Myset1 sets its Myset bank value to the default | u8, 0 | 3 (4 when info 109 = 2) | unknown (camera release-2 run) |
+| 616 | Unknown | A Reset of Myset1 sets its Myset bank value to the default | u8, 0 | 3 (4 when info 109 = 2) | camera (the Reset effect); meaning unknown |
 | 621 | Spot Shadow: MENU → SETUP → Custom Menu → E → Spot Metering → Spot Shadow | 0 Off, 1 On | u8, 0 | 3 (myset-coverage) | lab (spot-menu) |
 | 625 | Drive companion | As 549 | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab |
 | 653 | Lowest S/S Setting: MENU → SETUP → Custom Menu → E → Lowest S/S Setting | The list index: 0 Auto, 1 60", 39 1/100 | u8, 0 | 3 (myset-coverage) | camera, lab |
-| 665 | Unknown | | u8, 0 | 3 (4 when info 109 = 2) | unknown |
+| 665 | Unknown | unknown | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 672 | AF Mode S-AF+MF | 1 with AF Mode S-AF means S-AF+MF | u8, 0 | 3 (4 when info 109 = 2) | camera, lab |
 | 677 | AF Mode C-AF+TR | 1 with AF Mode C-AF means C-AF+TR | u8, 0 | 3 (4 when info 109 = 2) | lab |
 | 681 | One of the camera's ART settings (third element of tag 0x6BF1) | Goes to 0 with 159 | u8, 0 | 3 (4 in the ART and scene lists) | camera (probe-159b) |
-| 1034 | Unknown; playback's INFO key changes it | 0 to 3 over the INFO presses of guide-shots run 1, column 1 only | u16, 0 | none | unknown |
+| 1034 | Unknown; playback's INFO key changes it | 0 to 3 over the INFO presses of guide-shots run 1; only column 1 changes | u16, 0 | none | unknown |
 
 To settle an unknown id, change one menu row in the lab and compare `app tool getmodeinfo` before and after. Use `experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs` with `app key` lines, as the probe of 2026-12-11 did for the mode change. Good first tries:
 

@@ -125,7 +125,7 @@
    "use": "Read one setting by its info id before and after an action",
    "output": "`value:` and the value in decimal",
    "returns": [
-    {"field": "value:", "type": "decimal integer, signed", "meaning": "the setting's value (see the settings reference for its meaning)"}
+    {"field": "value:", "type": "decimal integer, signed", "meaning": "the setting's value; its meaning is in the Settings table of docs/reference/camera-api.md"}
    ],
    "example": "> app Get_CameraInfo 6\nvalue:0",
    "example_source": "camera 2026-12-07"
@@ -1269,7 +1269,7 @@
    "use": "The same reading as `app Get_CameraInfo`",
    "output": "`value:` and the value",
    "returns": [
-    {"field": "value:", "type": "decimal integer, signed", "meaning": "the setting's value (see the settings reference for its meaning)"}
+    {"field": "value:", "type": "decimal integer, signed", "meaning": "the setting's value; its meaning is in the Settings table of docs/reference/camera-api.md"}
    ],
    "example": "> mcon Get_CameraInfo 6\nvalue:0",
    "example_source": "lab 2026-12-07"
