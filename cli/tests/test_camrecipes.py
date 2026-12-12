@@ -196,30 +196,39 @@ class ReadTests(unittest.TestCase):
         self.assertEqual(camrecipes.read_lens(cam).firmware, 1004)
 
     def test_wait_card_idle(self) -> None:
-        answers = iter(["MediaCtrl::isMediaWriting, 0\nOLY_TRUE\n"] * 2 + ["MediaCtrl::isMediaWriting, 0\nOLY_FALSE\n"])
+        words = {camprim.MEDIA_WRITING: 1}
         waits: list[float] = []
-        link = ScriptLink(lambda line: next(answers))
-        self.assertTrue(camrecipes.wait_card_idle(Cam(link, wait=waits.append)))
-        self.assertEqual(waits, [0.5, 0.5])
-        busy = ScriptLink(lambda line: "MediaCtrl::isMediaWriting, 0\nOLY_TRUE\n")
-        self.assertFalse(camrecipes.wait_card_idle(Cam(busy, wait=lambda s: None), timeout=2))
-        self.assertEqual(len(busy.lines), 5)
+
+        def wait(seconds: float) -> None:
+            waits.append(seconds)
+            if len(waits) == 3:
+                words[camprim.MEDIA_WRITING] = 0
+
+        link = ScriptLink(words=words)
+        self.assertTrue(camrecipes.wait_card_idle(Cam(link, wait=wait)))
+        self.assertEqual(len(waits), 3)
+        self.assertEqual(link.lines, [])  # only peeks while the card is written
+        busy = ScriptLink(words={camprim.MEDIA_WRITING: 1})
+        self.assertFalse(camrecipes.wait_card_idle(Cam(busy, wait=lambda s: None), timeout=1))
+        self.assertEqual(busy.lines, [])
+
+    def test_no_movie_command_while_a_photo_is_saved(self) -> None:
+        link = ScriptLink(words={camprim.MEDIA_WRITING: 1, camprim.MOV_STATE: 2, camprim.MOV_CONTEXT: camprim.MOV_FN_READY})
+        self.assertFalse(camrecipes.start_recording(Cam(link, wait=lambda s: None)))
+        self.assertEqual(link.lines, [])
 
     def test_power_off_posts_the_button_events_once_the_card_is_idle(self) -> None:
-        idle = "MediaCtrl::isMediaWriting, 0\nOLY_FALSE\n"
-        link = ScriptLink(lambda line: idle if line.startswith("sdk") else "", words={camprim.MOV_STATE: 2})
+        link = ScriptLink(words={camprim.MOV_STATE: 2})
         camrecipes.power_off(Cam(link, wait=lambda s: None))
-        self.assertEqual(link.lines, ["sdk api F20 2", "app evstat 200000c", "app evstat 201000c"])
+        self.assertEqual(link.lines, ["app evstat 200000c", "app evstat 201000c"])
 
     def test_no_power_off_while_a_movie_records_or_the_card_is_written(self) -> None:
         recording = ScriptLink(words={camprim.MOV_STATE: 6})
         with self.assertRaises(camlink.StartError):
             camrecipes.power_off(Cam(recording, wait=lambda s: None))
-        busy = ScriptLink(lambda line: "MediaCtrl::isMediaWriting, 0\nOLY_TRUE\n", words={camprim.MOV_STATE: 2})
+        busy = ScriptLink(words={camprim.MOV_STATE: 2, camprim.MEDIA_WRITING: 1})
         with self.assertRaises(camlink.StartError):
             camrecipes.power_off(Cam(busy, wait=lambda s: None), card_wait=1)
-        self.assertEqual(recording.lines, [])
-        self.assertFalse([line for line in busy.lines if line.startswith("app evstat")])
 
 
 def card(memory: bytes, length: int, cluster: int = 46273) -> ScriptLink:

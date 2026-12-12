@@ -94,7 +94,13 @@ def past_start(cam: Cam, wait_for: float = MOV_READY_WAIT) -> int:
 
 
 def _mov_exec(cam: Cam, why: str, n: Literal[1, 2]) -> MovReply | None:
-    """Send ``mov exec n`` (Ctrl-C waits for it) and say it; None when the guard refused it."""
+    """Send ``mov exec n`` (Ctrl-C waits for it) once the card is idle (``wait_card_idle``) and say it; None when it
+    was not sent (the card stayed busy, or the guard refused it)."""
+    if not wait_card_idle(cam):
+        cam.say(
+            f"movie task ({why}): mov exec {n} not sent, the camera still writes to the card"
+        )
+        return None
     sent = cam.clock()
     with deferred_signals():
         try:
@@ -148,6 +154,11 @@ def second_end(cam: Cam) -> bool:
             return False
         cam.wait(POLL)
         waited += POLL
+    if not wait_card_idle(cam):
+        cam.say(
+            "movie task (second end): not sent, the camera still writes to the card"
+        )
+        return False
     sent = cam.clock()
     with deferred_signals():
         reply = camprim.mov_exec(link, 2)
@@ -534,14 +545,30 @@ def power_off(cam: Cam, card_wait: float = 30.0) -> None:
     cam.say("switching the camera off (its ON/OFF power-off sequence)")
 
 
-def wait_card_idle(cam: Cam, timeout: float = 30.0) -> bool:
-    """True once the card is not being written (``sdk api F20 2`` answers OLY_FALSE), asked every 0.5 s for at most
-    ``timeout`` s. Proof: camera 2026-12-07."""
-    waited = 0.0
-    while True:
-        if "OLY_FALSE" in camprim.sdk_api(cam.link, "F20", "2").words:
-            return True
+#: The longest ``wait_card_idle`` of the movie recipes (s): a photo's save takes 4 to 8 s (camera, MTP runs
+#: 2026-12-12).
+CARD_WAIT = 15.0
+
+
+def wait_card_idle(cam: Cam, timeout: float = CARD_WAIT) -> bool:
+    """True once the camera does not write a photo to the card (``camprim.media_writing``), looked at with peek every
+    ``POLL`` for at most ``timeout`` s; nothing is sent to the shell meanwhile. False after ``timeout`` (said): the
+    caller then sends nothing. The GUI state is not a condition yet: a `mov exec` start in GUI state 0x5302 worked
+    (camera movx4), and whether the flag covers the whole save is measured by scripts/mediaflag.py.
+
+    Why: on usb-tools-6 a card scan (objsync) and a `mov exec` sent while the camera saved a photo each left the camera
+    frozen until its battery was pulled (camera 2026-12-12, teth6 and movx6).
+    """
+    waited, link = 0.0, cam.link
+    while camprim.media_writing(link):
         if waited >= timeout:
+            cam.say(
+                f"the camera still writes to the card after {timeout:.0f} s (writing word "
+                f"{int(camprim.media_writing(link))}, GUI state 0x{camprim.gui_state(link):04X})"
+            )
             return False
-        cam.wait(0.5)
-        waited += 0.5
+        cam.wait(POLL)
+        waited += POLL
+    if waited:
+        cam.say(f"the card was idle after {waited:.2f} s")
+    return True

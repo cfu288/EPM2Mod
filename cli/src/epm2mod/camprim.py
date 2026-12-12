@@ -735,6 +735,19 @@ def gui_state(link: Transport) -> int:
     return state
 
 
+#: The GUI state while the camera saves a photo it took during a recording (camera, MTP runs 2026-12-12).
+SAVING_PHOTO = 0x5302
+#: The word that MediaCtrl::isMediaWriting (``sdk api F20 2``, 0x7E99F083 -> 0x7E9798BB -> 0x7E969A6A) reads: 1
+#: from RecordController's send_MEDIA_ACCESS_STARTED (0x7EA78D8F) to its FINISHED (0x7EA78D22, 0x7EA792A7), while
+#: it writes a photo (uncached view of 0x602B0D08). Read with peek, so nothing is sent to the shell while it is 1.
+MEDIA_WRITING = 0xA02B0D08
+
+
+def media_writing(link: Transport) -> bool:
+    """True while the camera writes a photo to the card (``MEDIA_WRITING``)."""
+    return word(link, MEDIA_WRITING) != 0
+
+
 #: The media state words of the movie start check (``isTakeEnable`` 0x7EA928E6 reads them through 0x7E974B15): the
 #: override (0xFFFF: none), then the card's state. A movie starts only at 0xF000; 0x1001 is no card (boot lab).
 MEDIA_OVERRIDE, MEDIA_STATE = 0xA02B1FA4, 0xA02B1FA0
