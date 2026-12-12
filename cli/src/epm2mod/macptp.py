@@ -39,6 +39,9 @@ SOCKET = HOME / "ptp-agent.sock"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 #: The helper's source, next to this module.
 SOURCE = Path(__file__).with_name("ptp_helper.swift")
+#: With the environment variable EPM2MOD_PTP_DEBUG set, each transaction is logged on stderr: op, parameters, the
+#: bytes sent, the answer code, its parameter count and the bytes received.
+DEBUG = bool(os.environ.get("EPM2MOD_PTP_DEBUG"))
 #: The longest answer a frame may carry (peek's 2 MiB and its header).
 FRAME_MAX = 0x210000
 
@@ -98,6 +101,12 @@ class HelperWrap:
                     "the MTP helper stopped: is the camera still connected?"
                 ) from None
             answer, rparams, data = self.frame()
+        if DEBUG:
+            print(
+                f"ptp 0x{code:04X} {[hex(p) for p in params]} out {len(out)} B -> 0x{answer:04X} "
+                f"{len(rparams)} params, {len(data)} B",
+                file=sys.stderr,
+            )
         if len(data) > limit:
             raise UnavailableError(
                 f"a data length of {len(data)} bytes: {camshell.RESET}"

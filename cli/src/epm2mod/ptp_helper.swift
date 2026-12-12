@@ -126,9 +126,13 @@ final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
         if !ok { return .failure(NSError(domain: "ptp_helper", code: 2,
                                          userInfo: [NSLocalizedDescriptionKey: "the camera did not answer within 15 s"])) }
         if let err { return .failure(err) }
-        guard resp.count >= 12 else { return .failure(NSError(domain: "ptp_helper", code: 3,
-                                                              userInfo: [NSLocalizedDescriptionKey: "a short PTP response"])) }
-        let rparams = (0..<((resp.count - 12) / 4)).map { resp.le(UInt32.self, 12 + 4 * $0) }
+        guard resp.count >= 8 else {
+            let hex = resp.map { String(format: "%02x", $0) }.joined()
+            return .failure(NSError(domain: "ptp_helper", code: 3, userInfo: [NSLocalizedDescriptionKey:
+                String(format: "a short PTP response to 0x%04X: %d bytes (%@), %d bytes of data", code, resp.count, hex,
+                       data.count)]))
+        }
+        let rparams = resp.count >= 12 ? (0..<((resp.count - 12) / 4)).map { resp.le(UInt32.self, 12 + 4 * $0) } : []
         return .success((resp.le(UInt16.self, 6), rparams, data))
     }
 
