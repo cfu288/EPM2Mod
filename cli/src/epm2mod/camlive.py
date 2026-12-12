@@ -670,6 +670,12 @@ def server(
                     self.answer(200, call())
             except (PermissionError, KeyError, ValueError) as error:
                 self.answer(400, {"error": str(error)})
+            except camrecipes.CameraStateError as error:
+                if controls is not None:
+                    controls.cam.say(str(error))
+                self.answer(
+                    409, {"error": str(error)}
+                )  # nothing was sent: the camera state did not allow it
             except UnavailableError as error:
                 self.answer(503, {"error": str(error)})
 

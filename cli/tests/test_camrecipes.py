@@ -46,14 +46,18 @@ class MovieTests(unittest.TestCase):
         link = RecCamera()
         link.mov_state = 10
         cam = cam_of(link)
-        self.assertFalse(camrecipes.start_recording(cam))
+        with self.assertRaises(camrecipes.RecordingNotReady) as caught:
+            camrecipes.start_recording(cam)
+        self.assertEqual(caught.exception.read, {"MOV_TASK state": 10, "MOV_TASK function": camprim.MOV_ENDING})
         self.assertEqual(link.lines, [])
         self.assertTrue(any("not 2 (ready)" in line for line in link.said), link.said)
         self.assertAlmostEqual(link.clock, camrecipes.MOV_READY_WAIT, delta=0.1)  # a bounded wait
 
     def test_no_end_without_a_recording(self) -> None:
         link = RecCamera()
-        self.assertFalse(camrecipes.stop_recording(cam_of(link)))
+        with self.assertRaises(camrecipes.RecordingNotReady) as caught:
+            camrecipes.stop_recording(cam_of(link))
+        self.assertIn("MOV_TASK state 0x2", str(caught.exception))
         self.assertEqual(link.lines, [])
 
     def test_no_second_end_when_the_first_never_finishes(self) -> None:
@@ -61,8 +65,20 @@ class MovieTests(unittest.TestCase):
         cam = cam_of(link)
         camrecipes.start_recording(cam)
         link.end_waits = 10**6
-        self.assertFalse(camrecipes.stop_recording(cam))
+        with self.assertRaises(camrecipes.RecordingNotReady) as caught:
+            camrecipes.stop_recording(cam)
+        self.assertEqual(caught.exception.read["MOV_TASK state"], 10)
         self.assertEqual(link.lines, self.START + self.STOP)
+
+    def test_no_start_or_photo_outside_live_view(self) -> None:
+        for gui in (0x6003, 0x1001):  # the USB screen, the start-up screen
+            link = ScriptLink(words={camprim.GUI_STATE: gui, camprim.MOV_STATE: 2, camprim.MOV_CONTEXT: camprim.MOV_FN_READY})
+            for recipe in (camrecipes.start_recording, camrecipes.take_photo):
+                with self.subTest(gui=gui, recipe=recipe.__name__):
+                    with self.assertRaises(camrecipes.NotInLiveView) as caught:
+                        recipe(Cam(link, wait=lambda s: None))
+                    self.assertEqual(caught.exception.read, {"GUI state": gui})
+                    self.assertEqual(link.lines, [])
 
     def test_restart_segment(self) -> None:
         link = RecCamera()
@@ -148,7 +164,7 @@ class MovieTests(unittest.TestCase):
 
 class KeyTests(unittest.TestCase):
     def test_photo_focus_and_keys(self) -> None:
-        link = ScriptLink()
+        link = ScriptLink(words={camprim.GUI_STATE: camrecipes.LIVE_VIEW})
         waits: list[float] = []
         cam = Cam(link, wait=waits.append)
         camrecipes.take_photo(cam)

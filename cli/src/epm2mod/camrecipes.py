@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import IntEnum
-from typing import Literal
+from typing import Literal, NoReturn
 
 from . import camprim
 from .camlink import StartError, Transport
@@ -74,6 +74,48 @@ class PhotoPending(CameraStateError):
 
 class DirectRecordingActive(CameraStateError):
     """A recording started with `mov exec` runs: no photo into it (every one hung the camera, 2026-12-12)."""
+
+
+class NotInLiveView(CameraStateError):
+    """The GUI state is not a shooting screen (``LIVE_VIEW_STATES``): no movie start and no photo."""
+
+
+class RecordingNotReady(CameraStateError):
+    """MOV_TASK is not in the state a movie line needs: a start needs state 2 with ``MOV_FN_READY``, a first end
+    state 6 with ``MOV_FN_RECORDING``, a second end state 10 with ``MOV_ENDED``."""
+
+
+#: The shooting screens' GUI states: live view 0x5000 at start-up, still live view 0x51xx, and 0x5302 while a photo
+#: taken during a recording is saved (camera 2026-12-12). A `mov exec` start in 0x5302 worked (movx4).
+LIVE_VIEW_STATES = range(0x5000, 0x6000)
+
+
+def _live_view(cam: Cam, what: str) -> None:
+    """Return when the GUI state is a shooting screen.
+
+    Raises:
+        NotInLiveView: it is not.
+    """
+    state = camprim.gui_state(cam.link)
+    if state not in LIVE_VIEW_STATES:
+        raise NotInLiveView(
+            f"{what}: not sent, the camera is not in live view",
+            {"GUI state": state},
+            "close the menu or the playback screen on the camera, then try again",
+        )
+
+
+def _not_ready(cam: Cam, what: str, needed: str) -> NoReturn:
+    """Refuse a movie line that MOV_TASK's state does not allow.
+
+    Raises:
+        RecordingNotReady: always, with the state and the function read.
+    """
+    raise RecordingNotReady(
+        f"{what}: not sent, the movie task is not {needed}",
+        _words(cam, camprim.MOV_STATE, camprim.MOV_CONTEXT),
+        "switch the camera off and on if it stays so, then run again",
+    )
 
 
 def _oneline(text: str) -> str:
@@ -190,16 +232,18 @@ def _words(cam: Cam, *addresses: int) -> dict[str, int]:
 
 
 def send_start(cam: Cam) -> MovReply | None:
-    """Send the movie task's start once it is ready (``movie_ready``); None when it was not sent.
+    """Send the movie task's start once it is ready (``movie_ready``); None when the allow-list refused it.
 
     Raises:
+        NotInLiveView: the camera is not in live view.
+        RecordingNotReady: MOV_TASK was not ready (state 2 with ``MOV_FN_READY``) within ``MOV_READY_WAIT`` s.
         UnavailableError: as the link, or when the line gets no answer in ``camprim.LINE_WAIT`` s.
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         CardBusy: the camera still wrote to the card after ``CARD_WAIT`` s; the movie line was not sent.
         PhotoPending: a movie start within ``PHOTO_WAIT`` s of a photo whose save was not seen; nothing was sent.
     """
     if not movie_ready(cam):
-        return None
+        _not_ready(cam, "movie task (start)", "ready (state 2)")
     _card_idle(cam, "start", 1)
     if cam.photo_at is not None:
         since = cam.clock() - cam.photo_at
@@ -211,6 +255,7 @@ def send_start(cam: Cam) -> MovReply | None:
                 _words(cam, camprim.MEDIA_WRITING, camprim.MOV_STATE),
                 f"wait {PHOTO_WAIT:.0f} s after a photo, or until the media-writing flag has gone to 1 and back",
             )
+    _live_view(cam, "movie task (start)")
     return _mov_exec(cam, "start", 1)
 
 
@@ -224,6 +269,8 @@ def start_recording(cam: Cam) -> bool:
         UnavailableError: the link failed or the camera did not answer.
         CardBusy: the camera still wrote to the card after ``CARD_WAIT`` s; the movie line was not sent.
         PhotoPending: a movie start within ``PHOTO_WAIT`` s of a photo whose save was not seen; nothing was sent.
+        NotInLiveView: the camera is not in live view; nothing was sent.
+        RecordingNotReady: MOV_TASK is not in the state the movie line needs; the line was not sent.
     """
     reply = send_start(cam)
     return reply is not None and START in reply.text
@@ -231,9 +278,10 @@ def start_recording(cam: Cam) -> bool:
 
 def second_end(cam: Cam) -> bool:
     """The stock stop's second end: sent once MOV_TASK waits for it in state 10 with ``MOV_ENDED``; True once
-    MOV_TASK is ready again, False when it was not sent (MOV_TASK never waited for it, said).
+    MOV_TASK is ready again.
 
     Raises:
+        RecordingNotReady: MOV_TASK did not wait for the second end within ``MOV_READY_WAIT`` s.
         CardBusy: the camera still wrote to the card after ``CARD_WAIT`` s.
         UnavailableError: the link failed or the camera did not answer.
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
@@ -243,11 +291,11 @@ def second_end(cam: Cam) -> bool:
         at := camprim.mov_task_function(link)
     ) != MOV_ENDED or camprim.mov_task_state(link) != 10:
         if waited >= MOV_READY_WAIT:
-            cam.say(
-                f"movie task (stop): the second end not sent, the state function is 0x{at:08X}, not "
-                f"0x{MOV_ENDED:08X}, after {MOV_READY_WAIT:.0f} s"
+            _not_ready(
+                cam,
+                f"movie task (second end, after {MOV_READY_WAIT:.0f} s)",
+                f"waiting for it (state 10 with 0x{MOV_ENDED:08X})",
             )
-            return False
         cam.wait(POLL)
         waited += POLL
     if not wait_card_idle(cam):
@@ -276,6 +324,8 @@ def stop_recording(cam: Cam) -> bool:
     Proof: camera 2026-12-12 (movx3, 7fcbf8d3).
 
     Raises:
+        RecordingNotReady: MOV_TASK is not recording (state 6 with ``MOV_FN_RECORDING``), or it did not wait for the
+            second end.
         UnavailableError: the link failed or the camera did not answer.
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         CardBusy: the camera still wrote to the card after ``CARD_WAIT`` s; the movie line was not sent.
@@ -284,11 +334,7 @@ def stop_recording(cam: Cam) -> bool:
         past_start(cam) != MOV_RECORDING
         or camprim.mov_task_function(cam.link) != MOV_FN_RECORDING
     ):
-        state = camprim.mov_task_state(cam.link)
-        cam.say(
-            f"movie task (stop): not sent, the movie task is in state {state} (no recording to end)"
-        )
-        return False
+        _not_ready(cam, "movie task (stop)", "recording (state 6)")
     _card_idle(cam, "stop", 2)
     reply = _mov_exec(cam, "stop", 2)
     if reply is None or END not in reply.text:
@@ -304,6 +350,7 @@ def finish_end(cam: Cam) -> None:
         UnavailableError: the link failed or the camera did not answer.
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         CardBusy: the camera still wrote to the card after ``CARD_WAIT`` s; the movie line was not sent.
+        RecordingNotReady: MOV_TASK is not in the state the movie line needs; the line was not sent.
     """
     if past_start(cam) == MOV_RECORDING:
         cam.say("the movie task still records: ending it first")
@@ -324,6 +371,8 @@ def start_after_stop(cam: Cam) -> bool:
         UnavailableError: the link failed or the camera did not answer.
         CardBusy: the camera still wrote to the card after ``CARD_WAIT`` s; the movie line was not sent.
         PhotoPending: a movie start within ``PHOTO_WAIT`` s of a photo whose save was not seen; nothing was sent.
+        NotInLiveView: the camera is not in live view; nothing was sent.
+        RecordingNotReady: MOV_TASK is not in the state the movie line needs; the line was not sent.
     """
     finish_end(cam)
     reply = send_start(cam)
@@ -348,6 +397,8 @@ def restart_segment(cam: Cam) -> None:
         UnavailableError: the link failed or the camera did not answer.
         CardBusy: the camera still wrote to the card after ``CARD_WAIT`` s; the movie line was not sent.
         PhotoPending: a movie start within ``PHOTO_WAIT`` s of a photo whose save was not seen; nothing was sent.
+        NotInLiveView: the camera is not in live view; nothing was sent.
+        RecordingNotReady: MOV_TASK is not in the state the movie line needs; the line was not sent.
     """
     if not stop_recording(cam):
         # nothing more is sent: a start now could meet a movie task that does not answer it
@@ -428,6 +479,7 @@ def take_photo(cam: Cam) -> list[str]:
     """A full press of the shutter button: the camera takes a photo, written to the card as usual.
 
     Raises:
+        NotInLiveView: the camera is not in live view.
         DirectRecordingActive: a recording that this ``Cam`` started with `mov exec` still runs (MOV_TASK state 6 or
             10): end it first (``camh264.Recorder.photo`` does).
         UnavailableError: the link failed or the camera did not answer.
@@ -442,6 +494,7 @@ def take_photo(cam: Cam) -> list[str]:
                 "end the recording first (the two-stage end), then take the photo",
             )
         cam.direct = False
+    _live_view(cam, "photo")
     answers = press_keys(cam, PHOTO)
     cam.photo_at = cam.clock()
     return answers

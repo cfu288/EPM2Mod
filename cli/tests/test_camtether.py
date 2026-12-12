@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from support import ROOT  # noqa: E402
 
-from epm2mod import camlink, camlive, camshell, camtether, cli  # noqa: E402
+from epm2mod import camlink, camlive, camprim, camshell, camtether, cli  # noqa: E402
 from epm2mod.errors import UnavailableError  # noqa: E402
 
 ALLOW = camshell.AllowList.load(json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8")))
@@ -104,7 +104,8 @@ class Card:
 
     def peek(self, address: int, length: int) -> bytes:
         nodes = {camlink.LIST_ROOT: 0xA06DECD8, 0xA06DECD8 + 12: 0x606E0000, 0xA06E0000: camlink.LIVE}
-        return struct.pack("<I", nodes.get(address, 0)).ljust(length, b"\0")
+        nodes[camprim.GUI_STATE] = 0x5100  # live view: a photo may go
+        return struct.pack("<I", nodes.get(address, 0))[:length].ljust(length, b"\0")
 
     def live(self, parameter: int) -> int:
         self.lives.append(parameter)

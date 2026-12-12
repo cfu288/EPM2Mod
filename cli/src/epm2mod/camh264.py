@@ -656,6 +656,18 @@ class Recorder:
         self.answer = reply.text if reply else ""
         return reply is not None and camrecipes.START in reply.text
 
+    def _stop_after_failed_start(self) -> None:
+        """End a start that the movie task took while the encoder did not run; a refusal is said, not raised, so
+        that the caller's error about the start is the one reported.
+
+        Raises:
+            UnavailableError: as the link.
+        """
+        try:
+            self.command("stop")
+        except camrecipes.CameraStateError as error:
+            self.say(str(error))
+
     def schedule(self) -> None:
         """Set ``restart_at`` before the recorder's limit, and within ``DIRECT_MAX`` for a direct recording."""
         left = seconds_left(self.link)
@@ -700,9 +712,9 @@ class Recorder:
                 self.started_direct = True
                 return
             if not self.answer:
-                # not sent: the movie task was not ready; the button would act on it the same way
+                # not sent: the allow-list refused the line (a movie task that is not ready raises in send_start)
                 raise StartError(
-                    "the camera's movie task is not ready to record: switch the camera off and on, then run again"
+                    "the movie task's start was refused: check the allow-list, then run again"
                 )
             self.say(
                 "the camera did not take the movie task's start: using the movie button instead"
@@ -792,7 +804,7 @@ class Recorder:
                     "the encoder did not start after the movie task's start: stopping it"
                 )
                 self.recording = False
-                self.command("stop")
+                self._stop_after_failed_start()
                 raise StartError(
                     "the camera did not start recording: check that the card is not full and the camera is not "
                     "in a mode without movies, then run again"
@@ -829,6 +841,10 @@ class Recorder:
         self.recording = False
         try:
             self.toggle("stop")
+        except camrecipes.CameraStateError as error:
+            self.say(
+                str(error)
+            )  # nothing was sent; the encoder check below says whether it still records
         except UnavailableError as error:
             self.say(
                 f"the stop press could not be sent: {error}. With the cable pulled the camera ends the recording "
@@ -954,7 +970,7 @@ class Recorder:
             self.base = 0
         if not (self.base and self._starts_within(1.0)):
             self.recording = False
-            self.command("stop")
+            self._stop_after_failed_start()
             raise StartError(f"the camera did not start recording {when}: run again")
         self.schedule()
 

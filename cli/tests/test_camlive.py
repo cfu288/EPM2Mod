@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from support import ROOT  # noqa: E402
 
-from epm2mod import camlink, camlive, camshell, cli  # noqa: E402
+from epm2mod import camlink, camlive, camprim, camshell, cli  # noqa: E402
 from epm2mod.errors import UnavailableError  # noqa: E402
 
 try:
@@ -125,7 +125,10 @@ class FakeLink:
     """A ``camlink.Transport``: camera memory from ``memory``, shell answers from ``answers``, every call kept."""
 
     def __init__(self, memory: Callable[[int, int], bytes] | None = None, live: int = 0x2001) -> None:
-        self.memory = memory or (lambda address, length: bytes(length))
+        #: by default zeros, with the GUI state of live view (0x5100) so that a photo may go
+        self.memory = memory or (
+            lambda address, length: (b"\x00\x51" if address == camprim.GUI_STATE else b"").ljust(length, b"\0")
+        )
         self.live_answer = live
         self.ops = {camlink.PEEK, camlink.LIVE}
         self.answers: dict[str, str] = {"pwr level": "Level : 00000064\n"}

@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from support import ROOT  # noqa: E402  (puts cli/src on the path)
 
-from epm2mod import camh264, camlink, camlive, camprim, camshell  # noqa: E402
+from epm2mod import camh264, camlink, camlive, camprim, camrecipes, camshell  # noqa: E402
 from epm2mod.errors import UnavailableError  # noqa: E402
 
 PPS = b"\x00\x00\x00\x01\x68" + bytes(range(44))
@@ -1161,7 +1161,7 @@ class DirectTests(unittest.TestCase):
         recorder.stop()
         self.assertEqual(cam.lines, self.START + self.STOP)
         self.assertTrue(
-            any("second end not sent" in line for line in cam.said), cam.said
+            any("second end, after 10 s): not sent" in line for line in cam.said), cam.said
         )
 
     def test_no_start_is_sent_while_the_movie_task_stays_busy(self) -> None:
@@ -1226,7 +1226,8 @@ class DirectTests(unittest.TestCase):
         recorder = cam.recorder(direct=True)
         with self.assertRaises(camlink.StartError) as caught:
             recorder.start()
-        self.assertIn("not ready to record", str(caught.exception))
+        self.assertIsInstance(caught.exception, camrecipes.RecordingNotReady)
+        self.assertIn("MOV_TASK function 0x7E6C506C", str(caught.exception))
         self.assertEqual(cam.lines, [])
 
     def test_a_line_that_never_answers_gives_up(self) -> None:
