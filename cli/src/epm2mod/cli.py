@@ -1974,7 +1974,9 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
                     )
                 started = True
                 if decoder is not None:
-                    recorder = camh264.Recorder(link, say, segment=args.segment)
+                    recorder = camh264.Recorder(
+                        link, say, direct=args.direct, segment=args.segment
+                    )
                     recorder.writes_off = not args.save_movie
                     controls.on_photo = recorder.nudge.set
                     controls.around_photo = recorder.photo
@@ -2836,6 +2838,13 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             default="auto",
             help="the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; "
             "root on macOS), or auto by the camera's USB mode; default: %(default)s",
+        )
+        parser.add_argument(
+            "--direct",
+            action="store_true",
+            help="h264: start and stop the recording with the movie task's own command (`mov exec`) instead of the "
+            "movie button; a photo taken with the camera's shutter button during such a recording hung the camera "
+            "(usb-tools-6, 2026-12-12), so the button is the default",
         )
         parser.add_argument(
             "--segment",
