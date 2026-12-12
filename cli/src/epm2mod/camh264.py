@@ -730,7 +730,10 @@ class Recorder:
         try:
             self.press("stop")
         except UnavailableError as error:
-            self.say(f"the stop press failed: {error}")
+            self.say(
+                f"the stop press could not be sent: {error}. With the cable pulled the camera ends the recording "
+                "itself, and a recording it left running is stopped at the next connection"
+            )
             raise
         for check in range(10):
             if not self.encoder_runs(0.5):

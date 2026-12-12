@@ -574,6 +574,7 @@ class CommandTests(unittest.TestCase):
             status, text = self.run_cli("camera", "live", "--source", "pages", "--frames", "40", "--out", tmp)
         self.assertEqual(status, 0, text)
         self.assertIn("link was lost", text)
+        self.assertIn("streaming again: movies recorded on the camera now are not saved", text)
         self.assertEqual(len(opened), 2)
         self.assertTrue(all(link.closed for link in opened))
 

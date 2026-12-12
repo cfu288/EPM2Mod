@@ -91,3 +91,9 @@ The build registers these operations whenever a USB connection builds its op lis
 Only `epm2mod camera live` sends these operations. Its session permits only OpenSession, CloseSession, peek, and live, and validates their parameters before sending anything. The shell's session refuses them, so `camera run` scripts cannot send them, and card scripts cannot send PTP operations at all.
 
 Based on Mark One by Charlie Gleason (superhighfives), which does the same for the E-M5.
+
+## Notes for the user guide
+
+- The camera shows its USB menu (MTP or Storage) only when the cable is plugged in while the camera is off (camera 2026-12-12).
+- After a pulled cable and a replug, a running `camera live` streams again with the card writes off. It prints "streaming again: movies recorded on the camera now are not saved until this command stops".
+- A photo during a session ends the movie, and the picture pauses until the camera records again: 4.6 to 4.8 s over MTP (camera 2026-12-12).

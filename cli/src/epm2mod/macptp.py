@@ -45,11 +45,11 @@ SOURCE = Path(__file__).with_name("ptp_helper.swift")
 #: With the environment variable EPM2MOD_PTP_DEBUG set, each transaction is logged on stderr: op, parameters, the
 #: bytes sent, the answer code, its parameter count and the bytes received.
 DEBUG = bool(os.environ.get("EPM2MOD_PTP_DEBUG"))
-#: The shell's operations, and why they fail over MTP (camera 2026-12-12: an empty response through ImageCaptureCore).
+#: The shell's operations, and what an empty response to them through ImageCaptureCore means (camera 2026-12-12).
 SHELL_OPS = (camshell.SHELL, camshell.READBACK)
 SHELL_OVER_MTP = (
-    "the camera's shell (0x902B, 0x902A) does not answer over USB mode MTP: the firmware hands these operations to "
-    "its factory responder only when they come through the Storage wrapper, so the build needs a change first"
+    "the camera's shell got no answer over USB mode MTP: the cable was pulled or the camera switched off (with a "
+    "firmware before usb-tools-5 the shell never answers over MTP)"
 )
 #: The longest answer a frame may carry (peek's 2 MiB and its header).
 FRAME_MAX = 0x210000

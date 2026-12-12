@@ -1915,6 +1915,11 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
             slot.link = link
             try:
                 camlive.start_session(link, args.save_movie, say)
+                if started and not args.save_movie:
+                    say(
+                        "streaming again: movies recorded on the camera now are not saved until this "
+                        "command stops"
+                    )
                 started = True
                 if decoder is not None:
                     recorder = camh264.Recorder(link, say)

@@ -755,7 +755,7 @@ class RecorderTests(unittest.TestCase):
         with self.assertRaises(UnavailableError):
             cam.record(lambda r: None)
         self.assertEqual(cam.lines, self.PRESS)
-        self.assertTrue(any("stop press failed" in line for line in cam.said), cam.said)
+        self.assertTrue(any("stop press could not be sent" in line for line in cam.said), cam.said)
 
     def test_no_press_without_live_view_or_card(self) -> None:
         for cam, words in [(RecCamera(live=False), "live view did not start"),
