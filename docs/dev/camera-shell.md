@@ -39,21 +39,21 @@ The USB interface is the factory PTP responder `ADJ` with no password or setting
 
 ## What works over USB
 
-| Over USB Storage | Result | Evidence |
+| Over USB | Result | Evidence |
 |---|---|---|
 | Run a shell line and read its answer | Yes | Camera |
-| Read and set a setting by info ID | Yes (ISO set to 200 and back) | Camera (camera-1) |
+| Read and set a setting by info ID | Yes (ISO set to 200 and back over Storage; white balance and exposure compensation in a live view session over MTP) | Camera (camera-1; [usb-tools-5](../camera-log/2026-12-12-usb-tools-5.md)) |
 | Read counters, versions, battery, tasks, settings table | Yes | Camera (camera-2) |
 | Read memory (`file memdump` + `file rawread`) | Yes | Camera (camera-2) |
 | Read lens identity (ID, serial, firmware) | Yes | Camera (camera-3) |
 | List card files (`file ls -l`) | Yes | Camera |
-| Press keys | No (`app key m` had no effect) | Camera (camera-1) |
-| Take photos | No (card unmounted and no PTP capture op) | Camera and code |
+| Press keys | Over Storage without a live view session: no (`app key m` had no effect). In a live view session: yes (`ui key skey`: the movie button, a half press, the shutter) | Camera (camera-1; [usb-tools-5](../camera-log/2026-12-12-usb-tools-5.md), MTP) |
+| Take photos | Over Storage without a live view session: no (card unmounted and no PTP capture op). In a live view session: yes (`camera control photo`; the shutter count rose by one) | Camera and code; [usb-tools-5](../camera-log/2026-12-12-usb-tools-5.md), MTP (D2) |
 | Read lens data block (`lens data lens 255`) | No (USB timeout) | Camera (camera-3) |
 | Print more than 16 KiB (`app show modeinfo`) | No (USB timeout) | Camera (camera-2) |
 | Copy a file | No (no PTP file read on this route; card disk can mount again after the session) | Code; mount inferred |
 
-In USB Storage mode, the host computer owns the card so the camera application sees `MOUNT_STATE_UNMOUNTED` and 0 shots left (camera). The shell can still access the card through its own filesystem layer. Tests that press keys or take photos require the card runner off the USB cable ([camera-scripts.md](camera-scripts.md)).
+In USB Storage mode, the host computer owns the card so the camera application sees `MOUNT_STATE_UNMOUNTED` and 0 shots left (camera). The shell can still access the card through its own filesystem layer. Without a live view session, tests that press keys or take photos need the card runner off the USB cable ([camera-scripts.md](camera-scripts.md)). In a live view session (`camera live` or `camera tether` on usb-tools-5 or later), `camera control` presses them over the cable ([usb-live-view.md](usb-live-view.md)).
 
 ## Safety
 
