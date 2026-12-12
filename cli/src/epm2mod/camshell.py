@@ -647,6 +647,20 @@ class Wrap:
         return rcode, rparams, data
 
 
+class PtpLink(Protocol):
+    """What a session sends its transactions through: ``Wrap`` (USB mode Storage), or the macOS MTP helper's wrap."""
+
+    def request(
+        self,
+        code: int,
+        params: Sequence[int],
+        send: bytes | None = None,
+        receive: bool = False,
+        limit: int = CAPTURE,
+    ) -> tuple[int, list[int], bytes]:
+        """Make one PTP transaction; return the response code, its parameters and the data received."""
+
+
 class Session:
     """One ADJ session: ``request`` sends only the operations in ``OPS``, with exactly these parameters."""
 
@@ -657,8 +671,8 @@ class Session:
         READBACK: (47,),
     }
 
-    def __init__(self, wrap: Wrap) -> None:
-        """Use ``wrap`` for the transport."""
+    def __init__(self, wrap: PtpLink) -> None:
+        """Use ``wrap`` for the transport (``Wrap``, or another link with its ``request``)."""
         self.wrap = wrap
 
     def request(

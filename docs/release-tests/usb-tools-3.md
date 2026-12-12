@@ -26,6 +26,7 @@ so it films this computer's screen.
 | F2 | 3 | With no card inserted, `camera live` exits with status 6 and a single-line error (no card). With USB Mode set to Auto and nothing chosen on the camera's USB screen, it prints a single-line error (wrong USB mode). Low battery, firmware lacking the operations, and macOS without root are covered by unit tests (`StartTests`, `OpenTests`) rather than on the camera | yes |
 | D3 | 2b, 2c | After a session ends without CloseSession (cable pulled), a movie recorded by hand with no computer attached has data: its MOV is larger than 1 MB. The same after a battery pull | yes (the card listing) |
 | R1 | 4 | Running on the dummy battery for 62 minutes produces at least 3600 s of frames, no gap longer than 2 s, and at least 2 recording restarts (the limit was 47850 frames, about 26.6 minutes, on usb-tools-2) | yes |
+| MTP | 6 | On macOS with the camera in USB mode MTP and the agent installed, as the normal user: 0x9487 live answers 0x2001; Q1 and R1 as above over 2 minutes; C1's shell lines answer; the photo adds one JPEG and the new MOVs have 0 bytes in the card's PTP object list; the stop press is logged | yes |
 | S2 | 5 | OBS on Linux displays `http://127.0.0.1:8484/` as a Browser source and `http://127.0.0.1:8484/stream.mjpg` as a Media Source | the owner checks OBS's preview |
 
 ## Emulator check
@@ -58,6 +59,7 @@ uv run python $S handmovie OUT/run2c battery   # 2c: D3 after a battery pull: se
 uv run python $S start OUT/run3          # 3: F2, card out; again with USB Mode Auto
 uv run python $S hour OUT/run4 62        # 4: R1, on the dummy battery
 uv run epm2mod camera live               # 5: S2, add both URLs in OBS
+uv run python $S mtp OUT/run6 2          # 6: macOS, USB mode MTP, no root: live op, Q1, R1, C1, D1, D2, F1
 ```
 
 `OUT` is a directory outside the repository. Each run prints its verdicts and writes its log, report, and snapshots

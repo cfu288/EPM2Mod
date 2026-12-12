@@ -765,6 +765,34 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
+            "camera files",
+            DEVELOPERS,
+            "List the card in the camera through PTP (its object list), with its free bytes: no mount needed.",
+            "a line per file with its size, then the free bytes; with --json the same as a JSON document",
+            True,
+            "",
+            ("epm2mod camera files", "epm2mod camera files --transport mtp --json"),
+            {
+                "free": "the card's free bytes",
+                "files": "each file's path and size in bytes",
+            },
+            {6: "no camera, or a camera that did not answer an object operation"},
+        ),
+        Command(
+            "camera agent",
+            DEVELOPERS,
+            "Install, remove or check the per-user macOS agent that gives `camera live` the camera in USB mode MTP "
+            "from any session (no admin rights).",
+            "what was done, or whether the agent answers",
+            False,
+            "",
+            ("epm2mod camera agent install", "epm2mod camera agent status"),
+            {},
+            {
+                6: "not macOS, no swiftc (the Xcode command line tools), or launchctl refused"
+            },
+        ),
+        Command(
             "camera control",
             DEVELOPERS,
             "Change a camera setting, focus or take a photo while `camera live` runs.",
@@ -1878,7 +1906,7 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
     try:
         while True:
             try:
-                link = camlink.open_storage(allow)
+                link = camlink.open_link(allow, args.transport)
             except camlink.StartError:
                 if not started:
                     raise
@@ -1939,6 +1967,39 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
             report.write(Path(args.report))
     if args.frames:
         print(f"wrote {count} frames into {out}")
+    return 0
+
+
+def _cam_files(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera files``: the card's objects and free bytes through PTP."""
+    from . import camlink, camshell
+
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    link = camlink.open_link(allow, args.transport)
+    try:
+        listing = camlink.card_files(link)
+    finally:
+        link.close()
+    if args.json:
+        _document(args.command_name, True, **listing)
+    else:
+        for path, size in listing["files"].items():
+            print(f"{size:>12} {path}")
+        print(f"{listing['free']:>12} free")
+    return 0
+
+
+def _cam_agent(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera agent``."""
+    from . import macptp
+
+    if args.action == "install":
+        lines = macptp.agent_install()
+    elif args.action == "uninstall":
+        lines = macptp.agent_uninstall()
+    else:
+        lines = [macptp.agent_status()]
+    print("\n".join(lines))
     return 0
 
 
@@ -2196,6 +2257,8 @@ HANDLERS: dict[str, Handler] = {
     "camera diff": _cam,
     "camera live": _cam_live,
     "camera control": _cam_control,
+    "camera files": _cam_files,
+    "camera agent": _cam_agent,
     "script check": _script,
     "script stage": _script,
     "script show": _script,
@@ -2629,6 +2692,13 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "pages (default 640)",
         )
         parser.add_argument(
+            "--transport",
+            choices=("auto", "mtp", "storage"),
+            default="auto",
+            help="the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; "
+            "root on macOS), or auto by the camera's USB mode; default: %(default)s",
+        )
+        parser.add_argument(
             "--save-movie",
             action="store_true",
             help="h264: write the movie to the card as a normal recording",
@@ -2656,6 +2726,21 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--stop-file",
             metavar="FILE",
             help="stop as Ctrl-C does when FILE appears (for a session that another program started)",
+        )
+    elif command == "camera files":
+        parser.add_argument(
+            "--transport",
+            choices=("auto", "mtp", "storage"),
+            default="auto",
+            help="the camera link: mtp (macOS, no root), storage, or auto by the camera's USB mode; default: "
+            "%(default)s",
+        )
+        _add_json(parser)
+    elif command == "camera agent":
+        parser.add_argument(
+            "action",
+            choices=("install", "uninstall", "status"),
+            help="install: build the helper and load the agent; uninstall: unload it; status: does it answer",
         )
     elif command == "camera control":
         parser.add_argument(

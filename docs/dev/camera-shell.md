@@ -177,6 +177,22 @@ uv run epm2mod camera control photo
 
 The command sends only the values that the allow-list holds and the values that this camera answered in the session.
 
+### camera files
+
+To list the card without mounting it, read its object list through PTP. Over MTP the camera keeps the card:
+
+```sh
+uv run epm2mod camera files --transport mtp
+```
+
+### camera agent
+
+On macOS, install the per-user agent that gives `camera live` the camera in USB mode MTP from any session: [usb-live-view.md](usb-live-view.md#macos-without-root-mtp).
+
+```sh
+uv run epm2mod camera agent install
+```
+
 ### Script format
 
 Write one step per line. Blank lines are ignored and lines starting with `#` are copied into the transcript:

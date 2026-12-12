@@ -1,0 +1,80 @@
+"""A stand-in for ptp_helper.swift in stdio mode, for test_macptp.py: the frames of the real helper, a made-up camera.
+
+    python fake_ptp_helper.py [fail MESSAGE]
+
+The camera's memory holds an op list with peek and live, one word at 0xBE421020, and a card with one folder and two
+files. Shell lines (0x902B sub-op 15 with the line as data, then 0x902A sub-op 47) answer "Level : 00000064" for
+`pwr level` and echo the line otherwise. Every request is logged to stderr as "op params".
+"""
+
+from __future__ import annotations
+
+import struct
+import sys
+
+LIST_ROOT, ROOT, NODE1, NODE2 = 0xA06DFC74, 0xA06DECD8, 0x606E0000, 0x606E0020
+WORDS = {LIST_ROOT: ROOT, ROOT + 12: NODE1, NODE1 + 0x40000000: 0x9484, NODE1 + 0x4000000C: NODE2,
+         NODE2 + 0x40000000: 0x9487, NODE2 + 0x4000000C: 0, 0xBE421020: 0x12345678}
+
+
+def ptp_string(text: str) -> bytes:
+    units = (text + "\0").encode("utf-16-le")
+    return bytes([len(units) // 2]) + units
+
+
+def info(fmt: int, size: int, parent: int, name: str) -> bytes:
+    head = struct.pack("<IHHI", 0x10001, fmt, 0, size) + bytes(26) + struct.pack("<IHII", parent, 0, 0, 0)
+    return head + ptp_string(name)
+
+
+OBJECTS = {1: info(0x3001, 0, 0, "DCIM"), 2: info(0x3001, 0, 1, "100OLYMP"), 3: info(0x3801, 5000, 2, "P1.JPG"),
+           4: info(0x300D, 0, 2, "P2.MOV")}
+
+
+def frame(code: int, params: list[int], data: bytes = b"") -> None:
+    body = struct.pack(f"<HH{len(params)}I", code, len(params), *params) + data
+    sys.stdout.buffer.write(struct.pack("<I", len(body)) + body)
+    sys.stdout.buffer.flush()
+
+
+def main() -> None:
+    if sys.argv[1:2] == ["fail"]:
+        frame(0, [], sys.argv[2].encode())
+        return
+    frame(0x2001, [], b'{"product": 303, "name": "E-PM2"}')
+    captured = b""
+    while True:
+        head = sys.stdin.buffer.read(4)
+        if len(head) < 4:
+            return
+        body = sys.stdin.buffer.read(struct.unpack("<I", head)[0])
+        code, n = struct.unpack_from("<HH", body)
+        params = list(struct.unpack_from(f"<{n}I", body, 4))
+        out = body[4 + 4 * n :]
+        print(f"{code:04x} {params}", file=sys.stderr, flush=True)
+        if code == 0x9484:
+            address, length = params
+            data = struct.pack("<I", WORDS.get(address, 0)).ljust(length, b"\0")[:length] if length <= 4 else bytes(length)
+            frame(0x2001, [], data)
+        elif code == 0x9487:
+            frame(0x2001, [])
+        elif code == 0x902B:
+            line = out.decode()
+            captured = (b"Level : 00000064\n" if line == "pwr level" else out + b"\n") + b"\0"
+            frame(0x2001, [0])
+        elif code == 0x902A:
+            frame(0x2001, [], captured)
+        elif code == 0x1004:
+            frame(0x2001, [], struct.pack("<II", 1, 0x10001))
+        elif code == 0x1005:
+            frame(0x2001, [], struct.pack("<HHHQQ", 4, 2, 0, 32 << 30, 1 << 30) + bytes(8))
+        elif code == 0x1007:
+            frame(0x2001, [], struct.pack("<5I", 4, 1, 2, 3, 4))
+        elif code == 0x1008:
+            frame(0x2001, [], OBJECTS[params[0]])
+        else:
+            frame(0x2005, [])
+
+
+if __name__ == "__main__":
+    main()

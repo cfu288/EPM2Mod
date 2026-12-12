@@ -147,6 +147,15 @@ class FakeCamera:
 if __name__ == "__main__":
     card = Path(sys.argv[1])
     camera = FakeCamera(card)
-    camlink.open_storage = lambda allow: camera  # type: ignore[assignment]
+    camlink.open_link = lambda allow, transport="auto": camera  # type: ignore[assignment]
+
+    def card_files(link: object) -> dict[str, object]:
+        """The made-up card's files, as the PTP object list gives them."""
+        import shutil
+
+        files = {str(p.relative_to(card)): p.stat().st_size for p in sorted(card.rglob("*")) if p.is_file()}
+        return {"free": shutil.disk_usage(card).free, "files": files}
+
+    camlink.card_files = card_files  # type: ignore[assignment]
     camshell.open_camera = None  # type: ignore[assignment]  # nothing reaches a real camera
     sys.exit(cli.main(sys.argv[2:]))

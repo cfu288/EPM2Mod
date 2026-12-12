@@ -1,12 +1,16 @@
-"""The camera link of USB live view: the five things ``epm2mod camera live`` asks of a camera, and one way to do them.
+"""The camera link of USB live view: what ``epm2mod camera live`` asks of a camera, and the ways to do it.
 
 ``Transport`` is what the stream, the readers, the recorder and the page use: ``peek`` (camera RAM), ``live`` (the
 operation that starts shooting with the cable in), ``has_op`` (whether the firmware registered an operation),
-``shell`` (one allow-listed shell line) and ``close``. ``StorageTransport`` does them over USB mode Storage through
-the Olympus SCSI wrapper (``camshell``); another link (PTP over MTP, WebUSB) only needs these five.
+``shell`` (one allow-listed shell line), ``read`` (a read-only PTP operation: the card's object list) and ``close``.
+``PtpTransport`` does them over any PTP link with ``Wrap.request``'s shape: USB mode Storage through the Olympus SCSI
+wrapper (``open_storage``, ``camshell.Wrap``; root on macOS, so a developer path there) or USB mode MTP through
+ImageCaptureCore on macOS (``macptp.open_mtp``, no root). ``open_link`` picks one by the camera's USB product id.
+Another link (Windows Portable Devices, WebUSB) only needs a wrap with ``request``.
 
 ``LiveSession`` sends only OpenSession, CloseSession, peek (an even address in the uncached view
-0x80000000-0xBFFFFFFF, 1 byte to 2 MiB, as the camera's own check) and live (``LIVE_PARAMETERS``). The shell's
+0x80000000-0xBFFFFFFF, 1 byte to 2 MiB, as the camera's own check), live (``LIVE_PARAMETERS``) and the read-only
+object operations of ``READ_OPS``. The shell's
 ``Session`` does not allow peek or live, so ``camera run`` scripts and card scripts cannot send them. Every shell
 line passes ``camshell.Guard`` first: nothing outside the allow-list is sent.
 
@@ -44,6 +48,15 @@ PEEK_MAX, LOW, HIGH = 0x200000, 0x80000000, 0xC0000000
 OK, NOT_SUPPORTED, BUSY, BAD_PARAMETER = 0x2001, 0x2005, 0x2019, 0x201D
 #: The firmware build that has every operation ``camera live`` uses.
 BUILD = "usb-tools-3"
+#: The camera's USB product ids: USB mode Storage (connection types 0 and 5) and MTP.
+STORAGE_PRODUCT, MTP_PRODUCT = 0x012E, 0x012F
+#: The read-only PTP operations ``read`` sends, and the parameter counts they take: GetStorageIDs, GetStorageInfo,
+#: GetObjectHandles (storage, format, folder), GetObjectInfo.
+READ_OPS = {0x1004: 0, 0x1005: 1, 0x1007: 3, 0x1008: 1}
+#: The largest answer ``read`` takes (a card with tens of thousands of objects).
+READ_MAX = 0x100000
+#: The PTP object format of a folder (Association).
+FOLDER = 0x3001
 
 
 class StartError(UnavailableError):
@@ -64,6 +77,9 @@ class Transport(Protocol):
 
     def shell(self, line: str) -> str:
         """Run one allow-listed shell line; return its console text."""
+
+    def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
+        """Send one operation of ``READ_OPS``; return the answer code and the data."""
 
     def close(self) -> None:
         """Close the session and give the camera back."""
@@ -104,6 +120,10 @@ class LiveSession(Session):
             if len(params) != 1 or params[0] not in LIVE_PARAMETERS:
                 raise PermissionError(f"live {list(params)} is not allowed")
             return self.wrap.request(code, params)
+        if code in READ_OPS:
+            if len(params) != READ_OPS[code] or send is not None:
+                raise PermissionError(f"0x{code:04X} {list(params)} is not allowed")
+            return self.wrap.request(code, params, receive=True, limit=READ_MAX)
         return super().request(code, params, send=send, receive=receive)
 
 
@@ -130,8 +150,8 @@ def list_has_op(peek: Any, code: int) -> bool:
     return False
 
 
-class StorageTransport:
-    """The link over USB mode Storage: a ``LiveSession`` for peek and live, the shell's ``Session`` for shell lines.
+class PtpTransport:
+    """A PTP link (any wrap): a ``LiveSession`` for peek, live and reads, the shell's ``Session`` for shell lines.
 
     One lock makes each call one whole exchange, so the page's controls and the stream may call from threads.
     """
@@ -191,13 +211,37 @@ class StorageTransport:
         self.guard.learn(line, answer)
         return answer
 
+    def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
+        """Send one read-only operation (``READ_OPS``)."""
+        with self.lock:
+            answer, _, data = self.live_session.request(code, params)
+        return answer, data
+
     def close(self) -> None:
         """Close the session."""
         with self.lock:
             self.closer()
 
 
-def open_storage(allow: camshell.AllowList) -> StorageTransport:
+def open_link(allow: camshell.AllowList, transport: str = "auto") -> PtpTransport:
+    """Open the camera over ``transport``: "storage", "mtp", or "auto" (MTP when the camera's USB product id is
+    ``MTP_PRODUCT``, and on macOS when no USB backend can tell).
+
+    Raises:
+        StartError: with the cause and the fix.
+    """
+    from . import macptp
+
+    if transport == "auto":
+        product = usb_product()
+        mtp = product == MTP_PRODUCT or (product is None and sys.platform == "darwin")
+        transport = "mtp" if mtp else "storage"
+    if transport == "mtp":
+        return macptp.open_mtp(allow)
+    return open_storage(allow)
+
+
+def open_storage(allow: camshell.AllowList) -> PtpTransport:
     """Open the camera over USB mode Storage.
 
     Raises:
@@ -205,8 +249,8 @@ def open_storage(allow: camshell.AllowList) -> StorageTransport:
     """
     if sys.platform == "darwin" and os.geteuid() != 0:
         raise StartError(
-            "on macOS the camera's Storage mode needs root, which makes this a developer-only path: run "
-            "'sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera live' from a checkout"
+            "on macOS the camera's Storage mode needs root, which makes it a developer-only path: unplug the "
+            "camera, plug it in again and choose MTP on its USB screen"
         )
     other = other_usb_mode()
     if other is not None:
@@ -218,13 +262,11 @@ def open_storage(allow: camshell.AllowList) -> StorageTransport:
         shell, closer = camshell.open_camera()
     except UnavailableError as error:
         raise StartError(str(error)) from None
-    return StorageTransport(
-        LiveSession(shell.wrap), shell, camshell.Guard(allow), closer
-    )
+    return PtpTransport(LiveSession(shell.wrap), shell, camshell.Guard(allow), closer)
 
 
-def other_usb_mode() -> int | None:
-    """Return the product id of an Olympus camera on USB that is not in Storage mode, or None."""
+def usb_product() -> int | None:
+    """Return the USB product id of the Olympus camera on USB, or None (none there, or no USB backend)."""
     try:
         import libusb_package
         import usb.core
@@ -236,9 +278,70 @@ def other_usb_mode() -> int | None:
         products = [int(dev.idProduct) for dev in found or ()]
     except OSError:
         return None
-    if not products or camshell.PID in products:
-        return None
-    return products[0]
+    if STORAGE_PRODUCT in products:
+        return STORAGE_PRODUCT
+    return products[0] if products else None
+
+
+def other_usb_mode() -> int | None:
+    """Return the product id of an Olympus camera on USB that is not in Storage mode, or None."""
+    product = usb_product()
+    return None if product in (None, STORAGE_PRODUCT) else product
+
+
+def card_files(link: Transport) -> dict[str, Any]:
+    """The card through PTP: its free bytes and each object's path and size (GetStorageIDs, GetStorageInfo,
+    GetObjectHandles, GetObjectInfo), for a link that cannot mount the card (MTP).
+
+    Raises:
+        UnavailableError: when the camera does not answer an operation with 0x2001.
+    """
+
+    def ask(code: int, params: Sequence[int]) -> bytes:
+        """One read; its data."""
+        answer, data = link.read(code, params)
+        if answer != OK:
+            raise UnavailableError(
+                f"0x{code:04X} {list(params)}: response 0x{answer:04X}"
+            )
+        return data
+
+    def string(data: bytes, at: int) -> tuple[str, int]:
+        """A PTP string (a count of UTF-16 units with the final 0, then the units) and where it ends."""
+        n = data[at]
+        text = data[at + 1 : at + 1 + 2 * n].decode("utf-16-le").rstrip("\0")
+        return text, at + 1 + 2 * n
+
+    ids = ask(0x1004, [])
+    storages = list(struct.unpack_from(f"<{struct.unpack_from('<I', ids)[0]}I", ids, 4))
+    free = 0
+    objects: dict[int, tuple[str, int, int]] = {}  # handle -> (name, size, parent)
+    for storage in storages:
+        info = ask(0x1005, [storage])
+        free += struct.unpack_from("<Q", info, 14)[0]
+        handles = ask(0x1007, [storage, 0, 0xFFFFFFFF])
+        for handle in struct.unpack_from(
+            f"<{struct.unpack_from('<I', handles)[0]}I", handles, 4
+        ):
+            data = ask(0x1008, [handle])
+            fmt, size = struct.unpack_from("<HxxI", data, 4)
+            parent = struct.unpack_from("<I", data, 38)[0]
+            objects[handle] = (
+                string(data, 52)[0],
+                -1 if fmt == FOLDER else size,
+                parent,
+            )
+
+    def path(handle: int) -> str:
+        """The object's path from the card's root."""
+        parts: list[str] = []
+        while handle in objects and len(parts) < 16:
+            name, _, handle = objects[handle]
+            parts.append(name)
+        return "/".join(reversed(parts))
+
+    files = {path(h): size for h, (_, size, _) in objects.items() if size >= 0}
+    return {"free": free, "files": dict(sorted(files.items()))}
 
 
 class Slot:
@@ -270,6 +373,10 @@ class Slot:
     def has_op(self, code: int) -> bool:
         """As the link's."""
         return self._now().has_op(code)
+
+    def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
+        """As the link's."""
+        return self._now().read(code, params)
 
     def shell(self, line: str) -> str:
         """As the link's."""

@@ -13,7 +13,7 @@ import json
 import random
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 import sys
 import unittest
 from pathlib import Path
@@ -626,6 +626,9 @@ class RecCamera:
 
     def has_op(self, code: int) -> bool:
         return True
+
+    def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
+        return self.objects(code, list(params)) if hasattr(self, "objects") else (0x2005, b"")
 
     def shell(self, line: str) -> str:
         self.hook(line)

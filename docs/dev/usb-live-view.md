@@ -17,6 +17,18 @@
 2. From the repository root, run `uv sync --extra usb` to install pyusb with a bundled libusb, Pillow, and PyAV.
 3. Connect the camera, turn it on, and choose **Storage** on its USB screen. On Linux, your user account needs access to the USB device (via a udev rule). On macOS, only root can claim the camera's Storage interface, making it a developer-only path: `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera live`.
 
+## macOS without root (MTP)
+
+In USB mode MTP the camera answers our operations through ImageCaptureCore, which needs no root (MTP probe, camera 2026-12-11: peek at 28.6 MB/s). macOS gives ImageCaptureCore only to the user's login session. So a small agent runs there and passes PTP transactions to `epm2mod camera live` from any session: ssh, a script or the web app. `--transport auto` (the default) picks MTP when the camera's USB product id is 0x012F, and on macOS when no USB backend can tell. The helper is `cli/src/epm2mod/ptp_helper.swift`, compiled with swiftc.
+
+The owner does these steps once, logged in on the Mac's screen:
+
+1. If `swiftc --version` fails in Terminal, run `xcode-select --install` and follow its window.
+2. In Terminal, from the checkout: `uv sync --extra usb`, then `uv run epm2mod camera agent install`. It builds the helper and loads the agent with launchctl; no password.
+3. Set the camera's USB screen to MTP, connect it, and run `uv run epm2mod camera agent status`. If macOS asks whether the helper may use the camera or its files, click Allow.
+
+To remove it: `uv run epm2mod camera agent uninstall`.
+
 ## Use it
 
 What this section says of usb-tools-3 is checked in unit tests and the emulator's boot lab, not yet on a camera.

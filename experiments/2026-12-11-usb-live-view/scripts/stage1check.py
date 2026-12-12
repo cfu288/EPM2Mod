@@ -6,6 +6,7 @@
     uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py start OUT
     uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py handmovie OUT [battery]
     uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py session OUT 3 --fake  # no camera
+    uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py mtp OUT 2    # macOS, USB mode MTP
 
 Linux, camera in USB mode Storage on this computer, firmware usb-tools-3. Each step writes OUT/STEP-*.{json,log} and
 prints one PASS or FAIL line per criterion; the exit status is the number of FAILs.
@@ -16,6 +17,9 @@ prints one PASS or FAIL line per criterion; the exit status is the number of FAI
 - unplug: `camera live` for MINUTES; the owner pulls the cable when the line says so and plugs it back 10 s later.
   F1: the link loss is seen, frames come again, the old recording is stopped, the card stays as it was.
 - hour: `camera live --report` for MINUTES on mains power; R1.
+- mtp: on macOS with the camera in USB mode MTP (no root): one session of MINUTES (default 2) through ImageCaptureCore,
+  with the controls and a photo at 1 min; the card is listed through PTP before and after. live op, Q1, R1, C1, D1,
+  D2, F1.
 - start: `camera live` once as the camera is (for F2 with the card out, or USB Mode Auto); prints its one line.
 - handmovie: a 30 s session, then the owner pulls the cable (or, with `battery`, the battery) without Ctrl-C; with no
   computer attached the owner records 10 s with the movie button and plugs the cable in again. D3: that movie has
@@ -325,6 +329,59 @@ def handmovie(out: Path, battery: bool) -> None:
             f"new movies {movies}: the hand-recorded one must be over 1 MB")
 
 
+def ptp_files() -> dict[str, Any]:
+    """The card through PTP (`camera files --transport mtp`): free bytes and each file's size; the camera keeps the
+    card in MTP mode, so it is never mounted."""
+    answer = subprocess.run(CLI + ["camera", "files", "--transport", "mtp", "--json"], capture_output=True, text=True,
+                            timeout=600)
+    if answer.returncode:
+        raise SystemExit(f"camera files failed: {answer.stderr.strip()}")
+    doc: dict[str, Any] = json.loads(answer.stdout)
+    return {"free": doc["free"], "files": doc["files"]}
+
+
+def mtp(out: Path, minutes: float) -> None:
+    """One session over MTP (macOS, ImageCaptureCore, no root): the live op, the H.264 stream with its rate and gaps,
+    the C1 shell commands and a photo, a clean stop, and D1 and D2 from the card's PTP object list."""
+    before = ptp_files()
+    proc = live(out, "mtp", ["--transport", "mtp"])
+    time.sleep(60)
+    offer = {c["id"]: c for c in api("/api/controls")["settings"]}
+    checks = [api("/api/setting", {"id": info, "value": value})["read"] == value for info, value in ((9, 1), (2, 170))]
+    api("/api/focus", {})
+    api("/api/photo", {})
+    for info in (9, 2):
+        api("/api/setting", {"id": info, "value": offer[info]["current"]})
+    verdict("C1", all(checks), f"white balance and exposure compensation read back as sent over MTP: {checks}")
+    time.sleep(max(0.0, minutes * 60 - 65))
+    text = stop(proc, out, "mtp")
+    verdict("live op", "asked the camera to start shooting" in text, "0x9487 live answered 0x2001 over MTP")
+    judge_f1(text)
+    after = ptp_files()
+    report = json.loads((out / "mtp.json").read_text())["summary"]
+    verdict("Q1", report["size"] == ([640, 360] if FAKE else [1920, 1080]) and report["fps"] >= 29.5
+            and report["dropped_share"] is not None and report["dropped_share"] < 0.01,
+            f"{report['size']}, {report['fps']} fps over {report['seconds']} s, dropped share {report['dropped_share']}")
+    verdict("R1 gaps", report["gaps_over_2s"] == 0,
+            f"longest gap {report['longest_gap']} s, {report['restarts']} restarts (gaps {report['restart_gaps']} s)")
+    skips = report["writes_skipped"]
+    verdict("D1 skips", bool(skips) and all(n and n > 0 for n in skips), f"movie writes the camera skipped: {skips}")
+    new = {k: v for k, v in after["files"].items() if k not in before["files"]}
+    gone = [k for k in before["files"] if k not in after["files"]]
+    changed = [k for k, v in after["files"].items() if k in before["files"] and before["files"][k] != v
+               and Path(k).name not in LOG_FILES]
+    movies = {k: v for k, v in new.items() if k.upper().endswith(".MOV")}
+    stills = {k: v for k, v in new.items() if k.upper().endswith((".JPG", ".ORF"))}
+    other = [k for k in new if k not in movies and k not in stills]
+    verdict("D1 card", not gone and not changed and not other and all(v == 0 for v in movies.values()),
+            f"new movies {movies}; removed {gone}; changed {changed}; other new {other}; free space "
+            f"{before['free'] - after['free']} B less, {sum(stills.values())} B of them photos (PTP gives no cluster "
+            "size, so the bytes are listed, not judged)")
+    jpgs = [k for k in stills if k.upper().endswith(".JPG")]
+    verdict("D2", len(jpgs) == 1, f"{len(jpgs)} new JPEG for 1 photo: {sorted(stills)}")
+    (out / "mtp-verdicts.json").write_text(json.dumps({"fails": FAILS, "summary": report}, indent=1))
+
+
 def main() -> int:
     """Run one step."""
     if "--fake" in sys.argv:  # a made-up camera (fakecam.py) and a folder for the card: no camera needed
@@ -336,7 +393,7 @@ def main() -> int:
     minutes = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] != "battery" else 0.0
     {"session": lambda: session(out, minutes or 12), "unplug": lambda: unplug(out, minutes or 4),
      "hour": lambda: hour(out, minutes or 62), "start": lambda: start(out),
-     "handmovie": lambda: handmovie(out, sys.argv[3:] == ["battery"])}[step]()
+     "handmovie": lambda: handmovie(out, sys.argv[3:] == ["battery"]), "mtp": lambda: mtp(out, minutes or 2)}[step]()
     return len(FAILS)
 
 

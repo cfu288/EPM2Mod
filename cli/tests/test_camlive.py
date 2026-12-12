@@ -19,7 +19,7 @@ import tempfile
 import threading
 import time
 import unittest
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from unittest import mock
 
@@ -110,10 +110,10 @@ class FakeCamera:
         return self.pending.pop(0)
 
 
-def storage(camera: FakeCamera, allow: camshell.AllowList | None = None) -> camlink.StorageTransport:
+def storage(camera: FakeCamera, allow: camshell.AllowList | None = None) -> camlink.PtpTransport:
     """A Storage link over the fake camera's endpoints."""
     wrap = camshell.Wrap(camera.out, camera.inn)
-    return camlink.StorageTransport(
+    return camlink.PtpTransport(
         camlink.LiveSession(wrap), camshell.Session(wrap), camshell.Guard(allow or ALLOW), lambda: None
     )
 
@@ -144,6 +144,9 @@ class FakeLink:
 
     def has_op(self, code: int) -> bool:
         return code in self.ops
+
+    def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
+        return self.objects(code, list(params)) if hasattr(self, "objects") else (0x2005, b"")
 
     def shell(self, line: str) -> str:
         why = self.guard.check(line)
@@ -502,7 +505,7 @@ class CommandTests(unittest.TestCase):
 
     def test_pages_into_a_folder(self) -> None:
         link = FakeLink(pages_memory(PAGE0, {PAGE0: page_of(120, 128, 128)}))
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(camlink, "open_storage", lambda allow: link):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(camlink, "open_link", lambda allow, transport="auto": link):
             status, text = self.run_cli("camera", "live", "--source", "pages", "--frames", "3", "--out", tmp)
             names = sorted(p.name for p in Path(tmp).iterdir())
         self.assertEqual(status, 0, text)
@@ -513,7 +516,7 @@ class CommandTests(unittest.TestCase):
 
     def test_a_stop_file_stops_the_session(self) -> None:
         link = FakeLink(pages_memory(PAGE0, {PAGE0: page_of(120, 128, 128)}))
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(camlink, "open_storage", lambda allow: link):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(camlink, "open_link", lambda allow, transport="auto": link):
             stop = Path(tmp, "stop")
             threading.Timer(1.5, stop.touch).start()
             start = time.monotonic()
@@ -529,7 +532,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(status, 2, text)
 
     def test_bad_arguments_open_nothing(self) -> None:
-        with mock.patch.object(camlink, "open_storage", side_effect=AssertionError("opened")):
+        with mock.patch.object(camlink, "open_link", side_effect=AssertionError("opened")):
             for argv in (["--frames", "0"], ["--out", "x"], ["--size", "1920", "--source", "pages"], ["--size", "800"],
                          ["--save-movie", "--source", "pages"]):
                 status, text = self.run_cli("camera", "live", *argv)
@@ -537,7 +540,7 @@ class CommandTests(unittest.TestCase):
 
     def test_a_failed_start_is_one_line_and_exit_6(self) -> None:
         link = FakeLink(live=camlink.BAD_PARAMETER)
-        with mock.patch.object(camlink, "open_storage", lambda allow: link):
+        with mock.patch.object(camlink, "open_link", lambda allow, transport="auto": link):
             status, text = self.run_cli("camera", "live", "--source", "pages", "--frames", "1")
         self.assertEqual(status, 6, text)
         self.assertIn(camlink.BUILD, text)
@@ -556,14 +559,14 @@ class CommandTests(unittest.TestCase):
         links = [FakeLink(pulled), FakeLink(memory)]
         opened: list[FakeLink] = []
 
-        def open_storage(allow: camshell.AllowList) -> FakeLink:
+        def open_storage(allow: camshell.AllowList, transport: str = "auto") -> FakeLink:
             if len(opened) == 1 and not getattr(open_storage, "missed", False):
                 open_storage.missed = True  # type: ignore[attr-defined]
                 raise camlink.StartError("no camera 07b4:012e")  # unplugged for a moment
             opened.append(links[len(opened)])
             return opened[-1]
 
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(camlink, "open_storage", open_storage), \
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(camlink, "open_link", open_storage), \
                 mock.patch.object(time, "sleep", lambda s: None):
             status, text = self.run_cli("camera", "live", "--source", "pages", "--frames", "40", "--out", tmp)
         self.assertEqual(status, 0, text)
