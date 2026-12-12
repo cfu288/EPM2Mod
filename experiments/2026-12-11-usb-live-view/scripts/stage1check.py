@@ -7,6 +7,7 @@
     uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py handmovie OUT [battery]
     uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py session OUT 3 --fake  # no camera
     uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py mtp OUT 2    # macOS, USB mode MTP
+    uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py tether OUT   # macOS, USB mode MTP
 
 Linux, camera in USB mode Storage on this computer, firmware usb-tools-3. Each step writes OUT/STEP-*.{json,log} and
 prints one PASS or FAIL line per criterion; the exit status is the number of FAILs.
@@ -20,6 +21,11 @@ prints one PASS or FAIL line per criterion; the exit status is the number of FAI
 - mtp: on macOS with the camera in USB mode MTP (no root): one session of MINUTES (default 2) through ImageCaptureCore,
   with the controls and a photo at 1 min; the card is listed through PTP before and after. live op, Q1, R1, C1, D1,
   D2, F1.
+- tether: on macOS in USB mode MTP: `camera tether OUT/tether-stream` beside a running `camera live`, one photo
+  from the computer and one with the shutter button (the owner presses it when the line says so); then the same with
+  `camera tether OUT/tether-alone` and no stream. T1, T2, T3, T4 (with Q1 and R1 of the stream outside the photos'
+  pauses). Each file line says which sign found the photo (event, item or list): that answers whether the camera
+  sends ObjectAdded and whether its object list grows.
 - start: `camera live` once as the camera is (for F2 with the card out, or USB Mode Auto); prints its one line.
 - handmovie: a 30 s session, then the owner pulls the cable (or, with `battery`, the battery) without Ctrl-C; with no
   computer attached the owner records 10 s with the movie button and plugs the cable in again. D3: that movie has
@@ -427,6 +433,123 @@ def mtp(out: Path, minutes: float) -> None:
     (out / "mtp-verdicts.json").write_text(json.dumps({"fails": FAILS, "summary": report}, indent=1))
 
 
+#: T2: the longest wait from the photo control's answer until the photo's files are in the folder (seconds).
+TETHER_MAX = 5.0
+
+
+def tether_run(out: Path, name: str, extra: list[str]) -> tuple[subprocess.Popen[str], Path, Path]:
+    """Start ``camera tether OUT/NAME`` with its output in OUT/NAME.log; wait until it tethers."""
+    folder, stop_file = out / name, out / f"{name}.stop"
+    stop_file.unlink(missing_ok=True)
+    log = (out / f"{name}.log").open("w")
+    proc = subprocess.Popen(CLI + ["camera", "tether", str(folder), "--stop-file", str(stop_file), *extra],
+                            stdout=log, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    for _ in range(60):
+        time.sleep(1)
+        if "tethering" in (out / f"{name}.log").read_text() or proc.poll() is not None:
+            break
+    time.sleep(3)  # its first poll: the card as it is
+    return proc, folder, stop_file
+
+
+def arrived(folder: Path, known: set[str], wait: float) -> tuple[list[str], float]:
+    """Wait up to ``wait`` s for a new JPEG in ``folder`` and then up to 10 s for its ORF; return the new files and
+    the seconds until the last of them came."""
+    start = time.monotonic()
+    new: list[str] = []
+    while time.monotonic() - start < wait:
+        new = sorted(p.name for p in folder.glob("*") if p.name not in known and not p.name.endswith(".part"))
+        if any(n.upper().endswith(".JPG") for n in new):
+            break
+        time.sleep(0.1)
+    took = time.monotonic() - start
+    stem = next((Path(n).stem for n in new if n.upper().endswith(".JPG")), None)
+    end = time.monotonic() + 10
+    while stem and time.monotonic() < end:
+        if (folder / f"{stem}.ORF").exists():
+            took = time.monotonic() - start
+            new = sorted(set(new) | {f"{stem}.ORF"})
+            break
+        time.sleep(0.1)
+    return new, took
+
+
+def shots(folder: Path, log: str) -> list[dict[str, Any]]:
+    """One computer photo and one shutter-button photo into ``folder``: each one's new files and wait."""
+    taken = []
+    known: set[str] = set()
+    api("/api/photo", {})
+    new, took = arrived(folder, known, 60)
+    taken.append({"by": "computer", "files": new, "seconds": round(took, 2)})
+    known |= set(new)
+    time.sleep(8)  # the camera back in live view after the photo
+    if FAKE:
+        print(f"SKIP {log} button: --fake has no shutter button", flush=True)
+    else:
+        print(">>> press the shutter button on the camera once now", flush=True)
+        new, took = arrived(folder, known, 90)
+        taken.append({"by": "button", "files": new, "seconds": round(took, 2)})
+        time.sleep(8)
+    return taken
+
+
+def tether(out: Path) -> None:
+    """T1 to T4: tethering beside a stream and on its own."""
+    before = ptp_files()
+    count = 0 if FAKE else shutter_count()
+    proc = live(out, "tether-live", ["--transport", "mtp"])
+    time.sleep(20)
+    t, folder, stop_file = tether_run(out, "tether-stream", [])
+    taken = [dict(x, stream=True) for x in shots(folder, "tether-stream")]
+    stop_file.touch()
+    t.wait(30)
+    text = stop(proc, out, "tether-live")
+    judge_f1(text)
+    report = json.loads((out / "tether-live.json").read_text())["summary"]
+    t, alone, stop_file = tether_run(out, "tether-alone", ["--transport", "mtp"])
+    taken += [dict(x, stream=False) for x in shots(alone, "tether-alone")]
+    stop_file.touch()
+    t.wait(30)
+    after = ptp_files()
+    for shot in taken:
+        print(f"shot {shot}", flush=True)
+    files = [f for shot in taken for f in shot["files"]]
+    sizes = {f: (folder / f if (folder / f).exists() else alone / f).stat().st_size for f in files}
+    whole = all((folder / f if (folder / f).exists() else alone / f).read_bytes()[-2:] == b"\xff\xd9"
+                for f in files if f.upper().endswith(".JPG"))
+    jpgs = [s for s in taken if sum(f.upper().endswith(".JPG") for f in s["files"]) == 1]
+    raws = [s for s in taken if any(f.upper().endswith(".ORF") for f in s["files"])]
+    count_after = len(taken) if FAKE else shutter_count()
+    verdict("T1", count_after - count == len(taken) and len(jpgs) == len(taken) and len(raws) in (0, len(taken))
+            and whole, f"shutter count +{count_after - count} for {len(taken)} photos; a JPEG for {len(jpgs)}, an "
+            f"ORF for {len(raws)}; every JPEG ends with FF D9: {whole}")
+    computer = [s["seconds"] for s in taken if s["by"] == "computer"]
+    verdict("T2", all(x <= TETHER_MAX for x in computer),
+            f"from the photo control's answer to the last file: {computer} s (at most {TETHER_MAX} s); the button "
+            f"photos (from the prompt, not judged): {[s['seconds'] for s in taken if s['by'] == 'button']} s")
+    gone = [k for k in before["files"] if k not in after["files"]]
+    if FAKE:
+        kept = all(any(k.endswith("/" + f) for k in after["files"]) for f in files)
+    else:  # the object list over MTP is the one of the connection: the free space shows that the photos stayed
+        kept = before["free"] - after["free"] >= sum(sizes.values())
+    verdict("T3", not gone and kept, f"removed {gone}; the {sum(sizes.values())} B written here are still on the "
+            f"card (free space {before['free'] - after['free']} B less): {kept}")
+    pauses = sorted(set(report["restart_gaps"]))
+    streamed = report["seconds"] - sum(pauses)
+    fps = (report["frames"] - 1) / streamed if streamed > 0 else 0.0
+    outside = report["gaps_over_2s"] - sum(p > 2 for p in pauses)
+    during = [s for s in taken if s["stream"]]
+    verdict("T4", all(s["files"] for s in during) and fps >= 29.5 and outside == 0
+            and (report["dropped_share"] or 0) < 0.01,
+            f"{len(during)} photos during the stream all came; {fps:.2f} fps over {streamed:.0f} s outside the "
+            f"photos' pauses {pauses} s, {outside} gaps over 2 s, dropped share {report['dropped_share']}")
+    found = sorted({m for log in ("tether-stream", "tether-alone")
+                    for m in re.findall(r"found by (\w+)", (out / f"{log}.log").read_text())})
+    print(f"signs that found the photos: {found}", flush=True)
+    (out / "tether-verdicts.json").write_text(json.dumps({"fails": FAILS, "shots": taken, "found": found,
+                                                          "summary": report}, indent=1))
+
+
 def main() -> int:
     """Run one step."""
     if "--fake" in sys.argv:  # a made-up camera (fakecam.py) and a folder for the card: no camera needed
@@ -438,7 +561,8 @@ def main() -> int:
     minutes = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] != "battery" else 0.0
     {"session": lambda: session(out, minutes or 12), "unplug": lambda: unplug(out, minutes or 4),
      "hour": lambda: hour(out, minutes or 62), "start": lambda: start(out),
-     "handmovie": lambda: handmovie(out, sys.argv[3:] == ["battery"]), "mtp": lambda: mtp(out, minutes or 2)}[step]()
+     "handmovie": lambda: handmovie(out, sys.argv[3:] == ["battery"]), "mtp": lambda: mtp(out, minutes or 2),
+     "tether": lambda: tether(out)}[step]()
     return len(FAILS)
 
 

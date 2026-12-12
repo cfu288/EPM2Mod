@@ -8,7 +8,9 @@ list, the battery, the media state, the GUI state word, the video page that chan
 recorder's limit, the framework heap with 60 video samples, and the ring at 0xA52B2400. While it records, a thread
 writes an H.264 stream (libx264 through PyAV, 640 x 360, access unit delimiters, GOP 15) at 29.97 fps into the ring
 and its samples. The movie button starts and stops the recording and makes a 0-byte MOV in CARD/DCIM/100OLYMP; a photo
-ends the recording, writes a JPEG there and ignores the movie button for LOCKOUT seconds. Research code.
+ends the recording, writes a JPEG and an ORF there and ignores the movie button for LOCKOUT seconds. The PTP object
+operations answer from CARD as it is now (the real camera's list over MTP holds only the files of the connection).
+Research code.
 """
 
 from __future__ import annotations
@@ -51,6 +53,8 @@ class FakeCamera:
     """A ``camlink.Transport`` that records into a made-up ring (see the module text)."""
 
     def __init__(self, card: Path) -> None:
+        self.root = card
+        self.ids: dict[Path, int] = {}
         self.card = card / "DCIM" / "100OLYMP"
         self.card.mkdir(parents=True, exist_ok=True)
         self.mem: dict[int, int] = {}  # word address -> value
@@ -129,7 +133,8 @@ class FakeCamera:
                 self.recording = False
                 self.busy_until = time.monotonic() + LOCKOUT
                 n = len(list(self.card.glob("*.JPG"))) + 1
-                (self.card / f"P{n:07d}.JPG").write_bytes(b"\xff\xd8" + bytes(100000))
+                (self.card / f"P{n:07d}.JPG").write_bytes(b"\xff\xd8" + bytes(100000) + b"\xff\xd9")
+                (self.card / f"P{n:07d}.ORF").write_bytes(b"IIRO" + bytes(3000000))
                 return ""
             if line == "ui key skey 4617 1" and time.monotonic() >= self.busy_until:
                 self.recording = not self.recording
@@ -138,6 +143,31 @@ class FakeCamera:
                     n = len(list(self.card.glob("*.MOV"))) + 1
                     (self.card / f"P{n:07d}.MOV").write_bytes(b"")
             return "event = 00001209\nstate = 00000000\n"
+
+    def read(self, code: int, params: list[int]) -> tuple[int, bytes]:
+        """The PTP object operations over the files in the card folder (handles in the order first seen)."""
+        for path in sorted(self.root.rglob("*")):
+            if path.is_file():
+                self.ids.setdefault(path, len(self.ids) + 1)
+        paths = {h: p for p, h in self.ids.items() if p.exists()}
+        if code == 0x1004:
+            return camlink.OK, struct.pack("<II", 1, 0x10001)
+        if code == 0x1007:
+            return camlink.OK, struct.pack(f"<{len(paths) + 1}I", len(paths), *sorted(paths))
+        if code == 0x1008:
+            if params[0] not in paths:
+                return 0x2009, b""
+            path = paths[params[0]]
+            units = (path.name + "\0").encode("utf-16-le")
+            head = struct.pack("<IHHI", 0x10001, 0x3801, 0, path.stat().st_size) + bytes(26)
+            return camlink.OK, head + struct.pack("<IHII", 0, 0, 0, 0) + bytes([len(units) // 2]) + units
+        if code == 0x101B:
+            handle, offset, most = params
+            return camlink.OK, paths[handle].read_bytes()[offset : offset + most]
+        return camlink.NOT_SUPPORTED, b""
+
+    def events(self) -> tuple[bytes, list[int]]:
+        return b"", []
 
     def close(self) -> None:
         with self.lock:
