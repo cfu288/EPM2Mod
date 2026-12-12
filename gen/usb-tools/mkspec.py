@@ -1,5 +1,6 @@
-"""Write data/specs/usb-tools-2.json, its log dictionary and data/builds/usb-tools-2.json: the PTP operations 0x9484
-peek, 0x9487 live and 0x9488 gather for USB live view (experiments/2026-12-11-usb-live-view/PLAN.md, NOTES.md).
+"""Write data/specs/usb-tools-3.json, its log dictionary and data/builds/usb-tools-3.json: the PTP operations 0x9484
+peek, 0x9487 live and 0x9488 gather for USB live view, and the switch that keeps a live view recording off the card
+(experiments/2026-12-11-usb-live-view/PLAN.md, NOTES.md, ENCODER-NO-CARD.md).
 
     uv run python gen/usb-tools/mkspec.py WORKDIR
     WORKDIR  scratch folder for the assembler files (outside the repository)
@@ -11,8 +12,16 @@ walker 0x7E44B6B0 reads with a count of 0 (case 5, `mov 0,d2`), so it reads none
 the first 7 bytes of one registration each in builder A (Storage) and builder B (MTP) with a call to REG_A or REG_B,
 which register 0x9484, 0x9487 and 0x9488, set the registers those bytes set, and return to the stock registration. The Debug Log writes usb_tools_reg at each op list build,
 usb_peek_refused at each refused peek, usb_live_start at each live and usb_gather_refused at each refused gather.
-usb-tools-2 replaces usb-tools (camera-tested on usb-tools-1, 2026-12-11), adding gather. The build usb-tools-2 is myset-panel-14 with
-this spec last; it is a developer build: peek reads any RAM address over the cable.
+
+Card writes off (usb-tools-3): live with 0x100 in its parameter sets a word in the tail, `writes_off`. A third hook
+replaces CloseSession's clear of the session word (0x7F0937D1, overlay B) with a call that also clears `writes_off` and
+writes usb_session_close. The movie writer's call of fileif_fwrite and its error path (0x7E6D70C2-0x7E6D7104, segment
+1) are rewritten in place: while `writes_off` is 1 and a session is open, a write is reported as done and nothing is
+written. That code stays in segment 1 because the writer is there: the only other place, the muxer's sink in segment
+3, writes asynchronously and would have to fake the packet return too (ENCODER-NO-CARD.md, option 6). It reads the
+word in overlay B as data and jumps nowhere outside segment 1; it runs only while a movie records.
+usb-tools-3 replaces usb-tools-2 (camera-tested 2026-12-11). The build usb-tools-3 is myset-panel-14 with this spec
+last; it is a developer build: peek reads any RAM address over the cable.
 """
 
 import copy
@@ -31,14 +40,20 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-2", "myset-panel-14", "usb-tools-2", "2027.01.25"
-NOTES = "experiments/2026-12-11-usb-live-view/NOTES.md"
+NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-3", "myset-panel-14", "usb-tools-3", "2027.01.26"
+NOTES = "experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md"
 LO, END = 0x7F0EB500, 0x7F0EB800                 # overlay B's 0xFF tail is 0x7F0EB484-0x7F0EB800
 CTOR = (0x7E44B71E, "fcde84b40e7f")              # `mov 0x7F0EB484,a2`: overlay B's constructor table, count 0
 CTOR_COUNT = (0x7E44B714, "fcce00000000")        # `mov 0,d2` before it
 SITE_A, OLD_A = 0x7F0898D6, "fccc17910000" "04"   # 0x9117 registration: mov 0x9117,d0; clr d1
 SITE_B, OLD_B = 0x7F089941, "2c0110" "8501" "9501"   # 0x1001 registration: mov 0x1001,d0; mov 1,d1; mov 1,a1
-TARGETS = {"REGISTER": 0x7F08E975, "PTP_SEND": 0x7F08EAF5, "PC_CALLBACK": 0x7ECE0A5F}
+SITE_C, OLD_C = 0x7F0937D1, "00" "fc834c036ea0"     # CloseSession: clr d0; movhu d0,(0xA06E034C)
+# QT_FILE's writer from its fileif_fwrite call to its `clr d0; ret [d2,d3,a2],16` at 0x7E6D7105, which stays
+SITE_W = 0x7E6D70C2
+OLD_W = ("800189" "98" "dd73e2eeff0018" "83" "ab" "c836" "fccc00800000" "fcdca24a807e" "cde0a22008"
+         "fccc28000704" "fccd02ff0000" "9000" "dd1c9e1a00c00c" "80ff" "fcdcd14a807e" "8d" "cd4fa38008")
+TARGETS = {"REGISTER": 0x7F08E975, "PTP_SEND": 0x7F08EAF5, "PC_CALLBACK": 0x7ECE0A5F, "FWRITE": 0x7E5C5339,
+           "EVPOST": 0x7E880F0C}
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 EVENTS = [
     {"id": 3840, "name": "usb_tools_reg", "level": "info",
@@ -50,9 +65,10 @@ EVENTS = [
      "length is 0 or over 2 MiB, or the range runs past 0xC0000000",
      "args": [{"name": "address", "format": "hex"}, {"name": "length", "format": "hex"}]},
     {"id": 3842, "name": "usb_live_start", "level": "info",
-     "doc": "0x9487 live. what.answer: 0x2001 = the link callback got status 50 with the parameter, 0x201D = the "
-     "parameter is not 1 or 2, 0x2019 = no PC object (the word 0x605EFEB0 is 0 or not of the PC class); "
-     "what.parameter: the parameter sent. object: the word 0x605EFEB0",
+     "doc": "0x9487 live. what.answer: 0x2001 = the link callback got status 50 with the parameter's low byte and "
+     "the card writes are off for the session when the parameter has 0x100 (257, 258), 0x201D = the parameter is not "
+     "1, 2, 257 or 258, 0x2019 = no PC object (the word 0x605EFEB0 is 0 or not of the PC class); what.parameter: the "
+     "parameter sent. object: the word 0x605EFEB0",
      "args": [{"name": "what", "format": "hex", "fields": [
          {"name": "answer", "shift": 0, "bits": 16, "format": "hex"},
          {"name": "parameter", "shift": 16, "bits": 16, "format": "dec"}]},
@@ -65,6 +81,10 @@ EVENTS = [
      "args": [{"name": "address", "format": "hex"}, {"name": "what", "format": "hex", "fields": [
          {"name": "row_bytes", "shift": 0, "bits": 16, "format": "dec"},
          {"name": "rows", "shift": 16, "bits": 16, "format": "dec"}]}]},
+    {"id": 3844, "name": "usb_session_close", "level": "info",
+     "doc": "CloseSession closed the PTP session and switched the card writes back on. writes_off: 1 when a live with "
+     "0x100 had switched them off (a movie recorded in the session wrote nothing to the card), 0 otherwise",
+     "args": [{"name": "writes_off", "format": "dec"}, {"name": "zero", "format": "hex"}]},
 ]
 
 
@@ -97,7 +117,7 @@ def main():
     desc = json.load(open(os.path.join(ROOT, "data", "builds", BASE_BUILD + ".json")))
     blk, _ = image(desc["specs"])
     o = Ops(blk, b"")
-    for site, old in (CTOR, CTOR_COUNT, (SITE_A, OLD_A), (SITE_B, OLD_B)):
+    for site, old in (CTOR, CTOR_COUNT, (SITE_A, OLD_A), (SITE_B, OLD_B), (SITE_C, OLD_C), (SITE_W, OLD_W)):
         assert o.get(site, len(old) // 2).hex() == old, hex(site)
     assert o.get(0x7F0EB484, 0x7F0EB800 - 0x7F0EB484) == b"\xff" * (0x7F0EB800 - 0x7F0EB484), "the tail is in use"
     old_id, bid = dictionary(desc["specs"])
@@ -106,10 +126,11 @@ def main():
     at = [lo_put + i for i in range(0x40) if o.get(lo_put + i, 4) == bytes.fromhex("cff0f2e6")]
     assert len(at) == 3 and at[0] == lo_put, at
 
-    asm = "".join(".equ %s, %d\n" % (e, v["id"]) for e, v in zip(("EV_REG", "EV_PEEK", "EV_LIVE", "EV_GATHER"), EVENTS))
+    asm = "".join(".equ %s, %d\n" % (e, v["id"]) for e, v in zip(("EV_REG", "EV_PEEK", "EV_LIVE", "EV_GATHER", "EV_CLOSE"), EVENTS))
     asm += open(os.path.join(HERE, "usb.s")).read()
     args = ["--defsym=%s=%#x" % kv for kv in TARGETS.items()] + ["--defsym=log_put=%#x" % at[2]]
-    args += ["--section-start=.text=%#x" % LO, "--section-start=.hooka=%#x" % SITE_A, "--section-start=.hookb=%#x" % SITE_B]
+    args += ["--section-start=.text=%#x" % LO, "--section-start=.hooka=%#x" % SITE_A, "--section-start=.hookb=%#x" % SITE_B,
+             "--section-start=.hookc=%#x" % SITE_C, "--section-start=.hookw=%#x" % SITE_W]
     s, ob, e, sb = (os.path.join(work, "usb." + k) for k in ("s", "o", "elf", "bin"))
     with open(s, "w") as fh:
         fh.write(asm)
@@ -126,7 +147,7 @@ def main():
 
     code = section(".text")
     assert LO + len(code) <= END, "usb.s does not fit: %d B, %d free" % (len(code), END - LO)
-    o.add(LO, code, "REG_A, REG_B, peek (0x9484), live (0x9487) and gather (0x9488): %d B in overlay B's 0xFF tail (0x7F0EB484-"
+    o.add(LO, code, "REG_A, REG_B, peek (0x9484), live (0x9487), gather (0x9488), close and the word writes_off: %d B in overlay B's 0xFF tail (0x7F0EB484-"
           "0x7F0EB800; the constructor table word 0x7F0EB484 is read with a count of 0), %d B left"
           % (len(code), END - LO - len(code)))
     for site, old, sect, what in ((SITE_A, OLD_A, ".hooka", "builder A (Storage): `mov 0x9117,d0; clr d1` -> "
@@ -137,7 +158,21 @@ def main():
         assert len(hook) == len(old) // 2 and hook[0] == 0xDD, hook.hex()
         assert struct.unpack("<i", hook[1:5])[0] + site == syms["REG_A" if sect == ".hooka" else "REG_B"]
         o.add(site, hook, what)
-    hits = L.branch_targets_inside([(SITE_A, len(OLD_A) // 2), (SITE_B, len(OLD_B) // 2)], blk, work)
+    hook = section(".hookc")
+    assert len(hook) == len(OLD_C) // 2 and hook[0] == 0xDD and struct.unpack("<i", hook[1:5])[0] + SITE_C == syms["close"]
+    o.add(SITE_C, hook, "CloseSession (both builders): `clr d0; movhu d0,(0xA06E034C)` -> `call close,[],16`, which does "
+          "the same, clears writes_off and writes usb_session_close")
+    write = section(".hookw")
+    room = len(OLD_W) // 2
+    assert SITE_W + room == 0x7E6D7105 and o.get(SITE_W + room, 4).hex() == "00dfe010", "the writer's end moved"
+    assert len(write) <= room, "the writer's rewrite does not fit: %d B, %d" % (len(write), room)
+    write += b"\xcb" * (room - len(write))  # nop up to the stock `clr d0; ret`
+    o.add(SITE_W, write, "QT_FILE's card writer 0x7E6D70A0 (segment 1), its fileif_fwrite call and short-write path: while "
+          "writes_off (overlay B, read as data) is 1 and the PTP session word 0xA06E034C is 1, the write is taken as "
+          "done and fileif_fwrite is not called; otherwise as stock. A short write posts RECMOVIE_ERROR 0x04070028 "
+          "code 0xFF02 as stock; its two debug prints are left out to make room")
+    hits = L.branch_targets_inside([(SITE_A, len(OLD_A) // 2), (SITE_B, len(OLD_B) // 2), (SITE_C, len(OLD_C) // 2),
+                                    (SITE_W, room)], blk, work)
     assert not hits, hits
 
     for half in (0, 4):
@@ -155,10 +190,12 @@ def main():
          "answers 0x201D and sends nothing; 0x9487 live (parameter 1 or 2) sends the PC sub-app's link callback "
          "status 50 with that parameter and answers 0x2001, or 0x2019 when there is no PC object; 0x9488 gather (address, "
          "rows, row bytes, stride) copies those rows of lines 0-479 of a video page into its lines 480-767 and sends "
-         "them as one block, or answers 0x201D and sends nothing. All need an open "
+         "them as one block, or answers 0x201D and sends nothing. live with 0x100 in its parameter (257, 258) also switches "
+         "the movie writer's card writes off until CloseSession, a new USB connection or power-off; the writer "
+         "(segment 1, 0x7E6D70C2) then writes nothing while a session is open. All need an open "
          "session and are registered in builder A (Storage) and builder B (MTP) just before a stock registration. "
          "%d B of code in overlay B's 0xFF tail (from 0x%08X); two call sites; the Debug Log writes "
-         "usb_tools_reg, usb_peek_refused, usb_live_start and usb_gather_refused (%d-%d); the build id %s of "
+         "usb_tools_reg, usb_peek_refused, usb_live_start, usb_gather_refused and usb_session_close (%d-%d); the build id %s of "
          "data/logdict/events-%s.json in the log's block header. Developer tool: peek reads any RAM. Needs the specs "
          "of data/builds/%s.json before it." % (NOTES, len(code), LO, EVENTS[0]["id"], EVENTS[-1]["id"], bid.hex(),
                                                  bid.hex(), BASE_BUILD), o.ops, _build_id=bid.hex())
@@ -168,7 +205,8 @@ def main():
     desc["what"] += ("; a developer tool for USB live view: over the USB cable, `epm2mod camera live` reads the "
                      "screen's video page with the operation 0x9484 and shows it on the computer, after it starts "
                      "shooting from the computer connection with 0x9487; 0x9488 sends only the live view part of the page, copied at once "
-                     "on the camera (data/specs/%s.json)" % NAME)
+                     "on the camera; with 0x9487's parameter 257 or 258 the movie a live view session records is not written to the card "
+                     "(data/specs/%s.json)" % NAME)
     desc["specs"] = desc["specs"] + ["data/specs/%s.json" % NAME]
     desc["label"] = LABEL
     for key in ("sha256", "camera_tested"):

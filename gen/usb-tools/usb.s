@@ -1,10 +1,16 @@
-# usb.s: two PTP operations for USB live view, written by EPM2Mod for the E-PM2 v1.6 (our code).
+# usb.s: the PTP operations for USB live view, written by EPM2Mod for the E-PM2 v1.6 (our code).
 # The ideas of a PTP memory-read operation (0x9484 peek) and of starting shooting from the PC sub-app by sending the
 # link callback's status 50 come from Mark One by Charlie Gleason (MIT, https://github.com/superhighfives/mark-one);
 # no Mark One code is copied here.
 #
-# mkspec.py links this file in overlay B's 0xFF tail and defines EV_REG, EV_PEEK, EV_LIVE, EV_GATHER (event ids).
-# Overlay B is copied from flash at every normal start; nothing here runs until a USB connection builds an op list.
+# mkspec.py links .text in overlay B's 0xFF tail and defines EV_REG, EV_PEEK, EV_LIVE, EV_GATHER, EV_CLOSE (event
+# ids). Overlay B is copied from flash at every normal start, so `writes_off` is 0 after power-on; nothing in .text
+# runs until a USB connection builds an op list.
+#
+# Card writes off: while `writes_off` is 1 and a PTP session is open, the movie writer reports each write as done and
+# writes nothing, so a recording started for live view leaves the card as it was. live with bit 8 of its parameter
+# sets `writes_off`; CloseSession (.hookc), a new op list (a new USB connection) and power-off clear it. The test of
+# the session word covers a cable pulled without CloseSession: the camera clears that word when the link ends.
 #
 # REG_A and REG_B take the place of the first 7 bytes of one registration in builder A (Storage, 0x7F089754) and
 # builder B (MTP, 0x7F08993C): each registers 0x9484, 0x9487 and 0x9488, then loads the registers those 7 bytes set and
@@ -17,7 +23,10 @@
 # mkspec.py gives the call targets as linker symbols (a numeric target would be assembled unrelocated):
 #   REGISTER 0x7F08E975 (d0 op, d1 phase 0 none or 1 camera to host, a1 no-session flag, a0 handler),
 #   PTP_SEND 0x7F08EAF5 (a0 data, d0 this piece, d1 total),
-#   PC_CALLBACK 0x7ECE0A5F (the link callback 0x7ECE0A5A after its movm, as nfPcCbk calls it at 0x7ECE0D75).
+#   PC_CALLBACK 0x7ECE0A5F (the link callback 0x7ECE0A5A after its movm, as nfPcCbk calls it at 0x7ECE0D75),
+#   FWRITE 0x7E5C5339 (fileif_fwrite: a0 data, d0 1, d1 size, a1 FILE*; returns the bytes written),
+#   EVPOST 0x7E880F0C (posts an event word d0 with code d1, as the stock writer's error path does).
+        .equ    SESSION, 0xA06E034C             # u16: 1 while a PTP session is open (CloseSession 0x7F0937BE)
         .equ    PC_OBJECT, 0x605EFEB0           # the PC object word that nfPcCbk passes to the callback
         .equ    PC_VTABLE, 0x7EED03BC           # the PC object's class (its constructor 0x7ECD11F2)
         .equ    MAXLEN, 0x200000                # 2 MiB: one 1024 x 768 x 2 video page is 0x180000
@@ -36,6 +45,8 @@ REG_A:                                          # builder A, 0x7F0898D6: `mov 0x
 REG_B:                                          # builder B, 0x7F089941: `mov 0x1001,d0; mov 1,d1; mov 1,a1` (7 bytes)
         mov     1,d2                            # 1 = B
 ours:
+        clr     d0                              # a new connection: card writes on
+        mov     d0,(writes_off_u)
         mov     0x9484,d0                       # peek: camera to host, needs a session
         mov     1,d1
         mov     0,a1
@@ -106,10 +117,11 @@ answer:
         mov     d0,(12,a2)                      # no response parameters
         ret     [d2,d3,a2,a3],24
 
-# live: parameter 1 = 1 or 2. In the PC sub-app, sends the link callback's status 50 with that parameter (event
-# 0x0300004F or 0x03000050, which the connected state 0x6004 hands to startCameraControl: request 28, shooting) and
-# answers 0x2001. Answers 0x201D for another parameter, and 0x2019 when the PC object word is 0 or its object is not
-# of the PC class. Writes usb_live_start each time.
+# live: parameter 1 = 1 or 2, plus 0x100 for card writes off. In the PC sub-app, sends the link callback's status 50
+# with 1 or 2 (event 0x0300004F or 0x03000050, which the connected state 0x6004 hands to startCameraControl: request
+# 28, shooting), sets `writes_off` to bit 8 of the parameter and answers 0x2001. Answers 0x201D for another parameter
+# and 0x2019 when the PC object word is 0 or its object is not of the PC class; both leave `writes_off` as it was.
+# Writes usb_live_start each time.
 live:
         movm    [d2,d3,a2,a3],(sp)
         add     -8,sp
@@ -118,9 +130,10 @@ live:
         mov     (PC_OBJECT),a3
         mov     BAD_PARAMETER,d2
         mov     d3,d0
+        and     0xFFFFFEFF,d0                   # without the writes-off bit
         add     -1,d0
         cmp     1,d0
-        bhi     done                            # not 1 or 2
+        bhi     done                            # not 1, 2, 0x101 or 0x102
         mov     BUSY,d2
         cmp     0,a3
         beq     done
@@ -128,10 +141,15 @@ live:
         cmp     PC_VTABLE,d0
         bne     done
         mov     a3,a0                           # the callback: a0 object, d0 group 2, d1 status 50, a1 parameter
-        mov     2,d0
         mov     50,d1
-        mov     d3,a1
+        mov     d3,d0
+        and     0xFF,d0
+        mov     d0,a1
+        mov     2,d0
         call    PC_CALLBACK,[d2,a2],32
+        mov     d3,d0
+        lsr     8,d0
+        mov     d0,(writes_off_u)               # 1 with 0x100, else 0
         mov     OK,d2
 done:
         mov     d2,d1                           # usb_live_start: answer | parameter << 16, the object word
@@ -243,6 +261,61 @@ ganswer:
         mov     d0,(12,a2)
         ret     [d2,d3,a2,a3],36
 
+# close: replaces CloseSession's `clr d0; movhu d0,(SESSION)` (0x7F0937D1, the handler that builders A and B both
+# register for 0x1003). Does those two things, clears `writes_off` and writes usb_session_close with the value it
+# had; returns d0 = 0 and keeps d1, a0 and a1 as the handler had them.
+close:
+        mov     d1,(4,sp)
+        mov     a0,(8,sp)
+        mov     a1,(12,sp)
+        mov     (writes_off_u),d1               # usb_session_close: writes_off before, 0
+        clr     d0
+        mov     d0,(writes_off_u)
+        mov     0,a0
+        mov     EV_CLOSE,d0
+        call    log_put,[],0
+        mov     (4,sp),d1
+        mov     (8,sp),a0
+        mov     (12,sp),a1
+        clr     d0
+        movhu   d0,(SESSION)
+        ret     [],16
+
+        .balign 4
+writes_off:                                     # 1: the movie writer writes nothing while a session is open
+        .long   0
+        .equ    writes_off_u, writes_off + 0x40000000   # its uncached view: the USB task and the movie task share it
+
+        .section .hookc,"ax"                    # CloseSession, 0x7F0937D1: 7 bytes
+        call    close,[],16
+
+# write: replaces 0x7E6D70C2-0x7E6D7104 of QT_FILE's card writer 0x7E6D70A0 (segment 1), from its call of
+# fileif_fwrite to just before its `clr d0; ret`, which stay. Stock: write d2 bytes from a2 to the FILE* in a1, and on
+# a short write print, post RECMOVIE_ERROR 0x04070028 code 0xFF02 and print again. Here: while `writes_off` is 1 and
+# the session word is 1, take d2 as written without calling fileif_fwrite; else write as stock. A short write posts the
+# same event as stock; the two debug prints go to make room. Only data is read from overlay B (no jump to it): this
+# code runs only while a movie records, long after the overlay is loaded, and never on the update path.
+        .section .hookw,"ax"
+        mov     (writes_off_u),d0
+        cmp     0,d0
+        beq     2f
+        movhu   (SESSION),d0
+        cmp     1,d0
+        bne     2f
+        mov     d2,d0                           # as if all of it was written
+        bra     3f
+2:      mov     1,d0
+        mov     d2,d1
+        mov     a2,a0
+        call    FWRITE,[],24
+3:      mov     d0,d3
+        cmp     d2,d3
+        beq     4f
+        mov     0x04070028,d0                   # RECMOVIE_ERROR, code 0xFF02, as stock
+        mov     0xFF02,d1
+        mov     0,a0
+        call    EVPOST,[d2,d3],12
+4:
         .section .hooka,"ax"                    # builder A, 0x7F0898D6: 7 bytes
         call    REG_A,[d2,d3,a2,a3],20
 
