@@ -863,7 +863,7 @@ epm2mod camera run --help
 Run a script of allowlisted shell lines on the camera over USB (camera in USB mode Storage).
 
 ```
-epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] SCRIPT
+epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] [--transport {auto,mtp,storage}] SCRIPT
 ```
 
 - Output: each line and its answer, also in the transcript file; with --dry-run, the lines it would send.
@@ -875,6 +875,7 @@ epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] SCRIPT
 | `--state FILE` | the values that save steps keep for a recall in a later run; when a run changes a value the file holds, the file before the run is kept beside it, with .prev added before its suffix; default: ~/.local/state/epm2mod/camera-saved | ~/.local/state/epm2mod/camera-saved |
 | `--out FILE` | the transcript; default: SCRIPT with the suffix .log |  |
 | `--dry-run` | check the script and print the lines it would send; send nothing |  |
+| `--transport TRANSPORT` | the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; root on macOS), or auto by the camera's USB mode; default: auto | auto |
 
 - Exit 1: an expect, save or until step failed.
 - Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a line that the shell answered with an error (its text is in the transcript).
@@ -893,7 +894,7 @@ sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera run SCRIPT
 Save the camera's settings, counters, lens data and battery over USB to a JSON file.
 
 ```
-epm2mod camera snapshot [-h] [--dry-run] OUT
+epm2mod camera snapshot [-h] [--dry-run] [--transport {auto,mtp,storage}] OUT
 ```
 
 - Output: the JSON file; with --dry-run, the lines it would send.
@@ -903,6 +904,7 @@ epm2mod camera snapshot [-h] [--dry-run] OUT
 |---|---|---|
 | `OUT` | the JSON file to write |  |
 | `--dry-run` | print the lines it would send; send and write nothing |  |
+| `--transport TRANSPORT` | the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; root on macOS), or auto by the camera's USB mode; default: auto | auto |
 
 - Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a settings table that ends before @E.
 - Exit 7: the guard refuses one of the lines (with --dry-run too).

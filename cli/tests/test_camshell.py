@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from support import ROOT  # noqa: E402
 
-from epm2mod import camshell, cli, readme  # noqa: E402
+from epm2mod import camlink, camshell, cli, readme  # noqa: E402
 from epm2mod.errors import Epm2ModError, UnavailableError  # noqa: E402
 
 DATA: dict[str, Any] = json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8"))
@@ -59,6 +59,11 @@ LAB = {
 }
 
 # Lines the guard allows at the start of a run.
+def fake_link(session: Any, close: Any) -> Any:
+    """A stand-in for ``camlink.open_link``: a link whose shell session is ``session`` and whose closer is ``close``."""
+    return lambda *args: mock.Mock(shell_session=session, close=close)
+
+
 ALLOWED_LINES = [
     "help",
     "sdk api l06",
@@ -227,16 +232,28 @@ class FramingTests(unittest.TestCase):
             camshell.Session(camshell.Wrap(Ep(), inn)).request(0x902B, [15, 1], send=b"help")
         self.assertIn("switch the camera off and on", str(caught.exception))
 
-    def test_a_line_with_an_error_is_read_back(self) -> None:
-        # 0x902B answers a non-zero parameter: the text is still read back (it frees the capture block).
-        tag, text = 0x42424242, b"usage: x\n\0"
-        error = struct.pack("<IHHII", 16, 3, 0x2001, 0, 1)
+    def _reads(self, code: int, result: int, text: bytes) -> list[bytes]:
+        """The bulk reads of one shell line: 0x902B answers ``code`` with parameter ``result``, then the read-back."""
+        tag = 0x42424242
+        answer = struct.pack("<IHHII", 16, 3, code, 0, result)
         head = struct.pack("<IHHI", 12 + len(text), 2, 0x902A, 1)
         size = head + struct.pack("<I", 12 + len(text))
         ok = struct.pack("<IHHI", 12, 3, 0x2001, 1)
-        reads = [csw(tag), csw(tag + 1), error, csw(tag + 2)]
-        reads += [csw(tag + 3), size, csw(tag + 4), head + text, csw(tag + 5), ok, csw(tag + 6)]
-        inn = Ep(reads)
+        return [csw(tag), csw(tag + 1), answer, csw(tag + 2), csw(tag + 3), size, csw(tag + 4), head + text,
+                csw(tag + 5), ok, csw(tag + 6)]
+
+    def test_a_result_that_is_not_0_is_no_error(self) -> None:
+        # camera 2026-12-12: `mov exec 1` answered 0x2001 with parameter 1, its handler's return for a posted command
+        text = b"mov_dbg_exec \n 00000001\nmov debug commands MOV_CMD_RECORD_START\n\0"
+        inn = Ep(self._reads(0x2001, 1, text))
+        session = camshell.Session(camshell.Wrap(Ep(), inn))
+        self.assertIn("MOV_CMD_RECORD_START", session.run("mov exec 1"))
+        self.assertEqual(session.result, 1)
+        self.assertEqual(inn.reads, [])
+
+    def test_a_line_with_an_error_is_read_back(self) -> None:
+        # 0x902B answers another code than 0x2001: the text is still read back (it frees the capture block).
+        inn = Ep(self._reads(0x2002, 0, b"usage: x\n\0"))
         with self.assertRaises(UnavailableError) as caught:
             camshell.Session(camshell.Wrap(Ep(), inn)).run("x")
         self.assertIn("usage: x", str(caught.exception))
@@ -700,9 +717,7 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp, "s.txt")
             script.write_text("send help\n")
-            with mock.patch.object(
-                camshell, "open_camera", lambda: (session, lambda: closed.append(True))
-            ):
+            with mock.patch.object(camlink, "open_link", fake_link(session, lambda: closed.append(True))):
                 status, text = self.run_cli("camera", "run", str(script))
             log = Path(tmp, "s.log").read_text()
         self.assertEqual(status, 6, text)
@@ -723,7 +738,7 @@ class CommandTests(unittest.TestCase):
                     seen.append(log.read_text())
                     return "x"
 
-            with mock.patch.object(camshell, "open_camera", lambda: (Camera(), lambda: None)):
+            with mock.patch.object(camlink, "open_link", fake_link(Camera(), lambda: None)):
                 status, text = self.run_cli("camera", "run", str(script))
         self.assertEqual(status, 0, text)
         self.assertTrue(seen[0].endswith("# first\n> help\n"), seen)
@@ -739,7 +754,7 @@ class CommandTests(unittest.TestCase):
                 def run(self, line: str) -> str:
                     return "value:0"
 
-            with mock.patch.object(camshell, "open_camera", lambda: (Camera(), lambda: None)):
+            with mock.patch.object(camlink, "open_link", fake_link(Camera(), lambda: None)):
                 status, text = self.run_cli("camera", "run", str(script), "--state", str(state))
             self.assertEqual(status, 1, text)
             self.assertEqual(json.loads(state.read_text())["c2"]["value"], "0")
@@ -758,7 +773,7 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp, "s.txt")
             script.write_text("send help\nsend echo {nope}\n")
-            with mock.patch.object(camshell, "open_camera", side_effect=AssertionError("opened")):
+            with mock.patch.object(camlink, "open_link", side_effect=AssertionError("opened")):
                 for extra in ([], ["--dry-run"]):
                     status, text = self.run_cli("camera", "run", str(script), *extra)
                     self.assertEqual(status, 7, text)
@@ -782,10 +797,31 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp, "s.txt")
             script.write_text("send help\n")
-            with mock.patch.object(camshell, "open_camera", side_effect=AssertionError("opened")):
+            with mock.patch.object(camlink, "open_link", side_effect=AssertionError("opened")):
                 status, text = self.run_cli("camera", "run", str(script), "--out", str(script))
             self.assertEqual(script.read_text(), "send help\n")
         self.assertNotEqual(status, 0, text)
+
+    def test_run_and_snapshot_pick_the_transport(self) -> None:
+        # as camera live: auto by the camera's USB product id unless --transport names one
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp, "s.txt")
+            script.write_text("send help\n")
+            seen: list[str] = []
+
+            class Camera:
+                def run(self, line: str) -> str:
+                    return "x"
+
+            def link(allow: Any, transport: str) -> Any:
+                seen.append(transport)
+                return fake_link(Camera(), lambda: None)()
+
+            with mock.patch.object(camlink, "open_link", link):
+                self.assertEqual(self.run_cli("camera", "run", str(script))[0], 0)
+                self.assertEqual(self.run_cli("camera", "run", str(script), "--transport", "mtp")[0], 0)
+                self.run_cli("camera", "snapshot", str(Path(tmp, "a.json")), "--transport", "storage")
+        self.assertEqual(seen, ["auto", "mtp", "storage"])
 
     def test_a_refusal_during_the_run_says_so(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -796,16 +832,14 @@ class CommandTests(unittest.TestCase):
                 def run(self, line: str) -> str:
                     return "value:5"  # 5 is no ISO value: the Set is refused after the Get was sent
 
-            with mock.patch.object(camshell, "open_camera", lambda: (Camera(), lambda: None)):
+            with mock.patch.object(camlink, "open_link", fake_link(Camera(), lambda: None)):
                 status, text = self.run_cli("camera", "run", str(script))
         self.assertEqual(status, 7, text)
         self.assertIn("refused during the run; the lines before it were sent", text)
 
     def test_a_snapshot_timeout_does_not_mention_a_script(self) -> None:
         session = camshell.Session(camshell.Wrap(Ep(), Silent()))
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
-            camshell, "open_camera", lambda: (session, lambda: None)
-        ):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(camlink, "open_link", fake_link(session, lambda: None)):
             status, text = self.run_cli("camera", "snapshot", str(Path(tmp, "a.json")))
         self.assertEqual(status, 6, text)
         self.assertIn("pull the USB cable", text)

@@ -674,6 +674,8 @@ class Session:
     def __init__(self, wrap: PtpLink) -> None:
         """Use ``wrap`` for the transport (``Wrap``, or another link with its ``request``)."""
         self.wrap = wrap
+        #: Parameter 1 of the last shell line's response: the family handler's return value (``run``).
+        self.result: int | None = None
 
     def request(
         self,
@@ -698,14 +700,19 @@ class Session:
     def run(self, line: str) -> str:
         """Run one shell line; return its captured console text.
 
+        The response's parameter 1 is the shell family handler's return value (the U_SHELL dispatcher 0x7E503C7E
+        returns it; 1 for an empty line or an unknown family), kept in ``result``. Its meaning is the family's own:
+        `mov exec` answers 1 when its command was posted (0x7E6D1D1B), most families 0, so it is not an error flag.
+
         Raises:
-            UnavailableError: if the camera does not answer 0x2001 (OK) with result 0, after the text is read back:
-                the read-back frees the capture block (NOTES 4.2), and the message holds the text.
+            UnavailableError: if the camera does not answer 0x2001 (OK), after the text is read back: the read-back
+                frees the capture block (NOTES 4.2), and the message holds the text.
         """
         code, params, _ = self.request(SHELL, [15, 1], send=line.encode("ascii"))
         back, _, data = self.request(READBACK, [47], receive=True)
         text = data.rstrip(b"\0").decode("latin-1")
-        if code != 0x2001 or (params and params[0] != 0):
+        self.result = params[0] if params else None
+        if code != 0x2001:
             raise UnavailableError(
                 f"0x902B/15 {line!r}: response 0x{code:04X} {params}; its text: {text.rstrip()!r}"
             )

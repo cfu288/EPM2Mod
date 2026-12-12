@@ -119,7 +119,9 @@ Verified on macOS with an E-PM2 on 2026-12-07 (Linux has not been tested with ha
 4. Eject the SD card volume in Finder. Otherwise `OpenSession` returns `0xA000`.
 5. On macOS, run commands with `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera ...`. Root privileges are required to detach the macOS mass-storage driver. `--no-sync` and `PYTHONDONTWRITEBYTECODE=1` prevent root from writing root-owned files into `.venv`.
 6. If `sudo` cannot find `uv`, substitute `"$(command -v uv)"` for `uv`.
-7. To reclaim ownership of generated logs or snapshots, run `sudo chown "$USER" FILE`. If a previous `sudo` run left root-owned files in `.venv`, run `sudo chown -R "$USER" .venv`.
+7. Run `sudo chown "$USER" FILE` to reclaim ownership of generated logs or snapshots. If an earlier `sudo` run left root-owned files in `.venv`, run `sudo chown -R "$USER" .venv`.
+
+`camera run` and `camera snapshot` choose the connection based on the camera's USB mode, just as `camera live` does (`--transport auto`). With usb-tools-5 or later on a Mac, you can select **MTP** in the camera's USB menu instead. Then skip steps 4 to 7 and run the command without `sudo`. The camera agent gives it the camera ([usb-live-view.md](usb-live-view.md#macos-without-root-mtp)). Starting with usb-tools-5, the shell responds over MTP. `camera run` over MTP has not been tested on the camera yet.
 
 ## Using `epm2mod camera`
 

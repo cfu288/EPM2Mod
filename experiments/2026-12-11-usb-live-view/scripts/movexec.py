@@ -81,7 +81,9 @@ def words(link: camlink.Transport, when: str) -> dict[str, Any]:
     for name, address, length in WORDS:
         got[name] = link.peek(address & ~1, length).hex()
     got["mov through"] = link.shell("mov through").strip()
-    got["GUI state"] = f"0x{struct.unpack('<H', link.peek(camh264.GUI_STATE, 2))[0]:04X}"
+    got["GUI state"] = (
+        f"0x{struct.unpack('<H', link.peek(camh264.GUI_STATE, 2))[0]:04X}"
+    )
     say(f"words {when}: {json.dumps(got)}")
     return got
 
@@ -110,11 +112,15 @@ def timed_start(link: camlink.Transport, out: Path) -> str:
             say(f"  {START} pending for {time.monotonic() - started:.0f} s")
     if worker.is_alive() or "error" in result:
         if worker.is_alive():
-            say(f"no answer to {START} in {START_WAIT:.0f} s: the camera's shell is blocked, so it answers no USB "
-                "operation")
+            say(
+                f"no answer to {START} in {START_WAIT:.0f} s: the camera's shell is blocked, so it answers no USB "
+                "operation"
+            )
         else:
             say(f"{START} failed: {result['error']}")
-        say("nothing more is sent (the camera may still be in the line). Pull the camera's battery, then put it back")
+        say(
+            "nothing more is sent (the camera may still be in the line). Pull the camera's battery, then put it back"
+        )
         out.mkdir(parents=True, exist_ok=True)
         (out / "movexec.log").write_text("\n".join(LOG) + "\n")
         os._exit(3)
@@ -128,7 +134,11 @@ def stopped(link: camlink.Transport, first: int) -> bool:
     for _ in range(10):
         before = link.peek(first, camh264.VIDEO_SAMPLES * camh264.SAMPLE_SIZE)
         time.sleep(1.0)
-        still = still + 1 if link.peek(first, camh264.VIDEO_SAMPLES * camh264.SAMPLE_SIZE) == before else 0
+        still = (
+            still + 1
+            if link.peek(first, camh264.VIDEO_SAMPLES * camh264.SAMPLE_SIZE) == before
+            else 0
+        )
         if still >= 5:
             return True
     return False
@@ -136,25 +146,55 @@ def stopped(link: camlink.Transport, first: int) -> bool:
 
 def run(out: Path) -> None:
     """The probe; see the module text."""
-    allow = camshell.AllowList.load(json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8")))
+    allow = camshell.AllowList.load(
+        json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8"))
+    )
     guard = camshell.Guard(allow)
     for line in (START, STOP, "mov through"):
         why = guard.check(line)
         if why:
-            raise SystemExit(f"{line!r} is refused by the allow list ({why}): nothing was sent")
+            raise SystemExit(
+                f"{line!r} is refused by the allow list ({why}): nothing was sent"
+            )
     link = macptp.open_mtp(allow)
     doc: dict[str, Any] = {}
     started = False
     try:
         doc["card before"] = camlink.card_files(link)
-        say(f"card: {doc['card before']['free']} B free, {len(doc['card before']['files'])} files")
-        say(f"live (1) -> 0x{link.live(1):04X}")
+        say(
+            f"card: {doc['card before']['free']} B free, {len(doc['card before']['files'])} files"
+        )
+        # live with WRITES_OFF switches the movie card writes off; plain live(1) sets the switch to 0 (gen/usb-tools/usb.s,
+        # live: `writes_off` = bit 8 of the parameter). Camera 2026-12-12 (movx1): live(1) and a 22 s `mov exec`
+        # recording took 37.7 MB of the card
+        say(
+            f"live (0x{1 | camlink.WRITES_OFF:X}) -> 0x{link.live(1 | camlink.WRITES_OFF):04X}"
+        )
+        switch = struct.unpack("<I", link.peek(camlink.WRITES_OFF_WORD, 4))[0]
+        verdict(
+            "writes off",
+            switch == 1,
+            f"card-write switch {switch} (1: on, no write skipped yet)",
+        )
+        if switch != 1:
+            raise SystemExit(
+                "the card writes are not off: nothing was sent to the movie task"
+            )
         if not camh264.live_view_runs(link):
-            raise SystemExit("live view did not start within 10 s: nothing was sent to the movie task")
+            raise SystemExit(
+                "live view did not start within 10 s: nothing was sent to the movie task"
+            )
         doc["before"] = words(link, "before")
         answer = timed_start(link, out).strip()
         started = True
         say(f"> {START} -> {answer!r}")
+        # parameter 1 is `mov exec`'s return: 1 when the command was posted (0x7E6D1D1B; camera 2026-12-12)
+        result = getattr(getattr(link, "shell_session", None), "result", None)
+        verdict(
+            "start posted",
+            "MOV_CMD_RECORD_START" in answer and result == 1,
+            f"result {result}",
+        )
         first = 0
         for _ in range(10):
             try:
@@ -162,7 +202,11 @@ def run(out: Path) -> None:
                 break
             except camh264.UnavailableError:
                 time.sleep(0.5)
-        verdict("samples", bool(first), f"the encoder's samples at 0x{first:08X}" if first else "no samples in 5 s")
+        verdict(
+            "samples",
+            bool(first),
+            f"the encoder's samples at 0x{first:08X}" if first else "no samples in 5 s",
+        )
         if not first:
             raise SystemExit("the encoder did not start: stopping")
         samples = camh264.Samples(link.peek, first)
@@ -176,32 +220,60 @@ def run(out: Path) -> None:
                 doc["during"], mid = words(link, "during"), True
             time.sleep(0.05)
         fps = frames / SECONDS
-        verdict("frames", fps >= 29.0 and keys >= 1 and samples.missed < frames / 100,
-                f"{frames} frames in {SECONDS:.0f} s ({fps:.2f} fps), {keys} IDR frames, {samples.missed} missed, "
-                f"{sizes} B")
-        verdict("GUI out of the loop", doc["during"]["GUI state"] == doc["before"]["GUI state"],
-                f"GUI state {doc['before']['GUI state']} before, {doc['during']['GUI state']} during")
+        verdict(
+            "frames",
+            fps >= 29.0 and keys >= 1 and samples.missed < frames / 100,
+            f"{frames} frames in {SECONDS:.0f} s ({fps:.2f} fps), {keys} IDR frames, {samples.missed} missed, "
+            f"{sizes} B",
+        )
+        verdict(
+            "GUI out of the loop",
+            doc["during"]["GUI state"] == doc["before"]["GUI state"],
+            f"GUI state {doc['before']['GUI state']} before, {doc['during']['GUI state']} during",
+        )
         started = False
         say(f"> {STOP} -> {link.shell(STOP).strip()!r}")
-        verdict("encoder stopped", stopped(link, first), "the samples did not change over 5 s")
+        verdict(
+            "encoder stopped",
+            stopped(link, first),
+            "the samples did not change over 5 s",
+        )
         doc["after"] = words(link, "after")
         doc["card after"] = camlink.card_files(link)
         free = doc["card before"]["free"] - doc["card after"]["free"]
         verdict("no card data", free == 0, f"free space {free} B less")
-        doc["frames"] = {"count": frames, "fps": fps, "idr": keys, "missed": samples.missed, "bytes": sizes}
+        skipped = struct.unpack("<I", link.peek(camlink.WRITES_OFF_WORD, 4))[0] - 1
+        verdict(
+            "writes skipped",
+            skipped > 0,
+            f"{skipped} movie writes skipped by the camera",
+        )
+        doc["frames"] = {
+            "count": frames,
+            "fps": fps,
+            "idr": keys,
+            "missed": samples.missed,
+            "bytes": sizes,
+        }
     finally:
         if started:
             # an error after the start: stop the recording once, then give up
             try:
                 say(f"error: > {STOP} -> {link.shell(STOP).strip()!r}")
-            except Exception as error:  # noqa: BLE001 - say why the stop failed, then stop
-                say(f"error: {STOP} could not be sent ({error}); press the movie button on the camera")
+            except (
+                Exception
+            ) as error:  # noqa: BLE001 - say why the stop failed, then stop
+                say(
+                    f"error: {STOP} could not be sent ({error}); press the movie button on the camera"
+                )
         try:
             say(f"live (0x200) -> 0x{link.live(0x200):04X}")
         finally:
             link.close()
             out.mkdir(parents=True, exist_ok=True)
-            (out / "movexec.json").write_text(json.dumps({**doc, "fails": FAILS}, indent=1))
+            (out / "movexec.json").write_text(
+                json.dumps({**doc, "fails": FAILS}, indent=1)
+            )
             (out / "movexec.log").write_text("\n".join(LOG) + "\n")
     say("now unplug the cable, plug it in again, and run: movexec.py card OUT")
 
@@ -209,7 +281,9 @@ def run(out: Path) -> None:
 def card(out: Path) -> None:
     """Judge the card after a reconnect against the list `run` saved."""
     before = json.loads((out / "movexec.json").read_text())["card before"]
-    allow = camshell.AllowList.load(json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8")))
+    allow = camshell.AllowList.load(
+        json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8"))
+    )
     link = macptp.open_mtp(allow)
     try:
         after = camlink.card_files(link)
@@ -219,10 +293,19 @@ def card(out: Path) -> None:
     movies = {k: v for k, v in new.items() if k.upper().endswith(".MOV")}
     other = sorted(k for k in new if k not in movies)
     gone = sorted(k for k in before["files"] if k not in after["files"])
-    changed = sorted(k for k in before["files"] if k in after["files"] and after["files"][k] != before["files"][k])
-    verdict("card", all(v == 0 for v in movies.values()) and not other and not gone and not changed,
-            f"new MOV files {movies or 'none'}; other new {other}; removed {gone}; changed {changed}")
-    (out / "movexec-card.json").write_text(json.dumps({"after": after, "fails": FAILS}, indent=1))
+    changed = sorted(
+        k
+        for k in before["files"]
+        if k in after["files"] and after["files"][k] != before["files"][k]
+    )
+    verdict(
+        "card",
+        all(v == 0 for v in movies.values()) and not other and not gone and not changed,
+        f"new MOV files {movies or 'none'}; other new {other}; removed {gone}; changed {changed}",
+    )
+    (out / "movexec-card.json").write_text(
+        json.dumps({"after": after, "fails": FAILS}, indent=1)
+    )
 
 
 def main() -> int:

@@ -1759,7 +1759,7 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
-    from . import camshell
+    from . import camlink, camshell
 
     allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
     if args.action == "diff":
@@ -1780,7 +1780,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
                 print(f"would send {line!r}")
             print(f"would write {args.out}")
             return 0
-        session, close = camshell.open_camera()
+        link = camlink.open_link(allow, args.transport)
+        session, close = link.shell_session, link.close
         try:
             document = camshell.take_snapshot(session.run, allow)
         finally:
@@ -1809,7 +1810,11 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
     if transcript.resolve() == script.resolve():
         raise UsageError(f"{transcript}: the transcript would overwrite the script")
     # When no camera is found, keep the last run's transcript: open it only after the camera is.
-    session, close = camshell.open_camera()
+    link = camlink.open_link(allow, args.transport)
+    session, close = (
+        link.shell_session,
+        link.close,
+    )  # run_script guards each line itself
     try:
         log = transcript.open("w", encoding="utf-8")
     except OSError as error:
@@ -2746,6 +2751,13 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             action="store_true",
             help="check the script and print the lines it would send; send nothing",
         )
+        sub.add_argument(
+            "--transport",
+            choices=("auto", "mtp", "storage"),
+            default="auto",
+            help="the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; "
+            "root on macOS), or auto by the camera's USB mode; default: %(default)s",
+        )
     elif command == "camera snapshot":
         sub = parser
         sub.add_argument("out", metavar="OUT", help="the JSON file to write")
@@ -2753,6 +2765,13 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--dry-run",
             action="store_true",
             help="print the lines it would send; send and write nothing",
+        )
+        sub.add_argument(
+            "--transport",
+            choices=("auto", "mtp", "storage"),
+            default="auto",
+            help="the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; "
+            "root on macOS), or auto by the camera's USB mode; default: %(default)s",
         )
     elif command == "camera diff":
         parser.add_argument("a", metavar="A", help="the earlier snapshot")
