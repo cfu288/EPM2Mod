@@ -92,6 +92,8 @@ POLL = 0.05
 #: state 2 and went on to 6 with no frames).
 STILL_RECORDING = "MOV_RET_UNDEF_COMMAND"
 START, END = "MOV_CMD_RECORD_START", "MOV_CMD_RECORD_END"
+#: The movie task's start and stop lines, with the name each answer prints.
+DIRECT = {"start": ("mov exec 1", START), "stop": ("mov exec 2", END)}
 
 
 def movie_ready(cam: Cam, wait_for: float = MOV_READY_WAIT) -> bool:

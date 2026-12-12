@@ -860,7 +860,7 @@ epm2mod camera run --help
 
 ### epm2mod camera run
 
-Run a script of allowlisted shell lines on the camera over USB (camera in USB mode Storage).
+Run a script of allowlisted shell lines on the camera over USB (camera in USB mode Storage). The lines are unchecked: only the allowlist applies, not the camera-state checks of the other camera commands.
 
 ```
 epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] [--transport {auto,mtp,storage}] SCRIPT

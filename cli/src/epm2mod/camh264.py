@@ -92,10 +92,7 @@ PACE = 0.1
 #: The movie task's own start and stop (`mov exec`, factory shell): MOV_CMD_RECORD_START / END go straight to
 #: MOV_TASK, below the GUI, so no GUI state, half press or wait after a photo is needed (camera 2026-12-12, movx1:
 #: started from the PC screen, 30 fps, stopped). The rules of each state are in ``camprim`` and ``camrecipes``.
-DIRECT = {
-    "start": ("mov exec 1", camrecipes.START),
-    "stop": ("mov exec 2", camrecipes.END),
-}
+DIRECT = camrecipes.DIRECT
 #: A direct recording is restarted after at most this long (``Recorder.segment``): one stopped by itself after
 #: 780 s (camera run1000, 2026-12-12: about 2 GiB of movie data at 21.5 Mb/s, the size of a file with 32-bit
 #: offsets; cause not yet read), and the restart after such a stop wedged the camera (movx5). The camera itself

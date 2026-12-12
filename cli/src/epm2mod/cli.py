@@ -693,7 +693,8 @@ COMMANDS: dict[str, Command] = {
         Command(
             "camera run",
             DEVELOPERS,
-            "Run a script of allowlisted shell lines on the camera over USB (camera in USB mode Storage).",
+            "Run a script of allowlisted shell lines on the camera over USB (camera in USB mode Storage). The lines are "
+            "unchecked: only the allowlist applies, not the camera-state checks of the other camera commands.",
             "each line and its answer, also in the transcript file; with --dry-run, the lines it would send",
             True,
             "",
