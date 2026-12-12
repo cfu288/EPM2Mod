@@ -1,0 +1,36 @@
+{
+ "case": "cable-sh:sdk api A02 1 6",
+ "set": [
+  "value:1",
+  "value:1"
+ ],
+ "row22_before": "1,1,0,0,0",
+ "plug": "event = 00000400\r\nstate = 00000000",
+ "gui_plugged": "0x6003",
+ "answer": [
+  null
+ ],
+ "after": {
+  "events": [],
+  "hits": {
+   "flash write 0x7E451B69": [
+    13,
+    9173
+   ],
+   "column copy 0x7E706B75": [
+    9008,
+    9169
+   ]
+  },
+  "flash_writes": 1,
+  "gui": "0x6003",
+  "stop": null,
+  "from_ms": 9000,
+  "shell": null
+ },
+ "restart": {
+  "row22": "1,1,1,0,0",
+  "gui": "0x5100",
+  "stop": null
+ }
+}

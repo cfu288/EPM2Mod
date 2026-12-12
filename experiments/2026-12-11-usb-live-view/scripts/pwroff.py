@@ -6,8 +6,8 @@
 
 macOS, camera in USB mode MTP, usb-tools-5 or later, through the camera agent (``macptp.open_mtp``).
 
-off: live 0x101 (shooting, movie card writes off); Exposure compensation (setting 2) to the other of its two allowed
-values (0, 170); its table row (current, stored, bank 0, bank 1, -); ``camrecipes.power_off``; then the camera must
+off: live 0x101 (shooting, movie card writes off); Exposure compensation (setting 2): kept when its stored value is
+in neither flash bank, else changed to the other of its two allowed values (0, 170); its table row (current, stored, bank 0, bank 1, -); ``camrecipes.power_off``; then the camera must
 stop answering within 20 s. Writes OUT/pwroff.json.
 
 check: live 0x101, the row again: bank 0 or bank 1 must hold the new value (that it was not there before is
@@ -54,10 +54,15 @@ def open_cam() -> camrecipes.Cam:
 def off(out: Path) -> None:
     """Change the setting, read its row, switch the camera off, check that it leaves USB."""
     cam = open_cam()
-    old = camrecipes.read_setting(cam, SETTING, stored=True)
-    new = VALUES[1] if old != VALUES[1] else VALUES[0]
-    camrecipes.set_setting(cam, SETTING, new)
     row = camrecipes.snapshot_settings(cam)[SETTING]
+    old = row[1]
+    if old in row[2:4]:
+        # the stored value is already in a flash bank: change it, so the bank must change at the power-off
+        new = VALUES[1] if old != VALUES[1] else VALUES[0]
+        camrecipes.set_setting(cam, SETTING, new)
+        row = camrecipes.snapshot_settings(cam)[SETTING]
+    else:
+        new = old  # the stored value differs from both banks already (camera 2026-12-12: 170 stored, banks 0)
     print(
         f"setting {SETTING}: {old} -> {new}; row before the power-off {row}", flush=True
     )
@@ -65,7 +70,12 @@ def off(out: Path) -> None:
     (out / "pwroff.json").write_text(
         json.dumps({"old": old, "new": new, "row_before": list(row)})
     )
-    camrecipes.power_off(cam)
+    try:
+        camrecipes.power_off(cam)  # sdk api A02 1 3
+    except camlink.StartError as error:
+        verdict("off", False, str(error))
+        cam.link.close()
+        return
     start, gone = time.monotonic(), False
     while time.monotonic() - start < 20:
         try:

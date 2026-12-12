@@ -1,7 +1,7 @@
 // pwrlab.mjs IMAGE STATE CASE: a clean power-off over the shell, in the boot lab (POWEROFF.md). One JSON object on
 // stdout. Research code. Run with
 //   OM_EMU_DIR=$PWD/emulator/om-emu OM_EMU_MODEL=E101 tools/node.sh node THIS IMAGE STATE.json CASE
-// CASE: button (the lab's ON/OFF button) | evstat:W1,W2 (`app evstat W1`, 0.12 s, `app evstat W2`: the button's two event words) | skey (`ui key skey 12 0`, 0.3 s, `ui key skey 12 1`) | pwroff (`pwr off`)
+// CASE: sh:L1;L2 (shell lines; cable-sh:... with the cable in) | button (the lab's ON/OFF button) | evstat:W1,W2 (`app evstat W1`, 0.12 s, `app evstat W2`: the button's two event words) | skey (`ui key skey 12 0`, 0.3 s, `ui key skey 12 1`) | pwroff (`pwr off`)
 //       | cable (skey with the cable in: `ui key skey 1024 0` first) | cable-evstat:W1,W2 (evstat with the cable in)
 // Each case: boot, set setting 22 to 1 in both stores, read its getmodeinfo row, do the power-off, run 6 s, count
 // the column copy 0x7E706B75 and the flash writes, then boot again from the flash state and read row 22 again.
@@ -59,6 +59,7 @@ if (which.startsWith('cable')) { out.plug = s.sh('ui key skey 1024 0'); s.run(30
 const t0 = Math.round(s.e.labMs()), f0 = s.e.flashWrites.length;
 if (which === 'button') { press(s.e, 'POWER'); s.run(120); release(s.e, 'POWER'); }
 else if (which === 'pwroff') out.answer = s.sh('pwr off', 3000);
+else if (which.includes('sh:')) out.answer = which.split('sh:')[1].split(';').map((l) => { const a = s.sh(l, 5000); s.run(120); return a; });
 else if (which.startsWith('evstat:') || which.startsWith('cable-evstat:')) out.answer = which.split(':')[1].split(',').map((w) => { const a = s.sh(`app evstat ${w}`); s.run(120); return a; });
 else { out.press = s.sh('ui key skey 12 0'); s.run(300); out.release = s.sh('ui key skey 12 1'); }
 s.run(6000);

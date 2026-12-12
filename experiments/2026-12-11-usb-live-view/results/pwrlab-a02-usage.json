@@ -1,0 +1,29 @@
+{
+ "case": "sh:sdk api A02",
+ "set": [
+  "value:1",
+  "value:1"
+ ],
+ "row22_before": "1,1,0,0,0",
+ "answer": [
+  "usage: sdk api A02 mode reason\r\nmode\r\nAPI_SHUTDOWN_NORMAL    = 0x01\r\nAPI_SHUTDOWN_EMERGENCY = 0x02\r\nreason\r\nAPI_SHUTDOWN_REASON_BUTTON            = 0x01\r\nAPI_SHUTDOWN_REASON_DAMAGE            = 0x02\r\nAPI_SHUTDOWN_REASON_USB               = 0x03\r\nAPI_SHUTDOWN_REASON_DEEP_SLEEP        = 0x04\r\nAPI_SHUTDOWN_REASON_NOBATTERY         = 0x05\r\nAPI_SHUTDOWN_REASON_FORCE             = 0x06\r\nAPI_SHUTDOWN_REASON_INTERVAL_SHOOTING = 0x07"
+ ],
+ "after": {
+  "events": [],
+  "hits": {
+   "flash write 0x7E451B69": [
+    13
+   ]
+  },
+  "flash_writes": 0,
+  "gui": "0x5100",
+  "stop": null,
+  "from_ms": 5600,
+  "shell": "Level : 00000064"
+ },
+ "restart": {
+  "row22": "1,1,0,0,0",
+  "gui": "0x5100",
+  "stop": null
+ }
+}

@@ -16,10 +16,34 @@ Goal (owner): perform a clean power-off from the computer so settings are saved 
 | Cable connected, in a live session (GUI 0x5300) | Cannot be reached in the lab because there is no USB link. | U: to be settled by the camera probe |
 | Waking the camera back up | Not possible via a USB command, since a powered-off camera does not respond. Starting via the cable works: plugging the cable into a powered-off camera turned it on (armed-start, camera 2026-12-08). Wake options are unplugging and re-plugging the cable, pressing the ON/OFF button, or cycling the battery. | V camera (start from the cable); I (nothing over USB) |
 
+## The SDK shutdown, `sdk api A02` (later the same day)
+
+Camera 2026-12-12 (usb-tools-6, MTP, a live session): the two `app evstat` events did nothing (the camera answered
+20.5 s later), and the owner found the ON/OFF button does nothing with the cable in either. So the connected route is
+the SDK's shutdown.
+
+| Case | Result | Label |
+|---|---|---|
+| The handler | `sdk api A02` = `shutDown`, 0x7E9A1752 (sdk table 0x7EBF8180, entry 1): with fewer than two arguments it prints `usage: sdk api A02 mode reason` (mode 1 NORMAL, 2 EMERGENCY; reason 1 BUTTON, 2 DAMAGE, 3 USB, 4 DEEP_SLEEP, 5 NOBATTERY, 6 FORCE, 7 INTERVAL_SHOOTING) and does nothing; else it calls CameraCommon's method +4 (the object from 0x7E99D2DD) | V code, V lab, V camera (the usage) |
+| No cable: `1 1`, `1 3`, `1 6`, `2 3` | All four: the column copy 0x7E706B75 twice (0.04 and 0.22 s after the line), the shell gives no answer again, setting 22's column 3 changed at the next start; `1 6` also reached the flash write stand-in 0x7E451B69 0.32 s after the line | V lab (`results/pwrlab-sh_sdk_api_A02_*.json`) |
+| On the USB screen (GUI 0x6003): `1 1`, `1 3`, `2 3` | `CameraCommon::shutDown, -268435455` (0xF0000001) `API_ERROR_FAIL`: nothing happens, the shell answers | V lab (`results/pwrlab-cable-sh_sdk_api_A02_*.json`) |
+| On the USB screen: `1 6` (normal, FORCE) | The column copy twice and a flash write, no answer, column 3 changed at the next start | V lab |
+| In a live session (GUI 0x5300) | Not in the lab | U: the camera probe settles it |
+| The card close, USB detach | Not modelled by the lab | U |
+| Olympus PC software | Not researched here | U |
+
 ## The recipe
 
-`camrecipes.power_off(cam)` (feat/camera-api) refuses to run while a movie is recording (MOV_TASK state 6) or while the card is being written (`sdk api F20 2`, up to 30 s). Otherwise, it sends `app evstat 200000c`, waits 0.12 s, and sends `app evstat 201000c`. The allowlist now includes key 12 (ON/OFF) in `keys`, so both commands pass the guard.
+`camrecipes.power_off(cam)` (feat/camera-api): refuses while a movie records (MOV_TASK state 6) or the card is being
+written, then sends `sdk api A02 1 3` (normal, USB reason; the owner's choice). An `API_ERROR_FAIL` answer raises (the
+camera stays on); no answer means the camera is switching off. The allow list passes only that exact line: `A02` with
+no arguments, emergency mode and every other reason stay on the never-send list. If the camera refuses `1 3` in a live
+session as the lab's USB screen does, the lab's candidate is `1 6` (force), not yet allowed.
 
 ## The camera probe
 
-Run `scripts/pwroff.py off OUT`, turn the camera back on manually, and then run `scripts/pwroff.py check OUT` (macOS, MTP, using the camera agent). `off` switches Exposure compensation (setting 2) between its two allowed values, reads its table row, powers off the camera with `power_off()`, and verifies that the camera disconnects from USB within 20 s. `check` reads the row again, confirms that one of the two flash-bank columns holds the new value, and restores the previous value.
+`scripts/pwroff.py off OUT`, then switch the camera on by hand, then `scripts/pwroff.py check OUT` (macOS, MTP, the
+camera agent). `off` keeps Exposure compensation (setting 2) when its stored value is in neither flash-bank column
+(the camera now: 170 stored, 0 in the banks), else changes it; reads its row; sends `power_off()`; and checks that the
+camera leaves USB within 20 s. `check` reads the row again: one of the two flash-bank columns must hold the value;
+then it writes the old value back.

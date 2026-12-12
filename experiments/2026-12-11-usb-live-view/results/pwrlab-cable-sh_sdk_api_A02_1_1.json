@@ -1,0 +1,31 @@
+{
+ "case": "cable-sh:sdk api A02 1 1",
+ "set": [
+  "value:1",
+  "value:1"
+ ],
+ "row22_before": "1,1,0,0,0",
+ "plug": "event = 00000400\r\nstate = 00000000",
+ "gui_plugged": "0x6003",
+ "answer": [
+  "CameraCommon::shutDown, -268435455\r\nAPI_ERROR_FAIL"
+ ],
+ "after": {
+  "events": [],
+  "hits": {
+   "flash write 0x7E451B69": [
+    13
+   ]
+  },
+  "flash_writes": 0,
+  "gui": "0x6003",
+  "stop": null,
+  "from_ms": 9000,
+  "shell": "Level : 00000064"
+ },
+ "restart": {
+  "row22": "1,1,0,0,0",
+  "gui": "0x5100",
+  "stop": null
+ }
+}

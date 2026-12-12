@@ -31,6 +31,7 @@ from .camprim import (
     ReplyError,
 )
 from .camshell import DUMP_FILE, Guard, deferred_signals
+from .errors import UnavailableError
 
 
 @dataclass
@@ -509,25 +510,29 @@ def read_build_label(cam: Cam) -> str:
     return raw.decode("utf-16-le", errors="replace").split("\0")[0].strip()
 
 
-#: The ON/OFF button's two event words, in the order the button posts them (boot lab 2026-12-12: the button posted
-#: 0x0201000C, then 0x0200000C 120 ms later; `app evstat` of either order ran the same power-off).
+#: The ON/OFF button's two event words (boot lab 2026-12-12). They run the stock power-off only with no cable: with
+#: the cable in, on the USB screen (lab) and in a live session (camera 2026-12-12, usb-tools-6), they and the button
+#: itself do nothing.
 POWER_EVENTS = (0x0200000C, 0x0201000C)
+#: The SDK's shutDown (``sdk api A02``, 0x7E9A1752 calls CameraCommon's method +4): mode 1 normal, reason 3 USB.
+SHUTDOWN = ("A02", "1 3")
 
 
 def power_off(cam: Cam, card_wait: float = 30.0) -> None:
-    """Switch the camera off as its ON/OFF button does: the stock power-off sequence, which copies the settings into
-    their flash banks (columns 3 and 4 of ``snapshot_settings``) and ends the card's writes. The link goes away.
+    """Switch the camera off with the SDK's normal shutdown (``SHUTDOWN``), the computer-connected route: the stock
+    power-off copies the settings into their flash banks (columns 3 and 4 of ``snapshot_settings``). The link goes
+    away; send nothing more on it.
 
-    Not sent while a movie records (MOV_TASK state 6: stop it first) or while the card is written. After it, send
-    nothing more on this link: the camera stops answering.
+    Not sent while a movie records (MOV_TASK state 6: stop it first) or while the card is written.
 
-    Proof: boot lab 2026-12-12 (the power-off lab of the USB live view notes): the button and these two
-    `app evstat` lines both ran the column copy 0x7E706B75 twice within 0.4 s and left GUI state 0x2001, and the next
-    start read setting 22's column 3 changed. The lab does not model the flash write itself, and ignores the events on
-    the USB screen (GUI 0x6003). Not yet camera-tested.
+    Proof: boot lab 2026-12-12 (the power-off lab of the USB live view notes), with no cable: `sdk api A02 1 3` and
+    `1 1` ran the column copy 0x7E706B75 twice within 0.2 s, the shell stopped answering, and the next start read
+    setting 22's column 3 changed. On the lab's USB screen (GUI 0x6003) modes 1 and 2 with reasons 1 and 3 answered
+    API_ERROR_FAIL and did nothing; reason 6 (force) ran the copy there. A live session (GUI 0x5300) is not in the
+    lab. The flash write and the card close are not modelled. Not yet camera-tested.
 
     Raises:
-        StartError: a recording runs, or the card was still written after ``card_wait`` s.
+        StartError: a recording runs, the card was still written after ``card_wait`` s, or the camera refused.
     """
     if camprim.mov_task_state(cam.link) == MOV_RECORDING:
         raise StartError(
@@ -537,12 +542,18 @@ def power_off(cam: Cam, card_wait: float = 30.0) -> None:
         raise StartError(
             f"the card was still being written after {card_wait:.0f} s: the camera stays on"
         )
+    cam.say("switching the camera off (sdk api A02 1 3: normal shutdown, USB)")
     with deferred_signals():
-        for i, word in enumerate(POWER_EVENTS):
-            if i:
-                cam.wait(0.12)
-            camprim.app_evstat(cam.link, word)
-    cam.say("switching the camera off (its ON/OFF power-off sequence)")
+        try:
+            reply = camprim.sdk_api(cam.link, *SHUTDOWN)
+        except (UnavailableError, ReplyError):
+            # the lab's shell gave no answer once the shutdown ran: the camera is going off
+            cam.say("no answer to the shutdown: the camera is switching off")
+            return
+    if "API_ERROR_FAIL" in reply.words:
+        raise StartError(
+            "the camera refused the shutdown in this state (API_ERROR_FAIL): it stays on"
+        )
 
 
 #: The longest ``wait_card_idle`` of the movie recipes (s): a photo's save takes 4 to 8 s (camera, MTP runs
