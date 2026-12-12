@@ -182,12 +182,48 @@ class PtpTransport:
         guard: camshell.Guard,
         closer: Any,
     ) -> None:
-        """Use the two sessions (on one wrap), ``guard`` for shell lines and ``closer`` to end."""
+        """Use the two sessions (on one wrap), ``guard`` for shell lines and ``closer`` to end.
+
+        Every shell line, ``live`` and PTP read first passes ``state`` (``camstate.Preconditions``), read by peek
+        just before it is sent; the shell session's own ``run`` (which `camera run` scripts call) is wrapped the
+        same way, so no caller can skip it.
+        """
+        from . import camstate
+
         self.live_session, self.shell_session = live_session, shell_session
         self.guard, self.closer = guard, closer
-        self.lock = threading.Lock()
+        # reentrant: a state check peeks while a shell line holds the lock
+        self.lock = threading.RLock()
         #: True once live started shooting: ``close`` then ends the session on the camera too (``END_SESSION``).
         self.lived = False
+        self.state = camstate.Preconditions(self.peek)
+        run = shell_session.run
+
+        def checked(line: str) -> str:
+            """The shell session's ``run``, after the state check.
+
+            Raises:
+                PermissionError: when the camera's state does not allow the line (nothing is sent).
+            """
+            with self.lock:
+                why = self.state.check(line)
+                if why:
+                    raise PermissionError(f"{line!r} is refused now: {why}")
+                answer = run(line)
+            self.state.sent(line)
+            return answer
+
+        setattr(shell_session, "run", checked)
+
+    def _allowed(self, what: str) -> None:
+        """Refuse a PTP operation that is not a peek while the camera's state does not allow it.
+
+        Raises:
+            PermissionError: with the condition that failed and what was read.
+        """
+        why = self.state.check(None)
+        if why:
+            raise PermissionError(f"{what} is refused now: {why}")
 
     def peek(self, address: int, length: int) -> bytes:
         """Return camera RAM.
@@ -198,6 +234,8 @@ class PtpTransport:
         """
         with self.lock:
             code, _, data = self.live_session.request(PEEK, [address, length])
+        if code == OK and len(data) == length:
+            self.state.observe(address, data)
         if code == NOT_SUPPORTED:
             raise StartError(
                 f"this camera's firmware has no USB live view: flash the build {BUILD}"
@@ -209,8 +247,13 @@ class PtpTransport:
         return data
 
     def live(self, parameter: int) -> int:
-        """Send live; return the answer code."""
+        """Send live; return the answer code.
+
+        Raises:
+            PermissionError: when the camera's state does not allow it now (nothing is sent).
+        """
         with self.lock:
+            self._allowed(f"live 0x{parameter:X}")
             code, _, _ = self.live_session.request(LIVE, [parameter])
         if code == OK and parameter != END_SESSION:
             self.lived = True
@@ -229,14 +272,18 @@ class PtpTransport:
         why = self.guard.check(line)
         if why:
             raise PermissionError(f"{line!r} is refused: {why}")
-        with self.lock:
-            answer = self.shell_session.run(line)
+        answer = self.shell_session.run(line)  # with the state check (``__init__``)
         self.guard.learn(line, answer)
         return answer
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
-        """Send one read-only operation (``READ_OPS``)."""
+        """Send one read-only operation (``READ_OPS``).
+
+        Raises:
+            PermissionError: when the camera's state does not allow it now (nothing is sent).
+        """
         with self.lock:
+            self._allowed(f"0x{code:04X}")
             answer, _, data = self.live_session.request(code, params)
         return answer, data
 
@@ -254,8 +301,12 @@ class PtpTransport:
         with self.lock:
             try:
                 if self.lived:
-                    # a firmware before usb-tools-4 answers 0x201D; a link that is gone raises: either way go on
-                    with contextlib.suppress(UnavailableError, OSError):
+                    # a firmware before usb-tools-4 answers 0x201D; a link that is gone raises; the state may refuse
+                    # it (the camera saves a photo): go on in every case, the link's session is closed below
+                    with contextlib.suppress(
+                        UnavailableError, OSError, PermissionError
+                    ):
+                        self._allowed("live 0x200 (the end of our session)")
                         self.live_session.request(LIVE, [END_SESSION])
             finally:
                 self.closer()
