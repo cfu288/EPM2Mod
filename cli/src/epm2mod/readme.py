@@ -400,6 +400,89 @@ def cam_api_block(paths: RepoPaths, folder: Path) -> str:
     return "\n".join(out).lstrip("\n") + "\n"
 
 
+def _raises(doc: str) -> list[tuple[str, str]]:
+    """Return the (error, meaning) entries of the ``Raises:`` section of the docstring ``doc``."""
+    entries: list[tuple[str, str]] = []
+    for line in doc.split("Raises:", 1)[1].splitlines() if "Raises:" in doc else []:
+        name, colon, meaning = line.strip().partition(": ")
+        if line.startswith("    ") and not line.startswith("     ") and colon:
+            entries.append((name, meaning))
+        elif entries and line.strip():
+            entries[-1] = (entries[-1][0], entries[-1][1] + " " + line.strip())
+    return entries
+
+
+def cam_layers_block(paths: RepoPaths, folder: Path) -> str:
+    """Return every public function of camera API layers 1 and 2: its signature with types, what it returns, and
+    each error it raises with what the error means, all from the docstrings; then the recipes' state errors.
+    """
+    import inspect
+
+    from . import camprim, camrecipes
+
+    out: list[str] = []
+    for module, title in (
+        (camprim, "Layer 1, `camprim`"),
+        (camrecipes, "Layer 2, `camrecipes`"),
+    ):
+        out += [
+            "",
+            f"### {title}",
+            "",
+            "| Function | Returns | What it does | Raises |",
+            "|---|---|---|---|",
+        ]
+        for name, function in vars(module).items():
+            if (
+                name.startswith("_")
+                or not inspect.isfunction(function)
+                or function.__module__ != module.__name__
+            ):
+                continue
+            signature = inspect.signature(function)
+            doc = (inspect.getdoc(function) or "").replace("``", "`")
+            raises = "<br>".join(
+                f"{_code(error)}: {cell(meaning)}" for error, meaning in _raises(doc)
+            )
+            # the annotations are strings (``from __future__ import annotations``): show them without quotes
+            parameters = ", ".join(
+                {"VAR_POSITIONAL": "*", "VAR_KEYWORD": "**"}.get(
+                    parameter.kind.name, ""
+                )
+                + f"{parameter.name}: {parameter.annotation}"
+                + (
+                    ""
+                    if parameter.default is parameter.empty
+                    else f" = {parameter.default!r}"
+                )
+                for parameter in signature.parameters.values()
+            )
+            cells = [
+                _code(f"{name}({parameters})"),
+                _code(str(signature.return_annotation)),
+                cell(doc.split("\n\n", 1)[0]),
+                raises or "nothing",
+            ]
+            out.append("| " + " | ".join(cells) + " |")
+    out += [
+        "",
+        "### The recipes' state errors",
+        "",
+        "Each is a `camrecipes.CameraStateError` (a `camlink.StartError`). Its `read` holds the words that the recipe "
+        "read by peek, and its `todo` says what to do.",
+        "",
+        "| Error | When |",
+        "|---|---|",
+    ]
+    for name, error in vars(camrecipes).items():
+        if inspect.isclass(error) and issubclass(error, camrecipes.CameraStateError):
+            summary = (
+                (inspect.getdoc(error) or "").replace("``", "`").split("\n\n", 1)[0]
+            )
+            out.append(f"| {_code(name)} | {cell(summary)} |")
+    return "\n".join(out).lstrip("\n") + "\n"
+
+
 def _sdk_queries(paths: RepoPaths, data: dict[str, Any], folder: Path) -> list[str]:
     """Return the table of the ``sdk api`` queries that may be sent, and their camera examples."""
     rows = {row["name"]: row for row in _tsv(paths.cam_sdk_api)}
@@ -507,6 +590,7 @@ BLOCKS: dict[str, Callable[[RepoPaths, Path], str]] = {
     "films": films_block,
     "cam-reference": cam_reference_block,
     "cam-api": cam_api_block,
+    "cam-layers": cam_layers_block,
     "cam-never": cam_never_block,
     "cam-others": cam_others_block,
     "cam-sdk-groups": cam_sdk_groups_block,

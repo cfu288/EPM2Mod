@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import inspect
 import unittest
 from pathlib import Path
 
@@ -32,6 +33,66 @@ def direct_uses(source: str) -> list[str]:
     return found
 
 
+#: What the link's operations raise: a refusal by the allow-list, or a link that fails.
+LINK_RAISES = {"PermissionError", "UnavailableError"}
+
+
+def raised(path: Path, below: dict[str, set[str]]) -> dict[str, set[str]]:
+    """Return the errors that each function of the module ``path`` can raise: its own ``raise`` statements, the
+    link's operations (``LINK_RAISES``), and what the functions it calls raise (``below`` for ``camprim.NAME``)."""
+    functions = {
+        node.name: node
+        for node in ast.parse(path.read_text("utf-8")).body
+        if isinstance(node, ast.FunctionDef)
+    }
+    own: dict[str, set[str]] = {}
+    calls: dict[str, set[str]] = {}
+    for name, function in functions.items():
+        errors, called = set(), set()
+        caught: dict[int, set[str]] = {}  # id of a call node -> the errors a try around it handles
+        for statement in function.body:
+            for node in ast.walk(statement):
+                if isinstance(node, ast.Try):
+                    handled = {
+                        h.type.id
+                        for h in node.handlers
+                        if isinstance(h.type, ast.Name)
+                        and not any(isinstance(n, ast.Raise) for b in h.body for n in ast.walk(b))
+                    }
+                    for inner in (n for b in node.body for n in ast.walk(b)):
+                        caught.setdefault(id(inner), set()).update(handled)
+        for node in (n for statement in function.body for n in ast.walk(statement)):
+            if isinstance(node, ast.Call) and id(node) in caught:
+                if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
+                    if node.func.value.id == "camprim":
+                        errors |= below.get(node.func.attr, set()) - caught[id(node)]
+                        continue
+            if isinstance(node, ast.Raise) and node.exc is not None:
+                error = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+                if isinstance(error, (ast.Name, ast.Attribute)):
+                    errors.add(error.id if isinstance(error, ast.Name) else error.attr)
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                called.add(node.func.id)
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                owner = node.func.value
+                if isinstance(owner, ast.Name) and owner.id == "camprim":
+                    errors |= below.get(node.func.attr, set())
+                elif node.func.attr in ("shell", "peek", "live") and not (
+                    isinstance(owner, ast.Name) and owner.id == "re"
+                ):
+                    errors |= LINK_RAISES
+        own[name], calls[name] = errors, called
+
+    def total(name: str, seen: frozenset[str]) -> set[str]:
+        """The errors of ``name`` and of the module functions it calls."""
+        out = set(own[name])
+        for other in calls[name] & set(functions) - seen:
+            out |= total(other, seen | {name})
+        return out
+
+    return {name: total(name, frozenset()) for name in functions}
+
+
 class LayerTests(unittest.TestCase):
     """A user command module never calls a movie, photo or power primitive itself."""
 
@@ -42,6 +103,19 @@ class LayerTests(unittest.TestCase):
         for name in USER_MODULES:
             with self.subTest(name):
                 self.assertEqual(direct_uses((PACKAGE / name).read_text("utf-8")), [])
+
+
+    def test_each_layer_function_names_the_errors_it_can_raise(self) -> None:
+        from epm2mod import camprim, camrecipes, readme
+
+        below = raised(PACKAGE / "camprim.py", {})
+        for module, errors in ((camprim, below), (camrecipes, raised(PACKAGE / "camrecipes.py", below))):
+            for name, function in vars(module).items():
+                if name.startswith("_") or not inspect.isfunction(function) or function.__module__ != module.__name__:
+                    continue
+                with self.subTest(f"{module.__name__}.{name}"):
+                    doc = inspect.getdoc(function) or ""
+                    self.assertEqual({e for e, _ in readme._raises(doc)}, errors[name])
 
 
 if __name__ == "__main__":

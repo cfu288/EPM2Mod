@@ -30,7 +30,11 @@ COMMANDS: dict[str, Callable[..., Any]] = {}
 
 
 def command(*lines: str) -> Callable[[F], F]:
-    """Register the decorated function as the one that sends the allow-list entries ``lines``."""
+    """Register the decorated function as the one that sends the allow-list entries ``lines``.
+
+    Raises:
+        ValueError: an allow-list line that already has a function.
+    """
 
     def register(function: F) -> F:
         """Put ``function`` in ``COMMANDS`` under each line."""
@@ -127,13 +131,24 @@ def _status(text: str, line: str) -> int:
 
 @command("app evstat <keyword>")
 def app_evstat(link: Transport, word: int) -> None:
-    """Post an event word to the application (0x0200xxxx press, 0x0201xxxx release of a key in ``Key``)."""
+    """Post an event word to the application (0x0200xxxx press, 0x0201xxxx release of a key in ``Key``).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     link.shell(f"app evstat {word:x}")
 
 
 @command("app show dbglvl")
 def app_show_dbglvl(link: Transport) -> int:
-    """The application's serial debug level."""
+    """The application's serial debug level.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = "app show dbglvl"
     return int(_find(r"debuglevel=([0-9A-Fa-f]+)", link.shell(line), line)[1], 16)
 
@@ -142,31 +157,60 @@ def app_show_dbglvl(link: Transport) -> int:
 def app_show(
     link: Transport, what: Literal["exec", "imdfunc", "hist", "evque"]
 ) -> Dump:
-    """The application's execution slots, immediate requests, debug history or event queue."""
+    """The application's execution slots, immediate requests, debug history or event queue.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return _dump(link.shell(f"app show {what}"))
 
 
 @command("app Get_CameraInfo <info>")
 def get_camera_info(link: Transport, info: int) -> int:
-    """A setting's current value (column 1 of the settings table)."""
+    """A setting's current value (column 1 of the settings table).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return _value(f"app Get_CameraInfo {info}", link)
 
 
 @command("app Get_CameraUserInfo <info>")
 def get_camera_user_info(link: Transport, info: int) -> int:
-    """A setting's stored value (column 2), the one a mode change brings back."""
+    """A setting's stored value (column 2), the one a mode change brings back.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return _value(f"app Get_CameraUserInfo {info}", link)
 
 
 @command("app Set_CameraInfo <setting>")
 def set_camera_info(link: Transport, info: int, value: int) -> int:
-    """Write a setting's current value; return the value the camera answered."""
+    """Write a setting's current value; return the value the camera answered.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return _value(f"app Set_CameraInfo {info} {value}", link)
 
 
 @command("app Set_CameraUserInfo <setting>")
 def set_camera_user_info(link: Transport, info: int, value: int) -> int:
-    """Write a setting's stored value; return the value the camera answered."""
+    """Write a setting's stored value; return the value the camera answered.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return _value(f"app Set_CameraUserInfo {info} {value}", link)
 
 
@@ -175,7 +219,12 @@ AppKey = Literal["o", "u", "d", "l", "r", "m", "i", "zd"]
 
 @command(*(f"app key {k}" for k in ("o", "u", "d", "l", "r", "m", "i", "zd")))
 def app_key(link: Transport, letter: AppKey) -> None:
-    """Post one of the application's factory key letters."""
+    """Post one of the application's factory key letters.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     link.shell(f"app key {letter}")
 
 
@@ -192,14 +241,26 @@ def _table(text: str, line: str) -> dict[int, tuple[int, ...]]:
 
 @command("app tool getmodeinfo")
 def getmodeinfo(link: Transport) -> dict[int, tuple[int, ...]]:
-    """The settings table: info id -> (current, stored, bank 0, bank 1, unknown)."""
+    """The settings table: info id -> (current, stored, bank 0, bank 1, unknown).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = "app tool getmodeinfo"
     return _table(link.shell(line), line)
 
 
 @command("app tool getmodeconf")
 def getmodeconf(link: Transport) -> dict[int, tuple[int, ...]]:
-    """The mode configuration: info id -> two numbers of unknown meaning."""
+    """The mode configuration: info id -> two numbers of unknown meaning.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = "app tool getmodeconf"
     return _table(link.shell(line), line)
 
@@ -220,7 +281,13 @@ class PrmValue:
 
 @command("prm getval <num>")
 def prm_getval(link: Transport, tag: PrmTag) -> PrmValue:
-    """Read a prm tag (the firmware's store of parameters)."""
+    """Read a prm tag (the firmware's store of parameters).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = f"prm getval {tag}"
     text = link.shell(line)
     head = _find(r"Cnt:(\d+)\(dec\), Addr:([0-9A-Fa-f]+)", text, line)
@@ -232,35 +299,64 @@ def prm_getval(link: Transport, tag: PrmTag) -> PrmValue:
 
 @command("prm getstr <num>")
 def prm_getstr(link: Transport, tag: PrmTag) -> str:
-    """Read a prm tag as a string."""
+    """Read a prm tag as a string.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = f"prm getstr {tag}"
     return _find(r"str = \[(.*)\]", link.shell(line), line)[1]
 
 
 @command("prm getval_def <num>")
 def prm_getval_def(link: Transport, tag: PrmTag) -> int:
-    """A prm tag's default value."""
+    """A prm tag's default value.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = f"prm getval_def {tag}"
     return _hex("DV", link.shell(line), line)
 
 
 @command("prm getstr_def <num>")
 def prm_getstr_def(link: Transport, tag: PrmTag) -> str:
-    """A prm tag's default string."""
+    """A prm tag's default string.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = f"prm getstr_def {tag}"
     return _find(r"DS = \[(.*)\]", link.shell(line), line)[1]
 
 
 @command("prm getdevice <num>")
 def prm_getdevice(link: Transport, tag: PrmTag) -> int:
-    """The number of the store that holds a prm tag."""
+    """The number of the store that holds a prm tag.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = f"prm getdevice {tag}"
     return int(_find(r"device = (\d+)", link.shell(line), line)[1])
 
 
 @command("prm chkload")
 def prm_chkload(link: Transport) -> tuple[str, ...]:
-    """The load code of each prm store (meaning unknown)."""
+    """The load code of each prm store (meaning unknown).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return tuple(
         line.strip() for line in link.shell("prm chkload").splitlines() if line.strip()
     )
@@ -284,13 +380,24 @@ DumpCommand = Literal[
 
 @command(*get_args(DumpCommand))
 def debug_dump(link: Transport, what: DumpCommand) -> Dump:
-    """A factory debug dump of a task's state (``take dbginfo``, ``cam mem`` ...)."""
+    """A factory debug dump of a task's state (``take dbginfo``, ``cam mem`` ...).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return _dump(link.shell(what))
 
 
 @command("play dbglv")
 def play_dbglv(link: Transport) -> tuple[int, int]:
-    """The playback debug level and dump level."""
+    """The playback debug level and dump level.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = "play dbglv"
     text = link.shell(line)
     return _hex("DbgLv", text, line), _hex("DumpLv", text, line)
@@ -318,6 +425,7 @@ def timed_shell(link: Transport, line: str, timeout: float) -> str:
     Raises:
         UnavailableError: no answer in time (the camera answers no USB operation until it is switched off), or
             as the link.
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
     """
     result: dict[str, Any] = {}
 
@@ -351,6 +459,10 @@ def mov_exec(
 
     It does not check the movie task's state: a command sent in a state that does not take it never answers. Use
     ``camrecipes.start_recording`` and ``camrecipes.stop_recording``.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
     """
     text = timed_shell(link, f"mov exec {n}", LINE_WAIT if timeout is None else timeout)
     found = re.search(r"MOV_CMD_RECORD_(?:START|END)", text)
@@ -359,7 +471,13 @@ def mov_exec(
 
 @command("mov through")
 def mov_through(link: Transport) -> tuple[int, int]:
-    """The movie live view's start flag and running flag."""
+    """The movie live view's start flag and running flag.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = "mov through"
     text = link.shell(line)
     return _hex("ucStateThroughStart", text, line), _hex(
@@ -381,7 +499,13 @@ class LensInfo:
 
 @command("lens confdata lens", "lens confdata adapter")
 def lens_confdata(link: Transport, part: Literal["lens", "adapter"]) -> LensInfo:
-    """The mounted lens's or adapter's identity."""
+    """The mounted lens's or adapter's identity.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = f"lens confdata {part}"
     text = link.shell(line)
     ids = _find(r"^id\s*=\s*([\d ]+)$", text, line)[1].split()
@@ -401,7 +525,13 @@ _SWITCH_NAMES = {
 
 @command("lens fcslimitsw", "lens llpsw", "lens pow", "lens polling")
 def lens_switch(link: Transport, name: LensSwitch) -> int:
-    """A lens driver word: focus limit switch, LLPSW, lens power or polling (1 while polling)."""
+    """A lens driver word: focus limit switch, LLPSW, lens power or polling (1 while polling).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = f"lens {name}"
     return _hex(_SWITCH_NAMES[name], link.shell(line), line)
 
@@ -423,6 +553,10 @@ def ui_key(link: Transport, key: Key, bit: Literal[0, 1]) -> KeyEvent:
     """Set a key's level in the key task, which posts the event as for a hand press (0 pressed, 1 released).
 
     The camera's answer to a shutter key is empty; its event and state are then 0.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
     """
     line = f"ui key skey {int(key)} {bit}"
     text = link.shell(line)
@@ -435,7 +569,13 @@ def ui_key(link: Transport, key: Key, bit: Literal[0, 1]) -> KeyEvent:
 
 @command("ui key pwr_fact")
 def ui_power_factor(link: Transport) -> int:
-    """What switched the camera on (0x0C seen over USB; meaning of the values unknown)."""
+    """What switched the camera on (0x0C seen over USB; meaning of the values unknown).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = "ui key pwr_fact"
     return _hex("key_poweron_factor", link.shell(line), line)
 
@@ -445,7 +585,13 @@ def ui_power_factor(link: Transport) -> int:
 
 @command("pwr vbat")
 def pwr_vbat(link: Transport) -> tuple[int, int]:
-    """The battery voltage as raw 16-bit and 8-bit ADC readings (not volts)."""
+    """The battery voltage as raw 16-bit and 8-bit ADC readings (not volts).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = "pwr vbat"
     text = link.shell(line)
     return _hex("vbat16", text, line), _hex("vbat8", text, line)
@@ -457,14 +603,26 @@ _PWR_NAMES = {"vac": "vac", "tmp": "tmp", "get_src": "src", "level": "Level"}
 
 @command("pwr vac", "pwr tmp", "pwr get_src", "pwr level")
 def pwr(link: Transport, name: PwrWord) -> int:
-    """A power word: ``vac`` and ``tmp`` raw ADC, ``get_src`` the source (0x200 battery), ``level`` percent."""
+    """A power word: ``vac`` and ``tmp`` raw ADC, ``get_src`` the source (0x200 battery), ``level`` percent.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = f"pwr {name}"
     return _hex(_PWR_NAMES[name], link.shell(line), line)
 
 
 @command("pwr pbhtmp")
 def pwr_pbhtmp(link: Transport) -> int | None:
-    """The battery holder temperature; None on this body, which has no such sensor."""
+    """The battery holder temperature; None on this body, which has no such sensor.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = "pwr pbhtmp"
     text = link.shell(line)
     return None if "no tmp" in text else _hex("tmp", text, line)
@@ -475,13 +633,23 @@ def pwr_pbhtmp(link: Transport) -> int | None:
 
 @command("file pwd")
 def file_pwd(link: Transport) -> str:
-    """The shell's working folder, for example ``sd:``."""
+    """The shell's working folder, for example ``sd:``.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return link.shell("file pwd").strip()
 
 
 @command("file cd /")
 def file_cd_root(link: Transport) -> str:
-    """Change the shell's folder to the card's root; return the new folder (``sd: /``)."""
+    """Change the shell's folder to the card's root; return the new folder (``sd: /``).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return link.shell("file cd /").strip()
 
 
@@ -498,7 +666,12 @@ class FileEntry:
 
 @command("file ls -l")
 def file_ls(link: Transport) -> tuple[FileEntry, ...]:
-    """The entries of the shell's folder."""
+    """The entries of the shell's folder.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     rows = re.finditer(
         r"^0x([0-9A-Fa-f]{2})\s+(\d+)\s+(\d+)\s+(\d{4}/[ \d]\d/[ \d]\d\s+[ \d]\d:\d\d:\d\d)\s+(\S.*?)\s*$",
         link.shell("file ls -l"),
@@ -532,21 +705,39 @@ def _sector(text: str, line: str) -> Sector:
 
 @command("file rawread <lba>")
 def file_rawread(link: Transport, lba: int) -> Sector:
-    """One 512-byte card sector."""
+    """One 512-byte card sector.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = f"file rawread {lba}"
     return _sector(link.shell(line), line)
 
 
 @command("file rawread -c <lba> <sector>")
 def file_rawread_cluster(link: Transport, cluster: int, sector: int) -> Sector:
-    """Sector ``sector`` (0 to 7) of cluster ``cluster``."""
+    """Sector ``sector`` (0 to 7) of cluster ``cluster``.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = f"file rawread -c {cluster} {sector}"
     return _sector(link.shell(line), line)
 
 
 @command("file memdump EPM2MEM.BIN <memaddr> <memlen>")
 def file_memdump(link: Transport, address: int, length: int) -> int:
-    """Write ``length`` bytes of block 0's RAM from ``address`` to EPM2MEM.BIN in the shell's folder; the status."""
+    """Write ``length`` bytes of block 0's RAM from ``address`` to EPM2MEM.BIN in the shell's folder; the status.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = f"file memdump EPM2MEM.BIN {address:08x} {length}"
     return _status(link.shell(line), line)
 
@@ -569,7 +760,13 @@ GrabPart = Literal["A", "B", "C", "D", "E", "F", "G", "H", "I"]
 @command(*(f"file memdump EPM2S<grab>{p}.BIN {r}" for p, r in GRAB_PARTS.items()))
 def file_memdump_grab(link: Transport, grab: int, part: GrabPart) -> int:
     """Write part ``part`` of screen grab ``grab`` (1 to 9) to the card; the status. Card scripts only: over the USB
-    cable the guard refuses it."""
+    cable the guard refuses it.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = f"file memdump EPM2S{grab}{part}.BIN {GRAB_PARTS[part]}"
     return _status(link.shell(line), line)
 
@@ -579,14 +776,25 @@ def file_memdump_grab(link: Transport, grab: int, part: GrabPart) -> int:
 
 @command("damage get")
 def damage_get(link: Transport) -> int:
-    """The count of damage records the firmware keeps."""
+    """The count of damage records the firmware keeps.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = "damage get"
     return _hex("damage num", link.shell(line), line)
 
 
 @command("res")
 def res(link: Transport) -> dict[str, int]:
-    """Each resource mode and its number."""
+    """Each resource mode and its number.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return {
         m[1]: int(m[2], 16)
         for m in re.finditer(
@@ -597,20 +805,36 @@ def res(link: Transport) -> dict[str, int]:
 
 @command("help")
 def shell_help(link: Transport) -> tuple[str, ...]:
-    """The command families of the shell."""
+    """The command families of the shell.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     text = link.shell("help")
     return tuple(word for line in text.splitlines()[1:] for word in line.split())
 
 
 @command("echo <word>")
 def echo(link: Transport, word: str) -> str:
-    """Print ``word`` (1 to 32 letters, digits, ``_``, ``.`` or ``-``); return the answer."""
+    """Print ``word`` (1 to 32 letters, digits, ``_``, ``.`` or ``-``); return the answer.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return link.shell(f"echo {word}").strip()
 
 
 @command("mcon Get_CameraInfo <info>")
 def mcon_get_camera_info(link: Transport, info: int) -> int:
-    """A setting's value read through the mode controller."""
+    """A setting's value read through the mode controller.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return _value(f"mcon Get_CameraInfo {info}", link)
 
 
@@ -618,7 +842,13 @@ def mcon_get_camera_info(link: Transport, info: int) -> int:
 def mcon_camera_get(
     link: Transport, which: Literal["camera_get", "camera_get2"]
 ) -> int:
-    """The mode controller's camera state (``camera_get``) or its number of the shooting mode (``camera_get2``)."""
+    """The mode controller's camera state (``camera_get``) or its number of the shooting mode (``camera_get2``).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return _value(f"mcon if {which}", link)
 
 
@@ -634,7 +864,13 @@ class SdkReply:
 
 @command("sdk api <query>")
 def sdk_api(link: Transport, query: str, arguments: str = "") -> SdkReply:
-    """Call one SDK test wrapper (``query`` from ``sdk_queries``, ``arguments`` from ``sdk_query_args``)."""
+    """Call one SDK test wrapper (``query`` from ``sdk_queries``, ``arguments`` from ``sdk_query_args``).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        ReplyError: the answer did not parse.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     line = f"sdk api {query} {arguments}".rstrip()
     text = link.shell(line)
     method = _find(r"(\w+::\w+)", text, line)[1]
@@ -660,17 +896,32 @@ def counters(reply: SdkReply) -> dict[str, int]:
 
 
 def peek(link: Transport, address: int, length: int) -> bytes:
-    """``length`` bytes of camera RAM from ``address`` (uncached view, even address, at most 2 MiB)."""
+    """``length`` bytes of camera RAM from ``address`` (uncached view, even address, at most 2 MiB).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return link.peek(address, length)
 
 
 def live(link: Transport, mode: LiveMode) -> int:
-    """Send 0x9487 live with ``mode``; return the camera's answer code."""
+    """Send 0x9487 live with ``mode``; return the camera's answer code.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return link.live(int(mode))
 
 
 def word(link: Transport, address: int) -> int:
-    """The 32-bit word at ``address``."""
+    """The 32-bit word at ``address``.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     value: int = struct.unpack("<I", link.peek(address, 4))[0]
     return value
 
@@ -696,12 +947,22 @@ MOV_FN_READY, MOV_FN_RECORDING = 0x7E6C48D0, 0x7E6C506C
 
 
 def mov_task_state(link: Transport) -> int:
-    """MOV_TASK's state number."""
+    """MOV_TASK's state number.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return word(link, MOV_STATE)
 
 
 def mov_task_function(link: Transport) -> int:
-    """MOV_TASK's state function."""
+    """MOV_TASK's state function.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return word(link, MOV_CONTEXT)
 
 
@@ -717,7 +978,12 @@ STOP_WORDS = {
 
 
 def movrec_stop_words(link: Transport) -> dict[str, int]:
-    """The words of ``STOP_WORDS``, by name."""
+    """The words of ``STOP_WORDS``, by name.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return {
         name: struct.unpack("<I", link.peek(a, n))[0]
         for name, (a, n) in STOP_WORDS.items()
@@ -730,7 +996,12 @@ GUI_STATE = 0xBE4FD096
 
 
 def gui_state(link: Transport) -> int:
-    """The camera's GUI state."""
+    """The camera's GUI state.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     state: int = struct.unpack("<H", link.peek(GUI_STATE, 2))[0]
     return state
 
@@ -744,7 +1015,12 @@ MEDIA_WRITING = 0xA02B0D08
 
 
 def media_writing(link: Transport) -> bool:
-    """True while the camera writes a photo to the card (``MEDIA_WRITING``)."""
+    """True while the camera writes a photo to the card (``MEDIA_WRITING``).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return word(link, MEDIA_WRITING) != 0
 
 
@@ -754,7 +1030,12 @@ MEDIA_OVERRIDE, MEDIA_STATE = 0xA02B1FA4, 0xA02B1FA0
 
 
 def media_state(link: Transport) -> int:
-    """The media state the movie start check reads: the override when it is set, else the card's (0xF000 ready)."""
+    """The media state the movie start check reads: the override when it is set, else the card's (0xF000 ready).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     override = word(link, MEDIA_OVERRIDE) & 0xFFFF
     if override != 0xFFFF:
         return override
@@ -766,12 +1047,22 @@ LIMIT = 0xA05B1D44
 
 
 def recorder_limit(link: Transport) -> int:
-    """The recorder's frame limit (frames; 47850 on the camera, 2026-12-11)."""
+    """The recorder's frame limit (frames; 47850 on the camera, 2026-12-11).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return word(link, LIMIT)
 
 
 def card_write_switch(link: Transport) -> int:
-    """The card-write switch word: 0 off, else 1 + the movie writes skipped."""
+    """The card-write switch word: 0 off, else 1 + the movie writes skipped.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return word(link, WRITES_OFF_WORD)
 
 
@@ -780,7 +1071,12 @@ RING_ENTRY = 0xA05B25A4
 
 
 def stream_address(link: Transport) -> int:
-    """The pool table's word that holds the H.264 stream's start (0 until a recording made it)."""
+    """The pool table's word that holds the H.264 stream's start (0 until a recording made it).
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return word(link, RING_ENTRY)
 
 
@@ -789,7 +1085,12 @@ SHOWN = 0xA0505F40
 
 
 def shown_page(link: Transport) -> int:
-    """The address of the video page the display shows."""
+    """The address of the video page the display shows.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     return word(link, SHOWN)
 
 
@@ -810,6 +1111,7 @@ def find_samples(peek: Callable[[int, int], bytes]) -> int:
 
     Raises:
         UnavailableError: when the heap holds no row of 60 video samples (the camera does not record).
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
     """
     words = struct.unpack(
         "<449I", peek(HEAP, 4 * 449)
@@ -847,7 +1149,12 @@ def find_samples(peek: Callable[[int, int], bytes]) -> int:
 
 
 def sample_row(peek: Callable[[int, int], bytes], first: int) -> bool:
-    """True when ``first`` still starts ``VIDEO_SAMPLES`` video sample objects (their class words), in one peek."""
+    """True when ``first`` still starts ``VIDEO_SAMPLES`` video sample objects (their class words), in one peek.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     raw = peek(first, VIDEO_SAMPLES * SAMPLE_SIZE)
     return all(
         struct.unpack_from("<I", raw, k * SAMPLE_SIZE)[0] == SAMPLE_CLASS
@@ -869,7 +1176,12 @@ class VideoSample:
 def video_samples(
     peek: Callable[[int, int], bytes], first: int
 ) -> dict[int, VideoSample]:
-    """Frame number -> its sample, from one ``peek`` (``link.peek``) of the 60 samples from ``first``."""
+    """Frame number -> its sample, from one ``peek`` (``link.peek``) of the 60 samples from ``first``.
+
+    Raises:
+        PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+    """
     raw = peek(first, VIDEO_SAMPLES * SAMPLE_SIZE)
     table = {}
     for k in range(VIDEO_SAMPLES):
