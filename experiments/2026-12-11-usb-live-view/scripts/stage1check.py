@@ -1,0 +1,228 @@
+"""stage1check.py STEP OUT [MINUTES]: the camera runs of the stage 1 test plan (docs/release-tests/usb-tools-3.md).
+
+    uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py session OUT 12
+    uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py unplug OUT 4
+    uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py hour OUT 62
+    uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py start OUT
+
+Linux, camera in USB mode Storage on this computer, firmware usb-tools-3. Each step writes OUT/STEP-*.{json,log} and
+prints one PASS or FAIL line per criterion; the exit status is the number of FAILs.
+
+- session: card state and settings snapshot; `camera live --report` for MINUTES with the delay page open for the
+  first 40 s (the camera faces this computer's screen); at 2 min the controls (white balance, exposure compensation,
+  focus, one photo, the values put back); then Ctrl-C (SIGINT); snapshot and card state again. Q1, L1, D1, D2, C1, F1.
+- unplug: `camera live` for MINUTES; the owner pulls the cable when the line says so and plugs it back 10 s later.
+  F1: the link loss is seen, frames come again, the old recording is stopped, the card stays as it was.
+- hour: `camera live --report` for MINUTES on mains power; R1.
+- start: `camera live` once as the camera is (for F2 with the card out, or USB Mode Auto); prints its one line.
+
+Research code: it drives the production command and judges its report.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import urllib.request
+import webbrowser
+from pathlib import Path
+from typing import Any
+
+CLI = ["uv", "run", "--no-sync", "epm2mod"]
+PORT = 8484
+FAILS: list[str] = []
+
+
+def verdict(name: str, passed: bool, text: str) -> None:
+    """Print one criterion's line."""
+    print(f"{'PASS' if passed else 'FAIL'} {name}: {text}", flush=True)
+    if not passed:
+        FAILS.append(name)
+
+
+def card_device() -> str | None:
+    """The camera card's partition (the USB disk whose vendor is OLYMPUS)."""
+    out = json.loads(subprocess.run(["lsblk", "-J", "-o", "NAME,VENDOR,MODEL,TYPE"], capture_output=True,
+                                    text=True).stdout or "{}")
+    for disk in out.get("blockdevices", []):
+        if "OLYMPUS" in (disk.get("vendor") or "").upper() or "E-PM2" in (disk.get("model") or ""):
+            parts = disk.get("children") or [disk]
+            return "/dev/" + parts[0]["name"]
+    return None
+
+
+def card_state() -> dict[str, Any]:
+    """Mount the card, list DCIM (path and size) and the free bytes, unmount it."""
+    for _ in range(30):
+        device = card_device()
+        if device:
+            break
+        time.sleep(2)
+    else:
+        raise SystemExit("the camera's card is not seen on USB: is the camera on, in Storage mode?")
+    answer = subprocess.run(["udisksctl", "mount", "-b", device], capture_output=True, text=True)
+    mounted = re.search(r" at (\S+)", answer.stdout)
+    point = Path(mounted.group(1).rstrip(".")) if mounted else None
+    if point is None:  # already mounted
+        found = subprocess.run(["findmnt", "-n", "-o", "TARGET", device], capture_output=True, text=True).stdout
+        point = Path(found.strip())
+    files = {str(p.relative_to(point)): p.stat().st_size for p in sorted((point / "DCIM").rglob("*")) if p.is_file()}
+    state = {"free": shutil.disk_usage(point).free, "files": files}
+    subprocess.run(["udisksctl", "unmount", "-b", device], capture_output=True)
+    return state
+
+
+def compare_cards(before: dict[str, Any], after: dict[str, Any], photos: int) -> None:
+    """D1 and D2 from two card states."""
+    new = {k: v for k, v in after["files"].items() if k not in before["files"]}
+    gone = [k for k in before["files"] if k not in after["files"]]
+    movies = {k: v for k, v in new.items() if k.upper().endswith(".MOV")}
+    stills = [k for k in new if k.upper().endswith((".JPG", ".ORF"))]
+    other = [k for k in new if k not in movies and k not in stills]
+    still_bytes = sum(new[k] for k in stills)
+    # each new file takes at most one cluster beyond its bytes (32 KiB clusters on SDHC)
+    slack = 32768 * len(new) + still_bytes
+    lost = before["free"] - after["free"]
+    verdict("D1 card", not gone and not other and all(v == 0 for v in movies.values()) and lost <= slack,
+            f"new movies {movies}, nothing removed: {not gone}, other new files {other}, free space {lost} bytes "
+            f"less ({still_bytes} of them photos)")
+    jpgs = [k for k in stills if k.upper().endswith(".JPG")]
+    verdict("D2", len(jpgs) == photos, f"{len(jpgs)} new JPEG for {photos} photos taken: {stills}")
+
+
+def snapshot(path: Path) -> None:
+    """``camera snapshot`` into path."""
+    subprocess.run(CLI + ["camera", "snapshot", str(path)], check=True)
+
+
+def api(path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    """One request to the running ``camera live``."""
+    request = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", method="GET" if body is None else "POST",
+                                     data=None if body is None else json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=30) as answer:
+        result: dict[str, Any] = json.loads(answer.read())
+        return result
+
+
+def live(out: Path, name: str, extra: list[str]) -> subprocess.Popen[str]:
+    """Start ``camera live`` with its output in OUT/NAME.log; wait for its pages."""
+    log = (out / f"{name}.log").open("w")
+    proc = subprocess.Popen(CLI + ["camera", "live", "--report", str(out / f"{name}.json"), *extra],
+                            stdout=log, stderr=subprocess.STDOUT, text=True)
+    for _ in range(60):
+        time.sleep(1)
+        if "frame" in (out / f"{name}.log").read_text() or proc.poll() is not None:
+            break
+    return proc
+
+
+def stop(proc: subprocess.Popen[str], out: Path, name: str) -> str:
+    """Ctrl-C, then the log."""
+    proc.send_signal(signal.SIGINT)
+    proc.wait(60)
+    return (out / f"{name}.log").read_text()
+
+
+def judge_f1(text: str) -> None:
+    """F1 from a log: the stop press is printed with its time and the encoder was seen to stop."""
+    verdict("F1 stop", bool(re.search(r"\d\d:\d\d:\d\d movie button \(stop\): ui key skey 4617 1", text))
+            and "recording stopped" in text, "stop press logged and the encoder stopped")
+
+
+def session(out: Path, minutes: float) -> None:
+    """Q1, L1, D1, D2, C1 and F1 (Ctrl-C)."""
+    before = card_state()
+    snapshot(out / "before.json")
+    proc = live(out, "session", [])
+    webbrowser.open(f"http://127.0.0.1:{PORT}/latency")
+    time.sleep(40)
+    webbrowser.open(f"http://127.0.0.1:{PORT}/")
+    time.sleep(80)
+    offer = {c["id"]: c for c in api("/api/controls")["settings"]}
+    checks = []
+    for info, value in ((9, 1), (2, 170)):
+        answer = api("/api/setting", {"id": info, "value": value})
+        checks.append(answer["read"] == value)
+    api("/api/focus", {})
+    api("/api/photo", {})
+    for info in (9, 2):  # put the values back, so D1's snapshot compares like with like
+        api("/api/setting", {"id": info, "value": offer[info]["current"]})
+    verdict("C1", all(checks), f"white balance and exposure compensation read back as sent: {checks}")
+    time.sleep(max(0.0, minutes * 60 - 130))
+    text = stop(proc, out, "session")
+    judge_f1(text)
+    snapshot(out / "after.json")
+    diff = subprocess.run(CLI + ["camera", "diff", str(out / "before.json"), str(out / "after.json")],
+                          capture_output=True, text=True).stdout.splitlines()
+    unexpected = [line for line in diff if not re.search(r"vbat|level|tmp|counter|shutter|l06|count", line, re.I)]
+    verdict("D1 settings", not unexpected, f"{len(diff)} differences, outside counters and battery: {unexpected}")
+    compare_cards(before, card_state(), photos=1)
+    report = json.loads((out / "session.json").read_text())["summary"]
+    verdict("Q1", report["size"] == [1920, 1080] and report["fps"] >= 29.5 and (report["dropped_share"] or 1) < 0.01,
+            f"{report['size']}, {report['fps']} fps, dropped share {report['dropped_share']}")
+    delay = report["delay_median"]
+    verdict("L1", delay is not None and delay + 1 / 30 <= 0.3 and report["delays"] >= 20,
+            f"median {delay} s + one frame over {report['delays']} screen changes")
+    (out / "session-verdicts.json").write_text(json.dumps({"fails": FAILS, "summary": report}, indent=1))
+
+
+def unplug(out: Path, minutes: float) -> None:
+    """F1 with a pulled cable."""
+    before = card_state()
+    proc = live(out, "unplug", [])
+    print(">>> pull the USB cable now; plug it back in 10 s later", flush=True)
+    for _ in range(int(minutes * 60)):
+        time.sleep(1)
+        if "waiting for the camera" in (out / "unplug.log").read_text():
+            break
+    print(">>> link loss seen; plug the cable back in", flush=True)
+    for _ in range(120):
+        time.sleep(1)
+        text = (out / "unplug.log").read_text()
+        if text.count("following the") >= 2:
+            break
+    time.sleep(30)
+    text = stop(proc, out, "unplug")
+    verdict("F1 unplug", "link was lost" in text and text.count("following the") >= 2,
+            "the loss was seen and the stream came back with no restart of the computer")
+    judge_f1(text)
+    compare_cards(before, card_state(), photos=0)
+
+
+def hour(out: Path, minutes: float) -> None:
+    """R1 on mains power."""
+    proc = live(out, "hour", [])
+    time.sleep(minutes * 60)
+    stop(proc, out, "hour")
+    report = json.loads((out / "hour.json").read_text())["summary"]
+    verdict("R1", report["seconds"] >= 3600 and report["gaps_over_2s"] == 0 and report["restarts"] >= 2,
+            f"{report['seconds']} s, longest gap {report['longest_gap']} s, restarts {report['restarts']} "
+            f"(gaps {report['restart_gaps']} s)")
+
+
+def start(out: Path) -> None:
+    """F2: one start as the camera is."""
+    answer = subprocess.run(CLI + ["camera", "live", "--frames", "1", "--out", str(out / "start")],
+                            capture_output=True, text=True, timeout=120)
+    lines = [line for line in answer.stderr.splitlines() if line.startswith("epm2mod: ")]
+    verdict("F2", answer.returncode == 6 and len(lines) == 1, f"exit {answer.returncode}: {lines}")
+
+
+def main() -> int:
+    """Run one step."""
+    step, out = sys.argv[1], Path(sys.argv[2])
+    out.mkdir(parents=True, exist_ok=True)
+    minutes = float(sys.argv[3]) if len(sys.argv) > 3 else 0.0
+    {"session": lambda: session(out, minutes or 12), "unplug": lambda: unplug(out, minutes or 4),
+     "hour": lambda: hour(out, minutes or 62), "start": lambda: start(out)}[step]()
+    return len(FAILS)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
