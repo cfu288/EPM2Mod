@@ -92,7 +92,7 @@ const fitOn = (patches: ModelData, cube: ReturnType<typeof parseCube>) =>
   fitLut(model, patches, (r, g, b) => applyCube(cube, r, g, b), { fast: true })
 const group = (fit: ReturnType<typeof fitOn>, id: string) => fit.score.groups.find((g) => g.id === id)
 
-// The kinds of LUT that photographers reported as hard to fit. About 30 seconds each.
+// The kinds of LUT that photographers reported as hard to fit. About 30 seconds each on a fast computer.
 describe('fitLut on reported LUTs', { timeout: 300_000 }, () => {
   it('keeps a dimmed white, so highlights roll off as in the LUT', () => {
     // the LUT takes white to 229 of 255; a fit from neutral curves alone kept the camera's white (1.1 L* too light)
