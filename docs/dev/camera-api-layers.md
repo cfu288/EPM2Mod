@@ -138,7 +138,7 @@ EPM2MOD_WRITE_GOLDEN=1 uv run python -m unittest cli/tests/test_camgolden.py
 
 Layer 1 does not check the camera state: `mov_exec` in the wrong state never receives a reply, and a photo during a `mov exec` recording hung the camera every time (2026-12-12). Layers 2 and 3 hold every state check:
 
-- A movie line waits until the media-writing flag 0xA02B0D08 reads 0 and 2 s have passed since it last read 1, else `CardBusy`.
+- A movie line waits until the media-writing flag 0xA02B0D08 reads 0 twice in a row after a 1 (`CLEAR_READS`). Else it raises `CardBusy`.
 - A movie start needs MOV_TASK state 2 with the ready function, else `RecordingNotReady` with the state and function read. A start within 5 s of a photo whose save was not seen raises `PhotoPending`.
 - A movie end needs state 6 or 10 with the matching function, else `RecordingNotReady`.
 - A movie start and a photo need a shooting screen (GUI state 0x5000 to 0x5FFF), else `NotInLiveView`.
@@ -250,7 +250,7 @@ Generated from the docstrings by `uv run epm2mod repo generate`. `cli/tests/test
 | `dump_memory(cam: Cam, address: int, length: int)` | `bytes` | Read `length` bytes of block 0's RAM from `address` through a card file: `file cd /`, `file memdump`, the file's cluster from `file ls -l`, then `file rawread -c` for each sector. Once per connection (the guard allows one memdump per run). | `PermissionError`: a range or a length that the allow-list does not allow, or a second dump.<br>`ReplyError`: a status other than 0 or no file of that size.<br>`UnavailableError`: the link failed or the camera did not answer. |
 | `read_build_label(cam: Cam)` | `str` | The firmware's build label (`EPM2Mod ...`), to check that a flash took. Proof: camera 2026-12-07. | `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.<br>`ReplyError`: the answer did not parse.<br>`UnavailableError`: the link failed or the camera did not answer. |
 | `power_off(cam: Cam)` | `None` | Refuse: there is no clean power-off over USB (`CONNECTED_OFF`). Kept so callers get the reason. | `StartError`: always. |
-| `wait_card_idle(cam: Cam, timeout: float = 15.0)` | `bool` | True once the camera does not write a photo to the card (`camprim.media_writing`), looked at with peek every `POLL` for at most `timeout` s, then `QUIET` s after the flag was last seen at 1; nothing is sent to the shell meanwhile. False after `timeout` (said): the caller then sends nothing. The GUI state is not a condition yet: a `mov exec` start in GUI state 0x5302 worked (camera movx4), and whether the flag covers the whole save is still to be measured with a peek-only camera probe. | `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.<br>`UnavailableError`: the link failed or the camera did not answer. |
+| `wait_card_idle(cam: Cam, timeout: float = 15.0)` | `bool` | True once the camera does not write a photo to the card (`camprim.media_writing`), looked at with peek every `POLL` for at most `timeout` s; after a 1 it takes `CLEAR_READS` reads of 0 in a row. Nothing is sent to the shell meanwhile. False after `timeout` (said): the caller then sends nothing. The GUI state is not a condition yet: a `mov exec` start in GUI state 0x5302 worked (camera movx4), and whether the flag covers the whole save is still to be measured with a peek-only camera probe. | `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.<br>`UnavailableError`: the link failed or the camera did not answer. |
 
 ### The recipes' state errors
 
@@ -259,7 +259,7 @@ Each is a `camrecipes.CameraStateError` (a `camlink.StartError`). Its `read` hol
 | Error | When |
 |---|---|
 | `CameraStateError` | A recipe refused to send: the camera's state, read by peek, does not allow the command now. Nothing was sent. |
-| `CardBusy` | The camera writes to the card (the media-writing flag read 1 within `QUIET` s): only peeks may go now. |
+| `CardBusy` | The camera writes to the card (the media-writing flag read 1): only peeks may go now. |
 | `PhotoPending` | A photo's full press was sent and its save has not been seen yet: no movie start. |
 | `DirectRecordingActive` | A recording started with `mov exec` runs: no photo into it (every one hung the camera, 2026-12-12). |
 | `NotInLiveView` | The GUI state is not a shooting screen (`LIVE_VIEW_STATES`): no movie start and no photo. |

@@ -144,7 +144,7 @@ class MovieTests(unittest.TestCase):
         cam = cam_of(saved)
         camrecipes.take_photo(cam)
         self.assertTrue(camrecipes.start_recording(cam))
-        self.assertGreaterEqual(saved.clock, 1.25 + camrecipes.QUIET)
+        self.assertGreaterEqual(saved.clock, 1.25)
 
     def test_the_movie_button(self) -> None:
         link = RecCamera()
@@ -259,7 +259,16 @@ class ReadTests(unittest.TestCase):
         link = ScriptLink(words=words)
         cam = Cam(link, wait=wait, clock=lambda: now[0])
         self.assertTrue(camrecipes.wait_card_idle(cam))
-        self.assertGreaterEqual(now[0], 0.1 + camrecipes.QUIET)  # and 2 s of quiet after the flag cleared
+        self.assertAlmostEqual(now[0], 0.15 + camrecipes.POLL)  # two reads of 0 in a row, one poll apart
+        reads = iter([1, 0, 1, 0, 0])  # a single 0 between two 1s does not end the save
+
+        class Flicker(ScriptLink):
+            def peek(self, address: int, length: int) -> bytes:
+                return bytes([next(reads)]).ljust(length, b"\0")
+
+        flicker = Cam(Flicker(), wait=lambda s: None)
+        self.assertTrue(camrecipes.wait_card_idle(flicker))
+        self.assertEqual(list(reads), [])
         self.assertEqual(link.lines, [])  # only peeks while the card is written
         busy = ScriptLink(words={camprim.MEDIA_WRITING: 1})
         self.assertFalse(camrecipes.wait_card_idle(Cam(busy, wait=lambda s: None), timeout=1))

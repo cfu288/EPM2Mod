@@ -65,7 +65,7 @@ class CameraStateError(StartError):
 
 
 class CardBusy(CameraStateError):
-    """The camera writes to the card (the media-writing flag read 1 within ``QUIET`` s): only peeks may go now."""
+    """The camera writes to the card (the media-writing flag read 1): only peeks may go now."""
 
 
 class PhotoPending(CameraStateError):
@@ -178,8 +178,9 @@ def past_start(cam: Cam, wait_for: float = MOV_READY_WAIT) -> int:
     return state
 
 
-#: How long after the media-writing flag last read 1 only peeks are sent (s).
-QUIET = 2.0
+#: How many reads of 0 in a row, ``POLL`` s apart, end a save that was seen at 1. Camera mflag1 (2026-12-12): a
+#: photo's flag read 1 from +0.014 s to +1.255 s after the full press, then 0; every freeze seen had the flag at 1.
+CLEAR_READS = 2
 #: How long after a photo's full press a movie start waits for its save to be seen (s); a save took 1.25 s (camera
 #: mflag1, 2026-12-12).
 PHOTO_WAIT = 5.0
@@ -804,9 +805,8 @@ CARD_WAIT = 15.0
 
 def wait_card_idle(cam: Cam, timeout: float = CARD_WAIT) -> bool:
     """True once the camera does not write a photo to the card (``camprim.media_writing``), looked at with peek every
-    ``POLL`` for at most ``timeout`` s, then ``QUIET`` s after the flag was last seen at 1; nothing is sent to the
-    shell meanwhile. False after ``timeout`` (said): the
-    caller then sends nothing. The GUI state is not a condition yet: a `mov exec` start in GUI state 0x5302 worked
+    ``POLL`` for at most ``timeout`` s; after a 1 it takes ``CLEAR_READS`` reads of 0 in a row. Nothing is sent to the
+    shell meanwhile. False after ``timeout`` (said): the caller then sends nothing. The GUI state is not a condition yet: a `mov exec` start in GUI state 0x5302 worked
     (camera movx4), and whether the flag covers the whole save is still to be measured with a peek-only camera probe.
 
     Why: on usb-tools-6 a card scan (objsync) and a `mov exec` sent while the camera saved a photo each left the camera
@@ -816,18 +816,16 @@ def wait_card_idle(cam: Cam, timeout: float = CARD_WAIT) -> bool:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
     """
-    waited, link, quiet = 0.0, cam.link, 0.0
+    waited, link, clear, seen = 0.0, cam.link, 0, False
     while True:
         if camprim.media_writing(link):
-            cam.writing_at = cam.clock()
+            cam.writing_at, clear, seen = cam.clock(), 0, True
         else:
-            # the rest of the QUIET s after the flag cleared is waited without more peeks
-            quiet = (
-                0.0
-                if cam.writing_at is None
-                else max(QUIET - (cam.clock() - cam.writing_at), 0.0)
-            )
-            break
+            clear += 1
+            if clear >= (
+                CLEAR_READS if seen else 1
+            ):  # a flag never seen at 1 needs no debounce
+                break
         if waited >= timeout:
             cam.say(
                 f"the camera still writes to the card after {timeout:.0f} s (writing word "
@@ -838,6 +836,4 @@ def wait_card_idle(cam: Cam, timeout: float = CARD_WAIT) -> bool:
         waited += POLL
     if waited:
         cam.say(f"the card was idle after {waited:.2f} s")
-    if quiet:
-        cam.wait(quiet)
     return True
