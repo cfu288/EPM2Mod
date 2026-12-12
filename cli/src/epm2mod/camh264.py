@@ -389,6 +389,8 @@ class Samples:
         """Use ``peek`` (camera memory) and the samples from ``first``."""
         self.peek, self.first, self.clock = peek, first, clock
         self.last = 0  # the number of the last frame given out (0: none yet)
+        #: False until the first poll that found samples (it starts at the newest frame).
+        self.following = False
         self.missed = 0
         self.sizes: list[int] = []
         self.stamps: list[float] = []
@@ -436,9 +438,11 @@ class Samples:
                 f"a new recording: frame numbers start again after {self.last}"
             )
             table = {n: v for n, v in table.items() if n < self.last - VIDEO_SAMPLES}
-            self.last = 0
+            # from the new recording's first frame (camera runseg: starting at its newest lost frames 1-15, 0.5 s)
+            self.last = min(table) - 1
         newest = max(table)
-        if not self.last:
+        if not self.following:
+            self.following = True
             self.last = newest - 1  # start with the newest complete frame
         elif self.last < min(table) - 1:
             self.events.append(
@@ -766,6 +770,7 @@ class Recorder:
                 f"movie task (stop): not sent, the movie task is in state {state} (no recording to end)"
             )
             return False
+        sent = self.clock()
         with deferred_signals():
             try:
                 answer = self.timed_shell(line)
@@ -773,7 +778,8 @@ class Recorder:
                 self.say(f"movie task ({why}): {error}")
                 return False
         self.say(
-            f"movie task ({why}): {line} -> {answer.strip().replace(chr(10), ' | ') or '(no answer)'}"
+            f"movie task ({why}): {line} -> {answer.strip().replace(chr(10), ' | ') or '(no answer)'} "
+            f"({self.clock() - sent:.2f} s)"
         )
         self.presses.append((self.clock(), why))
         self.answer = answer
@@ -813,10 +819,12 @@ class Recorder:
                 return False
             self.wait(POLL)
             waited += POLL
+        sent = self.clock()
         with deferred_signals():
             answer = self.timed_shell(line)
         self.say(
-            f"movie task (second end): {line} -> {answer.strip().replace(chr(10), ' | ') or '(no answer)'}"
+            f"movie task (second end, after {waited:.2f} s): {line} -> "
+            f"{answer.strip().replace(chr(10), ' | ') or '(no answer)'} ({self.clock() - sent:.2f} s)"
         )
         return name in answer and self.movie_ready()
 

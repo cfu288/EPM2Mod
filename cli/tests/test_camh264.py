@@ -1256,6 +1256,40 @@ class DirectTests(unittest.TestCase):
         self.assertEqual(recorder.samples_at, 0xA07E3144)
         self.assertLess(cam.clock - before, 0.5)
         self.assertFalse(camh264.sample_row(plain, 0xA07E3144))  # a row that is gone is searched for again
+    def test_a_new_recording_is_followed_from_its_first_frame(self) -> None:
+        # camera runseg: after each restart the first frame served was the new recording's 16th (0.5 s lost)
+        import struct
+
+        first, base, size = 0xA07E3144, 0xA52B2400, 0x100
+        samples = bytearray(camh264.VIDEO_SAMPLES * camh264.SAMPLE_SIZE)
+
+        def put(number: int) -> None:
+            at = ((number - 1) % camh264.VIDEO_SAMPLES) * camh264.SAMPLE_SIZE
+            struct.pack_into("<I", samples, at + 0x50, number)
+            struct.pack_into("<I", samples, at + 0x58, base + (number % 1000) * size)
+
+        def peek(address: int, length: int) -> bytes:
+            if address == first:
+                return bytes(samples[:length])
+            block = camh264.AUD + bytes(size - len(camh264.AUD))  # a frame every ``size`` bytes
+            offset = (address - base) % size
+            return (block * (length // size + 2))[offset : offset + length]
+
+        for n in range(1000, 1060):
+            put(n)
+        reader = camh264.Samples(peek, first)
+        reader.poll()
+        for n in range(1060, 1063):
+            put(n)
+        self.assertEqual(reader.poll() and reader.numbers[-1], 1061)
+        for n in range(1, 6):  # the new recording overwrites the first samples
+            put(n)
+        got: list[int] = []
+        for _ in range(3):
+            reader.poll()
+            got += reader.numbers
+        self.assertEqual(got[0], 1)
+        self.assertEqual(got, sorted(got))
 
 class StallTests(unittest.TestCase):
     """A photo ends the recording on the camera: the run sees the encoder stop and starts it again at once."""

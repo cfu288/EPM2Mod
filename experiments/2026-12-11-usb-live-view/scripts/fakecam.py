@@ -28,6 +28,10 @@ LOCKOUT = 1.2
 #: After the first end, the seconds before MOV_TASK waits for the second (camera movx4: the first end was done at
 #: once after its answer).
 ENDING = 0.1
+#: How long each `mov exec` line takes to answer: the first end, the second end, a start (camera runseg, df8e5b3e:
+#: the three took 1.50-1.53 s together; split as the owner's camera log read them, 0.6 / 0.5 / 0.3 s, and the rest
+#: are the waits between).
+ANSWER = {"first end": 0.6, "second end": 0.5, "start": 0.3}
 SAMPLES = 0xA07E3144
 HEAP_LO = 0x607E0000
 RING = 0xA52B2400
@@ -199,6 +203,19 @@ class FakeCamera:
             ):  # the movie task's own start and stop (camera 2026-12-12)
                 start = line.endswith("1")
                 second = not start and self.mov_function() == camh264.MOV_ENDED
+                self.lock.release()  # the camera's answer time; peeks still answer meanwhile
+                try:
+                    time.sleep(
+                        ANSWER[
+                            (
+                                "start"
+                                if start
+                                else "second end" if second else "first end"
+                            )
+                        ]
+                    )
+                finally:
+                    self.lock.acquire()
                 if (start and self.mov_state() != 2) or (
                     not start and not self.recording and not second
                 ):
