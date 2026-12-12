@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from support import ROOT  # noqa: E402  (puts cli/src on the path)
 
-from epm2mod import camh264, camlink, camlive, camshell  # noqa: E402
+from epm2mod import camh264, camlink, camlive, camprim, camshell  # noqa: E402
 from epm2mod.errors import UnavailableError  # noqa: E402
 
 PPS = b"\x00\x00\x00\x01\x68" + bytes(range(44))
@@ -428,7 +428,7 @@ class SampleCamera:
         self.struct = struct
         self.regions: dict[int, bytearray] = {}
         heap = [layout["setup"]] + [w for e in layout["entries"] for w in e] + [0] * 7
-        self.regions[camh264.HEAP] = bytearray(
+        self.regions[camprim.HEAP] = bytearray(
             struct.pack(f"<{len(heap)}I", *heap) + bytes(4 * 449)
         )
         self.objects = [
@@ -437,7 +437,7 @@ class SampleCamera:
         ]
         lo = min(self.objects)
         self.heap_lo = lo
-        self.regions[lo] = bytearray(max(self.objects) + camh264.SAMPLE_SIZE - lo)
+        self.regions[lo] = bytearray(max(self.objects) + camprim.SAMPLE_SIZE - lo)
         for o, address in zip(layout["objects"], self.objects):
             at = address - lo
             capacity = (
@@ -445,8 +445,8 @@ class SampleCamera:
                 if isinstance(o["capacity"], str)
                 else o["capacity"]
             )
-            struct.pack_into("<I", self.regions[lo], at, camh264.SAMPLE_CLASS)
-            struct.pack_into("<I", self.regions[lo], at + 0x70, camh264.SAMPLE_SECOND)
+            struct.pack_into("<I", self.regions[lo], at, camprim.SAMPLE_CLASS)
+            struct.pack_into("<I", self.regions[lo], at + 0x70, camprim.SAMPLE_SECOND)
             struct.pack_into("<I", self.regions[lo], at + 0x5C, capacity)
         self.video = sorted(
             a
@@ -456,7 +456,7 @@ class SampleCamera:
                 if isinstance(o["capacity"], str)
                 else o["capacity"]
             )
-            == camh264.VIDEO_CAPACITY
+            == camprim.VIDEO_CAPACITY
         )
         self.regions[self.RING] = bytearray(0x400000)
         self.limit, self.keep = limit, keep
@@ -509,7 +509,7 @@ class SampleTests(unittest.TestCase):
         cam = SampleCamera()
         for _ in range(3):
             cam.frame()
-        self.assertEqual(camh264.find_samples(cam.peek), 0xA07E3144)
+        self.assertEqual(camprim.find_samples(cam.peek), 0xA07E3144)
 
     def test_no_recording(self) -> None:
         cam = SampleCamera()
@@ -519,12 +519,12 @@ class SampleTests(unittest.TestCase):
                 bytes(4)
             )
         with self.assertRaises(UnavailableError):
-            camh264.find_samples(cam.peek)
+            camprim.find_samples(cam.peek)
 
     def follow(
         self, cam: SampleCamera, frames: int, per_poll: int = 1
     ) -> tuple[list[bytes], camh264.Samples]:
-        reader = camh264.Samples(cam.peek, camh264.find_samples(cam.peek))
+        reader = camh264.Samples(cam.peek, camprim.find_samples(cam.peek))
         reader.poll()  # starts after the newest complete frame
         start = cam.number
         got: list[bytes] = []
@@ -549,7 +549,7 @@ class SampleTests(unittest.TestCase):
         cam = SampleCamera()
         for _ in range(3):
             cam.frame()
-        reader = camh264.Samples(cam.peek, camh264.find_samples(cam.peek))
+        reader = camh264.Samples(cam.peek, camprim.find_samples(cam.peek))
         reader.poll()
         cam.frame()
         cam.frame()
@@ -580,7 +580,7 @@ class SampleTests(unittest.TestCase):
         cam = SampleCamera()
         for _ in range(200):
             cam.frame()
-        reader = camh264.Samples(cam.peek, camh264.find_samples(cam.peek))
+        reader = camh264.Samples(cam.peek, camprim.find_samples(cam.peek))
         reader.poll()
         cam.number = 0  # the new recording
         got: list[bytes] = []
@@ -594,7 +594,7 @@ class SampleTests(unittest.TestCase):
         cam = SampleCamera()
         for _ in range(3):
             cam.frame()
-        reader = camh264.Samples(cam.peek, camh264.find_samples(cam.peek))
+        reader = camh264.Samples(cam.peek, camprim.find_samples(cam.peek))
         reader.poll()
         for _ in range(100):  # more frames than samples, and more than the ring holds
             cam.frame()
@@ -642,7 +642,7 @@ class SampleTests(unittest.TestCase):
 
         threading.Thread(target=encoder, daemon=True).start()
         try:
-            reader = camh264.Samples(peek, camh264.find_samples(peek))
+            reader = camh264.Samples(peek, camprim.find_samples(peek))
             times: list[float] = []
             with mock.patch.object(camh264, "Decoder", Fast):
                 follow_run(
@@ -731,22 +731,22 @@ class RecCamera:
         import struct
 
         if (
-            address == camh264.MOV_STATE
+            address == camprim.MOV_STATE
         ):  # 6 recording, 10 while it ends and until the second end, 2 ready
             return struct.pack("<I", self.task_state())
         if address == 0xA02ADFF4:  # MOVREC's stop cause byte
             return struct.pack("<I", self.cause)
-        if address == camh264.MOV_CONTEXT and self.mov_function is not None:
+        if address == camprim.MOV_CONTEXT and self.mov_function is not None:
             return struct.pack("<I", self.mov_function)
-        if address == camh264.MOV_CONTEXT:
+        if address == camprim.MOV_CONTEXT:
             state = self.task_state()
             function = (
-                (camh264.MOV_ENDED if self.ended else camh264.MOV_ENDING)
+                (camprim.MOV_ENDED if self.ended else camprim.MOV_ENDING)
                 if state == 10
                 else 0x7E6C506C if state == 6 else 0x7E6C48D0
             )
             return struct.pack("<I", function)
-        if address == camh264.GUI_STATE:
+        if address == camprim.GUI_STATE:
             state = (
                 0x5302
                 if self.after_shot
@@ -755,10 +755,10 @@ class RecCamera:
             return struct.pack("<H", state)
 
         words = {
-            camh264.RING_ENTRY: self.BASE,
-            camh264.MEDIA_OVERRIDE: 0xFFFF,
-            camh264.MEDIA_STATE: self.card,
-            camh264.LIMIT: 47850,
+            camprim.RING_ENTRY: self.BASE,
+            camprim.MEDIA_OVERRIDE: 0xFFFF,
+            camprim.MEDIA_STATE: self.card,
+            camprim.LIMIT: 47850,
             camlink.WRITES_OFF_WORD: self.skips,
         }
         if address in words:
@@ -1197,7 +1197,7 @@ class DirectTests(unittest.TestCase):
     def test_no_start_when_the_state_number_and_function_disagree(self) -> None:
         # camera movx5: state 1 with the recording function 0x7E6C506C
         cam = RecCamera()
-        cam.mov_function = camh264.MOV_FN_RECORDING  # state reads 2, the function does not
+        cam.mov_function = camprim.MOV_FN_RECORDING  # state reads 2, the function does not
         recorder = cam.recorder(direct=True)
         with self.assertRaises(camlink.StartError) as caught:
             recorder.start()
@@ -1208,7 +1208,7 @@ class DirectTests(unittest.TestCase):
         cam = RecCamera()
         recorder = cam.recorder(direct=True)
         cam.hook = lambda line: time.sleep(1.0) if line.startswith("mov exec") else None
-        with mock.patch.object(camh264, "LINE_WAIT", 0.2):
+        with mock.patch.object(camprim, "LINE_WAIT", 0.2):
             with self.assertRaises(UnavailableError) as caught:
                 recorder.start()
         self.assertIn("its shell is blocked", str(caught.exception))
@@ -1241,10 +1241,10 @@ class DirectTests(unittest.TestCase):
         # camera run1100: searching the heap again after a restart took about 4 s (a 5.4 s gap)
         import struct
 
-        row = bytearray(camh264.VIDEO_SAMPLES * camh264.SAMPLE_SIZE)
-        for k in range(camh264.VIDEO_SAMPLES):
-            struct.pack_into("<I", row, k * camh264.SAMPLE_SIZE, camh264.SAMPLE_CLASS)
-            struct.pack_into("<I", row, k * camh264.SAMPLE_SIZE + 0x70, camh264.SAMPLE_SECOND)
+        row = bytearray(camprim.VIDEO_SAMPLES * camprim.SAMPLE_SIZE)
+        for k in range(camprim.VIDEO_SAMPLES):
+            struct.pack_into("<I", row, k * camprim.SAMPLE_SIZE, camprim.SAMPLE_CLASS)
+            struct.pack_into("<I", row, k * camprim.SAMPLE_SIZE + 0x70, camprim.SAMPLE_SECOND)
         cam = RecCamera()
         plain = cam.peek
         cam.peek = lambda a, n: bytes(row[:n]) if a == 0xA07E3144 else plain(a, n)  # type: ignore[method-assign,assignment]
@@ -1255,16 +1255,16 @@ class DirectTests(unittest.TestCase):
             recorder._find()
         self.assertEqual(recorder.samples_at, 0xA07E3144)
         self.assertLess(cam.clock - before, 0.5)
-        self.assertFalse(camh264.sample_row(plain, 0xA07E3144))  # a row that is gone is searched for again
+        self.assertFalse(camprim.sample_row(plain, 0xA07E3144))  # a row that is gone is searched for again
     def test_a_new_recording_is_followed_from_its_first_frame(self) -> None:
         # camera runseg: after each restart the first frame served was the new recording's 16th (0.5 s lost)
         import struct
 
         first, base, size = 0xA07E3144, 0xA52B2400, 0x100
-        samples = bytearray(camh264.VIDEO_SAMPLES * camh264.SAMPLE_SIZE)
+        samples = bytearray(camprim.VIDEO_SAMPLES * camprim.SAMPLE_SIZE)
 
         def put(number: int) -> None:
-            at = ((number - 1) % camh264.VIDEO_SAMPLES) * camh264.SAMPLE_SIZE
+            at = ((number - 1) % camprim.VIDEO_SAMPLES) * camprim.SAMPLE_SIZE
             struct.pack_into("<I", samples, at + 0x50, number)
             struct.pack_into("<I", samples, at + 0x58, base + (number % 1000) * size)
 

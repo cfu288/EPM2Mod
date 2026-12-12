@@ -264,7 +264,7 @@ The emulator has no lens or sensor or USB (battery and counters return constants
 
 ## Recipes
 
-These recipes use the cable only. [Developer recipes](recipes.md) adds the tasks that need keys or pictures.
+These recipes use the cable only. [Developer recipes](recipes.md) adds the tasks that need keys or pictures. Five of them are Python functions in [camrecipes.py](../../cli/src/epm2mod/camrecipes.py): `read_build_label` (Check that a flash took), `read_shutter_count`, `read_lens`, `dump_memory` and `wait_card_idle`.
 
 ### Snapshot the camera before and after a flash
 

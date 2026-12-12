@@ -1,8 +1,11 @@
 # Developer recipes
 
-Each recipe does one task on the camera with today's tools. Its name is the name of the function that will wrap it
-later. A recipe starts with its goal and the lines to run. A table under them gives what success looks like and the
-limits. Its proof names a camera run where the recipe worked.
+Each recipe does one task on the camera. A recipe starts with its goal and the lines to run. A table under them gives
+what success looks like and the limits. Its proof names a camera run where the recipe worked.
+
+Each cable recipe except `run_script` is also a Python function of the same name in
+[camrecipes.py](../../cli/src/epm2mod/camrecipes.py), which sends the same lines through the guard. The layers of that
+code are in [camera-api-layers.md](camera-api-layers.md). A script recipe stays a step of a camera script. Over the cable, `press_keys` and `take_photo` in the same file do what the script recipes [press_key](#press_key) and [take_picture](#take_picture) do. They ran on the camera during `camera live` (2026-12-12).
 
 Two routes reach the camera.
 
@@ -18,7 +21,7 @@ Two routes reach the camera.
 | [`read_setting`](#read_setting) | cable, script | camera |
 | [`set_setting`](#set_setting) | cable, script | camera |
 | [`set_shutter_speed`](#set_shutter_speed) | script | camera |
-| [`save_settings`](#save_settings) | cable | camera |
+| [`snapshot_settings`](#snapshot_settings) | cable | camera |
 | [`restore_settings`](#restore_settings) | cable | camera |
 | [`enable_debug_log`](#enable_debug_log) | cable | camera |
 | [`read_debug_log`](#read_debug_log) | computer | camera |
@@ -165,7 +168,7 @@ Setting 43 is the shooting mode and 6 is M. Setting 4 counts 256 per stop.
 | Limits | Only whole stops from 1/4 s to 1/4000 s are allowed. The keys above reach M from A only, so start the run in A. The `expect` on setting 43 stops a wrong start. Over the cable `Set_CameraInfo 4` is allowed but never ran on a camera. Take the next picture with a half press before the full press. A full press alone took its frame at the speed set before |
 | Proof | Camera: the M series of `iso-low-5a` on 2026-12-09 ([camera log](../camera-log/2026-12-09-iso-low-5a.md)) |
 
-### save_settings
+### snapshot_settings
 
 Keep the camera's settings before a test. Compare them later or write them back.
 
@@ -197,7 +200,7 @@ script `tools/release-test/host/before-flow.txt` and the restore script `host/re
 
 ### restore_settings
 
-Write back the settings that `save_settings` kept. This is also the way to reset the camera after a test: the tools never send Olympus's settings reset.
+Write back the settings that `snapshot_settings` kept. This is also the way to reset the camera after a test: the tools never send Olympus's settings reset.
 
 `recall NAME` reads the value that a `save` of an earlier run kept. `{NAME}` puts it into a line
 ([The script format](camera-shell.md#the-script-format)).
@@ -218,7 +221,7 @@ settings tables of the two transcripts in FOLDER (FLOW).
 | | |
 |---|---|
 | Success | Every `expect` passes and the exit status is 0 |
-| Limits | Only the ids under `settings` in `allow.json` can be written. Run the restore in a connection of its own, not in the one that ran `save_settings`. On 2026-12-11 a restore sent straight after the save's reads in the same connection stopped with exit status 6: the SCSI status of command 0xC0 carried a stale tag. Then pull the cable, switch the camera off and on and run the restore again |
+| Limits | Only the ids under `settings` in `allow.json` can be written. Run the restore in a connection of its own, not in the one that ran `snapshot_settings`. On 2026-12-11 a restore sent straight after the save's reads in the same connection stopped with exit status 6: the SCSI status of command 0xC0 carried a stale tag. Then pull the cable, switch the camera off and on and run the restore again |
 | Proof | Camera: FLOW passed after `restore.txt` on `myset-panel-13` and `myset-panel-14` |
 
 ### enable_debug_log

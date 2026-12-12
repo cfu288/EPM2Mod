@@ -30,13 +30,46 @@ import time
 from collections.abc import Callable, Iterator
 from typing import Any
 
-from .camlink import HIGH, LOW, PEEK_MAX, WRITES_OFF_WORD, StartError, Transport
+from . import camprim, camrecipes
+from .camlink import HIGH, LOW, PEEK_MAX, StartError, Transport
 from .camlive import PAGES, Profile, Report
-from .camshell import SETUP, deferred_signals
+from .camprim import (  # the state words, here for the experiment scripts and tests too
+    GUI_STATE,
+    HEAP,
+    LIMIT,
+    LINE_WAIT,
+    MEDIA_OVERRIDE,
+    MEDIA_STATE,
+    MOV_CONTEXT,
+    MOV_ENDED,
+    MOV_ENDING,
+    MOV_FN_READY,
+    MOV_FN_RECORDING,
+    MOV_READY,
+    MOV_RECORDING,
+    MOV_STARTING,
+    MOV_STATE,
+    RING_ENTRY,
+    SAMPLE_CLASS,
+    SAMPLE_SECOND,
+    SAMPLE_SIZE,
+    STOP_WORDS,
+    VIDEO_CAPACITY,
+    VIDEO_SAMPLES,
+    find_samples,
+    sample_row,
+)
+from .camrecipes import (
+    AFTER_SHOT,
+    FOCUSING,
+    LIVE_VIEW,
+    MOV_READY_WAIT,
+    POLL,
+    STILL_RECORDING,
+)
+from .camshell import SETUP
 from .errors import UnavailableError
 
-#: The pool table's entry of id 89, "AV middle Work": its address (the stream's start).
-RING_ENTRY = 0xA05B25A4
 #: How much of the work area the computer follows: access units reached 0x2A3200 at 1080p and audio followed from
 #: about 0x372300 (camera, 2026-12-11); a larger frame may end past 0x300000, so the span reaches up to the audio.
 RING_SPAN = 0x370000
@@ -57,50 +90,13 @@ PERIOD = 1001 / 30000
 #: How long after its estimated capture a frame is shown: polls bring units in bursts, so frames are spread out
 #: again over up to this much time. Within P5 (300 ms) with the rest of the path.
 PACE = 0.1
-#: The movie button (key 4617 of the shell allow-list).
-MOVIE = "ui key skey 4617 {}"
 #: The movie task's own start and stop (`mov exec`, factory shell): MOV_CMD_RECORD_START / END go straight to
 #: MOV_TASK, below the GUI, so no GUI state, half press or wait after a photo is needed (camera 2026-12-12, movx1:
-#: started from the PC screen, 30 fps, stopped). Each answer prints the command's name.
+#: started from the PC screen, 30 fps, stopped). The rules of each state are in ``camprim`` and ``camrecipes``.
 DIRECT = {
-    "start": ("mov exec 1", "MOV_CMD_RECORD_START"),
-    "stop": ("mov exec 2", "MOV_CMD_RECORD_END"),
+    "start": ("mov exec 1", camrecipes.START),
+    "stop": ("mov exec 2", camrecipes.END),
 }
-#: MOV_TASK's state number (word (4) of its context 0x605B03CC; uncached view). Its command dispatcher 0x7E6C3FD8 hands
-#: a pending RECORD_START to 0x7E6C590D, which starts a recording only in state 2 (movie live view) and otherwise
-#: drops the command without an answer, so the shell line that sent it waits for ever (camera 2026-12-12, movx2:
-#: `mov exec 1` 0.3 s after an end hung the camera's USB). RECORD_END (0x7E6C58D4) acts in 6 (recording) and 10
-#: (ending), is held in 5 (starting) and is dropped in every other state; a stop is sent only in 6. 2 -> 5 (0x7E6C590D) -> 6 (0x7E6C5050) -> 10 ->
-#: 11 -> 2 (0x7E6C57C7).
-MOV_STATE, MOV_READY, MOV_STARTING, MOV_RECORDING = 0xA05B03D0, 2, 5, 6
-#: The longest wait for MOV_TASK to reach state 2 before a start (s); a start is never sent before it.
-MOV_READY_WAIT = 10.0
-#: MOV_TASK's state function (word (0) of its context; uncached view). The stock stop (TAKE 0x7E597A19) sends
-#: RECORD_END twice: the first ends the recording (0x7E6C52CB forwards it to MOVREC, 0x7E6C5542 waits for MOVREC and
-#: answers), after which MOV_TASK waits in ``MOV_ENDED`` (state 10) for the second, which 0x7E6C576B forwards again
-#: and 0x7E6C5797 answers before state 2. A second end sent while the function is still 0x7E6C5542 (also state 10)
-#: takes the first one's place, and the first line never answers (camera 2026-12-12, movx3: one end left it in 10).
-MOV_CONTEXT, MOV_ENDED, MOV_ENDING = 0xA05B03CC, 0x7E6C5758, 0x7E6C5542
-#: MOVREC's answer to a start while it still runs a recording: its request check 0x7E6ED2E2 takes only RECORD_END
-#: and answers anything else with this (camera 2026-12-12, movx4: `mov exec 1` after a photo; MOV_TASK was in
-#: state 2 and went on to 6 with no frames).
-STILL_RECORDING = "MOV_RET_UNDEF_COMMAND"
-#: MOV_TASK's state functions that go with state 2 (ready: 0x7E6C57C7, 0x7E6C5890) and 6 (recording: 0x7E6C5050).
-#: The acceptors read only the state number, which the command loop also sets by itself (THROUGH_START writes 1 at
-#: once), so a command is sent only when both words agree (camera movx5: function 0x7E6C506C with state 1 after a
-#: recording stopped by itself).
-MOV_FN_READY, MOV_FN_RECORDING = 0x7E6C48D0, 0x7E6C506C
-#: Read and said whenever a recording stops by itself: MOVREC's state function and number (0x605B1F48/4C), its stop
-#: cause byte 0x602ADFF4 (3 error, 4 buffer overflow, 5 time limit: 0x7E6EED69, 0x7E6EED7D, 0x7E6EE006), and the
-#: QT callback's stop word 0x60730810 (1 after an AVSCA error, overflow or stop result, 0x7E6D8900).
-STOP_WORDS = {
-    "MOVREC function": (0xA05B1F48, 4),
-    "MOVREC state": (0xA05B1F4C, 4),
-    "MOVREC stop cause (byte 0)": (0xA02ADFF4, 4),
-    "AVSCA stop word": (0xA0730810, 4),
-}
-#: The longest a `mov exec` line may take before the Recorder gives up on it (it answered within 0.6 s on the camera).
-LINE_WAIT = 15.0
 #: A direct recording is restarted after at most this long (``Recorder.segment``): one stopped by itself after
 #: 780 s (camera run1000, 2026-12-12: about 2 GiB of movie data at 21.5 Mb/s, the size of a file with 32-bit
 #: offsets; cause not yet read), and the restart after such a stop wedged the camera (movx5). The camera itself
@@ -307,69 +303,6 @@ class Ring:
         )
 
 
-#: The media sample class of the AV framework (its first word) and its second interface (word +0x70); one sample is
-#: 0xF4 bytes (FUN_7ee9ee69, FUN_7ee9efa3; camera, 2026-12-11: 87 on the heap while recording).
-SAMPLE_CLASS, SAMPLE_SECOND, SAMPLE_SIZE = 0x7F02FDA8, 0x7F02FD84, 0xF4
-#: The video encoder's samples: 60 in a row, each with this placeholder capacity at +0x5C (camera, 2026-12-11; the
-#: audio samples have 0x1E00). +0x50: the frame number; +0x58: where the frame starts (uncached view); while the
-#: frame is in flight +0x64 holds its byte count plus 1 and +0x68 is 1.
-VIDEO_SAMPLES, VIDEO_CAPACITY = 60, 0xBF440
-#: The framework heap (FUN_7eec5f4a, FUN_7eec6065): a word at HEAP, then 7-word entries {largest request, blocks,
-#: smallest, largest, pool, first byte, last byte} until a 0 word.
-HEAP = 0xA02C02A0
-
-
-def find_samples(peek: Callable[[int, int], bytes]) -> int:
-    """Return the address of the video encoder's first sample object, found in the framework heap.
-
-    Raises:
-        UnavailableError: when the heap holds no row of 60 video samples (the camera does not record).
-    """
-    words = struct.unpack(
-        "<449I", peek(HEAP, 4 * 449)
-    )  # the set-up word and up to 64 entries
-    ends = [
-        (words[1 + 7 * k + 5], words[1 + 7 * k + 6])
-        for k in range(64)
-        if words[1 + 7 * k] and 0x60000000 <= words[1 + 7 * k + 5] < 0x68000000
-    ]
-    if not ends:
-        raise UnavailableError(
-            "the framework heap is not set up: the movie recording did not start"
-        )
-    lo, hi = min(a for a, _ in ends) + 0x40000000, max(b for _, b in ends) + 0x40000001
-    lo, hi = lo & ~3, (hi + 3) & ~3
-    video = []
-    for at in range(lo, hi, PEEK_MAX):
-        data = peek(at, min(PEEK_MAX, hi - at))
-        i = data.find(struct.pack("<I", SAMPLE_CLASS))
-        while 0 <= i <= len(data) - SAMPLE_SIZE:
-            if (
-                i % 4 == 0
-                and struct.unpack_from("<I", data, i + 0x70)[0] == SAMPLE_SECOND
-                and struct.unpack_from("<I", data, i + 0x5C)[0] == VIDEO_CAPACITY
-            ):
-                video.append(at + i)
-            i = data.find(struct.pack("<I", SAMPLE_CLASS), i + 4)
-    for first in video:
-        if all(first + k * SAMPLE_SIZE in video for k in range(VIDEO_SAMPLES)):
-            return first
-    raise UnavailableError(
-        f"no row of {VIDEO_SAMPLES} video samples in the framework heap ({len(video)} found): the movie "
-        "recording did not start"
-    )
-
-
-def sample_row(peek: Callable[[int, int], bytes], first: int) -> bool:
-    """True when ``first`` still starts ``VIDEO_SAMPLES`` video sample objects (their class words), in one peek."""
-    raw = peek(first, VIDEO_SAMPLES * SAMPLE_SIZE)
-    return all(
-        struct.unpack_from("<I", raw, k * SAMPLE_SIZE)[0] == SAMPLE_CLASS
-        and struct.unpack_from("<I", raw, k * SAMPLE_SIZE + 0x70)[0] == SAMPLE_SECOND
-        for k in range(VIDEO_SAMPLES)
-    )
-
-
 class Samples:
     """Follows the video encoder's frames through its own sample objects (``find_samples``).
 
@@ -401,20 +334,10 @@ class Samples:
 
     def _table(self) -> dict[int, tuple[int, int, int]]:
         """Frame number -> (start address, byte count + 1 or 0, in-flight flag), from one peek of the samples."""
-        raw = self.peek(self.first, VIDEO_SAMPLES * SAMPLE_SIZE)
-        table = {}
-        for k in range(VIDEO_SAMPLES):
-            at = k * SAMPLE_SIZE
-            number, start = (
-                struct.unpack_from("<I", raw, at + 0x50)[0],
-                struct.unpack_from("<I", raw, at + 0x58)[0],
-            )
-            count, final = struct.unpack_from("<II", raw, at + 0x64)
-            if number and 0x40000000 <= start < 0x80000000:
-                start += 0x40000000
-            if number and 0xA0000000 <= start < 0xC0000000:
-                table[number] = (start, count if final == 1 else 0, final)
-        return table
+        return {
+            n: (v.start, v.count, v.final)
+            for n, v in camprim.video_samples(self.peek, self.first).items()
+        }
 
     def _read(self, start: int, length: int) -> bytes:
         """Read ``length`` bytes from ``start`` in pieces that peek takes."""
@@ -584,33 +507,16 @@ def live_view_runs(
     return False
 
 
-#: The media state words of the movie start check (``isTakeEnable`` 0x7EA928E6 reads them through 0x7E974B15): the
-#: override (0xFFFF: none), then the card's state. A movie starts only at 0xF000; 0x1001 is no card (boot lab).
-MEDIA_OVERRIDE, MEDIA_STATE, MEDIA_READY, NO_CARD = (
-    0xA02B1FA4,
-    0xA02B1FA0,
-    0xF000,
-    0x1001,
-)
-#: The recorder's frame limit, field (40) of its context (frames; 47850 on the camera, 2026-12-11).
-LIMIT = 0xA05B1D44
+#: The card's media state when a movie can start, and with no card (boot lab).
+MEDIA_READY, NO_CARD = 0xF000, 0x1001
 #: The longest recording the recorder allows (1740 s), when the limit word holds nothing sensible.
 LIMIT_MAX = 1740
 #: How long before the recorder's limit the computer restarts the recording.
 MARGIN = 30.0
 #: After a stop, the camera ignores the movie button for about 1 to 1.5 s (Mark One, on the E-M5).
 REC_READY = 1.5
-#: The card runner's copy of the GUI state (log-menu's state block 0xBE4FD040 + 86, set at each change of state; the
-#: card runner is in every usb-tools build), and the state group of still-shooting live view.
-GUI_STATE, LIVE_VIEW = 0xBE4FD096, 0x5100
-#: The GUI state while the camera focuses (half press): its event list has no button events (camera runner-2 run).
-FOCUSING = 0x5101
-#: The GUI state after a photo taken while recording, which a movie press leaves without recording (MTP run).
-AFTER_SHOT = 0x5302
 #: A half press and its release.
-HALF = ("ui key skey 256 0", "ui key skey 256 1")
-#: How often the computer looks at the GUI state and the encoder while it starts a recording again (seconds).
-POLL = 0.05
+HALF = tuple(camrecipes.key_line(press) for press in camrecipes.HALF)
 #: The longest wait for live view before a start press, the time the encoder gets to start after a press, and the
 #: start presses tried, when the recording stopped by itself.
 READY_WAIT, START_WATCH, RESUME_PRESSES = 2.0, 0.6, 3
@@ -624,22 +530,13 @@ STALL = 0.5
 LOST_READER = 3.0
 
 
-def media_state(link: Transport) -> int:
-    """The media state the movie start check reads: the override when it is set, else the card's."""
-    override: int = struct.unpack("<I", link.peek(MEDIA_OVERRIDE, 4))[0] & 0xFFFF
-    if override != 0xFFFF:
-        return override
-    state: int = struct.unpack("<I", link.peek(MEDIA_STATE, 4))[0] & 0xFFFF
-    return state
-
-
 def check_card(link: Transport) -> None:
     """Raise when the camera's start check would refuse a movie.
 
     Raises:
         StartError: no card, or a card the camera cannot record to now.
     """
-    state = media_state(link)
+    state = camprim.media_state(link)
     if state == NO_CARD:
         raise StartError(
             "there is no card in the camera: put one in (the movie recorder needs a card, even though a live view "
@@ -654,7 +551,7 @@ def check_card(link: Transport) -> None:
 
 def seconds_left(link: Transport) -> float:
     """How long the recorder lets the recording that just started run: its frame limit, in seconds."""
-    frames: int = struct.unpack("<I", link.peek(LIMIT, 4))[0]
+    frames = camprim.recorder_limit(link)
     if not 0 < frames <= LIMIT_MAX * 30:
         return float(LIMIT_MAX)
     return frames * PERIOD
@@ -694,7 +591,9 @@ class Recorder:
         self.samples_at = 0
         #: When the running recording must be restarted (``clock`` time), from the recorder's limit.
         self.restart_at = 0.0
-        self.presses: list[tuple[float, str]] = []
+        #: What the layer 2 recipes use; its log is ``presses``: (time, why) of each movie command and press.
+        self.cam = camrecipes.Cam(link, say, wait, clock)
+        self.presses = self.cam.log
         #: Set by a control that may have ended the recording (a photo does): the run checks the encoder at once.
         self.nudge = threading.Event()
         #: True when live switched the card writes off: ``stop`` then reads how many writes the camera skipped.
@@ -707,169 +606,21 @@ class Recorder:
         Raises:
             UnavailableError: as the link.
         """
-        with deferred_signals():
-            for level in (0, 1):
-                line = MOVIE.format(level)
-                answer = self.link.shell(line).strip().replace("\n", " | ")
-                self.say(f"movie button ({why}): {line} -> {answer or '(no answer)'}")
-                if not level:
-                    self.wait(0.5)
-        self.presses.append((self.clock(), why))
-
-    def movie_state(self) -> int:
-        """MOV_TASK's state number (``MOV_STATE``)."""
-        state: int = struct.unpack("<I", self.link.peek(MOV_STATE, 4))[0]
-        return state
-
-    def movie_ready(self, wait_for: float = MOV_READY_WAIT) -> bool:
-        """True once MOV_TASK is in state 2, where it takes a start, looked at every ``POLL`` for ``wait_for``."""
-        waited = 0.0
-        while (state := self.movie_state()) != MOV_READY or (
-            at := self.movie_function()
-        ) != MOV_FN_READY:
-            if waited >= wait_for:
-                self.say(
-                    f"the movie task is in state {state}, not 2 (ready), function 0x{self.movie_function():08X}, "
-                    f"after {wait_for:.0f} s"
-                )
-                return False
-            self.wait(POLL)
-            waited += POLL
-        if waited:
-            self.say(f"the movie task was ready after {waited:.2f} s")
-        return True
-
-    def _past_start(self, wait_for: float = MOV_READY_WAIT) -> int:
-        """MOV_TASK's state once it is not 5 (starting), or 5 after ``wait_for``."""
-        waited = 0.0
-        while (state := self.movie_state()) == MOV_STARTING and waited < wait_for:
-            self.wait(POLL)
-            waited += POLL
-        return state
+        camrecipes.press_movie_button(self.cam, why)
 
     def command(self, why: str) -> bool:
-        """Send the movie task's own start or stop (``DIRECT[why]``); True when the camera took it.
-
-        A start is sent only once MOV_TASK is in state 2, and a stop only in state 6 (``MOV_STATE``), after waiting
-        out state 5 (a stop sent there is held until 6, and for ever if the start never ends): in any other state
-        the camera drops the command and the shell line never answers. Neither sent: False.
+        """Send the movie task's own start (``camrecipes.send_start``) or stop (``camrecipes.stop_recording``);
+        True when the camera took it. ``answer`` keeps the start's answer.
 
         Raises:
             UnavailableError: as the link.
         """
-        line, name = DIRECT[why]
         self.answer = ""
-        if why == "start" and not self.movie_ready():
-            return False
-        if why == "stop" and (
-            self._past_start() != MOV_RECORDING
-            or self.movie_function() != MOV_FN_RECORDING
-        ):
-            state = self.movie_state()
-            self.say(
-                f"movie task (stop): not sent, the movie task is in state {state} (no recording to end)"
-            )
-            return False
-        sent = self.clock()
-        with deferred_signals():
-            try:
-                answer = self.timed_shell(line)
-            except PermissionError as error:
-                self.say(f"movie task ({why}): {error}")
-                return False
-        self.say(
-            f"movie task ({why}): {line} -> {answer.strip().replace(chr(10), ' | ') or '(no answer)'} "
-            f"({self.clock() - sent:.2f} s)"
-        )
-        self.presses.append((self.clock(), why))
-        self.answer = answer
-        if name not in answer:
-            return False
         if why == "stop":
-            return self._second_end(line, name)
-        return True
-
-    def finish_end(self) -> None:
-        """Before a start after the encoder stopped by itself: run what is left of the stock end (both ends from
-        state 6, the second from ``MOV_ENDED``), so that MOV_TASK is in state 2.
-
-        Raises:
-            UnavailableError: as the link.
-        """
-        if self._past_start() == MOV_RECORDING:
-            self.say("the movie task still records: ending it first")
-            self.command("stop")
-        elif self.movie_function() == MOV_ENDED:
-            self.say("the movie task waits for the second end: sending it")
-            self._second_end(*DIRECT["stop"])
-
-    def _second_end(self, line: str, name: str) -> bool:
-        """The stock stop's second RECORD_END (``MOV_ENDED``): sent once MOV_TASK waits for it, then state 2.
-
-        Raises:
-            UnavailableError: as the link.
-        """
-        waited = 0.0
-        while (at := self.movie_function()) != MOV_ENDED or self.movie_state() != 10:
-            if waited >= MOV_READY_WAIT:
-                self.say(
-                    f"movie task (stop): the second end not sent, the state function is 0x{at:08X}, not "
-                    f"0x{MOV_ENDED:08X}, after {MOV_READY_WAIT:.0f} s"
-                )
-                return False
-            self.wait(POLL)
-            waited += POLL
-        sent = self.clock()
-        with deferred_signals():
-            answer = self.timed_shell(line)
-        self.say(
-            f"movie task (second end, after {waited:.2f} s): {line} -> "
-            f"{answer.strip().replace(chr(10), ' | ') or '(no answer)'} ({self.clock() - sent:.2f} s)"
-        )
-        return name in answer and self.movie_ready()
-
-    def timed_shell(self, line: str) -> str:
-        """``link.shell(line)`` from a thread, at most ``LINE_WAIT`` s: the camera drops a movie command it does not
-        take, and its shell line then never answers.
-
-        Raises:
-            UnavailableError: no answer in time (the camera answers no USB operation until it is switched off), or
-                as the link.
-        """
-        result: dict[str, Any] = {}
-
-        def send() -> None:
-            """Send the line; keep its answer or its error."""
-            try:
-                result["answer"] = self.link.shell(line)
-            except BaseException as error:  # handed to this thread
-                result["error"] = error
-
-        worker = threading.Thread(target=send, daemon=True)
-        worker.start()
-        worker.join(LINE_WAIT)
-        if worker.is_alive():
-            raise UnavailableError(
-                f"the camera did not answer {line!r} in {LINE_WAIT:.0f} s: its shell is blocked; switch the camera "
-                "off (pull the battery if it does not switch off), then run again"
-            )
-        if "error" in result:
-            raise result["error"]
-        answer: str = result["answer"]
-        return answer
-
-    def stop_words(self) -> dict[str, int]:
-        """The words of ``STOP_WORDS`` and MOV_TASK's two, said in one line (when a recording stopped by itself)."""
-        got = {
-            name: struct.unpack("<I", self.link.peek(a, n))[0]
-            for name, (a, n) in STOP_WORDS.items()
-        }
-        got["MOV_TASK function"], got["MOV_TASK state"] = (
-            self.movie_function(),
-            self.movie_state(),
-        )
-        self.say("stop words: " + ", ".join(f"{k} 0x{v:X}" for k, v in got.items()))
-        return got
+            return camrecipes.stop_recording(self.cam)
+        reply = camrecipes.send_start(self.cam)
+        self.answer = reply.text if reply else ""
+        return reply is not None and camrecipes.START in reply.text
 
     def schedule(self) -> None:
         """Set ``restart_at`` before the recorder's limit, and within ``DIRECT_MAX`` for a direct recording."""
@@ -881,8 +632,7 @@ class Recorder:
 
     def skip_count(self) -> int:
         """The movie writes the camera skipped in this session (0 with the card writes on)."""
-        word: int = struct.unpack("<I", self.link.peek(WRITES_OFF_WORD, 4))[0]
-        return max(word - 1, 0)
+        return max(camprim.card_write_switch(self.link) - 1, 0)
 
     def due(self, now: float) -> bool:
         """True when the running recording should be restarted now: its time (``restart_at``), or, for a direct
@@ -903,11 +653,6 @@ class Recorder:
             )
             return True
         return False
-
-    def movie_function(self) -> int:
-        """MOV_TASK's state function (``MOV_CONTEXT``)."""
-        at: int = struct.unpack("<I", self.link.peek(MOV_CONTEXT, 4))[0]
-        return at
 
     def toggle(self, why: str) -> None:
         """Start or stop once: with ``DIRECT`` for a direct recording (or a start while ``direct``), else with the
@@ -1072,7 +817,7 @@ class Recorder:
         """With the card writes off, read and say how many movie writes the camera skipped (usb-tools-3)."""
         if not self.writes_off:
             return
-        word: int = struct.unpack("<I", self.link.peek(WRITES_OFF_WORD, 4))[0]
+        word = camprim.card_write_switch(self.link)
         self.skipped = word - 1 if word else None
         self.say(
             f"the camera skipped {self.skipped} movie writes: nothing was written to the card"
@@ -1080,41 +825,10 @@ class Recorder:
             else "the card-write switch was off: the movie may have been written to the card"
         )
 
-    def gui_state(self) -> int:
-        """The camera's GUI state, as the card runner keeps it (u16 at ``GUI_STATE``; still-shooting live view is
-        0x51xx)."""
-        state: int = struct.unpack("<H", self.link.peek(GUI_STATE, 2))[0]
-        return state
-
     def ready(self, wait_for: float = READY_WAIT) -> int:
-        """Bring the camera to plain live view (GUI state ``LIVE_VIEW``) before a movie press; return the state.
-
-        Two states hold it elsewhere, over MTP (camera 2026-12-12). After live it came up in 0x5101, the state while
-        it focuses, whose event list has no button events: a half press and its release ends it. After a photo
-        taken while recording it stayed in 0x5302 for more than 15 s, a half press did not end it, and a movie press
-        took it to 0x5100 without starting a recording: so in 0x5302 the movie button is pressed once to leave it.
-        """
-        waited, sent = 0.0, False
-        while (state := self.gui_state()) != LIVE_VIEW and waited < wait_for:
-            if not sent and state in (FOCUSING, AFTER_SHOT):
-                if state == FOCUSING:
-                    lines, why = HALF, "a half press and its release"
-                else:
-                    lines, why = (
-                        MOVIE.format(0),
-                        MOVIE.format(1),
-                    ), "the movie button, to leave the photo"
-                self.say(f"GUI state 0x{state:04X}: {why}, to return to live view")
-                with deferred_signals():
-                    for line in lines:
-                        self.link.shell(line)
-                        self.wait(0.3)
-                        waited += 0.3
-                sent = True
-                continue
-            self.wait(POLL)
-            waited += POLL
-        return state
+        """Bring the camera to plain live view (GUI state ``LIVE_VIEW``) before a movie press; return the state
+        (``camrecipes.return_to_live_view``)."""
+        return camrecipes.return_to_live_view(self.cam, wait_for)
 
     def _starts_within(self, seconds: float) -> bool:
         """True when the encoder's output changes within ``seconds``, looked at every ``POLL``."""
@@ -1138,11 +852,11 @@ class Recorder:
             StartError: the recording did not start again within ``RESUME_PRESSES`` presses.
         """
         self.say(
-            f"the recording stopped by itself (GUI state 0x{self.gui_state():04X}): starting it again"
+            f"the recording stopped by itself (GUI state 0x{camprim.gui_state(self.link):04X}): starting it again"
         )
         self.recording = False
         if self.started_direct:
-            words = self.stop_words()
+            words = camrecipes.stop_words(self.cam)
             cause = words["MOVREC stop cause (byte 0)"] & 0xFF
             if cause in (3, 4):
                 # an AVSCA error or overflow: the restart after one wedged the camera (movx5); nothing more is sent
@@ -1182,23 +896,23 @@ class Recorder:
         self.restart_at = self.clock() + max(left - MARGIN, left / 2)
 
     def _direct_start(self, when: str) -> None:
-        """Start with the movie task's own command and check the encoder (``resume`` and ``restart``).
+        """Start with the movie task's own command and check the encoder (``resume``).
 
         Raises:
             StartError: the camera did not take the start, or the encoder did not run; that start is stopped.
         """
-        self.finish_end()
-        if not self.command("start"):
+        if not camrecipes.start_after_stop(self.cam):
             raise StartError(
                 f"the camera did not take the movie task's start {when}: run again"
             )
-        if STILL_RECORDING in self.answer:
-            # MOVREC still ran the old recording (after a photo): end it as the stock stop does, then start again
-            self.say("the recorder still ran the old recording: ending it first")
-            if not self.command("stop") or not self.command("start"):
-                raise StartError(
-                    f"the camera did not take the movie task's start {when}: run again"
-                )
+        self._check_started(when)
+
+    def _check_started(self, when: str) -> None:
+        """After a direct start: find the stream and check that the encoder runs, then schedule the restart.
+
+        Raises:
+            StartError: the encoder did not run; that start is stopped.
+        """
         self.recording = True
         try:
             self._find()
@@ -1220,13 +934,8 @@ class Recorder:
         self.say("restarting the recording before the camera's limit")
         self.recording = False
         if self.started_direct:
-            if not self.command("stop"):
-                # nothing more is sent: a start now could meet a movie task that does not answer it
-                raise StartError(
-                    "the camera did not end the recording cleanly: switch the camera off and on, then run again"
-                )
-            # both ends answered and MOV_TASK is in state 2: the encoder has stopped, start at once
-            self._direct_start("again after its restart")
+            camrecipes.restart_segment(self.cam)
+            self._check_started("again after its restart")
             return
         self.press("stop")
         for attempt in range(2):
@@ -1272,7 +981,7 @@ def ring_base(link: Transport, wait: Callable[[float], None] = time.sleep) -> in
         UnavailableError: when the table holds no address.
     """
     for _ in range(10):
-        word: int = struct.unpack("<I", link.peek(RING_ENTRY, 4))[0]
+        word = camprim.stream_address(link)
         if 0x40000000 <= word < LOW:
             word += 0x40000000
         if LOW <= word and word + RING_SPAN <= HIGH:

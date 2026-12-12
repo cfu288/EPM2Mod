@@ -36,7 +36,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import camshell
+from . import camprim, camrecipes, camshell
 from .camtether import Watcher
 from .camlink import (
     BAD_PARAMETER,
@@ -52,8 +52,8 @@ from .camlink import (
 from .camshell import SETUP
 from .errors import UnavailableError
 
-#: The word that holds the address of the shown video page (uncached view of 0x60505F40).
-SHOWN = 0xA0505F40
+#: The word that holds the address of the shown video page.
+SHOWN = camprim.SHOWN
 #: The two video pages (memory area Video, uncached view).
 PAGES = (0xBD73E000, 0xBD8BE000)
 #: The image in a page: 720 x 480 packed YUYV (Y0 Cb Y1 Cr), lines of 2,048 bytes.
@@ -81,13 +81,8 @@ FREEZE = 2.0
 #: The settings the page and ``camera control`` offer: info id and name.
 CONTROLS = {2: "Exposure compensation", 43: "Shooting mode", 9: "White balance"}
 #: The shell lines of a half press (focus) and of a photo, as the card runner took a picture (2026-12-07).
-HALF = ("ui key skey 256 0", "ui key skey 256 1")
-PHOTO = (
-    "ui key skey 256 0",
-    "ui key skey 257 0",
-    "ui key skey 257 1",
-    "ui key skey 256 1",
-)
+HALF = tuple(camrecipes.key_line(press) for press in camrecipes.HALF)
+PHOTO = tuple(camrecipes.key_line(press) for press in camrecipes.PHOTO)
 
 #: The viewer: one request at a time, each for the newest frame after the one shown, so no frame waits in a queue.
 #: ``{controls}`` is empty on ``/`` (a clean picture for OBS) and holds the control bar on ``/controls``.
@@ -201,7 +196,7 @@ def start_session(
             f"this camera's firmware has no USB live view: flash the build {BUILD}"
         )
     parameter = 1 if save_movie else 1 | WRITES_OFF
-    code = link.live(parameter)
+    code = camprim.live(link, camprim.LiveMode(parameter))
     if code == BAD_PARAMETER and not save_movie:
         raise StartError(
             f"this camera's firmware cannot keep the live view recording off the card: flash the build {BUILD} "
@@ -219,11 +214,13 @@ def start_session(
     if code != OK:
         raise StartError(f"0x9487 live answered 0x{code:04X}: {camshell.RESET}")
     # the battery after live: over MTP the shell answers only once live has run (usb-tools-4)
-    answer = link.shell("pwr level")
-    level = re.search(r"Level\s*:\s*([0-9A-Fa-f]+)", answer)
-    if level and int(level.group(1), 16) < BATTERY_MIN:
+    try:
+        level: int | None = camprim.pwr(link, "level")
+    except camprim.ReplyError:
+        level = None  # an answer without the level: the start goes on, as the camera has a level to show
+    if level is not None and level < BATTERY_MIN:
         raise StartError(
-            f"the battery is at {int(level.group(1), 16)} %: charge it or power the camera from a mains adapter, "
+            f"the battery is at {level} %: charge it or power the camera from a mains adapter, "
             "then run again"
         )
     say(
@@ -243,7 +240,7 @@ def read_frame(link: Transport, chunk: int = FRAME_BYTES) -> bytes | None:
     The page's 480 lines are read in pieces of ``chunk`` bytes and cropped here. When the shown page changed during
     the read (the display moved to the other page), the read is made once more from the new page.
     """
-    page = struct.unpack("<I", link.peek(SHOWN, 4))[0]
+    page = camprim.shown_page(link)
     if page not in PAGES:
         # With the cable in and the LCD off (after live) the word names no video page (0, or the USB screen's
         # 0xBE016000) while both pages hold live view (camera, 2026-12-11): read the page the last frame did not
@@ -258,7 +255,7 @@ def read_frame(link: Transport, chunk: int = FRAME_BYTES) -> bytes | None:
         area = b"".join(
             raw[y * STRIDE : y * STRIDE + 2 * LIVE_WIDTH] for y in range(HEIGHT)
         )
-        after = struct.unpack("<I", link.peek(SHOWN, 4))[0]
+        after = camprim.shown_page(link)
         if after == page or after not in PAGES:
             break
         page = after
@@ -489,15 +486,17 @@ class Controls:
     ) -> None:
         """Use ``link``; ``allow`` gives the values offered."""
         self.link, self.allow, self.wait = link, allow, wait
+        self.cam = camrecipes.Cam(link, wait=wait)
         self.current: dict[int, int] = {}
         #: Called after a photo: a photo ends a movie recording, so the H.264 source checks it at once.
         self.on_photo: Callable[[], None] | None = None
 
     def read(self, info: int) -> int | None:
-        """Read one setting (the guard then also allows writing that value back)."""
-        answer = self.link.shell(f"app Get_CameraInfo {info}")
-        value = re.search(r"value:(-?\d+)", answer)
-        return int(value.group(1)) if value else None
+        """Read one setting (the guard then also allows writing that value back); None without a value."""
+        try:
+            return camprim.get_camera_info(self.link, info)
+        except camprim.ReplyError:
+            return None
 
     def offer(self) -> dict[str, Any]:
         """The controls: each setting's name, the values the guard allows and the value now; the two actions."""
@@ -521,27 +520,20 @@ class Controls:
         """
         if info not in CONTROLS:
             raise PermissionError(f"setting {info} is not one of {sorted(CONTROLS)}")
-        self.link.shell(f"app Set_CameraInfo {info} {value}")
+        with contextlib.suppress(
+            camprim.ReplyError
+        ):  # the read-back below gives the value
+            camprim.set_camera_info(self.link, info, value)
         return {"id": info, "value": value, "read": self.read(info)}
-
-    def press(self, lines: tuple[str, ...]) -> dict[str, Any]:
-        """Send key lines a quarter second apart; return their answers."""
-        answers = []
-        with camshell.deferred_signals():
-            for i, line in enumerate(lines):
-                if i:
-                    self.wait(0.25)
-                answers.append(self.link.shell(line).strip())
-        return {"lines": list(lines), "answers": answers}
 
     def focus(self) -> dict[str, Any]:
         """A half press of the shutter button: the camera focuses."""
-        return self.press(HALF)
+        return {"lines": list(HALF), "answers": camrecipes.focus(self.cam)}
 
     def photo(self) -> dict[str, Any]:
         """A full press of the shutter button: the camera takes a photo, written to the card as usual."""
         try:
-            return self.press(PHOTO)
+            return {"lines": list(PHOTO), "answers": camrecipes.take_photo(self.cam)}
         finally:
             if self.on_photo is not None:
                 self.on_photo()
