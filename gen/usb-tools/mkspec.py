@@ -32,8 +32,9 @@ state the same list). Stock firmware never sends status 50, so a normal MTP conn
 usb-tools-5 replaces usb-tools-4 (flashed 2026-12-12: over MTP the shell answered 0x2003, because the factory
 responder never heard of a session, and ImageCaptureCore kept the session open, so CloseSession never came), which
 replaced usb-tools-3. usb-tools-6 adds objsync (0x9489), whose handler is in segment 2 (the `sdk` name list, from
-SEG2): it rebuilds the MTP object list with the stock scan and sends ObjectAdded for each new object, so a photo
-taken during our session reaches the computer (MTP-OBJECTS.md). The build usb-tools-6 is myset-panel-14 with this
+SEG2): it scans the card with the stock scan in the upper half of the node pool, adds each object that the list does
+not hold with the stock insert under a new handle, and sends ObjectAdded for it, so a photo taken during our session
+reaches the computer and no handle the computer knows changes (MTP-OBJECTS.md). The build usb-tools-6 is myset-panel-14 with this
 spec last; it is a developer build: peek reads any RAM address over the cable.
 """
 
@@ -76,7 +77,7 @@ TARGETS = {"REGISTER": 0x7F08E975, "PTP_SEND": 0x7F08EAF5, "PC_CALLBACK": 0x7ECE
            "EVPOST": 0x7E880F0C, "QUEUE_IS_WRAPPER": 0x7F089321, "ADJ_BACK": 0x7F08CDB4, "ADJ_NOTE": 0x7F08D214,
            # objsync: what OpenSession 0x7F09368A calls in plain mode, CloseSession's database close, the event sender
            "DB_CLOSE": 0x7F08FA37, "DRIVE": 0x7E67F822, "STORAGE_ID": 0x7F09347F, "FILTER_SET": 0x7F08A7D2,
-           "DB_OPEN": 0x7F08FA0B, "FILTER": 0x7F08A7E3, "EVENT": 0x7F08ECAF}
+           "DB_OPEN": 0x7F08FA0B, "FILTER": 0x7F08A7E3, "EVENT": 0x7F08ECAF, "INSERT": 0x7F09165C}
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 EVENTS = [
     {"id": 3840, "name": "usb_tools_reg", "level": "info",
@@ -110,9 +111,10 @@ EVENTS = [
      "n >= 1 when a live with 0x100 had switched them off, and n - 1 movie writes were skipped",
      "args": [{"name": "writes_off", "format": "dec"}, {"name": "zero", "format": "hex"}]},
     {"id": 3845, "name": "usb_objsync", "level": "info",
-     "doc": "0x9489 objsync. what.answer: 0x2001 = the object list was built again from the card and ObjectAdded sent "
-     "for each new object, 0x2019 = not done (no live session of ours, or the list is not in use in plain mode); "
-     "what.added: the new objects. count: the objects in the list now",
+     "doc": "0x9489 objsync. what.answer: 0x2001 = the card was scanned and each object the list did not hold was added "
+     "under a new handle with ObjectAdded, 0x2019 = not now (no live session of ours, the list not in use in plain "
+     "mode, or a movie writing to the card), 0x2002 = the list is too long for the scan (over 9,000 slots, or the scan "
+     "filled its 10,000 slots); what.added: the objects added. count: the objects in the list now",
      "args": [{"name": "what", "format": "hex", "fields": [
          {"name": "answer", "shift": 0, "bits": 16, "format": "hex"},
          {"name": "added", "shift": 16, "bits": 16, "format": "dec"}]},
@@ -194,9 +196,9 @@ def main():
     seg2 = section(".seg2")
     assert SEG2 + len(seg2) <= SEG2_END, "objsync does not fit: %d B" % len(seg2)
     assert o.get(SEG2, SEG2_END - SEG2) == stock[SEG2 - BASE:SEG2_END - BASE], "the segment 2 area is in use"
-    o.add(SEG2, seg2, "objsync (0x9489): %d B in the `sdk` shell name list of segment 2, which nothing reads; it closes "
-          "the MTP object list and opens it again as OpenSession does in plain mode, then sends ObjectAdded for each "
-          "new object" % len(seg2))
+    o.add(SEG2, seg2, "objsync (0x9489) and its registration: %d B in the `sdk` shell name list of segment 2, which "
+          "nothing reads; it scans the card into the pool's upper half as OpenSession does in plain mode, puts the "
+          "list of before back, and adds each new object with the stock insert and ObjectAdded" % len(seg2))
     for site, old, sect, what in ((SITE_A, OLD_A, ".hooka", "builder A (Storage): `mov 0x9117,d0; clr d1` -> "
                                    "`call REG_A,[d2,d3,a2,a3],20`, which registers 0x9484, 0x9487, 0x9488 and 0x9489 and sets d0 and d1 as before"),
                                   (SITE_B, OLD_B, ".hookb", "builder B (MTP): `mov 0x1001,d0; mov 1,d1; mov 1,a1` -> "
@@ -250,8 +252,9 @@ def main():
          "answers 0x201D and sends nothing; 0x9487 live (parameter 1 or 2) sends the PC sub-app's link callback "
          "status 50 with that parameter and answers 0x2001, or 0x2019 when there is no PC object; 0x9488 gather (address, "
          "rows, row bytes, stride) copies those rows of lines 0-479 of a video page into its lines 480-767 and sends "
-         "them as one block, or answers 0x201D and sends nothing; 0x9489 objsync, while live holds our session, builds the "
-         "MTP object list again from the card and sends ObjectAdded for each new object, or answers 0x2019. live with 0x100 in its parameter (257, 258) also switches "
+         "them as one block, or answers 0x201D and sends nothing; 0x9489 objsync, while live holds our session, adds each "
+         "object of the card that the MTP object list does not hold under a new handle and sends ObjectAdded for it, or "
+         "answers 0x2019 or 0x2002. live with 0x100 in its parameter (257, 258) also switches "
          "the movie writer's card writes off until CloseSession, a new USB connection or power-off; the writer "
          "(segment 1, 0x7E6D70C2) then writes nothing while a session is open. All need an open "
          "session and are registered in builder A (Storage) and builder B (MTP) just before a stock registration. "

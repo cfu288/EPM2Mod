@@ -8,18 +8,18 @@
 //    it was, no event.
 // 4. live 3 (usb-tools-6) opens our session only: answers 0x2001, sets live_on, tells the factory responder of an
 //    OpenSession (0x1002), does not call the PC link callback (no shooting) and leaves writes_off as it was.
-// 5. With our session open, the list before is made to lack its last node (count - 1, that slot cleared), as if the
-//    card had gained it since OpenSession: the lab cannot add a file (its folder lister returns no files inside
-//    100OLYMP, and the console gives no shell prompt here). objsync answers 0x2001 with the first new handle and the number of new
-//    nodes, the list holds the new folder under that handle, the nodes of before keep their handles and names, and the
-//    event sender 0x7F08ECAF is called with 0x4002 once for each new handle. A second objsync adds nothing. live 0x200
-//    ends the session (live_on 0, 0x1003 to the factory responder).
+// 5. objsync's rule at every call: the handles and nodes of before stay as they were, and each node it adds gets a
+//    handle above every handle seen and one ObjectAdded. Then: the list holds the card's three files and not its empty
+//    one; objsync waits (0x2019) while a movie writes to the card; it answers 0x2002 with no end marker in 9,000
+//    slots; DeleteObject of the first file clears that slot only; the last file taken out of the list comes back
+//    under a new handle, and the deleted and taken-out handles are not used again. live 0x200 ends the session.
+// The card folder: DCIM/100OLYMP/ with P1010001.JPG, P1010002.JPG, PB130001.ORF and an empty P1010003.JPG.
 // Exit status 0 when every check passes. Research code.
 import { createBoot } from '../../../emulator/e101/boot.mjs';
 import { R, PC, SP, PSW, A0, A1, A2, D0, D1, MDR } from '../../../emulator/e101/machine.mjs';
 
 const PAD = 0x14000, RESP = 0x15000, REQ = 0x15100;
-const DB = 0xA06DFD98, LIVE_ON = 0xBF0EB7F4, POOL = 0xBDDD6000;
+const DB = 0xA06DFD98, LIVE_ON = 0xBF0EB7F4, WRITES_OFF = 0xBF0EB7FC, POOL = 0xBDDD6000;
 const e = createBoot({ blocksDir: process.env.BLOCKS });
 const CALLPAD = PAD + 0x800;
 e.wr(CALLPAD, Uint8Array.from([0xF0, 0xF2, 0xCB, 0xCB, 0xCA, 0xFE]));
@@ -94,7 +94,7 @@ const nodes = {};
     nodes[e.r16(n).toString(16)] = { phase: e.r16(n + 2), noSession: e.r16(n + 4), handler: e.r32(n + 8) >>> 0 };
 }
 const sync = nodes['9489'];
-ok(sync && sync.phase === 0 && sync.noSession === 0 && sync.handler === 0x7EBF2280,
+ok(sync && sync.phase === 0 && sync.noSession === 0 && sync.handler >= 0x7EBF2280 && sync.handler < 0x7EBF2512,
   `op 0x9489 in builder B's list: ${JSON.stringify(sync)}`);
 if (!sync) { console.log('FAIL: no objsync'); process.exit(1); }
 
@@ -135,13 +135,13 @@ ok(r.done && r.code === 0x2001 && d0.inUse === 1 && d0.mode === 0 && d0.count > 
   `OpenSession: 0x${r.code.toString(16)}, list ${JSON.stringify(d0)}, objects ${JSON.stringify(before)}`);
 r = call(0x7F093B30, 0xFFFFFFFF, 0, 0);
 console.log(`GetObjectHandles (all): 0x${r.code.toString(16)}, list ${JSON.stringify(db())}, objects ${JSON.stringify(objects())}`);
-if (process.env.STOP_AFTER_OPEN) process.exit(0);
+if (process.env.STOP_AFTER_OPEN) { for (let n = 0; n < 8; n++) console.log(`slot ${n}: ${Array.from({ length: 12 }, (_, w) => h(e.r32(POOL + 48 * n + 4 * w))).join(' ')}`); process.exit(0); }
 e.w32(LIVE_ON, 0);
 r = call(sync.handler);
 ok(r.done && r.code === 0x2019 && r.events.length === 0 && db().count === d0.count, `objsync without our live session: 0x${r.code.toString(16)}, list ${JSON.stringify(db())}`);
 
 // 4. live 3
-const LIVE = nodes['9487'].handler, WRITES_OFF = LIVE_ON + 8;
+const LIVE = nodes['9487'].handler;
 e.w32(WRITES_OFF, 5);
 cb = null; notes = [];
 r = call(LIVE, 3);
@@ -149,49 +149,80 @@ ok(r.done && r.code === 0x2001 && e.r32(LIVE_ON) === 1 && cb === null && e.r32(W
   `live 3: 0x${r.code.toString(16)}, live_on ${e.r32(LIVE_ON)}, PC callback ${JSON.stringify(cb)}, writes_off ${e.r32(WRITES_OFF)}, notes ${notes.map(h)}`);
 e.w32(WRITES_OFF, 0);
 
-// 5. objsync's own rule, checked at every call: the lab's folder lister returns no entries on some calls (OpenSession's
-// too), so a scan may come back short. For each call: with 0x2001, ObjectAdded goes to exactly the nodes of the new
-// list whose size, cluster and name the list before did not hold (the parameters name the first and their number);
-// with 0x2019 (a shorter list), the list is as it was and no event goes out.
-const keys = () => {  // handle -> size|cluster|name of each node
+// 5. objsync's rule, checked at every call: the handles and nodes of before stay as they were (none shifted, none
+// reused), and each node it adds gets a handle above every handle seen so far and one ObjectAdded. The lab's folder
+// lister returns no entries on some calls (OpenSession's too), so the first calls add the files OpenSession missed.
+const MARK = 0xDEADDEAD, MOV_STATE = 0xA05B03D0;
+const nodesNow = () => {  // handle -> size|cluster|name, from slot 1 to the end marker
   const d = db(), out = {};
-  for (let n = 1; n <= d.count; n++) {
-    const at = POOL + 48 * n;
-    out[e.r32(at) >>> 0] = `${e.r32(at + 16) >>> 0}|${e.r32(at + 20) >>> 0}|${Buffer.from(e.rd(at + 24, 11)).toString('latin1')}`;
+  for (let n = 1; n < 9000; n++) {
+    const at = POOL + 48 * n, hnd = e.r32(at) >>> 0;
+    if (hnd === MARK) break;
+    if (hnd) out[hnd] = `${e.r32(at + 16) >>> 0}|${e.r32(at + 20) >>> 0}|${Buffer.from(e.rd(at + 24, 11)).toString('latin1')}`;
   }
   return out;
 };
+let seenTop = Math.max(...Object.keys(nodesNow()).map(Number));
+const gone = new Set();
 const sync1 = (what) => {
-  const prev = keys(), t = call(sync.handler), now = keys();
-  const had = new Set(Object.values(prev));
-  const fresh = Object.keys(now).map(Number).filter((k) => !had.has(now[k]));
+  const prev = nodesNow(), t = call(sync.handler), now = nodesNow();
+  const added = Object.keys(now).map(Number).filter((k) => !(k in prev));
+  const kept = Object.entries(prev).every(([k, v]) => now[k] === v);
   const evs = t.events.map((ev) => ev.p1);
   const good = t.code === 0x2001
-    ? t.count === 2 && t.p2 === fresh.length && (fresh.length === 0 || t.p1 === fresh[0]) &&
-      JSON.stringify(evs) === JSON.stringify(fresh) && t.events.every((ev) => ev.code === 0x4002)
-    : t.code === 0x2019 && JSON.stringify(now) === JSON.stringify(prev) && evs.length === 0;
+    ? kept && added.every((k) => k > seenTop && !gone.has(k)) && JSON.stringify(evs) === JSON.stringify(added) &&
+      t.p2 === added.length && (added.length === 0 || t.p1 === added[0]) && t.events.every((ev) => ev.code === 0x4002)
+    : JSON.stringify(now) === JSON.stringify(prev) && evs.length === 0;
   ok(t.done && good, `${what}: 0x${t.code.toString(16)}, ${Object.keys(prev).length} -> ${Object.keys(now).length} nodes, ` +
-    `first new ${t.p1}, added ${t.p2}, events ${JSON.stringify(evs)}, new by the rule ${JSON.stringify(fresh)}`);
+    `added ${JSON.stringify(added)} (first ${t.p1}, ${t.p2}), events ${JSON.stringify(evs)}, handles of before kept ${kept}`);
+  if (added.length) seenTop = Math.max(seenTop, ...added);
   return { t, now };
 };
-// until two calls in a row give the same full list (the files listed)
 let full = null;
 for (let k = 1, run1 = null; k <= 10; k++) {
-  const { now } = sync1(`objsync ${k} (until the list is complete)`);
-  if (run1 && JSON.stringify(now) === JSON.stringify(run1) && Object.keys(now).length > d0.count) { full = now; break; }
+  const { now } = sync1(`objsync ${k} (until the list holds the card)`);
+  if (run1 && JSON.stringify(now) === JSON.stringify(run1) && Object.keys(now).length >= 5) { full = now; break; }
   run1 = now;
 }
-ok(full !== null, `a complete list: ${JSON.stringify(full)}`);
-// the list before without its last node, as if the card had gained it since: the next complete scan reports it
-const count = db().count, last = POOL + 48 * count, lastHandle = e.r32(last) >>> 0;
-e.wr(last, new Uint8Array(48));
-e.w32(DB + 24, count - 1);
-let reported = false;
-for (let k = 1; k <= 10 && !reported; k++) {
-  const { t, now } = sync1(`objsync ${k} with node ${lastHandle} taken out of the list before`);
-  reported = t.code === 0x2001 && t.events.some((ev) => ev.p1 === lastHandle) && JSON.stringify(now) === JSON.stringify(full);
+ok(full !== null && !Object.values(full ?? {}).some((v) => v.endsWith('P1010003JPG')),
+  `the list holds the card, without the empty file: ${JSON.stringify(full)}`);
+// a movie that writes to the card: objsync waits
+const movState = e.r32(MOV_STATE);
+e.w32(MOV_STATE, 6); e.w32(WRITES_OFF, 0);
+r = call(sync.handler);
+ok(r.done && r.code === 0x2019 && r.events.length === 0, `objsync while a movie writes to the card: 0x${r.code.toString(16)}`);
+e.w32(WRITES_OFF, 1);
+sync1('objsync while a movie records with the card writes off');
+e.w32(WRITES_OFF, 0); e.w32(MOV_STATE, movState);
+// a list too long for the scan's half: no end marker in the first 9,000 slots
+const end = Object.keys(full).length;  // no removed slots yet: the marker is in the slot after the last node
+let markAt = 0;
+for (let n = 1; n < 9000; n++) if ((e.r32(POOL + 48 * n) >>> 0) === MARK) { markAt = POOL + 48 * n; break; }
+e.w32(markAt, 0x12345678);
+r = call(sync.handler);
+e.w32(markAt, MARK);
+ok(r.done && r.code === 0x2002 && r.events.length === 0 && JSON.stringify(nodesNow()) === JSON.stringify(full),
+  `objsync with no end marker in the first 9000 slots: 0x${r.code.toString(16)}, the list as it was (${end} nodes)`);
+// DeleteObject on the first file (stock): its slot is cleared and its handle is not used again
+const files = Object.entries(full).filter(([, v]) => /JPG|ORF/.test(v)).map(([k]) => Number(k));
+const DELETE = nodes['100b'].handler;
+r = call(DELETE, files[0], 0);
+const afterDelete = nodesNow();
+gone.add(files[0]);
+console.log(`DeleteObject ${files[0]}: 0x${r.code.toString(16)}, list ${JSON.stringify(afterDelete)}`);
+ok(!(files[0] in afterDelete) && files.slice(1).every((k) => afterDelete[k] === full[k]),
+  `DeleteObject removed handle ${files[0]} and kept the others where they were (stock leaves a removed slot)`);
+// the last file taken out of the list, as if the card had gained it since: it comes back under a new handle
+const lastFile = files[files.length - 1], lastAt = POOL + 48 * (lastFile - db().first + 1);
+e.wr(lastAt, new Uint8Array(48));
+e.w32(DB + 24, db().count - 1);
+gone.add(lastFile);
+let back = false;
+for (let k = 1; k <= 10 && !back; k++) {
+  const { t, now } = sync1(`objsync ${k} with handle ${lastFile} taken out`);
+  back = t.code === 0x2001 && Object.values(now).includes(full[lastFile]) && !(lastFile in now);
 }
-ok(reported, `node ${lastHandle} came back under its own handle with ObjectAdded, and every other node kept its handle`);
+ok(back, `the taken-out file came back under a new handle; handles ${[...gone]} are not used again`);
 notes = [];
 r = call(LIVE, 0x200);
 ok(r.done && r.code === 0x2001 && e.r32(LIVE_ON) === 0 && notes.join() === String(0x1003), `live 0x200: 0x${r.code.toString(16)}, live_on ${e.r32(LIVE_ON)}, notes ${notes.map(h)}`);

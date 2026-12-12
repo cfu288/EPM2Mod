@@ -107,14 +107,21 @@ lab to check the rebuild and node layout before building anything.
 
 ## usb-tools-6 (2026-12-12)
 
-The build adds objsync (0x9489) and live 3. Nothing here has run on a camera.
+The build adds objsync (0x9489) and live 3. Nothing here has run on a camera. The table corrects sections 1 to 3
+where the lab and the code read here differ.
 
 | Point | Finding | Label |
 |---|---|---|
 | Files at OpenSession | The stock scan lists the files of DCIM's folders when OpenSession runs (the recursion 0x7F08FFF2 goes to depth 3). GetObjectHandles lists nothing more (lab: GetObjectHandles after OpenSession left the count as it was) | V code; V lab |
-| The lab's folder lister | It returned no entries on some calls, OpenSession's too: OpenSession listed DCIM and 100OLYMP without their files, and of three objsync calls one listed the two files ([results/objlab.txt](results/objlab.txt)). The camera listed the files at each connection (camera run, 2026-12-12) | V lab; I (lab only) |
-| What objsync compares | A copy of the list before (the upper half of the pool, at most 9,000 nodes), walked beside the new list in scan order. A node of the same size, cluster and name is old; any other node is new and gets ObjectAdded. A new list with fewer nodes than the copy is replaced by the copy, and objsync answers 0x2019 | V lab |
-| Node fields | +16 is the first cluster and +20 the size (the lab's complete list: P1010001.JPG has 3 and 70,177), not as section 1 says | V lab |
+| The lab's folder lister | It returned no entries on some calls, OpenSession's too ([results/objlab.txt](results/objlab.txt)). The camera listed the files at each connection (camera run, 2026-12-12) | V lab; I (lab only) |
+| Node fields and the end marker | +16 is the first cluster, +20 the size, +44 bit 16 a folder. The slot after the last node holds 0xDEADDEAD (not 0xDEADBEEF), which the stock insert 0x7F09165C tests | V lab; V code |
+| DeleteObject | Clears its node's slot and keeps every other handle where it was | V lab |
+| The insert | 0x7F09165C (a0 descriptor, d0 handle, a1 node; `call ...,[d2,d3,a2,a3],28`) copies the node into the slot of its handle when that slot holds the end marker or is cleared, adds 1 to the count, links it under the parent its +4 names, and writes the end marker after it; it answers 1, or 0 when the list is full or the slot is in use | V code; V lab |
+| The lock 0x7F091736 | Each stock list routine (open, close, count, list, insert) takes and gives back the lock itself, and OpenSession and CloseSession call them with no lock of their own. The lock's strings are `TPCdisdp` and `TPCenadp` (task dispatch off and on), so holding it across the scan, which waits for the file task, would stop the scan. Every caller of the list routines is a PTP operation of the USB task (`calls.tsv`), so none runs during objsync | V code; I (dispatch) |
+| What objsync does | Scans into the pool's upper half and keeps the list of before in the lower half; puts the descriptor of before back; adds each scanned object that the list does not hold (same first cluster, size and 11-byte name) with the stock insert at the end slot; sends ObjectAdded for it. Files of size 0 or cluster 0 wait. It refuses while a movie writes to the card (MOV_TASK state 5 to 10 with writes_off 0) | V lab |
+| Handles | None shifts and none is used again: after DeleteObject of handle 3 and handle 5 taken out of the list, the file came back as handle 6 | V lab |
+| Limits | 0x2002 when the end marker is not within 9,000 slots or the scan fills its 10,000 slots | V lab (the marker case) |
+| The open's arguments | objsync's call of 0x7F08FA0B has OpenSession's d0, d1, a0, a1 and stack words (lab trace of both callers), except the pool (the upper half) and its size | V lab |
 | live 3 | Opens our session only: live_on 1, the factory responder told of an OpenSession, no PC link callback, writes_off as it was | V lab (`objlab.mjs`, `writeslab.mjs` with OPEN=1) |
 | The tether watcher | Sends objsync when the card's free space changed, and again at the next poll after 0x2019 | V unit tests |
-| On the camera | Whether the scan's time during a stream causes frame drops, whether ImageCaptureCore passes ObjectAdded to the helper, and whether a photo's ORF is complete when objsync runs | U |
+| On the camera | Whether the scan's time during a stream causes frame drops, whether ImageCaptureCore passes ObjectAdded to the helper, and whether a photo's files are complete when objsync runs | U |
