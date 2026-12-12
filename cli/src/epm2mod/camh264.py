@@ -85,6 +85,32 @@ MOV_CONTEXT, MOV_ENDED, MOV_ENDING = 0xA05B03CC, 0x7E6C5758, 0x7E6C5542
 #: and answers anything else with this (camera 2026-12-12, movx4: `mov exec 1` after a photo; MOV_TASK was in
 #: state 2 and went on to 6 with no frames).
 STILL_RECORDING = "MOV_RET_UNDEF_COMMAND"
+#: MOV_TASK's state functions that go with state 2 (ready: 0x7E6C57C7, 0x7E6C5890) and 6 (recording: 0x7E6C5050).
+#: The acceptors read only the state number, which the command loop also sets by itself (THROUGH_START writes 1 at
+#: once), so a command is sent only when both words agree (camera movx5: function 0x7E6C506C with state 1 after a
+#: recording stopped by itself).
+MOV_FN_READY, MOV_FN_RECORDING = 0x7E6C48D0, 0x7E6C506C
+#: Read and said whenever a recording stops by itself: MOVREC's state function and number (0x605B1F48/4C), its stop
+#: cause byte 0x602ADFF4 (3 error, 4 buffer overflow, 5 time limit: 0x7E6EED69, 0x7E6EED7D, 0x7E6EE006), and the
+#: QT callback's stop word 0x60730810 (1 after an AVSCA error, overflow or stop result, 0x7E6D8900).
+STOP_WORDS = {
+    "MOVREC function": (0xA05B1F48, 4),
+    "MOVREC state": (0xA05B1F4C, 4),
+    "MOVREC stop cause (byte 0)": (0xA02ADFF4, 4),
+    "AVSCA stop word": (0xA0730810, 4),
+}
+#: The longest a `mov exec` line may take before the Recorder gives up on it (it answered within 0.6 s on the camera).
+LINE_WAIT = 15.0
+#: A direct recording is restarted after at most this long (``Recorder.segment``): one stopped by itself after
+#: 780 s (camera run1000, 2026-12-12: about 2 GiB of movie data at 21.5 Mb/s, the size of a file with 32-bit
+#: offsets; cause not yet read), and the restart after such a stop wedged the camera (movx5). The camera itself
+#: splits its own recordings into files the same way.
+DIRECT_MAX = 600.0
+#: ... or once the movie writes since the start (each 1 MiB, ulWriteSize; counted by the card-write switch) pass this.
+SEGMENT_BYTES = 3 << 29  # 1.5 GiB
+WRITE_SIZE = 1 << 20
+#: How often ``due`` reads the write count (s).
+SEGMENT_CHECK = 5.0
 #: A decoded frame later than this past its time to be shown is skipped: two frame times at 30 fps.
 STALE = 0.066
 
@@ -636,10 +662,15 @@ class Recorder:
         wait: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         direct: bool = True,
+        segment: float = DIRECT_MAX,
     ) -> None:
-        """Use ``link``; nothing is sent yet. ``direct`` False: the movie button only."""
+        """Use ``link``; nothing is sent yet. ``direct`` False: the movie button only. ``segment``: the longest a
+        direct recording runs before a planned restart (s)."""
         self.link, self.say, self.wait, self.clock = link, say, wait, clock
         self.direct = direct
+        self.segment = segment
+        #: The card-write switch's count when the running recording started, and when ``due`` last read it.
+        self.skips_at_start, self.checked = 0, 0.0
         #: The last answer of ``command``.
         self.answer = ""
         #: True when the running recording was started with ``DIRECT``: it is stopped the same way.
@@ -679,10 +710,13 @@ class Recorder:
     def movie_ready(self, wait_for: float = MOV_READY_WAIT) -> bool:
         """True once MOV_TASK is in state 2, where it takes a start, looked at every ``POLL`` for ``wait_for``."""
         waited = 0.0
-        while (state := self.movie_state()) != MOV_READY:
+        while (state := self.movie_state()) != MOV_READY or (
+            at := self.movie_function()
+        ) != MOV_FN_READY:
             if waited >= wait_for:
                 self.say(
-                    f"the movie task is in state {state}, not 2 (ready), after {wait_for:.0f} s"
+                    f"the movie task is in state {state}, not 2 (ready), function 0x{self.movie_function():08X}, "
+                    f"after {wait_for:.0f} s"
                 )
                 return False
             self.wait(POLL)
@@ -710,9 +744,13 @@ class Recorder:
             UnavailableError: as the link.
         """
         line, name = DIRECT[why]
+        self.answer = ""
         if why == "start" and not self.movie_ready():
             return False
-        if why == "stop" and self._past_start() != MOV_RECORDING:
+        if why == "stop" and (
+            self._past_start() != MOV_RECORDING
+            or self.movie_function() != MOV_FN_RECORDING
+        ):
             state = self.movie_state()
             self.say(
                 f"movie task (stop): not sent, the movie task is in state {state} (no recording to end)"
@@ -720,7 +758,7 @@ class Recorder:
             return False
         with deferred_signals():
             try:
-                answer = self.link.shell(line)
+                answer = self.timed_shell(line)
             except PermissionError as error:
                 self.say(f"movie task ({why}): {error}")
                 return False
@@ -756,7 +794,7 @@ class Recorder:
             UnavailableError: as the link.
         """
         waited = 0.0
-        while (at := self.movie_function()) != MOV_ENDED:
+        while (at := self.movie_function()) != MOV_ENDED or self.movie_state() != 10:
             if waited >= MOV_READY_WAIT:
                 self.say(
                     f"movie task (stop): the second end not sent, the state function is 0x{at:08X}, not "
@@ -766,11 +804,87 @@ class Recorder:
             self.wait(POLL)
             waited += POLL
         with deferred_signals():
-            answer = self.link.shell(line)
+            answer = self.timed_shell(line)
         self.say(
             f"movie task (second end): {line} -> {answer.strip().replace(chr(10), ' | ') or '(no answer)'}"
         )
         return name in answer and self.movie_ready()
+
+    def timed_shell(self, line: str) -> str:
+        """``link.shell(line)`` from a thread, at most ``LINE_WAIT`` s: the camera drops a movie command it does not
+        take, and its shell line then never answers.
+
+        Raises:
+            UnavailableError: no answer in time (the camera answers no USB operation until it is switched off), or
+                as the link.
+        """
+        result: dict[str, Any] = {}
+
+        def send() -> None:
+            """Send the line; keep its answer or its error."""
+            try:
+                result["answer"] = self.link.shell(line)
+            except BaseException as error:  # handed to this thread
+                result["error"] = error
+
+        worker = threading.Thread(target=send, daemon=True)
+        worker.start()
+        worker.join(LINE_WAIT)
+        if worker.is_alive():
+            raise UnavailableError(
+                f"the camera did not answer {line!r} in {LINE_WAIT:.0f} s: its shell is blocked; switch the camera "
+                "off (pull the battery if it does not switch off), then run again"
+            )
+        if "error" in result:
+            raise result["error"]
+        answer: str = result["answer"]
+        return answer
+
+    def stop_words(self) -> dict[str, int]:
+        """The words of ``STOP_WORDS`` and MOV_TASK's two, said in one line (when a recording stopped by itself)."""
+        got = {
+            name: struct.unpack("<I", self.link.peek(a, n))[0]
+            for name, (a, n) in STOP_WORDS.items()
+        }
+        got["MOV_TASK function"], got["MOV_TASK state"] = (
+            self.movie_function(),
+            self.movie_state(),
+        )
+        self.say("stop words: " + ", ".join(f"{k} 0x{v:X}" for k, v in got.items()))
+        return got
+
+    def schedule(self) -> None:
+        """Set ``restart_at`` before the recorder's limit, and within ``DIRECT_MAX`` for a direct recording."""
+        left = seconds_left(self.link)
+        self.restart_at = self.clock() + max(left - MARGIN, left / 2)
+        if self.started_direct:
+            self.restart_at = min(self.restart_at, self.clock() + self.segment)
+            self.skips_at_start = self.skip_count()
+
+    def skip_count(self) -> int:
+        """The movie writes the camera skipped in this session (0 with the card writes on)."""
+        word: int = struct.unpack("<I", self.link.peek(WRITES_OFF_WORD, 4))[0]
+        return max(word - 1, 0)
+
+    def due(self, now: float) -> bool:
+        """True when the running recording should be restarted now: its time (``restart_at``), or, for a direct
+        recording, ``SEGMENT_BYTES`` of movie writes since it started (read every ``SEGMENT_CHECK`` s).
+        """
+        if self.restart_at and now >= self.restart_at:
+            return True
+        if (
+            not (self.started_direct and self.recording and self.writes_off)
+            or now - self.checked < SEGMENT_CHECK
+        ):
+            return False
+        self.checked = now
+        written = (self.skip_count() - self.skips_at_start) * WRITE_SIZE
+        if written >= SEGMENT_BYTES:
+            self.say(
+                f"{written / (1 << 30):.2f} GiB of movie data in this recording: restarting it"
+            )
+            return True
+        return False
 
     def movie_function(self) -> int:
         """MOV_TASK's state function (``MOV_CONTEXT``)."""
@@ -788,6 +902,11 @@ class Recorder:
             if self.command("start"):
                 self.started_direct = True
                 return
+            if not self.answer:
+                # not sent: the movie task was not ready; the button would act on it the same way
+                raise StartError(
+                    "the camera's movie task is not ready to record: switch the camera off and on, then run again"
+                )
             self.say(
                 "the camera did not take the movie task's start: using the movie button instead"
             )
@@ -885,6 +1004,9 @@ class Recorder:
             self.wait(REC_READY)
         left = seconds_left(self.link)
         self.restart_at = self.clock() + max(left - MARGIN, left / 2)
+        if self.started_direct:
+            self.restart_at = min(self.restart_at, self.clock() + self.segment)
+            self.skips_at_start = self.skip_count()
         if left < 120:
             self.say(
                 f"the camera stops each recording after {left:.0f} s (the card is almost full): the picture "
@@ -995,6 +1117,14 @@ class Recorder:
         )
         self.recording = False
         if self.started_direct:
+            words = self.stop_words()
+            cause = words["MOVREC stop cause (byte 0)"] & 0xFF
+            if cause in (3, 4):
+                # an AVSCA error or overflow: the restart after one wedged the camera (movx5); nothing more is sent
+                raise StartError(
+                    f"the camera's recorder stopped with an error (cause {cause}): switch the camera off and on, "
+                    "then run again"
+                )
             self._direct_start("again after it stopped by itself")
             return
         for attempt in range(RESUME_PRESSES):
@@ -1053,8 +1183,7 @@ class Recorder:
             self.recording = False
             self.command("stop")
             raise StartError(f"the camera did not start recording {when}: run again")
-        left = seconds_left(self.link)
-        self.restart_at = self.clock() + max(left - MARGIN, left / 2)
+        self.schedule()
 
     def restart(self) -> None:
         """Stop and start again before the recorder's limit ends the recording by itself, as fast as the camera
@@ -1066,7 +1195,11 @@ class Recorder:
         self.say("restarting the recording before the camera's limit")
         self.recording = False
         if self.started_direct:
-            self.command("stop")
+            if not self.command("stop"):
+                # nothing more is sent: a start now could meet a movie task that does not answer it
+                raise StartError(
+                    "the camera did not end the recording cleanly: switch the camera off and on, then run again"
+                )
             for _ in range(
                 10
             ):  # the movie task ends the file first; no button lockout to wait out
@@ -1227,7 +1360,7 @@ def run(
     try:
         while not done.is_set():
             restart = None
-            if recorder.restart_at and clock() >= recorder.restart_at:
+            if recorder.due(clock()):
                 restart = recorder.restart
             elif recorder.recording and (
                 recorder.nudge.is_set()

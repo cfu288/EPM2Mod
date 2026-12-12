@@ -16,6 +16,7 @@ import time
 from collections.abc import Callable, Sequence
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -33,6 +34,9 @@ class NoRecorder:
 
     restart_at = 0.0
     recording = False
+
+    def due(self, now: float) -> bool:
+        return False
 
 
 def follow_run(
@@ -707,6 +711,11 @@ class RecCamera:
         self.recorder_runs = self.hollow = False
         #: True: the photo leaves MOVREC running (movx4, a `mov exec` recording).
         self.direct_photo = False
+        #: MOVREC's stop cause byte (0x602ADFF4), and a fixed MOV_TASK state function instead of the modelled one.
+        self.cause: int = 0
+        self.mov_function: int | None = None
+        #: The card-write switch word (1 + the movie writes skipped).
+        self.skips = 41
         #: A fixed MOV_TASK state number instead of the modelled one (None).
         self.mov_state: int | None = None
 
@@ -725,6 +734,10 @@ class RecCamera:
             address == camh264.MOV_STATE
         ):  # 6 recording, 10 while it ends and until the second end, 2 ready
             return struct.pack("<I", self.task_state())
+        if address == 0xA02ADFF4:  # MOVREC's stop cause byte
+            return struct.pack("<I", self.cause)
+        if address == camh264.MOV_CONTEXT and self.mov_function is not None:
+            return struct.pack("<I", self.mov_function)
         if address == camh264.MOV_CONTEXT:
             state = self.task_state()
             function = (
@@ -746,7 +759,7 @@ class RecCamera:
             camh264.MEDIA_OVERRIDE: 0xFFFF,
             camh264.MEDIA_STATE: self.card,
             camh264.LIMIT: 47850,
-            camlink.WRITES_OFF_WORD: 41,
+            camlink.WRITES_OFF_WORD: self.skips,
         }
         if address in words:
             return struct.pack("<I", words[address]).ljust(length, b"\0")
@@ -1169,6 +1182,61 @@ class DirectTests(unittest.TestCase):
         recorder.resume()
         self.assertTrue(cam.writing)
         self.assertEqual(cam.lines, self.START + self.STOP + self.START)
+    def test_after_an_error_stop_nothing_is_sent_and_the_words_are_said(self) -> None:
+        # camera movx5: after a recording stopped with an error, the restart wedged the camera
+        cam = RecCamera()
+        recorder = cam.recorder(direct=True)
+        recorder.start()
+        cam.writing, cam.cause = False, 4
+        with self.assertRaises(camlink.StartError) as caught:
+            recorder.resume()
+        self.assertIn("switch the camera off and on", str(caught.exception))
+        self.assertEqual(cam.lines, self.START)
+        self.assertTrue(any(line.startswith("stop words:") for line in cam.said), cam.said)
+
+    def test_no_start_when_the_state_number_and_function_disagree(self) -> None:
+        # camera movx5: state 1 with the recording function 0x7E6C506C
+        cam = RecCamera()
+        cam.mov_function = camh264.MOV_FN_RECORDING  # state reads 2, the function does not
+        recorder = cam.recorder(direct=True)
+        with self.assertRaises(camlink.StartError) as caught:
+            recorder.start()
+        self.assertIn("not ready to record", str(caught.exception))
+        self.assertEqual(cam.lines, [])
+
+    def test_a_line_that_never_answers_gives_up(self) -> None:
+        cam = RecCamera()
+        recorder = cam.recorder(direct=True)
+        cam.hook = lambda line: time.sleep(1.0) if line.startswith("mov exec") else None
+        with mock.patch.object(camh264, "LINE_WAIT", 0.2):
+            with self.assertRaises(UnavailableError) as caught:
+                recorder.start()
+        self.assertIn("its shell is blocked", str(caught.exception))
+
+    def test_a_direct_recording_is_restarted_within_ten_minutes(self) -> None:
+        cam = RecCamera()
+        recorder = cam.recorder(direct=True)
+        recorder.start()
+        self.assertLessEqual(recorder.restart_at - time.monotonic(), camh264.DIRECT_MAX + 1)
+    def test_a_segment_restarts_after_its_bytes(self) -> None:
+        # camera run1000: a recording stopped by itself after about 2 GiB; the planned restart comes at 1.5 GiB
+        cam = RecCamera()
+        recorder = cam.recorder(direct=True)
+        recorder.writes_off = True
+        recorder.start()
+        self.assertFalse(recorder.due(cam.clock + 10))
+        cam.skips += camh264.SEGMENT_BYTES // camh264.WRITE_SIZE
+        self.assertTrue(recorder.due(cam.clock + 20))
+        recorder.restart()
+        self.assertTrue(cam.writing)
+        self.assertFalse(recorder.due(cam.clock + 40))  # counted again from the new start
+        self.assertEqual(cam.lines, self.START + self.STOP * 2 + self.START)
+
+    def test_the_segment_time_is_configurable(self) -> None:
+        cam = RecCamera()
+        recorder = camh264.Recorder(cam, say=cam.said.append, wait=cam.wait, direct=True, segment=60.0)
+        recorder.start()
+        self.assertLessEqual(recorder.restart_at - time.monotonic(), 61)
 
 class StallTests(unittest.TestCase):
     """A photo ends the recording on the camera: the run sees the encoder stop and starts it again at once."""
@@ -1216,6 +1284,9 @@ class StallTests(unittest.TestCase):
             """The camera stops recording after 15 frames; resume starts it again."""
 
             restart_at = 0.0
+
+            def due(self, now: float) -> bool:
+                return False
             recording = True
 
             def __init__(self) -> None:

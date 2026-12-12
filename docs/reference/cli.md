@@ -951,7 +951,7 @@ epm2mod camera diff BEFORE AFTER
 Show the camera's live view on this computer over USB, as a page and a motion JPEG stream (build usb-tools-3).
 
 ```
-epm2mod camera live [-h] [--port PORT] [--source {h264,pages}] [--size WIDTH] [--transport {auto,mtp,storage}] [--save-movie] [--report FILE] [--frames N] [--out DIR] [--profile] [--stop-file FILE]
+epm2mod camera live [-h] [--port PORT] [--source {h264,pages}] [--size WIDTH] [--transport {auto,mtp,storage}] [--segment SECONDS] [--save-movie] [--report FILE] [--frames N] [--out DIR] [--profile] [--stop-file FILE]
 ```
 
 - Output: the page's addresses, each recording start and stop and the frame rate every 2 s, then the session's frame rate, drops, gaps and delay; with --frames N --out DIR, N JPEG files.
@@ -963,6 +963,7 @@ epm2mod camera live [-h] [--port PORT] [--source {h264,pages}] [--size WIDTH] [-
 | `--source SOURCE` | h264: the movie encoder's 1920 x 1080 stream (the camera records a movie that writes nothing to the card); pages: the screen's 720 x 480 video page; default: h264 | h264 |
 | `--size WIDTH` | the width of each frame: 640, 960, 1280 or 1920 for h264 (default 1920), 640 or 960 for pages (default 640) |  |
 | `--transport TRANSPORT` | the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; root on macOS), or auto by the camera's USB mode; default: auto | auto |
+| `--segment SECONDS` | h264: restart the camera's recording after SECONDS, or after 1.5 GiB of movie data, before the camera stops it by itself; default: 600.0 | 600.0 |
 | `--save-movie` | h264: write the movie to the card as a normal recording |  |
 | `--report FILE` | write the session's frames, restarts and delay test into FILE as JSON |  |
 | `--frames N` | read N frames, write them into --out as JPEG files and stop; serve no page |  |

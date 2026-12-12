@@ -1974,7 +1974,7 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
                     )
                 started = True
                 if decoder is not None:
-                    recorder = camh264.Recorder(link, say)
+                    recorder = camh264.Recorder(link, say, segment=args.segment)
                     recorder.writes_off = not args.save_movie
                     controls.on_photo = recorder.nudge.set
                     report.recorders.append(recorder)
@@ -2835,6 +2835,14 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             default="auto",
             help="the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; "
             "root on macOS), or auto by the camera's USB mode; default: %(default)s",
+        )
+        parser.add_argument(
+            "--segment",
+            type=float,
+            default=600.0,
+            metavar="SECONDS",
+            help="h264: restart the camera's recording after SECONDS, or after 1.5 GiB of movie data, before the "
+            "camera stops it by itself; default: %(default)s",
         )
         parser.add_argument(
             "--save-movie",

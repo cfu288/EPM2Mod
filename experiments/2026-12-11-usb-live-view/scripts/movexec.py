@@ -177,7 +177,14 @@ class Cam:
     ) -> float | None:
         """The seconds until MOV_TASK's state is ``want``, or None within ``wait_for`` (looked at every 50 ms)."""
         start = time.monotonic()
-        while self.state() != want:
+        # both words: the state number alone can read 2 or 1 while the function is another (camh264.MOV_FN_READY)
+        fn = {
+            camh264.MOV_READY: camh264.MOV_FN_READY,
+            camh264.MOV_RECORDING: camh264.MOV_FN_RECORDING,
+        }.get(want)
+        while self.state() != want or (
+            fn is not None and self.word(camh264.MOV_CONTEXT) != fn
+        ):
             if time.monotonic() - start > wait_for:
                 return None
             time.sleep(0.05)
@@ -192,11 +199,18 @@ class Cam:
             raise Stop(
                 f"MOV_TASK stayed in state {self.state()}, not 2 (ready): {line!r} not sent"
             )
+        if which == START and self.word(camh264.MOV_CONTEXT) != camh264.MOV_FN_READY:
+            raise Stop(
+                f"MOV_TASK's function is not 0x{camh264.MOV_FN_READY:08X}: {line!r} not sent"
+            )
         if which == STOP:
             end = time.monotonic() + camh264.MOV_READY_WAIT
             while self.state() == camh264.MOV_STARTING and time.monotonic() < end:
                 time.sleep(0.05)
-            if self.state() != camh264.MOV_RECORDING:
+            if (
+                self.state() != camh264.MOV_RECORDING
+                or self.word(camh264.MOV_CONTEXT) != camh264.MOV_FN_RECORDING
+            ):
                 raise Stop(
                     f"MOV_TASK is in state {self.state()}, not 6 (recording): {line!r} not sent"
                 )
@@ -210,7 +224,9 @@ class Cam:
             # the stock stop's second end (camh264.MOV_ENDED): only once MOV_TASK waits for it, never while the
             # first end's wait 0x7E6C5542 runs (it would take that answer); then state 2
             start = time.monotonic()
-            while (at := self.word(camh264.MOV_CONTEXT)) != camh264.MOV_ENDED:
+            while (
+                at := self.word(camh264.MOV_CONTEXT)
+            ) != camh264.MOV_ENDED or self.state() != 10:
                 if time.monotonic() - start > camh264.MOV_READY_WAIT:
                     raise Stop(
                         f"MOV_TASK's state function stayed 0x{at:08X}: the second end not sent"
@@ -300,10 +316,16 @@ class Cam:
         runs the old recording: movx4) is followed by both ends and one more start. Stops unless frames come in 3 s.
         """
         state, at = self.state(), self.word(camh264.MOV_CONTEXT)
+        words = {n: f"0x{self.word(a):X}" for n, (a, _) in camh264.STOP_WORDS.items()}
         note(
             f"{why}: encoder",
-            f"stopped by itself; MOV_TASK state {state}, function 0x{at:08X}",
+            f"stopped by itself; MOV_TASK state {state}, function 0x{at:08X}; {words}",
         )
+        cause = self.word(0xA02ADFF4) & 0xFF
+        if cause in (3, 4):
+            raise Stop(
+                f"the recorder stopped with an error (cause {cause}): nothing more is sent"
+            )
         if state == camh264.MOV_RECORDING:
             self.command(STOP)
         elif at == camh264.MOV_ENDED:
