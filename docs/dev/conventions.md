@@ -196,7 +196,7 @@ GitHub Actions workflows in `.github/workflows/`:
 | Firmware checks | `firmware.yml` | Runs `tools/ci.sh python` on pull requests and `main`, or `tools/ci.sh docs` when a change touches only Markdown and images |
 | Menu comparison | `menus.yml` | Runs `tools/menu-check.sh` across 10 sharded crawl jobs plus a comparison job |
 | Website | `site.yml` | Runs `tools/ci.sh web` and deploys GitHub Pages from `main` |
-| Installer | `installer.yml` | Builds and smoke-tests the release zip and macOS `.dmg` on Linux, macOS, and Windows |
+| Installer | `installer.yml` | Builds the macOS camera helper, then builds and smoke-tests the release zip and macOS `.dmg` on Linux, macOS, and Windows |
 | PR title | `pr-title.yml` | Runs `tools/check_pr_text.py` on pull request titles and bodies |
 | Release | `release.yml` | Runs checks, packages artifacts, and publishes a GitHub release manually from `main` |
 
