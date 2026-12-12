@@ -7,8 +7,9 @@ macOS gives the camera's MTP interface to ImageCaptureCore, which any user may u
 
 ``open_mtp`` connects to the per-user launch agent's socket (``SOCKET``) when the agent runs, so a command started
 from ssh or another program still reaches the camera; otherwise it starts the helper itself, which works from a
-Terminal of the login session. ``agent_install`` compiles the helper with swiftc (the Xcode command line tools) and
-loads the agent with launchctl, in the user's own folders: no admin rights.
+Terminal of the login session. ``agent_install`` compiles the helper with swiftc (the Xcode command line tools) to
+``HELPER`` and loads the agent with launchctl, in the user's own folders: no admin rights. The owner runs it from
+a Terminal of the login session: after a reinstall from ssh the agent saw no camera (2026-12-12, cause not known).
 
 Camera-tested 2026-12-11 (the MTP probe of the USB live view experiment): in MTP mode the camera answers 0x9484 peek
 through ImageCaptureCore, though GetDeviceInfo does not list it, at 28.6 MB/s.
@@ -36,6 +37,8 @@ from .errors import UnavailableError
 LABEL = "org.epm2mod.ptp-agent"
 HOME = Path.home() / "Library" / "Application Support" / "EPM2Mod"
 SOCKET = HOME / "ptp-agent.sock"
+#: The compiled helper: one fixed name, so the permission macOS attaches to it holds across sessions.
+HELPER = HOME / "ptp_helper"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 #: The helper's source, next to this module.
 SOURCE = Path(__file__).with_name("ptp_helper.swift")
@@ -114,20 +117,20 @@ class HelperWrap:
         return answer, rparams, data
 
 
-def helper_binary(compile_it: bool = True) -> Path:
-    """The compiled helper for this version of its source (compiled with swiftc when missing).
+def helper_binary(rebuild: bool = False) -> Path:
+    """The compiled helper, at the one fixed path ``HELPER``: macOS keeps the user's permission for the camera on
+    that file, so it is replaced only by ``agent_install`` (``rebuild``), and built here only when it is missing.
 
     Raises:
         StartError: when swiftc is missing or fails.
     """
-    digest = hashlib.sha256(SOURCE.read_bytes()).hexdigest()[:12]
-    binary = HOME / f"ptp_helper-{digest}"
-    if binary.exists() or not compile_it:
-        return binary
+    if HELPER.exists() and not rebuild:
+        return HELPER
     HOME.mkdir(parents=True, exist_ok=True)
+    built = HELPER.with_name(HELPER.name + ".new")
     try:
         answer = subprocess.run(
-            ["swiftc", "-O", str(SOURCE), "-o", str(binary)],
+            ["swiftc", "-O", str(SOURCE), "-o", str(built)],
             capture_output=True,
             text=True,
             timeout=600,
@@ -140,7 +143,11 @@ def helper_binary(compile_it: bool = True) -> Path:
         raise StartError(
             f"swiftc could not build the MTP helper: {answer.stderr.strip()[-500:]}"
         )
-    return binary
+    built.replace(HELPER)
+    HELPER.with_name("ptp_helper.sha256").write_text(
+        hashlib.sha256(SOURCE.read_bytes()).hexdigest() + "\n", encoding="utf-8"
+    )
+    return HELPER
 
 
 def _hello(wrap: HelperWrap) -> dict[str, Any]:
@@ -250,7 +257,7 @@ def agent_install() -> list[str]:
     """
     if sys.platform != "darwin":
         raise StartError("the camera agent is for macOS")
-    binary = helper_binary()
+    binary = helper_binary(rebuild=True)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     PLIST.write_text(
         PLIST_TEXT.format(

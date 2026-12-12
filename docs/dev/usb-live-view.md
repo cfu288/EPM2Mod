@@ -27,6 +27,8 @@ The owner does these steps once, logged in on the Mac's screen:
 2. In Terminal, from the checkout: `uv sync --extra usb`, then `uv run epm2mod camera agent install`. It builds the helper and loads the agent with launchctl; no password.
 3. Set the camera's USB screen to MTP, connect it, and run `uv run epm2mod camera agent status`. If macOS asks whether the helper may use the camera or its files, click Allow.
 
+Install, reinstall and uninstall only from a Terminal on the Mac's screen. After a reinstall from ssh the agent saw no camera (2026-12-12; whether ssh was the cause is not known). The helper is always `~/Library/Application Support/EPM2Mod/ptp_helper`. Only `camera agent install` replaces it, so the permission macOS gives it holds.
+
 To remove it: `uv run epm2mod camera agent uninstall`.
 
 ## Use it
