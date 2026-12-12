@@ -60,8 +60,35 @@ def card_device() -> str | None:
     return None
 
 
+def mac_card_point() -> Path | None:
+    """macOS: mount the camera's card (the USB disk whose media name is E-PM2) and return its mount point."""
+    listing = subprocess.run(["diskutil", "list", "external", "physical"], capture_output=True, text=True).stdout
+    for disk in re.findall(r"^(/dev/disk\d+) ", listing, re.M):
+        info = subprocess.run(["diskutil", "info", disk], capture_output=True, text=True).stdout
+        if re.search(r"Device / Media Name:\s+E-PM2\s*$", info, re.M):
+            part = disk + "s1"
+            subprocess.run(["diskutil", "mount", part], capture_output=True)
+            time.sleep(2)
+            found = re.search(r"Mount Point:\s+(\S.*)$",
+                              subprocess.run(["diskutil", "info", part], capture_output=True, text=True).stdout, re.M)
+            return Path(found.group(1)) if found else None
+    return None
+
+
 def card_state() -> dict[str, Any]:
     """Mount the card, list DCIM (path and size) and the free bytes, unmount it."""
+    if sys.platform == "darwin":
+        for _ in range(30):
+            point = mac_card_point()
+            if point:
+                break
+            time.sleep(2)
+        else:
+            raise SystemExit("the camera's card is not seen on USB: is the camera on, in Storage mode?")
+        files = {str(p.relative_to(point)): p.stat().st_size for p in sorted((point / "DCIM").rglob("*")) if p.is_file()}
+        state = {"free": shutil.disk_usage(point).free, "files": files}
+        subprocess.run(["diskutil", "unmount", str(point)], capture_output=True)
+        return state
     for _ in range(30):
         device = card_device()
         if device:
@@ -144,9 +171,11 @@ def session(out: Path, minutes: float) -> None:
     before = card_state()
     snapshot(out / "before.json")
     proc = live(out, "session", [])
-    webbrowser.open(f"http://127.0.0.1:{PORT}/latency")
+    if sys.platform != "darwin":  # on the owner's Mac the camera films a tab that is already open; never open another
+        webbrowser.open(f"http://127.0.0.1:{PORT}/latency")
     time.sleep(40)
-    webbrowser.open(f"http://127.0.0.1:{PORT}/")
+    if sys.platform != "darwin":
+        webbrowser.open(f"http://127.0.0.1:{PORT}/")
     time.sleep(80)
     offer = {c["id"]: c for c in api("/api/controls")["settings"]}
     checks = []
