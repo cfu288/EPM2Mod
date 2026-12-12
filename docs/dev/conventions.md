@@ -217,6 +217,16 @@ Run the Python unit test suite with `uv run python -m unittest discover -s cli/t
 
 Locally, missing prerequisites skip their tests and print the command to create them (`cli/tests/support.py`). When `CI` is set, missing prerequisites fail instead of skipping.
 
+## Fixing a reported fault
+
+When a user reports a fault, reproduce it before you fix it.
+
+1. Make the smallest input that shows the fault on its own, such as a synthetic LUT, a fake camera timing or a test RAW. Commit it as a fixture, with one line that names what it isolates.
+2. Write a test that fails on the current code, and state the measured value and the threshold. If the code does not cause the fault, write a test that passes now as a regression guard, and say so in the test.
+3. Measure the region where the fault lives, not only an average. For a film simulation, the region is a color group such as the highlights or skin. For a camera command, it is the camera state the command was sent in.
+4. Before the change ships, run the whole existing set before and after the change, and put the table in the pull request. A value that gets worse by more than its noise blocks the change.
+5. When two implementations compute the same result, extend their parity test to the new fixtures. The website's fitter and its Python twin are one such pair.
+
 ## Camera testing rule
 
 Never flash any build that is not logged in the [camera log](../camera-log/README.md) before and after flashing (filename and sha256 and lamp timings and result). Always keep the stock BIN file ready for recovery.
