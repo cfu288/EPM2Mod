@@ -264,13 +264,41 @@ def open_link(allow: camshell.AllowList, transport: str = "auto") -> PtpTranspor
     """
     from . import macptp
 
-    if transport == "auto":
-        product = usb_product()
-        mtp = product == MTP_PRODUCT or (product is None and sys.platform == "darwin")
-        transport = "mtp" if mtp else "storage"
-    if transport == "mtp":
+    if resolve(transport) == "mtp":
         return macptp.open_mtp(allow)
     return open_storage(allow)
+
+
+def resolve(transport: str) -> str:
+    """``transport``, with "auto" made "mtp" or "storage" by the camera's USB product id (``open_link``)."""
+    if transport != "auto":
+        return transport
+    product = usb_product()
+    mtp = product == MTP_PRODUCT or (product is None and sys.platform == "darwin")
+    return "mtp" if mtp else "storage"
+
+
+def open_shell(allow: camshell.AllowList, transport: str = "auto") -> PtpTransport:
+    """Open the camera for shell lines (``camera run``, ``camera snapshot``).
+
+    Over MTP the firmware passes 0x902B and 0x902A to the shell only while our session holds live (usb-tools-5:
+    `live_on`, set by live 1, 2, 0x101 or 0x102), so this sends live 0x101 first: the camera starts shooting with
+    the cable in, with the movie card writes off; ``close`` ends it (live 0x200). usb-tools-5 has no live parameter
+    that opens the session without shooting.
+
+    Raises:
+        StartError: as ``open_link``, or when live does not answer 0x2001.
+    """
+    transport = resolve(transport)
+    link = open_link(allow, transport)
+    if transport == "mtp":
+        code = link.live(1 | WRITES_OFF)
+        if code != OK:
+            link.close()
+            raise StartError(
+                f"live answered 0x{code:04X}, so the camera's shell stays closed over MTP: flash {BUILD} or later"
+            )
+    return link
 
 
 def open_storage(allow: camshell.AllowList) -> PtpTransport:

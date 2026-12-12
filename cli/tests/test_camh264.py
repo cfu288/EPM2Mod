@@ -35,7 +35,13 @@ class NoRecorder:
     recording = False
 
 
-def follow_run(ring: object, put: Callable[[int, bytes, float], None], width: int, frames: int, say: Callable[[str], None]) -> tuple[int, float]:
+def follow_run(
+    ring: object,
+    put: Callable[[int, bytes, float], None],
+    width: int,
+    frames: int,
+    say: Callable[[str], None],
+) -> tuple[int, float]:
     """``camh264.run`` on ``ring`` with ``camh264.Decoder(width)`` (a test patches it), no recorder."""
     decoder = camh264.Decoder(width)
     if not hasattr(decoder, "measure"):
@@ -46,7 +52,9 @@ def follow_run(ring: object, put: Callable[[int, bytes, float], None], width: in
 class Encoder:
     """A ring of ``span`` bytes that the writer fills with frames, starting over before ``limit``."""
 
-    def __init__(self, span: int = 0x40000, limit: int = 0x30000, seed: int = 1) -> None:
+    def __init__(
+        self, span: int = 0x40000, limit: int = 0x30000, seed: int = 1
+    ) -> None:
         self.span, self.limit, self.rng = span, limit, random.Random(seed)
         self.ring = bytearray(span)
         self.at = 0
@@ -62,7 +70,13 @@ class Encoder:
         body = self.rng.randbytes(size).replace(b"\x00", b"\x01") + b"\x80"
         idr = self.number % 15 == 1
         sei = b"\x00\x00\x01\x06\x01\x09" + bytes([self.number & 0xFF]) * 9
-        return b"\x00\x00\x00\x01\x09\x30" + PPS + sei + (b"\x00\x00\x01\x65" if idr else b"\x00\x00\x01\x41") + body
+        return (
+            b"\x00\x00\x00\x01\x09\x30"
+            + PPS
+            + sei
+            + (b"\x00\x00\x01\x65" if idr else b"\x00\x00\x01\x41")
+            + body
+        )
 
     def write(self, unit: bytes, part: float = 1.0) -> None:
         """Write ``unit`` (or its first ``part``) at the writer's place; start over when it would pass ``limit``."""
@@ -82,7 +96,10 @@ class Encoder:
                 break
 
     def read(self, offset: int, length: int) -> bytes:
-        assert offset % 2 == 0 and length % 2 == 0 and 0 < length <= camlink.PEEK_MAX, (offset, length)
+        assert offset % 2 == 0 and length % 2 == 0 and 0 < length <= camlink.PEEK_MAX, (
+            offset,
+            length,
+        )
         return bytes(self.ring[offset : offset + length])
 
 
@@ -149,13 +166,20 @@ class RingTests(unittest.TestCase):
         ring.read = counting
         unit = enc.frame(size=40000)
         starts = []
-        for part in (0.25, 0.5, 0.75, 1.0):  # the frame is written while the computer polls
+        for part in (
+            0.25,
+            0.5,
+            0.75,
+            1.0,
+        ):  # the frame is written while the computer polls
             enc.write(unit, part=part)
             before = len(reads)
             ring.poll()
             self.assertEqual(len(reads) - before, 1)  # one peek a poll
             starts.append(reads[-1][0])
-        self.assertEqual(starts, sorted(starts))  # each read starts past what the writer had finished
+        self.assertEqual(
+            starts, sorted(starts)
+        )  # each read starts past what the writer had finished
         self.assertGreater(starts[-1], starts[0] + 20000)
         enc.write(enc.frame())
         self.assertEqual(ring.poll()[-1], unit)
@@ -300,7 +324,9 @@ class BurstTests(unittest.TestCase):
 class CostModelTests(unittest.TestCase):
     """A peek costs 20 ms plus 1 ms per 11 KB, and the encoder writes frames at 30 fps (camera, 2026-12-11)."""
 
-    def follow(self, size: int, frames: int, change: Callable[[Encoder], None] | None = None) -> tuple[list[float], camh264.Ring]:
+    def follow(
+        self, size: int, frames: int, change: Callable[[Encoder], None] | None = None
+    ) -> tuple[list[float], camh264.Ring]:
         """Run the H.264 source against a writer thread; ``change`` alters how it wraps after 1.5 s."""
         import threading
         import time
@@ -344,7 +370,13 @@ class CostModelTests(unittest.TestCase):
             ring.sync()
             times: list[float] = []
             with mock.patch.object(camh264, "Decoder", Fast):
-                follow_run(ring, lambda i, f, c: times.append(time.monotonic()), 640, frames=frames, say=lambda t: None)
+                follow_run(
+                    ring,
+                    lambda i, f, c: times.append(time.monotonic()),
+                    640,
+                    frames=frames,
+                    say=lambda t: None,
+                )
         finally:
             stop.set()
         return times, ring
@@ -386,22 +418,42 @@ class SampleCamera:
 
         from support import ROOT
 
-        layout = json.loads((ROOT / "cli" / "tests" / "data" / "camera-samples.json").read_text())
+        layout = json.loads(
+            (ROOT / "cli" / "tests" / "data" / "camera-samples.json").read_text()
+        )
         self.struct = struct
         self.regions: dict[int, bytearray] = {}
         heap = [layout["setup"]] + [w for e in layout["entries"] for w in e] + [0] * 7
-        self.regions[camh264.HEAP] = bytearray(struct.pack(f"<{len(heap)}I", *heap) + bytes(4 * 449))
-        self.objects = [int(o["address"], 16) if isinstance(o["address"], str) else o["address"] for o in layout["objects"]]
+        self.regions[camh264.HEAP] = bytearray(
+            struct.pack(f"<{len(heap)}I", *heap) + bytes(4 * 449)
+        )
+        self.objects = [
+            int(o["address"], 16) if isinstance(o["address"], str) else o["address"]
+            for o in layout["objects"]
+        ]
         lo = min(self.objects)
         self.heap_lo = lo
         self.regions[lo] = bytearray(max(self.objects) + camh264.SAMPLE_SIZE - lo)
         for o, address in zip(layout["objects"], self.objects):
             at = address - lo
-            capacity = int(o["capacity"], 16) if isinstance(o["capacity"], str) else o["capacity"]
+            capacity = (
+                int(o["capacity"], 16)
+                if isinstance(o["capacity"], str)
+                else o["capacity"]
+            )
             struct.pack_into("<I", self.regions[lo], at, camh264.SAMPLE_CLASS)
             struct.pack_into("<I", self.regions[lo], at + 0x70, camh264.SAMPLE_SECOND)
             struct.pack_into("<I", self.regions[lo], at + 0x5C, capacity)
-        self.video = sorted(a for a, o in zip(self.objects, layout["objects"]) if (int(o["capacity"], 16) if isinstance(o["capacity"], str) else o["capacity"]) == camh264.VIDEO_CAPACITY)
+        self.video = sorted(
+            a
+            for a, o in zip(self.objects, layout["objects"])
+            if (
+                int(o["capacity"], 16)
+                if isinstance(o["capacity"], str)
+                else o["capacity"]
+            )
+            == camh264.VIDEO_CAPACITY
+        )
         self.regions[self.RING] = bytearray(0x400000)
         self.limit, self.keep = limit, keep
         self.at = 0
@@ -413,7 +465,11 @@ class SampleCamera:
     def frame(self, size: int | None = None) -> bytes:
         size = size or self.rng.randrange(40000, 90000)
         self.number += 1
-        unit = b"\x00\x00\x00\x01\x09\x30" + self.rng.randbytes(size).replace(b"\x00", b"\x01") + b"\x80"
+        unit = (
+            b"\x00\x00\x00\x01\x09\x30"
+            + self.rng.randbytes(size).replace(b"\x00", b"\x01")
+            + b"\x80"
+        )
         if self.at + len(unit) > self.limit:
             self.at = 0
         ring = self.regions[self.RING]
@@ -432,7 +488,9 @@ class SampleCamera:
         return unit
 
     def peek(self, address: int, length: int) -> bytes:
-        assert address % 2 == 0 and length % 2 == 0 and 0 < length <= camlink.PEEK_MAX, (hex(address), length)
+        assert (
+            address % 2 == 0 and length % 2 == 0 and 0 < length <= camlink.PEEK_MAX
+        ), (hex(address), length)
         self.peeks.append((address, length))
         out = bytearray(length)
         for base, data in self.regions.items():
@@ -453,11 +511,15 @@ class SampleTests(unittest.TestCase):
         cam = SampleCamera()
         regions = cam.regions[cam.heap_lo]
         for address in cam.video:  # no video samples yet
-            regions[address - cam.heap_lo + 0x5C : address - cam.heap_lo + 0x60] = bytes(4)
+            regions[address - cam.heap_lo + 0x5C : address - cam.heap_lo + 0x60] = (
+                bytes(4)
+            )
         with self.assertRaises(UnavailableError):
             camh264.find_samples(cam.peek)
 
-    def follow(self, cam: SampleCamera, frames: int, per_poll: int = 1) -> tuple[list[bytes], camh264.Samples]:
+    def follow(
+        self, cam: SampleCamera, frames: int, per_poll: int = 1
+    ) -> tuple[list[bytes], camh264.Samples]:
         reader = camh264.Samples(cam.peek, camh264.find_samples(cam.peek))
         reader.poll()  # starts after the newest complete frame
         start = cam.number
@@ -491,16 +553,22 @@ class SampleTests(unittest.TestCase):
         cam.peeks.clear()
         got = reader.poll()
         self.assertEqual(len(got), 3)
-        self.assertEqual(len(cam.peeks), 2)  # the 60 samples, then the three frames at once
+        self.assertEqual(
+            len(cam.peeks), 2
+        )  # the 60 samples, then the three frames at once
 
     def test_a_frame_before_the_ring_starts_again_without_its_count(self) -> None:
-        cam = SampleCamera(keep=0)  # every sample released at once: no byte count to use
+        cam = SampleCamera(
+            keep=0
+        )  # every sample released at once: no byte count to use
         for _ in range(3):
             cam.frame()
         first = cam.number
         got, reader = self.follow(cam, 60)
         for n, unit in zip(range(first, first + len(got)), got):
-            self.assertTrue(unit.startswith(cam.written[n]), n)  # the frame, perhaps with bytes after it
+            self.assertTrue(
+                unit.startswith(cam.written[n]), n
+            )  # the frame, perhaps with bytes after it
 
     def test_a_new_recording_that_numbers_from_1_again(self) -> None:
         # after a photo ended the movie, the next recording's frames are 1, 2, ... while most samples still hold the
@@ -573,7 +641,13 @@ class SampleTests(unittest.TestCase):
             reader = camh264.Samples(peek, camh264.find_samples(peek))
             times: list[float] = []
             with mock.patch.object(camh264, "Decoder", Fast):
-                follow_run(reader, lambda i, f, c: times.append(time.monotonic()), 640, frames=150, say=lambda t: None)
+                follow_run(
+                    reader,
+                    lambda i, f, c: times.append(time.monotonic()),
+                    640,
+                    frames=150,
+                    say=lambda t: None,
+                )
         finally:
             stop.set()
         gaps = [b - a for a, b in zip(times[10:], times[11:])]
@@ -591,9 +665,22 @@ class RecCamera:
     BASE = 0xA52B2400
     PRESS = ["ui key skey 4617 0", "ui key skey 4617 1"]
 
-    def __init__(self, live: bool = True, card: int = 0xF000, lag: int = 1, fail_stop: bool = False,
-                 running: bool = False, ignore: int = 0) -> None:
-        self.live_view, self.card, self.lag, self.fail_stop, self.ignore = live, card, lag, fail_stop, ignore
+    def __init__(
+        self,
+        live: bool = True,
+        card: int = 0xF000,
+        lag: int = 1,
+        fail_stop: bool = False,
+        running: bool = False,
+        ignore: int = 0,
+    ) -> None:
+        self.live_view, self.card, self.lag, self.fail_stop, self.ignore = (
+            live,
+            card,
+            lag,
+            fail_stop,
+            ignore,
+        )
         self.lines: list[str] = []
         self.said: list[str] = []
         self.writing = running
@@ -611,16 +698,38 @@ class RecCamera:
         self.direct_ok = True
         #: True: `mov exec 1` is taken but the encoder never starts.
         self.ignore_direct = False
+        #: Waits the movie task stays in state 10 after the encoder stopped (camera movx2: > 0.3 s).
+        self.end_waits, self.ending = 3, 0
+        #: A fixed MOV_TASK state number instead of the modelled one (None).
+        self.mov_state: int | None = None
 
     def peek(self, address: int, length: int) -> bytes:
         import struct
 
+        if address == camh264.MOV_STATE:  # 6 recording, 10 while it ends, 2 ready
+            state = (
+                6
+                if self.writing and self.stop_in is None
+                else 10 if self.writing or self.ending > 0 else 2
+            )
+            return struct.pack(
+                "<I", self.mov_state if self.mov_state is not None else state
+            )
         if address == camh264.GUI_STATE:
-            state = 0x5302 if self.after_shot else 0x2B00 if self.busy > 0 else 0x5101 if self.focusing else 0x5100
+            state = (
+                0x5302
+                if self.after_shot
+                else 0x2B00 if self.busy > 0 else 0x5101 if self.focusing else 0x5100
+            )
             return struct.pack("<H", state)
 
-        words = {camh264.RING_ENTRY: self.BASE, camh264.MEDIA_OVERRIDE: 0xFFFF, camh264.MEDIA_STATE: self.card,
-                 camh264.LIMIT: 47850, camlink.WRITES_OFF_WORD: 41}
+        words = {
+            camh264.RING_ENTRY: self.BASE,
+            camh264.MEDIA_OVERRIDE: 0xFFFF,
+            camh264.MEDIA_STATE: self.card,
+            camh264.LIMIT: 47850,
+            camlink.WRITES_OFF_WORD: 41,
+        }
         if address in words:
             return struct.pack("<I", words[address]).ljust(length, b"\0")
         if self.BASE <= address < self.BASE + camh264.RING_SPAN:
@@ -637,7 +746,11 @@ class RecCamera:
         return True
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
-        return self.objects(code, list(params)) if hasattr(self, "objects") else (0x2005, b"")
+        return (
+            self.objects(code, list(params))
+            if hasattr(self, "objects")
+            else (0x2005, b"")
+        )
 
     def events(self) -> tuple[bytes, list[int]]:
         return b"", []
@@ -652,7 +765,16 @@ class RecCamera:
             # camera 2026-12-12 (movx1): the answer names the command; 1 starts, 2 stops, in any GUI state
             if not self.direct_ok:
                 return "mov_dbg_exec \n"
+            import struct
+
+            state = struct.unpack("<I", self.peek(camh264.MOV_STATE, 4))[0]
+            # the camera drops a start outside state 2 and a stop outside 5, 6 and 10: the line would never answer
+            assert (line == "mov exec 1" and state == 2) or (
+                line == "mov exec 2" and state in (5, 6, 10)
+            ), (line, state)
             if line == "mov exec 1":
+                if self.ignore_direct:
+                    self.mov_state = 5  # the start never ends
                 if not self.writing and self.stop_in is None and not self.ignore_direct:
                     self.writing = True
                 return "mov_dbg_exec \n 00000001\nmov debug commands MOV_CMD_RECORD_START\n"
@@ -692,18 +814,30 @@ class RecCamera:
             if self.stop_in is not None:
                 self.stop_in -= 1
                 if self.stop_in < 0:
-                    self.writing, self.stop_in = False, None
+                    self.writing, self.stop_in, self.ending = (
+                        False,
+                        None,
+                        self.end_waits + 1,
+                    )
+        if self.ending > 0:
+            self.ending -= 1
 
     def recorder(self, direct: bool = False) -> camh264.Recorder:
         # the movie-button tests: the fallback for a camera that does not take `mov exec` (DirectTests: the default)
-        return camh264.Recorder(self, say=self.said.append, wait=self.wait, direct=direct)
+        return camh264.Recorder(
+            self, say=self.said.append, wait=self.wait, direct=direct
+        )
 
-    def record(self, body: Callable[[camh264.Recorder], None], direct: bool = False) -> None:
+    def record(
+        self, body: Callable[[camh264.Recorder], None], direct: bool = False
+    ) -> None:
         with camh264.recording(self.recorder(direct)) as recorder:
             body(recorder)
 
 
-ALLOW = camshell.AllowList.load(json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8")))
+ALLOW = camshell.AllowList.load(
+    json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8"))
+)
 
 
 class RecorderTests(unittest.TestCase):
@@ -715,7 +849,9 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual(cam.lines, self.PRESS * presses)
         self.assertFalse(cam.writing)
         self.assertTrue(any("recording stopped" in line for line in cam.said), cam.said)
-        self.assertEqual(sum("(stop)" in line for line in cam.said), 2)  # each stop line and its answer is said
+        self.assertEqual(
+            sum("(stop)" in line for line in cam.said), 2
+        )  # each stop line and its answer is said
 
     def test_the_run_ends_by_itself(self) -> None:
         cam = RecCamera()
@@ -735,7 +871,9 @@ class RecorderTests(unittest.TestCase):
     def test_a_signal_during_the_stop_press_waits_for_the_stop(self) -> None:
         import signal
 
-        old = signal.signal(signal.SIGTERM, signal.default_int_handler)  # the command makes SIGTERM end as Ctrl-C
+        old = signal.signal(
+            signal.SIGTERM, signal.default_int_handler
+        )  # the command makes SIGTERM end as Ctrl-C
         try:
             cam = RecCamera()
 
@@ -744,7 +882,9 @@ class RecorderTests(unittest.TestCase):
                     signal.raise_signal(signal.SIGTERM)
 
             cam.hook = term
-            with self.assertRaises(KeyboardInterrupt):  # delivered after the press and its release
+            with self.assertRaises(
+                KeyboardInterrupt
+            ):  # delivered after the press and its release
                 cam.record(lambda r: None)
         finally:
             signal.signal(signal.SIGTERM, old)
@@ -774,12 +914,16 @@ class RecorderTests(unittest.TestCase):
         with self.assertRaises(UnavailableError):
             cam.record(lambda r: None)
         self.assertEqual(cam.lines, self.PRESS)
-        self.assertTrue(any("stop press could not be sent" in line for line in cam.said), cam.said)
+        self.assertTrue(
+            any("stop press could not be sent" in line for line in cam.said), cam.said
+        )
 
     def test_no_press_without_live_view_or_card(self) -> None:
-        for cam, words in [(RecCamera(live=False), "live view did not start"),
-                           (RecCamera(card=camh264.NO_CARD), "no card"),
-                           (RecCamera(card=0x2000), "media state 0x2000")]:
+        for cam, words in [
+            (RecCamera(live=False), "live view did not start"),
+            (RecCamera(card=camh264.NO_CARD), "no card"),
+            (RecCamera(card=0x2000), "media state 0x2000"),
+        ]:
             with self.subTest(words), self.assertRaises(camlink.StartError) as caught:
                 cam.record(lambda r: None)
             self.assertIn(words, str(caught.exception))
@@ -791,7 +935,9 @@ class RecorderTests(unittest.TestCase):
         cam.focusing = True
         cam.record(lambda r: self.assertTrue(cam.writing))
         self.assertEqual(cam.lines[:2], ["ui key skey 256 0", "ui key skey 256 1"])
-        self.assertTrue(any("a half press and its release" in line for line in cam.said), cam.said)
+        self.assertTrue(
+            any("a half press and its release" in line for line in cam.said), cam.said
+        )
 
     def test_after_a_photo_the_movie_button_leaves_the_photo_first(self) -> None:
         # MTP, camera 2026-12-12: after a photo the camera stayed in 0x5302; one movie press took it to 0x5100
@@ -805,8 +951,12 @@ class RecorderTests(unittest.TestCase):
         recorder.resume()
         self.assertTrue(cam.writing)
         self.assertFalse(cam.after_shot)
-        self.assertEqual(cam.lines.count("ui key skey 4617 1"), 3)  # start, leave the photo, start
-        self.assertTrue(any("to leave the photo" in line for line in cam.said), cam.said)
+        self.assertEqual(
+            cam.lines.count("ui key skey 4617 1"), 3
+        )  # start, leave the photo, start
+        self.assertTrue(
+            any("to leave the photo" in line for line in cam.said), cam.said
+        )
 
     def test_a_recording_left_running_is_stopped_first(self) -> None:
         cam = RecCamera(running=True)
@@ -834,18 +984,26 @@ class RecorderTests(unittest.TestCase):
         with camh264.recording(recorder):
             pass
         self.assertEqual(recorder.skipped, 40)
-        self.assertTrue(any("skipped 40 movie writes" in line for line in cam.said), cam.said)
+        self.assertTrue(
+            any("skipped 40 movie writes" in line for line in cam.said), cam.said
+        )
 
     def test_restart_before_the_limit(self) -> None:
         cam = RecCamera()
         recorder = cam.recorder()
         recorder.start()
-        self.assertAlmostEqual(recorder.restart_at - time.monotonic(), 47850 * camh264.PERIOD - camh264.MARGIN, delta=5)
+        self.assertAlmostEqual(
+            recorder.restart_at - time.monotonic(),
+            47850 * camh264.PERIOD - camh264.MARGIN,
+            delta=5,
+        )
         recorder.restart()
         self.assertTrue(cam.writing)
         recorder.stop()
         self.assertEqual(cam.lines, self.PRESS * 4)
-        self.assertEqual([why for _, why in recorder.presses], ["start", "stop", "start", "stop"])
+        self.assertEqual(
+            [why for _, why in recorder.presses], ["start", "stop", "start", "stop"]
+        )
 
 
 class DirectTests(unittest.TestCase):
@@ -855,7 +1013,9 @@ class DirectTests(unittest.TestCase):
 
     def test_start_and_stop_send_one_line_each_and_no_button(self) -> None:
         cam = RecCamera()
-        cam.focusing = True  # 0x5101 after live (MTP): no half press is needed for the movie task
+        cam.focusing = (
+            True  # 0x5101 after live (MTP): no half press is needed for the movie task
+        )
         cam.record(lambda r: self.assertTrue(cam.writing), direct=True)
         self.assertEqual(cam.lines, self.START + self.STOP)
         self.assertFalse(cam.writing)
@@ -866,15 +1026,19 @@ class DirectTests(unittest.TestCase):
         cam.direct_ok = False
         cam.record(lambda r: self.assertTrue(cam.writing), direct=True)
         self.assertEqual(cam.lines, self.START + RecCamera.PRESS * 2)
-        self.assertTrue(any("using the movie button" in line for line in cam.said), cam.said)
+        self.assertTrue(
+            any("using the movie button" in line for line in cam.said), cam.said
+        )
 
-    def test_a_start_that_does_not_record_is_stopped_and_not_repeated(self) -> None:
+    def test_a_start_that_does_not_record_is_not_repeated(self) -> None:
         cam = RecCamera()
         cam.ignore_direct = True
         recorder = cam.recorder(direct=True)
         with self.assertRaises(camlink.StartError):
             recorder.start()
-        self.assertEqual(cam.lines, self.START + self.STOP)
+        self.assertEqual(
+            cam.lines, self.START
+        )  # a stop in state 5 would be held for ever: not sent
         self.assertFalse(recorder.recording)
 
     def test_after_a_photo_it_starts_again_with_one_line(self) -> None:
@@ -900,6 +1064,35 @@ class DirectTests(unittest.TestCase):
         cam = RecCamera(running=True)
         cam.record(lambda r: self.assertTrue(cam.writing), direct=True)
         self.assertEqual(cam.lines, self.STOP + self.START + self.STOP)
+
+    def test_a_start_after_an_end_waits_until_the_movie_task_is_ready(self) -> None:
+        # camera movx2: `mov exec 1` 0.3 s after an end was dropped (state 10) and the line never answered
+        cam = RecCamera()
+        cam.end_waits = 40  # 2 s of POLL waits in state 10
+        recorder = cam.recorder(direct=True)
+        recorder.start()
+        recorder.restart()  # the fake asserts that no start is sent outside state 2
+        self.assertTrue(cam.writing)
+        self.assertTrue(any("ready after" in line for line in cam.said), cam.said)
+
+    def test_no_start_is_sent_while_the_movie_task_stays_busy(self) -> None:
+        cam = RecCamera()
+        recorder = cam.recorder(direct=True)
+        recorder.start()
+        cam.writing, cam.mov_state = False, 10
+        with self.assertRaises(camlink.StartError):
+            recorder.resume()
+        self.assertEqual(cam.lines, self.START)  # only the first start
+        self.assertTrue(any("not 2 (ready)" in line for line in cam.said), cam.said)
+
+    def test_no_stop_is_sent_when_no_recording_runs(self) -> None:
+        cam = RecCamera()
+        recorder = cam.recorder(direct=True)
+        recorder.start()
+        cam.writing = False  # the recording ended by itself: state 2
+        recorder.stop()
+        self.assertEqual(cam.lines, self.START)
+        self.assertTrue(any("not sent" in line for line in cam.said), cam.said)
 
 
 class StallTests(unittest.TestCase):
@@ -927,7 +1120,9 @@ class StallTests(unittest.TestCase):
         before = cam.clock
         recorder.resume()
         self.assertTrue(cam.writing)
-        self.assertEqual(cam.lines.count("ui key skey 4617 1"), 2)  # the first start and one more, no wasted press
+        self.assertEqual(
+            cam.lines.count("ui key skey 4617 1"), 2
+        )  # the first start and one more, no wasted press
         self.assertLess(cam.clock - before, 2.0)  # the lockout, one press and the check
 
     def test_a_start_press_in_the_lockout_is_pressed_again(self) -> None:
@@ -1021,8 +1216,15 @@ class TransferTests(unittest.TestCase):
         text = b"x\0"
         head = struct.pack("<IHHI", 12 + len(text), 2, 0x902A, 0)
         reads = [b"USBS" + struct.pack("<IIB", tag + i, 0, 0) for i in range(4)]
-        answers = [reads[0], head + struct.pack("<I", 12 + len(text)), reads[1], head + text, reads[2],
-                   struct.pack("<IHHI", 12, 3, 0x2001, 0), reads[3]]
+        answers = [
+            reads[0],
+            head + struct.pack("<I", 12 + len(text)),
+            reads[1],
+            head + text,
+            reads[2],
+            struct.pack("<IHHI", 12, 3, 0x2001, 0),
+            reads[3],
+        ]
 
         class In:
             def __init__(self) -> None:
@@ -1059,7 +1261,9 @@ class DecoderTests(unittest.TestCase):
 
         out = io.BytesIO()
         container = av.open(out, "w", format="h264")
-        stream = container.add_stream("libx264", rate=30, options={"x264-params": "aud=1:bframes=0"})
+        stream = container.add_stream(
+            "libx264", rate=30, options={"x264-params": "aud=1:bframes=0"}
+        )
         stream.width, stream.height, stream.pix_fmt = 320, 180, "yuv420p"
         for i in range(8):
             frame = av.VideoFrame.from_image(Image.new("RGB", (320, 180), (i * 30, 100, 200)))  # type: ignore[no-untyped-call]

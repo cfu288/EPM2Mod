@@ -1757,6 +1757,36 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+#: ``camera run``'s store of saved values, and where it goes when the default cannot be written (a file or folder
+#: that an old run as root left, camera 2026-12-12).
+STATE_DEFAULT, STATE_FALLBACK = (
+    "~/.local/state/epm2mod/camera-saved",
+    "~/.epm2mod/camera-saved",
+)
+
+
+def _writable(path: Path) -> bool:
+    """True when ``path`` and a file beside it (the ``.prev`` copy) can be written."""
+    folder = next((p for p in (path.parent, *path.parents) if p.exists()), Path("/"))
+    if not os.access(folder, os.W_OK):
+        return False
+    return not path.exists() or os.access(path, os.W_OK)
+
+
+def _state_file(given: str) -> Path:
+    """The store file: ``given``; for the default, ``STATE_FALLBACK`` when the default cannot be written (seeded
+    with the default's values when they can be read)."""
+    path = Path(given).expanduser()
+    if given != STATE_DEFAULT or _writable(path):
+        return path
+    other = Path(STATE_FALLBACK).expanduser()
+    _hint(f"{path} cannot be written: keeping the saved values in {other}")
+    if not other.exists() and path.is_file() and os.access(path, os.R_OK):
+        other.parent.mkdir(parents=True, exist_ok=True)
+        other.write_bytes(path.read_bytes())
+    return other
+
+
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
     from . import camlink, camshell
@@ -1780,7 +1810,7 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
                 print(f"would send {line!r}")
             print(f"would write {args.out}")
             return 0
-        link = camlink.open_link(allow, args.transport)
+        link = camlink.open_shell(allow, args.transport)
         session, close = link.shell_session, link.close
         try:
             document = camshell.take_snapshot(session.run, allow)
@@ -1791,7 +1821,7 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
         return 0
     script = Path(args.script)
     steps = camshell.parse_script(read_text(script))
-    state = Path(args.state).expanduser()
+    state = _state_file(args.state)
     store = read_json(state) if state.exists() else {}
     if not isinstance(store, dict):
         raise UsageError(f"{state}: not a store of saved values (a JSON object)")
@@ -1810,7 +1840,7 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
     if transcript.resolve() == script.resolve():
         raise UsageError(f"{transcript}: the transcript would overwrite the script")
     # When no camera is found, keep the last run's transcript: open it only after the camera is.
-    link = camlink.open_link(allow, args.transport)
+    link = camlink.open_shell(allow, args.transport)
     session, close = (
         link.shell_session,
         link.close,
@@ -2737,9 +2767,10 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         sub.add_argument(
             "--state",
             metavar="FILE",
-            default="~/.local/state/epm2mod/camera-saved",
+            default=STATE_DEFAULT,
             help="the values that save steps keep for a recall in a later run; when a run changes a value "
-            "the file holds, the file before the run is kept beside it, with .prev added before its suffix; default: %(default)s",
+            "the file holds, the file before the run is kept beside it, with .prev added before its suffix; default: %(default)s, "
+            f"or {STATE_FALLBACK} when that cannot be written",
         )
         sub.add_argument(
             "--out",

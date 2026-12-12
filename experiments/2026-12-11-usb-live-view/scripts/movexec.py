@@ -12,7 +12,8 @@ Run it with the camera just switched on, facing something that moves. Steps, in 
 1. preflight: the card through PTP; live 0x101 (shooting, movie card writes off); the card-write switch reads 1;
    live view runs; the state words (``WORDS``, `mov through`, GUI state) and the recorder's frame limit.
 2. session: `mov exec 1` (its answer names MOV_CMD_RECORD_START), then 60 s of frames from the encoder's samples.
-3. quick restart: `mov exec 2`, the encoder stops, 0.3 s, `mov exec 1`: how soon frames come again.
+3. quick restart: `mov exec 2`; the time until the encoder stops and until MOV_TASK is ready again (state 2,
+   ``camh264.MOV_STATE``); then `mov exec 1` at once: how soon frames come again.
 4. photo: the photo lines (half, full, release) while recording; whether the encoder keeps running, the longest gap,
    the GUI state after; if it stopped, `mov exec 1` starts it again.
 5. half press, then MENU twice (open and close), each while recording: whether the encoder keeps running.
@@ -52,6 +53,7 @@ MENU = ("ui key skey 137 0", "ui key skey 137 1")
 #: (name, uncached address, bytes) read before and during.
 WORDS = [
     ("MOV_TASK command mask 0x605B03D4", 0xA05B03D4, 4),
+    ("MOV_TASK state number 0x605B03D0", camh264.MOV_STATE, 4),
     ("MOVREC state 0x605B1F48", 0xA05B1F48, 4),
     ("pool id 89 {address, size} 0x605B25A4", 0xA05B25A4, 8),
     ("frame limit (40) 0x605B1D44", camh264.LIMIT, 4),
@@ -165,9 +167,38 @@ class Cam:
         DOC.setdefault("words", {})[when] = got
         return got
 
+    def state(self) -> int:
+        """MOV_TASK's state number."""
+        return self.word(camh264.MOV_STATE)
+
+    def until_state(
+        self, want: int, wait_for: float = camh264.MOV_READY_WAIT
+    ) -> float | None:
+        """The seconds until MOV_TASK's state is ``want``, or None within ``wait_for`` (looked at every 50 ms)."""
+        start = time.monotonic()
+        while self.state() != want:
+            if time.monotonic() - start > wait_for:
+                return None
+            time.sleep(0.05)
+        return time.monotonic() - start
+
     def command(self, which: tuple[str, str]) -> None:
-        """Send `mov exec 1` or `2`; stop unless its answer names the command."""
+        """Send `mov exec 1` (only in MOV_TASK state 2) or `2` (only in state 6, after state 5 has passed); stop
+        unless its answer names the command. In other states the camera drops the command and the line never
+        answers (camh264.MOV_STATE)."""
         line, name = which
+        if which == START and self.until_state(camh264.MOV_READY) is None:
+            raise Stop(
+                f"MOV_TASK stayed in state {self.state()}, not 2 (ready): {line!r} not sent"
+            )
+        if which == STOP:
+            end = time.monotonic() + camh264.MOV_READY_WAIT
+            while self.state() == camh264.MOV_STARTING and time.monotonic() < end:
+                time.sleep(0.05)
+            if self.state() != camh264.MOV_RECORDING:
+                raise Stop(
+                    f"MOV_TASK is in state {self.state()}, not 6 (recording): {line!r} not sent"
+                )
         answer = self.shell(line)
         if name not in answer:
             raise Stop(f"{line!r} answered without {name}: {answer.strip()!r}")
@@ -331,10 +362,12 @@ def suite(out: Path, pull: bool) -> None:
             "frame limit",
             f"{limit} frames = {limit * camh264.PERIOD:.0f} s while recording",
         )
-        say("3 quick restart: mov exec 2, 0.3 s, mov exec 1")
+        say("3 quick restart: mov exec 2, MOV_TASK ready again, mov exec 1")
         cam.command(STOP)
+        ready = cam.until_state(camh264.MOV_READY)
+        verdict("ready again", ready is not None, f"MOV_TASK state {cam.state()}")
+        note("end to ready", f"{ready:.2f} s from the mov exec 2 answer to state 2")
         verdict("stop", cam.stopped(), "the samples stopped changing")
-        time.sleep(0.3)
         cam.command(START)
         cam.find()
         took = cam.until_frames(5.0)

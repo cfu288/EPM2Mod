@@ -25,6 +25,8 @@ from pathlib import Path
 from epm2mod import camh264, camlink, camlive, camshell, cli
 
 LOCKOUT = 1.2
+#: After an end, the seconds MOV_TASK stays in state 10 before it is ready (2) again (camera movx2: over 0.3 s).
+ENDING = 0.8
 SAMPLES = 0xA07E3144
 HEAP_LO = 0x607E0000
 RING = 0xA52B2400
@@ -98,6 +100,7 @@ class FakeCamera:
         self.units = stream()
         self.recording, self.number, self.at, self.page = False, 0, 0, 0
         self.busy_until = 0.0
+        self.ended_at = -1e9
         self.lock = threading.Lock()
         self.values = {2: 0, 43: 3, 9: 0}
         threading.Thread(target=self.encoder, daemon=True).start()
@@ -132,6 +135,8 @@ class FakeCamera:
 
     def peek(self, address: int, length: int) -> bytes:
         with self.lock:
+            if address == camh264.MOV_STATE:
+                return struct.pack("<I", self.mov_state()).ljust(length, b"\0")
             if address == camh264.GUI_STATE:
                 return struct.pack(
                     "<H", 0x2B00 if time.monotonic() < self.busy_until else 0x5100
@@ -147,6 +152,12 @@ class FakeCamera:
                         length, b"\0"
                     )
             return bytes(length)
+
+    def mov_state(self) -> int:
+        """MOV_TASK's state number: 6 recording, 10 for ``ENDING`` s after an end, else 2 (ready)."""
+        if self.recording:
+            return 6
+        return 10 if time.monotonic() - self.ended_at < ENDING else 2
 
     def live(self, parameter: int) -> int:
         with self.lock:
@@ -171,6 +182,17 @@ class FakeCamera:
                 "mov exec 2",
             ):  # the movie task's own start and stop (camera 2026-12-12)
                 start = line.endswith("1")
+                if (start and self.mov_state() != 2) or (
+                    not start and self.mov_state() not in (5, 6, 10)
+                ):
+                    # the camera drops the command and the shell line never answers (camera movx2)
+                    self.lock.release()
+                    try:
+                        time.sleep(1e9)
+                    finally:
+                        self.lock.acquire()
+                if not start and self.recording:
+                    self.ended_at = time.monotonic()
                 if start and not self.recording:
                     self.number = 0
                     n = len(list(self.card.glob("*.MOV"))) + 1

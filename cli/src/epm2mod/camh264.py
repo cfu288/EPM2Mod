@@ -66,6 +66,15 @@ DIRECT = {
     "start": ("mov exec 1", "MOV_CMD_RECORD_START"),
     "stop": ("mov exec 2", "MOV_CMD_RECORD_END"),
 }
+#: MOV_TASK's state number (word (4) of its context 0x605B03CC; uncached view). Its command dispatcher 0x7E6C3FD8 hands
+#: a pending RECORD_START to 0x7E6C590D, which starts a recording only in state 2 (movie live view) and otherwise
+#: drops the command without an answer, so the shell line that sent it waits for ever (camera 2026-12-12, movx2:
+#: `mov exec 1` 0.3 s after an end hung the camera's USB). RECORD_END (0x7E6C58D4) acts in 6 (recording) and 10
+#: (ending), is held in 5 (starting) and is dropped in every other state; a stop is sent only in 6. 2 -> 5 (0x7E6C590D) -> 6 (0x7E6C5050) -> 10 ->
+#: 11 -> 2 (0x7E6C57C7).
+MOV_STATE, MOV_READY, MOV_STARTING, MOV_RECORDING = 0xA05B03D0, 2, 5, 6
+#: The longest wait for MOV_TASK to reach state 2 before a start (s); a start is never sent before it.
+MOV_READY_WAIT = 10.0
 #: A decoded frame later than this past its time to be shown is skipped: two frame times at 30 fps.
 STALE = 0.066
 
@@ -650,13 +659,53 @@ class Recorder:
                     self.wait(0.5)
         self.presses.append((self.clock(), why))
 
+    def movie_state(self) -> int:
+        """MOV_TASK's state number (``MOV_STATE``)."""
+        state: int = struct.unpack("<I", self.link.peek(MOV_STATE, 4))[0]
+        return state
+
+    def movie_ready(self, wait_for: float = MOV_READY_WAIT) -> bool:
+        """True once MOV_TASK is in state 2, where it takes a start, looked at every ``POLL`` for ``wait_for``."""
+        waited = 0.0
+        while (state := self.movie_state()) != MOV_READY:
+            if waited >= wait_for:
+                self.say(
+                    f"the movie task is in state {state}, not 2 (ready), after {wait_for:.0f} s"
+                )
+                return False
+            self.wait(POLL)
+            waited += POLL
+        if waited:
+            self.say(f"the movie task was ready after {waited:.2f} s")
+        return True
+
+    def _past_start(self, wait_for: float = MOV_READY_WAIT) -> int:
+        """MOV_TASK's state once it is not 5 (starting), or 5 after ``wait_for``."""
+        waited = 0.0
+        while (state := self.movie_state()) == MOV_STARTING and waited < wait_for:
+            self.wait(POLL)
+            waited += POLL
+        return state
+
     def command(self, why: str) -> bool:
         """Send the movie task's own start or stop (``DIRECT[why]``); True when the camera took it.
+
+        A start is sent only once MOV_TASK is in state 2, and a stop only in state 6 (``MOV_STATE``), after waiting
+        out state 5 (a stop sent there is held until 6, and for ever if the start never ends): in any other state
+        the camera drops the command and the shell line never answers. Neither sent: False.
 
         Raises:
             UnavailableError: as the link.
         """
         line, name = DIRECT[why]
+        if why == "start" and not self.movie_ready():
+            return False
+        if why == "stop" and self._past_start() != MOV_RECORDING:
+            state = self.movie_state()
+            self.say(
+                f"movie task (stop): not sent, the movie task is in state {state} (no recording to end)"
+            )
+            return False
         with deferred_signals():
             try:
                 answer = self.link.shell(line)

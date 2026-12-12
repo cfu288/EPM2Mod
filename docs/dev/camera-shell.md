@@ -121,7 +121,7 @@ Verified on macOS with an E-PM2 on 2026-12-07 (Linux has not been tested with ha
 6. If `sudo` cannot find `uv`, substitute `"$(command -v uv)"` for `uv`.
 7. Run `sudo chown "$USER" FILE` to reclaim ownership of generated logs or snapshots. If an earlier `sudo` run left root-owned files in `.venv`, run `sudo chown -R "$USER" .venv`.
 
-`camera run` and `camera snapshot` choose the connection based on the camera's USB mode, just as `camera live` does (`--transport auto`). With usb-tools-5 or later on a Mac, you can select **MTP** in the camera's USB menu instead. Then skip steps 4 to 7 and run the command without `sudo`. The camera agent gives it the camera ([usb-live-view.md](usb-live-view.md#macos-without-root-mtp)). Starting with usb-tools-5, the shell responds over MTP. `camera run` over MTP has not been tested on the camera yet.
+`camera run` and `camera snapshot` choose the connection based on the camera's USB mode, just as `camera live` does (`--transport auto`). With usb-tools-5 or later on a Mac, you can select **MTP** in the camera's USB menu instead. Then skip steps 4 to 7 and run the command without `sudo`. The camera agent gives it the camera ([usb-live-view.md](usb-live-view.md#macos-without-root-mtp)). Over MTP the shell answers only while the command's session holds live, so the command first sends live 0x101. The camera then switches to shooting with the movie card writes off, until the command ends. `camera run` over MTP has not been tested on the camera yet.
 
 ## Using `epm2mod camera`
 
