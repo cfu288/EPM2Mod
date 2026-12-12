@@ -39,180 +39,180 @@ These are the commands that `epm2mod camera` and a card script's `shell` step ma
 | KEY | What the hand key changes |
 | CARD | One file on the card |
 
-The command tables come from the `args`, `returns`, and `why` fields of [data/cam/allow.json](../../data/cam/allow.json). For example responses, see [camera-shell.md](../dev/camera-shell.md#command-reference).
+The command tables come from the `args`, `returns`, and `why` fields of [data/cam/allow.json](../../data/cam/allow.json). For example responses, see [camera-shell.md](../dev/camera-shell.md#command-reference). The Python column names the function in [camprim.py](../../cli/src/epm2mod/camprim.py) that sends the command and returns its answer parsed. Proven sequences of these functions are in [camrecipes.py](../../cli/src/epm2mod/camrecipes.py) ([camera-api-layers.md](../dev/camera-api-layers.md)).
 
 <!-- BEGIN GENERATED: cam-api -->
 ### app
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `app evstat <keyword>` | KEY | `keyword`: hex, no 0x, 0x0200xxxx (press) or 0x0201xxxx (release) of a key in `keys` | nothing (an empty answer) | Posts any event word to the application's event entry; the GUI's key path uses the same entry |
-| `app show dbglvl` | READ | none | `debuglevel=` (8 hex digits): the application's serial debug level; 0 on the camera and in the lab | Shows the application's serial debug level (`app dbglvl` sets it) |
-| `app show exec` | READ | none | `[n]` (decimal, 0 to 126): the slot number; `flag` (0 or 1): 1 while the slot runs a request (inferred); `funcno` (decimal, then hex in brackets): the function number of the slot's last request; meaning of each number unknown; `packet_addr` (8 hex digits): RAM address of the request's packet, 00000000 when none; `semaphore lines` (text): the state of each semaphore; meaning unknown | Shows the application's function-execution slots and their semaphores |
-| `app show imdfunc` | READ | none | `imdfunc last point->` (8 hex digits): index of the last request (inferred); `[n]` (decimal, 0 to 126): the slot number; `flag` (0 or 1): 1 while the slot is busy (inferred); `req_qname` (hex word): the request queue's name; meaning unknown; `com` (decimal): command code; meaning unknown; `packet_addr` (8 hex digits): RAM address of the request's packet | unknown |
-| `app show hist` | READ | none | `-- app debug history --` (text): header; no entries were seen on the camera or in the lab | Shows the application's debug history |
-| `app show evque` | READ | none | `state event list` (hex address): address of the queue; `start, end` (hex address and decimal index): the read and write positions; `data` (hex address): the slot array; `max` (hex): slot count, 0x12c = 300; `count` (hex): events waiting; `n 0x...` (decimal index, 8-hex-digit event word): one slot each: an event word the application received (0x0200xxxx key press, 0x0201xxxx key release) | Shows the application's event queue: 300 slots and the last event words |
-| `app Get_CameraInfo <info>` | READ | `info`: decimal, one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `value:` (decimal integer, signed): the setting's value; its meaning is in the Settings table of docs/reference/camera-api.md | Reads a setting's current value through the getter the GUI uses (0x7E67F822) |
-| `app Get_CameraUserInfo <info>` | READ | `info`: decimal, one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `value:` (decimal integer, signed): the stored value (column 2 of `app tool getmodeinfo`) | Reads a setting's stored (user) value, the one a mode change brings back |
-| `app Set_CameraInfo <setting>` | SETTING | `info`: decimal, an id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode); `value`: decimal, a value of `settings` for that id, or one this camera answered to a Get earlier in the run (signed: the camera answered -85 for setting 2); no leading zeros | `value:` (decimal integer): the value written, read back from the current value | Writes a setting's current value through the setter the GUI calls (0x7E67F882) |
-| `app Set_CameraUserInfo <setting>` | SETTING | `info`: decimal, an id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode); `value`: decimal, a value of `settings` for that id, or one this camera answered to a Get earlier in the run (signed: the camera answered -85 for setting 2); no leading zeros | `value:` (decimal integer): the value written, read back from the stored value | Writes a setting's stored (user) value; the GUI writes both values on a change |
-| `app key o` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key u` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key d` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key l` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key r` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key m` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key i` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app key zd` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
-| `app tool getmodeinfo` | READ | none | `@S` (text): start of the table; `@D<id>` (decimal): the info id, 0 to 1034 (736 rows); `column 1` (decimal integer, signed): current value: what the camera uses now; `app Set_CameraInfo` and the menus write it; `column 2` (decimal integer, signed): stored value: what a mode change brings back; `app Set_CameraUserInfo` and the menus write it; `column 3` (decimal integer, signed): bank 0 copy in flash: a bank save (mode change, power-off, Myset save) copies the stored value here for ids that the current mode's bank list puts in bank 0; `column 4` (decimal integer, signed): bank 1 copy in flash: the same for ids in bank 1 (scene, ART and some P/A/S/M groups); `column 5` (decimal): always 0 so far; meaning unknown; `@E` (text): end of the table; a snapshot without it is cut | Dumps every info id as one `@D` row: the id, then five values. 1: the current value (Set_CameraInfo writes it). 2: the stored value (Set_CameraUserInfo). 3 and 4: the copies in flash of the two banks, one column per id's bank: a mode change, power-off and a Myset save copy the stored value there (code: 0x7E706B75), and no cable command writes them (lab 2026-12-11: 22 went 1,1,0 to 1,1,1 at power-off; a change from P to A wrote 22's stored value into its column 3, and a change from S to P wrote 5, the mode left, into 43's column 3; a Myset save moved 22, 109 and 280 in column 3 and 46, 69, 80, 111 and 318 in column 4; camera: guide-shots run 2 left 22 and 43's column 3 changed after a restore). 5: always 0 so far |
-| `app tool getmodeconf` | READ | none | `@S, @E` (text): start and end; `@D<id>,<a>,<b>` (decimal): an info id and two numbers; meaning unknown (camera: 40,0,2 and 692,25,4) | Prints the mode configuration in the same `@D` form |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `app evstat <keyword>` | `camprim.app_evstat` | KEY | `keyword`: hex, no 0x, 0x0200xxxx (press) or 0x0201xxxx (release) of a key in `keys` | nothing (an empty answer) | Posts any event word to the application's event entry; the GUI's key path uses the same entry |
+| `app show dbglvl` | `camprim.app_show_dbglvl` | READ | none | `debuglevel=` (8 hex digits): the application's serial debug level; 0 on the camera and in the lab | Shows the application's serial debug level (`app dbglvl` sets it) |
+| `app show exec` | `camprim.app_show` | READ | none | `[n]` (decimal, 0 to 126): the slot number; `flag` (0 or 1): 1 while the slot runs a request (inferred); `funcno` (decimal, then hex in brackets): the function number of the slot's last request; meaning of each number unknown; `packet_addr` (8 hex digits): RAM address of the request's packet, 00000000 when none; `semaphore lines` (text): the state of each semaphore; meaning unknown | Shows the application's function-execution slots and their semaphores |
+| `app show imdfunc` | `camprim.app_show` | READ | none | `imdfunc last point->` (8 hex digits): index of the last request (inferred); `[n]` (decimal, 0 to 126): the slot number; `flag` (0 or 1): 1 while the slot is busy (inferred); `req_qname` (hex word): the request queue's name; meaning unknown; `com` (decimal): command code; meaning unknown; `packet_addr` (8 hex digits): RAM address of the request's packet | unknown |
+| `app show hist` | `camprim.app_show` | READ | none | `-- app debug history --` (text): header; no entries were seen on the camera or in the lab | Shows the application's debug history |
+| `app show evque` | `camprim.app_show` | READ | none | `state event list` (hex address): address of the queue; `start, end` (hex address and decimal index): the read and write positions; `data` (hex address): the slot array; `max` (hex): slot count, 0x12c = 300; `count` (hex): events waiting; `n 0x...` (decimal index, 8-hex-digit event word): one slot each: an event word the application received (0x0200xxxx key press, 0x0201xxxx key release) | Shows the application's event queue: 300 slots and the last event words |
+| `app Get_CameraInfo <info>` | `camprim.get_camera_info` | READ | `info`: decimal, one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `value:` (decimal integer, signed): the setting's value; its meaning is in the Settings table of docs/reference/camera-api.md | Reads a setting's current value through the getter the GUI uses (0x7E67F822) |
+| `app Get_CameraUserInfo <info>` | `camprim.get_camera_user_info` | READ | `info`: decimal, one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `value:` (decimal integer, signed): the stored value (column 2 of `app tool getmodeinfo`) | Reads a setting's stored (user) value, the one a mode change brings back |
+| `app Set_CameraInfo <setting>` | `camprim.set_camera_info` | SETTING | `info`: decimal, an id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode); `value`: decimal, a value of `settings` for that id, or one this camera answered to a Get earlier in the run (signed: the camera answered -85 for setting 2); no leading zeros | `value:` (decimal integer): the value written, read back from the current value | Writes a setting's current value through the setter the GUI calls (0x7E67F882) |
+| `app Set_CameraUserInfo <setting>` | `camprim.set_camera_user_info` | SETTING | `info`: decimal, an id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode); `value`: decimal, a value of `settings` for that id, or one this camera answered to a Get earlier in the run (signed: the camera answered -85 for setting 2); no leading zeros | `value:` (decimal integer): the value written, read back from the stored value | Writes a setting's stored (user) value; the GUI writes both values on a change |
+| `app key o` | `camprim.app_key` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
+| `app key u` | `camprim.app_key` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
+| `app key d` | `camprim.app_key` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
+| `app key l` | `camprim.app_key` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
+| `app key r` | `camprim.app_key` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
+| `app key m` | `camprim.app_key` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
+| `app key i` | `camprim.app_key` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
+| `app key zd` | `camprim.app_key` | KEY | none | nothing (an empty answer) | Factory and developer testing of the GUI without hands; the letters are named in the `app` help text |
+| `app tool getmodeinfo` | `camprim.getmodeinfo` | READ | none | `@S` (text): start of the table; `@D<id>` (decimal): the info id, 0 to 1034 (736 rows); `column 1` (decimal integer, signed): current value: what the camera uses now; `app Set_CameraInfo` and the menus write it; `column 2` (decimal integer, signed): stored value: what a mode change brings back; `app Set_CameraUserInfo` and the menus write it; `column 3` (decimal integer, signed): bank 0 copy in flash: a bank save (mode change, power-off, Myset save) copies the stored value here for ids that the current mode's bank list puts in bank 0; `column 4` (decimal integer, signed): bank 1 copy in flash: the same for ids in bank 1 (scene, ART and some P/A/S/M groups); `column 5` (decimal): always 0 so far; meaning unknown; `@E` (text): end of the table; a snapshot without it is cut | Dumps every info id as one `@D` row: the id, then five values. 1: the current value (Set_CameraInfo writes it). 2: the stored value (Set_CameraUserInfo). 3 and 4: the copies in flash of the two banks, one column per id's bank: a mode change, power-off and a Myset save copy the stored value there (code: 0x7E706B75), and no cable command writes them (lab 2026-12-11: 22 went 1,1,0 to 1,1,1 at power-off; a change from P to A wrote 22's stored value into its column 3, and a change from S to P wrote 5, the mode left, into 43's column 3; a Myset save moved 22, 109 and 280 in column 3 and 46, 69, 80, 111 and 318 in column 4; camera: guide-shots run 2 left 22 and 43's column 3 changed after a restore). 5: always 0 so far |
+| `app tool getmodeconf` | `camprim.getmodeconf` | READ | none | `@S, @E` (text): start and end; `@D<id>,<a>,<b>` (decimal): an info id and two numbers; meaning unknown (camera: 40,0,2 and 692,25,4) | Prints the mode configuration in the same `@D` form |
 
 ### prm
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `prm getval <num>` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `Cnt:` (decimal): number of elements of the tag; `Addr:` (8 hex digits): RAM address of the tag's value; `-- [n] =` (8 hex digits): element n of the value | Reads a prm tag, the firmware's store of parameters |
-| `prm getstr <num>` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `str = [...]` (text): the tag read as a string; empty for the tags that ran | Reads a prm tag as a string |
-| `prm getval_def <num>` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `DV =` (8 hex digits): the tag's default value | Reads a prm tag's default value |
-| `prm getstr_def <num>` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `DS = [...]` (text): the tag's default as a string | Reads a prm tag's default string |
-| `prm getdevice <num>` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `device =` (decimal): the store that holds the tag (ROM, CPRAM, BKRAM, FLASH, EEROM, MODE; which number is which is unknown) | Reads which store holds a prm tag (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE) |
-| `prm chkload` | READ | none | `one line per store` (text): a code per store (FlD, ElR, BlD, MlR on the camera); meaning unknown | Prints the load state of each prm store |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `prm getval <num>` | `camprim.prm_getval` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `Cnt:` (decimal): number of elements of the tag; `Addr:` (8 hex digits): RAM address of the tag's value; `-- [n] =` (8 hex digits): element n of the value | Reads a prm tag, the firmware's store of parameters |
+| `prm getstr <num>` | `camprim.prm_getstr` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `str = [...]` (text): the tag read as a string; empty for the tags that ran | Reads a prm tag as a string |
+| `prm getval_def <num>` | `camprim.prm_getval_def` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `DV =` (8 hex digits): the tag's default value | Reads a prm tag's default value |
+| `prm getstr_def <num>` | `camprim.prm_getstr_def` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `DS = [...]` (text): the tag's default as a string | Reads a prm tag's default string |
+| `prm getdevice <num>` | `camprim.prm_getdevice` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `device =` (decimal): the store that holds the tag (ROM, CPRAM, BKRAM, FLASH, EEROM, MODE; which number is which is unknown) | Reads which store holds a prm tag (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE) |
+| `prm chkload` | `camprim.prm_chkload` | READ | none | `one line per store` (text): a code per store (FlD, ElR, BlD, MlR on the camera); meaning unknown | Prints the load state of each prm store |
 
 ### take
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `take dbginfo` | READ | none | `--takeseq--, --takerdy--, --takepic--, record view, live bulb` (text blocks of `name 8-hex-digit value` lines): the capture sequence's internal state; the meaning of most fields is unknown | Prints the take (capture) sequence's state for the factory |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `take dbginfo` | `camprim.debug_dump` | READ | none | `--takeseq--, --takerdy--, --takepic--, record view, live bulb` (text blocks of `name 8-hex-digit value` lines): the capture sequence's internal state; the meaning of most fields is unknown | Prints the take (capture) sequence's state for the factory |
 
 ### cam
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `cam dbginfo` | READ | none | `-[file.c]- blocks` (text blocks of `name [hex]` lines): the camera module's internal state per source file, for example `Status [00](IDLE)`; most fields unknown | Prints the camera (imaging) module's state: status, power count, still phases, frame sync, events and semaphores |
-| `cam mem` | READ | none | `Used Block, Used Block Max Num` (decimal): blocks in use now and at most, per pool (Small, Large); `Used Block Size, Used Block Max Size` (decimal, bytes): block size in use now and at most; `Area Size / Used Size` (decimal, bytes): pool size (Small) or bytes in use (Large) | Prints the camera task's memory pools |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `cam dbginfo` | `camprim.debug_dump` | READ | none | `-[file.c]- blocks` (text blocks of `name [hex]` lines): the camera module's internal state per source file, for example `Status [00](IDLE)`; most fields unknown | Prints the camera (imaging) module's state: status, power count, still phases, frame sync, events and semaphores |
+| `cam mem` | `camprim.debug_dump` | READ | none | `Used Block, Used Block Max Num` (decimal): blocks in use now and at most, per pool (Small, Large); `Used Block Size, Used Block Max Size` (decimal, bytes): block size in use now and at most; `Area Size / Used Size` (decimal, bytes): pool size (Small) or bytes in use (Large) | Prints the camera task's memory pools |
 
 ### mov
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `mov exec 1` | KEY | none | nothing (an empty answer) | Starts a movie recording in the movie task without the movie button |
-| `mov exec 2` | KEY | none | nothing (an empty answer) | Ends the recording that `mov exec 1` started |
-| `mov through` | READ | none | `ucStateThroughStart` (hex): the movie live-view start flag; 0 in the lab (no live view); `ucStateThroughNormal` (hex): the movie live-view running flag; 0 in the lab | Shows whether the movie task's live view has started and runs |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `mov exec 1` | `camprim.mov_exec` | KEY | none | nothing (an empty answer) | Starts a movie recording in the movie task without the movie button |
+| `mov exec 2` | `camprim.mov_exec` | KEY | none | nothing (an empty answer) | Ends the recording that `mov exec 1` started |
+| `mov through` | `camprim.mov_through` | READ | none | `ucStateThroughStart` (hex): the movie live-view start flag; 0 in the lab (no live view); `ucStateThroughNormal` (hex): the movie live-view running flag; 0 in the lab | Shows whether the movie task's live view has started and runs |
 
 ### rec
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `rec dbginfo` | READ | none | `TH rows` (decimal row number, then hex fields id, addr, spf1, cid, pv, fr, resobj, ps): the record module's 30 threads; field meanings unknown; `state blocks` (text): main, prepro, image, view, ext, file and sound states; unknown | Prints the record threads and the record task's sub-states |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `rec dbginfo` | `camprim.debug_dump` | READ | none | `TH rows` (decimal row number, then hex fields id, addr, spf1, cid, pv, fr, resobj, ps): the record module's 30 threads; field meanings unknown; `state blocks` (text): main, prepro, image, view, ext, file and sound states; unknown | Prints the record threads and the record task's sub-states |
 
 ### play
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `play info` | READ | none | `id, x, y, rx, ry, px, py` (4 hex digits each): a playback frame's id and positions; `flag` (8 hex digits): frame flags (unknown); `picno` (decimal): picture number; `pname, oname` (text): names (unknown) | Prints the playback frame table |
-| `play dbglv` | SHELL | none | `DbgLv:` (8 hex digits): playback debug level; `DumpLv:` (8 hex digits): playback dump level | Shows the playback debug and dump levels (with arguments it sets them; the tool sends it without) |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `play info` | `camprim.debug_dump` | READ | none | `id, x, y, rx, ry, px, py` (4 hex digits each): a playback frame's id and positions; `flag` (8 hex digits): frame flags (unknown); `picno` (decimal): picture number; `pname, oname` (text): names (unknown) | Prints the playback frame table |
+| `play dbglv` | `camprim.play_dbglv` | SHELL | none | `DbgLv:` (8 hex digits): playback debug level; `DumpLv:` (8 hex digits): playback dump level | Shows the playback debug and dump levels (with arguments it sets them; the tool sends it without) |
 
 ### lens
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `lens data lens` | READ | none | `usage text` (text): the block numbers 0 to 33 and their names (LENS_INFO_STATE ...); the line with a number is not sent | Without a value, lists the lens data blocks the driver keeps |
-| `lens confdata lens` | READ | none | `id` (6 decimal numbers): the lens identity; all 0 with no lens; `serial_number` (text): the lens serial number; empty with no lens; `firm_version` (decimal): the lens firmware, 1004 = 1.004 (inferred) | Prints the mounted lens's identity from the lens driver |
-| `lens confdata adapter` | READ | none | `id` (6 decimal numbers): the adapter identity; all 0 with none; `serial_number` (text): empty with none; `firm_version` (decimal): 0 with none | Prints the lens adapter's identity |
-| `lens fcslimitsw` | READ | none | `FOCUS LIMIT SW :` (8 hex digits): the lens focus limit switch state; values unknown | Prints the focus limit switch state |
-| `lens llpsw` | READ | none | `LLPSW :` (8 hex digits): a lens switch state; meaning unknown | Prints the LLPSW state (meaning not known) |
-| `lens pow` | READ | none | `LENS POW :` (8 hex digits): lens power state; 0 seen with power on (meaning of values unknown) | Prints the lens power state |
-| `lens polling` | READ | none | `LENS POLLING :` (8 hex digits): 1 while the camera polls the lens (inferred) | Prints the lens polling state |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `lens data lens` | `camprim.debug_dump` | READ | none | `usage text` (text): the block numbers 0 to 33 and their names (LENS_INFO_STATE ...); the line with a number is not sent | Without a value, lists the lens data blocks the driver keeps |
+| `lens confdata lens` | `camprim.lens_confdata` | READ | none | `id` (6 decimal numbers): the lens identity; all 0 with no lens; `serial_number` (text): the lens serial number; empty with no lens; `firm_version` (decimal): the lens firmware, 1004 = 1.004 (inferred) | Prints the mounted lens's identity from the lens driver |
+| `lens confdata adapter` | `camprim.lens_confdata` | READ | none | `id` (6 decimal numbers): the adapter identity; all 0 with none; `serial_number` (text): empty with none; `firm_version` (decimal): 0 with none | Prints the lens adapter's identity |
+| `lens fcslimitsw` | `camprim.lens_switch` | READ | none | `FOCUS LIMIT SW :` (8 hex digits): the lens focus limit switch state; values unknown | Prints the focus limit switch state |
+| `lens llpsw` | `camprim.lens_switch` | READ | none | `LLPSW :` (8 hex digits): a lens switch state; meaning unknown | Prints the LLPSW state (meaning not known) |
+| `lens pow` | `camprim.lens_switch` | READ | none | `LENS POW :` (8 hex digits): lens power state; 0 seen with power on (meaning of values unknown) | Prints the lens power state |
+| `lens polling` | `camprim.lens_switch` | READ | none | `LENS POLLING :` (8 hex digits): 1 while the camera polls the lens (inferred) | Prints the lens polling state |
 
 ### exp
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `exp info` | READ | none | `--take_expose--, --g_take_expose--` (text blocks of `name 8-hex-digit value` lines): exposure state of the capture (state, live_view, timer_flag ...); most fields unknown | Prints the exposure task's state |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `exp info` | `camprim.debug_dump` | READ | none | `--take_expose--, --g_take_expose--` (text blocks of `name 8-hex-digit value` lines): exposure state of the capture (state, live_view, timer_flag ...); most fields unknown | Prints the exposure task's state |
 
 ### ui
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `ui key skey <skey> <bit>` | KEY | `skey`: decimal, a key code of `keys` (4 OK ... 137 MENU, 256 shutter half, 257 shutter full); not magnify (10) or playback (135); `bit`: 0 or 1, 0 pressed, 1 released | `event =` (8 hex digits): the key code posted (for example 00001205 INFO); `state =` (8 hex digits): the level written: 0 pressed, 1 released | Sets a key's level inside the key task UI_IN, which then posts the event as for a hand press |
-| `ui key okey` | READ | none | `ui_key NAME event` (On, Off or ???): the state of a switch (LpSw, Powr, MdDi, MdaC ...); `key_matrix_*` (8 hex digits): raw key matrix registers | Prints the key matrix state |
-| `ui key pwr_fact` | READ | none | `key_poweron_factor =` (8 hex digits): what switched the camera on; values unknown (0x0C seen over USB) | Prints why the camera powered on |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `ui key skey <skey> <bit>` | `camprim.ui_key` | KEY | `skey`: decimal, a key code of `keys` (4 OK ... 137 MENU, 256 shutter half, 257 shutter full); not magnify (10) or playback (135); `bit`: 0 or 1, 0 pressed, 1 released | `event =` (8 hex digits): the key code posted (for example 00001205 INFO); `state =` (8 hex digits): the level written: 0 pressed, 1 released | Sets a key's level inside the key task UI_IN, which then posts the event as for a hand press |
+| `ui key okey` | `camprim.debug_dump` | READ | none | `ui_key NAME event` (On, Off or ???): the state of a switch (LpSw, Powr, MdDi, MdaC ...); `key_matrix_*` (8 hex digits): raw key matrix registers | Prints the key matrix state |
+| `ui key pwr_fact` | `camprim.ui_power_factor` | READ | none | `key_poweron_factor =` (8 hex digits): what switched the camera on; values unknown (0x0C seen over USB) | Prints why the camera powered on |
 
 ### pwr
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `pwr vbat` | READ | none | `vbat16` (8 hex digits): battery voltage, raw 16-bit ADC reading, not volts; `vbat8` (8 hex digits): the same as an 8-bit reading | Prints the battery voltage as raw ADC values |
-| `pwr vac` | READ | none | `vac :` (8 hex digits): raw ADC reading of the supply; not volts | Prints the AC (external power) voltage as a raw ADC value |
-| `pwr tmp` | READ | none | `tmp :` (8 hex digits): raw temperature ADC reading; unit unknown | Prints the temperature sensor's raw ADC value |
-| `pwr pbhtmp` | READ | none | `no tmp` (text): this body has no grip temperature sensor | Prints the battery holder temperature |
-| `pwr get_src` | READ | none | `src :` (8 hex digits): the power source: 0x200 battery (camera), 0x100 in the lab | Prints the power source |
-| `pwr level` | READ | none | `Level :` (8 hex digits): battery level in percent, 0x64 = 100 | Prints the battery level |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `pwr vbat` | `camprim.pwr_vbat` | READ | none | `vbat16` (8 hex digits): battery voltage, raw 16-bit ADC reading, not volts; `vbat8` (8 hex digits): the same as an 8-bit reading | Prints the battery voltage as raw ADC values |
+| `pwr vac` | `camprim.pwr` | READ | none | `vac :` (8 hex digits): raw ADC reading of the supply; not volts | Prints the AC (external power) voltage as a raw ADC value |
+| `pwr tmp` | `camprim.pwr` | READ | none | `tmp :` (8 hex digits): raw temperature ADC reading; unit unknown | Prints the temperature sensor's raw ADC value |
+| `pwr pbhtmp` | `camprim.pwr_pbhtmp` | READ | none | `no tmp` (text): this body has no grip temperature sensor | Prints the battery holder temperature |
+| `pwr get_src` | `camprim.pwr` | READ | none | `src :` (8 hex digits): the power source: 0x200 battery (camera), 0x100 in the lab | Prints the power source |
+| `pwr level` | `camprim.pwr` | READ | none | `Level :` (8 hex digits): battery level in percent, 0x64 = 100 | Prints the battery level |
 
 ### file
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `file pwd` | READ | none | `device and folder` (text): for example `sd:` | Prints the shell's working folder |
-| `file cd /` | SHELL | none | `device and folder` (text): the new folder, `sd: /` | Changes the shell's working folder |
-| `file ls -l` | READ | none | `attr` (hex byte): FAT attributes: 0x10 folder, 0x20 file, 0x02 hidden; `cluster` (decimal): first cluster (for `file rawread -c`); `size` (decimal, bytes): file size (folders show the cluster size); `YYYY/MM/DD HH:MM:SS` (date and time): the modification time; `name` (text): the entry name, `/` after a folder; `status =` (4 hex digits): 0x0000 when the listing worked | Lists the shell's folder through the camera's file system |
-| `file dbginfo` | READ | none | `==== name ==== blocks` (text): the file system's callback job, memory pools, sector semaphore and SD interface state; field meanings mostly unknown | Prints the file system's queues, memory blocks and the SD controller's registers |
-| `file rawread <lba>` | READ | `lba`: decimal, a sector number of the card, up to 10 digits; past the card's end the lab answered a status code and wrote nothing | `status =` (4 hex digits): 0x0000 when the sector was read; `32 rows` (offset, 16 hex bytes, characters): the first 512 bytes of the sector | Prints one 512-byte card sector in hex |
-| `file rawread -c <lba> <sector>` | READ | `cluster`: decimal, a cluster number, up to 10 digits (from `file ls -l`); past the card's end the lab answered a status code or read a sector of the file system, and wrote nothing; `sector`: decimal, 0 to 7: the sectors of a 4096-byte memdump in its cluster (lab: 0 to 7 of EPM2MEM.BIN's cluster equal the image) | `LBA:` (decimal): the sector number of the cluster's sector; `status =` (4 hex digits): 0x0000 when read; `32 rows` (offset, 16 hex bytes, characters): the 512 bytes of the sector | Prints one sector of a cluster in hex |
-| `file memdump EPM2MEM.BIN <memaddr> <memlen>` | CARD | `file`: fixed, EPM2MEM.BIN, in the card's root after `file cd /`; `address`: hex, 8 lower-case digits, no 0x, the range must lie in block 0's RAM, 0x7E421020 to 0x7F1A0FE0; `length`: decimal, 16, 82, 256, or 512 to 4096 in steps of 512 (`memdump.lengths`, the lengths that ran in the lab) | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
-| `file memdump EPM2S<grab>A.BIN be1f4200 2150400` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
-| `file memdump EPM2S<grab>B.BIN 605afaf4 1184` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
-| `file memdump EPM2S<grab>C.BIN 605d7d48 408` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
-| `file memdump EPM2S<grab>D.BIN be016000 883200` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
-| `file memdump EPM2S<grab>E.BIN bd73e000 3145728` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
-| `file memdump EPM2S<grab>F.BIN 60505f40 512` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
-| `file memdump EPM2S<grab>G.BIN 6059a8b0 8192` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
-| `file memdump EPM2S<grab>H.BIN 60515000 4096` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
-| `file memdump EPM2S<grab>I.BIN b7636200 1048576` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `file pwd` | `camprim.file_pwd` | READ | none | `device and folder` (text): for example `sd:` | Prints the shell's working folder |
+| `file cd /` | `camprim.file_cd_root` | SHELL | none | `device and folder` (text): the new folder, `sd: /` | Changes the shell's working folder |
+| `file ls -l` | `camprim.file_ls` | READ | none | `attr` (hex byte): FAT attributes: 0x10 folder, 0x20 file, 0x02 hidden; `cluster` (decimal): first cluster (for `file rawread -c`); `size` (decimal, bytes): file size (folders show the cluster size); `YYYY/MM/DD HH:MM:SS` (date and time): the modification time; `name` (text): the entry name, `/` after a folder; `status =` (4 hex digits): 0x0000 when the listing worked | Lists the shell's folder through the camera's file system |
+| `file dbginfo` | `camprim.debug_dump` | READ | none | `==== name ==== blocks` (text): the file system's callback job, memory pools, sector semaphore and SD interface state; field meanings mostly unknown | Prints the file system's queues, memory blocks and the SD controller's registers |
+| `file rawread <lba>` | `camprim.file_rawread` | READ | `lba`: decimal, a sector number of the card, up to 10 digits; past the card's end the lab answered a status code and wrote nothing | `status =` (4 hex digits): 0x0000 when the sector was read; `32 rows` (offset, 16 hex bytes, characters): the first 512 bytes of the sector | Prints one 512-byte card sector in hex |
+| `file rawread -c <lba> <sector>` | `camprim.file_rawread_cluster` | READ | `cluster`: decimal, a cluster number, up to 10 digits (from `file ls -l`); past the card's end the lab answered a status code or read a sector of the file system, and wrote nothing; `sector`: decimal, 0 to 7: the sectors of a 4096-byte memdump in its cluster (lab: 0 to 7 of EPM2MEM.BIN's cluster equal the image) | `LBA:` (decimal): the sector number of the cluster's sector; `status =` (4 hex digits): 0x0000 when read; `32 rows` (offset, 16 hex bytes, characters): the 512 bytes of the sector | Prints one sector of a cluster in hex |
+| `file memdump EPM2MEM.BIN <memaddr> <memlen>` | `camprim.file_memdump` | CARD | `file`: fixed, EPM2MEM.BIN, in the card's root after `file cd /`; `address`: hex, 8 lower-case digits, no 0x, the range must lie in block 0's RAM, 0x7E421020 to 0x7F1A0FE0; `length`: decimal, 16, 82, 256, or 512 to 4096 in steps of 512 (`memdump.lengths`, the lengths that ran in the lab) | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
+| `file memdump EPM2S<grab>A.BIN be1f4200 2150400` | `camprim.file_memdump_grab` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
+| `file memdump EPM2S<grab>B.BIN 605afaf4 1184` | `camprim.file_memdump_grab` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
+| `file memdump EPM2S<grab>C.BIN 605d7d48 408` | `camprim.file_memdump_grab` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
+| `file memdump EPM2S<grab>D.BIN be016000 883200` | `camprim.file_memdump_grab` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
+| `file memdump EPM2S<grab>E.BIN bd73e000 3145728` | `camprim.file_memdump_grab` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
+| `file memdump EPM2S<grab>F.BIN 60505f40 512` | `camprim.file_memdump_grab` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
+| `file memdump EPM2S<grab>G.BIN 6059a8b0 8192` | `camprim.file_memdump_grab` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
+| `file memdump EPM2S<grab>H.BIN 60515000 4096` | `camprim.file_memdump_grab` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
+| `file memdump EPM2S<grab>I.BIN b7636200 1048576` | `camprim.file_memdump_grab` | CARD | `grab`: decimal, 1 to 9: the number of the screen grab in the file name; the address and the length are fixed | `status =` (4 hex digits): 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown) | Writes a range of memory to a card file, for factory debugging |
 
 ### mec
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `mec info` | READ | none | `--MEC SHUTTER--, --MEC PCNT--, --MEC SEM--, --MEC MONITOR--` (text blocks): the mechanical shutter driver's state; most fields unknown | Prints the shutter mechanism's client, counters and event semaphores |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `mec info` | `camprim.debug_dump` | READ | none | `--MEC SHUTTER--, --MEC PCNT--, --MEC SEM--, --MEC MONITOR--` (text blocks): the mechanical shutter driver's state; most fields unknown | Prints the shutter mechanism's client, counters and event semaphores |
 
 ### damage
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `damage get` | READ | none | `damage num:` (8 hex digits): the count of recorded damage events (inferred from the name) | Prints the number of damage records the firmware keeps |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `damage get` | `camprim.damage_get` | READ | none | `damage num:` (8 hex digits): the count of recorded damage events (inferred from the name) | Prints the number of damage records the firmware keeps |
 
 ### res
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `res` | READ | none | `RES_MODE_* rows` (name and 8 hex digits): each resource mode and its number | Prints the resource modes |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `res` | `camprim.res` | READ | none | `RES_MODE_* rows` (name and 8 hex digits): each resource mode and its number | Prints the resource modes |
 
 ### help
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `help` | READ | none | `Usr commands:` (text): the 54 command family names | Lists the 54 command families of the shell |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `help` | `camprim.shell_help` | READ | none | `Usr commands:` (text): the 54 command family names | Lists the 54 command families of the shell |
 
 ### echo
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `echo <word>` | READ | `word`: text, 1 to 32 letters, digits, `_`, `.` or `-` | `the word` (text): the argument, unchanged | Prints its argument |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `echo <word>` | `camprim.echo` | READ | `word`: text, 1 to 32 letters, digits, `_`, `.` or `-` | `the word` (text): the argument, unchanged | Prints its argument |
 
 ### mcon
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `mcon Get_CameraInfo <info>` | READ | `info`: decimal, one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `value:` (decimal integer, signed): the setting's value; its meaning is in the Settings table of docs/reference/camera-api.md | Reads a setting through the mode controller |
-| `mcon if camera_get` | READ | none | `value:` (decimal): 0 in P at start, 1 after a mode change in the lab; meaning unknown | Prints the mode controller's camera state |
-| `mcon if camera_get2` | READ | none | `value:` (decimal): a mode number; meaning of each number unknown | Prints the shooting mode as the mode controller numbers it |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `mcon Get_CameraInfo <info>` | `camprim.mcon_get_camera_info` | READ | `info`: decimal, one of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists | `value:` (decimal integer, signed): the setting's value; its meaning is in the Settings table of docs/reference/camera-api.md | Reads a setting through the mode controller |
+| `mcon if camera_get` | `camprim.mcon_camera_get` | READ | none | `value:` (decimal): 0 in P at start, 1 after a mode change in the lab; meaning unknown | Prints the mode controller's camera state |
+| `mcon if camera_get2` | `camprim.mcon_camera_get` | READ | none | `value:` (decimal): a mode number; meaning of each number unknown | Prints the shooting mode as the mode controller numbers it |
 
 ### sdk
 
-| Command | Class | Arguments | Returns | What it does |
-|---|---|---|---|---|
-| `sdk api <query>` | READ | `query`: name, one of `sdk_queries` (the table below); `arguments`: decimal, optional, only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none | `Class::method` (text): the API method the query called, for example `Maintenance::getApiVersion`; `result` (API_SUCCESS, API_ERROR_*, or a decimal or hex code): the method's result code; `NAME value lines` (text and hex or decimal): the values the method returns; `sdk api l06` gives API_MAINTENANCE_* counters in hex (RELEASE is the shutter count) | The SDK test wrappers: each calls one method of the camera's API objects and prints the result |
+| Command | Python | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|---|
+| `sdk api <query>` | `camprim.sdk_api` | READ | `query`: name, one of `sdk_queries` (the table below); `arguments`: decimal, optional, only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none | `Class::method` (text): the API method the query called, for example `Maintenance::getApiVersion`; `result` (API_SUCCESS, API_ERROR_*, or a decimal or hex code): the method's result code; `NAME value lines` (text and hex or decimal): the values the method returns; `sdk api l06` gives API_MAINTENANCE_* counters in hex (RELEASE is the shutter count) | The SDK test wrappers: each calls one method of the camera's API objects and prints the result |
 <!-- END GENERATED: cam-api -->
 ### The settings table
 

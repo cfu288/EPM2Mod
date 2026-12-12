@@ -294,6 +294,8 @@ class CameraFromTheZipTests(unittest.TestCase):
         self.assertIn("wrote 1 frames", out.getvalue())
 
 
+@support.needs(HAVE_APP, support.APP_NEEDED)
+@support.needs(HAVE_STOCK, support.STOCK_NEEDED)
 class FromTheZipTests(unittest.TestCase):
     def test_the_unpacked_release_installs_the_pinned_build(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

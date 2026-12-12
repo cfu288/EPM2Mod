@@ -364,7 +364,10 @@ def cam_reference_block(paths: RepoPaths, folder: Path) -> str:
 
 
 def cam_api_block(paths: RepoPaths, folder: Path) -> str:
-    """Return each line that ``epm2mod camera`` may send as a call: its arguments with types, and its answer field by field."""
+    """Return each line that ``epm2mod camera`` may send as a call: its ``camprim`` function, its arguments with types,
+    and its answer field by field."""
+    from .camprim import COMMANDS
+
     _, entries = _cam_entries(paths)
     out: list[str] = []
     family = ""
@@ -375,8 +378,8 @@ def cam_api_block(paths: RepoPaths, folder: Path) -> str:
                 "",
                 f"### {family}",
                 "",
-                "| Command | Class | Arguments | Returns | What it does |",
-                "|---|---|---|---|---|",
+                "| Command | Python | Class | Arguments | Returns | What it does |",
+                "|---|---|---|---|---|---|",
             ]
         args = "; ".join(
             f"{_code(a['name'])}: {cell(a['type'])}, {cell(a['range'])}"
@@ -387,6 +390,7 @@ def cam_api_block(paths: RepoPaths, folder: Path) -> str:
             for r in entry["returns"]
         )
         cells = [
+            _code(f"camprim.{COMMANDS[entry['line']].__name__}"),
             entry["class"],
             args or "none",
             returns or "nothing (an empty answer)",
