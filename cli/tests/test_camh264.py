@@ -603,12 +603,14 @@ class RecCamera:
         self.guard = camshell.Guard(ALLOW)
         #: After a photo: the seconds the camera shows the photo and ignores the movie button (camera run 1b).
         self.lockout, self.busy, self.clock = 0.0, 0.0, 0.0
+        #: The camera came up from live in 0x5101 and ignores buttons there until a half press is released (MTP run).
+        self.focusing = False
 
     def peek(self, address: int, length: int) -> bytes:
         import struct
 
         if address == camh264.GUI_STATE:
-            return struct.pack("<H", 0x2B00 if self.busy > 0 else 0x5100)
+            return struct.pack("<H", 0x2B00 if self.busy > 0 else 0x5101 if self.focusing else 0x5100)
 
         words = {camh264.RING_ENTRY: self.BASE, camh264.MEDIA_OVERRIDE: 0xFFFF, camh264.MEDIA_STATE: self.card,
                  camh264.LIMIT: 47850, camlink.WRITES_OFF_WORD: 41}
@@ -639,11 +641,13 @@ class RecCamera:
         if line == "ui key skey 257 1":  # a photo ends a movie (camera, 2026-12-12)
             self.writing, self.stop_in, self.busy = False, None, self.lockout
             return ""
+        if line == "ui key skey 256 1":
+            self.focusing = False
         if line.startswith("ui key skey 25"):
             return ""
         if line.endswith(" 1"):
             if not self.writing and self.stop_in is None:
-                if self.busy > 0:
+                if self.busy > 0 or self.focusing:
                     pass  # the camera still finishes the photo: the press does nothing
                 elif self.ignore:
                     self.ignore -= 1
@@ -755,6 +759,14 @@ class RecorderTests(unittest.TestCase):
                 cam.record(lambda r: None)
             self.assertIn(words, str(caught.exception))
             self.assertEqual(cam.lines, [])
+
+    def test_a_camera_held_in_the_focusing_state_is_released_first(self) -> None:
+        # MTP, camera 2026-12-12: after live the camera sat in 0x5101 and the movie button did nothing
+        cam = RecCamera()
+        cam.focusing = True
+        cam.record(lambda r: self.assertTrue(cam.writing))
+        self.assertEqual(cam.lines[:2], ["ui key skey 256 0", "ui key skey 256 1"])
+        self.assertTrue(any("holds a half press" in line for line in cam.said), cam.said)
 
     def test_a_recording_left_running_is_stopped_first(self) -> None:
         cam = RecCamera(running=True)

@@ -537,6 +537,8 @@ REC_READY = 1.5
 #: The card runner's copy of the GUI state (log-menu's state block 0xBE4FD040 + 86, set at each change of state; the
 #: card runner is in every usb-tools build), and the state group of still-shooting live view.
 GUI_STATE, LIVE_VIEW = 0xBE4FD096, 0x5100
+#: The GUI state while the camera focuses (half press): its event list has no button events (camera runner-2 run).
+FOCUSING = 0x5101
 #: How often the computer looks at the GUI state and the encoder while it starts a recording again (seconds).
 POLL = 0.05
 #: The longest wait for live view before a start press, the time the encoder gets to start after a press, and the
@@ -677,6 +679,11 @@ class Recorder:
                 self.stop()
         check_card(self.link)
         for attempt in range(2):
+            state = self.ready()
+            if state != LIVE_VIEW:
+                self.say(
+                    f"GUI state 0x{state:04X}, not live view 0x5100: pressing start anyway"
+                )
             self.press("start")
             self.recording = True
             try:
@@ -747,6 +754,28 @@ class Recorder:
         state: int = struct.unpack("<H", self.link.peek(GUI_STATE, 2))[0]
         return state
 
+    def ready(self, wait_for: float = READY_WAIT) -> int:
+        """Bring the camera to plain live view (GUI state ``LIVE_VIEW``) before a movie press; return the state.
+
+        Over MTP the camera came up from live in 0x5101, the state while it focuses, whose event list has no button
+        events, so the movie button did nothing; a half press and its release took it to 0x5100 (camera
+        2026-12-12). The same half press is sent here whenever the state is 0x5101.
+        """
+        state = self.gui_state()
+        if state == FOCUSING:
+            self.say(
+                "the camera holds a half press (GUI state 0x5101): pressing and releasing it"
+            )
+            with deferred_signals():
+                for level in (0, 1):
+                    self.link.shell(f"ui key skey 256 {level}")
+                    self.wait(0.3)
+        waited = 0.0
+        while (state := self.gui_state()) != LIVE_VIEW and waited < wait_for:
+            self.wait(POLL)
+            waited += POLL
+        return state
+
     def _starts_within(self, seconds: float) -> bool:
         """True when the encoder's output changes within ``seconds``, looked at every ``POLL``."""
         before, waited = self.progress(), 0.0
@@ -773,13 +802,8 @@ class Recorder:
         )
         self.recording = False
         for attempt in range(RESUME_PRESSES):
-            waited = 0.0
-            while self.gui_state() & 0xFF00 != LIVE_VIEW and waited < READY_WAIT:
-                self.wait(POLL)
-                waited += POLL
-            self.say(
-                f"GUI state 0x{self.gui_state():04X} after {waited:.2f} s: pressing start"
-            )
+            state = self.ready()
+            self.say(f"GUI state 0x{state:04X}: pressing start")
             self.press("start")
             self.recording = True
             if self._starts_within(START_WATCH):
