@@ -4,8 +4,8 @@ Each recipe does one task on the camera. A recipe starts with its goal and the l
 what success looks like and the limits. Its proof names a camera run where the recipe worked.
 
 Each cable recipe except `run_script` is also a Python function of the same name in
-[camrecipes.py](../../cli/src/epm2mod/camrecipes.py), which sends the same lines through the guard. The layers of that
-code are in [camera-api-layers.md](camera-api-layers.md). A script recipe stays a step of a camera script. Over the cable, `press_keys` and `take_photo` in the same file do what the script recipes [press_key](#press_key) and [take_picture](#take_picture) do. They ran on the camera during `camera live` (2026-12-12).
+[camrecipes.py](../../cli/src/epm2mod/camrecipes.py), which sends the same lines through the guard. `snapshot_settings` reads the settings table only; `camera snapshot` also reads the battery, the counters and the lens. The layers of that
+code are in [camera-api-layers.md](camera-api-layers.md). A script recipe stays a step of a camera script. Over the cable, `press_keys` and `take_photo` in the same file do what the script recipes [press_key](#press_key) and [take_picture](#take_picture) do. Their lines ran on the camera during `camera live` (2026-12-12).
 
 Two routes reach the camera.
 

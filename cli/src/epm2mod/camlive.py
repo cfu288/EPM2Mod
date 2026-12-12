@@ -27,7 +27,6 @@ import queue
 import re
 import socket
 import statistics
-import struct
 import sys
 import threading
 import time

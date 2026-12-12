@@ -1,7 +1,7 @@
 """Layer 2 of the camera API: proven sequences of ``camprim`` calls, each with bounded waits.
 
 A recipe takes a ``Cam``: the link, ``say`` (one output line), ``wait`` and ``clock``, and ``log``, which gets the
-time and the reason of each start, first end and movie button press. A recipe's "Proof" names the camera run of the
+time and the reason of each start, first end and ``press_movie_button`` press. A recipe's "Proof" names the camera run of the
 same lines in the same order; these functions themselves have not run on a camera. The movie recipes keep the movie task's rules (camera 2026-12-12, movx1 to movx5):
 a start only in state 2 with the ready function, a first end only in state 6 with the recording function, a second
 end only in state 10 with ``MOV_ENDED``; in any other state the camera drops the command and the line never answers.
@@ -41,7 +41,7 @@ class Cam:
     say: Callable[[str], None] = print
     wait: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.monotonic
-    #: (clock time, why) of each start, first end and movie button press sent.
+    #: (clock time, why) of each start, first end and ``press_movie_button`` press sent.
     log: list[tuple[float, str]] = field(default_factory=list)
 
 

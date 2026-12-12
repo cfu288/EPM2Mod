@@ -86,7 +86,7 @@ Each `PtpTransport` has its own guard, keeping run state scoped to a single conn
 
 ## Layer 2, recipes
 
-A recipe takes a `Cam`, which holds the link, `say` (one output line), `wait`, `clock`, and `log`. `log` records the time and reason for each start, first end and movie button press. Every wait in a recipe is bounded.
+A recipe takes a `Cam`, which holds the link, `say` (one output line), `wait`, `clock`, and `log`. `log` records the time and reason for each start, first end and `press_movie_button` press. Every wait in a recipe is bounded.
 
 | Recipe | What it does | Proof of the same lines |
 |---|---|---|
@@ -135,6 +135,17 @@ EPM2MOD_WRITE_GOLDEN=1 uv run python -m unittest cli/tests/test_camgolden.py
 | `errors.UnavailableError` | The link fails or the camera does not reply; also raised when a `mov exec` line gets no reply within 15 s |
 | `camlink.StartError` | A feature cannot start, or `restart_segment` fails; the message names both the cause and the fix |
 
-A movie recipe returns `False` if it did not send its line because the movie task did not reach the required state within the wait. The recorder then tries another path. If the first end succeeded and the second end was not sent, `stop_recording` returns `False`, and the recorder sends nothing further and asks for a power cycle.
+A movie recipe returns `False` if it did not send its line because the movie task did not reach the required state within the wait. The recorder then tries another path. If the first end succeeded and the second end was not sent, `stop_recording` returns `False`. `restart_segment` then raises `camlink.StartError` and sends nothing more. Any later start goes through `movie_ready`, which sends nothing until the movie task is ready.
 
 The `mov_exec` primitive does not check the movie task's state, and a command sent in the wrong state never receives a reply; use the recipes instead. Although the state check and the send are not atomic, only the recorder sends movie commands, and the camera changes state on its own only when a recording stops.
+
+## Review log
+
+Each round sent blind reviewers the goal and the code or the note, not the author's reasoning.
+
+| Round | Found | Change |
+|---|---|---|
+| Design | No error model for timeouts, the guard's rules and run state not stated, `end_session` not placed | Error model, guard and lock sections; `LiveMode.END_SESSION` |
+| 1 | Dead recorder methods, a parser copied from `camshell`, loose hex parsing, no length check in `dump_memory`, no way to open a link in this note | Removed or reused; stricter parsing; the length check; [Use it](#use-it) |
+| 2 | Page reads not through `shown_page`, false sentences in this note, no command to rewrite the golden file | Fixed |
+| 3 | No behaviour difference from the camera-tested code. Four false sentences in the documents, two unused imports | Fixed |

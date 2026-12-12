@@ -24,7 +24,6 @@ import contextlib
 import fractions
 import queue
 import re
-import struct
 import threading
 import time
 from collections.abc import Callable, Iterator
