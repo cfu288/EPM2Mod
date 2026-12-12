@@ -496,7 +496,7 @@ class Controls:
     def read(self, info: int) -> int | None:
         """Read one setting (the guard then also allows writing that value back); None without a value."""
         try:
-            return camprim.get_camera_info(self.link, info)
+            return camprim.get_camera_info(self.link, camprim.InfoId(info))
         except camprim.ReplyError:
             return None
 
@@ -525,7 +525,7 @@ class Controls:
         with contextlib.suppress(
             camprim.ReplyError
         ):  # the read-back below gives the value
-            camprim.set_camera_info(self.link, info, value)
+            camprim.set_camera_info(self.link, camprim.InfoId(info), value)
         return {"id": info, "value": value, "read": self.read(info)}
 
     def focus(self) -> dict[str, Any]:

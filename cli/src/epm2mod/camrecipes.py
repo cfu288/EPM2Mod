@@ -222,7 +222,7 @@ def _mov_exec(cam: Cam, why: str, n: Literal[1, 2]) -> MovReply | None:
     return reply
 
 
-def _words(cam: Cam, *addresses: int) -> dict[str, int]:
+def _words(cam: Cam, *addresses: camprim.Address) -> dict[str, int]:
     """The words at ``addresses`` by name, read by peek (for a refusal's message)."""
     names = {
         camprim.MEDIA_WRITING: "media-writing flag",
@@ -523,10 +523,15 @@ def press_movie_button(cam: Cam, why: str) -> None:
 #: Still-shooting live view; the state while the camera focuses (half press: its event list has no button events,
 #: camera runner-2 run); after a photo taken while recording, which a movie press leaves without recording (MTP run).
 LIVE_VIEW, FOCUSING, AFTER_SHOT = 0x5100, 0x5101, 0x5302
+#: Live view while the camera shoots for the PC (cable in): after a photo's 0x5302 a movie press leads here, not to
+#: 0x5100 (camera MTP run 2026-12-12).
+PC_LIVE_VIEW = 0x5300
+#: The GUI states in which a movie press starts a recording.
+LIVE_VIEWS = (LIVE_VIEW, PC_LIVE_VIEW)
 
 
 def return_to_live_view(cam: Cam, wait_for: float) -> int:
-    """Bring the camera to plain live view (GUI state ``LIVE_VIEW``) within ``wait_for`` s; return the state.
+    """Bring the camera to plain live view (a GUI state of ``LIVE_VIEWS``) within ``wait_for`` s; return the state.
 
     In ``FOCUSING`` a half press and its release end it; in ``AFTER_SHOT`` one movie press leaves it without
     recording (camera, MTP runs 2026-12-12).
@@ -536,7 +541,9 @@ def return_to_live_view(cam: Cam, wait_for: float) -> int:
         UnavailableError: the link failed or the camera did not answer.
     """
     waited, sent = 0.0, False
-    while (state := camprim.gui_state(cam.link)) != LIVE_VIEW and waited < wait_for:
+    while (
+        state := camprim.gui_state(cam.link)
+    ) not in LIVE_VIEWS and waited < wait_for:
         if not sent and state in (FOCUSING, AFTER_SHOT):
             if state == FOCUSING:
                 presses, why = HALF, "a half press and its release"
@@ -560,13 +567,15 @@ def return_to_live_view(cam: Cam, wait_for: float) -> int:
 
 
 class UsbMode(IntEnum):
-    """USB Mode (setting 82): Storage mounts as a disk at once; Auto shows the camera's USB screen."""
+    """USB Mode (setting 82): Storage mounts as a disk at once; MTP is the PC link; Auto shows the camera's USB screen."""
 
     STORAGE = 0
+    #: Set and read back on the camera (2026-12-12); that it then connects as MTP without the screen is untested.
+    MTP = 4
     AUTO = 255
 
 
-def read_setting(cam: Cam, info: int, stored: bool = False) -> int:
+def read_setting(cam: Cam, info: camprim.InfoId, stored: bool = False) -> int:
     """A setting's current value, or its stored value. Proof: camera-1, 2026-12-07.
 
     Raises:
@@ -579,7 +588,7 @@ def read_setting(cam: Cam, info: int, stored: bool = False) -> int:
     return camprim.get_camera_info(cam.link, info)
 
 
-def set_setting(cam: Cam, info: int, value: int) -> int:
+def set_setting(cam: Cam, info: camprim.InfoId, value: int) -> int:
     """Write a setting as a menu change does (stored, then current) and read the stored value back.
 
     Proof: camera, the arm scripts of every release run.
@@ -597,6 +606,10 @@ def set_setting(cam: Cam, info: int, value: int) -> int:
     return got
 
 
+#: The settings that the recipes write: USB Mode and Debug Log.
+USB_MODE, DEBUG_LOG = camprim.InfoId(82), camprim.InfoId(447)
+
+
 def set_usb_mode(cam: Cam, mode: UsbMode) -> int:
     """Set USB Mode. Storage: the camera connects as a disk without its USB screen. Proof: camera 2026-12-11.
 
@@ -605,7 +618,7 @@ def set_usb_mode(cam: Cam, mode: UsbMode) -> int:
         ReplyError: the answer did not parse.
         UnavailableError: the link failed or the camera did not answer.
     """
-    return set_setting(cam, 82, int(mode))
+    return set_setting(cam, USB_MODE, int(mode))
 
 
 def enable_debug_log(cam: Cam) -> int:
@@ -616,10 +629,10 @@ def enable_debug_log(cam: Cam) -> int:
         ReplyError: the answer did not parse.
         UnavailableError: the link failed or the camera did not answer.
     """
-    return set_setting(cam, 447, 1)
+    return set_setting(cam, DEBUG_LOG, 1)
 
 
-def snapshot_settings(cam: Cam) -> dict[int, tuple[int, ...]]:
+def snapshot_settings(cam: Cam) -> dict[camprim.InfoId, tuple[int, ...]]:
     """The settings table: id -> (current, stored, bank 0, bank 1, unknown). Proof: camera 2026-12-07.
 
     Raises:
@@ -632,8 +645,8 @@ def snapshot_settings(cam: Cam) -> dict[int, tuple[int, ...]]:
 
 def restore_settings(
     cam: Cam,
-    saved: Mapping[int, Sequence[int]],
-    ids: Iterable[int],
+    saved: Mapping[camprim.InfoId, Sequence[int]],
+    ids: Iterable[camprim.InfoId],
     guard: Guard,
 ) -> None:
     """Write back the stored and current values (columns 2 and 1 of ``saved``, a ``snapshot_settings`` table) of
@@ -715,7 +728,7 @@ def read_lens(cam: Cam) -> LensInfo:
 SECTOR = 512
 
 
-def dump_memory(cam: Cam, address: int, length: int) -> bytes:
+def dump_memory(cam: Cam, address: camprim.Address, length: int) -> bytes:
     """Read ``length`` bytes of block 0's RAM from ``address`` through a card file: ``file cd /``, ``file memdump``,
     the file's cluster from ``file ls -l``, then ``file rawread -c`` for each sector. Once per connection (the guard
     allows one memdump per run).
@@ -755,7 +768,7 @@ def dump_memory(cam: Cam, address: int, length: int) -> bytes:
 
 
 #: Where the build label sits (UTF-16LE from 0x7EBB2FEC); the recipe reads it from 0x7EBB2FFA, 82 bytes.
-LABEL_AT, LABEL_LENGTH = 0x7EBB2FFA, 82
+LABEL_AT, LABEL_LENGTH = camprim.Address(0x7EBB2FFA), 82
 
 
 def read_build_label(cam: Cam) -> str:

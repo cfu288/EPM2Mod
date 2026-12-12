@@ -17,13 +17,20 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import IntEnum
-from typing import Any, Literal, TypeVar, get_args
+from typing import Any, Literal, NamedTuple, NewType, TypeVar, get_args
 
 from .camlink import PEEK_MAX, WRITES_OFF_WORD, Transport
 from .camshell import parse_settings
 from .errors import UnavailableError
 
 F = TypeVar("F", bound=Callable[..., Any])
+
+#: A setting's id: an info id of ``app Get_CameraInfo`` (column 1 of the settings table), one of ``info_ids`` in
+#: the allow-list. The guard checks the id; the type keeps it apart from the value written to it.
+InfoId = NewType("InfoId", int)
+#: A camera address: RAM in the uncached view (0xA0000000 and up) for ``peek``, or a firmware address (0x7E...) for
+#: ``file_memdump``. The link and the guard check which ranges may be read.
+Address = NewType("Address", int)
 
 #: allow-list line -> the function that sends it.
 COMMANDS: dict[str, Callable[..., Any]] = {}
@@ -167,7 +174,7 @@ def app_show(
 
 
 @command("app Get_CameraInfo <info>")
-def get_camera_info(link: Transport, info: int) -> int:
+def get_camera_info(link: Transport, info: InfoId) -> int:
     """A setting's current value (column 1 of the settings table).
 
     Raises:
@@ -179,7 +186,7 @@ def get_camera_info(link: Transport, info: int) -> int:
 
 
 @command("app Get_CameraUserInfo <info>")
-def get_camera_user_info(link: Transport, info: int) -> int:
+def get_camera_user_info(link: Transport, info: InfoId) -> int:
     """A setting's stored value (column 2), the one a mode change brings back.
 
     Raises:
@@ -191,7 +198,7 @@ def get_camera_user_info(link: Transport, info: int) -> int:
 
 
 @command("app Set_CameraInfo <setting>")
-def set_camera_info(link: Transport, info: int, value: int) -> int:
+def set_camera_info(link: Transport, info: InfoId, value: int) -> int:
     """Write a setting's current value; return the value the camera answered.
 
     Raises:
@@ -203,7 +210,7 @@ def set_camera_info(link: Transport, info: int, value: int) -> int:
 
 
 @command("app Set_CameraUserInfo <setting>")
-def set_camera_user_info(link: Transport, info: int, value: int) -> int:
+def set_camera_user_info(link: Transport, info: InfoId, value: int) -> int:
     """Write a setting's stored value; return the value the camera answered.
 
     Raises:
@@ -228,7 +235,7 @@ def app_key(link: Transport, letter: AppKey) -> None:
     link.shell(f"app key {letter}")
 
 
-def _table(text: str, line: str) -> dict[int, tuple[int, ...]]:
+def _table(text: str, line: str) -> dict[InfoId, tuple[int, ...]]:
     """The ``@D<id>,<values>`` rows of a table answer.
 
     Raises:
@@ -236,11 +243,11 @@ def _table(text: str, line: str) -> dict[int, tuple[int, ...]]:
     """
     if not re.search(r"^@E\s*$", text, re.M):
         raise ReplyError(f"{line!r}: the answer ends before @E (cut or incomplete)")
-    return {int(k): tuple(v) for k, v in parse_settings(text).items()}
+    return {InfoId(int(k)): tuple(v) for k, v in parse_settings(text).items()}
 
 
 @command("app tool getmodeinfo")
-def getmodeinfo(link: Transport) -> dict[int, tuple[int, ...]]:
+def getmodeinfo(link: Transport) -> dict[InfoId, tuple[int, ...]]:
     """The settings table: info id -> (current, stored, bank 0, bank 1, unknown).
 
     Raises:
@@ -253,7 +260,7 @@ def getmodeinfo(link: Transport) -> dict[int, tuple[int, ...]]:
 
 
 @command("app tool getmodeconf")
-def getmodeconf(link: Transport) -> dict[int, tuple[int, ...]]:
+def getmodeconf(link: Transport) -> dict[InfoId, tuple[int, ...]]:
     """The mode configuration: info id -> two numbers of unknown meaning.
 
     Raises:
@@ -389,8 +396,15 @@ def debug_dump(link: Transport, what: DumpCommand) -> Dump:
     return _dump(link.shell(what))
 
 
+class DebugLevels(NamedTuple):
+    """The playback debug levels of ``play dbglv``."""
+
+    debug: int
+    dump: int
+
+
 @command("play dbglv")
-def play_dbglv(link: Transport) -> tuple[int, int]:
+def play_dbglv(link: Transport) -> DebugLevels:
     """The playback debug level and dump level.
 
     Raises:
@@ -400,7 +414,7 @@ def play_dbglv(link: Transport) -> tuple[int, int]:
     """
     line = "play dbglv"
     text = link.shell(line)
-    return _hex("DbgLv", text, line), _hex("DumpLv", text, line)
+    return DebugLevels(_hex("DbgLv", text, line), _hex("DumpLv", text, line))
 
 
 # --- mov
@@ -469,8 +483,15 @@ def mov_exec(
     return MovReply(found[0] if found else None, text)
 
 
+class ThroughFlags(NamedTuple):
+    """The movie live view's flags of ``mov through``."""
+
+    start: int
+    running: int
+
+
 @command("mov through")
-def mov_through(link: Transport) -> tuple[int, int]:
+def mov_through(link: Transport) -> ThroughFlags:
     """The movie live view's start flag and running flag.
 
     Raises:
@@ -480,8 +501,9 @@ def mov_through(link: Transport) -> tuple[int, int]:
     """
     line = "mov through"
     text = link.shell(line)
-    return _hex("ucStateThroughStart", text, line), _hex(
-        "ucStateThroughNormal", text, line
+    return ThroughFlags(
+        _hex("ucStateThroughStart", text, line),
+        _hex("ucStateThroughNormal", text, line),
     )
 
 
@@ -583,8 +605,15 @@ def ui_power_factor(link: Transport) -> int:
 # --- pwr
 
 
+class BatteryAdc(NamedTuple):
+    """The battery voltage as raw ADC readings (not volts)."""
+
+    adc16: int
+    adc8: int
+
+
 @command("pwr vbat")
-def pwr_vbat(link: Transport) -> tuple[int, int]:
+def pwr_vbat(link: Transport) -> BatteryAdc:
     """The battery voltage as raw 16-bit and 8-bit ADC readings (not volts).
 
     Raises:
@@ -594,7 +623,7 @@ def pwr_vbat(link: Transport) -> tuple[int, int]:
     """
     line = "pwr vbat"
     text = link.shell(line)
-    return _hex("vbat16", text, line), _hex("vbat8", text, line)
+    return BatteryAdc(_hex("vbat16", text, line), _hex("vbat8", text, line))
 
 
 PwrWord = Literal["vac", "tmp", "get_src", "level"]
@@ -730,7 +759,7 @@ def file_rawread_cluster(link: Transport, cluster: int, sector: int) -> Sector:
 
 
 @command("file memdump EPM2MEM.BIN <memaddr> <memlen>")
-def file_memdump(link: Transport, address: int, length: int) -> int:
+def file_memdump(link: Transport, address: Address, length: int) -> int:
     """Write ``length`` bytes of block 0's RAM from ``address`` to EPM2MEM.BIN in the shell's folder; the status.
 
     Raises:
@@ -827,7 +856,7 @@ def echo(link: Transport, word: str) -> str:
 
 
 @command("mcon Get_CameraInfo <info>")
-def mcon_get_camera_info(link: Transport, info: int) -> int:
+def mcon_get_camera_info(link: Transport, info: InfoId) -> int:
     """A setting's value read through the mode controller.
 
     Raises:
@@ -852,6 +881,53 @@ def mcon_camera_get(
     return _value(f"mcon if {which}", link)
 
 
+#: The ``sdk api`` queries that may be sent (``sdk_queries`` in the allow-list; a test compares them).
+SdkQuery = Literal[
+    "l01",
+    "l04",
+    "l05",
+    "l06",
+    "l07",
+    "l08",
+    "A06",
+    "A07",
+    "A08",
+    "A12",
+    "A13",
+    "A20",
+    "A21",
+    "A22",
+    "A27",
+    "A29",
+    "A34",
+    "B02",
+    "B08",
+    "B22",
+    "B27",
+    "E01",
+    "F01",
+    "F02",
+    "F03",
+    "F06",
+    "F13",
+    "F19",
+    "F20",
+    "M03",
+    "M09",
+    "M12",
+    "M16",
+    "M17",
+    "M30",
+    "M35",
+    "M37",
+    "M39",
+    "M57",
+    "M71",
+    "M75",
+    "M77",
+]
+
+
 @dataclass(frozen=True)
 class SdkReply:
     """An ``sdk api`` answer: the API method, its ``name , value`` and ``NAME 0x...`` values, and its bare words
@@ -863,7 +939,7 @@ class SdkReply:
 
 
 @command("sdk api <query>")
-def sdk_api(link: Transport, query: str, arguments: str = "") -> SdkReply:
+def sdk_api(link: Transport, query: SdkQuery, arguments: str = "") -> SdkReply:
     """Call one SDK test wrapper (``query`` from ``sdk_queries``, ``arguments`` from ``sdk_query_args``).
 
     Raises:
@@ -895,7 +971,7 @@ def counters(reply: SdkReply) -> dict[str, int]:
 # --- firmware operations and memory words
 
 
-def peek(link: Transport, address: int, length: int) -> bytes:
+def peek(link: Transport, address: Address, length: int) -> bytes:
     """``length`` bytes of camera RAM from ``address`` (uncached view, even address, at most 2 MiB).
 
     Raises:
@@ -915,7 +991,7 @@ def live(link: Transport, mode: LiveMode) -> int:
     return link.live(int(mode))
 
 
-def word(link: Transport, address: int) -> int:
+def word(link: Transport, address: Address) -> int:
     """The 32-bit word at ``address``.
 
     Raises:
@@ -932,13 +1008,13 @@ def word(link: Transport, address: int) -> int:
 #: `mov exec 1` 0.3 s after an end hung the camera's USB). RECORD_END (0x7E6C58D4) acts in 6 (recording) and 10
 #: (ending), is held in 5 (starting) and is dropped in every other state; a stop is sent only in 6. 2 -> 5 (0x7E6C590D) -> 6 (0x7E6C5050) -> 10 ->
 #: 11 -> 2 (0x7E6C57C7).
-MOV_STATE, MOV_READY, MOV_STARTING, MOV_RECORDING = 0xA05B03D0, 2, 5, 6
+MOV_STATE, MOV_READY, MOV_STARTING, MOV_RECORDING = Address(0xA05B03D0), 2, 5, 6
 #: MOV_TASK's state function (word (0) of its context; uncached view). The stock stop (TAKE 0x7E597A19) sends
 #: RECORD_END twice: the first ends the recording (0x7E6C52CB forwards it to MOVREC, 0x7E6C5542 waits for MOVREC and
 #: answers), after which MOV_TASK waits in ``MOV_ENDED`` (state 10) for the second, which 0x7E6C576B forwards again
 #: and 0x7E6C5797 answers before state 2. A second end sent while the function is still 0x7E6C5542 (also state 10)
 #: takes the first one's place, and the first line never answers (camera 2026-12-12, movx3: one end left it in 10).
-MOV_CONTEXT, MOV_ENDED, MOV_ENDING = 0xA05B03CC, 0x7E6C5758, 0x7E6C5542
+MOV_CONTEXT, MOV_ENDED, MOV_ENDING = Address(0xA05B03CC), 0x7E6C5758, 0x7E6C5542
 #: MOV_TASK's state functions that go with state 2 (ready: 0x7E6C57C7, 0x7E6C5890) and 6 (recording: 0x7E6C5050).
 #: The acceptors read only the state number, which the command loop also sets by itself (THROUGH_START writes 1 at
 #: once), so a command is sent only when both words agree (camera movx5: function 0x7E6C506C with state 1 after a
@@ -992,7 +1068,7 @@ def movrec_stop_words(link: Transport) -> dict[str, int]:
 
 #: The card runner's copy of the GUI state (u16; log-menu's state block 0xBE4FD040 + 86, set at each change of state;
 #: the card runner is in every usb-tools build). Still-shooting live view is 0x51xx.
-GUI_STATE = 0xBE4FD096
+GUI_STATE = Address(0xBE4FD096)
 
 
 def gui_state(link: Transport) -> int:
@@ -1011,7 +1087,7 @@ SAVING_PHOTO = 0x5302
 #: The word that MediaCtrl::isMediaWriting (``sdk api F20 2``, 0x7E99F083 -> 0x7E9798BB -> 0x7E969A6A) reads: 1
 #: from RecordController's send_MEDIA_ACCESS_STARTED (0x7EA78D8F) to its FINISHED (0x7EA78D22, 0x7EA792A7), while
 #: it writes a photo (uncached view of 0x602B0D08). Read with peek, so nothing is sent to the shell while it is 1.
-MEDIA_WRITING = 0xA02B0D08
+MEDIA_WRITING = Address(0xA02B0D08)
 
 
 def media_writing(link: Transport) -> bool:
@@ -1026,7 +1102,7 @@ def media_writing(link: Transport) -> bool:
 
 #: The media state words of the movie start check (``isTakeEnable`` 0x7EA928E6 reads them through 0x7E974B15): the
 #: override (0xFFFF: none), then the card's state. A movie starts only at 0xF000; 0x1001 is no card (boot lab).
-MEDIA_OVERRIDE, MEDIA_STATE = 0xA02B1FA4, 0xA02B1FA0
+MEDIA_OVERRIDE, MEDIA_STATE = Address(0xA02B1FA4), Address(0xA02B1FA0)
 
 
 def media_state(link: Transport) -> int:
@@ -1043,7 +1119,7 @@ def media_state(link: Transport) -> int:
 
 
 #: The recorder's frame limit, field (40) of its context.
-LIMIT = 0xA05B1D44
+LIMIT = Address(0xA05B1D44)
 
 
 def recorder_limit(link: Transport) -> int:
@@ -1063,11 +1139,11 @@ def card_write_switch(link: Transport) -> int:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
     """
-    return word(link, WRITES_OFF_WORD)
+    return word(link, Address(WRITES_OFF_WORD))
 
 
 #: The pool table's entry of id 89, "AV middle Work": its address (the H.264 stream's start).
-RING_ENTRY = 0xA05B25A4
+RING_ENTRY = Address(0xA05B25A4)
 
 
 def stream_address(link: Transport) -> int:
@@ -1081,7 +1157,7 @@ def stream_address(link: Transport) -> int:
 
 
 #: The word that holds the address of the shown video page (uncached view of 0x60505F40).
-SHOWN = 0xA0505F40
+SHOWN = Address(0xA0505F40)
 
 
 def shown_page(link: Transport) -> int:
@@ -1103,7 +1179,7 @@ SAMPLE_CLASS, SAMPLE_SECOND, SAMPLE_SIZE = 0x7F02FDA8, 0x7F02FD84, 0xF4
 VIDEO_SAMPLES, VIDEO_CAPACITY = 60, 0xBF440
 #: The framework heap (FUN_7eec5f4a, FUN_7eec6065): a word at HEAP, then 7-word entries {largest request, blocks,
 #: smallest, largest, pool, first byte, last byte} until a 0 word.
-HEAP = 0xA02C02A0
+HEAP = Address(0xA02C02A0)
 
 
 def find_samples(peek: Callable[[int, int], bytes]) -> int:

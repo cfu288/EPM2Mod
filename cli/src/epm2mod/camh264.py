@@ -61,7 +61,7 @@ from .camprim import (  # the state words, here for the experiment scripts and t
 from .camrecipes import (
     AFTER_SHOT,
     FOCUSING,
-    LIVE_VIEW,
+    LIVE_VIEWS,
     MOV_READY_WAIT,
     POLL,
     STILL_RECORDING,
@@ -785,9 +785,9 @@ class Recorder:
         for attempt in range(2):
             if not self.direct:
                 state = self.ready()
-                if state != LIVE_VIEW:
+                if state not in LIVE_VIEWS:
                     self.say(
-                        f"GUI state 0x{state:04X}, not live view 0x5100: pressing start anyway"
+                        f"GUI state 0x{state:04X}, not live view (0x5100 or 0x5300): pressing start anyway"
                     )
             self.toggle("start")
             self.recording = True
@@ -876,7 +876,7 @@ class Recorder:
         )
 
     def ready(self, wait_for: float = READY_WAIT) -> int:
-        """Bring the camera to plain live view (GUI state ``LIVE_VIEW``) before a movie press; return the state
+        """Bring the camera to plain live view (``LIVE_VIEWS``) before a movie press; return the state
         (``camrecipes.return_to_live_view``)."""
         return camrecipes.return_to_live_view(self.cam, wait_for)
 

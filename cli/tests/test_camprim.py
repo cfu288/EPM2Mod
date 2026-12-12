@@ -8,13 +8,14 @@ entry's example answer; values outside allow.json are refused before anything is
 
 from __future__ import annotations
 
+import contextlib
 import json
 import struct
 import sys
 import unittest
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, get_args, get_origin, get_type_hints
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -23,6 +24,8 @@ from support import ROOT  # noqa: E402  (puts cli/src on the path)
 from epm2mod import camlink, camprim, camshell  # noqa: E402
 
 DATA = json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8"))
+#: The other arguments of a primitive whose Literal values are checked.
+CALL_VALUES: dict[str, Any] = {"grab": 1, "key": camprim.Key.OK}
 ALLOW = camshell.AllowList.load(DATA)
 
 
@@ -172,6 +175,35 @@ class RegistryTests(unittest.TestCase):
     def test_a_line_cannot_have_two_primitives(self) -> None:
         with self.assertRaises(ValueError):
             camprim.command("pwr level")(lambda link: None)
+
+    def test_the_sdk_queries_are_those_of_allow_json(self) -> None:
+        self.assertEqual(list(get_args(camprim.SdkQuery)), DATA["sdk_queries"])
+
+    def test_each_literal_value_sends_an_allowed_line(self) -> None:
+        allow = camshell.AllowList.load(DATA)
+        functions = {f for f in camprim.COMMANDS.values()}
+        checked = 0
+        for function in functions:
+            hints = get_type_hints(function)
+            for name, hint in hints.items():
+                if get_origin(hint) is not Literal or name == "return":
+                    continue
+                for value in get_args(hint):
+                    sent: list[str] = []
+                    link = ScriptLink(lambda line: "")
+                    link.shell = lambda line, sent=sent: sent.append(line) or ""  # type: ignore[method-assign]
+                    arguments = {n: CALL_VALUES.get(n, 1) for n in hints if n not in ("link", "return", name)}
+                    if function is camprim.sdk_api:
+                        arguments["arguments"] = DATA["sdk_query_args"].get(value, [""])[0]
+                    with contextlib.suppress(camprim.ReplyError, ValueError, IndexError, KeyError):
+                        function(link, **{name: value}, **arguments)
+                    guard = camshell.Guard(allow, card_script=function is camprim.file_memdump_grab)
+                    guard.learn("file cd /")  # a memdump goes after it
+                    with self.subTest(f"{function.__name__}({name}={value!r})"):
+                        self.assertTrue(sent)
+                        self.assertIsNone(guard.check(sent[0]), sent[0])
+                    checked += 1
+        self.assertGreater(checked, 40)
 
     def test_the_codes_are_those_of_allow_json(self) -> None:
         self.assertEqual({int(k) for k in DATA["keys"]}, {int(k) for k in camprim.Key})

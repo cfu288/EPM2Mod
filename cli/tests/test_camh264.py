@@ -720,6 +720,8 @@ class RecCamera:
         self.mov_state: int | None = None
         #: How long a photo's save keeps MediaCtrl's writing flag at 1 (s; camera mflag1 2026-12-12: 1.24 s).
         self.save_time, self.flag_until = 0.0, 0.0
+        #: The GUI state of live view: 0x5100, or 0x5300 while the camera shoots for the PC (MTP run 2026-12-12).
+        self.live_state = 0x5100
 
     def task_state(self) -> int:
         """MOV_TASK's state number, as the camera's (or ``mov_state``)."""
@@ -754,7 +756,11 @@ class RecCamera:
             state = (
                 0x5302
                 if self.after_shot
-                else 0x2B00 if self.busy > 0 else 0x5101 if self.focusing else 0x5100
+                else (
+                    0x2B00
+                    if self.busy > 0
+                    else 0x5101 if self.focusing else self.live_state
+                )
             )
             return struct.pack("<H", state)
 
@@ -1010,6 +1016,28 @@ class RecorderTests(unittest.TestCase):
         self.assertTrue(
             any("to leave the photo" in line for line in cam.said), cam.said
         )
+
+    def test_after_a_photo_over_mtp_the_start_follows_pc_live_view_at_once(self) -> None:
+        # camera MTP run 2026-12-12 (d05b5f13): 0x5302 -> movie press -> 0x5300; the start waited 19 s for 0x5100
+        cam = RecCamera()
+        cam.live_state = camrecipes.PC_LIVE_VIEW
+        recorder = cam.recorder()
+        recorder.start()
+        for line in camlive.PHOTO:
+            cam.shell(line)
+        cam.after_shot = True
+        left: list[float] = []
+        hook = cam.hook
+        def hook_and_time(line: str) -> None:
+            if line == "ui key skey 4617 1":
+                left.append(cam.clock)
+            hook(line)
+
+        cam.hook = hook_and_time
+        recorder.resume()
+        self.assertTrue(cam.writing)
+        leave, start = left[0], left[1]  # the press that leaves the photo, then the start
+        self.assertLess(start - leave, 1.0 + 0.5)  # the press holds 0.5 s; the start within 1 s of 0x5300
 
     def test_a_recording_left_running_is_stopped_first(self) -> None:
         cam = RecCamera(running=True)
