@@ -700,21 +700,34 @@ class RecCamera:
         self.ignore_direct = False
         #: Waits the movie task stays in state 10 after the encoder stopped (camera movx2: > 0.3 s).
         self.end_waits, self.ending = 3, 0
+        #: True after the first end has finished: MOV_TASK waits in MOV_ENDED (state 10) for the second.
+        self.ended = False
         #: A fixed MOV_TASK state number instead of the modelled one (None).
         self.mov_state: int | None = None
+
+    def task_state(self) -> int:
+        """MOV_TASK's state number, as the camera's (or ``mov_state``)."""
+        if self.mov_state is not None:
+            return self.mov_state
+        if self.writing and self.stop_in is None:
+            return 6
+        return 10 if self.writing or self.ending > 0 or self.ended else 2
 
     def peek(self, address: int, length: int) -> bytes:
         import struct
 
-        if address == camh264.MOV_STATE:  # 6 recording, 10 while it ends, 2 ready
-            state = (
-                6
-                if self.writing and self.stop_in is None
-                else 10 if self.writing or self.ending > 0 else 2
+        if (
+            address == camh264.MOV_STATE
+        ):  # 6 recording, 10 while it ends and until the second end, 2 ready
+            return struct.pack("<I", self.task_state())
+        if address == camh264.MOV_CONTEXT:
+            state = self.task_state()
+            function = (
+                (camh264.MOV_ENDED if self.ended else camh264.MOV_ENDING)
+                if state == 10
+                else 0x7E6C506C if state == 6 else 0x7E6C48D0
             )
-            return struct.pack(
-                "<I", self.mov_state if self.mov_state is not None else state
-            )
+            return struct.pack("<I", function)
         if address == camh264.GUI_STATE:
             state = (
                 0x5302
@@ -765,13 +778,17 @@ class RecCamera:
             # camera 2026-12-12 (movx1): the answer names the command; 1 starts, 2 stops, in any GUI state
             if not self.direct_ok:
                 return "mov_dbg_exec \n"
-            import struct
-
-            state = struct.unpack("<I", self.peek(camh264.MOV_STATE, 4))[0]
-            # the camera drops a start outside state 2 and a stop outside 5, 6 and 10: the line would never answer
+            state = self.task_state()
+            # the camera drops a start outside state 2 and a first end outside 6 (the line would never answer); a
+            # second end sent before the first one's wait is over (MOV_ENDING) takes the first one's answer
             assert (line == "mov exec 1" and state == 2) or (
-                line == "mov exec 2" and state in (5, 6, 10)
-            ), (line, state)
+                line == "mov exec 2" and (state == 6 or self.ended)
+            ), (line, state, self.ended)
+            if line == "mov exec 2" and self.ended:
+                self.ended = False  # the second end: MOV_TASK goes back to state 2
+                return (
+                    "mov_dbg_exec \n 00000002\nmov debug commands MOV_CMD_RECORD_END\n"
+                )
             if line == "mov exec 1":
                 if self.ignore_direct:
                     self.mov_state = 5  # the start never ends
@@ -821,6 +838,8 @@ class RecCamera:
                     )
         if self.ending > 0:
             self.ending -= 1
+            if not self.ending:
+                self.ended = True  # the first end has answered: the second is needed
 
     def recorder(self, direct: bool = False) -> camh264.Recorder:
         # the movie-button tests: the fallback for a camera that does not take `mov exec` (DirectTests: the default)
@@ -1017,8 +1036,11 @@ class DirectTests(unittest.TestCase):
             True  # 0x5101 after live (MTP): no half press is needed for the movie task
         )
         cam.record(lambda r: self.assertTrue(cam.writing), direct=True)
-        self.assertEqual(cam.lines, self.START + self.STOP)
+        self.assertEqual(
+            cam.lines, self.START + self.STOP * 2
+        )  # the stock stop's two ends
         self.assertFalse(cam.writing)
+        self.assertEqual(cam.task_state(), 2)
         self.assertTrue(any("recording stopped" in line for line in cam.said), cam.said)
 
     def test_a_camera_without_mov_exec_falls_back_to_the_button(self) -> None:
@@ -1058,22 +1080,35 @@ class DirectTests(unittest.TestCase):
         recorder.restart()
         self.assertTrue(cam.writing)
         recorder.stop()
-        self.assertEqual(cam.lines, (self.START + self.STOP) * 2)
+        self.assertEqual(cam.lines, (self.START + self.STOP * 2) * 2)
 
     def test_a_recording_left_running_is_stopped_with_the_command(self) -> None:
         cam = RecCamera(running=True)
         cam.record(lambda r: self.assertTrue(cam.writing), direct=True)
-        self.assertEqual(cam.lines, self.STOP + self.START + self.STOP)
+        self.assertEqual(cam.lines, self.STOP * 2 + self.START + self.STOP * 2)
 
-    def test_a_start_after_an_end_waits_until_the_movie_task_is_ready(self) -> None:
-        # camera movx2: `mov exec 1` 0.3 s after an end was dropped (state 10) and the line never answered
+    def test_the_second_end_waits_for_the_first_ones_wait_to_end(self) -> None:
+        # camera movx3: one end left MOV_TASK in state 10; a second end sent while 0x7E6C5542 still waits would take
+        # the first one's answer (the fake asserts that neither happens, nor a start outside state 2)
         cam = RecCamera()
-        cam.end_waits = 40  # 2 s of POLL waits in state 10
+        cam.end_waits = 40  # 2 s of POLL waits in 0x7E6C5542
         recorder = cam.recorder(direct=True)
         recorder.start()
-        recorder.restart()  # the fake asserts that no start is sent outside state 2
+        recorder.restart()
         self.assertTrue(cam.writing)
-        self.assertTrue(any("ready after" in line for line in cam.said), cam.said)
+        self.assertEqual(cam.lines, self.START + self.STOP * 2 + self.START)
+        self.assertTrue(any("second end" in line for line in cam.said), cam.said)
+
+    def test_no_second_end_when_the_movie_task_never_waits_for_it(self) -> None:
+        cam = RecCamera()
+        recorder = cam.recorder(direct=True)
+        recorder.start()
+        cam.end_waits = 10**6  # the first end never finishes
+        recorder.stop()
+        self.assertEqual(cam.lines, self.START + self.STOP)
+        self.assertTrue(
+            any("second end not sent" in line for line in cam.said), cam.said
+        )
 
     def test_no_start_is_sent_while_the_movie_task_stays_busy(self) -> None:
         cam = RecCamera()

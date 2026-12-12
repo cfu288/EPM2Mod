@@ -101,6 +101,8 @@ class FakeCamera:
         self.recording, self.number, self.at, self.page = False, 0, 0, 0
         self.busy_until = 0.0
         self.ended_at = -1e9
+        #: True after a first end: MOV_TASK waits in 0x7E6C5758 (state 10) for the second (camera movx3).
+        self.wants_second = False
         self.lock = threading.Lock()
         self.values = {2: 0, 43: 3, 9: 0}
         threading.Thread(target=self.encoder, daemon=True).start()
@@ -135,6 +137,8 @@ class FakeCamera:
 
     def peek(self, address: int, length: int) -> bytes:
         with self.lock:
+            if address == camh264.MOV_CONTEXT:
+                return struct.pack("<I", self.mov_function()).ljust(length, b"\0")
             if address == camh264.MOV_STATE:
                 return struct.pack("<I", self.mov_state()).ljust(length, b"\0")
             if address == camh264.GUI_STATE:
@@ -154,10 +158,21 @@ class FakeCamera:
             return bytes(length)
 
     def mov_state(self) -> int:
-        """MOV_TASK's state number: 6 recording, 10 for ``ENDING`` s after an end, else 2 (ready)."""
+        """MOV_TASK's state number: 6 recording; 10 for ``ENDING`` s after the first end and then until the second
+        end; else 2 (ready)."""
         if self.recording:
             return 6
-        return 10 if time.monotonic() - self.ended_at < ENDING else 2
+        return 10 if self.ending() or self.wants_second else 2
+
+    def ending(self) -> bool:
+        """True while the first end's wait (0x7E6C5542) runs."""
+        return time.monotonic() - self.ended_at < ENDING
+
+    def mov_function(self) -> int:
+        """MOV_TASK's state function."""
+        if self.mov_state() != 10:
+            return 0x7E6C506C if self.recording else 0x7E6C48D0
+        return camh264.MOV_ENDING if self.ending() else camh264.MOV_ENDED
 
     def live(self, parameter: int) -> int:
         with self.lock:
@@ -182,17 +197,21 @@ class FakeCamera:
                 "mov exec 2",
             ):  # the movie task's own start and stop (camera 2026-12-12)
                 start = line.endswith("1")
+                second = not start and self.mov_function() == camh264.MOV_ENDED
                 if (start and self.mov_state() != 2) or (
-                    not start and self.mov_state() not in (5, 6, 10)
+                    not start and not self.recording and not second
                 ):
-                    # the camera drops the command and the shell line never answers (camera movx2)
+                    # the camera drops the command (or a second end too early takes the first one's answer) and
+                    # the shell line never answers (camera movx2, movx3)
                     self.lock.release()
                     try:
                         time.sleep(1e9)
                     finally:
                         self.lock.acquire()
-                if not start and self.recording:
-                    self.ended_at = time.monotonic()
+                if second:
+                    self.wants_second = False  # MOV_TASK goes back to state 2
+                elif not start and self.recording:
+                    self.ended_at, self.wants_second = time.monotonic(), True
                 if start and not self.recording:
                     self.number = 0
                     n = len(list(self.card.glob("*.MOV"))) + 1

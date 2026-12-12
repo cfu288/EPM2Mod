@@ -75,6 +75,12 @@ DIRECT = {
 MOV_STATE, MOV_READY, MOV_STARTING, MOV_RECORDING = 0xA05B03D0, 2, 5, 6
 #: The longest wait for MOV_TASK to reach state 2 before a start (s); a start is never sent before it.
 MOV_READY_WAIT = 10.0
+#: MOV_TASK's state function (word (0) of its context; uncached view). The stock stop (TAKE 0x7E597A19) sends
+#: RECORD_END twice: the first ends the recording (0x7E6C52CB forwards it to MOVREC, 0x7E6C5542 waits for MOVREC and
+#: answers), after which MOV_TASK waits in ``MOV_ENDED`` (state 10) for the second, which 0x7E6C576B forwards again
+#: and 0x7E6C5797 answers before state 2. A second end sent while the function is still 0x7E6C5542 (also state 10)
+#: takes the first one's place, and the first line never answers (camera 2026-12-12, movx3: one end left it in 10).
+MOV_CONTEXT, MOV_ENDED, MOV_ENDING = 0xA05B03CC, 0x7E6C5758, 0x7E6C5542
 #: A decoded frame later than this past its time to be shown is skipped: two frame times at 30 fps.
 STALE = 0.066
 
@@ -716,7 +722,39 @@ class Recorder:
             f"movie task ({why}): {line} -> {answer.strip().replace(chr(10), ' | ') or '(no answer)'}"
         )
         self.presses.append((self.clock(), why))
-        return name in answer
+        if name not in answer:
+            return False
+        if why == "stop":
+            return self._second_end(line, name)
+        return True
+
+    def _second_end(self, line: str, name: str) -> bool:
+        """The stock stop's second RECORD_END (``MOV_ENDED``): sent once MOV_TASK waits for it, then state 2.
+
+        Raises:
+            UnavailableError: as the link.
+        """
+        waited = 0.0
+        while (at := self.movie_function()) != MOV_ENDED:
+            if waited >= MOV_READY_WAIT:
+                self.say(
+                    f"movie task (stop): the second end not sent, the state function is 0x{at:08X}, not "
+                    f"0x{MOV_ENDED:08X}, after {MOV_READY_WAIT:.0f} s"
+                )
+                return False
+            self.wait(POLL)
+            waited += POLL
+        with deferred_signals():
+            answer = self.link.shell(line)
+        self.say(
+            f"movie task (second end): {line} -> {answer.strip().replace(chr(10), ' | ') or '(no answer)'}"
+        )
+        return name in answer and self.movie_ready()
+
+    def movie_function(self) -> int:
+        """MOV_TASK's state function (``MOV_CONTEXT``)."""
+        at: int = struct.unpack("<I", self.link.peek(MOV_CONTEXT, 4))[0]
+        return at
 
     def toggle(self, why: str) -> None:
         """Start or stop once: with ``DIRECT`` for a direct recording (or a start while ``direct``), else with the

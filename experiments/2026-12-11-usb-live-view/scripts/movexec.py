@@ -53,6 +53,7 @@ MENU = ("ui key skey 137 0", "ui key skey 137 1")
 #: (name, uncached address, bytes) read before and during.
 WORDS = [
     ("MOV_TASK command mask 0x605B03D4", 0xA05B03D4, 4),
+    ("MOV_TASK state function 0x605B03CC", camh264.MOV_CONTEXT, 4),
     ("MOV_TASK state number 0x605B03D0", camh264.MOV_STATE, 4),
     ("MOVREC state 0x605B1F48", 0xA05B1F48, 4),
     ("pool id 89 {address, size} 0x605B25A4", 0xA05B25A4, 8),
@@ -203,6 +204,25 @@ class Cam:
         if name not in answer:
             raise Stop(f"{line!r} answered without {name}: {answer.strip()!r}")
         self.recording = which == START
+        if which == STOP:
+            # the stock stop's second end (camh264.MOV_ENDED): only once MOV_TASK waits for it, never while the
+            # first end's wait 0x7E6C5542 runs (it would take that answer); then state 2
+            start = time.monotonic()
+            while (at := self.word(camh264.MOV_CONTEXT)) != camh264.MOV_ENDED:
+                if time.monotonic() - start > camh264.MOV_READY_WAIT:
+                    raise Stop(
+                        f"MOV_TASK's state function stayed 0x{at:08X}: the second end not sent"
+                    )
+                time.sleep(0.05)
+            note("first end done", f"{time.monotonic() - start:.2f} s after its answer")
+            if name not in (answer := self.shell(line)):
+                raise Stop(
+                    f"the second {line!r} answered without {name}: {answer.strip()!r}"
+                )
+            if self.until_state(camh264.MOV_READY) is None:
+                raise Stop(
+                    f"MOV_TASK stayed in state {self.state()} after the second end"
+                )
 
     def find(self) -> None:
         """Find the samples of the recording that just started (up to 5 s)."""
@@ -366,7 +386,7 @@ def suite(out: Path, pull: bool) -> None:
         cam.command(STOP)
         ready = cam.until_state(camh264.MOV_READY)
         verdict("ready again", ready is not None, f"MOV_TASK state {cam.state()}")
-        note("end to ready", f"{ready:.2f} s from the mov exec 2 answer to state 2")
+        note("end to ready", f"{ready:.2f} s from the second mov exec 2 answer to state 2")
         verdict("stop", cam.stopped(), "the samples stopped changing")
         cam.command(START)
         cam.find()
