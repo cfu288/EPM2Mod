@@ -17,6 +17,14 @@ Stage 1 connects to the camera in USB mode Storage. On Linux, this requires no r
 | C1 | Camera controls from the computer while streaming | Exposure compensation, shooting mode, white balance, a half press for focus, and taking a photo work from both the page and the command line. Every change goes through the shell's guard so only values in the allow-list are sent, and each setting reads back with the value sent | `camera live` responds to each control with the read-back value; the page and `curl` call the same endpoints |
 | S2 | Use in OBS on macOS, Windows, and Linux | OBS displays the picture from both the page URL (Browser source) and the MJPEG URL (Media Source) | One OBS check per OS against a running `camera live`. With the Storage transport, OBS on Linux passes without root, and OBS on macOS or Windows passes when reading a stream served from that Linux computer; serving it from macOS or Windows needs the MTP transport |
 
+## A photo pauses the stream (open)
+
+A photo taken during a session ends the camera's movie. The camera records again only after it has left the photo
+state (GUI state 0x5302), so the picture stops for a while: 4.8 s in the MTP camera run of 2026-12-12. The runs that
+take a photo for D2 and C1 (`stage1check.py session` and `mtp`) therefore judge Q1's frame rate and R1's gaps
+outside that pause, and list the pause itself. This changes the Q1 and R1 rules above for those runs only; the hour
+run for R1 takes no photo and keeps the rule as written. Open: whether the pause can be shorter, and whether a photo can leave the movie running.
+
 ## Not in stage 1
 
 - A webcam device that apps pick directly (OBS Virtual Camera covers this).

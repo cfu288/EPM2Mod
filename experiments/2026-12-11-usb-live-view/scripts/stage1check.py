@@ -254,9 +254,13 @@ def session(out: Path, minutes: float) -> None:
     report = json.loads((out / "session.json").read_text())["summary"]
     skips = report["writes_skipped"]
     verdict("D1 skips", bool(skips) and all(n and n > 0 for n in skips), f"movie writes the camera skipped: {skips}")
-    verdict("Q1", report["size"] == ([640, 360] if FAKE else [1920, 1080]) and report["fps"] >= 29.5
+    pauses = sorted(set(report["restart_gaps"]))  # the photo's pause (criteria: "A photo pauses the stream")
+    streamed = report["seconds"] - sum(pauses)
+    fps = (report["frames"] - 1) / streamed if streamed > 0 else 0.0
+    verdict("Q1", report["size"] == ([640, 360] if FAKE else [1920, 1080]) and fps >= 29.5
             and report["dropped_share"] is not None and report["dropped_share"] < 0.01,
-            f"{report['size']}, {report['fps']} fps, dropped share {report['dropped_share']}")
+            f"{report['size']}, {fps:.2f} fps outside the photo's pause {pauses} s, dropped share "
+            f"{report['dropped_share']}")
     delay = report["delay_median"]
     if not report["delays"]:
         verdict("L1", None, "no screen change was reported: the delay page /latency was not shown in front of the "
