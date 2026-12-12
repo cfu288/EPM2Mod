@@ -472,6 +472,8 @@ class Controls:
         """Use ``link``; ``allow`` gives the values offered."""
         self.link, self.allow, self.wait = link, allow, wait
         self.current: dict[int, int] = {}
+        #: Called after a photo: a photo ends a movie recording, so the H.264 source checks it at once.
+        self.on_photo: Callable[[], None] | None = None
 
     def read(self, info: int) -> int | None:
         """Read one setting (the guard then also allows writing that value back)."""
@@ -520,7 +522,11 @@ class Controls:
 
     def photo(self) -> dict[str, Any]:
         """A full press of the shutter button: the camera takes a photo, written to the card as usual."""
-        return self.press(PHOTO)
+        try:
+            return self.press(PHOTO)
+        finally:
+            if self.on_photo is not None:
+                self.on_photo()
 
 
 def server(

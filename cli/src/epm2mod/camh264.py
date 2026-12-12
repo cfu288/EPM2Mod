@@ -526,6 +526,12 @@ LIMIT_MAX = 1740
 MARGIN = 30.0
 #: After a stop, the camera ignores the movie button for about 1 to 1.5 s (Mark One, on the E-M5).
 REC_READY = 1.5
+#: How long the stream may bring no frame before the computer checks whether the recording still runs (seconds).
+STALL = 0.5
+#: The pause before another start press when the camera ignored one after it ended a recording by itself.
+RESUME_PAUSE = 0.5
+#: With the encoder running, how long without a frame before the reader is set up again (seconds).
+LOST_READER = 3.0
 
 
 def media_state(link: Transport) -> int:
@@ -586,6 +592,8 @@ class Recorder:
         #: When the running recording must be restarted (``clock`` time), from the recorder's limit.
         self.restart_at = 0.0
         self.presses: list[tuple[float, str]] = []
+        #: Set by a control that may have ended the recording (a photo does): the run checks the encoder at once.
+        self.nudge = threading.Event()
         #: True when live switched the card writes off: ``stop`` then reads how many writes the camera skipped.
         self.writes_off = False
         self.skipped: int | None = None
@@ -718,6 +726,30 @@ class Recorder:
             else "the card-write switch was off: the movie may have been written to the card"
         )
 
+    def resume(self) -> None:
+        """Start the recording again after the camera ended it by itself (a photo ends a movie): press start, and
+        once more after a short pause while the camera ignores the movie button after a stop (1 to 1.5 s on the E-M5).
+
+        Raises:
+            StartError: the recording did not start again within three presses.
+        """
+        self.say("the recording stopped by itself: starting it again")
+        self.recording = False
+        for attempt in range(3):
+            self.press("start")
+            self.recording = True
+            self._find()
+            if self.encoder_runs(0.3):
+                break
+            self.recording = False
+            if attempt == 2:
+                raise StartError(
+                    "the camera did not start recording again after it stopped by itself: run again"
+                )
+            self.wait(RESUME_PAUSE)
+        left = seconds_left(self.link)
+        self.restart_at = self.clock() + max(left - MARGIN, left / 2)
+
     def restart(self) -> None:
         """Stop and start again before the recorder's limit ends the recording by itself, as fast as the camera
         allows: one stop press, ``REC_READY``, one start press (one more if the camera ignored it).
@@ -827,6 +859,7 @@ def run(
     units: queue.Queue[tuple[bytes, float, int] | None] = queue.Queue()
     ring = ring or reader(recorder, say)
     last_put = [0.0]
+    last_unit = [clock()]
     done = threading.Event()
     failed: list[BaseException] = []
     count = [0]
@@ -877,12 +910,31 @@ def run(
     stamp = 0.0
     try:
         while not done.is_set():
+            restart = None
             if recorder.restart_at and clock() >= recorder.restart_at:
+                restart = recorder.restart
+            elif recorder.recording and (
+                recorder.nudge.is_set() or clock() - last_unit[0] > STALL
+            ):
+                # no frame for a while, or a photo was taken: if the encoder stopped, the camera ended the
+                # recording (a photo does), so start it again at once
+                recorder.nudge.clear()
+                if not recorder.encoder_runs(0.3):
+                    restart = recorder.resume
+                elif clock() - last_unit[0] > LOST_READER:
+                    say(
+                        "the encoder runs but no frame came: following its stream again"
+                    )
+                    ring = reader(recorder, say)
+                    decoder.started = False
+                last_unit[0] = clock()
+            if restart is not None:
                 before = clock()
-                recorder.restart()
+                restart()
                 report.restarts.append((before, clock()))
                 ring = reader(recorder, say)
                 decoder.started = False  # the new stream starts with its own IDR
+                last_unit[0] = clock()
             at = clock()
             got = ring.poll()
             now = clock()
@@ -893,6 +945,8 @@ def run(
                 now - (len(got) - 1 - i) * PERIOD for i in range(len(got))
             ]
             numbers = getattr(ring, "numbers", None) or [0] * len(got)
+            if got:
+                last_unit[0] = now
             for i, unit in enumerate(got):
                 profile.reads += 1
                 total += len(unit)

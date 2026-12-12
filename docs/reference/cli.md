@@ -949,7 +949,7 @@ epm2mod camera diff BEFORE AFTER
 Show the camera's live view on this computer over USB, as a page and a motion JPEG stream (build usb-tools-3).
 
 ```
-epm2mod camera live [-h] [--port PORT] [--source {h264,pages}] [--size WIDTH] [--save-movie] [--report FILE] [--frames N] [--out DIR] [--profile]
+epm2mod camera live [-h] [--port PORT] [--source {h264,pages}] [--size WIDTH] [--save-movie] [--report FILE] [--frames N] [--out DIR] [--profile] [--stop-file FILE]
 ```
 
 - Output: the page's addresses, each movie button press and the frame rate every 2 s, then the session's frame rate, drops, gaps and delay; with --frames N --out DIR, N JPEG files.
@@ -965,6 +965,7 @@ epm2mod camera live [-h] [--port PORT] [--source {h264,pages}] [--size WIDTH] [-
 | `--frames N` | read N frames, write them into --out as JPEG files and stop; serve no page |  |
 | `--out DIR` | the folder for --frames; default: frames |  |
 | `--profile` | also print where the time per frame goes |  |
+| `--stop-file FILE` | stop as Ctrl-C does when FILE appears (for a session that another program started) |  |
 
 - Exit 6: the session could not start: the line names the cause and the fix (no camera in USB mode Storage, a firmware without the operations, a low battery, no card, live view that does not start, or macOS without root).
 

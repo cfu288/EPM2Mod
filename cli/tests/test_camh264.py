@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import random
+import threading
 import time
 from collections.abc import Callable
 import sys
@@ -31,6 +32,7 @@ class NoRecorder:
     """A recorder that never restarts: the run follows only the reader it is given."""
 
     restart_at = 0.0
+    recording = False
 
 
 def follow_run(ring: object, put: Callable[[int, bytes, float], None], width: int, frames: int, say: Callable[[str], None]) -> tuple[int, float]:
@@ -610,6 +612,11 @@ class RecCamera:
         if self.fail_stop and self.lines and line.endswith(" 0") and self.writing:
             raise UnavailableError("the camera did not answer within 5 s")
         self.lines.append(line)
+        if line == "ui key skey 257 1":  # a photo ends a movie (camera, 2026-12-12)
+            self.writing, self.stop_in = False, None
+            return ""
+        if line.startswith("ui key skey 25"):
+            return ""
         if line.endswith(" 1"):
             if not self.writing and self.stop_in is None:
                 if self.ignore:
@@ -755,6 +762,102 @@ class RecorderTests(unittest.TestCase):
         recorder.stop()
         self.assertEqual(cam.lines, self.PRESS * 4)
         self.assertEqual([why for _, why in recorder.presses], ["start", "stop", "start", "stop"])
+
+
+class StallTests(unittest.TestCase):
+    """A photo ends the recording on the camera: the run sees the encoder stop and starts it again at once."""
+
+    def test_a_photo_ends_the_recording_and_it_starts_again(self) -> None:
+        cam = RecCamera()
+        recorder = cam.recorder()
+        recorder.start()
+        for line in camlive.PHOTO:
+            cam.shell(line)
+        self.assertFalse(cam.writing)
+        recorder.resume()
+        self.assertTrue(cam.writing)
+        self.assertEqual(cam.lines.count("ui key skey 4617 1"), 2)
+
+    def test_a_start_press_in_the_lockout_is_pressed_again(self) -> None:
+        cam = RecCamera()
+        recorder = cam.recorder()
+        recorder.start()
+        cam.writing, cam.ignore = False, 1
+        recorder.resume()
+        self.assertTrue(cam.writing)
+        self.assertEqual(cam.lines.count("ui key skey 4617 1"), 3)
+
+    def test_the_run_starts_a_stopped_recording_within_2_s(self) -> None:
+        from unittest import mock
+
+        class Recorder:
+            """The camera stops recording after 15 frames; resume starts it again."""
+
+            restart_at = 0.0
+            recording = True
+
+            def __init__(self) -> None:
+                self.nudge = threading.Event()
+                self.running = True
+                self.resumed: list[float] = []
+
+            def encoder_runs(self, within: float = 1.0) -> bool:
+                time.sleep(within)
+                return self.running
+
+            def resume(self) -> None:
+                self.resumed.append(time.monotonic())
+                time.sleep(0.8)  # the start press and the encoder check
+                self.running = True
+
+        recorder = Recorder()
+
+        class Units:
+            n = 0
+
+            def poll(self) -> list[bytes]:
+                time.sleep(camh264.PERIOD)
+                if not recorder.running:
+                    return []
+                self.n += 1
+                if self.n == 15 and not recorder.resumed:
+                    recorder.running = False
+                return [b"unit %d" % self.n]
+
+        class Fast:
+            def __init__(self, width: int) -> None:
+                self.started = True
+
+            def frames(self, unit: bytes) -> list[bytes]:
+                return [unit]
+
+            def jpeg(self, frame: bytes) -> bytes:
+                return frame
+
+            def measure(self, frame: bytes) -> tuple[int, int, float]:
+                return (0, 0, 0.0)
+
+        times: list[float] = []
+        with mock.patch.object(camh264, "reader", lambda r, say: Units()):
+            camh264.run(
+                recorder,  # type: ignore[arg-type]
+                lambda i, f, c: times.append(time.monotonic()),
+                Fast(640),  # type: ignore[arg-type]
+                frames=40,
+                say=lambda t: None,
+                ring=Units(),  # type: ignore[arg-type]
+            )
+        self.assertEqual(len(recorder.resumed), 1)
+        gaps = [b - a for a, b in zip(times, times[1:])]
+        self.assertLess(max(gaps), 2.0, sorted(gaps)[-3:])
+
+    def test_a_photo_nudges_the_run(self) -> None:
+        link = RecCamera()
+        controls = camlive.Controls(link, ALLOW, wait=lambda s: None)
+        nudge = threading.Event()
+        controls.on_photo = nudge.set
+        controls.photo()
+        self.assertTrue(nudge.is_set())
 
 
 class TransferTests(unittest.TestCase):

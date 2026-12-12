@@ -1844,6 +1844,20 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
     for name in ("SIGTERM", "SIGHUP"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), stop)
+    if args.stop_file:
+        stop_file = Path(args.stop_file)
+        if stop_file.exists():
+            raise UsageError(
+                f"--stop-file {stop_file}: it exists already; remove it first"
+            )
+
+        def watch() -> None:
+            """Send this process Ctrl-C when the stop file appears."""
+            while not stop_file.exists():
+                time.sleep(0.5)
+            os.kill(os.getpid(), signal.SIGINT)
+
+        threading.Thread(target=watch, daemon=True).start()
     slot = camlink.Slot()
     latest, report = camlive.Latest(), camlive.Report()
     profile = camlive.Profile() if args.profile else None
@@ -1877,6 +1891,7 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
                 if decoder is not None:
                     recorder = camh264.Recorder(link, say)
                     recorder.writes_off = not args.save_movie
+                    controls.on_photo = recorder.nudge.set
                     report.recorders.append(recorder)
                     with camh264.recording(recorder):
                         decoder.started = False
@@ -2636,6 +2651,11 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--profile",
             action="store_true",
             help="also print where the time per frame goes",
+        )
+        parser.add_argument(
+            "--stop-file",
+            metavar="FILE",
+            help="stop as Ctrl-C does when FILE appears (for a session that another program started)",
         )
     elif command == "camera control":
         parser.add_argument(

@@ -26,6 +26,7 @@ Research code: it drives the production command and judges its report.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import signal
@@ -37,7 +38,7 @@ import webbrowser
 from pathlib import Path
 from typing import Any
 
-CLI = ["uv", "run", "--no-sync", "epm2mod"]
+CLI = [sys.executable, "-m", "epm2mod"]  # no uv wrapper between the signal and the command
 PORT = 8484
 FAILS: list[str] = []
 
@@ -145,7 +146,7 @@ def live(out: Path, name: str, extra: list[str]) -> subprocess.Popen[str]:
     """Start ``camera live`` with its output in OUT/NAME.log; wait for its pages."""
     log = (out / f"{name}.log").open("w")
     proc = subprocess.Popen(CLI + ["camera", "live", "--report", str(out / f"{name}.json"), *extra],
-                            stdout=log, stderr=subprocess.STDOUT, text=True)
+                            stdout=log, stderr=subprocess.STDOUT, text=True, start_new_session=True)
     for _ in range(60):
         time.sleep(1)
         if "frame" in (out / f"{name}.log").read_text() or proc.poll() is not None:
@@ -155,7 +156,7 @@ def live(out: Path, name: str, extra: list[str]) -> subprocess.Popen[str]:
 
 def stop(proc: subprocess.Popen[str], out: Path, name: str) -> str:
     """Ctrl-C, then the log."""
-    proc.send_signal(signal.SIGINT)
+    os.killpg(proc.pid, signal.SIGINT)  # its own session: the whole group, whatever wraps the command
     proc.wait(60)
     return (out / f"{name}.log").read_text()
 
@@ -259,7 +260,7 @@ def handmovie(out: Path, battery: bool) -> None:
         time.sleep(1)
         if "waiting for the camera" in (out / "handmovie.log").read_text():
             break
-    proc.kill()  # no stop press and no CloseSession: the link ended as a pulled cable ends it
+    os.killpg(proc.pid, signal.SIGKILL)  # no stop press and no CloseSession: the link ended as a pulled cable ends it
     print(">>> with no cable: " + ("put the battery back, switch the camera on, " if battery else "")
           + "record 10 s with the movie button, stop it, then plug the cable in and choose Storage", flush=True)
     time.sleep(20)

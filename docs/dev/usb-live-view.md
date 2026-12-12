@@ -39,6 +39,8 @@ By default, the command uses the movie encoder's 1920 x 1080 H.264 stream:
 - The command prints each movie button press with the time of day.
 - Ctrl-C, SIGTERM and SIGHUP stop the command. It presses the movie button once more and checks that the encoder stopped.
 - When the cable is unplugged, the page stays open. Streaming resumes when the camera comes back.
+- A photo ends the movie on the camera (camera run, 2026-12-12). When the encoder stops by itself, the command starts the recording again.
+- `--stop-file FILE` ends the session as Ctrl-C does when FILE appears, for a session that another program started.
 
 To read the screen's 720 x 480 video page instead, use `--source pages` (no recording, about 10 fps).
 

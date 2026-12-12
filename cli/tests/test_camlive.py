@@ -511,6 +511,23 @@ class CommandTests(unittest.TestCase):
         self.assertTrue(link.closed)
         self.assertEqual(link.lives, [1 | camlink.WRITES_OFF])
 
+    def test_a_stop_file_stops_the_session(self) -> None:
+        link = FakeLink(pages_memory(PAGE0, {PAGE0: page_of(120, 128, 128)}))
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(camlink, "open_storage", lambda allow: link):
+            stop = Path(tmp, "stop")
+            threading.Timer(1.5, stop.touch).start()
+            start = time.monotonic()
+            status, text = self.run_cli(
+                "camera", "live", "--source", "pages", "--port", "0", "--stop-file", str(stop)
+            )
+        self.assertEqual(status, 0, text)
+        self.assertLess(time.monotonic() - start, 10)
+        self.assertTrue(link.closed)
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "stop").touch()
+            status, text = self.run_cli("camera", "live", "--stop-file", str(Path(tmp, "stop")))
+        self.assertEqual(status, 2, text)
+
     def test_bad_arguments_open_nothing(self) -> None:
         with mock.patch.object(camlink, "open_storage", side_effect=AssertionError("opened")):
             for argv in (["--frames", "0"], ["--out", "x"], ["--size", "1920", "--source", "pages"], ["--size", "800"],
