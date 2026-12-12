@@ -18,9 +18,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
-sys.path.insert(0, os.path.join(ROOT, "cli", "src"))
-from mkspec import Ops, image, spec  # noqa: E402  (gen/lss-menu)
+sys.path.insert(0, os.path.join(ROOT, "gen"))
+from common import BASE, Ops, image, spec, write_build  # noqa: E402
 
 NAME, BASE_BUILD, BUILD, LABEL = "iso-low-off", "myset-panel-8", "myset-panel-9", "2027.01.18"
 
@@ -32,7 +31,7 @@ def main():
     iso = json.load(open(os.path.join(ROOT, "data", "specs", "iso-low.json")))
     for op in iso["ops"]:
         addr, n = int(op["_addr"], 16), len(op["new"]) // 2
-        want = stock[addr - 0x7E421020:addr - 0x7E421020 + n]
+        want = stock[addr - BASE:addr - BASE + n]
         if ops.get(addr, n) != want:
             ops.add(addr, want, "stock bytes again where iso-low wrote: " + op["_note"][:120])
     assert ops.ops, "nothing of iso-low left to take out"
@@ -45,14 +44,9 @@ def main():
     desc["what"] += "; ISO LOW is taken out: the ISO lists, pickers and floors are stock again (data/specs/%s.json)" % NAME
     desc["specs"] = desc["specs"] + ["data/specs/%s.json" % NAME]
     desc["label"] = LABEL
-    for key in ("sha256", "camera_tested"):
-        desc.pop(key, None)
     desc["menu_differs"] = {"base": BASE_BUILD, "screens": [
         {"prefix": "custrows05.03", "why": "Custom Menu E, ISO: the picker lists Auto, 200 ... 25600 again, without LOW"}]}
-    with open(os.path.join(ROOT, "data", "builds", BUILD + ".json"), "w") as fh:
-        json.dump(desc, fh, indent=1)
-        fh.write("\n")
-    print("wrote data/builds/%s.json with %d ops" % (BUILD, len(ops.ops)))
+    write_build(BUILD, desc)
 
 
 if __name__ == "__main__":

@@ -252,6 +252,32 @@ function Result({ fit }: { fit: FitDone }) {
 const DROP_ZONE =
   'border-ink-soft hover:border-ink flex max-w-2xl cursor-pointer flex-col items-center gap-2 border-2 border-dashed px-6 py-10 text-center'
 
+function DropZone({ accept, label, onFile }: { accept: string; label: string; onFile: (file?: File) => void }) {
+  return (
+    <label
+      onDragOver={(event) => {
+        event.preventDefault()
+      }}
+      onDrop={(event) => {
+        event.preventDefault()
+        onFile(event.dataTransfer.files[0])
+      }}
+      className={DROP_ZONE}
+    >
+      <ArrowUpTrayIcon aria-hidden="true" className="size-6" />
+      <span className="font-bold">{label}</span>
+      <input
+        type="file"
+        accept={accept}
+        className="sr-only"
+        onChange={(event) => {
+          onFile(event.target.files?.[0])
+        }}
+      />
+    </label>
+  )
+}
+
 interface Props {
   /** The camera's stock tone tables, 'missing' until the reader gives a firmware file, null while they load. */
   firmware: FirmwareTables | 'missing' | null
@@ -360,27 +386,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
             </a>{' '}
             can write a fresh copy. Your file stays in your browser and is never uploaded.
           </p>
-          <label
-            onDragOver={(event) => {
-              event.preventDefault()
-            }}
-            onDrop={(event) => {
-              event.preventDefault()
-              openFirmware(event.dataTransfer.files[0])
-            }}
-            className={DROP_ZONE}
-          >
-            <ArrowUpTrayIcon aria-hidden="true" className="size-6" />
-            <span className="font-bold">Drop E1019999.BIN here or choose it.</span>
-            <input
-              type="file"
-              accept=".bin"
-              className="sr-only"
-              onChange={(event) => {
-                openFirmware(event.target.files?.[0])
-              }}
-            />
-          </label>
+          <DropZone accept=".bin" label="Drop E1019999.BIN here or choose it." onFile={openFirmware} />
           {firmwareError && (
             <p role="alert" className="max-w-2xl font-bold">
               {firmwareError}
@@ -397,27 +403,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
                   : 'Firmware file read.'}
               </p>
             )}
-            <label
-              onDragOver={(event) => {
-                event.preventDefault()
-              }}
-              onDrop={(event) => {
-                event.preventDefault()
-                open(event.dataTransfer.files[0])
-              }}
-              className={DROP_ZONE}
-            >
-              <ArrowUpTrayIcon aria-hidden="true" className="size-6" />
-              <span className="font-bold">{file ? file.name : 'Drop a .cube file here or choose one.'}</span>
-              <input
-                type="file"
-                accept=".cube"
-                className="sr-only"
-                onChange={(event) => {
-                  open(event.target.files?.[0])
-                }}
-              />
-            </label>
+            <DropZone accept=".cube" label={file ? file.name : 'Drop a .cube file here or choose one.'} onFile={open} />
             <p className="text-muted max-w-2xl text-sm">
               Use a LUT made for finished sRGB pictures, not for log or linear footage.
             </p>

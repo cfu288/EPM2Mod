@@ -21,6 +21,7 @@ PATH = [
     ROOT / "tools",
     ROOT / "emulator",
     ROOT / "cli" / "src",
+    ROOT / "gen",
     ROOT / "gen" / "log-menu",
     ROOT / "gen" / "lss-menu",
     ROOT / ".githooks",

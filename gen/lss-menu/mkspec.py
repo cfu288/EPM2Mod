@@ -18,23 +18,17 @@ of panel 609 (56 items: Auto, 60" ... 1/4000 in 1/3 EV; the stored value is the 
 609, and the English texts 1503 (label) and 1504 (help).
 """
 
-import hashlib
 import json
 import os
 import struct
 import sys
-from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-from blob import Blob  # noqa: E402
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, os.path.join(ROOT, "cli", "src"))
-from epm2mod.container import parse  # noqa: E402
-from epm2mod.spec import apply_specs, load_spec  # noqa: E402
-
-BASE = 0x7E421020
-STOCK = "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN"
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(ROOT, "gen"))
+from blob import Blob  # noqa: E402
+from common import BASE, STOCK, Ops, image, spec  # noqa: E402
 BUILD = "data/builds/stock-films.json"
 OLD = "custom-menu-rows-2"
 ROWS3 = "custom-menu-rows-3"
@@ -77,52 +71,6 @@ SPEEDS = ['Auto', '60"', '50"', '40"', '30"', '25"', '20"', '15"', '13"', '10"',
           '1/10', '1/13', '1/15', '1/20', '1/25', '1/30', '1/40', '1/50', '1/60', '1/80', '1/100', '1/125', '1/160',
           '1/200', '1/250', '1/320', '1/400', '1/500', '1/640', '1/800', '1/1000', '1/1250', '1/1600', '1/2000',
           '1/2500', '1/3200', '1/4000']
-
-
-def image(specs):
-    """Blocks 0 and 1 of stock + specs."""
-    stock = open(os.path.join(ROOT, STOCK), "rb").read()
-    if not specs:
-        c = parse(stock)
-    else:
-        c = parse(apply_specs(stock, [load_spec(Path(ROOT, s)) for s in specs]).image)
-    return bytes(c.blocks[0].payload), bytes(c.blocks[1].payload)
-
-
-class Ops:
-    """A list of bytes ops against one base image."""
-
-    def __init__(self, b0, b1):
-        self.b0, self.b1, self.ops = b0, b1, []
-
-    def get(self, a, n):
-        return self.b0[a - BASE:a - BASE + n]
-
-    def add(self, addr, new, note):
-        expect = self.get(addr, len(new))
-        assert expect != new, note
-        self.ops.append({"type": "bytes", "block": 0, "offset": "0x%X" % (addr - BASE), "expect": expect.hex(),
-                         "new": new.hex(), "_addr": "0x%08X" % addr, "_note": note})
-
-    def text(self, blob, tid, s):
-        off = blob.offset(tid)
-        old = blob.text(tid)
-        assert len(s) <= len(old), (tid, s)
-        expect = self.b1[off:off + 2 * len(old) + 2]
-        new = s.encode("utf-16-le").ljust(len(expect), b"\0")
-        self.ops.append({"type": "bytes", "block": 1, "offset": "0x%X" % off, "expect": expect.hex(),
-                         "new": new.hex(), "_note": "English text %d: %r -> %r" % (tid, old, s)})
-
-
-def spec(name, description, ops, **extra):
-    d = {"name": name, "description": description, "base": STOCK,
-         "base_sha256": hashlib.sha256(open(os.path.join(ROOT, STOCK), "rb").read()).hexdigest()}
-    d.update(extra)
-    d["ops"] = ops
-    with open(os.path.join(ROOT, "data", "specs", name + ".json"), "w") as fh:
-        json.dump(d, fh, indent=1)
-        fh.write("\n")
-    print("wrote data/specs/%s.json: %d ops" % (name, len(ops)))
 
 
 def rows3(specs):

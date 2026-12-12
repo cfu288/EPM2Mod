@@ -492,6 +492,35 @@ def _finish(
     return done.files, done.removed, ejected, eject_error
 
 
+def _deliver(
+    planned: dict[str, Content],
+    card: Path | None,
+    out: Path | None,
+    dry_run: bool,
+    eject: bool,
+    is_card: Callable[[Path], bool],
+    role: str | None = None,
+) -> tuple[tuple[Planned, ...], tuple[Path, ...], bool, str | None]:
+    """Write planned files to ``card``, a single ``out`` path, or return them in memory."""
+    if card is not None:
+        return _finish(card, planned, dry_run, eject, is_card)
+    if out is not None:
+        name, content = next(iter(planned.items()))
+        if not dry_run and content.data is not None:
+            write_bytes(out, content.data, read_back=True)
+        return (
+            (planned_file(out, role or cardio.ROLES[name], content),),
+            (),
+            False,
+            None,
+        )
+    files = tuple(
+        Planned(Path(name), role or cardio.ROLES[name], content, False)
+        for name, content in planned.items()
+    )
+    return files, (), False, None
+
+
 def install(
     paths: Locator,
     card: Path | None,
@@ -545,19 +574,11 @@ def install(
         image, _ = firmware(paths, written, log, step)
         cardio.check_model(image)
         planned_files[FIRMWARE] = Content.of(image)
-    eject_error = None
-    if card is not None:
-        files, removed, ejected, eject_error = _finish(
-            card, planned_files, dry_run, eject, is_card
-        )
-        if not dry_run:
-            log(f"5/5 on the card: {card}  (written, flushed and read back)")
-    else:
-        files = tuple(
-            Planned(Path(name), cardio.ROLES[name], content, False)
-            for name, content in planned_files.items()
-        )
-        removed, ejected = (), False
+    files, removed, ejected, eject_error = _deliver(
+        planned_files, card, None, dry_run, eject, is_card
+    )
+    if card is not None and not dry_run:
+        log(f"5/5 on the card: {card}  (written, flushed and read back)")
     step(5)
     names = [CARD_FOLDER] + ([lookfile.CARD_NAME] if films is not None else [])
     steps = flash_steps(
@@ -605,28 +626,18 @@ def set_films(
         data = lookfile.pack(looks)
     art_shows = catalogue.art_check(looks)
     content = {FILMS: Content.of(data)}
-    eject_error = None
+    files, removed, ejected, eject_error = _deliver(
+        content, card, out, dry_run, eject, is_card, role="films"
+    )
     if card is not None:
-        files, removed, ejected, eject_error = _finish(
-            card, content, dry_run, eject, is_card
-        )
         copy = None
     elif out is not None:
-        files, removed, ejected = (
-            (planned_file(out, "films", content[FILMS]),),
-            (),
-            False,
-        )
-        if not dry_run:
-            write_bytes(out, data, read_back=True)
         copy = (
             copy_text([out.name])
             if out.name == lookfile.CARD_NAME
             else (f"Copy {out.name} to the top of the SD card as {lookfile.CARD_NAME}.")
         )
     else:
-        files = (Planned(Path(FILMS), "films", content[FILMS], False),)
-        removed, ejected = (), False
         copy = copy_text([FILMS], "the zip")
     steps = film_steps(art_shows=art_shows, copy=copy, ejected=ejected)
     return Outcome(
@@ -670,22 +681,16 @@ def restore(
         content = Content.of(obtain_stock(paths, stock, log))
         log("1/2 original firmware: ok")
     step(1)
-    copy = None
-    eject_error = None
+    files, removed, ejected, eject_error = _deliver(
+        {FIRMWARE: content}, card, out, dry_run, eject, is_card, role="firmware"
+    )
     if card is not None:
-        files, removed, ejected, eject_error = _finish(
-            card, {FIRMWARE: content}, dry_run, eject, is_card
-        )
         if not dry_run:
             log(f"2/2 on the card: {card}  (written, flushed and read back)")
+        copy = None
     elif out is not None:
-        files, removed, ejected = (planned_file(out, "firmware", content),), (), False
-        if not dry_run and content.data is not None:
-            write_bytes(out, content.data, read_back=True)
         copy = f"Copy {out.name} to the SD card as {FIRMWARE}."
     else:
-        files = (Planned(Path(FIRMWARE), "firmware", content, False),)
-        removed, ejected = (), False
         copy = copy_text([CARD_FOLDER], "the zip")
     step(2)
     steps = flash_steps(

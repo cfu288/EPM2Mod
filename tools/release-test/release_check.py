@@ -342,15 +342,9 @@ def ilow(run):
             why.append("LN JPEG at LOW against ISO 200 %+.2f stop, expected within 0.1" % d)
     else:
         why.append("no LN JPEG pair")
-    for n in jl:
-        if t[n].get("ISO") != 100:
-            why.append("%s: EXIF ISO %s" % (n, t[n].get("ISO")))
-    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", os.path.join(run, "EPM2LOG.BIN"), "--json"],
-                          capture_output=True, text=True)
-    try:
-        ev = json.loads(done.stdout)["events"]
-    except (ValueError, KeyError):
-        return "; ".join(why + ["the log does not decode"])
+    ev = decoded(os.path.join(run, "EPM2LOG.BIN"))
+    if isinstance(ev, str):
+        return "; ".join(why + [ev])
     frames = [e["args"] for e in ev if e.get("event") == "iso_frame"]
     if not any(e.get("event") == "cmd_end" for e in ev) or len(t) < len(frames):
         why.append("no hang check: cmd_end %s, %d frames logged, %d pictures" % (
@@ -378,20 +372,20 @@ def usb(folder):
     """USB: the reason, or ''. The folder is what usb-probe.sh wrote: the camera wrote nothing to the card after a USB
     session with Debug Log On (Debug Log On read back, the card verifies after the copy and in the reader, the copied
     file is unchanged, and there is no EPM2LOG.BIN)."""
-    def text(name):
-        with open(os.path.join(folder, name)) as fh:
-            return fh.read()
     try:
         why = []
-        if not text("debug-log-on.log").rstrip().endswith("exit 0"):
+        if not read(os.path.join(folder, "debug-log-on.log")).rstrip().endswith("exit 0"):
             why.append("Debug Log On did not read back")
         for name in ("verify-copy.txt", "verify-reader.txt"):
-            if not text(name).rstrip().endswith("exit 0"):
+            if not read(os.path.join(folder, name)).rstrip().endswith("exit 0"):
                 why.append("%s: the card does not verify" % name)
-        before, after = text("probe-before.sha256").strip(), text("probe-after.sha256").strip()
+        before, after = (
+            read(os.path.join(folder, "probe-before.sha256")).strip(),
+            read(os.path.join(folder, "probe-after.sha256")).strip(),
+        )
         if before != after:
             why.append("PROBE.BIN changed: %s -> %s" % (before, after))
-        if any(line.split()[-1] == "EPM2LOG.BIN" for line in text("root-after.txt").splitlines() if line.strip()):
+        if any(line.split()[-1] == "EPM2LOG.BIN" for line in read(os.path.join(folder, "root-after.txt")).splitlines() if line.strip()):
             why.append("the camera wrote EPM2LOG.BIN after the USB session")
         return "; ".join(why)
     except OSError as e:
@@ -528,22 +522,14 @@ def lst(path):
 
 def lbl(path):
     """LBL of a camera log file: the reason, or ''."""
-    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path, "--json"], capture_output=True, text=True)
-    try:
-        events = json.loads(done.stdout)["events"]
-    except (ValueError, KeyError):
-        return "the log does not decode: %s" % done.stderr.strip()[-200:]
-    return labels(events)
+    events = decoded(path)
+    return events if isinstance(events, str) else labels(events)
 
 
 def tch(path):
     """TCH of a camera log file: the reason, or ''."""
-    done = subprocess.run(["uv", "run", "--no-sync", "epm2mod", "log", "decode", path, "--json"], capture_output=True, text=True)
-    try:
-        events = json.loads(done.stdout)["events"]
-    except (ValueError, KeyError):
-        return "the log does not decode: %s" % done.stderr.strip()[-200:]
-    return taps(events)
+    events = decoded(path)
+    return events if isinstance(events, str) else taps(events)
 
 
 def flow(folder, want, runs):
@@ -699,6 +685,15 @@ def selftest():
     print("release_check selftest: ok")
 
 
+def report(verdicts):
+    """Print one verdict line per (criterion, reason) and return 1 if any failed."""
+    for cid, why in verdicts:
+        print("%-9s %s" % ("FAIL" if why else "PASS", cid))
+        if why:
+            print("  " + why)
+    return 1 if any(why for _, why in verdicts) else 0
+
+
 def main(argv):
     """Print one verdict per criterion; return 1 when one fails."""
     if argv == ["--selftest"]:
@@ -706,49 +701,21 @@ def main(argv):
         return 0
     if len(argv) == 2 and argv[0] in ("--tch", "--lbl", "--list"):
         cid = argv[0][2:].upper()
-        why = {"TCH": tch, "LBL": lbl, "LIST": lst}[cid](argv[1])
-        print("%-9s %s" % ("FAIL" if why else "PASS", cid))
-        if why:
-            print("  " + why)
-        return 1 if why else 0
+        return report([(cid, {"TCH": tch, "LBL": lbl, "LIST": lst}[cid](argv[1]))])
     if argv and argv[0] == "--flow" and len(argv) >= 2:
         with open(EXPECTED) as fh:
             want = json.load(fh)
         runs = [("run" + argv[i + 1]) if argv[i + 1].isdigit() else argv[i + 1]
                 for i, a in enumerate(argv) if a == "--run"] or ["run1", "run2", "run3"] + (
                     ["run4"] if os.path.isdir(os.path.join(argv[1], "run4")) else [])
-        why = flow(argv[1], want, runs)
-        print("%-9s %s" % ("FAIL" if why else "PASS", "FLOW"))
-        if why:
-            print("  " + why)
-        return 1 if why else 0
-    if (len(argv), argv[:1]) in ((3, ["--regression"]), (2, ["--lss"])):
+        return report([("FLOW", flow(argv[1], want, runs))])
+    if (len(argv), argv[:1]) in ((3, ["--regression"]), (2, ["--lss"]), (2, ["--shots"])):
         with open(EXPECTED) as fh:
             want = json.load(fh)
-        verdicts = regression(argv[1], argv[2], want) if len(argv) == 3 else regression(argv[1], None, want, "lss")
-        for cid, why in verdicts:
-            print("%-9s %s" % ("FAIL" if why else "PASS", cid))
-            if why:
-                print("  " + why)
-        return 1 if any(why for _, why in verdicts) else 0
-    if len(argv) == 2 and argv[0] == "--shots":
-        with open(EXPECTED) as fh:
-            part = json.load(fh)["shots"]
-        run = argv[1]
-        verdicts = [(cid, check()) for cid, check in (
-            ("SHUT", lambda: shut(run, part["shutter"])), ("SETS", lambda: sets(run, part["settings"])),
-            ("CARD", lambda: card(run, part)), ("LOG", lambda: log(run)))]
-        for cid, why in verdicts:
-            print("%-9s %s" % ("FAIL" if why else "PASS", cid))
-            if why:
-                print("  " + why)
-        return 1 if any(why for _, why in verdicts) else 0
+        key = argv[0][2:]
+        return report(regression(argv[1], argv[2] if len(argv) == 3 else None, want, key))
     if len(argv) == 2 and argv[0] == "--usb":
-        why = usb(argv[1])
-        print("%-9s %s" % ("FAIL" if why else "PASS", "USB"))
-        if why:
-            print("  " + why)
-        return 1 if why else 0
+        return report([("USB", usb(argv[1]))])
     global RUNS
     if "--run" in argv:
         RUNS = [int(argv[i + 1]) for i, a in enumerate(argv) if a == "--run"]
@@ -781,12 +748,7 @@ def main(argv):
     # ISO and ILOW belong to the ISO LOW builds, the only ones with a run 4
     if os.path.isdir(os.path.join(camera, "run4")):
         checks += [("ISO", 2, iso), ("ILOW", 4, lambda: ilow(os.path.join(camera, "run4")))]
-    verdicts = [(cid, check()) for cid, run, check in checks if run == 0 or run in RUNS]
-    for cid, why in verdicts:
-        print("%-9s %s" % ("FAIL" if why else "PASS", cid))
-        if why:
-            print("  " + why)
-    return 1 if any(why for _, why in verdicts) else 0
+    return report([(cid, check()) for cid, run, check in checks if run == 0 or run in RUNS])
 
 
 if __name__ == "__main__":

@@ -203,11 +203,6 @@ class RepoPaths:
         return self.location("cam_sdk_api")
 
     @property
-    def cam_guide(self) -> Path:
-        """The developer guide of the camera's shell and ``epm2mod camera``."""
-        return self.location("cam_guide")
-
-    @property
     def documents(self) -> tuple[Path, ...]:
         """The documents that may hold generated blocks."""
         return self.locations("documents")
