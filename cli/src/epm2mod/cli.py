@@ -779,6 +779,20 @@ COMMANDS: dict[str, Command] = {
             {6: "no camera, or a camera that did not answer an object operation"},
         ),
         Command(
+            "camera tether",
+            DEVELOPERS,
+            "Write each photo the camera takes into a folder on this computer, JPEG and RAW, with or without a "
+            "running `camera live` (build usb-tools-5).",
+            "a line per file written, with its size and how it was found; at the end, how many files were written",
+            True,
+            "",
+            ("epm2mod camera tether DIR", "epm2mod camera control photo"),
+            {},
+            {
+                6: "no `camera live` runs and the camera could not be opened: the line names the cause and the fix"
+            },
+        ),
+        Command(
             "camera agent",
             DEVELOPERS,
             "Install, remove or check the per-user macOS agent that gives `camera live` the camera in USB mode MTP "
@@ -789,7 +803,8 @@ COMMANDS: dict[str, Command] = {
             ("epm2mod camera agent install", "epm2mod camera agent status"),
             {},
             {
-                6: "not macOS, no swiftc (the Xcode command line tools), or launchctl refused"
+                6: "not macOS, no helper that macOS starts and no swiftc (the Xcode command line tools), or "
+                "launchctl refused"
             },
         ),
         Command(
@@ -1844,7 +1859,7 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
     After a session has started, a lost link (a pulled cable) is not the end: the page stays up and the command
     opens the camera again when it comes back. Ctrl-C, SIGTERM and SIGHUP end it; each ends the recording first.
     """
-    from . import camh264, camlink, camlive, camshell
+    from . import camh264, camlink, camlive, camshell, camtether
 
     widths = camlive.H264_WIDTHS if args.source == "h264" else tuple(camlive.PAGE_SIZES)
     width = args.size or widths[-1 if args.source == "h264" else 0]
@@ -1890,9 +1905,10 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
     latest, report = camlive.Latest(), camlive.Report()
     profile = camlive.Profile() if args.profile else None
     controls = camlive.Controls(slot, allow)
+    watcher = camtether.Watcher(slot, say)
     httpd = None
     if not args.frames:
-        httpd = camlive.server(latest, args.port, controls, report)
+        httpd = camlive.server(latest, args.port, controls, report, watcher)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         port = httpd.server_address[1]
         print(
@@ -1913,6 +1929,7 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
                 time.sleep(2)
                 continue
             slot.link = link
+            watcher.rebase()
             try:
                 camlive.start_session(link, args.save_movie, say)
                 if started and not args.save_movie:
@@ -1972,6 +1989,71 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
             report.write(Path(args.report))
     if args.frames:
         print(f"wrote {count} frames into {out}")
+    return 0
+
+
+def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera tether DIR``: write each new photo into DIR until Ctrl-C.
+
+    When a ``camera live`` answers on the port, its server gives the photos. Otherwise this command opens the camera
+    itself, starts shooting with the cable in (no movie, card writes on) and serves the controls and the photos on
+    the port, so ``camera control photo`` and the shutter button both shoot.
+    """
+    from . import camlink, camlive, camshell, camtether
+
+    base = f"http://127.0.0.1:{args.port}"
+    folder = Path(args.dir)
+    try:
+        camtether.ask(base, "/api/photos?after=0", timeout=5)
+        own = False
+    except UnavailableError:
+        own = True
+    if not own:
+        _hint(f"tethering through the `camera live` on port {args.port}")
+        return _tether_pull(base, folder, args)
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    link = camlink.open_link(allow, args.transport)
+    try:
+        camlive.start_session(link, True, _hint)
+        watcher = camtether.Watcher(link, _hint)
+        watcher.poll()  # the card as it is now: only later photos come
+        httpd = camlive.server(
+            camlive.Latest(), args.port, camlive.Controls(link, allow), None, watcher
+        )
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{httpd.server_address[1]}"
+        _hint(f"tethering; `epm2mod camera control photo --port {args.port}` shoots")
+        try:
+            return _tether_pull(base, folder, args)
+        finally:
+            httpd.shutdown()
+    finally:
+        link.close()
+
+
+def _tether_pull(base: str, folder: Path, args: argparse.Namespace) -> int:
+    """Pull photos from the server at ``base`` into ``folder`` until Ctrl-C, SIGTERM or the stop file."""
+    from . import camtether
+
+    def stop(signum: int, _frame: object) -> None:
+        """End as Ctrl-C does."""
+        raise KeyboardInterrupt
+
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), stop)
+    stop_file = Path(args.stop_file) if args.stop_file else None
+    written = 0
+    try:
+        written = camtether.pull(
+            base,
+            folder,
+            lambda text: _hint(f"{time.strftime('%H:%M:%S')} {text}"),
+            until=lambda: stop_file is not None and stop_file.exists(),
+        )
+    except KeyboardInterrupt:
+        pass
+    print(f"wrote {written} files into {folder}")
     return 0
 
 
@@ -2263,6 +2345,7 @@ HANDLERS: dict[str, Handler] = {
     "camera live": _cam_live,
     "camera control": _cam_control,
     "camera files": _cam_files,
+    "camera tether": _cam_tether,
     "camera agent": _cam_agent,
     "script check": _script,
     "script stage": _script,
@@ -2741,11 +2824,35 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "%(default)s",
         )
         _add_json(parser)
+    elif command == "camera tether":
+        parser.add_argument(
+            "dir", metavar="DIR", help="the folder for the photos; made if missing"
+        )
+        parser.add_argument(
+            "--port",
+            type=int,
+            default=8484,
+            help="the port of a running `camera live`, or where this command serves the controls; "
+            "default: %(default)s",
+        )
+        parser.add_argument(
+            "--transport",
+            choices=("auto", "mtp", "storage"),
+            default="auto",
+            help="the camera link when no `camera live` runs: mtp (macOS, no root), storage, or auto by the "
+            "camera's USB mode; default: %(default)s",
+        )
+        parser.add_argument(
+            "--stop-file",
+            metavar="FILE",
+            help="stop as Ctrl-C does when FILE appears (for a session that another program started)",
+        )
     elif command == "camera agent":
         parser.add_argument(
             "action",
             choices=("install", "uninstall", "status"),
-            help="install: build the helper and load the agent; uninstall: unload it; status: does it answer",
+            help="install: put the helper in place (the one a release carries, else built with swiftc) and load "
+            "the agent; uninstall: unload it; status: does it answer",
         )
     elif command == "camera control":
         parser.add_argument(

@@ -17,6 +17,28 @@ Stage 1 connects to the camera in USB mode Storage. On Linux, this requires no r
 | C1 | Camera controls from the computer while streaming | Exposure compensation, shooting mode, white balance, a half press for focus, and taking a photo work from both the page and the command line. Every change goes through the shell's guard so only values in the allow-list are sent, and each setting reads back with the value sent | `camera live` responds to each control with the read-back value; the page and `curl` call the same endpoints |
 | S2 | Use in OBS on macOS, Windows, and Linux | OBS displays the picture from both the page URL (Browser source) and the MJPEG URL (Media Source) | One OBS check per OS against a running `camera live`. With the Storage transport, OBS on Linux passes without root, and OBS on macOS or Windows passes when reading a stream served from that Linux computer; serving it from macOS or Windows needs the MTP transport |
 
+## Tethering
+
+These criteria define what a photographer gets from `epm2mod camera tether DIR` with firmware build `usb-tools-5`,
+over USB mode MTP on macOS. They were written before the camera run. The camera run is
+`stage1check.py tether OUT`: two photos with a `camera live` stream running and two with no stream, each time one
+from the computer and one with the shutter button.
+
+| Id | The photographer gets | Pass rule | How it is checked |
+|---|---|---|---|
+| T1 | Every photo on the computer | Each photo adds its JPEG to DIR, and its ORF when the camera records RAW+JPEG, with the camera's file name and all its bytes. The shutter count goes up by the number of photos taken | `stage1check.py tether`: the camera's shutter count before and after, one JPEG per photo, an ORF for every photo or for none, and each JPEG ends with FF D9. The command checks each file's length against the camera's object information before it writes the file |
+| T2 | Photos within a few seconds | From the photo control's answer, the last file of a photo taken from the computer is in DIR within 5 s | `stage1check.py tether` times each photo from the computer. Photos taken with the shutter button are timed from the prompt and listed, not judged |
+| T3 | A card that keeps every photo | Tethering removes and changes nothing on the card | Unit test: the command's session sends only the read operations GetStorageIDs, GetStorageInfo, GetObjectHandles, GetObjectInfo, GetObject and GetPartialObject, and refuses DeleteObject and SendObject. Camera: no object of the card's list before is missing after, and the card's free space falls by at least the bytes written into DIR |
+| T4 | Tethering during a stream | With `camera live` running, T1 and T2 hold, and the stream keeps Q1's frame rate and R1's gaps outside the photos' pauses | `stage1check.py tether` judges the stream's report as the MTP run does |
+
+Each file line of `camera tether` names the sign that found the photo: `event` (the camera's PTP ObjectAdded event),
+`item` (ImageCaptureCore added it to its catalog), `list` (GetObjectHandles lists it) or `next` (GetObjectInfo
+answers for one of the 4 handles above the highest seen). Over MTP the camera's object list held only the files
+present at the connection (camera run, 2026-12-12). So `list` may never find a photo. Three things are not known
+yet: whether the camera sends ObjectAdded, whether ImageCaptureCore's catalog grows, and whether the camera answers for
+a file it does not list. The run's `signs that found the photos` line answers all three. If no sign finds a photo,
+T1 fails.
+
 ## A photo pauses the stream (open)
 
 A photo taken during a session ends the camera's movie. The camera records again only after it has left the photo

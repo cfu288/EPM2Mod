@@ -19,17 +19,48 @@
 
 ## macOS without root (MTP)
 
-In USB mode MTP the camera answers our operations through ImageCaptureCore, which needs no root (MTP probe, camera 2026-12-11: peek at 28.6 MB/s). macOS gives ImageCaptureCore only to the user's login session. So a small agent runs there and passes PTP transactions to `epm2mod camera live` from any session: ssh, a script or the web app. `--transport auto` (the default) picks MTP when the camera's USB product id is 0x012F, and on macOS when no USB backend can tell. The helper is `cli/src/epm2mod/ptp_helper.swift`, compiled with swiftc.
+In USB mode MTP the camera answers our operations through ImageCaptureCore, which needs no root (MTP probe, camera 2026-12-11: peek at 28.6 MB/s). macOS gives ImageCaptureCore only to the user's login session. So a small agent runs there and passes PTP transactions to `epm2mod camera live` from any session: ssh, a script or the web app. `--transport auto` (the default) picks MTP when the camera's USB product id is 0x012F, and on macOS when no USB backend can tell. The helper's source is `cli/src/epm2mod/ptp_helper.swift`. A release carries the built helper `ptp_helper` next to the source, for Apple silicon and Intel Macs. In a checkout swiftc builds it.
 
 The owner does these steps once, logged in on the Mac's screen:
 
-1. If `swiftc --version` fails in Terminal, run `xcode-select --install` and follow its window.
-2. In Terminal, from the checkout: `uv sync --extra usb`, then `uv run epm2mod camera agent install`. It builds the helper and loads the agent with launchctl; no password.
+1. In a checkout only: if `swiftc --version` fails in Terminal, run `xcode-select --install` and follow its window.
+2. In Terminal, from the checkout: `uv sync --extra usb`, then `uv run epm2mod camera agent install`. It copies the release's helper (or builds it) and loads the agent with launchctl; no password.
 3. Set the camera's USB screen to MTP, connect it, and run `uv run epm2mod camera agent status`. If macOS asks whether the helper may use the camera or its files, click Allow.
 
 Install, reinstall and uninstall only from a Terminal on the Mac's screen. After a reinstall from ssh the agent saw no camera (2026-12-12; whether ssh was the cause is not known). The helper is always `~/Library/Application Support/EPM2Mod/ptp_helper`. Only `camera agent install` replaces it, so the permission macOS gives it holds.
 
 To remove it: `uv run epm2mod camera agent uninstall`.
+
+### The shipped helper and Gatekeeper
+
+The Installer workflow builds the helper on a macOS runner with `release/mac/build-helper.sh`. It makes one universal file for arm64 and x86_64 (macOS 11 or later) and signs it ad hoc. The release zip carries it beside the source, as it carries the built installer page. For the disk image, `release/mac/make-dmg.sh` signs it again with the Developer ID and the hardened runtime (`release/mac/helper.entitlements`), so the disk image's notarization covers it.
+
+| Point | Finding | Label |
+|---|---|---|
+| A copy keeps the quarantine attribute | `shutil.copyfile` and `shutil.copy2` of a file with `com.apple.quarantine` gave copies with the attribute (macOS 15.7.1, 2026-12-12) | verified |
+| Gatekeeper and an ad hoc helper | `spctl --assess --type execute` rejects the ad hoc helper (2026-12-12). So a quarantined ad hoc helper does not start | verified (spctl); inferred (start) |
+| Which files are quarantined | A browser's download and the files Archive Utility unpacks from it have the attribute; `pip`, `uv` and `curl` set none | inferred |
+| The disk image | The helper inside the notarized disk image has a Developer ID signature, so Gatekeeper accepts it, and its copy in the user's folders, by its notarization ticket. Stapling is not possible for a bare program, so the first check is online | inferred |
+| ImageCaptureCore under the hardened runtime | Not known: the Developer ID helper has the camera and USB entitlements, as Mark One's app has. The disk image's helper has not yet reached a camera | unknown |
+
+`camera agent install` copies the shipped helper only when Gatekeeper starts it: without the quarantine attribute, or with a passing `spctl` assessment. Otherwise it builds the helper with swiftc, and without swiftc it says to use the disk image. macOS keeps the camera permission for an ad hoc file by its hash, so each new helper asks again; a Developer ID helper keeps it across releases (inferred).
+
+## Tethering
+
+`epm2mod camera tether DIR` writes each photo the camera takes into DIR with the camera's file names. It writes the JPEG, and in RAW+JPEG also the ORF. Its criteria are T1 to T4 in [usb-live-view-criteria.md](usb-live-view-criteria.md#tethering). Nothing here has been tested on a camera yet.
+
+```sh
+uv run --no-sync epm2mod camera tether ~/Pictures/tether
+uv run --no-sync epm2mod camera control photo
+```
+
+- When `camera live` runs on the port (8484 by default), the command takes the photos from it, and `/controls` shows the newest photo in its corner.
+- Otherwise, it opens the camera itself and sends live with 1. The camera then shoots with the cable in and records no movie. It writes photos to the card as usual. The command serves the controls on the port, so `camera control photo` works as with `camera live`.
+- Each line names the file, its size, and the sign that found it (see the criteria). Photos already on the card stay there and are not copied.
+- A photo stays on the card. A file in DIR with the same name and other bytes is kept; the new one gets a number (`P1010001-2.JPG`).
+- Without a stream, a pulled cable ends nothing: the command says it is waiting until Ctrl-C. It does not open the camera again.
+
+The live server's `/api/photos?after=N` lists the photos numbered above N. `/api/photos/N` sends photo N's file. The server reads it from the card with GetPartialObject in 1 MiB pieces, or with GetObject when the camera has no GetPartialObject. The helper answers request 0 itself with the PTP events and ImageCaptureCore's new items; it never sends it to the camera.
 
 ## Use it
 

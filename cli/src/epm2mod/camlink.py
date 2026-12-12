@@ -55,10 +55,13 @@ BUILD = "usb-tools-5"
 #: The camera's USB product ids: USB mode Storage (connection types 0 and 5) and MTP.
 STORAGE_PRODUCT, MTP_PRODUCT = 0x012E, 0x012F
 #: The read-only PTP operations ``read`` sends, and the parameter counts they take: GetStorageIDs, GetStorageInfo,
-#: GetObjectHandles (storage, format, folder), GetObjectInfo.
-READ_OPS = {0x1004: 0, 0x1005: 1, 0x1007: 3, 0x1008: 1}
-#: The largest answer ``read`` takes (a card with tens of thousands of objects).
+#: GetObjectHandles (storage, format, folder), GetObjectInfo, GetObject (handle) and GetPartialObject (handle,
+#: offset, most bytes).
+READ_OPS = {0x1004: 0, 0x1005: 1, 0x1007: 3, 0x1008: 1, 0x1009: 1, 0x101B: 3}
+#: The largest answer ``read`` takes (a card with tens of thousands of objects; a piece of a photo).
 READ_MAX = 0x100000
+#: The largest answer of GetObject: a whole photo file (an ORF of the E-PM2 is about 15 MB).
+OBJECT_MAX = 0x4000000
 #: The PTP object format of a folder (Association).
 FOLDER = 0x3001
 
@@ -84,6 +87,11 @@ class Transport(Protocol):
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         """Send one operation of ``READ_OPS``; return the answer code and the data."""
+
+    def events(self) -> tuple[bytes, list[int]]:
+        """Return the PTP events the camera sent since the last call (event containers one after another) and the
+        PTP handles of the items ImageCaptureCore added to its catalog; a link that hears neither returns both
+        empty."""
 
     def close(self) -> None:
         """Close the session and give the camera back."""
@@ -127,7 +135,8 @@ class LiveSession(Session):
         if code in READ_OPS:
             if len(params) != READ_OPS[code] or send is not None:
                 raise PermissionError(f"0x{code:04X} {list(params)} is not allowed")
-            return self.wrap.request(code, params, receive=True, limit=READ_MAX)
+            limit = OBJECT_MAX if code == 0x1009 else READ_MAX
+            return self.wrap.request(code, params, receive=True, limit=limit)
         return super().request(code, params, send=send, receive=receive)
 
 
@@ -225,6 +234,15 @@ class PtpTransport:
             answer, _, data = self.live_session.request(code, params)
         return answer, data
 
+    def events(self) -> tuple[bytes, list[int]]:
+        """Ask the wrap for the events, when it hears them (the macOS helper); else none."""
+        ask = getattr(self.live_session.wrap, "events", None)
+        if ask is None:
+            return b"", []
+        with self.lock:
+            answer: tuple[bytes, list[int]] = ask()
+        return answer
+
     def close(self) -> None:
         """End our session on the camera (live ``END_SESSION``, when live ran), then close the link's session."""
         with self.lock:
@@ -303,6 +321,50 @@ def other_usb_mode() -> int | None:
     return None if product in (None, STORAGE_PRODUCT) else product
 
 
+def _ask(link: Transport, code: int, params: Sequence[int]) -> bytes:
+    """One read; its data.
+
+    Raises:
+        UnavailableError: when the camera does not answer with 0x2001.
+    """
+    answer, data = link.read(code, params)
+    if answer != OK:
+        raise UnavailableError(f"0x{code:04X} {list(params)}: response 0x{answer:04X}")
+    return data
+
+
+def _words(data: bytes) -> list[int]:
+    """A PTP array of 32-bit words: its count, then the words."""
+    return list(struct.unpack_from(f"<{struct.unpack_from('<I', data)[0]}I", data, 4))
+
+
+def storages(link: Transport) -> list[int]:
+    """The card's storage ids (GetStorageIDs)."""
+    return _words(_ask(link, 0x1004, []))
+
+
+def object_handles(link: Transport) -> set[int]:
+    """Every object's handle on every storage (GetObjectHandles with folder 0; 0xFFFFFFFF is the root only)."""
+    return {h for s in storages(link) for h in _words(_ask(link, 0x1007, [s, 0, 0]))}
+
+
+def object_info(link: Transport, handle: int) -> tuple[str, int, int]:
+    """An object's name, size and format (GetObjectInfo)."""
+    name, size, kind, _ = _info(_ask(link, 0x1008, [handle]))
+    return name, size, kind
+
+
+def _info(data: bytes) -> tuple[str, int, int, int]:
+    """An ObjectInfo dataset's file name, size, format and parent handle."""
+    kind, size = struct.unpack_from("<HxxI", data, 4)
+    parent = struct.unpack_from("<I", data, 38)[0]
+    n = data[
+        52
+    ]  # a PTP string: a count of UTF-16 units with the final 0, then the units
+    name = data[53 : 53 + 2 * n].decode("utf-16-le").rstrip("\0")
+    return name, size, kind, parent
+
+
 def card_files(link: Transport) -> dict[str, Any]:
     """The card through PTP: its free bytes and each object's path and size (GetStorageIDs, GetStorageInfo,
     GetObjectHandles, GetObjectInfo), for a link that cannot mount the card (MTP).
@@ -310,43 +372,13 @@ def card_files(link: Transport) -> dict[str, Any]:
     Raises:
         UnavailableError: when the camera does not answer an operation with 0x2001.
     """
-
-    def ask(code: int, params: Sequence[int]) -> bytes:
-        """One read; its data."""
-        answer, data = link.read(code, params)
-        if answer != OK:
-            raise UnavailableError(
-                f"0x{code:04X} {list(params)}: response 0x{answer:04X}"
-            )
-        return data
-
-    def string(data: bytes, at: int) -> tuple[str, int]:
-        """A PTP string (a count of UTF-16 units with the final 0, then the units) and where it ends."""
-        n = data[at]
-        text = data[at + 1 : at + 1 + 2 * n].decode("utf-16-le").rstrip("\0")
-        return text, at + 1 + 2 * n
-
-    ids = ask(0x1004, [])
-    storages = list(struct.unpack_from(f"<{struct.unpack_from('<I', ids)[0]}I", ids, 4))
     free = 0
     objects: dict[int, tuple[str, int, int]] = {}  # handle -> (name, size, parent)
-    for storage in storages:
-        info = ask(0x1005, [storage])
-        free += struct.unpack_from("<Q", info, 14)[0]
-        handles = ask(
-            0x1007, [storage, 0, 0]
-        )  # folder 0: every object (0xFFFFFFFF is the root only)
-        for handle in struct.unpack_from(
-            f"<{struct.unpack_from('<I', handles)[0]}I", handles, 4
-        ):
-            data = ask(0x1008, [handle])
-            fmt, size = struct.unpack_from("<HxxI", data, 4)
-            parent = struct.unpack_from("<I", data, 38)[0]
-            objects[handle] = (
-                string(data, 52)[0],
-                -1 if fmt == FOLDER else size,
-                parent,
-            )
+    for storage in storages(link):
+        free += struct.unpack_from("<Q", _ask(link, 0x1005, [storage]), 14)[0]
+        for handle in _words(_ask(link, 0x1007, [storage, 0, 0])):
+            name, size, kind, parent = _info(_ask(link, 0x1008, [handle]))
+            objects[handle] = (name, -1 if kind == FOLDER else size, parent)
 
     def path(handle: int) -> str:
         """The object's path from the card's root."""
@@ -393,6 +425,10 @@ class Slot:
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         """As the link's."""
         return self._now().read(code, params)
+
+    def events(self) -> tuple[bytes, list[int]]:
+        """As the link's."""
+        return self._now().events()
 
     def shell(self, line: str) -> str:
         """As the link's."""

@@ -46,6 +46,7 @@ files = [
     "tests/test_camlive.py",
     "tests/test_camh264.py",
     "tests/test_macptp.py",
+    "tests/test_camtether.py",
     "tests/test_writing.py",
     "tests/test_pr_text_hook.py",
     "../gen/raw-edit-art-bkt/mkspec.py",

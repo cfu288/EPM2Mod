@@ -1,5 +1,6 @@
 // ptp_helper.swift: the macOS link of `epm2mod camera live` to an E-PM2 in USB mode MTP, through ImageCaptureCore,
-// with no root. epm2mod compiles it with swiftc (camlink.helper_binary) and talks to it in frames:
+// with no root. A release carries it built for arm64 and x86_64 (release/mac/build-helper.sh); in a checkout epm2mod
+// compiles it with swiftc (macptp.helper_binary). epm2mod talks to it in frames:
 //
 //   request:  u32 length of the rest, u16 operation, u16 parameter count, u32 parameters..., then the bytes sent to
 //             the camera (the data phase out; none for most operations)
@@ -7,7 +8,12 @@
 //             u16 parameter count, u32 parameters..., then the bytes the camera sent (the data phase in)
 //
 // After it opened the camera's session the helper sends one response first: code 0x2001 and the camera's USB product
-// id and name as JSON. The session closes (CloseSession) when the input ends.
+// id and name as JSON, with "events": true. The session closes (CloseSession) when the input ends.
+//
+// A request with operation 0 is answered by the helper and never sent to the camera: code 0x2001 with JSON
+// {"events": HEX, "items": [HANDLE...]}, the PTP event containers the camera sent (ICCameraDeviceDelegate
+// didReceivePTPEvent) and the PTP handles of the items ImageCaptureCore added (didAdd items) since the last ask or
+// the session's start.
 //
 //   ptp_helper stdio          one session over stdin and stdout
 //   ptp_helper serve SOCKET   a session for each client of the Unix socket SOCKET, one at a time: the per-user
@@ -76,6 +82,16 @@ final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
     let found = DispatchSemaphore(value: 0), opened = DispatchSemaphore(value: 0)
     var openError: Error?
     var tid: UInt32 = 0
+    let heard = NSLock()
+    var events = Data(), items: [UInt32] = []
+
+    /// The events and items heard since the last call, as JSON, and forget them.
+    func takeHeard() -> Data {
+        heard.lock(); defer { heard.unlock() }
+        let doc: [String: Any] = ["events": events.map { String(format: "%02x", $0) }.joined(), "items": items]
+        events = Data(); items = []
+        return (try? JSONSerialization.data(withJSONObject: doc)) ?? Data()
+    }
 
     func start() {
         DispatchQueue.main.async {
@@ -139,9 +155,11 @@ final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
     /// One session over a pipe: open, the hello frame, then every request until the input ends.
     func serve(_ pipe: Pipe, wait: Double) {
         if let why = open(wait: wait) { pipe.fail(why); return }
-        let info: [String: Any] = ["product": device?.usbProductID ?? 0, "name": device?.name ?? ""]
+        let info: [String: Any] = ["product": device?.usbProductID ?? 0, "name": device?.name ?? "", "events": true]
+        _ = takeHeard()  // what an earlier client's session heard
         pipe.write(0x2001, [], (try? JSONSerialization.data(withJSONObject: info)) ?? Data())
         while let (code, params, out) = pipe.read() {
+            if code == 0 { pipe.write(0x2001, [], takeHeard()); continue }
             switch send(code, params, out) {
             case .success(let (rc, rp, data)): pipe.write(rc, rp, data)
             case .failure(let e): pipe.fail(e.localizedDescription)
@@ -163,7 +181,9 @@ final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
     func device(_ device: ICDevice, didCloseSessionWithError error: Error?) {}
     func didRemove(_ device: ICDevice) {}
     func deviceDidBecomeReady(withCompleteContentCatalog device: ICCameraDevice) {}
-    func cameraDevice(_ camera: ICCameraDevice, didAdd items: [ICCameraItem]) {}
+    func cameraDevice(_ camera: ICCameraDevice, didAdd items: [ICCameraItem]) {
+        heard.lock(); self.items += items.map { $0.ptpObjectHandle }; heard.unlock()
+    }
     func cameraDevice(_ camera: ICCameraDevice, didRemove items: [ICCameraItem]) {}
     func cameraDevice(_ camera: ICCameraDevice, didReceiveThumbnail thumbnail: CGImage?, for item: ICCameraItem,
                       error: Error?) {}
@@ -171,7 +191,9 @@ final class Camera: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate {
                       error: Error?) {}
     func cameraDevice(_ camera: ICCameraDevice, didRenameItems items: [ICCameraItem]) {}
     func cameraDeviceDidChangeCapability(_ camera: ICCameraDevice) {}
-    func cameraDevice(_ camera: ICCameraDevice, didReceivePTPEvent eventData: Data) {}
+    func cameraDevice(_ camera: ICCameraDevice, didReceivePTPEvent eventData: Data) {
+        heard.lock(); events.append(eventData); heard.unlock()
+    }
     func cameraDeviceDidRemoveAccessRestriction(_ device: ICDevice) {}
     func cameraDeviceDidEnableAccessRestriction(_ device: ICDevice) {}
 }

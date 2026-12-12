@@ -1036,6 +1036,33 @@ epm2mod camera files
 epm2mod camera files --transport mtp --json
 ```
 
+### epm2mod camera tether
+
+Write each photo the camera takes into a folder on this computer, JPEG and RAW, with or without a running `camera live` (build usb-tools-5).
+
+```
+epm2mod camera tether [-h] [--port PORT] [--transport {auto,mtp,storage}] [--stop-file FILE] DIR
+```
+
+- Output: a line per file written, with its size and how it was found; at the end, how many files were written.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `DIR` | the folder for the photos; made if missing |  |
+| `--port PORT` | the port of a running `camera live`, or where this command serves the controls; default: 8484 | 8484 |
+| `--transport TRANSPORT` | the camera link when no `camera live` runs: mtp (macOS, no root), storage, or auto by the camera's USB mode; default: auto | auto |
+| `--stop-file FILE` | stop as Ctrl-C does when FILE appears (for a session that another program started) |  |
+
+- Exit 6: no `camera live` runs and the camera could not be opened: the line names the cause and the fix.
+
+Examples:
+
+```sh
+epm2mod camera tether DIR
+epm2mod camera control photo
+```
+
 ### epm2mod camera agent
 
 Install, remove or check the per-user macOS agent that gives `camera live` the camera in USB mode MTP from any session (no admin rights).
@@ -1049,9 +1076,9 @@ epm2mod camera agent [-h] {install,uninstall,status}
 
 | Argument | What | Default |
 |---|---|---|
-| `action` | install: build the helper and load the agent; uninstall: unload it; status: does it answer |  |
+| `action` | install: put the helper in place (the one a release carries, else built with swiftc) and load the agent; uninstall: unload it; status: does it answer |  |
 
-- Exit 6: not macOS, no swiftc (the Xcode command line tools), or launchctl refused.
+- Exit 6: not macOS, no helper that macOS starts and no swiftc (the Xcode command line tools), or launchctl refused.
 
 Examples:
 

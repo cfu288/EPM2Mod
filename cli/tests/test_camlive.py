@@ -148,6 +148,9 @@ class FakeLink:
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         return self.objects(code, list(params)) if hasattr(self, "objects") else (0x2005, b"")
 
+    def events(self) -> tuple[bytes, list[int]]:
+        return b"", []
+
     def shell(self, line: str) -> str:
         why = self.guard.check(line)
         if why:

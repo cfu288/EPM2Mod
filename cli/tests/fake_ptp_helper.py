@@ -1,14 +1,19 @@
 """A stand-in for ptp_helper.swift in stdio mode, for test_macptp.py: the frames of the real helper, a made-up camera.
 
-    python fake_ptp_helper.py [fail MESSAGE]
+    python fake_ptp_helper.py [fail MESSAGE | old]
+
+With old, its hello does not say that it answers request 0 (a helper from before tethering).
 
 The camera's memory holds an op list with peek and live, one word at 0xBE421020, and a card with one folder and two
 files. Shell lines (0x902B sub-op 15 with the line as data, then 0x902A sub-op 47) answer "Level : 00000064" for
-`pwr level` and echo the line otherwise. Every request is logged to stderr as "op params".
+`pwr level` and echo the line otherwise. A photo (`ui key skey 257 1`) adds P3.JPG (3000 bytes) as handle 5 and
+an ObjectAdded event for it, and, as the camera does over MTP, leaves GetObjectHandles as it was at the start. Every
+request is logged to stderr as "op params".
 """
 
 from __future__ import annotations
 
+import json
 import struct
 import sys
 
@@ -29,6 +34,7 @@ def info(fmt: int, size: int, parent: int, name: str) -> bytes:
 
 OBJECTS = {1: info(0x3001, 0, 0, "DCIM"), 2: info(0x3001, 0, 1, "100OLYMP"), 3: info(0x3801, 5000, 2, "P1.JPG"),
            4: info(0x300D, 0, 2, "P2.MOV")}
+DATA = {3: bytes(range(256)) * 19 + bytes(136)}
 
 
 def frame(code: int, params: list[int], data: bytes = b"") -> None:
@@ -41,8 +47,9 @@ def main() -> None:
     if sys.argv[1:2] == ["fail"]:
         frame(0, [], sys.argv[2].encode())
         return
-    frame(0x2001, [], b'{"product": 303, "name": "E-PM2"}')
-    captured = b""
+    hello = {"product": 303, "name": "E-PM2"} | ({} if sys.argv[1:2] == ["old"] else {"events": True})
+    frame(0x2001, [], json.dumps(hello).encode())
+    captured, events = b"", b""
     while True:
         head = sys.stdin.buffer.read(4)
         if len(head) < 4:
@@ -52,7 +59,10 @@ def main() -> None:
         params = list(struct.unpack_from(f"<{n}I", body, 4))
         out = body[4 + 4 * n :]
         print(f"{code:04x} {params}", file=sys.stderr, flush=True)
-        if code == 0x9484:
+        if code == 0:  # the helper's own: what it heard
+            frame(0x2001, [], json.dumps({"events": events.hex(), "items": []}).encode())
+            events = b""
+        elif code == 0x9484:
             address, length = params
             data = struct.pack("<I", WORDS.get(address, 0)).ljust(length, b"\0")[:length] if length <= 4 else bytes(length)
             frame(0x2001, [], data)
@@ -60,6 +70,9 @@ def main() -> None:
             frame(0x2001, [])
         elif code == 0x902B:
             line = out.decode()
+            if line == "ui key skey 257 1":
+                OBJECTS[5], DATA[5] = info(0x3801, 3000, 2, "P3.JPG"), b"\xff\xd8" + bytes(2996) + b"\xff\xd9"
+                events += struct.pack("<IHHII", 16, 4, 0x4002, 0, 5)
             captured = (b"Level : 00000064\n" if line == "pwr level" else out + b"\n") + b"\0"
             frame(0x2001, [0])
         elif code == 0x902A:
@@ -72,7 +85,10 @@ def main() -> None:
             handles = [1] if params[2] == 0xFFFFFFFF else [1, 2, 3, 4]
             frame(0x2001, [], struct.pack(f"<{len(handles) + 1}I", len(handles), *handles))
         elif code == 0x1008:
-            frame(0x2001, [], OBJECTS[params[0]])
+            frame(0x2001, [], OBJECTS[params[0]]) if params[0] in OBJECTS else frame(0x2009, [])
+        elif code == 0x101B:
+            handle, offset, most = params
+            frame(0x2001, [], DATA[handle][offset : offset + min(most, 1024)])
         else:
             frame(0x2005, [])
 

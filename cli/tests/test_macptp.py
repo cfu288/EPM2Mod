@@ -6,8 +6,10 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -16,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from support import ROOT  # noqa: E402
 
-from epm2mod import camlink, camlive, camshell, macptp  # noqa: E402
+from epm2mod import camlink, camlive, camshell, camtether, macptp  # noqa: E402
 from epm2mod.errors import UnavailableError  # noqa: E402
 
 ALLOW = camshell.AllowList.load(json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8")))
@@ -80,6 +82,27 @@ class MtpTests(unittest.TestCase):
         self.assertEqual(controls.focus()["lines"], list(camlive.HALF))
         link.close()
 
+    def test_a_photo_found_by_its_event_when_the_object_list_stays(self) -> None:
+        link, proc = helper()
+        heard: list[str] = []
+        watcher = camtether.Watcher(link, heard.append)
+        self.assertEqual(watcher.poll(), [])  # the card as it is: nothing new
+        link.shell("ui key skey 257 1")
+        self.assertEqual(watcher.poll(), [camtether.Photo(1, 5, "P3.JPG", 3000, "event")])
+        photo, data = watcher.fetch(1)
+        link.close()
+        self.assertEqual((data[:2], data[-2:], len(data)), (b"\xff\xd8", b"\xff\xd9", 3000))
+        self.assertEqual(heard, ["PTP event 0x4002 ['0x5']"])
+        sent = proc.stderr.read().decode() if proc.stderr else ""
+        self.assertIn("101b [5, 2048, 1048576]", sent)  # in pieces, the helper sends 1024 bytes at a time
+
+    def test_a_helper_from_before_tethering_is_not_asked_for_events(self) -> None:
+        link, proc = helper("old")
+        self.assertEqual(link.events(), (b"", []))
+        link.close()
+        sent = proc.stderr.read().decode() if proc.stderr else ""
+        self.assertNotIn("0000 []", sent)
+
 
 class ChoiceTests(unittest.TestCase):
     def test_the_usb_product_picks_the_link(self) -> None:
@@ -103,6 +126,32 @@ class ChoiceTests(unittest.TestCase):
     def test_not_macos(self) -> None:
         with mock.patch.object(sys, "platform", "linux"), self.assertRaises(camlink.StartError):
             macptp.open_mtp(ALLOW)
+
+    def test_the_shipped_helper_is_copied_and_swiftc_is_for_developers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp, "EPM2Mod")
+            shipped = Path(tmp, "ptp_helper")
+            shipped.write_bytes(b"universal")
+            built: list[list[str]] = []
+
+            def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+                built.append(argv)
+                Path(argv[-1]).write_bytes(b"compiled")
+                return subprocess.CompletedProcess(argv, 0, "", "")
+
+            with mock.patch.multiple(macptp, HOME=home, HELPER=home / "ptp_helper", SHIPPED=shipped), \
+                    mock.patch.object(macptp, "blocked", lambda path: False), \
+                    mock.patch.object(subprocess, "run", run):
+                self.assertEqual(macptp.helper_binary(rebuild=True).read_bytes(), b"universal")
+                self.assertTrue(os.access(home / "ptp_helper", os.X_OK))
+                self.assertEqual(built, [])  # no swiftc
+                with mock.patch.object(macptp, "blocked", lambda path: True):  # quarantined, not notarized
+                    self.assertEqual(macptp.helper_binary(rebuild=True).read_bytes(), b"compiled")
+                self.assertEqual(built[0][0], "swiftc")
+                shipped.unlink()
+                built.clear()
+                macptp.helper_binary(rebuild=True)
+                self.assertEqual(built[0][0], "swiftc")  # a checkout: the developer path
 
     def test_the_agent_plist(self) -> None:
         text = macptp.PLIST_TEXT.format(label=macptp.LABEL, binary="/x/ptp_helper", socket="/x/s.sock", log="/x/l")

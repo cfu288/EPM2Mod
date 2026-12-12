@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from . import camshell
+from .camtether import Watcher
 from .camlink import (
     BAD_PARAMETER,
     BUILD,
@@ -118,8 +119,11 @@ async function next() {
 next();
 </script></body></html>
 """
-#: The control bar of ``/controls``: the settings from ``/api/controls``, focus and photo.
+#: The control bar of ``/controls``: the settings from ``/api/controls``, focus and photo, and the newest photo's
+#: JPEG from ``/api/photos`` (tethering).
 BAR = """<div id="bar"><span id="said" role="status"></span></div>
+<img id="shot" alt="The newest photo" hidden
+style="position:fixed;right:.5em;bottom:3.5em;max-width:25vw;max-height:25vh;border:2px solid #fff">
 <script>
 const bar = document.getElementById("bar"), said = document.getElementById("said");
 async function post(path, body) {
@@ -148,6 +152,16 @@ fetch("/api/controls").then((reply) => reply.text()).then(JSON.parse).then((cont
     bar.insertBefore(b, said);
   }
 });
+const shot = document.getElementById("shot");
+let shown = 0;
+setInterval(async () => {
+  const answer = await fetch("/api/photos?after=" + shown).catch(() => null);
+  if (!answer || !answer.ok) return;
+  for (const p of JSON.parse(await answer.text()).photos) {
+    shown = p.number;
+    if (p.name.toUpperCase().endsWith(".JPG")) { shot.src = "/api/photos/" + p.number; shot.hidden = false; }
+  }
+}, 2000);
 </script>"""
 #: The delay test: the screen turns white and black each second; each change is reported with its time.
 LATENCY = b"""<!doctype html>
@@ -538,8 +552,10 @@ def server(
     port: int,
     controls: Controls | None = None,
     report: Report | None = None,
+    watcher: Watcher | None = None,
 ) -> ThreadingHTTPServer:
-    """Return a server on 127.0.0.1:``port`` (0: any free port) for the pages, the frames and the controls.
+    """Return a server on 127.0.0.1:``port`` (0: any free port) for the pages, the frames, the controls and the
+    photos (``/api/photos?after=N``: the photos numbered above N; ``/api/photos/N``: photo N's file).
 
     A request whose Host is not 127.0.0.1 or localhost gets 403: another website cannot reach the camera through a
     name that it points at this computer. A POST needs the JSON content type and, when it has an Origin, a local
@@ -587,8 +603,27 @@ def server(
                 self.stream()
             elif path == "/api/controls" and controls is not None:
                 self.act(controls.offer)
+            elif path == "/api/photos" and watcher is not None:
+                after = re.search(r"[?&]after=(\d+)", self.path)
+                self.act(lambda: watcher.listing(int(after.group(1)) if after else 0))
+            elif path.startswith("/api/photos/") and watcher is not None:
+                self.photo(watcher, path.rsplit("/", 1)[1])
             else:
                 self.send_error(404)
+
+        def photo(self, watcher: Watcher, number: str) -> None:
+            """Send photo ``number``'s file, read from the card now."""
+            try:
+                with say_lock:
+                    photo, data = watcher.fetch(int(number))
+            except (KeyError, ValueError) as error:
+                self.answer(404, {"error": str(error)})
+            except UnavailableError as error:
+                self.answer(503, {"error": str(error)})
+            else:
+                jpeg = photo.name.upper().endswith(".JPG")
+                kind = "image/jpeg" if jpeg else "application/octet-stream"
+                self.reply(kind, data, name=photo.name)
 
         def do_POST(self) -> None:
             """Answer one POST: a control or a screen change of the delay test."""
@@ -648,11 +683,15 @@ def server(
             self.end_headers()
             self.wfile.write(body)
 
-        def reply(self, kind: str, body: bytes, number: int = 0) -> None:
-            """Send one body (a frame with its number)."""
+        def reply(
+            self, kind: str, body: bytes, number: int = 0, name: str = ""
+        ) -> None:
+            """Send one body (a frame with its number, a photo with its file name)."""
             self.send_response(200)
             if number:
                 self.send_header("X-Frame-Number", str(number))
+            if name:
+                self.send_header("X-File-Name", name)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")

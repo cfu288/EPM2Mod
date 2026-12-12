@@ -185,6 +185,14 @@ To list the card without mounting it, read its object list through PTP. Over MTP
 uv run epm2mod camera files --transport mtp
 ```
 
+### camera tether
+
+To have each photo written into a folder on this computer, with or without `camera live` running: [usb-live-view.md](usb-live-view.md#tethering).
+
+```sh
+uv run epm2mod camera tether DIR
+```
+
 ### camera agent
 
 On macOS, install the per-user agent that gives `camera live` the camera in USB mode MTP from any session: [usb-live-view.md](usb-live-view.md#macos-without-root-mtp).

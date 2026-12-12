@@ -8,7 +8,8 @@ macOS gives the camera's MTP interface to ImageCaptureCore, which any user may u
 ``open_mtp`` connects to the per-user launch agent's socket (``SOCKET``) when the agent runs, so a command started
 from ssh or another program still reaches the camera; otherwise it starts the helper itself, which works from a
 Terminal of the login session. ``agent_install`` compiles the helper with swiftc (the Xcode command line tools) to
-``HELPER`` and loads the agent with launchctl, in the user's own folders: no admin rights. The owner runs it from
+``HELPER`` (or copies the helper a release carries, ``SHIPPED``) and loads the agent with launchctl, in the user's
+own folders: no admin rights. The owner runs it from
 a Terminal of the login session: after a reinstall from ssh the agent saw no camera (2026-12-12, cause not known).
 
 Camera-tested 2026-12-11 (the MTP probe of the USB live view experiment): in MTP mode the camera answers 0x9484 peek
@@ -21,6 +22,7 @@ import contextlib
 import hashlib
 import json
 import os
+import shutil
 import socket
 import struct
 import subprocess
@@ -29,7 +31,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import IO, Any
 
-from . import camshell
+from . import camlink, camshell
 from .camlink import LiveSession, PtpTransport, StartError
 from .errors import UnavailableError
 
@@ -42,6 +44,9 @@ HELPER = HOME / "ptp_helper"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 #: The helper's source, next to this module.
 SOURCE = Path(__file__).with_name("ptp_helper.swift")
+#: The helper built for Apple silicon and Intel Macs, next to the source in a release (the Installer workflow builds
+#: it); a checkout has none, so swiftc builds it there.
+SHIPPED = SOURCE.with_name("ptp_helper")
 #: With the environment variable EPM2MOD_PTP_DEBUG set, each transaction is logged on stderr: op, parameters, the
 #: bytes sent, the answer code, its parameter count and the bytes received.
 DEBUG = bool(os.environ.get("EPM2MOD_PTP_DEBUG"))
@@ -51,8 +56,12 @@ SHELL_OVER_MTP = (
     "the camera's shell got no answer over USB mode MTP: the cable was pulled or the camera switched off (with a "
     "firmware before usb-tools-5 the shell never answers over MTP)"
 )
-#: The longest answer a frame may carry (peek's 2 MiB and its header).
-FRAME_MAX = 0x210000
+#: The longest answer a frame may carry (a whole photo from GetObject, and its header).
+FRAME_MAX = camlink.OBJECT_MAX + 0x10000
+#: The request code the helper answers itself, never sending it to the camera: the PTP events and the catalog's
+#: new items since the last ask, as JSON (``HelperWrap.events``). A helper whose hello says ``"events": true`` has
+#: it.
+EVENTS = 0
 
 
 class HelperWrap:
@@ -61,6 +70,8 @@ class HelperWrap:
     def __init__(self, reader: IO[bytes], writer: IO[bytes]) -> None:
         """Use the helper's output ``reader`` and input ``writer``."""
         self.reader, self.writer = reader, writer
+        #: True when the helper's hello said it answers ``EVENTS``.
+        self.hears_events = False
 
     def frame(self) -> tuple[int, list[int], bytes]:
         """Read one frame: code, parameters, data.
@@ -127,18 +138,67 @@ class HelperWrap:
             )
         return answer, rparams, data
 
+    def events(self) -> tuple[bytes, list[int]]:
+        """The PTP events the helper heard since the last ask (event containers one after another) and the PTP
+        handles of the items ImageCaptureCore added; both empty for a helper without ``EVENTS``.
+        """
+        if not self.hears_events:
+            return b"", []
+        _, _, data = self.request(EVENTS, [], limit=camlink.READ_MAX)
+        doc = json.loads(data or b"{}")
+        return bytes.fromhex(doc.get("events", "")), [
+            int(h) for h in doc.get("items", [])
+        ]
+
 
 def helper_binary(rebuild: bool = False) -> Path:
-    """The compiled helper, at the one fixed path ``HELPER``: macOS keeps the user's permission for the camera on
-    that file, so it is replaced only by ``agent_install`` (``rebuild``), and built here only when it is missing.
+    """The helper, at the one fixed path ``HELPER``: macOS keeps the user's permission for the camera on that file,
+    so it is replaced only by ``agent_install`` (``rebuild``), and made here only when it is missing. It is a copy
+    of ``SHIPPED`` when macOS starts that file, else swiftc builds it.
 
     Raises:
-        StartError: when swiftc is missing or fails.
+        StartError: when there is no helper macOS starts and swiftc is missing or fails.
     """
     if HELPER.exists() and not rebuild:
         return HELPER
     HOME.mkdir(parents=True, exist_ok=True)
     built = HELPER.with_name(HELPER.name + ".new")
+    if SHIPPED.is_file() and not blocked(SHIPPED):
+        shutil.copyfile(SHIPPED, built)
+        built.chmod(0o755)
+    else:
+        _compile(built)
+    built.replace(HELPER)
+    HELPER.with_name("ptp_helper.sha256").write_text(
+        hashlib.sha256(SOURCE.read_bytes()).hexdigest() + "\n", encoding="utf-8"
+    )
+    return HELPER
+
+
+def blocked(path: Path) -> bool:
+    """Return True if Gatekeeper refuses to start ``path``: it came from the internet (it has the quarantine
+    attribute, which a copy keeps: macOS 15.7, 2026-12-12) and is not signed with a Developer ID and notarized.
+    """
+    try:
+        quarantined = subprocess.run(
+            ["xattr", "-p", "com.apple.quarantine", str(path)], capture_output=True
+        )
+        if quarantined.returncode:
+            return False
+        assessed = subprocess.run(
+            ["spctl", "--assess", "--type", "execute", str(path)], capture_output=True
+        )
+    except OSError:  # not macOS
+        return False
+    return assessed.returncode != 0
+
+
+def _compile(built: Path) -> None:
+    """Build the helper from ``SOURCE`` into ``built`` with swiftc.
+
+    Raises:
+        StartError: when swiftc is missing or fails.
+    """
     try:
         answer = subprocess.run(
             ["swiftc", "-O", str(SOURCE), "-o", str(built)],
@@ -147,6 +207,12 @@ def helper_binary(rebuild: bool = False) -> Path:
             timeout=600,
         )
     except (OSError, subprocess.SubprocessError) as error:
+        if SHIPPED.is_file():
+            raise StartError(
+                "macOS does not start the camera helper of this download, because it came from the internet "
+                "and is not notarized: install EPM2Mod from the .dmg for macOS, or run 'xcode-select --install' "
+                "once so that swiftc builds the helper, then run again"
+            ) from None
         raise StartError(
             f"the MTP helper needs swiftc ({error}): run 'xcode-select --install' once, then run again"
         ) from None
@@ -154,11 +220,6 @@ def helper_binary(rebuild: bool = False) -> Path:
         raise StartError(
             f"swiftc could not build the MTP helper: {answer.stderr.strip()[-500:]}"
         )
-    built.replace(HELPER)
-    HELPER.with_name("ptp_helper.sha256").write_text(
-        hashlib.sha256(SOURCE.read_bytes()).hexdigest() + "\n", encoding="utf-8"
-    )
-    return HELPER
 
 
 def _hello(wrap: HelperWrap) -> dict[str, Any]:
@@ -172,6 +233,7 @@ def _hello(wrap: HelperWrap) -> dict[str, Any]:
     except UnavailableError as error:
         raise StartError(str(error)) from None
     info: dict[str, Any] = json.loads(data or b"{}")
+    wrap.hears_events = bool(info.get("events"))
     return info
 
 
@@ -261,10 +323,11 @@ PLIST_TEXT = """<?xml version="1.0" encoding="UTF-8"?>
 
 
 def agent_install() -> list[str]:
-    """Compile the helper and load the launch agent in the user's login session; return what was done.
+    """Put the helper in place (``helper_binary``) and load the launch agent in the user's login session; return
+    what was done.
 
     Raises:
-        StartError: not macOS, no swiftc, or launchctl refused.
+        StartError: not macOS, no helper macOS starts and no swiftc, or launchctl refused.
     """
     if sys.platform != "darwin":
         raise StartError("the camera agent is for macOS")
@@ -286,7 +349,12 @@ def agent_install() -> list[str]:
             f"launchctl did not load the agent ({answer.stderr.strip()}): log in on the Mac's screen, then run "
             "again"
         )
-    return [f"built {binary}", f"wrote {PLIST}", f"loaded {LABEL} in {domain}"]
+    made = (
+        "copied the shipped helper to"
+        if SHIPPED.is_file() and not blocked(SHIPPED)
+        else "built"
+    )
+    return [f"{made} {binary}", f"wrote {PLIST}", f"loaded {LABEL} in {domain}"]
 
 
 def agent_uninstall() -> list[str]:
