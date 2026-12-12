@@ -1,0 +1,48 @@
+usage: sdk api M68 ctrl
+CTRL_EFFECT_MULTIECHO_START  , 0
+CTRL_EFFECT_MULTIECHO_END    , 1
+CTRL_EFFECT_ONESHOT          , 2
+CTRL_EFFECT_ABORT            , 3
+CTRL_EFFECT_ART_SELECT_START , 4
+CTRL_EFFECT_ART_SELECT_ABORT , 5
+CTRL_EFFECT_ART_EFFECT_START , 6
+> sdk api M67
+Shooting::updateLiveBulb, 0
+API_SUCCESS
+> sdk api M69
+Shooting::start3DLensShooting, 0
+API_SUCCESS
+> sdk
+SDK commands:
+1
+2
+help
+dbglvl
+debug
+dump
+dbgall
+dbgstate
+dbgfw
+shutdown
+shutdown_api
+sleep
+sleep_api
+sleep_off
+charge_sleep
+power_info
+canexec
+mediastatus
+showtimer
+ca
+api
+starttimer
+stoptimer
+ 
+dbgseq
+dbgfunc
+dbgeyefi
+dbgbm
+dbgosd
+dbgsys
+olyapi_get
+dbggrid

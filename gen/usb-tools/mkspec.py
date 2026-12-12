@@ -57,6 +57,7 @@ from epm2mod.eventlog import expand  # noqa: E402
 NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-6", "myset-panel-14", "usb-tools-6", "2027.01.29"
 NOTES = "experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md, MTP-OBJECTS.md"
 SEG2, SEG2_END = 0x7EBF2280, 0x7EBF2512             # 658 B of the `sdk` name list that no spec of the base changes
+SEG2B, SEG2B_END = 0x7ECB0FED, 0x7ECB1000           # 19 B of segment 2's 0xFF tail that no spec of the base uses
 LO, END = 0x7F0EB488, 0x7F0EB800                 # overlay B's 0xFF tail is 0x7F0EB484-0x7F0EB800
 CTOR = (0x7E44B71E, "fcde84b40e7f")              # `mov 0x7F0EB484,a2`: overlay B's constructor table, count 0
 CTOR_COUNT = (0x7E44B714, "fcce00000000")        # `mov 0,d2` before it
@@ -168,7 +169,7 @@ def main():
     args += ["--section-start=.text=%#x" % LO, "--section-start=.hooka=%#x" % SITE_A, "--section-start=.hookb=%#x" % SITE_B,
              "--section-start=.hookc=%#x" % SITE_C, "--section-start=.hookw=%#x" % SITE_W,
              "--section-start=.hookd=%#x" % SITE_D, "--section-start=.vars=%#x" % VARS,
-             "--section-start=.hooke=%#x" % SITE_E, "--section-start=.seg2=%#x" % SEG2]
+             "--section-start=.hooke=%#x" % SITE_E, "--section-start=.seg2=%#x" % SEG2, "--section-start=.seg2b=%#x" % SEG2B]
     s, ob, e, sb = (os.path.join(work, "usb." + k) for k in ("s", "o", "elf", "bin"))
     with open(s, "w") as fh:
         fh.write(asm)
@@ -199,6 +200,10 @@ def main():
     o.add(SEG2, seg2, "objsync (0x9489) and its registration: %d B in the `sdk` shell name list of segment 2, which "
           "nothing reads; it scans the card into the pool's upper half as OpenSession does in plain mode, puts the "
           "list of before back, and adds each new object with the stock insert and ObjectAdded" % len(seg2))
+    seg2b = section(".seg2b")
+    assert SEG2B + len(seg2b) <= SEG2B_END, "copy12 does not fit: %d B" % len(seg2b)
+    assert o.get(SEG2B, SEG2B_END - SEG2B) == b"\xff" * (SEG2B_END - SEG2B), "the tail area is in use"
+    o.add(SEG2B, seg2b, "objsync's descriptor copy (copy12): %d B in segment 2's 0xFF tail" % len(seg2b))
     for site, old, sect, what in ((SITE_A, OLD_A, ".hooka", "builder A (Storage): `mov 0x9117,d0; clr d1` -> "
                                    "`call REG_A,[d2,d3,a2,a3],20`, which registers 0x9484, 0x9487, 0x9488 and 0x9489 and sets d0 and d1 as before"),
                                   (SITE_B, OLD_B, ".hookb", "builder B (MTP): `mov 0x1001,d0; mov 1,d1; mov 1,a1` -> "

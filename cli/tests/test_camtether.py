@@ -188,6 +188,16 @@ class WatcherTests(unittest.TestCase):
         self.assertEqual(watcher.poll(), [])
         self.assertEqual(len(watcher.photos), 1)
 
+    def test_a_photo_is_read_at_its_size_now(self) -> None:
+        card = Card()
+        watcher = camtether.Watcher(card, lambda text: None)
+        watcher.poll()
+        handle = card.shoot("P1010002.JPG", 10)
+        watcher.poll()
+        card.files[handle] = ("P1010002.JPG", b"y" * 25)  # it grew after it was listed
+        _, data = watcher.fetch(1)
+        self.assertEqual(data, b"y" * 25)
+
     def test_getobject_when_the_camera_has_no_getpartialobject(self) -> None:
         card = Card(partial=False)
         handle = card.shoot("P1010002.JPG", 10)

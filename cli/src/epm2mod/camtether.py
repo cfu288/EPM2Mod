@@ -147,10 +147,12 @@ class Watcher:
         photo = next((p for p in self.photos if p.number == number), None)
         if photo is None:
             raise KeyError(f"no photo {number}")
-        data = read_object(self.link, photo.handle, photo.size)
-        if len(data) != photo.size:
+        # the size now: usb-tools-6's objsync gives the list a file's size again when it grew since it was listed
+        size = object_info(self.link, photo.handle)[1]
+        data = read_object(self.link, photo.handle, size)
+        if len(data) != size:
             raise UnavailableError(
-                f"{photo.name}: {len(data)} of {photo.size} bytes came: try again"
+                f"{photo.name}: {len(data)} of {size} bytes came: try again"
             )
         return photo, data
 

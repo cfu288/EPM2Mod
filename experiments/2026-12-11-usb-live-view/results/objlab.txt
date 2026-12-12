@@ -7,22 +7,28 @@ PASS OpenSession: 0x2001, list {"mode":0,"inUse":1,"count":2,"first":1}, objects
 GetObjectHandles (all): 0x2001, list {"mode":0,"inUse":1,"count":2,"first":1}, objects {"1":"DCIM       ","2":"100OLYMP   "}
 PASS objsync without our live session: 0x2019, list {"mode":0,"inUse":1,"count":2,"first":1}
 PASS live 3: 0x2001, live_on 1, PC callback null, writes_off 5, notes 0x1002
-PASS objsync 1 (until the list holds the card): 0x2001, 2 -> 2 nodes, added [] (first 0, 0), events [], handles of before kept true
+PASS objsync 1 (until the list holds the card): 0x2001, 2 -> 2 nodes, added [] (first 3, 0), events [], handles of before kept true
 PASS objsync 2 (until the list holds the card): 0x2001, 2 -> 5 nodes, added [3,4,5] (first 3, 3), events [3,4,5], handles of before kept true
-PASS objsync 3 (until the list holds the card): 0x2001, 5 -> 5 nodes, added [] (first 0, 0), events [], handles of before kept true
+PASS objsync 3 (until the list holds the card): 0x2001, 5 -> 5 nodes, added [] (first 6, 0), events [], handles of before kept true
 PASS the list holds the card, without the empty file: {"1":"2|0|DCIM       ","2":"3368|0|100OLYMP   ","3":"3|70177|P1010001JPG","4":"21|71177|P1010002JPG","5":"39|13632500|PB130001ORF"}
 PASS objsync while a movie writes to the card: 0x2019
-PASS objsync while a movie records with the card writes off: 0x2001, 5 -> 5 nodes, added [] (first 0, 0), events [], handles of before kept true
+PASS objsync while a movie records with the card writes off: 0x2001, 5 -> 5 nodes, added [] (first 6, 0), events [], handles of before kept true
 PASS objsync with no end marker in the first 9000 slots: 0x2002, the list as it was (5 nodes)
 DeleteObject 3: 0x2001, list {"1":"2|0|DCIM       ","2":"3368|0|100OLYMP   ","4":"21|71177|P1010002JPG","5":"39|13632500|PB130001ORF"}
 PASS DeleteObject removed handle 3 and kept the others where they were (stock leaves a removed slot)
-PASS objsync 1 with handle 5 taken out: 0x2001, 3 -> 3 nodes, added [] (first 0, 0), events [], handles of before kept true
-PASS objsync 2 with handle 5 taken out: 0x2001, 3 -> 3 nodes, added [] (first 0, 0), events [], handles of before kept true
-PASS objsync 3 with handle 5 taken out: 0x2001, 3 -> 3 nodes, added [] (first 0, 0), events [], handles of before kept true
-PASS objsync 4 with handle 5 taken out: 0x2001, 3 -> 4 nodes, added [6] (first 6, 1), events [6], handles of before kept true
-PASS the taken-out file came back under a new handle; handles 3,5 are not used again
+PASS a movie that starts writing during the scan: 0x2019, nothing added
+PASS objsync 1 with handle 4 taken out before 5: 0x2001, 3 -> 3 nodes, added [] (first 6, 0), events [], handles of before kept true
+PASS objsync 2 with handle 4 taken out before 5: 0x2001, 3 -> 3 nodes, added [] (first 6, 0), events [], handles of before kept true
+PASS objsync 3 with handle 4 taken out before 5: 0x2001, 3 -> 4 nodes, added [6] (first 6, 1), events [6], handles of before kept true
+PASS B came back under a new handle, C kept handle 5, no name twice; handles 3,4 are not used again
+PASS objsync 1 with the size of 5 at 10: 0x2001, 4 -> 4 nodes, added [] (first 7, 0), events [], handles of before kept true
+PASS objsync 2 with the size of 5 at 10: 0x2001, 4 -> 4 nodes, added [] (first 7, 0), events [], handles of before kept true
+PASS objsync 3 with the size of 5 at 10: 0x2001, 4 -> 4 nodes, added [] (first 7, 0), events [], handles of before kept true
+PASS objsync 4 with the size of 5 at 10: 0x2001, 4 -> 4 nodes, added [] (first 7, 0), events [], handles of before kept true
+PASS objsync 5 with the size of 5 at 10: 0x2001, 4 -> 4 nodes, added [] (first 7, 0), events [], handles of before kept true
+PASS C's size is the card's again (13632500), and C is listed once
 PASS live 0x200: 0x2001, live_on 0, notes 0x1003
 PASS objsync after the session ended: 0x2019
-card: 209 blocks read, 65 written
+card: 235 blocks read, 65 written
 all checks passed
 exit 0

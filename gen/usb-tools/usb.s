@@ -452,13 +452,15 @@ writes_off:                                     # 0: off; n >= 1: on, n - 1 movi
 #    but in the pool's upper half (SCAN), so the stock scan lists the card as it is now while the list of before
 #    stays in the lower half. Then it puts the copied descriptor back: the computer's list is the one of before.
 #    A scan that filled its half answers 0x2002.
-# 4. Walks the scan in its order. A node with the size, first cluster and 8.3 name of a node of before (searched
-#    from the last match on, skipping removed slots) is old; its handle of before goes into the scan's node, for its
-#    children. A file of size 0 or cluster 0 is still being written and waits for a later objsync. Any other node is
-#    new: it gets the handle of the end slot, its parent's handle of before, no links, and is added with the stock
+# 4. Walks the scan in its order. A node with the first cluster and 8.3 name of a node of before (searched in the
+#    whole list of before, from the last match round to it, skipping removed slots) is old: the list of before takes
+#    its size as the card has it now, and its handle of before goes into the scan's node, for its children. A file of
+#    size 0 or cluster 0 has no data yet and waits for a later objsync. If a movie started writing to the card during
+#    the scan, nothing is added (0x2019). Any other node is new: it gets the handle of the end slot (0x2002 if the
+#    end marker would reach the scan's half), its parent's handle of before, no links, and is added with the stock
 #    insert 0x7F09165C (as SendObject's close_object 0x7F0907F9 adds a file), which links it under its parent and
 #    moves the end marker; then ObjectAdded (0x4002) goes out with its handle. No handle is shifted or reused.
-# It answers 0x2001 with two parameters, the first new handle (0 when none) and how many were added, and writes
+# It answers 0x2001 with two parameters, the first new handle (the next one when none) and how many were added, and writes
 # usb_objsync. The lock 0x7F091736 is taken by the stock close, open and insert, as OpenSession takes it; it disables
 # task dispatch, so it is not held across the scan, which waits for the file task. Every other user of the list is a
 # PTP operation of the same USB task, so none runs while objsync does. The handler is in segment 2.
@@ -487,41 +489,39 @@ objsync:
         add     -64,sp                          # (4..12,sp) the open's stack arguments, (20,sp) storage id,
         mov     a1,(36,sp)                      # (24..32,sp) mode callbacks, (36,sp) response, (40,sp) the end
         clr     d3                              # slot, (44,sp) the first new handle, (48,sp) the scan's first
-        clr     d0                              # handle, (56,sp) the answer, (60,sp) the end slot's handle
-        mov     d0,(44,sp)
-        mov     BUSY,d2
+        mov     BUSY,d2                         # handle, (56,sp) the answer, (60,sp) the end slot's handle
         mov     (live_on_u),d0
         cmp     0,d0
-        beq     odone
-        mov     (writes_off_u),d0               # a movie that writes to the card: not while the scan reads it
+        beq     oref
+        call    moving,[],4                     # a movie that writes to the card: not while the scan reads it
         cmp     0,d0
-        bne     1f
-        mov     (MOV_STATE),d0
-        add     -5,d0
-        cmp     5,d0
-        bls     odone
-1:      movhu   (DB),d0                         # plain mode
+        bne     oref
+        movhu   (DB),d0                         # plain mode
         cmp     0,d0
-        bne     odone
+        bne     oref
         movhu   (DB+8),d0                       # in use
         cmp     1,d0
-        bne     odone
+        beq     1f
+oref:   jmp     odone
+1:
         mov     GENERAL_ERROR,d2
-        mov     POOL+48,a0                      # the end marker within LIMIT slots
-        mov     (DB+32),d1
-        mov     d1,(60,sp)                      # the handle of slot 1
+        mov     POOL+48,a0                      # the end marker within LIMIT slots (d3: the slots before it)
         mov     LIMIT,d1
 2:      mov     (a0),d0
         cmp     0xDEADDEAD,d0
         beq     3f
         add     48,a0
-        mov     (60,sp),d0
-        inc     d0
-        mov     d0,(60,sp)
+        inc     d3
         add     -1,d1
         bne     2b
-        bra     odone
+        clr     d3
+        bra     oref
 3:      mov     a0,(40,sp)
+        mov     (DB+32),d0
+        add     d3,d0
+        mov     d0,(60,sp)                      # the end slot's handle: the first new one
+        mov     d0,(44,sp)
+        clr     d3
         mov     DB,a0                           # keep the descriptor
         mov     DB_COPY,a1
         call    copy12,[],4
@@ -566,7 +566,13 @@ objsync:
 5:      mov     DB_COPY,a0                      # the list of before again
         mov     DB,a1
         call    copy12,[],4
-        mov     SCAN+48,a2                      # the scan's slot 1
+        call    moving,[],4                     # a movie that started writing during the scan: no inserts
+        cmp     0,d0
+        beq     5f
+        mov     BUSY,d0
+        mov     d0,(56,sp)
+        clr     d2
+5:      mov     SCAN+48,a2                      # the scan's slot 1
         mov     POOL+48,a3                      # where the search of before goes on
 owalk:  cmp     0,d2
         beq     oend
@@ -579,25 +585,29 @@ owalk:  cmp     0,d2
         mov     (16,a2),d0                      # first cluster
         cmp     0,d0
         beq     onext
-6:      mov     a3,a0
-osearch:
+6:      mov     a3,a0                           # the slot after the last match first, then the whole list of before
         mov     (40,sp),d0
         cmp     d0,a0
+        bcc     ofull
+        call    match,[],4
+        cmp     0,d0
+        bne     ofound
+ofull:  mov     POOL+48,a0
+oscan:  mov     (40,sp),d0
+        cmp     d0,a0
         bcc     onew                            # not in the list of before
-        mov     (a0),d0
+        call    match,[],4
         cmp     0,d0
-        beq     oskip                           # a removed slot
-        mov     a2,a1
-        call    same,[],4
-        cmp     0,d0
-        beq     oskip
-        mov     (a0),d0                         # old: its handle, for its children
+        bne     ofound
+        add     48,a0
+        bra     oscan
+ofound: mov     (20,a2),d0                      # old: the size as the card has it now,
+        mov     d0,(20,a0)
+        mov     (a0),d0                         # and its handle, for its children
         mov     d0,(a2)
         add     48,a0
         mov     a0,a3
         bra     onext
-oskip:  add     48,a0
-        bra     osearch
 onew:   mov     (4,a2),d0                       # the parent's handle of before
         cmp     0,d0
         beq     7f
@@ -615,19 +625,21 @@ onew:   mov     (4,a2),d0                       # the parent's handle of before
         clr     d0
         mov     d0,(8,a2)                       # no links: the insert links it under its parent
         mov     d0,(12,a2)
-        mov     (60,sp),d0
+        mov     (40,sp),d0                      # the end marker must stay below the scan's half
+        add     96,d0
+        cmp     SCAN,d0
+        bls     7f
+        mov     GENERAL_ERROR,d0
+        mov     d0,(56,sp)
+        bra     oend
+7:      mov     (60,sp),d0
         mov     d0,(a2)                         # the handle of the end slot
         mov     DB,a0
         mov     a2,a1
         call    INSERT,[d2,d3,a2,a3],28         # as close_object 0x7F0907F9; 1 when added
         cmp     0,d0
         beq     onext
-        mov     (44,sp),d0
-        cmp     0,d0
-        bne     8f
-        mov     (60,sp),d0
-        mov     d0,(44,sp)
-8:      mov     (60,sp),d1
+        mov     (60,sp),d1
         mov     OBJECT_ADDED,d0
         mov     0,a0
         mov     a0,a1
@@ -656,13 +668,60 @@ odone:
         clr     d0
         cmp     OK,d2
         bne     9f
-        mov     (44,sp),d1
-        mov     d1,(16,a1)                      # the first new handle
+        mov     (44,sp),d1                      # the first new handle (the next one when none was added)
+        mov     d1,(16,a1)
         mov     d3,(20,a1)                      # how many
         mov     2,d0
 9:      mov     d0,(12,a1)
         ret     [d2,d3,a2,a3],80
 
+# moving: d0 = 1 while MOV_TASK starts, records or ends a movie (state 5 to 10) with the card writes on, else 0.
+moving:
+        mov     (writes_off_u),d0
+        cmp     0,d0
+        bne     1f
+        mov     (MOV_STATE),d0
+        add     -5,d0
+        cmp     5,d0
+        bhi     1f
+        mov     1,d0
+        ret     [],4
+1:      clr     d0
+        ret     [],4
+
+# match: d0 = 1 when the slot at a0 holds a node (not a removed slot) with the first cluster (+16) and 8.3 name
+# (+24, 11 bytes) of the scan's node at a2, else 0; the size is not compared, so a file that grew is the same file.
+# a0 and a2 are kept.
+match:
+        mov     (a0),d0
+        cmp     0,d0
+        beq     1f
+        mov     (16,a0),d0
+        mov     (16,a2),d1
+        cmp     d0,d1
+        bne     1f
+        mov     (24,a0),d0
+        mov     (24,a2),d1
+        cmp     d0,d1
+        bne     1f
+        mov     (28,a0),d0
+        mov     (28,a2),d1
+        cmp     d0,d1
+        bne     1f
+        movhu   (32,a0),d0
+        movhu   (32,a2),d1
+        cmp     d0,d1
+        bne     1f
+        movbu   (34,a0),d0
+        movbu   (34,a2),d1
+        cmp     d0,d1
+        bne     1f
+        mov     1,d0
+        ret     [],4
+1:      clr     d0
+        ret     [],4
+
+        .section .seg2b,"ax"                 # segment 2's blank tail (mkspec.py SEG2B)
 # copy12: 12 words from a0 to a1 (a descriptor). d0, d1, a0, a1 are not kept.
 copy12:
         mov     12,d1
@@ -674,34 +733,3 @@ copy12:
         bne     1b
         ret     [],4
 
-# same: d0 = 1 when the nodes at a0 and a1 have the same first cluster (+16), size (+20) and 8.3 name (+24, 11
-# bytes), else 0. a0 and a1 are kept.
-same:
-        mov     (16,a0),d0
-        mov     (16,a1),d1
-        cmp     d0,d1
-        bne     1f
-        mov     (20,a0),d0
-        mov     (20,a1),d1
-        cmp     d0,d1
-        bne     1f
-        mov     (24,a0),d0
-        mov     (24,a1),d1
-        cmp     d0,d1
-        bne     1f
-        mov     (28,a0),d0
-        mov     (28,a1),d1
-        cmp     d0,d1
-        bne     1f
-        movhu   (32,a0),d0
-        movhu   (32,a1),d1
-        cmp     d0,d1
-        bne     1f
-        movbu   (34,a0),d0
-        movbu   (34,a1),d1
-        cmp     d0,d1
-        bne     1f
-        mov     1,d0
-        ret     [],4
-1:      clr     d0
-        ret     [],4

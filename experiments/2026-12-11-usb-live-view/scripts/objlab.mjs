@@ -167,7 +167,8 @@ const gone = new Set();
 const sync1 = (what) => {
   const prev = nodesNow(), t = call(sync.handler), now = nodesNow();
   const added = Object.keys(now).map(Number).filter((k) => !(k in prev));
-  const kept = Object.entries(prev).every(([k, v]) => now[k] === v);
+  const strip = (v) => v && v.replace(/\|\d+\|/, "|"); // cluster and name: the size may follow the card
+  const kept = Object.entries(prev).every(([k, v]) => strip(now[k]) === strip(v));
   const evs = t.events.map((ev) => ev.p1);
   const good = t.code === 0x2001
     ? kept && added.every((k) => k > seenTop && !gone.has(k)) && JSON.stringify(evs) === JSON.stringify(added) &&
@@ -212,17 +213,39 @@ gone.add(files[0]);
 console.log(`DeleteObject ${files[0]}: 0x${r.code.toString(16)}, list ${JSON.stringify(afterDelete)}`);
 ok(!(files[0] in afterDelete) && files.slice(1).every((k) => afterDelete[k] === full[k]),
   `DeleteObject removed handle ${files[0]} and kept the others where they were (stock leaves a removed slot)`);
-// the last file taken out of the list, as if the card had gained it since: it comes back under a new handle
-const lastFile = files[files.length - 1], lastAt = POOL + 48 * (lastFile - db().first + 1);
-e.wr(lastAt, new Uint8Array(48));
+// card order [A removed, B, C]: B taken out of the list, as if a photo had been written into a slot before C since.
+// First a movie starts writing during the scan: nothing is added. Then B comes back under a new handle and C keeps its.
+const mid = files[1], cFile = files[2], midAt = POOL + 48 * (mid - db().first + 1);
+e.wr(midAt, new Uint8Array(48));
 e.w32(DB + 24, db().count - 1);
-gone.add(lastFile);
+gone.add(mid);
+let armed = true;
+e.hook(0x7F08FA34, 'MOVIE-DURING-SCAN', () => { if (armed) { e.w32(MOV_STATE, 6); e.w32(WRITES_OFF, 0); } });
+const beforeMovie = nodesNow();
+r = call(sync.handler);
+armed = false;
+e.w32(MOV_STATE, movState);
+ok(r.done && r.code === 0x2019 && r.events.length === 0 && JSON.stringify(nodesNow()) === JSON.stringify(beforeMovie),
+  `a movie that starts writing during the scan: 0x${r.code.toString(16)}, nothing added`);
 let back = false;
 for (let k = 1; k <= 10 && !back; k++) {
-  const { t, now } = sync1(`objsync ${k} with handle ${lastFile} taken out`);
-  back = t.code === 0x2001 && Object.values(now).includes(full[lastFile]) && !(lastFile in now);
+  const { t, now } = sync1(`objsync ${k} with handle ${mid} taken out before ${cFile}`);
+  back = t.code === 0x2001 && Object.values(now).includes(full[mid]) && !(mid in now);
 }
-ok(back, `the taken-out file came back under a new handle; handles ${[...gone]} are not used again`);
+const names = Object.values(nodesNow()).map((v) => v.split('|')[2]);
+ok(back && nodesNow()[cFile] === full[cFile] && new Set(names).size === names.length,
+  `B came back under a new handle, C kept handle ${cFile}, no name twice; handles ${[...gone]} are not used again`);
+// C's size in the list made smaller, as if the computer had seen it while it was written: the next complete scan
+// gives the list the card's size again and adds no second C
+const cAt = POOL + 48 * (cFile - db().first + 1), cSize = e.r32(cAt + 20) >>> 0;
+e.w32(cAt + 20, 10);
+let fixed = false;
+for (let k = 1; k <= 10 && !fixed; k++) {
+  const { t } = sync1(`objsync ${k} with the size of ${cFile} at 10`);
+  fixed = t.code === 0x2001 && (e.r32(cAt + 20) >>> 0) === cSize;
+}
+const names2 = Object.values(nodesNow()).map((v) => v.split('|')[2]);
+ok(fixed && new Set(names2).size === names2.length, `C's size is the card's again (${cSize}), and C is listed once`);
 notes = [];
 r = call(LIVE, 0x200);
 ok(r.done && r.code === 0x2001 && e.r32(LIVE_ON) === 0 && notes.join() === String(0x1003), `live 0x200: 0x${r.code.toString(16)}, live_on ${e.r32(LIVE_ON)}, notes ${notes.map(h)}`);
