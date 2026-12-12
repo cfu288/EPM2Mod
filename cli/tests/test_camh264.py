@@ -770,6 +770,10 @@ class RecorderTests(unittest.TestCase):
         with self.assertRaises(camlink.StartError):
             cam.record(lambda r: None)
         self.assertEqual(cam.lines, self.PRESS * 2)
+        recorder = RecCamera(ignore=2).recorder()
+        with self.assertRaises(camlink.StartError):
+            recorder.start()
+        self.assertFalse(recorder.recording)  # a failed start leaves nothing to stop
 
     def test_the_skipped_writes_are_read_at_the_stop(self) -> None:
         cam = RecCamera()

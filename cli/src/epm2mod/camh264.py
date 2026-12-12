@@ -686,6 +686,7 @@ class Recorder:
             if self.base and self.encoder_runs(1.5):
                 break
             if attempt:
+                self.recording = False  # no recording runs: nothing to stop
                 raise StartError(
                     "the camera did not start recording after two movie button presses: check that the card is "
                     "not full and the camera is not in a mode without movies, then run again"
