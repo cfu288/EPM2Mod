@@ -498,6 +498,42 @@ def read_build_label(cam: Cam) -> str:
     return raw.decode("utf-16-le", errors="replace").split("\0")[0].strip()
 
 
+#: The ON/OFF button's two event words, in the order the button posts them (boot lab 2026-12-12: the button posted
+#: 0x0201000C, then 0x0200000C 120 ms later; `app evstat` of either order ran the same power-off).
+POWER_EVENTS = (0x0200000C, 0x0201000C)
+
+
+def power_off(cam: Cam, card_wait: float = 30.0) -> None:
+    """Switch the camera off as its ON/OFF button does: the stock power-off sequence, which copies the settings into
+    their flash banks (columns 3 and 4 of ``snapshot_settings``) and ends the card's writes. The link goes away.
+
+    Not sent while a movie records (MOV_TASK state 6: stop it first) or while the card is written. After it, send
+    nothing more on this link: the camera stops answering.
+
+    Proof: boot lab 2026-12-12 (the power-off lab of the USB live view notes): the button and these two
+    `app evstat` lines both ran the column copy 0x7E706B75 twice within 0.4 s and left GUI state 0x2001, and the next
+    start read setting 22's column 3 changed. The lab does not model the flash write itself, and ignores the events on
+    the USB screen (GUI 0x6003). Not yet camera-tested.
+
+    Raises:
+        StartError: a recording runs, or the card was still written after ``card_wait`` s.
+    """
+    if camprim.mov_task_state(cam.link) == MOV_RECORDING:
+        raise StartError(
+            "a movie is recording: stop it before switching the camera off"
+        )
+    if not wait_card_idle(cam, card_wait):
+        raise StartError(
+            f"the card was still being written after {card_wait:.0f} s: the camera stays on"
+        )
+    with deferred_signals():
+        for i, word in enumerate(POWER_EVENTS):
+            if i:
+                cam.wait(0.12)
+            camprim.app_evstat(cam.link, word)
+    cam.say("switching the camera off (its ON/OFF power-off sequence)")
+
+
 def wait_card_idle(cam: Cam, timeout: float = 30.0) -> bool:
     """True once the card is not being written (``sdk api F20 2`` answers OLY_FALSE), asked every 0.5 s for at most
     ``timeout`` s. Proof: camera 2026-12-07."""

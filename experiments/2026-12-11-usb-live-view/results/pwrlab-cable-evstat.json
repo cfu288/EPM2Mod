@@ -1,0 +1,35 @@
+{
+ "case": "cable-evstat:200000c,201000c",
+ "set": [
+  "value:1",
+  "value:1"
+ ],
+ "row22_before": "1,1,0,0,0",
+ "plug": "event = 00000400\r\nstate = 00000000",
+ "gui_plugged": "0x6003",
+ "answer": [
+  "",
+  ""
+ ],
+ "after": {
+  "events": [
+   "9005 ms 0x200000c 0x0",
+   "9566 ms 0x201000c 0x0"
+  ],
+  "hits": {
+   "flash write 0x7E451B69": [
+    13
+   ]
+  },
+  "flash_writes": 0,
+  "gui": "0x6003",
+  "stop": null,
+  "from_ms": 9000,
+  "shell": "Level : 00000064"
+ },
+ "restart": {
+  "row22": "1,1,0,0,0",
+  "gui": "0x5100",
+  "stop": null
+ }
+}

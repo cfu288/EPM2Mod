@@ -1443,7 +1443,8 @@
   "11": "Fn",
   "4617": "movie",
   "256": "shutter half",
-  "257": "shutter full"
+  "257": "shutter full",
+  "12": "ON/OFF: `app evstat 200000c` then `app evstat 201000c` post the button's two event words and run the stock power-off (the settings copied to their flash banks, GUI state 0x2001), as the button does; `ui key skey 12` does nothing; with the cable in on the USB screen (GUI 0x6003) the events are ignored (boot lab 2026-12-12, experiments/2026-12-11-usb-live-view/results/pwrlab-*.json)"
  },
  "settings": {
   "337": {

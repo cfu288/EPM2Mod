@@ -61,6 +61,9 @@ class Key(IntEnum):
     MOVIE = 4617
     SHUTTER_HALF = 256
     SHUTTER_FULL = 257
+    #: ON/OFF: its event words go through ``app_evstat`` (``camrecipes.power_off``); ``ui key skey 12`` does
+    #: nothing (boot lab 2026-12-12).
+    POWER = 12
 
 
 class LiveMode(IntEnum):

@@ -1,0 +1,27 @@
+{
+ "case": "skey",
+ "set": [
+  "value:1",
+  "value:1"
+ ],
+ "row22_before": "1,1,0,0,0",
+ "press": "event = 0000000C\r\nstate = 00000000",
+ "release": "event = 0000000C\r\nstate = 00000001",
+ "after": {
+  "hits": {
+   "flash write 0x7E451B69": [
+    13
+   ]
+  },
+  "flash_writes": 0,
+  "gui": "0x5100",
+  "stop": null,
+  "from_ms": 5600,
+  "shell": "Level : 00000064"
+ },
+ "restart": {
+  "row22": "1,1,0,0,0",
+  "gui": "0x5100",
+  "stop": null
+ }
+}

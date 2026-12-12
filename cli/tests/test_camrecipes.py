@@ -205,6 +205,22 @@ class ReadTests(unittest.TestCase):
         self.assertFalse(camrecipes.wait_card_idle(Cam(busy, wait=lambda s: None), timeout=2))
         self.assertEqual(len(busy.lines), 5)
 
+    def test_power_off_posts_the_button_events_once_the_card_is_idle(self) -> None:
+        idle = "MediaCtrl::isMediaWriting, 0\nOLY_FALSE\n"
+        link = ScriptLink(lambda line: idle if line.startswith("sdk") else "", words={camprim.MOV_STATE: 2})
+        camrecipes.power_off(Cam(link, wait=lambda s: None))
+        self.assertEqual(link.lines, ["sdk api F20 2", "app evstat 200000c", "app evstat 201000c"])
+
+    def test_no_power_off_while_a_movie_records_or_the_card_is_written(self) -> None:
+        recording = ScriptLink(words={camprim.MOV_STATE: 6})
+        with self.assertRaises(camlink.StartError):
+            camrecipes.power_off(Cam(recording, wait=lambda s: None))
+        busy = ScriptLink(lambda line: "MediaCtrl::isMediaWriting, 0\nOLY_TRUE\n", words={camprim.MOV_STATE: 2})
+        with self.assertRaises(camlink.StartError):
+            camrecipes.power_off(Cam(busy, wait=lambda s: None), card_wait=1)
+        self.assertEqual(recording.lines, [])
+        self.assertFalse([line for line in busy.lines if line.startswith("app evstat")])
+
 
 def card(memory: bytes, length: int, cluster: int = 46273) -> ScriptLink:
     """A camera whose memdump writes ``memory`` into EPM2MEM.BIN and whose rawread reads it back."""

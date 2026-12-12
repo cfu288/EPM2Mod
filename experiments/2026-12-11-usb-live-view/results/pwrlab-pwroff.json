@@ -1,0 +1,26 @@
+{
+ "case": "pwroff",
+ "set": [
+  "value:1",
+  "value:1"
+ ],
+ "row22_before": "1,1,0,0,0",
+ "answer": null,
+ "after": {
+  "hits": {
+   "flash write 0x7E451B69": [
+    13
+   ]
+  },
+  "flash_writes": 0,
+  "gui": "0x5100",
+  "stop": null,
+  "from_ms": 5600,
+  "shell": null
+ },
+ "restart": {
+  "row22": "1,1,0,0,0",
+  "gui": "0x5100",
+  "stop": null
+ }
+}

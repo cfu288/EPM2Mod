@@ -1,0 +1,33 @@
+{
+ "case": "button",
+ "set": [
+  "value:1",
+  "value:1"
+ ],
+ "row22_before": "1,1,0,0,0",
+ "after": {
+  "events": [
+   "5600 ms 0x201000c 0x0",
+   "5720 ms 0x200000c 0x0"
+  ],
+  "hits": {
+   "flash write 0x7E451B69": [
+    13
+   ],
+   "column copy 0x7E706B75": [
+    5793,
+    5966
+   ]
+  },
+  "flash_writes": 0,
+  "gui": "0x2001",
+  "stop": null,
+  "from_ms": 5600,
+  "shell": "Level : 00000064"
+ },
+ "restart": {
+  "row22": "1,1,1,0,0",
+  "gui": "0x5100",
+  "stop": null
+ }
+}
