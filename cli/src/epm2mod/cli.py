@@ -30,6 +30,8 @@ import shlex
 import signal
 import subprocess
 import sys
+import threading
+import time
 import traceback
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
@@ -680,8 +682,9 @@ COMMANDS: dict[str, Command] = {
         Command(
             "camera",
             DEVELOPERS,
-            "Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff).",
-            "nothing by itself: give an action (run, snapshot or diff)",
+            "Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff), or show its "
+            "live view (live, control).",
+            "nothing by itself: give an action (run, snapshot, diff, live or control)",
             True,
             "",
             ("epm2mod camera run --help",),
@@ -739,6 +742,88 @@ COMMANDS: dict[str, Command] = {
                 "differences": "a line per changed setting or value, as the text output shows them"
             },
             {1: "the snapshots differ"},
+        ),
+        Command(
+            "camera live",
+            DEVELOPERS,
+            "Show the camera's live view on this computer over USB, as a page and a motion JPEG stream "
+            "(build usb-tools-3).",
+            "the page's addresses, each recording start and stop and the frame rate every 2 s, then the session's "
+            "frame rate, drops, gaps and delay; with --frames N --out DIR, N JPEG files",
+            False,
+            "",
+            (
+                "uv sync --extra usb",
+                "epm2mod camera live",
+                "epm2mod camera live --report REPORT",
+            ),
+            {},
+            {
+                6: "the session could not start: the line names the cause and the fix (no camera in USB mode "
+                "Storage, a firmware without the operations, a low battery, no card, live view that does not "
+                "start, or macOS without root)",
+            },
+        ),
+        Command(
+            "camera files",
+            DEVELOPERS,
+            "List the card in the camera through PTP (its object list), with its free bytes: no mount needed.",
+            "a line per file with its size, then the free bytes; with --json the same as a JSON document",
+            False,
+            "",
+            ("epm2mod camera files", "epm2mod camera files --transport mtp --json"),
+            {
+                "free": "the card's free bytes",
+                "files": "each file's path and size in bytes",
+            },
+            {6: "no camera, or a camera that did not answer an object operation"},
+        ),
+        Command(
+            "camera tether",
+            DEVELOPERS,
+            "Write each photo the camera takes into a folder on this computer, JPEG and RAW, with or without a "
+            "running `camera live` (build usb-tools-5).",
+            "a line per file written, with its size and how it was found; at the end, how many files were written",
+            False,
+            "",
+            ("epm2mod camera tether DIR", "epm2mod camera control photo"),
+            {},
+            {
+                6: "no `camera live` runs and the camera could not be opened: the line names the cause and the fix"
+            },
+        ),
+        Command(
+            "camera agent",
+            DEVELOPERS,
+            "Install, remove or check the per-user macOS agent that gives `camera live` the camera in USB mode MTP "
+            "from any session (no admin rights).",
+            "what was done, or whether the agent answers",
+            False,
+            "",
+            ("epm2mod camera agent install", "epm2mod camera agent status"),
+            {},
+            {
+                6: "not macOS, no helper that macOS starts and no swiftc (the Xcode command line tools), or "
+                "launchctl refused"
+            },
+        ),
+        Command(
+            "camera control",
+            DEVELOPERS,
+            "Change a camera setting, focus or take a photo while `camera live` runs.",
+            "the camera's answer as JSON: the setting read back, or the key lines sent",
+            False,
+            "",
+            (
+                "epm2mod camera control show",
+                "epm2mod camera control set 2 170",
+                "epm2mod camera control photo",
+            ),
+            {},
+            {
+                6: "no `camera live` answers on the port, or the camera is not connected",
+                7: "the guard refused the setting or value: nothing was sent",
+            },
         ),
         Command(
             "script",
@@ -1672,9 +1757,39 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+#: ``camera run``'s store of saved values, and where it goes when the default cannot be written (a file or folder
+#: that an old run as root left, camera 2026-12-12).
+STATE_DEFAULT, STATE_FALLBACK = (
+    "~/.local/state/epm2mod/camera-saved",
+    "~/.epm2mod/camera-saved",
+)
+
+
+def _writable(path: Path) -> bool:
+    """True when ``path`` and a file beside it (the ``.prev`` copy) can be written."""
+    folder = next((p for p in (path.parent, *path.parents) if p.exists()), Path("/"))
+    if not os.access(folder, os.W_OK):
+        return False
+    return not path.exists() or os.access(path, os.W_OK)
+
+
+def _state_file(given: str) -> Path:
+    """The store file: ``given``; for the default, ``STATE_FALLBACK`` when the default cannot be written (seeded
+    with the default's values when they can be read)."""
+    path = Path(given).expanduser()
+    if given != STATE_DEFAULT or _writable(path):
+        return path
+    other = Path(STATE_FALLBACK).expanduser()
+    _hint(f"{path} cannot be written: keeping the saved values in {other}")
+    if not other.exists() and path.is_file() and os.access(path, os.R_OK):
+        other.parent.mkdir(parents=True, exist_ok=True)
+        other.write_bytes(path.read_bytes())
+    return other
+
+
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
-    from . import camshell
+    from . import camlink, camshell
 
     allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
     if args.action == "diff":
@@ -1695,7 +1810,8 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
                 print(f"would send {line!r}")
             print(f"would write {args.out}")
             return 0
-        session, close = camshell.open_camera()
+        link = camlink.open_shell(allow, args.transport)
+        session, close = link.shell_session, link.close
         try:
             document = camshell.take_snapshot(session.run, allow)
         finally:
@@ -1705,7 +1821,7 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
         return 0
     script = Path(args.script)
     steps = camshell.parse_script(read_text(script))
-    state = Path(args.state).expanduser()
+    state = _state_file(args.state)
     store = read_json(state) if state.exists() else {}
     if not isinstance(store, dict):
         raise UsageError(f"{state}: not a store of saved values (a JSON object)")
@@ -1724,7 +1840,11 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
     if transcript.resolve() == script.resolve():
         raise UsageError(f"{transcript}: the transcript would overwrite the script")
     # When no camera is found, keep the last run's transcript: open it only after the camera is.
-    session, close = camshell.open_camera()
+    link = camlink.open_shell(allow, args.transport)
+    session, close = (
+        link.shell_session,
+        link.close,
+    )  # run_script guards each line itself
     try:
         log = transcript.open("w", encoding="utf-8")
     except OSError as error:
@@ -1766,6 +1886,286 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
             "a line was refused during the run; the lines before it were sent"
         )
     return DIFFERS if status == camshell.FAILED else 0
+
+
+def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera live``: serve the camera's live view, or write ``--frames`` JPEG files.
+
+    After a session has started, a lost link (a pulled cable) is not the end: the page stays up and the command
+    opens the camera again when it comes back. Ctrl-C, SIGTERM and SIGHUP end it; each ends the recording first.
+    """
+    from . import camh264, camlink, camlive, camshell, camtether
+
+    widths = camlive.H264_WIDTHS if args.source == "h264" else tuple(camlive.PAGE_SIZES)
+    width = args.size or widths[-1 if args.source == "h264" else 0]
+    if width not in widths:
+        raise UsageError(
+            f"--size {width}: give one of {', '.join(map(str, widths))} for {args.source}"
+        )
+    if args.frames is not None and args.frames < 1:
+        raise UsageError(f"--frames {args.frames}: give 1 or more")
+    if args.out and args.frames is None:
+        raise UsageError("--out needs --frames")
+    if args.save_movie and args.source != "h264":
+        raise UsageError("--save-movie needs --source h264")
+    allow = camshell.AllowList.load(read_json(ctx.locator.cam_allow))
+    decoder = camh264.Decoder(width) if args.source == "h264" else None
+
+    def say(text: str) -> None:
+        """A line on stderr with the time of day: presses and restarts can be matched with the camera."""
+        _hint(f"{time.strftime('%H:%M:%S')} {text}")
+
+    def stop(signum: int, _frame: object) -> None:
+        """End as Ctrl-C does."""
+        raise KeyboardInterrupt
+
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), stop)
+    if args.stop_file:
+        stop_file = Path(args.stop_file)
+        if stop_file.exists():
+            raise UsageError(
+                f"--stop-file {stop_file}: it exists already; remove it first"
+            )
+
+        def watch() -> None:
+            """Send this process Ctrl-C when the stop file appears."""
+            while not stop_file.exists():
+                time.sleep(0.5)
+            os.kill(os.getpid(), signal.SIGINT)
+
+        threading.Thread(target=watch, daemon=True).start()
+    slot = camlink.Slot()
+    latest, report = camlive.Latest(), camlive.Report()
+    profile = camlive.Profile() if args.profile else None
+    controls = camlive.Controls(slot, allow)
+    watcher = camtether.Watcher(slot, say)
+    httpd = None
+    if not args.frames:
+        httpd = camlive.server(latest, args.port, controls, report, watcher)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        port = httpd.server_address[1]
+        print(
+            f"live view: http://127.0.0.1:{port}/ (OBS browser source), http://127.0.0.1:{port}/stream.mjpg "
+            f"(motion JPEG), http://127.0.0.1:{port}/controls (with camera controls); Ctrl-C stops"
+        )
+    out = Path(args.out or "frames")
+    put = camlive.write_frames(out) if args.frames else latest.put
+    started = False
+    count = 0
+    try:
+        while True:
+            try:
+                link = camlink.open_link(allow, args.transport)
+            except camlink.StartError:
+                if not started:
+                    raise
+                time.sleep(2)
+                continue
+            slot.link = link
+            watcher.rebase()
+            try:
+                camlive.start_session(link, args.save_movie, say)
+                if started and not args.save_movie:
+                    say(
+                        "streaming again: movies recorded on the camera now are not saved until this "
+                        "command stops"
+                    )
+                started = True
+                if decoder is not None:
+                    recorder = camh264.Recorder(link, say, segment=args.segment)
+                    recorder.writes_off = not args.save_movie
+                    controls.on_photo = recorder.nudge.set
+                    report.recorders.append(recorder)
+                    with camh264.recording(recorder):
+                        decoder.started = False
+                        count, _ = camh264.run(
+                            recorder,
+                            put,
+                            decoder,
+                            args.frames or 0,
+                            say,
+                            profile=profile,
+                            report=report,
+                        )
+                else:
+                    count, _ = camlive.run(
+                        link,
+                        put,
+                        args.frames or 0,
+                        say=say,
+                        profile=profile,
+                        size=camlive.PAGE_SIZES[width],
+                        report=report,
+                    )
+                break
+            except camlink.StartError:
+                raise
+            except UnavailableError as error:
+                if not started:
+                    raise
+                say(
+                    f"the camera link was lost ({error}); waiting for the camera to come back (Ctrl-C stops)"
+                )
+            finally:
+                slot.link = None
+                with contextlib.suppress(UnavailableError, OSError):
+                    link.close()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if httpd is not None:
+            httpd.shutdown()
+        if report.frames:
+            for line in report.lines():
+                print(line)
+        if args.report:
+            report.write(Path(args.report))
+    if args.frames:
+        print(f"wrote {count} frames into {out}")
+    return 0
+
+
+def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera tether DIR``: write each new photo into DIR until Ctrl-C.
+
+    When a ``camera live`` answers on the port, its server gives the photos. Otherwise this command opens the camera
+    itself, starts shooting with the cable in (no movie, card writes on) and serves the controls and the photos on
+    the port, so ``camera control photo`` and the shutter button both shoot.
+    """
+    from . import camlink, camlive, camshell, camtether
+
+    base = f"http://127.0.0.1:{args.port}"
+    folder = Path(args.dir)
+    try:
+        camtether.ask(base, "/api/photos?after=0", timeout=5)
+        own = False
+    except UnavailableError:
+        own = True
+    if not own:
+        _hint(f"tethering through the `camera live` on port {args.port}")
+        return _tether_pull(base, folder, args)
+    allow = camshell.AllowList.load(read_json(ctx.locator.cam_allow))
+    link = camlink.open_link(allow, args.transport)
+    try:
+        camlive.start_session(link, True, _hint)
+        watcher = camtether.Watcher(link, _hint)
+        watcher.poll()  # the card as it is now: only later photos come
+        httpd = camlive.server(
+            camlive.Latest(), args.port, camlive.Controls(link, allow), None, watcher
+        )
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{httpd.server_address[1]}"
+        _hint(f"tethering; `epm2mod camera control photo --port {args.port}` shoots")
+        try:
+            return _tether_pull(base, folder, args)
+        finally:
+            httpd.shutdown()
+    finally:
+        link.close()
+
+
+def _tether_pull(base: str, folder: Path, args: argparse.Namespace) -> int:
+    """Pull photos from the server at ``base`` into ``folder`` until Ctrl-C, SIGTERM or the stop file."""
+    from . import camtether
+
+    def stop(signum: int, _frame: object) -> None:
+        """End as Ctrl-C does."""
+        raise KeyboardInterrupt
+
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), stop)
+    stop_file = Path(args.stop_file) if args.stop_file else None
+    written = 0
+    try:
+        written = camtether.pull(
+            base,
+            folder,
+            lambda text: _hint(f"{time.strftime('%H:%M:%S')} {text}"),
+            until=lambda: stop_file is not None and stop_file.exists(),
+        )
+    except KeyboardInterrupt:
+        pass
+    print(f"wrote {written} files into {folder}")
+    return 0
+
+
+def _cam_files(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera files``: the card's objects and free bytes through PTP."""
+    from . import camlink, camshell
+
+    allow = camshell.AllowList.load(read_json(ctx.locator.cam_allow))
+    link = camlink.open_link(allow, args.transport)
+    try:
+        listing = camlink.card_files(link)
+    finally:
+        link.close()
+    if args.json:
+        _document(args.command_name, True, **listing)
+    else:
+        for path, size in listing["files"].items():
+            print(f"{size:>12} {path}")
+        print(f"{listing['free']:>12} free")
+    return 0
+
+
+def _cam_agent(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera agent``."""
+    from . import macptp
+
+    if args.action == "install":
+        lines = macptp.agent_install()
+    elif args.action == "uninstall":
+        lines = macptp.agent_uninstall()
+    else:
+        lines = [macptp.agent_status()]
+    print("\n".join(lines))
+    return 0
+
+
+def _cam_control(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera control``: send one control to the running ``camera live``."""
+    import urllib.error
+    import urllib.request
+
+    base = f"http://127.0.0.1:{args.port}"
+    if args.action == "set" and len(args.values) != 2:
+        raise UsageError("set needs ID VALUE, for example: set 2 170")
+    if args.action != "set" and args.values:
+        raise UsageError(f"{args.action} takes no values")
+    if args.action == "show":
+        request = urllib.request.Request(base + "/api/controls")
+    else:
+        body = (
+            {"id": args.values[0], "value": args.values[1]}
+            if args.action == "set"
+            else {}
+        )
+        path = {"set": "/api/setting", "focus": "/api/focus", "photo": "/api/photo"}[
+            args.action
+        ]
+        request = urllib.request.Request(
+            base + path,
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as answer:
+            print(answer.read().decode())
+        return 0
+    except urllib.error.HTTPError as error:
+        text = error.read().decode(errors="replace")
+        message = json.loads(text).get("error", text) if text.startswith("{") else text
+        if error.code == 400:
+            raise Epm2ModError(f"refused, nothing sent: {message}") from None
+        raise UnavailableError(message) from None
+    except urllib.error.URLError as error:
+        raise UnavailableError(
+            f"no `camera live` answers on port {args.port} ({error.reason}): start it first"
+        ) from None
 
 
 def _package(args: argparse.Namespace, ctx: Context) -> int:
@@ -1977,6 +2377,11 @@ HANDLERS: dict[str, Handler] = {
     "camera run": _cam,
     "camera snapshot": _cam,
     "camera diff": _cam,
+    "camera live": _cam_live,
+    "camera control": _cam_control,
+    "camera files": _cam_files,
+    "camera tether": _cam_tether,
+    "camera agent": _cam_agent,
     "script check": _script,
     "script stage": _script,
     "script show": _script,
@@ -2362,9 +2767,10 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         sub.add_argument(
             "--state",
             metavar="FILE",
-            default="~/.local/state/epm2mod/camera-saved",
+            default=STATE_DEFAULT,
             help="the values that save steps keep for a recall in a later run; when a run changes a value "
-            "the file holds, the file before the run is kept beside it, with .prev added before its suffix; default: %(default)s",
+            "the file holds, the file before the run is kept beside it, with .prev added before its suffix; default: %(default)s, "
+            f"or {STATE_FALLBACK} when that cannot be written",
         )
         sub.add_argument(
             "--out",
@@ -2376,6 +2782,13 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             action="store_true",
             help="check the script and print the lines it would send; send nothing",
         )
+        sub.add_argument(
+            "--transport",
+            choices=("auto", "mtp", "storage"),
+            default="auto",
+            help="the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; "
+            "root on macOS), or auto by the camera's USB mode; default: %(default)s",
+        )
     elif command == "camera snapshot":
         sub = parser
         sub.add_argument("out", metavar="OUT", help="the JSON file to write")
@@ -2384,10 +2797,136 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             action="store_true",
             help="print the lines it would send; send and write nothing",
         )
+        sub.add_argument(
+            "--transport",
+            choices=("auto", "mtp", "storage"),
+            default="auto",
+            help="the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; "
+            "root on macOS), or auto by the camera's USB mode; default: %(default)s",
+        )
     elif command == "camera diff":
         parser.add_argument("a", metavar="A", help="the earlier snapshot")
         parser.add_argument("b", metavar="B", help="the later snapshot")
         _add_json(parser)
+    elif command == "camera live":
+        parser.add_argument(
+            "--port",
+            type=int,
+            default=8484,
+            help="the port of the pages on 127.0.0.1; default: %(default)s",
+        )
+        parser.add_argument(
+            "--source",
+            choices=("h264", "pages"),
+            default="h264",
+            help="h264: the movie encoder's 1920 x 1080 stream (the camera records a movie that writes nothing "
+            "to the card); pages: the screen's 720 x 480 video page; default: %(default)s",
+        )
+        parser.add_argument(
+            "--size",
+            type=int,
+            metavar="WIDTH",
+            help="the width of each frame: 640, 960, 1280 or 1920 for h264 (default 1920), 640 or 960 for "
+            "pages (default 640)",
+        )
+        parser.add_argument(
+            "--transport",
+            choices=("auto", "mtp", "storage"),
+            default="auto",
+            help="the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; "
+            "root on macOS), or auto by the camera's USB mode; default: %(default)s",
+        )
+        parser.add_argument(
+            "--segment",
+            type=float,
+            default=600.0,
+            metavar="SECONDS",
+            help="h264: restart the camera's recording after SECONDS, or after 1.5 GiB of movie data, before the "
+            "camera stops it by itself; default: %(default)s",
+        )
+        parser.add_argument(
+            "--save-movie",
+            action="store_true",
+            help="h264: write the movie to the card as a normal recording",
+        )
+        parser.add_argument(
+            "--report",
+            metavar="FILE",
+            help="write the session's frames, restarts and delay test into FILE as JSON",
+        )
+        parser.add_argument(
+            "--frames",
+            type=int,
+            metavar="N",
+            help="read N frames, write them into --out as JPEG files and stop; serve no page",
+        )
+        parser.add_argument(
+            "--out", metavar="DIR", help="the folder for --frames; default: frames"
+        )
+        parser.add_argument(
+            "--profile",
+            action="store_true",
+            help="also print where the time per frame goes",
+        )
+        parser.add_argument(
+            "--stop-file",
+            metavar="FILE",
+            help="stop as Ctrl-C does when FILE appears (for a session that another program started)",
+        )
+    elif command == "camera files":
+        parser.add_argument(
+            "--transport",
+            choices=("auto", "mtp", "storage"),
+            default="auto",
+            help="the camera link: mtp (macOS, no root), storage, or auto by the camera's USB mode; default: "
+            "%(default)s",
+        )
+        _add_json(parser)
+    elif command == "camera tether":
+        parser.add_argument(
+            "dir", metavar="DIR", help="the folder for the photos; made if missing"
+        )
+        parser.add_argument(
+            "--port",
+            type=int,
+            default=8484,
+            help="the port of a running `camera live`, or where this command serves the controls; "
+            "default: %(default)s",
+        )
+        parser.add_argument(
+            "--transport",
+            choices=("auto", "mtp", "storage"),
+            default="auto",
+            help="the camera link when no `camera live` runs: mtp (macOS, no root), storage, or auto by the "
+            "camera's USB mode; default: %(default)s",
+        )
+        parser.add_argument(
+            "--stop-file",
+            metavar="FILE",
+            help="stop as Ctrl-C does when FILE appears (for a session that another program started)",
+        )
+    elif command == "camera agent":
+        parser.add_argument(
+            "action",
+            choices=("install", "uninstall", "status"),
+            help="install: put the helper in place (the one a release carries, else built with swiftc) and load "
+            "the agent; uninstall: unload it; status: does it answer",
+        )
+    elif command == "camera control":
+        parser.add_argument(
+            "action",
+            choices=("show", "set", "focus", "photo"),
+            help="show: the settings offered and their values; set ID VALUE; focus: a half press; photo",
+        )
+        parser.add_argument(
+            "values", nargs="*", type=int, metavar="ID VALUE", help="for set"
+        )
+        parser.add_argument(
+            "--port",
+            type=int,
+            default=8484,
+            help="the port of the running `camera live`; default: %(default)s",
+        )
     elif command == "script show":
         parser.add_argument("file", metavar="FILE", help="a compiled script")
         _add_json(parser)

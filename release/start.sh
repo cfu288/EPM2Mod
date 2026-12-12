@@ -34,9 +34,26 @@ if [ ! -x "$UV" ] || [ "$("$UV" --version 2>/dev/null | cut -d' ' -f2)" != "$UV_
   rm -f "$ARCHIVE"
 fi
 
-# Python 3.12 from uv, kept in this folder; the package needs nothing else (standard library only).
+# Python 3.12 from uv, kept in this folder; the installer needs nothing else (standard library only).
 export UV_CACHE_DIR="$PWD/.uv/cache" UV_PYTHON_INSTALL_DIR="$PWD/.uv/python" PYTHONPATH="$PWD/cli/src"
 # the name in usage lines, examples and hints: the one a user types here
 export EPM2MOD_PROG=./start.sh
 [ $# -eq 0 ] && set -- serve
+# The camera commands also need PyAV and Pillow (camera-requirements.txt, each file pinned by its sha256). The first
+# camera command installs them into .uv/camera; a new release with other pins installs them again.
+if [ "$1" = camera ]; then
+  VENV=.uv/camera
+  if ! cmp -s camera-requirements.txt "$VENV/requirements.txt"; then
+    echo "Downloading the packages of the camera commands (about 30 MB)." >&2
+    rm -rf "$VENV"
+    if ! "$UV" venv --quiet --managed-python --python 3.12 "$VENV" ||
+      ! "$UV" pip install --quiet --python "$VENV/bin/python" --require-hashes -r camera-requirements.txt; then
+      rm -rf "$VENV"
+      echo "The packages of the camera commands could not be installed. Nothing was kept. Try again later." >&2
+      exit 1
+    fi
+    cp camera-requirements.txt "$VENV/requirements.txt"
+  fi
+  exec "$VENV/bin/python" -m epm2mod "$@"
+fi
 exec "$UV" run --no-project --managed-python --python 3.12 python -m epm2mod "$@"

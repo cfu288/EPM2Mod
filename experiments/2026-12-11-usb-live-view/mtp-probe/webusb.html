@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<!-- WebUSB probe: usb-tools-2's peek (0x9484) to an E-PM2 in MTP mode, from Chrome or Edge with no install.
+     Research code (see ../MTP-MACOS.md). Serve from localhost: WebUSB needs a secure context. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>E-PM2 WebUSB probe</title>
+<button id="go">Connect and run</button>
+<pre id="out"></pre>
+<script>
+const out = document.getElementById("out");
+const say = (s) => { out.textContent += s + "\n"; };
+const hex = (n, w = 4) => "0x" + n.toString(16).toUpperCase().padStart(w, "0");
+const SMALL = 0xBE421020, PAGE = 0xBD73E000, PEEK = 0x9484;
+const OURS = [[0x9484, "peek"], [0x9487, "live"], [0x9488, "gather"], [0x902B, "shell"]];
+
+let dev, epIn, epOut, packet, tid = 0;
+
+async function transact(code, params = []) {
+  const cmd = new DataView(new ArrayBuffer(12 + 4 * params.length));
+  cmd.setUint32(0, cmd.byteLength, true); cmd.setUint16(4, 1, true); cmd.setUint16(6, code, true);
+  cmd.setUint32(8, ++tid, true);
+  params.forEach((p, i) => cmd.setUint32(12 + 4 * i, p >>> 0, true));
+  const t0 = performance.now();
+  await dev.transferOut(epOut, cmd.buffer);
+  let data = null;
+  for (;;) {
+    const first = await dev.transferIn(epIn, packet);
+    if (first.data.byteLength === 0) continue;  // a zero-length packet after a data phase that filled its last packet
+    const len = first.data.getUint32(0, true), type = first.data.getUint16(4, true);
+    if (type === 3) {
+      return { code: first.data.getUint16(6, true), data, ms: performance.now() - t0 };
+    }
+    if (type !== 2) throw new Error(`container type ${type}`);
+    const buf = new Uint8Array(len);
+    buf.set(new Uint8Array(first.data.buffer, first.data.byteOffset, first.data.byteLength));
+    let got = first.data.byteLength;
+    while (got < len) {  // ask for exactly the rest: the transfer ends when it is filled
+      const r = await dev.transferIn(epIn, len - got);
+      buf.set(new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength), got);
+      got += r.data.byteLength;
+    }
+    data = buf.subarray(12);
+  }
+}
+
+async function claim(iface) {
+  // macOS: ptpcamerad may hold the interface, and launchd restarts it after a kill; retry for 15 s.
+  const end = performance.now() + 15000;
+  let warned = false;
+  for (;;) {
+    try { await dev.claimInterface(iface); return; } catch (e) {
+      if (performance.now() > end) throw e;
+      if (!warned) { say(`   claimInterface failed (${e.message}); retrying for 15 s`); warned = true; }
+      await new Promise((r) => setTimeout(r, 5));
+    }
+  }
+}
+
+async function run() {
+  say(`1. browser: ${navigator.userAgent}`);
+  if (!navigator.usb) throw new Error("no navigator.usb: use Chrome or Edge, from http://localhost");
+  dev = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x07B4 }] });
+  say(`   device ${hex(dev.vendorId)}:${hex(dev.productId)} "${dev.productName}"`);
+  await dev.open();
+  if (dev.configuration === null) await dev.selectConfiguration(1);
+  const iface = dev.configuration.interfaces.find((i) => i.alternates[0].interfaceClass === 6);
+  for (const i of dev.configuration.interfaces) {
+    const a = i.alternates[0];
+    say(`   interface ${i.interfaceNumber}: class ${a.interfaceClass}/${a.interfaceSubclass}/${a.interfaceProtocol}`);
+  }
+  if (!iface) throw new Error("no still-image interface (class 6): set the camera's USB screen to MTP");
+  await claim(iface.interfaceNumber);
+  say(`2. claimed interface ${iface.interfaceNumber}`);
+  const eps = iface.alternates[0].endpoints.filter((e) => e.type === "bulk");
+  epIn = eps.find((e) => e.direction === "in").endpointNumber;
+  epOut = eps.find((e) => e.direction === "out").endpointNumber;
+  packet = eps.find((e) => e.direction === "in").packetSize;
+
+  const open = await transact(0x1002, [1]);
+  say(`3. OpenSession: ${hex(open.code)}`);
+  if (open.code !== 0x2001 && open.code !== 0x201E) throw new Error("no session");
+
+  const info = await transact(0x1001);
+  const v = new DataView(info.data.buffer, info.data.byteOffset, info.data.byteLength);
+  let off = 8;
+  const n = v.getUint8(off);
+  const desc = String.fromCharCode(...Array.from({ length: Math.max(0, n - 1) }, (_, i) => v.getUint16(off + 1 + 2 * i, true)));
+  off += 1 + 2 * n + 2;
+  const count = v.getUint32(off, true);
+  const ops = Array.from({ length: count }, (_, i) => v.getUint16(off + 4 + 2 * i, true));
+  say(`4. GetDeviceInfo: ${hex(info.code)}, vendor extension "${desc}", ${count} operations listed`);
+  say("   " + ops.map((o) => o.toString(16).toUpperCase()).join(" "));
+  for (const [op, name] of OURS) say(`   ${hex(op)} ${name}: ${ops.includes(op) ? "listed" : "not listed"}`);
+
+  const p4 = await transact(PEEK, [SMALL, 4]);
+  say(`5. peek ${hex(SMALL, 8)}, 4 B: ${hex(p4.code)}, ${p4.data ? p4.data.length : 0} bytes in ${p4.ms.toFixed(1)} ms: ` +
+      (p4.data ? Array.from(p4.data, (b) => b.toString(16).padStart(2, "0")).join("") : "-"));
+  if (p4.code !== 0x2001) throw new Error("peek refused: is usb-tools-2 on the camera?");
+
+  const pm = await transact(PEEK, [PAGE, 1 << 20]);
+  say(`6. peek ${hex(PAGE, 8)}, 1 MiB: ${hex(pm.code)}, ${pm.data ? pm.data.length : 0} bytes in ${pm.ms.toFixed(1)} ms ` +
+      `(${((pm.data ? pm.data.length : 0) / pm.ms / 1000).toFixed(1)} MB/s)`);
+
+  const size = 128 << 10, times = [];
+  let bad = 0;
+  const t0 = performance.now();
+  for (let i = 0; i < 100; i++) {
+    const r = await transact(PEEK, [PAGE, size]);
+    if (r.code !== 0x2001 || !r.data || r.data.length !== size) bad++;
+    times.push(r.ms);
+  }
+  const total = (performance.now() - t0) / 1000;
+  times.sort((a, b) => a - b);
+  say(`7. 100 peeks of 128 KiB: ${total.toFixed(2)} s, ${(100 * size / total / 1e6).toFixed(1)} MB/s, ` +
+      `${(100 / total).toFixed(1)} per second; per peek min ${times[0].toFixed(1)}, median ${times[50].toFixed(1)}, ` +
+      `max ${times[99].toFixed(1)} ms; ${bad} bad`);
+  const frame = total / 100 + p4.ms / 1000;
+  say(`   one frame (128 KiB + 4 B) takes ${(frame * 1000).toFixed(1)} ms: ${(1 / frame).toFixed(1)} frames/s, ` +
+      `${1 / frame >= 30 ? "meets" : "below"} 30`);
+
+  say(`8. CloseSession: ${hex((await transact(0x1003)).code)}`);
+  await dev.releaseInterface(iface.interfaceNumber);
+  await dev.close();
+  say(bad === 0 ? "PASS" : "FAIL: bad peeks");
+}
+
+document.getElementById("go").onclick = () => run().catch((e) => say(`FAIL: ${e.name}: ${e.message}`));
+</script>
+</html>

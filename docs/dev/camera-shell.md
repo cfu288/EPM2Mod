@@ -39,21 +39,21 @@ The USB interface is the factory PTP responder `ADJ` with no password or setting
 
 ## What works over USB
 
-| Over USB Storage | Result | Evidence |
+| Over USB | Result | Evidence |
 |---|---|---|
 | Run a shell line and read its answer | Yes | Camera |
-| Read and set a setting by info ID | Yes (ISO set to 200 and back) | Camera (camera-1) |
+| Read and set a setting by info ID | Yes (ISO set to 200 and back over Storage; white balance and exposure compensation in a live view session over MTP) | Camera (camera-1; [usb-tools-5](../camera-log/2026-12-12-usb-tools-5.md)) |
 | Read counters, versions, battery, tasks, settings table | Yes | Camera (camera-2) |
 | Read memory (`file memdump` + `file rawread`) | Yes | Camera (camera-2) |
 | Read lens identity (ID, serial, firmware) | Yes | Camera (camera-3) |
 | List card files (`file ls -l`) | Yes | Camera |
-| Press keys | No (`app key m` had no effect) | Camera (camera-1) |
-| Take photos | No (card unmounted and no PTP capture op) | Camera and code |
+| Press keys | Over Storage without a live view session: no (`app key m` had no effect). In a live view session: yes (`ui key skey`: the movie button, a half press, the shutter) | Camera (camera-1; [usb-tools-5](../camera-log/2026-12-12-usb-tools-5.md), MTP) |
+| Take photos | Over Storage without a live view session: no (card unmounted and no PTP capture op). In a live view session: yes (`camera control photo`; the shutter count rose by one) | Camera and code; [usb-tools-5](../camera-log/2026-12-12-usb-tools-5.md), MTP (D2) |
 | Read lens data block (`lens data lens 255`) | No (USB timeout) | Camera (camera-3) |
 | Print more than 16 KiB (`app show modeinfo`) | No (USB timeout) | Camera (camera-2) |
 | Copy a file | No (no PTP file read on this route; card disk can mount again after the session) | Code; mount inferred |
 
-In USB Storage mode, the host computer owns the card so the camera application sees `MOUNT_STATE_UNMOUNTED` and 0 shots left (camera). The shell can still access the card through its own filesystem layer. Tests that press keys or take photos require the card runner off the USB cable ([camera-scripts.md](camera-scripts.md)).
+In USB Storage mode, the host computer owns the card so the camera application sees `MOUNT_STATE_UNMOUNTED` and 0 shots left (camera). The shell can still access the card through its own filesystem layer. Without a live view session, tests that press keys or take photos need the card runner off the USB cable ([camera-scripts.md](camera-scripts.md)). In a live view session (`camera live` or `camera tether` on usb-tools-5 or later), `camera control` presses them over the cable ([usb-live-view.md](usb-live-view.md)).
 
 ## Safety
 
@@ -66,6 +66,7 @@ Three guards apply in order:
    - **READ and SHELL** lines are read-only and accept any argument matching their pattern (`app Get_CameraInfo` accepts 736 `info_ids`; `file cd` accepts only `/`).
    - **SETTING and KEY and CARD** lines modify state and accept only emulator-validated values or values read back from the same camera earlier in the run. `file memdump` allows only fixed lengths inside validated RAM ranges. Screen capture dumps (`EPM2S1A.BIN` to `EPM2S9H.BIN`) are allowed in card scripts only and refused over USB ([camera-scripts.md](camera-scripts.md#copy-the-screen-to-the-card)).
 3. **PTP guard.** Allows only `OpenSession` and `CloseSession` and op `0x902B` (`15`, `1`) and op `0x902A` (`47`).
+   Scripts can't send the USB live view operations `0x9484` (peek) and `0x9487` (live): only `epm2mod camera live` sends them ([usb-live-view.md](usb-live-view.md)).
 
 Guard state resets per run so a second run in the same session can write a second memory dump. Playback (`key 135`) and magnify (`key 10`) are on the denylist because they stopped the emulator shell.
 
@@ -118,7 +119,9 @@ Verified on macOS with an E-PM2 on 2026-12-07 (Linux has not been tested with ha
 4. Eject the SD card volume in Finder. Otherwise `OpenSession` returns `0xA000`.
 5. On macOS, run commands with `sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera ...`. Root privileges are required to detach the macOS mass-storage driver. `--no-sync` and `PYTHONDONTWRITEBYTECODE=1` prevent root from writing root-owned files into `.venv`.
 6. If `sudo` cannot find `uv`, substitute `"$(command -v uv)"` for `uv`.
-7. To reclaim ownership of generated logs or snapshots, run `sudo chown "$USER" FILE`. If a previous `sudo` run left root-owned files in `.venv`, run `sudo chown -R "$USER" .venv`.
+7. Run `sudo chown "$USER" FILE` to reclaim ownership of generated logs or snapshots. If an earlier `sudo` run left root-owned files in `.venv`, run `sudo chown -R "$USER" .venv`.
+
+`camera run` and `camera snapshot` choose the connection based on the camera's USB mode, just as `camera live` does (`--transport auto`). With usb-tools-5 or later on a Mac, you can select **MTP** in the camera's USB menu instead. Then skip steps 4 to 7 and run the command without `sudo`. The camera agent gives it the camera ([usb-live-view.md](usb-live-view.md#macos-without-root-mtp)). Over MTP the shell answers only while the command's session holds live, so the command first sends live 0x101. The camera then switches to shooting with the movie card writes off, until the command ends. `camera run` over MTP has not been tested on the camera yet.
 
 ## Using `epm2mod camera`
 
@@ -153,6 +156,52 @@ uv run epm2mod camera diff /path/to/before.json /path/to/after.json
 ```
 
 A snapshot runs seven commands (`pwr vbat` and `pwr level` and `pwr tmp` and `sdk api l06` and `lens confdata lens` and `lens confdata adapter` and `app tool getmodeinfo`). If `getmodeinfo` is truncated (missing `@E`), no file is written and exit status is 6.
+
+### camera live
+
+Show the camera's live view on the computer, on a camera with the developer build `usb-tools-3`. The pages are served on `127.0.0.1`:
+
+```sh
+uv run --no-sync epm2mod camera live
+```
+
+For set up and the operations it sends, see [usb-live-view.md](usb-live-view.md).
+
+### camera control
+
+While `camera live` runs, change a setting through the guard, focus, or take a photo:
+
+```sh
+uv run epm2mod camera control show
+uv run epm2mod camera control set 9 1
+uv run epm2mod camera control photo
+```
+
+The command sends only the values that the allow-list holds and the values that this camera answered in the session.
+
+### camera files
+
+To list the card without mounting it, read its object list through PTP. Over MTP the camera keeps the card:
+
+```sh
+uv run epm2mod camera files --transport mtp
+```
+
+### camera tether
+
+To have each photo written into a folder on this computer, with or without `camera live` running: [usb-live-view.md](usb-live-view.md#tethering).
+
+```sh
+uv run epm2mod camera tether DIR
+```
+
+### camera agent
+
+On macOS, install the per-user agent that gives `camera live` the camera in USB mode MTP from any session: [usb-live-view.md](usb-live-view.md#macos-without-root-mtp).
+
+```sh
+uv run epm2mod camera agent install
+```
 
 ### Script format
 
@@ -578,6 +627,36 @@ Packet Count [00]
    Used Block Max Num  = 4
    Used Block Max Size = 512
    Used Size           = 6144
+```
+
+### mov
+
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `mov exec 1` | KEY | none | Starts a movie recording in the movie task without the movie button | Only through scripts/movexec.py, which sends nothing while the line is pending and stops when no answer comes in 15 s | unknown on the camera; in the lab no answer came | what the hand key does: the menus may change settings or write a card file (lab) | V code; V lab 2026-12-12 on usb-tools-5 (experiments/2026-12-11-usb-live-view/results/movlab.txt): `mov exec 1` reached RECORD_START 0x7E6C3F85 with and without a card, then the shell gave no prompt for 12 s, because the lab has no live view and MOV_TASK never answered; card writes 0. The camera result is pending (scripts/movexec.py) |
+| `mov exec 2` | KEY | none | Ends the recording that `mov exec 1` started | Only after `mov exec 1` answered, to stop that recording | unknown on the camera; in the lab no answer came | what the hand key does: the menus may change settings or write a card file (lab) | V code; V lab 2026-12-12 on usb-tools-5 (experiments/2026-12-11-usb-live-view/results/movlab.txt): `mov exec 1` reached RECORD_START 0x7E6C3F85 with and without a card, then the shell gave no prompt for 12 s, because the lab has no live view and MOV_TASK never answered; card writes 0. The camera result is pending (scripts/movexec.py) |
+| `mov through` | READ | none | Shows whether the movie task's live view has started and runs | Read before and during a recording to see which movie task state a recording needs | two lines, each a flag in hex | none | V lab 2026-12-12 on usb-tools-5 (experiments/2026-12-11-usb-live-view/results/movlab.txt, run through): answered twice, `app show hist` answered after it, card writes 0 |
+
+`mov exec 1`, lab 2026-12-12:
+
+```text
+> mov exec 1
+(no answer in the lab: the shell waits for MOV_TASK)
+```
+
+`mov exec 2`, lab 2026-12-12:
+
+```text
+> mov exec 2
+(no answer in the lab: the shell waits for MOV_TASK)
+```
+
+`mov through`, lab 2026-12-12:
+
+```text
+> mov through
+ucStateThroughStart : 00000000
+ucStateThroughNormal: 00000000
 ```
 
 ### rec

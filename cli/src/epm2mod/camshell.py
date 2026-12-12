@@ -24,10 +24,12 @@ import errno
 import json
 import os
 import re
+import signal
 import struct
 import sys
+import threading
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -495,6 +497,39 @@ def run_script(
     return PASSED
 
 
+#: The signals that stop a run: Ctrl-C, and SIGTERM when a window or a service manager closes the command.
+STOPS = (signal.SIGINT, signal.SIGTERM)
+
+
+@contextlib.contextmanager
+def deferred_signals() -> Iterator[None]:
+    """Hold Ctrl-C and SIGTERM until the block ends, then deliver them.
+
+    A PTP transaction or a movie button press and release that a signal cuts in half leaves the camera waiting for the
+    rest: it stopped answering, and a recording went on until the battery came out (camera, 2026-12-11). Only the main
+    thread receives signals; elsewhere the block runs as it is.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    held: list[int] = []
+    old = {sig: signal.getsignal(sig) for sig in STOPS}
+
+    def hold(signum: int, _frame: object) -> None:
+        """Keep the signal for later."""
+        held.append(signum)
+
+    for sig in STOPS:
+        signal.signal(sig, hold)
+    try:
+        yield
+    finally:
+        for sig, handler in old.items():
+            signal.signal(sig, handler)
+        for signum in dict.fromkeys(held):
+            signal.raise_signal(signum)
+
+
 class Endpoint(Protocol):
     """A bulk endpoint, as pyusb gives it."""
 
@@ -565,19 +600,29 @@ class Wrap:
         params: Sequence[int],
         send: bytes | None = None,
         receive: bool = False,
+        limit: int = CAPTURE,
     ) -> tuple[int, list[int], bytes]:
         """Make one PTP transaction; return the response code, the response parameters and the data received.
 
+        Ctrl-C waits until the transaction is complete (``deferred_signals``).
+
         Raises:
-            UnavailableError: as ``scsi``, and when an answer is shorter than its header (``RESET``).
+            UnavailableError: as ``scsi``, when an answer is shorter than its header (``RESET``), and when the data
+                phase announces more than ``limit`` bytes.
         """
         try:
-            return self._request(code, params, send, receive)
+            with deferred_signals():
+                return self._request(code, params, send, receive, limit)
         except struct.error:
             raise UnavailableError(f"a PTP answer was too short: {RESET}") from None
 
     def _request(
-        self, code: int, params: Sequence[int], send: bytes | None, receive: bool
+        self,
+        code: int,
+        params: Sequence[int],
+        send: bytes | None,
+        receive: bool,
+        limit: int,
     ) -> tuple[int, list[int], bytes]:
         """Make the transfers of ``request``; ``struct`` raises struct.error on a short answer."""
         head = struct.pack("<IHHI", 12 + 4 * len(params), 1, code, self.tid)
@@ -589,7 +634,7 @@ class Wrap:
             )
         if receive:
             size = struct.unpack_from("<I", self.scsi(4, False, length=64), 12)[0]
-            if size > CAPTURE + 12:  # the capture block and the data phase's header
+            if size > limit + 12:  # the data and the data phase's header
                 raise UnavailableError(f"a data length of {size} bytes: {RESET}")
             data = self.scsi(2, False, length=size)[12:]
         response = self.scsi(3, False, length=64)
@@ -602,6 +647,20 @@ class Wrap:
         return rcode, rparams, data
 
 
+class PtpLink(Protocol):
+    """What a session sends its transactions through: ``Wrap`` (USB mode Storage), or the macOS MTP helper's wrap."""
+
+    def request(
+        self,
+        code: int,
+        params: Sequence[int],
+        send: bytes | None = None,
+        receive: bool = False,
+        limit: int = CAPTURE,
+    ) -> tuple[int, list[int], bytes]:
+        """Make one PTP transaction; return the response code, its parameters and the data received."""
+
+
 class Session:
     """One ADJ session: ``request`` sends only the operations in ``OPS``, with exactly these parameters."""
 
@@ -612,9 +671,11 @@ class Session:
         READBACK: (47,),
     }
 
-    def __init__(self, wrap: Wrap) -> None:
-        """Use ``wrap`` for the transport."""
+    def __init__(self, wrap: PtpLink) -> None:
+        """Use ``wrap`` for the transport (``Wrap``, or another link with its ``request``)."""
         self.wrap = wrap
+        #: Parameter 1 of the last shell line's response: the family handler's return value (``run``).
+        self.result: int | None = None
 
     def request(
         self,
@@ -639,14 +700,19 @@ class Session:
     def run(self, line: str) -> str:
         """Run one shell line; return its captured console text.
 
+        The response's parameter 1 is the shell family handler's return value (the U_SHELL dispatcher 0x7E503C7E
+        returns it; 1 for an empty line or an unknown family), kept in ``result``. Its meaning is the family's own:
+        `mov exec` answers 1 when its command was posted (0x7E6D1D1B), most families 0, so it is not an error flag.
+
         Raises:
-            UnavailableError: if the camera does not answer 0x2001 (OK) with result 0, after the text is read back:
-                the read-back frees the capture block (NOTES 4.2), and the message holds the text.
+            UnavailableError: if the camera does not answer 0x2001 (OK), after the text is read back: the read-back
+                frees the capture block (NOTES 4.2), and the message holds the text.
         """
         code, params, _ = self.request(SHELL, [15, 1], send=line.encode("ascii"))
         back, _, data = self.request(READBACK, [47], receive=True)
         text = data.rstrip(b"\0").decode("latin-1")
-        if code != 0x2001 or (params and params[0] != 0):
+        self.result = params[0] if params else None
+        if code != 0x2001:
             raise UnavailableError(
                 f"0x902B/15 {line!r}: response 0x{code:04X} {params}; its text: {text.rstrip()!r}"
             )

@@ -1,0 +1,37 @@
+PASS writes_off set to 5 before the overlay copy reads 0 after the start
+PASS builder A returned to the pad
+PASS live is registered at 0x7f0eb56d
+PASS writes_off is 0 after the op list build
+PASS live_on is 0 after the op list build
+PASS live 0x1: answer 0x2001, writes_off 0, callback {"obj":86528,"group":2,"status":50,"param":1}
+PASS live 0x101: answer 0x2001, writes_off 1, callback {"obj":86528,"group":2,"status":50,"param":1}
+PASS live 0x0: answer 0x201d, writes_off 1, callback null
+PASS live 0x3: answer 0x201d, writes_off 1, callback null
+PASS live 0x201: answer 0x201d, writes_off 1, callback null
+PASS live 0x2: answer 0x2001, writes_off 0, callback {"obj":86528,"group":2,"status":50,"param":2}
+PASS live 0x102: answer 0x2001, writes_off 1, callback {"obj":86528,"group":2,"status":50,"param":2}
+PASS writer, writes_off 0, session 0: fileif_fwrite entered 1 times, returned 0x0, writes_off after 0, events 
+PASS writer, writes_off 0, session 1: fileif_fwrite entered 1 times, returned 0x0, writes_off after 0, events 
+PASS writer, writes_off 1, session 0: fileif_fwrite entered 1 times, returned 0x0, writes_off after 1, events 
+PASS writer, writes_off 1, session 1: fileif_fwrite entered 0 times, returned 0x0, writes_off after 2, events 
+PASS writer, writes_off 7, session 1: fileif_fwrite entered 0 times, returned 0x0, writes_off after 8, events 
+PASS writer, short write: error event posted (4070028)
+PASS live 0x101: live_on 1, told the factory responder: [[4098,1,1]]
+PASS live 0x201: live_on 1, told the factory responder: []
+PASS live 0x1: live_on 1, told the factory responder: []
+PASS live 0x200 with live_on 1: answer 0x2001, live_on 0, writes_off 0, told: [[4099,0,1]]
+PASS live 0x200 with live_on 0: answer 0x2001, live_on 0, writes_off 0, told: []
+PASS ADJ gate, op 0x902b, queue answer 1 (MTP), live_on 0: factory responder entered 0 times
+PASS ADJ gate, op 0x902b, queue answer 1 (MTP), live_on 1: factory responder entered 1 times
+PASS ADJ gate, op 0x902a, queue answer 1 (MTP), live_on 1: factory responder entered 1 times
+PASS ADJ gate, op 0x9805, queue answer 1 (MTP), live_on 1: factory responder entered 0 times
+PASS ADJ gate, op 0x9999, queue answer 1 (MTP), live_on 1: factory responder entered 0 times
+PASS ADJ gate, op 0x902b, queue answer 2 (Storage wrapper), live_on 0: factory responder entered 1 times
+PASS ADJ gate, op 0x902b, queue answer 2 (Storage wrapper), live_on 1: factory responder entered 1 times
+PASS state 0x6005: list 0x7eeda740, 8 entries
+PASS 0x6005's new list holds its stock events and the status-50 events: 1060002 1070004 300004e 300004f 3000050 3000051 3000052 7000001 (stock 3 first: 1060002 1070004 300004e)
+PASS CloseSession: live_on 0, told the factory responder: [[4099,0,1]]
+PASS CloseSession: answer 0x2001, session word 0, writes_off 0
+PASS TPC_OFF: writes_off 0 after its hook (returned: false)
+PASS TPC_OFF: live_on 0 after its hook
+all checks passed

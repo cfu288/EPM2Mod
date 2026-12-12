@@ -50,3 +50,6 @@ cli/src/epm2mod/app/
 
 
 web/apps/site/public/lut/
+
+# the macOS camera helper, built for a release by release/mac/build-helper.sh; the release zip carries it
+cli/src/epm2mod/ptp_helper

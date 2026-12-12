@@ -19,12 +19,25 @@ The [MIT license](LICENSE) covers all code and text written by the authors of th
 
 - **dcraw** by Dave Coffin. `experiments/2026-11-09-film-portra/orfcodec.py` ports the Olympus raw decoder `olympus_load_raw` to Python with a matching encoder. The dcraw notice states that all code except its Foveon functions "remains free for all uses".
 - **GRKit** by ahonn (https://github.com/ahonn/GRKit, MIT). The fit sample set and weights follow GRKit (gray 150 and chart 20 and skin 60 and random natural colors 1) in a Python re-implementation.
+- **Mark One** by Charlie Gleason (https://github.com/superhighfives/mark-one, MIT, read at commit `877e926f`). USB live view (`gen/usb-tools/usb.s`, `cli/src/epm2mod/camlive.py` and `cli/src/epm2mod/camh264.py`) uses five of its ideas in code written here. The first is a PTP memory-read operation (0x9484 peek). The second starts shooting through the PC link callback's status 50. The third streams the shown screen buffer as motion JPEG. The fourth is the webcam approach with ImageCaptureCore and a camera extension. The fifth follows the movie encoder's H.264 stream in RAM while the camera records. No Mark One code is copied.
 - **spektrafilm** (GPL-3.0) runs as an external program to generate target LUTs (`bake_slide.py`, `spektrafilm-lut`). None of its code or generated LUTs are in this repository.
 
 ## Included tools and style references
 
 - `third_party/ste100/ste_lint.py` is the linter from https://github.com/danyuchn/asd-ste100-skill by Dustin Yuchen Teng under the MIT license (`third_party/ste100/LICENSE`). It checks repository documentation.
 - `third_party/google-dev-style/` holds pages from the Google developer documentation style guide (https://developers.google.com/style) under CC BY 4.0.
+
+## Packages the release's start script downloads
+
+The first camera command that the release's start script runs (`start.sh camera ...`) downloads these packages from PyPI into `.uv/camera`. The release zip holds none of them, only their versions and sha256 in `camera-requirements.txt`.
+
+| Package | Terms |
+|---|---|
+| PyAV (`av`) | BSD-3-Clause. Its wheels hold FFmpeg's libraries (LGPL-2.1-or-later), built with libx264 and libx265 (GPL-2.0-or-later), so these builds of the libraries are under the GPL. The sources are at https://github.com/PyAV-Org/PyAV and https://ffmpeg.org |
+| Pillow | MIT-CMU |
+| pyusb | BSD-3-Clause |
+| libusb-package | Apache-2.0. It holds libusb (LGPL-2.1-or-later) |
+| importlib-resources | Apache-2.0 |
 
 ## Tools you install yourself
 

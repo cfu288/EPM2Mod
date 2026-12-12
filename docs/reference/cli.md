@@ -842,13 +842,13 @@ epm2mod log compact FILE
 
 ### epm2mod camera
 
-Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff).
+Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff), or show its live view (live, control).
 
 ```
 epm2mod camera [-h] ACTION ...
 ```
 
-- Output: nothing by itself: give an action (run, snapshot or diff).
+- Output: nothing by itself: give an action (run, snapshot, diff, live or control).
 - Needs: a checkout. Network: never.
 - Guide: [camera-shell.md](../dev/camera-shell.md).
 
@@ -863,7 +863,7 @@ epm2mod camera run --help
 Run a script of allowlisted shell lines on the camera over USB (camera in USB mode Storage).
 
 ```
-epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] SCRIPT
+epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] [--transport {auto,mtp,storage}] SCRIPT
 ```
 
 - Output: each line and its answer, also in the transcript file; with --dry-run, the lines it would send.
@@ -872,9 +872,10 @@ epm2mod camera run [-h] [--state FILE] [--out FILE] [--dry-run] SCRIPT
 | Argument | What | Default |
 |---|---|---|
 | `SCRIPT` | one step per line: send LINE, expect REGEX, save NAME REGEX, recall NAME, wait SECONDS, until SECONDS /REGEX/ LINE; # lines are copied into the transcript |  |
-| `--state FILE` | the values that save steps keep for a recall in a later run; when a run changes a value the file holds, the file before the run is kept beside it, with .prev added before its suffix; default: ~/.local/state/epm2mod/camera-saved | ~/.local/state/epm2mod/camera-saved |
+| `--state FILE` | the values that save steps keep for a recall in a later run; when a run changes a value the file holds, the file before the run is kept beside it, with .prev added before its suffix; default: ~/.local/state/epm2mod/camera-saved, or ~/.epm2mod/camera-saved when that cannot be written | ~/.local/state/epm2mod/camera-saved |
 | `--out FILE` | the transcript; default: SCRIPT with the suffix .log |  |
 | `--dry-run` | check the script and print the lines it would send; send nothing |  |
+| `--transport TRANSPORT` | the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; root on macOS), or auto by the camera's USB mode; default: auto | auto |
 
 - Exit 1: an expect, save or until step failed.
 - Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a line that the shell answered with an error (its text is in the transcript).
@@ -893,7 +894,7 @@ sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync epm2mod camera run SCRIPT
 Save the camera's settings, counters, lens data and battery over USB to a JSON file.
 
 ```
-epm2mod camera snapshot [-h] [--dry-run] OUT
+epm2mod camera snapshot [-h] [--dry-run] [--transport {auto,mtp,storage}] OUT
 ```
 
 - Output: the JSON file; with --dry-run, the lines it would send.
@@ -903,6 +904,7 @@ epm2mod camera snapshot [-h] [--dry-run] OUT
 |---|---|---|
 | `OUT` | the JSON file to write |  |
 | `--dry-run` | print the lines it would send; send and write nothing |  |
+| `--transport TRANSPORT` | the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; root on macOS), or auto by the camera's USB mode; default: auto | auto |
 
 - Exit 6: no USB backend, not root on macOS, no camera in USB mode Storage, a USB error, or a settings table that ends before @E.
 - Exit 7: the guard refuses one of the lines (with --dry-run too).
@@ -942,6 +944,150 @@ Examples:
 
 ```sh
 epm2mod camera diff BEFORE AFTER
+```
+
+### epm2mod camera live
+
+Show the camera's live view on this computer over USB, as a page and a motion JPEG stream (build usb-tools-3).
+
+```
+epm2mod camera live [-h] [--port PORT] [--source {h264,pages}] [--size WIDTH] [--transport {auto,mtp,storage}] [--segment SECONDS] [--save-movie] [--report FILE] [--frames N] [--out DIR] [--profile] [--stop-file FILE]
+```
+
+- Output: the page's addresses, each recording start and stop and the frame rate every 2 s, then the session's frame rate, drops, gaps and delay; with --frames N --out DIR, N JPEG files.
+- Needs: no checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `--port PORT` | the port of the pages on 127.0.0.1; default: 8484 | 8484 |
+| `--source SOURCE` | h264: the movie encoder's 1920 x 1080 stream (the camera records a movie that writes nothing to the card); pages: the screen's 720 x 480 video page; default: h264 | h264 |
+| `--size WIDTH` | the width of each frame: 640, 960, 1280 or 1920 for h264 (default 1920), 640 or 960 for pages (default 640) |  |
+| `--transport TRANSPORT` | the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; root on macOS), or auto by the camera's USB mode; default: auto | auto |
+| `--segment SECONDS` | h264: restart the camera's recording after SECONDS, or after 1.5 GiB of movie data, before the camera stops it by itself; default: 600.0 | 600.0 |
+| `--save-movie` | h264: write the movie to the card as a normal recording |  |
+| `--report FILE` | write the session's frames, restarts and delay test into FILE as JSON |  |
+| `--frames N` | read N frames, write them into --out as JPEG files and stop; serve no page |  |
+| `--out DIR` | the folder for --frames; default: frames |  |
+| `--profile` | also print where the time per frame goes |  |
+| `--stop-file FILE` | stop as Ctrl-C does when FILE appears (for a session that another program started) |  |
+
+- Exit 6: the session could not start: the line names the cause and the fix (no camera in USB mode Storage, a firmware without the operations, a low battery, no card, live view that does not start, or macOS without root).
+
+Examples:
+
+```sh
+uv sync --extra usb
+epm2mod camera live
+epm2mod camera live --report REPORT
+```
+
+### epm2mod camera control
+
+Change a camera setting, focus or take a photo while `camera live` runs.
+
+```
+epm2mod camera control [-h] [--port PORT] {show,set,focus,photo} [ID VALUE ...]
+```
+
+- Output: the camera's answer as JSON: the setting read back, or the key lines sent.
+- Needs: no checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `action` | show: the settings offered and their values; set ID VALUE; focus: a half press; photo |  |
+| `ID VALUE` | for set |  |
+| `--port PORT` | the port of the running `camera live`; default: 8484 | 8484 |
+
+- Exit 6: no `camera live` answers on the port, or the camera is not connected.
+- Exit 7: the guard refused the setting or value: nothing was sent.
+
+Examples:
+
+```sh
+epm2mod camera control show
+epm2mod camera control set 2 170
+epm2mod camera control photo
+```
+
+### epm2mod camera files
+
+List the card in the camera through PTP (its object list), with its free bytes: no mount needed.
+
+```
+epm2mod camera files [-h] [--transport {auto,mtp,storage}] [--json]
+```
+
+- Output: a line per file with its size, then the free bytes; with --json the same as a JSON document.
+- Needs: no checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `--transport TRANSPORT` | the camera link: mtp (macOS, no root), storage, or auto by the camera's USB mode; default: auto | auto |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `free`: the card's free bytes
+- `files`: each file's path and size in bytes
+
+- Exit 6: no camera, or a camera that did not answer an object operation.
+
+Examples:
+
+```sh
+epm2mod camera files
+epm2mod camera files --transport mtp --json
+```
+
+### epm2mod camera tether
+
+Write each photo the camera takes into a folder on this computer, JPEG and RAW, with or without a running `camera live` (build usb-tools-5).
+
+```
+epm2mod camera tether [-h] [--port PORT] [--transport {auto,mtp,storage}] [--stop-file FILE] DIR
+```
+
+- Output: a line per file written, with its size and how it was found; at the end, how many files were written.
+- Needs: no checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `DIR` | the folder for the photos; made if missing |  |
+| `--port PORT` | the port of a running `camera live`, or where this command serves the controls; default: 8484 | 8484 |
+| `--transport TRANSPORT` | the camera link when no `camera live` runs: mtp (macOS, no root), storage, or auto by the camera's USB mode; default: auto | auto |
+| `--stop-file FILE` | stop as Ctrl-C does when FILE appears (for a session that another program started) |  |
+
+- Exit 6: no `camera live` runs and the camera could not be opened: the line names the cause and the fix.
+
+Examples:
+
+```sh
+epm2mod camera tether DIR
+epm2mod camera control photo
+```
+
+### epm2mod camera agent
+
+Install, remove or check the per-user macOS agent that gives `camera live` the camera in USB mode MTP from any session (no admin rights).
+
+```
+epm2mod camera agent [-h] {install,uninstall,status}
+```
+
+- Output: what was done, or whether the agent answers.
+- Needs: no checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `action` | install: put the helper in place (the one a release carries, else built with swiftc) and load the agent; uninstall: unload it; status: does it answer |  |
+
+- Exit 6: not macOS, no helper that macOS starts and no swiftc (the Xcode command line tools), or launchctl refused.
+
+Examples:
+
+```sh
+epm2mod camera agent install
+epm2mod camera agent status
 ```
 
 ### epm2mod script

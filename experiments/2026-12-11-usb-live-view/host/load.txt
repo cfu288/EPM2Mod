@@ -1,0 +1,4 @@
+send file cd /
+expect sd: /
+send file memload EPM2RAM.BIN 7f092180 512
+expect status = 0x0000

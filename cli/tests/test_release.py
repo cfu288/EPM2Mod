@@ -127,6 +127,8 @@ class ZipTests(unittest.TestCase):
             "cli/src/epm2mod/app/index.html",
             "Start (Mac).command",
             "Start (Windows).bat",
+            "data/cam/allow.json",
+            "camera-requirements.txt",
         ):
             self.assertIn(name, inside)
         self.assertEqual([name for name in inside if name.lower().endswith(".bin")], [])
@@ -153,9 +155,9 @@ class ZipTests(unittest.TestCase):
         self.assertEqual(manifest[RELEASE_KEY], VERSION)
         self.assertEqual(
             set(manifest) - {RELEASE_KEY},
-            {"pinned", "builds", "specs", "label_spec", "film_records", "cache", "app"},
+            {"pinned", "builds", "specs", "label_spec", "film_records", "cam_allow", "cache", "app"},
         )
-        for key in ("pinned", "film_records", "label_spec"):
+        for key in ("pinned", "film_records", "label_spec", "cam_allow"):
             self.assertIn(manifest[key], inside, key)
         for key in ("builds", "specs", "app"):
             self.assertTrue(
@@ -211,7 +213,7 @@ class NamedBuildTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.paths = RepoPaths(write_manifest(Path(folder.name)))
-        for path in (self.paths.film_records, self.paths.specs / "a.json"):
+        for path in (self.paths.film_records, self.paths.cam_allow, self.paths.specs / "a.json"):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("{}")
         self.probe = builds.BuildDescription(
@@ -248,6 +250,50 @@ class NamedBuildTests(unittest.TestCase):
 
 @support.needs(HAVE_APP, support.APP_NEEDED)
 @support.needs(HAVE_STOCK, support.STOCK_NEEDED)
+class CameraPackagesTests(unittest.TestCase):
+    def test_the_start_script_pins_the_versions_of_uv_lock(self) -> None:
+        import tomllib
+
+        locked = {
+            (p["name"], p.get("version"))
+            for p in tomllib.loads((ROOT / "uv.lock").read_text("utf-8"))["package"]
+        }
+        lines = (ROOT / "release" / "camera-requirements.txt").read_text("utf-8").splitlines()
+        pins = [line.split(" ")[0].split("==") for line in lines if "==" in line]
+        names = {name for name, _ in pins}
+        self.assertTrue({"av", "pillow", "pyusb", "libusb-package"} <= names)
+        for name, version in pins:
+            self.assertIn((name, version), locked, f"{name}=={version}: run the uv export line at its top")
+        self.assertEqual(sum("==" in line for line in lines), sum(line.endswith("\\") for line in lines if "==" in line))
+        self.assertIn("--require-hashes -r camera-requirements.txt", (ROOT / "release" / "start.sh").read_text("utf-8"))
+
+
+@unittest.skipUnless(HAVE_APP, "the app page is not built: npm ci && npm run build:app in web/")
+class CameraFromTheZipTests(unittest.TestCase):
+    def test_camera_live_runs_from_the_release_folder(self) -> None:
+        import contextlib
+        import io
+        from unittest import mock
+
+        import test_camlive
+        from epm2mod import camlink, cli
+
+        link = test_camlive.FakeLink(
+            test_camlive.pages_memory(test_camlive.PAGE0, {test_camlive.PAGE0: test_camlive.page_of(120, 128, 128)})
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            with zipfile.ZipFile(release.make_release(PATHS, Path(folder), VERSION)) as unpack:
+                unpack.extractall(folder)
+            top = Path(folder) / f"EPM2Mod-{VERSION}"
+            out = io.StringIO()
+            with mock.patch.object(camlink, "open_link", lambda allow, transport="auto": link), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                status = cli.main(["--project", str(top), "camera", "live", "--source", "pages", "--frames", "1",
+                                   "--out", str(Path(folder, "frames"))])
+        self.assertEqual(status, 0, out.getvalue())
+        self.assertIn("wrote 1 frames", out.getvalue())
+
+
 class FromTheZipTests(unittest.TestCase):
     def test_the_unpacked_release_installs_the_pinned_build(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

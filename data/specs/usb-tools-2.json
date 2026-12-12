@@ -1,0 +1,108 @@
+{
+ "name": "usb-tools-2",
+ "description": "USB live view's PTP operations (experiments/2026-12-11-usb-live-view/NOTES.md): 0x9484 peek (parameter 1 address, parameter 2 length) sends that much RAM from the uncached view 0x80000000-0xBFFFFFFF (even address, 1 B to 2 MiB) and answers 0x2001, or answers 0x201D and sends nothing; 0x9487 live (parameter 1 or 2) sends the PC sub-app's link callback status 50 with that parameter and answers 0x2001, or 0x2019 when there is no PC object; 0x9488 gather (address, rows, row bytes, stride) copies those rows of lines 0-479 of a video page into its lines 480-767 and sends them as one block, or answers 0x201D and sends nothing. All need an open session and are registered in builder A (Storage) and builder B (MTP) just before a stock registration. 520 B of code in overlay B's 0xFF tail (from 0x7F0EB500); two call sites; the Debug Log writes usb_tools_reg, usb_peek_refused, usb_live_start and usb_gather_refused (3840-3843); the build id 6359fbd11fd459a1 of data/logdict/events-6359fbd11fd459a1.json in the log's block header. Developer tool: peek reads any RAM. Needs the specs of data/builds/myset-panel-14.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "6359fbd11fd459a1",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xCCA4E0",
+   "expect": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "new": "08ca048a01fccc8494000085019500fcdc6eb50e7fdd6034fafff014fccc87940000049500fcdcccb50e7fdd4a34fafff014fccc8894000085019500fcdc22b60e7fdd3334fafff0148990002c000fdde2df3dff0000aa00c90cfccc1791000004dff0142c011085019501dff014cff0f8fef896f80810f80c14271d2088fce0010000c0fcc800000080c92aaf00c826fccb00002000c51e88ecc41afcc8000000c0c512f1e88c8ddd4d35fafff018270120ca0f89f1ec2c010fdd77df3dff0000f1dcf07200f8120cdff018cff0f8fef896f80c10fca3b0fe5e602e1d208c28ffa001c5232e1920bf00c81c73fcc8bc03ed7ec9139c80028532f1eddd6354bfffa0202e0120898cf8c010f2119c2c020fdd20df3dff000088f07200f8120cdff018cff0f8feec96f82c10f80814f80c18f8001c4208f1ddf21df211f8e103c805cca700aa00c905cca000facae001c705cc9700af00c905cc9000a3c705cc8a00fac80008c705cc8100fccd00e073bdf1dcf104fcc800000f00c414fccd00e08bbdf1dcf104fcc800000f00c65c460c42108929ff5808f241ed5810e1fcc900000f00c54589f24dfcc900000900c53a4610580cfcc000000f00f1e19c8c7465505128fcc9fa5808f1639c2affc9f0580cfcc000000f00f1e0581081dd1934fafff0182c0120ca19f1dd88f8c010f21cf1e02c030fdd3cde3dff00002c1d20f07200f8120cdff024",
+   "_addr": "0x7F0EB500",
+   "_note": "REG_A, REG_B, peek (0x9484), live (0x9487) and gather (0x9488): 520 B in overlay B's 0xFF tail (0x7F0EB484-0x7F0EB800; the constructor table word 0x7F0EB484 is read with a count of 0), 248 B left"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xC688B6",
+   "expect": "fccc1791000004",
+   "new": "dd2a1c0600f014",
+   "_addr": "0x7F0898D6",
+   "_note": "builder A (Storage): `mov 0x9117,d0; clr d1` -> `call REG_A,[d2,d3,a2,a3],20`, which registers 0x9484, 0x9487 and 0x9488 and sets d0 and d1 as before"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xC68921",
+   "expect": "2c011085019501",
+   "new": "ddc21b0600f014",
+   "_addr": "0x7F089941",
+   "_note": "builder B (MTP): `mov 0x1001,d0; mov 1,d1; mov 1,a1` -> `call REG_B,[d2,d3,a2,a3],20`, which registers 0x9484, 0x9487 and 0x9488 and sets d0, d1, a1 as before"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "29",
+   "new": "63",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 29 -> 63 (data/logdict/events-6359fbd11fd459a1.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "2f",
+   "new": "59",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 2f -> 59 (data/logdict/events-6359fbd11fd459a1.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "62",
+   "new": "fb",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 62 -> fb (data/logdict/events-6359fbd11fd459a1.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "ee",
+   "new": "d1",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 ee -> d1 (data/logdict/events-6359fbd11fd459a1.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "e7",
+   "new": "1f",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 e7 -> 1f (data/logdict/events-6359fbd11fd459a1.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "4e",
+   "new": "d4",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 4e -> d4 (data/logdict/events-6359fbd11fd459a1.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "99",
+   "new": "59",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 99 -> 59 (data/logdict/events-6359fbd11fd459a1.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "6a",
+   "new": "a1",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 6a -> a1 (data/logdict/events-6359fbd11fd459a1.json)"
+  }
+ ]
+}

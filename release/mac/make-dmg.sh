@@ -33,6 +33,14 @@ plutil -replace CFBundleShortVersionString -string "$VERSION" "$PLIST"
 plutil -replace CFBundleVersion -string "${VERSION%%-*}" "$PLIST"
 xattr -cr "$APP"
 
+# The camera helper of the release zip (build-helper.sh) is signed ad hoc. Notarization accepts the disk image only
+# when each program in it has a Developer ID signature with the hardened runtime.
+HELPER="$APP/Contents/Resources/EPM2Mod/cli/src/epm2mod/ptp_helper"
+if [ -f "$HELPER" ] && [ "$IDENTITY" != - ]; then
+  codesign --force --options runtime --timestamp --entitlements "$HERE/helper.entitlements" \
+    --identifier org.epm2mod.ptp-helper --sign "$IDENTITY" "$HELPER"
+fi
+
 if [ "$IDENTITY" = - ]; then
   codesign --force --sign - "$APP"
 else

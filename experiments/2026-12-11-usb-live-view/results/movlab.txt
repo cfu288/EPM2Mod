@@ -1,0 +1,206 @@
+# movlab.mjs on build/usb-tools-5.BIN (data/builds/usb-tools-5.json on feat/usb-live-view; sha256 6622433b5bbe4aae...), states from emulator/mkstate p / movie, RTC default. Card: an empty folder with DCIM/100OLYMP (E101_CARD), or none (E101_CD=0)
+
+## run through (P mode, card, args through)
+PASS boot: labtime at 0x7e44966d
+before: cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+PASS > mov through answered
+> mov through
+ucStateThroughStart : 00000000
+ucStateThroughNormal: 00000000
+  cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+PASS > mov get answered
+> mov get
+MOVIE_KIND    : 00000003
+QUALITY_MOVIE : 00000006
+CMP           : 00000001
+FRAME_RATE    : 0000001E
+RECORD_SOUND  : 00000001
+MODE_WB       : 00000000
+MODE_MWB      : 00000000
+ASPECT_RATIO  : 00000001
+  cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+PASS > mov through answered
+> mov through
+ucStateThroughStart : 00000000
+ucStateThroughNormal: 00000000
+  cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+PASS > app show hist answered
+> app show hist
+-- app debug history --
+  cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+card: 78 blocks read, 0 written
+checks passed
+exit 0
+
+## run p (P mode, card)
+PASS boot: labtime at 0x7e44966d
+before: cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+PASS > mov through answered
+> mov through
+ucStateThroughStart : 00000000
+ucStateThroughNormal: 00000000
+  cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+PASS > mov get answered
+> mov get
+MOVIE_KIND    : 00000003
+QUALITY_MOVIE : 00000006
+CMP           : 00000001
+FRAME_RATE    : 0000001E
+RECORD_SOUND  : 00000001
+MODE_WB       : 00000000
+MODE_MWB      : 00000000
+ASPECT_RATIO  : 00000001
+  cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+FAIL > mov exec 1 answered
+> mov exec 1
+(no prompt)
+  cmdmask 0x605B03D4=0x4000000 movrec state 0x605B1F48=0x0 pool id89=0x0
+after 6 s: labtime at 0x7e44966d
+FAIL > mov through answered
+> mov through
+(no prompt)
+  cmdmask 0x605B03D4=0x4000000 movrec state 0x605B1F48=0x0 pool id89=0x0
+FAIL > mov exec 2 answered
+> mov exec 2
+(no prompt)
+  cmdmask 0x605B03D4=0x4000000 movrec state 0x605B1F48=0x0 pool id89=0x0
+after 6 s more: labtime at 0x7e44966d
+FAIL > mov through answered
+> mov through
+(no prompt)
+  cmdmask 0x605B03D4=0x4000000 movrec state 0x605B1F48=0x0 pool id89=0x0
+--- events after `mov exec 1`
+4702.3 ms mov exec handler argc 2
+4702.4 ms MOV queue post cmd d1=0x10
+4702.4 ms MOV print [MOV] CMD MOV_CMD_RECORD_START
+4702.4 ms MOV_CMD RECORD_START 
+6331.3 ms app-event 0x3010033 0x0
+6331.3 ms app-event2 0x3010033 0x0
+S-DIV0-MOV stood in 0 times
+--- hit counts
+app-event2: 11
+MOV print: 6
+app-event: 10
+isTakeEnable: 10
+media-state(4): 10
+REFUSAL: 2
+mov exec handler: 1
+MOV queue post: 1
+MOV_CMD RECORD_START: 1
+card: 78 blocks read, 0 written
+FAIL: 4 checks
+exit 1
+
+## run movie (movie mode, card)
+PASS boot: labtime at 0x7e44966d
+before: cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+PASS > mov through answered
+> mov through
+ucStateThroughStart : 00000000
+ucStateThroughNormal: 00000000
+  cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+PASS > mov get answered
+> mov get
+MOVIE_KIND    : 00000003
+QUALITY_MOVIE : 00000006
+CMP           : 00000001
+FRAME_RATE    : 0000001E
+RECORD_SOUND  : 00000001
+MODE_WB       : 00000000
+MODE_MWB      : 00000000
+ASPECT_RATIO  : 00000001
+  cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+FAIL > mov exec 1 answered
+> mov exec 1
+(no prompt)
+  cmdmask 0x605B03D4=0x4000000 movrec state 0x605B1F48=0x0 pool id89=0x0
+after 6 s: labtime at 0x7e44966d
+FAIL > mov through answered
+> mov through
+(no prompt)
+  cmdmask 0x605B03D4=0x4000000 movrec state 0x605B1F48=0x0 pool id89=0x0
+FAIL > mov exec 2 answered
+> mov exec 2
+(no prompt)
+  cmdmask 0x605B03D4=0x4000000 movrec state 0x605B1F48=0x0 pool id89=0x0
+after 6 s more: labtime at 0x7e44966d
+FAIL > mov through answered
+> mov through
+(no prompt)
+  cmdmask 0x605B03D4=0x4000000 movrec state 0x605B1F48=0x0 pool id89=0x0
+--- events after `mov exec 1`
+4701.3 ms mov exec handler argc 2
+4701.4 ms MOV queue post cmd d1=0x10
+4701.4 ms MOV print [MOV] CMD MOV_CMD_RECORD_START
+4701.4 ms MOV_CMD RECORD_START 
+6330.3 ms app-event 0x3010033 0x0
+6330.3 ms app-event2 0x3010033 0x0
+S-DIV0-MOV stood in 0 times
+--- hit counts
+app-event2: 11
+MOV print: 6
+app-event: 10
+isTakeEnable: 10
+media-state(4): 10
+REFUSAL: 2
+mov exec handler: 1
+MOV queue post: 1
+MOV_CMD RECORD_START: 1
+card: 78 blocks read, 0 written
+FAIL: 4 checks
+exit 1
+
+## run movie-nocard (movie mode, E101_CD=0)
+PASS boot: labtime at 0x7e44966d
+before: cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+PASS > mov through answered
+> mov through
+ucStateThroughStart : 00000000
+ucStateThroughNormal: 00000000
+  cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+PASS > mov get answered
+> mov get
+MOVIE_KIND    : 00000003
+QUALITY_MOVIE : 00000006
+CMP           : 00000001
+FRAME_RATE    : 0000001E
+RECORD_SOUND  : 00000001
+MODE_WB       : 00000000
+MODE_MWB      : 00000000
+ASPECT_RATIO  : 00000001
+  cmdmask 0x605B03D4=0x0 movrec state 0x605B1F48=0x0 pool id89=0x0
+FAIL > mov exec 1 answered
+> mov exec 1
+(no prompt)
+  cmdmask 0x605B03D4=0x4000000 movrec state 0x605B1F48=0x0 pool id89=0x0
+after 6 s: labtime at 0x7e44966d
+FAIL > mov through answered
+> mov through
+(no prompt)
+  cmdmask 0x605B03D4=0x4000000 movrec state 0x605B1F48=0x0 pool id89=0x0
+FAIL > mov exec 2 answered
+> mov exec 2
+(no prompt)
+  cmdmask 0x605B03D4=0x4000000 movrec state 0x605B1F48=0x0 pool id89=0x0
+after 6 s more: labtime at 0x7e44966d
+FAIL > mov through answered
+> mov through
+(no prompt)
+  cmdmask 0x605B03D4=0x4000000 movrec state 0x605B1F48=0x0 pool id89=0x0
+--- events after `mov exec 1`
+4748.3 ms mov exec handler argc 2
+4748.4 ms MOV queue post cmd d1=0x10
+4748.4 ms MOV print [MOV] CMD MOV_CMD_RECORD_START
+4748.4 ms MOV_CMD RECORD_START 
+S-DIV0-MOV stood in 0 times
+--- hit counts
+app-event2: 9
+MOV print: 6
+app-event: 8
+isTakeEnable: 6
+media-state(4): 6
+mov exec handler: 1
+MOV queue post: 1
+MOV_CMD RECORD_START: 1
+FAIL: 4 checks
+exit 1
