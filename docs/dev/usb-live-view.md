@@ -83,10 +83,10 @@ uv run --no-sync epm2mod camera live
 
 By default, the command uses the movie encoder's 1920 x 1080 H.264 stream:
 
-- Once live view runs, the command presses the movie button. The camera records without writing to the card. To record a normal movie to the card, add `--save-movie`.
+- Once live view runs, the command starts a recording with `mov exec 1`. This movie task command works in any GUI state. The camera records without writing to the card. To record a normal movie to the card, add `--save-movie`. If the camera does not take `mov exec`, the command presses the movie button instead.
 - Before the recorder's own limit of about 26 minutes, the command stops and restarts the recording.
-- The command prints each movie button press with the time of day.
-- Ctrl-C, SIGTERM and SIGHUP stop the command. It presses the movie button once more and checks that the encoder stopped.
+- The command prints each start and stop line with the time of day.
+- Ctrl-C, SIGTERM and SIGHUP stop the command. It sends `mov exec 2` (or presses the movie button, for a recording it started with the button) and checks that the encoder stopped.
 - When the cable is unplugged, the page stays open. Streaming resumes when the camera comes back.
 - A photo ends the movie on the camera (camera run, 2026-12-12). When the encoder stops by itself, the command starts the recording again.
 - `--stop-file FILE` ends the session as Ctrl-C does when FILE appears, for a session that another program started.
@@ -109,9 +109,9 @@ When the session ends, the command prints the frame rate, the dropped share and 
 2. Reads the op list with peek to check for live. Checks that the battery (`pwr level`) is at 10 % or more.
 3. Sends `0x9487` live with 0x101. The PC link callback gets status 50 with parameter 1 (start shooting with the cable in), and the card-write switch goes on.
 4. For H.264, waits until a video page changes, which shows that live view runs. Stops a recording that an earlier session left running.
-5. Checks the media state: 0xF000 is ready, and 0x1001 is no card. Then presses the movie button.
+5. Checks the media state: 0xF000 is ready, and 0x1001 is no card. Then sends `mov exec 1`, or presses the movie button when the camera does not take it.
 6. Finds the encoder's 60 video samples in the framework heap and reads them with one peek a poll. Without samples, it follows the ring by comparing it with what it read before. PyAV decodes each frame and encodes it as a JPEG.
-7. At the end, presses the movie button once and checks that the encoder stopped. Waits 3 s for the camera to close the file. Then sends CloseSession, which turns the card writes back on.
+7. At the end, stops the recording the way it started it, once, and checks that the encoder stopped. Waits 3 s for the camera to close the file. Then sends CloseSession, which turns the card writes back on.
 
 ## The operations
 

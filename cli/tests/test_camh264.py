@@ -607,6 +607,10 @@ class RecCamera:
         self.focusing = False
         #: After a photo while recording the camera waits in 0x5302 until a movie press, which does not record.
         self.after_shot = False
+        #: False: the camera does not take `mov exec` (its answer lacks the command's name).
+        self.direct_ok = True
+        #: True: `mov exec 1` is taken but the encoder never starts.
+        self.ignore_direct = False
 
     def peek(self, address: int, length: int) -> bytes:
         import struct
@@ -644,6 +648,17 @@ class RecCamera:
         if self.fail_stop and self.lines and line.endswith(" 0") and self.writing:
             raise UnavailableError("the camera did not answer within 5 s")
         self.lines.append(line)
+        if line.startswith("mov exec "):
+            # camera 2026-12-12 (movx1): the answer names the command; 1 starts, 2 stops, in any GUI state
+            if not self.direct_ok:
+                return "mov_dbg_exec \n"
+            if line == "mov exec 1":
+                if not self.writing and self.stop_in is None and not self.ignore_direct:
+                    self.writing = True
+                return "mov_dbg_exec \n 00000001\nmov debug commands MOV_CMD_RECORD_START\n"
+            if self.writing and self.stop_in is None:
+                self.stop_in = self.lag
+            return "mov_dbg_exec \n 00000002\nmov debug commands MOV_CMD_RECORD_END\n"
         if line == "ui key skey 257 1":  # a photo ends a movie (camera, 2026-12-12)
             self.writing, self.stop_in, self.busy = False, None, self.lockout
             return ""
@@ -679,11 +694,12 @@ class RecCamera:
                 if self.stop_in < 0:
                     self.writing, self.stop_in = False, None
 
-    def recorder(self) -> camh264.Recorder:
-        return camh264.Recorder(self, say=self.said.append, wait=self.wait)
+    def recorder(self, direct: bool = False) -> camh264.Recorder:
+        # the movie-button tests: the fallback for a camera that does not take `mov exec` (DirectTests: the default)
+        return camh264.Recorder(self, say=self.said.append, wait=self.wait, direct=direct)
 
-    def record(self, body: Callable[[camh264.Recorder], None]) -> None:
-        with camh264.recording(self.recorder()) as recorder:
+    def record(self, body: Callable[[camh264.Recorder], None], direct: bool = False) -> None:
+        with camh264.recording(self.recorder(direct)) as recorder:
             body(recorder)
 
 
@@ -830,6 +846,60 @@ class RecorderTests(unittest.TestCase):
         recorder.stop()
         self.assertEqual(cam.lines, self.PRESS * 4)
         self.assertEqual([why for _, why in recorder.presses], ["start", "stop", "start", "stop"])
+
+
+class DirectTests(unittest.TestCase):
+    """The recording is started and stopped with `mov exec 1` and `mov exec 2`, whatever the GUI state."""
+
+    START, STOP = ["mov exec 1"], ["mov exec 2"]
+
+    def test_start_and_stop_send_one_line_each_and_no_button(self) -> None:
+        cam = RecCamera()
+        cam.focusing = True  # 0x5101 after live (MTP): no half press is needed for the movie task
+        cam.record(lambda r: self.assertTrue(cam.writing), direct=True)
+        self.assertEqual(cam.lines, self.START + self.STOP)
+        self.assertFalse(cam.writing)
+        self.assertTrue(any("recording stopped" in line for line in cam.said), cam.said)
+
+    def test_a_camera_without_mov_exec_falls_back_to_the_button(self) -> None:
+        cam = RecCamera()
+        cam.direct_ok = False
+        cam.record(lambda r: self.assertTrue(cam.writing), direct=True)
+        self.assertEqual(cam.lines, self.START + RecCamera.PRESS * 2)
+        self.assertTrue(any("using the movie button" in line for line in cam.said), cam.said)
+
+    def test_a_start_that_does_not_record_is_stopped_and_not_repeated(self) -> None:
+        cam = RecCamera()
+        cam.ignore_direct = True
+        recorder = cam.recorder(direct=True)
+        with self.assertRaises(camlink.StartError):
+            recorder.start()
+        self.assertEqual(cam.lines, self.START + self.STOP)
+        self.assertFalse(recorder.recording)
+
+    def test_after_a_photo_it_starts_again_with_one_line(self) -> None:
+        cam = RecCamera()
+        cam.after_shot = True  # 0x5302: the movie task does not care
+        recorder = cam.recorder(direct=True)
+        recorder.start()
+        cam.writing = False  # the photo ended it
+        recorder.resume()
+        self.assertTrue(cam.writing)
+        self.assertEqual(cam.lines, self.START * 2)
+
+    def test_restart_before_the_limit_stops_and_starts_with_the_commands(self) -> None:
+        cam = RecCamera()
+        recorder = cam.recorder(direct=True)
+        recorder.start()
+        recorder.restart()
+        self.assertTrue(cam.writing)
+        recorder.stop()
+        self.assertEqual(cam.lines, (self.START + self.STOP) * 2)
+
+    def test_a_recording_left_running_is_stopped_with_the_command(self) -> None:
+        cam = RecCamera(running=True)
+        cam.record(lambda r: self.assertTrue(cam.writing), direct=True)
+        self.assertEqual(cam.lines, self.STOP + self.START + self.STOP)
 
 
 class StallTests(unittest.TestCase):

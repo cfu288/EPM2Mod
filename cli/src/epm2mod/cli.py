@@ -748,7 +748,7 @@ COMMANDS: dict[str, Command] = {
             DEVELOPERS,
             "Show the camera's live view on this computer over USB, as a page and a motion JPEG stream "
             "(build usb-tools-3).",
-            "the page's addresses, each movie button press and the frame rate every 2 s, then the session's "
+            "the page's addresses, each recording start and stop and the frame rate every 2 s, then the session's "
             "frame rate, drops, gaps and delay; with --frames N --out DIR, N JPEG files",
             False,
             "",

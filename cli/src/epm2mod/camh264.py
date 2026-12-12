@@ -59,6 +59,13 @@ PERIOD = 1001 / 30000
 PACE = 0.1
 #: The movie button (key 4617 of the shell allow-list).
 MOVIE = "ui key skey 4617 {}"
+#: The movie task's own start and stop (`mov exec`, factory shell): MOV_CMD_RECORD_START / END go straight to
+#: MOV_TASK, below the GUI, so no GUI state, half press or wait after a photo is needed (camera 2026-12-12, movx1:
+#: started from the PC screen, 30 fps, stopped). Each answer prints the command's name.
+DIRECT = {
+    "start": ("mov exec 1", "MOV_CMD_RECORD_START"),
+    "stop": ("mov exec 2", "MOV_CMD_RECORD_END"),
+}
 #: A decoded frame later than this past its time to be shown is skipped: two frame times at 30 fps.
 STALE = 0.066
 
@@ -597,8 +604,10 @@ def seconds_left(link: Transport) -> float:
 class Recorder:
     """The camera's movie recording, which feeds the encoder: start it, stop it, restart it before its limit.
 
-    Every movie button press is said with its time (``say``). ``stop`` presses exactly once for each ``start``, and
-    a press and its release are never cut in half by Ctrl-C (``camshell.deferred_signals``).
+    A recording is started and stopped with the movie task's own commands (``DIRECT``); when the camera does not
+    take them, with the movie button, as a hand does (``direct`` is then False). Every line is said with its time
+    (``say``). ``stop`` stops exactly once for each ``start``, and a press and its release are never cut in half by
+    Ctrl-C (``camshell.deferred_signals``).
     """
 
     def __init__(
@@ -607,9 +616,13 @@ class Recorder:
         say: Callable[[str], None] = print,
         wait: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        direct: bool = True,
     ) -> None:
-        """Use ``link``; nothing is pressed yet."""
+        """Use ``link``; nothing is sent yet. ``direct`` False: the movie button only."""
         self.link, self.say, self.wait, self.clock = link, say, wait, clock
+        self.direct = direct
+        #: True when the running recording was started with ``DIRECT``: it is stopped the same way.
+        self.started_direct = False
         self.recording = False
         self.base = 0
         self.samples_at = 0
@@ -636,6 +649,46 @@ class Recorder:
                 if not level:
                     self.wait(0.5)
         self.presses.append((self.clock(), why))
+
+    def command(self, why: str) -> bool:
+        """Send the movie task's own start or stop (``DIRECT[why]``); True when the camera took it.
+
+        Raises:
+            UnavailableError: as the link.
+        """
+        line, name = DIRECT[why]
+        with deferred_signals():
+            try:
+                answer = self.link.shell(line)
+            except PermissionError as error:
+                self.say(f"movie task ({why}): {error}")
+                return False
+        self.say(
+            f"movie task ({why}): {line} -> {answer.strip().replace(chr(10), ' | ') or '(no answer)'}"
+        )
+        self.presses.append((self.clock(), why))
+        return name in answer
+
+    def toggle(self, why: str) -> None:
+        """Start or stop once: with ``DIRECT`` for a direct recording (or a start while ``direct``), else with the
+        movie button. A start the camera does not take as a command falls back to the button for this session.
+
+        Raises:
+            UnavailableError: as the link.
+        """
+        if why == "start" and self.direct:
+            if self.command("start"):
+                self.started_direct = True
+                return
+            self.say(
+                "the camera did not take the movie task's start: using the movie button instead"
+            )
+            self.direct = False
+        if why == "stop" and self.started_direct:
+            self.command("stop")
+            return
+        self.started_direct = False
+        self.press(why)
 
     def progress(self) -> bytes:
         """What changes while the encoder runs: the samples table, else the stream's span, else nothing."""
@@ -683,16 +736,17 @@ class Recorder:
             self._find()
             if self.encoder_runs():
                 self.say("a recording is already running: stopping it first")
-                self.recording = True
+                self.recording, self.started_direct = True, self.direct
                 self.stop()
         check_card(self.link)
         for attempt in range(2):
-            state = self.ready()
-            if state != LIVE_VIEW:
-                self.say(
-                    f"GUI state 0x{state:04X}, not live view 0x5100: pressing start anyway"
-                )
-            self.press("start")
+            if not self.direct:
+                state = self.ready()
+                if state != LIVE_VIEW:
+                    self.say(
+                        f"GUI state 0x{state:04X}, not live view 0x5100: pressing start anyway"
+                    )
+            self.toggle("start")
             self.recording = True
             try:
                 self._find()
@@ -700,11 +754,23 @@ class Recorder:
                 self.base = 0
             if self.base and self.encoder_runs(1.5):
                 break
+            if self.started_direct:
+                # the movie task took the start but the encoder does not run: end that start, and do not send a
+                # second one into it
+                self.say(
+                    "the encoder did not start after the movie task's start: stopping it"
+                )
+                self.recording = False
+                self.command("stop")
+                raise StartError(
+                    "the camera did not start recording: check that the card is not full and the camera is not "
+                    "in a mode without movies, then run again"
+                )
             if attempt:
                 self.recording = False  # no recording runs: nothing to stop
                 raise StartError(
-                    "the camera did not start recording after two movie button presses: check that the card is "
-                    "not full and the camera is not in a mode without movies, then run again"
+                    "the camera did not start recording after two starts: check that the card is not full and "
+                    "the camera is not in a mode without movies, then run again"
                 )
             # the press came too soon after a stop, so the camera ignored it: one more (Mark One, E-M5)
             self.recording = False
@@ -719,16 +785,16 @@ class Recorder:
         return self.base
 
     def stop(self) -> None:
-        """Press once to stop, then check that the encoder stopped. Does nothing when no recording runs.
+        """Stop once, then check that the encoder stopped. Does nothing when no recording runs.
 
         Raises:
-            UnavailableError: when the press fails (the cable is out): it is said, and not repeated.
+            UnavailableError: when the stop fails (the cable is out): it is said, and not repeated.
         """
         if not self.recording:
             return
         self.recording = False
         try:
-            self.press("stop")
+            self.toggle("stop")
         except UnavailableError as error:
             self.say(
                 f"the stop press could not be sent: {error}. With the cable pulled the camera ends the recording "
@@ -820,6 +886,9 @@ class Recorder:
             f"the recording stopped by itself (GUI state 0x{self.gui_state():04X}): starting it again"
         )
         self.recording = False
+        if self.started_direct:
+            self._direct_start("again after it stopped by itself")
+            return
         for attempt in range(RESUME_PRESSES):
             state = self.ready(AFTER_PHOTO)
             if self._starts_within(
@@ -849,6 +918,28 @@ class Recorder:
         left = seconds_left(self.link)
         self.restart_at = self.clock() + max(left - MARGIN, left / 2)
 
+    def _direct_start(self, when: str) -> None:
+        """Start with the movie task's own command and check the encoder (``resume`` and ``restart``).
+
+        Raises:
+            StartError: the camera did not take the start, or the encoder did not run; that start is stopped.
+        """
+        if not self.command("start"):
+            raise StartError(
+                f"the camera did not take the movie task's start {when}: run again"
+            )
+        self.recording = True
+        try:
+            self._find()
+        except UnavailableError:
+            self.base = 0
+        if not (self.base and self.encoder_runs(1.0)):
+            self.recording = False
+            self.command("stop")
+            raise StartError(f"the camera did not start recording {when}: run again")
+        left = seconds_left(self.link)
+        self.restart_at = self.clock() + max(left - MARGIN, left / 2)
+
     def restart(self) -> None:
         """Stop and start again before the recorder's limit ends the recording by itself, as fast as the camera
         allows: one stop press, ``REC_READY``, one start press (one more if the camera ignored it).
@@ -858,6 +949,15 @@ class Recorder:
         """
         self.say("restarting the recording before the camera's limit")
         self.recording = False
+        if self.started_direct:
+            self.command("stop")
+            for _ in range(
+                10
+            ):  # the movie task ends the file first; no button lockout to wait out
+                if not self.encoder_runs(0.2):
+                    break
+            self._direct_start("again after its restart")
+            return
         self.press("stop")
         for attempt in range(2):
             self.wait(REC_READY)

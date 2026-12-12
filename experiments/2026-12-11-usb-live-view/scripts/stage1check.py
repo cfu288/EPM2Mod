@@ -219,9 +219,11 @@ def stop(proc: subprocess.Popen[str], out: Path, name: str) -> str:
 
 
 def judge_f1(text: str) -> None:
-    """F1 from a log: the stop press is printed with its time and the encoder was seen to stop."""
-    verdict("F1 stop", bool(re.search(r"\d\d:\d\d:\d\d movie button \(stop\): ui key skey 4617 1", text))
-            and "recording stopped" in text, "stop press logged and the encoder stopped")
+    """F1 from a log: the stop (`mov exec 2`, or the movie button on the fallback) is printed with its time and the
+    encoder was seen to stop."""
+    stop = r"\d\d:\d\d:\d\d (movie task \(stop\): mov exec 2|movie button \(stop\): ui key skey 4617 1)"
+    verdict("F1 stop", bool(re.search(stop, text)) and "recording stopped" in text,
+            "stop logged and the encoder stopped")
 
 
 def session(out: Path, minutes: float) -> None:
