@@ -107,6 +107,13 @@ describe('score', () => {
     const by = Object.fromEntries(s.groups.map((g) => [g.id, g.mean]))
     expect(by).toEqual({ all: 3.5, neutrals: 1, reds: 6, saturated: 6 })
   })
+
+  it('puts the target colours lighter than L* 85 into the highlights', () => {
+    // a near-white gray ramp patch and a mid gray one
+    const s = score([90, 0, 0, 60, 0, 0], [2, 2], [2, 1])
+    const by = Object.fromEntries(s.groups.map((g) => [g.id, g.mean]))
+    expect(by).toEqual({ all: 1.5, neutrals: 1.5, highlights: 2 })
+  })
 })
 
 describe('the result rows', () => {

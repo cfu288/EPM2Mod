@@ -3,7 +3,7 @@ import { ArrowUpTrayIcon } from '@heroicons/react/20/solid'
 import type { CustomLook } from '../lib/customLooks'
 import { nameProblem, NAME_BYTES } from '../lib/lookfile'
 import { FIT_STEPS, fitInWorker, type FitDone } from '../lib/lut'
-import { accuracy, lessMeasured } from '../lib/lut/accuracy'
+import { accuracy, HIGHLIGHT_MISS, lessMeasured } from '../lib/lut/accuracy'
 import {
   applyCube,
   cubeAdvice,
@@ -215,6 +215,17 @@ function Result({ fit }: { fit: FitDone }) {
       {warn && (
         <p className="border-ink max-w-2xl border-l-4 pl-4">
           Actual camera colors may differ more than this estimate shows.
+        </p>
+      )}
+      {Math.abs(fit.highlightShift) >= HIGHLIGHT_MISS && (
+        <p className="border-ink max-w-2xl border-l-4 pl-4">
+          Highlights come out {fit.highlightShift > 0 ? 'lighter' : 'darker'} than in your LUT.
+        </p>
+      )}
+      {fit.atLimit && (
+        <p className="border-ink max-w-2xl border-l-4 pl-4">
+          The camera cannot change colors as strongly as your LUT does. Strong colors come out closer to the
+          camera&apos;s own colors.
         </p>
       )}
       <details className="max-w-3xl">

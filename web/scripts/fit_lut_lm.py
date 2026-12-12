@@ -619,7 +619,10 @@ def fit_lut(data, fw, cube, fast=False, edge_weight=0.25, f_scale=3.0, progress=
 
     neutral = (knots_of([np.arange(CURVE_POINTS, dtype=float)] * 3) + [0.05 if mono else 1.0] + [0.0] * 12
                + off([rint(v * 128) for v in M5300]) + q_of(XK) + q_of(XK))
-    starts = [("neutral", neutral)]
+    # the LUT's grays as tone curves: a start near a strong tone change (a dimmed white), which neutral and Portra miss
+    grays = [[min(max(1023 * apply_cube(cube, x / 1023, x / 1023, x / 1023)[c], 0), 1023) for x in range(CURVE_POINTS)] for c in range(3)]
+    from_lut = knots_of([np.maximum.accumulate(np.array(g)) for g in grays]) + neutral[3 * KN:]
+    starts = [("neutral", neutral), ("LUT", from_lut)]
     if not fast:
         z = data["portraStart"]
         G = [np.array(z["G"][c * CURVE_POINTS:(c + 1) * CURVE_POINTS], float) for c in range(3)]

@@ -23,6 +23,10 @@ export type FitReply =
       spread: number
       /** How much the look moves Natural's darkest grays (L* below 15), in L*. */
       shadowShift: number
+      /** How much lighter the camera makes the LUT's near-white grays, in L* (fit.ts highlightShift). */
+      highlightShift: number
+      /** Whether the LUT asks for more saturation or hue change than the camera gives (fit.ts atLimit). */
+      atLimit: boolean
       /** Example colours of each row group (ROW_GROUPS): 8-bit RGB from the LUT and from the model of the camera. */
       swatches: Record<string, { lut: number[]; camera: number[] } | undefined>
     }
@@ -30,14 +34,15 @@ export type FitReply =
 
 export type FitDone = Extract<FitReply, { type: 'done' }>
 
-/** The most evaluations each stage of a fit makes (fit.ts, maxNfev): two starts, then the polish with the rounded values. */
+/** The most evaluations each stage of a fit makes (fit.ts, maxNfev): three starts, then the polish with the rounded values. */
 const STAGES: Record<string, [before: number, most: number]> = {
   'start neutral': [0, 300],
-  'start Portra': [300, 300],
-  polish: [600, 100],
+  'start LUT': [300, 300],
+  'start Portra': [600, 300],
+  polish: [900, 100],
 }
 /** The most evaluations a fit makes. A stage that ends early moves the count on to the next stage's start. */
-export const FIT_STEPS = 700
+export const FIT_STEPS = 1000
 
 /**
  * Fit a .cube text; `onProgress` gets the evaluations done, 0 to FIT_STEPS. Rejects with the reason the LUT cannot be

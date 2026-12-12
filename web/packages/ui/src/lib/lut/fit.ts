@@ -6,7 +6,7 @@
 
 import { de2000, srgbToLab } from './color'
 import { hypot } from './dmath'
-import { score, type Score } from './groups'
+import { HIGHLIGHT_L, KIND, score, type Score } from './groups'
 import { lm } from './lm'
 import {
   chromaFloat,
@@ -41,7 +41,7 @@ const N_PARAMS = I_Q + 16
 export interface FitOptions {
   edgeWeight?: number
   robust?: number
-  /** One start (neutral) instead of two. */
+  /** Two starts (neutral and the LUT's grays) instead of three. */
   fast?: boolean
   onProgress?: (stage: string, nfev: number, cost: number) => void
 }
@@ -62,6 +62,10 @@ export interface Fit {
   /** Per-patch ΔE between prediction and target. */
   de: Float64Array
   costs: Record<string, number>
+  /** How much lighter the camera makes the LUT's near-white grays (target L* above 85), in L*: negative is darker. */
+  highlightShift: number
+  /** Whether the saturation gain or a six-axis value is at the end of its range: the LUT asks for more than the camera gives. */
+  atLimit: boolean
 }
 
 /** fit_xp9.curves: 16 knots per channel (square roots of the rises) to 1,024-point curves. */
@@ -230,7 +234,18 @@ export function fitLut(
     ...qOf(XK),
     ...qOf(XK),
   ]
-  const starts: [string, number[]][] = [['neutral', neutral]]
+  // the LUT's grays as tone curves: a start near a strong tone change (a dimmed white), which neutral and Portra miss
+  const grays = [0, 1, 2].map((c) => {
+    let top = -Infinity
+    return Float64Array.from({ length: CURVE_POINTS }, (_, x) => {
+      const v = Math.min(Math.max(1023 * (lut(x / 1023, x / 1023, x / 1023)[c] ?? 0), 0), 1023)
+      return (top = Math.max(top, v))
+    })
+  })
+  const starts: [string, number[]][] = [
+    ['neutral', neutral],
+    ['LUT', [...knotsOf(grays), ...neutral.slice(3 * KN)]],
+  ]
   if (!options.fast) {
     const z = data.portraStart
     const G = [0, 1, 2].map((c) => z.G.slice(c * CURVE_POINTS, (c + 1) * CURVE_POINTS))
@@ -311,5 +326,32 @@ export function fitLut(
       target[3 * i + 2] ?? 0,
     )
   }
-  return { G, gain, S, H, A, cb, cr, mono, score: score(target, kind, de), predicted, de, costs }
+  let shift = 0
+  let bright = 0
+  for (let i = 0; i < n; i++) {
+    if (kind[i] !== KIND.grayRamp || (target[3 * i] ?? 0) <= HIGHLIGHT_L) continue
+    srgbToLab(predicted[3 * i] ?? 0, predicted[3 * i + 1] ?? 0, predicted[3 * i + 2] ?? 0, lab, 0)
+    shift += (lab[0] ?? 0) - (target[3 * i] ?? 0)
+    bright++
+  }
+  const atLimit =
+    gain >= rint((hi[I_SAT] ?? 0) / model.satPerGain) ||
+    S.some((v) => Math.abs(v) >= (hi[I_S] ?? 0)) ||
+    H.some((v) => Math.abs(v) >= (hi[I_H] ?? 0))
+  return {
+    G,
+    gain,
+    S,
+    H,
+    A,
+    cb,
+    cr,
+    mono,
+    score: score(target, kind, de),
+    predicted,
+    de,
+    costs,
+    highlightShift: bright ? shift / bright : 0,
+    atLimit,
+  }
 }
