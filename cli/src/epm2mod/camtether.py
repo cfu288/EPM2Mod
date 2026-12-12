@@ -9,6 +9,10 @@
 - ``next``: one of the ``NEXT`` handles above the highest seen that GetObjectInfo answers, for a camera that numbers
   its objects in order but lists only those of the connection.
 
+When the card's free space changed since the last poll, ``poll`` first sends ``camlink.OBJSYNC`` (usb-tools-6): the
+camera builds its object list again and sends ObjectAdded, so the photo shows in the list and in the events. A
+firmware without it answers 0x2005, and the other signs stay.
+
 Over USB mode MTP the camera's object list held only the files of the connection (camera 2026-12-12, D1 of the MTP
 run), so ``list`` alone may find nothing; whether the camera sends ObjectAdded is not known yet. ``fetch`` reads a
 photo with GetPartialObject in pieces of ``CHUNK`` (the link's lock is let go between them, so a stream goes on), or
@@ -31,7 +35,15 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from .camlink import FOLDER, OK, Transport, object_handles, object_info
+from .camlink import (
+    FOLDER,
+    OBJSYNC,
+    OK,
+    Transport,
+    free_bytes,
+    object_handles,
+    object_info,
+)
 from .errors import UnavailableError
 
 #: The PTP operations that read an object, and the event of a new object.
@@ -68,10 +80,12 @@ class Watcher:
         self.seen: set[int] | None = None
         #: The (name, size) of each photo listed, so a reconnect that numbers the objects again adds no copies.
         self.names: set[tuple[str, int]] = set()
+        #: The card's free bytes at the last poll: a change asks the camera to build its object list again.
+        self.free: int | None = None
 
     def rebase(self) -> None:
         """Start again from the card as it is: call after the link connected again."""
-        self.seen = None
+        self.seen = self.free = None
 
     def poll(self) -> list[Photo]:
         """Look for new photos; return them (each is also kept in ``photos``).
@@ -79,6 +93,12 @@ class Watcher:
         Raises:
             UnavailableError: when the camera does not answer.
         """
+        free = free_bytes(self.link)
+        if self.free is not None and free != self.free:
+            self.link.read(
+                OBJSYNC, []
+            )  # 0x2005 on a firmware before usb-tools-6: the other signs remain
+        self.free = free
         raw, items = self.link.events()
         for code, params in events(raw):
             self.say(f"PTP event 0x{code:04X} {[hex(p) for p in params]}")

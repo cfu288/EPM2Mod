@@ -31,6 +31,7 @@
 #   EVPOST 0x7E880F0C (posts an event word d0 with code d1, as the stock writer's error path does).
         .equ    SESSION, 0xA06E034C             # u16: 1 while a PTP session is open (CloseSession 0x7F0937BE)
         .equ    END_SESSION, 0x200              # live's parameter that ends our session
+        .equ    OPEN_ONLY, 3                    # live's parameter that opens our session and starts nothing (usb-tools-6)
         .equ    PC_OBJECT, 0x605EFEB0           # the PC object word that nfPcCbk passes to the callback
         .equ    PC_VTABLE, 0x7EED03BC           # the PC object's class (its constructor 0x7ECD11F2)
         .equ    MAXLEN, 0x200000                # 2 MiB: one 1024 x 768 x 2 video page is 0x180000
@@ -133,6 +134,8 @@ answer:
 # with 1 or 2 (event 0x0300004F or 0x03000050, which the connected state 0x6004 hands to startCameraControl: request
 # 28, shooting), sets `writes_off` to bit 8 of the parameter and answers 0x2001. Answers 0x201D for another parameter
 # and 0x2019 when the PC object word is 0 or its object is not of the PC class; both leave `writes_off` as it was.
+# With 3 (usb-tools-6) it only opens our session: live_on and the factory responder's session as below, so the shell
+# answers over MTP, with no status 50 (the camera does not switch to shooting) and `writes_off` as it was.
 # Writes usb_live_start each time.
 live:
         movm    [d2,d3,a2,a3],(sp)
@@ -145,7 +148,9 @@ live:
         bne     4f
         call    liveend,[],4                    # the computer ends its session (ImageCaptureCore keeps its own open)
         bra     3f                              # answer 0x2001
-4:      mov     d3,d0
+4:      cmp     OPEN_ONLY,d3
+        beq     5f                              # our session only: no shooting, the write switch as it is
+        mov     d3,d0
         and     0xFFFFFEFF,d0                   # without the writes-off bit
         add     -1,d0
         cmp     1,d0
@@ -166,7 +171,7 @@ live:
         mov     d3,d0
         lsr     8,d0
         mov     d0,(writes_off_u)               # 1 with 0x100 (no write skipped yet), else 0
-        mov     (live_on_u),d0
+5:      mov     (live_on_u),d0
         cmp     0,d0
         bne     3f
         mov     1,d0
@@ -440,26 +445,33 @@ writes_off:                                     # 0: off; n >= 1: on, n - 1 movi
         call    REG_B,[d2,d3,a2,a3],20
 
 # objsync (0x9489, usb-tools-6): no parameters. The MTP responder builds its object list (the database descriptor
-# DB, its nodes in POOL) once, at OpenSession, by one scan of the card, and adds nothing when the camera takes a photo
-# (experiments/2026-12-11-usb-live-view/MTP-OBJECTS.md). While our session holds live view (live_on is 1) and
-# descriptor 0 is in use in plain mode (0, not PictBridge or X3C), this closes the database and opens it again with
-# the arguments OpenSession 0x7F09368A gives it in plain mode: the stock scan lists the card as it is now. The scan
+# DB, its nodes in POOL, slot n holding handle first - 1 + n) once, at OpenSession, by one scan of the card, and adds
+# nothing when the camera takes a photo (experiments/2026-12-11-usb-live-view/MTP-OBJECTS.md). While our session
+# holds live view (live_on is 1) and descriptor 0 is in use in plain mode (0, not PictBridge or X3C), this copies the
+# list's nodes to the upper half of the pool (SAVE), closes the list and opens it again with the arguments OpenSession
+# 0x7F09368A gives it in plain mode, so the stock scan lists the card as it is now. Then it walks the new list and the
+# copy together in scan order: a node equal to the next copied one (size, first cluster, 8.3 name) was there before;
+# any other node is new, and it sends the PTP event ObjectAdded (0x4002) with that node's handle. It answers 0x2001
+# with two parameters: the first new handle (0 when none) and the number of new nodes. With no live session, another
+# mode, or a list of SAVE_MAX nodes or more (the copy must fit), it answers 0x2019 and changes nothing. The scan
 # numbers the objects in its order from the same first handle, so the files of before keep their handles while the
-# new ones come last in their folder (a new folder shifts the handles after it). Then it sends the PTP event
-# ObjectAdded (0x4002) for each handle above the old count, and answers 0x2001 with two parameters: the first new
-# handle and the number of new handles. Otherwise it answers 0x2019 and changes nothing. It writes usb_objsync.
-# The handler is in segment 2 (overlay B's tail is full); builder A and B register it like the other operations.
+# new ones come last in their folder; a new folder shifts the handles after it, and a file removed during the session
+# makes the nodes after it count as new. It writes usb_objsync. The handler is in segment 2 (overlay B's tail is full).
         .equ    DB, 0xA06DFD98                  # descriptor 0: +0 u16 mode, +8 u16 in use, +24 count, +32 first handle
-        .equ    POOL, 0xBDDD6000                # OpenSession's node pool, 0xEA660 bytes
+        .equ    POOL, 0xBDDD6000                # OpenSession's node pool, 0xEA660 bytes: 20,002 slots of 48 B
         .equ    POOL_BYTES, 0xEA660
+        .equ    SAVE, POOL + 10001 * 48         # the upper half of the pool: the copy of the list before
+        .equ    SAVE_MAX, 9000                  # the most nodes copied; the new list must also stay below SAVE
         .equ    OBJECT_ADDED, 0x4002
 
         .section .seg2,"ax"
 objsync:
         movm    [d2,d3,a2,a3],(sp)
-        add     -40,sp                          # (4..12,sp) the open's stack arguments, (20,sp) storage id, then the
-        mov     a1,(36,sp)                      # mode callbacks (24..32,sp); (36,sp) the response
-        clr     d3                              # new handles
+        add     -48,sp                          # (4..12,sp) the open's stack arguments, (20,sp) storage id,
+        mov     a1,(36,sp)                      # (24..32,sp) mode callbacks, (36,sp) response, (40,sp) copied
+        clr     d3                              # nodes left, (44,sp) the first new handle; d3: new nodes
+        clr     d0
+        mov     d0,(44,sp)
         mov     BUSY,d2
         mov     (live_on_u),d0
         cmp     0,d0
@@ -470,8 +482,26 @@ objsync:
         movhu   (DB+8),d0                       # in use
         cmp     1,d0
         bne     odone
-        mov     (DB+24),a3                      # the count before
-        call    DB_CLOSE,[],4                   # as CloseSession 0x7F0937D8
+        mov     (DB+24),d0                      # the count before
+        cmp     SAVE_MAX,d0
+        bcc     odone
+        mov     d0,(40,sp)
+        mov     d0,d1                           # copy slots 1 to count: 12 words each
+        asl     2,d1
+        mov     d1,d0
+        add     d0,d1
+        add     d0,d1
+        mov     POOL+48,a0
+        mov     SAVE,a1
+ocopy:  cmp     0,d1
+        beq     1f
+        mov     (a0),d0
+        mov     d0,(a1)
+        inc4    a0
+        inc4    a1
+        add     -1,d1
+        bra     ocopy
+1:      call    DB_CLOSE,[],4                   # as CloseSession 0x7F0937D8
         mov     23,d0                           # the drive, as OpenSession 0x7F0936DB
         call    DRIVE,[],4
         exthu   d0
@@ -497,30 +527,56 @@ objsync:
         mov     POOL,a0
         mov     FILTER,a1
         call    DB_OPEN,[d2,d3,a2,a3],32        # as OpenSession 0x7F093792
-        mov     (DB+32),d0
-        add     a3,d0
-        mov     d0,a2                           # the first new handle
-        mov     d0,(4,sp)
-        mov     (DB+24),d1
-        sub     a3,d1                           # how many more
-        bls     oanswer                         # none (or fewer)
-        add     d1,d0
-        mov     d0,(20,sp)                      # past the last new handle
-oloop:  mov     OBJECT_ADDED,d0
-        mov     a2,d1
+        mov     POOL+48,a2                      # the new list, slot 1
+        mov     SAVE,a3                         # the copy
+        mov     (DB+24),d2                      # new nodes left to walk
+owalk:  cmp     0,d2
+        beq     oanswer
+        mov     (40,sp),d0
+        cmp     0,d0
+        beq     oadd                            # nothing of before left: new
+        mov     (16,a2),d0                      # size
+        mov     (16,a3),d1
+        cmp     d0,d1
+        bne     oadd
+        mov     (20,a2),d0                      # first cluster
+        mov     (20,a3),d1
+        cmp     d0,d1
+        bne     oadd
+        mov     (24,a2),d0                      # the 8.3 name: 11 bytes from +24
+        mov     (24,a3),d1
+        cmp     d0,d1
+        bne     oadd
+        mov     (28,a2),d0
+        mov     (28,a3),d1
+        cmp     d0,d1
+        bne     oadd
+        movhu   (32,a2),d0
+        movhu   (32,a3),d1
+        cmp     d0,d1
+        bne     oadd
+        add     48,a3                           # there before
+        mov     (40,sp),d0
+        add     -1,d0
+        mov     d0,(40,sp)
+        bra     onext
+oadd:   mov     (a2),d1                         # its handle
+        mov     (44,sp),d0
+        cmp     0,d0
+        bne     2f
+        mov     d1,(44,sp)
+2:      mov     OBJECT_ADDED,d0
         mov     0,a0
         mov     a0,a1
         call    EVENT,[],4                      # as 0x7F093354 sends 0x4009
         inc     d3
-        add     1,a2
-        mov     a2,d0
-        mov     (20,sp),d1
-        cmp     d1,d0
-        bcs     oloop
+onext:  add     48,a2
+        add     -1,d2
+        bra     owalk
 oanswer:
         mov     OK,d2
 odone:
-        mov     d3,d1                           # usb_objsync: answer | new handles << 16, the count now
+        mov     d3,d1                           # usb_objsync: answer | new nodes << 16, the count now
         asl     16,d1
         or      d2,d1
         mov     (DB+24),a0
@@ -531,10 +587,10 @@ odone:
         movhu   d0,(a1)
         clr     d0
         cmp     OK,d2
-        bne     1f
-        mov     (4,sp),d1
+        bne     3f
+        mov     (44,sp),d1
         mov     d1,(16,a1)                      # the first new handle
         mov     d3,(20,a1)                      # how many
         mov     2,d0
-1:      mov     d0,(12,a1)
-        ret     [d2,d3,a2,a3],56
+3:      mov     d0,(12,a1)
+        ret     [d2,d3,a2,a3],64

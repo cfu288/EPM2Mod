@@ -40,7 +40,10 @@ WRITES_OFF = 0x100
 #: live's parameter that ends our session (usb-tools-4): over MTP, ImageCaptureCore keeps the camera's PTP session open
 #: after our client leaves, so CloseSession, which clears the switches, does not come.
 END_SESSION = 0x200
-LIVE_PARAMETERS = (1, 2, 1 | WRITES_OFF, 2 | WRITES_OFF, END_SESSION)
+#: live's parameter that opens our session only (usb-tools-6): the shell answers over MTP, and the camera does not
+#: switch to shooting.
+OPEN_ONLY = 3
+LIVE_PARAMETERS = (1, 2, OPEN_ONLY, 1 | WRITES_OFF, 2 | WRITES_OFF, END_SESSION)
 #: The card-write switch of usb-tools-3 (uncached view of 0x7F0EB7FC, in overlay B's tail): 0 off; n >= 1 on, with
 #: n - 1 movie writes skipped (the address the usb-tools generator places it at).
 WRITES_OFF_WORD = 0xBF0EB7FC
@@ -55,9 +58,12 @@ BUILD = "usb-tools-5"
 #: The camera's USB product ids: USB mode Storage (connection types 0 and 5) and MTP.
 STORAGE_PRODUCT, MTP_PRODUCT = 0x012E, 0x012F
 #: The read-only PTP operations ``read`` sends, and the parameter counts they take: GetStorageIDs, GetStorageInfo,
-#: GetObjectHandles (storage, format, folder), GetObjectInfo, GetObject (handle) and GetPartialObject (handle,
-#: offset, most bytes).
-READ_OPS = {0x1004: 0, 0x1005: 1, 0x1007: 3, 0x1008: 1, 0x1009: 1, 0x101B: 3}
+#: GetObjectHandles (storage, format, folder), GetObjectInfo, GetObject (handle), GetPartialObject (handle,
+#: offset, most bytes) and ``OBJSYNC``.
+READ_OPS = {0x1004: 0, 0x1005: 1, 0x1007: 3, 0x1008: 1, 0x1009: 1, 0x101B: 3, 0x9489: 0}
+#: objsync (usb-tools-6): the camera builds its object list again from the card and sends ObjectAdded for each new
+#: object, so a photo taken during the session gets a handle. It reads the card only.
+OBJSYNC = 0x9489
 #: The largest answer ``read`` takes (a card with tens of thousands of objects; a piece of a photo).
 READ_MAX = 0x100000
 #: The largest answer of GetObject: a whole photo file (an ORF of the E-PM2 is about 15 MB).
@@ -391,6 +397,13 @@ def _info(data: bytes) -> tuple[str, int, int, int]:
     ]  # a PTP string: a count of UTF-16 units with the final 0, then the units
     name = data[53 : 53 + 2 * n].decode("utf-16-le").rstrip("\0")
     return name, size, kind, parent
+
+
+def free_bytes(link: Transport) -> int:
+    """The card's free bytes on every storage (GetStorageInfo)."""
+    return sum(
+        struct.unpack_from("<Q", _ask(link, 0x1005, [s]), 14)[0] for s in storages(link)
+    )
 
 
 def card_files(link: Transport) -> dict[str, Any]:

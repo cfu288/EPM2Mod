@@ -250,6 +250,11 @@ class FakeCamera:
         paths = {h: p for p, h in self.ids.items() if p.exists()}
         if code == 0x1004:
             return camlink.OK, struct.pack("<II", 1, 0x10001)
+        if code == 0x1005:
+            import shutil
+
+            free = shutil.disk_usage(self.root).free
+            return camlink.OK, struct.pack("<HHHQQ", 4, 2, 0, 1 << 40, free) + bytes(8)
         if code == 0x1007:
             return camlink.OK, struct.pack(
                 f"<{len(paths) + 1}I", len(paths), *sorted(paths)

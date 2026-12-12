@@ -188,7 +188,7 @@ class GuardTests(unittest.TestCase):
             (0x9485, [0xA0000000, 4]),
             (camlink.GATHER, [PAGE0, 1, 4, 4]),
             (camlink.LIVE, [0]),
-            (camlink.LIVE, [3]),
+            (camlink.LIVE, [4]),
             (camlink.LIVE, [0x201]),
             (camlink.LIVE, []),
         ]:

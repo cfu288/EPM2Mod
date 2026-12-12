@@ -49,6 +49,7 @@ class Card:
         self.start: set[int] = set()
         self.pending = b""
         self.partial = partial
+        self.objsync = False  # True: the firmware has objsync (usb-tools-6), which lists the card again
         self.reads: list[int] = []
         self.lives: list[int] = []
         self.lines: list[str] = []
@@ -69,6 +70,14 @@ class Card:
             self.reads.append(code)
             if code == 0x1004:
                 return camlink.OK, struct.pack("<II", 1, 0x10001)
+            if code == 0x1005:  # GetStorageInfo: the free bytes fall with each file
+                used = sum(len(d) for _, d in self.files.values())
+                return camlink.OK, struct.pack("<HHHQQ", 4, 2, 0, 1 << 30, (1 << 30) - used) + bytes(8)
+            if code == camlink.OBJSYNC:
+                if not self.objsync:
+                    return camlink.NOT_SUPPORTED, b""
+                self.start = set(self.files)
+                return camlink.OK, b""
             if code == 0x1007:
                 handles = sorted(self.files) if self.listed else sorted(self.start)
                 return camlink.OK, struct.pack(f"<{len(handles) + 1}I", len(handles), *handles)
@@ -136,6 +145,18 @@ class WatcherTests(unittest.TestCase):
         card.shoot("P1010002.JPG", 10, event=True)
         self.assertEqual([p.found for p in watcher.poll()], ["event"])
         self.assertEqual(len(heard), 1)
+
+    def test_objsync_when_the_free_space_changed(self) -> None:
+        card = Card()
+        card.listed, card.objsync = False, True
+        card.start = {card.shoot("P1010001.JPG", 10)}
+        watcher = camtether.Watcher(card, lambda text: None)
+        watcher.poll()
+        self.assertEqual(watcher.poll(), [])
+        self.assertNotIn(camlink.OBJSYNC, card.reads)  # nothing changed: no rebuild
+        card.files[500] = ("P1010002.JPG", b"x" * 10)  # a handle the next-handle probe does not reach
+        self.assertEqual([(p.handle, p.found) for p in watcher.poll()], [(500, "list")])
+        self.assertEqual(card.reads.count(camlink.OBJSYNC), 1)
 
     def test_the_next_handle_when_neither_list_nor_event_shows_it(self) -> None:
         card = Card()

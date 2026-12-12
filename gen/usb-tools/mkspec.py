@@ -90,7 +90,8 @@ EVENTS = [
     {"id": 3842, "name": "usb_live_start", "level": "info",
      "doc": "0x9487 live. what.answer: 0x2001 = the link callback got status 50 with the parameter's low byte and "
      "the card writes are off for the session when the parameter has 0x100 (257, 258), or 512 ended the session "
-     "(live_on and writes_off cleared), 0x201D = the parameter is not 1, 2, 257, 258 or 512, 0x2019 = no PC object (the word 0x605EFEB0 is 0 or not of the PC class); what.parameter: the "
+     "(live_on and writes_off cleared), or 3 opened our session only (live_on set, no status 50, writes_off as it was), "
+     "0x201D = the parameter is not 1, 2, 3, 257, 258 or 512, 0x2019 = no PC object (the word 0x605EFEB0 is 0 or not of the PC class); what.parameter: the "
      "parameter sent. object: the word 0x605EFEB0",
      "args": [{"name": "what", "format": "hex", "fields": [
          {"name": "answer", "shift": 0, "bits": 16, "format": "hex"},
@@ -266,7 +267,8 @@ def main():
                      "screen's video page with the operation 0x9484 and shows it on the computer, after it starts "
                      "shooting from the computer connection with 0x9487; 0x9488 sends only the live view part of the page, copied at once "
                      "on the camera; with 0x9487's parameter 257 or 258 the movie a live view session records is not written to the card "
-                     "; in USB mode MTP the shell answers and live starts shooting while a session of ours holds live view; "
+                     "; in USB mode MTP the shell answers and live starts shooting while a session of ours holds live view, "
+                     "and live with 3 opens that session without shooting; "
                      "0x9489 objsync lists a photo taken during the session and sends ObjectAdded for it "
                      "(data/specs/%s.json)" % NAME)
     desc["specs"] = desc["specs"] + ["data/specs/%s.json" % NAME]

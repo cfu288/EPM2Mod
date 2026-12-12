@@ -96,7 +96,7 @@ for (const [what, adr, len, want, sends] of [
 const oldWord = e.r32(PC_OBJECT) >>> 0;
 console.log(`PC object word after the boot: 0x${oldWord.toString(16)}, its class word 0x${oldWord ? (e.r32(oldWord) >>> 0).toString(16) : "-"}`);
 e.w32(PC_OBJECT, 0);
-for (const [what, p, want] of [['parameter 0', 0, 0x201D], ['parameter 3', 3, 0x201D], ['parameter 1, no PC object', 1, 0x2019]]) {
+for (const [what, p, want] of [['parameter 0', 0, 0x201D], ['parameter 4', 4, 0x201D], ['parameter 1, no PC object', 1, 0x2019]]) {
   const r = call(LIVE, p, 0);
   ok(r.done && r.code === want && r.count === 0 && r.cb === null, `live ${what}: answer 0x${r.code.toString(16)}, callback ${JSON.stringify(r.cb)}`);
 }
