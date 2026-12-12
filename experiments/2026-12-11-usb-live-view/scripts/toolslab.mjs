@@ -54,7 +54,7 @@ for (const [name, at, regs, n, stock] of [
   ok(s && s.phase === stock[1] && s.noSession === stock[2], `builder ${name}: stock op 0x${stock[0]} phase ${s?.phase}, no-session ${s?.noSession}`);
   for (const [op, phase] of [['9484', 1], ['9487', 0], ...(process.env.GATHER ? [['9488', 1]] : [])]) {
     const v = nodes[op];
-    ok(v && v.phase === phase && v.noSession === 0 && v.handler >= 0x7F0EB500 && v.handler < 0x7F0EB800,
+    ok(v && v.phase === phase && v.noSession === 0 && v.handler >= 0x7F0EB484 && v.handler < 0x7F0EB800,
       `builder ${name}: op 0x${op} handler 0x${v?.handler.toString(16)}, phase ${v?.phase}, no-session ${v?.noSession}`);
     if (v) handlers[op] = v.handler;
   }

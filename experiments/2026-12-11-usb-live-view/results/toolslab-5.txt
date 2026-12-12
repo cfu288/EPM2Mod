@@ -1,0 +1,42 @@
+PASS builder A returned to the pad
+builder A: 29 nodes
+PASS builder A: stock op 0x9117 phase 0, no-session 0
+PASS builder A: op 0x9484 handler 0x7f0eb50f, phase 1, no-session 0
+PASS builder A: op 0x9487 handler 0x7f0eb56d, phase 0, no-session 0
+PASS builder A: op 0x9488 handler 0x7f0eb5fe, phase 1, no-session 0
+PASS builder B returned to the pad
+builder B: 29 nodes
+PASS builder B: stock op 0x1001 phase 1, no-session 1
+PASS builder B: op 0x9484 handler 0x7f0eb50f, phase 1, no-session 0
+PASS builder B: op 0x9487 handler 0x7f0eb56d, phase 0, no-session 0
+PASS builder B: op 0x9488 handler 0x7f0eb5fe, phase 1, no-session 0
+lab warm-up call (not a check): answer 0xeeee
+PASS peek code at 0xBE421020, 64 B: answer 0x2001, sent {"ptr":3192000544,"chunk":64,"total":64}
+PASS peek a video page, 0xBD73E000, 0x180000 B: answer 0x2001, sent {"ptr":3178487808,"chunk":1572864,"total":1572864}
+PASS peek the shown-page word 0xA0505F40, 4 B: answer 0x2001, sent {"ptr":2689621824,"chunk":4,"total":4}
+PASS peek odd address: answer 0x201d, sent null
+PASS peek cached address 0x7E421020: answer 0x201d, sent null
+PASS peek address below 0x80000000: answer 0x201d, sent null
+PASS peek length 0: answer 0x201d, sent null
+PASS peek length 0x200001: answer 0x201d, sent null
+PASS peek range past 0xC0000000: answer 0x201d, sent null
+PC object word after the boot: 0x60002d44, its class word 0x7eed03bc
+PASS live parameter 0: answer 0x201d, callback null
+PASS live parameter 3: answer 0x201d, callback null
+PASS live parameter 1, no PC object: answer 0x2019, callback null
+PASS live parameter 1, object of another class: answer 0x2019
+PASS live parameter 1, PC object: answer 0x2001, callback {"obj":86528,"group":2,"status":50,"param":1}
+PASS live parameter 2, PC object: answer 0x2001, callback {"obj":86528,"group":2,"status":50,"param":2}
+PASS gather 0xbd73e000 480 x 1080: answer 0x2001, sent {"ptr":3179470848,"chunk":518400,"total":518400}, rows copied true
+PASS gather 0xbd8be000 480 x 1080: answer 0x2001, sent {"ptr":3181043712,"chunk":518400,"total":518400}, rows copied true
+PASS gather 0xbd743028 5 x 8: answer 0x2001, sent {"ptr":3179470848,"chunk":40,"total":40}, rows copied true
+PASS gather address outside the pages: answer 0x201d, sent null
+PASS gather address in lines 480-767: answer 0x201d, sent null
+PASS gather address not a multiple of 4: answer 0x201d, sent null
+PASS gather rows 0: answer 0x201d, sent null
+PASS gather rows 481: answer 0x201d, sent null
+PASS gather row bytes over the stride: answer 0x201d, sent null
+PASS gather stride over 2048: answer 0x201d, sent null
+PASS gather last row past line 479: answer 0x201d, sent null
+PASS gather block over 0x90000: answer 0x201d, sent null
+all checks passed

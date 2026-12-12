@@ -30,6 +30,7 @@
 #   FWRITE 0x7E5C5339 (fileif_fwrite: a0 data, d0 1, d1 size, a1 FILE*; returns the bytes written),
 #   EVPOST 0x7E880F0C (posts an event word d0 with code d1, as the stock writer's error path does).
         .equ    SESSION, 0xA06E034C             # u16: 1 while a PTP session is open (CloseSession 0x7F0937BE)
+        .equ    END_SESSION, 0x200              # live's parameter that ends our session
         .equ    PC_OBJECT, 0x605EFEB0           # the PC object word that nfPcCbk passes to the callback
         .equ    PC_VTABLE, 0x7EED03BC           # the PC object's class (its constructor 0x7ECD11F2)
         .equ    MAXLEN, 0x200000                # 2 MiB: one 1024 x 768 x 2 video page is 0x180000
@@ -135,7 +136,11 @@ live:
         mov     (16,a0),d3                      # parameter
         mov     (PC_OBJECT),a3
         mov     BAD_PARAMETER,d2
-        mov     d3,d0
+        cmp     END_SESSION,d3
+        bne     4f
+        call    liveend,[],4                    # the computer ends its session (ImageCaptureCore keeps its own open)
+        bra     3f                              # answer 0x2001
+4:      mov     d3,d0
         and     0xFFFFFEFF,d0                   # without the writes-off bit
         add     -1,d0
         cmp     1,d0
@@ -156,9 +161,14 @@ live:
         mov     d3,d0
         lsr     8,d0
         mov     d0,(writes_off_u)               # 1 with 0x100 (no write skipped yet), else 0
+        mov     (live_on_u),d0
+        cmp     0,d0
+        bne     3f
         mov     1,d0
         mov     d0,(live_on_u)                  # our session holds live view: the shell answers over MTP too
-        mov     OK,d2
+        mov     0x1002,d0                       # the factory responder opens its session (as for the wrapper's)
+        call    adjnote,[],4
+3:      mov     OK,d2
 done:
         mov     d2,d1                           # usb_live_start: answer | parameter << 16, the object word
         mov     d3,d0
@@ -276,7 +286,12 @@ close:
         mov     d1,(4,sp)
         mov     a0,(8,sp)
         mov     a1,(12,sp)
-        mov     (writes_off_u),d1               # usb_session_close: writes_off before, 0
+        mov     (live_on_u),d0
+        cmp     0,d0
+        beq     1f
+        mov     0x1003,d0                       # and closes it again, as it does for the wrapper's CloseSession
+        call    adjnote,[],4
+1:      mov     (writes_off_u),d1               # usb_session_close: writes_off before, 0
         clr     d0
         mov     d0,(writes_off_u)
         mov     d0,(live_on_u)
@@ -303,6 +318,12 @@ tpcoff:
         mov     0x7F0D3822,a0
         ret     [],8
 
+# adjnote: d0 = 0x1002 or 0x1003. The factory responder keeps its own session: the dispatcher's post-step 0x7F08CE8A
+# tells it of OpenSession and CloseSession (its watch list 0x7F0D4DBA holds just these two) only for operations from
+# the Storage wrapper's queue, so over MTP the shell answered 0x2003 (Session Not Open, camera 2026-12-12). This tells
+# it the same way, with the same message 0x7F08CE8A builds ({u16 op, u16 parameter count, u32 parameters}, session 1),
+# through 0x7F08D214. Called with `call adjnote,[],4`; d0, d1, a0 and a1 are not kept.
+
 # adjgate: the ADJ gate 0x7F08CDAC hands a vendor operation to the factory responder (and so 0x902B/0x902A to the
 # shell) only when 0x7F089321 answers 2, which it does for operations from the Storage wrapper's queue. Its
 # `call 0x7F089321,[],4` at 0x7F08CDAF becomes `jmp adjgate`: while `live_on` is 1 (live answered 0x2001 in this
@@ -323,6 +344,39 @@ adjgate:                                        # d2: the operation (0x7F08CDAE 
         jmp     ADJ_BACK
 1:      call    QUEUE_IS_WRAPPER,[],4
         jmp     ADJ_BACK
+
+        .text                                   # (the factory responder's session; the message is data in .text)
+adjnote:
+        mov     adjmsg,a0
+        movhu   d0,(a0)
+        clr     d1
+        cmp     0x1002,d0
+        bne     1f
+        mov     1,d1                            # OpenSession has one parameter, the session id
+1:      movhu   d1,(2,a0)
+        mov     1,d1
+        mov     d1,(4,a0)
+        call    ADJ_NOTE,[a2],88
+        ret     [],4
+
+# liveend: live with END_SESSION. Over MTP, ImageCaptureCore keeps the camera's PTP session open after our client
+# leaves (camera 2026-12-12: live_on and writes_off still 1 in the next client), so CloseSession does not come: the
+# computer ends its session with this instead. Tells the factory responder of a CloseSession when live_on was 1,
+# then clears live_on and writes_off. d0, d1, a0 and a1 are not kept.
+liveend:
+        mov     (live_on_u),d0
+        cmp     0,d0
+        beq     1f
+        mov     0x1003,d0
+        call    adjnote,[],4
+1:      clr     d0
+        mov     d0,(writes_off_u)
+        mov     d0,(live_on_u)
+        ret     [],4
+
+        .balign 4
+adjmsg:
+        .fill   32, 1, 0
 
         .section .vars,"aw"                     # at a fixed place (mkspec.py VARS), which camlink.py reads with peek
 live_on:                                        # 1 while our session holds live view

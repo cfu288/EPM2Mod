@@ -1,4 +1,4 @@
-"""Write data/specs/usb-tools-4.json, its log dictionary and data/builds/usb-tools-4.json: the PTP operations 0x9484
+"""Write data/specs/usb-tools-5.json, its log dictionary and data/builds/usb-tools-5.json: the PTP operations 0x9484
 peek, 0x9487 live and 0x9488 gather for USB live view, and the switch that keeps a live view recording off the card
 (experiments/2026-12-11-usb-live-view/PLAN.md, NOTES.md, ENCODER-NO-CARD.md).
 
@@ -24,10 +24,14 @@ USB mode MTP (usb-tools-4): live also sets `live_on`, which CloseSession, TPC_OF
 is 1, the ADJ gate 0x7F08CDAC passes vendor operations from the MTP queue to the factory responder as it does those
 of the Storage wrapper, so the shell (0x902B, 0x902A) answers over MTP (a jump at 0x7F08CDAF to `adjgate`). The PC
 sub-app's state 0x6005 (MTP connected) takes the list of state 0x6004 (Storage connected), which adds the status-50
-events that start shooting: a data word and a count in segment 3's table 0x7EEDAD70 (Mark One gave the E-M5's MTP
+events that start shooting: a data word and a count in segment 3's table 0x7EEDAD70. The factory responder keeps its
+own session, which it opens and closes when the dispatcher tells it of the wrapper's OpenSession and CloseSession; live
+(when it sets `live_on`) and CloseSession (when `live_on` was 1) tell it the same way, so the shell does not answer
+0x2003 over MTP (Mark One gave the E-M5's MTP
 state the same list). Stock firmware never sends status 50, so a normal MTP connection is unchanged.
-usb-tools-4 replaces usb-tools-3 (camera-tested 2026-12-12 over Storage). The build usb-tools-4 is myset-panel-14 with
-this spec last; it is a developer build: peek reads any RAM address over the cable.
+usb-tools-5 replaces usb-tools-4 (flashed 2026-12-12: over MTP the shell answered 0x2003, because the factory
+responder never heard of a session, and ImageCaptureCore kept the session open, so CloseSession never came), which
+replaced usb-tools-3. The build usb-tools-5 is myset-panel-14 with this spec last; it is a developer build: peek reads any RAM address over the cable.
 """
 
 import copy
@@ -46,9 +50,9 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-4", "myset-panel-14", "usb-tools-4", "2027.01.27"
+NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-5", "myset-panel-14", "usb-tools-5", "2027.01.28"
 NOTES = "experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md"
-LO, END = 0x7F0EB500, 0x7F0EB800                 # overlay B's 0xFF tail is 0x7F0EB484-0x7F0EB800
+LO, END = 0x7F0EB488, 0x7F0EB800                 # overlay B's 0xFF tail is 0x7F0EB484-0x7F0EB800
 CTOR = (0x7E44B71E, "fcde84b40e7f")              # `mov 0x7F0EB484,a2`: overlay B's constructor table, count 0
 CTOR_COUNT = (0x7E44B714, "fcce00000000")        # `mov 0,d2` before it
 SITE_A, OLD_A = 0x7F0898D6, "fccc17910000" "04"   # 0x9117 registration: mov 0x9117,d0; clr d1
@@ -65,7 +69,7 @@ SITE_W = 0x7E6D70C2
 OLD_W = ("800189" "98" "dd73e2eeff0018" "83" "ab" "c836" "fccc00800000" "fcdca24a807e" "cde0a22008"
          "fccc28000704" "fccd02ff0000" "9000" "dd1c9e1a00c00c" "80ff" "fcdcd14a807e" "8d" "cd4fa38008")
 TARGETS = {"REGISTER": 0x7F08E975, "PTP_SEND": 0x7F08EAF5, "PC_CALLBACK": 0x7ECE0A5F, "FWRITE": 0x7E5C5339,
-           "EVPOST": 0x7E880F0C, "QUEUE_IS_WRAPPER": 0x7F089321, "ADJ_BACK": 0x7F08CDB4}
+           "EVPOST": 0x7E880F0C, "QUEUE_IS_WRAPPER": 0x7F089321, "ADJ_BACK": 0x7F08CDB4, "ADJ_NOTE": 0x7F08D214}
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 EVENTS = [
     {"id": 3840, "name": "usb_tools_reg", "level": "info",
@@ -78,8 +82,8 @@ EVENTS = [
      "args": [{"name": "address", "format": "hex"}, {"name": "length", "format": "hex"}]},
     {"id": 3842, "name": "usb_live_start", "level": "info",
      "doc": "0x9487 live. what.answer: 0x2001 = the link callback got status 50 with the parameter's low byte and "
-     "the card writes are off for the session when the parameter has 0x100 (257, 258), 0x201D = the parameter is not "
-     "1, 2, 257 or 258, 0x2019 = no PC object (the word 0x605EFEB0 is 0 or not of the PC class); what.parameter: the "
+     "the card writes are off for the session when the parameter has 0x100 (257, 258), or 512 ended the session "
+     "(live_on and writes_off cleared), 0x201D = the parameter is not 1, 2, 257, 258 or 512, 0x2019 = no PC object (the word 0x605EFEB0 is 0 or not of the PC class); what.parameter: the "
      "parameter sent. object: the word 0x605EFEB0",
      "args": [{"name": "what", "format": "hex", "fields": [
          {"name": "answer", "shift": 0, "bits": 16, "format": "hex"},

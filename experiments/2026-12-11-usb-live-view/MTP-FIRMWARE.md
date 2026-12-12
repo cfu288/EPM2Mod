@@ -41,3 +41,29 @@ Labels: **V** firmware bytes or a named lab run, **I** inferred, **U** unknown.
 | `emulator/hookcheck.py data/builds/usb-tools-4.json` | 0 new early-to-late transfers |
 | `MTP=1 scripts/writeslab.mjs` ([results/writeslab-4.txt](results/writeslab-4.txt)) | the usb-tools-3 checks, and: live sets `live_on`, refusals leave it, the op list build, CloseSession and TPC_OFF clear it; the gate passes an MTP-queue operation to the factory responder only with `live_on` 1, and a wrapper-queue operation always; state 0x6005's list is 0x6004's 8 entries |
 | `GATHER=1 scripts/toolslab.mjs` ([results/toolslab-4.txt](results/toolslab-4.txt)) | peek, live and gather as on usb-tools-3 |
+
+## usb-tools-4 on the camera, and usb-tools-5 (2026-12-12, later)
+
+usb-tools-4 was flashed. Over MTP, peek showed its gate jump at 0x7F08CDAF and the 0x6005 entry. `stage1check.py mtp`
+stopped at the first shell line: `0x902B/15 'pwr level': response 0x2003` (Session Not Open). In the next client,
+`live_on` and `writes_off` still read 1.
+
+| Finding | Evidence | Label |
+|---|---|---|
+| The factory responder keeps its own session. The dispatcher's step after each operation, 0x7F08CE8A, tells it of an operation on its watch list through 0x7F08D214, only for operations from the Storage wrapper's queue (the same test 0x7F089321). The watch list 0x7F0D4DBA holds two operations: 0x1002 OpenSession and 0x1003 CloseSession | code; the list's bytes | V |
+| So over MTP the responder never heard of a session and answered 0x2003 | the camera's answer | V camera; I the link |
+| ImageCaptureCore keeps the camera's PTP session open after the agent's client leaves: CloseSession does not come, so it did not clear the words | `live_on` and `writes_off` 1 in the next client | V camera; I the cause |
+
+usb-tools-5 (usb-tools-4 is the camera record and stays as it is):
+
+- live, when it sets `live_on`, tells the factory responder of an OpenSession (session 1) with the message
+  0x7F08CE8A builds ({u16 op, u16 parameter count, u32 parameters}) through 0x7F08D214 (`adjnote`).
+- live with parameter 0x200 ends our session: it tells the responder of a CloseSession when `live_on` was 1, and
+  clears `live_on` and `writes_off` (`liveend`). The CLI sends it when it closes the link. CloseSession does the same.
+- The tail's code starts at 0x7F0EB488 (all of it one block; the free-space check takes code in the on-demand overlay
+  only as one block that the overlay enters).
+
+What could go wrong, beyond the list above: 0x7F08D214 posts to the responder's task and waits (0x7E50689F), from
+the USB task, as the stock step does; if the responder does not take the message the USB task waits (U). A session
+that ends without live 0x200 (the command killed) leaves the responder's session open until the next connection or
+power-off; then the next live does not tell it again (`live_on` is still 1), which is what it needs.

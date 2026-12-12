@@ -20,6 +20,7 @@ https://github.com/superhighfives/mark-one); no Mark One code is copied here.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import struct
 import sys
@@ -36,7 +37,10 @@ PEEK, LIVE, GATHER = 0x9484, 0x9487, 0x9488
 #: live's parameters: 1 or 2 (the PC link callback's parameter), plus ``WRITES_OFF`` (usb-tools-3) to keep the movie
 #: that a session records off the card until CloseSession.
 WRITES_OFF = 0x100
-LIVE_PARAMETERS = (1, 2, 1 | WRITES_OFF, 2 | WRITES_OFF)
+#: live's parameter that ends our session (usb-tools-4): over MTP, ImageCaptureCore keeps the camera's PTP session open
+#: after our client leaves, so CloseSession, which clears the switches, does not come.
+END_SESSION = 0x200
+LIVE_PARAMETERS = (1, 2, 1 | WRITES_OFF, 2 | WRITES_OFF, END_SESSION)
 #: The card-write switch of usb-tools-3 (uncached view of 0x7F0EB7FC, in overlay B's tail): 0 off; n >= 1 on, with
 #: n - 1 movie writes skipped (the address the usb-tools generator places it at).
 WRITES_OFF_WORD = 0xBF0EB7FC
@@ -47,7 +51,7 @@ PEEK_MAX, LOW, HIGH = 0x200000, 0x80000000, 0xC0000000
 #: The camera's answers.
 OK, NOT_SUPPORTED, BUSY, BAD_PARAMETER = 0x2001, 0x2005, 0x2019, 0x201D
 #: The firmware build that has every operation ``camera live`` uses.
-BUILD = "usb-tools-4"
+BUILD = "usb-tools-5"
 #: The camera's USB product ids: USB mode Storage (connection types 0 and 5) and MTP.
 STORAGE_PRODUCT, MTP_PRODUCT = 0x012E, 0x012F
 #: The read-only PTP operations ``read`` sends, and the parameter counts they take: GetStorageIDs, GetStorageInfo,
@@ -167,6 +171,8 @@ class PtpTransport:
         self.live_session, self.shell_session = live_session, shell_session
         self.guard, self.closer = guard, closer
         self.lock = threading.Lock()
+        #: True once live started shooting: ``close`` then ends the session on the camera too (``END_SESSION``).
+        self.lived = False
 
     def peek(self, address: int, length: int) -> bytes:
         """Return camera RAM.
@@ -191,6 +197,8 @@ class PtpTransport:
         """Send live; return the answer code."""
         with self.lock:
             code, _, _ = self.live_session.request(LIVE, [parameter])
+        if code == OK and parameter != END_SESSION:
+            self.lived = True
         return code
 
     def has_op(self, code: int) -> bool:
@@ -218,9 +226,15 @@ class PtpTransport:
         return answer, data
 
     def close(self) -> None:
-        """Close the session."""
+        """End our session on the camera (live ``END_SESSION``, when live ran), then close the link's session."""
         with self.lock:
-            self.closer()
+            try:
+                if self.lived:
+                    # a firmware before usb-tools-4 answers 0x201D; a link that is gone raises: either way go on
+                    with contextlib.suppress(UnavailableError, OSError):
+                        self.live_session.request(LIVE, [END_SESSION])
+            finally:
+                self.closer()
 
 
 def open_link(allow: camshell.AllowList, transport: str = "auto") -> PtpTransport:

@@ -8,7 +8,7 @@
   "warn",
   "error"
  ],
- "note": "The dictionary of data/builds/usb-tools-4.json: the events of data/logdict/events-292f62eee74e996a.json (data/specs/myset-list.json) and the USB events of data/specs/usb-tools-4.json (experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md). Written by gen/usb-tools/mkspec.py.",
+ "note": "The dictionary of data/builds/usb-tools-5.json: the events of data/logdict/events-292f62eee74e996a.json (data/specs/myset-list.json) and the USB events of data/specs/usb-tools-5.json (experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md). Written by gen/usb-tools/mkspec.py.",
  "tables": {
   "bank_status": "bank_status-0adbad04",
   "card_status": "card_status-e0d07863",
@@ -114,10 +114,10 @@
   "myset_touch-6913b23b",
   "myset_label-33f92a9b",
   "myset_list-ae1f1f57",
-  "usb_tools_reg-1573b968",
-  "usb_peek_refused-86de04d5",
-  "usb_live_start-aa4f3f6f",
-  "usb_gather_refused-40a0e03a",
-  "usb_session_close-fb3fd6f9"
+  "usb_tools_reg-ad596647",
+  "usb_peek_refused-1808c6d2",
+  "usb_live_start-4776efa1",
+  "usb_gather_refused-e5211270",
+  "usb_session_close-4a43dc4e"
  ]
 }

@@ -50,6 +50,8 @@ e.hook(0x7ECE0A5F, 'PC-CALLBACK', () => { cb = { obj: R[A0] >>> 0, group: R[D0] 
 let fw = 0, short = false, events = [];
 e.hook(0x7E5C5339, 'S-FWRITE', () => { fw++; e.ret(short ? 0 : R[D1]); });
 e.hook(0x7E880F0C, 'S-EVPOST', () => { events.push((R[D0] >>> 0).toString(16)); e.ret(0); });
+const notes = [];  // what live and CloseSession tell the factory responder (0x7F08D214): {op, count, parameter}
+if (MTP) e.hook(0x7F08D214, 'S-ADJNOTE', () => { const m = R[A0] >>> 0; notes.push([e.r16(m), e.r16(m + 2), e.r32(m + 4) >>> 0]); e.ret(0); });
 R[PC] = 0x7E421020 | 0; R[SP] = 0x47001FFC | 0; R[PSW] = 0;
 const run = (ms) => e.run({ maxLabMs: ms, maxMs: 600000 });
 run(10);
@@ -73,7 +75,7 @@ const nodes = {};
 const root = e.r32(0xA06DFC74) >>> 0;
 for (let n = e.r32(root + 12) >>> 0, k = 0; n && k < 200; n = e.r32(n + 12) >>> 0, k++) nodes[e.r16(n).toString(16)] = e.r32(n + 8) >>> 0;
 const LIVE = nodes['9487'];
-ok(LIVE >= 0x7F0EB500 && LIVE < 0x7F0EB800, `live is registered at 0x${(LIVE ?? 0).toString(16)}`);
+ok(LIVE >= 0x7F0EB484 && LIVE < 0x7F0EB800, `live is registered at 0x${(LIVE ?? 0).toString(16)}`);
 ok((e.r32(WRITES_OFF) >>> 0) === 0, 'writes_off is 0 after the op list build');
 if (MTP) ok((e.r32(LIVE_ON) >>> 0) === 0, 'live_on is 0 after the op list build');
 
@@ -125,10 +127,19 @@ e.w32(0xA05B1304, file0);
 
 if (MTP) {
   e.w32(PC_OBJECT, FAKE_PC); e.w32(FAKE_PC, PC_VTABLE);
-  for (const [p, want] of [[0x101, 1], [0x201, 1], [1, 1]]) {
+  for (const [p, want, note] of [[0x101, 1, '1002,1,1'], [0x201, 1, ''], [1, 1, '']]) {
     e.w32(LIVE_ON, p === 0x101 ? 0 : 1);
+    notes.length = 0;
     call(LIVE, p);
-    ok((e.r32(LIVE_ON) >>> 0) === want, `live 0x${p.toString(16)}: live_on ${e.r32(LIVE_ON) >>> 0}`);
+    ok((e.r32(LIVE_ON) >>> 0) === want && notes.map((n) => n.map((x) => x.toString(16)).join(',')).join(' ') === note,
+      `live 0x${p.toString(16)}: live_on ${e.r32(LIVE_ON) >>> 0}, told the factory responder: ${JSON.stringify(notes)}`);
+  }
+  for (const [was, note] of [[1, '1003,0,1'], [0, '']]) {
+    e.w32(LIVE_ON, was); e.w32(WRITES_OFF, 4); notes.length = 0;
+    const r = call(LIVE, 0x200);
+    ok(r.code === 0x2001 && (e.r32(LIVE_ON) >>> 0) === 0 && (e.r32(WRITES_OFF) >>> 0) === 0
+      && notes.map((n) => n.map((x) => x.toString(16)).join(',')).join(' ') === note,
+      `live 0x200 with live_on ${was}: answer 0x${r.code.toString(16)}, live_on ${e.r32(LIVE_ON) >>> 0}, writes_off ${e.r32(WRITES_OFF) >>> 0}, told: ${JSON.stringify(notes)}`);
   }
   e.w32(PC_OBJECT, oldWord);
   let queue = 1, adj = 0;
@@ -151,9 +162,10 @@ if (MTP) {
 }
 // 4. CloseSession
 e.w16(SESSION, 1); e.w32(WRITES_OFF, 1);
-if (MTP) e.w32(LIVE_ON, 1);
+if (MTP) { e.w32(LIVE_ON, 1); notes.length = 0; }
 r = call(0x7F0937BE, 0);
-if (MTP) ok((e.r32(LIVE_ON) >>> 0) === 0, `CloseSession: live_on ${e.r32(LIVE_ON) >>> 0}`);
+if (MTP) ok((e.r32(LIVE_ON) >>> 0) === 0 && JSON.stringify(notes) === JSON.stringify([[0x1003, 0, 1]]),
+  `CloseSession: live_on ${e.r32(LIVE_ON) >>> 0}, told the factory responder: ${JSON.stringify(notes)}`);
 ok(r.done && r.code === 0x2001 && e.r16(SESSION) === 0 && (e.r32(WRITES_OFF) >>> 0) === 0,
   `CloseSession: answer 0x${r.code.toString(16)}, session word ${e.r16(SESSION)}, writes_off ${e.r32(WRITES_OFF) >>> 0}`);
 e.w32(WRITES_OFF, 3);
