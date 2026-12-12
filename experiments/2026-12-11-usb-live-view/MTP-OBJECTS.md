@@ -105,23 +105,16 @@ Expected result: the count remains unchanged after the photo, and the node layou
 changes, the camera is already adding the photo and the gap is on the host side. Next, run candidate 0's setup in the
 lab to check the rebuild and node layout before building anything.
 
-## Where usb-tools-6 stopped (2026-12-12, paused for the webcam)
+## usb-tools-6 (2026-12-12)
 
-The work in progress is objsync (candidate 0 done in the firmware): 0x9489 closes the object list and opens it again
-with the arguments OpenSession gives it in plain mode, then sends ObjectAdded for each handle above the old count
-(`gen/usb-tools/usb.s`, `objsync`; code in segment 2 at 0x7EBF2280; registration in REG_A and REG_B, 872 of 876 B of
-overlay B's tail). `uv run epm2mod build make usb-tools-6` passes the free-space check, boot-test and update-path-test
-(sha256 ac306f0059cd199712100ad0b9e624ec57073d991df972a87cababddfce10c7d, standard image). Not flashed, not logged in
-the camera log.
+The build adds objsync (0x9489) and live 3. Nothing here has run on a camera.
 
-The lab check `scripts/objlab.mjs` is not passing yet:
-
-- Its first call through the pad does not return (toolslab.mjs has the same warm-up call); the second run with a
-  warm-up call was stopped before it ended.
-- After OpenSession in the lab the list holds only DCIM and 100OLYMP, not the two files on the lab card. Next step:
-  check whether GetObjectHandles 0x7F093B30 (through 0x7F090183) lists a folder's files when first asked. If it does,
-  the count that objsync compares does not cover files, and objsync must count after a list call.
-- The shell lines (`file memdump`) stopped on the pad's stop reason; the script now clears it.
-
-Left: those fixes, the lab check passing, hookcheck, `build check` on both variants, the Disable IBIS build, the full
-suite, the CLI calling objsync in camtether (only when GetStorageInfo's free space changed), and the camera log entry.
+| Point | Finding | Label |
+|---|---|---|
+| Files at OpenSession | The stock scan lists the files of DCIM's folders when OpenSession runs (the recursion 0x7F08FFF2 goes to depth 3). GetObjectHandles lists nothing more (lab: GetObjectHandles after OpenSession left the count as it was) | V code; V lab |
+| The lab's folder lister | It returned no entries on some calls, OpenSession's too: OpenSession listed DCIM and 100OLYMP without their files, and of three objsync calls one listed the two files ([results/objlab.txt](results/objlab.txt)). The camera listed the files at each connection (camera run, 2026-12-12) | V lab; I (lab only) |
+| What objsync compares | A copy of the list before (the upper half of the pool, at most 9,000 nodes), walked beside the new list in scan order. A node of the same size, cluster and name is old; any other node is new and gets ObjectAdded. A new list with fewer nodes than the copy is replaced by the copy, and objsync answers 0x2019 | V lab |
+| Node fields | +16 is the first cluster and +20 the size (the lab's complete list: P1010001.JPG has 3 and 70,177), not as section 1 says | V lab |
+| live 3 | Opens our session only: live_on 1, the factory responder told of an OpenSession, no PC link callback, writes_off as it was | V lab (`objlab.mjs`, `writeslab.mjs` with OPEN=1) |
+| The tether watcher | Sends objsync when the card's free space changed, and again at the next poll after 0x2019 | V unit tests |
+| On the camera | Whether the scan's time during a stream causes frame drops, whether ImageCaptureCore passes ObjectAdded to the helper, and whether a photo's ORF is complete when objsync runs | U |

@@ -2,6 +2,7 @@
 // Run from the repository root:
 //   emulator/emu-run build/usb-tools-3.BIN $PWD/experiments/2026-12-11-usb-live-view/scripts/writeslab.mjs
 //   MTP=1 emulator/emu-run build/usb-tools-4.BIN $PWD/experiments/2026-12-11-usb-live-view/scripts/writeslab.mjs
+//   MTP=1 OPEN=1 emulator/emu-run build/usb-tools-6.BIN $PWD/experiments/2026-12-11-usb-live-view/scripts/writeslab.mjs
 // The lab cannot record a movie (NOTES.md, ENCODER-NO-CARD.md section 5), so this calls the parts directly:
 // 1. Builds builder A's op list through a pad and finds live (0x9487) and the word writes_off (WRITES_OFF, uncached).
 // 2. live with a stand-in PC object: 1 and 2 leave writes_off 0; 0x101 and 0x102 set it to 1; 0, 3 and 0x201 are
@@ -98,10 +99,12 @@ call(LIVE, 0);  // the lab's first call after the builder never reaches its entr
 const oldWord = e.r32(PC_OBJECT) >>> 0;
 e.w32(FAKE_PC, PC_VTABLE);
 e.w32(PC_OBJECT, FAKE_PC);
-for (const [p, want, after] of [[1, 0x2001, 0], [0x101, 0x2001, 1], [0, 0x201D, 1], [3, 0x201D, 1], [0x201, 0x201D, 1], [2, 0x2001, 0], [0x102, 0x2001, 1]]) {
+// usb-tools-6 (OPEN=1): live 3 opens the session only, so it answers 0x2001 with no callback and writes_off as it was
+const open3 = process.env.OPEN ? 0x2001 : 0x201D;
+for (const [p, want, after] of [[1, 0x2001, 0], [0x101, 0x2001, 1], [0, 0x201D, 1], [3, open3, 1], [4, 0x201D, 1], [0x201, 0x201D, 1], [2, 0x2001, 0], [0x102, 0x2001, 1]]) {
   const r = call(LIVE, p);
   const word = e.r32(WRITES_OFF) >>> 0;
-  const cbOk = want === 0x2001 ? r.cb && r.cb.param === (p & 0xFF) && r.cb.status === 50 : r.cb === null;
+  const cbOk = want === 0x2001 && p !== 3 ? r.cb && r.cb.param === (p & 0xFF) && r.cb.status === 50 : r.cb === null;
   ok(r.done && r.code === want && word === after && cbOk,
     `live 0x${p.toString(16)}: answer 0x${r.code.toString(16)}, writes_off ${word}, callback ${JSON.stringify(r.cb)}`);
 }

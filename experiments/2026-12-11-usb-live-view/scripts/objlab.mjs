@@ -8,9 +8,9 @@
 //    it was, no event.
 // 4. live 3 (usb-tools-6) opens our session only: answers 0x2001, sets live_on, tells the factory responder of an
 //    OpenSession (0x1002), does not call the PC link callback (no shooting) and leaves writes_off as it was.
-// 5. With our session open, the shell makes a new folder DCIM/101OLYMP through the camera's own file system (the lab's
-//    folder lister returns no files inside 100OLYMP, so a new folder stands in for a new photo; a file at that level is
-//    not admitted by the scan's DCF filter). objsync answers 0x2001 with the first new handle and the number of new
+// 5. With our session open, the list before is made to lack its last node (count - 1, that slot cleared), as if the
+//    card had gained it since OpenSession: the lab cannot add a file (its folder lister returns no files inside
+//    100OLYMP, and the console gives no shell prompt here). objsync answers 0x2001 with the first new handle and the number of new
 //    nodes, the list holds the new folder under that handle, the nodes of before keep their handles and names, and the
 //    event sender 0x7F08ECAF is called with 0x4002 once for each new handle. A second objsync adds nothing. live 0x200
 //    ends the session (live_on 0, 0x1003 to the factory responder).
@@ -48,6 +48,14 @@ if (process.env.DIAG) {  // the scan's filter: each entry's name and depth, and 
   e.hook(0x7F0958AB, 'LISTER', () => console.log(`lister path ${nm(R[A0])}${nm((R[A0] >>> 0) + 12)} d0=${h(R[D0])}`));
   e.hook(0x7F09007F, 'LISTER-RET', () => console.log(`  lister -> ${h(R[D0])}`));
   e.hook(0x7F090E7B, 'ENTRY', () => console.log(`entry a0 ${nm(R[A0])} d0=${h(R[D0])}`));
+}
+if (process.env.DIAG2) {  // the database open's arguments, from OpenSession and from objsync
+  e.hook(0x7F08FA0B, 'DB-OPEN', () => console.log(`db open d0=${h(R[D0])} d1=${h(R[D1])} a0=${h(R[A0])} a1=${h(R[A1])} ` +
+    `stack ${[36, 40, 44].map((o) => h(e.r32(R[SP] + o)))} from ${h(R[MDR])}`));
+  e.hook(0x7F08FFF2, 'SCAN', () => console.log(`  scan depth ${R[D1]} handle ${R[D0]} count ${e.r32(0xA06DFDB0)}`));
+  e.hook(0x7F090E7B, 'ENTRY', () => console.log(`  entry ${Buffer.from(e.rd(R[A0] >>> 0, 12)).toString('latin1')}`));
+  e.hook(0x7F08FA34, 'DB-OPEN-RET', () => console.log(`  db open -> ${h(R[D0])} count ${e.r32(0xA06DFDB0)}`));
+  e.hook(0x7F08FA48, 'DB-CLOSE-RET', () => console.log(`db close: in use ${e.r16(0xA06DFDA0)} count ${e.r32(0xA06DFDB0)}`));
 }
 R[PC] = 0x7E421020 | 0; R[SP] = 0x47001FFC | 0; R[PSW] = 0;
 const run = (ms) => e.run({ maxLabMs: ms, maxMs: 900000 });
@@ -141,19 +149,49 @@ ok(r.done && r.code === 0x2001 && e.r32(LIVE_ON) === 1 && cb === null && e.r32(W
   `live 3: 0x${r.code.toString(16)}, live_on ${e.r32(LIVE_ON)}, PC callback ${JSON.stringify(cb)}, writes_off ${e.r32(WRITES_OFF)}, notes ${notes.map(h)}`);
 e.w32(WRITES_OFF, 0);
 
-// 5. a new folder, objsync
-for (const l of ['file cd /DCIM', 'file mkdir 101OLYMP', 'file ls -l']) console.log(`> ${l}\n${line(l)}`);
-r = call(sync.handler);
-const d1 = db(), after = objects();
-const added = Object.entries(after).filter(([k, v]) => before[k] !== v);
-ok(r.done && r.code === 0x2001 && r.count === 2 && r.p2 === added.length && r.p2 >= 1 && d1.count === d0.count + r.p2,
-  `objsync after a new folder: 0x${r.code.toString(16)}, parameters ${r.count}: first new ${r.p1}, added ${r.p2}; list ${JSON.stringify(d1)}`);
-ok(added.length >= 1 && Number(added[0][0]) === r.p1 && added.some(([, v]) => v.startsWith('101OLYMP')), `the new nodes: ${JSON.stringify(added)}`);
-ok(Object.entries(before).every(([k, v]) => after[k] === v), 'the nodes of before keep their handles and names');
-ok(r.events.length === added.length && r.events.every((ev, n) => ev.code === 0x4002 && ev.p1 === Number(added[n][0])),
-  `ObjectAdded sent: ${JSON.stringify(r.events)}`);
-r = call(sync.handler);
-ok(r.done && r.code === 0x2001 && r.p2 === 0 && r.events.length === 0 && db().count === d1.count, `objsync again: 0x${r.code.toString(16)}, added ${r.p2}, events ${r.events.length}`);
+// 5. objsync's own rule, checked at every call: the lab's folder lister returns no entries on some calls (OpenSession's
+// too), so a scan may come back short. For each call: with 0x2001, ObjectAdded goes to exactly the nodes of the new
+// list whose size, cluster and name the list before did not hold (the parameters name the first and their number);
+// with 0x2019 (a shorter list), the list is as it was and no event goes out.
+const keys = () => {  // handle -> size|cluster|name of each node
+  const d = db(), out = {};
+  for (let n = 1; n <= d.count; n++) {
+    const at = POOL + 48 * n;
+    out[e.r32(at) >>> 0] = `${e.r32(at + 16) >>> 0}|${e.r32(at + 20) >>> 0}|${Buffer.from(e.rd(at + 24, 11)).toString('latin1')}`;
+  }
+  return out;
+};
+const sync1 = (what) => {
+  const prev = keys(), t = call(sync.handler), now = keys();
+  const had = new Set(Object.values(prev));
+  const fresh = Object.keys(now).map(Number).filter((k) => !had.has(now[k]));
+  const evs = t.events.map((ev) => ev.p1);
+  const good = t.code === 0x2001
+    ? t.count === 2 && t.p2 === fresh.length && (fresh.length === 0 || t.p1 === fresh[0]) &&
+      JSON.stringify(evs) === JSON.stringify(fresh) && t.events.every((ev) => ev.code === 0x4002)
+    : t.code === 0x2019 && JSON.stringify(now) === JSON.stringify(prev) && evs.length === 0;
+  ok(t.done && good, `${what}: 0x${t.code.toString(16)}, ${Object.keys(prev).length} -> ${Object.keys(now).length} nodes, ` +
+    `first new ${t.p1}, added ${t.p2}, events ${JSON.stringify(evs)}, new by the rule ${JSON.stringify(fresh)}`);
+  return { t, now };
+};
+// until two calls in a row give the same full list (the files listed)
+let full = null;
+for (let k = 1, run1 = null; k <= 10; k++) {
+  const { now } = sync1(`objsync ${k} (until the list is complete)`);
+  if (run1 && JSON.stringify(now) === JSON.stringify(run1) && Object.keys(now).length > d0.count) { full = now; break; }
+  run1 = now;
+}
+ok(full !== null, `a complete list: ${JSON.stringify(full)}`);
+// the list before without its last node, as if the card had gained it since: the next complete scan reports it
+const count = db().count, last = POOL + 48 * count, lastHandle = e.r32(last) >>> 0;
+e.wr(last, new Uint8Array(48));
+e.w32(DB + 24, count - 1);
+let reported = false;
+for (let k = 1; k <= 10 && !reported; k++) {
+  const { t, now } = sync1(`objsync ${k} with node ${lastHandle} taken out of the list before`);
+  reported = t.code === 0x2001 && t.events.some((ev) => ev.p1 === lastHandle) && JSON.stringify(now) === JSON.stringify(full);
+}
+ok(reported, `node ${lastHandle} came back under its own handle with ObjectAdded, and every other node kept its handle`);
 notes = [];
 r = call(LIVE, 0x200);
 ok(r.done && r.code === 0x2001 && e.r32(LIVE_ON) === 0 && notes.join() === String(0x1003), `live 0x200: 0x${r.code.toString(16)}, live_on ${e.r32(LIVE_ON)}, notes ${notes.map(h)}`);

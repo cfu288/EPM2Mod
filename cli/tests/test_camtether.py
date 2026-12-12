@@ -50,6 +50,7 @@ class Card:
         self.pending = b""
         self.partial = partial
         self.objsync = False  # True: the firmware has objsync (usb-tools-6), which lists the card again
+        self.short = 0  # how many objsync calls answer 0x2019 first
         self.reads: list[int] = []
         self.lives: list[int] = []
         self.lines: list[str] = []
@@ -76,6 +77,9 @@ class Card:
             if code == camlink.OBJSYNC:
                 if not self.objsync:
                     return camlink.NOT_SUPPORTED, b""
+                if self.short:
+                    self.short -= 1
+                    return camlink.BUSY, b""  # a scan came back short: the camera kept the list
                 self.start = set(self.files)
                 return camlink.OK, b""
             if code == 0x1007:
@@ -155,8 +159,10 @@ class WatcherTests(unittest.TestCase):
         self.assertEqual(watcher.poll(), [])
         self.assertNotIn(camlink.OBJSYNC, card.reads)  # nothing changed: no rebuild
         card.files[500] = ("P1010002.JPG", b"x" * 10)  # a handle the next-handle probe does not reach
+        card.short = 1
+        self.assertEqual(watcher.poll(), [])  # 0x2019: asked again at the next poll, with no new free space
         self.assertEqual([(p.handle, p.found) for p in watcher.poll()], [(500, "list")])
-        self.assertEqual(card.reads.count(camlink.OBJSYNC), 1)
+        self.assertEqual(card.reads.count(camlink.OBJSYNC), 2)
 
     def test_the_next_handle_when_neither_list_nor_event_shows_it(self) -> None:
         card = Card()

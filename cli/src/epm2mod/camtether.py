@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from .camlink import (
+    BUSY,
     FOLDER,
     OBJSYNC,
     OK,
@@ -95,9 +96,9 @@ class Watcher:
         """
         free = free_bytes(self.link)
         if self.free is not None and free != self.free:
-            self.link.read(
-                OBJSYNC, []
-            )  # 0x2005 on a firmware before usb-tools-6: the other signs remain
+            # 0x2019: a scan came back short, so ask again at the next poll; 0x2005: a firmware before usb-tools-6
+            if self.link.read(OBJSYNC, [])[0] == BUSY:
+                free = self.free
         self.free = free
         raw, items = self.link.events()
         for code, params in events(raw):

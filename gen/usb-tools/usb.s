@@ -453,7 +453,9 @@ writes_off:                                     # 0: off; n >= 1: on, n - 1 movi
 # copy together in scan order: a node equal to the next copied one (size, first cluster, 8.3 name) was there before;
 # any other node is new, and it sends the PTP event ObjectAdded (0x4002) with that node's handle. It answers 0x2001
 # with two parameters: the first new handle (0 when none) and the number of new nodes. With no live session, another
-# mode, or a list of SAVE_MAX nodes or more (the copy must fit), it answers 0x2019 and changes nothing. The scan
+# mode, or a list of SAVE_MAX nodes or more (the copy must fit), it answers 0x2019 and changes nothing. When the new
+# list has fewer nodes than the copy (a folder listing came back empty), it puts the copy back and answers 0x2019, so
+# the computer never sees objects vanish and come back as new. The scan
 # numbers the objects in its order from the same first handle, so the files of before keep their handles while the
 # new ones come last in their folder; a new folder shifts the handles after it, and a file removed during the session
 # makes the nodes after it count as new. It writes usb_objsync. The handler is in segment 2 (overlay B's tail is full).
@@ -527,7 +529,30 @@ ocopy:  cmp     0,d1
         mov     POOL,a0
         mov     FILTER,a1
         call    DB_OPEN,[d2,d3,a2,a3],32        # as OpenSession 0x7F093792
-        mov     POOL+48,a2                      # the new list, slot 1
+        mov     (40,sp),d1                      # fewer nodes than before: the scan missed a folder (the lab's folder
+        mov     (DB+24),d0                      # lister returned no entries on some calls); put the list of before
+        cmp     d1,d0                           # back and answer 0x2019
+        bcc     owalk0
+        mov     d1,(DB+24)
+        mov     d1,d0
+        asl     2,d1
+        mov     d1,d0
+        add     d0,d1
+        add     d0,d1
+        mov     SAVE,a0
+        mov     POOL+48,a1
+oback:  cmp     0,d1
+        beq     2f
+        mov     (a0),d0
+        mov     d0,(a1)
+        inc4    a0
+        inc4    a1
+        add     -1,d1
+        bra     oback
+2:      mov     0xDEADBEEF,d0                   # the slot after the last node, as the scan leaves it
+        mov     d0,(a1)
+        bra     odone
+owalk0: mov     POOL+48,a2                      # the new list, slot 1
         mov     SAVE,a3                         # the copy
         mov     (DB+24),d2                      # new nodes left to walk
 owalk:  cmp     0,d2
