@@ -1,0 +1,62 @@
+# stress-2.src: real-world Preset MF and Load Looks adversarial stress test for v2026.12.11 (myset-panel-14).
+#   PMFMODES: Preset MF pressed in MF mode and in Movie mode does not hang or corrupt focus
+#   MISSING:  Load Looks with no EPM2LOOK.BIN on the card refuses cleanly
+test     stress-2
+build    myset-panel-14
+criteria PRE PMFMODES MISSING
+changes  settings
+pace     0.6
+
+step "Start in live view, leave any active Myset, record starting mode"
+  key MENU OK
+  wait 1.5
+  get 43 as START
+  set 442 0
+  set 291 0
+  set 672 0
+  expect state == 0x5100 [PRE]
+
+step "PMFMODES: bind Fn to Preset MF, press Fn in MF mode and in Movie mode"
+  set 47 621
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT RIGHT OK MENU MENU MENU
+  expect get 47 == 621 [PMFMODES]
+  set 291 1
+  set 672 0
+  set 677 0
+  key MENU DOWN DOWN OK
+  wait 1.5
+  key MENU DOWN DOWN OK
+  wait 1.5
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event snap_drive target == 2000 [PMFMODES]
+  expect get 25 == 1 [PMFMODES] camera
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect state == 0x5100 [PMFMODES]
+  expect get 291 == 1 [PMFMODES] camera
+  set 291 0
+  key MENU RIGHT RIGHT RIGHT RIGHT RIGHT OK
+  wait 2.5
+  expect state == 0x5300 [PMFMODES]
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 2
+  expect state == 0x5300 [PMFMODES]
+  key MENU RIGHT OK
+  wait 1.5
+  expect get 43 == START [PMFMODES]
+  expect state == 0x5100 [PMFMODES]
+
+step "MISSING: trigger Load Looks with no EPM2LOOK.BIN on the card"
+  set 449 0 current
+  key MENU MENU
+  wait 6
+  expect get 449 == 1 [MISSING]
+  expect event card_task flags.mode == load status == 0x7F033EC8 [MISSING] camera
+  expect state == 0x5100 [MISSING]
