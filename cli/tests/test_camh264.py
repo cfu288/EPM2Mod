@@ -588,7 +588,7 @@ class RecCamera:
         import struct
 
         words = {camh264.RING_ENTRY: self.BASE, camh264.MEDIA_OVERRIDE: 0xFFFF, camh264.MEDIA_STATE: self.card,
-                 camh264.LIMIT: 47850}
+                 camh264.LIMIT: 47850, camlink.WRITES_OFF_WORD: 41}
         if address in words:
             return struct.pack("<I", words[address]).ljust(length, b"\0")
         if self.BASE <= address < self.BASE + camh264.RING_SPAN:
@@ -735,6 +735,15 @@ class RecorderTests(unittest.TestCase):
         with self.assertRaises(camlink.StartError):
             cam.record(lambda r: None)
         self.assertEqual(cam.lines, self.PRESS * 2)
+
+    def test_the_skipped_writes_are_read_at_the_stop(self) -> None:
+        cam = RecCamera()
+        recorder = cam.recorder()
+        recorder.writes_off = True
+        with camh264.recording(recorder):
+            pass
+        self.assertEqual(recorder.skipped, 40)
+        self.assertTrue(any("skipped 40 movie writes" in line for line in cam.said), cam.said)
 
     def test_restart_before_the_limit(self) -> None:
         cam = RecCamera()

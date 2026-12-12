@@ -973,7 +973,7 @@ Examples:
 ```sh
 uv sync --extra usb
 epm2mod camera live
-epm2mod camera live --report session.json
+epm2mod camera live --report REPORT
 ```
 
 ### epm2mod camera control

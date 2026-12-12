@@ -1876,6 +1876,8 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
                 started = True
                 if decoder is not None:
                     recorder = camh264.Recorder(link, say)
+                    recorder.writes_off = not args.save_movie
+                    report.recorders.append(recorder)
                     with camh264.recording(recorder):
                         decoder.started = False
                         count, _ = camh264.run(

@@ -332,6 +332,8 @@ class Report:
         self.marks: list[tuple[float, int]] = (
             []
         )  # (clock time of the screen change, 1 white or 0 black)
+        #: The recorders of the session (``camh264.Recorder``): their ``skipped`` counts, for D1.
+        self.recorders: list[Any] = []
         self.lock = threading.Lock()
 
     def served(
@@ -419,6 +421,7 @@ class Report:
                 )
                 for s, end in restarts
             ],
+            "writes_skipped": [r.skipped for r in self.recorders],
             "delay_median": round(statistics.median(delays), 3) if delays else None,
             "delays": len(delays),
         }

@@ -30,7 +30,7 @@ import time
 from collections.abc import Callable, Iterator
 from typing import Any
 
-from .camlink import HIGH, LOW, PEEK_MAX, StartError, Transport
+from .camlink import HIGH, LOW, PEEK_MAX, WRITES_OFF_WORD, StartError, Transport
 from .camlive import PAGES, Profile, Report
 from .camshell import SETUP, deferred_signals
 from .errors import UnavailableError
@@ -586,6 +586,9 @@ class Recorder:
         #: When the running recording must be restarted (``clock`` time), from the recorder's limit.
         self.restart_at = 0.0
         self.presses: list[tuple[float, str]] = []
+        #: True when live switched the card writes off: ``stop`` then reads how many writes the camera skipped.
+        self.writes_off = False
+        self.skipped: int | None = None
 
     def press(self, why: str) -> None:
         """Press and release the movie button, as a hand press does; say each line and its answer.
@@ -696,10 +699,23 @@ class Recorder:
                 self.say(
                     f"recording stopped: the encoder writes no more ({check + 1} checks)"
                 )
+                self.count_skips()
                 return
         self.say(
             "the encoder still writes 5 s after the stop press: the recording goes on; press the movie button "
             "on the camera"
+        )
+
+    def count_skips(self) -> None:
+        """With the card writes off, read and say how many movie writes the camera skipped (usb-tools-3)."""
+        if not self.writes_off:
+            return
+        word: int = struct.unpack("<I", self.link.peek(WRITES_OFF_WORD, 4))[0]
+        self.skipped = word - 1 if word else None
+        self.say(
+            f"the camera skipped {self.skipped} movie writes: nothing was written to the card"
+            if word
+            else "the card-write switch was off: the movie may have been written to the card"
         )
 
     def restart(self) -> None:

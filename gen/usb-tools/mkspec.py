@@ -48,6 +48,8 @@ CTOR_COUNT = (0x7E44B714, "fcce00000000")        # `mov 0,d2` before it
 SITE_A, OLD_A = 0x7F0898D6, "fccc17910000" "04"   # 0x9117 registration: mov 0x9117,d0; clr d1
 SITE_B, OLD_B = 0x7F089941, "2c0110" "8501" "9501"   # 0x1001 registration: mov 0x1001,d0; mov 1,d1; mov 1,a1
 SITE_C, OLD_C = 0x7F0937D1, "00" "fc834c036ea0"     # CloseSession: clr d0; movhu d0,(0xA06E034C)
+SITE_D, OLD_D = 0x7F089442, "92" "fcdc22380d7f"     # TPC_OFF: mov a0,a2; mov 0x7F0D3822,a0
+VARS = 0x7F0EB7F8                                   # saved_a1, writes_off (camlink.WRITES_OFF_WORD reads the second)
 # QT_FILE's writer from its fileif_fwrite call to its `clr d0; ret [d2,d3,a2],16` at 0x7E6D7105, which stays
 SITE_W = 0x7E6D70C2
 OLD_W = ("800189" "98" "dd73e2eeff0018" "83" "ab" "c836" "fccc00800000" "fcdca24a807e" "cde0a22008"
@@ -82,8 +84,8 @@ EVENTS = [
          {"name": "row_bytes", "shift": 0, "bits": 16, "format": "dec"},
          {"name": "rows", "shift": 16, "bits": 16, "format": "dec"}]}]},
     {"id": 3844, "name": "usb_session_close", "level": "info",
-     "doc": "CloseSession closed the PTP session and switched the card writes back on. writes_off: 1 when a live with "
-     "0x100 had switched them off (a movie recorded in the session wrote nothing to the card), 0 otherwise",
+     "doc": "CloseSession closed the PTP session and switched the card writes back on. writes_off: 0 when they were on; "
+     "n >= 1 when a live with 0x100 had switched them off, and n - 1 movie writes were skipped",
      "args": [{"name": "writes_off", "format": "dec"}, {"name": "zero", "format": "hex"}]},
 ]
 
@@ -117,7 +119,7 @@ def main():
     desc = json.load(open(os.path.join(ROOT, "data", "builds", BASE_BUILD + ".json")))
     blk, _ = image(desc["specs"])
     o = Ops(blk, b"")
-    for site, old in (CTOR, CTOR_COUNT, (SITE_A, OLD_A), (SITE_B, OLD_B), (SITE_C, OLD_C), (SITE_W, OLD_W)):
+    for site, old in (CTOR, CTOR_COUNT, (SITE_A, OLD_A), (SITE_B, OLD_B), (SITE_C, OLD_C), (SITE_D, OLD_D), (SITE_W, OLD_W)):
         assert o.get(site, len(old) // 2).hex() == old, hex(site)
     assert o.get(0x7F0EB484, 0x7F0EB800 - 0x7F0EB484) == b"\xff" * (0x7F0EB800 - 0x7F0EB484), "the tail is in use"
     old_id, bid = dictionary(desc["specs"])
@@ -130,7 +132,8 @@ def main():
     asm += open(os.path.join(HERE, "usb.s")).read()
     args = ["--defsym=%s=%#x" % kv for kv in TARGETS.items()] + ["--defsym=log_put=%#x" % at[2]]
     args += ["--section-start=.text=%#x" % LO, "--section-start=.hooka=%#x" % SITE_A, "--section-start=.hookb=%#x" % SITE_B,
-             "--section-start=.hookc=%#x" % SITE_C, "--section-start=.hookw=%#x" % SITE_W]
+             "--section-start=.hookc=%#x" % SITE_C, "--section-start=.hookw=%#x" % SITE_W,
+             "--section-start=.hookd=%#x" % SITE_D, "--section-start=.vars=%#x" % VARS]
     s, ob, e, sb = (os.path.join(work, "usb." + k) for k in ("s", "o", "elf", "bin"))
     with open(s, "w") as fh:
         fh.write(asm)
@@ -146,10 +149,14 @@ def main():
         return open(sb, "rb").read()
 
     code = section(".text")
-    assert LO + len(code) <= END, "usb.s does not fit: %d B, %d free" % (len(code), END - LO)
-    o.add(LO, code, "REG_A, REG_B, peek (0x9484), live (0x9487), gather (0x9488), close and the word writes_off: %d B in overlay B's 0xFF tail (0x7F0EB484-"
-          "0x7F0EB800; the constructor table word 0x7F0EB484 is read with a count of 0), %d B left"
-          % (len(code), END - LO - len(code)))
+    assert LO + len(code) <= VARS, "usb.s does not fit: %d B, %d free" % (len(code), VARS - LO)
+    assert (syms["saved_a1"], syms["writes_off"]) == (VARS, VARS + 4), syms
+    used = len(code)
+    code += b"\xff" * (VARS - LO - used) + section(".vars")
+    assert LO + len(code) == END
+    o.add(LO, code, "REG_A, REG_B, peek (0x9484), live (0x9487), gather (0x9488), close and tpcoff: %d B in overlay B's 0xFF "
+          "tail (0x7F0EB484-0x7F0EB800; the constructor table word 0x7F0EB484 is read with a count of 0), %d B left; "
+          "the words saved_a1 and writes_off at 0x%08X" % (used, VARS - LO - used, VARS))
     for site, old, sect, what in ((SITE_A, OLD_A, ".hooka", "builder A (Storage): `mov 0x9117,d0; clr d1` -> "
                                    "`call REG_A,[d2,d3,a2,a3],20`, which registers 0x9484, 0x9487 and 0x9488 and sets d0 and d1 as before"),
                                   (SITE_B, OLD_B, ".hookb", "builder B (MTP): `mov 0x1001,d0; mov 1,d1; mov 1,a1` -> "
@@ -162,6 +169,10 @@ def main():
     assert len(hook) == len(OLD_C) // 2 and hook[0] == 0xDD and struct.unpack("<i", hook[1:5])[0] + SITE_C == syms["close"]
     o.add(SITE_C, hook, "CloseSession (both builders): `clr d0; movhu d0,(0xA06E034C)` -> `call close,[],16`, which does "
           "the same, clears writes_off and writes usb_session_close")
+    hook = section(".hookd")
+    assert len(hook) == len(OLD_D) // 2 and hook[0] == 0xDD and struct.unpack("<i", hook[1:5])[0] + SITE_D == syms["tpcoff"]
+    o.add(SITE_D, hook, "TPC_OFF 0x7F089442, the USB task's disconnect command: `mov a0,a2; mov 0x7F0D3822,a0` -> "
+          "`call tpcoff,[],8`, which clears writes_off and does the same two moves")
     write = section(".hookw")
     room = len(OLD_W) // 2
     assert SITE_W + room == 0x7E6D7105 and o.get(SITE_W + room, 4).hex() == "00dfe010", "the writer's end moved"
@@ -172,6 +183,7 @@ def main():
           "done and fileif_fwrite is not called; otherwise as stock. A short write posts RECMOVIE_ERROR 0x04070028 "
           "code 0xFF02 as stock; its two debug prints are left out to make room")
     hits = L.branch_targets_inside([(SITE_A, len(OLD_A) // 2), (SITE_B, len(OLD_B) // 2), (SITE_C, len(OLD_C) // 2),
+                                    (SITE_D, len(OLD_D) // 2),
                                     (SITE_W, room)], blk, work)
     assert not hits, hits
 
@@ -194,10 +206,10 @@ def main():
          "the movie writer's card writes off until CloseSession, a new USB connection or power-off; the writer "
          "(segment 1, 0x7E6D70C2) then writes nothing while a session is open. All need an open "
          "session and are registered in builder A (Storage) and builder B (MTP) just before a stock registration. "
-         "%d B of code in overlay B's 0xFF tail (from 0x%08X); two call sites; the Debug Log writes "
+         "%d B of code in overlay B's 0xFF tail (from 0x%08X); five hook sites; the Debug Log writes "
          "usb_tools_reg, usb_peek_refused, usb_live_start, usb_gather_refused and usb_session_close (%d-%d); the build id %s of "
          "data/logdict/events-%s.json in the log's block header. Developer tool: peek reads any RAM. Needs the specs "
-         "of data/builds/%s.json before it." % (NOTES, len(code), LO, EVENTS[0]["id"], EVENTS[-1]["id"], bid.hex(),
+         "of data/builds/%s.json before it." % (NOTES, used, LO, EVENTS[0]["id"], EVENTS[-1]["id"], bid.hex(),
                                                  bid.hex(), BASE_BUILD), o.ops, _build_id=bid.hex())
 
     desc = dict(desc)
@@ -221,7 +233,7 @@ def main():
     with open(out, "w") as fh:
         json.dump(desc, fh, indent=1)
         fh.write("\n")
-    print("wrote data/builds/%s.json, code %d B at %#x" % (BUILD, len(code), LO))
+    print("wrote data/builds/%s.json, code %d B at %#x" % (BUILD, used, LO))
 
 
 if __name__ == "__main__":

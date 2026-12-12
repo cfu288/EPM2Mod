@@ -33,6 +33,9 @@ PEEK, LIVE, GATHER = 0x9484, 0x9487, 0x9488
 #: that a session records off the card until CloseSession.
 WRITES_OFF = 0x100
 LIVE_PARAMETERS = (1, 2, 1 | WRITES_OFF, 2 | WRITES_OFF)
+#: The card-write switch of usb-tools-3 (uncached view of 0x7F0EB7FC, in overlay B's tail): 0 off; n >= 1 on, with
+#: n - 1 movie writes skipped (the address the usb-tools generator places it at).
+WRITES_OFF_WORD = 0xBF0EB7FC
 #: The word that holds the address of the op list's root node (``LIST_ROOT`` + 12: the first node).
 LIST_ROOT = 0xA06DFC74
 #: The largest peek the camera answers, and the uncached view it reads from.

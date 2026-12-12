@@ -4,6 +4,7 @@
     uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py unplug OUT 4
     uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py hour OUT 62
     uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py start OUT
+    uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py handmovie OUT [battery]
 
 Linux, camera in USB mode Storage on this computer, firmware usb-tools-3. Each step writes OUT/STEP-*.{json,log} and
 prints one PASS or FAIL line per criterion; the exit status is the number of FAILs.
@@ -15,6 +16,9 @@ prints one PASS or FAIL line per criterion; the exit status is the number of FAI
   F1: the link loss is seen, frames come again, the old recording is stopped, the card stays as it was.
 - hour: `camera live --report` for MINUTES on mains power; R1.
 - start: `camera live` once as the camera is (for F2 with the card out, or USB Mode Auto); prints its one line.
+- handmovie: a 30 s session, then the owner pulls the cable (or, with `battery`, the battery) without Ctrl-C; with no
+  computer attached the owner records 10 s with the movie button and plugs the cable in again. D3: that movie has
+  data on the card.
 
 Research code: it drives the production command and judges its report.
 """
@@ -164,6 +168,8 @@ def session(out: Path, minutes: float) -> None:
     verdict("D1 settings", not unexpected, f"{len(diff)} differences, outside counters and battery: {unexpected}")
     compare_cards(before, card_state(), photos=1)
     report = json.loads((out / "session.json").read_text())["summary"]
+    skips = report["writes_skipped"]
+    verdict("D1 skips", bool(skips) and all(n and n > 0 for n in skips), f"movie writes the camera skipped: {skips}")
     verdict("Q1", report["size"] == [1920, 1080] and report["fps"] >= 29.5 and (report["dropped_share"] or 1) < 0.01,
             f"{report['size']}, {report['fps']} fps, dropped share {report['dropped_share']}")
     delay = report["delay_median"]
@@ -214,13 +220,34 @@ def start(out: Path) -> None:
     verdict("F2", answer.returncode == 6 and len(lines) == 1, f"exit {answer.returncode}: {lines}")
 
 
+def handmovie(out: Path, battery: bool) -> None:
+    """D3: a movie recorded by hand after a session that ended without CloseSession is written to the card."""
+    before = card_state()
+    proc = live(out, "handmovie", [])
+    time.sleep(30)
+    print(f">>> pull the {'battery' if battery else 'USB cable'} now", flush=True)
+    for _ in range(300):
+        time.sleep(1)
+        if "waiting for the camera" in (out / "handmovie.log").read_text():
+            break
+    proc.kill()  # no stop press and no CloseSession: the link ended as a pulled cable ends it
+    print(">>> with no cable: " + ("put the battery back, switch the camera on, " if battery else "")
+          + "record 10 s with the movie button, stop it, then plug the cable in and choose Storage", flush=True)
+    time.sleep(20)
+    after = card_state()
+    movies = {k: v for k, v in after["files"].items() if k not in before["files"] and k.upper().endswith(".MOV")}
+    verdict("D3" + (" battery" if battery else ""), any(v > 1_000_000 for v in movies.values()),
+            f"new movies {movies}: the hand-recorded one must be over 1 MB")
+
+
 def main() -> int:
     """Run one step."""
     step, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
-    minutes = float(sys.argv[3]) if len(sys.argv) > 3 else 0.0
+    minutes = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] != "battery" else 0.0
     {"session": lambda: session(out, minutes or 12), "unplug": lambda: unplug(out, minutes or 4),
-     "hour": lambda: hour(out, minutes or 62), "start": lambda: start(out)}[step]()
+     "hour": lambda: hour(out, minutes or 62), "start": lambda: start(out),
+     "handmovie": lambda: handmovie(out, sys.argv[3:] == ["battery"])}[step]()
     return len(FAILS)
 
 

@@ -7,10 +7,13 @@
 # ids). Overlay B is copied from flash at every normal start, so `writes_off` is 0 after power-on; nothing in .text
 # runs until a USB connection builds an op list.
 #
-# Card writes off: while `writes_off` is 1 and a PTP session is open, the movie writer reports each write as done and
-# writes nothing, so a recording started for live view leaves the card as it was. live with bit 8 of its parameter
-# sets `writes_off`; CloseSession (.hookc), a new op list (a new USB connection) and power-off clear it. The test of
-# the session word covers a cable pulled without CloseSession: the camera clears that word when the link ends.
+# Card writes off: while `writes_off` is not 0 and a PTP session is open, the movie writer reports each write as done,
+# writes nothing and adds 1 to `writes_off` (so `writes_off` - 1 is the number of writes skipped, which the computer
+# reads with peek), and a recording started for live view leaves the card as it was. live with bit 8 of its
+# parameter sets `writes_off` to 1. These set it to 0: CloseSession (.hookc), TPC_OFF, the stock handler of the USB
+# task's disconnect command (.hookd), a new op list (a new USB connection), and power-off (overlay B is copied again).
+# The writer's test of the session word is a second guard for a link that ends without CloseSession: TPC_ON's set-up
+# and the session teardowns 0x7F093413 and 0x7F0933B0 store 0 in it.
 #
 # REG_A and REG_B take the place of the first 7 bytes of one registration in builder A (Storage, 0x7F089754) and
 # builder B (MTP, 0x7F08993C): each registers 0x9484, 0x9487 and 0x9488, then loads the registers those 7 bytes set and
@@ -45,6 +48,7 @@ REG_A:                                          # builder A, 0x7F0898D6: `mov 0x
 REG_B:                                          # builder B, 0x7F089941: `mov 0x1001,d0; mov 1,d1; mov 1,a1` (7 bytes)
         mov     1,d2                            # 1 = B
 ours:
+        mov     a1,(saved_a1_u)                 # the stock code after the hook site keeps a1 (REGISTER sets it)
         clr     d0                              # a new connection: card writes on
         mov     d0,(writes_off_u)
         mov     0x9484,d0                       # peek: camera to host, needs a session
@@ -66,6 +70,7 @@ ours:
         mov     0,a0
         mov     EV_REG,d0
         call    log_put,[],0
+        mov     (saved_a1_u),a1
         cmp     0,d2
         bne     1f
         mov     0x9117,d0                       # builder A's 7 bytes
@@ -149,7 +154,7 @@ live:
         call    PC_CALLBACK,[d2,a2],32
         mov     d3,d0
         lsr     8,d0
-        mov     d0,(writes_off_u)               # 1 with 0x100, else 0
+        mov     d0,(writes_off_u)               # 1 with 0x100 (no write skipped yet), else 0
         mov     OK,d2
 done:
         mov     d2,d1                           # usb_live_start: answer | parameter << 16, the object word
@@ -263,7 +268,7 @@ ganswer:
 
 # close: replaces CloseSession's `clr d0; movhu d0,(SESSION)` (0x7F0937D1, the handler that builders A and B both
 # register for 0x1003). Does those two things, clears `writes_off` and writes usb_session_close with the value it
-# had; returns d0 = 0 and keeps d1, a0 and a1 as the handler had them.
+# had (1 + the writes skipped); returns d0 = 0 and keeps d1, a0 and a1 as the handler had them.
 close:
         mov     d1,(4,sp)
         mov     a0,(8,sp)
@@ -281,27 +286,48 @@ close:
         movhu   d0,(SESSION)
         ret     [],16
 
-        .balign 4
-writes_off:                                     # 1: the movie writer writes nothing while a session is open
+# tpcoff: replaces the first 7 bytes of TPC_OFF 0x7F089442 (`mov a0,a2; mov 0x7F0D3822,a0`, the format of its
+# "[TPC]TPC_OFF" print), which the USB task's command dispatcher 0x7F089208 calls for command 2. Clears `writes_off`,
+# then does those two moves (a2 is the caller's register: `ret` restores none) and keeps d0.
+tpcoff:
+        mov     d0,(4,sp)
+        clr     d0
+        mov     d0,(writes_off_u)
+        mov     (4,sp),d0
+        mov     a0,a2
+        mov     0x7F0D3822,a0
+        ret     [],8
+
+        .section .vars,"aw"                     # at a fixed place (mkspec.py VARS), which camlink.py reads with peek
+saved_a1:
         .long   0
-        .equ    writes_off_u, writes_off + 0x40000000   # its uncached view: the USB task and the movie task share it
+writes_off:                                     # 0: off; n >= 1: on, n - 1 movie writes skipped
+        .long   0
+        .equ    saved_a1_u, saved_a1 + 0x40000000
+        .equ    writes_off_u, writes_off + 0x40000000   # the uncached view: the USB task and the movie task share it
+
+        .section .hookd,"ax"                    # TPC_OFF, 0x7F089442: 7 bytes
+        call    tpcoff,[],8
 
         .section .hookc,"ax"                    # CloseSession, 0x7F0937D1: 7 bytes
         call    close,[],16
 
 # write: replaces 0x7E6D70C2-0x7E6D7104 of QT_FILE's card writer 0x7E6D70A0 (segment 1), from its call of
 # fileif_fwrite to just before its `clr d0; ret`, which stay. Stock: write d2 bytes from a2 to the FILE* in a1, and on
-# a short write print, post RECMOVIE_ERROR 0x04070028 code 0xFF02 and print again. Here: while `writes_off` is 1 and
-# the session word is 1, take d2 as written without calling fileif_fwrite; else write as stock. A short write posts the
-# same event as stock; the two debug prints go to make room. Only data is read from overlay B (no jump to it): this
-# code runs only while a movie records, long after the overlay is loaded, and never on the update path.
+# a short write print, post RECMOVIE_ERROR 0x04070028 code 0xFF02 and print again. Here: while `writes_off` is not 0
+# and the session word is 1, add 1 to `writes_off` and take d2 as written without calling fileif_fwrite; else write as
+# stock. A short write posts the same event as stock; the two debug prints go to make room. Only data in overlay B is
+# read and written (no jump to it): this code runs only while a movie records, long after the overlay is loaded, and
+# never on the update path.
         .section .hookw,"ax"
-        mov     (writes_off_u),d0
-        cmp     0,d0
+        mov     (writes_off_u),d1
+        cmp     0,d1
         beq     2f
         movhu   (SESSION),d0
         cmp     1,d0
         bne     2f
+        inc     d1                              # one more write skipped
+        mov     d1,(writes_off_u)
         mov     d2,d0                           # as if all of it was written
         bra     3f
 2:      mov     1,d0

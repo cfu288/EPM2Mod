@@ -8,12 +8,14 @@
 //    that reports a full write: for each of writes_off 0/1 and session word 0/1, fileif_fwrite is entered once
 //    unless both are 1, the writer returns 0 and posts no error. A short write posts RECMOVIE_ERROR 0x04070028.
 // 4. CloseSession 0x7F0937BE with the session open and writes_off 1: answers 0x2001, the session word and
-//    writes_off are 0 after it.
+//    writes_off are 0 after it. TPC_OFF 0x7F089442 (the USB task's disconnect command) clears writes_off.
+// 0. Overlay B is copied from flash at every start: writes_off, set to 5 at 10 ms of a start from reset (before the
+//    overlay loader at 22.8 ms), reads 0 after the start (a power-off or a battery pull is such a start).
 // Exit status 0 when every check passes. The pads follow toolslab.mjs and noclab.mjs.
 import { createBoot } from '../../../emulator/e101/boot.mjs';
 import { R, PC, SP, PSW, A0, A1, A2, D0, D1, MDR } from '../../../emulator/e101/machine.mjs';
 
-const WRITES_OFF = Number(process.env.WRITES_OFF ?? 0xBF0EB754), SESSION = 0xA06E034C;
+const WRITES_OFF = Number(process.env.WRITES_OFF ?? 0xBF0EB7FC), SESSION = 0xA06E034C;
 const PAD = 0x14000, RESP = 0x15000, REQ = 0x15100, FAKE_PC = 0x15200, WPAD = 0x14600, BUF = 0x16000;
 const PC_OBJECT = 0x605EFEB0, PC_VTABLE = 0x7EED03BC;
 const e = createBoot({ blocksDir: process.env.BLOCKS });
@@ -39,7 +41,10 @@ e.hook(0x7E5C5339, 'S-FWRITE', () => { fw++; e.ret(short ? 0 : R[D1]); });
 e.hook(0x7E880F0C, 'S-EVPOST', () => { events.push((R[D0] >>> 0).toString(16)); e.ret(0); });
 R[PC] = 0x7E421020 | 0; R[SP] = 0x47001FFC | 0; R[PSW] = 0;
 const run = (ms) => e.run({ maxLabMs: ms, maxMs: 600000 });
-run(3000);
+run(10);
+e.w32(WRITES_OFF, 5);
+run(2990);
+ok((e.r32(WRITES_OFF) >>> 0) === 0, `writes_off set to 5 before the overlay copy reads ${e.r32(WRITES_OFF) >>> 0} after the start`);
 
 // 1. builder A through a pad
 const at = 0x7F089754;
@@ -90,12 +95,13 @@ e.w32(PC_OBJECT, oldWord);
 // 3. the writer
 const file0 = e.r32(0xA05B1304);
 e.w32(0xA05B1304, 0x60FFF000);  // any nonzero FILE*: the writer tests it for 0 only
-for (const [off, session, wantWrites] of [[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 0]]) {
+for (const [off, session, wantWrites, after] of [[0, 0, 1, 0], [0, 1, 1, 0], [1, 0, 1, 1], [1, 1, 0, 2], [7, 1, 0, 8]]) {
   e.w32(WRITES_OFF, off); e.w16(SESSION, session);
   fw = 0; events = [];
   const r = call(0, 0, WPAD, { d0: 0x100000, a0: BUF });
-  ok(r.done && fw === wantWrites && r.d0 === 0 && events.length === 0,
-    `writer, writes_off ${off}, session ${session}: fileif_fwrite entered ${fw} times, returned 0x${r.d0.toString(16)}, events ${events}`);
+  const word = e.r32(WRITES_OFF) >>> 0;
+  ok(r.done && fw === wantWrites && r.d0 === 0 && events.length === 0 && word === after,
+    `writer, writes_off ${off}, session ${session}: fileif_fwrite entered ${fw} times, returned 0x${r.d0.toString(16)}, writes_off after ${word}, events ${events}`);
 }
 e.w32(WRITES_OFF, 0); e.w16(SESSION, 1);
 short = true; fw = 0; events = [];
@@ -109,5 +115,9 @@ e.w16(SESSION, 1); e.w32(WRITES_OFF, 1);
 r = call(0x7F0937BE, 0);
 ok(r.done && r.code === 0x2001 && e.r16(SESSION) === 0 && (e.r32(WRITES_OFF) >>> 0) === 0,
   `CloseSession: answer 0x${r.code.toString(16)}, session word ${e.r16(SESSION)}, writes_off ${e.r32(WRITES_OFF) >>> 0}`);
+e.w32(WRITES_OFF, 3);
+r = call(0x7F089442, 0);
+// its hook runs first; the rest of TPC_OFF waits on the USB task, which the lab does not run, so it does not return
+ok((e.r32(WRITES_OFF) >>> 0) === 0, `TPC_OFF: writes_off ${e.r32(WRITES_OFF) >>> 0} after its hook (returned: ${r.done})`);
 console.log(fails ? `FAIL: ${fails} checks` : 'all checks passed');
 process.exit(fails ? 1 : 0);

@@ -1,15 +1,15 @@
 PASS builder A returned to the pad
 builder A: 29 nodes
 PASS builder A: stock op 0x9117 phase 0, no-session 0
-PASS builder A: op 0x9484 handler 0x7f0eb575, phase 1, no-session 0
-PASS builder A: op 0x9487 handler 0x7f0eb5d3, phase 0, no-session 0
-PASS builder A: op 0x9488 handler 0x7f0eb63d, phase 1, no-session 0
+PASS builder A: op 0x9484 handler 0x7f0eb581, phase 1, no-session 0
+PASS builder A: op 0x9487 handler 0x7f0eb5df, phase 0, no-session 0
+PASS builder A: op 0x9488 handler 0x7f0eb649, phase 1, no-session 0
 PASS builder B returned to the pad
 builder B: 29 nodes
 PASS builder B: stock op 0x1001 phase 1, no-session 1
-PASS builder B: op 0x9484 handler 0x7f0eb575, phase 1, no-session 0
-PASS builder B: op 0x9487 handler 0x7f0eb5d3, phase 0, no-session 0
-PASS builder B: op 0x9488 handler 0x7f0eb63d, phase 1, no-session 0
+PASS builder B: op 0x9484 handler 0x7f0eb581, phase 1, no-session 0
+PASS builder B: op 0x9487 handler 0x7f0eb5df, phase 0, no-session 0
+PASS builder B: op 0x9488 handler 0x7f0eb649, phase 1, no-session 0
 lab warm-up call (not a check): answer 0xeeee
 PASS peek code at 0xBE421020, 64 B: answer 0x2001, sent {"ptr":3192000544,"chunk":64,"total":64}
 PASS peek a video page, 0xBD73E000, 0x180000 B: answer 0x2001, sent {"ptr":3178487808,"chunk":1572864,"total":1572864}

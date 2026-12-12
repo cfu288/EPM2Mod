@@ -1,5 +1,6 @@
+PASS writes_off set to 5 before the overlay copy reads 0 after the start
 PASS builder A returned to the pad
-PASS live is registered at 0x7f0eb5d3
+PASS live is registered at 0x7f0eb5df
 PASS writes_off is 0 after the op list build
 PASS live 0x1: answer 0x2001, writes_off 0, callback {"obj":86528,"group":2,"status":50,"param":1}
 PASS live 0x101: answer 0x2001, writes_off 1, callback {"obj":86528,"group":2,"status":50,"param":1}
@@ -8,10 +9,12 @@ PASS live 0x3: answer 0x201d, writes_off 1, callback null
 PASS live 0x201: answer 0x201d, writes_off 1, callback null
 PASS live 0x2: answer 0x2001, writes_off 0, callback {"obj":86528,"group":2,"status":50,"param":2}
 PASS live 0x102: answer 0x2001, writes_off 1, callback {"obj":86528,"group":2,"status":50,"param":2}
-PASS writer, writes_off 0, session 0: fileif_fwrite entered 1 times, returned 0x0, events 
-PASS writer, writes_off 0, session 1: fileif_fwrite entered 1 times, returned 0x0, events 
-PASS writer, writes_off 1, session 0: fileif_fwrite entered 1 times, returned 0x0, events 
-PASS writer, writes_off 1, session 1: fileif_fwrite entered 0 times, returned 0x0, events 
+PASS writer, writes_off 0, session 0: fileif_fwrite entered 1 times, returned 0x0, writes_off after 0, events 
+PASS writer, writes_off 0, session 1: fileif_fwrite entered 1 times, returned 0x0, writes_off after 0, events 
+PASS writer, writes_off 1, session 0: fileif_fwrite entered 1 times, returned 0x0, writes_off after 1, events 
+PASS writer, writes_off 1, session 1: fileif_fwrite entered 0 times, returned 0x0, writes_off after 2, events 
+PASS writer, writes_off 7, session 1: fileif_fwrite entered 0 times, returned 0x0, writes_off after 8, events 
 PASS writer, short write: error event posted (4070028)
 PASS CloseSession: answer 0x2001, session word 0, writes_off 0
+PASS TPC_OFF: writes_off 0 after its hook (returned: false)
 all checks passed
