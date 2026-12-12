@@ -703,11 +703,29 @@ class Recorder:
         )
 
     def restart(self) -> None:
-        """Stop and start again, before the recorder's limit ends the recording by itself."""
+        """Stop and start again before the recorder's limit ends the recording by itself, as fast as the camera
+        allows: one stop press, ``REC_READY``, one start press (one more if the camera ignored it).
+
+        Raises:
+            StartError: the recording did not start again.
+        """
         self.say("restarting the recording before the camera's limit")
-        self.stop()
-        self.wait(REC_READY)
-        self.start()
+        self.recording = False
+        self.press("stop")
+        for attempt in range(2):
+            self.wait(REC_READY)
+            self.press("start")
+            self.recording = True
+            self._find()
+            if self.encoder_runs(0.3):
+                break
+            if attempt:
+                raise StartError(
+                    "the camera did not start recording again after its restart: run again"
+                )
+            self.recording = False
+        left = seconds_left(self.link)
+        self.restart_at = self.clock() + max(left - MARGIN, left / 2)
 
 
 @contextlib.contextmanager
