@@ -91,6 +91,14 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 | `cam dbginfo` | READ | none | `-[file.c]- blocks` (text blocks of `name [hex]` lines): the camera module's internal state per source file, for example `Status [00](IDLE)`; most fields unknown | Prints the camera (imaging) module's state: status, power count, still phases, frame sync, events and semaphores |
 | `cam mem` | READ | none | `Used Block, Used Block Max Num` (decimal): blocks in use now and at most, per pool (Small, Large); `Used Block Size, Used Block Max Size` (decimal, bytes): block size in use now and at most; `Area Size / Used Size` (decimal, bytes): pool size (Small) or bytes in use (Large) | Prints the camera task's memory pools |
 
+### mov
+
+| Command | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|
+| `mov exec 1` | KEY | none | nothing (an empty answer) | Starts a movie recording in the movie task without the movie button |
+| `mov exec 2` | KEY | none | nothing (an empty answer) | Ends the recording that `mov exec 1` started |
+| `mov through` | READ | none | `ucStateThroughStart` (hex): the movie live-view start flag; 0 in the lab (no live view); `ucStateThroughNormal` (hex): the movie live-view running flag; 0 in the lab | Shows whether the movie task's live view has started and runs |
+
 ### rec
 
 | Command | Class | Arguments | Returns | What it does |

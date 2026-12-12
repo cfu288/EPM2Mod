@@ -70,6 +70,11 @@ ALLOWED_LINES = [
     "ui key skey 257 0",
     "app evstat 2000100",
     "cam mem",
+    "mov through",
+    "app Set_CameraInfo 82 4",
+    "app Set_CameraUserInfo 82 4",
+    "mov exec 1",
+    "mov exec 2",
     "lens confdata adapter",
     "file rawread 0",
     "file rawread -c 1234567 0",
@@ -81,6 +86,7 @@ ALLOWED_LINES = [
 # Lines the guard refuses at the start of a run.
 REFUSED_LINES = [
     "sdk api F07",
+    "mov exec 3",
     "sdk api A01",
     "sdk api q20 1 2 3",
     "prm setval 3505 0",

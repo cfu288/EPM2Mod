@@ -126,3 +126,18 @@ Built before the RAM test's result, so it is ready if that test passes. Generato
 Checks (all exit 0): `tools/freespace.py check` (FIRST CODE in the overlay B tail), `emulator/hookcheck.py`, `emulator/boot-test` and `emulator/update-path-test` on both variants, `epm2mod build check usb-tools-1` with and without `--disable-ibis`, and the lab call `scripts/toolslab.mjs` (`results/toolslab.txt`): both builders register 0x9484 (phase 1) and 0x9487 (phase 0) and keep 0x9117 and 0x1001; peek answers and refuses as the RAM blob does; live answers 0x201D for parameters 0 and 3, 0x2019 with no object or an object of another class, and 0x2001 with the callback called as `d0 2, d1 50, a1 parameter, a0 object`. No menu changes, so no screenshot comparison was run.
 
 Host side: `epm2mod camera live` (`cli/src/epm2mod/camlive.py`, tests `cli/tests/test_camlive.py`), guide `docs/dev/usb-live-view.md`.
+
+## 9. Lab runs for the `mov exec` probe and USB Mode MTP (2026-12-12)
+
+Background: ENCODER-DIRECT.md on exp/usb-live-view. Labels as above.
+
+| Question | Result | Label |
+|---|---|---|
+| What `mov exec 1` reaches (`scripts/movlab.mjs`, `results/movlab.txt`, usb-tools-5; P mode and movie mode, a card or none) | MOV_TASK RECORD_START 0x7E6C3F85 within 0.1 ms, command mask 0x605B03D4 = 0x04000000. 0x7E6C4C41 and MOVREC `record_start` 0x7E6ED5FC are not reached (no live view), nothing is refused, card writes 0. The shell then gives no prompt again: the post 0x7E506A9A waits for MOV_TASK's answer with no time limit | V lab, V code |
+| Can peek watch the encoder while the shell line waits? | No: the 0x902B sub-op 15 handler 0x7F08433A calls the shell parser 0x7E503CB7 at 0x7F0843DC before it answers, so the camera's PTP handler is busy until the line returns. `scripts/movexec.py` therefore sends nothing while the line is pending and exits after 15 s without an answer | V code; I that no other task serves PTP; untested on the camera |
+| `mov through` | Prints ucStateThroughStart and ucStateThroughNormal (0 and 0 in the lab); `app show hist` answered after it | V lab |
+| USB Mode 82 = 4 (`scripts/usbmode.mjs`, `results/usbmode.json`, usb-tools-5 Disable IBIS) | Set and read back as 4 in both stores. A plug in live view gives GUI state 0x6003 and PC state 2 (the MTP value of 0x7ECE098E), also with info 4018 forced to 1; only 82 = 255 with info 4018 forced goes to the selection 0x6002. After a power-off with 4 stored, the camera starts to live view 0x5100 with 82 = 4, and a plug gives 0x6003 and PC state 2 again | V lab |
+| Does the camera then connect as MTP (builder B 0x7F08993C, the MTP op list)? | Not shown: the lab has no USB link, so TPC_ON 0x7F089339 never runs | U (camera) |
+
+Decision 2026-12-12 (coordinator, AGENTS.md rule 5): `data/cam/allow.json` allows `mov through`, `mov exec 1`,
+`mov exec 2` and value 4 of setting 82; the camera results are pending.

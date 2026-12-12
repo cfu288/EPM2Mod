@@ -515,6 +515,48 @@
    "example_source": "camera 2026-12-07"
   },
   {
+   "line": "mov exec 1",
+   "class": "KEY",
+   "what": "posts MOV_CMD_RECORD_START (0x10) to MOV_TASK (`mov exec` 0x7E6D1A9B, post 0x7E6DDA43 at 0x7E6D1B2E), below the GUI: no GUI state or movie start check is involved. The post waits for MOV_TASK's answer with no time limit (0x7E506A9A), and the line runs inside the camera's PTP handler, so the camera answers no other USB operation until MOV_TASK answers",
+   "evidence": "V code; V lab 2026-12-12 on usb-tools-5 (experiments/2026-12-11-usb-live-view/results/movlab.txt): `mov exec 1` reached RECORD_START 0x7E6C3F85 with and without a card, then the shell gave no prompt for 12 s, because the lab has no live view and MOV_TASK never answered; card writes 0. The camera result is pending (scripts/movexec.py)",
+   "args": [],
+   "why": "Starts a movie recording in the movie task without the movie button",
+   "use": "Only through scripts/movexec.py, which sends nothing while the line is pending and stops when no answer comes in 15 s",
+   "output": "unknown on the camera; in the lab no answer came",
+   "returns": [],
+   "example": "> mov exec 1\n(no answer in the lab: the shell waits for MOV_TASK)",
+   "example_source": "lab 2026-12-12"
+  },
+  {
+   "line": "mov exec 2",
+   "class": "KEY",
+   "what": "posts MOV_CMD_RECORD_END (0x11) to MOV_TASK (`mov exec` 0x7E6D1A9B, post 0x7E6DDA43 at 0x7E6D1B2E), below the GUI: no GUI state or movie start check is involved. The post waits for MOV_TASK's answer with no time limit (0x7E506A9A), and the line runs inside the camera's PTP handler, so the camera answers no other USB operation until MOV_TASK answers",
+   "evidence": "V code; V lab 2026-12-12 on usb-tools-5 (experiments/2026-12-11-usb-live-view/results/movlab.txt): `mov exec 1` reached RECORD_START 0x7E6C3F85 with and without a card, then the shell gave no prompt for 12 s, because the lab has no live view and MOV_TASK never answered; card writes 0. The camera result is pending (scripts/movexec.py)",
+   "args": [],
+   "why": "Ends the recording that `mov exec 1` started",
+   "use": "Only after `mov exec 1` answered, to stop that recording",
+   "output": "unknown on the camera; in the lab no answer came",
+   "returns": [],
+   "example": "> mov exec 2\n(no answer in the lab: the shell waits for MOV_TASK)",
+   "example_source": "lab 2026-12-12"
+  },
+  {
+   "line": "mov through",
+   "class": "READ",
+   "what": "prints MOV_TASK's movie live-view flags ucStateThroughStart and ucStateThroughNormal (`mov` table 0x7E732784, handler 0x7E6CA89B)",
+   "evidence": "V lab 2026-12-12 on usb-tools-5 (experiments/2026-12-11-usb-live-view/results/movlab.txt, run through): answered twice, `app show hist` answered after it, card writes 0",
+   "args": [],
+   "why": "Shows whether the movie task's live view has started and runs",
+   "use": "Read before and during a recording to see which movie task state a recording needs",
+   "output": "two lines, each a flag in hex",
+   "returns": [
+    {"field": "ucStateThroughStart", "type": "hex", "meaning": "the movie live-view start flag; 0 in the lab (no live view)"},
+    {"field": "ucStateThroughNormal", "type": "hex", "meaning": "the movie live-view running flag; 0 in the lab"}
+   ],
+   "example": "> mov through\nucStateThroughStart : 00000000\nucStateThroughNormal: 00000000",
+   "example_source": "lab 2026-12-12"
+  },
+  {
    "line": "rec dbginfo",
    "class": "READ",
    "what": "prints the record threads (id, address, state) and the main, prepro, image, view, ext, file, sound states",
@@ -1592,9 +1634,10 @@
    ]
   },
   "82": {
-   "name": "USB Mode (255 Auto: the camera asks at each connection; 0 Storage: it connects as a disk at once)",
+   "name": "USB Mode (255 Auto: the camera asks at each connection; 0 Storage: it connects as a disk at once; 4 MTP: no selection screen, PC state 2 (MTP) at the plug, kept through a power cycle, lab 2026-12-12 experiments/2026-12-11-usb-live-view/results/usbmode.json; that the camera then connects as MTP is untested)",
    "values": [
     0,
+    4,
     255
    ]
   },

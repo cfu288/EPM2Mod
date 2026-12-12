@@ -627,6 +627,36 @@ Packet Count [00]
    Used Size           = 6144
 ```
 
+### mov
+
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `mov exec 1` | KEY | none | Starts a movie recording in the movie task without the movie button | Only through scripts/movexec.py, which sends nothing while the line is pending and stops when no answer comes in 15 s | unknown on the camera; in the lab no answer came | what the hand key does: the menus may change settings or write a card file (lab) | V code; V lab 2026-12-12 on usb-tools-5 (experiments/2026-12-11-usb-live-view/results/movlab.txt): `mov exec 1` reached RECORD_START 0x7E6C3F85 with and without a card, then the shell gave no prompt for 12 s, because the lab has no live view and MOV_TASK never answered; card writes 0. The camera result is pending (scripts/movexec.py) |
+| `mov exec 2` | KEY | none | Ends the recording that `mov exec 1` started | Only after `mov exec 1` answered, to stop that recording | unknown on the camera; in the lab no answer came | what the hand key does: the menus may change settings or write a card file (lab) | V code; V lab 2026-12-12 on usb-tools-5 (experiments/2026-12-11-usb-live-view/results/movlab.txt): `mov exec 1` reached RECORD_START 0x7E6C3F85 with and without a card, then the shell gave no prompt for 12 s, because the lab has no live view and MOV_TASK never answered; card writes 0. The camera result is pending (scripts/movexec.py) |
+| `mov through` | READ | none | Shows whether the movie task's live view has started and runs | Read before and during a recording to see which movie task state a recording needs | two lines, each a flag in hex | none | V lab 2026-12-12 on usb-tools-5 (experiments/2026-12-11-usb-live-view/results/movlab.txt, run through): answered twice, `app show hist` answered after it, card writes 0 |
+
+`mov exec 1`, lab 2026-12-12:
+
+```text
+> mov exec 1
+(no answer in the lab: the shell waits for MOV_TASK)
+```
+
+`mov exec 2`, lab 2026-12-12:
+
+```text
+> mov exec 2
+(no answer in the lab: the shell waits for MOV_TASK)
+```
+
+`mov through`, lab 2026-12-12:
+
+```text
+> mov through
+ucStateThroughStart : 00000000
+ucStateThroughNormal: 00000000
+```
+
 ### rec
 
 | Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
