@@ -58,5 +58,5 @@ step "MISSING: trigger Load Looks with no EPM2LOOK.BIN on the card"
   key MENU MENU
   wait 6
   expect get 449 == 1 [MISSING]
-  expect event card_task flags.mode == load status == 0x7F033EC8 [MISSING]
+  expect event card_task flags.mode == load status == 0x7F033EC8 [MISSING] camera
   expect state == 0x5100 [MISSING]
