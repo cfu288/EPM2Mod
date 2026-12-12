@@ -81,6 +81,10 @@ MOV_READY_WAIT = 10.0
 #: and 0x7E6C5797 answers before state 2. A second end sent while the function is still 0x7E6C5542 (also state 10)
 #: takes the first one's place, and the first line never answers (camera 2026-12-12, movx3: one end left it in 10).
 MOV_CONTEXT, MOV_ENDED, MOV_ENDING = 0xA05B03CC, 0x7E6C5758, 0x7E6C5542
+#: MOVREC's answer to a start while it still runs a recording: its request check 0x7E6ED2E2 takes only RECORD_END
+#: and answers anything else with this (camera 2026-12-12, movx4: `mov exec 1` after a photo; MOV_TASK was in
+#: state 2 and went on to 6 with no frames).
+STILL_RECORDING = "MOV_RET_UNDEF_COMMAND"
 #: A decoded frame later than this past its time to be shown is skipped: two frame times at 30 fps.
 STALE = 0.066
 
@@ -636,6 +640,8 @@ class Recorder:
         """Use ``link``; nothing is sent yet. ``direct`` False: the movie button only."""
         self.link, self.say, self.wait, self.clock = link, say, wait, clock
         self.direct = direct
+        #: The last answer of ``command``.
+        self.answer = ""
         #: True when the running recording was started with ``DIRECT``: it is stopped the same way.
         self.started_direct = False
         self.recording = False
@@ -722,11 +728,26 @@ class Recorder:
             f"movie task ({why}): {line} -> {answer.strip().replace(chr(10), ' | ') or '(no answer)'}"
         )
         self.presses.append((self.clock(), why))
+        self.answer = answer
         if name not in answer:
             return False
         if why == "stop":
             return self._second_end(line, name)
         return True
+
+    def finish_end(self) -> None:
+        """Before a start after the encoder stopped by itself: run what is left of the stock end (both ends from
+        state 6, the second from ``MOV_ENDED``), so that MOV_TASK is in state 2.
+
+        Raises:
+            UnavailableError: as the link.
+        """
+        if self._past_start() == MOV_RECORDING:
+            self.say("the movie task still records: ending it first")
+            self.command("stop")
+        elif self.movie_function() == MOV_ENDED:
+            self.say("the movie task waits for the second end: sending it")
+            self._second_end(*DIRECT["stop"])
 
     def _second_end(self, line: str, name: str) -> bool:
         """The stock stop's second RECORD_END (``MOV_ENDED``): sent once MOV_TASK waits for it, then state 2.
@@ -1011,10 +1032,18 @@ class Recorder:
         Raises:
             StartError: the camera did not take the start, or the encoder did not run; that start is stopped.
         """
+        self.finish_end()
         if not self.command("start"):
             raise StartError(
                 f"the camera did not take the movie task's start {when}: run again"
             )
+        if STILL_RECORDING in self.answer:
+            # MOVREC still ran the old recording (after a photo): end it as the stock stop does, then start again
+            self.say("the recorder still ran the old recording: ending it first")
+            if not self.command("stop") or not self.command("start"):
+                raise StartError(
+                    f"the camera did not take the movie task's start {when}: run again"
+                )
         self.recording = True
         try:
             self._find()

@@ -702,6 +702,11 @@ class RecCamera:
         self.end_waits, self.ending = 3, 0
         #: True after the first end has finished: MOV_TASK waits in MOV_ENDED (state 10) for the second.
         self.ended = False
+        #: After a photo during a `mov exec` recording: MOVREC still runs it while MOV_TASK is in state 2 (movx4);
+        #: a start then gets MOV_RET_UNDEF_COMMAND and leaves MOV_TASK in state 6 with no frames (``hollow``).
+        self.recorder_runs = self.hollow = False
+        #: True: the photo leaves MOVREC running (movx4, a `mov exec` recording).
+        self.direct_photo = False
         #: A fixed MOV_TASK state number instead of the modelled one (None).
         self.mov_state: int | None = None
 
@@ -709,7 +714,7 @@ class RecCamera:
         """MOV_TASK's state number, as the camera's (or ``mov_state``)."""
         if self.mov_state is not None:
             return self.mov_state
-        if self.writing and self.stop_in is None:
+        if (self.writing and self.stop_in is None) or self.hollow:
             return 6
         return 10 if self.writing or self.ending > 0 or self.ended else 2
 
@@ -784,6 +789,16 @@ class RecCamera:
             assert (line == "mov exec 1" and state == 2) or (
                 line == "mov exec 2" and (state == 6 or self.ended)
             ), (line, state, self.ended)
+            if line == "mov exec 1" and self.recorder_runs:
+                self.hollow = True
+                return (
+                    "mov_dbg_exec \n 00000001\nmov debug commands MOV_CMD_RECORD_START\n"
+                    "[rec]->[mov]mov_rec_check_request write:MOV_RET_UNDEF_COMMAND: 00000010\n"
+                )
+            if line == "mov exec 2" and self.hollow:
+                self.hollow = self.recorder_runs = False  # MOVREC's old recording ends with it
+                self.ending = self.end_waits + 1
+                return "mov_dbg_exec \n 00000002\nmov debug commands MOV_CMD_RECORD_END\n"
             if line == "mov exec 2" and self.ended:
                 self.ended = False  # the second end: MOV_TASK goes back to state 2
                 return (
@@ -799,6 +814,7 @@ class RecCamera:
                 self.stop_in = self.lag
             return "mov_dbg_exec \n 00000002\nmov debug commands MOV_CMD_RECORD_END\n"
         if line == "ui key skey 257 1":  # a photo ends a movie (camera, 2026-12-12)
+            self.recorder_runs = self.writing and self.direct_photo
             self.writing, self.stop_in, self.busy = False, None, self.lockout
             return ""
         if line == "ui key skey 256 1":
@@ -1129,6 +1145,30 @@ class DirectTests(unittest.TestCase):
         self.assertEqual(cam.lines, self.START)
         self.assertTrue(any("not sent" in line for line in cam.said), cam.said)
 
+    def test_after_a_photo_the_old_recording_is_ended_before_the_start(self) -> None:
+        # camera movx4: after a photo, `mov exec 1` got MOV_RET_UNDEF_COMMAND (MOVREC still ran the old recording)
+        cam = RecCamera()
+        cam.direct_photo = True
+        recorder = cam.recorder(direct=True)
+        recorder.start()
+        for line in camlive.PHOTO:
+            cam.shell(line)
+        recorder.resume()
+        self.assertTrue(cam.writing)
+        self.assertEqual(
+            [line for line in cam.lines if line.startswith("mov exec")],
+            self.START * 2 + self.STOP * 2 + self.START,
+        )
+        self.assertTrue(any("still ran the old recording" in line for line in cam.said), cam.said)
+
+    def test_a_start_finishes_an_end_the_camera_left_waiting(self) -> None:
+        cam = RecCamera()
+        recorder = cam.recorder(direct=True)
+        recorder.start()
+        cam.writing, cam.ended = False, True  # MOV_TASK waits in 0x7E6C5758 for the second end
+        recorder.resume()
+        self.assertTrue(cam.writing)
+        self.assertEqual(cam.lines, self.START + self.STOP + self.START)
 
 class StallTests(unittest.TestCase):
     """A photo ends the recording on the camera: the run sees the encoder stop and starts it again at once."""

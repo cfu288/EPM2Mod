@@ -183,7 +183,7 @@ class Cam:
             time.sleep(0.05)
         return time.monotonic() - start
 
-    def command(self, which: tuple[str, str]) -> None:
+    def command(self, which: tuple[str, str]) -> str:
         """Send `mov exec 1` (only in MOV_TASK state 2) or `2` (only in state 6, after state 5 has passed); stop
         unless its answer names the command. In other states the camera drops the command and the line never
         answers (camh264.MOV_STATE)."""
@@ -204,6 +204,8 @@ class Cam:
         if name not in answer:
             raise Stop(f"{line!r} answered without {name}: {answer.strip()!r}")
         self.recording = which == START
+        if which == START:
+            return answer
         if which == STOP:
             # the stock stop's second end (camh264.MOV_ENDED): only once MOV_TASK waits for it, never while the
             # first end's wait 0x7E6C5542 runs (it would take that answer); then state 2
@@ -223,6 +225,7 @@ class Cam:
                 raise Stop(
                     f"MOV_TASK stayed in state {self.state()} after the second end"
                 )
+        return answer
 
     def find(self) -> None:
         """Find the samples of the recording that just started (up to 5 s)."""
@@ -292,10 +295,32 @@ class Cam:
         return time.monotonic() - start if self.runs(within) else None
 
     def resume(self, why: str) -> None:
-        """Start again after the encoder stopped by itself (``why``); stop unless frames come within 3 s."""
-        note(f"{why}: encoder", "stopped by itself; sending mov exec 1")
+        """Start again after the encoder stopped by itself (``why``): first what is left of the stock end (MOV_TASK
+        still in 6, or waiting in camh264.MOV_ENDED); a start that MOVREC refuses (camh264.STILL_RECORDING, it still
+        runs the old recording: movx4) is followed by both ends and one more start. Stops unless frames come in 3 s.
+        """
+        state, at = self.state(), self.word(camh264.MOV_CONTEXT)
+        note(
+            f"{why}: encoder",
+            f"stopped by itself; MOV_TASK state {state}, function 0x{at:08X}",
+        )
+        if state == camh264.MOV_RECORDING:
+            self.command(STOP)
+        elif at == camh264.MOV_ENDED:
+            if (
+                STOP[1] not in self.shell(STOP[0])
+                or self.until_state(camh264.MOV_READY) is None
+            ):
+                raise Stop("the second end did not bring MOV_TASK to state 2")
         self.recording = False
-        self.command(START)
+        answer = self.command(START)
+        if camh264.STILL_RECORDING in answer:
+            note(
+                f"{why}: recorder",
+                "still ran the old recording: ending it, then starting again",
+            )
+            self.command(STOP)
+            self.command(START)
         self.find()
         took = self.until_frames(3.0)
         verdict(f"{why}: started again", took is not None, f"frames after {took} s")
@@ -386,7 +411,10 @@ def suite(out: Path, pull: bool) -> None:
         cam.command(STOP)
         ready = cam.until_state(camh264.MOV_READY)
         verdict("ready again", ready is not None, f"MOV_TASK state {cam.state()}")
-        note("end to ready", f"{ready:.2f} s from the second mov exec 2 answer to state 2")
+        note(
+            "end to ready",
+            f"{ready:.2f} s from the second mov exec 2 answer to state 2",
+        )
         verdict("stop", cam.stopped(), "the samples stopped changing")
         cam.command(START)
         cam.find()
