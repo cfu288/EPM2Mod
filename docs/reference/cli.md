@@ -842,13 +842,13 @@ epm2mod log compact FILE
 
 ### epm2mod camera
 
-Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff).
+Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff), or show its live view (live, control).
 
 ```
 epm2mod camera [-h] ACTION ...
 ```
 
-- Output: nothing by itself: give an action (run, snapshot or diff).
+- Output: nothing by itself: give an action (run, snapshot, diff, live or control).
 - Needs: a checkout. Network: never.
 - Guide: [camera-shell.md](../dev/camera-shell.md).
 
@@ -942,6 +942,66 @@ Examples:
 
 ```sh
 epm2mod camera diff BEFORE AFTER
+```
+
+### epm2mod camera live
+
+Show the camera's live view on this computer over USB, as a page and a motion JPEG stream (build usb-tools-3).
+
+```
+epm2mod camera live [-h] [--port PORT] [--source {h264,pages}] [--size WIDTH] [--save-movie] [--report FILE] [--frames N] [--out DIR] [--profile]
+```
+
+- Output: the page's addresses, each movie button press and the frame rate every 2 s, then the session's frame rate, drops, gaps and delay; with --frames N --out DIR, N JPEG files.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `--port PORT` | the port of the pages on 127.0.0.1; default: 8484 | 8484 |
+| `--source SOURCE` | h264: the movie encoder's 1920 x 1080 stream (the camera records a movie that writes nothing to the card); pages: the screen's 720 x 480 video page; default: h264 | h264 |
+| `--size WIDTH` | the width of each frame: 640, 960, 1280 or 1920 for h264 (default 1920), 640 or 960 for pages (default 640) |  |
+| `--save-movie` | h264: write the movie to the card as a normal recording |  |
+| `--report FILE` | write the session's frames, restarts and delay test into FILE as JSON |  |
+| `--frames N` | read N frames, write them into --out as JPEG files and stop; serve no page |  |
+| `--out DIR` | the folder for --frames; default: frames |  |
+| `--profile` | also print where the time per frame goes |  |
+
+- Exit 6: the session could not start: the line names the cause and the fix (no camera in USB mode Storage, a firmware without the operations, a low battery, no card, live view that does not start, or macOS without root).
+
+Examples:
+
+```sh
+uv sync --extra usb
+epm2mod camera live
+epm2mod camera live --report session.json
+```
+
+### epm2mod camera control
+
+Change a camera setting, focus or take a photo while `camera live` runs.
+
+```
+epm2mod camera control [-h] [--port PORT] {show,set,focus,photo} [ID VALUE ...]
+```
+
+- Output: the camera's answer as JSON: the setting read back, or the key lines sent.
+- Needs: no checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `action` | show: the settings offered and their values; set ID VALUE; focus: a half press; photo |  |
+| `ID VALUE` | for set |  |
+| `--port PORT` | the port of the running `camera live`; default: 8484 | 8484 |
+
+- Exit 6: no `camera live` answers on the port, or the camera is not connected.
+- Exit 7: the guard refused the setting or value: nothing was sent.
+
+Examples:
+
+```sh
+epm2mod camera control show
+epm2mod camera control set 2 170
+epm2mod camera control photo
 ```
 
 ### epm2mod script

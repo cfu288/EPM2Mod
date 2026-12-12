@@ -30,6 +30,8 @@ import shlex
 import signal
 import subprocess
 import sys
+import threading
+import time
 import traceback
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
@@ -680,8 +682,9 @@ COMMANDS: dict[str, Command] = {
         Command(
             "camera",
             DEVELOPERS,
-            "Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff).",
-            "nothing by itself: give an action (run, snapshot or diff)",
+            "Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff), or show its "
+            "live view (live, control).",
+            "nothing by itself: give an action (run, snapshot, diff, live or control)",
             True,
             "",
             ("epm2mod camera run --help",),
@@ -739,6 +742,45 @@ COMMANDS: dict[str, Command] = {
                 "differences": "a line per changed setting or value, as the text output shows them"
             },
             {1: "the snapshots differ"},
+        ),
+        Command(
+            "camera live",
+            DEVELOPERS,
+            "Show the camera's live view on this computer over USB, as a page and a motion JPEG stream "
+            "(build usb-tools-3).",
+            "the page's addresses, each movie button press and the frame rate every 2 s, then the session's "
+            "frame rate, drops, gaps and delay; with --frames N --out DIR, N JPEG files",
+            True,
+            "",
+            (
+                "uv sync --extra usb",
+                "epm2mod camera live",
+                "epm2mod camera live --report REPORT",
+            ),
+            {},
+            {
+                6: "the session could not start: the line names the cause and the fix (no camera in USB mode "
+                "Storage, a firmware without the operations, a low battery, no card, live view that does not "
+                "start, or macOS without root)",
+            },
+        ),
+        Command(
+            "camera control",
+            DEVELOPERS,
+            "Change a camera setting, focus or take a photo while `camera live` runs.",
+            "the camera's answer as JSON: the setting read back, or the key lines sent",
+            False,
+            "",
+            (
+                "epm2mod camera control show",
+                "epm2mod camera control set 2 170",
+                "epm2mod camera control photo",
+            ),
+            {},
+            {
+                6: "no `camera live` answers on the port, or the camera is not connected",
+                7: "the guard refused the setting or value: nothing was sent",
+            },
         ),
         Command(
             "script",
@@ -1768,6 +1810,164 @@ def _cam(args: argparse.Namespace, ctx: Context) -> int:
     return DIFFERS if status == camshell.FAILED else 0
 
 
+def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera live``: serve the camera's live view, or write ``--frames`` JPEG files.
+
+    After a session has started, a lost link (a pulled cable) is not the end: the page stays up and the command
+    opens the camera again when it comes back. Ctrl-C, SIGTERM and SIGHUP end it; each ends the recording first.
+    """
+    from . import camh264, camlink, camlive, camshell
+
+    widths = camlive.H264_WIDTHS if args.source == "h264" else tuple(camlive.PAGE_SIZES)
+    width = args.size or widths[-1 if args.source == "h264" else 0]
+    if width not in widths:
+        raise UsageError(
+            f"--size {width}: give one of {', '.join(map(str, widths))} for {args.source}"
+        )
+    if args.frames is not None and args.frames < 1:
+        raise UsageError(f"--frames {args.frames}: give 1 or more")
+    if args.out and args.frames is None:
+        raise UsageError("--out needs --frames")
+    if args.save_movie and args.source != "h264":
+        raise UsageError("--save-movie needs --source h264")
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    decoder = camh264.Decoder(width) if args.source == "h264" else None
+
+    def say(text: str) -> None:
+        """A line on stderr with the time of day: presses and restarts can be matched with the camera."""
+        _hint(f"{time.strftime('%H:%M:%S')} {text}")
+
+    def stop(signum: int, _frame: object) -> None:
+        """End as Ctrl-C does."""
+        raise KeyboardInterrupt
+
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), stop)
+    slot = camlink.Slot()
+    latest, report = camlive.Latest(), camlive.Report()
+    profile = camlive.Profile() if args.profile else None
+    controls = camlive.Controls(slot, allow)
+    httpd = None
+    if not args.frames:
+        httpd = camlive.server(latest, args.port, controls, report)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        port = httpd.server_address[1]
+        print(
+            f"live view: http://127.0.0.1:{port}/ (OBS browser source), http://127.0.0.1:{port}/stream.mjpg "
+            f"(motion JPEG), http://127.0.0.1:{port}/controls (with camera controls); Ctrl-C stops"
+        )
+    out = Path(args.out or "frames")
+    put = camlive.write_frames(out) if args.frames else latest.put
+    started = False
+    count = 0
+    try:
+        while True:
+            try:
+                link = camlink.open_storage(allow)
+            except camlink.StartError:
+                if not started:
+                    raise
+                time.sleep(2)
+                continue
+            slot.link = link
+            try:
+                camlive.start_session(link, args.save_movie, say)
+                started = True
+                if decoder is not None:
+                    recorder = camh264.Recorder(link, say)
+                    with camh264.recording(recorder):
+                        decoder.started = False
+                        count, _ = camh264.run(
+                            recorder,
+                            put,
+                            decoder,
+                            args.frames or 0,
+                            say,
+                            profile=profile,
+                            report=report,
+                        )
+                else:
+                    count, _ = camlive.run(
+                        link,
+                        put,
+                        args.frames or 0,
+                        say=say,
+                        profile=profile,
+                        size=camlive.PAGE_SIZES[width],
+                        report=report,
+                    )
+                break
+            except camlink.StartError:
+                raise
+            except UnavailableError as error:
+                if not started:
+                    raise
+                say(
+                    f"the camera link was lost ({error}); waiting for the camera to come back (Ctrl-C stops)"
+                )
+            finally:
+                slot.link = None
+                with contextlib.suppress(UnavailableError, OSError):
+                    link.close()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if httpd is not None:
+            httpd.shutdown()
+        if report.frames:
+            for line in report.lines():
+                print(line)
+        if args.report:
+            report.write(Path(args.report))
+    if args.frames:
+        print(f"wrote {count} frames into {out}")
+    return 0
+
+
+def _cam_control(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera control``: send one control to the running ``camera live``."""
+    import urllib.error
+    import urllib.request
+
+    base = f"http://127.0.0.1:{args.port}"
+    if args.action == "set" and len(args.values) != 2:
+        raise UsageError("set needs ID VALUE, for example: set 2 170")
+    if args.action != "set" and args.values:
+        raise UsageError(f"{args.action} takes no values")
+    if args.action == "show":
+        request = urllib.request.Request(base + "/api/controls")
+    else:
+        body = (
+            {"id": args.values[0], "value": args.values[1]}
+            if args.action == "set"
+            else {}
+        )
+        path = {"set": "/api/setting", "focus": "/api/focus", "photo": "/api/photo"}[
+            args.action
+        ]
+        request = urllib.request.Request(
+            base + path,
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as answer:
+            print(answer.read().decode())
+        return 0
+    except urllib.error.HTTPError as error:
+        text = error.read().decode(errors="replace")
+        message = json.loads(text).get("error", text) if text.startswith("{") else text
+        if error.code == 400:
+            raise Epm2ModError(f"refused, nothing sent: {message}") from None
+        raise UnavailableError(message) from None
+    except urllib.error.URLError as error:
+        raise UnavailableError(
+            f"no `camera live` answers on port {args.port} ({error.reason}): start it first"
+        ) from None
+
+
 def _package(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod release package``: write the release zip."""
     from .release import make_release, release_description, release_files, zip_path
@@ -1977,6 +2177,8 @@ HANDLERS: dict[str, Handler] = {
     "camera run": _cam,
     "camera snapshot": _cam,
     "camera diff": _cam,
+    "camera live": _cam_live,
+    "camera control": _cam_control,
     "script check": _script,
     "script stage": _script,
     "script show": _script,
@@ -2388,6 +2590,66 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         parser.add_argument("a", metavar="A", help="the earlier snapshot")
         parser.add_argument("b", metavar="B", help="the later snapshot")
         _add_json(parser)
+    elif command == "camera live":
+        parser.add_argument(
+            "--port",
+            type=int,
+            default=8484,
+            help="the port of the pages on 127.0.0.1; default: %(default)s",
+        )
+        parser.add_argument(
+            "--source",
+            choices=("h264", "pages"),
+            default="h264",
+            help="h264: the movie encoder's 1920 x 1080 stream (the camera records a movie that writes nothing "
+            "to the card); pages: the screen's 720 x 480 video page; default: %(default)s",
+        )
+        parser.add_argument(
+            "--size",
+            type=int,
+            metavar="WIDTH",
+            help="the width of each frame: 640, 960, 1280 or 1920 for h264 (default 1920), 640 or 960 for "
+            "pages (default 640)",
+        )
+        parser.add_argument(
+            "--save-movie",
+            action="store_true",
+            help="h264: write the movie to the card as a normal recording",
+        )
+        parser.add_argument(
+            "--report",
+            metavar="FILE",
+            help="write the session's frames, restarts and delay test into FILE as JSON",
+        )
+        parser.add_argument(
+            "--frames",
+            type=int,
+            metavar="N",
+            help="read N frames, write them into --out as JPEG files and stop; serve no page",
+        )
+        parser.add_argument(
+            "--out", metavar="DIR", help="the folder for --frames; default: frames"
+        )
+        parser.add_argument(
+            "--profile",
+            action="store_true",
+            help="also print where the time per frame goes",
+        )
+    elif command == "camera control":
+        parser.add_argument(
+            "action",
+            choices=("show", "set", "focus", "photo"),
+            help="show: the settings offered and their values; set ID VALUE; focus: a half press; photo",
+        )
+        parser.add_argument(
+            "values", nargs="*", type=int, metavar="ID VALUE", help="for set"
+        )
+        parser.add_argument(
+            "--port",
+            type=int,
+            default=8484,
+            help="the port of the running `camera live`; default: %(default)s",
+        )
     elif command == "script show":
         parser.add_argument("file", metavar="FILE", help="a compiled script")
         _add_json(parser)

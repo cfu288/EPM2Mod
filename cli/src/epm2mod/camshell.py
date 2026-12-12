@@ -24,10 +24,12 @@ import errno
 import json
 import os
 import re
+import signal
 import struct
 import sys
+import threading
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -495,6 +497,39 @@ def run_script(
     return PASSED
 
 
+#: The signals that stop a run: Ctrl-C, and SIGTERM when a window or a service manager closes the command.
+STOPS = (signal.SIGINT, signal.SIGTERM)
+
+
+@contextlib.contextmanager
+def deferred_signals() -> Iterator[None]:
+    """Hold Ctrl-C and SIGTERM until the block ends, then deliver them.
+
+    A PTP transaction or a movie button press and release that a signal cuts in half leaves the camera waiting for the
+    rest: it stopped answering, and a recording went on until the battery came out (camera, 2026-12-11). Only the main
+    thread receives signals; elsewhere the block runs as it is.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    held: list[int] = []
+    old = {sig: signal.getsignal(sig) for sig in STOPS}
+
+    def hold(signum: int, _frame: object) -> None:
+        """Keep the signal for later."""
+        held.append(signum)
+
+    for sig in STOPS:
+        signal.signal(sig, hold)
+    try:
+        yield
+    finally:
+        for sig, handler in old.items():
+            signal.signal(sig, handler)
+        for signum in dict.fromkeys(held):
+            signal.raise_signal(signum)
+
+
 class Endpoint(Protocol):
     """A bulk endpoint, as pyusb gives it."""
 
@@ -565,19 +600,29 @@ class Wrap:
         params: Sequence[int],
         send: bytes | None = None,
         receive: bool = False,
+        limit: int = CAPTURE,
     ) -> tuple[int, list[int], bytes]:
         """Make one PTP transaction; return the response code, the response parameters and the data received.
 
+        Ctrl-C waits until the transaction is complete (``deferred_signals``).
+
         Raises:
-            UnavailableError: as ``scsi``, and when an answer is shorter than its header (``RESET``).
+            UnavailableError: as ``scsi``, when an answer is shorter than its header (``RESET``), and when the data
+                phase announces more than ``limit`` bytes.
         """
         try:
-            return self._request(code, params, send, receive)
+            with deferred_signals():
+                return self._request(code, params, send, receive, limit)
         except struct.error:
             raise UnavailableError(f"a PTP answer was too short: {RESET}") from None
 
     def _request(
-        self, code: int, params: Sequence[int], send: bytes | None, receive: bool
+        self,
+        code: int,
+        params: Sequence[int],
+        send: bytes | None,
+        receive: bool,
+        limit: int,
     ) -> tuple[int, list[int], bytes]:
         """Make the transfers of ``request``; ``struct`` raises struct.error on a short answer."""
         head = struct.pack("<IHHI", 12 + 4 * len(params), 1, code, self.tid)
@@ -589,7 +634,7 @@ class Wrap:
             )
         if receive:
             size = struct.unpack_from("<I", self.scsi(4, False, length=64), 12)[0]
-            if size > CAPTURE + 12:  # the capture block and the data phase's header
+            if size > limit + 12:  # the data and the data phase's header
                 raise UnavailableError(f"a data length of {size} bytes: {RESET}")
             data = self.scsi(2, False, length=size)[12:]
         response = self.scsi(3, False, length=64)

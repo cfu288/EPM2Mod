@@ -66,6 +66,7 @@ Three guards apply in order:
    - **READ and SHELL** lines are read-only and accept any argument matching their pattern (`app Get_CameraInfo` accepts 736 `info_ids`; `file cd` accepts only `/`).
    - **SETTING and KEY and CARD** lines modify state and accept only emulator-validated values or values read back from the same camera earlier in the run. `file memdump` allows only fixed lengths inside validated RAM ranges. Screen capture dumps (`EPM2S1A.BIN` to `EPM2S9H.BIN`) are allowed in card scripts only and refused over USB ([camera-scripts.md](camera-scripts.md#copy-the-screen-to-the-card)).
 3. **PTP guard.** Allows only `OpenSession` and `CloseSession` and op `0x902B` (`15`, `1`) and op `0x902A` (`47`).
+   Scripts can't send the USB live view operations `0x9484` (peek) and `0x9487` (live): only `epm2mod camera live` sends them ([usb-live-view.md](usb-live-view.md)).
 
 Guard state resets per run so a second run in the same session can write a second memory dump. Playback (`key 135`) and magnify (`key 10`) are on the denylist because they stopped the emulator shell.
 
@@ -153,6 +154,28 @@ uv run epm2mod camera diff /path/to/before.json /path/to/after.json
 ```
 
 A snapshot runs seven commands (`pwr vbat` and `pwr level` and `pwr tmp` and `sdk api l06` and `lens confdata lens` and `lens confdata adapter` and `app tool getmodeinfo`). If `getmodeinfo` is truncated (missing `@E`), no file is written and exit status is 6.
+
+### camera live
+
+Show the camera's live view on the computer, on a camera with the developer build `usb-tools-3`. The pages are served on `127.0.0.1`:
+
+```sh
+uv run --no-sync epm2mod camera live
+```
+
+For set up and the operations it sends, see [usb-live-view.md](usb-live-view.md).
+
+### camera control
+
+While `camera live` runs, change a setting through the guard, focus, or take a photo:
+
+```sh
+uv run epm2mod camera control show
+uv run epm2mod camera control set 9 1
+uv run epm2mod camera control photo
+```
+
+The command sends only the values that the allow-list holds and the values that this camera answered in the session.
 
 ### Script format
 

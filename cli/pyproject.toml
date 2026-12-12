@@ -9,8 +9,9 @@ dependencies = []
 [project.optional-dependencies]
 # Needed only to regenerate the film-look patch specs from the fit files.
 looks = ["numpy>=1.24"]
-# Needed only by `epm2mod camera` (the camera's shell over USB): pyusb with a bundled libusb.
-usb = ["pyusb>=1.2", "libusb-package>=1.0"]
+# Needed only by `epm2mod camera` (the camera's shell and live view over USB): pyusb with a bundled libusb, and
+# Pillow for the JPEG frames of `camera live`, and PyAV (libavcodec) for its H.264 source.
+usb = ["pyusb>=1.2", "libusb-package>=1.0", "pillow>=10", "av>=12"]
 
 [project.scripts]
 epm2mod = "epm2mod.cli:main"
@@ -42,6 +43,8 @@ files = [
     "tests/test_eventlog.py",
     "tests/test_gen_raw_edit_art_bkt.py",
     "tests/test_camshell.py",
+    "tests/test_camlive.py",
+    "tests/test_camh264.py",
     "tests/test_writing.py",
     "tests/test_pr_text_hook.py",
     "../gen/raw-edit-art-bkt/mkspec.py",
