@@ -220,7 +220,7 @@ class ReadTests(unittest.TestCase):
     def test_power_off_sends_the_normal_shutdown_once_the_card_is_idle(self) -> None:
         link = ScriptLink(lambda line: "CameraCommon::shutDown, 0\n", words={camprim.MOV_STATE: 2})
         camrecipes.power_off(Cam(link, wait=lambda s: None))
-        self.assertEqual(link.lines, ["sdk api A02 1 3"])
+        self.assertEqual(link.lines, ["sdk api A02 1 6"])
 
     def test_a_refused_shutdown_says_so(self) -> None:
         link = ScriptLink(

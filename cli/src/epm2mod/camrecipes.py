@@ -514,8 +514,10 @@ def read_build_label(cam: Cam) -> str:
 #: the cable in, on the USB screen (lab) and in a live session (camera 2026-12-12, usb-tools-6), they and the button
 #: itself do nothing.
 POWER_EVENTS = (0x0200000C, 0x0201000C)
-#: The SDK's shutDown (``sdk api A02``, 0x7E9A1752 calls CameraCommon's method +4): mode 1 normal, reason 3 USB.
-SHUTDOWN = ("A02", "1 3")
+#: The SDK's shutDown (``sdk api A02``, 0x7E9A1752 calls CameraCommon's method +4): mode 1 normal, reason 6 force.
+#: Reason 3 (USB) is refused while connected: API_ERROR_FAIL on the lab's USB screen and on the camera in a live
+#: session (usb-tools-6, MTP, 2026-12-12).
+SHUTDOWN = ("A02", "1 6")
 
 
 def power_off(cam: Cam, card_wait: float = 30.0) -> None:
@@ -525,11 +527,11 @@ def power_off(cam: Cam, card_wait: float = 30.0) -> None:
 
     Not sent while a movie records (MOV_TASK state 6: stop it first) or while the card is written.
 
-    Proof: boot lab 2026-12-12 (the power-off lab of the USB live view notes), with no cable: `sdk api A02 1 3` and
-    `1 1` ran the column copy 0x7E706B75 twice within 0.2 s, the shell stopped answering, and the next start read
-    setting 22's column 3 changed. On the lab's USB screen (GUI 0x6003) modes 1 and 2 with reasons 1 and 3 answered
-    API_ERROR_FAIL and did nothing; reason 6 (force) ran the copy there. A live session (GUI 0x5300) is not in the
-    lab. The flash write and the card close are not modelled. Not yet camera-tested.
+    Proof: boot lab 2026-12-12 (the power-off lab of the USB live view notes): `sdk api A02 1 6` ran the column copy
+    0x7E706B75 twice and the flash write 0x7E451B69 with no cable and on the USB screen (GUI 0x6003), the shell
+    stopped answering, and the next start read setting 22's column 3 changed. On the USB screen reasons 1 and 3 (and
+    mode 2) answered API_ERROR_FAIL, and on the camera `sdk api A02 1 3` in a live session answered API_ERROR_FAIL and
+    the camera stayed on (usb-tools-6, 2026-12-12). The card close is not modelled. `1 6` is not yet camera-tested.
 
     Raises:
         StartError: a recording runs, the card was still written after ``card_wait`` s, or the camera refused.
@@ -542,7 +544,7 @@ def power_off(cam: Cam, card_wait: float = 30.0) -> None:
         raise StartError(
             f"the card was still being written after {card_wait:.0f} s: the camera stays on"
         )
-    cam.say("switching the camera off (sdk api A02 1 3: normal shutdown, USB)")
+    cam.say("switching the camera off (sdk api A02 1 6: normal shutdown, force)")
     with deferred_signals():
         try:
             reply = camprim.sdk_api(cam.link, *SHUTDOWN)
@@ -565,7 +567,7 @@ def wait_card_idle(cam: Cam, timeout: float = CARD_WAIT) -> bool:
     """True once the camera does not write a photo to the card (``camprim.media_writing``), looked at with peek every
     ``POLL`` for at most ``timeout`` s; nothing is sent to the shell meanwhile. False after ``timeout`` (said): the
     caller then sends nothing. The GUI state is not a condition yet: a `mov exec` start in GUI state 0x5302 worked
-    (camera movx4), and whether the flag covers the whole save is measured by scripts/mediaflag.py.
+    (camera movx4), and whether the flag covers the whole save is still to be measured with a peek-only camera probe.
 
     Why: on usb-tools-6 a card scan (objsync) and a `mov exec` sent while the camera saved a photo each left the camera
     frozen until its battery was pulled (camera 2026-12-12, teth6 and movx6).

@@ -61,12 +61,12 @@ NEVER = {
     "writes a card file and replaces a file of the same name; only the forms of the allow-list are sent",
     r"^(rec (write|dump)|play (yc|load))\b": "rec writes memory or image data to card files; play decodes or loads "
     "a picture into raw memory addresses",
-    r"^sdk api (F07|F10|N10|O14|B12|B13|B19|B20|G01|J05|i0[12]|j01|k0[12]|l09|l1[01]|A01|A02(?! 1 3\Z)|q)": "F07 formats "
+    r"^sdk api (F07|F10|N10|O14|B12|B13|B19|B20|G01|J05|i0[12]|j01|k0[12]|l09|l1[01]|A01|A02(?! 1 6\Z)|q)": "F07 formats "
     "the card, F10, N10 and O14 erase pictures, B12 and B13 reset the settings, B19 and B20 overwrite a Myset, "
     "G01 runs pixel mapping, J05 calibrates the level, i01 and i02 run a self adjustment, j01 starts the life "
     "test, k01 and k02 store or erase a BASIC script in flash, l09 clears the damage record, l10 and l11 update "
-    "the firmware, A01 never gives the shell back, A02 powers off (only `sdk api A02 1 3`, a normal shutdown, is sent: "
-    "camrecipes.power_off), the q group drives tasks, timers and raw "
+    "the firmware, A01 never gives the shell back, A02 powers off (only `sdk api A02 1 6`, a normal shutdown with the force "
+    "reason, is sent: camrecipes.power_off; reason 3 answered API_ERROR_FAIL on the camera while connected), the q group drives tasks, timers and raw "
     "memory copies",
     r"^prm (setval|setstr|set_def|clear|psave|pload|erase|fmem)": "writes, clears, erases or reloads the "
     "parameter stores; some of them are kept in flash",

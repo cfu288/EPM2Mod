@@ -28,17 +28,18 @@ the SDK's shutdown.
 | No cable: `1 1`, `1 3`, `1 6`, `2 3` | All four: the column copy 0x7E706B75 twice (0.04 and 0.22 s after the line), the shell gives no answer again, setting 22's column 3 changed at the next start; `1 6` also reached the flash write stand-in 0x7E451B69 0.32 s after the line | V lab (`results/pwrlab-sh_sdk_api_A02_*.json`) |
 | On the USB screen (GUI 0x6003): `1 1`, `1 3`, `2 3` | `CameraCommon::shutDown, -268435455` (0xF0000001) `API_ERROR_FAIL`: nothing happens, the shell answers | V lab (`results/pwrlab-cable-sh_sdk_api_A02_*.json`) |
 | On the USB screen: `1 6` (normal, FORCE) | The column copy twice and a flash write, no answer, column 3 changed at the next start | V lab |
-| In a live session (GUI 0x5300) | Not in the lab | U: the camera probe settles it |
+| In a live session (GUI 0x5300): `1 3` | `CameraCommon::shutDown, -268435455` `API_ERROR_FAIL`, the camera stayed on (usb-tools-6, MTP, after live 0x101, sent once by the owner) | V camera 2026-12-12 |
+| In a live session: `1 6` | Not yet run | U: the camera probe settles it |
 | The card close, USB detach | Not modelled by the lab | U |
 | Olympus PC software | Not researched here | U |
 
 ## The recipe
 
 `camrecipes.power_off(cam)` (feat/camera-api): refuses while a movie records (MOV_TASK state 6) or the card is being
-written, then sends `sdk api A02 1 3` (normal, USB reason; the owner's choice). An `API_ERROR_FAIL` answer raises (the
-camera stays on); no answer means the camera is switching off. The allow list passes only that exact line: `A02` with
-no arguments, emergency mode and every other reason stay on the never-send list. If the camera refuses `1 3` in a live
-session as the lab's USB screen does, the lab's candidate is `1 6` (force), not yet allowed.
+written, then sends `sdk api A02 1 6` (normal, force reason: the decision of 2026-12-12 after `1 3` was refused on the
+camera). An `API_ERROR_FAIL` answer raises (the camera stays on); no answer means the camera is switching off. The
+allow list passes only that exact line: `A02` with no arguments, emergency mode and every other reason stay on the
+never-send list.
 
 ## The camera probe
 

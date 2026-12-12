@@ -71,7 +71,7 @@ def off(out: Path) -> None:
         json.dumps({"old": old, "new": new, "row_before": list(row)})
     )
     try:
-        camrecipes.power_off(cam)  # sdk api A02 1 3
+        camrecipes.power_off(cam)  # sdk api A02 1 6
     except camlink.StartError as error:
         verdict("off", False, str(error))
         cam.link.close()
