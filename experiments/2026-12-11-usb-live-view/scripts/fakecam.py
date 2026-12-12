@@ -1,0 +1,152 @@
+"""fakecam.py CARD camera live ARGS...: run `epm2mod camera live` against a made-up camera, with no camera attached.
+
+    python experiments/2026-12-11-usb-live-view/scripts/fakecam.py /tmp/card camera live --report r.json
+
+stage1check.py --fake uses it, so the check script's own paths (start, signals, report, controls, card listing) run
+on any computer. The camera is a ``camlink.Transport`` with the layout the camera showed (2026-12-11/12): the op
+list, the battery, the media state, the GUI state word, the video page that changes, the pool table, the
+recorder's limit, the framework heap with 60 video samples, and the ring at 0xA52B2400. While it records, a thread
+writes an H.264 stream (libx264 through PyAV, 640 x 360, access unit delimiters, GOP 15) at 29.97 fps into the ring
+and its samples. The movie button starts and stops the recording and makes a 0-byte MOV in CARD/DCIM/100OLYMP; a photo
+ends the recording, writes a JPEG there and ignores the movie button for LOCKOUT seconds. Research code.
+"""
+
+from __future__ import annotations
+
+import io
+import struct
+import sys
+import threading
+import time
+from pathlib import Path
+
+from epm2mod import camh264, camlink, camlive, camshell, cli
+
+LOCKOUT = 1.2
+SAMPLES = 0xA07E3144
+HEAP_LO = 0x607E0000
+RING = 0xA52B2400
+
+
+def stream(frames: int = 60) -> list[bytes]:
+    """Access units of a short H.264 stream that starts with an IDR every 15 frames."""
+    import av
+    from PIL import Image
+
+    out = io.BytesIO()
+    container = av.open(out, "w", format="h264")
+    s = container.add_stream("libx264", rate=30, options={"x264-params": "aud=1:bframes=0:keyint=15"})
+    s.width, s.height, s.pix_fmt = 640, 360, "yuv420p"
+    for i in range(frames):
+        frame = av.VideoFrame.from_image(Image.new("RGB", (640, 360), (i * 4 % 256, 100, 200)))
+        for packet in s.encode(frame):
+            container.mux(packet)
+    for packet in s.encode(None):
+        container.mux(packet)
+    container.close()
+    return [camh264.AUD + u for u in out.getvalue().split(camh264.AUD) if u]
+
+
+class FakeCamera:
+    """A ``camlink.Transport`` that records into a made-up ring (see the module text)."""
+
+    def __init__(self, card: Path) -> None:
+        self.card = card / "DCIM" / "100OLYMP"
+        self.card.mkdir(parents=True, exist_ok=True)
+        self.mem: dict[int, int] = {}  # word address -> value
+        self.blocks: dict[int, bytearray] = {RING: bytearray(camh264.RING_SPAN), SAMPLES: bytearray(60 * 0xF4)}
+        for k in range(60):
+            at = k * 0xF4
+            struct.pack_into("<I", self.blocks[SAMPLES], at, camh264.SAMPLE_CLASS)
+            struct.pack_into("<I", self.blocks[SAMPLES], at + 0x70, camh264.SAMPLE_SECOND)
+            struct.pack_into("<I", self.blocks[SAMPLES], at + 0x5C, camh264.VIDEO_CAPACITY)
+        heap = [1, 1, 0, 0, 0, 0, SAMPLES - 0x40000000, SAMPLES - 0x40000000 + 60 * 0xF4] + [0] * 441
+        self.blocks[camh264.HEAP] = bytearray(struct.pack("<449I", *heap))
+        self.mem.update({camh264.MEDIA_OVERRIDE: 0xFFFF, camh264.MEDIA_STATE: camh264.MEDIA_READY,
+                         camh264.LIMIT: 47850, camlink.WRITES_OFF_WORD: 0, camh264.RING_ENTRY: RING})
+        self.units = stream()
+        self.recording, self.number, self.at, self.page = False, 0, 0, 0
+        self.busy_until = 0.0
+        self.lock = threading.Lock()
+        self.values = {2: 0, 43: 3, 9: 0}
+        threading.Thread(target=self.encoder, daemon=True).start()
+
+    def encoder(self) -> None:
+        """Write one access unit every frame time while recording."""
+        start = time.monotonic()
+        while True:
+            start += camh264.PERIOD
+            time.sleep(max(0.0, start - time.monotonic()))
+            with self.lock:
+                if not self.recording:
+                    continue
+                unit = self.units[self.number % len(self.units)]
+                self.number += 1
+                if self.at + len(unit) > 0x2A0000:
+                    self.at = 0
+                self.blocks[RING][self.at : self.at + len(unit)] = unit
+                sample = ((self.number - 1) % 60) * 0xF4
+                struct.pack_into("<II", self.blocks[SAMPLES], sample + 0x50, self.number, 0)
+                struct.pack_into("<I", self.blocks[SAMPLES], sample + 0x58, RING + self.at)
+                struct.pack_into("<II", self.blocks[SAMPLES], sample + 0x64, len(unit) + 1, 1)
+                self.at += len(unit)
+                if self.mem[camlink.WRITES_OFF_WORD]:
+                    self.mem[camlink.WRITES_OFF_WORD] += 1
+
+    def peek(self, address: int, length: int) -> bytes:
+        with self.lock:
+            if address == camh264.GUI_STATE:
+                return struct.pack("<H", 0x2B00 if time.monotonic() < self.busy_until else 0x5100)
+            if address in self.mem:
+                return struct.pack("<I", self.mem[address]).ljust(length, b"\0")
+            if address == camlive.PAGES[0]:
+                self.page += 1
+                return bytes([self.page & 0xFF]) * length
+            for base, data in self.blocks.items():
+                if base <= address < base + len(data):
+                    return bytes(data[address - base : address - base + length]).ljust(length, b"\0")
+            return bytes(length)
+
+    def live(self, parameter: int) -> int:
+        with self.lock:
+            self.mem[camlink.WRITES_OFF_WORD] = parameter >> 8
+        return camlink.OK
+
+    def has_op(self, code: int) -> bool:
+        return code in (camlink.PEEK, camlink.LIVE)
+
+    def shell(self, line: str) -> str:
+        with self.lock:
+            if line == "pwr level":
+                return "Level : 00000064\n"
+            if line.startswith("app Get_CameraInfo "):
+                return f"value:{self.values.get(int(line.split()[2]), 0)}\n"
+            if line.startswith("app Set_CameraInfo "):
+                _, _, info, value = line.split()
+                self.values[int(info)] = int(value)
+                return ""
+            if line == "ui key skey 257 1":  # a photo ends the movie and keeps the camera busy
+                self.recording = False
+                self.busy_until = time.monotonic() + LOCKOUT
+                n = len(list(self.card.glob("*.JPG"))) + 1
+                (self.card / f"P{n:07d}.JPG").write_bytes(b"\xff\xd8" + bytes(100000))
+                return ""
+            if line == "ui key skey 4617 1" and time.monotonic() >= self.busy_until:
+                self.recording = not self.recording
+                if self.recording:
+                    self.number = 0
+                    n = len(list(self.card.glob("*.MOV"))) + 1
+                    (self.card / f"P{n:07d}.MOV").write_bytes(b"")
+            return "event = 00001209\nstate = 00000000\n"
+
+    def close(self) -> None:
+        with self.lock:
+            self.mem[camlink.WRITES_OFF_WORD] = 0
+
+
+if __name__ == "__main__":
+    card = Path(sys.argv[1])
+    camera = FakeCamera(card)
+    camlink.open_storage = lambda allow: camera  # type: ignore[assignment]
+    camshell.open_camera = None  # type: ignore[assignment]  # nothing reaches a real camera
+    sys.exit(cli.main(sys.argv[2:]))

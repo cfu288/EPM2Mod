@@ -502,6 +502,22 @@ class SampleTests(unittest.TestCase):
         for n, unit in zip(range(first, first + len(got)), got):
             self.assertTrue(unit.startswith(cam.written[n]), n)  # the frame, perhaps with bytes after it
 
+    def test_a_new_recording_that_numbers_from_1_again(self) -> None:
+        # after a photo ended the movie, the next recording's frames are 1, 2, ... while most samples still hold the
+        # old recording's numbers (fake camera, 2026-12-12)
+        cam = SampleCamera()
+        for _ in range(200):
+            cam.frame()
+        reader = camh264.Samples(cam.peek, camh264.find_samples(cam.peek))
+        reader.poll()
+        cam.number = 0  # the new recording
+        got: list[bytes] = []
+        for _ in range(10):
+            cam.frame()
+            got += reader.poll()
+        self.assertGreaterEqual(len(got), 7)
+        self.assertEqual(got[-1], cam.written[cam.number - 1])
+
     def test_a_reader_that_falls_a_lap_behind_goes_on(self) -> None:
         cam = SampleCamera()
         for _ in range(3):
@@ -585,9 +601,14 @@ class RecCamera:
         self.version = self.n = 0
         self.hook: Callable[[str], None] = lambda line: None
         self.guard = camshell.Guard(ALLOW)
+        #: After a photo: the seconds the camera shows the photo and ignores the movie button (camera run 1b).
+        self.lockout, self.busy, self.clock = 0.0, 0.0, 0.0
 
     def peek(self, address: int, length: int) -> bytes:
         import struct
+
+        if address == camh264.GUI_STATE:
+            return struct.pack("<H", 0x2B00 if self.busy > 0 else 0x5100)
 
         words = {camh264.RING_ENTRY: self.BASE, camh264.MEDIA_OVERRIDE: 0xFFFF, camh264.MEDIA_STATE: self.card,
                  camh264.LIMIT: 47850, camlink.WRITES_OFF_WORD: 41}
@@ -613,13 +634,15 @@ class RecCamera:
             raise UnavailableError("the camera did not answer within 5 s")
         self.lines.append(line)
         if line == "ui key skey 257 1":  # a photo ends a movie (camera, 2026-12-12)
-            self.writing, self.stop_in = False, None
+            self.writing, self.stop_in, self.busy = False, None, self.lockout
             return ""
         if line.startswith("ui key skey 25"):
             return ""
         if line.endswith(" 1"):
             if not self.writing and self.stop_in is None:
-                if self.ignore:
+                if self.busy > 0:
+                    pass  # the camera still finishes the photo: the press does nothing
+                elif self.ignore:
                     self.ignore -= 1
                 else:
                     self.writing = True
@@ -631,6 +654,8 @@ class RecCamera:
         pass
 
     def wait(self, seconds: float) -> None:
+        self.clock += seconds
+        self.busy -= seconds
         if self.writing:
             self.version += 1
             if self.stop_in is not None:
@@ -777,6 +802,20 @@ class StallTests(unittest.TestCase):
         recorder.resume()
         self.assertTrue(cam.writing)
         self.assertEqual(cam.lines.count("ui key skey 4617 1"), 2)
+
+    def test_the_start_press_waits_for_live_view_after_a_photo(self) -> None:
+        # camera run 1b: a start press 1 s after a photo did nothing; the model ignores presses for 1.2 s
+        cam = RecCamera()
+        cam.lockout = 1.2
+        recorder = cam.recorder()
+        recorder.start()
+        for line in camlive.PHOTO:
+            cam.shell(line)
+        before = cam.clock
+        recorder.resume()
+        self.assertTrue(cam.writing)
+        self.assertEqual(cam.lines.count("ui key skey 4617 1"), 2)  # the first start and one more, no wasted press
+        self.assertLess(cam.clock - before, 2.0)  # the lockout, one press and the check
 
     def test_a_start_press_in_the_lockout_is_pressed_again(self) -> None:
         cam = RecCamera()

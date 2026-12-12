@@ -5,6 +5,7 @@
     uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py hour OUT 62
     uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py start OUT
     uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py handmovie OUT [battery]
+    uv run python experiments/2026-12-11-usb-live-view/scripts/stage1check.py session OUT 3 --fake  # no camera
 
 Linux, camera in USB mode Storage on this computer, firmware usb-tools-3. Each step writes OUT/STEP-*.{json,log} and
 prints one PASS or FAIL line per criterion; the exit status is the number of FAILs.
@@ -38,16 +39,30 @@ import webbrowser
 from pathlib import Path
 from typing import Any
 
+HERE = Path(__file__).resolve().parent
 CLI = [sys.executable, "-m", "epm2mod"]  # no uv wrapper between the signal and the command
 PORT = 8484
 FAILS: list[str] = []
+#: With --fake: the folder that stands for the card (fakecam.py writes its movies and photos there).
+FAKE: list[Path] = []
 
 
-def verdict(name: str, passed: bool, text: str) -> None:
-    """Print one criterion's line."""
-    print(f"{'PASS' if passed else 'FAIL'} {name}: {text}", flush=True)
-    if not passed:
+def verdict(name: str, passed: bool | None, text: str) -> None:
+    """Print one criterion's line; None is SKIP (the run could not judge it, with the reason)."""
+    print(f"{'SKIP' if passed is None else 'PASS' if passed else 'FAIL'} {name}: {text}", flush=True)
+    if passed is False:
         FAILS.append(name)
+
+
+def raw_usage(device: str) -> dict[str, Any]:
+    """The FAT clusters of every file and folder (fatcount.py), or the reason they could not be read."""
+    sys.path.insert(0, str(HERE))
+    import fatcount
+
+    try:
+        return fatcount.device_usage(device)
+    except (OSError, ValueError) as error:
+        return {"error": f"{device}: {error}"}
 
 
 def card_device() -> str | None:
@@ -61,7 +76,7 @@ def card_device() -> str | None:
     return None
 
 
-def mac_card_point() -> Path | None:
+def mac_card_point() -> tuple[Path, str] | None:
     """macOS: mount the camera's card (the USB disk whose media name is E-PM2) and return its mount point."""
     listing = subprocess.run(["diskutil", "list", "external", "physical"], capture_output=True, text=True).stdout
     for disk in re.findall(r"^(/dev/disk\d+) ", listing, re.M):
@@ -72,23 +87,30 @@ def mac_card_point() -> Path | None:
             time.sleep(2)
             found = re.search(r"Mount Point:\s+(\S.*)$",
                               subprocess.run(["diskutil", "info", part], capture_output=True, text=True).stdout, re.M)
-            return Path(found.group(1)) if found else None
+            return (Path(found.group(1)), "/dev/r" + part[5:]) if found else None
     return None
 
 
 def card_state() -> dict[str, Any]:
-    """Mount the card, list DCIM (path and size) and the free bytes, unmount it."""
+    """Mount the card, list every file (path and size) and the free bytes, unmount it, then read the FAT."""
+    if FAKE:
+        point = FAKE[0]
+        point.mkdir(parents=True, exist_ok=True)
+        files = {str(p.relative_to(point)): p.stat().st_size for p in sorted(point.rglob("*")) if p.is_file()}
+        return {"free": shutil.disk_usage(point).free, "files": files, "fat": {"error": "a folder, not a card (--fake)"}}
     if sys.platform == "darwin":
         for _ in range(30):
-            point = mac_card_point()
-            if point:
+            found = mac_card_point()
+            if found:
                 break
             time.sleep(2)
         else:
             raise SystemExit("the camera's card is not seen on USB: is the camera on, in Storage mode?")
-        files = {str(p.relative_to(point)): p.stat().st_size for p in sorted((point / "DCIM").rglob("*")) if p.is_file()}
+        point, raw = found
+        files = {str(p.relative_to(point)): p.stat().st_size for p in sorted(point.rglob("*")) if p.is_file()}
         state = {"free": shutil.disk_usage(point).free, "files": files}
         subprocess.run(["diskutil", "unmount", str(point)], capture_output=True)
+        state["fat"] = raw_usage(raw)
         return state
     for _ in range(30):
         device = card_device()
@@ -103,33 +125,58 @@ def card_state() -> dict[str, Any]:
     if point is None:  # already mounted
         found = subprocess.run(["findmnt", "-n", "-o", "TARGET", device], capture_output=True, text=True).stdout
         point = Path(found.strip())
-    files = {str(p.relative_to(point)): p.stat().st_size for p in sorted((point / "DCIM").rglob("*")) if p.is_file()}
+    files = {str(p.relative_to(point)): p.stat().st_size for p in sorted(point.rglob("*")) if p.is_file()}
     state = {"free": shutil.disk_usage(point).free, "files": files}
     subprocess.run(["udisksctl", "unmount", "-b", device], capture_output=True)
+    state["fat"] = raw_usage(device)
     return state
 
 
+#: Files that may change on the card while the session writes nothing: the Debug Log's file, when it is On.
+LOG_FILES = ("EPM2LOG.BIN",)
+
+
 def compare_cards(before: dict[str, Any], after: dict[str, Any], photos: int) -> None:
-    """D1 and D2 from two card states."""
+    """D1 and D2 from two card states, with the exact cluster accounting of the FAT when it could be read.
+
+    Pass rule of D1: nothing removed; new files are only photos (JPG, ORF) and MOVs; each new MOV has 0 bytes and
+    holds no cluster; nothing else changed except a folder that grew and the Debug Log's file; and the clusters the
+    card lost equal, one for one, the clusters that those new files and grown folders hold.
+    """
     new = {k: v for k, v in after["files"].items() if k not in before["files"]}
     gone = [k for k in before["files"] if k not in after["files"]]
     movies = {k: v for k, v in new.items() if k.upper().endswith(".MOV")}
     stills = [k for k in new if k.upper().endswith((".JPG", ".ORF"))]
     other = [k for k in new if k not in movies and k not in stills]
-    still_bytes = sum(new[k] for k in stills)
-    # each new file takes at most one cluster beyond its bytes (32 KiB clusters on SDHC)
-    slack = 32768 * len(new) + still_bytes
-    lost = before["free"] - after["free"]
-    verdict("D1 card", not gone and not other and all(v == 0 for v in movies.values()) and lost <= slack,
-            f"new movies {movies}, nothing removed: {not gone}, other new files {other}, free space {lost} bytes "
-            f"less ({still_bytes} of them photos)")
+    changed = [k for k, v in after["files"].items() if k in before["files"] and before["files"][k] != v
+               and Path(k).name not in LOG_FILES]
     jpgs = [k for k in stills if k.upper().endswith(".JPG")]
     verdict("D2", len(jpgs) == photos, f"{len(jpgs)} new JPEG for {photos} photos taken: {stills}")
+    fa, fb = before.get("fat", {}), after.get("fat", {})
+    if "entries" not in fa or "entries" not in fb:
+        verdict("D1 card", None if not (gone or other or changed or any(movies.values())) else False,
+                f"no FAT accounting ({fa.get('error') or fb.get('error')}); new movies {movies}, removed {gone}, "
+                f"other new {other}, changed {changed}")
+        return
+    ea, eb, cluster = fa["entries"], fb["entries"], fb["cluster"]
+    held = {p: eb[p][2] - (ea[p][2] if p in ea else 0) for p in eb if eb[p][2] != (ea[p][2] if p in ea else 0)}
+    lost_clusters = fa["free"] - fb["free"]
+    explained = sum(held.values()) - sum(ea[p][2] for p in ea if p not in eb)
+    mov_clusters = {p: eb[p][2] for p in eb if p not in ea and p.upper().endswith(".MOV")}
+    unexplained = {p: n for p, n in held.items() if not (
+        eb[p][3] or p.upper().endswith((".JPG", ".ORF")) and p not in ea or Path(p).name in LOG_FILES)}
+    ok = (not gone and not other and not changed and all(v == 0 for v in movies.values())
+          and not any(mov_clusters.values()) and not unexplained and lost_clusters == explained)
+    verdict("D1 card", ok,
+            f"cluster {cluster} B; the card lost {lost_clusters} clusters ({before['free'] - after['free']} B), the "
+            f"new and grown files and folders hold {explained} more: {held}; new MOVs {movies} holding clusters "
+            f"{mov_clusters}; not explained {unexplained}; removed {gone}; other new {other}; changed {changed}")
 
 
 def snapshot(path: Path) -> None:
-    """``camera snapshot`` into path."""
-    subprocess.run(CLI + ["camera", "snapshot", str(path)], check=True)
+    """``camera snapshot`` into path (none with --fake: the made-up camera has no settings table)."""
+    if not FAKE:
+        subprocess.run(CLI + ["camera", "snapshot", str(path)], check=True)
 
 
 def api(path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -172,10 +219,10 @@ def session(out: Path, minutes: float) -> None:
     before = card_state()
     snapshot(out / "before.json")
     proc = live(out, "session", [])
-    if sys.platform != "darwin":  # on the owner's Mac the camera films a tab that is already open; never open another
+    if sys.platform != "darwin" and not FAKE:  # on the owner's Mac the camera films a tab that is already open; never open another
         webbrowser.open(f"http://127.0.0.1:{PORT}/latency")
     time.sleep(40)
-    if sys.platform != "darwin":
+    if sys.platform != "darwin" and not FAKE:
         webbrowser.open(f"http://127.0.0.1:{PORT}/")
     time.sleep(80)
     offer = {c["id"]: c for c in api("/api/controls")["settings"]}
@@ -192,19 +239,27 @@ def session(out: Path, minutes: float) -> None:
     text = stop(proc, out, "session")
     judge_f1(text)
     snapshot(out / "after.json")
-    diff = subprocess.run(CLI + ["camera", "diff", str(out / "before.json"), str(out / "after.json")],
-                          capture_output=True, text=True).stdout.splitlines()
-    unexpected = [line for line in diff if not re.search(r"vbat|level|tmp|counter|shutter|l06|count", line, re.I)]
-    verdict("D1 settings", not unexpected, f"{len(diff)} differences, outside counters and battery: {unexpected}")
+    if FAKE:
+        verdict("D1 settings", None, "--fake: no settings snapshot")
+    else:
+        diff = subprocess.run(CLI + ["camera", "diff", str(out / "before.json"), str(out / "after.json")],
+                              capture_output=True, text=True).stdout.splitlines()
+        unexpected = [line for line in diff if not re.search(r"vbat|level|tmp|counter|shutter|l06|count", line, re.I)]
+        verdict("D1 settings", not unexpected, f"{len(diff)} differences, outside counters and battery: {unexpected}")
     compare_cards(before, card_state(), photos=1)
     report = json.loads((out / "session.json").read_text())["summary"]
     skips = report["writes_skipped"]
     verdict("D1 skips", bool(skips) and all(n and n > 0 for n in skips), f"movie writes the camera skipped: {skips}")
-    verdict("Q1", report["size"] == [1920, 1080] and report["fps"] >= 29.5 and (report["dropped_share"] or 1) < 0.01,
+    verdict("Q1", report["size"] == ([640, 360] if FAKE else [1920, 1080]) and report["fps"] >= 29.5
+            and report["dropped_share"] is not None and report["dropped_share"] < 0.01,
             f"{report['size']}, {report['fps']} fps, dropped share {report['dropped_share']}")
     delay = report["delay_median"]
-    verdict("L1", delay is not None and delay + 1 / 30 <= 0.3 and report["delays"] >= 20,
-            f"median {delay} s + one frame over {report['delays']} screen changes")
+    if not report["delays"]:
+        verdict("L1", None, "no screen change was reported: the delay page /latency was not shown in front of the "
+                "camera during the run")
+    else:
+        verdict("L1", delay is not None and delay + 1 / 30 <= 0.3 and report["delays"] >= 20,
+                f"median {delay} s + one frame over {report['delays']} screen changes")
     (out / "session-verdicts.json").write_text(json.dumps({"fails": FAILS, "summary": report}, indent=1))
 
 
@@ -272,6 +327,10 @@ def handmovie(out: Path, battery: bool) -> None:
 
 def main() -> int:
     """Run one step."""
+    if "--fake" in sys.argv:  # a made-up camera (fakecam.py) and a folder for the card: no camera needed
+        sys.argv.remove("--fake")
+        FAKE.append(Path(sys.argv[2]) / "fakecard")
+        CLI[:] = [sys.executable, str(HERE / "fakecam.py"), str(FAKE[0]), "--project", str(HERE.parents[2])]
     step, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
     minutes = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] != "battery" else 0.0

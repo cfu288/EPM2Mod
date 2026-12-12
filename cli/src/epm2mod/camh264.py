@@ -367,6 +367,14 @@ class Samples:
         self.stamps, self.numbers = [], []
         if not table:
             return []
+        if self.last and min(table) < self.last - VIDEO_SAMPLES:
+            # a new recording numbers its frames from 1 again, while the samples it has not reached yet still hold
+            # the old recording's numbers: follow the new numbers only
+            self.events.append(
+                f"a new recording: frame numbers start again after {self.last}"
+            )
+            table = {n: v for n, v in table.items() if n < self.last - VIDEO_SAMPLES}
+            self.last = 0
         newest = max(table)
         if not self.last:
             self.last = newest - 1  # start with the newest complete frame
@@ -526,10 +534,16 @@ LIMIT_MAX = 1740
 MARGIN = 30.0
 #: After a stop, the camera ignores the movie button for about 1 to 1.5 s (Mark One, on the E-M5).
 REC_READY = 1.5
+#: The card runner's copy of the GUI state (log-menu's state block 0xBE4FD040 + 86, set at each change of state; the
+#: card runner is in every usb-tools build), and the state group of still-shooting live view.
+GUI_STATE, LIVE_VIEW = 0xBE4FD096, 0x5100
+#: How often the computer looks at the GUI state and the encoder while it starts a recording again (seconds).
+POLL = 0.05
+#: The longest wait for live view before a start press, the time the encoder gets to start after a press, and the
+#: start presses tried, when the recording stopped by itself.
+READY_WAIT, START_WATCH, RESUME_PRESSES = 2.0, 0.6, 3
 #: How long the stream may bring no frame before the computer checks whether the recording still runs (seconds).
 STALL = 0.5
-#: The pause before another start press when the camera ignored one after it ended a recording by itself.
-RESUME_PAUSE = 0.5
 #: With the encoder running, how long without a frame before the reader is set up again (seconds).
 LOST_READER = 3.0
 
@@ -726,27 +740,63 @@ class Recorder:
             else "the card-write switch was off: the movie may have been written to the card"
         )
 
+    def gui_state(self) -> int:
+        """The camera's GUI state, as the card runner keeps it (u16 at ``GUI_STATE``; still-shooting live view is
+        0x51xx)."""
+        state: int = struct.unpack("<H", self.link.peek(GUI_STATE, 2))[0]
+        return state
+
+    def _starts_within(self, seconds: float) -> bool:
+        """True when the encoder's output changes within ``seconds``, looked at every ``POLL``."""
+        before, waited = self.progress(), 0.0
+        while waited < seconds:
+            self.wait(POLL)
+            waited += POLL
+            if self.progress() != before:
+                return True
+        return False
+
     def resume(self) -> None:
-        """Start the recording again after the camera ended it by itself (a photo ends a movie): press start, and
-        once more after a short pause while the camera ignores the movie button after a stop (1 to 1.5 s on the E-M5).
+        """Start the recording again after the camera ended it by itself (a photo ends a movie, camera 2026-12-12).
+
+        The camera ignores the movie button while it finishes the photo (a start press 1 s after a photo was
+        ignored, camera run 1b), so each press waits until the GUI state is still-shooting live view again (at most
+        ``READY_WAIT``), then the encoder is watched for ``START_WATCH``. Before a second press the whole stream is
+        compared too, so a recording that started where the samples do not show it is not stopped by mistake.
 
         Raises:
-            StartError: the recording did not start again within three presses.
+            StartError: the recording did not start again within ``RESUME_PRESSES`` presses.
         """
-        self.say("the recording stopped by itself: starting it again")
+        self.say(
+            f"the recording stopped by itself (GUI state 0x{self.gui_state():04X}): starting it again"
+        )
         self.recording = False
-        for attempt in range(3):
+        for attempt in range(RESUME_PRESSES):
+            waited = 0.0
+            while self.gui_state() & 0xFF00 != LIVE_VIEW and waited < READY_WAIT:
+                self.wait(POLL)
+                waited += POLL
+            self.say(
+                f"GUI state 0x{self.gui_state():04X} after {waited:.2f} s: pressing start"
+            )
             self.press("start")
             self.recording = True
-            self._find()
-            if self.encoder_runs(0.3):
+            if self._starts_within(START_WATCH):
+                break
+            samples, self.samples_at = self.samples_at, 0
+            started = self.encoder_runs(
+                0.2
+            )  # the whole stream, in case the samples moved
+            self.samples_at = samples
+            if started:
                 break
             self.recording = False
-            if attempt == 2:
+            if attempt == RESUME_PRESSES - 1:
                 raise StartError(
                     "the camera did not start recording again after it stopped by itself: run again"
                 )
-            self.wait(RESUME_PAUSE)
+        if not self.samples_at and not self.base:
+            self._find()
         left = seconds_left(self.link)
         self.restart_at = self.clock() + max(left - MARGIN, left / 2)
 
@@ -860,6 +910,7 @@ def run(
     ring = ring or reader(recorder, say)
     last_put = [0.0]
     last_unit = [clock()]
+    last_check = [0.0]
     done = threading.Event()
     failed: list[BaseException] = []
     count = [0]
@@ -914,7 +965,9 @@ def run(
             if recorder.restart_at and clock() >= recorder.restart_at:
                 restart = recorder.restart
             elif recorder.recording and (
-                recorder.nudge.is_set() or clock() - last_unit[0] > STALL
+                recorder.nudge.is_set()
+                or clock() - last_unit[0] > STALL
+                and clock() - last_check[0] > STALL
             ):
                 # no frame for a while, or a photo was taken: if the encoder stopped, the camera ended the
                 # recording (a photo does), so start it again at once
@@ -927,7 +980,8 @@ def run(
                     )
                     ring = reader(recorder, say)
                     decoder.started = False
-                last_unit[0] = clock()
+                    last_unit[0] = clock()
+                last_check[0] = clock()
             if restart is not None:
                 before = clock()
                 restart()
