@@ -80,8 +80,8 @@ uv run python gen/myset/mkspec_label.py "$work/myset-label"
 # cursor place, marks the Myset that is on, and a touch on a row picks it from any cursor place; it writes its log
 # dictionary and data/builds/myset-panel-14.json
 uv run python gen/myset/mkspec_list.py "$work/myset-list"
-# then the USB live view tools (usb-tools-5) on data/builds/myset-panel-14.json: the PTP operations 0x9484 peek, 0x9487 live and 0x9488
-# gather in overlay B's 0xFF tail, and the card-write switch; it writes usb-tools-3, its log dictionary and its build
+# then the USB live view tools (usb-tools-6) on data/builds/myset-panel-14.json: the PTP operations 0x9484 peek, 0x9487 live and 0x9488
+# gather in overlay B's 0xFF tail, the card-write switch and 0x9489 objsync in segment 2; it writes usb-tools-6, its log dictionary and its build
 uv run python gen/usb-tools/mkspec.py "$work/usb-tools"
 # then the first and last cable steps of a release flow, from the settings that the release test may change
 uv run python tools/release-test/mkflow.py

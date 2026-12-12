@@ -1,5 +1,5 @@
-"""Write data/specs/usb-tools-5.json, its log dictionary and data/builds/usb-tools-5.json: the PTP operations 0x9484
-peek, 0x9487 live and 0x9488 gather for USB live view, and the switch that keeps a live view recording off the card
+"""Write data/specs/usb-tools-6.json, its log dictionary and data/builds/usb-tools-6.json: the PTP operations 0x9484
+peek, 0x9487 live, 0x9488 gather and 0x9489 objsync for USB live view and tethering, and the switch that keeps a live view recording off the card
 (experiments/2026-12-11-usb-live-view/PLAN.md, NOTES.md, ENCODER-NO-CARD.md).
 
     uv run python gen/usb-tools/mkspec.py WORKDIR
@@ -31,7 +31,10 @@ own session, which it opens and closes when the dispatcher tells it of the wrapp
 state the same list). Stock firmware never sends status 50, so a normal MTP connection is unchanged.
 usb-tools-5 replaces usb-tools-4 (flashed 2026-12-12: over MTP the shell answered 0x2003, because the factory
 responder never heard of a session, and ImageCaptureCore kept the session open, so CloseSession never came), which
-replaced usb-tools-3. The build usb-tools-5 is myset-panel-14 with this spec last; it is a developer build: peek reads any RAM address over the cable.
+replaced usb-tools-3. usb-tools-6 adds objsync (0x9489), whose handler is in segment 2 (the `sdk` name list, from
+SEG2): it rebuilds the MTP object list with the stock scan and sends ObjectAdded for each new object, so a photo
+taken during our session reaches the computer (MTP-OBJECTS.md). The build usb-tools-6 is myset-panel-14 with this
+spec last; it is a developer build: peek reads any RAM address over the cable.
 """
 
 import copy
@@ -50,8 +53,9 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-5", "myset-panel-14", "usb-tools-5", "2027.01.28"
-NOTES = "experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md"
+NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-6", "myset-panel-14", "usb-tools-6", "2027.01.29"
+NOTES = "experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md, MTP-OBJECTS.md"
+SEG2, SEG2_END = 0x7EBF2280, 0x7EBF2512             # 658 B of the `sdk` name list that no spec of the base changes
 LO, END = 0x7F0EB488, 0x7F0EB800                 # overlay B's 0xFF tail is 0x7F0EB484-0x7F0EB800
 CTOR = (0x7E44B71E, "fcde84b40e7f")              # `mov 0x7F0EB484,a2`: overlay B's constructor table, count 0
 CTOR_COUNT = (0x7E44B714, "fcce00000000")        # `mov 0,d2` before it
@@ -69,7 +73,10 @@ SITE_W = 0x7E6D70C2
 OLD_W = ("800189" "98" "dd73e2eeff0018" "83" "ab" "c836" "fccc00800000" "fcdca24a807e" "cde0a22008"
          "fccc28000704" "fccd02ff0000" "9000" "dd1c9e1a00c00c" "80ff" "fcdcd14a807e" "8d" "cd4fa38008")
 TARGETS = {"REGISTER": 0x7F08E975, "PTP_SEND": 0x7F08EAF5, "PC_CALLBACK": 0x7ECE0A5F, "FWRITE": 0x7E5C5339,
-           "EVPOST": 0x7E880F0C, "QUEUE_IS_WRAPPER": 0x7F089321, "ADJ_BACK": 0x7F08CDB4, "ADJ_NOTE": 0x7F08D214}
+           "EVPOST": 0x7E880F0C, "QUEUE_IS_WRAPPER": 0x7F089321, "ADJ_BACK": 0x7F08CDB4, "ADJ_NOTE": 0x7F08D214,
+           # objsync: what OpenSession 0x7F09368A calls in plain mode, CloseSession's database close, the event sender
+           "DB_CLOSE": 0x7F08FA37, "DRIVE": 0x7E67F822, "STORAGE_ID": 0x7F09347F, "FILTER_SET": 0x7F08A7D2,
+           "DB_OPEN": 0x7F08FA0B, "FILTER": 0x7F08A7E3, "EVENT": 0x7F08ECAF}
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 EVENTS = [
     {"id": 3840, "name": "usb_tools_reg", "level": "info",
@@ -101,6 +108,14 @@ EVENTS = [
      "doc": "CloseSession closed the PTP session and switched the card writes back on. writes_off: 0 when they were on; "
      "n >= 1 when a live with 0x100 had switched them off, and n - 1 movie writes were skipped",
      "args": [{"name": "writes_off", "format": "dec"}, {"name": "zero", "format": "hex"}]},
+    {"id": 3845, "name": "usb_objsync", "level": "info",
+     "doc": "0x9489 objsync. what.answer: 0x2001 = the object list was built again from the card and ObjectAdded sent "
+     "for each new object, 0x2019 = not done (no live session of ours, or the list is not in use in plain mode); "
+     "what.added: the new objects. count: the objects in the list now",
+     "args": [{"name": "what", "format": "hex", "fields": [
+         {"name": "answer", "shift": 0, "bits": 16, "format": "hex"},
+         {"name": "added", "shift": 16, "bits": 16, "format": "dec"}]},
+         {"name": "count", "format": "dec"}]},
 ]
 
 
@@ -143,13 +158,14 @@ def main():
     at = [lo_put + i for i in range(0x40) if o.get(lo_put + i, 4) == bytes.fromhex("cff0f2e6")]
     assert len(at) == 3 and at[0] == lo_put, at
 
-    asm = "".join(".equ %s, %d\n" % (e, v["id"]) for e, v in zip(("EV_REG", "EV_PEEK", "EV_LIVE", "EV_GATHER", "EV_CLOSE"), EVENTS))
+    asm = "".join(".equ %s, %d\n" % (e, v["id"]) for e, v in zip(("EV_REG", "EV_PEEK", "EV_LIVE", "EV_GATHER", "EV_CLOSE",
+                                                                  "EV_SYNC"), EVENTS))
     asm += open(os.path.join(HERE, "usb.s")).read()
     args = ["--defsym=%s=%#x" % kv for kv in TARGETS.items()] + ["--defsym=log_put=%#x" % at[2]]
     args += ["--section-start=.text=%#x" % LO, "--section-start=.hooka=%#x" % SITE_A, "--section-start=.hookb=%#x" % SITE_B,
              "--section-start=.hookc=%#x" % SITE_C, "--section-start=.hookw=%#x" % SITE_W,
              "--section-start=.hookd=%#x" % SITE_D, "--section-start=.vars=%#x" % VARS,
-             "--section-start=.hooke=%#x" % SITE_E]
+             "--section-start=.hooke=%#x" % SITE_E, "--section-start=.seg2=%#x" % SEG2]
     s, ob, e, sb = (os.path.join(work, "usb." + k) for k in ("s", "o", "elf", "bin"))
     with open(s, "w") as fh:
         fh.write(asm)
@@ -173,10 +189,17 @@ def main():
     o.add(LO, code, "REG_A, REG_B, peek (0x9484), live (0x9487), gather (0x9488), close and tpcoff: %d B in overlay B's 0xFF "
           "tail (0x7F0EB484-0x7F0EB800; the constructor table word 0x7F0EB484 is read with a count of 0), %d B left; "
           "the words saved_a1 and writes_off at 0x%08X" % (used, VARS - LO - used, VARS))
+    stock, _ = image([])
+    seg2 = section(".seg2")
+    assert SEG2 + len(seg2) <= SEG2_END, "objsync does not fit: %d B" % len(seg2)
+    assert o.get(SEG2, SEG2_END - SEG2) == stock[SEG2 - BASE:SEG2_END - BASE], "the segment 2 area is in use"
+    o.add(SEG2, seg2, "objsync (0x9489): %d B in the `sdk` shell name list of segment 2, which nothing reads; it closes "
+          "the MTP object list and opens it again as OpenSession does in plain mode, then sends ObjectAdded for each "
+          "new object" % len(seg2))
     for site, old, sect, what in ((SITE_A, OLD_A, ".hooka", "builder A (Storage): `mov 0x9117,d0; clr d1` -> "
-                                   "`call REG_A,[d2,d3,a2,a3],20`, which registers 0x9484, 0x9487 and 0x9488 and sets d0 and d1 as before"),
+                                   "`call REG_A,[d2,d3,a2,a3],20`, which registers 0x9484, 0x9487, 0x9488 and 0x9489 and sets d0 and d1 as before"),
                                   (SITE_B, OLD_B, ".hookb", "builder B (MTP): `mov 0x1001,d0; mov 1,d1; mov 1,a1` -> "
-                                   "`call REG_B,[d2,d3,a2,a3],20`, which registers 0x9484, 0x9487 and 0x9488 and sets d0, d1, a1 as before")):
+                                   "`call REG_B,[d2,d3,a2,a3],20`, which registers 0x9484, 0x9487, 0x9488 and 0x9489 and sets d0, d1, a1 as before")):
         hook = section(sect)
         assert len(hook) == len(old) // 2 and hook[0] == 0xDD, hook.hex()
         assert struct.unpack("<i", hook[1:5])[0] + site == syms["REG_A" if sect == ".hooka" else "REG_B"]
@@ -226,12 +249,13 @@ def main():
          "answers 0x201D and sends nothing; 0x9487 live (parameter 1 or 2) sends the PC sub-app's link callback "
          "status 50 with that parameter and answers 0x2001, or 0x2019 when there is no PC object; 0x9488 gather (address, "
          "rows, row bytes, stride) copies those rows of lines 0-479 of a video page into its lines 480-767 and sends "
-         "them as one block, or answers 0x201D and sends nothing. live with 0x100 in its parameter (257, 258) also switches "
+         "them as one block, or answers 0x201D and sends nothing; 0x9489 objsync, while live holds our session, builds the "
+         "MTP object list again from the card and sends ObjectAdded for each new object, or answers 0x2019. live with 0x100 in its parameter (257, 258) also switches "
          "the movie writer's card writes off until CloseSession, a new USB connection or power-off; the writer "
          "(segment 1, 0x7E6D70C2) then writes nothing while a session is open. All need an open "
          "session and are registered in builder A (Storage) and builder B (MTP) just before a stock registration. "
-         "%d B of code in overlay B's 0xFF tail (from 0x%08X); five hook sites; the Debug Log writes "
-         "usb_tools_reg, usb_peek_refused, usb_live_start, usb_gather_refused and usb_session_close (%d-%d); the build id %s of "
+         "%d B of code in overlay B's 0xFF tail (from 0x%08X) and objsync in segment 2; five hook sites; the Debug Log writes "
+         "usb_tools_reg, usb_peek_refused, usb_live_start, usb_gather_refused, usb_session_close and usb_objsync (%d-%d); the build id %s of "
          "data/logdict/events-%s.json in the log's block header. Developer tool: peek reads any RAM. Needs the specs "
          "of data/builds/%s.json before it." % (NOTES, used, LO, EVENTS[0]["id"], EVENTS[-1]["id"], bid.hex(),
                                                  bid.hex(), BASE_BUILD), o.ops, _build_id=bid.hex())
@@ -242,7 +266,8 @@ def main():
                      "screen's video page with the operation 0x9484 and shows it on the computer, after it starts "
                      "shooting from the computer connection with 0x9487; 0x9488 sends only the live view part of the page, copied at once "
                      "on the camera; with 0x9487's parameter 257 or 258 the movie a live view session records is not written to the card "
-                     "; in USB mode MTP the shell answers and live starts shooting while a session of ours holds live view "
+                     "; in USB mode MTP the shell answers and live starts shooting while a session of ours holds live view; "
+                     "0x9489 objsync lists a photo taken during the session and sends ObjectAdded for it "
                      "(data/specs/%s.json)" % NAME)
     desc["specs"] = desc["specs"] + ["data/specs/%s.json" % NAME]
     desc["label"] = LABEL

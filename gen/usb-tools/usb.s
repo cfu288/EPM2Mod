@@ -68,6 +68,11 @@ ours:
         mov     0,a1
         mov     gather,a0
         call    REGISTER,[d2,d3,a2,a3],20
+        mov     0x9489,d0                       # objsync (segment 2): no data, needs a session
+        clr     d1
+        mov     0,a1
+        mov     objsync,a0
+        call    REGISTER,[d2,d3,a2,a3],20
         mov     d2,d1                           # usb_tools_reg: the builder
         mov     0,a0
         mov     EV_REG,d0
@@ -433,3 +438,103 @@ writes_off:                                     # 0: off; n >= 1: on, n - 1 movi
 
         .section .hookb,"ax"                    # builder B, 0x7F089941: 7 bytes
         call    REG_B,[d2,d3,a2,a3],20
+
+# objsync (0x9489, usb-tools-6): no parameters. The MTP responder builds its object list (the database descriptor
+# DB, its nodes in POOL) once, at OpenSession, by one scan of the card, and adds nothing when the camera takes a photo
+# (experiments/2026-12-11-usb-live-view/MTP-OBJECTS.md). While our session holds live view (live_on is 1) and
+# descriptor 0 is in use in plain mode (0, not PictBridge or X3C), this closes the database and opens it again with
+# the arguments OpenSession 0x7F09368A gives it in plain mode: the stock scan lists the card as it is now. The scan
+# numbers the objects in its order from the same first handle, so the files of before keep their handles while the
+# new ones come last in their folder (a new folder shifts the handles after it). Then it sends the PTP event
+# ObjectAdded (0x4002) for each handle above the old count, and answers 0x2001 with two parameters: the first new
+# handle and the number of new handles. Otherwise it answers 0x2019 and changes nothing. It writes usb_objsync.
+# The handler is in segment 2 (overlay B's tail is full); builder A and B register it like the other operations.
+        .equ    DB, 0xA06DFD98                  # descriptor 0: +0 u16 mode, +8 u16 in use, +24 count, +32 first handle
+        .equ    POOL, 0xBDDD6000                # OpenSession's node pool, 0xEA660 bytes
+        .equ    POOL_BYTES, 0xEA660
+        .equ    OBJECT_ADDED, 0x4002
+
+        .section .seg2,"ax"
+objsync:
+        movm    [d2,d3,a2,a3],(sp)
+        add     -40,sp                          # (4..12,sp) the open's stack arguments, (20,sp) storage id, then the
+        mov     a1,(36,sp)                      # mode callbacks (24..32,sp); (36,sp) the response
+        clr     d3                              # new handles
+        mov     BUSY,d2
+        mov     (live_on_u),d0
+        cmp     0,d0
+        beq     odone
+        movhu   (DB),d0                         # plain mode
+        cmp     0,d0
+        bne     odone
+        movhu   (DB+8),d0                       # in use
+        cmp     1,d0
+        bne     odone
+        mov     (DB+24),a3                      # the count before
+        call    DB_CLOSE,[],4                   # as CloseSession 0x7F0937D8
+        mov     23,d0                           # the drive, as OpenSession 0x7F0936DB
+        call    DRIVE,[],4
+        exthu   d0
+        mov     d0,a2
+        mov     sp,a0
+        add     20,a0
+        call    STORAGE_ID,[d2,d3],8            # (20,sp): the storage id, as OpenSession 0x7F093704
+        clr     d0
+        mov     d0,(24,sp)                      # plain mode: no callbacks (OpenSession 0x7F09375E)
+        mov     d0,(28,sp)
+        mov     d0,(32,sp)
+        mov     3,d0
+        call    FILTER_SET,[],0                 # as OpenSession 0x7F09376D
+        mov     POOL_BYTES,d0
+        mov     d0,(4,sp)
+        mov     (20,sp),d0
+        mov     d0,(8,sp)
+        mov     sp,a0
+        add     24,a0
+        mov     a0,(12,sp)
+        mov     a2,d1
+        clr     d0
+        mov     POOL,a0
+        mov     FILTER,a1
+        call    DB_OPEN,[d2,d3,a2,a3],32        # as OpenSession 0x7F093792
+        mov     (DB+32),d0
+        add     a3,d0
+        mov     d0,a2                           # the first new handle
+        mov     d0,(4,sp)
+        mov     (DB+24),d1
+        sub     a3,d1                           # how many more
+        bls     oanswer                         # none (or fewer)
+        add     d1,d0
+        mov     d0,(20,sp)                      # past the last new handle
+oloop:  mov     OBJECT_ADDED,d0
+        mov     a2,d1
+        mov     0,a0
+        mov     a0,a1
+        call    EVENT,[],4                      # as 0x7F093354 sends 0x4009
+        inc     d3
+        add     1,a2
+        mov     a2,d0
+        mov     (20,sp),d1
+        cmp     d1,d0
+        bcs     oloop
+oanswer:
+        mov     OK,d2
+odone:
+        mov     d3,d1                           # usb_objsync: answer | new handles << 16, the count now
+        asl     16,d1
+        or      d2,d1
+        mov     (DB+24),a0
+        mov     EV_SYNC,d0
+        call    log_put,[],0
+        mov     (36,sp),a1
+        mov     d2,d0
+        movhu   d0,(a1)
+        clr     d0
+        cmp     OK,d2
+        bne     1f
+        mov     (4,sp),d1
+        mov     d1,(16,a1)                      # the first new handle
+        mov     d3,(20,a1)                      # how many
+        mov     2,d0
+1:      mov     d0,(12,a1)
+        ret     [d2,d3,a2,a3],56
