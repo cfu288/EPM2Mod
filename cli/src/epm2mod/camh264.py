@@ -544,6 +544,9 @@ POLL = 0.05
 #: The longest wait for live view before a start press, the time the encoder gets to start after a press, and the
 #: start presses tried, when the recording stopped by itself.
 READY_WAIT, START_WATCH, RESUME_PRESSES = 2.0, 0.6, 3
+#: The longest wait for live view after the camera ended a recording by itself: after a photo it shows the photo
+#: (GUI state 0x5302) for about 2 s, and a start press then is ignored (MTP run, 2026-12-12).
+AFTER_PHOTO = 6.0
 #: How long the stream may bring no frame before the computer checks whether the recording still runs (seconds).
 STALL = 0.5
 #: With the encoder running, how long without a frame before the reader is set up again (seconds).
@@ -802,7 +805,7 @@ class Recorder:
         )
         self.recording = False
         for attempt in range(RESUME_PRESSES):
-            state = self.ready()
+            state = self.ready(AFTER_PHOTO)
             self.say(f"GUI state 0x{state:04X}: pressing start")
             self.press("start")
             self.recording = True

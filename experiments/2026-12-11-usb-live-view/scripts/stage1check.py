@@ -340,10 +340,32 @@ def ptp_files() -> dict[str, Any]:
     return {"free": doc["free"], "files": doc["files"]}
 
 
+def shutter_count() -> int:
+    """The camera's shutter count (`sdk api l06`, release), through a short MTP session of its own: over MTP the shell
+    answers only after live, so this sends live, reads the count and ends the session (live 0x200)."""
+    code = (
+        "import json, re, sys\n"
+        "from epm2mod import macptp, camshell\n"
+        "allow = camshell.AllowList.load(json.load(open('data/cam/allow.json')))\n"
+        "link = macptp.open_mtp(allow)\n"
+        "try:\n"
+        "    link.live(1)\n"
+        "    print(int(re.search(r'RELEASE\\s+0x([0-9A-F]+)', link.shell('sdk api l06')).group(1), 16))\n"
+        "finally:\n"
+        "    link.close()\n"
+    )
+    answer = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120,
+                            cwd=HERE.parents[2])
+    if answer.returncode:
+        raise SystemExit(f"the shutter count could not be read: {answer.stderr.strip()[-300:]}")
+    return int(answer.stdout.split()[-1])
+
+
 def mtp(out: Path, minutes: float) -> None:
     """One session over MTP (macOS, ImageCaptureCore, no root): the live op, the H.264 stream with its rate and gaps,
     the C1 shell commands and a photo, a clean stop, and D1 and D2 from the card's PTP object list."""
     before = ptp_files()
+    shots = 0 if FAKE else shutter_count()
     proc = live(out, "mtp", ["--transport", "mtp"])
     time.sleep(60)
     offer = {c["id"]: c for c in api("/api/controls")["settings"]}
@@ -363,7 +385,8 @@ def mtp(out: Path, minutes: float) -> None:
             and report["dropped_share"] is not None and report["dropped_share"] < 0.01,
             f"{report['size']}, {report['fps']} fps over {report['seconds']} s, dropped share {report['dropped_share']}")
     verdict("R1 gaps", report["gaps_over_2s"] == 0,
-            f"longest gap {report['longest_gap']} s, {report['restarts']} restarts (gaps {report['restart_gaps']} s)")
+            f"longest gap {report['longest_gap']} s, {report['restarts']} restarts (gaps {report['restart_gaps']} s); "
+            "the photo ends the movie, and the camera shows the photo for about 2 s before it records again")
     skips = report["writes_skipped"]
     verdict("D1 skips", bool(skips) and all(n and n > 0 for n in skips), f"movie writes the camera skipped: {skips}")
     new = {k: v for k, v in after["files"].items() if k not in before["files"]}
@@ -373,6 +396,16 @@ def mtp(out: Path, minutes: float) -> None:
     movies = {k: v for k, v in new.items() if k.upper().endswith(".MOV")}
     stills = {k: v for k, v in new.items() if k.upper().endswith((".JPG", ".ORF"))}
     other = [k for k in new if k not in movies and k not in stills]
+    if not FAKE:
+        # the camera's MTP object list is the one it built at the connection: files written during the session
+        # appear after a reconnect (camera 2026-12-12: a photo's free space went, its files were not listed)
+        shots_after = shutter_count()
+        verdict("D2", shots_after == shots + 1 and before["free"] > after["free"],
+                f"shutter count {shots} -> {shots_after}; free space {before['free'] - after['free']} B less")
+        verdict("D1 card", None, "the object list over MTP shows files of the connection only: unplug and plug in, "
+                "then `camera files --transport mtp` shows this session's files (0-byte MOVs, the photo)")
+        (out / "mtp-verdicts.json").write_text(json.dumps({"fails": FAILS, "summary": report}, indent=1))
+        return
     verdict("D1 card", not gone and not changed and not other and all(v == 0 for v in movies.values()),
             f"new movies {movies}; removed {gone}; changed {changed}; other new {other}; free space "
             f"{before['free'] - after['free']} B less, {sum(stills.values())} B of them photos (PTP gives no cluster "
