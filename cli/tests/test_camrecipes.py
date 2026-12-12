@@ -94,6 +94,42 @@ class MovieTests(unittest.TestCase):
         movie = [line for line in link.lines if line.startswith("mov exec")]
         self.assertEqual(movie, self.START * 2 + self.STOP * 2 + self.START)
 
+    def test_no_photo_into_a_direct_recording(self) -> None:
+        link = RecCamera()
+        cam = cam_of(link)
+        self.assertTrue(camrecipes.start_recording(cam))
+        sent = len(link.lines)
+        with self.assertRaises(camrecipes.DirectRecordingActive) as caught:
+            camrecipes.take_photo(cam)
+        self.assertIn("MOV_TASK state 0x6", str(caught.exception))
+        self.assertIn("end the recording first", caught.exception.todo)
+        self.assertEqual(len(link.lines), sent)  # nothing sent
+        self.assertTrue(camrecipes.stop_recording(cam))
+        camrecipes.take_photo(cam)  # after the two-stage end the photo goes
+        self.assertEqual(link.lines[-len(camrecipes.PHOTO) :], [camrecipes.key_line(k) for k in camrecipes.PHOTO])
+
+    def test_a_photo_into_a_button_recording_goes(self) -> None:
+        link = RecCamera()
+        cam = cam_of(link)
+        camrecipes.press_movie_button(cam, "start")
+        self.assertTrue(link.writing)
+        camrecipes.take_photo(cam)
+        self.assertEqual(link.lines[-len(camrecipes.PHOTO) :], [camrecipes.key_line(k) for k in camrecipes.PHOTO])
+
+    def test_no_start_while_a_photo_is_pending(self) -> None:
+        link = RecCamera()
+        cam = cam_of(link)
+        camrecipes.take_photo(cam)
+        with self.assertRaises(camrecipes.PhotoPending):
+            camrecipes.start_recording(cam)  # the save was never seen and the photo was just now
+        self.assertNotIn("mov exec 1", link.lines)
+        saved = RecCamera()
+        saved.save_time = 1.25  # the camera's save (mflag1): the flag goes to 1 and back
+        cam = cam_of(saved)
+        camrecipes.take_photo(cam)
+        self.assertTrue(camrecipes.start_recording(cam))
+        self.assertGreaterEqual(saved.clock, 1.25 + camrecipes.QUIET)
+
     def test_the_movie_button(self) -> None:
         link = RecCamera()
         cam = cam_of(link)
@@ -197,16 +233,17 @@ class ReadTests(unittest.TestCase):
 
     def test_wait_card_idle(self) -> None:
         words = {camprim.MEDIA_WRITING: 1}
-        waits: list[float] = []
+        now = [0.0]
 
         def wait(seconds: float) -> None:
-            waits.append(seconds)
-            if len(waits) == 3:
+            now[0] += seconds
+            if now[0] >= 0.15:
                 words[camprim.MEDIA_WRITING] = 0
 
         link = ScriptLink(words=words)
-        self.assertTrue(camrecipes.wait_card_idle(Cam(link, wait=wait)))
-        self.assertEqual(len(waits), 3)
+        cam = Cam(link, wait=wait, clock=lambda: now[0])
+        self.assertTrue(camrecipes.wait_card_idle(cam))
+        self.assertGreaterEqual(now[0], 0.1 + camrecipes.QUIET)  # and 2 s of quiet after the flag cleared
         self.assertEqual(link.lines, [])  # only peeks while the card is written
         busy = ScriptLink(words={camprim.MEDIA_WRITING: 1})
         self.assertFalse(camrecipes.wait_card_idle(Cam(busy, wait=lambda s: None), timeout=1))
@@ -214,7 +251,10 @@ class ReadTests(unittest.TestCase):
 
     def test_no_movie_command_while_a_photo_is_saved(self) -> None:
         link = ScriptLink(words={camprim.MEDIA_WRITING: 1, camprim.MOV_STATE: 2, camprim.MOV_CONTEXT: camprim.MOV_FN_READY})
-        self.assertFalse(camrecipes.start_recording(Cam(link, wait=lambda s: None)))
+        with self.assertRaises(camrecipes.CardBusy) as caught:
+            camrecipes.start_recording(Cam(link, wait=lambda s: None))
+        self.assertIn("media-writing flag 0x1", str(caught.exception))
+        self.assertEqual(caught.exception.read, {"media-writing flag": 1})
         self.assertEqual(link.lines, [])
 
     def test_power_off_over_usb_is_refused_and_sends_nothing(self) -> None:

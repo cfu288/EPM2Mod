@@ -44,6 +44,36 @@ class Cam:
     clock: Callable[[], float] = time.monotonic
     #: (clock time, why) of each start, first end and ``press_movie_button`` press sent.
     log: list[tuple[float, str]] = field(default_factory=list)
+    #: True from a `mov exec` start this ``Cam`` sent until MOV_TASK is seen ready again (``take_photo``).
+    direct: bool = False
+    #: When this ``Cam`` sent a photo's full press, and when the media-writing flag last read 1 (clock times).
+    photo_at: float | None = None
+    writing_at: float | None = None
+
+
+class CameraStateError(StartError):
+    """A recipe refused to send: the camera's state, read by peek, does not allow the command now. Nothing was sent.
+
+    ``read`` holds the words read (name and value), ``todo`` what to do.
+    """
+
+    def __init__(self, what: str, read: Mapping[str, int], todo: str) -> None:
+        """One message: what failed, the words read, what to do."""
+        words = ", ".join(f"{name} 0x{value:X}" for name, value in read.items())
+        super().__init__(f"{what} ({words}): {todo}")
+        self.read, self.todo = dict(read), todo
+
+
+class CardBusy(CameraStateError):
+    """The camera writes to the card (the media-writing flag read 1 within ``QUIET`` s): only peeks may go now."""
+
+
+class PhotoPending(CameraStateError):
+    """A photo's full press was sent and its save has not been seen yet: no movie start."""
+
+
+class DirectRecordingActive(CameraStateError):
+    """A recording started with `mov exec` runs: no photo into it (every one hung the camera, 2026-12-12)."""
 
 
 def _oneline(text: str) -> str:
@@ -94,14 +124,38 @@ def past_start(cam: Cam, wait_for: float = MOV_READY_WAIT) -> int:
     return state
 
 
+#: How long after the media-writing flag last read 1 only peeks are sent (s).
+QUIET = 2.0
+#: How long after a photo's full press a movie start waits for its save to be seen (s); a save took 1.25 s (camera
+#: mflag1, 2026-12-12).
+PHOTO_WAIT = 5.0
+
+
 def _mov_exec(cam: Cam, why: str, n: Literal[1, 2]) -> MovReply | None:
-    """Send ``mov exec n`` (Ctrl-C waits for it) once the card is idle (``wait_card_idle``) and say it; None when it
-    was not sent (the card stayed busy, or the guard refused it)."""
+    """Send ``mov exec n`` (Ctrl-C waits for it) once the card is idle (``wait_card_idle``) and say it; None when the
+    guard refused it.
+
+    Raises:
+        CardBusy: the camera still wrote to the card after ``CARD_WAIT`` s.
+        PhotoPending: a start within ``PHOTO_WAIT`` s of a photo whose save was not seen.
+        UnavailableError: as the link.
+    """
     if not wait_card_idle(cam):
-        cam.say(
-            f"movie task ({why}): mov exec {n} not sent, the camera still writes to the card"
+        raise CardBusy(
+            f"movie task ({why}): mov exec {n} not sent, the camera still writes to the card",
+            _words(cam, camprim.MEDIA_WRITING),
+            "wait until the camera has saved the photo, then try again",
         )
-        return None
+    if n == 1 and cam.photo_at is not None:
+        since = cam.clock() - cam.photo_at
+        if since < PHOTO_WAIT and (
+            cam.writing_at is None or cam.writing_at < cam.photo_at
+        ):
+            raise PhotoPending(
+                f"movie task ({why}): no start {since:.2f} s after a photo whose save was not seen",
+                _words(cam, camprim.MEDIA_WRITING, camprim.MOV_STATE),
+                f"wait {PHOTO_WAIT:.0f} s after a photo, or until the media-writing flag has gone to 1 and back",
+            )
     sent = cam.clock()
     with deferred_signals():
         try:
@@ -113,7 +167,19 @@ def _mov_exec(cam: Cam, why: str, n: Literal[1, 2]) -> MovReply | None:
         f"movie task ({why}): mov exec {n} -> {_oneline(reply.text)} ({cam.clock() - sent:.2f} s)"
     )
     cam.log.append((cam.clock(), why))
+    if n == 1 and START in reply.text:
+        cam.direct = True
     return reply
+
+
+def _words(cam: Cam, *addresses: int) -> dict[str, int]:
+    """The words at ``addresses`` by name, read by peek (for a refusal's message)."""
+    names = {
+        camprim.MEDIA_WRITING: "media-writing flag",
+        camprim.MOV_STATE: "MOV_TASK state",
+        camprim.MOV_CONTEXT: "MOV_TASK function",
+    }
+    return {names.get(a, f"0x{a:08X}"): camprim.word(cam.link, a) for a in addresses}
 
 
 def send_start(cam: Cam) -> MovReply | None:
@@ -138,9 +204,10 @@ def start_recording(cam: Cam) -> bool:
 
 def second_end(cam: Cam) -> bool:
     """The stock stop's second end: sent once MOV_TASK waits for it in state 10 with ``MOV_ENDED``; True once
-    MOV_TASK is ready again.
+    MOV_TASK is ready again, False when it was not sent (MOV_TASK never waited for it, said).
 
     Raises:
+        CardBusy: the camera still wrote to the card after ``CARD_WAIT`` s.
         UnavailableError: as the link.
     """
     waited, link = 0.0, cam.link
@@ -156,10 +223,11 @@ def second_end(cam: Cam) -> bool:
         cam.wait(POLL)
         waited += POLL
     if not wait_card_idle(cam):
-        cam.say(
-            "movie task (second end): not sent, the camera still writes to the card"
+        raise CardBusy(
+            "movie task (second end): not sent, the camera still writes to the card",
+            _words(cam, camprim.MEDIA_WRITING),
+            "wait until the camera has saved the photo, then end the recording",
         )
-        return False
     sent = cam.clock()
     with deferred_signals():
         reply = camprim.mov_exec(link, 2)
@@ -167,7 +235,10 @@ def second_end(cam: Cam) -> bool:
         f"movie task (second end, after {waited:.2f} s): mov exec 2 -> {_oneline(reply.text)} "
         f"({cam.clock() - sent:.2f} s)"
     )
-    return END in reply.text and movie_ready(cam)
+    done = END in reply.text and movie_ready(cam)
+    if done:
+        cam.direct = False
+    return done
 
 
 def stop_recording(cam: Cam) -> bool:
@@ -297,8 +368,25 @@ def focus(cam: Cam) -> list[str]:
 
 
 def take_photo(cam: Cam) -> list[str]:
-    """A full press of the shutter button: the camera takes a photo, written to the card as usual."""
-    return press_keys(cam, PHOTO)
+    """A full press of the shutter button: the camera takes a photo, written to the card as usual.
+
+    Raises:
+        DirectRecordingActive: a recording that this ``Cam`` started with `mov exec` still runs (MOV_TASK state 6 or
+            10): end it first (``camh264.Recorder.photo`` does).
+        UnavailableError: as the link.
+    """
+    if cam.direct:
+        state = camprim.mov_task_state(cam.link)
+        if state in (MOV_RECORDING, 10):
+            raise DirectRecordingActive(
+                "no photo: a recording started with `mov exec` is running",
+                _words(cam, camprim.MOV_STATE, camprim.MOV_CONTEXT),
+                "end the recording first (the two-stage end), then take the photo",
+            )
+        cam.direct = False
+    answers = press_keys(cam, PHOTO)
+    cam.photo_at = cam.clock()
+    return answers
 
 
 def press_movie_button(cam: Cam, why: str) -> None:
@@ -545,15 +633,26 @@ CARD_WAIT = 15.0
 
 def wait_card_idle(cam: Cam, timeout: float = CARD_WAIT) -> bool:
     """True once the camera does not write a photo to the card (``camprim.media_writing``), looked at with peek every
-    ``POLL`` for at most ``timeout`` s; nothing is sent to the shell meanwhile. False after ``timeout`` (said): the
+    ``POLL`` for at most ``timeout`` s, then ``QUIET`` s after the flag was last seen at 1; nothing is sent to the
+    shell meanwhile. False after ``timeout`` (said): the
     caller then sends nothing. The GUI state is not a condition yet: a `mov exec` start in GUI state 0x5302 worked
     (camera movx4), and whether the flag covers the whole save is still to be measured with a peek-only camera probe.
 
     Why: on usb-tools-6 a card scan (objsync) and a `mov exec` sent while the camera saved a photo each left the camera
     frozen until its battery was pulled (camera 2026-12-12, teth6 and movx6).
     """
-    waited, link = 0.0, cam.link
-    while camprim.media_writing(link):
+    waited, link, quiet = 0.0, cam.link, 0.0
+    while True:
+        if camprim.media_writing(link):
+            cam.writing_at = cam.clock()
+        else:
+            # the rest of the QUIET s after the flag cleared is waited without more peeks
+            quiet = (
+                0.0
+                if cam.writing_at is None
+                else max(QUIET - (cam.clock() - cam.writing_at), 0.0)
+            )
+            break
         if waited >= timeout:
             cam.say(
                 f"the camera still writes to the card after {timeout:.0f} s (writing word "
@@ -564,4 +663,6 @@ def wait_card_idle(cam: Cam, timeout: float = CARD_WAIT) -> bool:
         waited += POLL
     if waited:
         cam.say(f"the card was idle after {waited:.2f} s")
+    if quiet:
+        cam.wait(quiet)
     return True

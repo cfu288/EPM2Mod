@@ -1115,7 +1115,7 @@ class DirectTests(unittest.TestCase):
             self.assertGreater(len(cam.lines) - 1 - cam.lines[::-1].index("mov exec 1"), first_photo_line)
         (start, end), = recorder.photo_pauses
         print(f"the photo's pause in the fake camera with the camera's timings: {end - start:.2f} s")
-        self.assertLess(end - start, 8.0)  # 6.4 s: 1.3 s of ends, 0.75 s of keys, 1 s of save, 3.3 s to the frames
+        self.assertLess(end - start, 10.0)  # 8.3 s: 1.3 s of ends, 0.75 s of keys, 1 s of save, 2 s quiet, 3.3 s to frames
 
     def test_after_a_photo_it_starts_again_with_one_line(self) -> None:
         cam = RecCamera()

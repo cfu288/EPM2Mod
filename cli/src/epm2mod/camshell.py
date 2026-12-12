@@ -435,13 +435,7 @@ def run_script(
         if why:
             say(f"REFUSED {line!r}: {why}")
             return None
-        try:
-            answer = shell(line)
-        except (
-            PermissionError
-        ) as error:  # the link's state check (camstate): nothing was sent
-            say(f"REFUSED {line!r}: {error}")
-            return None
+        answer = shell(line)
         guard.learn(line, answer)
         return answer
 
