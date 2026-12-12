@@ -346,6 +346,27 @@ class GammaSelect(Case):
         return {"tables": [f"0x{gamma_pick(image, x, row['d1'], row['s1']):08x}" for x in rec]}
 
 
+def run_to_stops(emu, regs, stops):
+    """Reset the CPU with regs, trace execution until one of stops is hit, and return (regs_dict, pcs_set)."""
+    import json as _json, os as _os, tempfile as _tf
+    from omemu import EmuError
+    emu.req("reset", regs=regs)
+    fd, tfile = _tf.mkstemp(suffix=".jsonl", prefix="omemu-trace-")
+    _os.close(fd)
+    emu.req("trace", exec=tfile, format="jsonl")
+    try:
+        r = emu.req("cont", stops=list(stops))
+    finally:
+        emu.req("trace", off=True)
+    rg = emu.regs_of(r)
+    pcs = {int(_json.loads(l)["pc"], 16) for l in open(tfile)}
+    _os.unlink(tfile)
+    if r["stop"] != "break" or rg["pc"] not in stops:
+        raise EmuError(f"stop {r['stop']} at pc 0x{rg['pc']:08x}")
+    pcs.discard(rg["pc"])
+    return rg, pcs
+
+
 class MatrixChoice(Case):
     name, entry = "matrix_choice", 0x7E56C6A5
     doc = ("Art-matrix choice inside the colour-matrix stage: entered at the compare chain 0x7E56C6A5 with the art "
@@ -358,30 +379,12 @@ class MatrixChoice(Case):
         return [dict(art=a) for a in range(256)]
 
     def run(self, emu, row):
-        import json as _json, os as _os, tempfile as _tf
-        from omemu import SP0, EmuError
-        emu.req("reset", regs={"pc": self.entry, "sp": SP0, "mdr": 0, "psw": 0, "d0": row["art"], "d3": 0x55AA})
-        fd, tfile = _tf.mkstemp(suffix=".jsonl", prefix="omemu-trace-")
-        _os.close(fd)
-        emu.req("trace", exec=tfile, format="jsonl")
-        try:
-            r = emu.req("cont", stops=list(self.EXITS))
-        finally:
-            emu.req("trace", off=True)
-        rg = emu.regs_of(r)
-        pcs = {int(_json.loads(l)["pc"], 16) for l in open(tfile)}
-        _os.unlink(tfile)
-        if r["stop"] != "break" or rg["pc"] not in self.EXITS:
-            raise EmuError(f"stop {r['stop']} at pc 0x{rg['pc']:08x}")
-        pcs.discard(rg["pc"])
+        rg, pcs = run_to_stops(emu, {"pc": self.entry, "sp": SP0, "mdr": 0, "psw": 0, "d0": row["art"], "d3": 0x55AA}, self.EXITS)
         out = {"exit": self.EXITS[rg["pc"]], "d0": rg["d0"], "sp_ok": rg["sp"] == SP0, "_r": {"pcs": pcs}}
         if out["exit"] == "apply":
             out["a1"] = f"0x{rg['a1']:08x}"
             out["a0"] = f"0x{rg['a0']:08x}"
         return out
-
-    T3 = 0x7E880FC2
-    SLOTS7 = {(85, 87): 0x7E768F46, (72, 81): 0x7E768F58, (70, 79): 0x7E880FC2}           # + the tables of code area 2, read from the image
 
     @staticmethod
     def decode_chain(image, pc):
@@ -507,23 +510,8 @@ class SixHandler(Case):
         return [dict(art=a) for a in (69, 70, 71, 72, 73, 79, 80, 81, 85, 86, 87, 91, 102, 103, 145, 146, 167, 168)]
 
     def run(self, emu, row):
-        import json as _json, os as _os, tempfile as _tf
-        from omemu import SP0, EmuError
         h = struct.unpack_from("<I", emu.image, self.JT + 4 * (row["art"] - 9) - BASE)[0]
-        emu.req("reset", regs={"pc": h, "sp": SP0, "mdr": 0, "psw": 0, "d3": row["art"], "d2": 0, "a3": 0, "a2": 0})
-        fd, tfile = _tf.mkstemp(suffix=".jsonl", prefix="omemu-trace-")
-        _os.close(fd)
-        emu.req("trace", exec=tfile, format="jsonl")
-        try:
-            r = emu.req("cont", stops=[self.TAIL, self.STATS])
-        finally:
-            emu.req("trace", off=True)
-        rg = emu.regs_of(r)
-        pcs = {int(_json.loads(l)["pc"], 16) for l in open(tfile)}
-        _os.unlink(tfile)
-        if r["stop"] != "break" or rg["pc"] not in (self.TAIL, self.STATS):
-            raise EmuError(f"stop {r['stop']} at pc 0x{rg['pc']:08x}")
-        pcs.discard(rg["pc"])
+        rg, pcs = run_to_stops(emu, {"pc": h, "sp": SP0, "mdr": 0, "psw": 0, "d3": row["art"], "d2": 0, "a3": 0, "a2": 0}, (self.TAIL, self.STATS))
         return {"handler": f"0x{h:08x}", "exit": "tail" if rg["pc"] == self.TAIL else "statistics (reads P+16)", "records": [f"0x{rg['a3']:08x}", f"0x{rg['a2']:08x}"],
                 "d3_kept": rg["d3"] == row["art"], "sp_ok": rg["sp"] == SP0, "_r": {"pcs": pcs}}
 
@@ -532,7 +520,6 @@ CASES = {c.name: c for c in (Memcpy(), Strlen(), RecLimit(), CurveSelect(), Gamm
 
 
 # ---- H.264 QP bounds and the software QP choice (experiments/2026-11-12-hardware/05-qp-floor.md) ----------------
-from omemu import SP0  # noqa: E402
 QP_CTX, QP_OBJ, QP_VT, QP_FAKE, QP_OUT, QP_DRV = DATA + 0x10000, DATA + 0x11000, DATA + 0x11100, DATA + 0x11200, DATA + 0x12000, DATA + 0x13000
 QP_RC = [(0x7EEA6B37, 0x7EEA7266), (0x7EEA726B, 0x7EEA7995)]          # the two software QP functions
 
@@ -693,25 +680,10 @@ class RateTable(Case):
                 for q in qs for h in (1, 0)]
 
     def run(self, emu, row):
-        import json as _json, os as _os, tempfile as _tf
-        from omemu import SP0, EmuError
         emu.write(self.DESC, bytes([row["fmt"], row["q"], row["fine"], 0]))
         emu.write(self.ART, b"\0" * 8)
         emu.write(self.REQ, b"\xee" * 16)
-        emu.req("reset", regs={"pc": self.entry, "sp": SP0, "mdr": 0, "psw": 0, "a0": self.ART, "a2": self.DESC})
-        fd, tfile = _tf.mkstemp(suffix=".jsonl", prefix="omemu-trace-")
-        _os.close(fd)
-        emu.req("trace", exec=tfile, format="jsonl")
-        try:
-            r = emu.req("cont", stops=list(self.EXITS))
-        finally:
-            emu.req("trace", off=True)
-        rg = emu.regs_of(r)
-        pcs = {int(_json.loads(l)["pc"], 16) for l in open(tfile)}
-        _os.unlink(tfile)
-        if r["stop"] != "break" or rg["pc"] not in self.EXITS:
-            raise EmuError(f"stop {r['stop']} at pc 0x{rg['pc']:08x}")
-        pcs.discard(rg["pc"])
+        rg, pcs = run_to_stops(emu, {"pc": self.entry, "sp": SP0, "mdr": 0, "psw": 0, "a0": self.ART, "a2": self.DESC}, self.EXITS)
         req = emu.read(self.REQ, 12)
         return {"exit": self.EXITS[rg["pc"]], "fmt_q": [req[0], req[1]], "peak": struct.unpack_from("<I", req, 4)[0],
                 "avg": struct.unpack_from("<I", req, 8)[0], "_r": {"pcs": pcs},

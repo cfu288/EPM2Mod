@@ -8,6 +8,7 @@ import {
   PageFrame,
   PRESET,
   presetSlots,
+  REPO,
   save,
   slots,
   StripPreview,
@@ -20,7 +21,17 @@ import { Timeline } from './Timeline'
 
 const ZIP_NAME = 'EPM2Mod-card.zip'
 
-const HELP = 'https://github.com/cfu288/EPM2Mod/blob/main/docs/user/install.md'
+const HELP = `${REPO}/blob/main/docs/user/install.md`
+
+function useInterval(fn: () => void, ms: number | null) {
+  useEffect(() => {
+    if (ms == null) return
+    const timer = window.setInterval(fn, ms)
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [fn, ms])
+}
 
 /** A card in the list: its name, size and where it is mounted. */
 const cardLabel = (c: Card) => `${c.name || 'SD card'} · ${String(Math.round(c.size / 1e9))} GB · ${c.path}`
@@ -572,36 +583,24 @@ export default function App() {
   }, [refreshCards])
 
   // tell the server the page is open; it stops a few minutes after the page is closed
-  useEffect(() => {
-    const timer = window.setInterval(() => {
+  useInterval(
+    useCallback(() => {
       api.ping().catch(() => undefined)
-    }, 10000)
-    return () => {
-      window.clearInterval(timer)
-    }
-  }, [])
+    }, []),
+    10000,
+  )
 
   // on the first screen, look for cards every 2 seconds
-  const searching = step === 'start' && !zip
-  useEffect(() => {
-    if (!searching) return
-    const timer = window.setInterval(refreshCards, 2000)
-    return () => {
-      window.clearInterval(timer)
-    }
-  }, [searching, refreshCards])
+  useInterval(refreshCards, step === 'start' && !zip ? 2000 : null)
 
-  useEffect(() => {
-    if (!running) return
-    const timer = window.setInterval(() => {
+  useInterval(
+    useCallback(() => {
       api.job().then((next) => {
         dispatch({ type: 'job', job: next })
       }, fail)
-    }, 500)
-    return () => {
-      window.clearInterval(timer)
-    }
-  }, [running])
+    }, []),
+    running ? 500 : null,
+  )
 
   const startBuild = (custom: boolean) => {
     // the firmware has Olympus's art filters: every EPM2Mod install gets a look file, loaded with Load Looks; it

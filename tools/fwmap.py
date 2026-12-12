@@ -244,7 +244,6 @@ def suspects(funcs, calls, data, base, call_only):
 
 
 def stage_index(dis, base, size, strings, data_pages, data=None, call_only=()):
-    soffs = sorted(strings)
     funcs, cur = {}, None
     calls, refs = [], []
     with open(dis, "rb") as f:

@@ -18,7 +18,6 @@ export interface CustomLook {
 export interface CustomLookRepository {
   /** Every stored look, oldest first. */
   list: () => Promise<CustomLook[]>
-  get: (id: string) => Promise<CustomLook | undefined>
   save: (look: CustomLook) => Promise<void>
   remove: (id: string) => Promise<void>
   /** Call `listener` after every save or remove, in this page and (openCustomLooks) in the browser's other tabs. */
@@ -51,7 +50,6 @@ export function memoryRepository(initial: readonly CustomLook[] = []): CustomLoo
   const changes = listeners()
   return {
     list: () => Promise.resolve([...looks.values()].sort(byDate)),
-    get: (id) => Promise.resolve(looks.get(id)),
     save: (look) => {
       looks.set(look.id, look)
       changes.notify()
@@ -100,8 +98,6 @@ export function indexedDbRepository(factory: IDBFactory = indexedDB): CustomLook
   const store = async (mode: IDBTransactionMode) => (await open()).transaction(STORE, mode).objectStore(STORE)
   return {
     list: async () => (await request((await store('readonly')).getAll() as IDBRequest<CustomLook[]>)).sort(byDate),
-    get: async (id) =>
-      (await request((await store('readonly')).get(id) as IDBRequest<CustomLook | undefined>)) ?? undefined,
     save: async (look) => {
       await request((await store('readwrite')).put(look))
       changes.notify()
@@ -160,7 +156,6 @@ function sharedRepository(): CustomLookRepository {
         if (repo !== memory) await Promise.all(looks.map((look) => memory.save(look)))
         return looks
       }),
-    get: (id) => run((repo) => repo.get(id)),
     save: async (look) => {
       await memory.save(look)
       await run((repo) => repo.save(look))

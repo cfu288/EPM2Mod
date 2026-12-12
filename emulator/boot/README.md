@@ -56,7 +56,7 @@ Run any tool with `emulator/emu-run IMAGE TOOL ARGS...`:
 | `../menucheck.py`, `../../tools/menu-check.sh` | CI menu comparison against base build using `menu_differs` (`menucheck.py --rule`) |
 | `lang-all.sh`, `sheets.py`, `sheet.py` | Render Picture Mode and ART lists across all 34 languages |
 | `logplay.mjs OUTDIR STEP...` | `play.mjs` variant reporting Debug Log ring headers and card files |
-| `canexec.mjs`, `rtcpeek.mjs` | Inspect why a menu row is grayed out or inspect RTC state |
+| `canexec.mjs` | Inspect why a menu row is grayed out |
 
 Step syntax (the first step runs after 1,500 ms, `BOOTMS`):
 - `w:MS` / `key:NAME[:MS]` / `shot:NAME` / `pin:HEX:LEVEL` / `adc:CH:VALUE` / `port:HEX` / `tilt:X:Y:Z` / `tilt:off`

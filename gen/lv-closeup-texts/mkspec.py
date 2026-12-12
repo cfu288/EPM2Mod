@@ -22,9 +22,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
-sys.path.insert(0, os.path.join(ROOT, "cli", "src"))
-from mkspec import Ops, image, spec  # noqa: E402  (gen/lss-menu)
+sys.path.insert(0, os.path.join(ROOT, "gen"))
+from common import Ops, image, spec, write_build  # noqa: E402
 
 NAME, BASE_BUILD, BUILD, LABEL = "lv-closeup-texts", "myset-panel-6", "myset-panel-7", "2027.01.10"
 HYP_OLD, HYP_NEW, HELP_OLD, HELP_NEW = 1476, 1484, 1477, 1485
@@ -62,16 +61,10 @@ def main():
                      "(data/specs/%s.json)" % NAME)
     desc["specs"] = desc["specs"] + ["data/specs/%s.json" % NAME]
     desc["label"] = LABEL
-    # a candidate: no camera test of its own; its menu changes are declared against the base build
-    for key in ("sha256", "camera_tested"):
-        desc.pop(key, None)
     desc["menu_differs"] = {"base": BASE_BUILD, "screens": [
         {"prefix": "custrows03", "why": "Custom Menu D: the row LV Close Up Mode reads its own name and help again, not Hyperfocal"},
         {"prefix": "custrows04", "why": "Custom Menu D: the row LV Close Up Mode reads its own name and help again, not Hyperfocal"}]}
-    with open(os.path.join(ROOT, "data", "builds", BUILD + ".json"), "w") as fh:
-        json.dump(desc, fh, indent=1)
-        fh.write("\n")
-    print("wrote data/builds/%s.json" % BUILD)
+    write_build(BUILD, desc)
 
 
 if __name__ == "__main__":

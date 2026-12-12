@@ -2,16 +2,8 @@ import type { ReactNode } from 'react'
 
 export const REPO = 'https://github.com/cfu288/EPM2Mod'
 
-/** The header and the page's own content; `footer` goes under a rule at the bottom. */
-export function PageFrame({
-  subtitle,
-  children,
-  footer,
-}: {
-  subtitle: string
-  children: ReactNode
-  footer?: ReactNode
-}) {
+/** The header and the page's own content. */
+export function PageFrame({ subtitle, children }: { subtitle: string; children: ReactNode }) {
   return (
     <div className="min-h-full">
       <header className="border-rule border-b bg-white">
@@ -23,11 +15,6 @@ export function PageFrame({
         </div>
       </header>
       {children}
-      {footer && (
-        <footer className="border-rule border-t">
-          <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{footer}</div>
-        </footer>
-      )}
     </div>
   )
 }

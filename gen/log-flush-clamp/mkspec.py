@@ -20,9 +20,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
-sys.path.insert(0, os.path.join(ROOT, "cli", "src"))
-from mkspec import Ops, image, spec  # noqa: E402  (gen/lss-menu)
+sys.path.insert(0, os.path.join(ROOT, "gen"))
+from common import Ops, image, spec, write_build  # noqa: E402
 
 NAME, BASE_BUILD, BUILD, LABEL = "log-flush-clamp", "myset-panel-10", "myset-panel-11", "2027.01.20"
 # log-menu-4's flush, f_ring: mov (8,a2),d3 / cmp d3,d2 / bcc 9f / mov d2,d3 / 9: mov d2,d0
@@ -47,20 +46,7 @@ def main():
                      "written to the card again (data/specs/%s.json)" % NAME)
     desc["specs"] = desc["specs"] + ["data/specs/%s.json" % NAME]
     desc["label"] = LABEL
-    for key in ("sha256", "camera_tested"):
-        desc.pop(key, None)  # menu_differs stays: log-flush-clamp changes no menu, so the base build's declaration holds
-    out = os.path.join(ROOT, "data", "builds", BUILD + ".json")
-    # the test record is written by `epm2mod build pin`; keep it (a changed build no longer matches its sha256)
-    if os.path.exists(out):
-        with open(out) as fh:
-            old = json.load(fh)
-        record = {key: old[key] for key in ("sha256", "camera_tested") if key in old}
-        at = list(desc).index("specs") + 1
-        desc = dict(list(desc.items())[:at] + list(record.items()) + list(desc.items())[at:])
-    with open(out, "w") as fh:
-        json.dump(desc, fh, indent=1)
-        fh.write("\n")
-    print("wrote data/builds/%s.json" % BUILD)
+    write_build(BUILD, desc)
 
 
 if __name__ == "__main__":

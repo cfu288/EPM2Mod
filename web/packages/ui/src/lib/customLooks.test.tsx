@@ -22,10 +22,9 @@ describe('the custom look repositories', () => {
     await repo.save(look('a', '2026-12-01T00:00:00Z'))
     expect((await repo.list()).map((l) => l.id)).toEqual(['a', 'b'])
     await repo.save(look('a', '2026-12-01T00:00:00Z', 'Renamed'))
-    expect((await repo.get('a'))?.name).toBe('Renamed')
+    expect((await repo.list()).find((l) => l.id === 'a')?.name).toBe('Renamed')
     await repo.remove('a')
     expect((await repo.list()).map((l) => l.id)).toEqual(['b'])
-    expect(await repo.get('a')).toBeUndefined()
   })
 
   it('tell their listeners after a save or a remove, until they unsubscribe', async () => {

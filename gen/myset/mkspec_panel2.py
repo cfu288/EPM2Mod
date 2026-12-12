@@ -1,6 +1,6 @@
 """Write data/specs/myset-panel-2.json, data/specs/myset-panel-4.json and their log dictionary: the Myset place of the mode screen, version 2 (GitHub
 issue #40; experiments/2026-12-08-myset-panel/NOTES.md section 9). It takes the place of myset-panel (the build
-myset-panel-1, camera-tested 2026-12-09), which gen/myset/mkspec_panel.py still makes.
+myset-panel-1, camera-tested 2026-12-09), whose spec stays committed in data/specs/myset-panel.json.
 
     uv run python gen/myset/mkspec_panel2.py WORKDIR
     WORKDIR  scratch folder for the assembler files (outside the repository)
@@ -25,7 +25,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "gen"))
 sys.path.insert(0, os.path.join(ROOT, "gen", "log-menu"))
+import common as C  # noqa: E402
 import mkspec_log as L  # noqa: E402
 
 _cr = importlib.util.spec_from_file_location("card_runner_mkspec", os.path.join(ROOT, "gen", "card-runner", "mkspec.py"))
@@ -133,30 +135,14 @@ def one(work, SPEC, boxf):
     o = CR.Ops(blk, b"")
     old_id, bid = dictionary(EXTRA[-1], SPEC)
 
-    lo_put = 0x7E4C9514                          # log_put: the third `movm [d2,d3,a2,a3],(sp); mov psw,d2` of log-menu
-    at = [lo_put + i for i in range(0x40) if o.get(lo_put + i, 4) == bytes.fromhex("cff0f2e6")]
-    assert len(at) == 3 and at[0] == lo_put, at
-
     asm = open(os.path.join(HERE, "panel2.s")).read()
     targets = sorted(set(re.findall(r"s_([0-9a-f]{8})", asm)))
     asm = ".equ EV_PANEL, %d\n.equ BG_BOXF, %d\n.equ ST_BOXF, %d\n" % (EVENT["id"], *boxf) + "".join(".equ %s, %d\n" % (k, globals()[k]) for k in KNOBS) + "".join(
         ".equ CELL%d, %d\n" % (k + 1, h) for k, h in enumerate(CELLS)) + asm
     lo = hs[FIRST][0]
-    args = ["--defsym=s_%s=0x%s" % (t, t) for t in targets] + ["--defsym=log_put=%#x" % at[2]]
-    args += ["--section-start=.x=%#x" % lo] + ["--section-start=%s=%#x" % (k, v[0]) for k, v in SITES.items()]
-    s, ob, e, sb = (os.path.join(work, "panel." + k) for k in ("s", "o", "elf", "bin"))
-    with open(s, "w") as fh:
-        fh.write(asm)
-    L.run(L.BIN + "/mn10300-elf-as", "-o", ob, s)
-    L.run(L.BIN + "/mn10300-elf-ld", *args, "-e", "%#x" % lo, "-o", e, ob)
-    syms = {}
-    for line in L.run(L.BIN + "/mn10300-elf-nm", e).splitlines():
-        a, _, n = line.split()
-        syms[n] = int(a, 16)
-
-    def section(nm):
-        L.run(L.BIN + "/mn10300-elf-objcopy", "-O", "binary", "-j", nm, e, sb)
-        return open(sb, "rb").read()
+    defsyms = [("s_" + t, int(t, 16)) for t in targets] + [("log_put", C.find_log_put(o))]
+    sections = [(".x", lo)] + [(k, v[0]) for k, v in SITES.items()]
+    syms, section = C.link_asm(work, "panel", asm, sections, lo, defsyms)
 
     code = section(".x")
     names = CR.run_of(hs, FIRST, need=len(code))
@@ -194,15 +180,7 @@ def one(work, SPEC, boxf):
             o.add(rec + 52, struct.pack("<HHI", 0, 0, bg), "widget %d's record +52: no background (0xFFFF), palette "
                   "number 7 -> a background, palette number %d" % (n, bg))
 
-    for half in (0, 4):
-        w = b"\xfc\xcc" + old_id[half:half + 4]
-        i = blk.find(w)
-        assert i >= 0 and blk.find(w, i + 1) < 0 and FLUSH[0] <= BASE + i < FLUSH[1], half
-        a, b = old_id[half:half + 4], bid[half:half + 4]
-        for k in range(4):                       # changed bytes only: a byte both ids share is not kept by this spec
-            if a[k] != b[k]:
-                o.add(BASE + i + 2 + k, b[k:k + 1], "flush task, block header: build id byte %d %02x -> %02x "
-                      "(data/logdict/events-%s.json)" % (half + k, a[k], b[k], bid.hex()))
+    C.patch_build_id(o, blk, old_id, bid, FLUSH)
 
     CR.spec(SPEC, "The Myset place of the mode screen, version 2 (GitHub issue #40; %s). With the row Mysets for "
             "iAUTO On and a Myset saved: with the cursor on the place of iAUTO the view covers that place's pale strip "

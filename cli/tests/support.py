@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import struct
@@ -18,7 +20,7 @@ os.chdir(ROOT)
 if str(ROOT / "cli" / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "cli" / "src"))
 
-from epm2mod import container  # noqa: E402
+from epm2mod import cli, container  # noqa: E402
 from epm2mod.paths import MANIFEST  # noqa: E402
 
 STOCK_NEEDED = "needs Olympus's firmware (uv run epm2mod repo fetch-stock)"
@@ -75,6 +77,14 @@ def write_manifest(folder: Path, **changes: Any) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / MANIFEST).write_text(json.dumps(raw, indent=1) + "\n", encoding="utf-8")
     return folder
+
+
+def run_cli(*argv: str) -> tuple[int, str, str]:
+    """Run ``epm2mod`` with ``argv`` and return ``(exit_status, stdout, stderr)``."""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        status = cli.main(list(argv))
+    return status, out.getvalue(), err.getvalue()
 
 
 def make_container(payloads: list[bytes], tail: bytes = b"TAIL") -> bytes:

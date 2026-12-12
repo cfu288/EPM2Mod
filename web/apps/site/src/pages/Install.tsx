@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDownTrayIcon } from '@heroicons/react/20/solid'
-import { REPO } from '@epm2mod/ui'
+import { PRESET, REPO } from '@epm2mod/ui'
 
 const DOWNLOAD = `${REPO}/releases/latest`
 const UV = 'https://docs.astral.sh/uv/getting-started/installation/'
@@ -11,6 +11,19 @@ const WAYS: { id: Way; label: string }[] = [
   { id: 'installer', label: 'Installer' },
   { id: 'cli', label: 'Command line' },
 ]
+
+const INSTALL_CMD = `uv run epm2mod install --card /path/to/card ${PRESET.map((id, i) => `--film ART${String(i + 1)}=${id}`).join(' ')}`
+
+function LoadLooks({ n }: { n: number }) {
+  return (
+    <Step n={n} title="Load the film simulations">
+      <p>
+        The card also holds a look pack: the film simulations you chose for the 12 ART entries. Load it: MENU → SETUP →
+        Custom Menu → J → Load Looks → Load.
+      </p>
+    </Step>
+  )
+}
 
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
@@ -91,12 +104,7 @@ function InstallerSteps() {
       </Step>
       <Flash n={4} date="the release date" />
       <CustomMenu n={5} />
-      <Step n={6} title="Load the film simulations">
-        <p>
-          The card also holds a look pack: the film simulations you chose for the 12 ART entries. Load it: MENU → SETUP
-          → Custom Menu → J → Load Looks → Load.
-        </p>
-      </Step>
+      <LoadLooks n={6} />
     </ol>
   )
 }
@@ -120,11 +128,7 @@ function CliSteps() {
       </Step>
       <Step n={2} title="Write the card">
         <p>Format the SD card in the camera first. Then, with the card in the computer:</p>
-        <Code>
-          {
-            'uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=gold-200 --film ART3=superia-400 --film ART4=superia-reala --film ART5=natura-1600 --film ART6=kodachrome --film ART7=ektachrome --film ART8=velvia-50 --film ART9=vision3-500t --film ART10=fp-100c --film ART11=tri-x --film ART12=double-x'
-          }
-        </Code>
+        <Code>{INSTALL_CMD}</Code>
         <p>
           <code>/path/to/card</code> is the card&apos;s folder: <code>uv run epm2mod cards</code> lists it. To use other
           film simulations, change the names: <code>uv run epm2mod films</code> lists them.
@@ -132,12 +136,7 @@ function CliSteps() {
       </Step>
       <Flash n={3} date="the date that install prints" />
       <CustomMenu n={4} />
-      <Step n={5} title="Load the film simulations">
-        <p>
-          The card also holds a look pack: the film simulations you chose for the 12 ART entries. Load it: MENU → SETUP
-          → Custom Menu → J → Load Looks → Load.
-        </p>
-      </Step>
+      <LoadLooks n={5} />
     </ol>
   )
 }

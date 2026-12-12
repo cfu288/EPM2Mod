@@ -77,13 +77,13 @@ VERBS = set(
     time toggle trace track train transform translate trap treat trigger trim truncate try tune turn tweak type unblock
     uncomment underline undo unify uninstall unlock unpack unpin unset untangle update upgrade upload use validate vary
     vendor verify version view wait walk warn watch weight widen wire word work wrap write yield zero zip zoom
-    accommodate act advise aim apologise apologize arm assume await bypass categorize categorise chop collapse compact
-    concede consider correlate crop customise customize deny describe disambiguate document emphasise emphasize equip
-    fade fence focus fuse gauge hand harmonise harmonize hint insert keep land learn lengthen level lighten mention
-    merge model nudge observe outline pare pick place prefer prepend prune quiet rate re-enable rearrange recheck
-    reconcile redraw reenable reinstate relax reopen replicate retarget retire reveal revisit sharpen shed speed
-    spread stash strike substitute sum swap tabulate tailor tame tap thread throttle tolerate transfer transpose
-    unhide unwrap unstage vet void widen wipe withdraw like
+    accommodate act advise aim apologise apologize arm assume await bypass categorize categorise chop compact
+    concede consider correlate customise customize deny disambiguate emphasise emphasize equip
+    fade fence focus fuse gauge hand harmonise harmonize hint insert land learn lengthen level lighten mention
+    model nudge observe pare quiet rate re-enable rearrange recheck
+    reconcile redraw reenable reinstate reopen replicate retarget retire reveal revisit sharpen shed speed
+    spread stash strike substitute sum tabulate tailor tame tap thread throttle tolerate transfer transpose
+    unhide unwrap unstage vet void wipe withdraw like
     """.split()
 )
 

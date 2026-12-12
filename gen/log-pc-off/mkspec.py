@@ -18,18 +18,16 @@ The build myset-panel-10 is myset-panel-9 with this spec last.
 
 import json
 import os
-import subprocess
 import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, os.path.join(ROOT, "gen", "lss-menu"))
-sys.path.insert(0, os.path.join(ROOT, "cli", "src"))
-from mkspec import Ops, image, spec  # noqa: E402  (gen/lss-menu)
+sys.path.insert(0, os.path.join(ROOT, "gen"))
+import common as C  # noqa: E402
+from common import Ops, image, spec  # noqa: E402
 
 NAME, BASE_BUILD, BUILD, LABEL = "log-pc-off", "myset-panel-9", "myset-panel-10", "2027.01.19"
-TC = os.path.join(ROOT, "build", "toolchain", "bin", "mn10300-elf-")
 LOGON = 0xBE4FD042
 SITE_FLUSH, OLD_FLUSH = 0x7EBF270E, bytes.fromhex("a002c806a003c939")   # cmp 2,d0 / beq / cmp 3,d0 / bne 9f
 SITE_MENU, OLD_MENU = 0x7EBF266A, bytes.fromhex("8cf8c408a057c938")     # mov d3,d0 / lsr 8,d0 / cmp 0x57,d0 / bne 3f
@@ -68,17 +66,8 @@ TARGETS = dict(NO_FLUSH=NO_FLUSH, FLUSH_GO=FLUSH_GO, READ_ROW=READ_ROW, SKIP_ROW
 def assemble(src, addr, ext=TARGETS):
     """Return (bytes, symbols) of `src` linked at `addr`."""
     with tempfile.TemporaryDirectory() as tmp:
-        s, o, e, b = (os.path.join(tmp, n) for n in ("a.s", "a.o", "a.elf", "a.bin"))
-        open(s, "w").write(src)
-        subprocess.run([TC + "as", "-o", o, s], check=True)
-        subprocess.run([TC + "ld", "-Ttext=%#x" % addr, "-e", "0", *("--defsym=%s=%#x" % kv for kv in ext.items()), "-o", e, o], check=True)
-        subprocess.run([TC + "objcopy", "-O", "binary", "-j", ".text", e, b], check=True)
-        syms = {}
-        for line in subprocess.run([TC + "nm", e], check=True, capture_output=True, text=True).stdout.split("\n"):
-            parts = line.split()
-            if len(parts) == 3:
-                syms[parts[2]] = int(parts[0], 16)
-        return open(b, "rb").read(), syms
+        syms, section = C.link_asm(tmp, "a", src, [(".text", addr)], 0, ext.items())
+        return section(".text"), syms
 
 
 def jump(site, target):
@@ -112,18 +101,7 @@ def main():
     chain = [json.load(open(os.path.join(ROOT, "data", "builds", b + ".json")))["menu_differs"]
              for b in ("myset-panel-8", "myset-panel-9")]
     desc["menu_differs"] = {"base": chain[0]["base"], "screens": chain[0]["screens"] + chain[1]["screens"]}
-    out = os.path.join(ROOT, "data", "builds", BUILD + ".json")
-    # the test record is written by `epm2mod build pin`; keep it (a changed build no longer matches its sha256)
-    if os.path.exists(out):
-        with open(out) as fh:
-            old = json.load(fh)
-        record = {key: old[key] for key in ("sha256", "camera_tested") if key in old}
-        at = list(desc).index("specs") + 1
-        desc = dict(list(desc.items())[:at] + list(record.items()) + list(desc.items())[at:])
-    with open(out, "w") as fh:
-        json.dump(desc, fh, indent=1)
-        fh.write("\n")
-    print("wrote data/builds/%s.json, code %d B at %#x" % (BUILD, len(code), CODE))
+    C.write_build(BUILD, desc)
 
 
 if __name__ == "__main__":
