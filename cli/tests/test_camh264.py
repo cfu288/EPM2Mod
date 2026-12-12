@@ -718,6 +718,8 @@ class RecCamera:
         self.skips = 41
         #: A fixed MOV_TASK state number instead of the modelled one (None).
         self.mov_state: int | None = None
+        #: How long a photo's save keeps MediaCtrl's writing flag at 1 (s; camera mflag1 2026-12-12: 1.24 s).
+        self.save_time, self.flag_until = 0.0, 0.0
 
     def task_state(self) -> int:
         """MOV_TASK's state number, as the camera's (or ``mov_state``)."""
@@ -746,6 +748,8 @@ class RecCamera:
                 else 0x7E6C506C if state == 6 else 0x7E6C48D0
             )
             return struct.pack("<I", function)
+        if address == camprim.MEDIA_WRITING:
+            return struct.pack("<I", int(self.clock < self.flag_until))
         if address == camprim.GUI_STATE:
             state = (
                 0x5302
@@ -827,6 +831,7 @@ class RecCamera:
                 self.stop_in = self.lag
             return "mov_dbg_exec \n 00000002\nmov debug commands MOV_CMD_RECORD_END\n"
         if line == "ui key skey 257 1":  # a photo ends a movie (camera, 2026-12-12)
+            self.flag_until = self.clock + self.save_time
             self.recorder_runs = self.writing and self.direct_photo
             self.writing, self.stop_in, self.busy = False, None, self.lockout
             return ""
@@ -1092,6 +1097,26 @@ class DirectTests(unittest.TestCase):
         )  # a stop in state 5 would be held for ever: not sent
         self.assertFalse(recorder.recording)
 
+    def test_a_photo_ends_a_direct_recording_first_and_starts_it_again_after_the_save(self) -> None:
+        cam = RecCamera()
+        cam.direct_photo, cam.save_time = True, 1.25  # the save of camera mflag1 (2026-12-12)
+        took = {"mov exec 1": 0.32, "mov exec 2": 0.5}  # how long the camera took to answer (movx1, movx6)
+        cam.hook = lambda line: setattr(cam, "clock", cam.clock + took.get(line, 0.0))
+        recorder = camh264.Recorder(cam, say=cam.said.append, wait=cam.wait, clock=lambda: cam.clock, direct=True)
+        with camh264.recording(recorder):
+            controls = camlive.Controls(cam, ALLOW, wait=cam.wait)
+            controls.around_photo = recorder.photo
+            controls.photo()
+            self.assertTrue(recorder.recording and cam.writing)
+            movie = [line for line in cam.lines if line.startswith("mov exec")]
+            self.assertEqual(movie, self.START + self.STOP * 2 + self.START)  # no line while the photo ran
+            first_photo_line = cam.lines.index(camlive.PHOTO[0])
+            self.assertLess(cam.lines.index("mov exec 2"), first_photo_line)
+            self.assertGreater(len(cam.lines) - 1 - cam.lines[::-1].index("mov exec 1"), first_photo_line)
+        (start, end), = recorder.photo_pauses
+        print(f"the photo's pause in the fake camera with the camera's timings: {end - start:.2f} s")
+        self.assertLess(end - start, 8.0)  # 6.4 s: 1.3 s of ends, 0.75 s of keys, 1 s of save, 3.3 s to the frames
+
     def test_after_a_photo_it_starts_again_with_one_line(self) -> None:
         cam = RecCamera()
         cam.after_shot = True  # 0x5302: the movie task does not care
@@ -1337,6 +1362,7 @@ class StallTests(unittest.TestCase):
             """The camera stops recording after 15 frames; resume starts it again."""
 
             restart_at = 0.0
+            busy = threading.Lock()
 
             def due(self, now: float) -> bool:
                 return False

@@ -595,9 +595,47 @@ class Recorder:
         self.presses = self.cam.log
         #: Set by a control that may have ended the recording (a photo does): the run checks the encoder at once.
         self.nudge = threading.Event()
+        #: Held by ``photo`` and by the run's restarts, so that neither runs inside the other.
+        self.busy = threading.Lock()
+        #: (start, end) clock times of each pause that ``photo`` made in a `mov exec` recording.
+        self.photo_pauses: list[tuple[float, float]] = []
         #: True when live switched the card writes off: ``stop`` then reads how many writes the camera skipped.
         self.writes_off = False
         self.skipped: int | None = None
+
+    def photo(self, take: Callable[[], list[str]]) -> list[str]:
+        """Take a photo with ``take`` (the key presses); return their answers.
+
+        During a `mov exec` recording the photo is not taken into the running recording: on usb-tools-6 every photo
+        taken while a `mov exec` recording ran left the camera hanging (2026-12-12, teth6, movx6, mflag2), while
+        photos during button-started recordings worked. So the recording is ended first with the stock two-stage end
+        (``camrecipes.stop_recording``, which waits for MOV_TASK's state 2), the photo is taken, the camera's save is
+        waited out with peeks only (``camrecipes.wait_card_idle``), and the recording is started again. A
+        button-started recording keeps the old way (the photo ends it, ``resume`` starts it again).
+
+        Raises:
+            StartError: the recording did not end (no photo is taken), the save did not end, or it did not start
+                again.
+        """
+        with self.busy:
+            if not (self.recording and self.started_direct):
+                return take()
+            before = self.clock()
+            self.recording, self.restart_at = False, 0.0
+            self.say("a photo during a mov exec recording: ending the recording first")
+            if not camrecipes.stop_recording(self.cam):
+                raise StartError(
+                    "the camera did not end the recording before the photo, so no photo was taken: run again"
+                )
+            answers = take()
+            if not camrecipes.wait_card_idle(self.cam):
+                raise StartError(
+                    "the camera still saves the photo: the recording is not started again; wait, then run again"
+                )
+            self._direct_start("again after the photo")
+            self.photo_pauses.append((before, self.clock()))
+            self.say(f"the photo paused the stream for {self.clock() - before:.1f} s")
+            return answers
 
     def press(self, why: str) -> None:
         """Press and release the movie button, as a hand press does; say each line and its answer.
@@ -1111,7 +1149,8 @@ def run(
                 last_check[0] = clock()
             if restart is not None:
                 before = clock()
-                restart()
+                with recorder.busy:
+                    restart()
                 report.restarts.append((before, clock()))
                 if not (
                     isinstance(ring, Samples) and ring.first == recorder.samples_at

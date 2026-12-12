@@ -489,6 +489,9 @@ class Controls:
         self.current: dict[int, int] = {}
         #: Called after a photo: a photo ends a movie recording, so the H.264 source checks it at once.
         self.on_photo: Callable[[], None] | None = None
+        #: When set (``camh264.Recorder.photo``), it takes the photo: given the key presses, it runs them around what
+        #: the recording needs (a `mov exec` recording is ended first and started again after the save).
+        self.around_photo: Callable[[Callable[[], list[str]]], list[str]] | None = None
 
     def read(self, info: int) -> int | None:
         """Read one setting (the guard then also allows writing that value back); None without a value."""
@@ -531,8 +534,14 @@ class Controls:
 
     def photo(self) -> dict[str, Any]:
         """A full press of the shutter button: the camera takes a photo, written to the card as usual."""
+
+        def take() -> list[str]:
+            """The photo's key presses."""
+            return camrecipes.take_photo(self.cam)
+
         try:
-            return {"lines": list(PHOTO), "answers": camrecipes.take_photo(self.cam)}
+            answers = take() if self.around_photo is None else self.around_photo(take)
+            return {"lines": list(PHOTO), "answers": answers}
         finally:
             if self.on_photo is not None:
                 self.on_photo()
