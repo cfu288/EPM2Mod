@@ -1,4 +1,5 @@
 // Fit a .cube LUT as a film simulation in a Web Worker (worker.ts).
+import { SETTINGS } from './settings'
 import type { FirmwareTables } from './model'
 import type { Score } from './groups'
 
@@ -34,15 +35,15 @@ export type FitReply =
 
 export type FitDone = Extract<FitReply, { type: 'done' }>
 
-/** The most evaluations each stage of a fit makes (fit.ts, maxNfev): three starts, then the polish with the rounded values. */
+/** The most evaluations each stage of a fit makes (settings.ts): the starts, the best one on, the polish. */
+const START_NAMES = ['neutral', 'LUT', ...(SETTINGS.saturationStart ? ['LUT saturation'] : []), 'Portra']
 const STAGES: Record<string, [before: number, most: number]> = {
-  'start neutral': [0, 300],
-  'start LUT': [300, 300],
-  'start Portra': [600, 300],
-  polish: [900, 100],
+  ...Object.fromEntries(START_NAMES.map((name, i) => [`start ${name}`, [i * SETTINGS.probe, SETTINGS.probe]])),
+  best: [START_NAMES.length * SETTINGS.probe, SETTINGS.fitNfev - SETTINGS.probe],
+  polish: [(START_NAMES.length - 1) * SETTINGS.probe + SETTINGS.fitNfev, 100],
 }
 /** The most evaluations a fit makes. A stage that ends early moves the count on to the next stage's start. */
-export const FIT_STEPS = 1000
+export const FIT_STEPS = (START_NAMES.length - 1) * SETTINGS.probe + SETTINGS.fitNfev + 100
 
 /**
  * Fit a .cube text; `onProgress` gets the evaluations done, 0 to FIT_STEPS. Rejects with the reason the LUT cannot be

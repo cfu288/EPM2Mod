@@ -10,7 +10,7 @@ import {
   cubeProblem,
   defaultName,
   forFinishedPictures,
-  parseCube,
+  readLut,
   type Cube,
 } from '../lib/lut/cube'
 import type { FirmwareTables } from '../lib/lut/model'
@@ -304,11 +304,11 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
     void picked.text().then((text) => {
       running.current?.abort()
       try {
-        const cube = parseCube(text)
-        const advice = cubeAdvice(picked.name, forFinishedPictures(cube))
+        const read = readLut(picked.name, text)
+        const advice = cubeAdvice(picked.name, forFinishedPictures(read.cube), read.converted)
         dispatch({
           type: 'lut',
-          file: advice?.stop ? null : { name: picked.name, text, cube },
+          file: advice?.stop ? null : { name: picked.name, text: read.text, cube: read.cube },
           error: advice?.stop ? advice.text : null,
           note: advice && !advice.stop ? advice.text : null,
           name: defaultName(picked.name),

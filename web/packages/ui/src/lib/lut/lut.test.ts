@@ -1,7 +1,16 @@
 import { films } from '../films'
 import { lessMeasured } from './accuracy'
 import { decodeBase64, NAME_BYTES, nameProblem } from '../lookfile'
-import { applyCube, cubeAdvice, cubeProblem, defaultName, forFinishedPictures, parseCube } from './cube'
+import {
+  applyCube,
+  cubeAdvice,
+  cubeProblem,
+  defaultName,
+  forFinishedPictures,
+  logCurveOf,
+  parseCube,
+  readLut,
+} from './cube'
 import * as d from './dmath'
 import { bandOf, gradeOf, hueDistance, membersOf, score } from './groups'
 import { swatchPatches } from './preview'
@@ -302,5 +311,53 @@ describe('a LUT that is not made for finished pictures', () => {
     })
     expect(cubeAdvice('Provia to Nostalgic Neg sRGB.cube', true)).toBeNull()
     expect(cubeAdvice('nostalgic neg_sRGB.cube', true)).toBeNull()
+  })
+})
+
+describe('readLut', () => {
+  const LUTS = import.meta.glob<string>('../../test/luts/*.cube', { query: '?raw', import: 'default', eager: true })
+  const logLut = LUTS['../../test/luts/dimmed-white_F-Log2C.cube'] ?? ''
+  const reference = parseCube(LUTS['../../test/luts/dimmed-white.cube'] ?? '')
+  /** The largest channel difference from the dimmed white: on 33 grays, and its mean on 512 colours of a fixed grid. */
+  const errors = (cube: ReturnType<typeof parseCube>) => {
+    const diff = (r: number, g: number, b: number) => {
+      const a = applyCube(cube, r, g, b)
+      const e = applyCube(reference, r, g, b)
+      return Math.max(...a.map((v, c) => Math.abs(v - (e[c] ?? 0))))
+    }
+    const grays = Math.max(...Array.from({ length: 33 }, (_, i) => diff(i / 32, i / 32, i / 32)))
+    const v = Array.from({ length: 8 }, (_, i) => (i + 0.5) / 8)
+    const all = v.flatMap((r) => v.flatMap((g) => v.map((b) => diff(r, g, b))))
+    return { grays, mean: all.reduce((s, x) => s + x, 0) / all.length }
+  }
+
+  it('names the log curve of a file', () => {
+    expect(
+      ['XH2S_F-Log2C_to_ETERNA.cube', 'flog2_provia.cube', 'FLog2 C.cube', 'Provia sRGB.cube'].map(logCurveOf),
+    ).toEqual(['F-Log2C', 'F-Log2', 'F-Log2C', null])
+  })
+
+  it('converts a LUT for F-Log2C footage to sRGB input, which the fit takes', () => {
+    // the test LUT is the dimmed white made for F-Log2C (web/scripts/make_lut_fixtures.py)
+    expect(forFinishedPictures(parseCube(logLut))).toBe(false)
+    const read = readLut('dimmed-white_F-Log2C.cube', logLut)
+    expect(read.converted).toBe('F-Log2C')
+    expect(forFinishedPictures(read.cube)).toBe(true)
+    const e = errors(read.cube)
+    expect(e.grays).toBeLessThan(0.05)
+    expect(e.mean).toBeLessThan(0.04)
+    expect(cubeAdvice('dimmed-white_F-Log2C.cube', true, 'F-Log2C')?.stop).toBe(false)
+  })
+
+  it('takes the primaries from the name: the same file read as F-Log2 misses its colours', () => {
+    const e = errors(readLut('dimmed-white_F-Log2.cube', logLut).cube)
+    expect(e.grays).toBeLessThan(0.05)
+    expect(e.mean).toBeGreaterThan(0.1)
+  })
+
+  it('leaves a log LUT of an unknown curve as it is, so the page refuses it', () => {
+    const read = readLut('dimmed-white.cube', logLut)
+    expect(read.converted).toBeNull()
+    expect(cubeAdvice('dimmed-white.cube', forFinishedPictures(read.cube))?.stop).toBe(true)
   })
 })

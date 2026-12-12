@@ -2,7 +2,8 @@
 // Node cannot load the package's TypeScript directly, so bundle this file first:
 //
 //   cd web && npx rolldown scripts/lut_fit.mjs --format esm --platform node -o OUT.mjs
-//   node OUT.mjs fit FILE.cube [--fast] > fit.json         fit a LUT; prints the fit, its record and score as JSON
+//   node OUT.mjs fit FILE.cube [--fast] > fit.json         fit a LUT (readLut: an F-Log2C LUT is converted); prints the fit, its record and score as JSON
+//   node OUT.mjs convert FILE.cube > sRGB.cube             the LUT as the fit reads it (readLut)
 //   node OUT.mjs score PATCHES.json > score.json           score per-patch ΔE ({"lab": [...], "kind": [...], "de": [...]})
 //   node OUT.mjs render STAGES.json > rgb.json             the model's JPEG colour of raw values
 //                                                         ({"u": [...], "G": [3 curves], "gain", "S", "H", "P": 9, "cb"/"cr": {x, y, s}})
@@ -10,8 +11,8 @@
 //
 // Run from the repository root (or set EPM2_ROOT). Both need data/films/lut-model.json and web/apps/site/public/lut/firmware-tables.json (export_lut_model.py).
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { applyCube, parseCube } from '../packages/ui/src/lib/lut/cube'
+import { basename, join } from 'node:path'
+import { applyCube, parseCube, readLut } from '../packages/ui/src/lib/lut/cube'
 import { fitLut } from '../packages/ui/src/lib/lut/fit'
 import { score } from '../packages/ui/src/lib/lut/groups'
 import { chromaStored, makeModel, renderPre } from '../packages/ui/src/lib/lut/model'
@@ -48,8 +49,10 @@ if (command === 'score') {
     srgbToLab(rgb[0], rgb[1], rgb[2], lab, i)
   }
   process.stdout.write(JSON.stringify(Array.from(lab)) + '\n')
+} else if (command === 'convert') {
+  process.stdout.write(readLut(basename(file), readFileSync(file, 'utf8')).text)
 } else if (command === 'fit') {
-  const cube = parseCube(readFileSync(file, 'utf8'))
+  const { cube } = readLut(basename(file), readFileSync(file, 'utf8'))
   const t0 = performance.now()
   const fit = fitLut(makeModel(data(), firmware()), data(), (r, g, b) => applyCube(cube, r, g, b), {
     fast: flags.includes('--fast'),
@@ -75,6 +78,6 @@ if (command === 'score') {
     }) + '\n',
   )
 } else {
-  process.stderr.write('usage: fit FILE.cube [--fast] | score PATCHES.json\n')
+  process.stderr.write('usage: fit FILE.cube [--fast] | convert FILE.cube | score PATCHES.json\n')
   process.exit(2)
 }

@@ -1,4 +1,5 @@
-"""The Python LUT fitter keeps a LUT's dimmed white, as the TypeScript one does (fit.test.ts, "fitLut on reported LUTs").
+"""The Python LUT fitter keeps a LUT's dimmed white, as the TypeScript one does (fit.test.ts, "fitLut on reported LUTs"),
+and reads a LUT for F-Log2C footage as the page does (lut.test.ts, "readLut").
 
 A photographer reported a harsh highlight roll-off after fitting a LUT whose white is below 255. Both fitters had
 started only from neutral tone curves and kept the camera's white, 1.1 L* lighter than the LUT's near-white grays on
@@ -60,6 +61,45 @@ class DimmedWhite(unittest.TestCase):
         bright = (np.array(data["patches"]["kind"]) == GRAY_RAMP) & (target[:, 0] > HIGHLIGHT_L)
         self.assertGreater(bright.sum(), 50)
         self.assertLess(abs(float((lightness[bright] - target[bright, 0]).mean())), 0.5)
+
+
+class LogInput(unittest.TestCase):
+    LUTS = WEB / "packages" / "ui" / "src" / "test" / "luts"
+
+    def errors(self, name: str) -> tuple[float, float]:
+        """Read the F-Log2C test LUT under `name`; return its largest gray and its mean colour miss of the dimmed white."""
+        cube = fit_lut_lm.read_lut(name, (self.LUTS / "dimmed-white_F-Log2C.cube").read_text())[0]
+        reference = fit_lut_lm.parse_cube((self.LUTS / "dimmed-white.cube").read_text())
+
+        def diff(r: float, g: float, b: float) -> float:
+            got, want = fit_lut_lm.apply_cube(cube, r, g, b), fit_lut_lm.apply_cube(reference, r, g, b)
+            return max(abs(x - y) for x, y in zip(got, want))
+
+        grays = max(diff(i / 32, i / 32, i / 32) for i in range(33))
+        v = [(i + 0.5) / 8 for i in range(8)]
+        colours = [diff(r, g, b) for r in v for g in v for b in v]
+        return grays, sum(colours) / len(colours)
+
+    def test_an_f_log2c_lut_is_converted_to_srgb_input(self) -> None:
+        text = (self.LUTS / "dimmed-white_F-Log2C.cube").read_text()
+        self.assertFalse(fit_lut_lm.for_finished_pictures(fit_lut_lm.parse_cube(text)))
+        cube, _, converted = fit_lut_lm.read_lut("dimmed-white_F-Log2C.cube", text)
+        self.assertEqual(converted, "F-Log2C")
+        self.assertTrue(fit_lut_lm.for_finished_pictures(cube))
+        grays, colours = self.errors("dimmed-white_F-Log2C.cube")
+        self.assertLess(grays, 0.05)
+        self.assertLess(colours, 0.04)
+
+    def test_the_name_gives_the_primaries(self) -> None:
+        grays, colours = self.errors("dimmed-white_F-Log2.cube")
+        self.assertLess(grays, 0.05)
+        self.assertGreater(colours, 0.1)
+
+    def test_a_log_lut_of_an_unknown_curve_is_left_as_it_is(self) -> None:
+        text = (self.LUTS / "dimmed-white_F-Log2C.cube").read_text()
+        cube, _, converted = fit_lut_lm.read_lut("dimmed-white.cube", text)
+        self.assertIsNone(converted)
+        self.assertFalse(fit_lut_lm.for_finished_pictures(cube))
 
 
 if __name__ == "__main__":
