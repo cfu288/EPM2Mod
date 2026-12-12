@@ -289,7 +289,10 @@ class StartTests(unittest.TestCase):
                 camlive.start_session(link, say=lambda t: None)
             self.assertIn(words, str(caught.exception))
             self.assertNotIn("\n", str(caught.exception))
-        self.assertEqual(battery().lives, [])
+        link = battery()
+        with self.assertRaises(camlink.StartError):
+            camlive.start_session(link, say=lambda t: None)
+        self.assertEqual(link.lives, [1 | camlink.WRITES_OFF])  # read after live: over MTP the shell needs it
 
 
 class FrameTests(unittest.TestCase):

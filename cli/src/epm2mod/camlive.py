@@ -174,21 +174,17 @@ def start_session(
     save_movie: bool = False,
     say: Callable[[str], None] = print,
 ) -> None:
-    """Check the firmware and the battery, then send live (with the writes-off bit unless ``save_movie``).
+    """Check the firmware, send live (with the writes-off bit unless ``save_movie``), then check the battery.
+
+    The battery is read after live because over MTP the shell answers only in a session that ran live; a session
+    that stops on a low battery closes, and CloseSession turns the card writes back on.
 
     Raises:
-        StartError: the cause and the fix, before the camera's state changes.
+        StartError: the cause and the fix.
     """
     if not link.has_op(LIVE):  # peek raises StartError on a firmware without it
         raise StartError(
             f"this camera's firmware has no USB live view: flash the build {BUILD}"
-        )
-    answer = link.shell("pwr level")
-    level = re.search(r"Level\s*:\s*([0-9A-Fa-f]+)", answer)
-    if level and int(level.group(1), 16) < BATTERY_MIN:
-        raise StartError(
-            f"the battery is at {int(level.group(1), 16)} %: charge it or power the camera from a mains adapter, "
-            "then run again"
         )
     parameter = 1 if save_movie else 1 | WRITES_OFF
     code = link.live(parameter)
@@ -208,6 +204,14 @@ def start_session(
         )
     if code != OK:
         raise StartError(f"0x9487 live answered 0x{code:04X}: {camshell.RESET}")
+    # the battery after live: over MTP the shell answers only once live has run (usb-tools-4)
+    answer = link.shell("pwr level")
+    level = re.search(r"Level\s*:\s*([0-9A-Fa-f]+)", answer)
+    if level and int(level.group(1), 16) < BATTERY_MIN:
+        raise StartError(
+            f"the battery is at {int(level.group(1), 16)} %: charge it or power the camera from a mains adapter, "
+            "then run again"
+        )
     say(
         "asked the camera to start shooting with the cable in"
         + ("" if save_movie else "; its movie writes nothing to the card")

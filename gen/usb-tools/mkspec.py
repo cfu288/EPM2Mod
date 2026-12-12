@@ -1,4 +1,4 @@
-"""Write data/specs/usb-tools-3.json, its log dictionary and data/builds/usb-tools-3.json: the PTP operations 0x9484
+"""Write data/specs/usb-tools-4.json, its log dictionary and data/builds/usb-tools-4.json: the PTP operations 0x9484
 peek, 0x9487 live and 0x9488 gather for USB live view, and the switch that keeps a live view recording off the card
 (experiments/2026-12-11-usb-live-view/PLAN.md, NOTES.md, ENCODER-NO-CARD.md).
 
@@ -20,8 +20,14 @@ writes usb_session_close. The movie writer's call of fileif_fwrite and its error
 written. That code stays in segment 1 because the writer is there: the only other place, the muxer's sink in segment
 3, writes asynchronously and would have to fake the packet return too (ENCODER-NO-CARD.md, option 6). It reads the
 word in overlay B as data and jumps nowhere outside segment 1; it runs only while a movie records.
-usb-tools-3 replaces usb-tools-2 (camera-tested 2026-12-11). The build usb-tools-3 is myset-panel-14 with this spec
-last; it is a developer build: peek reads any RAM address over the cable.
+USB mode MTP (usb-tools-4): live also sets `live_on`, which CloseSession, TPC_OFF and a new op list clear. While it
+is 1, the ADJ gate 0x7F08CDAC passes vendor operations from the MTP queue to the factory responder as it does those
+of the Storage wrapper, so the shell (0x902B, 0x902A) answers over MTP (a jump at 0x7F08CDAF to `adjgate`). The PC
+sub-app's state 0x6005 (MTP connected) takes the list of state 0x6004 (Storage connected), which adds the status-50
+events that start shooting: a data word and a count in segment 3's table 0x7EEDAD70 (Mark One gave the E-M5's MTP
+state the same list). Stock firmware never sends status 50, so a normal MTP connection is unchanged.
+usb-tools-4 replaces usb-tools-3 (camera-tested 2026-12-12 over Storage). The build usb-tools-4 is myset-panel-14 with
+this spec last; it is a developer build: peek reads any RAM address over the cable.
 """
 
 import copy
@@ -40,7 +46,7 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-3", "myset-panel-14", "usb-tools-3", "2027.01.26"
+NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-4", "myset-panel-14", "usb-tools-4", "2027.01.27"
 NOTES = "experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md"
 LO, END = 0x7F0EB500, 0x7F0EB800                 # overlay B's 0xFF tail is 0x7F0EB484-0x7F0EB800
 CTOR = (0x7E44B71E, "fcde84b40e7f")              # `mov 0x7F0EB484,a2`: overlay B's constructor table, count 0
@@ -49,13 +55,17 @@ SITE_A, OLD_A = 0x7F0898D6, "fccc17910000" "04"   # 0x9117 registration: mov 0x9
 SITE_B, OLD_B = 0x7F089941, "2c0110" "8501" "9501"   # 0x1001 registration: mov 0x1001,d0; mov 1,d1; mov 1,a1
 SITE_C, OLD_C = 0x7F0937D1, "00" "fc834c036ea0"     # CloseSession: clr d0; movhu d0,(0xA06E034C)
 SITE_D, OLD_D = 0x7F089442, "92" "fcdc22380d7f"     # TPC_OFF: mov a0,a2; mov 0x7F0D3822,a0
-VARS = 0x7F0EB7F8                                   # saved_a1, writes_off (camlink.WRITES_OFF_WORD reads the second)
+VARS = 0x7F0EB7F4                                   # live_on, saved_a1, writes_off (camlink.WRITES_OFF_WORD: the third)
+SITE_E, OLD_E = 0x7F08CDAF, "cd72c50004"            # the ADJ gate: call 0x7F089321,[],4
+# the PC sub-app's state table 0x7EEDAD70 {state, list, count}: 0x6005's list (3 entries) becomes 0x6004's (8), which
+# holds the same 3 and the link callback's status-50 events 0x0300004E-52; stock sends status 50 never, only live does
+STATE_6005, OLD_6005, NEW_6005 = 0x7EEDADAC, "05600000" "c0a7ed7e" "03000000", "05600000" "40a7ed7e" "08000000"
 # QT_FILE's writer from its fileif_fwrite call to its `clr d0; ret [d2,d3,a2],16` at 0x7E6D7105, which stays
 SITE_W = 0x7E6D70C2
 OLD_W = ("800189" "98" "dd73e2eeff0018" "83" "ab" "c836" "fccc00800000" "fcdca24a807e" "cde0a22008"
          "fccc28000704" "fccd02ff0000" "9000" "dd1c9e1a00c00c" "80ff" "fcdcd14a807e" "8d" "cd4fa38008")
 TARGETS = {"REGISTER": 0x7F08E975, "PTP_SEND": 0x7F08EAF5, "PC_CALLBACK": 0x7ECE0A5F, "FWRITE": 0x7E5C5339,
-           "EVPOST": 0x7E880F0C}
+           "EVPOST": 0x7E880F0C, "QUEUE_IS_WRAPPER": 0x7F089321, "ADJ_BACK": 0x7F08CDB4}
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 EVENTS = [
     {"id": 3840, "name": "usb_tools_reg", "level": "info",
@@ -119,7 +129,8 @@ def main():
     desc = json.load(open(os.path.join(ROOT, "data", "builds", BASE_BUILD + ".json")))
     blk, _ = image(desc["specs"])
     o = Ops(blk, b"")
-    for site, old in (CTOR, CTOR_COUNT, (SITE_A, OLD_A), (SITE_B, OLD_B), (SITE_C, OLD_C), (SITE_D, OLD_D), (SITE_W, OLD_W)):
+    for site, old in (CTOR, CTOR_COUNT, (SITE_A, OLD_A), (SITE_B, OLD_B), (SITE_C, OLD_C), (SITE_D, OLD_D), (SITE_W, OLD_W),
+                      (SITE_E, OLD_E), (STATE_6005, OLD_6005)):
         assert o.get(site, len(old) // 2).hex() == old, hex(site)
     assert o.get(0x7F0EB484, 0x7F0EB800 - 0x7F0EB484) == b"\xff" * (0x7F0EB800 - 0x7F0EB484), "the tail is in use"
     old_id, bid = dictionary(desc["specs"])
@@ -133,7 +144,8 @@ def main():
     args = ["--defsym=%s=%#x" % kv for kv in TARGETS.items()] + ["--defsym=log_put=%#x" % at[2]]
     args += ["--section-start=.text=%#x" % LO, "--section-start=.hooka=%#x" % SITE_A, "--section-start=.hookb=%#x" % SITE_B,
              "--section-start=.hookc=%#x" % SITE_C, "--section-start=.hookw=%#x" % SITE_W,
-             "--section-start=.hookd=%#x" % SITE_D, "--section-start=.vars=%#x" % VARS]
+             "--section-start=.hookd=%#x" % SITE_D, "--section-start=.vars=%#x" % VARS,
+             "--section-start=.hooke=%#x" % SITE_E]
     s, ob, e, sb = (os.path.join(work, "usb." + k) for k in ("s", "o", "elf", "bin"))
     with open(s, "w") as fh:
         fh.write(asm)
@@ -150,7 +162,7 @@ def main():
 
     code = section(".text")
     assert LO + len(code) <= VARS, "usb.s does not fit: %d B, %d free" % (len(code), VARS - LO)
-    assert (syms["saved_a1"], syms["writes_off"]) == (VARS, VARS + 4), syms
+    assert (syms["live_on"], syms["saved_a1"], syms["writes_off"]) == (VARS, VARS + 4, VARS + 8), syms
     used = len(code)
     code += b"\xff" * (VARS - LO - used) + section(".vars")
     assert LO + len(code) == END
@@ -169,6 +181,14 @@ def main():
     assert len(hook) == len(OLD_C) // 2 and hook[0] == 0xDD and struct.unpack("<i", hook[1:5])[0] + SITE_C == syms["close"]
     o.add(SITE_C, hook, "CloseSession (both builders): `clr d0; movhu d0,(0xA06E034C)` -> `call close,[],16`, which does "
           "the same, clears writes_off and writes usb_session_close")
+    hook = section(".hooke")
+    assert len(hook) == len(OLD_E) // 2 and hook[0] == 0xDC and struct.unpack("<i", hook[1:5])[0] + SITE_E == syms["adjgate"]
+    o.add(SITE_E, hook, "the ADJ gate 0x7F08CDAC: `call 0x7F089321,[],4` -> `jmp adjgate`, which answers 2 (the "
+          "Storage wrapper's queue) while live_on is 1, so 0x902B/0x902A reach the shell over MTP in our session; "
+          "otherwise the stock call")
+    o.add(STATE_6005 + 4, bytes.fromhex(NEW_6005[8:]), "the PC sub-app's state 0x6005 (MTP connected) takes the list of "
+          "0x6004 (Storage connected), 0x7EEDA740 with 8 entries: its own 3 and the status-50 events 0x0300004E-52 "
+          "that start shooting; only the live operation sends status 50")
     hook = section(".hookd")
     assert len(hook) == len(OLD_D) // 2 and hook[0] == 0xDD and struct.unpack("<i", hook[1:5])[0] + SITE_D == syms["tpcoff"]
     o.add(SITE_D, hook, "TPC_OFF 0x7F089442, the USB task's disconnect command: `mov a0,a2; mov 0x7F0D3822,a0` -> "
@@ -183,7 +203,7 @@ def main():
           "done and fileif_fwrite is not called; otherwise as stock. A short write posts RECMOVIE_ERROR 0x04070028 "
           "code 0xFF02 as stock; its two debug prints are left out to make room")
     hits = L.branch_targets_inside([(SITE_A, len(OLD_A) // 2), (SITE_B, len(OLD_B) // 2), (SITE_C, len(OLD_C) // 2),
-                                    (SITE_D, len(OLD_D) // 2),
+                                    (SITE_D, len(OLD_D) // 2), (SITE_E, len(OLD_E) // 2),
                                     (SITE_W, room)], blk, work)
     assert not hits, hits
 
@@ -218,6 +238,7 @@ def main():
                      "screen's video page with the operation 0x9484 and shows it on the computer, after it starts "
                      "shooting from the computer connection with 0x9487; 0x9488 sends only the live view part of the page, copied at once "
                      "on the camera; with 0x9487's parameter 257 or 258 the movie a live view session records is not written to the card "
+                     "; in USB mode MTP the shell answers and live starts shooting while a session of ours holds live view "
                      "(data/specs/%s.json)" % NAME)
     desc["specs"] = desc["specs"] + ["data/specs/%s.json" % NAME]
     desc["label"] = LABEL

@@ -49,8 +49,9 @@ REG_B:                                          # builder B, 0x7F089941: `mov 0x
         mov     1,d2                            # 1 = B
 ours:
         mov     a1,(saved_a1_u)                 # the stock code after the hook site keeps a1 (REGISTER sets it)
-        clr     d0                              # a new connection: card writes on
+        clr     d0                              # a new connection: card writes on, no live session
         mov     d0,(writes_off_u)
+        mov     d0,(live_on_u)
         mov     0x9484,d0                       # peek: camera to host, needs a session
         mov     1,d1
         mov     0,a1
@@ -155,6 +156,8 @@ live:
         mov     d3,d0
         lsr     8,d0
         mov     d0,(writes_off_u)               # 1 with 0x100 (no write skipped yet), else 0
+        mov     1,d0
+        mov     d0,(live_on_u)                  # our session holds live view: the shell answers over MTP too
         mov     OK,d2
 done:
         mov     d2,d1                           # usb_live_start: answer | parameter << 16, the object word
@@ -276,6 +279,7 @@ close:
         mov     (writes_off_u),d1               # usb_session_close: writes_off before, 0
         clr     d0
         mov     d0,(writes_off_u)
+        mov     d0,(live_on_u)
         mov     0,a0
         mov     EV_CLOSE,d0
         call    log_put,[],0
@@ -293,21 +297,49 @@ tpcoff:
         mov     d0,(4,sp)
         clr     d0
         mov     d0,(writes_off_u)
+        mov     d0,(live_on_u)
         mov     (4,sp),d0
         mov     a0,a2
         mov     0x7F0D3822,a0
         ret     [],8
 
+# adjgate: the ADJ gate 0x7F08CDAC hands a vendor operation to the factory responder (and so 0x902B/0x902A to the
+# shell) only when 0x7F089321 answers 2, which it does for operations from the Storage wrapper's queue. Its
+# `call 0x7F089321,[],4` at 0x7F08CDAF becomes `jmp adjgate`: while `live_on` is 1 (live answered 0x2001 in this
+# connection and no CloseSession or disconnect since) the answer is 2 for 0x902B and 0x902A from the MTP queue too;
+# otherwise, and for every other operation, the stock call.
+# Only this gate changes: the other callers of 0x7F089321 (the response paths) keep the stock answer.
+adjgate:                                        # d2: the operation (0x7F08CDAE `mov d0,d2`)
+        mov     (live_on_u),d0
+        cmp     0,d0
+        beq     1f
+        mov     d2,d0
+        exthu   d0
+        cmp     0x902B,d0                       # the shell's two operations only: MTP's own 0x98xx keep their path
+        beq     2f
+        cmp     0x902A,d0
+        bne     1f
+2:      mov     2,d0
+        jmp     ADJ_BACK
+1:      call    QUEUE_IS_WRAPPER,[],4
+        jmp     ADJ_BACK
+
         .section .vars,"aw"                     # at a fixed place (mkspec.py VARS), which camlink.py reads with peek
+live_on:                                        # 1 while our session holds live view
+        .long   0
 saved_a1:
         .long   0
 writes_off:                                     # 0: off; n >= 1: on, n - 1 movie writes skipped
         .long   0
         .equ    saved_a1_u, saved_a1 + 0x40000000
+        .equ    live_on_u, live_on + 0x40000000
         .equ    writes_off_u, writes_off + 0x40000000   # the uncached view: the USB task and the movie task share it
 
         .section .hookd,"ax"                    # TPC_OFF, 0x7F089442: 7 bytes
         call    tpcoff,[],8
+
+        .section .hooke,"ax"                    # the ADJ gate's queue test, 0x7F08CDAF: 5 bytes
+        jmp     adjgate
 
         .section .hookc,"ax"                    # CloseSession, 0x7F0937D1: 7 bytes
         call    close,[],16

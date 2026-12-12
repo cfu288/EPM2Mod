@@ -47,7 +47,7 @@ PEEK_MAX, LOW, HIGH = 0x200000, 0x80000000, 0xC0000000
 #: The camera's answers.
 OK, NOT_SUPPORTED, BUSY, BAD_PARAMETER = 0x2001, 0x2005, 0x2019, 0x201D
 #: The firmware build that has every operation ``camera live`` uses.
-BUILD = "usb-tools-3"
+BUILD = "usb-tools-4"
 #: The camera's USB product ids: USB mode Storage (connection types 0 and 5) and MTP.
 STORAGE_PRODUCT, MTP_PRODUCT = 0x012E, 0x012F
 #: The read-only PTP operations ``read`` sends, and the parameter counts they take: GetStorageIDs, GetStorageInfo,

@@ -1,5 +1,7 @@
-// writeslab.mjs: the lab check of the card-write switch of usb-tools-3. Run from the repository root:
+// writeslab.mjs: the lab check of the card-write switch of usb-tools-3 and, with MTP=1, of usb-tools-4's MTP parts.
+// Run from the repository root:
 //   emulator/emu-run build/usb-tools-3.BIN $PWD/experiments/2026-12-11-usb-live-view/scripts/writeslab.mjs
+//   MTP=1 emulator/emu-run build/usb-tools-4.BIN $PWD/experiments/2026-12-11-usb-live-view/scripts/writeslab.mjs
 // The lab cannot record a movie (NOTES.md, ENCODER-NO-CARD.md section 5), so this calls the parts directly:
 // 1. Builds builder A's op list through a pad and finds live (0x9487) and the word writes_off (WRITES_OFF, uncached).
 // 2. live with a stand-in PC object: 1 and 2 leave writes_off 0; 0x101 and 0x102 set it to 1; 0, 3 and 0x201 are
@@ -11,11 +13,17 @@
 //    writes_off are 0 after it. TPC_OFF 0x7F089442 (the USB task's disconnect command) clears writes_off.
 // 0. Overlay B is copied from flash at every start: writes_off, set to 5 at 10 ms of a start from reset (before the
 //    overlay loader at 22.8 ms), reads 0 after the start (a power-off or a battery pull is such a start).
+// 5. (MTP=1) the word live_on (LIVE_ON): live 1 sets it, refusals leave it, CloseSession, TPC_OFF and the op list build
+//    clear it. The ADJ gate 0x7F08CDAC, called with the queue test 0x7F089321 stood in for: an operation from the MTP
+//    queue (the test answers 1) reaches the factory responder 0x7F08D080 only while live_on is 1; one from the Storage
+//    wrapper (answers 2) reaches it as stock whatever live_on holds. The PC state 0x6005 in the table 0x7EEDAD70 has
+//    the 8-entry list of 0x6004, with its 3 stock events first in the same order.
 // Exit status 0 when every check passes. The pads follow toolslab.mjs and noclab.mjs.
 import { createBoot } from '../../../emulator/e101/boot.mjs';
 import { R, PC, SP, PSW, A0, A1, A2, D0, D1, MDR } from '../../../emulator/e101/machine.mjs';
 
-const WRITES_OFF = Number(process.env.WRITES_OFF ?? 0xBF0EB7FC), SESSION = 0xA06E034C;
+const WRITES_OFF = Number(process.env.WRITES_OFF ?? 0xBF0EB7FC), SESSION = 0xA06E034C, LIVE_ON = 0xBF0EB7F4;
+const MTP = Boolean(process.env.MTP), GPAD = 0x14700;
 const PAD = 0x14000, RESP = 0x15000, REQ = 0x15100, FAKE_PC = 0x15200, WPAD = 0x14600, BUF = 0x16000;
 const PC_OBJECT = 0x605EFEB0, PC_VTABLE = 0x7EED03BC;
 const e = createBoot({ blocksDir: process.env.BLOCKS });
@@ -24,6 +32,9 @@ e.wr(CALLPAD, Uint8Array.from([0xF0, 0xF2, 0xCB, 0xCB, 0xCA, 0xFE]));
 // `call 0x7E6D70A0,[d2,d3,a2],16` as stream_write does (0x7E6D6F28), then stop
 const rel = (0x7E6D70A0 - WPAD) | 0;
 e.wr(WPAD, Uint8Array.from([0xDD, rel & 255, (rel >> 8) & 255, (rel >> 16) & 255, (rel >>> 24) & 255, 0xE0, 0x10, 0xCB, 0xCA, 0xFE]));
+// `call 0x7F08CDAC,[d2,a2,a3],16` (the ADJ gate, as the dispatcher's 0x9xxx path calls it), then stop
+const grel = (0x7F08CDAC - GPAD) | 0;
+e.wr(GPAD, Uint8Array.from([0xDD, grel & 255, (grel >> 8) & 255, (grel >> 16) & 255, (grel >>> 24) & 255, 0xB0, 0x10, 0xCB, 0xCA, 0xFE]));
 let mode = 'shell', cb = null, saved = null, stage = '', fails = 0, pad = PAD, pads = 0, entry = 0, wargs = null;
 const ok = (cond, what) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${what}`); if (!cond) fails++; };
 e.hook(0x7E44B0DA, 'S-RXSTAT', () => {
@@ -54,6 +65,7 @@ pad = PAD;
   e.wr(pad, Uint8Array.from([0xDD, d & 255, (d >> 8) & 255, (d >> 16) & 255, (d >>> 24) & 255, 0x20, 0x08, 0xCB, 0xCA, 0xFE]));
 }
 e.hook(pad + 7, 'DONE', () => { stage = 'done'; mode = 'shell'; R[SP] = saved.sp; R[MDR] = saved.mdr; e.ret(0); });
+if (MTP) e.w32(LIVE_ON, 1);  // the op list build must clear it
 stage = 'builder'; mode = 'pad';
 for (let i = 0; i < 50 && stage !== 'done'; i++) run(100);
 ok(stage === 'done', 'builder A returned to the pad');
@@ -63,6 +75,7 @@ for (let n = e.r32(root + 12) >>> 0, k = 0; n && k < 200; n = e.r32(n + 12) >>> 
 const LIVE = nodes['9487'];
 ok(LIVE >= 0x7F0EB500 && LIVE < 0x7F0EB800, `live is registered at 0x${(LIVE ?? 0).toString(16)}`);
 ok((e.r32(WRITES_OFF) >>> 0) === 0, 'writes_off is 0 after the op list build');
+if (MTP) ok((e.r32(LIVE_ON) >>> 0) === 0, 'live_on is 0 after the op list build');
 
 e.hook(CALLPAD + 2, 'DONE-CALL', () => { stage = 'done'; e.stopReason = 'done'; });
 e.hook(WPAD + 7, 'DONE-WRITE', () => { stage = 'done'; e.stopReason = 'done'; });
@@ -110,14 +123,44 @@ ok(r.done && fw === 1 && events.includes('4070028'), `writer, short write: error
 short = false;
 e.w32(0xA05B1304, file0);
 
+if (MTP) {
+  e.w32(PC_OBJECT, FAKE_PC); e.w32(FAKE_PC, PC_VTABLE);
+  for (const [p, want] of [[0x101, 1], [0x201, 1], [1, 1]]) {
+    e.w32(LIVE_ON, p === 0x101 ? 0 : 1);
+    call(LIVE, p);
+    ok((e.r32(LIVE_ON) >>> 0) === want, `live 0x${p.toString(16)}: live_on ${e.r32(LIVE_ON) >>> 0}`);
+  }
+  e.w32(PC_OBJECT, oldWord);
+  let queue = 1, adj = 0;
+  e.hook(0x7F089321, 'S-QUEUE', () => e.ret(queue));
+  e.hook(0x7F089318, 'S-CONNMODE', () => e.ret(4));
+  e.hook(0x7F08D080, 'S-ADJ', () => { adj++; e.ret(0x2001); });
+  e.hook(GPAD + 7, 'DONE-GATE', () => { stage = 'done'; e.stopReason = 'done'; });
+  for (const [op, q, live, want] of [[0x902B, 1, 0, 0], [0x902B, 1, 1, 1], [0x902A, 1, 1, 1], [0x9805, 1, 1, 0],
+    [0x9999, 1, 1, 0], [0x902B, 2, 0, 1], [0x902B, 2, 1, 1]]) {
+    queue = q; adj = 0; e.w32(LIVE_ON, live);
+    const r = call(0, 0, GPAD, { d0: op, a0: REQ });
+    ok(r.done && adj === want, `ADJ gate, op 0x${op.toString(16)}, queue answer ${q} (${q === 2 ? 'Storage wrapper' : 'MTP'}), live_on ${live}: factory responder entered ${adj} times`);
+  }
+  const [st, list, count] = [e.r32(0x7EEDADAC) >>> 0, e.r32(0x7EEDADB0) >>> 0, e.r32(0x7EEDADB4) >>> 0];
+  const first3 = [0, 1, 2].map((k) => (e.r32(list + 16 * k) >>> 0).toString(16)).join(' ');
+  ok(st === 0x6005 && list === 0x7EEDA740 && count === 8, `state 0x${st.toString(16)}: list 0x${list.toString(16)}, ${count} entries`);
+  const events = [...Array(8).keys()].map((k) => (e.r32(list + 16 * k) >>> 0).toString(16));
+  ok(['1060002', '1070004', '7000001'].every((x) => events.includes(x)) && events.includes('300004f'),
+    `0x6005's new list holds its stock events and the status-50 events: ${events.join(' ')} (stock 3 first: ${first3})`);
+}
 // 4. CloseSession
 e.w16(SESSION, 1); e.w32(WRITES_OFF, 1);
+if (MTP) e.w32(LIVE_ON, 1);
 r = call(0x7F0937BE, 0);
+if (MTP) ok((e.r32(LIVE_ON) >>> 0) === 0, `CloseSession: live_on ${e.r32(LIVE_ON) >>> 0}`);
 ok(r.done && r.code === 0x2001 && e.r16(SESSION) === 0 && (e.r32(WRITES_OFF) >>> 0) === 0,
   `CloseSession: answer 0x${r.code.toString(16)}, session word ${e.r16(SESSION)}, writes_off ${e.r32(WRITES_OFF) >>> 0}`);
 e.w32(WRITES_OFF, 3);
+if (MTP) e.w32(LIVE_ON, 1);
 r = call(0x7F089442, 0);
 // its hook runs first; the rest of TPC_OFF waits on the USB task, which the lab does not run, so it does not return
 ok((e.r32(WRITES_OFF) >>> 0) === 0, `TPC_OFF: writes_off ${e.r32(WRITES_OFF) >>> 0} after its hook (returned: ${r.done})`);
+if (MTP) ok((e.r32(LIVE_ON) >>> 0) === 0, `TPC_OFF: live_on ${e.r32(LIVE_ON) >>> 0} after its hook`);
 console.log(fails ? `FAIL: ${fails} checks` : 'all checks passed');
 process.exit(fails ? 1 : 0);
