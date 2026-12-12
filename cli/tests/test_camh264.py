@@ -766,7 +766,7 @@ class RecorderTests(unittest.TestCase):
         cam.focusing = True
         cam.record(lambda r: self.assertTrue(cam.writing))
         self.assertEqual(cam.lines[:2], ["ui key skey 256 0", "ui key skey 256 1"])
-        self.assertTrue(any("holds a half press" in line for line in cam.said), cam.said)
+        self.assertTrue(any("a half press and its release" in line for line in cam.said), cam.said)
 
     def test_a_recording_left_running_is_stopped_first(self) -> None:
         cam = RecCamera(running=True)

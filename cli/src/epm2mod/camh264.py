@@ -547,6 +547,8 @@ READY_WAIT, START_WATCH, RESUME_PRESSES = 2.0, 0.6, 3
 #: The longest wait for live view after the camera ended a recording by itself: after a photo it shows the photo
 #: (GUI state 0x5302) for about 2 s, and a start press then is ignored (MTP run, 2026-12-12).
 AFTER_PHOTO = 6.0
+#: How long a state other than live view may last before ``ready`` ends it with a half press.
+REVIEW_WAIT = 0.5
 #: How long the stream may bring no frame before the computer checks whether the recording still runs (seconds).
 STALL = 0.5
 #: With the encoder running, how long without a frame before the reader is set up again (seconds).
@@ -760,21 +762,24 @@ class Recorder:
     def ready(self, wait_for: float = READY_WAIT) -> int:
         """Bring the camera to plain live view (GUI state ``LIVE_VIEW``) before a movie press; return the state.
 
-        Over MTP the camera came up from live in 0x5101, the state while it focuses, whose event list has no button
-        events, so the movie button did nothing; a half press and its release took it to 0x5100 (camera
-        2026-12-12). The same half press is sent here whenever the state is 0x5101.
+        Two states hold it elsewhere, over MTP (camera 2026-12-12): after live it came up in 0x5101, the state while
+        it focuses, whose event list has no button events; and after a photo it showed the photo (0x5302) for 2 to
+        more than 6 s, and a movie press there was ignored. A half press and its release ends both, as on the
+        camera's own button: it is sent at once in 0x5101, and after ``REVIEW_WAIT`` in any other state.
         """
-        state = self.gui_state()
-        if state == FOCUSING:
-            self.say(
-                "the camera holds a half press (GUI state 0x5101): pressing and releasing it"
-            )
-            with deferred_signals():
-                for level in (0, 1):
-                    self.link.shell(f"ui key skey 256 {level}")
-                    self.wait(0.3)
-        waited = 0.0
+        waited, released = 0.0, False
         while (state := self.gui_state()) != LIVE_VIEW and waited < wait_for:
+            if not released and (state == FOCUSING or waited >= REVIEW_WAIT):
+                self.say(
+                    f"GUI state 0x{state:04X}: a half press and its release, to return to live view"
+                )
+                with deferred_signals():
+                    for level in (0, 1):
+                        self.link.shell(f"ui key skey 256 {level}")
+                        self.wait(0.3)
+                        waited += 0.3
+                released = True
+                continue
             self.wait(POLL)
             waited += POLL
         return state
