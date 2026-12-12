@@ -360,6 +360,16 @@ def find_samples(peek: Callable[[int, int], bytes]) -> int:
     )
 
 
+def sample_row(peek: Callable[[int, int], bytes], first: int) -> bool:
+    """True when ``first`` still starts ``VIDEO_SAMPLES`` video sample objects (their class words), in one peek."""
+    raw = peek(first, VIDEO_SAMPLES * SAMPLE_SIZE)
+    return all(
+        struct.unpack_from("<I", raw, k * SAMPLE_SIZE)[0] == SAMPLE_CLASS
+        and struct.unpack_from("<I", raw, k * SAMPLE_SIZE + 0x70)[0] == SAMPLE_SECOND
+        for k in range(VIDEO_SAMPLES)
+    )
+
+
 class Samples:
     """Follows the video encoder's frames through its own sample objects (``find_samples``).
 
@@ -935,8 +945,15 @@ class Recorder:
         return self.progress() != before
 
     def _find(self) -> None:
-        """Find the stream's start and the samples of the recording that runs (they appear when it starts)."""
+        """Find the stream's start and the samples of the recording that runs (they appear when it starts).
+
+        A row found earlier in the session is kept while it still holds 60 video samples (one peek): searching the
+        heap again took about 4 s over MTP (camera run1100, a 5.4 s gap at a restart); the reader notices the new
+        recording by its frame numbers starting again.
+        """
         self.base = ring_base(self.link, self.wait)
+        if self.samples_at and sample_row(self.link.peek, self.samples_at):
+            return
         self.samples_at = 0
         for _ in range(6):
             try:
@@ -1179,7 +1196,7 @@ class Recorder:
             self._find()
         except UnavailableError:
             self.base = 0
-        if not (self.base and self.encoder_runs(1.0)):
+        if not (self.base and self._starts_within(1.0)):
             self.recording = False
             self.command("stop")
             raise StartError(f"the camera did not start recording {when}: run again")
@@ -1200,11 +1217,7 @@ class Recorder:
                 raise StartError(
                     "the camera did not end the recording cleanly: switch the camera off and on, then run again"
                 )
-            for _ in range(
-                10
-            ):  # the movie task ends the file first; no button lockout to wait out
-                if not self.encoder_runs(0.2):
-                    break
+            # both ends answered and MOV_TASK is in state 2: the encoder has stopped, start at once
             self._direct_start("again after its restart")
             return
         self.press("stop")
@@ -1384,7 +1397,11 @@ def run(
                 before = clock()
                 restart()
                 report.restarts.append((before, clock()))
-                ring = reader(recorder, say)
+                if not (
+                    isinstance(ring, Samples) and ring.first == recorder.samples_at
+                ):
+                    ring = reader(recorder, say)
+                # else the same samples: Samples.poll sees the new recording's numbers start again
                 decoder.started = False  # the new stream starts with its own IDR
                 last_unit[0] = clock()
             at = clock()

@@ -1237,6 +1237,25 @@ class DirectTests(unittest.TestCase):
         recorder = camh264.Recorder(cam, say=cam.said.append, wait=cam.wait, direct=True, segment=60.0)
         recorder.start()
         self.assertLessEqual(recorder.restart_at - time.monotonic(), 61)
+    def test_a_restart_keeps_the_sample_row_it_found(self) -> None:
+        # camera run1100: searching the heap again after a restart took about 4 s (a 5.4 s gap)
+        import struct
+
+        row = bytearray(camh264.VIDEO_SAMPLES * camh264.SAMPLE_SIZE)
+        for k in range(camh264.VIDEO_SAMPLES):
+            struct.pack_into("<I", row, k * camh264.SAMPLE_SIZE, camh264.SAMPLE_CLASS)
+            struct.pack_into("<I", row, k * camh264.SAMPLE_SIZE + 0x70, camh264.SAMPLE_SECOND)
+        cam = RecCamera()
+        plain = cam.peek
+        cam.peek = lambda a, n: bytes(row[:n]) if a == 0xA07E3144 else plain(a, n)  # type: ignore[method-assign,assignment]
+        recorder = cam.recorder(direct=True)
+        recorder.samples_at = 0xA07E3144
+        before = cam.clock
+        with mock.patch.object(camh264, "find_samples", side_effect=AssertionError("searched again")):
+            recorder._find()
+        self.assertEqual(recorder.samples_at, 0xA07E3144)
+        self.assertLess(cam.clock - before, 0.5)
+        self.assertFalse(camh264.sample_row(plain, 0xA07E3144))  # a row that is gone is searched for again
 
 class StallTests(unittest.TestCase):
     """A photo ends the recording on the camera: the run sees the encoder stop and starts it again at once."""

@@ -25,8 +25,9 @@ from pathlib import Path
 from epm2mod import camh264, camlink, camlive, camshell, cli
 
 LOCKOUT = 1.2
-#: After an end, the seconds MOV_TASK stays in state 10 before it is ready (2) again (camera movx2: over 0.3 s).
-ENDING = 0.8
+#: After the first end, the seconds before MOV_TASK waits for the second (camera movx4: the first end was done at
+#: once after its answer).
+ENDING = 0.1
 SAMPLES = 0xA07E3144
 HEAP_LO = 0x607E0000
 RING = 0xA52B2400
