@@ -68,8 +68,9 @@ def main() -> None:
             frame(0x2001, [], struct.pack("<II", 1, 0x10001))
         elif code == 0x1005:
             frame(0x2001, [], struct.pack("<HHHQQ", 4, 2, 0, 32 << 30, 1 << 30) + bytes(8))
-        elif code == 0x1007:
-            frame(0x2001, [], struct.pack("<5I", 4, 1, 2, 3, 4))
+        elif code == 0x1007:  # folder 0: every object; 0xFFFFFFFF: the root only
+            handles = [1] if params[2] == 0xFFFFFFFF else [1, 2, 3, 4]
+            frame(0x2001, [], struct.pack(f"<{len(handles) + 1}I", len(handles), *handles))
         elif code == 0x1008:
             frame(0x2001, [], OBJECTS[params[0]])
         else:

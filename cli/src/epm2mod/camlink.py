@@ -319,7 +319,9 @@ def card_files(link: Transport) -> dict[str, Any]:
     for storage in storages:
         info = ask(0x1005, [storage])
         free += struct.unpack_from("<Q", info, 14)[0]
-        handles = ask(0x1007, [storage, 0, 0xFFFFFFFF])
+        handles = ask(
+            0x1007, [storage, 0, 0]
+        )  # folder 0: every object (0xFFFFFFFF is the root only)
         for handle in struct.unpack_from(
             f"<{struct.unpack_from('<I', handles)[0]}I", handles, 4
         ):

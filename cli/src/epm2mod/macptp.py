@@ -45,6 +45,12 @@ SOURCE = Path(__file__).with_name("ptp_helper.swift")
 #: With the environment variable EPM2MOD_PTP_DEBUG set, each transaction is logged on stderr: op, parameters, the
 #: bytes sent, the answer code, its parameter count and the bytes received.
 DEBUG = bool(os.environ.get("EPM2MOD_PTP_DEBUG"))
+#: The shell's operations, and why they fail over MTP (camera 2026-12-12: an empty response through ImageCaptureCore).
+SHELL_OPS = (camshell.SHELL, camshell.READBACK)
+SHELL_OVER_MTP = (
+    "the camera's shell (0x902B, 0x902A) does not answer over USB mode MTP: the firmware hands these operations to "
+    "its factory responder only when they come through the Storage wrapper, so the build needs a change first"
+)
 #: The longest answer a frame may carry (peek's 2 MiB and its header).
 FRAME_MAX = 0x210000
 
@@ -103,7 +109,12 @@ class HelperWrap:
                 raise UnavailableError(
                     "the MTP helper stopped: is the camera still connected?"
                 ) from None
-            answer, rparams, data = self.frame()
+            try:
+                answer, rparams, data = self.frame()
+            except UnavailableError as error:
+                if code in SHELL_OPS and "short PTP response" in str(error):
+                    raise UnavailableError(SHELL_OVER_MTP) from None
+                raise
         if DEBUG:
             print(
                 f"ptp 0x{code:04X} {[hex(p) for p in params]} out {len(out)} B -> 0x{answer:04X} "
