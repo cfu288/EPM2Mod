@@ -217,28 +217,13 @@ class ReadTests(unittest.TestCase):
         self.assertFalse(camrecipes.start_recording(Cam(link, wait=lambda s: None)))
         self.assertEqual(link.lines, [])
 
-    def test_power_off_sends_the_normal_shutdown_once_the_card_is_idle(self) -> None:
-        link = ScriptLink(lambda line: "CameraCommon::shutDown, 0\n", words={camprim.MOV_STATE: 2})
-        camrecipes.power_off(Cam(link, wait=lambda s: None))
-        self.assertEqual(link.lines, ["sdk api A02 1 6"])
-
-    def test_a_refused_shutdown_says_so(self) -> None:
-        link = ScriptLink(
-            lambda line: "CameraCommon::shutDown, -268435455\nAPI_ERROR_FAIL\n", words={camprim.MOV_STATE: 2}
-        )
+    def test_power_off_over_usb_is_refused_and_sends_nothing(self) -> None:
+        # camera 2026-12-12: with the cable in, A02 1 3 was refused and A02 1 6 left the camera half shut down
+        link = ScriptLink(words={camprim.MOV_STATE: 2})
         with self.assertRaises(camlink.StartError) as caught:
             camrecipes.power_off(Cam(link, wait=lambda s: None))
-        self.assertIn("refused", str(caught.exception))
-
-    def test_no_power_off_while_a_movie_records_or_the_card_is_written(self) -> None:
-        recording = ScriptLink(words={camprim.MOV_STATE: 6})
-        with self.assertRaises(camlink.StartError):
-            camrecipes.power_off(Cam(recording, wait=lambda s: None))
-        busy = ScriptLink(words={camprim.MOV_STATE: 2, camprim.MEDIA_WRITING: 1})
-        with self.assertRaises(camlink.StartError):
-            camrecipes.power_off(Cam(busy, wait=lambda s: None), card_wait=1)
-        self.assertEqual(recording.lines + busy.lines, [])
-
+        self.assertIn("unplug the USB cable", str(caught.exception))
+        self.assertEqual(link.lines, [])
 
 def card(memory: bytes, length: int, cluster: int = 46273) -> ScriptLink:
     """A camera whose memdump writes ``memory`` into EPM2MEM.BIN and whose rawread reads it back."""

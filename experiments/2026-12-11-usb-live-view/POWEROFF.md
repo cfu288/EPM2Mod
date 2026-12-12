@@ -29,17 +29,16 @@ the SDK's shutdown.
 | On the USB screen (GUI 0x6003): `1 1`, `1 3`, `2 3` | `CameraCommon::shutDown, -268435455` (0xF0000001) `API_ERROR_FAIL`: nothing happens, the shell answers | V lab (`results/pwrlab-cable-sh_sdk_api_A02_*.json`) |
 | On the USB screen: `1 6` (normal, FORCE) | The column copy twice and a flash write, no answer, column 3 changed at the next start | V lab |
 | In a live session (GUI 0x5300): `1 3` | `CameraCommon::shutDown, -268435455` `API_ERROR_FAIL`, the camera stayed on (usb-tools-6, MTP, after live 0x101, sent once by the owner) | V camera 2026-12-12 |
-| In a live session: `1 6` | Not yet run | U: the camera probe settles it |
+| In a live session: `1 6` | `pwroff.py off` (pwr2): no answer; the camera left USB after 15.1 s, came back on USB at once (product 0x012F) and then answered nothing, while the owner saw it still powered | V camera 2026-12-12 |
+| Why | The shutdown 0x7E539EA4 ends in 0x7E45D390 on both its paths: it writes the power controller's off command (0x98E00044 = 0x19721030, 0x98E000A4 = 0x20041001) and then spins for ever. The code does not skip the write; with the USB plug in (a wake source, bit 31 of 0x98E00064 per the plug-detect notes) the controller keeps the power on, so the camera is left spinning, half shut down | V code (the write and the spin); I (the controller keeps power while the plug is in) |
 | The card close, USB detach | Not modelled by the lab | U |
 | Olympus PC software | Not researched here | U |
 
 ## The recipe
 
-`camrecipes.power_off(cam)` (feat/camera-api): refuses while a movie records (MOV_TASK state 6) or the card is being
-written, then sends `sdk api A02 1 6` (normal, force reason: the decision of 2026-12-12 after `1 3` was refused on the
-camera). An `API_ERROR_FAIL` answer raises (the camera stays on); no answer means the camera is switching off. The
-allow list passes only that exact line: `A02` with no arguments, emergency mode and every other reason stay on the
-never-send list.
+`camrecipes.power_off(cam)` (feat/camera-api) now refuses: a camera connected over USB cannot be switched off by
+command. Unplug the USB cable (or switch the rig's detect-line relay off): the camera then switches off by itself.
+`sdk api A02` is on the never-send list again, every mode and reason.
 
 ## The camera probe
 

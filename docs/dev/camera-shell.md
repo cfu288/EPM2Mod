@@ -80,7 +80,7 @@ The computer denylist is generated from `NEVER`:
 | `^file (memload\|mount\|umount\|format\|rm\|rmdir\|mkdir\|chmod\|perf\|chdev)\b` | memload copies a card file into any RAM address with no check; the others format the card, remove or change files and folders, unmount the card or switch the medium |
 | `^file memdump(?! EPM2MEM\.BIN [0-9a-f]{8} \d{1,4}\Z)(?! EPM2S[1-9][A-I]\.BIN [0-9a-f]{8} \d{3,7}\Z)` | memdump writes a card file and replaces a file of the same name; only the forms of the allow-list are sent |
 | `^(rec (write\|dump)\|play (yc\|load))\b` | rec writes memory or image data to card files; play decodes or loads a picture into raw memory addresses |
-| `^sdk api (F07\|F10\|N10\|O14\|B12\|B13\|B19\|B20\|G01\|J05\|i0[12]\|j01\|k0[12]\|l09\|l1[01]\|A01\|A02(?! 1 6\Z)\|q)` | F07 formats the card, F10, N10 and O14 erase pictures, B12 and B13 reset the settings, B19 and B20 overwrite a Myset, G01 runs pixel mapping, J05 calibrates the level, i01 and i02 run a self adjustment, j01 starts the life test, k01 and k02 store or erase a BASIC script in flash, l09 clears the damage record, l10 and l11 update the firmware, A01 never gives the shell back, A02 powers off (only `sdk api A02 1 6`, a normal shutdown with the force reason, is sent: camrecipes.power_off; reason 3 answered API_ERROR_FAIL on the camera while connected), the q group drives tasks, timers and raw memory copies |
+| `^sdk api (F07\|F10\|N10\|O14\|B12\|B13\|B19\|B20\|G01\|J05\|i0[12]\|j01\|k0[12]\|l09\|l1[01]\|A01\|A02\|q)` | F07 formats the card, F10, N10 and O14 erase pictures, B12 and B13 reset the settings, B19 and B20 overwrite a Myset, G01 runs pixel mapping, J05 calibrates the level, i01 and i02 run a self adjustment, j01 starts the life test, k01 and k02 store or erase a BASIC script in flash, l09 clears the damage record, l10 and l11 update the firmware, A01 never gives the shell back, A02 powers off: with the USB cable in, reason 3 is refused and reason 6 leaves the camera half shut down, powered and answering nothing (camera 2026-12-12), the q group drives tasks, timers and raw memory copies |
 | `^prm (setval\|setstr\|set_def\|clear\|psave\|pload\|erase\|fmem)` | writes, clears, erases or reloads the parameter stores; some of them are kept in flash |
 | `^flash` | reads and writes the flash memory that holds the firmware and the stored settings |
 | `^:` | a bare colon switches the console to the S_SHELL pass-through, outside the guarded shell |
@@ -1163,7 +1163,6 @@ Method, usage text, lab run and lab answer come from [sdk-api.tsv](../../data/ca
 | `l06` | getMaintenanceData | none | no argument | The maintenance counters: RELEASE is the shutter count | l06 | API_SUCCESS / Maintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE 0x00000000 / API_SUCCESS / Maintenance::getMaintenanceData 0x00000000 API_MA… |
 | `l07` | getSerialNumber | none | no argument | unknown | l07 | Maintenance::getSerialNumber API_SERIAL_BODY / 0, 48 / 0, 48 / 0, 48 / 0, 48 / 0, 48 / 0, 48 / 0, 48 / 1, 49 / Maintenance::getSerialNumber API_SERIAL_MC / 0, … |
 | `l08` | getDamageInfo | none | no argument | unknown | l08 | Maintenance::getDamageInfo, -268435455 / id, 0 / 0000/00/00 00:00:00 / param, 0 / Maintenance::getDamageInfo, -268435455 / id, 0 / 0000/00/00 00:00:00 / param,… |
-| `A02` | shutDown | mode reason mode API_SHUTDOWN_NORMAL = 0x01 API_SHUTDOWN_EMERGENCY = 0x02 reason API_SHUTDOWN_REASON_BUTTON = 0x01 API_SHUTDOWN_REASON_DAMAGE = 0x02 API_SHUTDOWN_REASON_USB = 0x03 API_SHUTDOWN_REASON_DEEP_SLEEP = 0x04 API_SHUTDOWN_REAS | no argument, `1 6` | unknown | A02 1 | no prompt (the shell task waits) |
 | `A06` | getDisplayDeviceState | size aspect size NULL 0 SIZE_INFO 1 aspect NULL 0 ASPECT_INFO 1 | no argument, `1 1` | unknown | A06 1 1 | CameraCommon::getDisplayDeviceState, 0 / API_DISP_OUT_TFT / width = , 720 / height = , 480 / aspect = , 1 |
 | `A07` | getWakeUpIssue | none | no argument | unknown | A07 | CameraCommon::getWakeUpIssue, 1 / API_WUI_POWER_BUTTON |
 | `A08` | getSleepWakeupIssue | none | no argument | unknown | A08 | CameraCommon::getSleepWakeupIssue / issue, 0 / API_SLP_WUI_UNKNOWN / key , 23 / API_POWER_SLIDE_SW |
@@ -1663,7 +1662,7 @@ Every command is in [data/cam/sdk-api.tsv](../../data/cam/sdk-api.tsv) with its 
 <!-- BEGIN GENERATED: cam-sdk-groups -->
 | Group | API class | Commands | QUERY | ACTION-SAFE | ACTION-DESTRUCTIVE | NEEDS-HARDWARE | DEAD | Allowed |
 |---|---|---|---|---|---|---|---|---|
-| `A` | CameraCommon | 40 | 17 | 11 | 4 | 8 | 0 | 12 |
+| `A` | CameraCommon | 40 | 17 | 11 | 4 | 8 | 0 | 11 |
 | `B` | SettingController | 28 | 12 | 10 | 6 | 0 | 0 | 4 |
 | `C` | BackGroundCtrl | 5 | 1 | 4 | 0 | 0 | 0 | 0 |
 | `D` | SoundCtrl | 11 | 3 | 3 | 5 | 0 | 0 | 0 |

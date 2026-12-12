@@ -514,48 +514,28 @@ def read_build_label(cam: Cam) -> str:
 #: the cable in, on the USB screen (lab) and in a live session (camera 2026-12-12, usb-tools-6), they and the button
 #: itself do nothing.
 POWER_EVENTS = (0x0200000C, 0x0201000C)
-#: The SDK's shutDown (``sdk api A02``, 0x7E9A1752 calls CameraCommon's method +4): mode 1 normal, reason 6 force.
-#: Reason 3 (USB) is refused while connected: API_ERROR_FAIL on the lab's USB screen and on the camera in a live
-#: session (usb-tools-6, MTP, 2026-12-12).
-SHUTDOWN = ("A02", "1 6")
+#: Why a camera connected over USB cannot be switched off by command (camera 2026-12-12, usb-tools-6, MTP): the two
+#: ON/OFF event words and the button itself do nothing with the cable in; `sdk api A02 1 3` answered API_ERROR_FAIL;
+#: `sdk api A02 1 6` ran the shutdown, the camera left USB after 15.1 s, came back on USB at once and answered
+#: nothing while it stayed powered. The shutdown's last step 0x7E45D390 (from 0x7E539EA4) writes the power
+#: controller's off command (0x98E00044 = 0x19721030, 0x98E000A4 = 0x20041001) and then spins for ever, so with the
+#: plug (a wake source) in, the controller keeps the power on and the camera is left half shut down.
+CONNECTED_OFF = (
+    "a camera connected over USB cannot be switched off by command: unplug the USB cable (or switch the rig's "
+    "detect-line relay off) and the camera switches off by itself"
+)
 
 
-def power_off(cam: Cam, card_wait: float = 30.0) -> None:
-    """Switch the camera off with the SDK's normal shutdown (``SHUTDOWN``), the computer-connected route: the stock
-    power-off copies the settings into their flash banks (columns 3 and 4 of ``snapshot_settings``). The link goes
-    away; send nothing more on it.
+def power_off(cam: Cam) -> None:
+    """Refuse: there is no clean power-off over USB (``CONNECTED_OFF``). Kept so callers get the reason.
 
-    Not sent while a movie records (MOV_TASK state 6: stop it first) or while the card is written.
-
-    Proof: boot lab 2026-12-12 (the power-off lab of the USB live view notes): `sdk api A02 1 6` ran the column copy
-    0x7E706B75 twice and the flash write 0x7E451B69 with no cable and on the USB screen (GUI 0x6003), the shell
-    stopped answering, and the next start read setting 22's column 3 changed. On the USB screen reasons 1 and 3 (and
-    mode 2) answered API_ERROR_FAIL, and on the camera `sdk api A02 1 3` in a live session answered API_ERROR_FAIL and
-    the camera stayed on (usb-tools-6, 2026-12-12). The card close is not modelled. `1 6` is not yet camera-tested.
+    Proof: boot lab 2026-12-12 and the camera runs named at ``CONNECTED_OFF`` (the power-off notes of the USB live
+    view work).
 
     Raises:
-        StartError: a recording runs, the card was still written after ``card_wait`` s, or the camera refused.
+        StartError: always.
     """
-    if camprim.mov_task_state(cam.link) == MOV_RECORDING:
-        raise StartError(
-            "a movie is recording: stop it before switching the camera off"
-        )
-    if not wait_card_idle(cam, card_wait):
-        raise StartError(
-            f"the card was still being written after {card_wait:.0f} s: the camera stays on"
-        )
-    cam.say("switching the camera off (sdk api A02 1 6: normal shutdown, force)")
-    with deferred_signals():
-        try:
-            reply = camprim.sdk_api(cam.link, *SHUTDOWN)
-        except (UnavailableError, ReplyError):
-            # the lab's shell gave no answer once the shutdown ran: the camera is going off
-            cam.say("no answer to the shutdown: the camera is switching off")
-            return
-    if "API_ERROR_FAIL" in reply.words:
-        raise StartError(
-            "the camera refused the shutdown in this state (API_ERROR_FAIL): it stays on"
-        )
+    raise StartError(CONNECTED_OFF)
 
 
 #: The longest ``wait_card_idle`` of the movie recipes (s): a photo's save takes 4 to 8 s (camera, MTP runs
