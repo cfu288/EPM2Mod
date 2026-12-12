@@ -424,7 +424,7 @@ Add one `DOWN` before the second `RIGHT` for each next Myset (1 `DOWN` for Myset
 |---|---|
 | Success | The Myset bank clears and no longer appears in **Mysets for iAUTO** |
 | Limits | Requires `changes Reset/Myset, MysetN (Set, Reset); Myset banks` in the script header. Start from live view |
-| Proof | Emulator: `experiments/2026-12-11-release-stress-test/stress-1.src` (not yet camera-tested) |
+| Proof | Emulator: `tools/release-test/stress-1.src` (not yet camera-tested) |
 
 ### toggle_myset_button
 

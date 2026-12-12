@@ -1,7 +1,7 @@
 """check.py: invariance checker for stress-1 and stress-2 camera runs.
 
 Reuses SHUT, SETS, CARD, LOG, and FLOW from tools/release-test/release_check.py
-against this experiment's expected.json.
+against tools/release-test/stress-expected.json.
 
 Usage:
   uv run python experiments/2026-12-11-release-stress-test/check.py --run stress1 /path/to/run-stress1
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "release-test"))
 
 import release_check as rc  # noqa: E402
 
-EXPECTED = os.path.join(HERE, "expected.json")
+EXPECTED = os.path.join(HERE, "..", "..", "tools", "release-test", "stress-expected.json")
 
 
 def main(argv):

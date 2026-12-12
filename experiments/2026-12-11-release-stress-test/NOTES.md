@@ -13,15 +13,15 @@ Stress-test `v2026.12.11` with realistic adversarial flows a photographer can hi
 1. **Flash target build**: Camera must run `myset-panel-14` (Disable IBIS, `ee02e44f...`). Other builds (such as `usb-tools-2`) refuse release scripts.
 2. **Stock recovery card**: Keep the stock E-PM2 v1.6 BIN file on a spare SD card.
 3. **Save and restore your settings**: `stress-1.src` erases all four Myset banks (`Myset1`–`Myset4`) and changes **Fn Function**, **AF Mode**, and **Picture Mode**. Before starting Part 1, save your settings over USB with [before-flow.txt](../../tools/release-test/host/before-flow.txt); after Part 1 finishes, restore them with [restore.txt](../../tools/release-test/host/restore.txt). Re-save any personal Mysets afterward (`restore.txt` cannot restore Myset banks).
-4. **Movie button precondition (freeze prevention)**: `stress-1.src` steps **◉ Function** (setting `48`) down 9 places from `REC` (`44`) to `Myset2`. Pressing **◉** when it is still mapped to movie recording outside live view can freeze the camera. [host/arm-stress-1.txt](host/arm-stress-1.txt) checks `Get_CameraInfo 48` == `44` over USB and refuses to arm if it is anything else. Do not arm `stress-1.src` manually without verifying setting `48` is `44`.
+4. **Movie button precondition (freeze prevention)**: `stress-1.src` steps **◉ Function** (setting `48`) down 9 places from `REC` (`44`) to `Myset2`. Pressing **◉** when it is still mapped to movie recording outside live view can freeze the camera. [arm-stress-1.txt](../../tools/release-test/host/arm-stress-1.txt) checks `Get_CameraInfo 48` == `44` over USB and refuses to arm if it is anything else. Do not arm `stress-1.src` manually without verifying setting `48` is `44`.
 5. **Log verification rule**: In every check below, "zero firmware errors" means `epm2mod log decode <EPM2LOG.BIN> --json` contains zero `fw_error` events other than the two stock boot DMA codes (`0x19000C02`, `0x19000C03`), and zero gap markers (`gaps == 0`).
 
 ## Part 1 — Automated adversarial scripts (`stress-1.src` and `stress-2.src`)
 
 Two camera scripts (~3 minutes of camera time total) test five negative and edge flows via the card runner:
 
-- [stress-1.src](stress-1.src): Myset negative and partial-state flows (`UNSAVED`, `CONFLICT`, `PARTIAL`).
-- [stress-2.src](stress-2.src): Preset MF mode guards and missing look-pack handling (`PMFMODES`, `MISSING`).
+- [stress-1.src](../../tools/release-test/stress-1.src): Myset negative and partial-state flows (`UNSAVED`, `CONFLICT`, `PARTIAL`).
+- [stress-2.src](../../tools/release-test/stress-2.src): Preset MF mode guards and missing look-pack handling (`PMFMODES`, `MISSING`).
 
 | Criterion | Script | Real user scenario | Programmatic assertion | Failure means |
 |---|---|---|---|---|
@@ -52,10 +52,10 @@ Each value is labeled verified (camera or firmware), emulator (measured in the b
 1. **Emulator check and stage**:
 
    ```sh
-   uv run epm2mod script check experiments/2026-12-11-release-stress-test/stress-1.src --build myset-panel-14 --disable-ibis
-   uv run epm2mod script check experiments/2026-12-11-release-stress-test/stress-2.src --build myset-panel-14 --disable-ibis
-   uv run epm2mod script stage experiments/2026-12-11-release-stress-test/stress-1.src /path/to/stage-1 --build myset-panel-14 --disable-ibis
-   uv run epm2mod script stage experiments/2026-12-11-release-stress-test/stress-2.src /path/to/stage-2 --build myset-panel-14 --disable-ibis
+   uv run epm2mod script check tools/release-test/stress-1.src --build myset-panel-14 --disable-ibis
+   uv run epm2mod script check tools/release-test/stress-2.src --build myset-panel-14 --disable-ibis
+   uv run epm2mod script stage tools/release-test/stress-1.src /path/to/stage-1 --build myset-panel-14 --disable-ibis
+   uv run epm2mod script stage tools/release-test/stress-2.src /path/to/stage-2 --build myset-panel-14 --disable-ibis
    ```
 
 2. **Save settings before run 1** (camera connected in **Storage**, disk unmounted):
@@ -66,14 +66,14 @@ Each value is labeled verified (camera or firmware), emulator (measured in the b
 
 3. **Run `stress-1`**:
    - Mount card, copy `/path/to/stage-1/EPM2CMD.BIN` to card root, delete any old `EPM2LOG.BIN`, record `card-before.txt`, unmount.
-   - Arm over USB: `uv run epm2mod camera run experiments/2026-12-11-release-stress-test/host/arm-stress-1.txt > /path/to/session/stress1/arm.log`
+   - Arm over USB: `uv run epm2mod camera run tools/release-test/host/arm-stress-1.txt > /path/to/session/stress1/arm.log`
    - Unplug USB, power **ON**, wait for three focus moves (end of run), power **OFF**.
    - Reconnect in **Storage** (unmounted): `uv run epm2mod camera run tools/release-test/host/after.txt > /path/to/session/stress1/after.log`
    - Mount card, copy `EPM2LOG.BIN` to `/path/to/session/stress1/`, record `card-after.txt`, unmount.
 
 4. **Run `stress-2`**:
    - Mount card, copy `EPM2LOOK.BIN` from the card root to `/path/to/session/EPM2LOOK.BIN`, then **delete `EPM2LOOK.BIN`** from the card root (so `MISSING` exercises the no-file path), copy `/path/to/stage-2/EPM2CMD.BIN` to card root, delete old `EPM2LOG.BIN`, record `card-before.txt`, unmount.
-   - Arm over USB: `uv run epm2mod camera run experiments/2026-12-11-release-stress-test/host/arm-stress-2.txt > /path/to/session/stress2/arm.log`
+   - Arm over USB: `uv run epm2mod camera run tools/release-test/host/arm-stress-2.txt > /path/to/session/stress2/arm.log`
    - Unplug USB, power **ON**, wait for three focus moves, power **OFF**.
    - Reconnect in **Storage** (unmounted): `uv run epm2mod camera run tools/release-test/host/after.txt > /path/to/session/stress2/after.log`
    - Mount card, copy `EPM2LOG.BIN` to `/path/to/session/stress2/`, record `card-after.txt`, unmount.
@@ -99,8 +99,8 @@ Each value is labeled verified (camera or firmware), emulator (measured in the b
 9. **Verify verdicts and invariance checks**:
 
    ```sh
-   uv run epm2mod script read /path/to/session/stress1/EPM2LOG.BIN experiments/2026-12-11-release-stress-test/stress-1.src --build myset-panel-14 --disable-ibis
-   uv run epm2mod script read /path/to/session/stress2/EPM2LOG.BIN experiments/2026-12-11-release-stress-test/stress-2.src --build myset-panel-14 --disable-ibis
+   uv run epm2mod script read /path/to/session/stress1/EPM2LOG.BIN tools/release-test/stress-1.src --build myset-panel-14 --disable-ibis
+   uv run epm2mod script read /path/to/session/stress2/EPM2LOG.BIN tools/release-test/stress-2.src --build myset-panel-14 --disable-ibis
    uv run python experiments/2026-12-11-release-stress-test/check.py --run stress1 /path/to/session/stress1
    uv run python experiments/2026-12-11-release-stress-test/check.py --run stress2 /path/to/session/stress2
    uv run python experiments/2026-12-11-release-stress-test/check.py --flow /path/to/session
