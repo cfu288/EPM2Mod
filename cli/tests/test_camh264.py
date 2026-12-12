@@ -605,12 +605,15 @@ class RecCamera:
         self.lockout, self.busy, self.clock = 0.0, 0.0, 0.0
         #: The camera came up from live in 0x5101 and ignores buttons there until a half press is released (MTP run).
         self.focusing = False
+        #: After a photo while recording the camera waits in 0x5302 until a movie press, which does not record.
+        self.after_shot = False
 
     def peek(self, address: int, length: int) -> bytes:
         import struct
 
         if address == camh264.GUI_STATE:
-            return struct.pack("<H", 0x2B00 if self.busy > 0 else 0x5101 if self.focusing else 0x5100)
+            state = 0x5302 if self.after_shot else 0x2B00 if self.busy > 0 else 0x5101 if self.focusing else 0x5100
+            return struct.pack("<H", state)
 
         words = {camh264.RING_ENTRY: self.BASE, camh264.MEDIA_OVERRIDE: 0xFFFF, camh264.MEDIA_STATE: self.card,
                  camh264.LIMIT: 47850, camlink.WRITES_OFF_WORD: 41}
@@ -646,6 +649,9 @@ class RecCamera:
         if line.startswith("ui key skey 25"):
             return ""
         if line.endswith(" 1"):
+            if line == "ui key skey 4617 1" and self.after_shot:
+                self.after_shot = False
+                return "event = 00001209\nstate = 00000001\n"
             if not self.writing and self.stop_in is None:
                 if self.busy > 0 or self.focusing:
                     pass  # the camera still finishes the photo: the press does nothing
@@ -767,6 +773,21 @@ class RecorderTests(unittest.TestCase):
         cam.record(lambda r: self.assertTrue(cam.writing))
         self.assertEqual(cam.lines[:2], ["ui key skey 256 0", "ui key skey 256 1"])
         self.assertTrue(any("a half press and its release" in line for line in cam.said), cam.said)
+
+    def test_after_a_photo_the_movie_button_leaves_the_photo_first(self) -> None:
+        # MTP, camera 2026-12-12: after a photo the camera stayed in 0x5302; one movie press took it to 0x5100
+        # without recording, and the next press recorded
+        cam = RecCamera()
+        recorder = cam.recorder()
+        recorder.start()
+        for line in camlive.PHOTO:
+            cam.shell(line)
+        cam.after_shot = True
+        recorder.resume()
+        self.assertTrue(cam.writing)
+        self.assertFalse(cam.after_shot)
+        self.assertEqual(cam.lines.count("ui key skey 4617 1"), 3)  # start, leave the photo, start
+        self.assertTrue(any("to leave the photo" in line for line in cam.said), cam.said)
 
     def test_a_recording_left_running_is_stopped_first(self) -> None:
         cam = RecCamera(running=True)

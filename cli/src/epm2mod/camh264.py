@@ -539,6 +539,10 @@ REC_READY = 1.5
 GUI_STATE, LIVE_VIEW = 0xBE4FD096, 0x5100
 #: The GUI state while the camera focuses (half press): its event list has no button events (camera runner-2 run).
 FOCUSING = 0x5101
+#: The GUI state after a photo taken while recording, which a movie press leaves without recording (MTP run).
+AFTER_SHOT = 0x5302
+#: A half press and its release.
+HALF = ("ui key skey 256 0", "ui key skey 256 1")
 #: How often the computer looks at the GUI state and the encoder while it starts a recording again (seconds).
 POLL = 0.05
 #: The longest wait for live view before a start press, the time the encoder gets to start after a press, and the
@@ -548,8 +552,6 @@ READY_WAIT, START_WATCH, RESUME_PRESSES = 2.0, 0.6, 3
 #: GUI state 0x5302 for 4 to 8 s while it saves the photo, a half press does not end it, and a start press there is
 #: ignored (MTP runs, 2026-12-12).
 AFTER_PHOTO = 15.0
-#: How long a state other than live view may last before ``ready`` ends it with a half press.
-REVIEW_WAIT = 0.5
 #: How long the stream may bring no frame before the computer checks whether the recording still runs (seconds).
 STALL = 0.5
 #: With the encoder running, how long without a frame before the reader is set up again (seconds).
@@ -763,23 +765,28 @@ class Recorder:
     def ready(self, wait_for: float = READY_WAIT) -> int:
         """Bring the camera to plain live view (GUI state ``LIVE_VIEW``) before a movie press; return the state.
 
-        Two states hold it elsewhere, over MTP (camera 2026-12-12): after live it came up in 0x5101, the state while
-        it focuses, whose event list has no button events; and after a photo it showed the photo (0x5302) for 2 to
-        more than 6 s, and a movie press there was ignored. A half press and its release ends both, as on the
-        camera's own button: it is sent at once in 0x5101, and after ``REVIEW_WAIT`` in any other state.
+        Two states hold it elsewhere, over MTP (camera 2026-12-12). After live it came up in 0x5101, the state while
+        it focuses, whose event list has no button events: a half press and its release ends it. After a photo
+        taken while recording it stayed in 0x5302 for more than 15 s, a half press did not end it, and a movie press
+        took it to 0x5100 without starting a recording: so in 0x5302 the movie button is pressed once to leave it.
         """
-        waited, released = 0.0, False
+        waited, sent = 0.0, False
         while (state := self.gui_state()) != LIVE_VIEW and waited < wait_for:
-            if not released and (state == FOCUSING or waited >= REVIEW_WAIT):
-                self.say(
-                    f"GUI state 0x{state:04X}: a half press and its release, to return to live view"
-                )
+            if not sent and state in (FOCUSING, AFTER_SHOT):
+                if state == FOCUSING:
+                    lines, why = HALF, "a half press and its release"
+                else:
+                    lines, why = (
+                        MOVIE.format(0),
+                        MOVIE.format(1),
+                    ), "the movie button, to leave the photo"
+                self.say(f"GUI state 0x{state:04X}: {why}, to return to live view")
                 with deferred_signals():
-                    for level in (0, 1):
-                        self.link.shell(f"ui key skey 256 {level}")
+                    for line in lines:
+                        self.link.shell(line)
                         self.wait(0.3)
                         waited += 0.3
-                released = True
+                sent = True
                 continue
             self.wait(POLL)
             waited += POLL
@@ -812,6 +819,11 @@ class Recorder:
         self.recording = False
         for attempt in range(RESUME_PRESSES):
             state = self.ready(AFTER_PHOTO)
+            if self._starts_within(
+                POLL
+            ):  # the press that left the photo may have started the recording
+                self.recording = True
+                break
             self.say(f"GUI state 0x{state:04X}: pressing start")
             self.press("start")
             self.recording = True

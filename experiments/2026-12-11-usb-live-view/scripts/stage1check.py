@@ -383,16 +383,18 @@ def mtp(out: Path, minutes: float) -> None:
     report = json.loads((out / "mtp.json").read_text())["summary"]
     # the photo ends the movie, and the camera records again only once it has saved the photo (4-8 s on the
     # camera, 2026-12-12): that pause is measured and listed, and Q1 and R1 are judged on the rest of the run
-    pause = sum(report["restart_gaps"])
+    pauses = sorted(set(report["restart_gaps"]))  # a gap that two restarts share is one pause
+    pause = sum(pauses)
     streamed = report["seconds"] - pause
     fps = (report["frames"] - 1) / streamed if streamed > 0 else 0.0
     verdict("Q1", report["size"] == ([640, 360] if FAKE else [1920, 1080]) and fps >= 29.5
             and report["dropped_share"] is not None and report["dropped_share"] < 0.01,
             f"{report['size']}, {fps:.2f} fps over the {streamed:.0f} s outside the photo's pause, dropped share "
             f"{report['dropped_share']}")
-    verdict("R1 gaps", report["gaps_over_2s"] <= report["restarts"],
-            f"gaps over 2 s outside the photo's pause: {report['gaps_over_2s'] - report['restarts']}; the photo's "
-            f"pause (no movie while the camera saves the photo): {report['restart_gaps']} s")
+    outside = report["gaps_over_2s"] - sum(p > 2 for p in pauses)
+    verdict("R1 gaps", outside == 0,
+            f"gaps over 2 s outside the photo's pause: {outside}; the photo's pause (from the photo until the "
+            f"recording runs again): {pauses} s")
     skips = report["writes_skipped"]
     verdict("D1 skips", bool(skips) and all(n and n > 0 for n in skips), f"movie writes the camera skipped: {skips}")
     new = {k: v for k, v in after["files"].items() if k not in before["files"]}
