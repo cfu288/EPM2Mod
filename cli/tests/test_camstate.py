@@ -86,6 +86,25 @@ class RuleTests(unittest.TestCase):
         cam.now += camstate.PHOTO_WAIT
         self.assertIsNone(rules.check("mov exec 1"))  # a photo whose save was never seen holds the start 5 s
 
+    def test_no_photo_into_a_direct_recording(self) -> None:
+        cam = Words(READY)
+        rules = cam.rules()
+        rules.sent("mov exec 1")
+        cam.words.update(RECORDING)
+        for line in ("ui key skey 257 0", "sdk api M06 0 1 0 2 3 11"):
+            why = rules.check(line)
+            self.assertIn("started with `mov exec 1` is running", why or "", line)
+            self.assertIn("state 6", why or "")
+        self.assertIsNone(rules.check("ui key skey 256 0"))  # a half press focuses only
+        cam.words.update(READY)  # the recipe ended it first
+        self.assertIsNone(rules.check("ui key skey 257 0"))
+        cam.words.update(RECORDING)
+        self.assertIsNone(rules.check("ui key skey 257 0"))  # a recording started by the button afterwards
+
+    def test_a_photo_into_a_button_recording_is_allowed(self) -> None:
+        rules = Words(RECORDING).rules()
+        self.assertIsNone(rules.check("ui key skey 257 0"))
+
     def test_a_link_without_peek(self) -> None:
         cam = Words(READY)
         cam.fail = True
@@ -128,6 +147,16 @@ class LinkTests(unittest.TestCase):
                 call()
             self.assertIn("0xA02B0D08 reads 1", str(caught.exception))
         self.assertEqual([code for code, _ in camera.requests[sent:] if code != camlink.PEEK], [])
+
+    def test_the_link_refuses_a_photo_into_its_direct_recording(self) -> None:
+        camera, link = self.camera(READY)
+        link.shell("mov exec 1")
+        camera.words.update(RECORDING)
+        sent = len([code for code, _ in camera.requests if code == camshell.SHELL])
+        with self.assertRaises(PermissionError) as caught:
+            link.shell("ui key skey 257 0")
+        self.assertIn("a recording started with `mov exec 1` is running", str(caught.exception))
+        self.assertEqual(len([code for code, _ in camera.requests if code == camshell.SHELL]), sent)
 
     def test_an_allowed_line_goes_through(self) -> None:
         camera, link = self.camera(READY)
