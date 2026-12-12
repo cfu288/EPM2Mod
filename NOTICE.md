@@ -27,6 +27,18 @@ The [MIT license](LICENSE) covers all code and text written by the authors of th
 - `third_party/ste100/ste_lint.py` is the linter from https://github.com/danyuchn/asd-ste100-skill by Dustin Yuchen Teng under the MIT license (`third_party/ste100/LICENSE`). It checks repository documentation.
 - `third_party/google-dev-style/` holds pages from the Google developer documentation style guide (https://developers.google.com/style) under CC BY 4.0.
 
+## Packages the release's start script downloads
+
+The first camera command that the release's start script runs (`start.sh camera ...`) downloads these packages from PyPI into `.uv/camera`. The release zip holds none of them, only their versions and sha256 in `camera-requirements.txt`.
+
+| Package | Terms |
+|---|---|
+| PyAV (`av`) | BSD-3-Clause. Its wheels hold FFmpeg's libraries (LGPL-2.1-or-later), built with libx264 and libx265 (GPL-2.0-or-later), so these builds of the libraries are under the GPL. The sources are at https://github.com/PyAV-Org/PyAV and https://ffmpeg.org |
+| Pillow | MIT-CMU |
+| pyusb | BSD-3-Clause |
+| libusb-package | Apache-2.0. It holds libusb (LGPL-2.1-or-later) |
+| importlib-resources | Apache-2.0 |
+
 ## Tools you install yourself
 
 - **GNU binutils for MN10300** (`third_party/binutils-gdb` release 2.43.1 under GPL-3.0-or-later). `uv run epm2mod repo init` builds it into `build/toolchain/`. None of its code is copied into tracked files.

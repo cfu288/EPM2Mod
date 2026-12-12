@@ -750,7 +750,7 @@ COMMANDS: dict[str, Command] = {
             "(build usb-tools-3).",
             "the page's addresses, each movie button press and the frame rate every 2 s, then the session's "
             "frame rate, drops, gaps and delay; with --frames N --out DIR, N JPEG files",
-            True,
+            False,
             "",
             (
                 "uv sync --extra usb",
@@ -769,7 +769,7 @@ COMMANDS: dict[str, Command] = {
             DEVELOPERS,
             "List the card in the camera through PTP (its object list), with its free bytes: no mount needed.",
             "a line per file with its size, then the free bytes; with --json the same as a JSON document",
-            True,
+            False,
             "",
             ("epm2mod camera files", "epm2mod camera files --transport mtp --json"),
             {
@@ -784,7 +784,7 @@ COMMANDS: dict[str, Command] = {
             "Write each photo the camera takes into a folder on this computer, JPEG and RAW, with or without a "
             "running `camera live` (build usb-tools-5).",
             "a line per file written, with its size and how it was found; at the end, how many files were written",
-            True,
+            False,
             "",
             ("epm2mod camera tether DIR", "epm2mod camera control photo"),
             {},
@@ -1873,7 +1873,7 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
         raise UsageError("--out needs --frames")
     if args.save_movie and args.source != "h264":
         raise UsageError("--save-movie needs --source h264")
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    allow = camshell.AllowList.load(read_json(ctx.locator.cam_allow))
     decoder = camh264.Decoder(width) if args.source == "h264" else None
 
     def say(text: str) -> None:
@@ -2011,7 +2011,7 @@ def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
     if not own:
         _hint(f"tethering through the `camera live` on port {args.port}")
         return _tether_pull(base, folder, args)
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    allow = camshell.AllowList.load(read_json(ctx.locator.cam_allow))
     link = camlink.open_link(allow, args.transport)
     try:
         camlive.start_session(link, True, _hint)
@@ -2061,7 +2061,7 @@ def _cam_files(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera files``: the card's objects and free bytes through PTP."""
     from . import camlink, camshell
 
-    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    allow = camshell.AllowList.load(read_json(ctx.locator.cam_allow))
     link = camlink.open_link(allow, args.transport)
     try:
         listing = camlink.card_files(link)

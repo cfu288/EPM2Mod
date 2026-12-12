@@ -75,6 +75,10 @@ class Locator(Protocol):
     def app(self) -> Path:
         """The folder of the built installer page."""
 
+    @property
+    def cam_allow(self) -> Path:
+        """The allow-list of the camera commands' shell lines."""
+
     def pinned_build(self) -> BuildDescription:
         """Return the pinned build: the one that ``install`` writes."""
 

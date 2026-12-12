@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -152,6 +153,35 @@ class ChoiceTests(unittest.TestCase):
                 built.clear()
                 macptp.helper_binary(rebuild=True)
                 self.assertEqual(built[0][0], "swiftc")  # a checkout: the developer path
+
+    def test_install_over_a_loaded_agent_waits_until_it_is_gone(self) -> None:
+        # a fake launchctl: bootout takes two more prints to let go, and bootstrap fails with 5 while it holds on
+        fake = """#!/bin/sh
+state="$FAKE_STATE"
+case "$1" in
+  print) n=$(cat "$state"); [ "$n" = gone ] && exit 113; [ "$n" -gt 0 ] && echo $((n - 1)) > "$state"
+         [ "$n" = 1 ] && echo gone > "$state"; exit 0 ;;
+  bootout) [ "$(cat "$state")" = gone ] && exit 3; echo 2 > "$state"; echo bootout >> "$state.log" ;;
+  bootstrap) [ "$(cat "$state")" = gone ] || { echo "Bootstrap failed: 5: Input/output error" >&2; exit 5; }
+             echo 0 > "$state"; echo bootstrap >> "$state.log" ;;
+esac
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir, home = Path(tmp, "bin"), Path(tmp, "EPM2Mod")
+            bin_dir.mkdir()
+            (bin_dir / "launchctl").write_text(fake)
+            (bin_dir / "launchctl").chmod(0o755)
+            state = Path(tmp, "state")
+            state.write_text("0\n")  # loaded and running
+            env = {"PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE_STATE": str(state)}
+            with mock.patch.dict(os.environ, env), mock.patch.object(sys, "platform", "darwin"), \
+                    mock.patch.multiple(macptp, HOME=home, PLIST=Path(tmp, "agent.plist")), \
+                    mock.patch.object(macptp, "helper_binary", lambda rebuild=False: home / "ptp_helper"), \
+                    mock.patch.object(time, "sleep", lambda s: None):
+                for _ in range(2):  # twice: the second install finds the agent of the first loaded
+                    done = macptp.agent_install()
+            self.assertIn(f"loaded {macptp.LABEL}", done[-1])
+            self.assertEqual(Path(tmp, "state.log").read_text().split(), ["bootout", "bootstrap"] * 2)
 
     def test_the_agent_plist(self) -> None:
         text = macptp.PLIST_TEXT.format(label=macptp.LABEL, binary="/x/ptp_helper", socket="/x/s.sock", log="/x/l")

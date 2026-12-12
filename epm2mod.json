@@ -55,6 +55,7 @@
   "release/Start (Mac).command",
   "release/start.ps1",
   "release/Start (Windows).bat",
-  "release/README.txt"
+  "release/README.txt",
+  "release/camera-requirements.txt"
  ]
 }

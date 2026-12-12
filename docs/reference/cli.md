@@ -953,7 +953,7 @@ epm2mod camera live [-h] [--port PORT] [--source {h264,pages}] [--size WIDTH] [-
 ```
 
 - Output: the page's addresses, each movie button press and the frame rate every 2 s, then the session's frame rate, drops, gaps and delay; with --frames N --out DIR, N JPEG files.
-- Needs: a checkout. Network: never.
+- Needs: no checkout. Network: never.
 
 | Argument | What | Default |
 |---|---|---|
@@ -1015,7 +1015,7 @@ epm2mod camera files [-h] [--transport {auto,mtp,storage}] [--json]
 ```
 
 - Output: a line per file with its size, then the free bytes; with --json the same as a JSON document.
-- Needs: a checkout. Network: never.
+- Needs: no checkout. Network: never.
 
 | Argument | What | Default |
 |---|---|---|
@@ -1045,7 +1045,7 @@ epm2mod camera tether [-h] [--port PORT] [--transport {auto,mtp,storage}] [--sto
 ```
 
 - Output: a line per file written, with its size and how it was found; at the end, how many files were written.
-- Needs: a checkout. Network: never.
+- Needs: no checkout. Network: never.
 
 | Argument | What | Default |
 |---|---|---|

@@ -45,6 +45,10 @@ The Installer workflow builds the helper on a macOS runner with `release/mac/bui
 
 `camera agent install` copies the shipped helper only when Gatekeeper starts it: without the quarantine attribute, or with a passing `spctl` assessment. Otherwise it builds the helper with swiftc, and without swiftc it says to use the disk image. macOS keeps the camera permission for an ad hoc file by its hash, so each new helper asks again; a Developer ID helper keeps it across releases (inferred).
 
+### From a release folder
+
+The camera commands also run from an unpacked release: `./start.sh camera live`, `./start.sh camera tether DIR`. The first camera command downloads the camera packages into `.uv/camera`: 59 MB on macOS 15 (2026-12-12). `camera-requirements.txt` pins each file by its sha256. PyAV's wheel for Apple silicon needs macOS 14 or later. The licences are in [NOTICE.md](../../NOTICE.md).
+
 ## Tethering
 
 `epm2mod camera tether DIR` writes each photo the camera takes into DIR with the camera's file names. It writes the JPEG, and in RAW+JPEG also the ORF. Its criteria are T1 to T4 in [usb-live-view-criteria.md](usb-live-view-criteria.md#tethering). Nothing here has been tested on a camera yet.

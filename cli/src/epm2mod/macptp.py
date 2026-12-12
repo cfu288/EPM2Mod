@@ -27,6 +27,7 @@ import socket
 import struct
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import IO, Any
@@ -331,6 +332,8 @@ def agent_install() -> list[str]:
     """
     if sys.platform != "darwin":
         raise StartError("the camera agent is for macOS")
+    domain = f"gui/{os.getuid()}"
+    unload(domain)
     binary = helper_binary(rebuild=True)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     PLIST.write_text(
@@ -339,8 +342,6 @@ def agent_install() -> list[str]:
         ),
         encoding="utf-8",
     )
-    domain = f"gui/{os.getuid()}"
-    subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
     answer = subprocess.run(
         ["launchctl", "bootstrap", domain, str(PLIST)], capture_output=True, text=True
     )
@@ -355,6 +356,36 @@ def agent_install() -> list[str]:
         else "built"
     )
     return [f"{made} {binary}", f"wrote {PLIST}", f"loaded {LABEL} in {domain}"]
+
+
+def loaded(domain: str) -> bool:
+    """Return True if launchd has the agent in ``domain``."""
+    service = f"{domain}/{LABEL}"
+    return (
+        subprocess.run(["launchctl", "print", service], capture_output=True).returncode
+        == 0
+    )
+
+
+def unload(
+    domain: str, wait: float = 10.0, sleep: Callable[[float], None] = time.sleep
+) -> None:
+    """Unload the agent from ``domain`` if it is loaded, and wait until launchd has let it go: a bootstrap while
+    the old one is still going fails with "Bootstrap failed: 5: Input/output error" (owner's Mac, 2026-12-12).
+
+    Raises:
+        StartError: when the agent is still loaded after ``wait`` seconds.
+    """
+    if not loaded(domain):
+        return
+    subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
+    for _ in range(int(wait / 0.2)):
+        if not loaded(domain):
+            return
+        sleep(0.2)
+    raise StartError(
+        f"launchctl did not unload the running agent {LABEL} within {wait:.0f} s: log out and in, then run again"
+    )
 
 
 def agent_uninstall() -> list[str]:
