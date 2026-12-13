@@ -130,6 +130,13 @@ class Stream(unittest.TestCase):
         after = [b for a, b in zip(numbers, numbers[1:]) if b < a]
         self.assertEqual(after, [1, 1])  # each new recording is served from its first frame
 
+    def test_restart_by_frames(self) -> None:
+        """By default the restart comes MARGIN_FRAMES before the camera's frame limit, not on a timer."""
+        with mock.patch.object(W, "MARGIN_FRAMES", 47850 - 300):  # due after 300 frames, about 10 s
+            report, calls = session(16.0)
+        self.assertEqual(calls.count("end"), 1)
+        self.assertTrue(9.0 <= report.restarts[0] <= 13.0)
+
     def test_restart_survives_freed_samples(self) -> None:
         """Between two recordings the camera frees the samples: the run waits for the new ones, and logs each
         camera step, instead of treating the camera as gone (camera R1c, 2026-12-13)."""

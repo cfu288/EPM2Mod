@@ -35,9 +35,12 @@ Peek = Callable[[int, int], bytes]
 AUD = b"\x00\x00\x00\x01\x09"
 #: Seconds between polls: 3 frames a poll at 30 fps.
 PACE = 0.1
-#: A planned restart of the recording every 600 s: the muxer ended a recording by itself at 780 s once; 1,119 s ran
-#: clean with this restart (camera-log usb-tools-5 on feat/usb-live-view).
-SEGMENT = 600.0
+#: The camera ends a recording at its frame limit (47,850 frames, about 26.6 min; camera recend2 2026-12-13: count
+#: 47,880, limit 47,850, the byte total 1.29 x 2^31 with no effect). A planned restart comes this many frames before
+#: it, read every ``FRAMES_CHECK`` s. A ``segment`` above 0 restarts by time instead, for short gap probes.
+MARGIN_FRAMES = 1800  # 60 s at 29.97 fps
+FRAMES_CHECK = 5.0
+SEGMENT = 0.0
 #: A planned restart: with no new recording this long after the end press, the run starts it as after any end.
 RESTART_GIVE_UP = 8.0
 #: No frame for this long: ask the recorder whether the camera ended the recording (a shutter press does).
@@ -66,6 +69,9 @@ class Recorder(Protocol):
 
     def running(self) -> bool:
         """Return True while the camera records."""
+
+    def frames_left(self) -> int:
+        """Return how many frames the recording may still make before the camera ends it (peeks only)."""
 
     def trace(self) -> str:
         """The camera's state in one short line, read with peeks only (logged at each change during a restart)."""
@@ -486,7 +492,8 @@ def run(
         report: Gets each frame, restart, reconnect and line.
         stop: Ends the session when set.
         seconds: Run time, 0 for no limit.
-        segment: Seconds between planned restarts; shorter ones measure the restart gap in a short run.
+        segment: 0 (default): restart ``MARGIN_FRAMES`` before the camera's frame limit; above 0: every ``segment``
+            seconds, to measure the restart gap in a short run.
         say: Where the timed lines go (stderr).
         clock, wait: Time, for tests.
 
@@ -608,8 +615,15 @@ def _stream(
     pressed = False
     before = 0  # the last frame number of the recording being ended
     seen = ""  # the last camera state logged during a restart
+    checked = clock()  # when the frame count was last read
     while not stop.is_set() and not (seconds and clock() - began >= seconds):
-        if ended is None and clock() - segment >= every:
+        due = False
+        if ended is None and every > 0:
+            due = clock() - segment >= every
+        elif ended is None and clock() - checked >= FRAMES_CHECK:
+            checked = clock()
+            due = recorder.frames_left() <= MARGIN_FRAMES
+        if due:
             # the reader keeps polling through the restart: the samples hold only 2 s, and a restart that blocked
             # the reader for 5 s lost the new recording's first second (camera R1b 2026-12-13, frames 1-28)
             before, ended, pressed = reader.last, None, False

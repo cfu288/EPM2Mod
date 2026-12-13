@@ -138,6 +138,10 @@ class FakeRecorder:
         self.ram.recording = False
         self.ended_at = self.clock()
 
+    def frames_left(self) -> int:
+        """The camera's frame limit (47,850) minus this recording's frames."""
+        return 47850 - self.ram.number
+
     def ready(self) -> bool:
         """Ready for a start press 0.77 s after the end press, as the camera was (R1d 2026-12-13)."""
         return not self.ram.recording and self.clock() - self.ended_at >= self.ready_after

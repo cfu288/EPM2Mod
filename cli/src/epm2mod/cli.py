@@ -2564,10 +2564,10 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         parser.add_argument(
             "--segment",
             type=float,
-            default=600.0,
+            default=0.0,
             metavar="SECONDS",
-            help="restart the recording this often (default 600, before the camera's own end); a short value "
-            "measures the restart gap in a short run",
+            help="restart the recording this often, to measure the restart gap in a short run (default: once, "
+            "60 s before the camera's own end at about 26 minutes)",
         )
         parser.add_argument(
             "--stop-file",

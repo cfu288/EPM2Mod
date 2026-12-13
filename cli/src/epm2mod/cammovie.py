@@ -42,6 +42,9 @@ MOV_STATE, MOV_FUNCTION = 0xA05B03D0, 0xA05B03CC
 #: MOV_TASK ready for a new recording: state 2 in its ready function (camera R1d 2026-12-13: 0.6 s after the end
 #: press, 0.2 s before the GUI returned to 0x5300).
 MOV_READY, MOV_FN_READY = 2, 0x7E6C48D0
+#: The recorder's frame count and frame limit: the camera ends a recording when the count reaches the limit
+#: (camera recend2 2026-12-13: ended at 1,608 s, count 47,880, limit 47,850, with the byte total at 1.29 x 2^31).
+FRAMES, FRAME_LIMIT = 0xA05B1D7C, 0xA05B1D44
 #: usb-tools' card-write switch: 0 off, else 1 + the movie writes skipped (the card-write notes, camera-log usb-tools-5).
 WRITE_SWITCH = 0xBF0EB7FC
 
@@ -308,6 +311,14 @@ class MovieRecorder:
         before = self._entries()
         self.cam.wait(camrecipes.POLL * 4)
         return bool(self._entries() - before)
+
+    def frames_left(self) -> int:
+        """Return how many frames the recording may still make before the camera ends it (peeks only).
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        return _word(self.peek, FRAME_LIMIT) - _word(self.peek, FRAMES)
 
     def trace(self) -> str:
         """The GUI state, MOV_TASK's state and state function, and the media-writing flag, in one short line.
