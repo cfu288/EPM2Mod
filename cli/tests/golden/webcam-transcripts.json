@@ -10,6 +10,18 @@
   ],
   [
    "shell",
+   "app Get_CameraUserInfo 24"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 24"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 43"
+  ],
+  [
+   "shell",
    "app Get_CameraUserInfo 447"
   ],
   [
@@ -118,6 +130,26 @@
   ],
   [
    "shell",
+   "app Get_CameraUserInfo 24"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 24"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 43"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 0"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 1"
+  ],
+  [
+   "shell",
    "ui key skey 4617 0"
   ],
   [
@@ -134,11 +166,15 @@
   ],
   [
    "shell",
-   "ui key skey 4617 0"
+   "app Get_CameraUserInfo 24"
   ],
   [
    "shell",
-   "ui key skey 4617 1"
+   "app Get_CameraInfo 24"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 43"
   ],
   [
    "shell",

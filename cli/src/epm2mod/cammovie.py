@@ -311,12 +311,14 @@ class MovieRecorder:
                 {"pwr level": level},
                 "charge the battery, then start again",
             )
+        self._mode("after live 0x101")
         self._debug_log_on()
         self._screen_off()
         self._rec_view_off()
         self.delete_empty_movies()
         self._wait_state(RECORD_STATES, LIVE_WAIT)
         self._press_start("start")
+        self._mode("recording")
 
     def end_recording(self) -> None:
         """Press the movie key to end the recording, the first half of a planned restart.
@@ -511,6 +513,7 @@ class MovieRecorder:
         if self.running():
             self._press("stop (end of the session)")
             self.cam.wait(STOP_WATCH)
+        self._mode("at the end")
         self._rec_view_back()
         self._screen_back()
         self._debug_log_back()
@@ -600,6 +603,26 @@ class MovieRecorder:
                 self.cam, camrecipes.DEBUG_LOG, self.kept["debug log"]
             )
             self._say(f"Debug Log written back to {self.kept['debug log']}")
+
+    def _mode(self, when: str) -> None:
+        """Log the shooting mode in use (setting 24, both stores) and the P/A/S/M mode (43); the first read is kept.
+
+        Lab 2026-12-13 on webcam-2 (the top menu's items): 24 is 7 in iAUTO, 9 in SCN, 76 in the movie mode, 3 in P and
+        70 in ART; a write of 24 changes the value but not the camera's mode. The camera's Debug Log showed 24 = 76 at
+        every start after the webcam sessions (2026-12-13): these lines show which step of a session sets it.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        stored = camprim.get_setting(self.link, MODE_IN_USE, stored=True)
+        current = camprim.get_setting(self.link, MODE_IN_USE, stored=False)
+        dial = camprim.get_setting(self.link, SHOOTING_MODE, stored=True)
+        self.kept.setdefault("mode in use", stored)
+        named = MODE_NAMES.get(current, "unknown")
+        self._say(
+            f"mode {when}: in use {current} ({named}), stored {stored}, P/A/S/M {dial}; "
+            f"{self.kept['mode in use']} at the first start"
+        )
 
     def _rec_view_off(self) -> None:
         """Set Rec View Off for the session, the user's value kept: after a photo the camera then goes back to live
@@ -759,6 +782,19 @@ def _level(value: int) -> Literal[0, 1]:
     return 0 if value == 0 else 1
 
 
+#: The shooting mode in use (setting 24) and the P/A/S/M mode (43); 24's values for the top menu's items (lab
+#: 2026-12-13, webcam-2: each item chosen with MENU and OK, then 24 read in both stores).
+MODE_IN_USE, SHOOTING_MODE = 24, 43
+MODE_NAMES = {
+    7: "iAUTO",
+    9: "SCN",
+    76: "movie",
+    3: "P",
+    4: "A",
+    5: "S",
+    6: "M",
+    70: "ART",
+}
 #: The build label (YYYY.MM.DD in UTF-16) that the build label spec writes into the Firmware screen's text 0x7EBB2FEC + 30,
 #: read in the uncached view (lab 2026-12-13, webcam-2: both views read 2027.02.04 in the webcam rebuild's label lab).
 LABEL, LABEL_BYTES = 0xBEBB300A, 20

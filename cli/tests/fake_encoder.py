@@ -246,7 +246,8 @@ class FakeLink:
         self.start_latency = 0.0
         allow = json.loads((ROOT / "data" / "cam" / "allow.json").read_text())
         self.guard = camshell.Guard(camshell.AllowList.load(allow))
-        self.settings = {447: 0, 31: 0, 19: 5}  # Debug Log Off, monitor brightness 0, Rec View 0.5 s
+        # Debug Log Off, monitor brightness 0, Rec View 0.5 s, the mode in use and the P/A/S/M mode P
+        self.settings = {447: 0, 31: 0, 19: 5, 24: 3, 43: 3}
         self.backlight = 1
         self.label = "2027.02.04"  # webcam-2's build label
         #: A photo's save: the card reads busy this long after the full press (s; camera run T3, 2026-12-13: 2.96 s

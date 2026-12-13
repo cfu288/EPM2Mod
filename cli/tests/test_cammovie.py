@@ -130,6 +130,19 @@ class Card(unittest.TestCase):
         self.assertTrue(M.webcam_build(["data/specs/usb-tools-10.json"]))
         self.assertFalse(M.webcam_build(["data/specs/usb-tools-8.json", "data/specs/log-menu-4.json"]))
 
+    def test_mode_logged_at_each_step(self) -> None:
+        """The shooting mode in use is logged after live, once recording, and at the end, with the first value kept
+        (the camera showed the movie mode, 76, after the sessions of 2026-12-13)."""
+        link, rec, said = camera()
+        rec.start()
+        link.settings[24] = 76  # as the camera's Debug Log showed
+        rec.finish()
+        modes = [line for line in said if "] mode " in line]
+        self.assertEqual(len(modes), 3)
+        self.assertIn("mode after live 0x101: in use 3 (P)", modes[0])
+        self.assertIn("mode at the end: in use 76 (movie)", modes[2])
+        self.assertIn("3 at the first start", modes[2])
+
     def test_rec_view_off_then_back(self) -> None:
         """Rec View is Off while the session runs, so a photo goes back to live view at once; the user's value
         (0.5 s) after it, read back in both stores."""
