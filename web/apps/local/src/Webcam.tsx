@@ -6,8 +6,8 @@ const primary =
   'btn bg-ink hover:text-ink disabled:bg-rule justify-center px-6 py-3 text-base text-white hover:bg-white'
 const secondary = 'btn justify-center px-6 py-3 text-base'
 const SIZES: { width: WebcamState['width']; label: string }[] = [
-  { width: 1920, label: 'Full HD (1920 × 1080)' },
-  { width: 1280, label: 'HD (1280 × 720), recommended' },
+  { width: 1920, label: 'Full HD (1920 × 1080), recommended' },
+  { width: 1280, label: 'HD (1280 × 720)' },
   { width: 640, label: 'Small (640 × 360), if the picture stutters' },
 ]
 

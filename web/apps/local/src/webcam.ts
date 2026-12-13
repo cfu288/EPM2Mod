@@ -28,7 +28,7 @@ export type WebcamAction =
 export const initialWebcam: WebcamState = {
   status: 'idle',
   error: '',
-  width: 1280,
+  width: 1920,
   fps: 0,
   viewers: 0,
   address: 'http://127.0.0.1:8484',

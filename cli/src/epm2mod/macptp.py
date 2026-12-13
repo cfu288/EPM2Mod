@@ -233,11 +233,66 @@ def _hello(wrap: HelperWrap) -> dict[str, Any]:
     return info
 
 
+#: The start of the helper's message when it finds no camera (ptp_helper.swift, ``open``).
+NO_CAMERA = "no Olympus camera in USB mode MTP"
+
+
+def camera_on_usb() -> bool:
+    """Return True when macOS lists an E-PM2 in USB mode MTP (USB product 0x012F, 303) on the bus (``ioreg``)."""
+    listing = subprocess.run(
+        ["ioreg", "-p", "IOUSB", "-l", "-w0"], capture_output=True, text=True
+    ).stdout
+    return '"USB Product Name" = "E-PM2"' in listing and '"idProduct" = 303' in listing
+
+
 def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
     """Open the camera over MTP: through the launch agent's socket when it answers, else a helper of this process.
 
+    An agent that finds no camera while macOS lists the E-PM2 has stopped seeing cameras (camera run A1,
+    2026-12-13: after a stop and start it saw none until it was killed): it is restarted once, with a line on
+    stderr, and the camera is opened again.
+
     Raises:
         StartError: not macOS, no helper, no camera in MTP mode, or no session.
+    """
+    try:
+        return _open_mtp(allow, sock)
+    except StartError as error:
+        if not (str(error).startswith(NO_CAMERA) and sock.exists() and camera_on_usb()):
+            raise
+    print(
+        "camera agent: it sees no camera while macOS lists the E-PM2; restarting it",
+        file=sys.stderr,
+        flush=True,
+    )
+    old = _inode(sock)
+    subprocess.run(
+        ["launchctl", "kickstart", "-k", f"gui/{os.getuid()}/{LABEL}"],
+        capture_output=True,
+        text=True,
+    )
+    for _ in range(
+        50
+    ):  # the new agent makes its socket again (a test connect would open the camera)
+        time.sleep(0.2)
+        if _inode(sock) not in (None, old):
+            break
+    return _open_mtp(allow, sock)
+
+
+def _inode(path: Path) -> int | None:
+    """The inode of ``path``, or None when it is missing."""
+    try:
+        return path.stat().st_ino
+    except OSError:
+        return None
+
+
+def _open_mtp(allow: camshell.AllowList, sock: Path) -> PtpTransport:
+    """``open_mtp`` without the agent's restart.
+
+    Raises:
+        StartError: as ``open_mtp``.
     """
     if sys.platform != "darwin":
         raise StartError(

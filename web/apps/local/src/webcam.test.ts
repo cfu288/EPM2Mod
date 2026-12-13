@@ -33,7 +33,7 @@ describe('the Webcam screen', () => {
   })
 
   it('keeps the size while it runs, and never starts when unavailable', () => {
-    expect(reduceWebcam(at({ status: 'streaming' }), { type: 'width', width: 640 }).width).toBe(1280)
+    expect(reduceWebcam(at({ status: 'streaming' }), { type: 'width', width: 640 }).width).toBe(1920)
     expect(reduceWebcam(initialWebcam, { type: 'width', width: 640 }).width).toBe(640)
     expect(reduceWebcam(at({ status: 'unavailable' }), { type: 'start' }).status).toBe('unavailable')
   })

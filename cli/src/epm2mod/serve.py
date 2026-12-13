@@ -22,7 +22,7 @@ API (JSON):
 - ``GET /api/zip``: the files of the last finished job, as a zip.
 - ``GET /api/ping``: the page is still open. ``POST /api/quit``: stop the server.
 - ``GET /api/webcam``: the webcam's state (``camwebcam.Controller.state``; status ``unavailable`` when this folder
-  cannot drive a camera). ``POST /api/webcam`` with ``{"action": "start", "width": 1280}`` or ``{"action": "stop"}``.
+  cannot drive a camera). ``POST /api/webcam`` with ``{"action": "start", "width": 1920}`` or ``{"action": "stop"}``.
 - ``GET /webcam/stream.mjpg``: the webcam's motion JPEG stream, for the page and for OBS (no token: OBS sends none;
   the Host must still be this server).
 - ``GET /api/tether``: the tether run (``camtether.Tether.state``), or ``{"status": "idle", "folder": ""}``.
@@ -617,7 +617,7 @@ class Handler(BaseHTTPRequestHandler):
         action = body.get("action") if isinstance(body, dict) else None
         try:
             if action == "start":
-                webcam.start(int(body.get("width", 1280)))
+                webcam.start(int(body.get("width", 1920)))
             elif action == "stop":
                 threading.Thread(target=webcam.stop, daemon=True).start()
             else:

@@ -860,14 +860,14 @@ class Controller:
         #: The stream for OBS on ``STREAM_PORT``, from the first start on (one address for every session).
         self.port = port
         self.server: http.server.ThreadingHTTPServer | None = None
-        self.status, self.error, self.width = "idle", "", 1280
+        self.status, self.error, self.width = "idle", "", 1920
         #: The kind of the error: "firmware" when the camera needs other firmware (the page offers the installer).
         self.problem = ""
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
         self.lock = threading.Lock()
 
-    def start(self, width: int = 1280) -> None:
+    def start(self, width: int = 1920) -> None:
         """Start a session in a thread; nothing happens while one runs.
 
         Raises:

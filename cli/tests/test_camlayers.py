@@ -170,6 +170,46 @@ def cam_for(camera: FakeCamera) -> tuple[camrecipes.Cam, list[float]]:
     return camrecipes.Cam(camera.link(), say=lambda _: None, wait=wait, clock=lambda: now[0]), now
 
 
+class WedgedAgent(unittest.TestCase):
+    """An agent that sees no camera while macOS lists the E-PM2 is restarted once (camera run A1, 2026-12-13)."""
+
+    def run_open(self, on_usb: bool) -> tuple[list[object], object]:
+        import tempfile
+        from unittest import mock
+
+        tries: list[object] = []
+        good = object()
+
+        def open_once(allow: object, sock: Path) -> object:
+            tries.append(sock)
+            if len(tries) == 1:
+                raise camlink.StartError(macptp.NO_CAMERA + ": connect it, switch it on and choose MTP")
+            return good
+
+        with tempfile.TemporaryDirectory() as folder:
+            sock = Path(folder) / "ptp-agent.sock"
+            sock.touch()
+            with mock.patch.object(macptp, "_open_mtp", open_once), mock.patch.object(
+                macptp, "camera_on_usb", return_value=on_usb
+            ), mock.patch.object(macptp.subprocess, "run") as run, mock.patch.object(macptp.time, "sleep"):
+                try:
+                    got: object = macptp.open_mtp(ALLOW, sock)
+                except camlink.StartError as error:
+                    got = error
+        return [call.args[0] for call in run.call_args_list], got if len(tries) == 2 else (tries, got)
+
+    def test_restarts_the_agent_once(self) -> None:
+        commands, got = self.run_open(on_usb=True)
+        self.assertEqual(commands[0][:3], ["launchctl", "kickstart", "-k"])
+        self.assertTrue(commands[0][3].endswith("/" + macptp.LABEL))
+        self.assertNotIsInstance(got, Exception)
+
+    def test_no_camera_on_the_bus_is_no_camera(self) -> None:
+        commands, (tries, got) = self.run_open(on_usb=False)  # type: ignore[misc]
+        self.assertEqual(commands, [])
+        self.assertIsInstance(got, camlink.StartError)
+
+
 class Recipes(unittest.TestCase):
     """The layer 2 rules."""
 
