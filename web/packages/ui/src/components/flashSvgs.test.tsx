@@ -19,13 +19,14 @@ const svgOf = (index: number) => {
   return `${renderToStaticMarkup(<FlashDrawing step={step} />)}\n`
 }
 
+// the guide is a table of steps, not slides
 const table = () =>
   [
     '| Step | |',
     '|---|---|',
     ...FLASH_STEPS.map(
       (step, i) =>
-        `| ${String(i + 1)}. ${step.text} | <img src="../images/flashing/${flashSvgName(i)}" width="320" alt="${step.alt}"> |`,
+        `| ${String(i + 1)}. ${step.text.replaceAll('slides', 'steps')} | <img src="../images/flashing/${flashSvgName(i)}" width="320" alt="${step.alt}"> |`,
     ),
   ].join('\n') + '\n'
 
