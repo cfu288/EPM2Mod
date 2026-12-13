@@ -42,8 +42,8 @@ SEEN=$(api "http://127.0.0.1:$PORT/api/webcam")
 [ "$STATUS" = streaming ]; check "the webcam streams (A1.2): $SEEN" $?
 
 # OBS's address, read for RUN s as OBS reads it: each picture's arrival time and the size of the last one
-PY="$DEST/.uv/bin/uv run --no-project --python 3.12 python"
-READ=$(RUN="$RUN" UV_CACHE_DIR="$DEST/.uv/cache" UV_PYTHON_INSTALL_DIR="$DEST/.uv/python" $PY -c '
+READ=$(RUN="$RUN" UV_CACHE_DIR="$DEST/.uv/cache" UV_PYTHON_INSTALL_DIR="$DEST/.uv/python" \
+  "$DEST/.uv/bin/uv" run --no-project --python 3.12 python -c '
 import os, struct, time, urllib.request
 run, times, size = float(os.environ["RUN"]), [], (0, 0)
 with urllib.request.urlopen("http://127.0.0.1:8484/stream.mjpg", timeout=30) as answer:
@@ -63,7 +63,7 @@ with urllib.request.urlopen("http://127.0.0.1:8484/stream.mjpg", timeout=30) as 
 span = times[-1] - times[0] if len(times) > 1 else 0.0
 gap = max((b - a for a, b in zip(times, times[1:])), default=0.0)
 print(len(times), round(span, 1), round((len(times) - 1) / span, 2) if span else 0, round(gap, 3), f"{size[0]}x{size[1]}")
-' 2>/dev/null)
+' 2>"$DEST/appcheck-reader.log")
 set -- $READ
 PARTS=${1:-0} SPAN=${2:-0} RATE=${3:-0} GAP=${4:-9} SIZE=${5:-none}
 [ "$PARTS" -ge $((RUN * 29)) ]; check "OBS's address served $PARTS pictures in $SPAN s, $RATE a second, at least 29.5 (A1.3)" $?
