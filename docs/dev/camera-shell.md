@@ -154,6 +154,24 @@ uv run epm2mod camera diff /path/to/before.json /path/to/after.json
 
 A snapshot runs seven commands (`pwr vbat` and `pwr level` and `pwr tmp` and `sdk api l06` and `lens confdata lens` and `lens confdata adapter` and `app tool getmodeinfo`). If `getmodeinfo` is truncated (missing `@E`), no file is written and exit status is 6.
 
+### camera tether
+
+To have each photo land on the Mac while the camera is connected in USB mode MTP, run:
+
+```bash
+uv run epm2mod camera tether ~/tether
+```
+
+Each photo you take with the camera's shutter button is written into `~/tether` under its camera file name, JPEG
+and ORF. `--shoot N` takes N photos from the Mac instead, `--only jpeg` or `--only raw` keeps one file type, and
+`--count N` stops after N photos.
+
+If the cable comes out, the command waits for the camera. To connect it again, plug the cable back in. A photo
+taken while the cable was out lands after the reconnect.
+This reconnect is tested with a made-up camera only, not yet on the camera.
+`--report FILE` writes what the run did, with a PASS or FAIL line for each check. The design and its test plans are in
+[experiments/2026-12-13-tether-rebuild/DESIGN.md](../../experiments/2026-12-13-tether-rebuild/DESIGN.md).
+
 ### camera agent
 
 To reach the camera in USB mode MTP on macOS from ssh or another program, install the per-user agent once from a

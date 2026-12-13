@@ -5,7 +5,7 @@ The zip holds one folder, ``EPM2Mod-<version>/``, with what the commands for cam
 
 - the package (``RepoPaths.package``, with the built app page ``RepoPaths.app``);
 - the data (``data_files``): the build description and its patch specs, the pointer that pins it, the film records,
-  and the release's manifest (``paths.MANIFEST``), which names these locations and holds the version under ``paths.RELEASE_KEY``, by
+  the camera commands' allow-list, and the release's manifest (``paths.MANIFEST``), which names these locations and holds the version under ``paths.RELEASE_KEY``, by
   which ``catalogue.locate`` knows a release folder;
 - the files of ``RepoPaths.release_files`` at the top: the launchers, their README and the licence files. A file that
   is a program in the checkout is a program in the zip.
@@ -54,7 +54,7 @@ def data_files(paths: RepoPaths, version: str) -> list[tuple[str, bytes]]:
     tested = release_build(paths, version)
     description = release_description(paths, version)
     build = description_path(paths, description.name)
-    sources = [build, paths.film_records]
+    sources = [build, paths.film_records, paths.cam_allow]
     variant = (
         () if description.no_stabilizer is None else description.no_stabilizer.specs
     )
@@ -78,6 +78,7 @@ def data_files(paths: RepoPaths, version: str) -> list[tuple[str, bytes]]:
                 ("specs", paths.specs),
                 ("label_spec", paths.label_spec),
                 ("film_records", paths.film_records),
+                ("cam_allow", paths.cam_allow),
                 ("cache", paths.location("cache")),
                 ("app", paths.app),
             )
@@ -97,16 +98,27 @@ def data_files(paths: RepoPaths, version: str) -> list[tuple[str, bytes]]:
     ]
 
 
+#: The macOS camera helper built for Apple silicon and Intel Macs (the Installer workflow's helper job), in the package
+#: folder beside its source: a user's Mac has no swiftc (``macptp.SHIPPED``).
+MAC_HELPER = "ptp_helper"
+
+
 def release_files(paths: RepoPaths, version: str) -> list[tuple[str, bytes]]:
     """Return the files of the release: their path in the folder, and their content.
 
     Raises:
-        BuildError: if the app page is not built or a file is missing.
+        BuildError: if the app page is not built, the macOS camera helper is missing, or a file is missing.
     """
     app = paths.app
     if not (app / "index.html").is_file():
         raise BuildError(
             f"{app}: the app page is not built: npm ci && npm run build:app"
+        )
+    helper = paths.package / MAC_HELPER
+    if not helper.is_file():
+        raise BuildError(
+            f"{helper}: the macOS camera helper is missing, so the release could not tether on a Mac: build it on a "
+            "Mac (the Installer workflow's helper job does)"
         )
     sources = [(path.name, path) for path in paths.release_files]
     sources += list(_package(paths))

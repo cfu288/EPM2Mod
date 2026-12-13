@@ -25,6 +25,11 @@ API (JSON):
   cannot drive a camera). ``POST /api/webcam`` with ``{"action": "start", "width": 1280}`` or ``{"action": "stop"}``.
 - ``GET /webcam/stream.mjpg``: the webcam's motion JPEG stream, for the page and for OBS (no token: OBS sends none;
   the Host must still be this server).
+- ``GET /api/tether``: the tether run (``camtether.Tether.state``), or ``{"status": "idle", "folder": ""}``.
+  ``POST /api/tether/start`` with ``{"folder": PATH, "only": "both", "jpeg" or "raw"}``: start one, which waits for
+  the camera. ``POST /api/tether/shoot``: one photo from the computer. ``POST /api/tether/stop``: end it.
+  ``POST /api/tether/choose``: the folder picked in the system's dialog (macOS), or 501. ``POST /api/tether/open``:
+  show the run's folder in the system's file manager.
 
 The server stops by itself on ``POST /api/quit`` (the page's Close the installer), or when no page has called it for
 ``IDLE_SECONDS`` and no job runs (the page was closed).
@@ -34,11 +39,13 @@ Every other path is a file of the built app page (``RepoPaths.app``, ``npm run b
 
 from __future__ import annotations
 
+import contextlib
 import hmac
 import io
 import json
 import mimetypes
 import secrets
+import subprocess
 import sys
 import threading
 import time
@@ -53,6 +60,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from . import camwebcam
+from . import camtether
 from . import cards as card_list
 from .catalogue import Locator
 from .errors import (
@@ -222,6 +230,7 @@ class App:
         restore_runner: Callable[..., Outcome] = run_restore,
         films_runner: Callable[..., Outcome] = run_films,
         webcam: camwebcam.Controller | None = None,
+        open_camera: Callable[[], Any] | None = None,
     ) -> None:
         """Make the app for a locator; the token is new and random. ``static``: the app page, default the locator's."""
         self.paths = paths
@@ -234,14 +243,75 @@ class App:
         self.description = paths.pinned_build()
         self.job: Job | None = None
         self.lock = threading.Lock()
+        #: Opens the camera's link for a tether run; default: the macOS MTP link with the checkout's allow-list.
+        self.open_camera = open_camera or self._open_mtp
+        self.tether: camtether.Tether | None = None
         self.last_seen = time.monotonic()
         self.quit = threading.Event()
         #: The webcam, or None when this folder cannot drive a camera (no allow-list in its manifest).
         self.webcam = webcam
 
+    def _open_mtp(self) -> Any:
+        """The camera over MTP (``macptp.open_mtp``), with the project's shell allow-list.
+
+        Raises:
+            StartError: no camera, not macOS, or no helper.
+        """
+        from . import camshell, macptp
+        from .fileio import read_json
+
+        allow = read_json(self.paths.cam_allow)
+        return macptp.open_mtp(camshell.AllowList.load(allow))
+
+    def tether_state(self) -> dict[str, Any]:
+        """The tether run's state, or idle with no folder; ``available`` is False where tethering is not offered."""
+        if self.tether is None:
+            return {
+                "available": TETHER_AVAILABLE,
+                "status": "idle",
+                "folder": "",
+                "only": "both",
+            }
+        return self.tether.state()
+
+    def tether_start(self, body: Any) -> dict[str, Any]:
+        """Start a tether run from the body of ``POST /api/tether/start``.
+
+        Raises:
+            ValueError: a bad body, or a run is going.
+        """
+        if not TETHER_AVAILABLE:
+            raise ValueError("tethering works on macOS only")
+        if not isinstance(body, dict) or not isinstance(body.get("folder"), str):
+            raise ValueError("give the folder")
+        only = body.get("only", "both")
+        if only not in camtether.KINDS:
+            raise ValueError("only is both, jpeg or raw")
+        folder = Path(body["folder"]).expanduser()
+        if not folder.is_absolute():
+            raise ValueError("the folder needs its full path")
+        with self.lock:
+            if self.tether is not None and self.tether.status in camtether.RUNNING:
+                raise ValueError("tethering runs already: stop it first")
+            self.tether = camtether.Tether(
+                self.open_camera, folder, only, say=lambda _: None
+            )
+            tether = self.tether
+        threading.Thread(target=self._tether_run, args=(tether,), daemon=True).start()
+        return tether.state()
+
+    @staticmethod
+    def _tether_run(tether: camtether.Tether) -> None:
+        """Run ``tether``; its error shows in its state."""
+        with contextlib.suppress(Exception):
+            tether.run(first_wait=None)
+
     def idle(self, now: float, limit: float = IDLE_SECONDS) -> bool:
-        """Return True if no page has called the server for ``limit`` seconds and no job runs."""
+        """Return True if no page has called the server for ``limit`` seconds and no job or tether run runs."""
         running = self.job is not None and not self.job.done
+        running = running or (
+            self.tether is not None and self.tether.status in camtether.RUNNING
+        )
         streaming = self.webcam is not None and self.webcam.status in (
             "starting",
             "streaming",
@@ -441,6 +511,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(HTTPStatus.OK, app.webcam.state())
         elif path == "/webcam/stream.mjpg" and app.webcam is not None:
             camwebcam.send_mjpeg(self, app.webcam.latest, app.webcam.report)
+        elif path == "/api/tether":
+            self._json(HTTPStatus.OK, app.tether_state())
         elif path == "/api/job":
             self._json(HTTPStatus.OK, app.job.state() if app.job else None)
         elif path == "/api/zip":
@@ -460,17 +532,47 @@ class Handler(BaseHTTPRequestHandler):
             self._file(path)
 
     def do_POST(self) -> None:
-        """Answer ``POST /api/make`` and ``POST /api/quit``."""
+        """Answer ``POST /api/make``, the tether calls and ``POST /api/quit``."""
         if self._refused():
             return
-        if urlsplit(self.path).path == "/api/quit":
+        path = urlsplit(self.path).path
+        if path == "/api/quit":
             self.app.quit.set()
             self._json(HTTPStatus.OK, {"ok": True})
             return
-        if urlsplit(self.path).path == "/api/webcam":
+        if path == "/api/webcam":
             self._webcam()
             return
-        if urlsplit(self.path).path != "/api/make":
+        tether = self.app.tether
+        if path in ("/api/tether/shoot", "/api/tether/stop"):
+            if tether is None or tether.status not in camtether.RUNNING:
+                self._json(HTTPStatus.CONFLICT, {"error": "tethering is not running"})
+                return
+            if path.endswith("shoot"):
+                tether.shoot()
+            else:
+                tether.stop()
+            self._json(HTTPStatus.OK, tether.state())
+            return
+        if path == "/api/tether/open":
+            if tether is None:
+                self._json(HTTPStatus.CONFLICT, {"error": "tethering has not started"})
+            elif open_folder(tether.folder):
+                self._json(HTTPStatus.OK, {"ok": True})
+            else:
+                self._json(HTTPStatus.NOT_FOUND, {"error": "the folder is not there"})
+            return
+        if path == "/api/tether/choose":
+            folder = choose_folder()
+            if folder is None:
+                self._json(
+                    HTTPStatus.NOT_IMPLEMENTED,
+                    {"error": "the folder dialog is on macOS only"},
+                )
+            else:
+                self._json(HTTPStatus.OK, {"folder": folder})
+            return
+        if path not in ("/api/make", "/api/tether/start"):
             self._json(HTTPStatus.NOT_FOUND, {"error": "no such call"})
             return
         if self.headers.get_content_type() != "application/json":
@@ -485,6 +587,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             body = json.loads(self.rfile.read(length))
+            if path == "/api/tether/start":
+                self._json(HTTPStatus.ACCEPTED, self.app.tether_start(body))
+                return
             job = self.app.start(body)
         except (ValueError, Epm2ModError) as error:
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
@@ -530,6 +635,36 @@ class Handler(BaseHTTPRequestHandler):
             return
         kind = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
         self._send(HTTPStatus.OK, target.read_bytes(), kind)
+
+
+#: Tethering is offered on macOS only (the ImageCaptureCore helper); Windows and Linux are notes for later.
+TETHER_AVAILABLE = sys.platform == "darwin"
+
+
+def open_folder(folder: Path) -> bool:
+    """Show ``folder`` in Finder; return False when it is not there."""
+    if not folder.is_dir():
+        return False
+    subprocess.Popen(["open", str(folder)])
+    return True
+
+
+def choose_folder(
+    run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> str | None:
+    """Return the folder picked in macOS's folder dialog, "" when cancelled, or None when there is no dialog."""
+    if sys.platform != "darwin":
+        return None
+    answer = run(
+        [
+            "osascript",
+            "-e",
+            'POSIX path of (choose folder with prompt "Where should the photos go?")',
+        ],
+        capture_output=True,
+        text=True,
+    )
+    return answer.stdout.strip().rstrip("/") if answer.returncode == 0 else ""
 
 
 def server(app: App, port: int = 0) -> ThreadingHTTPServer:

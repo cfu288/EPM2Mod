@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useReducer, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useReducer, useState } from 'react'
 import { ArrowDownTrayIcon, ArrowPathIcon } from '@heroicons/react/20/solid'
 import {
   choicesOf,
@@ -17,6 +17,8 @@ import {
 } from '@epm2mod/ui'
 import { api, type ArtSlot, type Build, type Card, type Firmware, type Job } from './api'
 import { FLOWS, initial, labels, noStabilizer, onTimeline, reduce, startReady } from './flow'
+import { Choice, primary, secondary, Step } from './parts'
+import { TetherPage } from './Tether'
 import { Timeline } from './Timeline'
 import { Webcam } from './Webcam'
 
@@ -57,23 +59,6 @@ function stages(job: Job | null, firmware: Firmware) {
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-const primary =
-  'btn bg-ink hover:text-ink disabled:bg-rule justify-center px-6 py-3 text-base text-white hover:bg-white'
-const secondary = 'btn justify-center px-6 py-3 text-base'
-
-/** One step's page: its title, its content and its buttons. */
-function Step({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
-  return (
-    <section aria-labelledby="step-title" className="space-y-6">
-      <h1 id="step-title" className="font-display text-3xl font-extrabold tracking-tight">
-        {title}
-      </h1>
-      {children}
-      {actions && <div className="flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:justify-end">{actions}</div>}
-    </section>
-  )
-}
-
 function BackButton({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className={`${secondary} sm:mr-auto`}>
@@ -113,44 +98,6 @@ const DEFAULT_MENU: ArtSlot[] = PRESET.map((id, index) => ({
   film: filmById(id).name,
 }))
 
-/** One choice: a large radio with a title and one line under it, and more content when chosen. */
-function Choice(props: {
-  group: string
-  title: string
-  line?: string
-  checked: boolean
-  onChoose: () => void
-  children?: ReactNode
-}) {
-  const id = useId()
-  return (
-    <div className={`border p-4 ${props.checked ? 'border-ink' : 'border-rule'}`}>
-      <div className="flex items-start gap-x-3">
-        <input
-          id={id}
-          type="radio"
-          name={props.group}
-          aria-describedby={props.line ? `${id}-line` : undefined}
-          checked={props.checked}
-          onChange={props.onChoose}
-          className="accent-ink mt-1 size-4"
-        />
-        <div>
-          <label htmlFor={id} className="block cursor-pointer font-bold">
-            {props.title}
-          </label>
-          {props.line && (
-            <p id={`${id}-line`} className="text-ink-soft text-sm">
-              {props.line}
-            </p>
-          )}
-        </div>
-      </div>
-      {props.checked && props.children}
-    </div>
-  )
-}
-
 function StartStep(props: {
   zip: boolean
   onZip: (zip: boolean) => void
@@ -159,6 +106,8 @@ function StartStep(props: {
   onCard: (card: string) => void
   onNext: () => void
   ready: boolean
+  /** Open the tether screen; undefined where tethering is not offered (it runs on macOS only). */
+  onTether?: () => void
 }) {
   return (
     <Step
@@ -227,6 +176,14 @@ function StartStep(props: {
           }}
         />
       </div>
+      {props.onTether && (
+        <p className="text-sm">
+          <button type="button" onClick={props.onTether} className="underline">
+            Shoot tethered
+          </button>
+          : each photo you take lands on this computer. It needs the EPM2Mod USB developer build on the camera.
+        </p>
+      )}
     </Step>
   )
 }
@@ -549,7 +506,7 @@ function InstallStep(props: {
   )
 }
 
-export default function App() {
+function Installer({ onTether }: { onTether: () => void }) {
   const looks = useLooks(presetSlots)
   const [state, dispatch] = useReducer(reduce, initial)
   const [build, setBuild] = useState<Build | null>(null)
@@ -574,6 +531,19 @@ export default function App() {
       },
       (error: unknown) => {
         dispatch({ type: 'problem', problem: message(error) })
+      },
+    )
+  }, [])
+
+  // tethering is offered where the server says so (macOS); a server without it answers an error
+  const [tether, setTether] = useState(false)
+  useEffect(() => {
+    api.tether().then(
+      (run) => {
+        setTether(run.available !== false)
+      },
+      () => {
+        setTether(false)
       },
     )
   }, [])
@@ -711,6 +681,7 @@ export default function App() {
               go('firmware')
             }}
             ready={build !== null && startReady(state)}
+            onTether={tether ? onTether : undefined}
           />
         )}
         {step === 'firmware' && (
@@ -780,5 +751,27 @@ export default function App() {
         )}
       </main>
     </PageFrame>
+  )
+}
+
+/** The page that `#page=tether` in the address opens, else the installer. */
+const firstView = () =>
+  new URLSearchParams(window.location.hash.slice(1)).get('page') === 'tether' ? 'tether' : 'install'
+
+/** The local app: the installer, or the tether page that its first step links to. */
+export default function App() {
+  const [view, setView] = useState<'install' | 'tether'>(firstView)
+  return view === 'tether' ? (
+    <TetherPage
+      onBack={() => {
+        setView('install')
+      }}
+    />
+  ) : (
+    <Installer
+      onTether={() => {
+        setView('tether')
+      }}
+    />
   )
 }

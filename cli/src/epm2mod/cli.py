@@ -765,6 +765,25 @@ COMMANDS: dict[str, Command] = {
             {6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools"},
         ),
         Command(
+            "camera tether",
+            DEVELOPERS,
+            "Write each photo the camera takes into a folder on this computer, under its camera file name: shot "
+            "with the camera's shutter button, or from this computer with --shoot (USB mode MTP, build "
+            "usb-tools-6).",
+            "a line per file written; with --report, the run's report and a PASS or FAIL line per check",
+            True,
+            "",
+            (
+                "epm2mod camera tether ~/tether",
+                "epm2mod camera tether ~/tether --shoot 3 --report REPORT",
+            ),
+            {},
+            {
+                1: "a check of --report failed",
+                6: "no camera in USB mode MTP, or a firmware without the USB operations: the line names the fix",
+            },
+        ),
+        Command(
             "camera agent",
             DEVELOPERS,
             "Install, remove or check the per-user macOS agent that gives the camera commands the camera in USB "
@@ -1769,6 +1788,31 @@ def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera tether``."""
+    from . import camshell, camtether, macptp
+
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    settings = camtether.command_settings(args.raw_jpeg, args.debug_log)
+    report = camtether.run(
+        lambda: macptp.open_mtp(allow),
+        Path(args.folder).expanduser(),
+        shoot=args.shoot,
+        count=args.count,
+        only=args.only,
+        settings=settings,
+        say=_hint,
+    )
+    print(f"{len(report.files)} files written")
+    if not args.report:
+        return 0
+    checks = camtether.verdict(report, args.shoot, args.count)
+    camtether.write_report(report, Path(args.report).expanduser(), checks)
+    for name, passed, detail in checks:
+        print(f"{'PASS' if passed else 'FAIL'} {name}: {detail}")
+    return 0 if all(passed for _, passed, _ in checks) else DIFFERS
+
+
 def _cam_agent(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera agent``."""
     from . import macptp
@@ -2146,6 +2190,7 @@ HANDLERS: dict[str, Handler] = {
     "camera run": _cam,
     "camera snapshot": _cam,
     "camera diff": _cam,
+    "camera tether": _cam_tether,
     "camera agent": _cam_agent,
     "camera usb-mode": _cam_usb_mode,
     "camera battery": _cam_battery,
@@ -2563,6 +2608,44 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             choices=tuple(USB_MODES),
             help="mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: "
             "the camera asks",
+        )
+    elif command == "camera tether":
+        parser.add_argument(
+            "folder", metavar="DIR", help="the folder the photos go into"
+        )
+        parser.add_argument(
+            "--shoot",
+            metavar="N",
+            type=int,
+            default=0,
+            help="take N photos from this computer, one after another, then stop",
+        )
+        parser.add_argument(
+            "--count",
+            metavar="N",
+            type=int,
+            help="stop after N photos have landed; default: run until Ctrl-C",
+        )
+        parser.add_argument(
+            "--only",
+            choices=("both", "jpeg", "raw"),
+            default="both",
+            help="which files of each photo to keep: %(choices)s; default: %(default)s",
+        )
+        parser.add_argument(
+            "--raw-jpeg",
+            action="store_true",
+            help="set the camera to RAW+JPEG for the run over the cable, and back at the end (the monitor is always dimmed for the run and set back)",
+        )
+        parser.add_argument(
+            "--debug-log",
+            action="store_true",
+            help="switch the camera's Debug Log On for the run over the cable, and back at the end",
+        )
+        parser.add_argument(
+            "--report",
+            metavar="FILE",
+            help="write the run's report (JSON) with its checks; exit 1 if a check fails",
         )
     elif command == "camera agent":
         parser.add_argument(
