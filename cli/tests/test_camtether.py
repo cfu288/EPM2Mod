@@ -228,6 +228,26 @@ class WatcherTests(unittest.TestCase):
         card.shoot("P1010002.JPG", 10)
         self.assertEqual([p.name for p in watcher.poll()], ["P1010002.JPG"])
 
+    def test_no_poll_on_the_link_from_the_shutter_to_the_first_frame(self) -> None:
+        # camera tether run 2026-12-13: the poll's objsync and reads during the restart made it 0.9 s to 1.3 s longer
+        card = Card()
+        card.objsync = True
+        watcher = camtether.Watcher(card, lambda text: None)
+        watcher.cam.wait = lambda seconds: None
+        stream = threading.Event()
+        stream.set()
+        watcher.stream = stream
+        watcher.poll()
+        stream.clear()  # the shutter: ``Recorder.photo``
+        card.shoot("P1010002.JPG", 10, event=True)
+        sent = len(card.reads), len(card.order)
+        self.assertEqual(watcher.poll(), [])
+        self.assertEqual((len(card.reads), len(card.order)), sent)  # no read, no peek, no objsync
+        stream.set()  # the first frame after the restart
+        self.assertEqual([p.name for p in watcher.poll()], ["P1010002.JPG"])
+        self.assertEqual(card.reads[sent[0]], 0x1004)  # the poll starts only now
+        self.assertIn(camlink.OBJSYNC, card.reads[sent[0] :])
+
     def test_no_photo_read_before_the_stream_runs_again(self) -> None:
         card = Card()
         watcher = camtether.Watcher(card, lambda text: None)
@@ -235,7 +255,7 @@ class WatcherTests(unittest.TestCase):
         card.shoot("P1010002.JPG", 10, event=True)
         self.assertEqual(len(watcher.poll()), 1)
         flowing = threading.Event()  # what ``camera live`` gives: the recorder's first frame after the restart
-        watcher.before_read = lambda: flowing.wait(5)
+        watcher.stream = flowing
         got: list[bytes] = []
         thread = threading.Thread(target=lambda: got.append(watcher.fetch(1)[1]))
         thread.start()

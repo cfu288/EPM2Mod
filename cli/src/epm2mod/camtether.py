@@ -26,6 +26,7 @@ HTTP and writes each into a folder with the camera's file name.
 from __future__ import annotations
 
 import json
+import threading
 import struct
 import time
 import urllib.error
@@ -82,9 +83,11 @@ class Watcher:
         self.link, self.say = link, say
         #: The recipe context of the card's objsync, which waits for the card to be idle.
         self.cam = camrecipes.Cam(link, say)
-        #: Called before a photo is read: ``camera live`` waits there until the stream runs again after a photo,
-        #: so that the reads do not slow the restart (photo pauses 6.2 s and 4.3 s with tether, 3.6 s without).
-        self.before_read: Callable[[], object] | None = None
+        #: Set while ``camera live``'s stream runs (``camh264.Recorder.flowing``), clear from a photo's shutter to
+        #: the first frame after the restart. While it is clear tether sends nothing: ``poll`` skips and ``fetch``
+        #: waits. Its objsync and reads during the restart made the restart 1.3 s and 0.9 s longer (camera tether
+        #: run 2026-12-13, ef9e07b2: restarts 2.75 s and 3.71 s, against 1.46 s and 2.79 s without tether).
+        self.stream: threading.Event | None = None
         self.photos: list[Photo] = []
         #: The handles seen in this connection; None until the first poll (or after ``rebase``).
         self.seen: set[int] | None = None
@@ -103,6 +106,8 @@ class Watcher:
         Raises:
             UnavailableError: when the camera does not answer.
         """
+        if self.stream is not None and not self.stream.is_set():
+            return []  # a photo's restart runs: ask again at the next poll
         free = free_bytes(self.link)
         # the first poll too: over MTP the camera's list can be stale at the start, and its old photos would look
         # new after the next objsync (camera tether run on 6d8b75e9: four photos of earlier runs)
@@ -165,8 +170,8 @@ class Watcher:
         photo = next((p for p in self.photos if p.number == number), None)
         if photo is None:
             raise KeyError(f"no photo {number}")
-        if self.before_read is not None:
-            self.before_read()
+        if self.stream is not None:
+            self.stream.wait(FETCH_WAIT)
         # the size now: usb-tools-6's objsync gives the list a file's size again when it grew since it was listed
         size = object_info(self.link, photo.handle)[1]
         data = read_object(self.link, photo.handle, size)
