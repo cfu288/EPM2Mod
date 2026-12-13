@@ -442,6 +442,19 @@ class Tether:
             cam.wait(POLL)
 
 
+def command_settings(raw_jpeg: bool, debug_log: bool) -> dict[int, int]:
+    """Return the settings ``camera tether`` sets over the cable for its run, written back at the end.
+
+    The monitor is dimmed always (``camrecipes.DIM_MONITOR``); ``raw_jpeg`` adds RAW+JPEG, ``debug_log`` Debug Log On.
+    """
+    settings = dict(camrecipes.DIM_MONITOR)
+    if raw_jpeg:
+        settings |= camrecipes.RAW_AND_JPEG
+    if debug_log:
+        settings[camrecipes.DEBUG_LOG] = 1
+    return settings
+
+
 def run(
     open_link: Callable[[], Transport],
     folder: Path,

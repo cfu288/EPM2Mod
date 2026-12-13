@@ -961,7 +961,7 @@ epm2mod camera tether [-h] [--shoot N] [--count N] [--only {both,jpeg,raw}] [--r
 | `--shoot N` | take N photos from this computer, one after another, then stop |  |
 | `--count N` | stop after N photos have landed; default: run until Ctrl-C |  |
 | `--only ONLY` | which files of each photo to keep: %(choices)s; default: both | both |
-| `--raw-jpeg` | set the camera to RAW+JPEG for the run over the cable, and back at the end |  |
+| `--raw-jpeg` | set the camera to RAW+JPEG for the run over the cable, and back at the end (the monitor is always dimmed for the run and set back) |  |
 | `--debug-log` | switch the camera's Debug Log On for the run over the cable, and back at the end |  |
 | `--report FILE` | write the run's report (JSON) with its checks; exit 1 if a check fails |  |
 

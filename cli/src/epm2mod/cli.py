@@ -1743,12 +1743,10 @@ def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera tether``."""
-    from . import camrecipes, camshell, camtether, macptp
+    from . import camshell, camtether, macptp
 
     allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
-    settings = dict(camrecipes.RAW_AND_JPEG) if args.raw_jpeg else {}
-    if args.debug_log:
-        settings[camrecipes.DEBUG_LOG] = 1
+    settings = camtether.command_settings(args.raw_jpeg, args.debug_log)
     report = camtether.run(
         lambda: macptp.open_mtp(allow),
         Path(args.folder).expanduser(),
@@ -2530,7 +2528,7 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         parser.add_argument(
             "--raw-jpeg",
             action="store_true",
-            help="set the camera to RAW+JPEG for the run over the cable, and back at the end",
+            help="set the camera to RAW+JPEG for the run over the cable, and back at the end (the monitor is always dimmed for the run and set back)",
         )
         parser.add_argument(
             "--debug-log",

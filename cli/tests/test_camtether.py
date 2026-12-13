@@ -194,6 +194,20 @@ class Settings(Base):
         self.assertEqual([(r["info"], r["ok"]) for r in report.settings_restored], [(447, True), (22, True), (10, True)])
         self.assertIn(("settings restored", True), [(n, p) for n, p, _ in camtether.verdict(report, count=1)])
 
+    def test_the_command_dims_the_monitor_and_writes_it_back(self) -> None:
+        self.camera.settings[31] = [2, 2]  # the owner's brightness
+        values = camtether.command_settings(raw_jpeg=True, debug_log=True)
+        self.assertEqual(values, {31: -7, 10: 1, 22: 1, 447: 1})
+        seen: list[list[int]] = []
+        self.clock.at.append((2.0, lambda: seen.append(list(self.camera.settings[31]))))
+        self.clock.at.append((3.0, self.camera.shoot))
+        report = tether(self.camera, self.dir, self.clock, count=1, settings=values)
+        self.assertEqual((seen, self.camera.settings[31]), ([[-7, -7]], [2, 2]))
+        self.assertIn((31, True), [(r["info"], r["ok"]) for r in report.settings_restored])
+        check = [(p, d) for n, p, d in camtether.verdict(report, count=1) if n == "settings restored"]
+        self.assertTrue(check[0][0])
+        self.assertIn("31: saved (2, 2), read back (2, 2)", check[0][1])
+
     def test_a_setting_that_is_not_written_back_fails_the_check(self) -> None:
         self.clock.at.append((1.0, lambda: self.camera.stuck.add(447)))  # the camera keeps Debug Log On
         self.clock.at.append((2.0, self.camera.shoot))
