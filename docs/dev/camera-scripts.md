@@ -379,7 +379,7 @@ Builds from `myset-panel-6` onward support scheduling one run over USB via setti
    uv run epm2mod camera run data/cam/script-arm.txt
    ```
 
-   This verifies the build label and `EPM2CMD.BIN` and sets USB mode to Storage and writes `2` to setting 448. Update the label `expect` lines when testing another build.
+   This verifies the build label and `EPM2CMD.BIN` and sets USB mode to Storage and writes `2` to setting 448. For another build, take its label lines from `tools/release-test/stage.py`. A unit test fails when the pin moves and this file still holds the old label.
 3. Unplug the USB cable (the camera powers off) and press **ON/OFF**.
 4. The run starts about 3 seconds after live view opens. The camera resets setting 448 to `1` and saves settings before executing step 1 so the next boot runs normally.
 5. After the end signal, reconnect over USB and run `uv run epm2mod camera run data/cam/script-after.txt` to verify setting 448 is cleared and `EPM2LOG.BIN` exists.
