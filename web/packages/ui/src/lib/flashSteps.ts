@@ -42,7 +42,7 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
   {
     id: 'hold-ok',
-    text: 'With the camera off, press and hold OK, the center of the arrow pad.',
+    text: 'With the camera off, press OK, the center of the arrow pad, and keep holding it.',
     alt: 'The OK button in the center of the arrow pad is held down.',
     scene: { ok: 'hold' },
   },
@@ -60,7 +60,7 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
   {
     id: 'wait',
-    text: 'Do not touch or turn off the camera until the lamp blinks, 1 to 2 minutes.',
+    text: 'Do not touch or turn off the camera: the lamp blinks after 1 to 2 minutes.',
     alt: 'The lamp on the front stays lit while the camera writes the update.',
     scene: { lamp: 'lit', handsOff: true },
   },
