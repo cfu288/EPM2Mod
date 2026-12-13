@@ -39,6 +39,12 @@ PACE = 0.1
 #: 47,880, limit 47,850, the byte total 1.29 x 2^31 with no effect). A planned restart comes this many frames before
 #: it, read every ``FRAMES_CHECK`` s. A ``segment`` above 0 restarts by time instead, for short gap probes.
 MARGIN_FRAMES = 1800  # 60 s at 29.97 fps
+#: Fewer frames left than this: the limit is the camera's own, and the run lifts it (usb-tools-8 nolimit sets
+#: 7,158,278, 66 h).
+LIFTED = 1_000_000
+#: W4: the longest gap between two served frames of a run with no restart (0.29 s in the camera runs of 2026-12-13,
+#: outside the restarts).
+GAP_MAX = 0.5
 FRAMES_CHECK = 5.0
 SEGMENT = 0.0
 #: A planned restart: with no new recording this long after the end press, the run starts it as after any end.
@@ -72,6 +78,9 @@ class Recorder(Protocol):
 
     def frames_left(self) -> int:
         """Return how many frames the recording may still make before the camera ends it (peeks only)."""
+
+    def lift_limit(self) -> bool:
+        """Lift the recording's frame limit (usb-tools-8 nolimit); return True if the camera took it."""
 
     def trace(self) -> str:
         """The camera's state in one short line, read with peeks only (logged at each change during a restart)."""
@@ -342,8 +351,8 @@ def verdicts(
         ),
         (
             "W4",
-            span >= seconds and gap <= 2.0,
-            f"{span:.0f} s, longest gap {gap:.2f} s",
+            span >= seconds and gap <= GAP_MAX and not report["restarts"],
+            f"{span:.0f} s, longest gap {gap:.2f} s, {len(report['restarts'])} restarts",
         ),
         (
             "W5",
@@ -616,13 +625,25 @@ def _stream(
     before = 0  # the last frame number of the recording being ended
     seen = ""  # the last camera state logged during a restart
     checked = clock()  # when the frame count was last read
+    lift = True  # False once the camera refused nolimit
     while not stop.is_set() and not (seconds and clock() - began >= seconds):
         due = False
         if ended is None and every > 0:
             due = clock() - segment >= every
         elif ended is None and clock() - checked >= FRAMES_CHECK:
             checked = clock()
-            due = recorder.frames_left() <= MARGIN_FRAMES
+            left = recorder.frames_left()
+            if left < LIFTED and reader.last >= 30 and lift:
+                # the camera sets the limit at each start, from the frame count 30 on it stays (RECORDING-END.md 5.1)
+                if recorder.lift_limit():
+                    line(f"limit: lifted (was {left} frames from the end)")
+                    left = recorder.frames_left()
+                else:
+                    lift = False  # a firmware without nolimit: restart before the limit, as before
+                    line(
+                        "limit: not lifted by this firmware; the recording restarts before it"
+                    )
+            due = left <= MARGIN_FRAMES
         if due:
             # the reader keeps polling through the restart: the samples hold only 2 s, and a restart that blocked
             # the reader for 5 s lost the new recording's first second (camera R1b 2026-12-13, frames 1-28)

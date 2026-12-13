@@ -37,7 +37,7 @@ Camo, Mark One for the E-M5).
 | W1 | No admin rights anywhere | Agent installation writes only under the user's home directory; no command, help text, or message in `camera webcam` or `camera agent` mentions `sudo`; neither command invokes `sudo` | fake (test), camera (run R1 uses only these commands) |
 | W2 | The same transport professional tools use | The helper's hello message reports USB product 0x012F (MTP), and the report records it | camera R1 |
 | W3 | 1080p at 30 fps | Decoded frames are 1920 x 1080; served frame rate over the run is at least 29.5 fps; missed encoder frames are under 1 % | fake (counters), camera R1 |
-| W4 | 1,000 s clean | Run lasts at least 1,000 s; no gap between served frames exceeds 2.0 s, including planned restarts; no unplanned stream termination | fake (restart schedule), camera R1 |
+| W4 | No end, any length (owner, 2026-12-13: a webcam is unlimited by definition) | The run has no restart and no end the user did not ask for, whatever its length; no gap between served frames over 0.5 s; the camera's limits are lifted while the card writes are off (usb-tools-8 nolimit, webcam-1) | fake (`test_no_restart_once_lifted`), camera: short probes per cap (RECORDING-END.md), then one long run |
 | W5 | Card writes off | Card free space (GetStorageInfo) is identical before and after; the firmware's skip counter is above 0; the switch word reads 0 after the session | fake, camera R1 |
 | W6 | Normal movies remain safe | After a session ends via (a) Ctrl-C, (b) unplugging the cable, or (c) pulling the battery, a movie recorded with the movie button and no cable is saved on the card and is larger than 1,000,000 bytes | camera R2 |
 | W7 | A source OBS and meeting apps can use | `/stream.mjpg` serves `multipart/x-mixed-replace` with one JPEG per part; `/` is a page containing only the stream; a client that connects before the first frame receives the first frame as soon as it arrives (fixing the POC's black OBS page) | fake (HTTP test), camera R1 (report counts frames served to each client) |
@@ -193,7 +193,7 @@ changed, so no hook check applies; when usb-tools-6 comes into the repository (F
 |---|---|---|
 | W1 | `test_camwebcam.NoAdmin.test_no_sudo` | no `sudo` in the webcam module |
 | W3 | `test_camwebcam.Stream.test_counts` | fake encoder at 29.97 fps for 20 s: served above 29.5 fps, 0 missed, 1920 x 1080 |
-| W4 | `test_camwebcam.Stream.test_restart_gap` | SEGMENT 6 s over 20 s: 2 restarts, longest gap at most 2 s |
+| W4 | `test_camwebcam.Stream.test_no_restart_once_lifted`, `.test_restart_gap` | the limit lifted after the start, no restart in 30 s past the stock limit; on a firmware without nolimit, the fallback restart's gap at most 1.45 s |
 | W8 | `test_camwebcam.Stream.test_end`, `test_cammovie.Session.test_golden` | ends with finish then close; transcript ends with the stop press, live 0x200, close; switch word 0 |
 | W5 | `test_cammovie.Session.test_golden` | skipped writes above 0, switch word 0 after live 0x200 |
 | W7 | `test_camwebcam.Http.test_early_client`, `.test_page` | a client connected before frame 1 gets it as one `image/jpeg` part; `/` holds only the stream |

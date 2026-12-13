@@ -130,9 +130,21 @@ class Stream(unittest.TestCase):
         after = [b for a, b in zip(numbers, numbers[1:]) if b < a]
         self.assertEqual(after, [1, 1])  # each new recording is served from its first frame
 
+    def test_no_restart_once_lifted(self) -> None:
+        """With usb-tools-8 the run lifts the limit after the start and never restarts (W4: any length)."""
+        with mock.patch.object(W, "MARGIN_FRAMES", 47850 - 300):  # would be due after 300 frames
+            report, calls = session(30.0)
+        self.assertIn("lift", calls)
+        self.assertEqual(calls.count("end"), 0)
+        self.assertEqual(report.restarts, [])
+        self.assertTrue(any(text.startswith("limit: lifted") for _, text in report.lines))
+
     def test_restart_by_frames(self) -> None:
-        """By default the restart comes MARGIN_FRAMES before the camera's frame limit, not on a timer."""
-        with mock.patch.object(W, "MARGIN_FRAMES", 47850 - 300):  # due after 300 frames, about 10 s
+        """A firmware without nolimit: the restart comes MARGIN_FRAMES before the camera's frame limit."""
+        with (
+            mock.patch.object(W, "MARGIN_FRAMES", 47850 - 300),  # due after 300 frames, about 10 s
+            mock.patch.object(FakeRecorder, "refuse_lift", True),
+        ):
             report, calls = session(16.0)
         self.assertEqual(calls.count("end"), 1)
         self.assertTrue(9.0 <= report.restarts[0] <= 13.0)
@@ -300,18 +312,19 @@ class Verdicts(unittest.TestCase):
     """``verdicts`` decides each requirement from a saved report."""
 
     def good(self) -> dict[str, object]:
-        """A report that passes: 1,100 s at 29.97 fps, one restart gap of 1.9 s."""
+        """A report that passes: 1,100 s at 29.97 fps, no restart, gaps of one frame."""
         rows, t, n = [], 0.0, 0
         while t < 1100:
             n += 1
             rows.append((n, t - 0.02, t))
-            t += 1.9 if n == 18000 else 1001 / 30000
+            t += 1001 / 30000
         return {
             "product": 0x012F,
             "width": 1920,
             "height": 1080,
             "frames": rows,
             "missed": 0,
+            "restarts": [],
             "skipped": 2000,
             "free_before": 5,
             "free_after": 5,

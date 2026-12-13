@@ -116,12 +116,16 @@ class Clock:
 class FakeRecorder:
     """A ``camwebcam.Recorder`` over ``FakeRam``: records what was asked, in order."""
 
+    #: True: a firmware without nolimit (usb-tools-7 and before).
+    refuse_lift = False
+
     def __init__(self, ram: FakeRam, clock: Clock, calls: list[str]) -> None:
         """Use ``ram`` and ``clock``; append each call to ``calls``."""
         self.ram, self.clock, self.calls = ram, clock, calls
         #: R1d 2026-12-13: GUI 0x5300 and MOV_TASK ready 0.77 s after the end press; recording 0.47 s after a start
         #: press.
         self.ready_after, self.start_latency, self.ended_at = 0.77, 0.47, 0.0
+        self.limit = 47850
 
     def peek(self, address: int, length: int) -> bytes:
         """The fake's RAM."""
@@ -139,8 +143,16 @@ class FakeRecorder:
         self.ended_at = self.clock()
 
     def frames_left(self) -> int:
-        """The camera's frame limit (47,850) minus this recording's frames."""
-        return 47850 - self.ram.number
+        """The camera's frame limit (47,850, or 7,158,278 once lifted) minus this recording's frames."""
+        return self.limit - self.ram.number
+
+    def lift_limit(self) -> bool:
+        """nolimit: taken unless ``refuse_lift``."""
+        self.calls.append("lift")
+        if self.refuse_lift:
+            return False
+        self.limit = 7158278
+        return True
 
     def ready(self) -> bool:
         """Ready for a start press 0.77 s after the end press, as the camera was (R1d 2026-12-13)."""

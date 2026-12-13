@@ -320,6 +320,18 @@ class MovieRecorder:
         """
         return _word(self.peek, FRAME_LIMIT) - _word(self.peek, FRAMES)
 
+    def lift_limit(self) -> bool:
+        """Lift the recording's frame limit with usb-tools-8's nolimit; return True if the camera took it.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        answer = camprim.nolimit(self.link)
+        self._say(
+            f"nolimit: 0x{answer:04X}, frame limit {_word(self.peek, FRAME_LIMIT)}"
+        )
+        return answer == 0x2001
+
     def trace(self) -> str:
         """The GUI state, MOV_TASK's state and state function, and the media-writing flag, in one short line.
 
