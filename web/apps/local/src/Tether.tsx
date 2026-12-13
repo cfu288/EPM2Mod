@@ -289,10 +289,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   </li>
                   <li>If the camera shows a USB screen, choose MTP.</li>
                 </ol>
-                <p className="text-ink-soft text-sm">
-                  The photos so far are in the folder. Photos taken while the cable is out are saved on the
-                  camera&apos;s card.
-                </p>
+                <p className="text-ink-soft text-sm">The photos so far are in the folder.</p>
               </div>
             )}
             {run?.status === 'failed' && (
@@ -312,7 +309,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               <p role="alert">
                 The camera saves {run?.camera_saves === 'raw' ? 'RAW only' : 'JPEG only'}, and you keep{' '}
                 {run?.only === 'raw' ? 'RAW only' : 'JPEG only'}. On the camera, set MENU → Shooting Menu 1 → image
-                quality to {run?.only === 'raw' ? 'RAW' : 'a JPEG option'} or a RAW+JPEG option, ; this page notices the
+                quality to {run?.only === 'raw' ? 'RAW' : 'a JPEG option'} or a RAW+JPEG option. This page notices the
                 change within about 10 seconds. Or press Stop tethering, then Change settings.
               </p>
             )}
