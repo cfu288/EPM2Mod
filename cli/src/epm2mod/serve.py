@@ -45,6 +45,7 @@ import io
 import json
 import mimetypes
 import secrets
+import signal
 import subprocess
 import sys
 import threading
@@ -59,9 +60,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import camwebcam
+from . import cammovie, camwebcam
 from . import camtether
 from . import cards as card_list
+from .builds import BuildDescription
 from .catalogue import Locator
 from .errors import (
     BuildError,
@@ -685,24 +687,102 @@ def page_url(app: App, httpd: ThreadingHTTPServer) -> str:
 
 
 def make_webcam(paths: Locator) -> camwebcam.Controller | None:
-    """The app's webcam over USB mode MTP on macOS; None on another system, or outside a checkout (a release folder
-    has no camera allow-list yet)."""
-    from . import cammovie, camshell, macptp
+    """The app's webcam over USB mode MTP on macOS, from a checkout or a release folder; None on another system.
+
+    The camera's allow-list is read at each start (``paths.cam_allow``, which a release's manifest names), and the
+    video decoder comes from ``webcam_decoder``.
+    """
+    from . import camshell, macptp
     from .fileio import read_json
 
     if sys.platform != "darwin":
         return None  # this round the webcam is built and tested for macOS only (owner, 2026-12-13)
-    try:
-        allow = camshell.AllowList.load(read_json(paths.checkout().cam_allow))
-    except Epm2ModError:
-        return None
-    kept: dict[str, int] = {}  # the user's Debug Log value, across the sessions
+    # the user's Debug Log, brightness and Rec View, across the sessions
+    kept: dict[str, int] = {}
+    firmware = webcam_firmware(paths.pinned_build())
+
+    def open_link() -> Any:
+        """The camera over MTP with the shipped allow-list."""
+        return macptp.open_mtp(camshell.AllowList.load(read_json(paths.cam_allow)))
+
     return camwebcam.Controller(
+        # the camera's steps go to the server's log (start.log in a release): what was set, and what was restored
         lambda: cammovie.open_recorder(
-            lambda: macptp.open_mtp(allow), lambda _: None, kept
+            open_link,
+            lambda line: print(f"webcam: {line}", file=sys.stderr, flush=True),
+            kept,
+            firmware,
         ),
-        camwebcam.Decoder,
+        webcam_decoder,
     )
+
+
+def webcam_firmware(build: BuildDescription) -> cammovie.Firmware:
+    """The firmware the app's webcam takes: the webcam builds, and this installer's own build when it is one (a
+    release's build carries the release's date as its label); and what to tell a camera with another firmware.
+    """
+    if not cammovie.webcam_build(build.specs):
+        return cammovie.Firmware()
+    return cammovie.Firmware(
+        {**cammovie.WEBCAM_LABELS, build.label or "": build.name},
+        "install this installer's firmware (select Back to the installer and follow its steps), then plug the "
+        "camera in again",
+    )
+
+
+#: PyAV for the webcam's decoder, pinned with the sha256 of each wheel (a release installs it on the first start).
+PYAV_REQUIREMENTS = Path(__file__).with_name("webcam-requirements.txt")
+
+
+def webcam_decoder(width: int) -> camwebcam.Decoder:
+    """``camwebcam.Decoder(width)``; in a release folder without PyAV, install it first (once, into the folder).
+
+    A release's start script names its uv (``EPM2MOD_UV``) and the folder for PyAV (``EPM2MOD_PYAV``); uv installs
+    only the wheels whose sha256 ``PYAV_REQUIREMENTS`` lists.
+
+    Raises:
+        StartError: PyAV is missing and could not be installed.
+    """
+    import importlib
+    import os
+
+    from .camlink import StartError
+
+    folder = os.environ.get("EPM2MOD_PYAV")
+    if folder and folder not in sys.path:
+        sys.path.insert(0, folder)
+    try:
+        importlib.import_module("av")
+    except ImportError:
+        uv = os.environ.get("EPM2MOD_UV")
+        if not (uv and folder):
+            raise StartError(
+                "PyAV is not installed: run `uv sync --extra webcam`"
+            ) from None
+        done = subprocess.run(
+            [
+                uv,
+                "pip",
+                "install",
+                "--quiet",
+                "--require-hashes",
+                "--python",
+                sys.executable,
+                "--target",
+                folder,
+                "-r",
+                str(PYAV_REQUIREMENTS),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        importlib.invalidate_caches()
+        if done.returncode != 0:
+            raise StartError(
+                "the webcam's video decoder (PyAV, about 30 MB) did not download: check the internet connection, "
+                "then start again"
+            )
+    return camwebcam.Decoder(width)
 
 
 def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
@@ -733,8 +813,15 @@ def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
         httpd.shutdown()
 
     threading.Thread(target=watch, daemon=True).start()
+    if threading.current_thread() is threading.main_thread():
+        # quitting the Mac app or closing the Terminal window: stop as Close the installer does
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, lambda *_: app.quit.set())
     try:
         httpd.serve_forever()
     finally:
         httpd.server_close()
+        if app.webcam is not None:
+            # end the camera session: the card writes come back and Debug Log, brightness and Rec View are restored
+            app.webcam.stop()
     print("The installer has closed.", flush=True)

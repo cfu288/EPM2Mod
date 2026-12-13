@@ -248,6 +248,7 @@ class FakeLink:
         self.guard = camshell.Guard(camshell.AllowList.load(allow))
         self.settings = {447: 0, 31: 0, 19: 5}  # Debug Log Off, monitor brightness 0, Rec View 0.5 s
         self.backlight = 1
+        self.label = "2027.02.04"  # webcam-2's build label
         #: A photo's save: the card reads busy this long after the full press (s; camera run T3, 2026-12-13: 2.96 s
         #: from the end key's release to card idle and live view, less 0.27 s to live view, less 0.75 s of shutter
         #: levels, gives 1.94 s after the last level, 2.44 s after the full press).
@@ -256,7 +257,9 @@ class FakeLink:
         self.card = {1: ("PC120001.MOV", 0), 2: ("PC120002.MOV", 21282424), 3: ("PC120003.MOV", 0)}
 
     def peek(self, address: int, length: int) -> bytes:
-        """The words above, else the encoder's RAM."""
+        """The words above, the build label, else the encoder's RAM."""
+        if address == W.LABEL:
+            return self.label.encode("utf-16-le")[:length].ljust(length, b"\x00")
         words = {
             self.GUI: self.gui,
             self.WRITING: int(self.clock() < self.saved_at),

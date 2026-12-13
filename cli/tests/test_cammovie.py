@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import unittest
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from epm2mod import cammovie as M
 from epm2mod import camlink, camrecipes
 
 from fake_encoder import Clock, FakeLink, FakeRam
+from support import ROOT
 
 GOLDEN = Path(__file__).with_name("golden") / "webcam-transcripts.json"
 
@@ -104,6 +106,29 @@ class Card(unittest.TestCase):
         self.assertEqual(link.settings[447], 1)
         rec.finish()
         self.assertEqual(link.settings[447], 0)
+
+    def test_wrong_firmware(self) -> None:
+        """Another build or Olympus's firmware: no live session; the sentence names the build to flash."""
+        for label, named in (("2027.01.23", "EPM2Mod 2027.01.23"), ("\x00" * 10, "Olympus's firmware")):
+            link, rec, _ = camera()
+            link.label = label
+            with self.assertRaises(M.WrongFirmware) as raised:
+                rec.start()
+            self.assertIn(named, str(raised.exception))
+            self.assertIn("webcam-2", str(raised.exception))
+            self.assertFalse(any(kind == "live" for kind, _ in link.log))
+
+    def test_webcam_labels_match_the_builds(self) -> None:
+        """Every build with usb-tools-9 or later is in WEBCAM_LABELS under its own label, and no other build is."""
+        builds = {}
+        for path in sorted((ROOT / "data" / "builds").glob("*.json")):
+            doc = json.loads(path.read_text())
+            if M.webcam_build(doc.get("specs", [])):
+                builds[doc["label"]] = path.stem
+        self.assertEqual(builds, M.WEBCAM_LABELS)
+        self.assertEqual(M.WEBCAM_LABELS[M.WEBCAM_LABEL], M.WEBCAM_BUILD)
+        self.assertTrue(M.webcam_build(["data/specs/usb-tools-10.json"]))
+        self.assertFalse(M.webcam_build(["data/specs/usb-tools-8.json", "data/specs/log-menu-4.json"]))
 
     def test_rec_view_off_then_back(self) -> None:
         """Rec View is Off while the session runs, so a photo goes back to live view at once; the user's value

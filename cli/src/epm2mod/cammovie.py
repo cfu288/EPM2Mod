@@ -10,8 +10,10 @@ the usb-live-view experiment notes (section 10 and the camera results of 2026-12
 
 from __future__ import annotations
 
+import re
 import struct
-from collections.abc import Callable
+from dataclasses import dataclass, field
+from collections.abc import Callable, Mapping, Sequence
 from typing import Literal
 
 from . import camprim, camrecipes
@@ -268,6 +270,8 @@ class MovieRecorder:
             {}
         )  # the muxer's track objects, found once a recording made them
         self.kept = {} if kept is None else kept
+        #: The firmware the session takes (``check_firmware``).
+        self.firmware = Firmware()
 
     # the Recorder protocol
 
@@ -287,9 +291,11 @@ class MovieRecorder:
             camrecipes.NotInLiveView: no shooting live view within ``LIVE_WAIT`` s.
             CardNotReady: no card, or a card the camera cannot record to.
             camrecipes.CardBusy: the camera still writes a photo.
+            WrongFirmware: the camera's firmware has no webcam (``check_firmware``).
             StartError: the firmware has no live operation, or no recording started.
             UnavailableError: the link failed.
         """
+        check_firmware(self.peek, self.firmware)
         answer = camprim.live(self.link, 1 | WRITES_OFF)
         if answer != 0x2001:
             raise StartError(
@@ -753,10 +759,81 @@ def _level(value: int) -> Literal[0, 1]:
     return 0 if value == 0 else 1
 
 
+#: The build label (YYYY.MM.DD in UTF-16) that the build label spec writes into the Firmware screen's text 0x7EBB2FEC + 30,
+#: read in the uncached view (lab 2026-12-13, webcam-2: both views read 2027.02.04 in the webcam rebuild's label lab).
+LABEL, LABEL_BYTES = 0xBEBB300A, 20
+#: The builds with the webcam's firmware side (usb-tools-9 or later: card writes off, live, nolimit), by label. A
+#: test checks it against every build description (``webcam_build``).
+WEBCAM_LABELS = {
+    "2027.02.03": "usb-tools-9",
+    "2027.02.04": "webcam-2",
+    "2027.02.05": "usb-tools-10",
+    "2027.02.06": "webcam-3",
+}
+#: The build to flash for the webcam (camera long run 2026-12-13: 2,402 s with no restart).
+WEBCAM_BUILD, WEBCAM_LABEL = "webcam-2", "2027.02.04"
+
+
+def webcam_build(specs: Sequence[str]) -> bool:
+    """Return True for a build whose specs give the webcam's firmware side (usb-tools-9 or later)."""
+    return any(re.search(r"usb-tools-(9|[1-9]\d)\.json$", spec) for spec in specs)
+
+
+@dataclass(frozen=True)
+class Firmware:
+    """Which firmware the webcam takes, by build label, and what to tell a camera with another one."""
+
+    labels: Mapping[str, str] = field(default_factory=lambda: dict(WEBCAM_LABELS))
+    fix: str = (
+        f"flash the EPM2Mod build {WEBCAM_BUILD} (its Firmware screen, at the end of the Setup Menu, reads "
+        f"EPM2Mod {WEBCAM_LABEL}), then plug the camera in again"
+    )
+
+
+class WrongFirmware(StartError):
+    """The camera's firmware has no webcam."""
+
+
+def firmware_label(peek: Callable[[int, int], bytes]) -> str | None:
+    """The camera's EPM2Mod build label (``2027.02.04``), or None for a firmware without one (Olympus's own).
+
+    Raises:
+        StartError: the firmware has no peek operation.
+        UnavailableError: the link failed.
+    """
+    text = peek(LABEL, LABEL_BYTES).decode("utf-16-le", "replace")
+    return text if re.fullmatch(r"\d{4}\.\d{2}\.\d{2}", text) else None
+
+
+def check_firmware(
+    peek: Callable[[int, int], bytes], firmware: Firmware = Firmware()
+) -> str:
+    """Return the camera's build label when its firmware has the webcam; peeks only.
+
+    Raises:
+        WrongFirmware: another build, Olympus's firmware, or a firmware without USB operations: the sentence says
+            what to install (``firmware.fix``).
+        UnavailableError: the link failed.
+    """
+    try:
+        label = firmware_label(peek)
+    except StartError:
+        raise WrongFirmware(
+            f"this camera's firmware has no webcam: {firmware.fix}"
+        ) from None
+    if label is None or label not in firmware.labels:
+        named = f"EPM2Mod {label}" if label else "Olympus's firmware"
+        raise WrongFirmware(
+            f"this camera runs {named}, which has no webcam: {firmware.fix}"
+        )
+    return label
+
+
 def open_recorder(
     open_link: Callable[[], Transport],
     say: Callable[[str], None],
     kept: dict[str, int] | None = None,
+    firmware: Firmware | None = None,
 ) -> MovieRecorder:
     """Open the camera and return its recorder; nothing is sent beyond the link's own start. Pass the same ``kept``
     to every session of one run.
@@ -768,7 +845,10 @@ def open_recorder(
         As ``MovieRecorder``.
     """
     link = open_link()
-    return MovieRecorder(link, Cam(link, say=say), kept)
+    recorder = MovieRecorder(link, Cam(link, say=say), kept)
+    if firmware is not None:
+        recorder.firmware = firmware
+    return recorder
 
 
 #: A normal 1080p movie: at least this many bytes per second recorded (the camera's 1080p is about 2.5 MB/s, 20 Mb/s).

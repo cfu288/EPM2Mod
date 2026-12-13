@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import http.client
+import io
 import json
 import tempfile
 import time
@@ -39,7 +41,7 @@ def controller(missing: bool = False) -> tuple[W.Controller, FakeRam]:
             raise UnavailableError("no Olympus camera in USB mode MTP: switch it off, plug the cable in, switch it on")
         return FakeRecorder(ram, clock, calls)
 
-    return W.Controller(open_recorder, lambda width: StubDecoder(), clock=clock, wait=clock.wait), ram
+    return W.Controller(open_recorder, lambda width: StubDecoder(), clock=clock, wait=clock.wait, port=0), ram
 
 
 class Controller(unittest.TestCase):
@@ -71,6 +73,52 @@ class Controller(unittest.TestCase):
         webcam.start()
         until(lambda: webcam.state()["status"] == "error")
         self.assertIn("plug the cable in", webcam.state()["error"])
+
+    def test_one_address_for_obs(self) -> None:
+        """The stream for OBS has one address for every session (a Stop and Start need no new OBS setup); another
+        site's name for this computer gets 403."""
+        webcam, _ = controller()
+        webcam.start()
+        until(lambda: webcam.state()["status"] == "streaming")
+        address = webcam.state()["address"]
+        port = int(address.rsplit(":", 1)[1])
+        for host, want in ((f"127.0.0.1:{port}", 200), ("evil.example:80", 403)):
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            conn.request("GET", "/stream.mjpg", headers={"Host": host})
+            self.assertEqual(conn.getresponse().status, want)
+            conn.close()
+        webcam.stop()
+        webcam.start()
+        until(lambda: webcam.state()["status"] == "streaming")
+        self.assertEqual(webcam.state()["address"], address)
+        webcam.stop()
+
+    def test_port_in_use_says_so(self) -> None:
+        """Another program on the port: error, naming it, and no session starts."""
+        import socket
+
+        with socket.socket() as taken:
+            taken.bind(("127.0.0.1", 0))
+            taken.listen()
+            webcam, _ = controller()
+            webcam.port = taken.getsockname()[1]
+            webcam.start()
+            self.assertEqual(webcam.state()["status"], "error")
+            self.assertIn(f"port {webcam.port}", webcam.state()["error"])
+            self.assertIsNone(webcam.thread)
+
+    def test_wrong_firmware_is_a_firmware_problem(self) -> None:
+        """A camera with other firmware: error, with the kind the page uses to offer the installer."""
+        from epm2mod import cammovie
+
+        def wrong() -> FakeRecorder:
+            raise cammovie.WrongFirmware("this camera runs Olympus's firmware, which has no webcam: install it")
+
+        webcam = W.Controller(wrong, lambda width: StubDecoder(), port=0)
+        webcam.start()
+        until(lambda: webcam.state()["status"] == "error")
+        self.assertEqual(webcam.state()["problem"], "firmware")
+        webcam.stop()
 
     def test_width_is_checked(self) -> None:
         """Only the three widths."""
@@ -122,6 +170,64 @@ class Server(unittest.TestCase):
         self.server.request("POST", "/api/webcam", {"action": "start"})
         until(lambda: self.webcam.status == "streaming")
         self.assertFalse(self.server.app.idle(time.monotonic() + 3600))
+
+
+class Close(unittest.TestCase):
+    """Close the installer ends the webcam's session, so the camera's settings come back (story S2)."""
+
+    def test_closing_the_app_stops_the_webcam(self) -> None:
+        import threading
+        from unittest import mock
+
+        webcam, _ = controller()
+        apps: list[serve.App] = []
+        real = serve.App
+
+        def app(*args: object, **kwargs: object) -> serve.App:
+            made = real(*args, **kwargs)  # type: ignore[arg-type]
+            apps.append(made)
+            return made
+
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "index.html").write_text("<!doctype html>")
+            paths = mock.Mock(app=Path(folder))
+            with mock.patch.object(serve, "make_webcam", return_value=webcam), mock.patch.object(
+                serve, "App", side_effect=lambda paths, webcam: app(RepoPaths(ROOT), static=Path(folder), webcam=webcam)
+            ):
+                quiet = io.StringIO()
+
+                def run() -> None:
+                    with contextlib.redirect_stdout(quiet):
+                        serve.serve(paths, browser=False)
+
+                running = threading.Thread(target=run)
+                running.start()
+                until(lambda: bool(apps))
+                webcam.start()
+                until(lambda: webcam.status == "streaming")
+                apps[0].quit.set()
+                running.join(15)
+        self.assertFalse(running.is_alive())
+        self.assertEqual(webcam.status, "stopped")
+
+
+class Firmware(unittest.TestCase):
+    """The installer's own build counts when it is a webcam build; the sentence says what to install."""
+
+    def test_the_release_build_and_its_date(self) -> None:
+        from dataclasses import replace
+
+        from epm2mod import cammovie
+
+        paths = RepoPaths(ROOT)
+        webcam = replace(paths.build("webcam-2"), label="2026.12.20")  # a release stamps its own date
+        firmware = serve.webcam_firmware(webcam)
+        self.assertEqual(firmware.labels["2026.12.20"], "webcam-2")
+        self.assertIn("Back to the installer", firmware.fix)
+        other = serve.webcam_firmware(paths.pinned_build())
+        if not cammovie.webcam_build(paths.pinned_build().specs):
+            self.assertEqual(other, cammovie.Firmware())
+            self.assertIn("webcam-2", other.fix)
 
 
 class NoWebcam(unittest.TestCase):

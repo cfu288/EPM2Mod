@@ -327,5 +327,81 @@ class FromTheZipTests(unittest.TestCase):
             self.assertEqual(run("build", "make", "x").returncode, 6)
 
 
+@support.needs(HAVE_APP, support.APP_NEEDED)
+class WebcamFromTheZipTests(unittest.TestCase):
+    """The shipped folder can start the webcam: its own code finds its allow-list and its pinned PyAV (story S2)."""
+
+    def setUp(self) -> None:
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        with mac_helper():
+            archive = release.make_release(PATHS, Path(self.folder.name), VERSION)
+        with zipfile.ZipFile(archive) as unpack:
+            unpack.extractall(self.folder.name)
+        self.top = Path(self.folder.name) / f"EPM2Mod-{VERSION}"
+
+    def test_the_app_starts_the_webcam_with_the_shipped_files(self) -> None:
+        # the zip's own code, as start.sh runs it on a Mac: the webcam reaches the camera's open with the shipped
+        # allow-list, then says what to do when no camera is there
+        script = (
+            "import sys, time\n"
+            "from epm2mod import catalogue, macptp, serve\n"
+            "from epm2mod.camlink import StartError\n"
+            "sys.platform = 'darwin'\n"
+            "seen = []\n"
+            "def open_mtp(allow):\n"
+            "    seen.append(len(allow.names))\n"
+            "    raise StartError('no Olympus camera in USB mode MTP')\n"
+            "macptp.open_mtp = open_mtp\n"
+            "serve.webcam_decoder = lambda width: object()\n"
+            "webcam = serve.make_webcam(catalogue.locate(project=sys.argv[1]))\n"
+            "webcam.port = 0\n"
+            "webcam.start(1280)\n"
+            "for _ in range(200):\n"
+            "    if webcam.state()['status'] == 'error': break\n"
+            "    time.sleep(0.05)\n"
+            "print(webcam.state()['status'], seen[0] > 0, webcam.state()['error'])\n"
+        )
+        env = dict(os.environ, PYTHONPATH=str(self.top / "cli" / "src"))
+        done = subprocess.run(
+            [sys.executable, "-c", script, str(self.top)],
+            cwd=self.top,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip(), "error True no Olympus camera in USB mode MTP")
+
+    def test_the_shipped_pyav_is_pinned_and_installed_with_its_hashes(self) -> None:
+        requirements = self.top / "cli" / "src" / "epm2mod" / "webcam-requirements.txt"
+        lines = requirements.read_text().splitlines()
+        self.assertIn("av==19.1.0 \\", lines)
+        self.assertGreater(sum("--hash=sha256:" in line for line in lines), 1)
+        start = (self.top / "start.sh").read_text()
+        self.assertIn('export EPM2MOD_UV="$PWD/$UV" EPM2MOD_PYAV="$PWD/.uv/pyav"', start)
+        # without PyAV, the app installs exactly these wheels into the folder, then decodes
+        from unittest import mock
+
+        from epm2mod import serve
+
+        with tempfile.TemporaryDirectory() as pyav:
+            env = {"EPM2MOD_UV": "/path/to/uv", "EPM2MOD_PYAV": pyav}
+            with mock.patch.dict(os.environ, env), mock.patch(
+                "importlib.import_module", side_effect=ImportError
+            ), mock.patch.object(serve.subprocess, "run") as run, mock.patch.object(
+                serve.camwebcam, "Decoder"
+            ) as decoder:
+                run.return_value = subprocess.CompletedProcess([], 0, "", "")
+                serve.webcam_decoder(1280)
+            command = run.call_args.args[0]
+            self.assertEqual(command[:4], ["/path/to/uv", "pip", "install", "--quiet"])
+            self.assertIn("--require-hashes", command)
+            self.assertEqual(command[command.index("--target") + 1], pyav)
+            self.assertEqual(command[-1], str(serve.PYAV_REQUIREMENTS))
+            decoder.assert_called_once_with(1280)
+
+
 if __name__ == "__main__":
     unittest.main()

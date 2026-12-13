@@ -26,7 +26,13 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .camlink import PEEK_MAX, StartError, Transport
-from .cammovie import VIDEO_CAPACITY, VIDEO_SAMPLES, find_samples, read_samples
+from .cammovie import (
+    VIDEO_CAPACITY,
+    VIDEO_SAMPLES,
+    WrongFirmware,
+    find_samples,
+    read_samples,
+)
 from .errors import UnavailableError
 
 Peek = Callable[[int, int], bytes]
@@ -343,6 +349,11 @@ class Report:
     #: One row per photo during the stream: asked, frames back (None: the stream did not come back), taken.
     photos: list[tuple[float, float | None, bool]] = field(default_factory=list)
 
+    def reset(self) -> None:
+        """Empty the report for a new session, keeping the object (a stream server holds it)."""
+        for name, value in Report().__dict__.items():
+            setattr(self, name, value)
+
     def save(self, path: Path) -> None:
         """Write the report as JSON."""
         path.write_text(json.dumps(self.__dict__, indent=1) + "\n")
@@ -509,7 +520,12 @@ def serve(latest: Latest, report: Report, port: int) -> http.server.ThreadingHTT
             """Print nothing per request."""
 
         def do_GET(self) -> None:
-            """Serve the page or the stream."""
+            """Serve the page or the stream, to this computer's own names only."""
+            host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+            if host not in ("127.0.0.1", "localhost"):
+                # a website that points its own name at 127.0.0.1 must not read the picture
+                self.send_error(403)
+                return
             if self.path == "/":
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html")
@@ -833,12 +849,20 @@ class Controller:
         make_decoder: Callable[[int], Jpegs],
         clock: Callable[[], float] = time.monotonic,
         wait: Callable[[float], None] = time.sleep,
+        port: int = 8484,
     ) -> None:
-        """Use ``open_recorder`` for each session and ``make_decoder(width)`` for its decoder; nothing starts yet."""
+        """Use ``open_recorder`` for each session and ``make_decoder(width)`` for its decoder, and serve the stream
+        for OBS on 127.0.0.1:``port`` (0: any free port, for tests); nothing starts yet.
+        """
         self.open_recorder, self.make_decoder = open_recorder, make_decoder
         self.clock, self.wait = clock, wait
         self.latest, self.report = Latest(), Report()
+        #: The stream for OBS on ``STREAM_PORT``, from the first start on (one address for every session).
+        self.port = port
+        self.server: http.server.ThreadingHTTPServer | None = None
         self.status, self.error, self.width = "idle", "", 1280
+        #: The kind of the error: "firmware" when the camera needs other firmware (the page offers the installer).
+        self.problem = ""
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
         self.lock = threading.Lock()
@@ -855,8 +879,19 @@ class Controller:
             if self.thread is not None and self.thread.is_alive():
                 return
             self.stop_event = threading.Event()
-            self.report, self.width = Report(), width
-            self.status, self.error = "starting", ""
+            self.report.reset()
+            self.width = width
+            if self.server is None:
+                try:
+                    self.server = serve(self.latest, self.report, self.port)
+                except OSError:
+                    self.status = "error"
+                    self.error = (
+                        f"another program uses port {self.port}, which the webcam's address needs: close it "
+                        "(an epm2mod camera webcam in a Terminal window, for example)"
+                    )
+                    return
+            self.status, self.error, self.problem = "starting", "", ""
             self.thread = threading.Thread(target=self._run, daemon=True)
             self.thread.start()
 
@@ -871,7 +906,9 @@ class Controller:
         thread.join()
 
     def state(self) -> dict[str, Any]:
-        """The session's state for the page: status, error, width and the frame rate of the last 2 s."""
+        """The session's state for the page: status, error, width, the frame rate of the last 2 s, the stream's
+        address for OBS (``/stream.mjpg`` a Media Source, ``/`` a Browser Source) and its viewers.
+        """
         rows = (
             [r for r in self.report.frames if r[2] >= self.report.frames[-1][2] - 2.0]
             if self.report.frames
@@ -885,8 +922,14 @@ class Controller:
         return {
             "status": self.status,
             "error": self.error,
+            "problem": self.problem,
             "width": self.width,
             "fps": round(fps, 1),
+            "address": (
+                f"http://127.0.0.1:{self.server.server_address[1]}"
+                if self.server is not None
+                else f"http://127.0.0.1:{self.port}"
+            ),
             "viewers": sum(
                 n
                 for who, n in self.report.active.items()
@@ -919,6 +962,8 @@ class Controller:
             self.status = "stopped"
         except (UnavailableError, PermissionError) as error:
             self.status, self.error = "error", str(error)
+            if isinstance(error, WrongFirmware):
+                self.problem = "firmware"
 
 
 def read_stream(url: str, stop: threading.Event, counts: dict[str, int]) -> None:
