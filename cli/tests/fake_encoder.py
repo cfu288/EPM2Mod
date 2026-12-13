@@ -225,7 +225,8 @@ class FakeLink:
         self.start_latency = 0.0
         allow = json.loads((ROOT / "data" / "cam" / "allow.json").read_text())
         self.guard = camshell.Guard(camshell.AllowList.load(allow))
-        self.settings = {447: 0}  # Debug Log Off
+        self.settings = {447: 0, 31: 0}  # Debug Log Off, monitor brightness 0
+        self.backlight = 1
         #: The card: handle -> (name, size). Two empty movies of earlier sessions and one real movie.
         self.card = {1: ("PC120001.MOV", 0), 2: ("PC120002.MOV", 21282424), 3: ("PC120003.MOV", 0)}
 
@@ -256,6 +257,9 @@ class FakeLink:
     def shell(self, line: str) -> str:
         """``pwr level`` and the keys."""
         self.log.append(("shell", line))
+        if line.startswith("sdk api A11 "):
+            self.backlight = int(line.split()[-1])
+            return "CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS\n"
         if line == "pwr level":
             return f"Level : {self.battery:08X}"
         words = line.split()

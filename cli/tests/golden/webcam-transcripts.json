@@ -29,6 +29,30 @@
    "app Get_CameraInfo 447"
   ],
   [
+   "shell",
+   "app Get_CameraUserInfo 31"
+  ],
+  [
+   "shell",
+   "app Set_CameraUserInfo 31 -7"
+  ],
+  [
+   "shell",
+   "app Set_CameraInfo 31 -7"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 31"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 31"
+  ],
+  [
+   "shell",
+   "sdk api A11 0"
+  ],
+  [
    "read",
    "0x1004"
   ],
@@ -95,6 +119,26 @@
   [
    "shell",
    "ui key skey 4617 1"
+  ],
+  [
+   "shell",
+   "sdk api A11 1"
+  ],
+  [
+   "shell",
+   "app Set_CameraUserInfo 31 0"
+  ],
+  [
+   "shell",
+   "app Set_CameraInfo 31 0"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 31"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 31"
   ],
   [
    "shell",

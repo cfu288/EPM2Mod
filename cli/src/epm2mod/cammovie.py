@@ -252,6 +252,7 @@ class MovieRecorder:
                 "charge the battery, then start again",
             )
         self._debug_log_on()
+        self._screen_off()
         self.delete_empty_movies()
         self._wait_state(RECORD_STATES, LIVE_WAIT)
         self._press_start("start")
@@ -388,6 +389,7 @@ class MovieRecorder:
         if self.running():
             self._press("stop (end of the session)")
             self.cam.wait(STOP_WATCH)
+        self._screen_back()
         self._debug_log_back()
         skipped = max(0, write_switch(self.peek) - 1)
         camprim.live(self.link, END_SESSION)
@@ -475,6 +477,45 @@ class MovieRecorder:
                 self.cam, camrecipes.DEBUG_LOG, self.kept["debug log"]
             )
             self._say(f"Debug Log written back to {self.kept['debug log']}")
+
+    def _screen_off(self) -> None:
+        """Dim the monitor (setting 31 to -7, the user's value kept) and switch its backlight off for the session: the
+        camera does not charge over USB, so the screen is battery the webcam does not need.
+
+        Raises:
+            camrecipes.SettingNotSet: the camera read back another brightness.
+            UnavailableError: the link failed.
+        """
+        brightness = camrecipes.MONITOR_BRIGHTNESS
+        if "brightness" not in self.kept:
+            self.kept["brightness"] = camprim.get_setting(
+                self.link, brightness, stored=True
+            )
+        camrecipes.write_setting(
+            self.cam, brightness, camrecipes.DIM_MONITOR[brightness]
+        )
+        answer = camprim.backlight(self.link, 0).strip().replace("\n", " / ")
+        self._say(
+            f"screen: brightness {camrecipes.DIM_MONITOR[brightness]} (was {self.kept['brightness']}), backlight off: {answer}"
+        )
+
+    def _screen_back(self) -> None:
+        """Switch the backlight on and write the user's brightness back; say so if the camera did not confirm the light.
+
+        Raises:
+            camrecipes.SettingNotSet: the camera read back another brightness.
+            UnavailableError: the link failed.
+        """
+        answer = camprim.backlight(self.link, 1)
+        lit = "API_SUCCESS" in answer
+        if "brightness" in self.kept:
+            camrecipes.write_setting(
+                self.cam, camrecipes.MONITOR_BRIGHTNESS, self.kept["brightness"]
+            )
+        self._say(
+            f"screen: backlight on ({'confirmed' if lit else 'NOT confirmed: switch the camera off and on'}), "
+            f"brightness back to {self.kept.get('brightness')}"
+        )
 
     def _say(self, text: str) -> None:
         """One line with the clock's time, so a run log shows how long each step took."""

@@ -105,6 +105,15 @@ class Card(unittest.TestCase):
         rec.finish()
         self.assertEqual(link.settings[447], 0)
 
+    def test_screen_dark_then_back(self) -> None:
+        """The backlight is off and the brightness -7 during the session; both back after it."""
+        link, rec, said = camera()
+        rec.start()
+        self.assertEqual((link.backlight, link.settings[31]), (0, -7))
+        rec.finish()
+        self.assertEqual((link.backlight, link.settings[31]), (1, 0))
+        self.assertTrue(any("backlight on (confirmed)" in line for line in said))
+
     def test_debug_log_kept_across_reconnect(self) -> None:
         """A session after a reconnect writes back the first session's value, not its own."""
         link, rec, _ = camera()
