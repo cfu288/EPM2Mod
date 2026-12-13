@@ -117,6 +117,16 @@ class Rule(unittest.TestCase):
         }
         self.assertEqual(lutcmd.choose(scores, self.NOISE).winner, "base")
 
+    def test_red_clipping_may_not_move_from_one_lut_to_another(self) -> None:
+        clipped = {**self.m(1.0, 1.0), "red clip": 2.6}
+        scores = {
+            "base": {"a": clipped, "b": self.m(1.0, 1.0)},
+            "moved": {"a": {**clipped, "red clip": 1.0}, "b": {**self.m(1.0, 1.0), "red clip": 0.3}},
+        }
+        choice = lutcmd.choose(scores, self.NOISE)
+        self.assertEqual(choice.winner, "base")
+        self.assertEqual(choice.rows[1][3], "b red clip 0.00 to 0.30")
+
     def test_a_change_too_small_to_see_does_not_block_a_lower_sum(self) -> None:
         scores = {
             "base": {"a": self.m(1.0, 1.0, 1.0), "b": self.m(1.0, 1.0, 1.0)},

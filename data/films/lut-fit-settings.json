@@ -3,8 +3,8 @@
   "plainHighlightL": null,
   "hardWeight": 0,
   "neutralWeight": 0,
-  "saturationStart": true,
-  "probe": 60,
+  "saturationStart": false,
+  "probe": 300,
   "fitNfev": 300,
-  "seconds": 42
+  "seconds": 48
 }

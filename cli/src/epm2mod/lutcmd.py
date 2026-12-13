@@ -46,6 +46,9 @@ TIMED = ("velvia-like.cube", "dimmed-white.cube", "teal-orange.cube")
 NOISE_FLOOR = 0.02
 #: A natural or skin score may always get this much worse (ΔE2000): far below a difference anyone can see.
 GUARD_MIN = 0.10
+#: The most that a LUT's red clipping (percentage points) and bright warm score (ΔE2000) may rise: the reported
+#: problem must not move from one LUT to another.
+GUARD_FIXED = {"red clip": 0.25, "bright warm": 0.10}
 #: How far ``noise_band`` moves each LUT value: a quarter of an 8-bit code.
 NOISE_STEP = 0.25 / 255
 
@@ -315,7 +318,8 @@ def choose(
 
     Returns:
         The winner: a configuration fails when a LUT's natural or skin score is worse than base by more than the
-        larger of its noise band and ``GUARD_MIN``, or when its slowest fit takes over ``TIME_LIMIT``. Of the rest, the lowest sum of ``METRICS``
+        larger of its noise band and ``GUARD_MIN``, when its red clip or bright warm rises by more than
+        ``GUARD_FIXED``, or when its slowest fit takes over ``TIME_LIMIT``. Of the rest, the lowest sum of ``METRICS``
         over all LUTs wins. The configurations that pass the scores are timed in the order of their sums until one
         is fast enough; the others stay untimed.
     """
@@ -324,8 +328,12 @@ def choose(
     for name, per_lut in scores.items():
         failure = ""
         for lut, m in per_lut.items():
-            for key in ("natural", "skin"):
-                if m[key] > base[lut][key] + max(noise[lut][key], GUARD_MIN):
+            allowed = {
+                **{k: max(noise[lut][k], GUARD_MIN) for k in ("natural", "skin")},
+                **GUARD_FIXED,
+            }
+            for key, slack in allowed.items():
+                if m[key] > base[lut][key] + slack:
                     failure = (
                         failure or f"{lut} {key} {base[lut][key]:.2f} to {m[key]:.2f}"
                     )
@@ -492,6 +500,8 @@ def evidence(
         "- No LUT's natural or skin score (mean ΔE2000) is worse than the base configuration's by more than that"
         f" LUT's noise band or {GUARD_MIN:.2f}, whichever is larger. The noise band is the change after moving every"
         f" LUT value by up to a quarter of an 8-bit code, and at least {NOISE_FLOOR}.",
+        f"- No LUT's red clip rises by more than {GUARD_FIXED['red clip']:.2f} percentage points, and no LUT's bright"
+        f" warm score by more than {GUARD_FIXED['bright warm']:.2f}.",
         f"- Its slowest fit of {', '.join(TIMED[:-1])} and {TIMED[-1]} in the website's code path takes {TIME_LIMIT:.0f} s or less on the"
         " tuning computer.",
         "",

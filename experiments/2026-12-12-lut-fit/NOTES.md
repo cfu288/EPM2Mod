@@ -120,3 +120,7 @@ colour-pop-red.cube has no patch in the group: its target keeps few bright warm 
   2.60 % to 0.99 %, bright warm 5.31 to 5.32. Red clip grows on bleach-bypass.cube (0.68 % to 2.58 %),
   nostalgic_neg.cube (0 % to 1.55 %) and vivid.cube (1.07 % to 1.34 %). hard 2 now fails on bright-desaturating.cube
   skin 2.15 to 2.30 (V).
+- The owner's next decision: no LUT's red clip may rise by more than 0.25 percentage points, nor its bright warm
+  score by more than 0.10. The rerun keeps base: every other configuration moves red clipping or bright warm to
+  another LUT. hard 2 raises bleach-bypass.cube red clip from 0.68 % to 1.24 %, and multi-start to 2.58 % (V). The
+  next route for reds is the camera: camera-check and refit-model show whether the model mispredicts them.

@@ -23,7 +23,13 @@ If any color group averages a color difference of 3 or more, or if the website w
 
 ## lut tune
 
-This command fits every test LUT in `web/packages/ui/src/test/luts` across each fitter configuration. Pass `--luts DIR` to include more LUTs, and run it on a computer with many cores. A configuration passes when no LUT's natural or skin score gets worse than the base configuration's by more than that LUT's noise band or 0.10 ΔE2000, whichever is larger. The noise band is how far the score shifts when every LUT value changes by up to a quarter of an 8-bit code. Among the passing configurations, the one with the lowest sum of natural, skin, highlights, gray tint, bright warm colors and a tenth of the red clipping percentage wins. The command writes the winning settings to `data/films/lut-fit-settings.json` and the evidence table to `data/films/lut-fit-tuning.md`. Both the website and `lut convert` read the settings file.
+This command fits every test LUT in `web/packages/ui/src/test/luts` across each fitter configuration. Pass `--luts DIR` to include more LUTs, and run it on a computer with many cores. A configuration passes when no LUT gets worse than with the base configuration by more than these amounts:
+
+- natural or skin score: that LUT's noise band or 0.10 ΔE2000, whichever is larger;
+- red clipping: 0.25 percentage points;
+- bright warm score: 0.10 ΔE2000.
+
+The noise band is how far the score shifts when every LUT value changes by up to a quarter of an 8-bit code. Among the passing configurations, the one with the lowest sum of natural, skin, highlights, gray tint, bright warm colors and a tenth of the red clipping percentage wins. The command writes the winning settings to `data/films/lut-fit-settings.json` and the evidence table to `data/films/lut-fit-tuning.md`. Both the website and `lut convert` read the settings file.
 
 ```sh
 uv run epm2mod lut tune --luts /path/to/more-luts --jobs 24
