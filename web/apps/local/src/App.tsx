@@ -18,6 +18,7 @@ import {
 import { api, type ArtSlot, type Build, type Card, type Firmware, type Job } from './api'
 import { FLOWS, initial, labels, noStabilizer, onTimeline, reduce, startReady } from './flow'
 import { Timeline } from './Timeline'
+import { Webcam } from './Webcam'
 
 const ZIP_NAME = 'EPM2Mod-card.zip'
 
@@ -553,6 +554,7 @@ export default function App() {
   const [state, dispatch] = useReducer(reduce, initial)
   const [build, setBuild] = useState<Build | null>(null)
   const [cards, setCards] = useState<Card[]>([])
+  const [webcam, setWebcam] = useState(false)
   const { step, firmware, zip, card, job, problem } = state
   const running = job !== null && !job.done
   const flow = FLOWS[firmware]
@@ -634,9 +636,36 @@ export default function App() {
       </PageFrame>
     )
 
+  if (webcam)
+    return (
+      <PageFrame subtitle="Webcam">
+        <main className="mx-auto max-w-3xl px-4 py-10">
+          <Webcam
+            onBack={() => {
+              setWebcam(false)
+            }}
+          />
+        </main>
+      </PageFrame>
+    )
+
   return (
     <PageFrame subtitle="Installer">
       <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
+        {step === 'start' && (
+          <div className="border-rule flex flex-wrap items-center justify-between gap-3 border p-4 text-sm">
+            <p>Your camera already runs the webcam firmware? Use it as a webcam for OBS, Zoom or Meet.</p>
+            <button
+              type="button"
+              className="btn px-3 py-1"
+              onClick={() => {
+                setWebcam(true)
+              }}
+            >
+              Use the camera as a webcam
+            </button>
+          </div>
+        )}
         <Timeline
           steps={labels(firmware)}
           current={flow.indexOf(step)}

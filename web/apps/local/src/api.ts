@@ -35,6 +35,13 @@ export interface ArtSlot {
   film: string | null
 }
 
+/** The webcam's state (`camwebcam.Controller.state`, `GET /api/webcam`). */
+export interface WebcamServer {
+  status: import('./webcam').Status
+  error: string
+  fps: number
+}
+
 export interface Job {
   job: number
   firmware: Firmware
@@ -85,4 +92,7 @@ export const api = {
   zip: async () => (await call('/api/zip')).blob(),
   ping: () => call('/api/ping'),
   quit: () => call('/api/quit', { method: 'POST' }),
+  webcam: () => json<WebcamServer>('/api/webcam'),
+  webcamAction: (action: 'start' | 'stop', width: number) =>
+    json<WebcamServer>('/api/webcam', { method: 'POST', body: JSON.stringify({ action, width }) }),
 }
