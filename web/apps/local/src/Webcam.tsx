@@ -64,7 +64,7 @@ export function Webcam({ onBack }: { onBack: () => void }) {
       {!unavailable && (
         <ol className="list-decimal space-y-4 pl-5">
           <li>
-            {state.status === 'streaming' || state.status === 'starting'
+            {state.status === 'streaming'
               ? 'The camera is plugged in.'
               : 'Switch the camera off, plug it into this computer with its USB cable, and switch it on. If the camera asks how to connect, choose MTP (not Storage).'}
           </li>
@@ -126,7 +126,10 @@ export function Webcam({ onBack }: { onBack: () => void }) {
             <ol className="list-[lower-alpha] space-y-1 pl-5">
               <li>In OBS, find the Sources box and select + under it, then Media Source.</li>
               <li>Keep the name it offers and select OK.</li>
-              <li>Untick Local File, paste the address below into Input, and select OK.</li>
+              <li>
+                Untick Local File, paste the address below into Input, and select OK. Once OBS shows the picture, the
+                line at the top of this page says OBS is receiving it.
+              </li>
             </ol>
             <div className="flex flex-wrap items-center gap-2">
               <code className="border-ink border px-2 py-1 text-sm break-all">{address}</code>
@@ -146,9 +149,9 @@ export function Webcam({ onBack }: { onBack: () => void }) {
               </button>
             </div>
             <p>
-              For Zoom or Meet: in OBS select Start Virtual Camera, then choose OBS Virtual Camera as the camera in the
-              call. The first time, OBS may ask you to allow its virtual camera: follow the steps OBS shows. The call
-              app may need a restart before OBS Virtual Camera shows in its list.
+              For Zoom or Meet: in OBS's Controls box select Start Virtual Camera, then choose OBS Virtual Camera as the
+              camera in the call. The first time, OBS may ask you to allow its virtual camera: follow the steps OBS
+              shows. The call app may need a restart before OBS Virtual Camera shows in its list.
             </p>
           </li>
         </ol>
