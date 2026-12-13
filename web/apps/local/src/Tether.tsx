@@ -20,13 +20,13 @@ function statusLine(run: TetherState | null): string {
     case 'waiting':
       return 'Waiting for the camera.'
     case 'connected':
-      return 'Connected. Take photos with the camera or with Take a photo.'
+      return 'Connected to the camera. Take photos with it, or with Take a photo.'
     case 'reconnecting':
       return 'The camera is disconnected. Plug the cable back in. If the camera shows a USB screen, choose MTP.'
     case 'stopped':
-      return 'Stopped.'
+      return 'Stopped. The photos received are in the folder.'
     case 'failed':
-      return `Stopped: ${sentence(run.error ?? 'the camera stopped answering')}`
+      return sentence(run.error ?? 'the camera stopped answering, so tethering stopped')
     default:
       return ''
   }
@@ -148,7 +148,9 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   }}
                 />
               ))}
-              <p className="text-ink-soft text-sm">The camera saves what its picture quality setting says.</p>
+              <p className="text-ink-soft text-sm">
+                These are kept from what the camera saves; its picture quality setting decides what it saves.
+              </p>
             </fieldset>
             <div className="space-y-1 text-sm">
               <p className="font-bold">Connect the camera</p>
@@ -190,15 +192,20 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   </button>
                 </>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    dispatch({ type: 'again' })
-                  }}
-                  className={primary}
-                >
-                  New session
-                </button>
+                <>
+                  <button type="button" onClick={onBack} className={`${secondary} sm:mr-auto`}>
+                    Back to the installer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dispatch({ type: 'again' })
+                    }}
+                    className={primary}
+                  >
+                    Start a new session
+                  </button>
+                </>
               )
             }
           >
@@ -209,7 +216,9 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               {statusLine(run)}
             </p>
             {run?.status === 'waiting' && run.error && (
-              <p className="text-ink-soft text-sm">Not found yet: {run.error}</p>
+              <p className="text-ink-soft text-sm">
+                Plug in the camera. If it shows a USB screen, choose MTP. (Details: {run.error})
+              </p>
             )}
             <dl className="space-y-1">
               <div>

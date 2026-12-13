@@ -502,7 +502,7 @@ def _reopen(
         except (StartError, UnavailableError) as error:
             if cam.clock() - start > RECONNECT_WAIT:
                 raise CameraGone(
-                    f"the camera did not come back within {RECONNECT_WAIT / 60:.0f} minutes ({error}): connect it, then start again"
+                    f"the camera was gone for {RECONNECT_WAIT / 60:.0f} minutes, so tethering stopped (last error: {error})"
                 ) from None
             cam.wait(POLL)
 

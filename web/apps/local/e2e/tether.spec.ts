@@ -21,6 +21,9 @@ async function fakeServer(page: Page) {
     if (path === '/api/tether/start') {
       const body = route.request().postDataJSON() as { folder: string; only: string }
       Object.assign(run, {
+        photos: 0,
+        files: 0,
+        last: null,
         status: 'waiting',
         folder: body.folder,
         only: body.only,
@@ -67,26 +70,27 @@ for (const width of [1280, 390]) {
     await shot(page, `${String(width)}-2-waiting`)
     run.status = 'connected'
     run.error = null
-    await expect(page.getByRole('status')).toContainText('Connected.')
+    await expect(page.getByRole('status')).toContainText('Connected to the camera.')
     await shot(page, `${String(width)}-3-connected`)
     await page.getByRole('button', { name: 'Take a photo' }).click()
     await page.getByRole('button', { name: 'Take a photo' }).click()
     await expect(page.getByText('2 photos received (4 files), the last one P1010002.ORF')).toBeVisible()
     await shot(page, `${String(width)}-4-received`)
     await page.getByRole('button', { name: 'Stop' }).click()
-    await expect(page.getByRole('status')).toHaveText('Stopped.')
+    await expect(page.getByRole('status')).toHaveText('Stopped. The photos received are in the folder.')
     await shot(page, `${String(width)}-4b-stopped`)
-    await page.getByRole('button', { name: 'New session' }).click()
+    await page.getByRole('button', { name: 'Start a new session' }).click()
     await page.getByRole('button', { name: 'Start' }).click()
     run.status = 'connected'
     run.status = 'reconnecting'
     await expect(page.getByRole('status')).toContainText('Plug the cable back in.')
     await shot(page, `${String(width)}-5-reconnecting`)
     run.status = 'failed'
-    run.error = 'the camera did not come back within 5 minutes: connect it, then start a new session'
-    await expect(page.getByRole('status')).toContainText('Stopped:')
+    run.error =
+      'the camera was gone for 5 minutes, so tethering stopped (last error: no Olympus camera in USB mode MTP)'
+    await expect(page.getByRole('status')).toContainText('so tethering stopped')
     await shot(page, `${String(width)}-6-failed`)
-    await page.getByRole('button', { name: 'New session' }).click()
+    await page.getByRole('button', { name: 'Start a new session' }).click()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 12/Capture')
   })
 }
