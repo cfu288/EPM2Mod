@@ -1,12 +1,14 @@
-"""Camera probe for webcam-1 (RECORDING-END.md 6 and 7.4, P-T1): nolimit works, and where the muxer's sample tables
-stand. macOS, USB mode MTP, webcam-1 flashed. No hands, peeks only besides the normal start and nolimit.
+"""One camera session that proves webcam-2's two lifts in about 2 minutes (RECORDING-END.md 6 and 7.4). macOS, USB
+mode MTP, webcam-2 flashed, battery charged. No hands; peeks and nolimit only besides the normal start and end.
 
-    uv run python experiments/2026-12-13-webcam-rebuild/tracks.py OUT.jsonl [SECONDS]
+    uv run python experiments/2026-12-13-webcam-rebuild/tracks.py OUT.jsonl
 
-It starts a recording as the webcam does, sends nolimit once the frame count is 30 or more, and logs the answer
-and the frame limit (expected 0x2001 and 7,158,278). Then it scans the movie heap for the two track objects (class
-words 0x7F030DBC video, 0x7F030F04 audio) and logs, every 5 s for SECONDS (default 120), each track's capacity
-(+396 samples, +400 chunks) and counts (+404, +408), the frame count and the battery.
+1. limit:   nolimit mode 0 after 30 frames. Pass: answer 0x2001, frame limit 7,158,278.
+2. tracks:  finds the muxer's video and audio track objects; logs capacity, chunk capacity, count and chunks.
+3. reset:   mode 2 presets the video table 60 samples short of full; 1 s later mode 1 empties it. Pass: the counts
+            restart near 0 and new frames keep coming for 15 s (the cap, 2 s after the preset, did not end it).
+4. control: mode 2 again, no reset. Pass: the recording ends within 10 s (the encoder stops: the table was the cap),
+            with the stop words logged.
 """
 
 import json
@@ -18,18 +20,22 @@ from pathlib import Path
 from epm2mod import cammovie, camprim, camshell, macptp
 
 ROOT = Path(__file__).resolve().parents[2]
-CLASSES = {0x7F030DBC: "video", 0x7F030F04: "audio"}
 out = Path(sys.argv[1]).open("w")
-limit = float(sys.argv[2]) if len(sys.argv) > 2 else 120.0
 allow = camshell.AllowList.load(json.loads((ROOT / "data/cam/allow.json").read_text()))
 recorder = cammovie.open_recorder(lambda: macptp.open_mtp(allow), print)
 link = recorder.link
 began = time.monotonic()
+STOP = {"stop_cause": 0xA02ADFF4, "avsca_stop_word": 0xA0730810, "movrec_state": 0xA05B1F4C}
 
 
 def word(address):
     """One word through the layer-1 peek."""
     return struct.unpack("<I", camprim.peek(link, address, 4))[0]
+
+
+def table(at):
+    """capacity, chunk capacity, count, chunks of a track."""
+    return list(struct.unpack("<4I", camprim.peek(link, at + cammovie.TRACK_TABLE, 16)))
 
 
 def log(kind, **fields):
@@ -40,50 +46,42 @@ def log(kind, **fields):
     print(row, flush=True)
 
 
-def spans():
-    """The movie heap's blocks (cammovie.find_samples reads the same table), as uncached ranges."""
-    words = struct.unpack("<449I", camprim.peek(link, cammovie.HEAP, 4 * 449))
-    for k in range(64):
-        first, last = words[1 + 7 * k + 5], words[1 + 7 * k + 6]
-        if words[1 + 7 * k] and 0x60000000 <= first < 0x68000000:
-            yield (first + 0x40000000) & ~3, (last + 0x40000004) & ~3
-
-
-def scan():
-    """Each track object found: class word at +0 and plausible counters at +396..+408."""
-    found = {}
-    for lo, hi in spans():
-        for at in range(lo, hi, 0x200000):
-            data = camprim.peek(link, at, min(0x200000, hi - at))
-            for cls, name in CLASSES.items():
-                i = data.find(struct.pack("<I", cls))
-                while i >= 0:
-                    if i % 4 == 0 and i + 412 <= len(data):
-                        cap, chunks, n, c = struct.unpack_from("<4I", data, i + 396)
-                        if 0 < cap < 10_000_000 and n <= cap and c <= chunks:
-                            found.setdefault(name, at + i)
-                    i = data.find(struct.pack("<I", cls), i + 4)
-    return found
-
-
+verdict = {}
 try:
     recorder.start()
+    log("started", battery=int(camprim.pwr_level(link).split(":")[-1].strip(), 16))
     while word(cammovie.FRAMES) < 30:
         time.sleep(0.2)
-    lifted = recorder.lift_limit()
-    log("nolimit", taken=lifted, frame_limit=word(cammovie.FRAME_LIMIT), frames=word(cammovie.FRAMES))
-    tracks = scan()
-    log("tracks", **{k: hex(v) for k, v in tracks.items()})
-    while time.monotonic() - began < limit:
-        time.sleep(5.0)
-        row = {"frames": word(cammovie.FRAMES), "frame_limit": word(cammovie.FRAME_LIMIT),
-               "battery": int(camprim.pwr_level(link).split(":")[-1].strip(), 16)}
-        for name, at in tracks.items():
-            row[name] = struct.unpack("<4I", camprim.peek(link, at + 396, 16))
-        log("poll", **row)
+    answer = camprim.nolimit(link)
+    limit = word(cammovie.FRAME_LIMIT)
+    verdict["limit"] = answer == 0x2001 and limit == 7158278
+    log("1 limit", answer=hex(answer), frame_limit=limit)
+    tracks = cammovie.find_tracks(recorder.peek)
+    video, audio = tracks.get("video", 0), tracks.get("audio", 0)
+    log("2 tracks", video=hex(video), audio=hex(audio), video_table=table(video) if video else None,
+        audio_table=table(audio) if audio else None)
+    verdict["tracks"] = bool(video)
+    if video:
+        log("3 preset", answer=hex(camprim.nolimit(link, 2, video, 0)), video_table=table(video))
+        time.sleep(1.0)
+        log("3 reset", answer=hex(camprim.nolimit(link, 1, video, audio)), video_table=table(video))
+        start = word(cammovie.FRAMES)
+        time.sleep(15.0)
+        later = word(cammovie.FRAMES)
+        verdict["reset"] = later - start > 300 and recorder.running()
+        log("3 after 15 s", frames_made=later - start, video_table=table(video), running=recorder.running())
+        log("4 preset again", answer=hex(camprim.nolimit(link, 2, video, 0)), video_table=table(video))
+        end = time.monotonic() + 10
+        while time.monotonic() < end and recorder.running():
+            pass
+        stopped = not recorder.running()
+        verdict["control"] = stopped
+        log("4 control", ended=stopped, video_table=table(video), **{k: word(a) for k, a in STOP.items()})
 finally:
     try:
         skipped, after = recorder.finish()
         log("finished", skipped=skipped, switch_after=after)
     finally:
         recorder.close()
+    log("verdict", **verdict)
+    print("PASS" if verdict and all(verdict.values()) else "FAIL", verdict)

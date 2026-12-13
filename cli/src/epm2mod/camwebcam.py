@@ -80,7 +80,10 @@ class Recorder(Protocol):
         """Return how many frames the recording may still make before the camera ends it (peeks only)."""
 
     def lift_limit(self) -> bool:
-        """Lift the recording's frame limit (usb-tools-8 nolimit); return True if the camera took it."""
+        """Lift the recording's frame limit (usb-tools-9 nolimit); return True if the camera took it."""
+
+    def keep_tables(self) -> str:
+        """Keep the muxer's sample tables from filling; return a line saying what was done, or ""."""
 
     def trace(self) -> str:
         """The camera's state in one short line, read with peeks only (logged at each change during a restart)."""
@@ -643,6 +646,8 @@ def _stream(
                     line(
                         "limit: not lifted by this firmware; the recording restarts before it"
                     )
+            if lift and left >= LIFTED and (note := recorder.keep_tables()):
+                line(note)
             due = left <= MARGIN_FRAMES
         if due:
             # the reader keeps polling through the restart: the samples hold only 2 s, and a restart that blocked

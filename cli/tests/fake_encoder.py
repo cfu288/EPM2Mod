@@ -146,6 +146,10 @@ class FakeRecorder:
         """The camera's frame limit (47,850, or 7,158,278 once lifted) minus this recording's frames."""
         return self.limit - self.ram.number
 
+    def keep_tables(self) -> str:
+        """The fake muxer has no tables."""
+        return ""
+
     def lift_limit(self) -> bool:
         """nolimit: taken unless ``refuse_lift``."""
         self.calls.append("lift")
