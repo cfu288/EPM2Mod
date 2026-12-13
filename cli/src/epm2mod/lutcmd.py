@@ -457,16 +457,20 @@ def evidence(
     lines = [
         "# LUT fitter settings: the evidence",
         "",
-        "Written by `epm2mod lut tune`. Do not edit it by hand: run the command again.",
+        "`epm2mod lut tune` writes this file. Run the command again in place of editing it.",
         "",
-        f"Corpus: {corpus}. Rule: a configuration passes when no LUT's natural or skin score (mean ΔE2000) is worse"
-        " than the base configuration's by more than that LUT's noise band (the change after moving every LUT value"
-        f" by up to a quarter of an 8-bit code, at least {NOISE_FLOOR}), and its slowest fit of {', '.join(TIMED)}"
-        f" in the website's code path takes {TIME_LIMIT:.0f} s or less on the tuning computer. Among those that pass,"
-        " the lowest sum of natural, skin, highlights and gray tint over all LUTs wins. Configurations are timed in"
-        " the order of their sums until one is fast enough.",
+        f"The corpus is {corpus}. A configuration passes the rule when two things hold:",
         "",
-        f"Winner: **{choice.winner}**.",
+        "- No LUT's natural or skin score (mean ΔE2000) is worse than the base configuration's by more than that"
+        " LUT's noise band. The noise band is the change after moving every LUT value by up to a quarter of an 8-bit"
+        f" code, and at least {NOISE_FLOOR}.",
+        f"- Its slowest fit of {', '.join(TIMED[:-1])} and {TIMED[-1]} in the website's code path takes {TIME_LIMIT:.0f} s or less on the"
+        " tuning computer.",
+        "",
+        "Of the configurations that pass, the lowest sum of natural, skin, highlights and gray tint over all LUTs wins."
+        " The configurations are timed in the order of their sums until one is fast enough.",
+        "",
+        f"The winner is **{choice.winner}**.",
         "",
         "| Configuration | Passes | Sum | Seconds per fit | First failure |",
         "|---|---|---|---|---|",
@@ -479,7 +483,7 @@ def evidence(
         return "\n".join(lines) + "\n"
     lines += [
         "",
-        "Per LUT, base → winner (natural, skin, highlights, gray tint), and the noise band of natural and skin:",
+        "The table gives each LUT's scores as base → winner, and the noise band of its natural and skin scores.",
         "",
         "| LUT | Natural | Skin | Highlights | Gray tint | Noise (natural, skin) |",
         "|---|---|---|---|---|---|",

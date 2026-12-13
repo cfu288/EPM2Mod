@@ -6,5 +6,5 @@
   "saturationStart": false,
   "probe": 300,
   "fitNfev": 300,
-  "seconds": 96
+  "seconds": 48
 }
