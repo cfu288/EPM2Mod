@@ -42,6 +42,9 @@ usb-tools-8 replaces usb-tools-7: the gather operation 0x9488 (unused by the com
 to 0x948A nolimit, which sets the recorder's frame limit to 7,158,278 while the card writes are off and a session is
 open, so a webcam session's recording does not end at its stock limit (experiments/2026-12-13-webcam-rebuild/
 RECORDING-END.md on rebuild/webcam).
+usb-tools-9 gives 0x948A nolimit a mode (parameter 1; parameters 2 and 3 the muxer's video and audio track objects): mode 0
+lifts the frame limit as before, mode 1 empties the muxer's sample tables, filled in RAM even with the writes off, are emptied (or,
+for a probe, set 60 samples short of full) under the same guard (RECORDING-END.md section 7).
 """
 
 import copy
@@ -60,7 +63,7 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-8", "myset-panel-14", "usb-tools-8", "2027.02.01"
+NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-9", "myset-panel-14", "usb-tools-9", "2027.02.03"
 NOTES = "experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md, MTP-OBJECTS.md"
 SEG2, SEG2_END = 0x7EBF2280, 0x7EBF2512             # 658 B of the `sdk` name list that no spec of the base changes
 SEG2B, SEG2B_END = 0x7ECB0FED, 0x7ECB1000           # 19 B of segment 2's 0xFF tail that no spec of the base uses
@@ -106,10 +109,10 @@ EVENTS = [
          {"name": "parameter", "shift": 16, "bits": 16, "format": "dec"}]},
          {"name": "object", "format": "hex"}]},
     {"id": 3846, "name": "usb_nolimit", "level": "info",
-     "doc": "0x948A nolimit. before: the recorder's frame limit (ctx+40, 0x605B1D44) before; answer: 0x2001 = it was "
-     "set to 7,158,278 (card writes off and a PTP session open), 0x2019 = nothing stored (card writes on, or no "
+     "doc": "0x948A nolimit, mode 0. limit: the recorder's frame limit (ctx+40, 0x605B1D44) after; answer: 0x2001 = it "
+     "was set to 7,158,278 (card writes off and a PTP session open), 0x2019 = nothing stored (card writes on, or no "
      "session), so the recording keeps its stock limit",
-     "args": [{"name": "before", "format": "dec"}, {"name": "answer", "format": "hex"}]},
+     "args": [{"name": "limit", "format": "dec"}, {"name": "answer", "format": "hex"}]},
     {"id": 3844, "name": "usb_session_close", "level": "info",
      "doc": "CloseSession closed the PTP session and switched the card writes back on. writes_off: 0 when they were on; "
      "n >= 1 when a live with 0x100 had switched them off, and n - 1 movie writes were skipped",
@@ -123,6 +126,11 @@ EVENTS = [
          {"name": "answer", "shift": 0, "bits": 16, "format": "hex"},
          {"name": "added", "shift": 16, "bits": 16, "format": "dec"}]},
          {"name": "count", "format": "dec"}]},
+    {"id": 3847, "name": "usb_table_wrap", "level": "info",
+     "doc": "0x948A nolimit, mode 1 or 2, set a muxer track's sample and chunk counts to 0 (mode 1) or 60 samples and 4 chunks short "
+     "of its capacity (mode 2, a probe), while the card writes were off. track: the track object (uncached view); "
+     "before: its sample count before",
+     "args": [{"name": "track", "format": "hex"}, {"name": "before", "format": "dec"}]},
 ]
 
 
@@ -166,7 +174,7 @@ def main():
     assert len(at) == 3 and at[0] == lo_put, at
 
     asm = "".join(".equ %s, %d\n" % (e, v["id"]) for e, v in zip(("EV_REG", "EV_PEEK", "EV_LIVE", "EV_NOLIMIT", "EV_CLOSE",
-                                                                  "EV_SYNC"), EVENTS))
+                                                                  "EV_SYNC", "EV_WRAP"), EVENTS))
     asm += open(os.path.join(HERE, "usb.s")).read()
     args = ["--defsym=%s=%#x" % kv for kv in TARGETS.items()] + ["--defsym=log_put=%#x" % at[2]]
     args += ["--section-start=.text=%#x" % LO, "--section-start=.hooka=%#x" % SITE_A, "--section-start=.hookb=%#x" % SITE_B,
@@ -193,7 +201,7 @@ def main():
     used = len(code)
     code += b"\xff" * (VARS - LO - used) + section(".vars")
     assert LO + len(code) == END
-    o.add(LO, code, "REG_A, REG_B, peek (0x9484), live (0x9487), nolimit (0x948A), close and tpcoff: %d B in overlay B's 0xFF "
+    o.add(LO, code, "REG_A, REG_B, peek (0x9484), live (0x9487), nolimit (0x948A, modes 0-2), close and tpcoff: %d B in overlay B's 0xFF "
           "tail (0x7F0EB484-0x7F0EB800; the constructor table word 0x7F0EB484 is read with a count of 0), %d B left; "
           "the words saved_a1 and writes_off at 0x%08X" % (used, VARS - LO - used, VARS))
     stock, _ = image([])
@@ -258,16 +266,18 @@ def main():
     spec(NAME, "USB live view's PTP operations (%s): 0x9484 peek (parameter 1 address, parameter 2 length) sends that "
          "much RAM from the uncached view 0x80000000-0xBFFFFFFF (even address, 1 B to 2 MiB) and answers 0x2001, or "
          "answers 0x201D and sends nothing; 0x9487 live (parameter 1 or 2) sends the PC sub-app's link callback "
-         "status 50 with that parameter and answers 0x2001, or 0x2019 when there is no PC object; 0x948A nolimit, while the card "
+         "status 50 with that parameter and answers 0x2001, or 0x2019 when there is no PC object; 0x948A nolimit with mode 0, while the card "
          "writes are off and a session is open, sets the recorder's frame limit (0x605B1D44) to 7,158,278 so a live view "
-         "recording does not end at its stock limit, or answers 0x2019 and stores nothing; 0x9489 objsync, while live holds our session, adds each "
+         "recording does not end at its stock limit, or answers 0x2019 and stores nothing; its modes 1 and 2 (parameters 2 and 3: the video and audio track), under the same guard, sets the "
+         "muxer's sample and chunk counts of those tracks to 0 (mode 1) or 60 samples short of full (mode 2, a probe) so "
+         "its RAM sample tables never fill; 0x9489 objsync, while live holds our session, adds each "
          "object of the card that the MTP object list does not hold under a new handle and sends ObjectAdded for it, or "
          "answers 0x2019 or 0x2002. live with 0x100 in its parameter (257, 258) also switches "
          "the movie writer's card writes off until CloseSession, a new USB connection or power-off; the writer "
          "(segment 1, 0x7E6D70C2) then writes nothing while a session is open. All need an open "
          "session and are registered in builder A (Storage) and builder B (MTP) just before a stock registration. "
          "%d B of code in overlay B's 0xFF tail (from 0x%08X) and objsync in segment 2; five hook sites; the Debug Log writes "
-         "usb_tools_reg, usb_peek_refused, usb_live_start, usb_nolimit, usb_session_close and usb_objsync (%d-%d); the build id %s of "
+         "usb_tools_reg, usb_peek_refused, usb_live_start, usb_nolimit, usb_table_wrap, usb_session_close and usb_objsync (%d-%d); the build id %s of "
          "data/logdict/events-%s.json in the log's block header. Developer tool: peek reads any RAM. Needs the specs "
          "of data/builds/%s.json before it." % (NOTES, used, LO, EVENTS[0]["id"], max(e["id"] for e in EVENTS), bid.hex(),
                                                  bid.hex(), BASE_BUILD), o.ops, _build_id=bid.hex())
@@ -280,7 +290,8 @@ def main():
                      "; in USB mode MTP the shell answers and live starts shooting while a session of ours holds live view, "
                      "and live with 3 opens that session without shooting; "
                      "0x9489 objsync lists a photo taken during the session and sends ObjectAdded for it; 0x948A nolimit lifts the "
-                     "frame limit of a recording while its card writes are off, so a webcam session needs no restart "
+                     "frame limit of a recording while its card writes are off, and its modes keep the muxer's sample tables from "
+                     "filling, so a webcam session needs no restart "
                      "(data/specs/%s.json)" % NAME)
     desc["specs"] = desc["specs"] + ["data/specs/%s.json" % NAME]
     desc["label"] = LABEL
