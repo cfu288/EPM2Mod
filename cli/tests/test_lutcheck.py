@@ -34,6 +34,10 @@ SOURCE = (ROOT / "data" / "cam" / "lut-camera-check.src").read_text()
 RAW = b"ORF" * 1000  # the test RAW's bytes do not matter to the fake camera
 
 
+def NO_WAIT(_: float) -> None:
+    """Wait for nothing."""
+
+
 def jpeg(colours: np.ndarray) -> bytes:
     """Return a Large JPEG of the test RAW whose model patches have the given colours (no lens bend)."""
     all_colours = np.full((len(LAYOUT.pos), 3), 128.0)
@@ -68,14 +72,26 @@ def small_model() -> dict:
 class FakeCard:
     """The camera's card as a folder; ``mounted`` says whether this computer holds it now."""
 
-    def __init__(self, folder: Path, pack: bytes | None = b"OWNER") -> None:
+    def __init__(self, folder: Path, pack: bytes | None = b"OWNER", script: bytes | None = b"OWNER SCRIPT") -> None:
         self.top, self.mounted, self.mounts = folder, False, 0
+        #: After the first mount, how many more tries fail (the camera keeps the card), or None for never back.
+        self.away: int | None = 0
+        #: True while the camera is in its PC session: it keeps the card then.
+        self.held = False
         (folder / "DCIM" / "100OLYMP").mkdir(parents=True)
         (folder / "DCIM" / "100OLYMP" / "P1010001.JPG").write_bytes(b"\xff" * 64)
         if pack is not None:
             (folder / "EPM2LOOK.BIN").write_bytes(pack)
+        if script is not None:
+            (folder / "EPM2CMD.BIN").write_bytes(script)
 
     def mount(self) -> Path:
+        if self.held:
+            raise lutcheck.CheckError("/dev/disk10s1 did not mount")
+        if self.mounts and (self.away is None or self.away > 0):
+            if self.away is not None:
+                self.away -= 1
+            raise lutcheck.CheckError("/dev/disk10s1 did not mount")
         self.mounted, self.mounts = True, self.mounts + 1
         return self.top
 
@@ -105,6 +121,7 @@ class FakeCamera:
     def live(self, parameter: int) -> int:
         self.lives.append(parameter)
         assert not self.card.mounted, "the shell opens only with the card unmounted"
+        self.card.held = parameter != camlink.END_SESSION
         files = self.card.files()
         if self.settings[448] == 2 and self.starts and {"EPM2CMD.BIN", "DCIM/100OLYMP/LUTC9999.ORF"} <= set(files):
             self.settings[448] = 1
@@ -160,11 +177,16 @@ class CameraCheck(unittest.TestCase):
 
     def test_a_camera_that_renders_as_the_model_passes_and_the_card_is_left_as_it_was(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            card = FakeCard(Path(tmp))
+            card = FakeCard(Path(tmp) / "card")
             before = card.files()
             camera = FakeCamera(card, self.jpegs)
             script = lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM)
-            got = lutcheck.run(card, lutcheck.DirectShell(lambda: camera, cam_of), lutcheck.pack(self.slots), script, RAW)
+            backup = Path(tmp) / "backup"
+            got = lutcheck.run(
+                card, lutcheck.DirectShell(lambda: camera, cam_of), lutcheck.pack(self.slots), script, RAW, backup, NO_WAIT
+            )
+            self.assertEqual((backup / "EPM2CMD.BIN").read_bytes(), b"OWNER SCRIPT")
+            self.assertEqual(camera.lives[-2:], [camlink.END_SESSION, camlink.END_SESSION])
             self.assertEqual(card.files(), before)  # the JPEGs, the RAW and the script are gone; the old pack is back
         self.assertEqual(len(got), lutcheck.JPEGS)
         result = lutcheck.score(got, self.slots, LAYOUT, MODEL, TABLES, ACCURACY)
@@ -173,18 +195,60 @@ class CameraCheck(unittest.TestCase):
         self.assertIn("app Set_CameraInfo 9 1", camera.lines)  # White Balance Sunny during the run
         self.assertEqual((camera.settings[9], camera.settings[111]), (0, 100))  # and back afterwards
         self.assertEqual(camera.settings[449], 0)  # the owner's pack loads again at the camera's next screen
-        self.assertEqual((card.mounts, camera.closed), (2, 2))
+        self.assertEqual((card.mounts, camera.closed), (2, 3))  # start, restore, then the reload once the card is back
 
     def test_a_card_script_that_does_not_start_stops_the_check_and_cleans_up(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            card = FakeCard(Path(tmp), pack=None)
+            card = FakeCard(Path(tmp) / "card", pack=None)
             before = card.files()
             camera = FakeCamera(card, self.jpegs, starts=False)
             script = lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM)
             with self.assertRaises(lutcheck.CheckError):
-                lutcheck.run(card, lutcheck.DirectShell(lambda: camera, cam_of), lutcheck.pack(self.slots), script, RAW)
+                lutcheck.run(
+                    card,
+                    lutcheck.DirectShell(lambda: camera, cam_of),
+                    lutcheck.pack(self.slots),
+                    script,
+                    RAW,
+                    Path(tmp) / "backup",
+                    NO_WAIT,
+                )
             self.assertEqual(card.files(), before)
         self.assertEqual(camera.settings[9], 0)
+
+    def test_a_card_that_does_not_come_back_leaves_the_settings_restored_and_says_what_is_left(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card = FakeCard(Path(tmp) / "card")
+            card.away = None  # the camera keeps the card (it stays in its PC session)
+            camera = FakeCamera(card, self.jpegs, starts=False)
+            script = lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM)
+            backup = Path(tmp) / "backup"
+            with self.assertRaises(lutcheck.CheckError) as caught:
+                lutcheck.run(
+                    card, lutcheck.DirectShell(lambda: camera, cam_of), lutcheck.pack(self.slots), script, RAW,
+                    backup, NO_WAIT,
+                )  # fmt: skip
+            self.assertEqual((backup / "EPM2LOOK.BIN").read_bytes(), b"OWNER")
+        message = str(caught.exception)
+        self.assertIn("did not come back", message)
+        self.assertIn("DCIM/100OLYMP/LUTC9999.ORF", message)
+        self.assertIn(str(backup), message)
+        self.assertIn("did not start", message)
+        self.assertEqual((camera.settings[9], camera.settings[448]), (0, 1))  # restored with no card
+
+    def test_a_card_that_comes_back_late_is_cleaned_up(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card = FakeCard(Path(tmp) / "card")
+            before = card.files()
+            card.away = 3
+            camera = FakeCamera(card, self.jpegs)
+            script = lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM)
+            got = lutcheck.run(
+                card, lutcheck.DirectShell(lambda: camera, cam_of), lutcheck.pack(self.slots), script, RAW,
+                Path(tmp) / "backup", NO_WAIT,
+            )  # fmt: skip
+            self.assertEqual(card.files(), before)
+        self.assertEqual(len(got), lutcheck.JPEGS)
 
     def test_on_macos_the_shell_steps_go_through_the_cable_helper(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -208,7 +272,9 @@ class CameraCheck(unittest.TestCase):
                         lutcheck.shell_start(link, cam_of(link), saved)
                         text = "saved " + " ".join(lutcheck.saved_words(saved)) + "\nexit 0\n"
                     else:
-                        lutcheck.shell_restore(link, cam_of(link), lutcheck.saved_of(words[3:]), True)
+                        reload = "--reload" in words
+                        rest = [w for w in words[2:] if w != "--reload"]
+                        lutcheck.shell_restore(link, cam_of(link), lutcheck.saved_of(rest), reload)
                         text = "exit 0\n"
                     (requests / "out" / f"{probe.stem}.log").write_text(text)
 
@@ -216,11 +282,12 @@ class CameraCheck(unittest.TestCase):
                 requests / "in", requests / "out", "tools/lut_camera_shell.py", "buildtest", helper
             )
             script = lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM)
-            got = lutcheck.run(card, shell, lutcheck.pack(self.slots), script, RAW)
+            got = lutcheck.run(card, shell, lutcheck.pack(self.slots), script, RAW, Path(tmp) / "backup", NO_WAIT)
             self.assertEqual(card.files(), before)
         self.assertEqual(len(got), lutcheck.JPEGS)
         self.assertEqual(seen[0], "buildtest tools/lut_camera_shell.py start")
-        self.assertTrue(seen[1].startswith("buildtest tools/lut_camera_shell.py restore --reload 9=0:0 111=100:100"))
+        self.assertTrue(seen[1].startswith("buildtest tools/lut_camera_shell.py restore 9=0:0 111=100:100"))
+        self.assertEqual(seen[2], "buildtest tools/lut_camera_shell.py restore --reload")
         self.assertEqual(camera.settings[9], 0)
 
     def test_the_camera_card_on_macos_is_found_by_dcim_and_the_camera_disk_not_by_name(self) -> None:

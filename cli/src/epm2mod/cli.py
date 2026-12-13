@@ -1427,7 +1427,12 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
             lambda: camlink.open_shell(allow, "storage"),
             lambda link: camrecipes.Cam(link, say=print),
         )
-    jpegs = lutcheck.run(card, shell, lutcheck.pack(slots), script, raw)
+    backup = (
+        checkout.output_folder() / "lut-check-backup" / time.strftime("%Y%m%d-%H%M%S")
+    )
+    jpegs = lutcheck.run(
+        card, shell, lutcheck.pack(slots), script, raw, backup, time.sleep
+    )
     layout = testraw.load_layout(checkout.location("lut_layout"))
     accuracy = lutcheck.load_accuracy(checkout.location("lut_accuracy"))
     result = lutcheck.score(jpegs, slots, layout, model, tables, accuracy)

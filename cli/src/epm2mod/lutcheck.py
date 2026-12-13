@@ -38,8 +38,11 @@ JPEGS = 13
 WB, SUNNY = camprim.InfoId(9), 1
 #: The settings that the card script and the check change; the check writes each back at the end.
 CHANGED = tuple(
-    camprim.InfoId(i) for i in (9, 111, 363, 406, *range(414, 425), 469, 527, 447)
+    camprim.InfoId(i)
+    for i in (9, 111, 363, 406, *range(414, 425), 469, 527, 447, 448, 449)
 )
+#: How long the card may take to come back to this computer after the camera's session ends.
+MOUNT_WAIT = 60.0
 #: How long the card script takes to load the look pack and develop 13 JPEGs (about 2.5 s each, camera 2026-12-08).
 DEVELOP_WAIT = 75.0
 #: The most mean ΔE2000 between this run's Natural JPEG and the reading of the model data.
@@ -492,7 +495,8 @@ def shell_start(link: camlink.Transport, cam: camrecipes.Cam, saved: Saved) -> N
         camrecipes.set_setting(cam, WB, SUNNY)
         if not camrecipes.start_card_script(cam):
             raise CheckError(
-                f"the card script did not start in {camrecipes.RUNNER_START_WAIT:.0f} s"
+                f"the card script did not start in {camrecipes.RUNNER_START_WAIT:.0f} s (GUI state "
+                f"0x{camprim.gui_state(link):04X}; the runner starts only in still-shooting live view, 0x51xx)"
             )
         cam.wait(DEVELOP_WAIT)
         camrecipes.wait_card_idle(cam)
@@ -503,8 +507,10 @@ def shell_start(link: camlink.Transport, cam: camrecipes.Cam, saved: Saved) -> N
 def shell_restore(
     link: camlink.Transport, cam: camrecipes.Cam, saved: Saved, reload: bool
 ) -> None:
-    """Over the camera's shell, in a new connection: write back the saved settings, and with ``reload`` ask the camera
-    to load the card's look pack again (Load Looks 0, at its next screen)."""
+    """Over the camera's shell, in a new connection: end the camera's PC session (in it the camera keeps the card from
+    this computer), write back the saved settings, and with ``reload`` ask the camera to load the card's look pack
+    again (Load Looks 0, at its next screen)."""
+    camprim.live(link, camprim.LiveMode.END_SESSION)
     table = {i: (c, s, 0, 0, 0) for i, (c, s) in saved.items()}
     guard = getattr(link, "guard", None)
     if guard is not None:
@@ -660,32 +666,59 @@ class RequestShell:
         )
 
 
+def mount_waiting(
+    card: Card, wait: Callable[[float], None], timeout: float = MOUNT_WAIT
+) -> Path | None:
+    """Mount the card, trying again every 2 s for ``timeout``; return its top folder, or None if it does not come."""
+    waited = 0.0
+    while True:
+        try:
+            return card.mount()
+        except CheckError:
+            if waited >= timeout:
+                return None
+            wait(2.0)
+            waited += 2.0
+
+
 def run(
-    card: Card, shell: Shell, look_pack: bytes, script: bytes, raw: bytes
+    card: Card,
+    shell: Shell,
+    look_pack: bytes,
+    script: bytes,
+    raw: bytes,
+    backup: Path,
+    wait: Callable[[float], None],
+    say: Callable[[str], None] = print,
 ) -> list[bytes]:
     """Develop the test RAW on the camera with the look pack's film simulations, hands-free, and return the 13 JPEGs.
 
-    The camera is in USB mode Storage. With the card mounted, ``run`` copies the test RAW as the last picture of the
-    card's last picture folder, the card script and the look pack. With the card unmounted, the shell sets White
-    Balance Sunny and starts the card script, which loads the look pack and develops the RAW with RAW Data Edit → ART
-    BKT. With the card mounted again, ``run`` reads the 13 new JPEGs, deletes them and every file it copied, and puts
-    back the look pack that was there. Last, the shell writes back each setting of ``CHANGED`` and asks the camera to
-    load the look pack again.
+    The camera is in USB mode Storage. With the card mounted, ``run`` copies the card's EPM2LOOK.BIN and EPM2CMD.BIN to
+    ``backup``, then copies the test RAW as the last picture of the card's last picture folder, the card script and
+    the look pack. With the card unmounted, the shell sets White Balance Sunny and starts the card script, which loads
+    the look pack and develops the RAW with RAW Data Edit → ART BKT. Then, whatever happened, the shell first writes
+    back each setting of ``CHANGED`` (with no card needed). With the card mounted again, ``run`` reads the 13 new
+    JPEGs, deletes them and every file it copied, and puts back the files from ``backup``. Last, the shell asks the
+    camera to load the look pack again.
 
     Raises:
-        CheckError: when the card has no picture folder, the card script does not start, or the JPEGs do not all come.
+        CheckError: when the card has no picture folder, the card script does not start, the card does not come back
+            (with the files left on it and the backup), or the JPEGs do not all come.
         PermissionError: when the allow-list refuses a line (nothing is sent).
         UnavailableError: when the link fails or the camera does not answer.
     """
     top = card.mount()
     folder = picture_folder(top)
-    old_pack = (top / LOOK_PACK).read_bytes() if (top / LOOK_PACK).exists() else None
+    backup.mkdir(parents=True, exist_ok=True)
+    kept = [name for name in (LOOK_PACK, CARD_SCRIPT) if (top / name).exists()]
+    for name in kept:
+        (backup / name).write_bytes((top / name).read_bytes())
+    say(f"the card's {', '.join(kept) or 'no file'} kept in {backup}")
     before = pictures(top)
     copied = [folder / CHECK_RAW, top / CARD_SCRIPT, top / LOOK_PACK]
     for path, data in zip(copied, (raw, script, look_pack)):
         path.write_bytes(data)
     card.unmount()
-    jpegs: list[bytes] = []
     saved: Saved = {}
     failed: StartFailed | None = None
     try:
@@ -693,16 +726,25 @@ def run(
     except StartFailed as error:
         saved, failed = error.saved, error
     finally:
-        top = card.mount()
-        new = sorted(pictures(top) - before)
-        jpegs = [p.read_bytes() for p in new[:JPEGS]]
-        for path in [*new, *copied]:
-            path.unlink(missing_ok=True)
-        if old_pack is not None:
-            (top / LOOK_PACK).write_bytes(old_pack)
-        card.unmount()
         if saved:
-            shell.restore(saved, reload=old_pack is not None)
+            shell.restore(saved, reload=False)
+    top_again = mount_waiting(card, wait)
+    if top_again is None:
+        left = [p.relative_to(top).as_posix() for p in copied]
+        raise CheckError(
+            f"the card did not come back in {MOUNT_WAIT:.0f} s: on it are left {', '.join(left)} and any new JPEG; "
+            f"the card's own files are in {backup}"
+            + (f"; the start failed: {failed}" if failed else "")
+        )
+    new = sorted(pictures(top_again) - {top_again / p.relative_to(top) for p in before})
+    jpegs = [p.read_bytes() for p in new[:JPEGS]]
+    for path in [*new, *(top_again / p.relative_to(top) for p in copied)]:
+        path.unlink(missing_ok=True)
+    for name in kept:
+        (top_again / name).write_bytes((backup / name).read_bytes())
+    card.unmount()
+    if LOOK_PACK in kept:
+        shell.restore({}, reload=True)
     if failed is not None:
         raise CheckError(str(failed))
     if len(jpegs) < JPEGS:
