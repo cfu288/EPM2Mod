@@ -5,7 +5,9 @@
 It starts one recording as the webcam does (live 0x101, the movie key), with no planned restart, then only peeks:
 every 5 s it logs the recorder's byte total, frame count and frame limit, MOV_TASK's state, the card-write switch
 and the GUI state, until the camera ends the recording itself or SECONDS (default 1800) pass. At the end it reads
-the stop words, ends the session as the webcam does, and prints the byte total against 2^31.
+the stop words, ends the session as the webcam does, and prints the byte total against 2^31. Each poll also logs
+the battery level (`pwr level`); the probe stops at once when the battery is below BATTERY_MIN at the start, because
+a run that ends with an empty battery tells nothing (camera 2026-12-13: a run ended at 453 s in GUI state 0x2004).
 """
 
 import json
@@ -32,6 +34,9 @@ STOP = {
     "avsca_stop_word": 0xA0730810,
 }
 
+#: The battery level (%) the probe needs at the start: about 30 min of recording with the cable in (I: several
+#: long runs emptied a charged battery on 2026-12-13).
+BATTERY_MIN = 80
 out = Path(sys.argv[1]).open("w")
 limit = float(sys.argv[2]) if len(sys.argv) > 2 else 1800.0
 allow = camshell.AllowList.load(json.loads((ROOT / "data/cam/allow.json").read_text()))
@@ -42,6 +47,11 @@ link = recorder.link
 def words(table):
     """Each word of ``table``, by name, through the layer-1 peek."""
     return {name: struct.unpack("<I", camprim.peek(link, a, 4))[0] for name, a in table.items()}
+
+
+def battery():
+    """The battery level in %, from `pwr level` ("Level : 00000064" is 100 %)."""
+    return int(camprim.pwr_level(link).split(":")[-1].strip(), 16)
 
 
 def log(kind, **fields):
@@ -55,12 +65,17 @@ def log(kind, **fields):
 began = time.monotonic()
 try:
     recorder.start()
-    log("started")
+    level = battery()
+    log("started", battery=level)
+    if level < BATTERY_MIN:
+        print(f"battery {level} %, below {BATTERY_MIN} %: charge it, then run the probe again", flush=True)
+        sys.exit(2)
     stopped_reads = 0
     while time.monotonic() - began < limit:
         time.sleep(5.0)
         row = words(WORDS)
         row["gui_state"] = camprim.gui_state(link)
+        row["battery"] = battery()
         running = recorder.running()
         log("poll", running=running, **row)
         stopped_reads = 0 if running else stopped_reads + 1
