@@ -83,14 +83,15 @@ class DeleteObject(unittest.TestCase):
 
 
 class NoLimit(unittest.TestCase):
-    """nolimit goes out as one operation with no parameter."""
+    """nolimit goes out as one operation with its mode and two track addresses."""
 
-    def test_sends_no_parameter(self) -> None:
-        """0x948A with none."""
+    def test_sends_mode_and_tracks(self) -> None:
+        """0x948A with mode 0 and no tracks; mode 1 with both."""
         link = Link()
         self.assertEqual(camprim.nolimit(link), 0x2001)  # type: ignore[arg-type]
-        self.assertEqual(link.sent, [(0x948A, [])])
-        self.assertFalse(camprim.allowed_op(0x948A, [1]))
+        camprim.nolimit(link, 1, 0xA0400000, 0xA0400200)  # type: ignore[arg-type]
+        self.assertEqual(link.sent, [(0x948A, [0, 0, 0]), (0x948A, [1, 0xA0400000, 0xA0400200])])
+        self.assertFalse(camprim.allowed_op(0x948A, [3, 0, 0]))
 
 
 if __name__ == "__main__":
