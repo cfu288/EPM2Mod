@@ -29,7 +29,7 @@ The fork exposes `OM_EMU_MODEL=E101` through `emu/bin/debug.mjs`. Unmodeled MMIO
 | `patchblock.py` | Applies `data/specs/*.json` specs via `epm2mod` to build a patched block 0 and reports modified runtime ranges |
 | `cases.py` | Single-function test cases: entry, allowed ranges, stubs, input rows, and Python reference models |
 | `emurun.py` | CLI: `list`, `run CASE`, `diff CASE --patch SPEC...` or `--image BLOCK0` (exit 1 on any mismatch or fault) |
-| `bootmem.py`, `scenario.py`, `osmodel.py`, `liveview.py`, `hookcheck.py`, `scenarios/scen_guard.py` | Multi-task scenario harness and static load-order checker |
+| `bootmem.py`, `scenario.py`, `osmodel.py`, `liveview.py`, `hookcheck.py`, `scenarios/scen_guard.py`, `scenarios/scen_log_gate.py`, `scenarios/scen_log_restart.py` | Multi-task scenario harness and static load-order checker. Run the two log scenarios by hand for a build that changes the `film_stage` gate or `T_GUI` |
 | `specs/rec-limit-3600.json` | Test-only spec changing the 1740 s movie limit to 3600 s |
 | `filmcheck.py` | Verifies stock art codes and loaded film simulation routing and job-block packing (`uv run python emulator/filmcheck.py data/builds/NAME.json`, ~35 s). Run before offering builds that change film structure or loader |
 | `artbkt-test`, `testraw/PB130001.ORF` | Emulates RAW Data Edit ART BKT on `PB130001.ORF` and checks saved JPEGs and EXIF names (~1 min). Run before offering builds with `raw-edit-art-bkt` |
