@@ -741,6 +741,19 @@ COMMANDS: dict[str, Command] = {
             {1: "the snapshots differ"},
         ),
         Command(
+            "camera usb-mode",
+            DEVELOPERS,
+            "Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back.",
+            "the value the camera read back",
+            True,
+            "",
+            ("epm2mod camera usb-mode storage", "epm2mod camera usb-mode mtp"),
+            {},
+            {
+                6: "no camera in USB mode MTP, no agent, a firmware without usb-tools, or the value did not read back"
+            },
+        ),
+        Command(
             "camera agent",
             DEVELOPERS,
             "Install, remove or check the per-user macOS agent that gives the camera commands the camera in USB "
@@ -1687,6 +1700,28 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+#: USB Mode (setting 82): 4 MTP and 0 Storage connect with no selection screen at the next plug-in; 255 asks.
+USB_MODES = {"mtp": 4, "storage": 0, "auto": 255}
+
+
+def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera usb-mode``: open our session without shooting, write setting 82, read it back."""
+    from . import camlink, camprim, camrecipes, camshell, macptp
+
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    link = macptp.open_mtp(allow)
+    try:
+        camprim.live(link, camlink.OPEN_ONLY)
+        cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
+        camrecipes.write_setting(cam, 82, USB_MODES[args.mode])
+    finally:
+        link.close()
+    print(
+        f"USB Mode {args.mode} ({USB_MODES[args.mode]}): takes effect at the next plug-in"
+    )
+    return 0
+
+
 def _cam_agent(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera agent``."""
     from . import macptp
@@ -2007,6 +2042,7 @@ HANDLERS: dict[str, Handler] = {
     "camera snapshot": _cam,
     "camera diff": _cam,
     "camera agent": _cam_agent,
+    "camera usb-mode": _cam_usb_mode,
     "script check": _script,
     "script stage": _script,
     "script show": _script,
@@ -2413,6 +2449,13 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--dry-run",
             action="store_true",
             help="print the lines it would send; send and write nothing",
+        )
+    elif command == "camera usb-mode":
+        parser.add_argument(
+            "mode",
+            choices=tuple(USB_MODES),
+            help="mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: "
+            "the camera asks",
         )
     elif command == "camera agent":
         parser.add_argument(

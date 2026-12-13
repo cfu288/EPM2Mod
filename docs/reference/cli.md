@@ -968,6 +968,30 @@ epm2mod camera agent install
 epm2mod camera agent status
 ```
 
+### epm2mod camera usb-mode
+
+Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back.
+
+```
+epm2mod camera usb-mode [-h] {mtp,storage,auto}
+```
+
+- Output: the value the camera read back.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `mode` | mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: the camera asks |  |
+
+- Exit 6: no camera in USB mode MTP, no agent, a firmware without usb-tools, or the value did not read back.
+
+Examples:
+
+```sh
+epm2mod camera usb-mode storage
+epm2mod camera usb-mode mtp
+```
+
 ### epm2mod script
 
 Check, stage, list and read a camera script: a test that the camera runs from the card (check, stage, show, read).
