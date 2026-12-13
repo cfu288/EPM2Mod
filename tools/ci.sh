@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # tools/ci.sh [python|web|docs]: the hard checks, the same in CI and locally; `uv run epm2mod repo check [python|web]` runs
-# it. Run it before a pull request.
+# it. Run it before a pull request. CI splits the python part into `firmware` (python without the release test's
+# emulator checks) and `release-test [lab|I/N]` (those checks: lab/run.sh, or part I of N of check-scripts.sh), so
+# they run in jobs side by side.
 #
 # Needs jq and a clone that is set up: uv run epm2mod repo init.
 # A check that cannot run is a failure, not a skip. The python part makes and checks the pinned build, the one that
@@ -11,7 +13,11 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 part=${1:-all}
-case $part in all|python|web|docs) ;; *) echo "usage: tools/ci.sh [python|web|docs]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;; esac
+shard=${2:-}
+case "$part $shard" in
+  "all "|"python "|"web "|"docs "|"firmware "|"release-test "|"release-test lab"|release-test\ [1-9]*/[1-9]*) ;;
+  *) echo "usage: tools/ci.sh [python|web|docs|firmware|release-test [lab|I/N]]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;;
+esac
 export UV_LOCKED=1  # an out-of-date uv.lock is an error here, as in CI
 export CI=1  # the unit tests then fail where they would skip (cli/tests/support.py, needs)
 tmp=$(mktemp -d)
@@ -49,6 +55,26 @@ fi
 if [ "$part" != docs ]; then
   step "the set-up is the pinned one"
   quiet uv run epm2mod repo init --check
+fi
+
+# the release test's emulator checks of the pinned build; each one makes the images it needs itself
+release_test() {
+  local pinned
+  pinned=$(uv run epm2mod build list --json | jq -r .pinned)
+  case $shard in */*) ;; *)  # a part I/N runs only its scripts
+    step "the release test's emulator checks of $pinned (tools/release-test/lab/run.sh: touch and label, by its specs)"
+    quiet tools/release-test/lab/run.sh "$pinned" ;;
+  esac
+  if [ "$shard" != lab ]; then
+    step "the release test scripts in the emulator, each on the build it names (tools/release-test/check-scripts.sh $shard)"
+    # shellcheck disable=SC2086
+    quiet tools/release-test/check-scripts.sh $shard
+  fi
+}
+if [ "$part" = release-test ]; then
+  release_test
+  echo; echo "tools/ci.sh: every check of the release test part ${shard:-all} passed"
+  exit 0
 fi
 
 if [ -z "${CI_BASE:-}" ]; then
@@ -141,10 +167,7 @@ for file in cli/tests/test*.py; do bg quiet uv run python -m unittest discover -
 bg all_builds
 join
 # after the builds: run.sh makes the Disable IBIS image again, and a make writes the card folder build/DCOLYMP
-step "the release test's emulator checks of $pinned (tools/release-test/lab/run.sh: touch and label, by its specs)"
-quiet tools/release-test/lab/run.sh "$pinned"
-step "the release test scripts in the emulator, each on the build it names (tools/release-test/check-scripts.sh)"
-quiet tools/release-test/check-scripts.sh
+[ "$part" = firmware ] || release_test
 echo
 # shellcheck disable=SC2086
 echo "tools/ci.sh: every check passed. Builds made and checked:" $builds
