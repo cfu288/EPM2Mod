@@ -17,7 +17,7 @@ const STYLE = `
 .fs-lit .fs-lamp{fill:#ff8a00}
 .fs-glow{fill:#ff8a00;opacity:0}
 .fs-lit .fs-glow{opacity:.35}
-.fs-rays{stroke:#ff8a00;stroke-width:2;stroke-linecap:round}
+.fs-rays{stroke:#ff8a00;stroke-width:3;stroke-linecap:round}
 .fs-ring{fill:none;stroke:#000;stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center}
 .fs-first{opacity:0}
 @media (prefers-reduced-motion:no-preference){
@@ -54,7 +54,7 @@ const rays = (x: number, y: number) =>
     .map((deg) => {
       const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)]
       const at = (r: number) => `${(x + r * c).toFixed(1)} ${(y + r * s).toFixed(1)}`
-      return `M${at(8)}L${at(13)}`
+      return `M${at(9)}L${at(16)}`
     })
     .join('')
 
@@ -82,7 +82,7 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
         <circle className="fs-ring" cx="206" cy="117" r="9" />
         <circle className="fs-key" cx="206" cy="117" r="9" />
       </g>
-      <text className="fs-view" x="10" y="200">
+      <text className="fs-view" x="10" y="18">
         Back
       </text>
       {/* ON/OFF sits on top, nearer the middle than the shutter button */}
@@ -106,13 +106,13 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
       )}
       {ok && (
         <>
-          <path className="fs-thin" d="M160 117h36" />
+          <path className="fs-thin" d="M206 142v30" />
           {ok === 'release' && (
-            <text className="fs-label fs-first" x="156" y="123" textAnchor="end">
+            <text className="fs-label fs-first" x="206" y="192" textAnchor="middle">
               Hold OK
             </text>
           )}
-          <text className={then(ok === 'release')} x="156" y="123" textAnchor="end">
+          <text className={then(ok === 'release')} x="206" y="192" textAnchor="middle">
             {ok === 'hold' ? 'Hold OK' : 'Let go of OK'}
           </text>
         </>
@@ -163,7 +163,7 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
           {{ blink: 'Lamp blinks', lit: 'Lamp lit', lights: 'Lamp lit' }[lamp]}
         </text>
       )}
-      <text className="fs-view" x="334" y="200">
+      <text className="fs-view" x="390" y="18" textAnchor="end">
         Front
       </text>
     </svg>

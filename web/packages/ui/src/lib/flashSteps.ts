@@ -40,7 +40,7 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
   {
     id: 'hold-ok',
-    text: 'Press and hold OK, the center of the arrow pad.',
+    text: 'With the camera off, press and hold OK, the center of the arrow pad.',
     alt: 'The OK button in the center of the arrow pad is held down.',
     scene: { ok: 'hold' },
   },
