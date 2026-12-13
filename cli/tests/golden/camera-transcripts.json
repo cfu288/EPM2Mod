@@ -556,8 +556,6 @@
  ],
  "RecorderTests.test_the_skipped_writes_are_read_at_the_stop": [
   [
-   "peek 0xA02B0D08 4",
-   "say card: its files were not listed (0x1004 []: response 0x2005): no empty movie file will be deleted",
    "peek 0xA05B25A4 4",
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
@@ -565,6 +563,8 @@
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
+   "peek 0xA02B0D08 4",
+   "say card: the empty movie files were not deleted: 0x1004 []: response 0x2005",
    "peek 0xA02B1FA4 4",
    "peek 0xA02B1FA0 4",
    "peek 0xBE4FD096 2",
@@ -656,7 +656,6 @@
  ],
  "DirectTests.test_a_failed_delete_is_said_and_the_session_goes_on": [
   [
-   "peek 0xA02B0D08 4",
    "peek 0xA05B25A4 4",
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
@@ -664,6 +663,8 @@
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
+   "peek 0xA02B0D08 4",
+   "say card: the empty movie files were not deleted: card: PC130001.MOV not deleted (answer 0x200F): delete it on the camera",
    "peek 0xA02B1FA4 4",
    "peek 0xA02B1FA0 4",
    "peek 0xA05B03D0 4",
@@ -680,29 +681,7 @@
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
    "peek 0xA05B1D44 4",
-   "peek 0xBF0EB7FC 4",
-   "peek 0xA05B03D0 4",
-   "peek 0xA05B03CC 4",
-   "peek 0xA02B0D08 4",
-   "> mov exec 2",
-   "say movie task (stop): mov exec 2 -> mov_dbg_exec  |  00000002 | mov debug commands MOV_CMD_RECORD_END (N s)",
-   "peek 0xA05B03CC 4",
-   "peek 0xA05B03CC 4",
-   "peek 0xA05B03CC 4",
-   "peek 0xA05B03CC 4",
-   "peek 0xA05B03CC 4",
-   "peek 0xA05B03CC 4",
-   "peek 0xA05B03D0 4",
-   "peek 0xA02B0D08 4",
-   "> mov exec 2",
-   "say movie task (second end, after 0.25 s): mov exec 2 -> mov_dbg_exec  |  00000002 | mov debug commands MOV_CMD_RECORD_END (N s)",
-   "peek 0xA05B03D0 4",
-   "peek 0xA05B03CC 4",
-   "say recording stopped: the encoder writes no more (1 checks)",
-   "peek 0xBF0EB7FC 4",
-   "say the camera skipped 40 movie writes: nothing was written to the card",
-   "peek 0xA02B0D08 4",
-   "say card: the empty movie files were not deleted: card: PC130001.MOV not deleted (answer 0x200F): delete it on the camera"
+   "peek 0xBF0EB7FC 4"
   ]
  ],
  "DirectTests.test_a_line_that_never_answers_gives_up": [
@@ -907,8 +886,6 @@
  ],
  "DirectTests.test_a_segment_restarts_after_its_bytes": [
   [
-   "peek 0xA02B0D08 4",
-   "say card: its files were not listed (0x1004 []: response 0x2005): no empty movie file will be deleted",
    "peek 0xA05B25A4 4",
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
@@ -916,6 +893,8 @@
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
+   "peek 0xA02B0D08 4",
+   "say card: the empty movie files were not deleted: 0x1004 []: response 0x2005",
    "peek 0xA02B1FA4 4",
    "peek 0xA02B1FA0 4",
    "peek 0xA05B03D0 4",
@@ -1267,9 +1246,8 @@
    "say movie task (stop): not sent, the movie task is not recording (state 6) (MOV_TASK state 0x5, MOV_TASK function 0x7E6C48D0): switch the camera off and on if it stays so, then run again"
   ]
  ],
- "DirectTests.test_a_writes_off_session_deletes_its_empty_movie_files_at_the_stop": [
+ "DirectTests.test_a_writes_off_session_deletes_the_empty_movie_files_at_its_start": [
   [
-   "peek 0xA02B0D08 4",
    "peek 0xA05B25A4 4",
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
@@ -1277,6 +1255,9 @@
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
+   "peek 0xA02B0D08 4",
+   "say card: deleted PC120001.MOV (an empty movie file left by a session with the card writes off)",
+   "say card: 1 empty movie files deleted; every other file kept",
    "peek 0xA02B1FA4 4",
    "peek 0xA02B1FA0 4",
    "peek 0xA05B03D0 4",
@@ -1293,29 +1274,7 @@
    "peek 0xA02C02A0 1796",
    "peek 0xA02C02A0 1796",
    "peek 0xA05B1D44 4",
-   "peek 0xBF0EB7FC 4",
-   "peek 0xA05B03D0 4",
-   "peek 0xA05B03CC 4",
-   "peek 0xA02B0D08 4",
-   "> mov exec 2",
-   "say movie task (stop): mov exec 2 -> mov_dbg_exec  |  00000002 | mov debug commands MOV_CMD_RECORD_END (N s)",
-   "peek 0xA05B03CC 4",
-   "peek 0xA05B03CC 4",
-   "peek 0xA05B03CC 4",
-   "peek 0xA05B03CC 4",
-   "peek 0xA05B03CC 4",
-   "peek 0xA05B03CC 4",
-   "peek 0xA05B03D0 4",
-   "peek 0xA02B0D08 4",
-   "> mov exec 2",
-   "say movie task (second end, after 0.25 s): mov exec 2 -> mov_dbg_exec  |  00000002 | mov debug commands MOV_CMD_RECORD_END (N s)",
-   "peek 0xA05B03D0 4",
-   "peek 0xA05B03CC 4",
-   "say recording stopped: the encoder writes no more (1 checks)",
-   "peek 0xBF0EB7FC 4",
-   "say the camera skipped 40 movie writes: nothing was written to the card",
-   "peek 0xA02B0D08 4",
-   "say card: deleted PC130001.MOV (0 bytes, made by this session with the card writes off)"
+   "peek 0xBF0EB7FC 4"
   ]
  ],
  "DirectTests.test_after_a_photo_it_starts_again_with_one_line": [

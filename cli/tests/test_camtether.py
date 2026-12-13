@@ -353,52 +353,33 @@ class PullTests(unittest.TestCase):
 
 
 class EmptyMovieTests(unittest.TestCase):
-    """With the card writes off each start leaves a 0-byte .MOV (camera 2026-12-13): only the session's go."""
+    """With the card writes off each start leaves a 0-byte .MOV (52 MOV, 50 empty, camera 2026-12-13)."""
 
     def setUp(self) -> None:
         self.card = Card()
         self.said: list[str] = []
         self.cam = camrecipes.Cam(self.card, self.said.append, wait=lambda seconds: None)
-        self.old_empty = self.card.shoot("PC120001.MOV", 0)  # an empty movie file from before the session
-        self.card.shoot("PC120002.JPG", 10)
 
-    def test_only_the_sessions_empty_movie_files_are_deleted(self) -> None:
-        start = camrecipes.card_snapshot(self.cam)
-        mine = self.card.shoot("PC130003.MOV", 0)
+    def test_only_empty_movie_files_are_deleted(self) -> None:
+        empty = [self.card.shoot("PC120001.MOV", 0), self.card.shoot("PC130003.MOV", 0)]
         self.card.shoot("PC130004.MOV", 20)  # a movie with data
-        self.card.shoot("PC130005.JPG", 0)  # not a movie
-        deleted = camrecipes.delete_empty_movies(self.cam, start, keep_newest=False)
-        self.assertEqual(deleted, ["PC130003.MOV"])
-        self.assertEqual(self.card.writes, [(camlink.DELETE_OBJECT, [mine])])
-        self.assertIn(self.old_empty, self.card.files)
+        self.card.shoot("PC130005.JPG", 10)
+        self.card.shoot("PC130005.ORF", 10)
+        self.card.shoot("PC130006.JPG", 0)  # empty, but not a movie
+        self.assertEqual(camrecipes.delete_empty_movies(self.cam), ["PC120001.MOV", "PC130003.MOV"])
+        self.assertEqual(self.card.writes, [(camlink.DELETE_OBJECT, [h]) for h in empty])
         self.assertEqual(
             sorted(name for name, _ in self.card.files.values()),
-            ["PC120001.MOV", "PC120002.JPG", "PC130004.MOV", "PC130005.JPG"],
+            ["PC130004.MOV", "PC130005.JPG", "PC130005.ORF", "PC130006.JPG"],
         )
-        self.assertTrue(any("deleted PC130003.MOV" in line for line in self.said), self.said)
-        self.assertTrue(any("kept PC130004.MOV" in line for line in self.said), self.said)
-        self.assertTrue(any("kept PC130005.JPG" in line for line in self.said), self.said)
-
-    def test_a_file_from_before_under_a_new_handle_is_kept(self) -> None:
-        start = camrecipes.card_snapshot(self.cam)
-        name, data = self.card.files.pop(self.old_empty)
-        self.card.files[999] = (name, data)  # objsync numbered it again
-        self.assertEqual(camrecipes.delete_empty_movies(self.cam, start, keep_newest=False), [])
-        self.assertEqual(self.card.writes, [])
-
-    def test_the_running_recordings_file_is_kept(self) -> None:
-        start = camrecipes.card_snapshot(self.cam)
-        self.card.shoot("PC130003.MOV", 0)
-        self.card.shoot("PC130004.MOV", 0)  # the new recording's, after a restart
-        self.assertEqual(camrecipes.delete_empty_movies(self.cam, start, keep_newest=True), ["PC130003.MOV"])
-        self.assertTrue(any("kept PC130004.MOV" in line for line in self.said), self.said)
+        self.assertTrue(any("deleted PC120001.MOV" in line for line in self.said), self.said)
+        self.assertTrue(any("2 empty movie files deleted" in line for line in self.said), self.said)
 
     def test_a_failed_delete_raises(self) -> None:
-        start = camrecipes.card_snapshot(self.cam)
         self.card.shoot("PC130003.MOV", 0)
         self.card.write = lambda code, params: 0x200F  # type: ignore[method-assign]  # write protected
         with self.assertRaises(camrecipes.DeleteFailed):
-            camrecipes.delete_empty_movies(self.cam, start, keep_newest=False)
+            camrecipes.delete_empty_movies(self.cam)
 
 
 class CommandTests(unittest.TestCase):

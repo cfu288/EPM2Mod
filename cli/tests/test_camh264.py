@@ -1293,20 +1293,23 @@ class DirectTests(unittest.TestCase):
         self.assertFalse(recorder.due(cam.clock + 40))  # counted again from the new start
         self.assertEqual(cam.lines, self.START + self.STOP * 2 + self.START)
 
-    def test_a_writes_off_session_deletes_its_empty_movie_files_at_the_stop(self) -> None:
+    def test_a_writes_off_session_deletes_the_empty_movie_files_at_its_start(self) -> None:
         from test_camtether import Card
 
         card = Card()
-        card.shoot("PC120001.MOV", 0)  # from before the session: kept
+        card.shoot("PC120001.MOV", 0)  # left by an earlier session with the writes off
+        card.shoot("PC120002.JPG", 10)
         cam = RecCamera()
         cam.objects, cam.card_model = card.read, card  # type: ignore[attr-defined]
         recorder = cam.recorder(direct=True)
         recorder.writes_off = True
         recorder.start()
-        card.shoot("PC130001.MOV", 0)  # what the start left with the writes off
-        recorder.stop()
-        self.assertEqual(sorted(name for name, _ in card.files.values()), ["PC120001.MOV"])
-        self.assertTrue(any("card: deleted PC130001.MOV" in line for line in cam.said), cam.said)
+        self.assertEqual(sorted(name for name, _ in card.files.values()), ["PC120002.JPG"])
+        self.assertTrue(any("card: deleted PC120001.MOV" in line for line in cam.said), cam.said)
+        self.assertLess(
+            next(i for i, line in enumerate(cam.said) if "deleted PC120001.MOV" in line),
+            next(i for i, line in enumerate(cam.said) if "mov exec 1" in line),
+        )  # before the first recording
 
     def test_a_failed_delete_is_said_and_the_session_goes_on(self) -> None:
         from test_camtether import Card
@@ -1315,11 +1318,11 @@ class DirectTests(unittest.TestCase):
         cam = RecCamera()
         cam.objects, cam.card_model = card.read, card  # type: ignore[attr-defined]
         card.write = lambda code, params: 0x200F  # type: ignore[method-assign]
+        card.shoot("PC130001.MOV", 0)
         recorder = cam.recorder(direct=True)
         recorder.writes_off = True
-        recorder.start()
-        card.shoot("PC130001.MOV", 0)
-        recorder.stop()  # does not raise
+        recorder.start()  # does not raise
+        self.assertTrue(recorder.recording)
         self.assertTrue(any("were not deleted" in line for line in cam.said), cam.said)
 
     def test_the_segment_time_is_configurable(self) -> None:
@@ -1443,9 +1446,6 @@ class StallTests(unittest.TestCase):
             def encoder_runs(self, within: float = 1.0) -> bool:
                 time.sleep(within)
                 return self.running
-
-            def tidy(self, keep_newest: bool) -> None:
-                pass
 
             def resume(self) -> None:
                 self.resumed.append(time.monotonic())

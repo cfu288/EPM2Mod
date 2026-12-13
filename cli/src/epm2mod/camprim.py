@@ -1976,7 +1976,7 @@ def delete_object(link: Transport, handle: ObjectHandle) -> int:
     """Delete one object from the card using PTP DeleteObject and return the camera's response code.
 
     This removes the file immediately without any checks; use ``camrecipes.delete_empty_movies``, which deletes only
-    the session's empty movie files once the card is idle.
+    the empty movie files (.MOV of 0 bytes), once the card is idle.
 
     Args:
         link: An open camera link (``camlink.open_shell`` or ``camlink.open_link``).

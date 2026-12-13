@@ -1279,58 +1279,17 @@ class DeleteFailed(UnavailableError):
     """The camera did not delete an empty movie file (DeleteObject answered another code than 0x2001)."""
 
 
-@dataclass(frozen=True)
-class CardSnapshot:
-    """The card's objects at a session's start: their handles and file names."""
+def delete_empty_movies(cam: Cam) -> list[str]:
+    """Delete every 0-byte movie file on the card and report each deleted file.
 
-    handles: frozenset[int]
-    names: frozenset[str]
-
-
-def card_snapshot(cam: Cam) -> CardSnapshot:
-    """Read the objects currently on the card once it is idle and the object list is up to date.
-
-    Take this snapshot at the start of a session with movie card writes disabled: ``delete_empty_movies`` deletes
-    only objects that are not in it.
+    When movie card writes are off, each recording start leaves a 0-byte .MOV file on the card (52 MOV, 50 of them
+    empty, read from the card in Storage mode on 2026-12-13). Over MTP, the camera lists a session's new movie files
+    only after reconnecting, so call this at the start of a session with card writes off, once the object list is
+    fresh; it will then see the empty files from earlier sessions. A file is deleted only if its name ends in .MOV
+    and its size is 0 bytes; all other files are kept.
 
     Args:
-        cam: The recipe context: the link, where lines are output, the wait, and the clock (``Cam``).
-
-    Returns:
-        The handles and file names of the objects on the card.
-
-    Raises:
-        CardBusy: The camera was still writing to the card after ``CARD_WAIT`` s; nothing was sent.
-        PermissionError: The allow-list rejected the line, address, or value; nothing was sent.
-        UnavailableError: The link failed or the camera did not respond.
-
-    Example:
-        >>> len(card_snapshot(cam).names)
-        412
-
-    Camera:
-        objsync (0x9489), GetObjectHandles (0x1007), and GetObjectInfo (0x1008). Not yet run on the camera.
-    """
-    sync_objects(cam)
-    handles = object_handles(cam.link)
-    return CardSnapshot(
-        frozenset(handles), frozenset(object_info(cam.link, h)[0] for h in handles)
-    )
-
-
-def delete_empty_movies(cam: Cam, start: CardSnapshot, keep_newest: bool) -> list[str]:
-    """Delete the empty movie files left on the card by this session, reporting each file deleted or kept.
-
-    When movie card writes are off, each recording start leaves a 0-byte .MOV file (36 on the camera, 2026-12-13). A
-    file is deleted only when all of the following hold: its name ends in .MOV, its size is 0 bytes, and neither its
-    handle nor its name is in ``start``. Every other new file is kept and reported. Call this after a stop or a
-    restart.
-
-    Args:
-        cam: Recipe context: the link, line output, wait, and clock (``Cam``).
-        start: The ``card_snapshot`` from the start of the session.
-        keep_newest: True while a recording is running; keeps the newest empty movie file, which may belong to that
-            recording.
+        cam: The recipe context: the link, where output lines are written, the wait, and the clock (``Cam``).
 
     Returns:
         The names of the deleted files.
@@ -1342,40 +1301,31 @@ def delete_empty_movies(cam: Cam, start: CardSnapshot, keep_newest: bool) -> lis
         UnavailableError: The link failed or the camera did not respond.
 
     Example:
-        >>> delete_empty_movies(cam, start, keep_newest=False)
-        ['PC130001.MOV', 'PC130002.MOV']
+        >>> delete_empty_movies(cam)
+        ['PC120001.MOV', 'PC120002.MOV']
 
     Camera:
         DeleteObject (0x100B, ``camprim.delete_object``) after objsync, GetObjectHandles, and GetObjectInfo. Not yet
         run on the camera.
     """
     sync_objects(cam)
-    empty: list[tuple[str, int]] = []
-    for handle in sorted(object_handles(cam.link) - start.handles):
+    empty = []
+    for handle in object_handles(cam.link):
         name, size, _ = object_info(cam.link, handle)
-        if name in start.names:
-            continue  # listed again under a new handle: it was there before the session
         if name.upper().endswith(".MOV") and size == 0:
             empty.append((name, handle))
-        else:
-            cam.say(f"card: kept {name} ({size} bytes): not an empty movie file")
-    empty.sort()
-    if keep_newest and empty:
-        cam.say(
-            f"card: kept {empty[-1][0]} (0 bytes): it may be the running recording's"
-        )
-        empty = empty[:-1]
     deleted = []
-    for name, handle in empty:
+    for name, handle in sorted(empty):
         answer = camprim.delete_object(cam.link, camprim.ObjectHandle(handle))
         if answer != OK:
             raise DeleteFailed(
                 f"card: {name} not deleted (answer 0x{answer:04X}): delete it on the camera"
             )
         cam.say(
-            f"card: deleted {name} (0 bytes, made by this session with the card writes off)"
+            f"card: deleted {name} (an empty movie file left by a session with the card writes off)"
         )
         deleted.append(name)
+    cam.say(f"card: {len(deleted)} empty movie files deleted; every other file kept")
     return deleted
 
 
