@@ -106,13 +106,13 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
       )}
       {ok && (
         <>
-          <path className="fs-thin" d="M206 142v20" />
+          <path className="fs-thin" d="M160 117h36" />
           {ok === 'release' && (
-            <text className="fs-label fs-first" x="206" y="186" textAnchor="middle">
+            <text className="fs-label fs-first" x="156" y="123" textAnchor="end">
               Hold OK
             </text>
           )}
-          <text className={then(ok === 'release')} x="206" y="186" textAnchor="middle">
+          <text className={then(ok === 'release')} x="156" y="123" textAnchor="end">
             {ok === 'hold' ? 'Hold OK' : 'Let go of OK'}
           </text>
         </>
@@ -135,13 +135,29 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
       <circle className="fs-thin" cx="328" cy="115" r="24" />
       <rect className="fs-line" x="276" y="64" width="20" height="8" rx="3" />
       <g className={powerOn}>
-        <rect className="fs-key" x="302" y="66" width="13" height="6" rx="2" />
+        <rect
+          className={power === 'point' ? 'fs-key fs-point' : 'fs-key'}
+          x="302"
+          y="66"
+          width="13"
+          height="6"
+          rx="2"
+        />
       </g>
       <g className={lampOn}>
         <circle className="fs-glow" cx="372" cy="88" r="10" />
         {lamp === 'blink' && <path className="fs-rays" d={rays(372, 88)} />}
-        <circle className="fs-lamp" cx="372" cy="88" r="4" />
+        <circle className="fs-lamp" cx="372" cy="88" r="5" />
       </g>
+      {/* before it lights, the lamp is pointed at so the user knows where to look */}
+      {!lamp && (
+        <>
+          <path className="fs-thin" d="M372 58v22" />
+          <text className="fs-label" x="390" y="54" textAnchor="end">
+            Lamp
+          </text>
+        </>
+      )}
       {lamp && (
         <text className={then(lamp === 'lights')} x="390" y="54" textAnchor="end">
           {{ blink: 'Lamp blinks', lit: 'Lamp lit', lights: 'Lamp lit' }[lamp]}
