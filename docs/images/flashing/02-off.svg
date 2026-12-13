@@ -4,10 +4,10 @@
 .fs-arrow{fill:none;stroke:#000;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .fs-key{fill:#fff;stroke:#000;stroke-width:1.5}
 .fs-on .fs-key{fill:#000}
-.fs-release .fs-key{fill:#fff}
+.fs-release .fs-key,.fs-press .fs-key,.fs-twice .fs-key{fill:#fff}
 .fs-point{stroke:#2563eb;stroke-width:3}
 .fs-label{font:600 20px Helvetica,Arial,sans-serif;fill:#000}
-.fs-view{font:18px Helvetica,Arial,sans-serif;fill:#444}
+.fs-view{font:20px Helvetica,Arial,sans-serif;fill:#333}
 .fs-lamp{fill:#fff;stroke:#000;stroke-width:1}
 .fs-lit .fs-lamp{fill:#ff8a00}
 .fs-glow{fill:#ff8a00;opacity:0}

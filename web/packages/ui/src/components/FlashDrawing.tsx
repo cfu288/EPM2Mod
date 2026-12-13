@@ -2,18 +2,18 @@ import type { FlashStep } from '../lib/flashSteps'
 
 // Our own outline of the E-PM2, back and front side by side; button and lamp places from the camera manual's
 // "Names of parts". The style is inside the SVG so the same markup plays as a file in Markdown (flashSvgs.test.tsx).
-// Without animation (prefers-reduced-motion) every state is drawn at rest with the same meaning: held and pressed
-// buttons are filled, the lamp is lit, a blinking lamp has rays, and the labels say the rest.
+// Without animation (prefers-reduced-motion) every state is drawn at rest with the same meaning: a held button is
+// filled, a press has an arrow, the lamp is lit, a blinking lamp has rays, and the labels say the rest.
 const STYLE = `
 .fs-line{fill:none;stroke:#000;stroke-width:1.5;stroke-linejoin:round}
 .fs-thin{fill:none;stroke:#000;stroke-width:1}
 .fs-arrow{fill:none;stroke:#000;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .fs-key{fill:#fff;stroke:#000;stroke-width:1.5}
 .fs-on .fs-key{fill:#000}
-.fs-release .fs-key{fill:#fff}
+.fs-release .fs-key,.fs-press .fs-key,.fs-twice .fs-key{fill:#fff}
 .fs-point{stroke:#2563eb;stroke-width:3}
 .fs-label{font:600 20px Helvetica,Arial,sans-serif;fill:#000}
-.fs-view{font:18px Helvetica,Arial,sans-serif;fill:#444}
+.fs-view{font:20px Helvetica,Arial,sans-serif;fill:#333}
 .fs-lamp{fill:#fff;stroke:#000;stroke-width:1}
 .fs-lit .fs-lamp{fill:#ff8a00}
 .fs-glow{fill:#ff8a00;opacity:0}
@@ -98,7 +98,7 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
         />
       </g>
       {handsOff && (
-        <text className="fs-label" x="200" y="192" textAnchor="middle">
+        <text className="fs-label" x="93" y="192" textAnchor="middle">
           Hands off
         </text>
       )}
@@ -109,8 +109,8 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
             d={
               {
                 point: 'M170 25v6',
-                press: 'M170 24v8m-5-5l5 5l5-5',
-                twice: 'M162 24v8m-5-5l5 5l5-5M178 24v8m-5-5l5 5l5-5',
+                press: 'M170 21v11m-6-6l6 6l6-6',
+                twice: 'M156 21v11m-6-6l6 6l6-6M184 21v11m-6-6l6 6l6-6',
               }[power]
             }
           />
