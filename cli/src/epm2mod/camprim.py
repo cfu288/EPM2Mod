@@ -85,8 +85,9 @@ DELETE_OBJECT = 0x100B
 
 
 def allowed_op(code: int, params: Sequence[int]) -> bool:
-    """Return True if the USB operation may be sent: peek in its range, live with a known parameter, a read op with
-    its parameter count. No other operation is ever sent."""
+    """Return True if the USB operation may be sent: peek in its range, live with a known parameter, DeleteObject
+    with one handle, a read op with its parameter count. No other operation is ever sent.
+    """
     if code == PEEK:
         return len(params) == 2 and peek_allowed(params[0], params[1])
     if code == LIVE:

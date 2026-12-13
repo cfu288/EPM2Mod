@@ -70,7 +70,9 @@ class Transport(Protocol):
         """Run one allow-listed shell line; return its console text."""
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
-        """Send one operation of ``READ_OPS``; return the answer code and the data."""
+        """Send one PTP operation with no data out (``camprim.allowed_op`` decides which: the reads of ``READ_OPS``
+        and DeleteObject, which removes a file from the card); return the answer code and any data in.
+        """
 
     def events(self) -> bytes:
         """Return the PTP event containers the camera sent since the last call, one after another (empty for a link
@@ -147,7 +149,8 @@ class PtpTransport:
             return self.shell_session.run(line)
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
-        """Send one operation and receive its data (``camprim`` sends only ``READ_OPS``)."""
+        """Send one operation and receive any data it answers with; ``camprim.allowed_op`` decides which may go
+        (the reads and DeleteObject, so it can change the card)."""
         with self.lock:
             answer, _, data = self.wrap.request(
                 code, params, receive=True, limit=READ_MAX
