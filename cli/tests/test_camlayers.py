@@ -100,6 +100,15 @@ class Helper(unittest.TestCase):
         self.assertNotIn("pwr off", sent)
         self.assertIn("9487 [512]", sent)  # close ended our session
 
+    def test_product_and_one_session_end(self) -> None:
+        link, proc = helper()
+        self.assertEqual(link.product, 303)
+        camprim.live(link, 1)
+        camprim.live(link, camlink.END_SESSION)
+        link.close()  # the session already ended: close sends no second end
+        sent = proc.stderr.read().decode() if proc.stderr else ""
+        self.assertEqual(sent.count("9487 [512]"), 1)
+
     def test_a_helper_without_events(self) -> None:
         link, _ = helper("old")
         self.assertEqual(link.events(), b"")

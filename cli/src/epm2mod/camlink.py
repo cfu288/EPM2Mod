@@ -136,8 +136,10 @@ class PtpTransport:
         self.live_session, self.shell_session = LiveSession(wrap), Session(wrap)
         self.guard, self.closer, self._events = guard, closer, events
         self.lock = threading.Lock()
-        #: True once live opened our session: ``close`` then ends it on the camera too (``END_SESSION``).
+        #: True while live holds our session: ``close`` then ends it on the camera too (``END_SESSION``).
         self.lived = False
+        #: The camera's USB product id, when the link knows it (0x012F: MTP); 0 when not known.
+        self.product = 0
 
     def peek(self, address: int, length: int) -> bytes:
         """Return camera RAM.
@@ -162,8 +164,8 @@ class PtpTransport:
         """Send live; return the answer code."""
         with self.lock:
             code, _, _ = self.live_session.request(LIVE, [parameter])
-        if code == OK and parameter != END_SESSION:
-            self.lived = True
+        if code == OK:
+            self.lived = parameter != END_SESSION
         return code
 
     def shell(self, line: str) -> str:

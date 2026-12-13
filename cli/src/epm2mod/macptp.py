@@ -296,11 +296,13 @@ def over(
     """
     wrap = HelperWrap(reader, writer)
     try:
-        _hello(wrap)
+        info = _hello(wrap)
     except BaseException:
         close()
         raise
-    return PtpTransport(wrap, camshell.Guard(allow), close, wrap.events)
+    link = PtpTransport(wrap, camshell.Guard(allow), close, wrap.events)
+    link.product = int(info.get("product", 0))
+    return link
 
 
 PLIST_TEXT = """<?xml version="1.0" encoding="UTF-8"?>
