@@ -18,6 +18,7 @@
  "build_guide": "docs/dev/commands-build.md",
  "repo_guide": "docs/dev/commands-repo.md",
  "look_guide": "docs/dev/commands-look.md",
+ "lut_guide": "docs/dev/commands-lut.md",
  "log_guide": "docs/dev/commands-log.md",
  "release_guide": "docs/dev/commands-release.md",
  "ci_tool": "tools/ci.sh",

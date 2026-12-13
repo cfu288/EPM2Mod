@@ -104,6 +104,13 @@ class LutFitParity(unittest.TestCase):
         for key in py["costs"]:
             worst = max(worst, abs(ts["costs"][key] - py["costs"][key]) / py["costs"][key])
         self.assertLessEqual(worst, TOLERANCE, name)
+        # the result that the page shows: the grade and every colour group
+        self.assertEqual(ts["score"]["grade"], py["score"]["grade"], name)
+        self.assertEqual([g["id"] for g in ts["score"]["groups"]], [g["id"] for g in py["score"]["groups"]], name)
+        for a, b in zip(ts["score"]["groups"], py["score"]["groups"]):
+            self.assertLessEqual(abs(a["mean"] - b["mean"]), 1e-6, f"{name}: {a['id']}")
+        self.assertLessEqual(abs(ts["highlightShift"] - py["highlight_shift"]), 1e-6, name)
+        self.assertEqual(ts["atLimit"], py["at_limit"], name)
 
     def test_the_two_fitters_give_the_same_fit(self) -> None:
         data = model_data()

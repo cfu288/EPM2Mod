@@ -74,6 +74,8 @@ if (command === 'score') {
       mono: fit.mono,
       costs: fit.costs,
       score: fit.score,
+      highlightShift: fit.highlightShift,
+      atLimit: fit.atLimit,
       record: Buffer.from(record).toString('base64'),
     }) + '\n',
   )
