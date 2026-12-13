@@ -86,7 +86,8 @@ def main() -> None:
             frame(0x2001, [], struct.pack("<HHHQQ", 4, 2, 0, 32 << 30, 1 << 30) + bytes(8))
         elif code == 0x1007:  # folder 0: every object; 0xFFFFFFFF: the root only
             every = [h for h in [1, 2, 3, 4, *range(6, 20)] if h in OBJECTS]
-            handles = [h for h in every if struct.unpack_from("<I", OBJECTS[h], 38)[0] == 0] if params[2] == 0xFFFFFFFF else every
+            parent = {0xFFFFFFFF: 0, 0: None}.get(params[2], params[2])  # the root, every object, or a folder's
+            handles = [h for h in every if parent is None or struct.unpack_from("<I", OBJECTS[h], 38)[0] == parent]
             frame(0x2001, [], struct.pack(f"<{len(handles) + 1}I", len(handles), *handles))
         elif code == 0x1008:
             frame(0x2001, [], OBJECTS[params[0]]) if params[0] in OBJECTS else frame(0x2009, [])
@@ -97,7 +98,8 @@ def main() -> None:
             size = struct.unpack_from("<I", out, 8)[0]
             name = out[53 : 53 + 2 * out[52]].decode("utf-16-le").rstrip("\0")
             last += 1
-            OBJECTS[last], sent = info(0x3000, size, 0, name), (last, size)
+            folder = 0 if params[1] == 0xFFFFFFFF else params[1]
+            OBJECTS[last], sent = info(0x3000, size, folder, name), (last, size)
             frame(0x2001, [params[0], 0, last])
         elif code == 0x100D:
             if sent is None or len(out) != sent[1]:

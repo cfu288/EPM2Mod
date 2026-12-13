@@ -1473,33 +1473,36 @@ def wait_card_idle(cam: Cam, timeout: float = CARD_WAIT) -> bool:
 
 # --- the LUT camera check: a look pack onto the card, then Load Looks (camera-check)
 
-#: The look pack's file name in the card's root (``camlink.WRITABLE``).
-LOOK_PACK = "EPM2LOOK.BIN"
 #: Load Looks: 0 loads EPM2LOOK.BIN at the next GUI state; it reads 1 once loaded (the allow-list).
 LOAD_LOOKS = camprim.InfoId(449)
 #: How long Load Looks takes at most.
 LOAD_WAIT = 8.0
 
 
-def put_look_pack(cam: Cam, data: bytes) -> int:
-    """Write a look pack into the card's root over the cable, in place of the one there, once the card is idle.
+def put_card_file(
+    cam: Cam, name: str, data: bytes, parent: int = camlink.ROOT_FOLDER
+) -> int:
+    """Write a file to the card over the cable once the card is idle, in place of a file of that name.
 
-    Use this before ``load_looks``; the link must allow the write (``camlink.WRITABLE``).
+    The link writes only the files of ``camlink.WRITABLE``: the look pack and a card script in the card's root, and the
+    LUT check's test RAW in a picture folder.
 
     Args:
         cam: The recipe context (``Cam``).
-        data: The look pack's bytes (``epm2mod look pack``).
+        name: The file name, one of ``camlink.WRITABLE``.
+        data: The file's bytes.
+        parent: The folder's handle (``camlink.picture_folder``), or ``camlink.ROOT_FOLDER`` for the card's root.
 
     Returns:
         The handle of the new file.
 
     Raises:
         CardBusy: The camera was still writing a photo after ``CARD_WAIT``; nothing was written.
-        PermissionError: The pack is larger than ``camlink.WRITABLE`` allows; nothing was sent.
+        PermissionError: ``camlink.WRITABLE`` does not allow the file there; nothing was sent.
         UnavailableError: The link failed or the camera did not answer an operation with 0x2001.
 
     Example:
-        >>> put_look_pack(cam, Path("EPM2LOOK.BIN").read_bytes())
+        >>> put_card_file(cam, "EPM2LOOK.BIN", Path("EPM2LOOK.BIN").read_bytes())
         12
 
     Camera:
@@ -1507,13 +1510,39 @@ def put_look_pack(cam: Cam, data: bytes) -> int:
     """
     if not wait_card_idle(cam):
         raise CardBusy(
-            "write the look pack",
+            f"write {name}",
             _words(cam, camprim.MEDIA_WRITING),
             "wait until the camera has saved the photo, then run the check again",
         )
-    handle = camlink.put_file(cam.link, LOOK_PACK, data)
-    cam.say(f"wrote {LOOK_PACK} ({len(data)} bytes) as handle {handle}")
+    handle = camlink.put_file(cam.link, name, data, parent)
+    cam.say(f"wrote {name} ({len(data)} bytes) as handle {handle}")
     return handle
+
+
+#: The card runner's row: 0 arms a run, which starts at the next live view (the allow-list).
+RUNNER = camprim.InfoId(448)
+
+
+def start_card_script(cam: Cam) -> None:
+    """Start the card's EPM2CMD.BIN now: arm the card runner, then open and close the menu so live view opens again.
+
+    Args:
+        cam: The recipe context (``Cam``).
+
+    Raises:
+        PermissionError: The allow-list rejected a line; nothing was sent.
+        ReplyError: The camera answered a line with text that does not parse.
+        UnavailableError: The link failed or the camera did not respond.
+
+    Example:
+        >>> start_card_script(cam)
+
+    Camera:
+        Setting 448 = 0 arms a run that starts at live view (the card runner's guide, the Run Custom Script row);
+        arming it over the cable during a session, and the menu's MENU MENU to reopen live view: untested on camera.
+    """
+    camprim.set_camera_info(cam.link, RUNNER, 0)
+    press_keys(cam, ((Key.MENU, 0), (Key.MENU, 1), (Key.MENU, 0), (Key.MENU, 1)))
 
 
 def load_looks(cam: Cam) -> bool:

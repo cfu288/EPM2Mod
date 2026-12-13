@@ -31,22 +31,17 @@ uv run epm2mod lut tune --luts /path/to/more-luts --jobs 24
 
 ## lut camera-check
 
-The command checks on the camera how the fitter's prediction holds. Before you run it, prepare the camera:
-
-- Connect it on the USB cable in USB Mode MTP.
-- Flash a firmware with Load Looks in Custom Menu J.
-- Make `PB130001.ORF` (the test RAW, from `experiments/2026-11-09-film-portra/testraw`) the card's only picture in `DCIM/100OLYMP`.
-- Set the white balance and the exposure as for the reading in `data/films/lut-model.json` (White Balance Sunny, 5300 K).
+The command checks on the camera how the fitter's prediction holds, with no hands on the camera. Connect the camera on the USB cable in USB Mode MTP, with a build that has the card runner and Load Looks. Name that build with `--build` (and add `--disable-ibis` for its variant) so that the card script carries the right stamp.
 
 ```sh
-uv run epm2mod lut camera-check --transport mtp --log docs/camera-log/2026-12-13-lut-check.md
+uv run epm2mod lut camera-check --transport mtp --build NAME --disable-ibis --log LOG
 ```
 
-The command writes a look pack of the 12 fitted test LUTs in `data/films/lut-check` to the card over the cable and loads it. It then prints three steps for you, because the cable cannot press the playback button:
+Over the cable, the command:
 
-1. Pull the USB cable.
-2. On the camera, develop PB130001 with RAW Data Edit and ART BKT, and wait until 13 JPEGs are written.
-3. Switch the camera off, plug the cable in, and switch the camera on.
+1. Sets White Balance Sunny, the white balance of the model's reading.
+2. Writes the test RAW as the last picture of the card's last picture folder, a card script, and a look pack of the 12 fitted test LUTs in `data/films/lut-check`.
+3. Starts the card script, which loads the look pack and develops the test RAW with RAW Data Edit and ART BKT.
+4. Reads the 13 JPEGs back, then deletes them and every file it wrote. It puts back the look pack that was on the card and loads it, and writes back each setting it changed.
 
-When the camera is back on the cable, the command reads the 13 new JPEGs and scores each ART slot by color group. It compares the camera with the model, against the limit that `data/films/lut-model-accuracy.json` measured, and the camera with the LUT. A group over its limit fails, and the command names it and exits with status 1. With `--log FILE`, the command adds one `Tested:` line per checked source file to FILE ([camera log](../camera-log/README.md)).
-
+The command then scores each ART slot by color group. It compares the camera with the model, against the limit that `data/films/lut-model-accuracy.json` measured, and the camera with the LUT. A group over its limit fails, and the command names it and exits with status 1. With `--log LOG`, the command adds one `Tested:` line per checked source file to LOG ([camera log](../camera-log/README.md)).

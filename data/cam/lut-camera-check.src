@@ -1,0 +1,69 @@
+# lut-camera-check.src: the card script of `epm2mod lut camera-check`, which writes it to the card with the look pack
+# and the test RAW (LUTC9999.ORF, the last picture of the card's last picture folder) and starts it over the cable.
+# It loads the look pack, then develops the test RAW with RAW Data Edit → ART BKT: 13 JPEGs, Natural then ART 1 to 12.
+# The steps from Load Looks on are those of tools/release-test/regression-shipped.src, steps LOOK and ABK (camera
+# 2026-12-10), with all 12 ART BKT rows On. The command restores every setting afterwards.
+test     lut-camera-check
+build    BUILD
+criteria PRE LOOK DEV END
+changes  settings
+pace     0.6
+
+step "Natural, ART BKT Off, the 12 ART BKT rows On, RAW Data Edit's cursor on its first row"
+  expect state == 0x5100 [PRE]
+  set 363 0
+  set 111 2
+  set 406 0
+  set 414 1
+  set 415 1
+  set 416 1
+  set 417 1
+  set 418 1
+  set 419 1
+  set 420 1
+  set 421 1
+  set 422 1
+  set 423 1
+  set 424 1
+  set 469 1
+  set 527 0
+  expect get 111 == 2 [PRE]
+
+step "LOOK: Load Looks with the card's EPM2LOOK.BIN"
+  set 449 0 current
+  key MENU MENU
+  wait 8
+  expect get 449 == 1 [LOOK]
+
+step "DEV: playback, INFO three times, RAW Data Edit, ART BKT (three down), OK, Yes; 13 developments of about 2.5 s"
+  camera-only "playback: the playback key faults the emulator"
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 3
+  key INFO
+  wait 1
+  key INFO
+  wait 1
+  key INFO
+  wait 1
+  key OK
+  wait 0.8
+  key OK
+  wait 1.5
+  key DOWN DOWN DOWN
+  wait 0.8
+  key OK
+  wait 1.5
+  key OK
+  wait 50
+  expect event iso_frame_tone flags.from_raw == 1 count >= 12 [DEV]
+
+step "END: No (do not reset), back to playback, then live view"
+  key DOWN OK
+  wait 2
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 3
+  expect state == 0x5100 [END]

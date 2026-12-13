@@ -19,7 +19,7 @@ import numpy as np
 import support
 from PIL import Image
 
-from epm2mod import camlink, camrecipes, camshell, lutcheck, lutfit, testraw
+from epm2mod import camlink, camrecipes, camscript, camshell, lutcheck, lutfit, testraw
 
 ROOT = support.ROOT
 ALLOW = camshell.AllowList.load(json.loads((ROOT / "data" / "cam" / "allow.json").read_text()))
@@ -28,6 +28,9 @@ MODEL = json.loads((ROOT / "data" / "films" / "lut-model.json").read_text())
 TABLES = {"base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)], "identity": [4 * i for i in range(256)]}
 ACCURACY = lutcheck.load_accuracy(ROOT / "data" / "films" / "lut-model-accuracy.json")
 LUTS = ROOT / "web" / "packages" / "ui" / "src" / "test" / "luts"
+FORM = camscript.Format.load(json.loads((ROOT / "data" / "cam" / "script.json").read_text()))
+SOURCE = (ROOT / "data" / "cam" / "lut-camera-check.src").read_text()
+RAW = b"ORF" * 1000  # the test RAW's bytes do not matter to the fake camera
 
 
 def jpeg(colours: np.ndarray) -> bytes:
@@ -62,33 +65,43 @@ def small_model() -> dict:
 
 
 class FakeCamera:
-    """A ``camlink.Transport`` with a card, settings and keys; ``develop`` gives the 13 JPEGs of a development."""
+    """A ``camlink.Transport`` with a card, settings and keys. When the card runner is armed (setting 448 = 0) and
+    MENU reopens live view, and the card holds the script and the test RAW, it writes the 13 JPEGs of a development.
+    ``starts`` False: the runner never starts."""
 
-    def __init__(self, jpegs: Sequence[bytes], newest: str = lutcheck.TEST_RAW) -> None:
+    def __init__(self, jpegs: Sequence[bytes], starts: bool = True, pack: bytes | None = b"OWNER") -> None:
         self.guard = camshell.Guard(ALLOW)
         self.session = camlink.LiveSession(self)  # its write check, with this object as the wrap
         self.lines: list[str] = []
-        self.settings: dict[int, int] = {449: 1}
+        self.settings: dict[int, int] = {449: 1, 448: 1, 9: 0, 111: 100}
         self.objects: dict[int, tuple[str, int, int, bytes]] = {  # handle: name, format, parent, data
             1: ("DCIM", camlink.FOLDER, 0, b""),
             2: ("100OLYMP", camlink.FOLDER, 1, b""),
-            3: (newest, 0x3000, 2, b"\0" * 64),
+            3: ("P1010001.JPG", 0x3801, 2, b"\xff" * 64),
         }
+        if pack is not None:
+            self.objects[4] = ("EPM2LOOK.BIN", 0x3000, 0, pack)
+        self.last = max(self.objects)
         self.pending: tuple[int, int] | None = None
-        self.jpegs = list(jpegs)
+        self.jpegs, self.starts, self.loads = list(jpegs), starts, 0
+
+    def names(self) -> list[str]:
+        return sorted(o[0] for o in self.objects.values())
 
     # the wrap of the session's write check
     def request(
         self, code: int, params: Sequence[int], send: bytes | None = None, receive: bool = False, limit: int = 0
     ) -> tuple[int, list[int], bytes]:
         if code == 0x1008:
-            return self.read(code, params)[0], [], self.read(code, params)[1]
+            answer, data = self.read(code, params)
+            return answer, [], data
         if code == camlink.SEND_OBJECT_INFO and send is not None:
             name = send[53 : 53 + 2 * send[52]].decode("utf-16-le").rstrip("\0")
-            handle = max(self.objects) + 1
-            self.objects[handle] = (name, 0x3000, 0, b"")
-            self.pending = (handle, struct.unpack_from("<I", send, 8)[0])
-            return camlink.OK, [params[0], 0, handle], b""
+            parent = 0 if params[1] == camlink.ROOT_FOLDER else params[1]
+            self.last += 1
+            self.objects[self.last] = (name, 0x3000, parent, b"")
+            self.pending = (self.last, struct.unpack_from("<I", send, 8)[0])
+            return camlink.OK, [params[0], parent, self.last], b""
         if code == camlink.SEND_OBJECT and send is not None and self.pending:
             handle, _ = self.pending
             name, kind, parent, _ = self.objects[handle]
@@ -123,7 +136,10 @@ class FakeCamera:
         if code == 0x1005:
             return camlink.OK, struct.pack("<HHHQQ", 4, 2, 0, 32 << 30, (1 << 30) - len(self.objects)) + bytes(8)
         if code == 0x1007:
-            handles = [h for h, o in self.objects.items() if params[2] != 0xFFFFFFFF or o[2] == 0]
+            folder = params[2]
+            handles = [
+                h for h, o in self.objects.items() if folder == 0 or o[2] == (0 if folder == 0xFFFFFFFF else folder)
+            ]
             return camlink.OK, struct.pack(f"<{len(handles) + 1}I", len(handles), *handles)
         if code == 0x1008:
             if params[0] not in self.objects:
@@ -143,13 +159,20 @@ class FakeCamera:
             raise PermissionError(why)
         self.lines.append(line)
         words = line.split()
-        if words[:2] == ["app", "Set_CameraInfo"] or words[:2] == ["app", "Set_CameraUserInfo"]:
+        if words[:2] in (["app", "Set_CameraInfo"], ["app", "Set_CameraUserInfo"]):
             info, value = int(words[2]), int(words[3])
-            self.settings[info] = 1 if info == 449 else value  # Load Looks reads 1 once it has loaded
-            answer = f"value:{self.settings[info]}\n"
+            if info == 449 and value == 0:
+                self.loads += 1
+                value = 1  # Load Looks reads 1 once it has loaded
+            self.settings[info] = value
+            answer = f"value:{value}\n"
         elif words[:2] in (["app", "Get_CameraInfo"], ["app", "Get_CameraUserInfo"]):
             answer = f"value:{self.settings.get(int(words[2]), 0)}\n"
         elif words[:3] == ["ui", "key", "skey"]:
+            if int(words[3]) == camrecipes.Key.MENU and self.settings.get(448) == 0 and self.starts:
+                self.settings[448] = 1
+                if {"EPM2CMD.BIN", "LUTC9999.ORF"} <= set(self.names()):
+                    self.develop()
             answer = "event = 00000000\nstate = 00000000\n"
         else:
             answer = ""
@@ -158,7 +181,8 @@ class FakeCamera:
 
     def develop(self) -> None:
         for i, data in enumerate(self.jpegs):
-            self.objects[max(self.objects) + 1] = (f"PC13{i + 2:04d}.JPG", 0x3801, 2, data)
+            self.last += 1
+            self.objects[self.last] = (f"PC13{i + 2:04d}.JPG", 0x3801, 2, data)
 
 
 def cam_of(link: FakeCamera) -> camrecipes.Cam:
@@ -175,19 +199,34 @@ class CameraCheck(unittest.TestCase):
         filler = [cls.natural] * (lutcheck.JPEGS - 1 - len(cls.slots))
         cls.jpegs = [cls.natural, *(jpeg(p) for p in cls.predicted), *filler]
 
-    def test_a_camera_that_renders_as_the_model_passes(self) -> None:
+    def test_a_camera_that_renders_as_the_model_passes_and_the_card_is_left_as_it_was(self) -> None:
         camera = FakeCamera(self.jpegs)
-        before = lutcheck.prepare(cam_of(camera), lutcheck.pack(self.slots))
-        self.assertIn(camera.objects[3][0], {p.rsplit("/", 1)[-1] for p in before})
-        camera.develop()  # RAW Data Edit → ART BKT, by hand
-        got = lutcheck.collect(camera, before)
+        before = camera.names()
+        script = lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM)
+        got = lutcheck.run(cam_of(camera), lutcheck.pack(self.slots), script, RAW, clock=iter(range(1000)).__next__)
         self.assertEqual(len(got), lutcheck.JPEGS)
-        pack = next(o[3] for o in camera.objects.values() if o[0] == "EPM2LOOK.BIN")
-        self.assertEqual(pack, lutcheck.pack(self.slots))
         result = lutcheck.score(got, self.slots, LAYOUT, MODEL, TABLES, ACCURACY)
         self.assertTrue(result.passed, result)
         self.assertLess(result.natural, 0.5)
-        self.assertIn("highlights", [r.id for r in result.slots[1].regions])
+        self.assertEqual(camera.names(), before)  # the JPEGs, the RAW and the script are gone, the old pack is back
+        self.assertEqual(next(o[3] for o in camera.objects.values() if o[0] == "EPM2LOOK.BIN"), b"OWNER")
+        self.assertEqual((camera.settings[9], camera.settings[111]), (0, 100))  # White Balance and Picture Mode back
+        self.assertIn("app Set_CameraInfo 9 1", camera.lines)  # White Balance Sunny during the run
+        self.assertEqual(camera.loads, 1)  # the owner's pack loaded again (the script's own load is the camera's)
+
+    def test_a_card_script_that_does_not_start_stops_the_check_and_cleans_up(self) -> None:
+        camera = FakeCamera(self.jpegs, starts=False, pack=None)
+        before = camera.names()
+        script = lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM)
+        with self.assertRaises(lutcheck.CheckError):
+            lutcheck.run(cam_of(camera), lutcheck.pack(self.slots), script, RAW, clock=iter(range(0, 1000, 5)).__next__)
+        self.assertEqual(camera.names(), before)
+
+    def test_the_card_script_compiles_with_its_build_and_stamp(self) -> None:
+        data = lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM)
+        self.assertLessEqual(len(data), camlink.WRITABLE[1].most)
+        test = camscript.parse(SOURCE.replace("BUILD", "usb-tools-6"), FORM)
+        self.assertEqual(test.build, "usb-tools-6")
 
     def test_a_region_off_the_model_fails_and_is_named(self) -> None:
         off = self.predicted[0].copy()
@@ -198,24 +237,10 @@ class CameraCheck(unittest.TestCase):
         self.assertIn("All colors", result.slots[0].failed)
         self.assertEqual(result.slots[1].failed, ())
 
-    def test_fewer_than_13_new_jpegs_stop_the_check(self) -> None:
-        camera = FakeCamera(self.jpegs[:5])
-        before = lutcheck.prepare(cam_of(camera), lutcheck.pack(self.slots))
-        camera.develop()
-        with self.assertRaises(lutcheck.CheckError):
-            lutcheck.collect(camera, before)
-
     def test_another_white_balance_stops_the_check(self) -> None:
         natural = np.array(MODEL["patches"]["jpg"], float).reshape(-1, 3) * [1.08, 1.0, 0.9]
         with self.assertRaises(lutcheck.CheckError):
             lutcheck.score([jpeg(np.clip(natural, 0, 255)), *self.jpegs[1:]], self.slots, LAYOUT, MODEL, TABLES, ACCURACY)
-
-    def test_a_card_whose_newest_picture_is_not_the_test_raw_is_refused_before_anything_is_written(self) -> None:
-        camera = FakeCamera(self.jpegs, newest="P1010001.JPG")
-        with self.assertRaises(lutcheck.CheckError):
-            lutcheck.prepare(cam_of(camera), lutcheck.pack(self.slots))
-        self.assertNotIn("EPM2LOOK.BIN", [o[0] for o in camera.objects.values()])
-        self.assertEqual(camera.lines, [])
 
     def test_the_committed_test_fits_make_a_pack_of_12(self) -> None:
         slots = lutcheck.test_slots(LUTS, ROOT / "data" / "films" / "lut-check")

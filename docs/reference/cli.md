@@ -872,10 +872,10 @@ epm2mod lut tune --luts /path/to/luts --jobs 24
 
 ### epm2mod lut camera-check
 
-Load the fitted test LUTs on the camera over USB and score its development of the test RAW.
+Develop the test RAW on the camera with the fitted test LUTs over USB, hands-free, and score the JPEGs.
 
 ```
-epm2mod lut camera-check [-h] [--transport {auto,mtp,storage}] [--log FILE] [--wait WAIT] [--json]
+epm2mod lut camera-check [-h] [--transport {auto,mtp,storage}] [--log FILE] [--build NAME] [--disable-ibis] [--json]
 ```
 
 - Output: each ART slot's color groups: camera against model and against the LUT; the camera-log lines.
@@ -885,7 +885,8 @@ epm2mod lut camera-check [-h] [--transport {auto,mtp,storage}] [--log FILE] [--w
 |---|---|---|
 | `--transport TRANSPORT` | the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; root on macOS), or auto by the camera's USB mode; default: auto | auto |
 | `--log FILE` | add the camera-log lines (Tested: PATH SHA256 PASS\|FAIL commit) to FILE |  |
-| `--wait WAIT` | how long to wait for the camera to come back on the cable, in seconds; default: 900.0 | 900.0 |
+| `--build NAME` | the build on the camera, for the card script's stamp; default: the pinned build |  |
+| `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
 
 `--json` keys beside the keys of every document:
@@ -906,12 +907,12 @@ epm2mod lut camera-check [-h] [--transport {auto,mtp,storage}] [--log FILE] [--w
 - `passed`: true if no group of any slot is over its limit
 
 - Exit 1: a color group of a slot is over its limit.
-- Exit 6: no camera, the card's newest picture is not the test RAW, or the JPEGs did not come.
+- Exit 6: no camera, the card script did not start, or the JPEGs did not all come.
 
 Examples:
 
 ```sh
-epm2mod lut camera-check --transport mtp --log LOG
+epm2mod lut camera-check --transport mtp --build NAME --disable-ibis --log LOG
 ```
 
 ### epm2mod log

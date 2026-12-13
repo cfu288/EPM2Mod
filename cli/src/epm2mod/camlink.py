@@ -78,19 +78,28 @@ UNDEFINED = 0x3000
 
 @dataclass(frozen=True)
 class WriteRule:
-    """A file that SendObjectInfo and SendObject may make: its name in the card's root, and its largest size.
+    """A file that SendObjectInfo and SendObject may make: its name, where, and its largest size.
 
     Attributes:
         name: the file name, upper case, as the camera lists it.
         most: the largest size in bytes that SendObject may send.
+        in_dcim: False for the card's root, True for a folder of DCIM (a picture folder such as 100OLYMP).
     """
 
     name: str
     most: int
+    in_dcim: bool = False
 
 
-#: Every file a link may write: the look pack in the card's root (a pack of 12 film simulations is 20 KiB).
-WRITABLE: tuple[WriteRule, ...] = (WriteRule("EPM2LOOK.BIN", 0x10000),)
+#: Every file a link may write: the look pack (a pack of 12 film simulations is 20 KiB) and a card script (at most
+#: 2,048 bytes, the card runner's script format) in the card's root, and the LUT check's test RAW in a picture folder, named so
+#: that it is the folder's last picture.
+LOOK_PACK, CARD_SCRIPT, CHECK_RAW = "EPM2LOOK.BIN", "EPM2CMD.BIN", "LUTC9999.ORF"
+WRITABLE: tuple[WriteRule, ...] = (
+    WriteRule(LOOK_PACK, 0x10000),
+    WriteRule(CARD_SCRIPT, 0x800),
+    WriteRule(CHECK_RAW, 0x1000000, in_dcim=True),
+)
 #: objsync (usb-tools-6): the camera builds its object list again from the card and sends ObjectAdded for each new
 #: object, so a photo taken during the session gets a handle. It reads the card only.
 OBJSYNC = 0x9489
@@ -189,6 +198,27 @@ class LiveSession(Session):
             return self._send(code, params, send)
         return super().request(code, params, send=send, receive=receive)
 
+    def _in_dcim(self, handle: int) -> bool:
+        """Return True if ``handle`` is a folder in the card's DCIM folder (read with GetObjectInfo)."""
+
+        def info(h: int) -> tuple[str, int, int, int] | None:
+            """The name, size, format and parent of an object, or None."""
+            answer, _, data = self.wrap.request(
+                0x1008, [h], receive=True, limit=READ_MAX
+            )
+            return _info(data) if answer == OK else None
+
+        folder = info(handle)
+        if folder is None or folder[2] != FOLDER or folder[3] == 0:
+            return False
+        dcim = info(folder[3])
+        return (
+            dcim is not None
+            and dcim[0] == "DCIM"
+            and dcim[2] == FOLDER
+            and dcim[3] == 0
+        )
+
     def _send(
         self, code: int, params: Sequence[int], send: bytes | None
     ) -> tuple[int, list[int], bytes]:
@@ -199,9 +229,9 @@ class LiveSession(Session):
         """
         if code == SEND_OBJECT_INFO:
             self.pending = None
-            if params[1] != ROOT_FOLDER or send is None:
+            if send is None:
                 raise PermissionError(
-                    f"SendObjectInfo {list(params)}: only into the card's root"
+                    f"SendObjectInfo {list(params)} without its dataset"
                 )
             name, size, kind, _ = _info(send)
             rule = next((r for r in WRITABLE if r.name == name), None)
@@ -209,12 +239,18 @@ class LiveSession(Session):
                 raise PermissionError(
                     f"SendObjectInfo of {name!r} ({size} bytes) is not allowed"
                 )
+            if (params[1] == ROOT_FOLDER) == rule.in_dcim or (
+                rule.in_dcim and not self._in_dcim(params[1])
+            ):
+                raise PermissionError(
+                    f"SendObjectInfo of {name!r} into folder {params[1]:#x} is not allowed"
+                )
             reply = self.wrap.request(code, params, send=send)
             if reply[0] == OK:
                 self.pending = size
             return reply
         pending, self.pending = self.pending, None
-        if send is None or pending is None or len(send) != pending:
+        if params or send is None or pending is None or len(send) != pending:
             raise PermissionError(
                 "SendObject only after its SendObjectInfo, with the bytes it announced"
             )
@@ -580,27 +616,49 @@ def _dataset(name: str, size: int) -> bytes:
     return head + bytes([len(units) // 2]) + units + bytes(3)
 
 
-def root_file(link: Transport, name: str) -> int | None:
-    """Return the handle of the file ``name`` in the card's root, or None.
+def find_file(link: Transport, name: str, parent: int = ROOT_FOLDER) -> int | None:
+    """Return the handle of the file ``name`` in the folder ``parent`` (the card's root by default), or None.
 
     Raises:
         UnavailableError: when the camera does not answer a read with 0x2001.
     """
     for storage in storages(link):
-        for handle in _words(_ask(link, 0x1007, [storage, 0, ROOT_FOLDER])):
+        for handle in _words(_ask(link, 0x1007, [storage, 0, parent])):
             found, _, _, _ = _info(_ask(link, 0x1008, [handle]))
             if found == name:
                 return handle
     return None
 
 
-def put_file(link: Transport, name: str, data: bytes) -> int:
-    """Write a file into the card's root over PTP, in place of a file of that name.
+def picture_folder(link: Transport) -> int:
+    """Return the handle of the card's last picture folder (the highest name in DCIM).
+
+    Raises:
+        UnavailableError: when the card has no picture folder, or the camera does not answer a read with 0x2001.
+    """
+    dcim = find_file(link, "DCIM")
+    if dcim is not None:
+        folders = []
+        for storage in storages(link):
+            for handle in _words(_ask(link, 0x1007, [storage, 0, dcim])):
+                name, _, kind, parent = _info(_ask(link, 0x1008, [handle]))
+                if kind == FOLDER and parent == dcim:
+                    folders.append((name, handle))
+        if folders:
+            return max(folders)[1]
+    raise UnavailableError(
+        "the card has no picture folder in DCIM: take one photo with the camera first"
+    )
+
+
+def put_file(link: Transport, name: str, data: bytes, parent: int = ROOT_FOLDER) -> int:
+    """Write a file into the folder ``parent`` (the card's root by default) over PTP, in place of a file of that name.
 
     Args:
         link: the camera link.
         name: the file name, one of ``WRITABLE``.
         data: the file's bytes.
+        parent: the folder's handle, or ``ROOT_FOLDER``.
 
     Returns:
         The handle of the new file.
@@ -618,21 +676,19 @@ def put_file(link: Transport, name: str, data: bytes) -> int:
         raise PermissionError(
             f"{name} ({len(data)} bytes) is not a file a link may write"
         )
-    old = root_file(link, name)
+    old = find_file(link, name, parent)
     if old is not None:
         answer = link.write(DELETE_OBJECT, [old])
         if answer != OK:
             raise UnavailableError(f"DeleteObject of {name}: response 0x{answer:04X}")
     storage = storages(link)[0]
-    answer = link.write(
-        SEND_OBJECT_INFO, [storage, ROOT_FOLDER], _dataset(name, len(data))
-    )
+    answer = link.write(SEND_OBJECT_INFO, [storage, parent], _dataset(name, len(data)))
     if answer != OK:
         raise UnavailableError(f"SendObjectInfo of {name}: response 0x{answer:04X}")
     answer = link.write(SEND_OBJECT, [], data)
     if answer != OK:
         raise UnavailableError(f"SendObject of {name}: response 0x{answer:04X}")
-    handle = root_file(link, name)
+    handle = find_file(link, name, parent)
     if handle is None:
         raise UnavailableError(f"{name} is not on the card after SendObject")
     return handle

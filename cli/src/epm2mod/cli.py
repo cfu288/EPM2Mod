@@ -698,11 +698,13 @@ COMMANDS: dict[str, Command] = {
         Command(
             "lut camera-check",
             DEVELOPERS,
-            "Load the fitted test LUTs on the camera over USB and score its development of the test RAW.",
+            "Develop the test RAW on the camera with the fitted test LUTs over USB, hands-free, and score the JPEGs.",
             "each ART slot's color groups: camera against model and against the LUT; the camera-log lines",
             True,
             _DOWNLOAD,
-            ("epm2mod lut camera-check --transport mtp --log LOG",),
+            (
+                "epm2mod lut camera-check --transport mtp --build NAME --disable-ibis --log LOG",
+            ),
             {
                 "natural": "the color difference of this run's Natural JPEG from the model's reading",
                 "slots": "each ART slot",
@@ -721,7 +723,7 @@ COMMANDS: dict[str, Command] = {
             },
             {
                 1: "a color group of a slot is over its limit",
-                6: "no camera, the card's newest picture is not the test RAW, or the JPEGs did not come",
+                6: "no camera, the card script did not start, or the JPEGs did not all come",
             },
         ),
         Command(
@@ -1384,45 +1386,33 @@ def _lut_convert(args: argparse.Namespace, ctx: Context) -> int:
     return DIFFERS if result.warnings else 0
 
 
-#: What the photographer does between writing the look pack and reading the JPEGs (the playback key is never sent).
-LUT_CHECK_STEPS = (
-    "Pull the USB cable.",
-    "On the camera: \u25b6, go to PB130001 (RAW), OK, RAW Data Edit, ART BKT, OK, Yes. Wait until 13 JPEGs are written.",
-    "Switch the camera off, plug the cable in, and switch it on (USB Mode MTP: it connects without asking).",
-)
-
-
 def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod lut camera-check``: load the fitted test LUTs, wait for the development, score it."""
+    """Run ``epm2mod lut camera-check``: develop the test RAW on the camera with the fitted test LUTs, hands-free, and
+    score the JPEGs."""
     import subprocess
 
-    from . import camlink, camrecipes, camshell, lutcheck, testraw
+    from . import camlink, camrecipes, camscript, camshell, lutcheck, scriptlab, testraw
 
     _, _, model, tables = _lut_inputs(ctx)
     checkout = ctx.checkout()
     slots = lutcheck.test_slots(
         checkout.location("lut_test_luts"), checkout.location("lut_check_fits")
     )
+    description = (
+        checkout.pinned_build() if args.build is None else checkout.build(args.build)
+    )
+    form = camscript.Format.load(read_json(checkout.location("script_tables")))
+    seed = scriptlab.stamp_seed(checkout, description, args.no_stabilizer)
+    script = lutcheck.card_script(
+        checkout.location("lut_check_script").read_text(), description.name, seed, form
+    )
+    raw = checkout.location("lut_test_raw").read_bytes()
     allow = camshell.AllowList.load(read_json(ctx.locator.cam_allow))
     link = camlink.open_shell(allow, args.transport)
     try:
-        before = lutcheck.prepare(camrecipes.Cam(link, say=print), lutcheck.pack(slots))
-    finally:
-        link.close()
-    print(f"loaded {len(slots)} fitted test LUTs in ART 1 to {len(slots)}")
-    for number, step in enumerate(LUT_CHECK_STEPS, 1):
-        print(f"  {number}. {step}")
-    deadline = time.monotonic() + args.wait
-    while True:
-        try:
-            link = camlink.open_shell(allow, args.transport)
-            break
-        except UnavailableError:
-            if time.monotonic() > deadline:
-                raise
-            time.sleep(3)
-    try:
-        jpegs = lutcheck.collect(link, before)
+        jpegs = lutcheck.run(
+            camrecipes.Cam(link, say=print), lutcheck.pack(slots), script, raw
+        )
     finally:
         link.close()
     layout = testraw.load_layout(checkout.location("lut_layout"))
@@ -1451,7 +1441,8 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
             for r in slot.regions:
                 mark = "  over" if r.over else ""
                 print(
-                    f"    {r.label:22s} camera-model {r.camera_model:4.2f} (limit {r.limit:4.2f})  camera-LUT {r.camera_lut:4.2f}{mark}"
+                    f"    {r.label:22s} camera-model {r.camera_model:4.2f} (limit {r.limit:4.2f})"
+                    f"  camera-LUT {r.camera_lut:4.2f}{mark}"
                 )
         print("\n".join(lines))
     return 0 if result.passed else DIFFERS
@@ -3001,11 +2992,11 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             help="add the camera-log lines (Tested: PATH SHA256 PASS|FAIL commit) to FILE",
         )
         parser.add_argument(
-            "--wait",
-            type=float,
-            default=900.0,
-            help="how long to wait for the camera to come back on the cable, in seconds; default: %(default)s",
+            "--build",
+            metavar="NAME",
+            help="the build on the camera, for the card script's stamp; default: the pinned build",
         )
+        _add_no_stabilizer(parser)
         _add_json(parser)
     elif command == "lut tune":
         parser.add_argument(

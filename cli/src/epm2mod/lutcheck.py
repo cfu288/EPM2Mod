@@ -1,8 +1,8 @@
 """``epm2mod lut camera-check``: develop the test RAW on the camera with fitted LUTs, and score camera against model.
 
-With the camera on the cable in USB mode MTP and the test RAW PB130001.ORF as the card's newest picture, ``prepare``
-writes a look pack of up to 12 fits to the card (``camrecipes.put_look_pack``) and loads it. Once the RAW is developed
-with RAW Data Edit → ART BKT (13 JPEGs: Natural, then ART 1 to 12), ``collect`` reads the new JPEGs over the cable. ``score`` reads
+With the camera on the cable in USB mode MTP, ``run`` writes the test RAW, a card script and a look pack of up to 12
+fits to the card and starts the script, which loads the pack and develops the RAW with RAW Data Edit → ART BKT (13
+JPEGs: Natural, then ART 1 to 12). ``run`` reads the JPEGs back and leaves the card and the settings as they were. ``score`` reads
 each JPEG patch by patch (``testraw``) and compares, per colour group of the website (``lutfit.GROUPS``):
 
 - camera against model: the camera's colours against the fitter's prediction for the same patches. A group over its
@@ -18,20 +18,29 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping, Sequence
+import time
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from . import camlink, camrecipes, camtether, lutfit, testraw
+from . import camlink, camprim, camrecipes, camscript, camtether, lutfit, testraw
 from .errors import UnavailableError
 from .looks import lookfile, lookpack
 
-#: The test RAW, which must be the card's newest picture, and the JPEGs one development writes.
-TEST_RAW = "PB130001.ORF"
+#: The JPEGs one development writes: Natural, then ART 1 to 12.
 JPEGS = 13
+#: White Balance Sunny (setting 9 = 1: the runner-2 Myset test read it back after a Myset with WB Sunny), the white
+#: balance of the model data's reading (5300 K).
+WB, SUNNY = camprim.InfoId(9), 1
+#: The settings that the card script and the check change; the check writes each back at the end.
+CHANGED = tuple(
+    camprim.InfoId(i) for i in (9, 111, 363, 406, *range(414, 425), 469, 527, 447)
+)
+#: How long the card script may take to show its first JPEG, and to write all of them.
+START_WAIT, DEVELOP_WAIT = 30.0, 180.0
 #: The most mean ΔE2000 between this run's Natural JPEG and the reading of the model data.
 NATURAL_LIMIT = 1.0
 #: The modules whose camera behaviour a pass shows (the evidence lines of the camera log's README).
@@ -295,57 +304,112 @@ def _saved(fit: Fit) -> dict[str, Any]:
     }
 
 
-def newest_raw(files: Mapping[str, int]) -> str | None:
-    """Return the name of the card's newest picture (the highest file name in its newest folder), or None."""
-    pictures = sorted(p for p in files if p.upper().startswith("DCIM/"))
-    return pictures[-1].rsplit("/", 1)[-1] if pictures else None
+def card_script(source: str, build: str, seed: int, form: camscript.Format) -> bytes:
+    """Return the card script (EPM2CMD.BIN) of the check for a build: the source with its build, compiled and stamped."""
+    text = source.replace("\nbuild    BUILD\n", f"\nbuild    {build}\n")
+    data, _ = camscript.compile_test(camscript.parse(text, form), seed, form)
+    return data
 
 
-def prepare(cam: camrecipes.Cam, look_pack: bytes) -> set[str]:
-    """Write the look pack to the card, load it, and return the card's files as they are now.
+@dataclass
+class Wrote:
+    """What a check put on the card: (name, handle, folder) of each file, and the look pack that was there before."""
 
-    The development itself (RAW Data Edit → ART BKT) is not sent over the cable: the guard never sends the playback
-    key (``camshell.NEVER``, it faulted the emulator lab).
+    files: list[tuple[str, int, int]]
+    old_pack: bytes | None
+
+
+def run(
+    cam: camrecipes.Cam,
+    look_pack: bytes,
+    script: bytes,
+    raw: bytes,
+    clock: Callable[[], float] = time.monotonic,
+) -> list[bytes]:
+    """Develop the test RAW on the camera with the look pack's film simulations, hands-free, and return the 13 JPEGs.
+
+    Over the cable it sets White Balance Sunny, writes the test RAW as the last picture of the card's last picture
+    folder, the card script and the look pack, and starts the card script. The script loads the look pack and
+    develops the RAW with RAW Data Edit → ART BKT. The check reads the JPEGs back, then deletes them and every file it
+    wrote, puts back the look pack that was on the card (and loads it), and writes back each setting of ``CHANGED``.
 
     Raises:
-        CheckError: when the newest picture is not the test RAW or Load Looks does not finish.
+        CheckError: when the card script does not start or the JPEGs do not all come.
         PermissionError: when the allow-list refuses a line or a write (nothing is sent).
         UnavailableError: when the link fails or the camera does not answer.
     """
-    files = camlink.card_files(cam.link)["files"]
-    newest = newest_raw(files)
-    if newest != TEST_RAW:
-        raise CheckError(
-            f"the card's newest picture is {newest}: copy {TEST_RAW} to DCIM/100OLYMP as its only picture"
-        )
-    camrecipes.put_look_pack(cam, look_pack)
-    if not camrecipes.load_looks(cam):
-        raise CheckError(
-            "Load Looks did not finish: check that the firmware has Load Looks in Custom Menu J"
-        )
-    return set(files)
-
-
-def collect(link: camlink.Transport, before: set[str]) -> list[bytes]:
-    """Return the 13 JPEGs that the card holds and ``before`` did not, in file-name order.
-
-    Raises:
-        CheckError: when there are not 13 new JPEGs.
-        UnavailableError: when the link fails or the camera does not answer.
-    """
-    handles = {}
-    for handle in camlink.object_handles(link):
-        name, size, kind = camlink.object_info(link, handle)
-        if kind != camlink.FOLDER and name.upper().endswith(".JPG"):
-            handles[name] = (handle, size)
-    new = sorted(
-        name for name in handles if not any(p.endswith("/" + name) for p in before)
+    link = cam.link
+    saved = {
+        i: (camprim.get_camera_info(link, i), camprim.get_camera_user_info(link, i))
+        for i in CHANGED
+    }
+    old = camlink.find_file(link, camlink.LOOK_PACK)
+    size = camlink.object_info(link, old)[1] if old is not None else 0
+    wrote = Wrote(
+        [], camtether.read_object(link, old, size) if old is not None else None
     )
-    if len(new) < JPEGS:
-        raise CheckError(
-            f"the card has {len(new)} new JPEGs, not {JPEGS}: develop {TEST_RAW} with ART BKT"
+    jpegs: list[camtether.Photo] = []
+    watcher = camtether.Watcher(link, cam.say)
+    try:
+        camrecipes.set_setting(cam, WB, SUNNY)
+        folder = camlink.picture_folder(link)
+        for name, data, parent in (
+            (camlink.CHECK_RAW, raw, folder),
+            (camlink.CARD_SCRIPT, script, camlink.ROOT_FOLDER),
+            (camlink.LOOK_PACK, look_pack, camlink.ROOT_FOLDER),
+        ):
+            wrote.files.append(
+                (name, camrecipes.put_card_file(cam, name, data, parent), parent)
+            )
+        watcher.poll()
+        camrecipes.start_card_script(cam)
+        started = clock()
+        while len(jpegs) < JPEGS:
+            watcher.poll()
+            jpegs = sorted(
+                (p for p in watcher.photos if p.name.upper().endswith(".JPG")),
+                key=lambda p: p.name,
+            )
+            waited = clock() - started
+            if not jpegs and waited > START_WAIT:
+                raise CheckError(
+                    f"the card script did not start in {START_WAIT:.0f} s: no JPEG came"
+                )
+            if len(jpegs) < JPEGS and waited > DEVELOP_WAIT:
+                raise CheckError(
+                    f"{len(jpegs)} of {JPEGS} JPEGs came in {DEVELOP_WAIT:.0f} s"
+                )
+            cam.wait(1.0)
+        camrecipes.wait_card_idle(cam)
+        return [watcher.fetch(p.number)[1] for p in jpegs[:JPEGS]]
+    finally:
+        _clean_up(cam, wrote, [p.handle for p in jpegs], saved)
+
+
+def _clean_up(
+    cam: camrecipes.Cam,
+    wrote: Wrote,
+    photos: Sequence[int],
+    saved: Mapping[camprim.InfoId, tuple[int, int]],
+) -> None:
+    """Delete the JPEGs and the files a check wrote, put back the old look pack, and write back the settings."""
+    camrecipes.wait_card_idle(cam)
+    for handle in [
+        *photos,
+        *(h for name, h, _ in wrote.files if name != camlink.LOOK_PACK),
+    ]:
+        cam.link.write(camlink.DELETE_OBJECT, [handle])
+    pack = next((h for name, h, _ in wrote.files if name == camlink.LOOK_PACK), None)
+    if wrote.old_pack is not None and pack is not None:
+        camrecipes.put_card_file(cam, camlink.LOOK_PACK, wrote.old_pack)
+        camrecipes.load_looks(cam)
+    elif pack is not None:
+        cam.link.write(camlink.DELETE_OBJECT, [pack])
+    guard = getattr(cam.link, "guard", None)
+    if guard is not None:
+        camrecipes.restore_settings(
+            cam, {i: (c, s, 0, 0, 0) for i, (c, s) in saved.items()}, saved, guard
         )
-    return [camtether.read_object(link, *handles[name]) for name in new[:JPEGS]]
 
 
 def evidence(files: Sequence[tuple[str, Path]], passed: bool, note: str) -> list[str]:

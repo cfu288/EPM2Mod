@@ -3047,37 +3047,65 @@ True
 
 Camera: `camprim.MEDIA_WRITING` 0xA02B0D08; camera mflag1 2026-12-12; freezes: teth6 and movx6.
 
-#### `put_look_pack`
+#### `put_card_file`
 
 ```python
-camrecipes.put_look_pack(cam: Cam, data: bytes) -> int
+camrecipes.put_card_file(cam: Cam, name: str, data: bytes, parent: int = 4294967295) -> int
 ```
 
-Write a look pack into the card's root over the cable, in place of the one there, once the card is idle.
+Write a file to the card over the cable once the card is idle, in place of a file of that name.
 
-Use this before `load_looks`; the link must allow the write (`camlink.WRITABLE`).
+The link writes only the files of `camlink.WRITABLE`: the look pack and a card script in the card's root, and the LUT check's test RAW in a picture folder.
 
 Arguments:
 
 - `cam`: The recipe context (`Cam`).
-- `data`: The look pack's bytes (`epm2mod look pack`).
+- `name`: The file name, one of `camlink.WRITABLE`.
+- `data`: The file's bytes.
+- `parent`: The folder's handle (`camlink.picture_folder`), or `camlink.ROOT_FOLDER` for the card's root.
 
 Returns: The handle of the new file.
 
 Errors:
 
 - `CardBusy`: The camera was still writing a photo after `CARD_WAIT`; nothing was written.
-- `PermissionError`: The pack is larger than `camlink.WRITABLE` allows; nothing was sent.
+- `PermissionError`: `camlink.WRITABLE` does not allow the file there; nothing was sent.
 - `UnavailableError`: The link failed or the camera did not answer an operation with 0x2001.
 
 Example:
 
 ```python
->>> put_look_pack(cam, Path("EPM2LOOK.BIN").read_bytes())
+>>> put_card_file(cam, "EPM2LOOK.BIN", Path("EPM2LOOK.BIN").read_bytes())
 12
 ```
 
 Camera: SendObjectInfo, SendObject, DeleteObject (`camlink.put_file`): untested on camera.
+
+#### `start_card_script`
+
+```python
+camrecipes.start_card_script(cam: Cam) -> None
+```
+
+Start the card's EPM2CMD.BIN now: arm the card runner, then open and close the menu so live view opens again.
+
+Arguments:
+
+- `cam`: The recipe context (`Cam`).
+
+Errors:
+
+- `PermissionError`: The allow-list rejected a line; nothing was sent.
+- `ReplyError`: The camera answered a line with text that does not parse.
+- `UnavailableError`: The link failed or the camera did not respond.
+
+Example:
+
+```python
+>>> start_card_script(cam)
+```
+
+Camera: Setting 448 = 0 arms a run that starts at live view (the card runner's guide, the Run Custom Script row); arming it over the cable during a session, and the menu's MENU MENU to reopen live view: untested on camera.
 
 #### `load_looks`
 

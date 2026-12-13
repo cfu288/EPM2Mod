@@ -83,18 +83,29 @@ class MtpTests(unittest.TestCase):
         first = camlink.put_file(link, "EPM2LOOK.BIN", b"L" * 100)
         second = camlink.put_file(link, "EPM2LOOK.BIN", b"K" * 20528)
         files = camlink.card_files(link)["files"]
-        self.assertEqual(camlink.root_file(link, "EPM2LOOK.BIN"), second)
+        self.assertEqual(camlink.find_file(link, "EPM2LOOK.BIN"), second)
         link.close()
         self.assertNotEqual(first, second)
         self.assertEqual(files["EPM2LOOK.BIN"], 20528)
         log = proc.stderr.read().decode() if proc.stderr else ""
         self.assertIn(f"100b [{first}]", log)
 
+    def test_the_test_raw_goes_into_a_picture_folder_and_not_into_the_root(self) -> None:
+        link, _ = helper()
+        folder = camlink.picture_folder(link)
+        handle = camlink.put_file(link, camlink.CHECK_RAW, b"R" * 1000, folder)
+        self.assertEqual(camlink.find_file(link, camlink.CHECK_RAW, folder), handle)
+        with self.assertRaises(PermissionError):
+            camlink.put_file(link, camlink.CHECK_RAW, b"R" * 1000)  # the card's root
+        with self.assertRaises(PermissionError):
+            camlink.put_file(link, camlink.LOOK_PACK, b"L" * 10, folder)  # the look pack belongs in the root
+        link.close()
+
     def test_writes_outside_the_writable_files_send_nothing(self) -> None:
         link, proc = helper()
         session = link.live_session
         refused: list[Callable[[], object]] = [
-            lambda: camlink.put_file(link, "EPM2CMD.BIN", b"x"),  # another name
+            lambda: camlink.put_file(link, "OTHER.BIN", b"x"),  # another name
             lambda: camlink.put_file(link, "EPM2LOOK.BIN", b"x" * 0x10001),  # too big
             lambda: link.write(camlink.SEND_OBJECT_INFO, [0x10001, 2], camlink._dataset("EPM2LOOK.BIN", 9)),  # a folder
             lambda: link.write(camlink.SEND_OBJECT_INFO, [0x10001, camlink.ROOT_FOLDER], camlink._dataset("A.JPG", 9)),
