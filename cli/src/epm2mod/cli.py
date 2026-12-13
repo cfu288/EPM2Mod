@@ -751,7 +751,7 @@ COMMANDS: dict[str, Command] = {
             ("epm2mod camera agent install", "epm2mod camera agent status"),
             {},
             {
-                6: "not macOS, no helper that macOS starts and no swiftc (the Xcode command line tools), or "
+                6: "not macOS, no swiftc (the Xcode command line tools), or "
                 "launchctl refused"
             },
         ),
@@ -2418,7 +2418,7 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         parser.add_argument(
             "what",
             choices=("install", "uninstall", "status"),
-            help="install: put the helper in place (the one a release carries, else built with swiftc) and load "
+            help="install: build the helper with swiftc and load "
             "the agent; uninstall: unload it; status: whether it answers",
         )
     elif command == "camera diff":
