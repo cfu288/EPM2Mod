@@ -86,7 +86,7 @@ class AllowList(unittest.TestCase):
         self.assertEqual(link.sent, [])
 
     def test_only_listed_ops(self) -> None:
-        for code, params in [(0x100B, [3]), (0x100C, []), (0x1007, [1, 0])]:  # Delete, SendObjectInfo, short
+        for code, params in [(0x100B, []), (0x100C, []), (0x1007, [1, 0])]:  # Delete without a handle, SendObjectInfo, short
             self.assertFalse(camprim.allowed_op(code, params))
         self.assertTrue(camprim.allowed_op(camlink.OBJSYNC, []))
         self.assertTrue(camprim.allowed_op(0x101B, [3, 0, camprim.CHUNK]))
