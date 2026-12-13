@@ -91,6 +91,9 @@ class Recorder(Protocol):
     def battery(self) -> str:
         """The battery level and raw voltage in one short line."""
 
+    def muxer(self) -> str:
+        """The muxer's table counts and the skipped writes in one short line."""
+
     def trace(self) -> str:
         """The camera's state in one short line, read with peeks only (logged at each change during a restart)."""
 
@@ -669,6 +672,7 @@ def _stream(
         if ended is None and clock() - powered >= BATTERY_CHECK:
             powered = clock()
             line(f"battery: {recorder.battery()}")
+            line(f"muxer: {recorder.muxer()}")
         if due:
             # the reader keeps polling through the restart: the samples hold only 2 s, and a restart that blocked
             # the reader for 5 s lost the new recording's first second (camera R1b 2026-12-13, frames 1-28)

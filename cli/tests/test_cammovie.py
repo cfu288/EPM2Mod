@@ -144,6 +144,19 @@ class Ready(unittest.TestCase):
         self.assertFalse(any(line.startswith("ui key skey 4617") for _, line in link.log))
 
 
+class Muxer(unittest.TestCase):
+    """The muxer line reads the tables with peeks only."""
+
+    def test_no_tracks_in_the_fake(self) -> None:
+        """The fake has no muxer: both tracks not found, the skipped writes counted."""
+        link, rec, _ = camera()
+        rec.start()
+        line = rec.muxer()
+        self.assertIn("video not found", line)
+        self.assertIn("writes skipped", line)
+        self.assertFalse(any(kind == "shell" and "muxer" in text for kind, text in link.log))
+
+
 class Refusals(unittest.TestCase):
     """W11: each cause is its own error, and no movie key goes out."""
 

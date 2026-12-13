@@ -144,6 +144,55 @@ def read_samples(peek: Peek, first: int) -> dict[int, tuple[int, int]] | None:
     return table
 
 
+#: The muxer's track objects: class words, then the sample capacity, chunk capacity, sample count and chunk count at
+#: +396..+408 (code 0x7EEAE2C0 and 0x7EEB116A; webcam-2 on the camera: video [53,947, 3,597, 64, 5] 2 s in).
+TRACK_CLASSES = {0x7F030DBC: "video", 0x7F030F04: "audio"}
+TRACK_TABLE = 396
+
+
+def find_tracks(peek: Peek) -> dict[str, int]:
+    """Return the muxer's video and audio track objects in the movie heap, by name (uncached addresses).
+
+    A track is its class word followed, at +396..+408, by counts within their capacities.
+
+    Args:
+        peek: Camera RAM reader.
+
+    Returns:
+        "video" and "audio" to the address of each found; a missing name was not found.
+
+    Raises:
+        UnavailableError: The link failed.
+
+    Example:
+        >>> find_tracks(link.peek)
+        {'video': 2692595584, 'audio': 2692596896}
+
+    Camera:
+        webcam-2, 2026-12-13: video 0xA07DBF80, audio 0xA07DC4A0.
+    """
+    words = struct.unpack("<449I", peek(HEAP, 4 * 449))
+    found: dict[str, int] = {}
+    for k in range(64):
+        first, last = words[1 + 7 * k + 5], words[1 + 7 * k + 6]
+        if not (words[1 + 7 * k] and 0x60000000 <= first < 0x68000000):
+            continue
+        lo, hi = (first + 0x40000000) & ~3, (last + 0x40000004) & ~3
+        for at in range(lo, hi, PEEK_MAX):
+            data = peek(at, min(PEEK_MAX, hi - at))
+            for cls, name in TRACK_CLASSES.items():
+                i = data.find(struct.pack("<I", cls))
+                while i >= 0:
+                    if i % 4 == 0 and i + TRACK_TABLE + 16 <= len(data):
+                        cap, chunks, n, c = struct.unpack_from(
+                            "<4I", data, i + TRACK_TABLE
+                        )
+                        if 0 < cap < 10_000_000 and n <= cap and c <= chunks:
+                            found.setdefault(name, at + i)
+                    i = data.find(struct.pack("<I", cls), i + 4)
+    return found
+
+
 def media_state(peek: Peek) -> int:
     """Return the media state the movie start check reads: 0xF000 card ready, 0x1001 no card.
 
@@ -215,6 +264,9 @@ class MovieRecorder:
         self.link = link
         self.cam = cam or Cam(link)
         self.first = 0  # the encoder's samples, once a recording made them
+        self.tracks: dict[str, int] = (
+            {}
+        )  # the muxer's track objects, found once a recording made them
         self.kept = {} if kept is None else kept
 
     # the Recorder protocol
@@ -334,6 +386,30 @@ class MovieRecorder:
             f"nolimit: 0x{answer:04X}, frame limit {_word(self.peek, FRAME_LIMIT)}"
         )
         return answer == 0x2001
+
+    def muxer(self) -> str:
+        """The muxer's tables and the card-write switch in one short line (peeks only), so every long run shows whether
+        a full table (53,947 video samples, about 1,800 s) changes anything. The muxer's stopped flag (its element
+        +92) is not read: where the element lies is not known.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        if not self.tracks:
+            self.tracks = find_tracks(self.peek)
+        parts = []
+        for name in ("video", "audio"):
+            at = self.tracks.get(name)
+            if at:
+                cap, chunks, n, c = struct.unpack(
+                    "<4I", self.peek(at + TRACK_TABLE, 16)
+                )
+                parts.append(f"{name} {n}/{cap} samples, {c}/{chunks} chunks")
+            else:
+                parts.append(f"{name} not found")
+        return (
+            ", ".join(parts) + f", writes skipped {max(0, write_switch(self.peek) - 1)}"
+        )
 
     def battery(self) -> str:
         """The battery level and raw voltage in one short line (``camrecipes.read_battery``).
@@ -558,6 +634,7 @@ class MovieRecorder:
             raise camrecipes.CardBusy(
                 "no movie key", {"media writing": 1}, "wait until the photo is saved"
             )
+        self.tracks = {}  # a new recording makes new track objects
         for attempt in range(2):
             before = self._entries()
             self._press(why if not attempt else f"{why}, again")

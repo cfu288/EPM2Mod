@@ -171,6 +171,9 @@ class Stream(unittest.TestCase):
         lines = [(t, text) for t, text in report.lines if text.startswith("battery:")]
         self.assertEqual(len(lines), 3)  # at the start, 60 s and 120 s
         self.assertTrue(all("level 100 %" in text and "vbat16 0x2DF" in text and "vbat8 0xB7" in text for _, text in lines))
+        muxer = [text for _, text in report.lines if text.startswith("muxer:")]
+        self.assertEqual(len(muxer), 3)
+        self.assertIn("video 64/53947 samples", muxer[0])
         times = [t for t, _ in lines]
         self.assertTrue(all(59.0 <= b - a <= 61.0 for a, b in zip(times, times[1:])))
 

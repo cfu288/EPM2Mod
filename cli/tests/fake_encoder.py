@@ -146,6 +146,10 @@ class FakeRecorder:
         """The camera's frame limit (47,850, or 7,158,278 once lifted) minus this recording's frames."""
         return self.limit - self.ram.number
 
+    def muxer(self) -> str:
+        """The muxer line, as the camera's would read early in a recording."""
+        return "video 64/53947 samples, 5/3597 chunks, audio 51/45000 samples, 4/3750 chunks, writes skipped 0"
+
     def battery(self) -> str:
         """A full battery, as the camera read on 2026-12-13."""
         return "level 100 %, vbat16 0x2DF, vbat8 0xB7"
