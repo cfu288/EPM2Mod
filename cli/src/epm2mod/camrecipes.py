@@ -1478,11 +1478,15 @@ LOAD_LOOKS = camprim.InfoId(449)
 #: The card runner's row: 2 is the stored arm, which starts one run at the next start of the camera, once it shows
 #: still-shooting live view (the allow-list); the camera sets it back to 1 when the run starts.
 RUNNER = camprim.InfoId(448)
+#: Shooting mode (3 P, 4 A, 5 S, 6 M; the allow-list): the runner starts only in still-shooting live view.
+SHOOTING_MODE, P_MODE = camprim.InfoId(43), 3
 
 
 def arm_card_script(cam: Cam) -> None:
-    """Arm the card's EPM2CMD.BIN to run once at the camera's next start, and set USB Mode to Storage, so that after
-    the run the camera connects as a disk again with no selection screen.
+    """Arm the card's EPM2CMD.BIN to run once at the camera's next start. Set the shooting mode to P, because the
+    runner starts only in still-shooting live view (a camera left in movie mode never starts it). Set Debug Log On, so
+    that the start and the run leave records. Set USB Mode to Storage, so that after the run the camera connects as a
+    disk again with no selection screen.
 
     Pull the cable after it: the camera switches off. At the next start the run begins by itself.
 
@@ -1499,7 +1503,10 @@ def arm_card_script(cam: Cam) -> None:
 
     Camera:
         armed-1, 2026-12-08: 82 = 0 and 448 = 2 written in Storage survived the pull; at the next start the run began
-        after 1.7 s and ended with status 0, and the next plug-in gave the disk with no selection screen.
+        after 1.7 s and ended with status 0, and the next plug-in gave the disk with no selection screen. 43 = 3 written
+        over the cable: the guide-shots restore, 2026-12-11. That P lets an arm start after movie mode: not camera-tested.
     """
+    set_setting(cam, SHOOTING_MODE, P_MODE)
+    enable_debug_log(cam)
     set_usb_mode(cam, UsbMode.STORAGE)
     set_setting(cam, RUNNER, 2)

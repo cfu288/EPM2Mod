@@ -3053,7 +3053,7 @@ Camera: `camprim.MEDIA_WRITING` 0xA02B0D08; camera mflag1 2026-12-12; freezes: t
 camrecipes.arm_card_script(cam: Cam) -> None
 ```
 
-Arm the card's EPM2CMD.BIN to run once at the camera's next start, and set USB Mode to Storage, so that after the run the camera connects as a disk again with no selection screen.
+Arm the card's EPM2CMD.BIN to run once at the camera's next start. Set the shooting mode to P, because the runner starts only in still-shooting live view (a camera left in movie mode never starts it). Set Debug Log On, so that the start and the run leave records. Set USB Mode to Storage, so that after the run the camera connects as a disk again with no selection screen.
 
 Pull the cable after it: the camera switches off. At the next start the run begins by itself.
 
@@ -3073,7 +3073,7 @@ Example:
 >>> arm_card_script(cam)
 ```
 
-Camera: armed-1, 2026-12-08: 82 = 0 and 448 = 2 written in Storage survived the pull; at the next start the run began after 1.7 s and ended with status 0, and the next plug-in gave the disk with no selection screen.
+Camera: armed-1, 2026-12-08: 82 = 0 and 448 = 2 written in Storage survived the pull; at the next start the run began after 1.7 s and ended with status 0, and the next plug-in gave the disk with no selection screen. 43 = 3 written over the cable: the guide-shots restore, 2026-12-11. That P lets an arm start after movie mode: not camera-tested.
 
 ### The recipes' state errors
 

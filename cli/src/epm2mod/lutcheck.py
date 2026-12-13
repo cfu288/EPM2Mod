@@ -40,7 +40,7 @@ WB, SUNNY = camprim.InfoId(9), 1
 #: The settings that the card script and the check change; the check writes each back at the end.
 CHANGED = tuple(
     camprim.InfoId(i)
-    for i in (9, 82, 111, 363, 406, *range(414, 425), 469, 527, 447, 448, 449)
+    for i in (9, 43, 82, 111, 363, 406, *range(414, 425), 469, 527, 447, 448, 449)
 )
 #: How long the card may take to mount once the camera is back.
 MOUNT_WAIT = 60.0

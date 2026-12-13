@@ -116,7 +116,7 @@ class FakeCamera:
         self.guard = camshell.Guard(ALLOW)
         self.card, self.jpegs, self.starts = card, list(jpegs), starts
         self.lines: list[str] = []
-        self.settings: dict[int, int] = {449: 1, 448: 1, 9: 0, 82: 255, 111: 100}
+        self.settings: dict[int, int] = {449: 1, 448: 1, 447: 0, 9: 0, 43: 8, 82: 255, 111: 100}  # 43: left in a movie mode
         self.closed = self.waits = 0
         #: The Olympus product ids on USB.
         self.usb = {camlink.STORAGE_PRODUCT}
@@ -128,7 +128,8 @@ class FakeCamera:
             self.usb, self.card.connected = set(), False
         elif self.waits == 2:
             files = self.card.files()
-            if self.settings[448] == 2 and self.starts and {"EPM2CMD.BIN", "DCIM/100OLYMP/LUTC9999.ORF"} <= set(files):
+            still = 3 <= self.settings[43] <= 6  # the runner starts only in still-shooting live view
+            if self.settings[448] == 2 and still and self.starts and {"EPM2CMD.BIN", "DCIM/100OLYMP/LUTC9999.ORF"} <= set(files):
                 self.settings[448] = 1
                 for k, data in enumerate(self.jpegs):
                     (self.card.top / "DCIM" / "100OLYMP" / f"PC13{k + 2:04d}.JPG").write_bytes(data)
@@ -226,6 +227,9 @@ class CameraCheck(unittest.TestCase):
         self.assertEqual(said[1], lutcheck.POWER_CYCLE)
         self.assertIn("app Set_CameraInfo 9 1", camera.lines)  # White Balance Sunny during the run
         self.assertIn("app Set_CameraInfo 448 2", camera.lines)  # the stored arm
+        self.assertIn("app Set_CameraInfo 43 3", camera.lines)  # P, so that the runner can start
+        self.assertIn("app Set_CameraInfo 447 1", camera.lines)  # Debug Log On for the run
+        self.assertEqual((camera.settings[43], camera.settings[447]), (8, 0))  # both back afterwards
         self.assertEqual([camera.settings[i] for i in (9, 82, 111, 448)], [0, 255, 100, 1])  # back afterwards
         self.assertEqual(camera.settings[449], 0)  # the owner's pack loads again at the camera's next screen
         self.assertEqual((card.mounts, camera.closed), (2, 2))  # the arm's connection, then the restore's
@@ -386,7 +390,7 @@ class CameraCheck(unittest.TestCase):
             self.assertEqual(card.files(), before)
         self.assertEqual(len(got), lutcheck.JPEGS)
         self.assertEqual(seen[0], "buildtest tools/lut_camera_shell.py arm")
-        self.assertTrue(seen[1].startswith("buildtest tools/lut_camera_shell.py restore --reload 9=0:0 82=255:255 111="))
+        self.assertTrue(seen[1].startswith("buildtest tools/lut_camera_shell.py restore --reload 9=0:0 43=8:8 82=255:255 111="))
         self.assertEqual(len(seen), 2)
         self.assertEqual(camera.settings[9], 0)
 
