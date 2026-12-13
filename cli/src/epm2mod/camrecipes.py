@@ -399,3 +399,32 @@ def sync_objects(cam: Cam, timeout: float = CARD_WAIT) -> int:
             "wait until the camera has saved the photo; the next poll asks again",
         )
     return camprim.objsync(cam.link)
+
+
+def picture_quality(cam: Cam) -> str:
+    """Return which files the camera saves for a photo: ``both`` (JPEG and RAW), ``raw`` or ``jpeg``.
+
+    Args:
+        cam: The recipe context; over MTP, live must hold our session.
+
+    Returns:
+        ``both`` when RAW with the JPEG (22) is 1, ``raw`` when the image quality (10) is 4, else ``jpeg``.
+
+    Raises:
+        PermissionError: the allow-list refused a line; nothing was sent.
+        ReplyError: an answer holds no value.
+        UnavailableError: the link failed.
+
+    Example:
+        >>> picture_quality(cam)
+        'both'
+
+    Camera:
+        The camera read 22 = 1 with 10 = 1 and wrote LN+RAW (guide-shots run 1, 2026-12-11); 10 = 4 is RAW (lab).
+        Other image-quality values are taken as JPEG (inferred).
+    """
+    if camprim.get_setting(cam.link, RAW_WITH_JPEG, stored=False) == 1:
+        return "both"
+    return (
+        "raw" if camprim.get_setting(cam.link, QUALITY, stored=False) == 4 else "jpeg"
+    )

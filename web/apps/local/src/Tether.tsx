@@ -68,6 +68,10 @@ function StatusIcon({ run }: { run: TetherState | null }) {
   return null
 }
 
+/** The camera saves only a file type that Files to keep leaves out. */
+const nothingKept = (run: TetherState | null) =>
+  run?.camera_saves != null && run.camera_saves !== 'both' && run.only !== 'both' && run.camera_saves !== run.only
+
 /** Seconds as M:SS. */
 const clock = (seconds: number) => `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, '0')}`
 
@@ -281,6 +285,13 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               </details>
             )}
             {run?.status === 'waiting' && <ConnectSteps />}
+            {nothingKept(run) && (
+              <p role="alert" className="border-l-4 border-amber-600 pl-3 font-bold text-amber-800">
+                Nothing will reach the folder: the camera saves {run?.camera_saves === 'raw' ? 'RAW only' : 'JPEG only'}{' '}
+                and Files to keep is {run?.only === 'raw' ? 'RAW only' : 'JPEG only'}. Change the camera&apos;s picture
+                quality, or stop and change Files to keep.
+              </p>
+            )}
             {run?.status === 'waiting' && (
               <p className="text-ink-soft text-sm">Take a photo works once the camera is connected.</p>
             )}
@@ -302,6 +313,12 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 <dt className="inline font-bold">Keeping: </dt>
                 <dd className="inline">{KEEP.find((k) => k.keep === (run?.only ?? state.keep))?.title}</dd>
               </div>
+              {run?.camera_saves && (
+                <div>
+                  <dt className="inline font-bold">The camera saves: </dt>
+                  <dd className="inline">{KEEP.find((k) => k.keep === run.camera_saves)?.title}</dd>
+                </div>
+              )}
               <div>
                 <dt className="sr-only">Photos</dt>
                 <dd>
@@ -313,9 +330,8 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 <div>
                   <dt className="sr-only">Not kept</dt>
                   <dd>
-                    {/\.ORF$/i.test(run.last_skipped) ? 'RAW' : 'JPEG'} files are not kept (
-                    {count(run.skipped ?? 0, 'file', 'files')} so far, the last one {run.last_skipped}): Files to keep
-                    is {KEEP.find((k) => k.keep === run.only)?.title ?? ''}.
+                    {count(run.skipped ?? 0, 'file', 'files')} skipped, the last one {run.last_skipped} (Files to keep:{' '}
+                    {KEEP.find((k) => k.keep === run.only)?.title ?? ''}). They stay on the camera&apos;s card.
                   </dd>
                 </div>
               )}

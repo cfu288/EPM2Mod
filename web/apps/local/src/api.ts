@@ -68,6 +68,8 @@ export interface TetherState {
   /** Photos and files received in this run. */
   photos?: number
   files?: number
+  /** Which files the camera saves for a photo, once connected. */
+  camera_saves?: Keep | null
   /** New photo files of a type that Files to keep leaves out. */
   skipped?: number
   /** The last of them. */

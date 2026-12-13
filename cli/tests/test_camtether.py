@@ -253,7 +253,7 @@ class ReadOnly(Base):
             if entry[0] == "read":
                 self.assertIn(entry[1], camlink.READ_OPS)
             if entry[0] == "shell":
-                self.assertRegex(str(entry[1]), r"^ui key skey 25[67] [01]$")
+                self.assertRegex(str(entry[1]), r"^(ui key skey 25[67] [01]|app Get_CameraInfo (10|22))$")  # keys and reads only
             if entry[0] == "live":
                 self.assertIn(entry[1], (1,))
 
@@ -316,6 +316,7 @@ class Session(Base):
         tether.status, tether.lost_at = camtether.RECONNECTING, tether.clock() - 60
         self.assertIn(tether.state()["wait_left"], (239, 240))
         self.assertIn("P1010101", state["last"])
+        self.assertEqual(state["camera_saves"], "raw")  # the made-up camera's 10 = 4
 
     def test_stop_before_a_camera_comes(self) -> None:
         def open_link() -> FakeLink:

@@ -74,13 +74,14 @@ for (const width of [1280, 390]) {
     await shot(page, `${String(width)}-2-waiting`)
     run.status = 'connected'
     run.error = null
+    Object.assign(run, { camera_saves: 'both' })
     await expect(page.getByRole('status')).toContainText('Connected to the camera.')
     await shot(page, `${String(width)}-3-connected`)
     await page.getByRole('button', { name: 'Take a photo' }).click()
     await page.getByRole('button', { name: 'Take a photo' }).click()
     await expect(page.getByText('2 photos received, the last one P1010002')).toBeVisible()
     Object.assign(run, { skipped: 2, last_skipped: 'P1010002.JPG' })
-    await expect(page.getByText('JPEG files are not kept', { exact: false })).toBeVisible()
+    await expect(page.getByText('2 files skipped, the last one P1010002.JPG', { exact: false })).toBeVisible()
     await shot(page, `${String(width)}-4-received`)
     run.status = 'reconnecting'
     Object.assign(run, { wait_left: 252 })

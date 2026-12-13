@@ -5,7 +5,7 @@ import type { TetherState } from './api'
 
 /** A fake `epm2mod serve` for the tether calls: the camera connects at the first poll after Start, a shot adds a
  * photo of two files. */
-function server(options: { choose?: string | null } = {}) {
+function server(options: { choose?: string | null; saves?: TetherState['only'] } = {}) {
   let run: TetherState = { status: 'idle', folder: '/path/to/Pictures/EPM2Mod Tether', only: 'both' }
   const started: unknown[] = []
   const reply = (value: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(value), { status }))
@@ -14,7 +14,8 @@ function server(options: { choose?: string | null } = {}) {
     vi.fn((path: string, init?: RequestInit) => {
       expect(new Headers(init?.headers).get('X-EPM2-Token')).toBe('secret')
       if (path === '/api/tether') {
-        if (run.status === 'waiting') run = { ...run, status: 'connected', error: null }
+        if (run.status === 'waiting')
+          run = { ...run, status: 'connected', error: null, camera_saves: options.saves ?? 'both' }
         return reply(run)
       }
       if (path === '/api/tether/start') {
@@ -89,6 +90,24 @@ describe('the tether page', () => {
     await user.click(screen.getByRole('button', { name: 'Use another folder' }))
     expect(folder()).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
     expect(screen.getByRole('radio', { name: 'JPEG only' })).toBeChecked()
+  })
+
+  it('warns when the camera saves only a type that Files to keep leaves out', async () => {
+    server({ saves: 'jpeg' })
+    const user = userEvent.setup()
+    render(<App />)
+    await waitFor(() => {
+      expect(folder()).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
+    })
+    await user.click(screen.getByRole('radio', { name: 'RAW only' }))
+    await user.click(screen.getByRole('button', { name: 'Start' }))
+    expect(
+      await screen.findByText(
+        /Nothing will reach the folder: the camera saves JPEG only and Files to keep is RAW only/,
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeInTheDocument()
   })
 
   it('needs a full path, and Choose fills the folder or says to type it', async () => {

@@ -250,6 +250,8 @@ class Tether:
         self.status = WAITING
         self.error: str | None = None
         self.shots_asked = 0
+        #: Which files the camera saves for a photo (``camrecipes.picture_quality``), once connected.
+        self.camera_saves: str | None = None
         #: When the link failed last (clock seconds).
         self.lost_at = 0.0
         self.stopping = threading.Event()
@@ -273,6 +275,7 @@ class Tether:
             "error": self.error,
             "photos": len(stems),
             "files": len(self.report.files),
+            "camera_saves": self.camera_saves,
             "skipped": len(self.report.skipped),
             "last_skipped": self.report.skipped[-1] if self.report.skipped else None,
             "last": last,
@@ -339,6 +342,8 @@ class Tether:
             camrecipes.start_shooting(cam)
             with camrecipes.settings_for(cam, self.settings) as restored:
                 self.report.settings = {str(k): v for k, v in self.settings.items()}
+                with contextlib.suppress(UnavailableError, PermissionError):
+                    self.camera_saves = camrecipes.picture_quality(cam)
                 watcher.start()
                 self.status = CONNECTED
                 self.say(
