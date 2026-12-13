@@ -166,12 +166,8 @@ Each photo you take with the camera's shutter button is written into `~/tether` 
 and ORF. `--shoot N` takes N photos from the Mac instead, `--only jpeg` or `--only raw` keeps one file type, and
 `--count N` stops after N photos.
 
-If the cable comes out, the command waits for the camera. To connect it again:
-
-1. Switch the camera off.
-2. Plug the cable in.
-3. Switch the camera on.
-
+If the cable comes out, the command waits for the camera. To connect it again, plug the cable back in. A photo
+taken while the cable was out lands after the reconnect.
 This reconnect is tested with a made-up camera only, not yet on the camera.
 `--report FILE` writes what the run did, with a PASS or FAIL line for each check. The design and its test plans are in
 [experiments/2026-12-13-tether-rebuild/DESIGN.md](../../experiments/2026-12-13-tether-rebuild/DESIGN.md).
