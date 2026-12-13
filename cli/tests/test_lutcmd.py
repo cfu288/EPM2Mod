@@ -87,7 +87,17 @@ class Rule(unittest.TestCase):
     @staticmethod
     def m(natural: float, skin: float, rest: float = 0.0) -> dict[str, float]:
         """Return the metrics of one LUT."""
-        return {"natural": natural, "skin": skin, "highlights": rest, "gray tint": rest}
+        return {"natural": natural, "skin": skin, "highlights": rest, "gray tint": rest, "bright warm": 0.0, "red clip": 0.0}
+
+    def test_bright_warm_colours_and_red_clipping_count_in_the_sum(self) -> None:
+        clipped = {**self.m(1.0, 1.0), "bright warm": 4.0, "red clip": 20.0}
+        scores = {
+            "base": {"a": clipped, "b": clipped},
+            "redder": {"a": {**clipped, "bright warm": 3.0, "red clip": 5.0}, "b": clipped},
+        }
+        choice = lutcmd.choose(scores, self.NOISE)
+        self.assertEqual(choice.winner, "redder")
+        self.assertAlmostEqual(dict((r[0], r[2]) for r in choice.rows)["redder"], 2 * 2 + 3 + 4 + 0.1 * 25)
 
     def test_the_lowest_sum_among_the_passing_configurations_wins(self) -> None:
         scores = {

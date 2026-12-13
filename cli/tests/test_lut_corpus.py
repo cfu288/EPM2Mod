@@ -6,8 +6,9 @@ fit.test.ts does. The patches are the dense gray ramp, the skin series and every
 data/films/lut-model.json. The fit is the twin of the page's (test_lut_parity.py), so these limits hold for both.
 
 Regions, ΔE2000 mean against the LUT applied to the patch: natural colours, skin, highlights (target L* above 85),
-neutrals (target chroma below 5), saturated colours (target chroma 30 or more), and the L* miss of the gray ramp's
-near-white patches. A limit is the value of the fit that set it plus 0.1 (0.3 L* for the miss): a fitter change that
+neutrals (target chroma below 5), saturated colours (target chroma 30 or more), the L* miss of the gray ramp's
+near-white patches, bright saturated warm colours (target L* over 65, chroma 50 or more, red to yellow; every patch),
+and the percentage of patches whose red reaches 255 where the LUT's does not. A limit is the value of the fit that set it plus 0.1 (0.3 L* for the miss): a fitter change that
 makes any region worse by more fails here, and the table of all regions is printed.
 
     uv run python -m unittest discover -s cli/tests -p test_lut_corpus.py
@@ -29,26 +30,27 @@ import fit_lut_lm  # noqa: E402
 TABLES = {"base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)], "identity": [4 * i for i in range(256)]}
 LUTS = sorted((WEB / "packages" / "ui" / "src" / "test" / "luts").glob("*.cube"))
 TEST_KINDS = [2, 3, 5, 6, 7, 8, 9]
-REGIONS = ("natural", "skin", "highlights", "neutrals", "saturated", "gray L*")
+REGIONS = ("natural", "skin", "highlights", "neutrals", "saturated", "gray L*", "bright warm", "red clip %")
 
-#: The most each region may reach, per LUT: (natural, skin, highlights, neutrals, saturated, gray L* miss). Measured
-#: with the settings of data/films/lut-fit-settings.json (lut tune's winner) on 2026-12-13, plus 0.1 (0.3 L*).
+#: The most each region may reach, per LUT: (natural, skin, highlights, neutrals, saturated, gray L* miss, bright warm,
+#: red clip %). Measured with the settings of data/films/lut-fit-settings.json (lut tune's winner) on 2026-12-13, plus
+#: 0.1 (0.3 L*, 1 percentage point of red clip).
 LIMITS: dict[str, tuple[float, ...]] = {
-    "bleach-bypass.cube": (0.37, 0.29, 0.15, 0.18, 0.74, 0.31),
-    "bright-desaturating.cube": (0.54, 0.72, 0.16, 0.20, 0.91, 0.35),
-    "colour-pop-red.cube": (1.13, 1.06, 0.37, 0.73, 4.37, 0.34),
-    "cross-process.cube": (0.20, 0.20, 0.17, 0.14, 0.21, 0.37),
-    "dimmed-white.cube": (0.19, 0.15, 0.13, 0.14, 0.25, 0.31),
-    "dimmed-white_F-Log2C.cube": (0.32, 0.29, 0.50, 0.35, 0.37, 0.37),
-    "faded-matte.cube": (0.22, 0.23, 0.11, 0.20, 0.44, 0.31),
-    "hue-rotate-20.cube": (0.65, 0.23, 0.13, 0.19, 1.25, 0.31),
-    "identity.cube": (0.14, 0.14, 0.10, 0.11, 0.21, 0.30),
-    "mono-red-filter.cube": (0.34, 0.16, 0.12, 0.20, 0.10, 0.30),
-    "pink-highlights.cube": (0.15, 0.17, 0.14, 0.12, 0.27, 0.32),
-    "split-tone.cube": (0.22, 0.20, 0.14, 0.14, 0.42, 0.30),
-    "teal-orange.cube": (2.09, 0.66, 0.80, 1.10, 4.33, 0.33),
-    "velvia-like.cube": (0.45, 0.36, 0.50, 0.30, 0.43, 0.50),
-    "vivid.cube": (0.42, 0.34, 0.17, 0.18, 0.67, 0.30),
+    "bleach-bypass.cube": (0.37, 0.29, 0.15, 0.18, 0.74, 0.31, 2.22, 1.00),
+    "bright-desaturating.cube": (0.54, 0.72, 0.16, 0.20, 0.91, 0.35, 2.12, 1.21),
+    "colour-pop-red.cube": (1.13, 1.06, 0.37, 0.73, 4.37, 0.34, 0.10, 1.00),
+    "cross-process.cube": (0.20, 0.20, 0.17, 0.14, 0.21, 0.37, 1.41, 1.22),
+    "dimmed-white.cube": (0.19, 0.15, 0.13, 0.14, 0.25, 0.31, 1.45, 1.00),
+    "dimmed-white_F-Log2C.cube": (0.32, 0.29, 0.50, 0.35, 0.37, 0.37, 1.98, 1.00),
+    "faded-matte.cube": (0.22, 0.23, 0.11, 0.20, 0.44, 0.31, 1.64, 1.00),
+    "hue-rotate-20.cube": (0.65, 0.23, 0.13, 0.19, 1.25, 0.31, 7.62, 1.00),
+    "identity.cube": (0.14, 0.14, 0.10, 0.11, 0.21, 0.30, 0.28, 1.00),
+    "mono-red-filter.cube": (0.34, 0.16, 0.12, 0.20, 0.10, 0.30, 0.10, 1.00),
+    "pink-highlights.cube": (0.15, 0.17, 0.14, 0.12, 0.27, 0.32, 0.50, 1.00),
+    "split-tone.cube": (0.22, 0.20, 0.14, 0.14, 0.42, 0.30, 0.64, 1.00),
+    "teal-orange.cube": (2.09, 0.66, 0.80, 1.10, 4.33, 0.33, 7.38, 1.11),
+    "velvia-like.cube": (0.45, 0.36, 0.50, 0.30, 0.43, 0.50, 4.11, 1.00),
+    "vivid.cube": (0.42, 0.34, 0.17, 0.18, 0.67, 0.30, 3.49, 1.22),
 }
 
 
@@ -81,7 +83,8 @@ def regions(path: Path) -> tuple[float, ...]:
     pre = fit_lut_lm.render_pre(model, fit["G"], sat, fit["S"], fit["H"], fit["P"], u[:, 0], u[:, 1], u[:, 2])
     rgb = np.clip(np.stack(fit_lut_lm.chroma_stored(*pre, fit["cb"], fit["cr"]), 1), 0, 255)
     L, a, b = fit_lut_lm.srgb_to_lab(rgb[:, 0], rgb[:, 1], rgb[:, 2])
-    target = fit_lut_lm.target_lab(cube, np.array(data["patches"]["jpg"], float).reshape(-1, 3))
+    target_rgb = fit_lut_lm.target_rgb(cube, np.array(data["patches"]["jpg"], float).reshape(-1, 3))
+    target = np.stack(fit_lut_lm.srgb_to_lab(target_rgb[:, 0], target_rgb[:, 1], target_rgb[:, 2]), 1)
     de = fit_lut_lm.de2000(L, a, b, target[:, 0], target[:, 1], target[:, 2])
     kind = np.array(data["patches"]["kind"])
     test = np.isin(kind, TEST_KINDS)
@@ -95,6 +98,8 @@ def regions(path: Path) -> tuple[float, ...]:
         mean(test & (chroma < 5)),
         mean(test & (chroma >= 30)),
         abs(float((L[near_white] - target[near_white, 0]).mean())) if near_white.any() else 0.0,
+        mean(fit_lut_lm.bright_warm(target)),
+        fit_lut_lm.red_clip(rgb, target_rgb),
     )
 
 

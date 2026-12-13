@@ -82,3 +82,36 @@ lut-camera.src --build myset-panel-14 --disable-ibis` passed (three emulator run
 playback part is left to the camera). Over MTP, the camera reads files but does not write them (`camtether.py` sends read operations only), so the card is written as a disk.
 
 Acceptance criteria: camera against model on natural colours ≤ 0.7 for every slot (matching the model's accuracy on looks it was not fitted to); near-white gray L* shift within ±1 for "T dimmed white" where "T dimmed before" is +1 or more; and the Fujifilm slots no worse than their before values in §3 by more than 0.2.
+
+## 6. Bright warm colours and red clipping (2026-12-13)
+
+The Discord report was about reds: red clips easily, and bright red, orange and yellow look neon, worst with Velvia.
+The tune rule did not score those colours. The score's groups count only the test kinds, which hold 28 of the 170
+patches with L* over 65, chroma 50 or more and a red to yellow hue (most are gamut-edge patches, weight 0.25). `lut
+tune` now also scores "bright warm" (mean ΔE2000 of those patches, all kinds) and "red clip" (the percentage of
+patches whose predicted red reaches 255 where the LUT's does not).
+
+Can the stages follow them? `scripts/redprobe.py` fitted the saturated LUTs with the bright warm patches weighted
+more (`hardWeight`) and with the gamut-edge patches at full weight (V, this host, the real model and tables):
+
+| LUT | Configuration | Natural | Skin | Bright warm | Red clip % |
+|---|---|---|---|---|---|
+| velvia-like.cube | base | 1.35 | 0.82 | 5.31 | 2.6 |
+| velvia-like.cube | hard 2 | 1.36 | 0.78 | 4.99 | 0.7 |
+| velvia-like.cube | hard 5 | 1.45 | 0.87 | 4.78 | 0.7 |
+| velvia-like.cube | hard 20 | 1.58 | 0.99 | 4.86 | 0.4 |
+| velvia-like.cube | edge 1, hard 5 | 1.45 | 0.88 | 5.11 | 2.5 |
+| vivid.cube | base | 1.19 | 1.03 | 4.73 | 1.1 |
+| vivid.cube | hard 5 | 1.30 | 1.07 | 4.00 | 1.0 |
+| classic_neg.cube | base | 1.16 | 2.18 | 3.72 | 0.0 |
+| classic_neg.cube | hard 5 | 1.16 | 2.46 | 2.67 | 2.9 |
+
+colour-pop-red.cube has no patch in the group: its target keeps few bright warm colours.
+
+- The stages can lower red clipping: on velvia-like.cube from 2.6 % to 0.7 % at hard 2, with no cost on natural or
+  skin (V). The earlier "pipeline limit" holds for bright warm ΔE only: even at weight 20 it stays at about 4 to 5 (V).
+  The six-axis saturation per hue and the chroma curves are in every fit; the weight shows what they can reach (I:
+  saturation that falls with lightness is not a camera stage, so bright reds cannot be held back alone).
+- `lut tune` with the new objective (desktop, 198 fits): hard 2 has the lowest sum (110.90 against base 114.13) but
+  fails the rule: bleach-bypass.cube natural 0.73 to 0.75, over its noise band of 0.02. Base stays the winner (V).
+- The page already says so when it applies: "The camera cannot change colors as strongly as your LUT does."

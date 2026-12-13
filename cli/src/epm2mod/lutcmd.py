@@ -6,7 +6,7 @@ the scores of the colour groups that the page shows, each against ``REGION_LIMIT
 
 ``tune`` fits every LUT of a corpus with each configuration of ``GRID`` and keeps the winner by ``choose``: no LUT's
 natural or skin score may be worse than the base configuration's by more than that LUT's noise band, and among the
-configurations that pass, the lowest sum of natural, skin, highlights and gray tint wins. It writes the winner into
+configurations that pass, the lowest sum of natural, skin, highlights, gray tint, bright warm and red clip wins. It writes the winner into
 the settings file and the evidence table beside it. Needs numpy (the ``looks`` extra).
 """
 
@@ -208,25 +208,36 @@ OFF: dict[str, Any] = {
     "probe": 300,
     "fitNfev": 300,
 }
-#: The scores that ``tune`` keeps per LUT; ``choose`` sums them.
-METRICS = ("natural", "skin", "highlights", "gray tint")
+#: The scores that ``tune`` keeps per LUT; ``choose`` sums them, each times its ``WEIGHTS`` entry (1 if none).
+METRICS = ("natural", "skin", "highlights", "gray tint", "bright warm", "red clip")
+#: A percentage point of red clipping counts as a tenth of a ΔE2000 in the sum.
+WEIGHTS = {"red clip": 0.1}
 
 
-def metrics(fit: dict[str, Any], target: Any, kind: Sequence[int]) -> dict[str, float]:
-    """Return a fit's ``METRICS``: mean ΔE2000 of natural colours, skin and highlights, and the gray ramp's tint.
+def metrics(
+    fit: dict[str, Any], target: Any, kind: Sequence[int], target_rgb: Any
+) -> dict[str, float]:
+    """Return a fit's ``METRICS``: mean ΔE2000 of natural colours, skin and highlights, the gray ramp's tint, the
+    mean ΔE2000 of the bright saturated warm colours, and the percentage of patches whose red clips.
 
-    The gray tint is the mean distance in a*, b* between the camera's gray-ramp patches and the LUT's.
+    The gray tint is the mean distance in a*, b* between the camera's gray-ramp patches and the LUT's. Bright warm
+    and red clip count every patch of the model data (the score's groups count only the test kinds, which hold few
+    bright saturated warm colours).
     """
     groups = {g["id"]: g["mean"] for g in fit["score"]["groups"]}
     p = fit["predicted"]
-    _, a, b = lutfit.srgb_to_lab(p[:, 0], p[:, 1], p[:, 2])
+    L, a, b = lutfit.srgb_to_lab(p[:, 0], p[:, 1], p[:, 2])
     gray = np.array(kind) == lutfit.KIND_GRAY_RAMP
     tint = np.hypot(a[gray] - target[gray, 1], b[gray] - target[gray, 2])
+    warm = lutfit.bright_warm(target)
+    de = lutfit.de2000(L, a, b, target[:, 0], target[:, 1], target[:, 2])
     return {
         "natural": float(fit["score"]["natural"]["mean"]),
         "skin": float(groups.get("skin", 0.0)),
         "highlights": float(groups.get("highlights", 0.0)),
         "gray tint": float(tint.mean()) if gray.any() else 0.0,
+        "bright warm": float(de[warm].mean()) if warm.any() else 0.0,
+        "red clip": lutfit.red_clip(p, target_rgb),
     }
 
 
@@ -264,7 +275,9 @@ def run_job(
         cube = jitter(cube, job.seed)
     fit = lutfit.fit_lut(model, tables, cube, job.settings)
     jpg = np.array(model["patches"]["jpg"], float).reshape(-1, 3)
-    return metrics(fit, lutfit.target_lab(cube, jpg), model["patches"]["kind"])
+    rgb = lutfit.target_rgb(cube, jpg)
+    lab = np.stack(lutfit.srgb_to_lab(rgb[:, 0], rgb[:, 1], rgb[:, 2]), 1)
+    return metrics(fit, lab, model["patches"]["kind"], rgb)
 
 
 def _run(args: tuple[Job, dict[str, Any], dict[str, list[int]]]) -> dict[str, float]:
@@ -314,7 +327,9 @@ def choose(
                     failure = (
                         failure or f"{lut} {key} {base[lut][key]:.2f} to {m[key]:.2f}"
                     )
-        total = sum(m[key] for m in per_lut.values() for key in METRICS)
+        total = sum(
+            m[key] * WEIGHTS.get(key, 1.0) for m in per_lut.values() for key in METRICS
+        )
         rows.append([name, not failure, total, failure, None])
     winner = None
     for row in sorted((r for r in rows if r[1]), key=lambda r: (r[2], r[0])):
@@ -478,8 +493,14 @@ def evidence(
         f"- Its slowest fit of {', '.join(TIMED[:-1])} and {TIMED[-1]} in the website's code path takes {TIME_LIMIT:.0f} s or less on the"
         " tuning computer.",
         "",
-        "Of the configurations that pass, the lowest sum of natural, skin, highlights and gray tint over all LUTs wins."
-        " The configurations are timed in the order of their sums until one is fast enough.",
+        "Of the configurations that pass, the lowest sum over all LUTs wins. The sum adds these scores:",
+        "",
+        "- natural, skin and highlights: mean ΔE2000;",
+        "- gray tint: the mean a*, b* distance of the gray ramp;",
+        "- bright warm: mean ΔE2000 of the colors with L* over 65, chroma 50 or more and a red to yellow hue;",
+        "- a tenth of red clip: the percentage of colors whose red reaches 255 where the LUT's does not.",
+        "",
+        "The configurations are timed in the order of their sums until one is fast enough.",
         "",
         f"The winner is **{choice.winner}**.",
         "",
@@ -496,8 +517,8 @@ def evidence(
         "",
         "The table gives each LUT's scores as base → winner, and the noise band of its natural and skin scores.",
         "",
-        "| LUT | Natural | Skin | Highlights | Gray tint | Noise (natural, skin) |",
-        "|---|---|---|---|---|---|",
+        "| LUT | Natural | Skin | Highlights | Gray tint | Bright warm | Red clip % | Noise (natural, skin) |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for lut in sorted(scores["base"]):
         b, w = scores["base"][lut], scores[choice.winner][lut]

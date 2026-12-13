@@ -817,15 +817,36 @@ def load_model(data: Any, fw: Any) -> Any:
     }
 
 
-def target_lab(cube: Any, jpg: Any) -> Any:
-    """Return the LUT's target (Lab) of each patch: the LUT applied to Natural's JPEG."""
-    rgb = np.array(
+def target_rgb(cube: Any, jpg: Any) -> Any:
+    """Return the LUT's target (8-bit RGB) of each patch: the LUT applied to Natural's JPEG."""
+    return np.array(
         [
             [min(max(v, 0), 1) * 255 for v in apply_cube(cube, *(jpg[i] / 255))]
             for i in range(len(jpg))
         ]
     )
+
+
+def target_lab(cube: Any, jpg: Any) -> Any:
+    """Return the LUT's target (Lab) of each patch: the LUT applied to Natural's JPEG."""
+    rgb = target_rgb(cube, jpg)
     return np.stack(srgb_to_lab(rgb[:, 0], rgb[:, 1], rgb[:, 2]), 1)
+
+
+def bright_warm(lab: Any) -> Any:
+    """Return which Lab colours are bright saturated warm ones (L* over 65, chroma 50 or more, hue 345 to 105):
+    the reds, oranges and yellows that photographers saw clip or look too strong."""
+    C = hypot(lab[:, 1], lab[:, 2])
+    h = (atan2(lab[:, 2], lab[:, 1]) * (180 / PI) + 360) % 360
+    return (lab[:, 0] > 65) & (C >= 50) & ((h >= 345) | (h < 105))
+
+
+def red_clip(predicted: Any, target: Any) -> float:
+    """Return the percentage of patches whose predicted red reaches 255 where the LUT's red does not."""
+    free = target[:, 0] < 254.5
+    return (
+        100 * float((free & (predicted[:, 0] >= 254.5)).sum()) / max(int(free.sum()), 1)
+    )
 
 
 def hard_patches(jpg: Any, kind: Any) -> Any:
