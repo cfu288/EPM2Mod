@@ -302,10 +302,10 @@ class Http(unittest.TestCase):
             daemon=True,
         )
         reader.start()
-        for _ in range(5):
+        end = time.monotonic() + 10  # a slow machine connects late: put frames until three are read
+        while counts.get("parts", 0) < 3 and time.monotonic() < end:
             time.sleep(0.05)
             latest.put(b"\xff\xd8frame\xff\xd9")
-        time.sleep(0.2)
         stop.set()
         latest.put(b"\xff\xd8")  # wakes the reader so it sees the stop
         reader.join(5)
