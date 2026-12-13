@@ -108,6 +108,11 @@ rename when complete, the usual way to feed a hot folder, so the editor never se
 
 ### How the app reaches the camera, per system
 
+**Scope (owner, 2026-12-13): macOS only for this round.** The app offers the tether screen only on macOS (the
+server's `available`, `serve.TETHER_AVAILABLE`); elsewhere the installer shows no link and the screen says
+"Tethered shooting works on macOS only." The Windows and Linux rows below are notes for later: no probe, code path
+or package for them is planned now.
+
 The transport stays behind `camlink.Transport` (a wrap with `request`); only the wrap differs per system. No system
 needs admin rights.
 
@@ -117,8 +122,7 @@ needs admin rights.
 | Windows | Windows Portable Devices with the inbox MTP driver: vendor ops through `IPortableDevice::SendCommand` with `WPD_COMMAND_MTP_EXT_EXECUTE_COMMAND_WITHOUT_DATA_PHASE`, `..._WITH_DATA_TO_READ` (peek, GetPartialObject) and `..._WITH_DATA_TO_WRITE` (the shell line), documented by Microsoft for MTP vendor extensions | the commands exist (V, Microsoft docs); that the driver passes 0x9484 and 0x9487, which GetDeviceInfo does not list, is U; a helper is needed because Python's standard library has no COM (a small C# or C++ program, as the Swift one) | V docs; U camera | a PowerShell script with an inline C# class on any Windows PC with the camera in MTP: open the device, send GetDeviceInfo (0x1001) and peek 0x9484 of 4 bytes at 0xBE4FD096 through `..._WITH_DATA_TO_READ`; pass: 0x2001 and 2 bytes of GUI state |
 | Linux | libusb on the camera's still-image interface, as gphoto2 does. Desktop distributions ship libgphoto2's udev rule, which tags interface class 06/01/01 (PTP) with `ID_GPHOTO2`, and systemd's `70-uaccess.rules` gives the logged-in user the device for `ID_GPHOTO2` (V: line 17 of `70-uaccess.rules` on Ubuntu 24.04; the libgphoto2 rule from the Debian and Arch packaging notes) | whether the E-PM2 in MTP mode shows interface class 06/01/01 is U; gvfs (GNOME) may hold the camera as ImageCaptureCore does on macOS (I, a common gphoto2 report); Python's standard library has no libusb, so the release would carry pyusb and libusb (the `usb` extra) | I | on the desktop runner, camera plugged in MTP: `lsusb -v -d 07b4:012f | grep bInterface`, `udevadm info -q property -n /dev/bus/usb/BUS/DEV | grep -E "ID_GPHOTO2|ID_MEDIA_PLAYER"`, `getfacl /dev/bus/usb/BUS/DEV`; pass: class 6/1/1 and the user in the ACL |
 
-Order: macOS first (proven); Windows and Linux after their probes. CI (`macos-15`, `ubuntu-24.04`, `windows-2025`)
-has no camera, so it can only check that each wrap builds and answers the made-up camera.
+Windows and Linux: later, after the owner decides; their probes above are kept as notes.
 
 ### What the shipped app needs
 
