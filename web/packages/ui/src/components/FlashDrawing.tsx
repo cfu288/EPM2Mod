@@ -120,11 +120,11 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
       {card && (
         <>
           <g className="fs-card">
-            <path className="fs-key" d="M150 172h16l6 6v18h-22z" />
+            <path className="fs-key" d="M60 172h16l6 6v18h-22z" />
           </g>
-          <path className="fs-line" d="M186 196v-20m-5 5l5-5l5 5" />
-          <text className="fs-label" x="196" y="190">
-            Bottom cover
+          <path className="fs-line" d="M96 196v-26m-5 5l5-5l5 5" />
+          <text className="fs-label" x="106" y="190">
+            Battery and card
           </text>
         </>
       )}

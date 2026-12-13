@@ -46,7 +46,7 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
   {
     id: 'power-on',
-    text: 'Keep holding OK and press ON/OFF, then watch the lamp on the front.',
+    text: 'Keep holding OK and press ON/OFF, then watch for the orange lamp on the front.',
     alt: 'OK stays held down while ON/OFF on top is pressed.',
     scene: { ok: 'hold', power: 'press' },
   },
@@ -64,7 +64,7 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
   {
     id: 'done',
-    text: 'When the lamp blinks, the update is done: press ON/OFF to turn the camera off and on again.',
+    text: 'When the lamp blinks, the update is done: press ON/OFF to turn the camera off and on again, then go on below the slides.',
     alt: 'The lamp on the front blinks and ON/OFF is pressed twice.',
     scene: { lamp: 'blink', power: 'twice' },
   },
