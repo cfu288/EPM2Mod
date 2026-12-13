@@ -1,13 +1,13 @@
-"""Layer 0 of the camera API: one checked PTP link to the camera, for every feature that drives it over USB.
+"""Layer 0 of the camera API: the PTP link to the camera, for every feature that drives it over USB.
 
-``Transport`` is what the layers above use: ``peek`` (camera RAM), ``live`` (the usb-tools operation that opens our
-session and starts shooting with the cable in), ``shell`` (one allow-listed shell line), ``read`` (a read-only PTP
-operation), ``events`` (the PTP events the camera sent) and ``close``. ``PtpTransport`` does them over any wrap with
-``camshell.PtpLink``'s ``request``: today the macOS MTP helper (``macptp.open_mtp``, no root).
+``Transport`` is what layer 1 (``camprim``) uses: ``peek`` (camera RAM), ``live`` (the usb-tools operation that opens
+our session and starts shooting with the cable in), ``shell`` (one shell line), ``read`` (one PTP operation with a
+data phase from the camera), ``events`` (the PTP events the camera sent) and ``close``. ``PtpTransport`` does them
+over any wrap with ``camshell.PtpLink``'s ``request``: today the macOS MTP helper (``macptp.open_mtp``, no root).
 
-``LiveSession`` is the op check: it sends only OpenSession, CloseSession, peek (an even address in the uncached view
-0x80000000-0xBFFFFFFF, 1 byte to 2 MiB, as the camera's own check), live (``LIVE_PARAMETERS``) and the operations of
-``READ_OPS``, with their parameter counts. Every shell line passes ``camshell.Guard`` first. Nothing else is sent.
+The link sends what it is given. The allow-list and the never-send list are checked in layer 1, before anything
+reaches the link; this module only holds the facts they use (``peek_allowed``, ``LIVE_PARAMETERS``, ``READ_OPS``)
+and the link's ``guard``, the per-connection state of the shell's allow-list.
 
 The ideas of a memory-read operation and of the status-50 start come from Mark One by Charlie Gleason (MIT,
 https://github.com/superhighfives/mark-one); no Mark One code is copied here.
@@ -22,7 +22,7 @@ from collections.abc import Callable, Sequence
 from typing import Protocol
 
 from . import camshell
-from .camshell import CLOSE, OPEN, RESET, Session
+from .camshell import RESET, Session
 from .errors import UnavailableError
 
 #: The PTP operations of the usb-tools builds: peek (usb-tools-1), live (usb-tools-2), objsync (usb-tools-6).
@@ -57,6 +57,9 @@ class StartError(UnavailableError):
 class Transport(Protocol):
     """What the camera layers ask of a link. Each call is one whole exchange; calls may come from threads."""
 
+    #: The shell allow-list's state for this connection (values the camera answered), which layer 1 checks.
+    guard: camshell.Guard
+
     def peek(self, address: int, length: int) -> bytes:
         """Return ``length`` bytes of camera RAM from ``address`` (uncached view, as ``peek_allowed``)."""
 
@@ -87,40 +90,8 @@ def peek_allowed(address: int, length: int) -> bool:
     )
 
 
-class LiveSession(Session):
-    """An ADJ session that sends only OpenSession, CloseSession, peek, live and ``READ_OPS``, each checked."""
-
-    OPS: dict[int, tuple[int, ...] | None] = {OPEN: None, CLOSE: None}
-
-    def request(
-        self,
-        code: int,
-        params: Sequence[int],
-        send: bytes | None = None,
-        receive: bool = False,
-    ) -> tuple[int, list[int], bytes]:
-        """Send one operation after checking it.
-
-        Raises:
-            PermissionError: for any other operation or parameters (a bug: nothing is sent).
-        """
-        if code == PEEK:
-            if len(params) != 2 or not peek_allowed(params[0], params[1]):
-                raise PermissionError(f"peek {[hex(p) for p in params]} is not allowed")
-            return self.wrap.request(code, params, receive=True, limit=PEEK_MAX)
-        if code == LIVE:
-            if len(params) != 1 or params[0] not in LIVE_PARAMETERS:
-                raise PermissionError(f"live {list(params)} is not allowed")
-            return self.wrap.request(code, params)
-        if code in READ_OPS:
-            if len(params) != READ_OPS[code] or send is not None:
-                raise PermissionError(f"0x{code:04X} {list(params)} is not allowed")
-            return self.wrap.request(code, params, receive=True, limit=READ_MAX)
-        return super().request(code, params, send=send, receive=receive)
-
-
 class PtpTransport:
-    """A PTP link: a ``LiveSession`` for peek, live and reads, the shell's ``Session`` for shell lines.
+    """A PTP link: the wrap for peek, live and reads, the shell's ``Session`` for shell lines.
 
     One lock makes each call one whole exchange, so a stream and a watcher may call from threads.
     """
@@ -132,8 +103,8 @@ class PtpTransport:
         closer: Callable[[], None],
         events: Callable[[], bytes] = lambda: b"",
     ) -> None:
-        """Use ``wrap`` for both sessions, ``guard`` for shell lines, ``closer`` to end and ``events`` to hear."""
-        self.live_session, self.shell_session = LiveSession(wrap), Session(wrap)
+        """Use ``wrap``, ``guard`` (checked by layer 1), ``closer`` to end and ``events`` to hear."""
+        self.wrap, self.shell_session = wrap, Session(wrap)
         self.guard, self.closer, self._events = guard, closer, events
         self.lock = threading.Lock()
         #: True while live holds our session: ``close`` then ends it on the camera too (``END_SESSION``).
@@ -149,7 +120,9 @@ class PtpTransport:
             UnavailableError: when the camera does not answer 0x2001 with all the bytes.
         """
         with self.lock:
-            code, _, data = self.live_session.request(PEEK, [address, length])
+            code, _, data = self.wrap.request(
+                PEEK, [address, length], receive=True, limit=PEEK_MAX
+            )
         if code == NOT_SUPPORTED:
             raise StartError(
                 f"this camera's firmware has no USB operations: flash the build {BUILD}"
@@ -163,29 +136,22 @@ class PtpTransport:
     def live(self, parameter: int) -> int:
         """Send live; return the answer code."""
         with self.lock:
-            code, _, _ = self.live_session.request(LIVE, [parameter])
+            code, _, _ = self.wrap.request(LIVE, [parameter])
         if code == OK:
             self.lived = parameter != END_SESSION
         return code
 
     def shell(self, line: str) -> str:
-        """Run one line after the guard passed it.
-
-        Raises:
-            PermissionError: when the guard refuses the line (nothing is sent).
-        """
-        why = self.guard.check(line)
-        if why:
-            raise PermissionError(f"{line!r} is refused: {why}")
+        """Run one line; return its console text (``camprim.shell`` checks it first)."""
         with self.lock:
-            answer = self.shell_session.run(line)
-        self.guard.learn(line, answer)
-        return answer
+            return self.shell_session.run(line)
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
-        """Send one read-only operation (``READ_OPS``)."""
+        """Send one operation and receive its data (``camprim`` sends only ``READ_OPS``)."""
         with self.lock:
-            answer, _, data = self.live_session.request(code, params)
+            answer, _, data = self.wrap.request(
+                code, params, receive=True, limit=READ_MAX
+            )
         return answer, data
 
     def events(self) -> bytes:
@@ -200,7 +166,7 @@ class PtpTransport:
                 if self.lived:
                     # a link that is gone raises: the camera ends the session when the cable comes out
                     with contextlib.suppress(UnavailableError, OSError):
-                        self.live_session.request(LIVE, [END_SESSION])
+                        self.wrap.request(LIVE, [END_SESSION])
             finally:
                 self.closer()
 

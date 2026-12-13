@@ -16,13 +16,18 @@ Each behaviour cites its record; behaviour no record shows is not modelled.
 
 from __future__ import annotations
 
+import json
 import struct
 from collections.abc import Sequence
+from pathlib import Path
 
-from epm2mod import camlink, camprim
+from epm2mod import camlink, camprim, camshell
 from epm2mod.errors import UnavailableError
 
 STORAGE = 0x10001
+ALLOW = camshell.AllowList.load(
+    json.loads((Path(__file__).resolve().parents[2] / "data" / "cam" / "allow.json").read_text("utf-8"))
+)
 
 
 def ptp_string(text: str) -> bytes:
@@ -97,6 +102,7 @@ class FakeLink:
     def __init__(self, camera: FakeCamera) -> None:
         """Open the session: the object list holds the card as it is now."""
         self.camera, self.gone, self.closed = camera, False, False
+        self.guard = camshell.Guard(ALLOW)
         self.handles: dict[int, str] = {}
         self.queued = b""
         self.log: list[tuple[object, ...]] = []

@@ -1,7 +1,9 @@
 """Layer 1 of the camera API: one typed function per camera operation or memory word, over a ``camlink.Transport``.
 
-A primitive sends one thing and parses its answer. It checks only what the link checks (the op check and the
-shell's allow-list); it never reads the camera's state first and never waits. The rules of when a primitive may be
+A primitive sends one thing and parses its answer. Before it sends, it checks the allow-list and nothing else: a
+shell line against ``camshell.Guard`` (the allow-list and the never-send list), a USB operation against
+``allowed_op`` (peek's range, live's parameters, the read operations of ``camlink.READ_OPS``). A refusal raises
+``PermissionError`` and sends nothing. A primitive never reads the camera's state first and never waits. The rules of when a primitive may be
 sent are in layer 2 (``camrecipes``).
 """
 
@@ -12,7 +14,20 @@ from dataclasses import dataclass
 from enum import IntEnum
 from typing import Literal
 
-from .camlink import FOLDER, OBJSYNC, OK, Transport, parse_events
+from collections.abc import Sequence
+
+from .camlink import (
+    FOLDER,
+    LIVE,
+    LIVE_PARAMETERS,
+    OBJSYNC,
+    OK,
+    PEEK,
+    READ_OPS,
+    Transport,
+    parse_events,
+    peek_allowed,
+)
 from .errors import UnavailableError
 
 #: The card runner's copy of the GUI state (u16; the log-menu state block 0xBE4FD040 + 86, set at each change of
@@ -38,13 +53,44 @@ class Key(IntEnum):
     MOVIE = 4617
 
 
+def allowed_op(code: int, params: Sequence[int]) -> bool:
+    """Return True if the USB operation may be sent: peek in its range, live with a known parameter, a read op with
+    its parameter count. No other operation is ever sent."""
+    if code == PEEK:
+        return len(params) == 2 and peek_allowed(params[0], params[1])
+    if code == LIVE:
+        return len(params) == 1 and params[0] in LIVE_PARAMETERS
+    return code in READ_OPS and len(params) == READ_OPS[code]
+
+
+def _check(code: int, params: Sequence[int]) -> None:
+    """Refuse an operation outside ``allowed_op``.
+
+    Raises:
+        PermissionError: always for such an operation; nothing is sent.
+    """
+    if not allowed_op(code, params):
+        raise PermissionError(f"0x{code:04X} {[hex(p) for p in params]} is not allowed")
+
+
+def _read(link: Transport, code: int, params: list[int]) -> tuple[int, bytes]:
+    """Send one read op after the check.
+
+    Raises:
+        PermissionError: the op is not allowed; nothing was sent.
+    """
+    _check(code, params)
+    return link.read(code, params)
+
+
 def _ok(link: Transport, code: int, params: list[int]) -> bytes:
     """Send one read op and return its data.
 
     Raises:
+        PermissionError: the op is not allowed; nothing was sent.
         UnavailableError: when the camera does not answer 0x2001.
     """
-    answer, data = link.read(code, params)
+    answer, data = _read(link, code, params)
     if answer != OK:
         raise UnavailableError(f"0x{code:04X} {params}: response 0x{answer:04X}")
     return data
@@ -54,6 +100,61 @@ def _array(data: bytes) -> list[int]:
     """A PTP array of 32-bit words: its count, then the words."""
     count = struct.unpack_from("<I", data)[0]
     return list(struct.unpack_from(f"<{count}I", data, 4))
+
+
+def peek(link: Transport, address: int, length: int) -> bytes:
+    """Return ``length`` bytes of camera RAM from ``address``.
+
+    Args:
+        link: The open camera link.
+        address: An even address in the uncached view 0x80000000-0xBFFFFFFF.
+        length: 1 byte to 2 MiB, ending by 0xC0000000.
+
+    Returns:
+        The bytes.
+
+    Raises:
+        PermissionError: the range is outside peek's; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> peek(link, 0xA02B0D08, 4)
+        b'\\x00\\x00\\x00\\x00'
+
+    Camera:
+        0x9484 peek (usb-tools-1 and later), 28.6 MB/s over MTP (camera 2026-12-11).
+    """
+    _check(PEEK, [address, length])
+    return link.peek(address, length)
+
+
+def shell(link: Transport, line: str) -> str:
+    """Run one shell line that the allow-list allows; return its console text.
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+        line: The line.
+
+    Returns:
+        The console text.
+
+    Raises:
+        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> shell(link, "pwr level")
+        'Level : 00000064'
+
+    Camera:
+        0x902B sub-op 15 and 0x902A sub-op 47 (camera 2026-12-07); over MTP with usb-tools-5 and later.
+    """
+    why = link.guard.check(line)
+    if why:
+        raise PermissionError(f"{line!r} is refused: {why}")
+    answer = link.shell(line)
+    link.guard.learn(line, answer)
+    return answer
 
 
 def peek_u16(link: Transport, address: int) -> int:
@@ -77,7 +178,7 @@ def peek_u16(link: Transport, address: int) -> int:
     Camera:
         0x9484 peek (usb-tools-1 and later), 28.6 MB/s over MTP (camera 2026-12-11).
     """
-    value: int = struct.unpack("<H", link.peek(address, 2))[0]
+    value: int = struct.unpack("<H", peek(link, address, 2))[0]
     return value
 
 
@@ -123,7 +224,7 @@ def media_writing(link: Transport) -> bool:
     Camera:
         ``MEDIA_WRITING`` 0xA02B0D08; camera mflag1 2026-12-12.
     """
-    value: int = struct.unpack("<I", link.peek(MEDIA_WRITING, 4))[0]
+    value: int = struct.unpack("<I", peek(link, MEDIA_WRITING, 4))[0]
     return value != 0
 
 
@@ -148,6 +249,7 @@ def live(link: Transport, parameter: int) -> int:
     Camera:
         usb-tools-5 and later over MTP (camera log 2026-12-12-usb-tools-5 on feat/usb-live-view).
     """
+    _check(LIVE, [parameter])
     return link.live(parameter)
 
 
@@ -173,7 +275,7 @@ def ui_key(link: Transport, key: Key, level: Literal[0, 1]) -> str:
     Camera:
         ``ui key skey 256/257`` (UI_IN emitter 0x7E50A7AC); photos during ``camera live``, camera 2026-12-12.
     """
-    return link.shell(f"ui key skey {int(key)} {level}")
+    return shell(link, f"ui key skey {int(key)} {level}")
 
 
 def objsync(link: Transport) -> int:
@@ -197,7 +299,7 @@ def objsync(link: Transport) -> int:
         0x9489, usb-tools-6: POC tether runs 2 and 3 (2026-12-13). Sent while a photo was saved, it froze the camera
         (camera log 2026-12-12-usb-tools-6): send it only through ``camrecipes.sync_objects``.
     """
-    return link.read(OBJSYNC, [])[0]
+    return _read(link, OBJSYNC, [])[0]
 
 
 def storage_ids(link: Transport) -> list[int]:

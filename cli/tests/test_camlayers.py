@@ -39,43 +39,63 @@ def helper(*argv: str) -> tuple[camlink.PtpTransport, subprocess.Popen[bytes]]:
 
 
 class Sent:
-    """A wrap that records each request and answers 0x2001."""
+    """A link that records each call and answers 0x2001 (every call reaches it: it checks nothing)."""
 
     def __init__(self) -> None:
-        self.sent: list[int] = []
+        self.sent: list[object] = []
+        self.guard = camshell.Guard(ALLOW)
 
-    def request(
-        self, code: int, params: object, send: bytes | None = None, receive: bool = False, limit: int = 0
-    ) -> tuple[int, list[int], bytes]:
-        self.sent.append(code)
-        return camlink.OK, [], b""
+    def peek(self, address: int, length: int) -> bytes:
+        self.sent.append(("peek", address))
+        return bytes(length)
+
+    def live(self, parameter: int) -> int:
+        self.sent.append(("live", parameter))
+        return camlink.OK
+
+    def shell(self, line: str) -> str:
+        self.sent.append(("shell", line))
+        return ""
+
+    def read(self, code: int, params: object) -> tuple[int, bytes]:
+        self.sent.append(("read", code))
+        return camlink.OK, b""
+
+    def events(self) -> bytes:
+        return b""
+
+    def close(self) -> None:
+        pass
 
 
-class OpCheck(unittest.TestCase):
-    """``LiveSession`` sends only its ops, with their parameters (R13 of the tether design)."""
+class AllowList(unittest.TestCase):
+    """Layer 1 sends only what the allow-list allows (R13 of the tether design); layer 0 checks nothing."""
 
     def test_refusals_send_nothing(self) -> None:
-        wrap = Sent()
-        session = camlink.LiveSession(wrap)
-        for code, params in [
-            (camlink.PEEK, [0x7E421020, 4]),  # cached view
-            (camlink.PEEK, [0xA0000001, 4]),  # odd
-            (camlink.PEEK, [0xA0000000, camlink.PEEK_MAX + 2]),
-            (camlink.LIVE, [7]),
-            (0x100B, [3]),  # DeleteObject
-            (0x100C, []),  # SendObjectInfo
-            (0x1007, [1, 0]),  # a parameter short
+        link = Sent()
+        for call in [
+            lambda: camprim.peek(link, 0x7E421020, 4),  # cached view
+            lambda: camprim.peek(link, 0xA0000001, 4),  # odd
+            lambda: camprim.peek(link, 0xA0000000, camlink.PEEK_MAX + 2),
+            lambda: camprim.live(link, 7),
+            lambda: camprim.shell(link, "pwr off"),  # the never-send list
+            lambda: camprim.shell(link, "sdk api F07"),  # formats the card
         ]:
-            with self.subTest(code=hex(code), params=params), self.assertRaises(PermissionError):
-                session.request(code, params)
-        self.assertEqual(wrap.sent, [])
+            with self.assertRaises(PermissionError):
+                call()
+        self.assertEqual(link.sent, [])
 
-    def test_read_ops_and_objsync_pass(self) -> None:
-        wrap = Sent()
-        session = camlink.LiveSession(wrap)
-        session.request(camlink.OBJSYNC, [])
-        session.request(0x101B, [3, 0, camprim.CHUNK])
-        self.assertEqual(wrap.sent, [camlink.OBJSYNC, 0x101B])
+    def test_only_listed_ops(self) -> None:
+        for code, params in [(0x100B, [3]), (0x100C, []), (0x1007, [1, 0])]:  # Delete, SendObjectInfo, short
+            self.assertFalse(camprim.allowed_op(code, params))
+        self.assertTrue(camprim.allowed_op(camlink.OBJSYNC, []))
+        self.assertTrue(camprim.allowed_op(0x101B, [3, 0, camprim.CHUNK]))
+
+    def test_allowed_calls_pass(self) -> None:
+        link = Sent()
+        camprim.objsync(link)
+        camprim.ui_key(link, camprim.Key.SHUTTER_HALF, 0)
+        self.assertEqual(link.sent, [("read", camlink.OBJSYNC), ("shell", "ui key skey 256 0")])
 
     def test_events_parse(self) -> None:
         raw = bytes.fromhex("1000000004000240ffffffff05000000") + b"\x01"  # one event (transaction id, handle 5), a stray byte
@@ -89,9 +109,7 @@ class Helper(unittest.TestCase):
         link, proc = helper()
         self.assertEqual(camprim.peek_u16(link, 0xBE421020), 0x5678)
         self.assertEqual(camprim.live(link, 1), camlink.OK)
-        self.assertIn("Level : 00000064", link.shell("pwr level"))
-        with self.assertRaises(PermissionError):
-            link.shell("pwr off")
+        self.assertIn("Level : 00000064", camprim.shell(link, "pwr level"))
         camprim.ui_key(link, camprim.Key.SHUTTER_FULL, 1)  # the stand-in adds P3.JPG and an ObjectAdded
         self.assertEqual(camprim.added_handles(link), [5])
         self.assertEqual(camprim.object_info(link, 5), camprim.ObjectInfo("P3.JPG", 3000, False))
