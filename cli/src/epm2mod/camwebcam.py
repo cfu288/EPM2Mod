@@ -348,6 +348,46 @@ PAGE = (
 BOUNDARY = "epm2frame"
 
 
+def send_mjpeg(
+    handler: http.server.BaseHTTPRequestHandler, latest: Latest, report: Report
+) -> None:
+    """Answer one request with the motion JPEG stream until the client leaves.
+
+    A client that connects before the first frame waits for it. ``Report.clients`` counts the frames each client got.
+
+    Args:
+        handler: The request being answered.
+        latest: Where the frames come from.
+        report: Counts the frames.
+
+    Camera:
+        None: serves frames already read.
+    """
+    handler.send_response(200)
+    handler.send_header(
+        "Content-Type", f"multipart/x-mixed-replace; boundary={BOUNDARY}"
+    )
+    handler.send_header("Cache-Control", "no-store")
+    handler.end_headers()
+    who = f"{handler.client_address[0]} {handler.headers.get('User-Agent', '')}".strip()
+    report.clients.setdefault(who, 0)
+    number = 0
+    try:
+        while True:
+            got = latest.wait(number)
+            if got is None:
+                continue
+            number, jpeg = got
+            handler.wfile.write(
+                f"--{BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: {len(jpeg)}\r\n\r\n".encode()
+                + jpeg
+                + b"\r\n"
+            )
+            report.clients[who] += 1
+    except (BrokenPipeError, ConnectionResetError):
+        pass
+
+
 def serve(latest: Latest, report: Report, port: int) -> http.server.ThreadingHTTPServer:
     """Start the HTTP server on 127.0.0.1:``port`` in a thread and return it.
 
@@ -390,31 +430,7 @@ def serve(latest: Latest, report: Report, port: int) -> http.server.ThreadingHTT
             if self.path != "/stream.mjpg":
                 self.send_error(404)
                 return
-            self.send_response(200)
-            self.send_header(
-                "Content-Type", f"multipart/x-mixed-replace; boundary={BOUNDARY}"
-            )
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            who = (
-                f"{self.client_address[0]} {self.headers.get('User-Agent', '')}".strip()
-            )
-            report.clients.setdefault(who, 0)
-            number = 0
-            try:
-                while True:
-                    got = latest.wait(number)
-                    if got is None:
-                        continue
-                    number, jpeg = got
-                    self.wfile.write(
-                        f"--{BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: {len(jpeg)}\r\n\r\n".encode()
-                        + jpeg
-                        + b"\r\n"
-                    )
-                    report.clients[who] += 1
-            except (BrokenPipeError, ConnectionResetError):
-                pass
+            send_mjpeg(self, latest, report)
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
@@ -590,3 +606,99 @@ def _follow(peek: Peek, old: FrameReader, clock: Callable[[], float]) -> FrameRe
     reader = FrameReader(peek, find_samples(peek), clock)
     reader.last, reader.missed = old.last, old.missed
     return reader
+
+
+class Controller:
+    """One webcam session at a time, for the app: start, stop, its state, and its frames (``latest``).
+
+    ``state`` is one of idle, starting, streaming, waiting (the camera left), stopping, stopped and error; with
+    error, ``error`` is the sentence that says what to do.
+    """
+
+    def __init__(
+        self,
+        open_recorder: Callable[[], Recorder],
+        make_decoder: Callable[[int], Jpegs],
+        clock: Callable[[], float] = time.monotonic,
+        wait: Callable[[float], None] = time.sleep,
+    ) -> None:
+        """Use ``open_recorder`` for each session and ``make_decoder(width)`` for its decoder; nothing starts yet."""
+        self.open_recorder, self.make_decoder = open_recorder, make_decoder
+        self.clock, self.wait = clock, wait
+        self.latest, self.report = Latest(), Report()
+        self.status, self.error, self.width = "idle", "", 1280
+        self.stop_event = threading.Event()
+        self.thread: threading.Thread | None = None
+        self.lock = threading.Lock()
+
+    def start(self, width: int = 1280) -> None:
+        """Start a session in a thread; nothing happens while one runs.
+
+        Raises:
+            ValueError: a width other than 1920, 1280 or 640.
+        """
+        if width not in (1920, 1280, 640):
+            raise ValueError(f"width {width}: choose 1920, 1280 or 640")
+        with self.lock:
+            if self.thread is not None and self.thread.is_alive():
+                return
+            self.stop_event = threading.Event()
+            self.report, self.width = Report(), width
+            self.status, self.error = "starting", ""
+            self.thread = threading.Thread(target=self._run, daemon=True)
+            self.thread.start()
+
+    def stop(self) -> None:
+        """End the session (the recording stops, the card writes come back) and wait for it."""
+        with self.lock:
+            thread = self.thread
+            if thread is None or not thread.is_alive():
+                return
+            self.status = "stopping"
+            self.stop_event.set()
+        thread.join()
+
+    def state(self) -> dict[str, Any]:
+        """The session's state for the page: status, error, width and the frame rate of the last 2 s."""
+        rows = (
+            [r for r in self.report.frames if r[2] >= self.report.frames[-1][2] - 2.0]
+            if self.report.frames
+            else []
+        )
+        fps = (
+            (len(rows) - 1) / (rows[-1][2] - rows[0][2])
+            if len(rows) > 1 and rows[-1][2] > rows[0][2]
+            else 0.0
+        )
+        return {
+            "status": self.status,
+            "error": self.error,
+            "width": self.width,
+            "fps": round(fps, 1),
+        }
+
+    def _said(self, text: str) -> None:
+        """Follow the session's timed lines into ``status``."""
+        words = text.split(maxsplit=1)
+        line = words[1] if len(words) > 1 else ""
+        if line.startswith(("start:", "reconnect:")):
+            self.status = "streaming"
+        elif line.startswith("camera left:") and self.status != "stopping":
+            self.status = "waiting"
+
+    def _run(self) -> None:
+        """One session, until ``stop``; an error that ends it becomes ``error``."""
+        try:
+            run(
+                self.open_recorder,
+                self.make_decoder(self.width),
+                self.latest,
+                self.report,
+                self.stop_event,
+                say=self._said,
+                clock=self.clock,
+                wait=self.wait,
+            )
+            self.status = "stopped"
+        except (UnavailableError, PermissionError) as error:
+            self.status, self.error = "error", str(error)

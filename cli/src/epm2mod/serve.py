@@ -21,6 +21,10 @@ API (JSON):
   steps (``camera_steps``).
 - ``GET /api/zip``: the files of the last finished job, as a zip.
 - ``GET /api/ping``: the page is still open. ``POST /api/quit``: stop the server.
+- ``GET /api/webcam``: the webcam's state (``camwebcam.Controller.state``; status ``unavailable`` when this folder
+  cannot drive a camera). ``POST /api/webcam`` with ``{"action": "start", "width": 1280}`` or ``{"action": "stop"}``.
+- ``GET /webcam/stream.mjpg``: the webcam's motion JPEG stream, for the page and for OBS (no token: OBS sends none;
+  the Host must still be this server).
 
 The server stops by itself on ``POST /api/quit`` (the page's Close the installer), or when no page has called it for
 ``IDLE_SECONDS`` and no job runs (the page was closed).
@@ -47,6 +51,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from . import camwebcam
 from . import cards as card_list
 from .catalogue import Locator
 from .errors import (
@@ -215,6 +220,7 @@ class App:
         job_runner: Callable[..., Outcome] = run_job,
         restore_runner: Callable[..., Outcome] = run_restore,
         films_runner: Callable[..., Outcome] = run_films,
+        webcam: camwebcam.Controller | None = None,
     ) -> None:
         """Make the app for a locator; the token is new and random. ``static``: the app page, default the locator's."""
         self.paths = paths
@@ -229,11 +235,18 @@ class App:
         self.lock = threading.Lock()
         self.last_seen = time.monotonic()
         self.quit = threading.Event()
+        #: The webcam, or None when this folder cannot drive a camera (no allow-list in its manifest).
+        self.webcam = webcam
 
     def idle(self, now: float, limit: float = IDLE_SECONDS) -> bool:
         """Return True if no page has called the server for ``limit`` seconds and no job runs."""
         running = self.job is not None and not self.job.done
-        return not running and now - self.last_seen > limit
+        streaming = self.webcam is not None and self.webcam.status in (
+            "starting",
+            "streaming",
+            "waiting",
+        )
+        return not running and not streaming and now - self.last_seen > limit
 
     def build(self) -> dict[str, Any]:
         """Return the pinned build."""
@@ -414,6 +427,19 @@ class Handler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.OK, app.cards())
         elif path == "/api/ping":
             self._json(HTTPStatus.OK, {"ok": True})
+        elif path == "/api/webcam":
+            if app.webcam is None:
+                self._json(
+                    HTTPStatus.OK,
+                    {
+                        "status": "unavailable",
+                        "error": "this folder cannot drive a camera over USB",
+                    },
+                )
+            else:
+                self._json(HTTPStatus.OK, app.webcam.state())
+        elif path == "/webcam/stream.mjpg" and app.webcam is not None:
+            camwebcam.send_mjpeg(self, app.webcam.latest, app.webcam.report)
         elif path == "/api/job":
             self._json(HTTPStatus.OK, app.job.state() if app.job else None)
         elif path == "/api/zip":
@@ -440,6 +466,9 @@ class Handler(BaseHTTPRequestHandler):
             self.app.quit.set()
             self._json(HTTPStatus.OK, {"ok": True})
             return
+        if urlsplit(self.path).path == "/api/webcam":
+            self._webcam()
+            return
         if urlsplit(self.path).path != "/api/make":
             self._json(HTTPStatus.NOT_FOUND, {"error": "no such call"})
             return
@@ -460,6 +489,35 @@ class Handler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return
         self._json(HTTPStatus.ACCEPTED, job.state())
+
+    def _webcam(self) -> None:
+        """Answer ``POST /api/webcam``: start or stop the webcam."""
+        webcam = self.app.webcam
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            body = (
+                json.loads(self.rfile.read(length)) if 0 < length <= _MAX_BODY else {}
+            )
+        except ValueError:
+            body = {}
+        if webcam is None:
+            self._json(
+                HTTPStatus.NOT_FOUND,
+                {"error": "this folder cannot drive a camera over USB"},
+            )
+            return
+        action = body.get("action") if isinstance(body, dict) else None
+        try:
+            if action == "start":
+                webcam.start(int(body.get("width", 1280)))
+            elif action == "stop":
+                threading.Thread(target=webcam.stop, daemon=True).start()
+            else:
+                raise ValueError("send an action: start or stop")
+        except (ValueError, TypeError) as error:
+            self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+            return
+        self._json(HTTPStatus.ACCEPTED, webcam.state())
 
     def _file(self, path: str) -> None:
         """Send a file of the page; ``/`` is ``index.html``."""
@@ -490,6 +548,24 @@ def page_url(app: App, httpd: ThreadingHTTPServer) -> str:
     return f"http://127.0.0.1:{httpd.server_port}/#token={app.token}"
 
 
+def make_webcam(paths: Locator) -> camwebcam.Controller | None:
+    """The app's webcam over USB mode MTP, or None outside a checkout (a release folder has no camera allow-list yet)."""
+    from . import cammovie, camshell, macptp
+    from .fileio import read_json
+
+    try:
+        allow = camshell.AllowList.load(read_json(paths.checkout().cam_allow))
+    except Epm2ModError:
+        return None
+    kept: dict[str, int] = {}  # the user's Debug Log value, across the sessions
+    return camwebcam.Controller(
+        lambda: cammovie.open_recorder(
+            lambda: macptp.open_mtp(allow), lambda _: None, kept
+        ),
+        camwebcam.Decoder,
+    )
+
+
 def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
     """Run the local app until the process is stopped.
 
@@ -500,7 +576,7 @@ def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
         raise UnavailableError(
             f"{paths.app}: the app page is not built: npm ci && npm run build:app"
         )
-    app = App(paths)
+    app = App(paths, webcam=make_webcam(paths))
     httpd = server(app, port)
     url = page_url(app, httpd)
     print(f"EPM2Mod is open in your browser: {url}", flush=True)

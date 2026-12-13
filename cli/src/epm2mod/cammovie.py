@@ -437,7 +437,7 @@ class MovieRecorder:
             raise CardNotReady(
                 "no recording",
                 {"media state": media},
-                "put a card in the camera that has free space",
+                "put a card in the camera: it needs one to stream, though the webcam saves nothing to it",
             )
         if not camrecipes.wait_card_idle(self.cam):
             raise camrecipes.CardBusy(

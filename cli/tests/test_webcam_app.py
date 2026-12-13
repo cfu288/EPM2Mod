@@ -1,0 +1,139 @@
+"""The webcam in the local app: ``camwebcam.Controller`` and the server's webcam calls (story S2, check W16)."""
+
+from __future__ import annotations
+
+import http.client
+import json
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from fake_encoder import Clock, FakeRam, FakeRecorder, StubDecoder
+from support import ROOT
+from test_serve import Running
+
+from epm2mod import camwebcam as W
+from epm2mod import serve
+from epm2mod.errors import UnavailableError
+from epm2mod.paths import RepoPaths
+
+
+def until(check: object, seconds: float = 10.0) -> None:
+    """Wait until ``check()`` is true."""
+    end = time.monotonic() + seconds
+    while not check():  # type: ignore[operator]
+        if time.monotonic() > end:
+            raise AssertionError("not reached")
+        time.sleep(0.01)
+
+
+def controller(missing: bool = False) -> tuple[W.Controller, FakeRam]:
+    """A controller over the fake camera; ``missing``: no camera plugged in."""
+    ram, calls = FakeRam(), list[str]()
+    clock = Clock(ram)
+
+    def open_recorder() -> FakeRecorder:
+        """The camera, or none."""
+        if missing or ram.unplugged:
+            raise UnavailableError("no Olympus camera in USB mode MTP: switch it off, plug the cable in, switch it on")
+        return FakeRecorder(ram, clock, calls)
+
+    return W.Controller(open_recorder, lambda width: StubDecoder(), clock=clock, wait=clock.wait), ram
+
+
+class Controller(unittest.TestCase):
+    """Every state the page shows."""
+
+    def test_start_stream_stop(self) -> None:
+        """idle, then streaming with a frame rate, then stopped."""
+        webcam, _ = controller()
+        self.assertEqual(webcam.state()["status"], "idle")
+        webcam.start(1280)
+        until(lambda: webcam.state()["status"] == "streaming" and webcam.state()["fps"] > 0)
+        webcam.stop()
+        self.assertEqual(webcam.state()["status"], "stopped")
+
+    def test_unplugged_then_back(self) -> None:
+        """The camera leaves: waiting; it comes back: streaming again."""
+        webcam, ram = controller()
+        webcam.start()
+        until(lambda: webcam.state()["status"] == "streaming")
+        ram.unplugged = True
+        until(lambda: webcam.state()["status"] == "waiting")
+        ram.unplugged = False
+        until(lambda: webcam.state()["status"] == "streaming")
+        webcam.stop()
+
+    def test_no_camera_says_what_to_do(self) -> None:
+        """No camera at the start: error, with the sentence."""
+        webcam, _ = controller(missing=True)
+        webcam.start()
+        until(lambda: webcam.state()["status"] == "error")
+        self.assertIn("plug the cable in", webcam.state()["error"])
+
+    def test_width_is_checked(self) -> None:
+        """Only the three widths."""
+        webcam, _ = controller()
+        with self.assertRaises(ValueError):
+            webcam.start(1000)
+
+
+class Server(unittest.TestCase):
+    """``/api/webcam`` and ``/webcam/stream.mjpg``."""
+
+    def setUp(self) -> None:
+        """An app with the fake webcam."""
+        self.folder = tempfile.TemporaryDirectory()
+        static = Path(self.folder.name)
+        (static / "index.html").write_text("<!doctype html>")
+        self.webcam, _ = controller()
+        self.server = Running(serve.App(RepoPaths(ROOT), static=static, list_cards=lambda: [], webcam=self.webcam))
+
+    def tearDown(self) -> None:
+        """Stop the webcam and the server."""
+        self.webcam.stop()
+        self.server.close()
+        self.folder.cleanup()
+
+    def test_start_then_stream_then_stop(self) -> None:
+        """Start, a JPEG part from the stream (no token, as OBS), stop."""
+        status, _ = self.server.request("POST", "/api/webcam", {"action": "start", "width": 640})
+        self.assertEqual(status, 202)
+        until(lambda: json.loads(self.server.request("GET", "/api/webcam")[1])["status"] == "streaming")
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.port, timeout=5)
+        conn.request("GET", "/webcam/stream.mjpg", headers={"Host": f"127.0.0.1:{self.server.port}"})
+        answer = conn.getresponse()
+        self.assertEqual(answer.status, 200)
+        self.assertIn(b"image/jpeg", answer.fp.readline() + answer.fp.readline())
+        conn.close()
+        self.server.request("POST", "/api/webcam", {"action": "stop"})
+        until(lambda: json.loads(self.server.request("GET", "/api/webcam")[1])["status"] == "stopped")
+
+    def test_needs_the_token_and_an_action(self) -> None:
+        """No token: 403; no action: 400."""
+        self.assertEqual(self.server.request("POST", "/api/webcam", {"action": "start"}, token=False)[0], 403)
+        self.assertEqual(self.server.request("POST", "/api/webcam", {"action": "dance"})[0], 400)
+
+    def test_streaming_is_never_idle(self) -> None:
+        """The app does not close itself while the webcam streams."""
+        self.server.request("POST", "/api/webcam", {"action": "start"})
+        until(lambda: self.webcam.status == "streaming")
+        self.assertFalse(self.server.app.idle(time.monotonic() + 3600))
+
+
+class NoWebcam(unittest.TestCase):
+    """A folder that cannot drive a camera says so."""
+
+    def test_unavailable(self) -> None:
+        """status unavailable."""
+        with tempfile.TemporaryDirectory() as folder:
+            server = Running(serve.App(RepoPaths(ROOT), static=Path(folder), list_cards=lambda: []))
+            try:
+                self.assertEqual(json.loads(server.request("GET", "/api/webcam")[1])["status"], "unavailable")
+            finally:
+                server.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
