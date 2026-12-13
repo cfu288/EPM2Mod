@@ -31,17 +31,17 @@ uv run epm2mod lut tune --luts /path/to/more-luts --jobs 24
 
 ## lut camera-check
 
-The command checks on the camera how the fitter's prediction holds, with no hands on the camera. Connect the camera on the USB cable in USB Mode MTP, with a build that has the card runner and Load Looks. Name that build with `--build` (and add `--disable-ibis` for its variant) so that the card script carries the right stamp.
+The command checks on the camera how the fitter's prediction holds, with no hands on the camera. It runs on Linux, where the camera's card mounts with udisksctl and the camera's shell opens in USB mode Storage without root. On macOS it refuses, because Storage needs root there. Connect the camera on the USB cable in USB Mode Storage, with a build that has the card runner and Load Looks. Name that build with `--build` (and add `--disable-ibis` for its variant), so that the card script carries the right stamp.
 
 ```sh
-uv run epm2mod lut camera-check --transport mtp --build NAME --disable-ibis --log LOG
+uv run epm2mod lut camera-check --build NAME --disable-ibis --log LOG
 ```
 
-Over the cable, the command:
+The command:
 
-1. Sets White Balance Sunny, the white balance of the model's reading.
-2. Writes the test RAW as the last picture of the card's last picture folder, a card script, and a look pack of the 12 fitted test LUTs in `data/films/lut-check`.
-3. Starts the card script, which loads the look pack and develops the test RAW with RAW Data Edit and ART BKT.
-4. Reads the 13 JPEGs back, then deletes them and every file it wrote. It puts back the look pack that was on the card and loads it, and writes back each setting it changed.
+1. Copies the test RAW to the card as the last picture of its last picture folder, with a card script and a look pack of the 12 fitted test LUTs in `data/films/lut-check`.
+2. Sets White Balance Sunny over the shell, the white balance of the model's reading, and starts the card script. The script loads the look pack and develops the test RAW with RAW Data Edit and ART BKT.
+3. Reads the 13 JPEGs from the card, then deletes them and every file it copied, and puts back the look pack that was on the card.
+4. Writes back each setting it changed, and asks the camera to load its look pack again at the next screen.
 
 The command then scores each ART slot by color group. It compares the camera with the model, against the limit that `data/films/lut-model-accuracy.json` measured, and the camera with the LUT. A group over its limit fails, and the command names it and exits with status 1. With `--log LOG`, the command adds one `Tested:` line per checked source file to LOG ([camera log](../camera-log/README.md)).

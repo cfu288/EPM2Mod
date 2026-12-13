@@ -872,10 +872,10 @@ epm2mod lut tune --luts /path/to/luts --jobs 24
 
 ### epm2mod lut camera-check
 
-Develop the test RAW on the camera with the fitted test LUTs over USB, hands-free, and score the JPEGs.
+Develop the test RAW on the camera with the fitted test LUTs over USB Storage on Linux, and score the JPEGs.
 
 ```
-epm2mod lut camera-check [-h] [--transport {auto,mtp,storage}] [--log FILE] [--build NAME] [--disable-ibis] [--json]
+epm2mod lut camera-check [-h] [--device DEV] [--log FILE] [--build NAME] [--disable-ibis] [--json]
 ```
 
 - Output: each ART slot's color groups: camera against model and against the LUT; the camera-log lines.
@@ -883,7 +883,7 @@ epm2mod lut camera-check [-h] [--transport {auto,mtp,storage}] [--log FILE] [--b
 
 | Argument | What | Default |
 |---|---|---|
-| `--transport TRANSPORT` | the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; root on macOS), or auto by the camera's USB mode; default: auto | auto |
+| `--device DEV` | the camera card's partition, for example /dev/sdb1; default: the FAT partition of the OLYMPUS disk |  |
 | `--log FILE` | add the camera-log lines (Tested: PATH SHA256 PASS\|FAIL commit) to FILE |  |
 | `--build NAME` | the build on the camera, for the card script's stamp; default: the pinned build |  |
 | `--disable-ibis` | for a camera whose IBIS is broken: turns IBIS off everywhere on the camera |  |
@@ -907,7 +907,7 @@ epm2mod lut camera-check [-h] [--transport {auto,mtp,storage}] [--log FILE] [--b
 - `passed`: true if no group of any slot is over its limit
 
 - Exit 1: a color group of a slot is over its limit.
-- Exit 6: no camera, the card script did not start, or the JPEGs did not all come.
+- Exit 6: no camera in Storage mode, macOS, the card script did not start, or the JPEGs did not all come.
 
 Examples:
 

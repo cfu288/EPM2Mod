@@ -55,7 +55,7 @@ class ScriptLink:
     def has_op(self, code: int) -> bool:
         return True
 
-    def write(self, code: int, params: Sequence[int], data: bytes | None = None) -> int:
+    def write(self, code: int, params: Sequence[int]) -> int:
         self.writes.append((code, list(params)))
         return 0x2001
 

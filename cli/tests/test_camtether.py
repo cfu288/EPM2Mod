@@ -71,7 +71,7 @@ class Card:
                 self.pending += struct.pack("<IHHII", 16, 4, camtether.OBJECT_ADDED, 0, handle)
             return handle
 
-    def write(self, code: int, params: Sequence[int], data: bytes | None = None) -> int:
+    def write(self, code: int, params: Sequence[int]) -> int:
         with self.lock:
             self.writes.append((code, list(params)))
             if code == camlink.DELETE_OBJECT and params[0] in self.files:
@@ -376,7 +376,7 @@ class EmptyMovieTests(unittest.TestCase):
     def test_a_failed_delete_raises(self) -> None:
         start = camrecipes.card_snapshot(self.cam)
         self.card.shoot("PC130003.MOV", 0)
-        self.card.write = lambda code, params, data=None: 0x200F  # type: ignore[method-assign]  # write protected
+        self.card.write = lambda code, params: 0x200F  # type: ignore[method-assign]  # write protected
         with self.assertRaises(camrecipes.DeleteFailed):
             camrecipes.delete_empty_movies(self.cam, start, keep_newest=False)
 

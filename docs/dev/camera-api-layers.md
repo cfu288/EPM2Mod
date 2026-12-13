@@ -3047,94 +3047,35 @@ True
 
 Camera: `camprim.MEDIA_WRITING` 0xA02B0D08; camera mflag1 2026-12-12; freezes: teth6 and movx6.
 
-#### `put_card_file`
-
-```python
-camrecipes.put_card_file(cam: Cam, name: str, data: bytes, parent: int = 4294967295) -> int
-```
-
-Write a file to the card over the cable once the card is idle, in place of a file of that name.
-
-The link writes only the files of `camlink.WRITABLE`: the look pack and a card script in the card's root, and the LUT check's test RAW in a picture folder.
-
-Arguments:
-
-- `cam`: The recipe context (`Cam`).
-- `name`: The file name, one of `camlink.WRITABLE`.
-- `data`: The file's bytes.
-- `parent`: The folder's handle (`camlink.picture_folder`), or `camlink.ROOT_FOLDER` for the card's root.
-
-Returns: The handle of the new file.
-
-Errors:
-
-- `CardBusy`: The camera was still writing a photo after `CARD_WAIT`; nothing was written.
-- `PermissionError`: `camlink.WRITABLE` does not allow the file there; nothing was sent.
-- `UnavailableError`: The link failed or the camera did not answer an operation with 0x2001.
-
-Example:
-
-```python
->>> put_card_file(cam, "EPM2LOOK.BIN", Path("EPM2LOOK.BIN").read_bytes())
-12
-```
-
-Camera: SendObjectInfo, SendObject, DeleteObject (`camlink.put_file`): untested on camera.
-
 #### `start_card_script`
 
 ```python
-camrecipes.start_card_script(cam: Cam) -> None
+camrecipes.start_card_script(cam: Cam, wait_for: float = 30.0) -> bool
 ```
 
-Start the card's EPM2CMD.BIN now: arm the card runner, then open and close the menu so live view opens again.
+Start the card's EPM2CMD.BIN with the cable in: store the runner's arm, then open live view with live.
 
 Arguments:
 
 - `cam`: The recipe context (`Cam`).
+- `wait_for`: How long to wait for the run to start, in seconds.
+
+Returns: True once the camera has set the runner's row back to 1 (the run started); False after `wait_for`.
 
 Errors:
 
 - `PermissionError`: The allow-list rejected a line; nothing was sent.
-- `ReplyError`: The camera answered a line with text that does not parse.
+- `ReplyError`: The camera answered a line with text that does not parse, or another value.
 - `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
 ```python
 >>> start_card_script(cam)
-```
-
-Camera: Setting 448 = 0 arms a run that starts at live view (the card runner's guide, the Run Custom Script row); arming it over the cable during a session, and the menu's MENU MENU to reopen live view: untested on camera.
-
-#### `load_looks`
-
-```python
-camrecipes.load_looks(cam: Cam) -> bool
-```
-
-Load the card's look pack, as Custom Menu J → Load Looks → Load does, and wait until the camera has it.
-
-Arguments:
-
-- `cam`: The recipe context (`Cam`).
-
-Returns: True once Load Looks reads 1 (loaded); False after `LOAD_WAIT`.
-
-Errors:
-
-- `PermissionError`: The allow-list rejected a line; nothing was sent.
-- `ReplyError`: The camera answered a setting line with text that does not parse, or another value.
-- `UnavailableError`: The link failed or the camera did not respond.
-
-Example:
-
-```python
->>> load_looks(cam)
 True
 ```
 
-Camera: `set 449 0 current` and MENU MENU as in the release tests' regression card script (step LOOK, camera 2026-12-10); over the cable: untested on camera.
+Camera: Setting 448 = 2 written in Storage starts one run at the next still-shooting live view (camera 2026-12-08, the card runner's guide); live 0x101 opens live view with the cable in (camera live, 2026-12-12). The two together over Storage: untested on camera.
 
 ### The recipes' state errors
 

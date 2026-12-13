@@ -1,8 +1,9 @@
 """``epm2mod lut camera-check``: develop the test RAW on the camera with fitted LUTs, and score camera against model.
 
-With the camera on the cable in USB mode MTP, ``run`` writes the test RAW, a card script and a look pack of up to 12
-fits to the card and starts the script, which loads the pack and develops the RAW with RAW Data Edit → ART BKT (13
-JPEGs: Natural, then ART 1 to 12). ``run`` reads the JPEGs back and leaves the card and the settings as they were. ``score`` reads
+With the camera on the cable in USB mode Storage, ``run`` copies the test RAW, a card script and a look pack of up to
+12 fits to the mounted card and starts the script over the camera's shell. The script loads the pack and develops the
+RAW with RAW Data Edit → ART BKT (13 JPEGs: Natural, then ART 1 to 12). ``run`` reads the JPEGs from the card and
+leaves the card and the settings as they were. ``score`` reads
 each JPEG patch by patch (``testraw``) and compares, per colour group of the website (``lutfit.GROUPS``):
 
 - camera against model: the camera's colours against the fitter's prediction for the same patches. A group over its
@@ -18,15 +19,15 @@ from __future__ import annotations
 
 import hashlib
 import json
-import time
+import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 
-from . import camlink, camprim, camrecipes, camscript, camtether, lutfit, testraw
+from . import camlink, camprim, camrecipes, camscript, lutfit, testraw
 from .errors import UnavailableError
 from .looks import lookfile, lookpack
 
@@ -39,8 +40,8 @@ WB, SUNNY = camprim.InfoId(9), 1
 CHANGED = tuple(
     camprim.InfoId(i) for i in (9, 111, 363, 406, *range(414, 425), 469, 527, 447)
 )
-#: How long the card script may take to show its first JPEG, and to write all of them.
-START_WAIT, DEVELOP_WAIT = 30.0, 180.0
+#: How long the card script takes to load the look pack and develop 13 JPEGs (about 2.5 s each, camera 2026-12-08).
+DEVELOP_WAIT = 75.0
 #: The most mean ΔE2000 between this run's Natural JPEG and the reading of the model data.
 NATURAL_LIMIT = 1.0
 #: The modules whose camera behaviour a pass shows (the evidence lines of the camera log's README).
@@ -311,105 +312,186 @@ def card_script(source: str, build: str, seed: int, form: camscript.Format) -> b
     return data
 
 
-@dataclass
-class Wrote:
-    """What a check put on the card: (name, handle, folder) of each file, and the look pack that was there before."""
+#: The test RAW's name on the card: the last picture of the card's last picture folder, so playback opens on it.
+CHECK_RAW = "LUTC9999.ORF"
+LOOK_PACK, CARD_SCRIPT = "EPM2LOOK.BIN", "EPM2CMD.BIN"
 
-    files: list[tuple[str, int, int]]
-    old_pack: bytes | None
+
+class Card(Protocol):
+    """The camera's card as a folder of this computer while the camera is in USB mode Storage."""
+
+    def mount(self) -> Path:
+        """Mount the card and return its top folder."""
+
+    def unmount(self) -> None:
+        """Unmount the card, so the camera's shell can open."""
+
+
+class UdisksCard:
+    """The camera's card on Linux, mounted with udisksctl (no root): the FAT partition of the camera's disk."""
+
+    def __init__(self, device: str | None = None) -> None:
+        """Use ``device`` (for example /dev/sdb1), or find the camera's disk with lsblk."""
+        self.device = device
+
+    def _find(self) -> str:
+        """Return the camera's card partition: the FAT partition of a disk whose vendor or model is OLYMPUS."""
+        done = subprocess.run(
+            ["lsblk", "-J", "-o", "PATH,FSTYPE,VENDOR,MODEL"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        for disk in json.loads(done.stdout).get("blockdevices") or []:
+            if (
+                "OLYMPUS"
+                not in f"{disk.get('vendor') or ''} {disk.get('model') or ''}".upper()
+            ):
+                continue
+            for part in disk.get("children") or [disk]:
+                if (part.get("fstype") or "").lower() in ("vfat", "exfat"):
+                    return str(part["path"])
+        raise CheckError(
+            "no card of an OLYMPUS camera: connect the camera in USB mode Storage"
+        )
+
+    def mount(self) -> Path:
+        """Mount the card with udisksctl and return its top folder (an already mounted card is used as it is)."""
+        self.device = self.device or self._find()
+        done = subprocess.run(
+            ["udisksctl", "mount", "--no-user-interaction", "-b", self.device],
+            capture_output=True,
+            text=True,
+        )
+        where = subprocess.run(
+            ["findmnt", "-n", "-o", "TARGET", "--source", self.device],
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        if not where:
+            raise CheckError(
+                f"{self.device} did not mount: {(done.stderr or done.stdout).strip()}"
+            )
+        return Path(where.splitlines()[0])
+
+    def unmount(self) -> None:
+        """Unmount the card with udisksctl."""
+        if self.device is not None:
+            subprocess.run(
+                ["udisksctl", "unmount", "--no-user-interaction", "-b", self.device],
+                capture_output=True,
+            )
+
+
+def picture_folder(top: Path) -> Path:
+    """Return the card's last picture folder (the highest name in DCIM).
+
+    Raises:
+        CheckError: when the card has none.
+    """
+    folders = (
+        sorted(p for p in (top / "DCIM").iterdir() if p.is_dir())
+        if (top / "DCIM").is_dir()
+        else []
+    )
+    if not folders:
+        raise CheckError(
+            "the card has no picture folder in DCIM: take one photo with the camera first"
+        )
+    return folders[-1]
+
+
+def pictures(top: Path) -> set[Path]:
+    """Return every JPEG of the card's picture folders."""
+    return {p for p in (top / "DCIM").glob("*/*") if p.suffix.upper() == ".JPG"}
 
 
 def run(
-    cam: camrecipes.Cam,
+    card: Card,
+    connect: Callable[[], camlink.Transport],
     look_pack: bytes,
     script: bytes,
     raw: bytes,
-    clock: Callable[[], float] = time.monotonic,
+    cam_of: Callable[[camlink.Transport], camrecipes.Cam] = camrecipes.Cam,
 ) -> list[bytes]:
     """Develop the test RAW on the camera with the look pack's film simulations, hands-free, and return the 13 JPEGs.
 
-    Over the cable it sets White Balance Sunny, writes the test RAW as the last picture of the card's last picture
-    folder, the card script and the look pack, and starts the card script. The script loads the look pack and
-    develops the RAW with RAW Data Edit → ART BKT. The check reads the JPEGs back, then deletes them and every file it
-    wrote, puts back the look pack that was on the card (and loads it), and writes back each setting of ``CHANGED``.
+    The camera is in USB mode Storage. With the card mounted, ``run`` copies the test RAW as the last picture of the
+    card's last picture folder, the card script and the look pack. With the card unmounted, it opens the camera's
+    shell (``connect``), sets White Balance Sunny, and starts the card script, which loads the look pack and develops
+    the RAW with RAW Data Edit → ART BKT. With the card mounted again, it reads the 13 new JPEGs, deletes them and
+    every file it copied, and puts back the look pack that was there. Last, over the shell, it writes back each
+    setting of ``CHANGED`` and asks the camera to load the look pack again (Load Looks 0, at its next screen).
 
     Raises:
-        CheckError: when the card script does not start or the JPEGs do not all come.
-        PermissionError: when the allow-list refuses a line or a write (nothing is sent).
+        CheckError: when the card has no picture folder, the card script does not start, or the JPEGs do not all come.
+        PermissionError: when the allow-list refuses a line (nothing is sent).
         UnavailableError: when the link fails or the camera does not answer.
     """
-    link = cam.link
-    saved = {
-        i: (camprim.get_camera_info(link, i), camprim.get_camera_user_info(link, i))
-        for i in CHANGED
-    }
-    old = camlink.find_file(link, camlink.LOOK_PACK)
-    size = camlink.object_info(link, old)[1] if old is not None else 0
-    wrote = Wrote(
-        [], camtether.read_object(link, old, size) if old is not None else None
-    )
-    jpegs: list[camtether.Photo] = []
-    watcher = camtether.Watcher(link, cam.say)
+    top = card.mount()
+    folder = picture_folder(top)
+    old_pack = (top / LOOK_PACK).read_bytes() if (top / LOOK_PACK).exists() else None
+    before = pictures(top)
+    copied = [folder / CHECK_RAW, top / CARD_SCRIPT, top / LOOK_PACK]
+    for path, data in zip(copied, (raw, script, look_pack)):
+        path.write_bytes(data)
+    card.unmount()
+    jpegs: list[bytes] = []
+    saved: dict[camprim.InfoId, tuple[int, int]] = {}
     try:
-        camrecipes.set_setting(cam, WB, SUNNY)
-        folder = camlink.picture_folder(link)
-        for name, data, parent in (
-            (camlink.CHECK_RAW, raw, folder),
-            (camlink.CARD_SCRIPT, script, camlink.ROOT_FOLDER),
-            (camlink.LOOK_PACK, look_pack, camlink.ROOT_FOLDER),
-        ):
-            wrote.files.append(
-                (name, camrecipes.put_card_file(cam, name, data, parent), parent)
-            )
-        watcher.poll()
-        camrecipes.start_card_script(cam)
-        started = clock()
-        while len(jpegs) < JPEGS:
-            watcher.poll()
-            jpegs = sorted(
-                (p for p in watcher.photos if p.name.upper().endswith(".JPG")),
-                key=lambda p: p.name,
-            )
-            waited = clock() - started
-            if not jpegs and waited > START_WAIT:
-                raise CheckError(
-                    f"the card script did not start in {START_WAIT:.0f} s: no JPEG came"
+        link = connect()
+        try:
+            cam = cam_of(link)
+            saved = {
+                i: (
+                    camprim.get_camera_info(link, i),
+                    camprim.get_camera_user_info(link, i),
                 )
-            if len(jpegs) < JPEGS and waited > DEVELOP_WAIT:
+                for i in CHANGED
+            }
+            camrecipes.set_setting(cam, WB, SUNNY)
+            if not camrecipes.start_card_script(cam):
                 raise CheckError(
-                    f"{len(jpegs)} of {JPEGS} JPEGs came in {DEVELOP_WAIT:.0f} s"
+                    f"the card script did not start in {camrecipes.RUNNER_START_WAIT:.0f} s"
                 )
-            cam.wait(1.0)
-        camrecipes.wait_card_idle(cam)
-        return [watcher.fetch(p.number)[1] for p in jpegs[:JPEGS]]
+            cam.wait(DEVELOP_WAIT)
+            camrecipes.wait_card_idle(cam)
+        finally:
+            link.close()
     finally:
-        _clean_up(cam, wrote, [p.handle for p in jpegs], saved)
+        top = card.mount()
+        new = sorted(pictures(top) - before)
+        jpegs = [p.read_bytes() for p in new[:JPEGS]]
+        for path in [*new, *copied]:
+            path.unlink(missing_ok=True)
+        if old_pack is not None:
+            (top / LOOK_PACK).write_bytes(old_pack)
+        card.unmount()
+        if saved:
+            _restore(connect, cam_of, saved, reload=old_pack is not None)
+    if len(jpegs) < JPEGS:
+        raise CheckError(f"{len(jpegs)} of {JPEGS} JPEGs came in {DEVELOP_WAIT:.0f} s")
+    return jpegs
 
 
-def _clean_up(
-    cam: camrecipes.Cam,
-    wrote: Wrote,
-    photos: Sequence[int],
+def _restore(
+    connect: Callable[[], camlink.Transport],
+    cam_of: Callable[[camlink.Transport], camrecipes.Cam],
     saved: Mapping[camprim.InfoId, tuple[int, int]],
+    reload: bool,
 ) -> None:
-    """Delete the JPEGs and the files a check wrote, put back the old look pack, and write back the settings."""
-    camrecipes.wait_card_idle(cam)
-    for handle in [
-        *photos,
-        *(h for name, h, _ in wrote.files if name != camlink.LOOK_PACK),
-    ]:
-        cam.link.write(camlink.DELETE_OBJECT, [handle])
-    pack = next((h for name, h, _ in wrote.files if name == camlink.LOOK_PACK), None)
-    if wrote.old_pack is not None and pack is not None:
-        camrecipes.put_card_file(cam, camlink.LOOK_PACK, wrote.old_pack)
-        camrecipes.load_looks(cam)
-    elif pack is not None:
-        cam.link.write(camlink.DELETE_OBJECT, [pack])
-    guard = getattr(cam.link, "guard", None)
-    if guard is not None:
-        camrecipes.restore_settings(
-            cam, {i: (c, s, 0, 0, 0) for i, (c, s) in saved.items()}, saved, guard
-        )
+    """Write back the settings in a new connection, and ask the camera to load the card's look pack again."""
+    link = connect()
+    try:
+        cam = cam_of(link)
+        table = {i: (c, s, 0, 0, 0) for i, (c, s) in saved.items()}
+        guard = getattr(link, "guard", None)
+        if guard is not None:
+            camrecipes.restore_settings(cam, table, saved, guard)
+        if reload:
+            camprim.set_camera_info(link, camrecipes.LOAD_LOOKS, 0)
+    finally:
+        link.close()
 
 
 def evidence(files: Sequence[tuple[str, Path]], passed: bool, note: str) -> list[str]:

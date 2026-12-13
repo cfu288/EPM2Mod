@@ -698,7 +698,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "lut camera-check",
             DEVELOPERS,
-            "Develop the test RAW on the camera with the fitted test LUTs over USB, hands-free, and score the JPEGs.",
+            "Develop the test RAW on the camera with the fitted test LUTs over USB Storage on Linux, and score the JPEGs.",
             "each ART slot's color groups: camera against model and against the LUT; the camera-log lines",
             True,
             _DOWNLOAD,
@@ -723,7 +723,7 @@ COMMANDS: dict[str, Command] = {
             },
             {
                 1: "a color group of a slot is over its limit",
-                6: "no camera, the card script did not start, or the JPEGs did not all come",
+                6: "no camera in Storage mode, macOS, the card script did not start, or the JPEGs did not all come",
             },
         ),
         Command(
@@ -1407,14 +1407,19 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
         checkout.location("lut_check_script").read_text(), description.name, seed, form
     )
     raw = checkout.location("lut_test_raw").read_bytes()
-    allow = camshell.AllowList.load(read_json(ctx.locator.cam_allow))
-    link = camlink.open_shell(allow, args.transport)
-    try:
-        jpegs = lutcheck.run(
-            camrecipes.Cam(link, say=print), lutcheck.pack(slots), script, raw
+    if sys.platform == "darwin":
+        raise UnavailableError(
+            "lut camera-check needs USB mode Storage, which needs root on macOS: run it on Linux"
         )
-    finally:
-        link.close()
+    allow = camshell.AllowList.load(read_json(ctx.locator.cam_allow))
+    jpegs = lutcheck.run(
+        lutcheck.UdisksCard(args.device),
+        lambda: camlink.open_shell(allow, "storage"),
+        lutcheck.pack(slots),
+        script,
+        raw,
+        cam_of=lambda link: camrecipes.Cam(link, say=print),
+    )
     layout = testraw.load_layout(checkout.location("lut_layout"))
     accuracy = lutcheck.load_accuracy(checkout.location("lut_accuracy"))
     result = lutcheck.score(jpegs, slots, layout, model, tables, accuracy)
@@ -2980,11 +2985,9 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         _add_json(parser)
     elif command == "lut camera-check":
         parser.add_argument(
-            "--transport",
-            choices=("auto", "mtp", "storage"),
-            default="auto",
-            help="the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; "
-            "root on macOS), or auto by the camera's USB mode; default: %(default)s",
+            "--device",
+            metavar="DEV",
+            help="the camera card's partition, for example /dev/sdb1; default: the FAT partition of the OLYMPUS disk",
         )
         parser.add_argument(
             "--log",
