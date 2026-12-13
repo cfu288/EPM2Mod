@@ -1,0 +1,170 @@
+# USB webcam rebuild: requirements, architecture, foundation, and test plans (2026-12-13)
+
+This note begins the clean rebuild of the USB webcam. The proof of concept (POC) on `feat/usb-live-view` and `feat/camera-api` (closed PRs #104 and #105) serves only as a reference, not a code source: code is carried over only where this note explains why. Tethering is being rebuilt in parallel on `rebuild/tether`, and both branches build on the shared branch `rebuild/camera-foundation`.
+
+Labels: **V** verified, with its record; **I** inferred; **U** unknown. Record names:
+
+- *notes*: `experiments/2026-12-11-usb-live-view/NOTES.md` on `feat/camera-api`.
+- *results-13*: `experiments/2026-12-11-usb-live-view/results/camera-2026-12-13.txt` on `feat/camera-api`.
+- *log-N*: `docs/camera-log/2026-12-1x-usb-tools-N.md` on `feat/usb-live-view`.
+- *owner*: the owner's messages in the session transcript from 2026-12-11 to 2026-12-13 (quoted).
+
+## 1. Requirements
+
+The owner's goal (2026-12-12): "a webcam and tethering feature people can use with no sudo. That works today in MTP mode: 1080p at 30 fps for 1,000 seconds clean, with card writes off and normal movies proven safe." Webcam takes priority ("the goal was webcam first not tethering"). Other owner statements that shape the requirements: "sudo it a breaking blocker, useless if needed"; "Focus on what works today, considering if it breaks our tool it breaks professional tools like capture one" (MTP is the transport those tools use); "obs browser set to http://127.0.0.1:8484/ but black screen"; "Web stream is laggy"; the plug-in waits are "a usability issue obviously for prod"; and the USB menu appears only when the cable is plugged in while the camera is off.
+
+Users expect a webcam tool (like OBS sources, Zoom, Camo, EOS Webcam Utility, or the OM Workspace webcam mode) to provide a single start action, a video source that OBS and meeting apps can select, selectable resolution and frame rate, video that does not visibly lag behind audio, recovery after unplugging the cable, installation without admin rights, and no interference with normal camera use.
+
+Each requirement has one automated pass/fail check. "Fake" refers to unit tests run against the fake camera (`cli/tests/fakecam.py`); "camera" refers to a hardware run in section 5.
+
+| Id | The user gets | Measure and threshold | Where |
+|---|---|---|---|
+| W1 | No admin rights anywhere | Agent installation writes only under the user's home directory; no command, help text, or message in `camera webcam` or `camera agent` mentions `sudo`; neither command invokes `sudo` | fake (test), camera (run R1 uses only these commands) |
+| W2 | The same transport professional tools use | The helper's hello message reports USB product 0x012F (MTP), and the report records it | camera R1 |
+| W3 | 1080p at 30 fps | Decoded frames are 1920 x 1080; served frame rate over the run is at least 29.5 fps; missed encoder frames are under 1 % | fake (counters), camera R1 |
+| W4 | 1,000 s clean | Run lasts at least 1,000 s; no gap between served frames exceeds 2.0 s, including planned restarts; no unplanned stream termination | fake (restart schedule), camera R1 |
+| W5 | Card writes off | Card free space (GetStorageInfo) is identical before and after; the firmware's skip counter is above 0; the switch word reads 0 after the session | fake, camera R1 |
+| W6 | Normal movies remain safe | After a session ends via (a) Ctrl-C, (b) unplugging the cable, or (c) pulling the battery, a movie recorded with the movie button and no cable is saved on the card and is larger than 1,000,000 bytes | camera R2 |
+| W7 | A source OBS and meeting apps can use | `/stream.mjpg` serves `multipart/x-mixed-replace` with one JPEG per part; `/` is a page containing only the stream; a client that connects before the first frame receives the first frame as soon as it arrives (fixing the POC's black OBS page) | fake (HTTP test), camera R1 (report counts frames served to each client) |
+| W8 | Start and stop with one command | One command starts the stream; Ctrl-C, SIGTERM, SIGHUP, and `--stop-file` stop it; at shutdown, recording has stopped (encoder frame number stays still for 1 s), live 0x200 ended the session, and the switch word is 0 | fake, camera R1 |
+| W9 | Video without visible delay | Host delay from when a frame is first seen to when its JPEG is served has a median of at most 50 ms | fake (clock), camera R1 |
+| W10 | Recovery after unplug | After the cable is pulled and the camera is reconnected (off, plug in, on), the running command resumes streaming within 20 s of reconnection with card writes off again, without restarting the command | fake, camera R2 |
+| W11 | Clear error when unable to start | Wrong USB mode, missing agent, no card, firmware lacking the required operations, camera not in shooting live view, or battery below 10 %: prints one line naming the cause and the fix, exits with status 6, and presses no keys | fake |
+| W12 | Selectable resolution | `--width` 1920, 1280, or 640 outputs JPEGs of that width while preserving the camera's aspect ratio | fake |
+| W13 | No freeze from pressing the shutter | Pressing the shutter during a stream: the camera answers peek within 10 s and the stream resumes within 5 s | camera R2 |
+| W14 | Logs for every decision | Firmware: `usb_tools_reg`, `usb_live_start` (with parameter), and `usb_session_close` (with switch value) appear in EPM2LOG.BIN when Debug Log is On. Host: every key press, restart, reconnect, refusal, and session end is logged as a timestamped line on stderr and in the report | fake (host lines), camera R1 (log file) |
+
+Out of scope for this rebuild (each would be a scope change for the owner): a system camera device that apps can select without OBS (OBS Virtual Camera covers this; a macOS camera extension is a separate project, and it is U whether it requires admin approval); sound; Windows and Linux hosts (Linux requires a udev rule, which is an admin step; Windows MTP from Python is U); and glass-to-glass latency (the POC's `/latency` page; median was about 0.1 s to the page in the POC, I).
+
+## 2. Architecture
+
+### Firmware: usb-tools-6, unchanged
+
+| Fact | Label and record |
+|---|---|
+| usb-tools-6 is myset-panel-14 (the pinned build) plus one spec, `usb-tools-6.json`, generated by `gen/usb-tools/mkspec.py` | V, POC build description |
+| 0x9484 peek, 0x9487 live (1, 2, 0x101, 0x102, 3, 0x200), the card-write switch, and the shell over MTP are what the webcam uses | V camera, log-5 (1,119 s at 29.86 fps, free space unchanged) and results-13 |
+| 0x9489 objsync is used by tethering only | V camera, results-13 runs 2 and 3 |
+| Calling objsync during a photo save froze usb-tools-6; the host waits for the card to finish first | V camera, log-6; host wait V, results-13 |
+| usb-tools-7 (where objsync refuses during a save) has not been flashed | V, log-7 |
+
+The webcam uses usb-tools-6 because it is the newest build verified on the camera and one build serves both features, so a single flash covers both camera test runs. Because the firmware already works, it is brought over byte for byte along with its generator, and `gen/run.sh --check` verifies the spec. No firmware changes are planned for the webcam.
+
+Firmware Debug Log events (defined in `data/logdict/events-d9a728ab19e4181d.json`): `usb_tools_reg` (at each op list), `usb_peek_refused`, `usb_live_start` (with its parameter), `usb_session_close` (with the switch value), and `usb_objsync`. These satisfy the firmware side of W14; no events are missing for the webcam (I: none of W1 through W13 depends on a firmware decision outside these events).
+
+### Transport: MTP through ImageCaptureCore, per-user agent
+
+| Fact | Label and record |
+|---|---|
+| Storage mode requires root on macOS to claim the USB interface | V, POC developer notes (`docs/dev/usb-live-view.md`) |
+| ImageCaptureCore sends our vendor ops without root; peek runs at 28.6 MB/s | V camera 2026-12-11 (MTP probe) |
+| ImageCaptureCore works only in the GUI login session; a per-user LaunchAgent bridges SSH and scripts | V camera 2026-12-12 |
+| An agent reinstalled over SSH did not see the camera | V once; cause U |
+| The helper protocol (length-prefixed frames, hello, op 0 for events) | V camera, every MTP run |
+
+The helper `ptp_helper.swift` is kept unchanged because it has been tested on the camera and this host cannot compile Swift. The Python side is rebuilt from scratch.
+
+### Host layers
+
+| Layer | Module | Holds | Never holds |
+|---|---|---|---|
+| 0 link | `camlink` | `Link` protocol: `transact(op, params, out) -> Reply`, `close()`; `PtpError` | checks, waits |
+| 0 link, macOS | `macptp` | `AgentLink` (frames sent over the agent's socket), `agent_install/uninstall/status` | checks |
+| 1 primitives | `camprim` | One typed function per firmware op and per allow-listed shell line it sends; typed memory words. Its only checks are the allow list and never-send list (`camshell.Guard`, `data/cam/allow.json`) and vendor-op parameter ranges | camera-state checks, waits |
+| 2 recipes | `camrecipes` | `Cam` context (link, clock, wait, say); all camera-state checks before actions; all waits; typed `CameraStateError` subclasses carrying the words read and the fix | HTTP, decoding |
+| 3 feature | `camwebcam`, `cli` | Session loop, frame reader, restarts, reconnect, decoder, HTTP server, report | direct movie, photo, power, or card-write primitives (enforced by a test) |
+
+Camera rules enforced by the recipes, with their records and corresponding recipes:
+
+| Rule | Record | Recipe |
+|---|---|---|
+| Press the movie key only in GUI state 0x5100 or 0x5300 | V: pressing it on the USB screen froze the camera, log-2 | `start_recording` raises `NotInLiveView` |
+| Start recordings with the movie key (`ui key skey 4617`), never `mov exec` | V: taking a photo during a `mov exec` recording hung the camera twice; with button start, 6 photos caused no hang (results-13) | `mov exec` is excluded from layer 1 |
+| A movie can start only in media state 0xF000; 0x1001 means no card | V lab; V camera (0xF000) | `start_recording` raises `CardNotReady` |
+| Send nothing except peek while the card is being written (word 0xA02B0D08 is 1) | V camera, log-6 and the mediaflag probe | `wait_card_idle` before every shell line |
+| After a shot (0x5302), one movie-key press returns to 0x5300 | V camera, results-13 run 1 | `return_to_live_view` |
+| Restart recording before the muxer reaches its limit: at 600 s | V: recording self-stopped at 780 s in one run; reached 1,119 s with a 600 s restart (log-5) | `camwebcam` schedule |
+| The camera cannot be powered off while the cable is connected; `sdk api A02` is never sent | V camera, POWEROFF.md | never-send list |
+| End a session with live 0x200 | V camera, log-5 | `end_session` |
+| Each new recording resets frame numbering to 1 | V camera, log-5 runseg | frame reader |
+
+## 3. Foundation
+
+This foundation is shared with tethering on `rebuild/camera-foundation` (worktree `.worktrees/camera-foundation`). Each item is landed as one small commit.
+
+| Item | Why it is needed first | Comes from |
+|---|---|---|
+| F1 usb-tools-6 firmware: generator, spec, build description, log dictionary, ledger lines, and the free-space tool's overlay rule | Both features depend on this build; `gen/run.sh --check` verifies it | POC, unchanged (working firmware stays) |
+| F2 `camlink`: the `Link` protocol and `Reply` | Every higher layer builds on it; the POC's transport mixed checks into the link | new |
+| F3 `macptp` and `ptp_helper.swift`: the agent link and its installer | The only rootless transport | helper unchanged; Python new |
+| F4 `camprim`: typed primitives for the ops and shell lines both features send | Layer 1 | new, using POC as a guide |
+| F5 `camrecipes`: the state checks and waits from section 2 | Layer 2 | new, using POC as a guide |
+| F6 `cli/tests/fakecam.py` and golden transcripts | Lets tests for layers 1 through 3 mirror real camera records | new |
+
+Left unchanged: `camshell.py` (its Guard and allow list are reused as-is, and its Storage session stays for `camera run`) and `data/cam/allow.json` (the webcam sends `ui key skey 4617/256/257` and `pwr level`, which are already allowed). Layer 1 covers only the shell lines the two features actually send; adding a function for every allow-list entry is deferred (open question 1).
+
+## 4. Test plan, emulator and fake camera
+
+A single command runs the full host test suite: `uv run python -m unittest discover -s cli/tests -p 'test_cam*.py'` (pass: exit 0). For the firmware, `gen/run.sh --check` and `uv run epm2mod build check usb-tools-6` (both with and without `--disable-ibis`) must exit 0. Because no hooks changed, the POC's hookcheck, boot-test, and update-path-test results still stand, and the build check reruns them.
+
+| Requirement or rule | Test (module.class.method) | Pass criterion |
+|---|---|---|
+| W1 | `test_camwebcam.NoAdmin.test_no_sudo`, `test_macptp.Install.test_writes_only_home` | No `sudo` appears in any string in the modules or help text; every written path stays under a fake home directory |
+| W3, W4 | `test_camwebcam.Stream.test_counts`, `.test_restart_gap` | Fake encoder at 30 fps for 1,100 fake s: 30 fps served, 0 missed, restart at 600 s, longest gap under 2 s |
+| W5, W8 | `test_camwebcam.Stream.test_end_clears` | Transcript ends with key 4617 press and release followed by live 0x200; fake switch word is 0; skip count is recorded in the report |
+| W7 | `test_camwebcam.Http.test_mjpeg`, `.test_early_client` | Parts have content type `image/jpeg` with the frame's exact bytes; a client connecting before frame 1 receives frame 1 |
+| W9 | `test_camwebcam.Stream.test_delay` | Median of served time minus seen time is at most 50 ms on the fake clock |
+| W10 | `test_camwebcam.Stream.test_reconnect` | Fake link fails and is replaced by a new link: stream resumes and live 0x101 is sent again |
+| W11 | `test_camrecipes.Refusals.*` (one per cause) | Raises the appropriate `CameraStateError` subclass, sends no key line in the transcript, and the CLI exits with status 6 |
+| W12 | `test_camwebcam.Decode.test_width` (skipped without PyAV) | Output JPEG matches the requested width |
+| W14 | `test_camwebcam.Stream.test_lines` | Every press, restart, reconnect, and end has a timestamped line in the report |
+| Movie key only in 0x5100/0x5300 | `test_camrecipes.Refusals.test_not_live_view` | Refuses and sends no key |
+| No shell line while the card is written | `test_camrecipes.Card.test_waits_idle` | Only peeks appear in the transcript while the word is 1 |
+| 0x5302 to 0x5300 by one press | `test_camrecipes.Live.test_after_shot` | One press transitions to state 0x5300 |
+| Layer boundary | `test_camlayers.Boundary.test_feature_uses_recipes` | `camwebcam` never calls movie, photo, power, or card-write primitives directly |
+| Layer 1 matches allow list | `test_camprim.AllowList.*` | Every line sent by a primitive passes the Guard; a rejected value sends nothing |
+| Golden transcripts | `test_camprim.Golden.*` | Bytes sent by each primitive match `cli/tests/golden/cam-transcripts.json` |
+
+## 5. Test plan, in the camera
+
+The owner handles only the physical actions a program cannot perform: plugging the cable, flipping the power switch, pulling the battery, and pressing the shutter. Everything else is run by the CLI on the owner's Mac (`ssh USER@HOST`, checkout `/path/to/buildtest`). Plug-in sequence, every time: camera off, plug in the cable, switch the camera on. Firmware: usb-tools-6 Disable IBIS (`c0754e2f4027649bb96e5c5db18f74ef34248bade6f79d7ffbcc3d4626cdfbdb`). Before R1, the CLI checks the build label; flashing is needed only if it does not read 2027.01.29.
+
+Results go into one camera-log entry, `docs/camera-log/YYYY-MM-DD-webcam-1.md`, with one row per run plus one line per file tested by the run, following the format in `docs/camera-log/README.md` (branch `ci/camera-evidence`):
+`Tested: experiments/2026-12-13-webcam-rebuild/check.py SHA256 PASS run R1 commit ABC`.
+
+**R1, the long run (W1 to W5, W7 to W9, W14).** Owner: camera off, plug in, switch on. Then the CLI runs:
+
+1. `uv run epm2mod camera agent status` (verifies the agent is running, the camera is detected, and the product ID is 0x012F).
+2. Enable Debug Log (setting 447 = 1, allowed) via `camera webcam --debug-log`.
+3. `uv run epm2mod camera webcam --seconds 1100 --report r1.json`, with `curl -s localhost:8484/stream.mjpg` attached as a second client for 30 s.
+4. `uv run python experiments/2026-12-13-webcam-rebuild/check.py r1.json`.
+
+Pass: `check.py` prints PASS for W2, W3, W4, W5, W7, W8, W9, and the W14 host lines, and exits 0. Next, the owner switches the camera off, removes the card, and inserts it into the Mac; the CLI runs `uv run epm2mod log decode` on EPM2LOG.BIN. Pass (W14): all three firmware events appear, and `usb_session_close` has a value above 1.
+
+**R2, recovery and movies (W6, W10, W13).** The run script `experiments/2026-12-13-webcam-rebuild/r2.py r2.json`
+drives the webcam session in-process, prints each hand step as a prompt, waits for Enter and records the time. Hand
+steps, in order:
+
+1. Camera off, plug the cable in, switch the camera on. The script starts the stream.
+2. "Press the shutter button fully once." Pass (W13): peek answers within 10 s; the stream is back within 5 s.
+3. "Pull the cable. Switch the camera off, plug the cable in, switch it on." Pass (W10): the stream is back within
+   20 s of the reconnection, writes off again.
+4. The script ends the session (case a). "Pull the cable. Press the movie button, wait 10 s, press it again."
+5. "Switch the camera off, plug the cable in, switch it on." The script starts a session. "Pull the cable (case b).
+   Press the movie button, wait 10 s, press it again."
+6. "Switch the camera off, plug the cable in, switch it on." The script starts a session. "Pull the battery (case c)
+   and the cable. Put the battery back, switch the camera on, press the movie button, wait 10 s, press it again."
+7. "Switch the camera off, plug the cable in, switch it on." The script lists the card over MTP.
+
+Pass (W6): `check.py r2.json` finds three new MOV files, from steps 4, 5 and 6, each larger than 1,000,000 bytes.
+
+## 6. Build status
+
+See the commit list on `rebuild/camera-foundation` and `rebuild/webcam`. Section 7 is updated after each step.
+
+## 7. Open questions
+
+1. Whether layer 1 should cover every allow-list entry (the owner's 1:1 idea) or only the lines features actually send. This rebuild takes the second approach; the first would add about 50 unused functions.
+2. Empty 0-byte MOV files: each recording start leaves one behind (V, EMPTY-MOV.md), though the MTP listing does not show them during the session (V, results-13 run 4). Fixing this requires a firmware change (EMPTY-MOV.md option 1).
+3. A shipped, signed helper so releases do not require Xcode tools: the POC has `release/mac` scripts, but the hardened-runtime helper has not yet been tested on a camera (U).
+4. Physical shutter press during a button-started stream (W13): not yet measured (U); run R2 will settle it.
