@@ -42,6 +42,10 @@ export interface WebcamServer {
   fps: number
   /** Programs reading the stream now, other than the app's own preview. */
   viewers: number
+  /** The stream's server for OBS (`/stream.mjpg` a Media Source, `/` a Browser Source). */
+  address: string
+  /** `firmware` when the camera needs other firmware, else empty. */
+  problem: string
 }
 
 export interface Job {

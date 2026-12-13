@@ -10,7 +10,7 @@ describe('the Webcam screen', () => {
     s = reduceWebcam(s, { type: 'server', status: 'idle', error: '', fps: 0 })
     expect(s.status).toBe('starting') // the server has not seen the start yet
     s = reduceWebcam(s, { type: 'server', status: 'streaming', error: '', fps: 29.9 })
-    expect(sentence(s)).toContain('nothing reads the picture yet')
+    expect(sentence(s)).toContain('OBS does not show the picture yet')
     s = reduceWebcam(s, { type: 'server', status: 'streaming', error: '', fps: 29.9, viewers: 1 })
     expect(sentence(s)).toContain('OBS is receiving the picture')
     s = reduceWebcam(s, { type: 'stop' })

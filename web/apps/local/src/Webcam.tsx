@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer } from 'react'
+import { useCallback, useEffect, useReducer, useState } from 'react'
 import { api } from './api'
 import { alarming, detail, initialWebcam, reduceWebcam, running, sentence, type WebcamState } from './webcam'
 
@@ -14,13 +14,20 @@ const SIZES: { width: WebcamState['width']; label: string }[] = [
 /** The Webcam screen: start and stop the camera as a webcam, see it, and copy its address into OBS. */
 export function Webcam({ onBack }: { onBack: () => void }) {
   const [state, dispatch] = useReducer(reduceWebcam, initialWebcam)
-  const address = `${window.location.origin}/webcam/stream.mjpg`
   const live = running(state)
 
   const poll = useCallback(() => {
     api.webcam().then(
       (s) => {
-        dispatch({ type: 'server', status: s.status, error: s.error, fps: s.fps, viewers: s.viewers })
+        dispatch({
+          type: 'server',
+          status: s.status,
+          error: s.error,
+          fps: s.fps,
+          viewers: s.viewers,
+          address: s.address,
+          problem: s.problem,
+        })
       },
       (error: unknown) => {
         dispatch({ type: 'failed', error: error instanceof Error ? error.message : String(error) })
@@ -52,22 +59,23 @@ export function Webcam({ onBack }: { onBack: () => void }) {
         {sentence(state)}
       </p>
       {detail(state) && <p className="text-sm">{detail(state)}</p>}
+      {state.status === 'error' && state.problem === 'firmware' && (
+        <button type="button" onClick={onBack} className={primary}>
+          Back to the installer
+        </button>
+      )}
 
       {state.status === 'streaming' && (
         <img
           src="/webcam/stream.mjpg?preview"
           alt="What the camera sees"
-          className="border-ink w-full border bg-black"
+          className="border-ink aspect-video w-full max-w-md border bg-black object-contain"
         />
       )}
 
       {!unavailable && (
         <ol className="list-decimal space-y-4 pl-5">
-          <li>
-            {state.status === 'streaming'
-              ? 'The camera is plugged in.'
-              : 'Switch the camera off, plug it into this computer with its USB cable, and switch it on. If the camera asks how to connect, choose MTP (not Storage).'}
-          </li>
+          <li>{plugStep(state.status)}</li>
           <li className="space-y-3">
             <p>{live ? 'The picture size, while it runs:' : 'Choose a picture size and select Start.'}</p>
             <fieldset disabled={live} className="space-y-2">
@@ -115,44 +123,60 @@ export function Webcam({ onBack }: { onBack: () => void }) {
               </p>
             )}
           </li>
+          {state.status === 'streaming' && state.viewers > 0 ? (
+            <li>OBS shows the picture.</li>
+          ) : (
+            <li className="space-y-3">
+              <p>
+                Show the picture in OBS Studio, once (free, from{' '}
+                <a className="underline" href="https://obsproject.com" target="_blank" rel="noreferrer">
+                  obsproject.com
+                </a>
+                ). OBS keeps this setup, and the address stays the same each time you select Start.
+              </p>
+              <ol className="list-[lower-alpha] space-y-2 pl-5">
+                <li>
+                  Open OBS. If it offers its Auto-Configuration Wizard, select No. Find the box named Sources at the
+                  bottom of the window. Select the + button under it, then Media Source (OBS&apos;s name for a video
+                  from a file or an address), then OK.
+                </li>
+                <li className="space-y-2">
+                  <p>
+                    A window with the source&apos;s settings opens. Untick the box Local File: a box named Input
+                    appears. Copy this address, paste it into Input, then select OK:
+                  </p>
+                  <Address value={`${state.address}/stream.mjpg`} />
+                </li>
+                <li>
+                  The camera&apos;s picture shows in OBS within a few seconds, and the line at the top of this page then
+                  says OBS is receiving it.
+                </li>
+              </ol>
+              <details className="space-y-2">
+                <summary className="cursor-pointer underline">OBS still shows black after 10 seconds?</summary>
+                <p className="mt-2">
+                  In Sources, select the Media Source, then the − button to remove it. Select +, then Browser, then OK.
+                  Copy this second address into URL, set Width and Height to{' '}
+                  {state.width === 1920 ? '1920 and 1080' : state.width === 1280 ? '1280 and 720' : '640 and 360'}, and
+                  select OK:
+                </p>
+                <Address value={`${state.address}/`} />
+              </details>
+            </li>
+          )}
           <li className="space-y-2">
-            <p>
-              Show the picture in OBS Studio (free, from{' '}
-              <a className="underline" href="https://obsproject.com" target="_blank" rel="noreferrer">
-                obsproject.com
-              </a>
-              ):
-            </p>
-            <ol className="list-[lower-alpha] space-y-1 pl-5">
-              <li>In OBS, find the Sources box and select + under it, then Media Source.</li>
-              <li>Keep the name it offers and select OK.</li>
+            <p>Use the picture in Zoom or Meet:</p>
+            <ol className="list-[lower-alpha] space-y-2 pl-5">
+              <li>In OBS, find the box named Controls at the bottom right and select Start Virtual Camera.</li>
               <li>
-                Untick Local File, paste the address below into Input, and select OK. Once OBS shows the picture, the
-                line at the top of this page says OBS is receiving it.
+                The first time, OBS shows how to allow its virtual camera in System Settings: follow those steps, then
+                select Start Virtual Camera again.
+              </li>
+              <li>
+                In the call, choose OBS Virtual Camera as the camera (in Zoom: the arrow next to Start Video). If it is
+                not in the list, quit the call app and open it again.
               </li>
             </ol>
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="border-ink border px-2 py-1 text-sm break-all">{address}</code>
-              <button
-                type="button"
-                className="btn px-3 py-1 text-sm"
-                onClick={() => {
-                  navigator.clipboard.writeText(address).then(
-                    () => {
-                      dispatch({ type: 'copied', on: true })
-                    },
-                    () => undefined,
-                  )
-                }}
-              >
-                {state.copied ? 'Copied' : 'Copy the address'}
-              </button>
-            </div>
-            <p>
-              For Zoom or Meet: in OBS's Controls box select Start Virtual Camera, then choose OBS Virtual Camera as the
-              camera in the call. The first time, OBS may ask you to allow its virtual camera: follow the steps OBS
-              shows. The call app may need a restart before OBS Virtual Camera shows in its list.
-            </p>
           </li>
         </ol>
       )}
@@ -163,5 +187,47 @@ export function Webcam({ onBack }: { onBack: () => void }) {
         </button>
       </div>
     </section>
+  )
+}
+
+/** Step 1, as it stands for the camera's state. */
+function plugStep(status: WebcamState['status']): string {
+  switch (status) {
+    case 'starting':
+      return 'Looking for the camera.'
+    case 'streaming':
+    case 'stopping':
+      return 'The camera is plugged in.'
+    case 'waiting':
+      return 'Plug the camera in again, as the line at the top says.'
+    default:
+      return "Switch the camera off, plug it into this computer with its USB cable, and switch it on. If the camera's screen asks how to connect, choose MTP (not Storage)."
+  }
+}
+
+/** An address for OBS, with a button that copies it; the button says Copied for 2 seconds. */
+function Address({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <code className="border-ink border px-2 py-1 text-sm break-all">{value}</code>
+      <button
+        type="button"
+        className="btn px-3 py-1 text-sm"
+        onClick={() => {
+          navigator.clipboard.writeText(value).then(
+            () => {
+              setCopied(true)
+              window.setTimeout(() => {
+                setCopied(false)
+              }, 2000)
+            },
+            () => undefined,
+          )
+        }}
+      >
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+    </div>
   )
 }

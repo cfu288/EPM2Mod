@@ -20,7 +20,13 @@ function server(first = 'idle', error = '') {
           sent.push(body)
           status = body.action === 'start' ? 'streaming' : 'stopped'
         }
-        return reply({ status, error, fps: status === 'streaming' ? 29.9 : 0, width: 1280 })
+        return reply({
+          status,
+          error,
+          fps: status === 'streaming' ? 29.9 : 0,
+          width: 1280,
+          address: 'http://127.0.0.1:8484',
+        })
       }
       return Promise.resolve(new Response('{"error":"no such call"}', { status: 404 }))
     }),
@@ -47,7 +53,8 @@ it('starts the webcam from the first screen, shows it live, and stops it', async
     expect(screen.getByRole('status')).toHaveTextContent('Live')
   })
   expect(screen.getByRole('img', { name: 'What the camera sees' })).toBeInTheDocument()
-  expect(screen.getByText(/\/webcam\/stream\.mjpg$/)).toBeInTheDocument()
+  expect(screen.getByText('http://127.0.0.1:8484/stream.mjpg')).toBeInTheDocument()
+  expect(screen.getByText('http://127.0.0.1:8484/')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Back to the installer' })).toBeDisabled()
   await user.click(screen.getByRole('button', { name: 'Stop' }))
   await waitFor(() => {
@@ -73,6 +80,19 @@ it('says when the cable is out, and what the server says went wrong', async () =
   await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
   await waitFor(() => {
     expect(screen.getByRole('status')).toHaveTextContent('Put a card in the camera')
+  })
+})
+
+it('names the build to flash when the camera has another firmware', async () => {
+  server(
+    'error',
+    'this camera runs EPM2Mod 2027.01.23, which has no webcam: flash the EPM2Mod build webcam-2 (its Firmware screen reads Body : 1.6  EPM2Mod 2027.02.04), then plug the camera in again',
+  )
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
+  await waitFor(() => {
+    expect(screen.getByRole('status')).toHaveTextContent('flash the EPM2Mod build webcam-2')
   })
 })
 

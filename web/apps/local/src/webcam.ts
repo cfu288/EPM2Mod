@@ -10,16 +10,17 @@ export interface WebcamState {
   fps: number
   /** Programs reading the picture now, other than this page (OBS). */
   viewers: number
-  /** The address was copied to the clipboard just now. */
-  copied: boolean
+  /** What kind of problem the error is: `firmware` when the camera needs other firmware. */
+  problem: string
+  /** The stream's server for OBS, the same for every session: `http://127.0.0.1:8484`. */
+  address: string
 }
 
 export type WebcamAction =
-  | { type: 'server'; status: Status; error: string; fps: number; viewers?: number }
+  | { type: 'server'; status: Status; error: string; fps: number; viewers?: number; address?: string; problem?: string }
   | { type: 'width'; width: WebcamState['width'] }
   | { type: 'start' }
   | { type: 'stop' }
-  | { type: 'copied'; on: boolean }
   | { type: 'failed'; error: string }
 
 export const initialWebcam: WebcamState = {
@@ -28,7 +29,8 @@ export const initialWebcam: WebcamState = {
   width: 1280,
   fps: 0,
   viewers: 0,
-  copied: false,
+  address: 'http://127.0.0.1:8484',
+  problem: '',
 }
 
 /** A session runs or is on its way: Start is replaced by Stop, and the size is fixed. */
@@ -38,22 +40,23 @@ export const running = (s: WebcamState) => ['starting', 'streaming', 'waiting'].
 export function sentence(s: WebcamState): string {
   switch (s.status) {
     case 'idle':
+      return 'Not started. Do steps 1 and 2.'
     case 'stopped':
-      return 'Not started.'
+      return 'Stopped. OBS and the call show no picture until you select Start again.'
     case 'starting':
-      return 'Starting the camera. This takes up to 10 seconds.'
+      return "Starting the camera. This takes up to 10 seconds, and up to a minute the first time, when EPM2Mod also downloads the program that turns the camera's video into a picture (about 30 MB)."
     case 'streaming':
       return s.viewers > 0
-        ? 'Live. OBS is receiving the picture. Keep this page open during the call.'
-        : 'Live, but nothing reads the picture yet: do step 3.'
+        ? 'Live. OBS is receiving the picture.'
+        : 'Live, but OBS does not show the picture yet: do step 3.'
     case 'waiting':
-      return 'The camera is unplugged. Switch it off, plug it in again, switch it on, and choose MTP if it asks.'
+      return 'The camera is unplugged. Switch it off, plug it in again, and switch it on: the picture then comes back by itself, in OBS and in the call.'
     case 'stopping':
       return 'Stopping.'
     case 'error':
       return `Problem: ${plain(s.error)} Then select Start.`
     case 'unavailable':
-      return 'The webcam works only in the developer version of EPM2Mod for now.'
+      return 'The webcam works on a Mac.'
   }
 }
 
@@ -66,10 +69,9 @@ export function plain(error: string): string {
 
 /** A second line under the state, for the states that need one. */
 export function detail(s: WebcamState): string {
-  if (s.status === 'waiting')
-    return 'The picture then comes back by itself, in OBS and in the call. If it does not come back within a minute, select Stop, then Start.'
-  if (s.status === 'streaming' || s.status === 'starting')
-    return 'Keep this page open while the webcam runs. OBS needs no new setup after a Stop and Start.'
+  if (s.status === 'waiting') return 'If it does not come back within a minute, select Stop, then Start.'
+  if (s.status === 'streaming')
+    return 'Keep this page open during the call. When you are done, select Stop, then Back to the installer.'
   return ''
 }
 
@@ -81,15 +83,21 @@ export function reduceWebcam(state: WebcamState, action: WebcamAction): WebcamSt
     case 'server':
       // a Start the server has not seen yet stays "starting" until the server says otherwise
       if (state.status === 'starting' && ['idle', 'stopped'].includes(action.status)) return state
-      return { ...state, status: action.status, error: action.error, fps: action.fps, viewers: action.viewers ?? 0 }
+      return {
+        ...state,
+        status: action.status,
+        error: action.error,
+        fps: action.fps,
+        viewers: action.viewers ?? 0,
+        address: action.address ?? state.address,
+        problem: action.problem ?? '',
+      }
     case 'width':
       return running(state) ? state : { ...state, width: action.width }
     case 'start':
       return running(state) || state.status === 'unavailable' ? state : { ...state, status: 'starting', error: '' }
     case 'stop':
       return running(state) ? { ...state, status: 'stopping' } : state
-    case 'copied':
-      return { ...state, copied: action.on }
     case 'failed':
       return { ...state, status: 'error', error: action.error }
   }
