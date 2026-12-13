@@ -446,7 +446,8 @@ writes_off:                                     # 0: off; n >= 1: on, n - 1 movi
 # camera takes a photo (experiments/2026-12-11-usb-live-view/MTP-OBJECTS.md). objsync adds the photos that came since,
 # and keeps every handle the computer has seen:
 # 1. Refuses (0x2019, ask again) unless our session holds live view (live_on), descriptor 0 is in use in plain mode,
-#    and no movie is starting, recording or ending (MOV_TASK state 5 to 10) while the card writes are on.
+#    and the card is not being written (``moving``: a photo being saved, or a movie with the card writes on). It
+#    checks this before it takes the list's lock (the close), again just before the scan, and again after it.
 # 2. Finds the end marker within LIMIT slots, else answers 0x2002 (a list too long for the scan's half of the pool).
 # 3. Keeps a copy of the descriptor, closes the list and opens it again as OpenSession 0x7F09368A does in plain mode,
 #    but in the pool's upper half (SCAN), so the stock scan lists the card as it is now while the list of before
@@ -474,16 +475,12 @@ writes_off:                                     # 0: off; n >= 1: on, n - 1 movi
         .equ    OBJECT_ADDED, 0x4002
         .equ    GENERAL_ERROR, 0x2002
         .equ    MOV_STATE, 0xA05B03D0           # MOV_TASK's state number (camh264.MOV_STATE)
+        .equ    MEDIA_WRITING, 0xA02B0D08       # uncached view of 0x602B0D08: set by 0x7E969EBA from 0x7EA78D8F
+                                                # (send_MEDIA_ACCESS_STARTED) and cleared from 0x7EA78D22 and
+                                                # 0x7EA792A7; read by 0x7E969A6A for isMediaWriting (0x7E9798BB)
+        .equ    MAXNEW, 1000                    # the most objects one objsync adds (LIMIT + MAXNEW + 1 < 10,001)
 
         .section .seg2,"ax"
-REG_MORE:                                       # from REG_A and REG_B: registers objsync; d2 kept for the log
-        mov     0x9489,d0                       # objsync: no data, needs a session
-        clr     d1
-        mov     0,a1
-        mov     objsync,a0
-        call    REGISTER,[d2,d3,a2,a3],20
-        ret     [d2,d3,a2,a3],20
-
 objsync:
         movm    [d2,d3,a2,a3],(sp)
         add     -64,sp                          # (4..12,sp) the open's stack arguments, (20,sp) storage id,
@@ -494,7 +491,6 @@ objsync:
         cmp     0,d0
         beq     oref
         call    moving,[],4                     # a movie that writes to the card: not while the scan reads it
-        cmp     0,d0
         bne     oref
         movhu   (DB),d0                         # plain mode
         cmp     0,d0
@@ -526,6 +522,11 @@ oref:   jmp     odone
         mov     DB_COPY,a1
         call    copy12,[],4
         call    DB_CLOSE,[],4                   # as CloseSession 0x7F0937D8
+        call    moving,[],4                     # again just before the scan: the card is not written
+        beq     3f
+        mov     BUSY,d0                         # the list of before back, no scan
+        bra     4f
+3:
         mov     23,d0                           # the drive, as OpenSession 0x7F0936DB
         call    DRIVE,[],4
         exthu   d0
@@ -554,20 +555,17 @@ oref:   jmp     odone
         mov     (DB+32),d0
         mov     d0,(48,sp)
         mov     (DB+24),d2                      # the scan's nodes
-        mov     GENERAL_ERROR,d0
         mov     (DB+20),d1
-        cmp     d1,d2
-        bcc     4f                              # the scan filled its half
         mov     OK,d0
-4:      mov     d0,(56,sp)
-        cmp     OK,d0
-        beq     5f
-        clr     d2
-5:      mov     DB_COPY,a0                      # the list of before again
+        cmp     d1,d2
+        bcs     5f
+        mov     GENERAL_ERROR,d0                # the scan filled its half
+4:      clr     d2                              # nothing to walk
+5:      mov     d0,(56,sp)
+        mov     DB_COPY,a0                      # the list of before again
         mov     DB,a1
         call    copy12,[],4
         call    moving,[],4                     # a movie that started writing during the scan: no inserts
-        cmp     0,d0
         beq     5f
         mov     BUSY,d0
         mov     d0,(56,sp)
@@ -625,10 +623,8 @@ onew:   mov     (4,a2),d0                       # the parent's handle of before
         clr     d0
         mov     d0,(8,a2)                       # no links: the insert links it under its parent
         mov     d0,(12,a2)
-        mov     (40,sp),d0                      # the end marker must stay below the scan's half
-        add     96,d0
-        cmp     SCAN,d0
-        bls     7f
+        cmp     MAXNEW,d3                       # at most MAXNEW: the end marker stays below the scan's half
+        bcs     7f
         mov     GENERAL_ERROR,d0
         mov     d0,(56,sp)
         bra     oend
@@ -656,10 +652,10 @@ onext:  add     48,a2
         bra     owalk
 oend:   mov     (56,sp),d2
 odone:
-        mov     d3,d1                           # usb_objsync: answer | new nodes << 16, the count now
+        mov     d3,d1                           # usb_objsync: answer | new nodes << 16
         asl     16,d1
         or      d2,d1
-        mov     (DB+24),a0
+        mov     0,a0
         mov     EV_SYNC,d0
         call    log_put,[],0
         mov     (36,sp),a1
@@ -675,8 +671,14 @@ odone:
 9:      mov     d0,(12,a1)
         ret     [d2,d3,a2,a3],80
 
-# moving: d0 = 1 while MOV_TASK starts, records or ends a movie (state 5 to 10) with the card writes on, else 0.
+# moving: d0 = 1 and the Z flag clear while the card is written (`ret` keeps the flags, so the caller branches at
+# once): while RecordController writes a photo (MEDIA_WRITING, the word that
+# MediaCtrl::isMediaWriting and `sdk api F20 2` read), or while MOV_TASK starts, records or ends a movie (state 5 to
+# 10) with the card writes on; else 0.
 moving:
+        mov     (MEDIA_WRITING),d0              # 1 from RecordController's MEDIA_ACCESS_STARTED to its FINISHED
+        cmp     0,d0
+        bne     2f
         mov     (writes_off_u),d0
         cmp     0,d0
         bne     1f
@@ -684,9 +686,11 @@ moving:
         add     -5,d0
         cmp     5,d0
         bhi     1f
-        mov     1,d0
+2:      mov     1,d0
+        cmp     0,d0
         ret     [],4
 1:      clr     d0
+        cmp     0,d0
         ret     [],4
 
 # match: d0 = 1 when the slot at a0 holds a node (not a removed slot) with the first cluster (+16) and 8.3 name
@@ -708,11 +712,11 @@ match:
         mov     (28,a2),d1
         cmp     d0,d1
         bne     1f
-        movhu   (32,a0),d0
+        movhu   (32,a0),d0                      # name bytes 8 and 9
         movhu   (32,a2),d1
         cmp     d0,d1
         bne     1f
-        movbu   (34,a0),d0
+        movbu   (34,a0),d0                      # name byte 10
         movbu   (34,a2),d1
         cmp     d0,d1
         bne     1f
@@ -721,7 +725,17 @@ match:
 1:      clr     d0
         ret     [],4
 
-        .section .seg2b,"ax"                 # segment 2's blank tail (mkspec.py SEG2B)
+
+# REG_MORE: from REG_A and REG_B (`call REG_MORE,[d2,d3,a2,a3],20`): registers objsync. It enters REGISTER with the
+# frame of that call, which REGISTER's `ret [d2,d3,a2,a3],20` (0x7F08E9BF) ends, back in REG_A or REG_B.
+REG_MORE:
+        mov     0x9489,d0                       # objsync: no data, needs a session
+        clr     d1
+        mov     0,a1
+        mov     objsync,a0
+        jmp     REGISTER
+
+        .section .seg2b,"ax"                    # segment 2's blank tail (mkspec.py SEG2B)
 # copy12: 12 words from a0 to a1 (a descriptor). d0, d1, a0, a1 are not kept.
 copy12:
         mov     12,d1
@@ -732,4 +746,5 @@ copy12:
         add     -1,d1
         bne     1b
         ret     [],4
+
 

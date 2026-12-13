@@ -1,4 +1,4 @@
-"""Write data/specs/usb-tools-6.json, its log dictionary and data/builds/usb-tools-6.json: the PTP operations 0x9484
+"""Write data/specs/usb-tools-7.json, its log dictionary and data/builds/usb-tools-7.json: the PTP operations 0x9484
 peek, 0x9487 live, 0x9488 gather and 0x9489 objsync for USB live view and tethering, and the switch that keeps a live view recording off the card
 (experiments/2026-12-11-usb-live-view/PLAN.md, NOTES.md, ENCODER-NO-CARD.md).
 
@@ -34,7 +34,9 @@ responder never heard of a session, and ImageCaptureCore kept the session open, 
 replaced usb-tools-3. usb-tools-6 adds objsync (0x9489), whose handler is in segment 2 (the `sdk` name list, from
 SEG2): it scans the card with the stock scan in the upper half of the node pool, adds each object that the list does
 not hold with the stock insert under a new handle, and sends ObjectAdded for it, so a photo taken during our session
-reaches the computer and no handle the computer knows changes (MTP-OBJECTS.md). The build usb-tools-6 is myset-panel-14 with this
+reaches the computer and no handle the computer knows changes (MTP-OBJECTS.md). usb-tools-7 replaces usb-tools-6
+(flashed 2026-12-12: the camera froze when objsync scanned the card while a photo was being saved): objsync waits
+while RecordController writes to the card. The build usb-tools-7 is myset-panel-14 with this
 spec last; it is a developer build: peek reads any RAM address over the cable.
 """
 
@@ -54,7 +56,7 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-6", "myset-panel-14", "usb-tools-6", "2027.01.29"
+NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-7", "myset-panel-14", "usb-tools-7", "2027.01.30"
 NOTES = "experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md, MTP-OBJECTS.md"
 SEG2, SEG2_END = 0x7EBF2280, 0x7EBF2512             # 658 B of the `sdk` name list that no spec of the base changes
 SEG2B, SEG2B_END = 0x7ECB0FED, 0x7ECB1000           # 19 B of segment 2's 0xFF tail that no spec of the base uses
@@ -115,7 +117,7 @@ EVENTS = [
      "doc": "0x9489 objsync. what.answer: 0x2001 = the card was scanned and each object the list did not hold was added "
      "under a new handle with ObjectAdded, 0x2019 = not now (no live session of ours, the list not in use in plain "
      "mode, or a movie writing to the card), 0x2002 = the list is too long for the scan (over 9,000 slots, or the scan "
-     "filled its 10,000 slots); what.added: the objects added. count: the objects in the list now",
+     "filled its 10,000 slots); what.added: the objects added. count: 0 (usb-tools-7)",
      "args": [{"name": "what", "format": "hex", "fields": [
          {"name": "answer", "shift": 0, "bits": 16, "format": "hex"},
          {"name": "added", "shift": 16, "bits": 16, "format": "dec"}]},
