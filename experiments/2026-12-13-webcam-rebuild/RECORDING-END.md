@@ -155,3 +155,71 @@ Proposed instead, a usb-tools build, overlay B only (late-loaded, never on the u
 
 Option (a), the same store through the guarded RAM write from the host, needs no build but waits for the owner's
 decision on RAM writes; it has no firmware log event and no firmware guard on writes off.
+
+## 7. The caps after the frame limit, traced in the AV library (desk research, 2026-12-13)
+
+Nothing below was run on the camera or in the emulator. Labels as above. "trk" is a muxer track object, allocated from
+the heap at each start; offsets are from its start. Segment 3 is 0x7ECCB800-0x7F034000.
+
+### 7.1 How ulMaxRecTime reaches the muxer (V)
+
+0x7E6D822C (seg 1) fills 0x60730694; 0x7E6D81D9 copies it to the SAvScaEncAVParam at 0x607305C0 (ulUpper +0x0C,
+ulLower +0x10, ulEndCutTime +0x14, ulWriteSize +0x1C, ulMaxRecTime +0x40; the "second 0xFFFFFFFF" of row G is
+ulThreadPriority +0x20, names from the debug dump 0x7E6D8FB8). AvScaCreate 0x7EEC1BEA (seg 3) copies the 212 B and
+posts command 257. 0x7EEC5897 builds a 64-B open record (ulUpper, ulLower, ulMaxRecTime, cluster, write size, IvopInterval
+15 from 0x60730644) and sends it as property 0x03000A01. The muxer's setter 0x7EEAC71A stores it at mux+236 and gives a
+copy to the writer object (0x7EEAD016, at mux+616), which opens a video track (trk at writer+300, class 0x7F030DBC)
+and an audio track (writer+304, class 0x7F030F04). All of this runs inside the start call, so a host RAM write to
+0x607306D4 is overwritten at the next start (V: the store at 0x7E6D82FD is in the same chain).
+
+### 7.2 The caps
+
+| # | Cap | Check (seg 3) | Counter, threshold | When it trips | Applies with writes off? | Label |
+|---|---|---|---|---|---|---|
+| T | **Sample table capacity**, sized from ulMaxRecTime | Video track init 0x7EEADF2F: capacity_samples = ceil(ulMaxRecTime/1000 x rate) -> trk+396; capacity_chunks = ceil(samples / IvopInterval 15) -> trk+400. Add-sample 0x7EEAE2C0 starts with: if trk+404 + 1 > trk+396 or trk+408 + 1 > trk+400, return 0xAB010003. The audio track has the same test at 0x7EEB117D-0x7EEB11AB (same offsets) | Samples and chunks written so far (trk+404, trk+408) against the capacity | Video: about 53,946 frames = 1800 s at 29.97 fps (formula V; rate units I). Audio capacity U | **Yes**: the tables are filled in RAM per sample by 0x7EEAD4CD, called from the muxer's main 0x7EEABC59 before any write; writes off changes only QT_FILE's writer (I, strong) | V code; I values |
+| T' | Near-full warning | End of add-sample 0x7EEAE8F5: returns -2 when full, -1 when the space left is <= the margin trk+412 (about 2 s) | same | about 2 s before T | yes | V code; I margin |
+| R | Moov header reserve | 0x7EEAE280: trk+384 = 3777 + audio part + 4 x capacity_samples + 8 x capacity_chunks + 40 B. It is computed from the capacity, so it is not a separate cap: the tables cannot outgrow it before T trips | - | never before T | - | V code; I that nothing else compares it |
+| B | Muxer 4 GiB (ulUpper:ulLower = 0x00000000:FFFFFFFF, a 64-bit maximum size) | Stored at mux+240/244 and in the writer and track records; no compare found | U | U (about 2,490 s of counted bytes at 13.8 Mb/s, if counted) | U. The sink's position comes from the real FILE* (row H), which stays near 0 with writes off, so a position-based check would never trip (I) | V values; U check |
+| D | 32-bit durations | Muxer timescale 90,000 (mux+612, set at 0x7EEAB990) | 2^32 / 90,000 = 47,721 s | 13.3 h | yes | V timescale; I that durations are 32-bit |
+| P | RAM table space | Tables come from the top 2 MiB of the work buffer that the app passes in (0x7EEC501D: size >= 2 MiB, mux pool = 2 MiB). Video uses 4 B per frame + 8 B per chunk: about 245 KB at 1800 s | Fixed 2 MiB, not free space | at about 4 h for video alone if the capacity were raised (I); audio and other users U | yes | V pool; I sizes |
+| F | REC_FILESIZE 0x0B230001 (0x7EEAC14D) | Posted once when mux+476 > 3 and a 64-bit word at mux+336 is 0 | U | U | U | V site; U meaning. The app only prints 0x11A (row J) |
+
+**What happens when T trips** (V path, I outcome): 0xAB010003 goes back through 0x7EEAD4CD and the muxer main to
+0x7EEAAB0C. Because the code is not 0 and not 0x0B000002, it goes to the error path with line tag 816 -> 0x7EEAB927.
+Class 0xA leads to 0x7EE9DD62, which marks the element failed and posts the error to the pipeline (0x7EE94A22). Before
+that, the near-full -1/-2 makes the muxer post 0x0B230008 once (flag mux+592), which becomes 0x122. The app ignores
+0x122. Which 0x8000000x code the app receives is U. If it is one of 0x80000001-0x8000000C, the result is cause byte 3,
+stop word 0xA0730810 = 1 and RECMOVIE_BUFFER_LIMIT (I, from row E).
+
+**Next end after nolimit: T at about 1,800 s** (I, strong). The camera run of section 5 ended at 1,608 s, before T.
+
+### 7.3 Smallest fix for T, gated on writes off and the session
+
+A larger capacity cannot be written in RAM. It is fixed at the start, and the tables are allocated from it (7.1).
+
+| Rank | Change | Site | A mistake costs | Label |
+|---|---|---|---|---|
+| 1 | **Extend 0x948A `nolimit` with a counter reset**: parameter 1 = 1 plus the two track addresses. Under the same guard (test the SESSION word first, then `writes_off`), check that each address holds the track class word (0x7F030DBC or 0x7F030F04) and that +404 <= +396 and +408 <= +400. Then store 0 in +404 and +408 and write a Debug Log event `usb_nolimit_wrap` with the old counts. The host sends it every 10 minutes. Nothing is written to the card, so the table contents that get reused do not matter. Overlay B only, about 60 B of the 160 B left | overlay B | power cycle. Card untouched (writes off) | design; I that a word store racing the muxer task loses at most one reset |
+| 2 | Wrap inside the check: replace `mov (a0),d0; mov (20,sp),d1; inc d0; add 396,d1` (8 B at 0x7EEAE2D8) and the matching 8 B at 0x7EEB117D with `call` to one gate in a segment-2 free piece. The gate does the same test and reset, then redoes the displaced instructions (d1 = trk+396 from a0 - 8). The gate calls log_put (kernel 0x7E4C9514, log-menu). These bytes are not debug prints. hookcheck: seg 3 -> seg 2 is not an early source (pass by the rule) | seg 3 site, seg 2 gate | card update. The code runs only while a movie records | design |
+| 3 | Gated larger capacity: same kind of call at 0x7EEAE004 (`mov (8,a2),d0`, the ulMaxRecTime read in the track init) that returns, for example, 4 x the value while writes are off. Bounded by the 2 MiB pool (P), so it is not "any length" | seg 3 + seg 2 | card update; a capacity too large fails the allocation, so the movie does not start | design |
+| 4 | Ungated immediate 0x7E6D82EF -> 7,200,000 (section 3 rank 5) | seg 1 | changes every card movie (larger reserve) | rejected: not gated |
+
+Unknowns for rank 1: the track addresses, which change at each start. The host finds them with `peek` (0x9484, 2 MiB
+per read) by searching the heap for the class word followed, at +396..+408, by (capacity, capacity/15, count, count/15),
+where count is near ctx+96 (I that the heap lies in a few 2 MiB reads; U where).
+
+### 7.4 Probes that reach each cap in minutes
+
+| Probe | Steps (writes off, `mov exec 1`, nolimit sent) | Expected without the fix | Expected with rank 1 |
+|---|---|---|---|
+| P-T1 (host only, no build) | After 30 frames, scan for both tracks (7.3). Peek trk+396, +400, +404 and +408 every 5 s | Video +396 about 53,946 and +400 about 3,597 (settles the I values); audio capacities read (settles U) | same |
+| P-T2 (the rank-1 build, preset mode: parameter 2 sets +404 = +396 - 60 and +408 = +400 - 4 under the same checks) | Preset, then peek every 1 s: the counters, cause byte 0xA02ADFF4, stop word 0xA0730810, MOVREC state | About 2 s later the recording stops: cause 3 (I) or another value (settles which code), stop word 1 | after the preset, a reset (`usb_nolimit_wrap` in the Debug Log), the counters restart from 0 and the recording continues |
+| Lab L-T | Boot lab: call 0x7EEAE2C0 with a forged track (+396 = +404 = 100) | returns 0xAB010003 before it touches a table (V: the test is first) | rank 2 build: returns >= 0 for writes_off 1 + SESSION 1 only, and logs an event; then hookcheck, boot-test, update-path-test |
+| P-B, P-F | After P-T2 passes, one run with the counter resets to 2,700 s; peek ctx+440 and the stop words | Shows whether B or F ends the recording near 2,490 s (U today) | - |
+
+### 7.5 Ranked by what a mistake costs
+
+1. P-T1 (host scan, nothing changes).
+2. Rank 1 `nolimit` reset, overlay B, with P-T2 preset mode in the same build: it fixes T and tests it in minutes.
+3. Rank 2 seg-3 wrap, only if the host scan proves unreliable.
+4. B, F, D: no fix is designed until P-B shows a stop. D is after 13 h.
