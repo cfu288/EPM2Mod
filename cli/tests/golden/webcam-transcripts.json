@@ -1,0 +1,52 @@
+{
+ "start, restart, finish": [
+  [
+   "live",
+   "0x101"
+  ],
+  [
+   "shell",
+   "pwr level"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 0"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 1"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 0"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 1"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 0"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 1"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 0"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 1"
+  ],
+  [
+   "live",
+   "0x200"
+  ],
+  [
+   "close",
+   ""
+  ]
+ ]
+}

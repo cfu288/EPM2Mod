@@ -1,0 +1,238 @@
+"""A fake E-PM2 for the webcam tests: the movie encoder's RAM as the camera holds it while it records.
+
+Every behaviour here has a camera record (the POC notes on feat/camera-api, section 10 and the camera log of
+usb-tools-5 on feat/usb-live-view): the 60 video samples in the framework heap, frame numbers from 1 for each
+recording, a delimiter at the start of each frame, a ring buffer the encoder wraps around. Frame sizes and the ring
+size are smaller than the camera's so the tests stay fast; the reader does not depend on them.
+"""
+
+from __future__ import annotations
+
+import struct
+from collections.abc import Sequence
+
+from epm2mod import cammovie as W
+from epm2mod.camwebcam import AUD
+from epm2mod.errors import UnavailableError
+
+#: Where the fake keeps its samples (cached view, as the heap holds it) and its ring (uncached view).
+SAMPLES_CACHED = 0x602E0000
+RING, RING_SIZE, FRAME = 0xA4000000, 0x8000, 0x300
+
+
+class FakeRam:
+    """Camera RAM with an encoder at 30 fps: ``advance`` moves time on and encodes the frames that fall due."""
+
+    def __init__(self) -> None:
+        """A camera that does not record yet."""
+        self.mem: dict[int, bytearray] = {
+            W.HEAP: bytearray(4 * 449),
+            SAMPLES_CACHED + 0x40000000: bytearray(W.VIDEO_SAMPLES * W.SAMPLE_SIZE),
+            RING: bytearray(RING_SIZE),
+        }
+        struct.pack_into(
+            "<7I",
+            self.mem[W.HEAP],
+            4,
+            1,
+            1,
+            0,
+            0,
+            0,
+            SAMPLES_CACHED,
+            SAMPLES_CACHED + W.VIDEO_SAMPLES * W.SAMPLE_SIZE,
+        )
+        samples = self.mem[SAMPLES_CACHED + 0x40000000]
+        for k in range(W.VIDEO_SAMPLES):
+            struct.pack_into("<I", samples, k * W.SAMPLE_SIZE, W.SAMPLE_CLASS)
+            struct.pack_into("<I", samples, k * W.SAMPLE_SIZE + 0x70, W.SAMPLE_SECOND)
+            struct.pack_into("<I", samples, k * W.SAMPLE_SIZE + 0x5C, W.VIDEO_CAPACITY)
+        self.recording = False
+        self.number = 0  # frames encoded in this recording
+        self.total = 0  # frames encoded since the start
+        self.at = 0  # where the next frame goes in the ring
+        self.due = 0.0  # time of the next frame
+        self.unplugged = False
+        self.peeks = 0
+
+    def record(self, now: float) -> None:
+        """Start a recording at ``now``: its frames are numbered from 1."""
+        self.recording, self.number, self.due = True, 0, now
+
+    def advance(self, now: float) -> None:
+        """Encode every frame due by ``now``."""
+        while self.recording and self.due <= now:
+            self.number += 1
+            self.total += 1
+            if self.at + FRAME > RING_SIZE:
+                self.at = 0
+            body = AUD + bytes([0x10]) + struct.pack("<I", self.number)
+            self.mem[RING][self.at : self.at + FRAME] = body.ljust(FRAME, b"\xaa")
+            k = (self.number - 1) % W.VIDEO_SAMPLES
+            samples = self.mem[SAMPLES_CACHED + 0x40000000]
+            struct.pack_into(
+                "<II", samples, k * W.SAMPLE_SIZE + 0x50, self.number, RING - 0x40000000 + self.at
+            )
+            self.at += FRAME
+            self.due += 1001 / 30000
+
+    def peek(self, address: int, length: int) -> bytes:
+        """Read RAM like peek 0x9484; zeros outside the regions; fails while unplugged."""
+        if self.unplugged:
+            raise UnavailableError("the camera left USB")
+        self.peeks += 1
+        for base, data in self.mem.items():
+            if base <= address < base + len(data):
+                out = bytes(data[address - base : address - base + length])
+                return out.ljust(length, b"\x00")
+        return bytes(length)
+
+
+class Clock:
+    """A fake clock that ``wait`` moves on, encoding frames as it goes."""
+
+    def __init__(self, ram: FakeRam) -> None:
+        """Start at 0 s."""
+        self.now, self.ram = 0.0, ram
+
+    def __call__(self) -> float:
+        """The time."""
+        return self.now
+
+    def wait(self, seconds: float) -> None:
+        """Move time on by ``seconds`` and let the encoder run."""
+        import time
+
+        time.sleep(0.002)  # lets the decode thread serve what was queued
+        self.now += seconds
+        self.ram.advance(self.now)
+
+
+class FakeRecorder:
+    """A ``camwebcam.Recorder`` over ``FakeRam``: records what was asked, in order."""
+
+    def __init__(self, ram: FakeRam, clock: Clock, calls: list[str]) -> None:
+        """Use ``ram`` and ``clock``; append each call to ``calls``."""
+        self.ram, self.clock, self.calls = ram, clock, calls
+
+    def peek(self, address: int, length: int) -> bytes:
+        """The fake's RAM."""
+        return self.ram.peek(address, length)
+
+    def start(self) -> None:
+        """Live 0x101, then the movie key."""
+        self.calls.append("start")
+        self.ram.record(self.clock())
+
+    def restart(self) -> None:
+        """Stop, 1.5 s, start (the camera's restart time, camera-log usb-tools-5 runseg)."""
+        self.calls.append("restart")
+        self.ram.recording = False
+        self.clock.wait(1.5)
+        self.ram.record(self.clock())
+
+    def running(self) -> bool:
+        """The camera records."""
+        return self.ram.recording
+
+    def resume(self) -> None:
+        """Start again after the camera ended the recording."""
+        self.calls.append("resume")
+        self.ram.record(self.clock())
+
+    def finish(self) -> tuple[int, int]:
+        """Stop and end the session: 7 writes skipped, the switch word 0 after."""
+        self.calls.append("finish")
+        self.ram.recording = False
+        return 7, 0
+
+    def free_bytes(self) -> int:
+        """The card's free bytes: the same before and after, as with card writes off."""
+        return 1 << 30
+
+    def close(self) -> None:
+        """Give the link back."""
+        self.calls.append("close")
+
+
+class StubDecoder:
+    """Stands in for ``camwebcam.Decoder``: each access unit is one 1920 x 1080 'JPEG' (its own bytes)."""
+
+    def jpegs(self, unit: bytes) -> list[tuple[bytes, int, int]]:
+        """One frame out per unit."""
+        return [(unit, 1920, 1080)]
+
+
+class FakeLink:
+    """A ``camlink.Transport`` over ``FakeRam`` for the movie recipes: the GUI, card and switch words, the movie key.
+
+    Records: live 0x101 starts shooting for the computer (GUI 0x5300) with the switch on, 0x200 clears it (camera-log
+    usb-tools-5); the movie key in 0x5100 or 0x5300 starts or stops a recording, in 0x5302 it returns to 0x5300
+    without recording (results-13 run 1); each recorded frame while the switch is on is one skipped write (I: the
+    count per frame). ``log`` is the transcript.
+    """
+
+    GUI, WRITING, OVERRIDE, MEDIA, SWITCH = 0xBE4FD096, 0xA02B0D08, 0xA02B1FA4, 0xA02B1FA0, 0xBF0EB7FC
+
+    def __init__(self, ram: FakeRam, clock: Clock) -> None:
+        """A camera on its USB screen (GUI 0x6003), card ready, battery 100 %."""
+        self.ram, self.clock = ram, clock
+        self.gui, self.media, self.switch, self.battery = 0x6003, 0xF000, 0, 100
+        self.log: list[tuple[str, str]] = []
+        self.ignore_presses = 0  # movie presses the camera ignores (just after a stop)
+
+    def peek(self, address: int, length: int) -> bytes:
+        """The words above, else the encoder's RAM."""
+        words = {
+            self.GUI: self.gui,
+            self.WRITING: 0,
+            self.OVERRIDE: 0xFFFF,
+            self.MEDIA: self.media,
+            self.SWITCH: self.switch + self.ram.total if self.switch else 0,
+        }
+        if address in words:
+            return struct.pack("<I", words[address])[:length].ljust(length, b"\x00")
+        return self.ram.peek(address, length)
+
+    def live(self, parameter: int) -> int:
+        """0x9487 live."""
+        self.log.append(("live", hex(parameter)))
+        if parameter & 0xFF in (1, 2):
+            self.gui, self.switch = 0x5300, 1 if parameter & 0x100 else 0
+        elif parameter == 0x200:
+            self.switch = 0
+        return 0x2001
+
+    def shell(self, line: str) -> str:
+        """``pwr level`` and the keys."""
+        self.log.append(("shell", line))
+        if line == "pwr level":
+            return f"Level : {self.battery:08X}"
+        if line == "ui key skey 4617 0":
+            if self.ignore_presses:
+                self.ignore_presses -= 1
+            elif self.gui == 0x5302:
+                self.gui = 0x5300
+            elif self.gui in (0x5100, 0x5300):
+                if self.ram.recording:
+                    self.ram.recording = False
+                else:
+                    self.ram.record(self.clock())
+        return ""
+
+    def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
+        """GetStorageIDs and GetStorageInfo (1 GiB free)."""
+        self.log.append(("read", hex(code)))
+        if code == 0x1004:
+            return 0x2001, struct.pack("<II", 1, 0x10001)
+        if code == 0x1005:
+            return 0x2001, bytes(14) + struct.pack("<Q", 1 << 30)
+        return 0x2005, b""
+
+    def events(self) -> bytes:
+        """No events."""
+        return b""
+
+    def close(self) -> None:
+        """Nothing to give back."""
+        self.log.append(("close", ""))

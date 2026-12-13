@@ -1,0 +1,429 @@
+"""Layers 1 and 2 of the camera API for the movie recording that feeds the USB webcam.
+
+Layer 1, at the top: the encoder's memory words, read with peek only (``find_samples``, ``read_samples``,
+``newest_frame``, ``media_state``, ``write_switch``). Layer 2, below: ``MovieRecorder``, which checks the camera's
+state before each action and waits for each result, and raises a ``camrecipes.CameraStateError`` subclass with the
+words it read when the camera cannot do what was asked. Each rule names its camera record. The records are on
+feat/usb-live-view and feat/camera-api: the camera log of usb-tools-2 to usb-tools-6 and
+the usb-live-view experiment notes (section 10 and the camera results of 2026-12-13).
+"""
+
+from __future__ import annotations
+
+import struct
+from collections.abc import Callable
+from typing import Literal
+
+from . import camprim, camrecipes
+from .camlink import END_SESSION, PEEK_MAX, WRITES_OFF, StartError, Transport
+from .camprim import Key
+from .camrecipes import Cam, CameraStateError
+from .camshell import deferred_signals
+from .errors import UnavailableError
+
+Peek = Callable[[int, int], bytes]
+
+# --- layer 1: memory words
+
+#: The AV framework's media sample: class word, second interface word (+0x70), size. The video encoder's 60 samples
+#: hold this capacity at +0x5C. +0x50: frame number; +0x58: frame start; +0x64: byte count + 1 while in flight.
+#: Camera 2026-12-11 (the frame-source notes on feat/usb-live-view).
+SAMPLE_CLASS, SAMPLE_SECOND, SAMPLE_SIZE = 0x7F02FDA8, 0x7F02FD84, 0xF4
+VIDEO_SAMPLES, VIDEO_CAPACITY = 60, 0xBF440
+#: The framework heap: one word, then 7-word entries {request, blocks, smallest, largest, pool, first, last}.
+HEAP = 0xA02C02A0
+#: The media state the movie start check reads: an override (0xFFFF: none), then the card's state. A movie starts
+#: only at 0xF000; 0x1001 is no card (boot lab; 0xF000 on the camera 2026-12-11).
+MEDIA_OVERRIDE, MEDIA_STATE = 0xA02B1FA4, 0xA02B1FA0
+MEDIA_READY = 0xF000
+#: usb-tools' card-write switch: 0 off, else 1 + the movie writes skipped (the card-write notes, camera-log usb-tools-5).
+WRITE_SWITCH = 0xBF0EB7FC
+#: The camera's battery level line and its field (``pwr level``, allow-listed; "Level : 00000064" is 100 %).
+BATTERY_LINE = "pwr level"
+
+
+def _word(peek: Peek, address: int) -> int:
+    """One little-endian 32-bit word."""
+    value: int = struct.unpack("<I", peek(address, 4))[0]
+    return value
+
+
+def find_samples(peek: Peek) -> int:
+    """Return the address of the video encoder's first sample object in the framework heap.
+
+    Args:
+        peek: Camera RAM reader, (address, length) -> bytes.
+
+    Returns:
+        The address of the first of the 60 video samples.
+
+    Raises:
+        UnavailableError: No row of 60 video samples: the camera has not recorded since it started.
+
+    Example:
+        >>> hex(find_samples(link.peek))
+        '0xa02e1234'
+
+    Camera:
+        Heap 0xA02C02A0 and sample class 0x7F02FDA8; camera 2026-12-11 (87 samples on the heap while recording).
+    """
+    words = struct.unpack("<449I", peek(HEAP, 4 * 449))
+    spans = [
+        (words[1 + 7 * k + 5], words[1 + 7 * k + 6])
+        for k in range(64)
+        if words[1 + 7 * k] and 0x60000000 <= words[1 + 7 * k + 5] < 0x68000000
+    ]
+    if not spans:
+        raise UnavailableError("the camera does not record: no movie heap")
+    lo = (min(a for a, _ in spans) + 0x40000000) & ~3
+    hi = (max(b for _, b in spans) + 0x40000004) & ~3
+    tag, found = struct.pack("<I", SAMPLE_CLASS), set()
+    for at in range(lo, hi, PEEK_MAX):
+        data = peek(at, min(PEEK_MAX, hi - at))
+        i = data.find(tag)
+        while 0 <= i <= len(data) - SAMPLE_SIZE:
+            if (
+                i % 4 == 0
+                and struct.unpack_from("<I", data, i + 0x70)[0] == SAMPLE_SECOND
+                and struct.unpack_from("<I", data, i + 0x5C)[0] == VIDEO_CAPACITY
+            ):
+                found.add(at + i)
+            i = data.find(tag, i + 4)
+    for first in sorted(found):
+        if all(first + k * SAMPLE_SIZE in found for k in range(VIDEO_SAMPLES)):
+            return first
+    raise UnavailableError(
+        f"the camera does not record: {len(found)} video samples, not a row of {VIDEO_SAMPLES}"
+    )
+
+
+def read_samples(peek: Peek, first: int) -> dict[int, tuple[int, int]] | None:
+    """Return frame number -> (start address, byte count or 0) of the 60 samples at ``first``, in one peek.
+
+    Args:
+        peek: Camera RAM reader.
+        first: The address ``find_samples`` returned.
+
+    Returns:
+        The table, or None when ``first`` no longer holds the samples.
+
+    Raises:
+        UnavailableError: The link failed.
+
+    Example:
+        >>> read_samples(link.peek, first)[1201]
+        (2737840128, 0)
+
+    Camera:
+        Fields +0x50, +0x58, +0x64 and +0x68 of each sample; camera 2026-12-11.
+    """
+    raw = peek(first, VIDEO_SAMPLES * SAMPLE_SIZE)
+    table: dict[int, tuple[int, int]] = {}
+    for k in range(VIDEO_SAMPLES):
+        at = k * SAMPLE_SIZE
+        if (
+            struct.unpack_from("<I", raw, at)[0] != SAMPLE_CLASS
+            or struct.unpack_from("<I", raw, at + 0x70)[0] != SAMPLE_SECOND
+        ):
+            return None
+        number, start = struct.unpack_from("<II", raw, at + 0x50)
+        count, flying = struct.unpack_from("<II", raw, at + 0x64)
+        if number and 0x40000000 <= start < 0x80000000:
+            start += 0x40000000  # the uncached view, as peek reads it
+        if number and 0xA0000000 <= start < 0xC0000000:
+            table[number] = (start, count - 1 if flying == 1 and count else 0)
+    return table
+
+
+def newest_frame(peek: Peek, first: int) -> int:
+    """Return the highest frame number in the samples at ``first`` (0 when they hold none or moved).
+
+    Example:
+        >>> newest_frame(link.peek, first)
+        1207
+
+    Camera:
+        As ``read_samples``.
+    """
+    table = read_samples(peek, first)
+    return max(table, default=0) if table else 0
+
+
+def media_state(peek: Peek) -> int:
+    """Return the media state the movie start check reads: 0xF000 card ready, 0x1001 no card.
+
+    Example:
+        >>> hex(media_state(link.peek))
+        '0xf000'
+
+    Camera:
+        0xA02B1FA4 (override) and 0xA02B1FA0, read by isTakeEnable 0x7EA928E6; 0xF000 on the camera 2026-12-11.
+    """
+    override = _word(peek, MEDIA_OVERRIDE) & 0xFFFF
+    return override if override != 0xFFFF else _word(peek, MEDIA_STATE) & 0xFFFF
+
+
+def write_switch(peek: Peek) -> int:
+    """Return usb-tools' card-write switch: 0 off, else 1 + the movie writes skipped.
+
+    Example:
+        >>> write_switch(link.peek)
+        2332
+
+    Camera:
+        0xBF0EB7FC (usb-tools-3 and later); 2,331 writes skipped in the 1,119 s run (camera-log usb-tools-5).
+    """
+    return _word(peek, WRITE_SWITCH)
+
+
+# --- layer 2: the recorder
+
+
+class CardNotReady(CameraStateError):
+    """The media state is not 0xF000: no card, a full card or a locked card. No movie key was pressed."""
+
+
+class LowBattery(CameraStateError):
+    """The battery is below ``BATTERY_MIN`` %: the session would end in the middle. Nothing was pressed."""
+
+
+#: The GUI states where the movie key starts a recording: still live view, and live view while shooting for the
+#: computer. A press on the USB screen froze the camera (camera-log usb-tools-2).
+LIVE_VIEW, PC_LIVE_VIEW, FOCUSING, AFTER_SHOT = 0x5100, 0x5300, 0x5101, 0x5302
+RECORD_STATES = (LIVE_VIEW, PC_LIVE_VIEW)
+#: The lowest battery level a session starts with (%).
+BATTERY_MIN = 10
+#: The longest wait for live view after live 0x101 (s); the camera came up in under 3 s in the MTP runs (I).
+LIVE_WAIT = 10.0
+#: How long the movie key is held, as a hand does, and the time the camera ignores it after a stop (Mark One on the
+#: E-M5; the restarts of the camera-log usb-tools-5 runseg took 1.50 to 1.53 s with it).
+HOLD, REC_READY = 0.5, 1.5
+#: How long the encoder gets to show a new frame after a start press, and to stay still after a stop press (s).
+START_WATCH, STOP_WATCH = 3.0, 1.0
+
+
+class MovieRecorder:
+    """The recording that feeds the webcam, over one link: the ``camwebcam.Recorder`` of a real camera.
+
+    Every key press and its release go out together (``deferred_signals``), each with a timed line (``say``).
+    """
+
+    def __init__(self, link: Transport, cam: Cam | None = None) -> None:
+        """Use ``link``; nothing is sent yet."""
+        self.link = link
+        self.cam = cam or Cam(link)
+        self.first = 0  # the encoder's samples, once a recording made them
+
+    # the Recorder protocol
+
+    def peek(self, address: int, length: int) -> bytes:
+        """Read camera RAM (0x9484 peek).
+
+        Raises:
+            UnavailableError: The link failed.
+        """
+        return self.link.peek(address, length)
+
+    def start(self) -> None:
+        """Open our session with card writes off, check the camera, and start recording.
+
+        Raises:
+            LowBattery: below ``BATTERY_MIN`` %.
+            camrecipes.NotInLiveView: no shooting live view within ``LIVE_WAIT`` s.
+            CardNotReady: no card, or a card the camera cannot record to.
+            camrecipes.CardBusy: the camera still writes a photo.
+            StartError: the firmware has no live operation, or no recording started.
+            UnavailableError: the link failed.
+        """
+        answer = camprim.live(self.link, 1 | WRITES_OFF)
+        if answer != 0x2001:
+            raise StartError(
+                f"live answered 0x{answer:04X}: flash the usb-tools-6 build and plug the camera in again"
+            )
+        self._say(
+            "live 0x101: our session, shooting with the cable in, card writes off"
+        )
+        level = int(self.link.shell(BATTERY_LINE).split(":")[-1].strip() or "0", 16)
+        if level < BATTERY_MIN:
+            raise LowBattery(
+                "battery low",
+                {"pwr level": level},
+                "charge the battery, then start again",
+            )
+        self._wait_state(RECORD_STATES, LIVE_WAIT)
+        self._press_start("start")
+
+    def restart(self) -> None:
+        """Stop, wait ``REC_READY``, start again; a second start press if the camera ignored the first.
+
+        Raises:
+            StartError: the recording did not start again.
+            UnavailableError: the link failed.
+        """
+        self._press("stop (planned restart)")
+        self.cam.wait(REC_READY)
+        self._press_start("start (planned restart)")
+
+    def running(self) -> bool:
+        """Return True when the encoder made a frame in the last ``camrecipes.POLL`` * 4 s.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        if not self.first:
+            return False
+        before = newest_frame(self.peek, self.first)
+        self.cam.wait(camrecipes.POLL * 4)
+        return newest_frame(self.peek, self.first) != before
+
+    def resume(self) -> None:
+        """Start recording again after the camera ended it: back to live view first, then the movie key.
+
+        After a shot the camera is in 0x5302, and one movie press takes it to 0x5300 without recording (results-13
+        run 1); a half press ends focusing (0x5101).
+
+        Raises:
+            camrecipes.NotInLiveView: no live view within ``LIVE_WAIT`` s.
+            camrecipes.CardBusy: the camera still writes the photo after ``camrecipes.CARD_WAIT`` s.
+            StartError: the recording did not start.
+            UnavailableError: the link failed.
+        """
+        if not camrecipes.wait_card_idle(self.cam):
+            raise camrecipes.CardBusy(
+                "no movie key", {"media writing": 1}, "wait until the photo is saved"
+            )
+        state = camprim.gui_state(self.link)
+        if state == AFTER_SHOT:
+            self._press("leave the shot screen")
+        elif state == FOCUSING:
+            self._keys(Key.SHUTTER_HALF, "end focusing")
+        self._wait_state(RECORD_STATES, LIVE_WAIT)
+        self._press_start("start (the camera ended the recording)")
+
+    def finish(self) -> tuple[int, int]:
+        """Stop recording if it runs, end our session; return (movie writes skipped, switch word after).
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        if self.running():
+            self._press("stop (end of the session)")
+            self.cam.wait(STOP_WATCH)
+        skipped = max(0, write_switch(self.peek) - 1)
+        camprim.live(self.link, END_SESSION)
+        after = write_switch(self.peek)
+        self._say(
+            f"live 0x200: session ended, {skipped} movie writes skipped, switch word {after}"
+        )
+        return skipped, after
+
+    def free_bytes(self) -> int:
+        """Return the card's free bytes (GetStorageInfo).
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        return camprim.free_bytes(self.link)
+
+    def close(self) -> None:
+        """Give the link back."""
+        self.link.close()
+
+    # the steps
+
+    def _say(self, text: str) -> None:
+        """One timed line."""
+        self.cam.say(text)
+
+    def _wait_state(self, states: tuple[int, ...], wait_for: float) -> None:
+        """Wait until the GUI state is one of ``states``.
+
+        Raises:
+            camrecipes.NotInLiveView: not within ``wait_for`` s; nothing was pressed.
+        """
+        end = self.cam.clock() + wait_for
+        while (state := camprim.gui_state(self.link)) not in states:
+            if self.cam.clock() >= end:
+                raise camrecipes.NotInLiveView(
+                    "no shooting live view",
+                    {"GUI state": state},
+                    "switch the camera off, plug the cable in, switch it on, and choose MTP if it asks",
+                )
+            self.cam.wait(camrecipes.POLL)
+
+    def _press_start(self, why: str) -> None:
+        """Check the card, press the movie key, and wait for the encoder; one more press if it did not start.
+
+        Raises:
+            CardNotReady: the media state is not ``MEDIA_READY``.
+            camrecipes.CardBusy: the camera still writes to the card.
+            StartError: no frame came within ``START_WATCH`` s of the second press.
+        """
+        if (media := media_state(self.peek)) != MEDIA_READY:
+            raise CardNotReady(
+                "no recording",
+                {"media state": media},
+                "put a card in the camera that has free space",
+            )
+        if not camrecipes.wait_card_idle(self.cam):
+            raise camrecipes.CardBusy(
+                "no movie key", {"media writing": 1}, "wait until the photo is saved"
+            )
+        for attempt in range(2):
+            before = self._newest()
+            self._press(why if not attempt else f"{why}, again")
+            end = self.cam.clock() + START_WATCH
+            while self.cam.clock() < end:
+                if self._newest() not in (0, before):
+                    return
+                self.cam.wait(camrecipes.POLL * 2)
+            self.cam.wait(REC_READY)
+        raise StartError(
+            "the camera did not start recording: switch it off and on, then start again"
+        )
+
+    def _newest(self) -> int:
+        """The newest frame number, finding the samples first when a recording made them."""
+        if not self.first:
+            try:
+                self.first = find_samples(self.peek)
+            except UnavailableError:
+                return 0
+        newest = newest_frame(self.peek, self.first)
+        if not newest:  # the samples moved
+            self.first = 0
+        return newest
+
+    def _press(self, why: str) -> None:
+        """Press and release the movie key."""
+        self._keys(Key.MOVIE, why)
+
+    def _keys(self, key: Key, why: str) -> None:
+        """Press ``key``, hold ``HOLD`` s, release; one line with both answers."""
+        answers = []
+        with deferred_signals():
+            for level in (0, 1):
+                answers.append(camprim.ui_key(self.link, key, _level(level)).strip())
+                if not level:
+                    self.cam.wait(HOLD)
+        self._say(f"key {int(key)} ({why}): {' / '.join(a or '-' for a in answers)}")
+
+
+def _level(value: int) -> Literal[0, 1]:
+    """A key level as ``camprim.ui_key`` takes it."""
+    return 0 if value == 0 else 1
+
+
+def open_recorder(
+    open_link: Callable[[], Transport], say: Callable[[str], None]
+) -> MovieRecorder:
+    """Open the camera and return its recorder; nothing is sent beyond the link's own start.
+
+    Example:
+        >>> recorder = open_recorder(lambda: macptp.open_mtp(allow), print)
+
+    Camera:
+        As ``MovieRecorder``.
+    """
+    link = open_link()
+    return MovieRecorder(link, Cam(link, say=say))

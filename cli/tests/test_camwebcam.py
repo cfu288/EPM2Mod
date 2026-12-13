@@ -1,0 +1,312 @@
+"""Tests of the USB webcam (layer 3, ``camwebcam``) with the fake camera of ``fakecam``.
+
+The test names match the emulator and fake-camera plan in experiments/2026-12-13-webcam-rebuild/DESIGN.md, section 4.
+"""
+
+from __future__ import annotations
+
+import http.client
+import inspect
+import threading
+import unittest
+from unittest import mock
+
+from epm2mod import cammovie
+from epm2mod import camwebcam as W
+from epm2mod.errors import UnavailableError
+
+from fake_encoder import Clock, FakeRam, FakeRecorder, StubDecoder
+
+
+def session(
+    seconds: float, unplug: tuple[float, float] | None = None
+) -> tuple[W.Report, list[str]]:
+    """Run a webcam session on the fake camera for ``seconds`` fake s; ``unplug``: (from, to) with no camera."""
+    ram, calls = FakeRam(), list[str]()
+    clock = Clock(ram)
+    report = W.Report()
+
+    def wait(s: float) -> None:
+        """Move time on; pull and put back the cable at the ``unplug`` times."""
+        clock.wait(s)
+        if unplug:
+            ram.unplugged = unplug[0] <= clock() < unplug[1]
+
+    def open_recorder() -> FakeRecorder:
+        """The camera, unless it is unplugged."""
+        if ram.unplugged:
+            raise UnavailableError("no camera")
+        return FakeRecorder(ram, clock, calls)
+
+    W.run(
+        open_recorder,
+        StubDecoder(),
+        W.Latest(),
+        report,
+        threading.Event(),
+        seconds=seconds,
+        say=lambda _: None,
+        clock=clock,
+        wait=wait,
+    )
+    return report, calls
+
+
+class Reader(unittest.TestCase):
+    """``find_samples`` and ``FrameReader`` follow the encoder."""
+
+    def test_follows_and_counts(self) -> None:
+        """Frames come out in order, each whole, none missed; a wrap of the ring loses nothing."""
+        ram = FakeRam()
+        clock = Clock(ram)
+        ram.record(0.0)
+        clock.wait(0.2)
+        reader = W.FrameReader(ram.peek, cammovie.find_samples(ram.peek), clock)
+        numbers: list[int] = []
+        for _ in range(100):  # 10 s: the ring wraps about 7 times
+            numbers += [f.number for f in reader.poll()]
+            clock.wait(0.1)
+        self.assertEqual(numbers, list(range(numbers[0], numbers[-1] + 1)))
+        self.assertEqual(reader.missed, 0)
+
+    def test_behind_counts_missed(self) -> None:
+        """A poll more than 60 frames late counts the lost frames."""
+        ram = FakeRam()
+        clock = Clock(ram)
+        ram.record(0.0)
+        clock.wait(0.2)
+        reader = W.FrameReader(ram.peek, cammovie.find_samples(ram.peek), clock)
+        reader.poll()
+        clock.wait(3.0)
+        reader.poll()
+        self.assertGreater(reader.missed, 0)
+
+    def test_new_recording(self) -> None:
+        """After a restart the reader follows the new numbers from 1."""
+        ram = FakeRam()
+        clock = Clock(ram)
+        ram.record(0.0)
+        clock.wait(1.0)
+        reader = W.FrameReader(ram.peek, cammovie.find_samples(ram.peek), clock)
+        reader.poll()
+        reader.new_recording()
+        ram.record(clock())
+        clock.wait(0.3)
+        self.assertEqual([f.number for f in reader.poll()][:1], [1])
+
+    def test_no_recording(self) -> None:
+        """No samples in the heap: a refusal that names the cause."""
+        ram = FakeRam()
+        ram.mem[cammovie.HEAP][:] = bytes(len(ram.mem[cammovie.HEAP]))
+        with self.assertRaisesRegex(UnavailableError, "does not record"):
+            cammovie.find_samples(ram.peek)
+
+
+class Stream(unittest.TestCase):
+    """``run`` with the fake recorder (W3, W4, W8, W9, W10, W14)."""
+
+    def test_counts(self) -> None:
+        """30 fps served, none missed, every frame whole (W3)."""
+        report, _ = session(20.0)
+        served = [r[2] for r in report.frames]
+        fps = (len(served) - 1) / (served[-1] - served[0])
+        self.assertGreater(fps, 29.5)
+        self.assertEqual(report.missed, 0)
+        self.assertEqual((report.width, report.height), (1920, 1080))
+
+    def test_restart_gap(self) -> None:
+        """A planned restart every SEGMENT s, and no gap over 2 s (W4)."""
+        with mock.patch.object(W, "SEGMENT", 6.0):
+            report, calls = session(20.0)
+        self.assertEqual(calls.count("restart"), 2)  # at 6 s and 13.5 s
+        served = [r[2] for r in report.frames]
+        self.assertLessEqual(max(b - a for a, b in zip(served, served[1:])), 2.0)
+
+    def test_end(self) -> None:
+        """The session ends with ``finish`` then ``close``; the skip count is in the report (W8)."""
+        report, calls = session(2.0)
+        self.assertEqual(calls[-2:], ["finish", "close"])
+        self.assertEqual((report.ended, report.skipped), ("stopped", 7))
+
+    def test_delay(self) -> None:
+        """The median delay from a frame's first sight to its JPEG is at most 50 ms (W9)."""
+        report, _ = session(5.0)
+        delays = sorted(r[2] - r[1] for r in report.frames)
+        self.assertLessEqual(delays[len(delays) // 2], 0.05)
+
+    def test_reconnect(self) -> None:
+        """The camera leaves for 5 s: the same run streams again, and starts the camera again (W10)."""
+        report, calls = session(20.0, unplug=(5.0, 10.0))
+        self.assertEqual(len(report.reconnects), 1)
+        down, up = report.reconnects[0]
+        self.assertLess(up - down, 20.0)
+        self.assertEqual(calls.count("start"), 2)
+        self.assertGreater(max(r[2] for r in report.frames), up)
+
+    def test_resume(self) -> None:
+        """When the camera ends the recording (a shutter press), the run starts it again."""
+        ram, calls = FakeRam(), list[str]()
+        clock = Clock(ram)
+
+        def wait(s: float) -> None:
+            """End the recording once, at 3 s."""
+            clock.wait(s)
+            if 3.0 <= clock() < 3.1:
+                ram.recording = False
+
+        W.run(
+            lambda: FakeRecorder(ram, clock, calls),
+            StubDecoder(),
+            W.Latest(),
+            W.Report(),
+            threading.Event(),
+            seconds=6.0,
+            say=lambda _: None,
+            clock=clock,
+            wait=wait,
+        )
+        self.assertIn("resume", calls)
+
+    def test_first_start_fails(self) -> None:
+        """A camera that is not there at the start: the error goes to the caller (W11, exit 6 in the CLI)."""
+
+        def missing() -> FakeRecorder:
+            """No camera."""
+            raise UnavailableError("no camera")
+
+        with self.assertRaises(UnavailableError):
+            W.run(missing, StubDecoder(), W.Latest(), W.Report(), threading.Event())
+
+    def test_lines(self) -> None:
+        """Every start, restart, reconnect and end is a timed line (W14)."""
+        with mock.patch.object(W, "SEGMENT", 4.0):
+            report, _ = session(12.0, unplug=(5.0, 7.0))
+        said = {text.split(":")[0] for _, text in report.lines}
+        self.assertLessEqual({"start", "restart", "reconnect", "end", "camera left"}, said)
+
+
+class Http(unittest.TestCase):
+    """``serve``: the page and the motion JPEG stream (W7)."""
+
+    def test_early_client(self) -> None:
+        """A client that connects before the first frame gets it when it comes, as one image/jpeg part."""
+        latest, report = W.Latest(), W.Report()
+        server = W.serve(latest, report, 0)
+        self.addCleanup(server.shutdown)
+        conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn.request("GET", "/stream.mjpg", headers={"User-Agent": "OBS"})
+        answer = conn.getresponse()
+        self.assertIn("multipart/x-mixed-replace", answer.getheader("Content-Type", ""))
+        latest.put(b"\xff\xd8frame\xff\xd9")
+        head = answer.fp.readline() + answer.fp.readline() + answer.fp.readline()
+        self.assertIn(b"image/jpeg", head)
+        answer.fp.readline()
+        self.assertEqual(answer.fp.read(9), b"\xff\xd8frame\xff\xd9")
+        conn.close()
+
+    def test_page(self) -> None:
+        """``/`` is a page with the stream only, on black."""
+        server = W.serve(W.Latest(), W.Report(), 0)
+        self.addCleanup(server.shutdown)
+        conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn.request("GET", "/")
+        self.assertIn(b"/stream.mjpg", conn.getresponse().read())
+        conn.close()
+
+
+def h264(width: int, height: int, count: int) -> list[bytes]:
+    """``count`` gray frames as H.264 access units (libx264 through PyAV)."""
+    import fractions
+
+    import av
+
+    enc = av.CodecContext.create("libx264", "w")
+    enc.width, enc.height, enc.pix_fmt = width, height, "yuv420p"
+    enc.time_base = fractions.Fraction(1, 30)
+    units = []
+    for i in range(count):
+        frame = av.VideoFrame(width, height, "yuv420p")
+        frame.pts = i
+        units += [bytes(p) for p in enc.encode(frame)]
+    return units + [bytes(p) for p in enc.encode(None)]
+
+
+class Decode(unittest.TestCase):
+    """``Decoder``: H.264 in, JPEGs of the width asked out (W12)."""
+
+    def test_width(self) -> None:
+        """A 1920 x 1080 stream at --width 1280 gives 1280 x 720 JPEGs."""
+        try:
+            import av  # noqa: F401
+            from PIL import Image
+        except ImportError:
+            self.skipTest("PyAV or Pillow not installed (uv sync --extra webcam)")
+        import io
+
+        decoder = W.Decoder(1280)
+        out = [j for unit in h264(1920, 1080, 3) for j in decoder.jpegs(unit)]
+        self.assertTrue(out)
+        jpeg, width, height = out[0]
+        self.assertEqual((width, height), (1920, 1080))
+        self.assertEqual(Image.open(io.BytesIO(jpeg)).size, (1280, 720))
+
+
+class Verdicts(unittest.TestCase):
+    """``verdicts`` decides each requirement from a saved report."""
+
+    def good(self) -> dict[str, object]:
+        """A report that passes: 1,100 s at 29.97 fps, one restart gap of 1.9 s."""
+        rows, t, n = [], 0.0, 0
+        while t < 1100:
+            n += 1
+            rows.append((n, t - 0.02, t))
+            t += 1.9 if n == 18000 else 1001 / 30000
+        return {
+            "product": 0x012F,
+            "width": 1920,
+            "height": 1080,
+            "frames": rows,
+            "missed": 0,
+            "skipped": 2000,
+            "free_before": 5,
+            "free_after": 5,
+            "switch_after": 0,
+            "clients": {"127.0.0.1 OBS": 30000},
+            "lines": [(0.0, "start: x"), (1100.0, "end: y")],
+            "ended": "stopped",
+        }
+
+    def test_pass(self) -> None:
+        """Every requirement passes on a good report."""
+        self.assertEqual([v[0] for v in W.verdicts(self.good()) if not v[1]], [])
+
+    def test_fail(self) -> None:
+        """A long gap, a card write and Storage mode each fail their requirement."""
+        bad = self.good()
+        bad["product"], bad["free_after"] = 0x0122, 4
+        rows = list(bad["frames"])  # type: ignore[call-overload]
+        bad["frames"] = rows[:500] + [(n, s + 3, t + 3) for n, s, t in rows[500:]]
+        failed = {v[0] for v in W.verdicts(bad) if not v[1]}
+        self.assertLessEqual({"W2", "W4", "W5"}, failed)
+
+
+class NoAdmin(unittest.TestCase):
+    """W1: nothing in the webcam asks for admin rights."""
+
+    def test_no_sudo(self) -> None:
+        """No string of the module names sudo."""
+        self.assertNotIn("sudo", inspect.getsource(W))
+
+
+class Boundary(unittest.TestCase):
+    """Layer 3 acts on the camera only through its ``Recorder`` (layer 2)."""
+
+    def test_no_actions(self) -> None:
+        """``camwebcam`` imports no primitive or recipe module and sends no key, live or shell line itself."""
+        source = inspect.getsource(W)
+        for word in ("camprim", "camrecipes", "ui_key", ".live(", ".shell(", "macptp"):
+            self.assertNotIn(word, source)
+
+
+if __name__ == "__main__":
+    unittest.main()

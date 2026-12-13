@@ -1,0 +1,122 @@
+"""Tests of the movie recipes (``cammovie``, layers 1 and 2) with the fake camera of ``fake_encoder``.
+
+The golden transcript ``golden/webcam-transcripts.json`` holds what a session sends, in order; update it only after a
+camera run shows the new sequence works (write it with ``EPM2MOD_GOLDEN=write``).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import unittest
+from pathlib import Path
+
+from epm2mod import cammovie as M
+from epm2mod import camlink, camrecipes
+
+from fake_encoder import Clock, FakeLink, FakeRam
+
+GOLDEN = Path(__file__).with_name("golden") / "webcam-transcripts.json"
+
+
+def camera() -> tuple[FakeLink, M.MovieRecorder, list[str]]:
+    """A fake camera on its USB screen and a recorder on it; the list gets the recorder's lines."""
+    ram = FakeRam()
+    clock = Clock(ram)
+    link = FakeLink(ram, clock)
+    said: list[str] = []
+    cam = camrecipes.Cam(link, say=said.append, wait=clock.wait, clock=clock)
+    return link, M.MovieRecorder(link, cam), said
+
+
+class Session(unittest.TestCase):
+    """A whole session: start, a planned restart, finish."""
+
+    def test_golden(self) -> None:
+        """What the session sends equals the golden transcript."""
+        link, rec, _ = camera()
+        rec.start()
+        rec.restart()
+        skipped, after = rec.finish()
+        rec.close()
+        self.assertGreater(skipped, 0)
+        self.assertEqual(after, 0)
+        sent = [list(row) for row in link.log]
+        if os.environ.get("EPM2MOD_GOLDEN") == "write":
+            GOLDEN.parent.mkdir(exist_ok=True)
+            GOLDEN.write_text(json.dumps({"start, restart, finish": sent}, indent=1) + "\n")
+        self.assertEqual(sent, json.loads(GOLDEN.read_text())["start, restart, finish"])
+
+    def test_lines(self) -> None:
+        """Every press and the session's end is a line (W14)."""
+        _, rec, said = camera()
+        rec.start()
+        rec.finish()
+        self.assertTrue(any(line.startswith("key 4617 (start)") for line in said))
+        self.assertTrue(any(line.startswith("live 0x200") for line in said))
+
+    def test_second_press(self) -> None:
+        """A start press the camera ignores gets one more press."""
+        link, rec, said = camera()
+        link.ignore_presses = 1
+        rec.start()
+        self.assertTrue(rec.running())
+        self.assertTrue(any("again" in line for line in said))
+
+
+class Refusals(unittest.TestCase):
+    """W11: each cause is its own error, and no movie key goes out."""
+
+    def pressed(self, link: FakeLink) -> bool:
+        """True if the movie key was sent."""
+        return any(line.startswith("ui key skey 4617") for _, line in link.log)
+
+    def test_not_live_view(self) -> None:
+        """A camera that stays on its USB screen: NotInLiveView."""
+        link, rec, _ = camera()
+        link.live = lambda parameter: 0x2001  # type: ignore[method-assign]
+        with self.assertRaises(camrecipes.NotInLiveView):
+            rec.start()
+        self.assertFalse(self.pressed(link))
+
+    def test_no_card(self) -> None:
+        """Media state 0x1001: CardNotReady."""
+        link, rec, _ = camera()
+        link.media = 0x1001
+        with self.assertRaises(M.CardNotReady):
+            rec.start()
+        self.assertFalse(self.pressed(link))
+
+    def test_low_battery(self) -> None:
+        """Battery 5 %: LowBattery."""
+        link, rec, _ = camera()
+        link.battery = 5
+        with self.assertRaises(M.LowBattery):
+            rec.start()
+        self.assertFalse(self.pressed(link))
+
+    def test_old_firmware(self) -> None:
+        """A firmware without live: StartError naming the build."""
+        link, rec, _ = camera()
+        link.live = lambda parameter: 0x2005  # type: ignore[method-assign]
+        with self.assertRaisesRegex(camlink.StartError, "usb-tools-6"):
+            rec.start()
+        self.assertFalse(self.pressed(link))
+
+
+class Live(unittest.TestCase):
+    """Back to live view after a shot."""
+
+    def test_after_shot(self) -> None:
+        """In 0x5302 one movie press returns to 0x5300, a second starts the recording (results-13 run 1)."""
+        link, rec, _ = camera()
+        rec.start()
+        link.ram.recording, link.gui = False, 0x5302
+        rec.resume()
+        presses = [line for _, line in link.log if line == "ui key skey 4617 0"]
+        self.assertEqual(len(presses), 3)
+        self.assertTrue(rec.running())
+
+
+if __name__ == "__main__":
+    unittest.main()

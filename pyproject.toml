@@ -9,6 +9,8 @@ dependencies = ["epm2mod"]
 [project.optional-dependencies]
 # `uv sync --extra usb`: the USB backend of `epm2mod camera` (pyusb with a bundled libusb), next to the dev group.
 usb = ["epm2mod[usb]"]
+# `uv sync --extra webcam`: PyAV for `epm2mod camera webcam`.
+webcam = ["epm2mod[webcam]"]
 
 [dependency-groups]
 dev = ["black>=24", "mypy>=1.10", "numpy>=1.24", "pillow", "pyflakes"]
