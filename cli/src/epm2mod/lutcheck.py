@@ -39,12 +39,18 @@ WB, SUNNY = camprim.InfoId(9), 1
 #: The settings that the card script and the check change; the check writes each back at the end.
 CHANGED = tuple(
     camprim.InfoId(i)
-    for i in (9, 111, 363, 406, *range(414, 425), 469, 527, 447, 448, 449)
+    for i in (9, 82, 111, 363, 406, *range(414, 425), 469, 527, 447, 448, 449)
 )
-#: How long the card may take to come back to this computer after the camera's session ends.
+#: How long the card may take to mount once the camera is back.
 MOUNT_WAIT = 60.0
-#: How long the card script takes to load the look pack and develop 13 JPEGs (about 2.5 s each, camera 2026-12-08).
-DEVELOP_WAIT = 75.0
+#: How long each half of the power cycle may take: the cable pulled, then the run done and the camera back.
+CYCLE_WAIT = 600.0
+#: The hand steps of the power cycle that the card runner's armed run needs (camera 2026-12-08).
+POWER_CYCLE = (
+    "Pull the cable: the camera switches off. Press ON/OFF and keep your hands off the camera. "
+    "When it has focused three times in a row, or after 5 minutes, press ON/OFF to switch it off. "
+    "Plug the cable back in and press nothing."
+)
 #: The most mean ΔE2000 between this run's Natural JPEG and the reading of the model data.
 NATURAL_LIMIT = 1.0
 #: The modules whose camera behaviour a pass shows (the evidence lines of the camera log's README).
@@ -329,6 +335,9 @@ class Card(Protocol):
     def unmount(self) -> None:
         """Unmount the card, so the camera's shell can open."""
 
+    def present(self) -> bool:
+        """Return whether the camera's disk is connected to this computer (mounted or not)."""
+
 
 class UdisksCard:
     """The camera's card on Linux, mounted with udisksctl (no root): the FAT partition of the camera's disk."""
@@ -385,6 +394,14 @@ class UdisksCard:
                 capture_output=True,
             )
 
+    def present(self) -> bool:
+        """Return whether the camera's disk is connected; find its partition again (it may get a new name)."""
+        try:
+            self.device = self._find()
+        except CheckError:
+            return False
+        return True
+
 
 class DiskutilCard:
     """The camera's card on macOS: the mounted volume that holds DCIM and whose disk is the camera's (diskutil's media
@@ -431,6 +448,17 @@ class DiskutilCard:
         """Unmount the card."""
         if self.device is not None:
             subprocess.run(["diskutil", "unmount", self.device], capture_output=True)
+
+    def present(self) -> bool:
+        """Return whether the camera's disk is connected: its known device, or (after a new plug-in, when macOS has
+        mounted it) the volume found again."""
+        if self.device is not None and self.info(self.device):
+            return True
+        try:
+            self.device = self._find()
+        except CheckError:
+            return False
+        return True
 
 
 def _diskutil_info(target: str) -> dict[str, Any]:
@@ -485,21 +513,15 @@ def save_settings(link: camlink.Transport) -> Saved:
     }
 
 
-def shell_start(link: camlink.Transport, cam: camrecipes.Cam, saved: Saved) -> None:
-    """Over the camera's shell: set White Balance Sunny, start the card script, and wait until it has developed the RAW.
+def shell_arm(link: camlink.Transport, cam: camrecipes.Cam, saved: Saved) -> None:
+    """Over the camera's shell: set White Balance Sunny and arm the card script for the camera's next start.
 
     Raises:
-        StartFailed: when the card script does not start, or a line fails (with ``saved``).
+        StartFailed: when a line fails (with ``saved``).
     """
     try:
         camrecipes.set_setting(cam, WB, SUNNY)
-        if not camrecipes.start_card_script(cam):
-            raise CheckError(
-                f"the card script did not start in {camrecipes.RUNNER_START_WAIT:.0f} s (GUI state "
-                f"0x{camprim.gui_state(link):04X}; the runner starts only in still-shooting live view, 0x51xx)"
-            )
-        cam.wait(DEVELOP_WAIT)
-        camrecipes.wait_card_idle(cam)
+        camrecipes.arm_card_script(cam)
     except (CheckError, PermissionError, UnavailableError) as error:
         raise StartFailed(str(error), saved) from None
 
@@ -507,10 +529,8 @@ def shell_start(link: camlink.Transport, cam: camrecipes.Cam, saved: Saved) -> N
 def shell_restore(
     link: camlink.Transport, cam: camrecipes.Cam, saved: Saved, reload: bool
 ) -> None:
-    """Over the camera's shell, in a new connection: end the camera's PC session (in it the camera keeps the card from
-    this computer), write back the saved settings, and with ``reload`` ask the camera to load the card's look pack
-    again (Load Looks 0, at its next screen)."""
-    camprim.live(link, camprim.LiveMode.END_SESSION)
+    """Over the camera's shell, in a new connection: write back the saved settings, and with ``reload`` ask the camera
+    to load the card's look pack again (Load Looks 0, at its next screen)."""
     table = {i: (c, s, 0, 0, 0) for i, (c, s) in saved.items()}
     guard = getattr(link, "guard", None)
     if guard is not None:
@@ -537,11 +557,11 @@ def saved_of(words: Sequence[str]) -> Saved:
 class Shell(Protocol):
     """How the check reaches the camera's shell in USB mode Storage."""
 
-    def start(self) -> Saved:
-        """Save the settings and run ``shell_start``; return the saved settings.
+    def arm(self) -> Saved:
+        """Save the settings and run ``shell_arm``; return the saved settings.
 
         Raises:
-            StartFailed: as ``shell_start``.
+            StartFailed: as ``shell_arm``.
         """
 
     def restore(self, saved: Saved, reload: bool) -> None:
@@ -559,16 +579,16 @@ class DirectShell:
         """Use ``connect`` to open the link and ``cam_of`` for the recipe context."""
         self.connect, self.cam_of = connect, cam_of
 
-    def start(self) -> Saved:
-        """Open the link, save the settings and run ``shell_start``.
+    def arm(self) -> Saved:
+        """Open the link, save the settings and run ``shell_arm``.
 
         Raises:
-            StartFailed: as ``shell_start``.
+            StartFailed: as ``shell_arm``.
         """
         link = self.connect()
         try:
             saved = save_settings(link)
-            shell_start(link, self.cam_of(link), saved)
+            shell_arm(link, self.cam_of(link), saved)
             return saved
         finally:
             link.close()
@@ -632,18 +652,18 @@ class RequestShell:
             f"the request server did not answer {name} in {self.timeout:.0f} s: is the cable helper running?"
         )
 
-    def start(self) -> Saved:
-        """Request the program's start step; return the settings it saved.
+    def arm(self) -> Saved:
+        """Request the program's arm step; return the settings it saved.
 
         Raises:
             StartFailed: when the step fails after it saved the settings.
             CheckError: when it fails before.
         """
         try:
-            text = self._request("lut-check-start", ["start"])
+            text = self._request("lut-check-arm", ["arm"])
         except CheckError as error:
             saved = self._saved(
-                (self.outbox / "lut-check-start.log").read_text(errors="replace")
+                (self.outbox / "lut-check-arm.log").read_text(errors="replace")
             )
             if saved:
                 raise StartFailed(str(error), saved) from None
@@ -681,6 +701,31 @@ def mount_waiting(
             waited += 2.0
 
 
+def prompt_power_cycle(
+    card: Card,
+    say: Callable[[str], None],
+    wait: Callable[[float], None],
+    timeout: float = CYCLE_WAIT,
+) -> None:
+    """Have the person switch the camera off and on, so that the armed card script runs, and return once the camera's
+    disk is back on this computer. A rig with cable power and an ON/OFF finger replaces this step.
+
+    Raises:
+        CheckError: when the cable is not pulled, or the camera is not back, within ``timeout`` each.
+    """
+    say(POWER_CYCLE)
+    for want, what in (
+        (False, "the cable was not pulled"),
+        (True, "the camera did not come back"),
+    ):
+        waited = 0.0
+        while card.present() != want:
+            if waited >= timeout:
+                raise CheckError(f"{what} in {timeout:.0f} s")
+            wait(2.0)
+            waited += 2.0
+
+
 def run(
     card: Card,
     shell: Shell,
@@ -688,21 +733,23 @@ def run(
     script: bytes,
     raw: bytes,
     backup: Path,
+    power_cycle: Callable[[Card], None],
     wait: Callable[[float], None],
     say: Callable[[str], None] = print,
 ) -> list[bytes]:
-    """Develop the test RAW on the camera with the look pack's film simulations, hands-free, and return the 13 JPEGs.
+    """Develop the test RAW on the camera with the look pack's film simulations, and return the 13 JPEGs.
 
     The camera is in USB mode Storage. With the card mounted, ``run`` copies the card's EPM2LOOK.BIN and EPM2CMD.BIN to
     ``backup``, then copies the test RAW as the last picture of the card's last picture folder, the card script and
-    the look pack. With the card unmounted, the shell sets White Balance Sunny and starts the card script, which loads
-    the look pack and develops the RAW with RAW Data Edit → ART BKT. Then, whatever happened, the shell first writes
-    back each setting of ``CHANGED`` (with no card needed). With the card mounted again, ``run`` reads the 13 new
-    JPEGs, deletes them and every file it copied, and puts back the files from ``backup``. Last, the shell asks the
-    camera to load the look pack again.
+    the look pack. With the card unmounted, the shell sets White Balance Sunny and arms the card script. In
+    ``power_cycle`` the camera is switched off and on: at its start the card script loads the look pack and develops
+    the RAW with RAW Data Edit → ART BKT. With the card mounted again, ``run`` reads the 13 new JPEGs, deletes them and
+    every file it copied, and puts back the files from ``backup``. Last, the shell writes back each setting of
+    ``CHANGED`` and asks the camera to load the look pack again. The settings are written back also when the card
+    does not come back.
 
     Raises:
-        CheckError: when the card has no picture folder, the card script does not start, the card does not come back
+        CheckError: when the card has no picture folder, the arm or the power cycle fails, the card does not come back
             (with the files left on it and the backup), or the JPEGs do not all come.
         PermissionError: when the allow-list refuses a line (nothing is sent).
         UnavailableError: when the link fails or the camera does not answer.
@@ -714,41 +761,46 @@ def run(
     for name in kept:
         (backup / name).write_bytes((top / name).read_bytes())
     say(f"the card's {', '.join(kept) or 'no file'} kept in {backup}")
-    before = pictures(top)
-    copied = [folder / CHECK_RAW, top / CARD_SCRIPT, top / LOOK_PACK]
+    before = {p.relative_to(top) for p in pictures(top)}
+    copied = [
+        p.relative_to(top)
+        for p in (folder / CHECK_RAW, top / CARD_SCRIPT, top / LOOK_PACK)
+    ]
     for path, data in zip(copied, (raw, script, look_pack)):
-        path.write_bytes(data)
+        (top / path).write_bytes(data)
     card.unmount()
     saved: Saved = {}
-    failed: StartFailed | None = None
+    failed: CheckError | None = None
     try:
-        saved = shell.start()
+        saved = shell.arm()
+        power_cycle(card)
     except StartFailed as error:
         saved, failed = error.saved, error
-    finally:
+    except CheckError as error:
+        failed = error
+    back = mount_waiting(card, wait)
+    if back is None:
         if saved:
             shell.restore(saved, reload=False)
-    top_again = mount_waiting(card, wait)
-    if top_again is None:
-        left = [p.relative_to(top).as_posix() for p in copied]
         raise CheckError(
-            f"the card did not come back in {MOUNT_WAIT:.0f} s: on it are left {', '.join(left)} and any new JPEG; "
-            f"the card's own files are in {backup}"
-            + (f"; the start failed: {failed}" if failed else "")
+            f"the card did not come back in {MOUNT_WAIT:.0f} s: on it are left "
+            f"{', '.join(p.as_posix() for p in copied)} and any new JPEG; the card's own files are in {backup}"
+            + (f"; {failed}" if failed else "")
         )
-    new = sorted(pictures(top_again) - {top_again / p.relative_to(top) for p in before})
+    top = back
+    new = sorted(p for p in pictures(top) if p.relative_to(top) not in before)
     jpegs = [p.read_bytes() for p in new[:JPEGS]]
-    for path in [*new, *(top_again / p.relative_to(top) for p in copied)]:
+    for path in [*new, *(top / p for p in copied)]:
         path.unlink(missing_ok=True)
     for name in kept:
-        (top_again / name).write_bytes((backup / name).read_bytes())
+        (top / name).write_bytes((backup / name).read_bytes())
     card.unmount()
-    if LOOK_PACK in kept:
-        shell.restore({}, reload=True)
+    if saved:
+        shell.restore(saved, reload=LOOK_PACK in kept)
     if failed is not None:
         raise CheckError(str(failed))
     if len(jpegs) < JPEGS:
-        raise CheckError(f"{len(jpegs)} of {JPEGS} JPEGs came in {DEVELOP_WAIT:.0f} s")
+        raise CheckError(f"{len(jpegs)} of {JPEGS} JPEGs are on the card")
     return jpegs
 
 

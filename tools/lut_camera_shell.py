@@ -2,11 +2,11 @@
 
 On macOS the camera's USB mode Storage needs root, so the command asks the helper to run this program of the checkout:
 
-    uv run python tools/lut_camera_shell.py start
+    uv run python tools/lut_camera_shell.py arm
     uv run python tools/lut_camera_shell.py restore [--reload] ID=CURRENT:STORED ...
 
-start prints the saved settings on one line ("saved 9=0:0 ..."), then sets White Balance Sunny, starts the card
-script and waits until it has developed the test RAW. restore writes the saved settings back and, with --reload, asks
+arm prints the saved settings on one line ("saved 9=0:0 ..."), then sets White Balance Sunny and arms the card
+script for the camera's next start. restore writes the saved settings back and, with --reload, asks
 the camera to load the card's look pack again. Exit status 0: done.
 """
 
@@ -20,7 +20,7 @@ from epm2mod.paths import repo_paths
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=("start", "restore"))
+    ap.add_argument("step", choices=("arm", "restore"))
     ap.add_argument("--reload", action="store_true")
     ap.add_argument("saved", nargs="*")
     a = ap.parse_args()
@@ -28,10 +28,10 @@ def main() -> int:
     link = camlink.open_shell(allow, "storage")
     try:
         cam = camrecipes.Cam(link, say=print)
-        if a.step == "start":
+        if a.step == "arm":
             saved = lutcheck.save_settings(link)
             print("saved " + " ".join(lutcheck.saved_words(saved)), flush=True)
-            lutcheck.shell_start(link, cam, saved)
+            lutcheck.shell_arm(link, cam, saved)
         else:
             lutcheck.shell_restore(link, cam, lutcheck.saved_of(a.saved), a.reload)
     except lutcheck.CheckError as error:

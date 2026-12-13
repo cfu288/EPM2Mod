@@ -1475,22 +1475,19 @@ def wait_card_idle(cam: Cam, timeout: float = CARD_WAIT) -> bool:
 
 #: Load Looks: 0 loads EPM2LOOK.BIN at the next GUI state; it reads 1 once loaded (the allow-list).
 LOAD_LOOKS = camprim.InfoId(449)
-#: The card runner's row: 2 is the stored arm, which starts one run at the next still-shooting live view (the
-#: allow-list); the camera sets it back to 1 when the run starts.
+#: The card runner's row: 2 is the stored arm, which starts one run at the next start of the camera, once it shows
+#: still-shooting live view (the allow-list); the camera sets it back to 1 when the run starts.
 RUNNER = camprim.InfoId(448)
-#: How long the run may take to start after live view opens.
-RUNNER_START_WAIT = 30.0
 
 
-def start_card_script(cam: Cam, wait_for: float = RUNNER_START_WAIT) -> bool:
-    """Start the card's EPM2CMD.BIN with the cable in: store the runner's arm, then open live view with live.
+def arm_card_script(cam: Cam) -> None:
+    """Arm the card's EPM2CMD.BIN to run once at the camera's next start, and set USB Mode to Storage, so that after
+    the run the camera connects as a disk again with no selection screen.
+
+    Pull the cable after it: the camera switches off. At the next start the run begins by itself.
 
     Args:
         cam: The recipe context (``Cam``).
-        wait_for: How long to wait for the run to start, in seconds.
-
-    Returns:
-        True once the camera has set the runner's row back to 1 (the run started); False after ``wait_for``.
 
     Raises:
         PermissionError: The allow-list rejected a line; nothing was sent.
@@ -1498,21 +1495,11 @@ def start_card_script(cam: Cam, wait_for: float = RUNNER_START_WAIT) -> bool:
         UnavailableError: The link failed or the camera did not respond.
 
     Example:
-        >>> start_card_script(cam)
-        True
+        >>> arm_card_script(cam)
 
     Camera:
-        Setting 448 = 2 written in Storage starts one run at the next still-shooting live view (camera 2026-12-08,
-        the card runner's guide); live 0x101 opens live view with the cable in (camera live, 2026-12-12). The two
-        together over Storage: untested on camera.
+        armed-1, 2026-12-08: 82 = 0 and 448 = 2 written in Storage survived the pull; at the next start the run began
+        after 1.7 s and ended with status 0, and the next plug-in gave the disk with no selection screen.
     """
+    set_usb_mode(cam, UsbMode.STORAGE)
     set_setting(cam, RUNNER, 2)
-    camprim.live(cam.link, camprim.LiveMode.SHOOT_WRITES_OFF)
-    waited = 0.0
-    while camprim.get_camera_info(cam.link, RUNNER) != 1:
-        if waited >= wait_for:
-            cam.say(f"the card script did not start in {wait_for:.0f} s")
-            return False
-        cam.wait(POLL)
-        waited += POLL
-    return True

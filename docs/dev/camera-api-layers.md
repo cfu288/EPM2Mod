@@ -3047,20 +3047,19 @@ True
 
 Camera: `camprim.MEDIA_WRITING` 0xA02B0D08; camera mflag1 2026-12-12; freezes: teth6 and movx6.
 
-#### `start_card_script`
+#### `arm_card_script`
 
 ```python
-camrecipes.start_card_script(cam: Cam, wait_for: float = 30.0) -> bool
+camrecipes.arm_card_script(cam: Cam) -> None
 ```
 
-Start the card's EPM2CMD.BIN with the cable in: store the runner's arm, then open live view with live.
+Arm the card's EPM2CMD.BIN to run once at the camera's next start, and set USB Mode to Storage, so that after the run the camera connects as a disk again with no selection screen.
+
+Pull the cable after it: the camera switches off. At the next start the run begins by itself.
 
 Arguments:
 
 - `cam`: The recipe context (`Cam`).
-- `wait_for`: How long to wait for the run to start, in seconds.
-
-Returns: True once the camera has set the runner's row back to 1 (the run started); False after `wait_for`.
 
 Errors:
 
@@ -3071,11 +3070,10 @@ Errors:
 Example:
 
 ```python
->>> start_card_script(cam)
-True
+>>> arm_card_script(cam)
 ```
 
-Camera: Setting 448 = 2 written in Storage starts one run at the next still-shooting live view (camera 2026-12-08, the card runner's guide); live 0x101 opens live view with the cable in (camera live, 2026-12-12). The two together over Storage: untested on camera.
+Camera: armed-1, 2026-12-08: 82 = 0 and 448 = 2 written in Storage survived the pull; at the next start the run began after 1.7 s and ended with status 0, and the next plug-in gave the disk with no selection screen.
 
 ### The recipes' state errors
 

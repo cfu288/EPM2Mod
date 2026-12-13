@@ -1387,7 +1387,7 @@ def _lut_convert(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
-    """Run ``epm2mod lut camera-check``: develop the test RAW on the camera with the fitted test LUTs, hands-free, and
+    """Run ``epm2mod lut camera-check``: develop the test RAW on the camera with the fitted test LUTs, with one power cycle by hand, and
     score the JPEGs."""
     import subprocess
 
@@ -1430,8 +1430,20 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
     backup = (
         checkout.output_folder() / "lut-check-backup" / time.strftime("%Y%m%d-%H%M%S")
     )
+
+    def say(text: str) -> None:  # stderr, so that --json stays one object
+        print(text, file=sys.stderr, flush=True)
+
     jpegs = lutcheck.run(
-        card, shell, lutcheck.pack(slots), script, raw, backup, time.sleep
+        card,
+        shell,
+        lutcheck.pack(slots),
+        script,
+        raw,
+        backup,
+        lambda card: lutcheck.prompt_power_cycle(card, say, time.sleep),
+        time.sleep,
+        say,
     )
     layout = testraw.load_layout(checkout.location("lut_layout"))
     accuracy = lutcheck.load_accuracy(checkout.location("lut_accuracy"))
