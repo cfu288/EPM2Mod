@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import contextlib
+import csv
 import io
 import json
 import os
@@ -680,8 +681,8 @@ COMMANDS: dict[str, Command] = {
         Command(
             "camera",
             DEVELOPERS,
-            "Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff).",
-            "nothing by itself: give an action (run, snapshot or diff)",
+            "Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff, commands).",
+            "nothing by itself: give an action (run, snapshot, diff or commands)",
             True,
             "",
             ("epm2mod camera run --help",),
@@ -817,6 +818,23 @@ COMMANDS: dict[str, Command] = {
                 6: "no camera in USB mode MTP, no agent, a firmware without usb-tools, no live view, no card, a low "
                 "battery, or PyAV missing",
             },
+        ),
+        Command(
+            "camera commands",
+            DEVELOPERS,
+            "List every command of the camera's shell that the stock firmware accepts, or those that match words.",
+            "a line per command: the command, its status (allowed, never-send, not-yet-tested), its outcome in the "
+            "emulator, its help line or how it reads its arguments",
+            True,
+            "",
+            (
+                "epm2mod camera commands --search power",
+                "epm2mod camera commands --search rtc --json",
+            ),
+            {
+                "commands": "one object per matching command: the columns of the inventory and of its status file",
+            },
+            {1: "no command matches"},
         ),
         Command(
             "script",
@@ -1927,6 +1945,45 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
     return 0 if tethered and all(passed for _, passed, _ in checks) else DIFFERS
 
 
+def _cam_commands(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera commands``: print the inventory's rows that hold every search word (developers)."""
+
+    def table(path: Path) -> list[dict[str, str]]:
+        """Return the rows of a tab-separated file as dictionaries."""
+        with open(path, newline="") as fh:
+            reader = csv.DictReader(
+                fh, delimiter="\t", quoting=csv.QUOTE_NONE, escapechar="\\"
+            )
+            return list(reader)
+
+    checkout = ctx.checkout()
+    status = {r["command"]: r for r in table(checkout.cam_command_status)}
+    rows = [
+        {
+            **r,
+            **{k: v for k, v in status.get(r["command"], {}).items() if k != "command"},
+        }
+        for r in table(checkout.cam_commands)
+    ]
+    words = [w.lower() for w in args.search]
+    # what the firmware shows: not the outcome or the status reason, whose own words ("powers off") would match
+    fields = ("command", "help", "arguments", "answer", "handler")
+    hits = [
+        r
+        for r in rows
+        if all(w in "\t".join(r.get(k, "") for k in fields).lower() for w in words)
+    ]
+    if args.json:
+        _document(args.command_name, True, commands=hits)
+    else:
+        for r in hits:
+            print(
+                f"{r['command']:<28} {r.get('status', '?'):<14} {r['outcome'][:24]:<24} "
+                f"{r['help'] or r['arguments']}"
+            )
+    return 0 if hits else DIFFERS
+
+
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
     from . import camshell
@@ -2237,6 +2294,7 @@ HANDLERS: dict[str, Handler] = {
     "camera usb-mode": _cam_usb_mode,
     "camera battery": _cam_battery,
     "camera webcam": _cam_webcam,
+    "camera commands": _cam_commands,
     "script check": _script,
     "script stage": _script,
     "script show": _script,
@@ -2741,6 +2799,15 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             default=0,
             help="with --tether: take N photos from this computer during the stream, one after another",
         )
+    elif command == "camera commands":
+        parser.add_argument(
+            "--search",
+            metavar="WORD",
+            nargs="+",
+            default=[],
+            help="show only the commands whose row holds every WORD (any case): a name, a help word, an address",
+        )
+        _add_json(parser)
     elif command == "camera diff":
         parser.add_argument("a", metavar="A", help="the earlier snapshot")
         parser.add_argument("b", metavar="B", help="the later snapshot")

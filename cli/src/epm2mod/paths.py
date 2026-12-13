@@ -193,6 +193,16 @@ class RepoPaths:
         return self.location("cam_allow")
 
     @property
+    def cam_commands(self) -> Path:
+        """Every word the stock firmware's shell accepts, one row each (a TSV file that gen/shell-inventory writes)."""
+        return self.location("cam_commands")
+
+    @property
+    def cam_command_status(self) -> Path:
+        """The status of each inventory command: allowed, never-send or not-yet-tested, and the reason (a TSV file)."""
+        return self.location("cam_command_status")
+
+    @property
     def cam_families(self) -> Path:
         """The shell's sub-commands, one row each: arguments, effect, class and evidence (a TSV file)."""
         return self.location("cam_families")
@@ -399,8 +409,3 @@ def find_root(start: Path | None = None, project: Path | None = None) -> Path:
         f"no {MANIFEST} in {here} or a folder above it: "
         "run the command in the project folder, or give --project DIR"
     )
-
-
-def repo_paths(start: Path | None = None) -> RepoPaths:
-    """Return the paths of the project that holds ``start``."""
-    return RepoPaths(find_root(start))

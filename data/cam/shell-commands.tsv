@@ -1,0 +1,2125 @@
+command	depth	handler	site	listed	help	arguments	outcome	answer	allow	reads
+shell	1	0x7E962FE9	0x7E503C91	yes		none read	no prompt within 3 s (waits, or powers off)		no	
+echo	1	0x7E503BC6	0x7E503C91	yes		string	answers		yes	
+help	1	0x7E503BFF	0x7E503C91	yes		none read	answers	Usr commands:	yes	
+lens	1	0x7E524C76	0x7E503C91	yes		keyword: set reset aperture focus askdata confdata ctrl data fav mfaf pow mtdet llpsw polling firmup flash zoomdrv lensmem fcslimitsw sync timing ssc mec2 plog rc ois info trouble com ez zup zdn zlife dist current dbginfo logdump	answers	LENS DEBUG COMMAND	yes	
+lens set	2		0x7E524C9B	yes	aperture   : set aperture mode and run lens aperture	sscanf	answers	Usage: lens set [option] [flag]	no	
+lens reset	2		0x7E524CB9	yes	reset      : run lens mount, sleep, and pause	number	answers	lens reset [com]	no	
+lens aperture	2		0x7E524CD7	yes	aperture   : set aperture mode and run lens aperture	none read	answers	usage:lens aperture [mode] [av_target]	no	
+lens focus	2		0x7E524CF5	yes	fcslimitsw : display focus limit switch status	number	answers	usage:lens focus [command] [value]	no	
+lens askdata	2		0x7E524D13	yes	askdata    : set askdata command and run lens askdata	none read	answers	usage:lens askdata [command] [value]	no	
+lens confdata	2		0x7E524D31	yes	confdata   : display lens or adapter confdata	keyword: lens adapter	answers	usage:lens confdata [device]	yes	
+lens confdata lens	3		0x7E526512	yes	usage:lens confdata [device]	none read	answers	LENS_INFO_CONFDATA	yes	
+lens confdata adapter	3		0x7E526526	yes	[device] : lens / adapter	none read	answers	ADAP_INFO_CONFDATA	yes	
+lens ctrl	2		0x7E524D4F	yes	ctrl       : run LD control	none read	answers	usage:lens ctrl [val0] [val1] ... [val8] [val9]	no	
+lens data	2		0x7E524D6D	yes	data       : display lens or adapter data	keyword: lens adapter addr	answers	SET DEVICE NAME	yes	
+lens data lens	3		0x7E526627	yes	usage:lens data [device]	number	answers	usage:lens data lens [value]	yes	
+lens data adapter	3		0x7E526645	yes	[device] : lens / adapter	number	answers	usage:lens data adapter [value]	no	
+lens data addr	3		0x7E526662	no		none read	answers	lens_info = 00000000	no	
+lens fav	2		0x7E524D8B	yes	fav        : debug for my favorite lens data	keyword: clear	answers	command option fav :	no	
+lens fav clear	3		0x7E52941A	yes	clear : my favorite lens infomation clear	none read	answers		no	
+lens mfaf	2		0x7E524DA9	yes	mfaf       : change mf mode and direction	number	answers	usage:lens mfaf [mf_com] [mf_ring]	no	
+lens pow	2		0x7E524DC7	yes	pow        : display lens power status	none read	answers	LENS POW : 00000000	yes	
+lens mtdet	2		0x7E524DE3	yes	mtdet      : display lens mtdet polling status	none read	answers	MTDET POLLING : 00000001	no	
+lens llpsw	2		0x7E524DFF	yes	llpsw      : display llpsw status	none read	answers	LLPSW : 00000000	yes	
+lens polling	2		0x7E524E1B	yes	mtdet      : display lens mtdet polling status	none read	answers	LENS POLLING : 00000000	yes	
+lens firmup	2		0x7E524E37	yes	firmup     : display lens firmup data(need to prepared firmup data)	none read	answers	*g_lens_firmup_header   0	no	
+lens flash	2		0x7E524E55	yes	flash      : read and write flash([write] is not support now)	keyword: read	answers	usage:lens flash [command] [address]	no	
+lens flash read	3		0x7E52959D	yes	[command] : read (now only)	number	answers	usage:lens flash [command] [address]	no	
+lens zoomdrv	2		0x7E524E73	yes	zoomdrv    : display lens_zoom focal length data	none read	answers	[lens_zoom]	no	
+lens lensmem	2		0x7E524E91	yes	lensmem    : for allocation small and large memory test	none read	answers	--lens_mem small--  6050260C	no	
+lens fcslimitsw	2		0x7E524EAF	yes	fcslimitsw : display focus limit switch status	none read	answers	FOCUS LIMIT SW : 00000000	yes	
+lens sync	2		0x7E524ECB	yes	sync       : set and display sync parameter	sscanf	answers	usage:lens sync [com] [val1] [val2] [val3] [val4] [val5]	no	
+lens timing	2		0x7E524EEB	yes	timing     : set LSEXP/LSLDP timing	none read	answers	usage:lens timing [mode] [position] [capture]	no	
+lens ssc	2		0x7E524F09	yes	ssc        : display lens command and log	keyword: set rst log	answers	usage:lens ssc [dbgmode]	no	
+lens ssc set	3		0x7E535423	yes	[dbgmode] : set : set flag for action lens command the moment display it	sscanf	answers	usage:lens ssc set [option]	no	
+lens ssc rst	3		0x7E535464	yes	: rst : forced to reset lens	none read	answers		no	
+lens ssc log	3		0x7E535485	yes	: log : display lens command history	sscanf	answers	LENS COMMUNICATE COMMAND LOG	no	
+lens mec2	2		0x7E524F29	yes		none read	answers	please set LENS_MEC2_DEBUG_ENABLE:1 in lens_mec2.h	no	
+lens plog	2		0x7E524F49	yes	plog       : control process log(start/end)	number	answers	usage:lens plog [option]	no	
+lens rc	2		0x7E524F67	yes	rc         : control root check(start/end/display)	number	answers	usage:lens rc [option]	no	
+lens ois	2		0x7E524F85	yes		keyword: info	answers	usage:lens ois [dbgmode]	no	
+lens ois info	3		0x7E523E72	yes	[dbgmode] : info : display ois data info	none read	answers	LENS OIS INFO	no	
+lens info	2		0x7E524FA3	yes		none read	answers	LENS_INFO SIZE 00002354	no	
+lens trouble	2		0x7E524FDA	no		keyword: info set reset	answers	usage:lens trouble [dbgmode]	no	
+lens trouble info	3		0x7E523F38	yes	: info : display trouble data	none read	answers	TROUBLE 00000021	no	
+lens trouble set	3		0x7E523F54	yes	[dbgmode] : set  : set simulation trouble data	sscanf	answers	usage:lens trouble set [option]	no	
+lens trouble reset	3		0x7E523F94	yes	: reset: reset simulation trouble data	none read	answers	lens trouble reset	no	
+lens com	2		0x7E524FF8	yes	com        : set command type and command cord and parameter	number	answers	NOT SUPPORTED COMMAND	no	
+lens ez	2		0x7E525016	no		keyword: exec state data	answers	NOT SUPPORTED COMMAND	no	
+lens ez exec	3		0x7E529D4E	no		number	answers		no	
+lens ez state	3		0x7E529F52	no		number	answers		no	
+lens ez data	3		0x7E52A013	no		number	answers	NO CONNECTED DEVICE	no	
+lens zup	2		0x7E525034	no		none read	answers		no	
+lens zdn	2		0x7E525053	no		none read	answers		no	
+lens zlife	2		0x7E52507C	no		none read	no prompt within 3 s (waits, or powers off)	zoom_get_position 00000000	no	
+lens dist	2		0x7E5252D0	no		none read	answers	yc2bay	no	
+lens current	2		0x7E5252ED	yes	current    : display lens current consumption	keyword: info	answers	usage:lens current [dbgmode]	no	
+lens current info	3		0x7E524104	yes	[dbgmode] : info : display consumption current data info	none read	answers	LENS_INFO_CURRENT_CONSUMPTION	no	
+lens dbginfo	2		0x7E52530A	no		none read	answers	=====[ LENS DEBUG INFO ]========================	no	
+lens logdump	2		0x7E525325	yes	logdump    : show dbglog (with flag No31)	none read	answers	FCS_debug Log	no	
+aud	1	0x7E94F735	0x7E503C91	yes		keyword: read_reg write_reg reset video_on_wd poweron poweroff video_on video_off rec sin play ld_clear ld_bgm repeat set_vol get_vol set_dev get_dev status log get_mem print debug sound wd cmdtest test	answers	aud device driver debugging tools	no	
+aud read_reg	2	0x7E94F78D	0x7E94F753	yes	[AUDIO IC]read register  ARG1:adr                                      --> read_reg	sscanf	answers		no	
+aud write_reg	2	0x7E94F806	0x7E94F753	yes	[AUDIO IC]write register ARG1:adr = 0 - ARG2:data = 0 -                --> write_reg	sscanf	answers		no	
+aud reset	2	0x7E94F87D	0x7E94F753	yes	[AUDIO IC]write reset                                                  --> reset	none read	answers		no	
+aud video_on_wd	2	0x7E94F88B	0x7E94F753	yes	[AUDIO TASK]send video on(wd) - static electricity                     --> video_on_wd	none read	answers		no	
+aud poweron	2	0x7E94F8B8	0x7E94F753	yes	[AUDIO TASK]send power on                                              --> poweron	none read	lab fault: fault		no	
+aud poweroff	2	0x7E94F8F8	0x7E94F753	yes	[AUDIO TASK]send power off                                             --> poweroff	none read	answers	[aud_debug_poweroff]exec success	no	
+aud video_on	2	0x7E94F938	0x7E94F753	yes	[AUDIO TASK]send video on  ARG1:device(2:LINE/4:HDMI)                  --> video_on	number	answers	PARAMETER ERROR! ARG1:disp_dev(2:LINE/4:HDMI)	no	
+aud video_off	2	0x7E94F98D	0x7E94F753	yes	[AUDIO TASK]send video off ARG1:device(2:LINE/4:HDMI)                  --> video_off	number	answers	PARAMETER ERROR! ARG1:disp_dev(2:LINE/4:HDMI)	no	
+aud rec	2	0x7E94F9E2	0x7E94F753	yes	ARG1:channel(1/2) ARG2:bit(8/16) ARG3:sampling(8000-48000) ARG4:time(sec) --> rec	number	answers	ARG1:channel(1/2) ARG2:bit(8-24) ARG3:sampling(8000-48000) ARG4:TIME(sec)	no	
+aud sin	2	0x7E94FA89	0x7E94F753	yes	ARG1:channel(1/2) ARG2:bit(8-24) ARG3:sampling(8000-48000) ARG4:time(sec) --> sin	number	answers	ARG1:channel(1/2) ARG2:bit(8-24) ARG3:sampling(8000-48000) ARG4:TIME(sec)	no	
+aud play	2	0x7E94FB0E	0x7E94F753	yes	[PLAY]play sine wave(new interface.)(top address = M_SOUNDWORKBASE)	number	lab fault: fault		no	
+aud ld_clear	2	0x7E94FB41	0x7E94F753	yes	[PLAY]clear memory data(top address = M_SOUNDWORKBASE)                 --> ld_clear	none read	answers		no	
+aud ld_bgm	2	0x7E94FB75	0x7E94F753	yes	[PLAY]load BGM(top address = M_SOUNDWORKBASE) ARG1:BGM No(1-5)         --> ld_bgm	number	answers	PARAMETER ERROR! ARG1:BGM No(1-5)	no	
+aud repeat	2	0x7E94FBEE	0x7E94F753	yes		number	answers	PARAMETER ERROR! ARG1: 0:Repeat OFF  1:Repeat Play  2:Repeat Rec	no	
+aud set_vol	2	0x7E94FC23	0x7E94F753	yes	[VOLUME]set volume ARG1:wav_type(1:mixing,other:wav_type) ARG2:volume level(0-10) --> set_vol	number	answers	PARAMETER ERROR! ARG1:wav_type  ARG2:volume level = 0 - 10	no	
+aud get_vol	2	0x7E94FD16	0x7E94F753	yes	[VOLUME]get volume                                                     --> get_vol	none read	answers	[debug_get_volume]	no	
+aud set_dev	2	0x7E94FD3A	0x7E94F753	yes	[DEVICE]set output device ARG1:device(0=SPK+LINE/1=SPK/2=LINE/4=HDMI)  --> set_dev	number	answers	PARAMETER ERROR! ARG1:play_dev  0:SPK+LINE 1:SPK 2:LINE 4:HDMI	no	
+aud get_dev	2	0x7E94FD83	0x7E94F753	yes	[DEVICE]get output device                                              --> get_dev	none read	answers	PLAY DEVICE = SPK	no	
+aud status	2	0x7E94FDCD	0x7E94F753	yes	[DISP]disp audio ic register and audio task status                     --> status	none read	answers	AUDIO IC Register on Memory	no	
+aud log	2	0x7E94FED8	0x7E94F753	yes	[DISP]disp audio task access log                                       --> log	none read	answers	[l-s][Func ]/[Set Output Device   ]/P1(       0)/P2(       0)/time[   7117513]/sender:[U_SHELL]	no	
+aud get_mem	2	0x7E94FEE6	0x7E94F753	yes	[DISP]disp audio define info(ex.M_SOUNDWORKBASE address)               --> get_mem	none read	answers	SDRAM_AC3_ADR         BF74DF00	no	
+aud print	2	0x7E94FFF7	0x7E94F753	yes	[DISP]disp static variable                                             --> print	none read	answers		no	
+aud debug	2	0x7E94FFFB	0x7E94F753	yes	[DEBUG LOG]set/reset/show debug info                                   --> debug	number	answers	aud device driver debugging tools	no	
+aud sound	2	0x7E950089	0x7E94F753	yes		number	answers	aud sound [volume level:0-10] [output device:0=ALL/1=SPK/2=LINE/3=HDMI] [sound no] [repeat count]	no	
+aud wd	2	0x7E950154	0x7E94F753	yes	[AUDIO TASK]send video on(wd) - static electricity                     --> video_on_wd	number	answers	PARAMETER ERROR! ARG1: 0:WD OFF  1:WD ON  2:WD ON(2s video command stop)	no	
+aud cmdtest	2	0x7E950189	0x7E94F753	yes	[COMMAND]not implemented                                               --> cmdtest	number	answers	Usage:cmdtest test-type	no	
+aud test	2	0x7E950271	0x7E94F753	yes	[ETC]not implemented.                                                  --> test	none read	answers		no	
+cam	1	0x7E62EB8E	0x7E503C91	yes		keyword: poweron poweroff still movie exp area tg test dbglog dbgcsv dbginfo mem time_m readyon dbgmon dblcap dramcap awb expcal	answers	poweron / 	yes	
+cam poweron	2	0x7E62F13E	0x7E62F107	yes	poweron /	string, number	answers	==> POWERON	no	
+cam poweroff	2	0x7E62F261	0x7E62F107	yes		string, number	answers	==> POWEROFF	no	
+cam still	2	0x7E62F370	0x7E62F107	yes		string, number	answers	cam still [Mode] [Depth] [Option1] [Option2]...	no	
+cam movie	2	0x7E631342	0x7E62F107	yes		none read	answers	Please poweron	no	
+cam exp	2	0x7E631C0A	0x7E62F107	yes		none read	answers	Please poweron	no	
+cam area	2	0x7E631CE5	0x7E62F107	yes		none read	answers	Please poweron	no	
+cam tg	2	0x7E631E2E	0x7E62F107	yes		string, number	answers	cam tg [adress(hex)] [data(hex)] [cs] [type 0=IMD,1=BLANK]	no	
+cam test	2	0x7E631F05	0x7E62F107	yes		string, number	answers		no	
+cam dbglog	2	0x7E6320B8	0x7E62F107	yes		string, number	answers		no	
+cam dbgcsv	2	0x7E632117	0x7E62F107	yes		string, number	answers	CSV Switch = 0x00000000	no	
+cam dbginfo	2	0x7E63213F	0x7E62F107	yes		string, number	answers	-[cam.c]-------------------	yes	
+cam mem	2	0x7E6321B8	0x7E62F107	yes		none read	answers	=== Small Memory ===	yes	
+cam time_m	2	0x7E6321D4	0x7E62F107	yes		string, number	answers		no	
+cam readyon	2	0x7E632260	0x7E62F107	yes		none read	answers	==> READY_ON	no	
+cam dbgmon	2	0x7E6322C9	0x7E62F107	yes		keyword: lv on off print sw	answers	cam dbgmon [COM] [OPT]...	no	
+cam dbgmon lv	3		0x7E6322E7	yes	cam dbgmon lv [level : 0,1]	string, number	answers		no	
+cam dbgmon on	3		0x7E632335	yes	cam dbgmon on [1=Top,2=Stl,3=LiveBulb,4=ImgDev,5=General]	string, number	answers	DBG_MON_ON	no	
+cam dbgmon off	3		0x7E632378	yes	cam dbgmon off [1=Top,2=Stl,3=LiveBulb,4=ImgDev,5=General]	string, number	answers	DBG_MON_OFF	no	
+cam dbgmon print	3		0x7E6323C8	yes	cam_dbgmon print	none read	answers	-[cam_debug_monitor.c]-------------------	no	
+cam dbgmon sw	3		0x7E6323DC	yes	cam dbgmon sw [select : 0=Local,1=Heap]	string, number	answers	-[cam_debug_monitor.c]-------------------	no	
+cam dblcap	2	0x7E6324C7	0x7E62F107	yes		none read	answers	DOUBLE CAPTURE NG [#define OPTION_PREPRO_DOUBLE_CAPTURE]	no	
+cam dramcap	2	0x7E6324DB	0x7E62F107	yes		none read	answers	cam dramcap [DEPTH] [HW] [VW]	no	
+cam awb	2	0x7E632570	0x7E62F107	yes	awb / expcal /	none read	answers	CAM_DEBUG_AWB_SETTING == SWITCH_OFF ...	no	
+cam expcal	2	0x7E632584	0x7E62F107	yes	awb / expcal /	none read	answers	Please poweron	no	
+bas	1	0x7F05DC8B	0x7E503C91	yes		none read	answers		no	0x7F05DCAF 0x7F05DCBF
+pwr	1	0x7E539672	0x7E503C91	yes		keyword: help vbat vac tmp pbhtmp get_src set_src level inter_start_rec rec-seq rec-entry after-af before-rec before-edit before-fat inter_start_play inter_start_pc inter_start_mov inter_end one_shot src_chk_start src_chk_stop get_th check flag standby off	answers	vbat	yes	
+pwr help	2		0x7E539692	no		none read	answers	vbat	no	
+pwr vbat	2		0x7E5396A9	yes	vbat	none read	answers	vbat16 : 00000200	yes	
+pwr vac	2		0x7E5396C5	yes	vac	none read	answers	vac : 00000200	yes	
+pwr tmp	2		0x7E5396E3	yes	tmp	none read	answers	tmp : 00000200	yes	
+pwr pbhtmp	2		0x7E5396FF	yes	pbhtmp	none read	answers	no tmp	yes	
+pwr get_src	2		0x7E53971B	yes	get_src	none read	answers	src : 00000100	yes	
+pwr set_src	2		0x7E539737	yes	set_src [src]	sscanf	answers	1=AC, 2=BAT	no	
+pwr level	2		0x7E53977A	yes	level	none read	answers	Level : 00000064	yes	
+pwr inter_start_rec	2		0x7E539796	yes	inter_start_rec	none read	answers	status : 00000000	no	
+pwr rec-seq	2		0x7E5397B2	yes	rec-seq	none read	answers	status : 00000064	no	
+pwr rec-entry	2		0x7E5397CE	yes	rec-entry	none read	answers	status : 00000064	no	
+pwr after-af	2		0x7E5397EA	yes	after-af	none read	answers	status : 00000064	no	
+pwr before-rec	2		0x7E539806	yes	before-rec	none read	answers	status : 00000064	no	
+pwr before-edit	2		0x7E539822	yes	before-edit	none read	answers	status : 00000064	no	
+pwr before-fat	2		0x7E53983E	yes	before-fat	none read	answers	status : 00000064	no	
+pwr inter_start_play	2		0x7E53985A	yes	inter_start_play	none read	answers	status : 00000000	no	
+pwr inter_start_pc	2		0x7E539876	yes	inter_start_pc	none read	answers	status : 00000000	no	
+pwr inter_start_mov	2		0x7E539892	yes	inter_start_mov	none read	answers	status : 00000000	no	
+pwr inter_end	2		0x7E5398AE	yes	inter_end	none read	answers	status : 00000000	no	
+pwr one_shot	2		0x7E5398CA	no		sscanf	answers	[event]	no	
+pwr src_chk_start	2		0x7E53990D	yes	src_chk_start	none read	answers	status : 00000000	no	
+pwr src_chk_stop	2		0x7E539929	yes	src_chk_stop	none read	answers	status : 00000000	no	
+pwr get_th	2		0x7E539945	yes	get_th	none read	answers	not support	no	
+pwr check	2		0x7E539961	yes	check tmp/tmpsync	keyword: tmp tmpsync	answers	pwr check tmp/tmpsync	no	
+pwr check tmp	3		0x7E539973	yes	pwr check tmp/tmpsync	none read	answers	vbat now: 00000080	no	
+pwr check tmpsync	3		0x7E539995	yes	pwr check tmp/tmpsync	none read	answers	tmp now: 00000080	no	
+pwr flag	2		0x7E5399D0	no		number	answers		no	
+pwr standby	2		0x7E5399F6	yes	standby	number	no prompt within 3 s (waits, or powers off)	[pwr_standby]:start	no	
+pwr off	2		0x7E539A2B	yes	off	none read	no prompt within 3 s (waits, or powers off)		no	
+bc	1	0x7E53BE63	0x7E503C91	yes		keyword: version rst trg rq cs siotx siorx setprm getprm com debug_mode log mask exec aexec dbginfo bps test	answers	USAGE: bc (Blurring Correction)	no	
+bc version	2		0x7E53BE83	yes	bc version  : o[Wæ¾	none read	answers	status: 0x0000	no	
+bc rst	2		0x7E53BEA1	yes	bc rst <v>  : Zbg v=1:Lø/0:ð	sscanf	answers	rst: ø«èË	no	
+bc trg	2		0x7E53BEBF	yes	bc trg <v>  : gK[ v=1:High/0:Low	sscanf	answers	trg: ø«èË	no	
+bc rq	2		0x7E53BEDD	yes	bc rq <v>  : NGXgÊM v=1:Â/0:Ö~	sscanf	answers	rq: ø«èË	no	
+bc cs	2		0x7E53BEFB	no		sscanf	answers	cs: ø«èË	no	
+bc siotx	2		0x7E53BF19	no		sscanf	answers	siotx: ø«èË	no	
+bc siorx	2		0x7E53BF37	no		sscanf	answers	rx_data: 0x00	no	
+bc setprm	2		0x7E53BF55	yes	bc setprm <tag> <v>	sscanf	answers	setprm: ø«èË	no	
+bc getprm	2		0x7E53BF73	yes	bc getprm <tag>	sscanf	answers	getprm: ø«èË	no	
+bc com	2		0x7E53BF91	yes	bc com <com> <rx> <data1> <data2> ... <dataN>	sscanf	answers	com: ø«èË	no	
+bc debug_mode	2		0x7E53BFAF	yes	bc debug_mode <v>	sscanf	answers	debug_mode: 2	no	
+bc log	2		0x7E53BFCD	yes	bc log <v>	sscanf	answers	debug_mode: 0	no	
+bc mask	2		0x7E53BFEB	yes	bc mask <v>  : üúÊM}§(hex)	sscanf	answers	mask: 1615801752	no	
+bc exec	2		0x7E53C009	yes	bc exec <com>  : com(hex)	sscanf	answers	exec: ø«èË	no	
+bc aexec	2		0x7E53C027	yes	bc aexec <com> : com(hex) ñ¯ú	sscanf	answers	aexec: ø«èË	no	
+bc dbginfo	2		0x7E53C044	yes	bc dbginfo  : fobOîñ	none read	answers	--bc_main--	no	
+bc bps	2		0x7E53C05F	yes	bc bps <bps>  : ÊM¬xÝè bps:(hex)	sscanf	answers	bps: ø«èË	no	
+bc test	2		0x7E53C07C	yes	bc test <bps>  : ÊM¬xeXg	sscanf	answers	test: ø«èË	no	
+take	1	0x7E582602	0x7E503C91	yes		keyword: func dbginfo dbgmode ps pe exec	answers	take debug commands	yes	
+take func	2		0x7E582627	yes	func ... - take_func	keyword: dbginfo exec dbgmode 3d_diff_v_factor	answers		no	
+take func dbginfo	3		0x7E598E31	no		none read	answers	--take_func--	no	
+take func exec	3		0x7E598E4B	no		sscanf	answers		no	
+take func dbgmode	3		0x7E5993A5	no		sscanf	answers	dbgmode 00000000	no	0x7E59905C
+take func 3d_diff_v_factor	3		0x7E5993A5	no		sscanf	answers	3d_diff_v_factor 00000000	no	0x7E59905C
+take dbginfo	2		0x7E582646	yes	dbginfo  - show module status	none read	answers	--takeseq--	yes	
+take dbgmode	2		0x7E582662	no		sscanf	answers	dbgmode 00000000	no	
+take ps	2		0x7E5826A3	no		none read	answers		no	
+take pe	2		0x7E5826C1	no		none read	answers		no	
+take exec	2		0x7E5826DD	yes	exec COM - exec command (COM:hex)	sscanf	answers		no	
+stbd	1	0x7E5DB015	0x7E503C91	yes		keyword: init con coff cpau cres cloop cmn cml cset manual full redeye redeye2 state ext qlog expose ill emg popup adget adwait rc_com set prm prm_h size fls_inf con3 coff3 cpau3 cres3 adwait2 stx	answers	STB device driver debugging tools	no	
+stbd init	2		0x7E5DB035	yes	Reset stb debug        --> init	none read	answers		no	
+stbd con	2		0x7E5DB051	yes	Charge On              --> con	none read	answers	stbd 2300033E 00000000 00000000 00000001	no	
+stbd coff	2		0x7E5DB06D	yes	Charge Off             --> coff	none read	answers	CHG STOP!!	no	
+stbd cpau	2		0x7E5DB089	yes	Charge Pause           --> cpau	none read	answers	CHG PAUSE!!	no	
+stbd cres	2		0x7E5DB0A5	yes	Charge Restart         --> cres	none read	answers	[STB_Chg]AD 00000000	no	
+stbd cloop	2		0x7E5DB0C1	no		sscanf	answers	stb cloop [loop_num]	no	
+stbd cmn	2		0x7E5DB0DF	yes	Charge Mode Normal     --> cmn	none read	answers	stbd 23000321 00000001 FFFFFFFF 00000000	no	
+stbd cml	2		0x7E5DB0FB	yes	Charge Mode Low        --> cml	none read	answers	CHG LOW !!	no	
+stbd cset	2		0x7E5DB117	yes	Charge Setting         --> cset [...]	sscanf	answers	ERR STOP     0 [A/D]	no	
+stbd manual	2		0x7E5DB136	yes	Manual flash           --> manual [...]	sscanf	answers	stbd manual [select] [inttime] [extgv] [sync]	no	
+stbd full	2		0x7E5DB154	yes	Full flash             --> full [...]	sscanf	answers	stbd full [select]	no	
+stbd redeye	2		0x7E5DB172	yes	Redeye flash           --> redeye	none read	answers		no	
+stbd redeye2	2		0x7E5DB18E	no		none read	answers		no	
+stbd state	2		0x7E5DB1AA	yes	Check State            --> state	none read	answers	STB State	no	
+stbd ext	2		0x7E5DB1C8	yes	Drive External strobe  --> ext [...]	sscanf	answers	stb ext [EXTCOM 0:INFO 1:STOP 2:START 3:PAUSE 4:RESTART ]	no	
+stbd qlog	2		0x7E5DB1E6	yes	Check Queue Log        --> qlog	none read	answers	com =    0(______)  sender =        0(______)  when =        0	no	
+stbd expose	2		0x7E5DB202	yes	Stb Expose Seq         --> expose [...]	none read	answers		no	
+stbd ill	2		0x7E5DB220	yes	Drive AF Illuminator   --> ill [...]	sscanf	answers	stbd ill [select] [size] [time] [LED/VIDEO]	no	
+stbd emg	2		0x7E5DB23E	yes	Emagency Stop          --> emg	none read	answers	stb_debug_emagency 00000000	no	
+stbd popup	2		0x7E5DB25C	yes	auto pop up            --> popup	sscanf	answers	stbd popup [command] 	no	
+stbd adget	2		0x7E5DB27A	yes	Charge AD Get          --> adget	none read	answers	debug  ad_get 00000000	no	
+stbd adwait	2		0x7E5DB296	yes	Charge Restart AD Wait --> adwait	none read	answers	stbd 23000321 00000000 FFFFFFFF 00000001	no	
+stbd rc_com	2		0x7E5DB2B2	yes	Remote Control Com     --> rc_com [...]	none read	answers	Debug Not Support!! (rc_drv)	no	
+stbd set	2		0x7E5DB2D0	yes	Debug Flag Set         --> set [...]	sscanf	answers	Usage: stbd set [OPTIONS] [0 or 1]	no	
+stbd prm	2		0x7E5DB2EE	yes	Debug Prm Set          --> prm [...]	none read	answers	PRM_STB_TEST_VAL_1 =  00000000	no	
+stbd prm_h	2		0x7E5DB30C	yes	Debug Prm hex Set      --> prm_h [...]	none read	answers	PRM_STB_TEST_VAL_1 =  00000000	no	
+stbd size	2		0x7E5DB32A	yes	Struct Size Out        --> size	none read	answers	Struct Size	no	
+stbd fls_inf	2		0x7E5DB346	yes	Get Flash Info         --> fls_inf	none read	answers	stbs 2400013E 00000000 00000000 00000000	no	
+stbd con3	2		0x7E5DB362	no		none read	answers	stbd 2300033E 00000000 00000000 00000001	no	
+stbd coff3	2		0x7E5DB37E	no		none read	answers	CHG STOP!!	no	
+stbd cpau3	2		0x7E5DB39A	no		none read	answers	CHG PAUSE!!	no	
+stbd cres3	2		0x7E5DB3B6	no		none read	answers	[STB_Chg]AD 00000000	no	
+stbd adwait2	2		0x7E5DB3D1	no		none read	answers	stbd 23000321 00000000 FFFFFFFF 00000001	no	
+stbd stx	2		0x7E5DB3EC	no		sscanf	answers	0:stx active	no	
+per	1	0x7E45F09B	0x7E503C91	yes		keyword: adc backup gio pwm clk help pcnt adconv timer dbgsup usf rotate hproc rtc ioe ioec acc acc_adj slp water ccdtemp wdt dbgport sio cpudma	answers	PER commands:	no	
+per adc	2	0x7E45B67E	0x7E45F0B5	yes		keyword: open close	answers		no	
+per adc open	3		0x7E45B696	no		none read	answers		no	
+per adc close	3		0x7E45B6B1	no		none read	answers		no	
+per backup	2	0x7E45D8C2	0x7E45F0B5	yes		keyword: factor strget strclr	answers	Backup unknown Command	no	
+per backup factor	3		0x7E45D8DD	no		none read	answers	poweron factor 00000001	no	
+per backup strget	3		0x7E45D900	no		none read	answers	PKEY0 00000000	no	
+per backup strclr	3		0x7E45D914	no		number	answers	PKEY0 00000000	no	
+per gio	2	0x7E46151E	0x7E45F0B5	yes		keyword: w r cfg	answers		no	
+per gio w	3		0x7E461539	no		none read	answers		no	
+per gio r	3		0x7E461593	no		number	answers		no	
+per gio cfg	3		0x7E4615CF	no		keyword: w r	answers	port 00000000	no	
+per gio cfg w	4		0x7E4615EA	no		none read	answers		no	
+per gio cfg r	4		0x7E46163E	no		none read	answers	port 00000000	no	
+per pwm	2	0x7E466968	0x7E45F0B5	yes		number	answers	unknown pwmc comand 00000000	no	
+per clk	2	0x7E46B123	0x7E45F0B5	yes		keyword: mntr video	answers		no	
+per clk mntr	3		0x7E46B13E	no		keyword: on off	answers	[SYSCLK]error1: 00000003	no	
+per clk mntr on	4		0x7E46B160	no		none read	answers	[SYSCLK]error1: 00000004	no	
+per clk mntr off	4		0x7E46B19B	no		none read	answers	[SYSCLK]error1: 00000004	no	
+per clk video	3		0x7E46B224	no		sscanf	answers		no	
+per help	2	0x7E45F02D	0x7E45F0B5	yes		none read	answers	PER commands:	no	
+per pcnt	2	0x7E4665C8	0x7E45F0B5	yes		keyword: s ctrl reg pon pof	answers	pcntdbg	no	
+per pcnt s	3		0x7E4665F0	no		none read	answers	pcntdbg	no	
+per pcnt ctrl	3		0x7E466787	no		none read	answers	pcntdbg	no	
+per pcnt reg	3		0x7E4667D3	no		none read	answers	pcntdbg	no	
+per pcnt pon	3		0x7E466819	no		none read	answers	pcntdbg	no	
+per pcnt pof	3		0x7E466852	no		none read	answers	pcntdbg	no	
+per adconv	2	0x7E45CE5B	0x7E45F0B5	yes		keyword: conv get repeat sleep clock dbg	answers		no	
+per adconv conv	3		0x7E45CE78	no		none read	answers		no	
+per adconv get	3		0x7E45CF3D	no		none read	answers		no	
+per adconv repeat	3		0x7E45CF54	no		keyword: start end	answers		no	
+per adconv repeat start	4		0x7E45CF6A	no		none read	answers		no	
+per adconv repeat end	4		0x7E45CF86	no		none read	answers		no	
+per adconv sleep	3		0x7E45CFA7	no		keyword: on off exe	answers		no	
+per adconv sleep on	4		0x7E45CFC0	no		none read	answers	sleep on end	no	
+per adconv sleep off	4		0x7E45CFE3	no		none read	answers	sleep off end	no	
+per adconv sleep exe	4		0x7E45D004	no		none read	answers	per_adc_open_status  00000000	no	
+per adconv clock	3		0x7E45D03D	no		none read	answers	per_adc_open_status  00000000	no	
+per adconv dbg	3		0x7E45D059	no		none read	lab fault: fault	[ADCONV]debug status	no	
+per timer	2	0x7E4656B3	0x7E45F0B5	yes		keyword: init set1 set2 set10 setc stp info hist	answers	timerÀsmF : timer setX mode count time rcount 	no	
+per timer init	3		0x7E4656E0	no		none read	lab fault: fault	per 19001802	no	
+per timer set1	3		0x7E4656FC	yes	setX  : set1 or set2	number	answers	1msdbgp f 00000000	no	
+per timer set2	3		0x7E4657B5	yes	setX  : set1 or set2	number	answers	2msdbgp f 00000000	no	
+per timer set10	3		0x7E4657C9	no		number	answers	2msdbgp f 00000000	no	
+per timer setc	3		0x7E465895	no		number	answers		no	
+per timer stp	3		0x7E465905	no		keyword: set1 set2	answers	10MT STOP ID = 00000109	no	
+per timer stp set1	4		0x7E46593E	no		none read	answers	10MT STOP ID = 00000000	no	
+per timer stp set2	4		0x7E465960	no		none read	answers	10MT STOP ID = 00000000	no	
+per timer info	3		0x7E46598D	yes	timergp îñ : timer info 1/2	number	answers	per timer info 1/2	no	
+per timer hist	3		0x7E4659D4	yes	timergpÅål: timer hist	none read	answers	1ms_timer_history_max 00000007	no	
+per dbgsup	2	0x7E45EEA5	0x7E45F0B5	yes		keyword: check on off help	answers	== DBGSUP COMMAND ==	no	
+per dbgsup check	3		0x7E45EED1	yes	check	none read	answers	SHOW DBGS SETTING------------------------	no	
+per dbgsup on	3		0x7E45EEED	yes	on/off	none read	answers	DBGS ON	no	
+per dbgsup off	3		0x7E45EF0E	yes	on/off	none read	answers	DBGS OFF	no	
+per dbgsup help	3		0x7E45EF37	no		none read	answers	== DBGSUP COMMAND ==	no	
+per usf	2	0x7E46C0DB	0x7E45F0B5	yes		keyword: help init exec cont	answers	Usage: usf [command] <count> <interval>	no	
+per usf help	3		0x7E46BECD	no		none read	answers	Usage: usf [command] <count> <interval>	no	
+per usf init	3		0x7E46BEE4	yes	init                      Initialize the USF	none read	answers		no	
+per usf exec	3		0x7E46BF00	yes	exec                      Execute the USF	none read	answers	exec return	no	
+per usf cont	3		0x7E46BF28	yes	cont <count> <interval>   Continuous execute the USF	sscanf	no prompt within 3 s (waits, or powers off)	*[usf] count 00002900	no	
+per rotate	2	0x7E4675D3	0x7E45F0B5	yes		keyword: help init start end get	answers	unknown Command.	no	
+per rotate help	3		0x7E4674CF	yes	-- rotatedbg help --	none read	answers	-- rotatedbg help --	no	
+per rotate init	3		0x7E4674E9	yes	[ROTATE] init        :	none read	answers		no	
+per rotate start	3		0x7E467503	yes	[ROTATE] start       :	none read	answers		no	
+per rotate end	3		0x7E46751D	yes	[ROTATE] end         :	none read	answers		no	
+per rotate get	3		0x7E467537	yes	[ROTATE] get         :	none read	answers	ROTATE_DISABLE	no	
+per hproc	2	0x7E4630E9	0x7E45F0B5	yes		keyword: help init func wait post auto	answers	unknown Command.	no	
+per hproc help	3		0x7E462C24	yes	-- handler_proc_dbg help --	none read	answers	-- handler_proc_dbg help --	no	
+per hproc init	3		0x7E462C3E	yes	[HANDLER_PROC] init        :	sscanf	answers	[HANDLER_PROC] init	no	
+per hproc func	3		0x7E462C58	yes	[HANDLER_PROC] func        :	sscanf	answers	[HANDLER_PROC]PER_HANDLER_PROC_TEST_WAIT No  00000000	no	
+per hproc wait	3		0x7E462C73	yes	[HANDLER_PROC] wait        :	sscanf	answers	[HANDLER_PROC]PER_HANDLER_PROC_TEST_WAIT No  00000000	no	
+per hproc post	3		0x7E462C8E	yes	[HANDLER_PROC] post        :	sscanf	answers	[HANDLER_PROC]PER_HANDLER_PROC_TEST_POST START No  00000000	no	
+per hproc auto	3		0x7E462CA9	yes	[HANDLER_PROC] auto        :	sscanf	answers		no	
+per rtc	2	0x7E467ABE	0x7E45F0B5	yes		keyword: help settime gettime gettimes clear setalrm setalrm_s clralrm get_sec get_ms	answers		no	
+per rtc help	3		0x7E46769E	yes	-- rtcdbg help --	none read	answers	-- rtcdbg help --	no	
+per rtc settime	3		0x7E4676B8	yes	settime	number	answers	INT_RTC	no	
+per rtc gettime	3		0x7E4676D2	yes	gettime	number	answers	INT_RTC	no	
+per rtc gettimes	3		0x7E4676EC	no		number	no prompt within 3 s (waits, or powers off)	INT_RTC	no	
+per rtc clear	3		0x7E467706	yes	clear	number	answers	INT_RTC	no	
+per rtc setalrm	3		0x7E467720	yes	setalrm	number	no prompt within 3 s (waits, or powers off)	INT_RTC	no	
+per rtc setalrm_s	3		0x7E46773A	yes	setalrm_s sec	number, sscanf	no prompt within 3 s (waits, or powers off)	INT_RTC	no	
+per rtc clralrm	3		0x7E467754	yes	clralrm	number	answers	INT_RTC	no	
+per rtc get_sec	3		0x7E46776D	yes	get_sec	number	answers	Sec : 6955B904	no	
+per rtc get_ms	3		0x7E467786	yes	get_ms	number	answers	mSec : 00000133	no	
+per ioe	2	0x7E464526	0x7E45F0B5	yes		keyword: help init set_mode read write gior giorf giow	answers		no	
+per ioe help	3		0x7E464540	yes	-- ioe help          --	none read	answers	-- ioe help          --	no	
+per ioe init	3		0x7E46455C	yes	[IOE] init           :	none read	answers		no	
+per ioe set_mode	3		0x7E464578	yes	[IOE] set_mode       :	none read	answers		no	
+per ioe read	3		0x7E46458F	yes	[IOE] read REG       :	number	answers	[IOE] REG READ =  00000000	no	0x7E4645C3
+per ioe write	3		0x7E4645F5	yes	[IOE] write REG DATA :	number	answers	[IOE] REG WRITE END	no	0x7E46462A 0x7E46464B
+per ioe gior	3		0x7E464679	no		number	answers	[IOE] REG READ =  00000000	no	0x7E4646AD
+per ioe giorf	3		0x7E4646DF	no		none read	answers	[IOE] REG READ =  00000000	no	
+per ioe giow	3		0x7E46472A	no		number	answers	[IOE] REG WRITE END	no	0x7E46475F 0x7E46477D
+per ioec	2	0x7E464F1D	0x7E45F0B5	yes		keyword: help init start set_mode giow gior giorf	answers		no	
+per ioec help	3		0x7E464F37	yes	-- ioec help          --	none read	answers	-- ioec help          --	no	
+per ioec init	3		0x7E464F53	yes	[IOEC] init           :	none read	answers		no	
+per ioec start	3		0x7E464F74	yes	[IOEC] start          :	number	answers		no	
+per ioec set_mode	3		0x7E464F9B	yes	[IOEC] set_mode       :	number	answers		no	
+per ioec giow	3		0x7E464FD0	no		number	answers	per_ioec_debug_wbk	no	
+per ioec gior	3		0x7E46500E	no		number	answers	read status =  00000000	no	
+per ioec giorf	3		0x7E46502E	no		none read	answers	read status =  00000000	no	
+per acc	2	0x7E458B28	0x7E45F0B5	yes		keyword: otbl_all otbl state stbl read readmg r1000 R1000 open rotate close start stop rreset rdump r R w temp ring help	answers		no	
+per acc otbl_all	3		0x7E458B42	no		none read	answers	offset table	no	
+per acc otbl	3		0x7E458C56	yes		none read	answers	offset table	no	
+per acc state	3		0x7E458CB7	no		none read	answers	state: 00000001	no	
+per acc stbl	3		0x7E458CDA	yes		none read	answers	sensitivity table	no	
+per acc read	3		0x7E458D33	yes		none read	answers	latest acceleration!!	no	
+per acc readmg	3		0x7E458DA3	no		none read	answers	latest acceleration MG!!	no	
+per acc r1000	3		0x7E458DF5	no		none read	no prompt within 3 s (waits, or powers off)		no	
+per acc R1000	3		0x7E458E53	no		none read	no prompt within 3 s (waits, or powers off)		no	
+per acc open	3		0x7E458EBB	no		none read	answers		no	
+per acc rotate	3		0x7E458EDA	no		number	answers	acc rotate   : 00000000	no	
+per acc close	3		0x7E458F13	no		none read	answers		no	
+per acc start	3		0x7E458F27	yes		none read	answers	acc start  : 00000000	no	
+per acc stop	3		0x7E458F50	yes		none read	answers	acc stop   : 00000000	no	
+per acc rreset	3		0x7E458F82	no		none read	answers	Who am I?: 00000000	no	
+per acc rdump	3		0x7E459004	no		none read	answers	Who am I?: 00000000	no	
+per acc r	3		0x7E459130	no		number	answers	ADDR:  00000000	no	
+per acc R	3		0x7E45919B	no		number	answers	ADDR:  00000000	no	
+per acc w	3		0x7E45922C	no		number	answers	ADDR:  00000000	no	
+per acc temp	3		0x7E45928C	yes		none read	answers	acc temp     : FFFFF555	no	
+per acc ring	3		0x7E4592E5	no		none read	answers	User 00000003	no	
+per acc help	3		0x7E459365	no		none read	answers	otbl,stbl,read,start,stop,temp	no	
+per acc_adj	2	0x7E45A308	0x7E45F0B5	yes		keyword: param tparam tc exec exect exectall	answers	!!per acc adj err!!	no	
+per acc_adj param	3		0x7E45A322	no		none read	answers	per acc adj param	no	
+per acc_adj tparam	3		0x7E45A450	no		none read	answers	COUNT 00000000	no	
+per acc_adj tc	3		0x7E45A4E7	no		none read	answers	TC_C_TYPE 000000FF	no	
+per acc_adj exec	3		0x7E45A5CB	no		number	answers	x   : FFFFFF02	no	
+per acc_adj exect	3		0x7E45A5F9	no		number	answers	PER_ACC_ADJ_TEMP_CORRECT	no	
+per acc_adj exectall	3		0x7E45A676	no		none read	answers	PER_ACC_ADJ_TEMP_CORRECT ALL	no	
+per slp	2	0x7E46A395	0x7E45F0B5	yes		keyword: init read start stop readall adj help	answers	!!per slope err!!	no	
+per slp init	3		0x7E46A3AF	yes		none read	answers	slope init ok!	no	
+per slp read	3		0x7E46A3D1	yes		number	answers	state: 000000EC	no	
+per slp start	3		0x7E46A476	yes		none read	answers	slope start 00000001	no	
+per slp stop	3		0x7E46A497	yes		none read	answers	slope stop 00000000	no	
+per slp readall	3		0x7E46A4C6	yes		none read	answers	origin:0	no	
+per slp adj	3		0x7E46A605	yes		number	no prompt within 3 s (waits, or powers off)		no	
+per slp help	3		0x7E46A6BE	no		none read	answers	init read start stop (readall adj for digitallevel)	no	
+per water	2	0x7E46C1F5	0x7E45F0B5	yes		keyword: help get_state clear	answers	Unknown WATERDET_Comand	no	
+per water help	3		0x7E46C0F9	yes	-- waterdet help --	none read	answers	-- waterdet help --	no	
+per water get_state	3		0x7E46C112	yes	get_state	none read	answers	[WATERDET]waterdet_recentry_time  : A0764AEC	no	
+per water clear	3		0x7E46C12B	no		none read	answers		no	
+per ccdtemp	2	0x7E45DDE8	0x7E45F0B5	yes		keyword: help int-start int-end oneshot all-st st-test2 get-prm set-prm init	answers	ccd_temp commands	no	
+per ccdtemp help	3		0x7E45DE0A	yes	[ccd_temp] help	none read	answers	ccd_temp commands	no	
+per ccdtemp int-start	3		0x7E45DE21	yes	[ccd_temp] int-start	none read	answers	intervavl_chk : 00000001	no	
+per ccdtemp int-end	3		0x7E45DE3D	yes	[ccd_temp] int-end	none read	answers	interval_chk_end : 00000001	no	
+per ccdtemp oneshot	3		0x7E45DE59	yes	[ccd_temp] oneshot	none read	answers	oneshot : 00000000	no	
+per ccdtemp all-st	3		0x7E45DE75	yes	[ccd_temp] all-st	none read	answers	state     : 00000000	no	
+per ccdtemp st-test2	3		0x7E45DE91	yes	[ccd_temp] st-test2	sscanf	answers		no	
+per ccdtemp get-prm	3		0x7E45DECE	yes	[ccd_temp] get-prm	none read	answers	state   : 00000000	no	
+per ccdtemp set-prm	3		0x7E45DEEA	yes	[ccd_temp] set-prm [temp] [state]	sscanf	answers	state   : 00006ED0	no	
+per ccdtemp init	3		0x7E45DF3B	yes	[ccd_temp] init [on/off]	keyword: on off	answers		no	
+per ccdtemp init on	4		0x7E45DF55	no		none read	answers		no	
+per ccdtemp init off	4		0x7E45DF6D	no		none read	answers		no	
+per wdt	2	0x7E46C308	0x7E45F0B5	yes		keyword: off on time rbt1 rbt2	answers	<WDT COMMAND>	no	
+per wdt off	3		0x7E46C326	yes	off:wdt off	none read	answers	WDT OFF!!  00000000	no	
+per wdt on	3		0x7E46C352	yes	on:wdt on	none read	answers	WDT ON!!  00000001	no	
+per wdt time	3		0x7E46C38D	yes	time XXX:timer change XXXsec	number	answers	<WDT COMMAND>	no	
+per wdt rbt1	3		0x7E46C3D6	no		none read	no prompt within 3 s (waits, or powers off)		no	
+per wdt rbt2	3		0x7E46C3F5	no		none read	no prompt within 3 s (waits, or powers off)		no	
+per dbgport	2	0x7E45EA73	0x7E45F0B5	yes		none read	answers	per_dbg_port disable	no	
+per sio	2	0x7E469BD1	0x7E45F0B5	yes		keyword: sem	answers	<sio command>	no	
+per sio sem	3		0x7E469BE7	yes	sem -> show semaphore status	none read	answers	====================================================================================	no	
+per cpudma	2	0x7E45E834	0x7E45F0B5	yes		keyword: tr ntr st	answers		no	
+per cpudma tr	3		0x7E45E84E	no		number	answers	c 00000000	no	
+per cpudma ntr	3		0x7E45E983	no		number	answers	s 00000000	no	
+per cpudma st	3		0x7E45EA31	no		none read	answers	c 00000000	no	
+res	1	0x7E675B1E	0x7E503C91	yes		keyword: read write head	answers	RES_MODE_INT_LANG  00000000	yes	
+res read	2		0x7E675B45	no		number	answers	RES DEBUG MODE READ	no	
+res write	2		0x7E675C3B	no		none read	answers		no	
+res head	2		0x7E675CA7	no		number	answers	RES DEBUG MODE HAED	no	
+app	1	0x7E67811B	0x7E503C91	yes		keyword: help show key tap dtap ttap tool evtset evstat evexec dbglvl modedial Get_CameraInfo Get_CameraUserInfo iauto Set_CameraInfo Set_CameraUserInfo	answers	-- app dbg help --	yes	
+app help	2		0x7E6779CA	yes	-- app dbg help --	none read	answers	-- app dbg help --	no	
+app show	2		0x7E6779DF	yes	app show dbglvl -- show current serial_debug level	keyword: dbglvl exec imdfunc hist history evque modeinfo	answers	-- app dbg help --	yes	
+app show dbglvl	3		0x7E6779F4	yes	app dbglvl <val> -- set serial_debug level	none read	answers	debuglevel=00000000	yes	
+app show exec	3		0x7E677A17	yes	app evexec <val> -- set exec event	none read	answers	[0]flag=0, funcno=15[0x00000022], packet_addr=00000000	yes	
+app show imdfunc	3		0x7E677A31	yes	app show imdfunc -- show executing imdfunc	none read	answers	imdfunc last point-> 00000015	yes	
+app show hist	3		0x7E677A4B	yes	app show hist -- show app history	none read	answers	-- app debug history --	yes	
+app show history	3		0x7E677A65	yes	app show hist -- show app history	none read	answers	----SHOW APPEVENT LOG----	no	
+app show evque	3		0x7E677A7F	yes	app show evque -- show app queue	none read	answers	-- api_eventque --	yes	
+app show modeinfo	3		0x7E677A99	yes	app show modeinfo -- show mode info all	none read	answers	info def  cur  user	no	
+app key	2		0x7E677AB6	yes	app key o -- OK     CAMON+CAMOFF	keyword: o u d l r m i e q zu zd mv p	answers		yes	
+app key o	3		0x7E677ACB	no		none read	answers		yes	
+app key u	3		0x7E677AF4	no		none read	answers		yes	
+app key d	3		0x7E677B1D	no		none read	answers		yes	
+app key l	3		0x7E677B46	no		none read	answers		yes	
+app key r	3		0x7E677B6F	no		none read	answers		yes	
+app key m	3		0x7E677B98	no		none read	answers		yes	
+app key i	3		0x7E677BC1	no		none read	answers		yes	
+app key e	3		0x7E677BEA	no		none read	answers		no	
+app key q	3		0x7E677C13	no		none read	answers		no	
+app key zu	3		0x7E677C3C	no		none read	answers		no	
+app key zd	3		0x7E677C65	no		none read	answers		yes	
+app key mv	3		0x7E677C8E	no		none read	answers		no	
+app key p	3		0x7E677CB7	no		none read	answers		no	
+app tap	2		0x7E677CF1	yes	app tap u -- UP	keyword: u d l r f t	answers		no	
+app tap u	3		0x7E677D06	no		none read	answers		no	
+app tap d	3		0x7E677D21	no		none read	answers		no	
+app tap l	3		0x7E677D3C	no		none read	answers		no	
+app tap r	3		0x7E677D57	no		none read	answers		no	
+app tap f	3		0x7E677D72	no		none read	answers		no	
+app tap t	3		0x7E677D8D	no		none read	answers		no	
+app dtap	2		0x7E677DAB	yes	app dtap u -- DOUBLE UP	keyword: u d l r f t	answers		no	
+app dtap u	3		0x7E677DC0	no		none read	answers		no	
+app dtap d	3		0x7E677DDB	no		none read	answers		no	
+app dtap l	3		0x7E677DF6	no		none read	answers		no	
+app dtap r	3		0x7E677E11	no		none read	answers		no	
+app dtap f	3		0x7E677E2C	no		none read	answers		no	
+app dtap t	3		0x7E677E47	no		none read	answers		no	
+app ttap	2		0x7E677E65	yes	app ttap u -- TRIPLE UP	keyword: u d l r f t	answers		no	
+app ttap u	3		0x7E677E7A	no		none read	answers		no	
+app ttap d	3		0x7E677E95	no		none read	answers		no	
+app ttap l	3		0x7E677EB0	no		none read	answers		no	
+app ttap r	3		0x7E677ECB	no		none read	answers		no	
+app ttap f	3		0x7E677EE6	no		none read	answers		no	
+app ttap t	3		0x7E677F01	no		none read	answers		no	
+app tool	2		0x7E677F1F	yes	app tool getmodeinfo -- MODE Read All	keyword: getmodeinfo getmodeconf	answers		yes	
+app tool getmodeinfo	3		0x7E677F31	no		none read	answers	@S	yes	
+app tool getmodeconf	3		0x7E677F4B	no		none read	answers	@S	yes	
+app evtset	2		0x7E677F7F	yes	app evtset <val> -- set event	sscanf	answers		no	
+app evstat	2		0x7E677F9B	yes	app evstat <val> -- set state event	sscanf	answers		yes	
+app evexec	2		0x7E677FB2	yes	app evexec <val> -- set exec event	sscanf	answers		no	
+app dbglvl	2		0x7E677FCB	yes	app dbglvl <val> -- set serial_debug level	sscanf	answers	set debuglevel=A0756ED0	no	
+app modedial	2		0x7E677FF0	yes	app modedial <val> -- Change Modedial <val>	sscanf	answers		no	
+app Get_CameraInfo	2		0x7E678027	yes	app Get_CameraInfo <info[dec]> -- show camera information (api_info_def.h)	sscanf	answers	value:0	yes	
+app Get_CameraUserInfo	2		0x7E67803C	yes	app Get_CameraUserInfo <info[dec]> -- show camera user information (api_info_def.h)	sscanf	answers	value:0	yes	
+app iauto	2		0x7E678051	yes	app iauto <val> -- Scene Detect Set(val = MODE_CAMERA_XXXX)	sscanf	answers	set iauto=-1602916656	no	
+app Set_CameraInfo	2		0x7E6780A8	yes	app Set_CameraInfo <info[dec]><val[dec]> -- set camera Information (api_info_def.h)	sscanf	answers	value:0	yes	
+app Set_CameraUserInfo	2		0x7E6780D6	yes	app Set_CameraUserInfo <info[dec]><val[dec]> -- set camera user Information (api_info_def.h)	sscanf	answers	value:0	yes	
+usb	1	0x7F09ABD1	0x7E503C91	yes		keyword: core dma pipe0 pipe1 pipe2 pipe3 pipe4 pipe5 pipe6 fifo0 fifo1 fifo2 fifo3 fifo4 fifo5 fifo6 info	answers	DC7 USB core register put	no	
+usb core	2		0x7F09AC06	yes	DC7 USB core register put	sscanf	lab fault: fault		no	
+usb dma	2		0x7F09AC22	yes	usb dma       / USBTOP register output	sscanf	lab fault: fault		no	
+usb pipe0	2		0x7F09AC3E	no		sscanf	lab fault: fault		no	
+usb pipe1	2		0x7F09AC56	no		sscanf	lab fault: fault		no	
+usb pipe2	2		0x7F09AC6E	no		sscanf	lab fault: fault		no	
+usb pipe3	2		0x7F09AC86	no		sscanf	lab fault: fault		no	
+usb pipe4	2		0x7F09AC9E	no		sscanf	lab fault: fault		no	
+usb pipe5	2		0x7F09ACB6	no		sscanf	lab fault: fault		no	
+usb pipe6	2		0x7F09ACCE	no		sscanf	lab fault: fault		no	
+usb fifo0	2		0x7F09ACEC	no		sscanf	lab fault: fault		no	
+usb fifo1	2		0x7F09AD04	no		sscanf	lab fault: fault		no	
+usb fifo2	2		0x7F09AD1C	no		sscanf	lab fault: fault		no	
+usb fifo3	2		0x7F09AD34	no		sscanf	lab fault: fault		no	
+usb fifo4	2		0x7F09AD4C	no		sscanf	lab fault: fault		no	
+usb fifo5	2		0x7F09AD64	no		sscanf	lab fault: fault		no	
+usb fifo6	2		0x7F09AD7C	no		sscanf	lab fault: fault		no	
+usb info	2		0x7F09AD9A	yes	usb info      / USB Internal State	sscanf	answers	PHASE 00000000	no	
+prm	1	0x7E456928	0x7E503C91	yes		keyword: help getvalues getval getstr setval setstr getval_def getstr_def set_def getdevice clear dump psave pload chkload erase fmem size	answers	prmdbg [com] [val1] [val2] c	yes	
+prm help	2		0x7E45695C	no		none read	answers	prmdbg [com] [val1] [val2] c	no	
+prm getvalues	2		0x7E456973	no		sscanf	answers	DBG_PRM_INDEX_TAG_NOT_EXIST	no	
+prm getval	2		0x7E456AB9	yes	getval <TagID>	sscanf	answers	DBG_PRM_INDEX_TAG_NOT_EXIST	yes	
+prm getstr	2		0x7E456B51	yes	getstr <TagID>	sscanf	answers	DBG_PRM_INDEX_TAG_NOT_EXIST	yes	
+prm setval	2		0x7E456B91	yes	setval <(cnt<<16) | TagID> <val>	sscanf	answers	DBG_PRM_INDEX_TAG_NOT_EXIST	no	
+prm setstr	2		0x7E456BE2	yes	setstr <TagID> <str>	sscanf	answers	DBG_PRM_INDEX_TAG_NOT_EXIST	no	
+prm getval_def	2		0x7E456C1D	yes	getval_def <(cnt<<16) | TagID>	sscanf	answers	DBG_PRM_INDEX_TAG_NOT_EXIST	yes	
+prm getstr_def	2		0x7E456C60	yes	getstr_def <TagID>	sscanf	answers	DBG_PRM_INDEX_TAG_NOT_EXIST	yes	
+prm set_def	2		0x7E456CB6	yes	set_def <TagID>	sscanf	answers	DBG_PRM_INDEX_TAG_NOT_EXIST	no	
+prm getdevice	2		0x7E456CEC	yes	getdevice <TagID>	sscanf	answers	DBG_PRM_INDEX_TAG_NOT_EXIST	yes	
+prm clear	2		0x7E456D2B	yes	clear <1:CSV,2:CPRAM,3:BKRAM,4:FLASH,6:EEROM,7:MODE>	sscanf	answers		no	
+prm dump	2		0x7E456D61	yes	dump <0:FLASHdef>	none read	answers	AdrsDump.	no	
+prm psave	2		0x7E456D7D	yes	psave <bit0:bkram,bit1:flash,bit2:eerom,bit3:mode,bit4:cflash>	sscanf	answers	[prm]: status=0000	no	
+prm pload	2		0x7E456DAD	yes	pload <bit0:bkram,bit1:flash,bit2:eerom,bit3:mode>	sscanf	answers	[prm]: status=0000	no	
+prm chkload	2		0x7E456DDC	yes	chkload	none read	answers	FlD	yes	
+prm erase	2		0x7E456E6B	yes	erase <bit0:bkram,bit1:flash,bit2:eerom,bit3:mode>	sscanf	answers	[prm]: status=0000	no	
+prm fmem	2		0x7E456EA2	yes	fmem <flashmem debug>	keyword: help	answers	Invalid param!	no	
+prm fmem help	3		0x7E456EBB	no		none read	answers	/*** BML Access ***/ 	no	
+prm size	2		0x7E456F88	no		none read	answers	b 00000028	no	
+flash	1	0x7E44F509	0x7E503C91	yes		keyword: oly tnan trace log addr running dump speed	answers	[Common]	no	
+flash oly	2		0x7E44F53A	yes	oly fmem [fmem_addr(HEX(80000000))] [size(DEC(1024))] [mode(ref flash3.h)]	keyword: fmem help	answers		no	
+flash oly fmem	3		0x7E44F554	no		sscanf	no prompt within 3 s (waits, or powers off)	[fmem]can't exchange sdram --> flashrom address. 00000000	no	
+flash oly help	3		0x7E44F610	no		none read	answers		no	
+flash tnan	2		0x7E44F6D4	yes	tnan ifread    [vol(0/1)] [start_page(ex.1=0x200)] [Block num(1 Block is 512Byte)]	keyword: ifread ifwrite iferase ndread ndwrite nderase partinfo stlread stlwrite stlumount stlformat stltbl stltbl2 stldmp	answers		no	
+flash tnan ifread	3		0x7E44F6EE	no		sscanf	answers	ram_addr use mdump 600EEA80	no	
+flash tnan ifwrite	3		0x7E44F772	no		sscanf	answers	Write Flash Error FFFFFFD7	no	
+flash tnan iferase	3		0x7E44F7EE	no		sscanf	answers	ifPhysicalErase	no	
+flash tnan ndread	3		0x7E44F850	no		sscanf	answers	ram_addr use mdump 600EEA80	no	
+flash tnan ndwrite	3		0x7E44F8AB	no		sscanf	answers		no	
+flash tnan nderase	3		0x7E44F8FE	no		sscanf	answers	ND_ERASE	no	
+flash tnan partinfo	3		0x7E44F94C	no		none read	answers	Part Num           00000000	no	
+flash tnan stlread	3		0x7E44FA71	no		sscanf	answers	ram_addr use mdump 600EEA80	no	
+flash tnan stlwrite	3		0x7E44FAF0	no		sscanf	answers	ret FFFFFFD7	no	
+flash tnan stlumount	3		0x7E44FB6D	no		none read	answers	ret_Umount FFFFFFD7	no	
+flash tnan stlformat	3		0x7E44FBBF	no		none read	answers	ret_format FFFFFFFA	no	
+flash tnan stltbl	3		0x7E44FBDF	no		none read	answers	00 00 00 00 00 00 00 00	no	
+flash tnan stltbl2	3		0x7E44FCCB	no		none read	answers	Prolixity 00000000	no	
+flash tnan stldmp	3		0x7E44FD38	no		sscanf	answers	Logical Address 00000000	no	
+flash trace	2		0x7E44FDD0	yes	trace        :trace flash APIs	none read	answers	Trace Start	no	
+flash log	2		0x7E44FDFB	yes	log :Show 100 Access Log	none read	answers	log_num   =  00000003	no	
+flash addr	2		0x7E44FE95	yes	addr :Show Major Base Adress	none read	answers	Major ROM Address	no	
+flash running	2		0x7E44FF98	yes	running      :start running test	none read	no prompt within 3 s (waits, or powers off)	Running Start	no	
+flash dump	2		0x7E4500B6	yes	dump [fmem_addr(HEX(80000000))] :dump 1KB	sscanf	answers	DUMP ADRS =  00000400	no	
+flash speed	2		0x7E45017E	yes	speed dma    :speed test(dma)	keyword: dma nondma	answers		no	
+flash speed dma	3		0x7E450196	no		none read	answers	Read Size 00D35000	no	
+flash speed nondma	3		0x7E4501F2	no		none read	answers	Read Size 00D35000	no	
+rec	1	0x7E710EB9	0x7E503C91	yes		keyword: write w dbginfo i trace t dump d dbg	answers	---rec debug commands---	yes	
+rec write	2		0x7E710EDD	yes	write [addr] [size]             - REC WRITE	sscanf	answers	---rec write commands---	no	
+rec w	2		0x7E710EF0	no		sscanf	answers	---rec write commands---	no	
+rec dbginfo	2		0x7E710F51	yes	dbginfo                         - REC DBG INFO	none read	answers	TH       id     addr     spf1      cid pv fr   resobj ps	yes	
+rec i	2		0x7E710F64	no		none read	answers	TH       id     addr     spf1      cid pv fr   resobj ps	no	
+rec trace	2		0x7E710F7F	yes	trace [mode] [LV]               - REC DEBUG TRACE	sscanf	answers	---rec trace commands---	no	
+rec t	2		0x7E710F92	no		sscanf	answers	---rec trace commands---	no	
+rec dump	2		0x7E710FA9	yes	dump  [mode] [options]          - REC DEBUG IMAGE DATA DUMP	sscanf	answers	---rec dump commandss---	no	
+rec d	2		0x7E710FBC	no		sscanf	answers	---rec dump commandss---	no	
+rec dbg	2		0x7E710FDB	no		keyword: tsk out	answers	--REC DEBUG--	no	
+rec dbg tsk	3		0x7E710FF5	yes	rec dbg tsk [FLAG]	sscanf	answers	TASK_FLAG  : 00000000	no	
+rec dbg out	3		0x7E71102C	yes	rec dbg out [FLAG]	sscanf	answers	DBGOUT_FLAG: 00000000	no	
+file	1	0x7E5C2139	0x7E503C91	yes		keyword: mount umount format pwd cd ls rm rmdir mkdir chmod cat chdev rawread memdump memload perf write used hidden ex formatex etc rw dbginfo help log reboot dcfcopy mulsize attr dcfmnt correct poi volinfo filetest led aaa	answers		yes	
+file mount	2		0x7E5C2159	yes	mount         - mount FAT	none read	answers	status = 0x1301	no	
+file umount	2		0x7E5C2175	yes	umount        - power off	none read	answers	status = 0x0000	no	
+file format	2		0x7E5C2191	yes	format        - format FAT	none read	answers	FAT_FORMAT          0x0000 0x00 0x00000000 0x00000000 0x00000000 T( 77)U_SHELL	no	
+file pwd	2		0x7E5C21AD	yes	pwd           - print working dir	none read	answers	sd:	yes	
+file cd	2		0x7E5C21C9	yes	cd DIR        - change working dir	keyword: . ..	answers	sd: /	yes	0x7E5C39A8 0x7E5C39D3 0x7E5C39DF 0x7E5C39E6 0x7E5C39ED 0x7E5C39F4 0x7E5C3A42 0x7E5C3AA4
+file cd .	3		0x7E5C3A70	no		none read	answers	sd: /	no	
+file cd ..	3		0x7E5C3A82	no		none read	answers	invalid path	no	
+file ls	2		0x7E5C21E7	yes	ls [-l]       - list dir entries	keyword: -l . ..	answers	FILE_FIND           0x0000 0x00 0x00000000 0x3F3F3F3F 0x3F3F3F3F T( 77)U_SHELL	yes	0x7E5C39A8 0x7E5C39D3 0x7E5C39DF 0x7E5C39E6 0x7E5C39ED 0x7E5C39F4 0x7E5C3A42 0x7E5C3AA4
+file ls -l	3		0x7E5C2929	no		keyword: . ..	answers	attr cluster  size     YYYY/MM/DD HH:MM:SS  name	yes	0x7E5C39A8 0x7E5C39D3 0x7E5C39DF 0x7E5C39E6 0x7E5C39ED 0x7E5C39F4 0x7E5C3A42 0x7E5C3AA4
+file ls -l .	4		0x7E5C3A70	no		none read	answers	attr cluster  size     YYYY/MM/DD HH:MM:SS  name	no	
+file ls -l ..	4		0x7E5C3A82	no		none read	answers	attr cluster  size     YYYY/MM/DD HH:MM:SS  name	no	
+file ls .	3		0x7E5C3A70	no		none read	answers	FILE_FIND           0x0000 0x00 0x00000000 0x3F3F3F3F 0x3F3F3F3F T( 77)U_SHELL	no	
+file ls ..	3		0x7E5C3A82	no		none read	answers	invalid path	no	
+file rm	2		0x7E5C2205	yes	rm NAME       - remove file	none read	answers		no	0x7E5C3BDF 0x7E5C3C0F
+file rmdir	2		0x7E5C2223	yes	rmdir NAME    - remove dir	none read	answers		no	0x7E5C3BDF 0x7E5C3C0F
+file mkdir	2		0x7E5C2241	yes	mkdir NAME    - create dir	none read	answers		no	0x7E5C3BDF 0x7E5C3C0F
+file chmod	2		0x7E5C225F	yes	chmod [+w|-w] NAME  - change read-only attr	none read	answers		no	0x7E5C2DDA
+file cat	2		0x7E5C227D	yes	cat NAME      - print contents of file	none read	answers		no	0x7E5C3BDF 0x7E5C3C0F
+file chdev	2		0x7E5C229B	yes	chdev [DEVNAME]        - change media (DEVNAME:xd,cf,in,in2)	keyword: sd sd2	answers	sd ... SD Card Media 1st SLOT	no	
+file chdev sd	3	0x7E795FB7	0x7E5C3150	yes	sd ... SD Card Media 1st SLOT	none read	answers	current working media: (0) sd	no	
+file chdev sd2	3	0x7E795FD2	0x7E5C3150	yes	sd2 ... SD Card Media 2nd SLOT	none read	answers	current working media: (1) sd2	no	
+file rawread	2		0x7E5C22B9	yes	rawread LBA            - print contents of sector (LBA:dec)	keyword: -c	answers		yes	
+file rawread -c	3		0x7E5C3218	no		sscanf	answers	too few argument	yes	
+file memdump	2		0x7E5C22D7	yes	memdump NAME ADR LEN   - dump memory into file (ADR:hex,LEN:dec)	none read	answers		yes	0x7E5C3BDF 0x7E5C3C0F
+file memload	2		0x7E5C22F5	yes	memload NAME ADR [LEN] - load memory from file (ADR:hex,LEN:dec)	none read	answers		no	0x7E5C3BDF 0x7E5C3C0F
+file perf	2		0x7E5C2313	yes	perf          - performance check	keyword: thread	answers	filemem_alloc() 0 us	no	
+file perf thread	3		0x7E5C38A0	no		none read	answers	filemem_alloc() 0 us	no	
+file write	2		0x7E5C2331	no		none read	answers		no	0x7E5C3BDF 0x7E5C3C0F
+file used	2		0x7E5C234F	no		sscanf	answers	argument err.	no	
+file hidden	2		0x7E5C236D	yes		sscanf	answers	filedbg_hidden	no	
+file ex	2		0x7E5C238B	no		none read	answers		no	0x7E5C3BDF 0x7E5C3C0F
+file formatex	2		0x7E5C23A9	no		sscanf	answers	filedbg_foramt_ex	no	
+file etc	2		0x7E5C23C7	no		none read	answers	dcffnode_count 0	no	
+file rw	2		0x7E5C23E5	no		sscanf	answers	filedbg_rw_operation In	no	
+file dbginfo	2		0x7E5C2403	yes	dbginfo       - print debug info	none read	answers	==== fileclbk ====	yes	
+file help	2		0x7E5C2438	yes	help          - print this message	none read	answers	FileSystem Debug Command	no	
+file log	2		0x7E5C2453	no		number	answers	[ERR LOG]	no	
+file reboot	2		0x7E5C249C	no		none read	no prompt within 3 s (waits, or powers off)	reboot ...	no	
+file dcfcopy	2		0x7E5C24B9	no		none read	answers	argument err.	no	
+file mulsize	2		0x7E5C24D7	no		sscanf	answers	argument err.	no	
+file attr	2		0x7E5C24F5	yes	chmod [+w|-w] NAME  - change read-only attr	sscanf	answers	argument err.	no	
+file dcfmnt	2		0x7E5C2513	no		sscanf	answers	filedbg_dcfmnt media(2119197897)	no	
+file correct	2		0x7E5C2531	no		sscanf	answers	argument err.	no	
+file poi	2		0x7E5C254E	no		none read	answers		no	
+file volinfo	2		0x7E5C256B	no		none read	answers	VOLINFO  media=0 ----------------------	no	
+file filetest	2		0x7E5C2588	no		none read	answers	filetest:: *** START ***	no	
+file led	2		0x7E5C25A5	no		sscanf	answers	argument err.	no	
+file aaa	2		0x7E5C25C3	no		none read	answers	filedbg_polling_sd start...	no	0x7E4FEB5D 0x7E4FEB65 0x7E500D3B
+sc	1	0x7E506D76	0x7E503C91	yes		keyword: time_m heapshow heaplist hl	answers	sc debug commands	no	
+sc time_m	2		0x7E506D92	no		none read	answers	not implemented	no	
+sc heapshow	2		0x7E506DBC	yes	sc heapshow	none read	answers	small_bm[00]  : 0xfffffffc 0xffffffff 0xffffffff 0xffffffff	no	
+sc heaplist	2		0x7E506DD6	yes	sc heaplist	keyword: count small large middle custom apim napim	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc heaplist count	3		0x7E506E47	yes	sc heaplist count	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc heaplist small	3		0x7E506E61	yes	sc heaplist small	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc heaplist large	3		0x7E506E7B	yes	sc heaplist large	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc heaplist middle	3		0x7E506E95	yes	sc heaplist middle	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc heaplist custom	3		0x7E506EAF	yes	sc heaplist custom	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc heaplist apim	3		0x7E506EC9	yes	sc heaplist apim	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc heaplist napim	3		0x7E506EDE	yes	sc heaplist napim	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc hl	2		0x7E506DE9	no		keyword: count small large middle custom apim napim	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc hl count	3		0x7E506E47	yes	sc heaplist count	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc hl small	3		0x7E506E61	yes	sc heaplist small	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc hl large	3		0x7E506E7B	yes	sc heaplist large	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc hl middle	3		0x7E506E95	yes	sc heaplist middle	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc hl custom	3		0x7E506EAF	yes	sc heaplist custom	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc hl apim	3		0x7E506EC9	yes	sc heaplist apim	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+sc hl napim	3		0x7E506EDE	yes	sc heaplist napim	none read	answers	NotSupport ... DEVELOP_PHASE => MP	no	
+exp	1	0x7E69B75D	0x7E503C91	yes		keyword: info seq movie still call all log time 120fps zoom aperture	answers	exp info	yes	
+exp info	2		0x7E69B77D	yes	exp info	none read	answers	--take_expose--	yes	
+exp seq	2		0x7E69B799	yes	exp seq	keyword: set	answers	exp seq set      <OPTIONS> <0 or 1>	no	
+exp seq set	3		0x7E587A61	yes	exp seq set      <OPTIONS> <0 or 1>	sscanf	answers	Usage: exp seq set <OPTIONS> <0 or 1>	no	
+exp movie	2		0x7E69B7B7	yes	exp movie	keyword: info mode bv bvall prm dbg com log logclr flick cap ae_setting capture_mode ae_y expose_setting aeprm shift ftbl clip farea	answers	exp movie info        : through information	no	
+exp movie info	3		0x7E69C073	yes	exp movie info        : through information	none read	answers	status            : 00000000	no	
+exp movie mode	3		0x7E69C08F	yes	exp movie mode        : through information mode	none read	answers	movie packet is null!	no	
+exp movie bv	3		0x7E69C0AB	yes	exp movie bv [mode]   : through bv final value	sscanf	answers		no	
+exp movie bvall	3		0x7E69C0E0	yes	exp movie bvall       : through bv_area final value	none read	answers	[exp]:bv_clip[00]:,0000,0000,0000,0000,0000,0000,0000,0000,0000,0000,0000,0000,0000,0000,0000,0000,0000,0000	no	
+exp movie prm	3		0x7E69C0FC	yes	exp movie prm [mode]  : through expose parameter	sscanf	answers		no	
+exp movie dbg	3		0x7E69C131	yes	exp movie dbg [mode]  : through debug disp	sscanf	answers		no	
+exp movie com	3		0x7E69C166	yes	--> 0:off, 1:com, 2:bv_sub, 4:exec state, 8:com	sscanf	answers	exp movie info        : through information	no	
+exp movie log	3		0x7E69C20F	yes	exp movie log         : through information command log	sscanf	answers	exp command log	no	
+exp movie logclr	3		0x7E69C251	yes	exp movie logclr      : through information command log clr	none read	answers	command log clr	no	
+exp movie flick	3		0x7E69C26D	yes	exp movie flick       : through information flicker	keyword: get non 50 60 data	answers	exp movie info        : through information	no	
+exp movie flick get	4		0x7E69C28D	yes		none read	answers	NO_FLICKER	no	
+exp movie flick non	4		0x7E69C2A9	yes		none read	answers		no	
+exp movie flick 50	4		0x7E69C2BF	yes		none read	answers		no	
+exp movie flick 60	4		0x7E69C2D7	yes		none read	answers		no	
+exp movie flick data	4		0x7E69C2F5	yes	--> 0:off, 1:continue bv,   2:continue bv sub, 4:continue area data	none read	answers	please EXP_DEBUG_GET_FLICK_DATA enable	no	
+exp movie cap	3		0x7E69C31C	yes	exp movie cap   [mode]: Change Capture Mode. But AEL Mode Only.	sscanf	answers	exp movie cap 0 : Nomal	no	
+exp movie ae_setting	3		0x7E69C35E	yes	exp movie ae_setting  : through information ae_setting	sscanf	answers	exp movie ae_setting 0 : stop infomation	no	
+exp movie capture_mode	3		0x7E69C3A0	yes	exp movie capture_mode: through information capture_mode	sscanf	answers	exp movie capture_mode 0 : stop infomation	no	
+exp movie ae_y	3		0x7E69C3E2	yes	exp movie ae_y        : through information ae_y	none read	answers		no	
+exp movie expose_setting	3		0x7E69C3FE	yes	exp movie expose_setting: through information expose_setting 1:put expose_setting	sscanf	answers	exp movie expose_setting 0 : stop infomation	no	
+exp movie aeprm	3		0x7E69C43F	yes	exp movie aeprm [mode]: see aeprm usage, put exp movie aeprm.	sscanf	answers	exp movie aeprm : HI  WORD MODE	no	
+exp movie shift	3		0x7E69C4BF	yes	exp movie shift [mode]: see shift usage, put exp movie shift.	sscanf	answers	exp movie shift : HI  WORD MODE	no	
+exp movie ftbl	3		0x7E69C511	yes	exp movie ftbl  [mode]: see ftbl usage, put exp movie ftbl 2.	sscanf	answers	[exp_debug]hs_face_table [X]	no	
+exp movie clip	3		0x7E69C54D	yes	exp movie clip : show once 18x18, bv_std, sdr_record, drange	none read	answers		no	
+exp movie farea	3		0x7E69C56C	yes	exp movie farea [mode]: see farea usage, put exp movie farea.	sscanf	answers	exp movie farea: 0x01:put face area	no	
+exp still	2		0x7E69B7D5	yes	exp still	keyword: on off con info	answers	exp still info        : still expose put infomation	no	
+exp still on	3		0x7E69E791	yes	exp still on          : still expose get info start	none read	answers	already on	no	
+exp still off	3		0x7E69E7D0	yes	exp still off         : still expose get info end	none read	answers	already off	no	
+exp still con	3		0x7E69E813	yes	exp still con         : still expose put info continue	none read	answers		no	
+exp still info	3		0x7E69E842	yes	exp still info        : still expose put infomation	none read	answers	please input \"exp still on\"	no	
+exp call	2		0x7E69B7F3	yes	exp call	keyword: 1	answers	exp call [function] : call function	no	
+exp call 1	3		0x7E69EED3	no		none read	answers	exp call [function] : call function	no	
+exp all	2		0x7E69B811	yes	exp all	none read	answers	--take_expose--	no	
+exp log	2		0x7E69B82D	yes	exp log	keyword: start stop put	answers	exp log start       : start EXP infomation logging 	no	
+exp log start	3		0x7E69EEF6	yes	exp log start       : start EXP infomation logging	none read	answers	EXP debug log start.	no	
+exp log stop	3		0x7E69EF13	yes	exp log stop        : stop  EXP infomation logging	none read	answers	EXP debug not running.	no	
+exp log put	3		0x7E69EF35	yes	exp log put         : put   EXP infomation to FILE	none read	answers	EXP debug not waiting.	no	
+exp time	2		0x7E69B84A	yes	exp time	none read	answers	exp time enable	no	
+exp 120fps	2		0x7E69B867	yes	exp 120fps	keyword: 1 0	answers	exp 120fps 1 : 120fps AF ON	no	
+exp 120fps 1	3		0x7E69EFAE	yes	exp 120fps 1 : 120fps AF ON	none read	answers		no	
+exp 120fps 0	3		0x7E69EFC6	yes	exp 120fps 0 : 120fps AF OFF	none read	answers		no	
+exp zoom	2		0x7E69B884	yes	exp zoom	sscanf	answers	exp zoom [val]  Set [val] Clip View Of Magnification	no	
+exp aperture	2		0x7E69B8A1	yes	exp aperture	none read	answers	exp 0E0000FF 00000004	no	
+dbg	1	0x7E53A9C8	0x7E503C91	yes		keyword: dmyput start stop flush show	answers		no	
+dbg dmyput	2		0x7E53A9E6	no		none read	answers	dbg 2E000001	no	
+dbg start	2		0x7E53AB49	yes		none read	answers		no	
+dbg stop	2		0x7E53AB65	yes		none read	answers		no	
+dbg flush	2		0x7E53AB80	yes		none read	answers	dbg 2E000001 00000000 00000002	no	
+dbg show	2		0x7E53AB9B	yes		none read	answers	dbg 2E000000 00000000 00000000 00000000 00000000	no	
+ui	1	0x7E508F82	0x7E503C91	yes		keyword: led beep key jog remo help	answers	UI commands:	yes	
+ui led	2	0x7E50D6F0	0x7E508F9C	yes		keyword: get	answers		no	
+ui led get	3		0x7E50D75C	no		number	answers	led no = 00000000	no	
+ui beep	2	0x7E508EDA	0x7E508F9C	yes		number	answers		no	
+ui key	2	0x7E50AD9C	0x7E508F9C	yes		keyword: skey edev gkey okey pwr_fact pkeyc gmat gtbl gjogtbl debug	answers		yes	
+ui key skey	3		0x7E50ADB6	no		none read	answers		yes	
+ui key edev	3		0x7E50AE09	no		keyword: on off	answers		no	
+ui key edev on	4		0x7E50AE1D	no		none read	answers		no	
+ui key edev off	4		0x7E50AE33	no		none read	answers		no	
+ui key gkey	3		0x7E50AE50	no		number	answers		no	
+ui key okey	3		0x7E50AE8E	no		none read	answers	ui_key LpSw event On 	yes	
+ui key pwr_fact	3		0x7E50AEA8	no		none read	answers	key_poweron_factor = 0000000C	yes	
+ui key pkeyc	3		0x7E50AECE	no		keyword: get clr	answers		no	
+ui key pkeyc get	4		0x7E50AEED	no		none read	answers	PWRKEYC GET 00000001	no	
+ui key pkeyc clr	4		0x7E50AF0D	no		none read	answers	PWRKEYC CLR 00000001	no	
+ui key gmat	3		0x7E50AF37	no		none read	answers	key_matrix_power 0000000C	no	
+ui key gtbl	3		0x7E50AF51	no		none read	answers	###ui_key_get_keytable###	no	
+ui key gjogtbl	3		0x7E50AFB1	no		none read	answers	#ui_jogdial_get_dialtable#	no	
+ui key debug	3		0x7E50B018	no		number	answers	#KEY Debug Lod Start#	no	
+ui jog	2	0x7E50996C	0x7E508F9C	yes		keyword: start stop mode count debug	answers	jog help	no	
+ui jog start	3		0x7E509A19	yes	ui jog start main or sub : jog eventÝè	keyword: main sub sub1 main2 sub2	answers	[ui_jogdial]start: 02030000	no	
+ui jog start main	4		0x7E50998C	no		none read	answers	[ui_jogdial]start: 02031902	no	
+ui jog start sub	4		0x7E5099A4	no		none read	answers	[ui_jogdial]start: 02031903	no	
+ui jog start sub1	4		0x7E5099BC	no		none read	answers	[ui_jogdial]start: 02032103	no	
+ui jog start main2	4		0x7E5099D4	no		none read	answers	[ui_jogdial]start: 02032104	no	
+ui jog start sub2	4		0x7E5099EC	no		none read	answers	[ui_jogdial]start: 02032105	no	
+ui jog stop	3		0x7E509A48	no		keyword: main sub sub1 main2 sub2	answers	[ui_jogdial]stop: 02030000	no	
+ui jog stop main	4		0x7E50998C	no		none read	answers	[ui_jogdial]stop: 02031902	no	
+ui jog stop sub	4		0x7E5099A4	no		none read	answers	[ui_jogdial]stop: 02031903	no	
+ui jog stop sub1	4		0x7E5099BC	no		none read	answers	[ui_jogdial]stop: 02032103	no	
+ui jog stop main2	4		0x7E5099D4	no		none read	answers	[ui_jogdial]stop: 02032104	no	
+ui jog stop sub2	4		0x7E5099EC	no		none read	answers	[ui_jogdial]stop: 02032105	no	
+ui jog mode	3		0x7E509A6F	no		keyword: main sub sub1 main2 sub2	answers		no	
+ui jog mode main	4		0x7E50998C	no		none read	answers		no	
+ui jog mode sub	4		0x7E5099A4	no		none read	answers		no	
+ui jog mode sub1	4		0x7E5099BC	no		none read	answers		no	
+ui jog mode main2	4		0x7E5099D4	no		none read	answers		no	
+ui jog mode sub2	4		0x7E5099EC	no		none read	answers		no	
+ui jog count	3		0x7E509AD8	yes	ui jog count main or sub : jog eventÝè	keyword: main sub sub1 main2 sub2	answers	[ui_jogdial]plus: 00000000	no	
+ui jog count main	4		0x7E50998C	no		none read	answers	[ui_jogdial]plus: 00000000	no	
+ui jog count sub	4		0x7E5099A4	no		none read	answers	[ui_jogdial]plus: 00000000	no	
+ui jog count sub1	4		0x7E5099BC	no		none read	answers	[ui_jogdial]plus: 00000000	no	
+ui jog count main2	4		0x7E5099D4	no		none read	answers	[ui_jogdial]plus: 00000000	no	
+ui jog count sub2	4		0x7E5099EC	no		none read	answers	[ui_jogdial]plus: 00000000	no	
+ui jog debug	3		0x7E509B14	yes	ui jog debug 1           : ÃÞÊÞ¯¸\\¦µÝ	keyword: main sub sub1 main2 sub2	answers	#JOGDIAL Debug Log Start#	no	
+ui jog debug main	4		0x7E50998C	no		none read	answers	#JOGDIAL Debug Log Start#	no	
+ui jog debug sub	4		0x7E5099A4	no		none read	answers	#JOGDIAL Debug Log Start#	no	
+ui jog debug sub1	4		0x7E5099BC	no		none read	answers	#JOGDIAL Debug Log Start#	no	
+ui jog debug main2	4		0x7E5099D4	no		none read	answers	#JOGDIAL Debug Log Start#	no	
+ui jog debug sub2	4		0x7E5099EC	no		none read	answers	#JOGDIAL Debug Log Start#	no	
+ui remo	2	0x7E50917F	0x7E508F9C	yes		none read	answers		no	
+ui help	2	0x7E508F14	0x7E508F9C	yes		none read	answers	UI commands:	no	
+mec	1	0x7E510A60	0x7E503C91	yes		keyword: set info log motor shutter still lsnc dbglog mem test error init	answers	mec set	yes	
+mec set	2		0x7E510A86	yes	mec set	sscanf	answers	mec set [flagNo] [on/off]	no	
+mec info	2	0x7E510C3A	0x7E510A86	yes	mec info	string, number	answers	--MEC SHUTTER--	yes	
+mec log	2	0x7E510CA9	0x7E510A86	yes	mec log	none read	answers	act  state       addr	no	
+mec motor	2	0x7E510D47	0x7E510A86	yes	mec motor	keyword: open close on off ready openchg closechg initial fready fopenchg nready fset	answers	mec motor open	no	
+mec motor open	3		0x7E510D6D	yes	mec motor open	none read	answers		no	
+mec motor close	3		0x7E510D6D	yes	mec motor close	none read	answers		no	
+mec motor on	3		0x7E510D6D	yes	mec motor on	none read	answers	motor_post 00000000	no	
+mec motor off	3		0x7E510D6D	yes	mec motor off	none read	answers	motor_post 00000000	no	
+mec motor ready	3		0x7E510D6D	yes	mec motor ready	none read	answers	mec 1500A001 70050A02	no	
+mec motor openchg	3	0x7E510E8C	0x7E510D6D	yes	mec motor openchg	none read	lab fault: fault	mec 1500A001 70050A02	no	
+mec motor closechg	3	0x7E510EDA	0x7E510D6D	yes	mec motor closechg	none read	answers	mec 1500A001 70050A02	no	
+mec motor initial	3	0x7E510F28	0x7E510D6D	yes	mec motor initial	none read	answers	mec 1500A001 70050A02	no	
+mec motor fready	3	0x7E510F76	0x7E510D6D	yes	mec motor fready	none read	no prompt within 3 s (waits, or powers off)	mec 1500A001 70050A02	no	
+mec motor fopenchg	3	0x7E510FC4	0x7E510D6D	yes	mec motor fopenchg	none read	no prompt within 3 s (waits, or powers off)	mec 1500A001 70050A02	no	
+mec motor nready	3	0x7E511012	0x7E510D6D	yes	mec motor nready	none read	answers	mec 1500A001 70050A02	no	
+mec motor fset	3	0x7E511060	0x7E510D6D	yes	mec motor fset	none read	no prompt within 3 s (waits, or powers off)	mec 1500A001 70050A02	no	
+mec shutter	2	0x7E511110	0x7E510A86	yes	mec shutter	keyword: open close on off ready set start stop mg3chg prmout	answers	mec shutter open	no	
+mec shutter open	3		0x7E511136	yes	mec shutter open	none read	answers		no	
+mec shutter close	3		0x7E511136	yes	mec shutter close	none read	answers		no	
+mec shutter on	3		0x7E511136	yes	mec shutter on	none read	no prompt within 3 s (waits, or powers off)		no	
+mec shutter off	3		0x7E511136	yes	mec shutter off	none read	answers		no	
+mec shutter ready	3		0x7E511136	yes	mec shutter ready	none read	no prompt within 3 s (waits, or powers off)		no	
+mec shutter set	3		0x7E511136	yes	mec shutter set	sscanf	answers	mec shutter open	no	
+mec shutter start	3		0x7E511136	yes	mec shutter start	none read	no prompt within 3 s (waits, or powers off)		no	
+mec shutter stop	3	0x7E51138E	0x7E511136	yes	mec shutter stop	none read	answers		no	
+mec shutter mg3chg	3	0x7E5113CC	0x7E511136	yes	mec shutter mg3chg	none read	answers	magnet on hold_pre 00000000	no	
+mec shutter prmout	3	0x7E51150C	0x7E511136	yes	mec shutter prmout	sscanf	answers	mec prmout [pwm_mode] [bc_mode] [drive_continue_mode]	no	
+mec still	2	0x7E511629	0x7E510A86	yes	mec still	none read	answers		no	
+mec lsnc	2	0x7E51169A	0x7E510A86	yes	mec lsnc	keyword: open close start prm_chg abort reset prm_chk state_chk pls_cnt_chk	answers	mec lsnc open	no	
+mec lsnc open	3		0x7E5116C0	yes	mec lsnc open	none read	answers		no	
+mec lsnc close	3		0x7E5116C0	yes	mec lsnc close	none read	answers		no	
+mec lsnc start	3		0x7E5116C0	yes	mec lsnc start	keyword: 1 2 3	answers	mec lsnc open	no	
+mec lsnc start 1	4		0x7E51173E	yes		none read	answers	start ch1	no	
+mec lsnc start 2	4		0x7E511762	yes		none read	answers	start ch2	no	
+mec lsnc start 3	4		0x7E511786	yes		none read	answers	start ch_both	no	
+mec lsnc prm_chg	3	0x7E51191F	0x7E5116C0	yes	mec lsnc prm_chg	keyword: 1 2 3	answers	mec lsnc open	no	
+mec lsnc prm_chg 1	4		0x7E51194C	yes		none read	answers	prm_chg ch1	no	
+mec lsnc prm_chg 2	4		0x7E511970	yes		none read	answers	prm_chg ch2	no	
+mec lsnc prm_chg 3	4		0x7E511994	yes		none read	answers	prm_chg ch_both	no	
+mec lsnc abort	3	0x7E511B31	0x7E5116C0	yes	mec lsnc abort	keyword: 1 2 3	answers	mec lsnc open	no	
+mec lsnc abort 1	4		0x7E511B58	yes		none read	answers	abort ch1	no	
+mec lsnc abort 2	4		0x7E511B7C	yes		none read	answers	abort ch2	no	
+mec lsnc abort 3	4		0x7E511BA0	yes		none read	answers	abort ch_both	no	
+mec lsnc reset	3	0x7E511BE0	0x7E5116C0	yes	mec lsnc reset	keyword: 1 2 3	answers	mec lsnc open	no	
+mec lsnc reset 1	4		0x7E511C07	yes		none read	answers	reset ch1	no	
+mec lsnc reset 2	4		0x7E511C2B	yes		none read	answers	reset ch2	no	
+mec lsnc reset 3	4		0x7E511C4F	yes		none read	answers	reset ch_both	no	
+mec lsnc prm_chk	3	0x7E511C8F	0x7E5116C0	yes	mec lsnc prm_chk	none read	answers	com              reset	no	
+mec lsnc state_chk	3	0x7E512103	0x7E5116C0	yes	mec lsnc state_chk	none read	answers	ch1 state  0	no	
+mec lsnc pls_cnt_chk	3	0x7E512155	0x7E5116C0	yes	mec lsnc pls_cnt_chk	none read	answers	ch1 pls chg cnt 0	no	
+mec dbglog	2	0x7E5121D3	0x7E510A86	yes	mec dbglog	string, number	answers		no	
+mec mem	2	0x7E51224B	0x7E510A86	yes	mec mem	none read	answers	=== Small Memory ===	no	
+mec test	2	0x7E512263	0x7E510A86	yes	mec test	string, number	answers	mec test [num]	no	
+mec error	2	0x7E51232A	0x7E510A86	yes	mec error	none read	answers	No Make.... MEC_DEBUG_ERROR_MODE=1	no	
+mec init	2	0x7E51233E	0x7E510A86	yes	mec init	none read	answers	No Make.... MEC_DEBUG_ERROR_MODE=1	no	
+fcs	1	0x7E5E9A37	0x7E503C91	yes		keyword: info dbginfo seq mov	answers	fcs info	no	
+fcs info	2		0x7E5E9A54	yes	fcs info	none read	answers	-------------------------------------------------	no	
+fcs dbginfo	2		0x7E5E9A68	no		none read	answers	-------------------------------------------------	no	
+fcs seq	2		0x7E5E9A83	yes	fcs seq	keyword: set hist histc histr info dbginfo dbgfunc	answers	fcs seq set      <OPTIONS> <0 or 1>	no	
+fcs seq set	3		0x7E5945BB	yes	fcs seq set      <OPTIONS> <0 or 1>	sscanf	answers	Usage: fcs seq set <OPTIONS> <0 or 1>	no	
+fcs seq hist	3		0x7E5945D9	yes	fcs seq hist    [NUM]  - show history [1-ffff or 0=all]	sscanf	answers	Time Measurement	no	
+fcs seq histc	3		0x7E5945FE	yes	fcs seq histc          - history clear	sscanf	answers	history initialize	no	
+fcs seq histr	3		0x7E594615	yes	fcs seq histr          - history record ON/OFF	sscanf	answers	history record start	no	
+fcs seq info	3		0x7E594633	yes	fcs seq info	sscanf	answers	--take_focus--	no	
+fcs seq dbginfo	3		0x7E594647	no		sscanf	answers	--take_focus--	no	
+fcs seq dbgfunc	3		0x7E594662	yes	fcs seq dbgfunc	sscanf	answers	[TakeFcs]frame_id	no	
+fcs mov	2		0x7E5E9AA0	yes	fcs mov	keyword: set set2 func hpf lens speed now3 tv rep ldp saf size step drv iso str rtime add av ask cap exp fab logsize logstart logstop plget	answers	FCS MOVIE debugging tools \"fcs mov .... \"	no	
+fcs mov set	3		0x7E5EA719	yes	Debug Flag Set         --> set [...]	sscanf	answers	Usage: fcs mov set [OPTIONS] [0 or 1]	no	
+fcs mov set2	3		0x7E5EA754	yes	Debug Flag Set 2nd     --> set2 [...]	sscanf	answers	Usage: fcs mov set2 [OPTIONS] [0 or 1]	no	
+fcs mov func	3		0x7E5EA775	yes	Debug Flag Set Func    --> func [...]	sscanf	answers	g_debug_func_option_flag(Now) 00000000	no	
+fcs mov hpf	3		0x7E5EA796	no		sscanf	answers	hpf argc = 000006AA	no	
+fcs mov lens	3		0x7E5EA858	no		sscanf	answers		no	
+fcs mov speed	3		0x7E5EA887	no		sscanf	answers	g_lens_speed 00000000	no	
+fcs mov now3	3		0x7E5EA8A5	no		sscanf	answers	Lens_Current_Position=    0	no	
+fcs mov tv	3		0x7E5EA90C	no		sscanf	answers	g_g_fcs_expse_tv 00000000	no	
+fcs mov rep	3		0x7E5EA934	no		sscanf	answers	g_repeat_times 00000000	no	
+fcs mov ldp	3		0x7E5EA95B	no		sscanf	answers	count 00000000	no	
+fcs mov saf	3		0x7E5EA986	no		sscanf	answers	Single IAF/FA Start!	no	
+fcs mov size	3		0x7E5EA9A5	yes	Structure Size Check   --> size	sscanf	answers	FCS_PACKET         00000084	no	
+fcs mov step	3		0x7E5EAC2F	no		sscanf	answers	g_fcs_step 00000000	no	
+fcs mov drv	3		0x7E5EAC55	no		sscanf	answers	g_drive_mode 00000000	no	
+fcs mov iso	3		0x7E5EAC7B	no		sscanf	answers	g_drive_iso 00000300	no	
+fcs mov str	3		0x7E5EADBE	no		sscanf	answers	g_drive_shutter 00000300	no	
+fcs mov rtime	3		0x7E5EAF8D	no		sscanf	answers	g_fcs_lensset 00000000	no	
+fcs mov add	3		0x7E5EB095	no		sscanf	answers	g_g_fcs_debug_flg 00000000	no	
+fcs mov av	3		0x7E5EB0BB	no		sscanf	answers	F1.4 	no	
+fcs mov ask	3		0x7E5EB18C	no		sscanf	answers	<=F1.0 : 00000000	no	
+fcs mov cap	3		0x7E5EB38B	yes	Capture mode set       --> cap [0-5]	sscanf	answers	Capture mode set --> cap[0-5]	no	
+fcs mov exp	3		0x7E5EB407	yes	Set EXP Value          --> exp [AV] [TV] [SV]	sscanf	answers	Set EXP Value    --> exp[AV] [TV] [SV]	no	
+fcs mov fab	3		0x7E5EB4AA	no		sscanf	answers	FCS_ABORT fcs_packet = 604751A4	no	
+fcs mov logsize	3		0x7E5EB4CA	yes	Set DEBUG_LOG Size     --> logsize [size(128,256,512,1024)]	sscanf	answers	size =  00000080	no	
+fcs mov logstart	3		0x7E5EB4EB	yes	start dbglog           --> logstart	sscanf	answers	LogStart!	no	
+fcs mov logstop	3		0x7E5EB503	yes	stop  dbglog           --> logstop	sscanf	answers	LogStop!	no	
+fcs mov plget	3		0x7E5EB520	yes	PROCESS LOG GET        --> plget [time ms(1-65535)]	sscanf	answers	PROCESS LOG GET  --> plget [time ms(1-65535)]	no	
+cp	1	0x7E508F11	0x7E503C91	yes		none read	answers		no	
+dbgall	1	0x7E501F0D	0x7E503C91	yes		none read	answers	-<initbuff>--- 	no	
+sdet	1	0x7E6637F2	0x7E503C91	yes		keyword: dbginfo exec dbgscnmode dbgscn dbggyakkou dbgaozora dbghighsat dbgnear dbgupport	answers	sdet debug commands	no	
+sdet dbginfo	2		0x7E663817	yes	dbginfo          - show module status	none read	answers	---sdet---	no	
+sdet exec	2		0x7E663832	yes	exec COM         - exec command (COM:hex)	sscanf	answers		no	
+sdet dbgscnmode	2		0x7E66384F	yes	dbgscnmode MODE  - debug scene mode(MODE:dec)	sscanf	answers	dbgscnmode  00000000	no	
+sdet dbgscn	2		0x7E663904	yes	dbgscn MODE      - scene   (MODE:hex)	sscanf	answers	SCENE MODE TYPE(hex)	no	
+sdet dbggyakkou	2		0x7E663A0D	yes	dbggyakkou MODE  - gyakkou (MODE:hex)	sscanf	answers	dbggyakkou  00000000	no	
+sdet dbgaozora	2		0x7E663A4D	yes	dbgaozora MODE   - aozora  (MODE:hex)	sscanf	answers	dbgaozora  00000000	no	
+sdet dbghighsat	2		0x7E663A8D	yes	dbghighsat MODE  - highsat (MODE:hex)	sscanf	answers	dbghighsat  00000000	no	
+sdet dbgnear	2		0x7E663ACC	yes	dbgnear MODE     - near (MODE:hex)	sscanf	answers	dbgnear  00000000	no	
+sdet dbgupport	2		0x7E663B0B	yes	dbgupport MODE   - up portrait (MODE:hex)	sscanf	answers	dbgupport  00000000	no	
+mov	1	0x7E6D15A0	0x7E503C91	yes		keyword: debug exec get w ansh os dump dbginfo img kdg effect mf gdisp sdisp face through fps bit interval time print	answers	mov debug commands	no	
+mov debug	2		0x7E6D15BE	yes	mov debug commands	sscanf	answers	mov debug print tools               	no	
+mov exec	2		0x7E6D15DB	yes	exec COM        - exec command (COM:hex)	sscanf	answers		no	
+mov get	2		0x7E6D15F8	yes	get             - get prm	none read	answers	MOVIE_KIND    : 00000003	no	
+mov w	2		0x7E6D1613	yes	w               - write	none read	answers		no	
+mov ansh	2		0x7E6D1629	yes	ansh <flag> <x> <y> - anti shake set <0:OFF 1:ON> <x> <y>	sscanf	answers	anti_shake: 00000000	no	
+mov os	2		0x7E6D16A3	yes	os              - mov_os.c dump	none read	answers	---------- mov_os.c ------------	no	
+mov dump	2		0x7E6D16CD	yes	os              - mov_os.c dump	sscanf	answers	mov dump <mode>	no	
+mov dbginfo	2		0x7E6D16EA	yes	dbginfo         - show module status	none read	answers	--------------------------------------------	no	
+mov img	2		0x7E6D1705	yes	img             - IMG_CTRL data	none read	answers		no	
+mov kdg	2		0x7E6D1722	yes	kdg <x>         - KDG Data OUT <1:Param 2:Log 3:Img>	sscanf	answers	mov debug commands	no	
+mov effect	2		0x7E6D1771	no		sscanf	answers		no	
+mov mf	2		0x7E6D178E	no		sscanf	answers	mov mf	no	
+mov gdisp	2		0x7E6D17AB	yes	gdisp           - get DispThroughState Flag	none read	answers	disp_through_state(get) : 00000000	no	
+mov sdisp	2		0x7E6D17C6	yes	sdisp           - set DispThroughState Flag	sscanf	answers	mov sdisp  <ENABLE/DISABLE> - DISABLE:1 ENABLE 0	no	
+mov face	2		0x7E6D17E3	yes	face            - FACE_INFO data	none read	answers		no	
+mov through	2		0x7E6D1800	yes	through         - Print Through state	none read	answers	ucStateThroughStart : 00000000	no	
+mov fps	2		0x7E6D181B	no		none read	answers	fps ctrl FALSE	no	
+mov bit	2		0x7E6D1836	no		sscanf	answers		no	
+mov interval	2		0x7E6D186B	no		sscanf	answers		no	
+mov time	2		0x7E6D18A1	no		keyword: print start stop	answers		no	
+mov time print	3		0x7E6F448B	no		none read	answers	[MOV] no data	no	
+mov time start	3		0x7E6F44A5	no		sscanf	answers	[MOV] time count Start	no	
+mov time stop	3		0x7E6F44D9	no		none read	answers	[MOV] time count Stop	no	
+mov print	2		0x7E6D18D6	yes	print           - Print dbginfo detail	keyword: dbginfo	answers		no	
+mov print dbginfo	3		0x7E6D27D3	no		none read	answers	--------------------------------------------	no	
+movp	1	0x7E6E3D18	0x7E503C91	yes		keyword: help thum thums prim one1 model a b c d e abort resume first step load clear vol info area video aspect meminfo play debug history geti dump apset ap ab ar aa asf asb astp asbt asc ae dbg1 dbg2 dbg3 dbg4 dbga dbg0 dbg1m dbg2m dbg3m dbg4m dbgam dbg0m dbridge dplay davchd davchdi dfile dall	answers	-- movplay help --	no	
+movp help	2		0x7E6E3DBA	yes	-- movplay help --	none read	answers	-- movplay help --	no	
+movp thum	2		0x7E6E3DD1	yes	thum <val>      -- Play thum KOMA=<val>	sscanf	answers	specify koma number	no	
+movp thums	2		0x7E6E3E11	yes	thums <val>     -- Play thum small KOMA=<val>	sscanf	answers	specify koma number	no	
+movp prim	2		0x7E6E3E51	yes	prim            -- Play	none read	answers	0050fc75 [movp]dcffnode_chk: 22432(0x57a0)	no	
+movp one1	2		0x7E6E3E6C	yes	one1 <cmd/val>  -- PlayMovie Oneshot1 <cmd>=T(op) | L(ast) | <val>=time(dec)	sscanf	answers	specify command (T or L or value)	no	0x7E6E3E7A
+movp model	2		0x7E6E3EDE	no		none read	answers	flag check model -> 00000001	no	
+movp a	2		0x7E6E3F1A	no		none read	answers	0071aba4 [movp]ERROR!!! M ERR:abort on not playing 1(0x1)	no	
+movp b	2		0x7E6E3F48	no		none read	answers	007bc97d [movp]ERROR!!! M ERR:abort on not playing 1(0x1)	no	
+movp c	2		0x7E6E3F76	no		none read	answers	0086ae8d [movp]ERROR!!! M ERR:abort on not playing 1(0x1)	no	
+movp d	2		0x7E6E3FA4	no		none read	answers	0091939d [movp]ERROR!!! M ERR:abort on not playing 1(0x1)	no	
+movp e	2		0x7E6E3FD1	no		none read	answers	009bb17a [movp]ERROR!!! M ERR:abort on not playing 1(0x1)	no	
+movp abort	2		0x7E6E3FFE	yes	abort           -- Abort	none read	answers	00a69686 [movp]ERROR!!! M ERR:abort on not playing 1(0x1)	no	
+movp resume	2		0x7E6E4020	yes	resume          -- Resume	none read	answers	00b17be7 [movp]  [analyze_chunk_simplicity] not supported file	no	
+movp first	2		0x7E6E4041	no		sscanf	answers	specify koma number	no	
+movp step	2		0x7E6E408E	yes	step <val>      -- Step <val>=N(ext) | P(revious) | L(ast) | T(op)	sscanf	answers	specify command (N or P or L or T)	no	0x7E6E40A1
+movp load	2		0x7E6E4130	yes	load <val>      -- Load File KOMA=<val>	sscanf	answers	[SC]call putc()	no	
+movp clear	2		0x7E6E417B	yes	clear           -- Clear	none read	answers	MOVPLAY_COM command : 00000002	no	
+movp vol	2		0x7E6E419C	yes	vol <val> [unsupported] -- Volume	sscanf	answers	specify arg	no	
+movp info	2		0x7E6E420A	yes	info            -- information	none read	answers	************************info	no	
+movp area	2		0x7E6E4271	yes	area <x> <y> <w> <h> -- display area	sscanf	answers	specify area <x> <y> <w> <h>	no	
+movp video	2		0x7E6E4362	yes	video <n>       -- change video id (1,2,3)	sscanf	answers	specify video_id(n=1,2,3)	no	
+movp aspect	2		0x7E6E43E3	yes	aspect <val>    -- display aspect(4:3->1 16:9->3)	sscanf	answers	specify arg	no	
+movp meminfo	2		0x7E6E443A	yes	meminfo <val>   -- alloc Memory information <val>=0(init) | 1(alloc)	sscanf	answers	specify arg	no	
+movp play	2		0x7E6E4496	no		sscanf	answers	specify arg	no	
+movp debug	2		0x7E6E44DF	yes	debug           -- DEBUG	sscanf	answers	mpd: 0000054B	no	
+movp history	2		0x7E6E44FF	yes	history         -- history	none read	answers	history	no	
+movp geti	2		0x7E6E4520	yes	geti <val>      -- GetInformation command KOMA=<val>	sscanf	answers	[SC]call putc()	no	
+movp dump	2		0x7E6E459C	yes	dump            -- VIDEO BUFFER DUMP	none read	answers	Dump Video Buffer	no	
+movp apset	2		0x7E6E4683	no		sscanf	answers	movp picno set : ERROR!	no	
+movp ap	2		0x7E6E46E7	yes	ap              -- AVCHD prim command	none read	answers	AVCHD PRIM command	no	
+movp ab	2		0x7E6E472F	yes	ab              -- AVCHD abort command	none read	answers	AVCHD ABORT command	no	
+movp ar	2		0x7E6E4754	no		none read	answers	AVCHD RESUME command	no	
+movp aa	2		0x7E6E47AF	no		none read	answers	AVCHD ABORT->RESUME->ABORT->RESUME	no	
+movp asf	2		0x7E6E4880	yes	asf             -- AVCHD step forward command	none read	no prompt within 3 s (waits, or powers off)	AVCHD STEP FORWARD command	no	
+movp asb	2		0x7E6E48B1	yes	asb             -- AVCHD step backward command	none read	answers	AVCHD STEP BACKWARD command	no	
+movp astp	2		0x7E6E48E2	yes	astp            -- AVCHD step top command	none read	lab fault: fault	AVCHD STEP TOP command	no	
+movp asbt	2		0x7E6E4913	yes	asbt            -- AVCHD step bottom command	none read	lab fault: fault	AVCHD STEP BOTTOM command	no	
+movp asc	2		0x7E6E4943	yes	asc             -- AVCHD clear command	none read	answers	AVCHD CLEAR command	no	
+movp ae	2		0x7E6E4973	yes	ae              -- AVCHD EXIT command	none read	answers	AVCHD EXIT command	no	
+movp dbg1	2		0x7E6E49AC	no		none read	answers	mov_play_AVCHD_dbg_flag-> 00000000	no	
+movp dbg2	2		0x7E6E49E7	no		none read	answers	mov_bridge_dbg_flag-> 00000000	no	
+movp dbg3	2		0x7E6E4A22	no		none read	answers	mov_avchdi_dbg_flag-> 00000000	no	
+movp dbg4	2		0x7E6E4A5E	no		none read	answers	mov_avchd_api_play_dbg_flag-> 00000000	no	
+movp dbga	2		0x7E6E4A9A	no		none read	answers	all flag -> 1	no	
+movp dbg0	2		0x7E6E4ADD	no		none read	answers	all flag -> 0	no	
+movp dbg1m	2		0x7E6E4B1F	no		none read	answers	mov_play_AVCHD_dbg_flagm-> 00000000	no	
+movp dbg2m	2		0x7E6E4B5B	no		none read	answers	mov_bridge_dbg_flagm-> 00000000	no	
+movp dbg3m	2		0x7E6E4B97	no		none read	answers	mov_avchdi_dbg_flagm-> 00000000	no	
+movp dbg4m	2		0x7E6E4BD3	no		none read	answers	mov_avchd_dbg_flagm-> 00000001	no	
+movp dbgam	2		0x7E6E4C0F	no		sscanf	answers	lvl: 00000001	no	
+movp dbg0m	2		0x7E6E4C97	no		none read	answers	all flagm -> 0	no	
+movp dbridge	2		0x7E6E4CD3	no		none read	answers		no	
+movp dplay	2		0x7E6E4CF1	no		none read	answers		no	
+movp davchd	2		0x7E6E4D0D	no		none read	answers		no	
+movp davchdi	2		0x7E6E4D2A	no		none read	answers		no	
+movp dfile	2		0x7E6E4D47	no		none read	answers		no	
+movp dall	2		0x7E6E4D5B	no		none read	answers		no	
+osd	1	0x7ECCBA39	0x7E503C91	yes		keyword: dbglvl drawoff setvram clear init vram draw color file	answers	--  osd dbg help  --	no	
+osd dbglvl	2		0x7ECCBA59	no		number	answers		no	
+osd drawoff	2		0x7ECCBA80	no		keyword: dot line rect bmp font fcopy acopy all	answers		no	
+osd drawoff dot	3		0x7ECCBA9B	no		number	answers	[OSDDBG] OSD DRAW ENABLE	no	
+osd drawoff line	3		0x7ECCBABE	no		number	answers	[OSDDBG] OSD DRAW ENABLE	no	
+osd drawoff rect	3		0x7ECCBAE2	no		number	answers	[OSDDBG] OSD DRAW ENABLE	no	
+osd drawoff bmp	3		0x7ECCBB06	no		number	answers	[OSDDBG] OSD DRAW ENABLE	no	
+osd drawoff font	3		0x7ECCBB2A	no		number	answers	[OSDDBG] OSD DRAW ENABLE	no	
+osd drawoff fcopy	3		0x7ECCBB4D	no		number	answers	[OSDDBG] OSD DRAW ENABLE	no	
+osd drawoff acopy	3		0x7ECCBB70	no		number	answers	[OSDDBG] OSD DRAW ENABLE	no	
+osd drawoff all	3		0x7ECCBB93	no		number	answers	[OSDDBG] OSD DRAW ENABLE	no	
+osd setvram	2		0x7ECCBBC0	no		number	answers	DRV .pucData  =  BE37DE00	no	
+osd clear	2		0x7ECCBBED	no		number	answers	DRV .pucData  =  BE37DE00	no	
+osd init	2		0x7ECCBC11	no		keyword: init open end	answers	OSD DBG init No Command	no	
+osd init init	3		0x7ECCBC27	yes	OSD DBG init No Command	none read	answers	OSD DBG osddraw_init().call 	no	
+osd init open	3		0x7ECCBC50	no		none read	answers	OSD DBG osddraw_exec_start().call	no	
+osd init end	3		0x7ECCBC79	no		none read	answers	OSD DBG osddraw_exec_end().call 	no	
+osd vram	2		0x7ECCBCAB	no		keyword: get free	answers	OSD DBG vram No Command	no	
+osd vram get	3		0x7ECCBCC3	no		number	answers	OSD DBG get_vram_info().call 	no	
+osd vram free	3		0x7ECCBCF7	no		none read	answers	OSD DBG get_vram_info().call	no	
+osd draw	2		0x7ECCBD2F	no		keyword: dot line rect bmp font fcopy acopy HL hl VL vl color	answers	OSD DBG draw No Command	no	
+osd draw dot	3		0x7ECCBD4A	no		number	answers	[OUT].ulHandle          =  00000000	no	
+osd draw line	3		0x7ECCBD68	no		number	answers	[OUT].ulHandle          =  00000000	no	
+osd draw rect	3		0x7ECCBD86	no		number	answers	[OUT].ulHandle          =  00000000	no	
+osd draw bmp	3		0x7ECCBDA4	no		number	answers	[OUT].ulHandle          =  00000000	no	
+osd draw font	3		0x7ECCBDC2	no		number	answers	[OUT].ulHandle          =  00000000	no	
+osd draw fcopy	3		0x7ECCBDE0	no		number	answers	DRV .pucData  =  BE37DE00	no	
+osd draw acopy	3		0x7ECCBDFE	no		number	answers	DRV .pucData  =  BE37DE00	no	
+osd draw HL	3		0x7ECCBE1C	no		number	answers	DRV .pucData  =  BE1F4200	no	
+osd draw hl	3		0x7ECCBE30	no		number	answers	DRV .pucData  =  BE1F4200	no	
+osd draw VL	3		0x7ECCBE4E	no		number	answers	DRV .pucData  =  BE1F4200	no	
+osd draw vl	3		0x7ECCBE62	no		number	answers	DRV .pucData  =  BE1F4200	no	
+osd draw color	3		0x7ECCBE80	no		number	answers		no	
+osd color	2		0x7ECCBEA1	no		keyword: set getc getallc getc_adrs settr setalltr get_stat init_stat	answers	OSD DBG draw No Command	no	
+osd color set	3		0x7ECCBEBC	no		number	answers	OSD DBG set_color().call 	no	
+osd color getc	3		0x7ECCBEE7	no		number	answers	OSD DBG get_color().call 	no	
+osd color getallc	3		0x7ECCBF12	no		number	answers	OSD DBG all_set_color().call 	no	
+osd color getc_adrs	3		0x7ECCBF3D	no		number	answers	OSD DBG getcolor_all().call 	no	
+osd color settr	3		0x7ECCBF68	no		number	answers	OSD DBG set_trans().call 	no	
+osd color setalltr	3		0x7ECCBF93	no		number	answers	OSD DBG all_set_trans().call 	no	
+osd color get_stat	3		0x7ECCBFBE	no		number	answers	OSD DBG all_set_trans().call 	no	
+osd color init_stat	3		0x7ECCBFE9	no		number	answers	OSD DBG osddraw_ini_pal_stat_col().call 	no	
+osd file	2		0x7ECCC031	no		keyword: osd8 osd16 osd256	answers	DCFNUM_RECNUM       0x0000 0x00 0x00000000 0x7878784F 0x4C594D50 T( 77)U_SHELL	no	
+osd file osd8	3		0x7ECCC04C	no		keyword: 1 2	answers	DCFNUM_RECNUM       0x0000 0x00 0x00000000 0x7878784F 0x4C594D50 T( 77)U_SHELL	no	
+osd file osd8 1	4		0x7ECCC064	no		none read	answers	DCFNUM_RECNUM       0x0000 0x00 0x00000000 0x7878784F 0x4C594D50 T( 77)U_SHELL	no	
+osd file osd8 2	4		0x7ECCC081	no		none read	answers	DCFNUM_RECNUM       0x0000 0x00 0x00000000 0x7878784F 0x4C594D50 T( 77)U_SHELL	no	
+osd file osd16	3		0x7ECCC0B0	no		keyword: 1 2	answers	DCFNUM_RECNUM       0x0000 0x00 0x00000000 0x7878784F 0x4C594D50 T( 77)U_SHELL	no	
+osd file osd16 1	4		0x7ECCC0C8	no		none read	answers	DCFNUM_RECNUM       0x0000 0x00 0x00000000 0x7878784F 0x4C594D50 T( 77)U_SHELL	no	
+osd file osd16 2	4		0x7ECCC0E4	no		none read	answers	DCFNUM_RECNUM       0x0000 0x00 0x00000000 0x7878784F 0x4C594D50 T( 77)U_SHELL	no	
+osd file osd256	3		0x7ECCC121	no		keyword: 1 2	answers	DCFNUM_RECNUM       0x0000 0x00 0x00000000 0x7878784F 0x4C594D50 T( 77)U_SHELL	no	
+osd file osd256 1	4		0x7ECCC139	no		none read	answers	DCFNUM_RECNUM       0x0000 0x00 0x00000000 0x7878784F 0x4C594D50 T( 77)U_SHELL	no	
+osd file osd256 2	4		0x7ECCC155	no		none read	answers	DCFNUM_RECNUM       0x0000 0x00 0x00000000 0x7878784F 0x4C594D50 T( 77)U_SHELL	no	
+mdet	1	0x7E666EB9	0x7E503C91	yes		keyword: debug reg view_st view_cor unit_init unit_end unit_status ems test	answers	mdet device driver debugging tools	no	
+mdet debug	2	0x7E666F44	0x7E666ED7	yes	disp debug                                                             --> debug	number	answers	mdet debugging tools                       	no	
+mdet reg	2	0x7E666FD4	0x7E666ED7	yes	disp reg                                                               --> reg	none read	answers	DC9 not implemented	no	
+mdet view_st	2	0x7E666FE8	0x7E666ED7	yes	disp st data             ARG1:st Addr                                  --> view_st	sscanf	answers	mdet debugging tools                       	no	
+mdet view_cor	2	0x7E66711E	0x7E666ED7	yes	disp cor data            ARG1:cor Addr                                 --> view_cor	sscanf	answers	mdet debugging tools                       	no	
+mdet unit_init	2	0x7E6671CF	0x7E666ED7	yes	call mdet_unit_init                                                    --> unit_init	number	answers		no	
+mdet unit_end	2	0x7E6671F2	0x7E666ED7	yes	call mdet_unit_end                                                     --> unit_end	none read	answers		no	
+mdet unit_status	2	0x7E667200	0x7E666ED7	yes	call mdet_unit_get_moving_object_status                                --> unit_status	none read	answers	unit status =  000000FF	no	
+mdet ems	2	0x7E66721B	0x7E666ED7	yes	call per_ems_debug_main                                                --> ems	keyword: dbginfo help	answers	per_ems debug commands:	no	
+mdet ems dbginfo	3	0x7E4C57B5	0x7E461328	yes	dbginfo - show module status	none read	answers	DC9 not implemented	no	
+mdet ems help	3	0x7E4C57D0	0x7E461328	yes	help    - usage command	none read	answers	per_ems debug commands:	no	
+mdet test	2	0x7E667229	0x7E666ED7	yes	test                                                                   --> test	none read	lab fault: fault		no	
+face	1	0x7E6F4D77	0x7E503C91	yes		keyword: start stop get keep reset abort prog get_eye dump setting log pt load set_pos get_pos set_info mdm reg tune_l tune_g	answers	FACE	no	
+face start	2	0x7E6F4EF6	0x7E6F4D9D	no		none read	answers	FACE	no	
+face stop	2	0x7E6F4F2A	0x7E6F4D9D	no		none read	answers	FACE	no	
+face get	2	0x7E6F512A	0x7E6F4D9D	no		none read	answers	FACE	no	
+face keep	2	0x7E6F516B	0x7E6F4D9D	no		sscanf	answers	FACE	no	
+face reset	2	0x7E6F519D	0x7E6F4D9D	no		none read	answers	FACE	no	
+face abort	2	0x7E6F51BF	0x7E6F4D9D	no		none read	answers	FACE	no	
+face prog	2	0x7E6F51ED	0x7E6F4D9D	no		none read	answers	FACE	no	
+face get_eye	2	0x7E6F5233	0x7E6F4D9D	no		none read	answers	FACE	no	
+face dump	2	0x7E6F52E9	0x7E6F4D9D	no		sscanf	answers	FACE	no	
+face setting	2	0x7E6F530B	0x7E6F4D9D	no		none read	answers	FACE	no	
+face log	2	0x7E6F5332	0x7E6F4D9D	no		none read	answers	FACE	no	
+face pt	2	0x7E6F5354	0x7E6F4D9D	no		none read	answers	FACE	no	
+face load	2	0x7E6F53B4	0x7E6F4D9D	no		none read	answers	FACE	no	
+face set_pos	2	0x7E6F553D	0x7E6F4D9D	no		sscanf	answers	FACE	no	
+face get_pos	2	0x7E6F5499	0x7E6F4D9D	no		sscanf	answers	FACE	no	
+face set_info	2	0x7E6F5840	0x7E6F4D9D	no		sscanf	answers	FACE	no	
+face mdm	2	0x7E6F591D	0x7E6F4D9D	no		sscanf	answers	FACE	no	
+face reg	2	0x7E6F59D8	0x7E6F4D9D	no		sscanf	answers	FACE	no	
+face tune_l	2	0x7E6F5B7F	0x7E6F4D9D	no		sscanf	answers	FACE	no	
+face tune_g	2		0x7E6F4D9D	no		sscanf	answers	FACE	no	
+img	1	0x7E54D4D9	0x7E503C91	yes		none read	answers	img buff [com] ...	no	
+play	1	0x7E93EBB5	0x7E503C91	yes		keyword: info dbglv yc load	answers	play [com] ...	yes	
+play info	2		0x7E93EBD4	yes	info       -> play info	none read	answers	id    x    y   rx   ry   px   py  flag picno    pname    oname	yes	
+play dbglv	2		0x7E93EBF0	yes	dbglv      -> play dbglv  [mode] [LV]	sscanf	answers	DbgLv: 00000000	yes	
+play yc	2		0x7E93EC74	yes	yc         -> play yc     [NO] [WorkAddr] [DstAddr]	sscanf	answers	file 10009004 00000000 0000604F	no	
+play load	2		0x7E93ECD5	yes	load       -> play load   [NO] [DstAddr]	sscanf	answers	file 10009004 00000000 00003483	no	
+movc	1	0x7E6D09DE	0x7E503C91	yes		keyword: exec timer	answers	mov_color debug commands	no	
+movc exec	2		0x7E6D0A04	yes	timer  - change hysteresis timer (ms)   exec   - 1:start 2:stop	sscanf	answers	mov_color debug commands	no	
+movc timer	2		0x7E6D0A7E	yes	timer  - change hysteresis timer (ms)   exec   - 1:start 2:stop	sscanf	answers	mov_color debug commands	no	
+bt	1	0x7E9035A8	0x7E503C91	yes		keyword: demo srv_stt opp_srv bip_srv srv_end inq opp_snd bip_snd deinit pin yes no chksum_chk list1 list2 ctrlinfo abort timer_set dev	answers		no	
+bt demo	2		0x7E9035CC	no		none read	answers	bluetooth feature's demo	no	
+bt srv_stt	2		0x7E9035F3	no		none read	answers	bluetooth OPP/BIP server start	no	
+bt opp_srv	2		0x7E90361A	no		none read	answers	bluetooth OPP server start	no	
+bt bip_srv	2		0x7E903641	no		none read	answers	bluetooth BIP server start	no	
+bt srv_end	2		0x7E903694	no		none read	answers	bluetooth OPP server end	no	
+bt inq	2		0x7E9036C2	no		none read	no prompt within 3 s (waits, or powers off)		no	
+bt opp_snd	2		0x7E9036E2	no		number	no prompt within 3 s (waits, or powers off)	send to 00:00:00:00:00:00	no	
+bt bip_snd	2		0x7E903708	no		number	no prompt within 3 s (waits, or powers off)	send to 00:00:00:00:00:00	no	
+bt deinit	2		0x7E903736	no		none read	answers	BlueSDK not initialized ????	no	
+bt pin	2		0x7E903756	no		none read	answers		no	
+bt yes	2		0x7E90377B	no		none read	answers		no	
+bt no	2		0x7E90379B	no		none read	answers		no	
+bt chksum_chk	2		0x7E9037BB	no		number	answers	checksum chk  00000000	no	
+bt list1	2		0x7E9037F0	no		none read	answers	bluetooth list test 	no	
+bt list2	2		0x7E903816	no		none read	answers	bluetooth list test 	no	
+bt ctrlinfo	2		0x7E903843	no		none read	answers	bluetooth ctrlinfo test 	no	
+bt abort	2		0x7E90386F	no		number	answers	bluetooth abort mode test 	no	
+bt timer_set	2		0x7E9038A6	no		number	answers	bluetooth timer set test 	no	
+bt dev	2		0x7E9038DE	no		keyword: ioe_open ioe_close sio_open sio_close sio_read_start reset cts rts hci_reset vs_wrt_ram vs_write_bd_addr upd_baud chg_baud lens_p lens_r init term cp_dev_id bd_address api bt_info_file_t cp_sec	answers	unknown bt device command	no	
+bt dev ioe_open	3		0x7E9038F8	no		none read	answers		no	
+bt dev ioe_close	3		0x7E903916	no		none read	answers		no	
+bt dev sio_open	3		0x7E903934	no		number	answers	bt_sio_sem_get error : 00000002	no	
+bt dev sio_close	3		0x7E90395F	no		none read	answers		no	
+bt dev sio_read_start	3		0x7E90397D	no		none read	answers		no	
+bt dev reset	3		0x7E90399B	no		none read	answers		no	
+bt dev cts	3		0x7E9039B9	no		number	answers		no	
+bt dev rts	3		0x7E9039E3	no		number	answers		no	
+bt dev hci_reset	3		0x7E903A0D	no		none read	answers		no	
+bt dev vs_wrt_ram	3		0x7E903A4B	no		none read	answers	bt_config_set:ERR 00000000	no	
+bt dev vs_write_bd_addr	3		0x7E903A69	no		none read	answers		no	
+bt dev upd_baud	3		0x7E903AD4	no		number	answers	can't set the value	no	
+bt dev chg_baud	3		0x7E903B36	no		number	answers		no	
+bt dev lens_p	3		0x7E903B60	no		none read	answers		no	
+bt dev lens_r	3		0x7E903B7E	no		none read	answers		no	
+bt dev init	3		0x7E903B9C	no		none read	answers	bt_sio_sem_get error : 00000002	no	
+bt dev term	3		0x7E903BBA	no		none read	answers		no	
+bt dev cp_dev_id	3		0x7E903BD8	no		none read	answers	cp_ver =  00000000	no	
+bt dev bd_address	3		0x7E903C16	no		keyword: w r	answers		no	
+bt dev bd_address w	4		0x7E903C5D	no		none read	answers	cube is disable	no	
+bt dev bd_address r	4		0x7E903D4E	no		none read	answers	cube is disable	no	
+bt dev api	3		0x7E903D99	no		keyword: start get_numeric comm_start comm_stop send_start recv_start conn_accept abort send recv search_start search_stop search_num search_info connect req_dev_inf pin_set name_set recv_size dev_list myname_set get_dev_inf dev_del acp_recv_info conn_result setting_reset link_rem_inf iap_dummy iap_phase iap_get_a_info iap_get_a_sign iap_get_acc_inf acp_send acp_recv iap_identify_dev	answers	api unknown	no	
+bt dev api start	4		0x7E903DB4	no		none read	answers		no	
+bt dev api get_numeric	4		0x7E903DDF	no		none read	answers	numeric 	no	
+bt dev api comm_start	4		0x7E903E4C	no		none read	answers	FILE_MOUNT          0x1301 0x10 0x01432765 0x00000000 0x00000000 T( 77)U_SHELL	no	
+bt dev api comm_stop	4		0x7E903E68	no		none read	answers	[btc api] bt_comm_stop start	no	
+bt dev api send_start	4		0x7E903E84	no		none read	answers	dev_inf  00000000	no	
+bt dev api recv_start	4		0x7E903F2F	no		none read	answers	bt isn't initial state at this moment	no	
+bt dev api conn_accept	4		0x7E903F4B	no		none read	answers	call deinit	no	
+bt dev api abort	4		0x7E903F6F	no		none read	answers		no	
+bt dev api send	4		0x7E903F8B	no		none read	answers	file size = 425037	no	
+bt dev api recv	4		0x7E904049	no		none read	answers		no	
+bt dev api search_start	4		0x7E9040C8	no		none read	answers	cube is disable	no	
+bt dev api search_stop	4		0x7E9040E4	no		none read	answers		no	
+bt dev api search_num	4		0x7E904100	no		none read	answers	search_num = 0	no	
+bt dev api search_info	4		0x7E904127	no		none read	answers		no	
+bt dev api connect	4		0x7E9041E1	no		none read	answers		no	
+bt dev api req_dev_inf	4		0x7E904219	no		none read	answers	request from regist device	no	
+bt dev api pin_set	4		0x7E904276	no		none read	answers	pin:00 69 6e 66 	no	
+bt dev api name_set	4		0x7E9042B9	no		none read	answers	cube is disable	no	
+bt dev api recv_size	4		0x7E9042FB	no		none read	answers	recv size 0	no	
+bt dev api dev_list	4		0x7E904324	no		none read	answers	00:00:00:00:00:00 	no	
+bt dev api myname_set	4		0x7E90438F	no		none read	answers	cube is disable	no	
+bt dev api get_dev_inf	4		0x7E9043B0	no		none read	answers	cube is disable	no	
+bt dev api dev_del	4		0x7E904472	no		none read	answers	index error	no	
+bt dev api acp_recv_info	4		0x7E90449A	no		none read	answers	Size:0, CTime:0/0/0 0.0 MTime:0/0/0 0.0 W:0 H:0	no	
+bt dev api conn_result	4		0x7E904524	no		none read	answers	0 00:00:00:00:00:00  obx 0 seri 0	no	
+bt dev api setting_reset	4		0x7E904597	no		none read	answers	cube is disable	no	
+bt dev api link_rem_inf	4		0x7E9045B3	no		none read	answers	register remote dev number 0	no	
+bt dev api iap_dummy	4		0x7E904652	no		none read	answers	recv address  00000000	no	
+bt dev api iap_phase	4		0x7E904670	no		none read	answers	phase 0	no	
+bt dev api iap_get_a_info	4		0x7E90469C	no		none read	lab fault: fault		no	
+bt dev api iap_get_a_sign	4		0x7E9046BA	no		none read	lab fault: fault		no	
+bt dev api iap_get_acc_inf	4		0x7E9046D8	no		none read	lab fault: fault		no	
+bt dev api acp_send	4		0x7E9046F6	no		none read	no prompt within 3 s (waits, or powers off)		no	
+bt dev api acp_recv	4		0x7E90473C	no		none read	answers		no	
+bt dev api iap_identify_dev	4		0x7E904753	no		none read	answers		no	
+bt dev bt_info_file_t	3		0x7E90477A	no		keyword: w r rem clr	answers		no	
+bt dev bt_info_file_t w	4		0x7E904794	no		none read	answers	cube is disable	no	
+bt dev bt_info_file_t r	4		0x7E9047B0	no		none read	answers	cube is disable	no	
+bt dev bt_info_file_t rem	4		0x7E9047CC	no		none read	answers	cube is disable	no	
+bt dev bt_info_file_t clr	4		0x7E9047E8	no		none read	answers	cube is disable	no	
+bt dev cp_sec	3		0x7E904807	no		keyword: test cert chal sign chk_cert chk_sign page	answers	-------	no	
+bt dev cp_sec test	4		0x7E904842	no		none read	answers	-------	no	
+bt dev cp_sec cert	4		0x7E90485E	no		none read	answers	-------	no	
+bt dev cp_sec chal	4		0x7E9048F4	no		none read	answers	-------	no	
+bt dev cp_sec sign	4		0x7E904987	no		none read	answers	-------	no	
+bt dev cp_sec chk_cert	4		0x7E904A27	no		none read	answers	-------	no	
+bt dev cp_sec chk_sign	4		0x7E904A64	no		none read	answers	-------	no	
+bt dev cp_sec page	4		0x7E904AF3	no		none read	answers	-------	no	
+obex	1	0x7E93B9BF	0x7E503C91	yes		keyword: info log dmy dump	answers		no	
+obex info	2		0x7E93B9D8	no		none read	answers	<obex info>	no	
+obex log	2		0x7E93B9F4	no		keyword: on	answers		no	
+obex log on	3		0x7E93BA08	no		none read	answers		no	
+obex dmy	2		0x7E93BA2D	no		keyword: init snd rcv res req	answers		no	
+obex dmy init	3		0x7E93AD7A	no		none read	answers		no	
+obex dmy snd	3		0x7E93AD95	no		none read	answers		no	
+obex dmy rcv	3		0x7E93ADB0	no		none read	answers		no	
+obex dmy res	3		0x7E93ADCB	no		keyword: success continue connect disconnect getnamelist 00acp 01acp 02acp 03acp	answers	[OBEX]NOT RDY ERR	no	
+obex dmy res success	4		0x7E93AAAE	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy res continue	4		0x7E93AAE2	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy res connect	4		0x7E93AB16	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy res disconnect	4		0x7E93AB31	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy res getnamelist	4		0x7E93AB4C	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy res 00acp	4		0x7E93AB66	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy res 01acp	4		0x7E93AB80	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy res 02acp	4		0x7E93AB9A	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy res 03acp	4		0x7E93ABB4	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy req	3		0x7E93ADEB	no		keyword: connect disconnect confirm put00acp put01acp put02acp put03acp get00acp get01acp get02acp get03acp putpic	answers	[OBEX]NOT RDY ERR	no	
+obex dmy req connect	4		0x7E93ABE5	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy req disconnect	4		0x7E93AC00	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy req confirm	4		0x7E93AC1B	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy req put00acp	4		0x7E93AC83	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy req put01acp	4		0x7E93AC9E	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy req put02acp	4		0x7E93ACB9	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy req put03acp	4		0x7E93ACD4	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy req get00acp	4		0x7E93ACEF	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy req get01acp	4		0x7E93AD09	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy req get02acp	4		0x7E93AD23	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy req get03acp	4		0x7E93AD3D	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dmy req putpic	4		0x7E93AD57	no		none read	answers	[OBEX]NOT RDY ERR	no	
+obex dump	2		0x7E93BA4E	no		none read	answers		no	
+acp	1	0x7E9393BE	0x7E503C91	yes		keyword: info obex_start abort sendpic	answers		no	
+acp info	2		0x7E9393D5	no		none read	answers	<obex acp info>	no	
+acp obex_start	2		0x7E9393F0	no		none read	no prompt within 3 s (waits, or powers off)		no	
+acp abort	2		0x7E939411	no		none read	answers		no	
+acp sendpic	2		0x7E93942C	no		none read	answers		no	
+md3d_dmp	1	0x7F05E951	0x7E503C91	yes		keyword: sample	answers	md3d_dmp_dbg	no	
+md3d_dmp sample	2		0x7F05E9A2	no		none read	answers	md3d_dmp_dbg	no	
+md3d_hi	1	0x7F05E8D4	0x7E503C91	yes		keyword: sample	answers	md3d_hi_dbg	no	
+md3d_hi sample	2		0x7F05E925	no		none read	answers	md3d_hi_dbg	no	
+disp	1	0x7E6B1402	0x7E503C91	yes		keyword: info duty gamma lpf get bg layer sio i2c histogram crot hd buffer tp alc open close ContEvf nora swivel EndOfDebug	answers	[display]Debug->->	no	
+disp info	2	0x7E6B14DF	0x7E6B1436	yes	info	none read	answers	[display]Debug->->	no	
+disp duty	2	0x7E6B17E9	0x7E6B1436	yes	duty	keyword: tft oled evf bievf	answers	[display]Debug->->	no	
+disp duty tft	3		0x7E6B1803	yes		sscanf	answers	[display]Debug->->	no	
+disp duty oled	3		0x7E6B1863	yes		none read	answers	[display]Debug->->	no	
+disp duty evf	3		0x7E6B187A	yes		sscanf	answers	[display]Debug->->	no	
+disp duty bievf	3		0x7E6B1903	yes		sscanf	answers	[display]Debug->->	no	
+disp gamma	2	0x7E6B196D	0x7E6B1436	yes	gamma	keyword: init set exec en dis read	answers	[display]Debug->->	no	
+disp gamma init	3		0x7E6B1999	no		none read	answers	[display]Debug->->	no	
+disp gamma set	3		0x7E6B19C5	no		sscanf	answers	[display]Debug->->	no	
+disp gamma exec	3		0x7E6B1A10	no		none read	answers	[display]Debug->->	no	
+disp gamma en	3		0x7E6B1A36	no		none read	answers	[display]Debug->->	no	
+disp gamma dis	3		0x7E6B1A4A	no		none read	answers	[display]Debug->->	no	
+disp gamma read	3		0x7E6B1A72	no		none read	answers	[display]Debug->->	no	
+disp lpf	2	0x7E6B1ACB	0x7E6B1436	yes	lpf	sscanf	answers	[display]Debug->->	no	
+disp get	2	0x7E6B1B21	0x7E6B1436	yes	get	none read	answers	[display]Debug->->	no	
+disp bg	2	0x7E6B1DF6	0x7E6B1436	yes	bg	sscanf	answers	[display]Debug->->	no	
+disp layer	2	0x7E6B1EE8	0x7E6B1436	yes	layer	sscanf	answers	[display]Debug->->	no	
+disp sio	2	0x7E6B1F2E	0x7E6B1436	yes	sio	sscanf	answers	[display]Debug->->	no	
+disp i2c	2	0x7E6B1F77	0x7E6B1436	yes	i2c	keyword: r w hdtx_dump evftx_dump evfrx_dump	answers	[display]Debug->->	no	
+disp i2c r	3		0x7E6B1FA4	yes	can be set ... r | w	keyword: evftx evfrx ioe hdtx hdtxall hdcec	answers	[display]Debug->->	no	
+disp i2c r evftx	4		0x7E6B1FBF	yes		none read	answers	[display]Debug->->	no	
+disp i2c r evfrx	4		0x7E6B201C	yes		none read	answers	[display]Debug->->	no	
+disp i2c r ioe	4		0x7E6B207B	yes		none read	answers	[display]Debug->->	no	
+disp i2c r hdtx	4		0x7E6B20CE	yes		none read	answers	[display]Debug->->	no	
+disp i2c r hdtxall	4		0x7E6B2123	no		none read	answers	[display]Debug->->	no	
+disp i2c r hdcec	4		0x7E6B2187	no		none read	answers	[display]Debug->->	no	
+disp i2c w	3		0x7E6B21F3	yes	can be set ... r | w	keyword: evftx evfrx hdtx	answers	[display]Debug->->	no	
+disp i2c w evftx	4		0x7E6B220E	yes		none read	answers	[display]Debug->->	no	
+disp i2c w evfrx	4		0x7E6B2272	yes		none read	answers	[display]Debug->->	no	
+disp i2c w hdtx	4		0x7E6B22D7	yes		none read	answers	[display]Debug->->	no	
+disp i2c hdtx_dump	3		0x7E6B234A	no		none read	answers	[display]Debug->->	no	
+disp i2c evftx_dump	3		0x7E6B239A	no		none read	answers	[display]Debug->->	no	
+disp i2c evfrx_dump	3		0x7E6B23E9	no		none read	answers	[display]Debug->->	no	
+disp histogram	2	0x7E6B243D	0x7E6B1436	yes	histogram	none read	answers	[display]Debug->->	no	
+disp crot	2	0x7E6B2440	0x7E6B1436	yes	crot	keyword: set SET exec EXEC	answers	[display]Debug->->	no	
+disp crot set	3		0x7E6B245A	no		sscanf	answers	[display]Debug->->	no	
+disp crot SET	3		0x7E6B246E	no		sscanf	answers	[display]Debug->->	no	
+disp crot exec	3		0x7E6B254A	no		keyword: en EN dis DIS	answers	[display]Debug->->	no	
+disp crot exec en	4		0x7E6B257A	yes	Oshi-! ExecCommand is 'en'or'dis' only.	none read	answers	[display]Debug->->	no	
+disp crot exec EN	4		0x7E6B258D	no		none read	answers	[display]Debug->->	no	
+disp crot exec dis	4		0x7E6B25A4	yes	Oshi-! ExecCommand is 'en'or'dis' only.	none read	answers	[display]Debug->->	no	
+disp crot exec DIS	4		0x7E6B25B7	no		none read	answers	[display]Debug->->	no	
+disp crot EXEC	3		0x7E6B255E	no		keyword: en EN dis DIS	answers	[display]Debug->->	no	
+disp crot EXEC en	4		0x7E6B257A	yes	Oshi-! ExecCommand is 'en'or'dis' only.	none read	answers	[display]Debug->->	no	
+disp crot EXEC EN	4		0x7E6B258D	no		none read	answers	[display]Debug->->	no	
+disp crot EXEC dis	4		0x7E6B25A4	yes	Oshi-! ExecCommand is 'en'or'dis' only.	none read	answers	[display]Debug->->	no	
+disp crot EXEC DIS	4		0x7E6B25B7	no		none read	answers	[display]Debug->->	no	
+disp hd	2	0x7E6B26E4	0x7E6B1436	yes	hd	none read	answers	[display]Debug->->	no	
+disp buffer	2	0x7E6B26E7	0x7E6B1436	yes	buffer	keyword: l2	answers	[display]Debug->->	no	
+disp buffer l2	3		0x7E6B26FD	no		none read	answers	[display]Debug->->	no	
+disp tp	2	0x7E6B27C4	0x7E6B1436	yes	tp	keyword: w dump boot_exit adjust boot_on dbglv open close all_en all_en_f set_en get_en get_info	answers	[display]Debug->->	no	
+disp tp w	3		0x7E6B27DF	no		sscanf	answers	[display]Debug->->	no	
+disp tp dump	3		0x7E6B2830	no		none read	answers	[display]Debug->->	no	
+disp tp boot_exit	3		0x7E6B2B52	no		none read	answers	[display]Debug->->	no	
+disp tp adjust	3		0x7E6B2B98	no		none read	no prompt within 3 s (waits, or powers off)	[display]Debug->->	no	
+disp tp boot_on	3		0x7E6B2BBD	no		none read	no prompt within 3 s (waits, or powers off)	[display]Debug->->	no	
+disp tp dbglv	3		0x7E6B2BDB	no		sscanf	answers	[display]Debug->->	no	
+disp tp open	3	0x7E6B2E83	0x7E6B2C14	no		none read	answers	[display]Debug->->	no	
+disp tp close	3	0x7E6B305D	0x7E6B2C32	no		none read	answers	[display]Debug->->	no	
+disp tp all_en	3		0x7E6B2C5B	no		none read	answers	[display]Debug->->	no	
+disp tp all_en_f	3		0x7E6B2C96	no		none read	answers	[display]Debug->->	no	
+disp tp set_en	3		0x7E6B2CD0	no		sscanf	answers	[display]Debug->->	no	
+disp tp get_en	3		0x7E6B2D5D	no		none read	answers	[display]Debug->->	no	
+disp tp get_info	3		0x7E6B2D7B	no		sscanf	answers	[display]Debug->->	no	
+disp alc	2	0x7E6B2E0D	0x7E6B1436	yes	alc	keyword: dbglv stop	answers	[display]Debug->->	no	
+disp alc dbglv	3		0x7E6B2E27	no		sscanf	answers	[display]Debug->->	no	
+disp alc stop	3		0x7E6B2E5B	no		none read	answers	[display]Debug->->	no	
+disp open	2	0x7E6B2E83	0x7E6B1436	yes	open	keyword: tft ntsc pal hdmi	answers	[display]Debug->->	no	
+disp open tft	3		0x7E6B2EA0	no		none read	answers	[display]Debug->->	no	
+disp open ntsc	3		0x7E6B2EC1	no		none read	answers	[display]Debug->->	no	
+disp open pal	3		0x7E6B2EE2	no		none read	answers	[display]Debug->->	no	
+disp open hdmi	3		0x7E6B2F03	no		keyword: 1080_60 1080_50 720_60 720_50 480 576	answers	[display]Debug->->	no	
+disp open hdmi 1080_60	4		0x7E6B2F22	no		none read	answers	[display]Debug->->	no	
+disp open hdmi 1080_50	4		0x7E6B2F51	no		none read	answers	[display]Debug->->	no	
+disp open hdmi 720_60	4		0x7E6B2F80	no		none read	answers	[display]Debug->->	no	
+disp open hdmi 720_50	4		0x7E6B2FAF	no		none read	answers	[display]Debug->->	no	
+disp open hdmi 480	4		0x7E6B2FDD	no		none read	answers	[display]Debug->->	no	
+disp open hdmi 576	4		0x7E6B300B	no		none read	answers	[display]Debug->->	no	
+disp close	2	0x7E6B305D	0x7E6B1436	yes	close	none read	answers	[display]Debug->->	no	
+disp ContEvf	2	0x7E6B3082	0x7E6B1436	yes	ContEvf	none read	answers	[display]Debug->->	no	
+disp nora	2	0x7E6B312B	0x7E6B1436	yes	nora	none read	answers	[display]Debug->->	no	
+disp swivel	2	0x7E6B313E	0x7E6B1436	yes	swivel	keyword: tft tp	answers	[display]Debug->->	no	
+disp swivel tft	3		0x7E6B3158	no		sscanf	answers	[display]Debug->->	no	
+disp swivel tp	3	0x7E6B27C4	0x7E6B318E	no		sscanf	answers	[display]Debug->->	no	
+disp EndOfDebug	2	0x7E6B1474	0x7E6B1436	no		none read	answers	[display]Debug->->	no	
+tpc	1	0x7F08910E	0x7E503C91	yes		keyword: info db ctrl com util	answers		no	
+tpc info	2		0x7F089128	no		none read	answers	[TPC]	no	
+tpc db	2		0x7F08915A	no		keyword: info dbdump	answers		no	
+tpc db info	3		0x7F091B98	no		none read	answers	[TPC_DB]	no	
+tpc db dbdump	3		0x7F091BB3	no		keyword: 2 1	answers	-----------------------	no	
+tpc db dbdump 2	4		0x7F091BCB	no		none read	answers	-----------------------	no	
+tpc db dbdump 1	4		0x7F091BE7	no		none read	answers	-----------------------	no	
+tpc ctrl	2		0x7F08917E	no		keyword: info	answers		no	
+tpc ctrl info	3		0x7F089E4C	no		none read	answers	[TPC_CTRL]	no	
+tpc com	2		0x7F0891A0	no		keyword: info nodemem log unk dumplist test1 test2	answers		no	
+tpc com info	3		0x7F08F860	no		none read	answers	<PTP COM INFO>	no	
+tpc com nodemem	3		0x7F08F87C	no		none read	answers	AllNode 00000001	no	
+tpc com log	3		0x7F08F898	no		keyword: on allon off	answers		no	
+tpc com log on	4		0x7F08F8B0	no		none read	answers		no	
+tpc com log allon	4		0x7F08F8D3	no		none read	answers		no	
+tpc com log off	4		0x7F08F8F9	no		none read	answers		no	
+tpc com unk	3		0x7F08F91A	no		none read	answers	OpeCode        0x 00000000	no	
+tpc com dumplist	3		0x7F08F93E	no		none read	answers		no	
+tpc com test1	3		0x7F08F95F	no		none read	answers		no	
+tpc com test2	3		0x7F08F980	no		none read	answers		no	
+tpc util	2		0x7F0891C2	no		none read	answers		no	
+sdk	1	0x7E9672F6	0x7E503C91	yes		keyword: help dbglvl debug dump dbgall dbgstate dbgfw shutdown shutdown_api sleep sleep_api sleep_off charge_sleep power_info canexec mediastatus showtimer ca api starttimer stoptimer dbgseq dbgfunc dbgeyefi dbgbm dbgosd dbgsys olyapi_get dbggrid	answers	SDK commands:	yes	
+sdk help	2	0x7E99CF3A	0x7E99BAFA	yes	help	none read	answers	SDK commands:	no	
+sdk dbglvl	2	0x7E99AFFA	0x7E99BAFA	yes	dbglvl	number	answers	SDK DEBUG LEVLE, 3	no	
+sdk debug	2	0x7E99AFFA	0x7E99BAFA	yes	debug	number	answers	SDK DEBUG LEVLE, 3	no	
+sdk dump	2	0x7E99BA32	0x7E99BAFA	yes	dump	none read	answers	[HLS]: =========  Remaind Memory List  ===================================	no	
+sdk dbgall	2	0x7E99A940	0x7E99BAFA	yes	dbgall	number	answers	[HLS]: #TIMER_ID :10	no	0x7E99AA02
+sdk dbgstate	2	0x7E99B536	0x7E99BAFA	yes	dbgstate	none read	answers	SDK DEBUG DUMP STATE	no	
+sdk dbgfw	2	0x7E99AF20	0x7E99BAFA	yes	dbgfw	none read	answers	[HLS]: AppEvent History	no	
+sdk shutdown	2	0x7E99C9A1	0x7E99BAFA	yes	shutdown	none read	answers		no	
+sdk shutdown_api	2	0x7E99C9B5	0x7E99BAFA	yes	shutdown_api	sscanf	no prompt within 3 s (waits, or powers off)	BS.BS.	no	
+sdk sleep	2	0x7E99CA46	0x7E99BAFA	yes	sleep	keyword: dbg	answers		no	
+sdk sleep dbg	3		0x7E99CA65	no		none read	answers		no	
+sdk sleep_api	2	0x7E99CACF	0x7E99BAFA	yes	sleep_api	none read	no prompt within 3 s (waits, or powers off)	BS.erase_error_status : 0000FFD7	no	
+sdk sleep_off	2	0x7E99CAEB	0x7E99BAFA	yes	sleep_off	none read	answers		no	
+sdk charge_sleep	2	0x7E99C85E	0x7E99BAFA	yes	charge_sleep	none read	answers	[HLS]: SleepWakeUp Issue:	no	
+sdk power_info	2	0x7E99C873	0x7E99BAFA	yes	power_info	none read	answers	[HLS]: Power Info	no	
+sdk canexec	2	0x7E99A7CF	0x7E99BAFA	yes	canexec	number	answers		no	
+sdk mediastatus	2	0x7E99C0B8	0x7E99BAFA	yes	mediastatus	number	answers	[HLS]: Media Info	no	
+sdk showtimer	2	0x7E99B654	0x7E99BAFA	yes	showtimer	none read	answers	[HLS]: #TIMER_ID :10	no	
+sdk ca	2	0x7E9A0715	0x7E99BAFA	yes	ca	none read	answers	[RTOS]ServiceCallErr = -34  / Message = HLS_CRQ1	no	
+sdk api	2	0x7E9A074B	0x7E99BAFA	yes	api	keyword: help A01 A02 A03 A04 A05 A06 A07 A08 A09 A10 A11 A12 A13 A14 A15 A16 A17 A18 A19 A20 A21 A22 A23 A24 A25 A26 A27 A28 A29 A30 A31 A32 A34 A35 A36 A37 A38 A39 A40 A41 B01 B02 B03 B04 B05 B06 B07 B08 B09 B10 B11 B12 B13 B14 B15 B16 B17 B18 B19 B20 B21 B22 B23 B24 B25 B26 B27 B28 C01 C02 C03 C04 C05 D01 D02 D03 D04 D05 D06 D07 D08 D09 D10 D11 E01 E02 E03 E04 E05 E06 E07 F01 F02 F03 F04 F05 F06 F07 F08 F09 F10 F11 F12 F13 F14 F15 F16 F17 F18 F19 F20 G01 G02 H01 I01 I02 J01 J02 J03 J04 J05 K01 K02 K03 K04 K05 K06 K07 K08 K09 L01 L02 L03 L04 L05 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 M22 M23 M24 M25 M26 M27 M28 M29 M30 M31 M32 M33 M35 M36 M37 M38 M39 M40 M41 M42 M43 M44 M45 M46 M47 M48 M49 M50 M51 M52 M53 M54 M55 M56 M57 M58 M59 M60 M61 M62 M63 M64 M65 M66 M67 M68 M69 M70 M71 M72 M73 M75 M76 M77 M78 M79 M80 M81 M82 M83 M84 M85 M86 M87 M88 M89 M90 M91 M92 M93 M94 M95 N01 N02 N03 N04 N05 N06 N07 N08 N09 N10 N11 N12 N13 N14 N15 N16 N17 N18 O01 O02 O03 O04 O05 O06 O07 O08 O09 O10 O11 O12 O13 O14 O15 O16 O17 O18 O19 O20 O21 O22 O23 O24 O25 O26 O27 O28 P01 P02 P03 P04 P05 P06 P07 P08 P09 P10 P11 P12 P13 P14 Q01 Q02 Q03 Q04 Q05 Q06 Q07 Q08 Q0B R01 R02 R03 R04 R05 R06 R07 R08 R09 R10 S01 S02 S03 S04 S05 T01 T02 T03 T04 T05 T06 T07 T08 T09 T10 T11 T12 T13 T14 T15 U01 U02 U03 U04 U05 U06 U07 U08 V01 V02 V03 V04 W01 W02 W03 W04 W05 W06 W07 W09 X01 X02 X03 X04 X05 X06 X07 X08 X09 X10 X11 X12 X13 X14 X15 Y01 Y02 Y03 Y04 Z01 Z02 Z03 Z04 Z05 Z06 Z07 Z08 a01 a02 a03 a04 a05 a06 a07 b01 b02 b03 b04 b05 c01 c02 c03 c04 d01 d02 d03 d04 e01 e02 e03 e04 e05 e06 f01 f02 f03 f04 f05 f06 f07 f08 f09 f10 g01 g02 g03 g04 g05 g06 g07 g08 g09 g10 g11 g12 g13 g14 h01 h02 h03 h04 h05 h06 h07 h08 i01 i02 i03 i04 i05 i06 i07 i08 i09 i10 i11 i12 i13 i14 j01 j02 j03 j04 k01 k02 l01 l02 l03 l04 l05 l06 l07 l08 l09 l10 l11 l12 m01 m02 m03 m04 m05 m06 m07 m08 m09 m10 n01 n02 n03 n04 n05 n06 n07 n08 n09 n10 n11 n12 n13 n14 n15 n16 n17 n18 n19 n20 n21 n22 n23 n24 n25 n26 n27 n28 n29 n30 n31 n32 n33 n34 o01 o02 o03 o04 p01 p02 p03 p04 p05 p06 p07 p08 p09 p10 p11 p12 p13 p14 p15 p16 p17 p18 p19 p20 p21 p22 p23 p24 p25 p26 p27 p28 p29 p30 p31 p32 p33 p34 q01 q02 q03 q04 q05 q06 q07 q08 q09 q10 q11 q12 q13 q14 q15 q16 q17 q18 q19 q20 q21 q22 q23 q24 q25 q26 q27 q28 q29 q30 q31 q32 q33 q34 q35 q36 q37 q38 q39 q40 q41 q42 q43 q44 q45 q46 q47 q48 q49 q50 q51 q52 q53 q54 q55 r01 r02 r03 r04 r05 r06 r07 r08 r09 r10 r11 r12 r13 r14 r15 r16 r17 r18 r19 r20 r21 s01 s02 s03 t01 t02 t03 t04 t05 t06 t07 t08 t09 t10	answers	usage: sdk api XXX	yes	
+sdk api help	3		0x7E9A0767	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A01	3	0x7EBF5975	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A02	3	0x7EBF5987	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A03	3	0x7EBF5994	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A04	3	0x7EBF59A3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A05	3	0x7EBF59B3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A06	3	0x7EBF59C5	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api A07	3	0x7EBF59DF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api A08	3	0x7EBF59F2	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api A09	3	0x7EBF5A0A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A10	3	0x7EBF5A1B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A11	3	0x7EBF5A2A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A12	3	0x7EBF5A3F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api A13	3	0x7EBF5A4F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api A14	3	0x7EBF5A65	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A15	3	0x7EBF5A76	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A16	3	0x7EBF5A86	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A17	3	0x7EBF5A99	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A18	3	0x7EBF5AAA	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A19	3	0x7EBF5AC2	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A20	3	0x7EBF5AD3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api A21	3	0x7EBF5AE3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api A22	3	0x7EBF5AF8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api A23	3	0x7EBF5B0C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A24	3	0x7EBF5B1E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A25	3	0x7EBF5B31	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A26	3	0x7EBF5B4A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A27	3	0x7EBF5B61	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api A28	3	0x7EBF5B79	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A29	3	0x7EBF5B89	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api A30	3	0x7EBF5B99	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A31	3	0x7EBF5BAE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A32	3	0x7EBF5BBE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A34	3	0x7EBF5BD1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api A35	3	0x7EBF5BE7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A36	3	0x7EBF5BFB	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A37	3	0x7EBF5C0D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A38	3	0x7EBF5C22	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A39	3	0x7EBF5C37	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A40	3	0x7EBF5C52	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api A41	3	0x7EBF5C69	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B01	3	0x7EBF5C80	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B02	3	0x7EBF5C8F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api B03	3	0x7EBF5C9E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B04	3	0x7EBF5CB3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B05	3	0x7EBF5CC8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B06	3	0x7EBF5CDB	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B07	3	0x7EBF5CF4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B08	3	0x7EBF5D02	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api B09	3	0x7EBF5D16	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B10	3	0x7EBF5D2A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B11	3	0x7EBF5D3E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B12	3	0x7EBF5D52	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B13	3	0x7EBF5D63	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B14	3	0x7EBF5D7B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B15	3	0x7EBF5D92	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B16	3	0x7EBF5DA7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B17	3	0x7EBF5DBC	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B18	3	0x7EBF5DD6	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B19	3	0x7EBF5DF0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B20	3	0x7EBF5DFF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B21	3	0x7EBF5E0F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B22	3	0x7EBF5E1E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api B23	3	0x7EBF5E31	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B24	3	0x7EBF5E40	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B25	3	0x7EBF5E50	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B26	3	0x7EBF5E63	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api B27	3	0x7EBF5E74	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api B28	3	0x7EBF5E86	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api C01	3	0x7EBF5EA0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api C02	3	0x7EBF5EA9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api C03	3	0x7EBF5EB3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api C04	3	0x7EBF5EC3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api C05	3	0x7EBF5ED5	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api D01	3	0x7EBF5EE6	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api D02	3	0x7EBF5EEF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api D03	3	0x7EBF5EF8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api D04	3	0x7EBF5F06	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api D05	3	0x7EBF5F1B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api D06	3	0x7EBF5F2C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api D07	3	0x7EBF5F44	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api D08	3	0x7EBF5F5B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api D09	3	0x7EBF5F71	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api D10	3	0x7EBF5F84	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api D11	3	0x7EBF5F98	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api E01	3	0x7EBF5FAC	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api E02	3	0x7EBF5FC3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api E03	3	0x7EBF5FD4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api E04	3	0x7EBF5FE4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api E05	3	0x7EBF5FF1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api E06	3	0x7EBF6008	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api E07	3	0x7EBF6021	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F01	3	0x7EBF603A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api F02	3	0x7EBF604C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api F03	3	0x7EBF6060	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api F04	3	0x7EBF6076	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F05	3	0x7EBF6085	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F06	3	0x7EBF6097	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api F07	3	0x7EBF60A9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F08	3	0x7EBF60B9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F09	3	0x7EBF60C7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F10	3	0x7EBF60D3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F11	3	0x7EBF60E0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F12	3	0x7EBF60F8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F13	3	0x7EBF610A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api F14	3	0x7EBF6125	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F15	3	0x7EBF613A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F16	3	0x7EBF614F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F17	3	0x7EBF616A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F18	3	0x7EBF617A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api F19	3	0x7EBF618C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api F20	3	0x7EBF619E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api G01	3	0x7EBF61B1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api G02	3	0x7EBF61BD	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api H01	3	0x7EBF61D1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api I01	3	0x7EBF61E0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api I02	3	0x7EBF61F1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api J01	3	0x7EBF6205	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api J02	3	0x7EBF6214	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api J03	3	0x7EBF6221	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api J04	3	0x7EBF622E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api J05	3	0x7EBF6238	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api K01	3	0x7EBF6248	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api K02	3	0x7EBF625C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api K03	3	0x7EBF626D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api K04	3	0x7EBF6286	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api K05	3	0x7EBF629C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api K06	3	0x7EBF62B2	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api K07	3	0x7EBF62C5	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api K08	3	0x7EBF62D6	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api K09	3	0x7EBF62E9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api L01	3	0x7EBF62FB	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api L02	3	0x7EBF630F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api L03	3	0x7EBF6321	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api L04	3	0x7EBF6339	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api L05	3	0x7EBF6350	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M01	3	0x7EBF6363	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M02	3	0x7EBF637C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M03	3	0x7EBF6393	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api M04	3	0x7EBF63AD	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M05	3	0x7EBF63C1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M06	3	0x7EBF63D4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M07	3	0x7EBF63E4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M08	3	0x7EBF63F7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M09	3	0x7EBF6409	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api M10	3	0x7EBF641A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M11	3	0x7EBF6433	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M12	3	0x7EBF6448	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api M13	3	0x7EBF645B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M14	3	0x7EBF646E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M15	3	0x7EBF6483	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M16	3	0x7EBF649B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api M17	3	0x7EBF610A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api M18	3	0x7EBF64AF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M19	3	0x7EBF64C2	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M20	3	0x7EBF64D3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M21	3	0x7EBF64E4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M22	3	0x7EBF64F6	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M23	3	0x7EBF6506	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M24	3	0x7EBF6518	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M25	3	0x7EBF652B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M26	3	0x7EBF6543	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M27	3	0x7EBF6559	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M28	3	0x7EBF6573	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M29	3	0x7EBF6584	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M30	3	0x7EBF6598	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api M31	3	0x7EBF65A9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M32	3	0x7EBF65C1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M33	3	0x7EBF65D6	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M35	3	0x7EBF65EE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api M36	3	0x7EBF65FB	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M37	3	0x7EBF660B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api M38	3	0x7EBF661B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M39	3	0x7EBF662B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api M40	3	0x7EBF663B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M41	3	0x7EBF664C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M42	3	0x7EBF665F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M43	3	0x7EBF6671	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M44	3	0x7EBF6681	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M45	3	0x7EBF6698	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M46	3	0x7EBF66AD	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M47	3	0x7EBF66B9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M48	3	0x7EBF66CF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M49	3	0x7EBF66E9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M50	3	0x7EBF6701	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M51	3	0x7EBF6712	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M52	3	0x7EBF6725	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M53	3	0x7EBF6734	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M54	3	0x7EBF6747	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M55	3	0x7EBF675C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M56	3	0x7EBF6772	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M57	3	0x7EBF6789	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api M58	3	0x7EBF679D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M59	3	0x7EBF67AF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M60	3	0x7EBF67C2	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M61	3	0x7EBF67D4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M62	3	0x7EBF67E7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M63	3	0x7EBF6800	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M64	3	0x7EBF6813	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M65	3	0x7EBF6828	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M66	3	0x7EBF683C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M67	3	0x7EBF6850	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M68	3	0x7EBF6863	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M69	3	0x7EBF6877	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M70	3	0x7EBF688F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M71	3	0x7EBF68A5	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api M72	3	0x7EBF68BB	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M73	3	0x7EBF68CD	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M75	3	0x7EBF68E4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api M76	3	0x7EBF68F9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M77	3	0x7EBF6916	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api M78	3	0x7EBF692A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M79	3	0x7EBF6940	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M80	3	0x7EBF6957	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M81	3	0x7EBF696A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M82	3	0x7EBF6982	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M83	3	0x7EBF6998	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M84	3	0x7EBF69B1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M85	3	0x7EBF69C7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M86	3	0x7EBF69D8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M87	3	0x7EBF69F2	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M88	3	0x7EBF6A0B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M89	3	0x7EBF6A23	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M90	3	0x7EBF6A38	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M91	3	0x7EBF6A51	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M92	3	0x7EBF6A6B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M93	3	0x7EBF6A7B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M94	3	0x7EBF6A94	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api M95	3	0x7EBF6AAC	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N01	3	0x7EBF6AC4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N02	3	0x7EBF6AD9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N03	3	0x7EBF6AEC	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N04	3	0x7EBF6AFD	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N05	3	0x7EBF6B0E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N06	3	0x7EBF6B1F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N07	3	0x7EBF6B2D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N08	3	0x7EBF6B3E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N09	3	0x7EBF6B50	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N10	3	0x7EBF6B67	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N11	3	0x7EBF6B71	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N12	3	0x7EBF6B83	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N13	3	0x7EBF6B92	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N14	3	0x7EBF6BAC	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N15	3	0x7EBF6BBF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N16	3	0x7EBF6BCD	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N17	3	0x7EBF6BDD	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api N18	3	0x7EBF6BEF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O01	3	0x7EBF6C05	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O02	3	0x7EBF6C1A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O03	3	0x7EBF6C2D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O04	3	0x7EBF6C3D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O05	3	0x7EBF6C4D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O06	3	0x7EBF6C5B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O07	3	0x7EBF6C6B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O08	3	0x7EBF6518	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O09	3	0x7EBF64D3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O10	3	0x7EBF64E4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O11	3	0x7EBF6C85	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O12	3	0x7EBF6C93	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O13	3	0x7EBF6CA3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O14	3	0x7EBF6CB0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O15	3	0x7EBF645B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O16	3	0x7EBF646E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O17	3	0x7EBF6CC9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O18	3	0x7EBF6CD8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O19	3	0x7EBF6CE5	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O20	3	0x7EBF6D04	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O21	3	0x7EBF6D21	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O22	3	0x7EBF6D33	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O23	3	0x7EBF6D45	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O24	3	0x7EBF6D55	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O25	3	0x7EBF6D69	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O26	3	0x7EBF6D7B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O27	3	0x7EBF6D94	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api O28	3	0x7EBF6DAB	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P01	3	0x7EBF6DBF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P02	3	0x7EBF6DCE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P03	3	0x7EBF6DDE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P04	3	0x7EBF6DF1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P05	3	0x7EBF6C3D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P06	3	0x7EBF6C1A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P07	3	0x7EBF6C2D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P08	3	0x7EBF6C85	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P09	3	0x7EBF6C93	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P10	3	0x7EBF6E1B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P11	3	0x7EBF6E34	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P12	3	0x7EBF6E4A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P13	3	0x7EBF6E5A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api P14	3	0x7EBF6E67	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Q01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Q02	3	0x7EBF6E82	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Q03	3	0x7EBF6E91	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Q04	3	0x7EBF6DCE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Q05	3	0x7EBF6DDE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Q06	3	0x7EBF6C1A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Q07	3	0x7EBF6C2D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Q08	3	0x7EBF6EAF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Q0B	3	0x7EBF6E67	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api R01	3	0x7EBF6EC7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api R02	3	0x7EBF5EE6	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api R03	3	0x7EBF6EE1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api R04	3	0x7EBF6EF1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api R05	3	0x7EBF6F01	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api R06	3	0x7EBF6F0C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api R07	3	0x7EBF6F16	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api R08	3	0x7EBF6F1F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api R09	3	0x7EBF6F30	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api R10	3	0x7EBF5EEF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api S01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api S02	3	0x7EBF6F48	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api S03	3	0x7EBF6F53	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api S04	3	0x7EBF6B67	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api S05	3	0x7EBF5EEF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T02	3	0x7EBF6F6D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T03	3	0x7EBF6F80	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T04	3	0x7EBF6E82	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T05	3	0x7EBF6C1A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T06	3	0x7EBF6C2D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T07	3	0x7EBF6FA1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T08	3	0x7EBF6FB9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T09	3	0x7EBF6FCE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T10	3	0x7EBF6FE0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T11	3	0x7EBF6FF4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T12	3	0x7EBF7006	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T13	3	0x7EBF7017	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T14	3	0x7EBF6DAB	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api T15	3	0x7EBF7023	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api U01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api U02	3	0x7EBF7036	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api U03	3	0x7EBF6C2D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api U04	3	0x7EBF704D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api U05	3	0x7EBF705E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api U06	3	0x7EBF7072	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api U07	3	0x7EBF7088	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api U08	3	0x7EBF7095	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api V01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api V02	3	0x7EBF70AD	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api V03	3	0x7EBF70BB	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api V04	3	0x7EBF5EF8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api W01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api W02	3	0x7EBF70D0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api W03	3	0x7EBF70E1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api W04	3	0x7EBF70F7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api W05	3	0x7EBF710C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api W06	3	0x7EBF6E4A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api W07	3	0x7EBF6E5A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api W09	3	0x7EBF7017	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X02	3	0x7EBF712B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X03	3	0x7EBF6518	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X04	3	0x7EBF7143	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X05	3	0x7EBF6C5B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X06	3	0x7EBF6C1A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X07	3	0x7EBF6C2D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X08	3	0x7EBF6C4D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X09	3	0x7EBF6C3D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X10	3	0x7EBF7163	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X11	3	0x7EBF6E82	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X12	3	0x7EBF7178	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X13	3	0x7EBF6CB0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X14	3	0x7EBF6B67	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api X15	3	0x7EBF6B1F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Y01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Y02	3	0x7EBF719D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Y03	3	0x7EBF71B1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Y04	3	0x7EBF71C1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Z01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Z02	3	0x7EBF71CE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Z03	3	0x7EBF71DE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Z04	3	0x7EBF71EF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Z05	3	0x7EBF7203	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Z06	3	0x7EBF7212	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Z07	3	0x7EBF71B1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api Z08	3	0x7EBF71C1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api a01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api a02	3	0x7EBF7231	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api a03	3	0x7EBF723F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api a04	3	0x7EBF724E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api a05	3	0x7EBF7212	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api a06	3	0x7EBF71B1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api a07	3	0x7EBF71C1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api b01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api b02	3	0x7EBF7270	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api b03	3	0x7EBF71B1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api b04	3	0x7EBF7281	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api b05	3	0x7EBF71C1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api c01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api c02	3	0x7EBF72A0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api c03	3	0x7EBF71B1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api c04	3	0x7EBF71C1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api d01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api d02	3	0x7EBF72A0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api d03	3	0x7EBF71B1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api d04	3	0x7EBF71C1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api e01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api e02	3	0x7EBF72A0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api e03	3	0x7EBF72CE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api e04	3	0x7EBF72D8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api e05	3	0x7EBF71C1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api e06	3	0x7EBF72EE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api f01	3	0x7EBF72FF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api f02	3	0x7EBF71C1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api f03	3	0x7EBF730E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api f04	3	0x7EBF7327	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api f05	3	0x7EBF7342	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api f06	3	0x7EBF735A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api f07	3	0x7EBF7371	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api f08	3	0x7EBF7385	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api f09	3	0x7EBF739B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api f10	3	0x7EBF73AE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g02	3	0x7EBF73C4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g03	3	0x7EBF6DCE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g04	3	0x7EBF6DDE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g05	3	0x7EBF6C1A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g06	3	0x7EBF6C2D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g07	3	0x7EBF6B3E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g08	3	0x7EBF73E2	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g09	3	0x7EBF73F8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g10	3	0x7EBF71B1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g11	3	0x7EBF71C1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g12	3	0x7EBF6E34	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g13	3	0x7EBF7413	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api g14	3	0x7EBF6E67	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api h01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api h02	3	0x7EBF73C4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api h03	3	0x7EBF6DCE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api h04	3	0x7EBF6DDE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api h05	3	0x7EBF6C1A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api h06	3	0x7EBF6C2D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api h07	3	0x7EBF6B3E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api h08	3	0x7EBF6E67	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i01	3	0x7EBF7446	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i02	3	0x7EBF61B1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i03	3	0x7EBF7465	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i04	3	0x7EBF7471	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i05	3	0x7EBF7487	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i06	3	0x7EBF7497	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i07	3	0x7EBF74AA	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i08	3	0x7EBF74C2	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i09	3	0x7EBF74D4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i10	3	0x7EBF74E8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i11	3	0x7EBF74F6	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i12	3	0x7EBF7506	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i13	3	0x7EBF7519	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api i14	3	0x7EBF7527	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api j01	3	0x7EBF61B1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api j02	3	0x7EBF753A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api j03	3	0x7EBF754E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api j04	3	0x7EBF7563	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api k01	3	0x7EBF7575	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api k02	3	0x7EBF7586	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api l01	3	0x7EBF7594	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api l02	3	0x7EBF75A6	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api l03	3	0x7EBF75C0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api l04	3	0x7EBF75D2	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api l05	3	0x7EBF75E6	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api l06	3	0x7EBF75FB	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api l07	3	0x7EBF7612	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api l08	3	0x7EBF7626	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		yes	
+sdk api l09	3	0x7EBF7638	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api l10	3	0x7EBF764C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api l11	3	0x7EBF765F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api l12	3	0x7EBF7676	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api m01	3	0x7EBF6E78	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api m02	3	0x7EBF7694	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api m03	3	0x7EBF6C1A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api m04	3	0x7EBF6C2D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api m05	3	0x7EBF76A7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api m06	3	0x7EBF76BE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api m07	3	0x7EBF76C8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api m08	3	0x7EBF76DA	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api m09	3	0x7EBF7017	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api m10	3	0x7EBF76ED	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n01	3	0x7EBF76FE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n02	3	0x7EBF771A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n03	3	0x7EBF7734	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n04	3	0x7EBF7745	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n05	3	0x7EBF7759	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n06	3	0x7EBF776D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n07	3	0x7EBF7785	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n08	3	0x7EBF779A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n09	3	0x7EBF6E82	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n10	3	0x7EBF6E91	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n11	3	0x7EBF77B6	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n12	3	0x7EBF6C1A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n13	3	0x7EBF6C2D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n14	3	0x7EBF76A7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n15	3	0x7EBF6DCE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n16	3	0x7EBF6E1B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n17	3	0x7EBF6CA3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n18	3	0x7EBF6FB9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n19	3	0x7EBF6FE0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n20	3	0x7EBF77E5	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n21	3	0x7EBF77FD	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n22	3	0x7EBF7811	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n23	3	0x7EBF6FF4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n24	3	0x7EBF782B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n25	3	0x7EBF71DE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n26	3	0x7EBF71EF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n27	3	0x7EBF7203	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n28	3	0x7EBF7212	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n29	3	0x7EBF7850	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n30	3	0x7EBF71B1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n31	3	0x7EBF76BE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n32	3	0x7EBF76C8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n33	3	0x7EBF76DA	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api n34	3	0x7EBF7870	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api o01	3	0x7EBF788A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api o02	3	0x7EBF7896	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api o03	3	0x7EBF78A5	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api o04	3	0x7EBF78B3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p01	3	0x7EBF78C7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p02	3	0x7EBF78DE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p03	3	0x7EBF78F4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p04	3	0x7EBF790A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p05	3	0x7EBF791F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p06	3	0x7EBF7930	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p07	3	0x7EBF7947	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p08	3	0x7EBF7955	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p09	3	0x7EBF7969	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p10	3	0x7EBF797C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p11	3	0x7EBF798E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p12	3	0x7EBF799E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p13	3	0x7EBF79B3	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p14	3	0x7EBF79C5	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p15	3	0x7EBF79D7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p16	3	0x7EBF79EC	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p17	3	0x7EBF7A01	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p18	3	0x7EBF7A12	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p19	3	0x7EBF7A29	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p20	3	0x7EBF7A41	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p21	3	0x7EBF7A51	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p22	3	0x7EBF7A65	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p23	3	0x7EBF7A7E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p24	3	0x7EBF7A96	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p25	3	0x7EBF7AB0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p26	3	0x7EBF7AC9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p27	3	0x7EBF7ADE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p28	3	0x7EBF7AF7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p29	3	0x7EBF7B0E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p30	3	0x7EBF7B22	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p31	3	0x7EBF7B36	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p32	3	0x7EBF7B4F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p33	3	0x7EBF7B61	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api p34	3	0x7EBF7B76	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q01	3	0x7EBF7B88	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q02	3	0x7EBF7B97	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q03	3	0x7EBF7BA8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q04	3	0x7EBF7BB8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q05	3	0x7EBF7BC8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q06	3	0x7EBF7BD6	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q07	3	0x7EBF7BE4	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q08	3	0x7EBF7BF2	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q09	3	0x7EBF7C00	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q10	3	0x7EBF7C0E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q11	3	0x7EBF7C1C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q12	3	0x7EBF7C29	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q13	3	0x7EBF7C36	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q14	3	0x7EBF7C44	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q15	3	0x7EBF7C52	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q16	3	0x7EBF7C5F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q17	3	0x7EBF7C6D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q18	3	0x7EBF7C7D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q19	3	0x7EBF7C8A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q20	3	0x7EBF7C95	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q21	3	0x7EBF7CA2	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q22	3	0x7EBF7CAF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q23	3	0x7EBF7CC0	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q24	3	0x7EBF7CD5	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q25	3	0x7EBF7CE8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q26	3	0x7EBF7CFB	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q27	3	0x7EBF7D0D	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q28	3	0x7EBF7D20	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q29	3	0x7EBF7D31	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q30	3	0x7EBF7D44	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q31	3	0x7EBF7D58	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q32	3	0x7EBF7D6C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q33	3	0x7EBF7D7E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q34	3	0x7EBF7D94	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q35	3	0x7EBF7DA8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q36	3	0x7EBF7DBC	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q37	3	0x7EBF7DCD	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q38	3	0x7EBF7DDF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q39	3	0x7EBF7DF1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q40	3	0x7EBF7E04	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q41	3	0x7EBF7E18	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q42	3	0x7EBF7E2C	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q43	3	0x7EBF7E3F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q44	3	0x7EBF7E51	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q45	3	0x7EBF7E69	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q46	3	0x7EBF7E81	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q47	3	0x7EBF7E97	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q48	3	0x7EBF7EAF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q49	3	0x7EBF7EC8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q50	3	0x7EBF7ED8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q51	3	0x7EBF7EE7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q52	3	0x7EBF7EF7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q53	3	0x7EBF7F08	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q54	3	0x7EBF7F26	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api q55	3	0x7EBF7F39	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r01	3	0x7EBF7F4B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r02	3	0x7EBF7F5E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r03	3	0x7EBF7F6F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r04	3	0x7EBF7F7E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r05	3	0x7EBF7F8E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r06	3	0x7EBF7F9F	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r07	3	0x7EBF7FAB	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r08	3	0x7EBF7FB8	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r09	3	0x7EBF7FC5	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r10	3	0x7EBF7FD2	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r11	3	0x7EBF7FE1	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r12	3	0x7EBF7FEF	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r13	3	0x7EBF8001	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r14	3	0x7EBF8013	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r15	3	0x7EBF8025	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r16	3	0x7EBF803A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r17	3	0x7EBF804E	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r18	3	0x7EBF8061	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r19	3	0x7EBF8076	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r20	3	0x7EBF8086	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api r21	3	0x7EBF8097	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api s01	3	0x7EBF80A7	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api s02	3	0x7EBF80B9	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api s03	3	0x7EBF80CD	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api t01	3	0x7EBF80DE	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api t02	3	0x7EBF80ED	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api t03	3	0x7EBF8102	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api t04	3	0x7EBF8115	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api t05	3	0x7EBF8127	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api t06	3	0x7EBF8137	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api t07	3	0x7EBF814B	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api t08	3	0x7EBF8162	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api t09	3	0x7EBF788A	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk api t10	3	0x7EBF7896	0x7E9A0835	no		see data/cam/sdk-api.tsv	sdk-api.tsv		no	
+sdk starttimer	2	0x7E9BB8DB	0x7E99BAFA	yes	starttimer	none read	answers	usage: sdk api q02 timerId elaps type	no	
+sdk stoptimer	2	0x7E9BB96A	0x7E99BAFA	yes	stoptimer	none read	answers	usage: sdk api q03 timerId	no	
+sdk dbgseq	2	0x7E99B116	0x7E99BAFA	yes	dbgseq	keyword: info	answers	sdk dbgseq 	no	
+sdk dbgseq info	3		0x7E99B14A	yes	showDbgSeq                      info	none read	answers	[HLS]: 	no	
+sdk dbgfunc	2	0x7E99ABD6	0x7E99BAFA	yes	dbgfunc	none read	answers	sdk dbgfunc Function Enable	no	
+sdk dbgeyefi	2	0x7E99ABC1	0x7E99BAFA	yes	dbgeyefi	none read	answers	[HLS]: Eye-Fi Info	no	
+sdk dbgbm	2	0x7E99A9F0	0x7E99BAFA	yes	dbgbm	number	answers	[HLS]: CapBuf_BufferManager TraceDump_Start	no	0x7E99AA02
+sdk dbgosd	2	0x7E99B04E	0x7E99BAFA	yes	dbgosd	number	answers	sdk dbgosd	no	0x7E99B05E
+sdk dbgsys	2	0x7E99B581	0x7E99BAFA	yes	dbgsys	number	answers	sdk dbgsys	no	0x7E99B591
+sdk olyapi_get	2	0x7E99C827	0x7E99BAFA	yes	olyapi_get	number	answers		no	
+sdk dbggrid	2	0x7E99AF48	0x7E99BAFA	yes	dbggrid	number	answers	sdk dbggrid	no	
+efct	1	0x7E8F5E9E	0x7E503C91	yes		keyword: set start cstart end usb slide overlap index osd tpsl tpslc tpsc tpscc test	answers		no	
+efct set	2		0x7E8F5FA1	no		keyword: coord direction	answers		no	
+efct set coord	3		0x7E8F5FB6	no		keyword: tft pal ntsc	answers		no	
+efct set coord tft	4		0x7E8F5FC9	no		none read	answers		no	
+efct set coord pal	4		0x7E8F5FDC	no		none read	answers		no	
+efct set coord ntsc	4		0x7E8F5FFD	no		none read	answers		no	
+efct set direction	3		0x7E8F6032	no		keyword: l r id ir ird od or ord	answers		no	
+efct set direction l	4		0x7E8F6048	no		none read	answers		no	
+efct set direction r	4		0x7E8F6060	no		none read	answers		no	
+efct set direction id	4		0x7E8F6078	no		none read	answers		no	
+efct set direction ir	4		0x7E8F608F	no		none read	answers		no	
+efct set direction ird	4		0x7E8F60A6	no		none read	answers		no	
+efct set direction od	4		0x7E8F60BD	no		none read	answers		no	
+efct set direction or	4		0x7E8F60D4	no		none read	answers		no	
+efct set direction ord	4		0x7E8F60EB	no		none read	answers		no	
+efct start	2		0x7E8F610B	no		none read	answers	effect 35002004 00000000	no	
+efct cstart	2		0x7E8F6129	no		none read	answers	effect 35002006 00000000	no	
+efct end	2		0x7E8F6147	no		none read	answers		no	
+efct usb	2		0x7E8F6167	no		keyword: set START END ALL	answers		no	
+efct usb set	3		0x7E8F6175	no		none read	answers		no	
+efct usb START	3		0x7E8F61B6	no		none read	answers		no	
+efct usb END	3		0x7E8F61CB	no		none read	answers		no	
+efct usb ALL	3		0x7E8F69F6	no		none read	answers		no	
+efct slide	2		0x7E8F61E3	no		keyword: set START END ALL	answers		no	
+efct slide set	3		0x7E8F61F4	no		none read	answers		no	
+efct slide START	3		0x7E8F626A	no		none read	answers		no	
+efct slide END	3		0x7E8F627F	no		none read	answers		no	
+efct slide ALL	3		0x7E8F69F6	no		none read	answers		no	
+efct overlap	2		0x7E8F6297	no		keyword: set START END ALL	answers		no	
+efct overlap set	3		0x7E8F62A8	no		none read	answers		no	
+efct overlap START	3		0x7E8F631A	no		none read	answers		no	
+efct overlap END	3		0x7E8F632F	no		none read	answers		no	
+efct overlap ALL	3		0x7E8F69F6	no		none read	answers		no	
+efct index	2		0x7E8F6347	no		keyword: set START END ALL	answers		no	
+efct index set	3		0x7E8F6358	no		keyword: pos1 pos2	answers		no	
+efct index set pos1	4		0x7E8F636E	no		none read	answers		no	
+efct index set pos2	4		0x7E8F6387	no		none read	answers		no	
+efct index START	3		0x7E8F6435	no		none read	answers		no	
+efct index END	3		0x7E8F644A	no		none read	answers		no	
+efct index ALL	3		0x7E8F69F6	no		none read	answers		no	
+efct osd	2		0x7E8F6462	no		keyword: set START END ALL	answers		no	
+efct osd set	3		0x7E8F6473	no		keyword: 81 82 161 162 2561 2562	answers	DRV w.pucData  =  BE0EDA00	no	
+efct osd set 81	4		0x7E8F6489	no		none read	answers	DRV .pucData  =  BE37DE00	no	
+efct osd set 82	4		0x7E8F649C	no		none read	answers	DRV .pucData  =  BE3BF800	no	
+efct osd set 161	4		0x7E8F64B3	no		none read	answers	DRV .pucData  =  BE2FAA00	no	
+efct osd set 162	4		0x7E8F64CA	no		none read	answers	DRV .pucData  =  BE33C400	no	
+efct osd set 2561	4		0x7E8F64E1	no		none read	answers	DRV .pucData  =  BE1F4200	no	
+efct osd set 2562	4		0x7E8F64F8	no		none read	answers	DRV .pucData  =  BE277600	no	
+efct osd START	3		0x7E8F657D	no		none read	answers		no	
+efct osd END	3		0x7E8F6592	no		none read	answers		no	
+efct osd ALL	3		0x7E8F69F6	no		none read	answers		no	
+efct tpsl	2		0x7E8F65AA	no		keyword: set START END ALL	answers		no	
+efct tpsl set	3		0x7E8F65BB	no		none read	answers		no	
+efct tpsl START	3		0x7E8F6623	no		none read	answers		no	
+efct tpsl END	3		0x7E8F6638	no		none read	answers		no	
+efct tpsl ALL	3		0x7E8F664D	no		none read	answers	effect 35002004 00000000	no	
+efct tpslc	2		0x7E8F6737	no		keyword: set START END ALL	answers		no	
+efct tpslc set	3		0x7E8F6745	no		none read	answers		no	
+efct tpslc START	3		0x7E8F6792	no		none read	answers		no	
+efct tpslc END	3		0x7E8F67A7	no		none read	answers		no	
+efct tpslc ALL	3		0x7E8F69F6	no		none read	answers		no	
+efct tpsc	2		0x7E8F67BF	no		keyword: set START END ALL	answers		no	
+efct tpsc set	3		0x7E8F67D0	no		none read	answers		no	
+efct tpsc START	3		0x7E8F6843	no		none read	answers		no	
+efct tpsc END	3		0x7E8F6858	no		none read	answers		no	
+efct tpsc ALL	3		0x7E8F686D	no		none read	answers	buf 08010005 00000002 00000F02 00000067	no	
+efct tpscc	2		0x7E8F695B	no		keyword: set START END ALL	answers		no	
+efct tpscc set	3		0x7E8F696C	no		none read	answers	[EFCT_EXE]TP SCROLL CONTINUE IMGBUFF MAX	no	
+efct tpscc START	3		0x7E8F69C9	no		none read	answers	buf 08010005 00000002 00000F02 00000017	no	
+efct tpscc END	3		0x7E8F69DB	no		none read	answers		no	
+efct tpscc ALL	3		0x7E8F69F6	no		none read	answers		no	
+efct test	2		0x7E8F69F6	no		none read	answers		no	
+buff	1	0x7E5776A2	0x7E503C91	yes		keyword: print alloc free dump addr dalloc dfree trace stlmem bprint iprint btrace itrace	answers	buff [com] ...	no	
+buff print	2		0x7E5776C3	yes	print       -> buff print  [mode]	sscanf	answers	buff [com] ...	no	
+buff alloc	2		0x7E577700	yes	alloc       -> buff alloc  [mode]	sscanf	answers	buff [com] ...	no	
+buff free	2		0x7E577752	yes	free        -> buff free   [ID]	sscanf	answers	buff [com] ...	no	
+buff dump	2		0x7E577795	yes	dump        -> buff dump   [ID]	sscanf	answers	buff [com] ...	no	
+buff addr	2		0x7E5777FE	yes	addr        -> buff addr   [ID]	sscanf	answers	buff [com] ...	no	
+buff dalloc	2		0x7E577843	yes	dummy_alloc -> buff dalloc [addr]	sscanf	answers	buff [com] ...	no	
+buff dfree	2		0x7E577896	yes	dummy_free  -> buff dfree  [ID]	sscanf	answers	buff [com] ...	no	
+buff trace	2		0x7E5778DF	yes	trace       -> buff trace  [mode]	sscanf	answers	Trace : 00000000	no	
+buff stlmem	2		0x7E57791E	yes	stlmem      -> buff stlmem [mode]	sscanf	answers	Mode :  00000000	no	
+buff bprint	2		0x7E57796A	yes	bprint      -> buff(pool) print [mode]	sscanf	answers	buff bprint [mode]	no	
+buff iprint	2		0x7E577A1E	yes	iprint      -> buff(imgwork) print [mode]	sscanf	answers	buff iprint [mode]	no	
+buff btrace	2		0x7E577A81	yes	btrace      -> buff(pool) trace [switch] [mode]	sscanf	answers	Trace : 00000000	no	
+buff itrace	2		0x7E577AD7	yes	itrace      -> buff(imgwork) trace [switch] [mode]	sscanf	answers	Trace : 00000000	no	
+api	1	0x7E67816E	0x7E503C91	yes		keyword: help show layer dbglvl dispif	answers	-- api dbg help --	no	
+api help	2		0x7E6781F7	yes	-- api dbg help --	none read	answers	-- api dbg help --	no	
+api show	2		0x7E67820C	yes	api show dbglvl -- show current serial_debug level	keyword: dbglvl	answers	-- api dbg help --	no	
+api show dbglvl	3		0x7E67821E	yes	api show dbglvl -- show current serial_debug level	none read	answers	debuglevel func=00000000, prm=00000000	no	
+api layer	2		0x7E67824C	yes	api layer on  -- osd/img/background layer black debug on	keyword: on off	answers	-- api dbg help --	no	
+api layer on	3		0x7E67825E	yes	api layer on  -- osd/img/background layer black debug on	none read	answers	OSD IMG Back Layer Black debug on! 1	no	
+api layer off	3		0x7E67827C	yes	api layer off -- osd/img/background layer black debug off	none read	answers	OSD IMG Back Layer Black debug off! 0	no	
+api dbglvl	2		0x7E6782B7	yes	api show dbglvl -- show current serial_debug level	keyword: func prm all	answers	-- api dbg help --	no	
+api dbglvl func	3		0x7E6782E5	yes	api dbglvl func level<val> -- set serial debug func level	sscanf	answers	API DBGLVL FUNC LEVEL 00000000	no	
+api dbglvl prm	3		0x7E678309	yes	api dbglvl prm  level<val> -- set serial debug prm level	sscanf	answers	API DBGLVL PRM LEVEL 00000000	no	
+api dbglvl all	3		0x7E67832E	yes	api dbglvl all  level<val> -- set serial debug all level	sscanf	answers	API DBGLVL ALL func=0000000F, prm=0000000F	no	
+api dispif	2		0x7E67838A	yes	api dispif <val> -- displayI/F Async Set(val = 1:true, 0:false)	sscanf	answers	-- api dbg help --	no	
+c3d	1	0x7F09D8DB	0x7E503C91	yes		keyword: test	answers		no	
+c3d test	2		0x7F09DA21	no		keyword: Q E	answers	c3d_dbg test	no	
+c3d test Q	3		0x7F09DA56	no		keyword: 0 1 2 3 4 5	answers	c3d_dbg test	no	
+c3d test Q 0	4		0x7F09DA6B	no		none read	answers	c3d_dbg test	no	
+c3d test Q 1	4		0x7F09DA8D	no		none read	answers	c3d_dbg test	no	
+c3d test Q 2	4		0x7F09DAAB	no		none read	answers	c3d_dbg test	no	
+c3d test Q 3	4		0x7F09DAC8	no		none read	answers	c3d_dbg test	no	
+c3d test Q 4	4		0x7F09DAE5	no		none read	answers	c3d_dbg test	no	
+c3d test Q 5	4		0x7F09DB02	no		none read	no prompt within 3 s (waits, or powers off)	c3d_dbg test	no	
+c3d test E	3		0x7F09DB4F	no		keyword: 0 1	no prompt within 3 s (waits, or powers off)	c3d_dbg test	no	
+c3d test E 0	4		0x7F09DB64	no		none read	answers	c3d_dbg test	no	
+c3d test E 1	4		0x7F09DB81	no		none read	answers	c3d_dbg test	no	
+sync	1	0x7E6C1579	0x7E503C91	yes		keyword: help show upd lc	answers	-- sync dbg help --	no	
+sync help	2		0x7E6C15FB	yes	-- sync dbg help --	none read	answers	-- sync dbg help --	no	
+sync show	2		0x7E6C1612	yes	sync show upd -- show update data	keyword: upd lc	answers	sync show upd -- show update data	no	
+sync show upd	3		0x7E6C162B	yes	sync show upd -- show update data	none read	answers		no	
+sync show lc	3		0x7E6C1647	yes	sync show lc -- show layer_custom data	none read	answers	[disp_sync] g_custom_info -----	no	
+sync upd	2		0x7E6C1679	yes	sync show upd -- show update data	keyword: osd img can for	answers	sync upd osd <val> -- update osd test	no	
+sync upd osd	3		0x7E6C1699	yes	sync upd osd <val> -- update osd test	sscanf	answers	sync upd osd <val> -- update osd test	no	
+sync upd img	3		0x7E6C1726	yes	sync upd img <val> -- update img test	sscanf	answers	sync upd img <val> -- update img test	no	
+sync upd can	3		0x7E6C17D5	yes	sync upd can <val> -- update cancel test	sscanf	answers	sync upd can <val> -- update cancel test	no	
+sync upd for	3		0x7E6C1836	yes	sync upd for <val> -- update force test	sscanf	answers	sync upd for <val> -- update force test	no	
+sync lc	2		0x7E6C18C4	yes	sync show lc -- show layer_custom data	keyword: osd img can for	answers	sync lc osd <val> <val2> <val3> -- layer_custom osd test	no	
+sync lc osd	3		0x7E6C18E4	yes	sync lc osd <val> <val2> <val3> -- layer_custom osd test	sscanf	answers	sync lc osd <val> <val2> <val3> -- layer_custom osd test	no	
+sync lc img	3		0x7E6C19E6	yes	sync lc img <val> <val2> <val3> -- layer_custom img test	sscanf	answers	sync lc img <val> <val2> <val3> -- layer_custom img test	no	
+sync lc can	3		0x7E6C1AEF	yes	sync lc can <val> -- layer_custom cancel test	sscanf	answers	sync upd can <val> -- update cancel test	no	
+sync lc for	3		0x7E6C1B4D	yes	sync lc for <val> -- layer_custom force test	sscanf	answers	sync lc for <val> -- layer_custom force test	no	
+usr	1	0x7E502111	0x7E503C91	yes		keyword: fast	answers	fast	no	
+usr fast	2		0x7E50212A	yes	fast	keyword: log	answers		no	
+usr fast log	3		0x7E502406	no		none read	answers	UsrFastAppDebug!	no	
+art	1	0x7E71C9D4	0x7E503C91	yes		keyword: tsksts filtlist temp debug switch frame disp tout off dump dbgall	answers	---art debug commands---	no	
+art tsksts	2	0x7E71CCA9	0x7E71C9EF	yes	tsksts [task_no.]                   - ART DISP TASK STATUS	sscanf	answers	param num err	no	
+art filtlist	2	0x7E71CCF0	0x7E71C9EF	yes	filtlist [pri_no.]                  - ART DISP FILTER LIST	sscanf	answers	param num err	no	
+art temp	2	0x7E71CB82	0x7E71C9EF	yes	temp [flg.]                         - ART TEMP COMMANDS	sscanf	answers	tempflg status =  604F2D98	no	
+art debug	2	0x7E71CD2E	0x7E71C9EF	yes	---art debug commands---	sscanf	answers	art debug mode [level]                       - ART SET DEBUG 	no	
+art switch	2	0x7E71CD96	0x7E71C9EF	yes	switch [mode.]                      - ART SWITCH COMMANDS	sscanf	answers	param num err	no	
+art frame	2	0x7E71CDA1	0x7E71C9EF	yes	frame                               - ART FRAME INF COMMANDS	none read	answers	Art Frame JPEG Revision	no	
+art disp	2	0x7E71CEC7	0x7E71C9EF	yes	disp [onoff.] [mode.]               - ART SET DISP MODE SWITCH	sscanf	answers	art debug print tools. 	no	
+art tout	2	0x7E71CF02	0x7E71C9EF	yes	tout                                - art debug command. all mode	none read	answers	current art debug	no	
+art off	2	0x7E71CF39	0x7E71C9EF	yes	off                                 - art debug command. all mode clear	none read	answers	current art debug	no	
+art dump	2	0x7E71CFB9	0x7E71C9EF	yes	dump [mode]                         - dump debug	sscanf	answers	current art debug	no	
+art dbgall	2		0x7E71C9EF	yes	dbgall                              - ART DEBUG ALL command.	none read	answers	[art] dbgall. 	no	
+damage	1	0x7E53A700	0x7E503C91	yes		keyword: get	answers	[DAMAGE COMMAND]	yes	
+damage get	2		0x7E53A717	yes	get	none read	answers	damage num: 00000000	yes	
+spc	1	0x7F0A6E59	0x7E503C91	yes		keyword: help dbg dbg_lv cat print_prm init connect disconnect write_mode write_lock write_ssid write_key write_config read_config chk_wifi chk_connected chk_flashair chk_cipath chk_config chk_timer set_state set_connected remount protect isdio	answers	-- spc dbg help --	no	
+spc help	2		0x7F0A6EDC	yes	-- spc dbg help --	none read	answers	-- spc dbg help --	no	
+spc dbg	2		0x7F0A6EF5	yes	-- spc dbg help --	sscanf	answers		no	
+spc dbg_lv	2		0x7F0A6F3B	yes	spc dbg_lv <val>      : set debug log level	keyword: 0 1 2	answers	level = 0 or 1 or 2	no	
+spc dbg_lv 0	3		0x7F0A6F50	yes		none read	answers		no	
+spc dbg_lv 1	3		0x7F0A6F67	yes		none read	answers		no	
+spc dbg_lv 2	3		0x7F0A6F7F	yes		none read	answers		no	
+spc cat	2		0x7F0A6FA7	yes	spc cat               : cat \\SD_WLAN\\CONFIG	none read	answers	Cannot Open File	no	
+spc print_prm	2		0x7F0A702F	yes	spc print_prm         : print internal parameter	none read	answers	g_fa_config_info.appmintime     : 0x 00001388	no	
+spc init	2		0x7F0A704B	yes	spc init              : initialize spc	none read	answers	Cannot Open File	no	
+spc connect	2		0x7F0A7067	yes	spc connect <val>     : connect wi-fi	string	lab fault: fault	rval 0	no	0x7E50824C
+spc disconnect	2		0x7F0A70A4	yes	spc disconnect        : disconnect wi-fi	none read	answers	[SPC_APE] APPEVENT_STATE_SPC_NAK_DISCONNECT :  00000210	no	
+spc write_mode	2		0x7F0A70C0	yes	spc write_mode <val>  : write mode	keyword: 0 4 7	answers	mode = 0 or 4 or 7	no	
+spc write_mode 0	3		0x7F0A70D5	yes		none read	answers	spc_ctrl_write_mode start	no	
+spc write_mode 4	3		0x7F0A70EC	yes		none read	answers	spc_ctrl_write_mode start	no	
+spc write_mode 7	3		0x7F0A7103	yes		none read	answers	spc_ctrl_write_mode start	no	
+spc write_lock	2		0x7F0A712C	yes	spc write_lock <val>  : write lock	keyword: 0 1	answers	lock = 0 or 1	no	
+spc write_lock 0	3		0x7F0A7141	yes	lock = 0 or 1	none read	answers	spc_ctrl_write_lock start	no	
+spc write_lock 1	3		0x7F0A7158	yes	lock = 0 or 1	none read	answers	spc_ctrl_write_lock start	no	
+spc write_ssid	2		0x7F0A7181	yes	spc write_ssid <val>  : write ssid	none read	answers	write_ssid [SSID]	no	
+spc write_key	2		0x7F0A71AD	yes	spc write_key  <val>  : write network key	none read	answers	write_key [NETWORKKEY]	no	
+spc write_config	2		0x7F0A71D9	yes	spc write_config      : write config data	none read	answers	appmode   0	no	
+spc read_config	2		0x7F0A72CC	yes	spc read_config       : read  config data	none read	answers	rval 0	no	
+spc chk_wifi	2		0x7F0A7373	yes	spc chk_wifi          : check wifi status	none read	answers	isdio_read_register(err)  00001301	no	
+spc chk_connected	2		0x7F0A738F	yes	spc chk_connected     : check connected	none read	answers	isdio_read_register(err)  00001301	no	
+spc chk_flashair	2		0x7F0A73AB	yes	spc chk_flashair      : check flashair card	none read	answers	rval 0	no	
+spc chk_cipath	2		0x7F0A73D5	yes	spc chk_cipath        : check CIPATH	none read	answers	rval 0	no	
+spc chk_config	2		0x7F0A7427	yes	spc chk_config        : check CONFIG	none read	answers	rval 0	no	
+spc chk_timer	2		0x7F0A7451	yes	spc chk_timer <val>   : check timer timeup	keyword: 1 2 3	answers	timer = 1 - 3 	no	
+spc chk_timer 1	3		0x7F0A7469	yes	timer = 1 - 3	none read	answers	[SPC_TMR] set time 009193A8	no	
+spc chk_timer 2	3		0x7F0A748B	yes	2 : SPC_CTRL_TIMER_60S	none read	answers	[SPC_TMR] set time 009BB186	no	
+spc chk_timer 3	3		0x7F0A74AD	yes	timer = 1 - 3	none read	answers	[SPC_TMR] set time 00A69690	no	
+spc set_state	2		0x7F0A750D	yes	spc set_state <val>   : set internal state	keyword: 0 1 2 3 4 5	answers	state = 0 - 5 	no	
+spc set_state 0	3		0x7F0A7525	yes	state = 0 - 5	none read	answers	Change State => SPC_CTRL_STATE_UNINITIALIZED	no	
+spc set_state 1	3		0x7F0A753D	yes	1 : SPC_CTRL_STATE_PRIVATE_CONNECTING	none read	answers	Change State => SPC_CTRL_STATE_PRIVATE_CONNECTING	no	
+spc set_state 2	3		0x7F0A7558	yes	2 : SPC_CTRL_STATE_PRIVATE_DISCONNECTING	none read	answers	Change State => SPC_CTRL_STATE_PRIVATE_DISCONNECTING	no	
+spc set_state 3	3		0x7F0A7573	yes	3 : SPC_CTRL_STATE_ONTIME_CONNECTING	none read	answers	Change State => SPC_CTRL_STATE_ONTIME_CONNECTING	no	
+spc set_state 4	3		0x7F0A758E	yes	4 : SPC_CTRL_STATE_ONTIME_DISCONNECTING	none read	answers	Change State => SPC_CTRL_STATE_ONTIME_DISCONNECTING	no	
+spc set_state 5	3		0x7F0A75A6	yes	state = 0 - 5	none read	answers	Change State => SPC_CTRL_STATE_DISCONNECT	no	
+spc set_connected	2		0x7F0A7620	yes	spc set_connected     : set internal connected	keyword: 0 1 2 3 4	answers	connected = 0 - 4 	no	
+spc set_connected 0	3		0x7F0A7638	yes	connected = 0 - 4	none read	answers	Change State => WIRELESS_NO_CONNECTION	no	
+spc set_connected 1	3		0x7F0A7650	yes	1 : WIRELESS_STANDBY_INF	none read	answers	Change State => WIRELESS_STANDBY_INF	no	
+spc set_connected 2	3		0x7F0A766A	yes	2 : WIRELESS_STANDBY_DIR	none read	answers	Change State => WIRELESS_STANDBY_DIR	no	
+spc set_connected 3	3		0x7F0A7681	yes	3 : WIRELESS_CONNECTED_INF	none read	answers	Change State => WIRELESS_CONNECTED_INF	no	
+spc set_connected 4	3		0x7F0A7699	yes	connected = 0 - 4	none read	answers	Change State => WIRELESS_CONNECTED_DIR	no	
+spc remount	2		0x7F0A7704	yes	spc remount           : remount media	none read	answers	remount	no	
+spc protect	2		0x7F0A7733	yes	spc protect           : add / remove RO attributes	keyword: off on	answers	protect [on | off]	no	
+spc protect off	3		0x7F0A774B	yes	protect [on | off]	none read	answers	att 0	no	
+spc protect on	3		0x7F0A775F	yes	protect [on | off]	none read	answers	att 0	no	
+spc isdio	2		0x7F0A77E9	yes	spc isdio dbg <val>   : set isdio debug flag	keyword: dbg establish disconnect read_status read_ssid read_mac read_enc vapi	answers		no	
+spc isdio dbg	3		0x7F0A77FE	no		sscanf	answers		no	
+spc isdio establish	3		0x7F0A7850	no		none read	answers	establish_info	no	
+spc isdio disconnect	3		0x7F0A7879	no		none read	answers	isdio_write_command(res)  00001301	no	
+spc isdio read_status	3		0x7F0A78B7	no		none read	answers	isdio_write_command(res)  00001301	no	
+spc isdio read_ssid	3		0x7F0A7904	no		none read	answers	isdio_read_register(err)  00001301	no	
+spc isdio read_mac	3		0x7F0A794F	no		none read	answers	isdio_read_register(err)  00001301	no	
+spc isdio read_enc	3		0x7F0A79C8	no		none read	answers	isdio_read_register(err)  00001301	no	
+spc isdio vapi	3		0x7F0A7A1B	no		keyword: 1 2 3 4	answers	mode = 1-4	no	
+spc isdio vapi 1	4		0x7F0A7A34	yes	mode = 1-4	none read	answers	isdio_write_command(res)  00001301	no	
+spc isdio vapi 2	4		0x7F0A7A4E	yes	2 : ISDIO_VENDOR_MODE_STOP_AUTO	none read	answers	isdio_write_command(res)  00001301	no	
+spc isdio vapi 3	4		0x7F0A7A65	yes	3 : ISDIO_VENDOR_MODE_CONNECT	none read	answers	isdio_write_command(res)  00001301	no	
+spc isdio vapi 4	4		0x7F0A7A7C	yes	mode = 1-4	none read	answers	isdio_write_command(res)  00001301	no	
+mcon	1	0x7E6FE1FE	0x7E503C91	yes		keyword: help modedump modeback modediff modebackrel show tool if Get_CameraInfo Get_CameraUserInfo Get_CameraInfo_Simple Get_CameraUserInfo_Simple Set_CameraInfo Set_CameraUserInfo Set_CameraInfo_Simple Set_CameraUserInfo_Simple Get_CameraBankInfo Set_CameraBankInfo Get_MyBankInfo_Data mcon_mode_mymode_get_camerainfo	answers	-- mcon dbg help --	yes	
+mcon help	2		0x7E6FDCF1	yes	-- mcon dbg help --	none read	answers	-- mcon dbg help --	no	
+mcon modedump	2		0x7E6FDD06	yes	mcon modedump --	none read	answers	FILE_CREATE_DIR     0x0000 0x00 0x00000000 0x4C4F4720 0x20202020 T( 77)U_SHELL	no	
+mcon modeback	2		0x7E6FDD20	no		none read	answers		no	
+mcon modediff	2		0x7E6FDD3A	no		none read	answers		no	
+mcon modebackrel	2		0x7E6FDD54	no		none read	answers	scheap_large_free2: not allocated pointer : A019B540	no	
+mcon show	2		0x7E6FDD6E	yes	mcon show modeinfo -- show mode info all	keyword: modeinfo enumlist enumlist2 modeconftbl modequality_to_etc	answers	-- mcon dbg help --	no	
+mcon show modeinfo	3		0x7E6FDD83	yes	mcon show modeinfo -- show mode info all	none read	answers	info def  cur  user	no	
+mcon show enumlist	3		0x7E6FDD9D	yes	mcon show enumlist --	none read	answers	mode =     1:0,1,2,3,4	no	
+mcon show enumlist2	3		0x7E6FDDB7	yes	mcon show enumlist2 --	none read	answers	mode =     1:0,1,2,3,4	no	
+mcon show modeconftbl	3		0x7E6FDDD1	yes	mcon show modeconftbl --	none read	answers	mode =     4:24,482,64	no	
+mcon show modequality_to_etc	3		0x7E6FDDEB	no		none read	answers	quality = 10:pixelsize = 0,compression = 1	no	
+mcon tool	2		0x7E6FDE08	yes	mcon tool getmodeinfo -- MODE Read All	keyword: getmodeinfo getmodeconf	answers		no	
+mcon tool getmodeinfo	3		0x7E6FDE1A	no		none read	answers	@S	no	
+mcon tool getmodeconf	3		0x7E6FDE34	no		none read	answers	@S	no	
+mcon if	2		0x7E6FDE51	yes	mcon if camera_start <modedial> -- camera start	keyword: camera_end camera_get camera_get2 standard_reset full_reset camera_start camera_set load_mymode save_mymode clear_mymode load_custom save_custom clear_custom	answers	-- mcon dbg help --	yes	
+mcon if camera_end	3		0x7E6FDE66	yes	mcon if camera_end -- camera end	none read	answers		no	
+mcon if camera_get	3		0x7E6FDE80	yes	mcon if camera_get -- camera get	none read	answers	value:22	yes	
+mcon if camera_get2	3		0x7E6FDEA2	yes	mcon if camera_get2 -- modedial get	none read	answers	value:49	yes	
+mcon if standard_reset	3		0x7E6FDEC5	yes	mcon if standard_reset -- exec standard reset	none read	answers		no	
+mcon if full_reset	3		0x7E6FDEDF	yes	mcon if full_reset -- exec full reset	none read	answers		no	
+mcon if camera_start	3		0x7E6FDF0F	yes	mcon if camera_start <modedial> -- camera start	sscanf	answers		no	
+mcon if camera_set	3		0x7E6FDF2C	yes	mcon if camera_set <modedial> -- camera set	sscanf	answers		no	
+mcon if load_mymode	3		0x7E6FDF49	yes	mcon if load_mymode <modedial> -- exec shortcut mymode	sscanf	answers		no	
+mcon if save_mymode	3		0x7E6FDF66	yes	mcon if save_mymode <modedial> -- save shortcut mymode	sscanf	answers		no	
+mcon if clear_mymode	3		0x7E6FDF83	yes	mcon if clear_mymode <modedial> -- clear shortcut mymode	sscanf	answers		no	
+mcon if load_custom	3		0x7E6FDFA0	yes	mcon if load_custom <modedial> -- exec custom_reset	sscanf	answers		no	
+mcon if save_custom	3		0x7E6FDFBD	yes	mcon if save_custom <modedial> -- save custom_reset	sscanf	answers		no	
+mcon if clear_custom	3		0x7E6FDFDA	yes	mcon if clear_custom <modedial> -- clear custom_reset	sscanf	answers		no	
+mcon Get_CameraInfo	2		0x7E6FE00F	yes	mcon Get_CameraInfo <info[dec]> -- show camera information (api_info_def.h)	sscanf	answers	value:0	yes	
+mcon Get_CameraUserInfo	2		0x7E6FE021	yes	mcon Get_CameraUserInfo <info[dec]> -- show camera user information (api_info_def.h)	sscanf	answers	value:0	no	
+mcon Get_CameraInfo_Simple	2		0x7E6FE036	yes	mcon Get_CameraInfo_Simple <info[dec]> -- show camera simple information (api_info_def.h)	sscanf	answers	value:0	no	
+mcon Get_CameraUserInfo_Simple	2		0x7E6FE04B	yes	mcon Get_CameraUserInfo_Simple <info[dec]> -- show user camera simple information (api_info_def.h)	sscanf	answers	value:0	no	
+mcon Set_CameraInfo	2		0x7E6FE070	yes	mcon Set_CameraInfo <info[dec]><val[dec]> -- set camera Information (api_info_def.h)	sscanf	answers	value:0	no	
+mcon Set_CameraUserInfo	2		0x7E6FE0A3	yes	mcon Set_CameraUserInfo <info[dec]><val[dec]> -- set camera user Information (api_info_def.h)	sscanf	answers	value:0	no	
+mcon Set_CameraInfo_Simple	2		0x7E6FE0D6	yes	mcon Set_CameraInfo_Simple <info[dec]><val[dec]> -- set camera simple information (api_info_def.h)	sscanf	answers	value:0	no	
+mcon Set_CameraUserInfo_Simple	2		0x7E6FE105	yes	mcon Set_CameraUserInfo_Simple <info[dec]><val[dec]> -- set user camera simple information (api_info_def.h)	sscanf	answers	value:0	no	
+mcon Get_CameraBankInfo	2		0x7E6FE133	no		sscanf	answers	value:0	no	
+mcon Set_CameraBankInfo	2		0x7E6FE155	no		sscanf	answers	value:0	no	
+mcon Get_MyBankInfo_Data	2		0x7E6FE1A1	no		sscanf	answers	value:0	no	
+mcon mcon_mode_mymode_get_camerainfo	2		0x7E6FE1CF	no		sscanf	answers	value:0	no	

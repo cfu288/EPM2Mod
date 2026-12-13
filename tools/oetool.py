@@ -25,7 +25,6 @@ from epm2mod import container as _c
 LANES = _c.LANES
 decode = _c.descramble
 encode = _c.scramble
-wsum = _c.word_sum
 
 
 def _read(path):
