@@ -119,7 +119,7 @@ export function FlashSteps() {
         </button>
       </div>
       <p className="text-sm">
-        If the screen comes on at slide {HOLD_OK + 2} instead of the lamp, press ON/OFF to turn the camera off and{' '}
+        If the screen turns on and the lamp stays off, press ON/OFF, then{' '}
         <button
           type="button"
           className="hover:text-ink underline"
@@ -127,7 +127,7 @@ export function FlashSteps() {
             dispatch({ type: 'go', index: HOLD_OK })
           }}
         >
-          go back to slide {HOLD_OK + 1}/{FLASH_STEPS.length} (Hold OK)
+          go back to slide {HOLD_OK + 1}/{FLASH_STEPS.length} (Hold OK) and try again
         </button>
         .
       </p>

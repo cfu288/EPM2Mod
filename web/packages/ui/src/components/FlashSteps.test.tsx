@@ -44,7 +44,7 @@ describe('FlashSteps', () => {
     expect(caption()).toContain(FLASH_STEPS[last - 1]?.text)
     await user.keyboard('{ArrowRight}')
     expect(drawing()).toHaveAccessibleName(FLASH_STEPS[last]?.alt)
-    await user.click(screen.getByRole('button', { name: 'go back to slide 3/7 (Hold OK)' }))
+    await user.click(screen.getByRole('button', { name: 'go back to slide 3/7 (Hold OK) and try again' }))
     expect(caption()).toContain(FLASH_STEPS[2]?.text)
   })
 
