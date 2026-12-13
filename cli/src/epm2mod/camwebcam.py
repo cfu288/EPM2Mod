@@ -18,7 +18,6 @@ import http.server
 import json
 import queue
 import statistics
-import struct
 import threading
 import time
 from collections.abc import Callable
