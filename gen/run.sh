@@ -47,8 +47,9 @@ uv run python gen/myset/mkspec_log2.py
 uv run python gen/myset/mkspec_modescreen2.py "$work/myset-modescreen-2"
 # then myset-modescreen-3: myset-modescreen-2 less its row in Button Function (the row is in Custom Menu B)
 uv run python gen/myset/mkspec_modescreen3.py
-# then the Myset place of the mode screen, version 2: its base is data/builds/iso-low-4.json with artbkt-names
-# and the Myset specs before its own; it writes a log dictionary
+# then the Myset place of the mode screen, versions 1 and 2: their base is data/builds/iso-low-4.json with artbkt-names
+# and the Myset specs before their own; each writes a log dictionary
+uv run python gen/myset/mkspec_panel.py "$work/myset-panel"
 uv run python gen/myset/mkspec_panel2.py "$work/myset-panel-2"
 # then card-runner (a developer test build: its description says "developer_tool"): its base is
 # data/builds/iso-low-4.json with the specs of EXTRA in mkspec.py (artbkt-names, the Myset specs); it writes
@@ -79,6 +80,9 @@ uv run python gen/myset/mkspec_label.py "$work/myset-label"
 # cursor place, marks the Myset that is on, and a touch on a row picks it from any cursor place; it writes its log
 # dictionary and data/builds/myset-panel-14.json
 uv run python gen/myset/mkspec_list.py "$work/myset-list"
+# then the USB live view tools (usb-tools-6) on data/builds/myset-panel-14.json: the PTP operations 0x9484 peek, 0x9487 live and 0x9488
+# gather in overlay B's 0xFF tail, the card-write switch and 0x9489 objsync in segment 2; it writes usb-tools-6, its log dictionary and its build
+uv run python gen/usb-tools/mkspec.py "$work/usb-tools"
 # then the first and last cable steps of a release flow, from the settings that the release test may change
 uv run python tools/release-test/mkflow.py
 # then the destructive screens of `epm2mod script check`: each walk of data/cam/script-screens.json, run by the card

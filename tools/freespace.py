@@ -1128,6 +1128,12 @@ def check_specs(sp, specs, out=print, first_code=False):
                 stacked = sp.b[lo - BASE:hi - BASE] != cur[lo - BASE - o.off:hi - BASE - o.off]
                 kind = "code" if any(lo <= t < hi for t in targets) else "data"
                 verdict = a.verdict if a.verdict != "USED" else ("USABLE-CODE" if a.code else "USABLE-DATA")
+                # code in an on-demand overlay that only the same overlay enters is loaded whenever it can run
+                into = [src for s2 in specs for src, t in s2.rel_targets() if lo <= t < hi]
+                same_load = (verdict == "NEEDS-DECISION" and a.failing == ["loaded"] and a.region is not None
+                             and a.region.cond and into and all(a.region.lo <= src < a.region.hi for src in into))
+                if same_load:
+                    verdict = "USABLE-DATA"
                 problems = []
                 if verdict not in ("USABLE-DATA", "USABLE-CODE"):
                     problems.append("area verdict %s (%s)" % (verdict, ", ".join(
@@ -1144,6 +1150,9 @@ def check_specs(sp, specs, out=print, first_code=False):
                             if q.clo is not None and BASE + q.off <= lo and hi <= BASE + q.off + len(q.new)):
                         problems.append("overlaps ledgered spec %s" % path)
                 notes = []
+                if same_load:
+                    notes.append("loaded with its callers: %s is copied on demand, and every jump into these bytes "
+                                 "comes from inside it" % a.region.name)
                 if first and first_code:
                     notes.append("FIRST CODE in this area: every static check passes, but no camera-tested code runs here yet;"
                                  " the flash of this build is the test")
