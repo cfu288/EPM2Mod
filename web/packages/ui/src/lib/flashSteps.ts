@@ -11,6 +11,8 @@ export interface FlashScene {
   ok?: 'hold' | 'release'
   /** ON/OFF: pointed at, pressed, or pressed twice. */
   power?: 'point' | 'press' | 'twice'
+  /** Nothing is pressed: the user waits. */
+  handsOff?: boolean
   /** The orange lamp on the front: lit, lit once OK is let go (with ok 'release'), or blinking. */
   lamp?: 'lit' | 'lights' | 'blink'
 }
@@ -60,7 +62,7 @@ export const FLASH_STEPS: readonly FlashStep[] = [
     id: 'wait',
     text: 'Do not touch or turn off the camera while the lamp stays lit, 1 to 2 minutes.',
     alt: 'The lamp on the front stays lit while the camera writes the update.',
-    scene: { lamp: 'lit' },
+    scene: { lamp: 'lit', handsOff: true },
   },
   {
     id: 'done',

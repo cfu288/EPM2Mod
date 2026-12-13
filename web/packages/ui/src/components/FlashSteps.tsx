@@ -5,8 +5,8 @@ import { FlashDrawing } from './FlashDrawing'
 
 /** The step to start again from when the camera starts normally. */
 const HOLD_OK = FLASH_STEPS.findIndex((s) => s.id === 'hold-ok')
-/** The step where a missed start shows: ON/OFF is pressed and the lamp should light. */
-const MISSED = new Set(['power-on'])
+/** The steps where a missed start shows: ON/OFF is pressed and the lamp should light. */
+const MISSED = new Set(['power-on', 'let-go'])
 const SWIPE = 40 // px of a horizontal drag that turns the step
 
 const arrow =
@@ -133,7 +133,7 @@ export function FlashSteps() {
         >
           go back to slide {HOLD_OK + 1}/{FLASH_STEPS.length} (Hold OK)
         </button>
-        . Keep OK held while you press ON/OFF.
+        .
       </p>
     </section>
   )
