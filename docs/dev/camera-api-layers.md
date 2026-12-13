@@ -161,19 +161,19 @@ Generated from the docstrings by `uv run epm2mod repo generate`. `cli/tests/test
 camprim.command(*lines: str) -> Callable[[F], F]
 ```
 
-Register the decorated function as the one that sends the allow-list entries `lines`.
+Register the decorated function as the sender for the allow-list entries `lines`.
 
-Used only inside this module: each shell primitive carries it, and the tests check that every allow-list line has exactly one function. You do not call it from feature code.
+Internal to this module: every shell primitive uses this decorator, and the tests verify that each allow-list line has exactly one function. Do not call it from feature code.
 
 Arguments:
 
-- `lines`: The allow-list lines (with their `<placeholders>`) that the decorated function sends.
+- `lines`: The allow-list lines (including their `<placeholders>`) sent by the decorated function.
 
-Returns: The decorator, which returns the function unchanged after it is put in `COMMANDS`.
+Returns: The decorator, which registers the function in `COMMANDS` and returns it unchanged.
 
 Errors:
 
-- `ValueError`: an allow-list line that already has a function.
+- `ValueError`: An allow-list line already has a registered function.
 
 Example:
 
@@ -182,7 +182,7 @@ Example:
 ... def level(link): ...
 ```
 
-Camera: None: a registry in Python; it sends nothing.
+Camera: None: a Python registry; sends nothing.
 
 #### `app_evstat`
 
@@ -190,19 +190,19 @@ Camera: None: a registry in Python; it sends nothing.
 camprim.app_evstat(link: Transport, word: int) -> None
 ```
 
-Post an event word to the application (0x0200xxxx press, 0x0201xxxx release of a key in `Key`).
+Post an event word to the application (0x0200xxxx to press or 0x0201xxxx to release a key in `Key`).
 
-Press or release one key by its event word, for keys `app key` has no letter for (the movie key, the shutter halves). Prefer `camrecipes.press_keys` for keys; never post the ON/OFF words (`camrecipes.power_off`).
+Press or release a single key by its event word when `app key` has no letter for it (the movie key, the shutter halves). Prefer `camrecipes.press_keys` for keys, and never post the ON/OFF words (use `camrecipes.power_off` instead).
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `word`: 0x0200xxxx (press) or 0x0201xxxx (release) of a key in `keys`.
+- `word`: 0x0200xxxx (press) or 0x0201xxxx (release) for a key in `keys`.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -210,7 +210,7 @@ Example:
 >>> app_evstat(link, 0x2001205)
 ```
 
-Camera: `app evstat <keyword>`: Posts any event word through 0x7E880EFF(d1=0) to the app event entry 0x7E880F0C, as `app key` does; key words are 0x0200xxxx press, 0x0201xxxx release. Evidence: verified in the firmware code; verified in the emulator lab 2026-12-07: the press and release word of every key of `keys` reached 0x7E880F0C and gave the prompt back.
+Camera: `app evstat <keyword>`: Posts any event word through 0x7E880EFF(d1=0) to the app event entry 0x7E880F0C, just as `app key` does; key words use 0x0200xxxx for press and 0x0201xxxx for release. Evidence: verified in the firmware code; verified in the emulator lab on 2026-12-07, where the press and release words for every key in `keys` reached 0x7E880F0C and returned the prompt.
 
 #### `app_show_dbglvl`
 
@@ -218,7 +218,7 @@ Camera: `app evstat <keyword>`: Posts any event word through 0x7E880EFF(d1=0) to
 camprim.app_show_dbglvl(link: Transport) -> int
 ```
 
-The application's serial debug level.
+Return the application's serial debug level.
 
 Check the debug level before reading a trace.
 
@@ -226,13 +226,13 @@ Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `debuglevel=`: the application's serial debug level; 0 on the camera and in the lab.
+Returns: `debuglevel=`: The application's serial debug level (0 on the camera and in the lab).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The reply could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -249,21 +249,21 @@ Camera: `app show dbglvl`: Prints app state. Evidence: verified in the emulator 
 camprim.app_show(link: Transport, what: Literal['exec', 'imdfunc', 'hist', 'evque']) -> Dump
 ```
 
-The application's execution slots, immediate requests, debug history or event queue.
+Return the application's execution slots, immediate requests, debug history, or event queue.
 
-See whether the application is busy with a request after an action.
+Use this to check whether the application is busy with a request after an action.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `what`: Which line to send: 'exec' sends `app show exec` (prints app state); 'imdfunc' sends `app show imdfunc` (prints app state); 'hist' sends `app show hist` (prints app state); 'evque' sends `app show evque` (prints app state).
+- `what`: Which command to send: 'exec' sends `app show exec` (prints app state); 'imdfunc' sends `app show imdfunc` (prints app state); 'hist' sends `app show hist` (prints app state); 'evque' sends `app show evque` (prints app state).
 
-Returns: For 'exec': `[n]`: the slot number. `flag`: 1 while the slot runs a request (inferred). `funcno`: the function number of the slot's last request; meaning of each number unknown. `packet_addr`: RAM address of the request's packet, 00000000 when none. `semaphore lines`: the state of each semaphore; meaning unknown. For 'imdfunc': `imdfunc last point->`: index of the last request (inferred). `[n]`: the slot number. `flag`: 1 while the slot is busy (inferred). `req_qname`: the request queue's name; meaning unknown. `com`: command code; meaning unknown. `packet_addr`: RAM address of the request's packet. For 'hist': `-- app debug history --`: header; no entries were seen on the camera or in the lab. For 'evque': `state event list`: address of the queue. `start, end`: the read and write positions. `data`: the slot array. `max`: slot count, 0x12c = 300. `count`: events waiting. `n 0x...`: one slot each: an event word the application received (0x0200xxxx key press, 0x0201xxxx key release).
+Returns: For 'exec': `[n]`: the slot number. `flag`: 1 while the slot is running a request (inferred). `funcno`: the function number of the slot's last request (meaning of each number unknown). `packet_addr`: RAM address of the request's packet, or 00000000 when none. `semaphore lines`: the state of each semaphore (meaning unknown). For 'imdfunc': `imdfunc last point->`: index of the last request (inferred). `[n]`: the slot number. `flag`: 1 while the slot is busy (inferred). `req_qname`: the request queue's name (meaning unknown). `com`: command code (meaning unknown). `packet_addr`: RAM address of the request's packet. For 'hist': `-- app debug history --`: header; no entries were seen on the camera or in the lab. For 'evque': `state event list`: address of the queue. `start, end`: the read and write positions. `data`: the slot array. `max`: slot count (0x12c = 300). `count`: number of waiting events. `n 0x...`: one entry per slot, showing an event word received by the application (0x0200xxxx for key press, 0x0201xxxx for key release).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -272,7 +272,7 @@ Example:
 Dump(lines=('[0]flag=0, funcno=25[0x00000071], packet_addr=00000000', '[1]flag=0, funcno=35[0x00 ...
 ```
 
-Camera: `app show exec`: Prints app state. Evidence: verified in the emulator lab. `app show imdfunc`: Prints app state. Evidence: verified in the emulator lab. `app show hist`: Prints app state. Evidence: verified in the emulator lab. `app show evque`: Prints app state. Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 5,276 B of console text, card writes 0.
+Camera: `app show exec`: Prints app state. Evidence: verified in the emulator lab. `app show imdfunc`: Prints app state. Evidence: verified in the emulator lab. `app show hist`: Prints app state. Evidence: verified in the emulator lab. `app show evque`: Prints app state. Evidence: verified in the emulator lab; verified in the emulator lab on 2026-12-07 s10 (fresh boot): 5,276 B of console text, 0 card writes.
 
 #### `get_camera_info`
 
@@ -280,22 +280,22 @@ Camera: `app show exec`: Prints app state. Evidence: verified in the emulator la
 camprim.get_camera_info(link: Transport, info: InfoId) -> int
 ```
 
-A setting's current value (column 1 of the settings table).
+Return a setting's current value (column 1 of the settings table).
 
-Read one setting by its info id before and after an action. Prefer `camrecipes.read_setting`.
+Read a single setting by its info id before and after an action. Prefer `camrecipes.read_setting`.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `info`: One of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists.
+- `info`: One of `info_ids`: the 736 ids from 0 to 1034 listed by `app tool getmodeinfo`.
 
-Returns: `value:`: the setting's value; its meaning is in the Settings table of the camera API reference.
+Returns: `value:`: The setting's value; see the Settings table in the camera API reference for its meaning.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The reply could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -304,7 +304,7 @@ Example:
 0
 ```
 
-Camera: `app Get_CameraInfo <info>`: Reads a setting by the project info id (0x7E67F822). Evidence: verified in the emulator lab; verified on the camera 2026-12-07 (camera-1: info 6).
+Camera: `app Get_CameraInfo <info>`: Reads a setting by its project info id (0x7E67F822). Evidence: verified in the emulator lab; verified on the camera on 2026-12-07 (camera-1: info 6).
 
 #### `get_camera_user_info`
 
@@ -312,22 +312,22 @@ Camera: `app Get_CameraInfo <info>`: Reads a setting by the project info id (0x7
 camprim.get_camera_user_info(link: Transport, info: InfoId) -> int
 ```
 
-A setting's stored value (column 2), the one a mode change brings back.
+Return a setting's stored value (column 2), which is restored after a mode change.
 
-Check that a setting will survive a mode change. Prefer `camrecipes.read_setting` with `stored=True`.
+Use this to check that a setting will survive a mode change. Prefer `camrecipes.read_setting` with `stored=True`.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `info`: One of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists.
+- `info`: One of `info_ids`: the 736 ids from 0 to 1034 listed by `app tool getmodeinfo`.
 
-Returns: `value:`: the stored value (column 2 of `app tool getmodeinfo`).
+Returns: `value:`: The stored value (column 2 of `app tool getmodeinfo`).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The reply could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -344,23 +344,23 @@ Camera: `app Get_CameraUserInfo <info>`: Reads the user-bank value of an info id
 camprim.set_camera_info(link: Transport, info: InfoId, value: int) -> int
 ```
 
-Write a setting's current value; return the value the camera answered.
+Write a setting's current value and return the value the camera replied with.
 
-Set ISO or Debug Log for a test, then set it back. Alone the value is lost at the next mode change. Prefer `camrecipes.set_setting`, which writes both values and checks them.
+Use this to set ISO or Debug Log for a test and then restore it. Used alone, the value is lost on the next mode change. Prefer `camrecipes.set_setting`, which writes both values and verifies them.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `info`: An id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode).
-- `value`: A value of `settings` for that id, or one this camera answered to a Get earlier in the run (signed: the camera answered -85 for setting 2); no leading zeros.
+- `info`: An id from `settings` that defines `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode).
+- `value`: A value from `settings` for that id, or a value this camera returned from a Get earlier in the run (signed: the camera returned -85 for setting 2), with no leading zeros.
 
-Returns: `value:`: the value written, read back from the current value.
+Returns: `value:`: The written value, read back from the current value.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The reply could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -369,7 +369,7 @@ Example:
 1536
 ```
 
-Camera: `app Set_CameraInfo <setting>`: Writes the current value of a setting by info id through 0x7E67F882; no range check (verified in the firmware code). Lab: 6 (ISO) and 447 (Debug Log) read back at once; the GUI shows the value when it next draws the item; 447=1 then MENU wrote EPM2LOG.BIN on iso-low-3. Alone it is lost at the next mode change (lab: P→A→P gave the old ISO back). Evidence: verified in the emulator lab 2026-12-07: every value of `settings` for 6 and 447, set and read back in both stores; verified on the camera 2026-12-07 for Set_CameraInfo 6 1536 (camera-1); verified in the emulator lab 2026-12-08 (iso-low-4, the P state): ids 111 (2, 100), 363, 406, 414-424, 469, 448 and 449 (0, 1), each value set and read back in both stores, and the GUI writing 111 100 and 363 1 (Picture Mode ART1), 111 101 and 363 0 (ART2), 406 1 (ART BKT On) and 414 0 (ART BKT, Pop Art Off) in a menu diff of the 701 user values; verified in the emulator lab 2026-12-08 (runner-2, by the card runner's set operation, which calls the same setter): ids 2 (0, 170), 9 (0, 1), 85 (17, 31), 384 (0, 2), 385 (0, 1), 442 (0, 1) and 111 (101), each set in both stores and read back, kept by a Myset, and the camera started again with them stored; 2 170, 85 31, 384 2 and 385 1 are values the GUI wrote by keys; verified in the emulator lab 2026-12-08 (armed-1, Disable IBIS, typed on the lab's console in the PC sub-app after a plug): 448 2 set and read back in both stores, kept by the power-off of a pull, and the camera started again with it stored, started one run at its first live view and read 1 in both stores after it; with 448 = 2 the row shows no value and its picker opens on Off; 82 0 and 82 255 set and read back in both stores, the camera started again with 82 = 0 stored, and a plug then went to Storage with no selection screen. On a camera: not run.
+Camera: `app Set_CameraInfo <setting>`: Writes a setting's current value by info id through 0x7E67F882 with no range check (verified in the firmware code). In the lab, 6 (ISO) and 447 (Debug Log) read back immediately; the GUI shows the value the next time it draws the item; 447=1 followed by MENU wrote EPM2LOG.BIN on iso-low-3. Used alone, the value is lost on the next mode change (in the lab, P→A→P restored the old ISO). Evidence: verified in the emulator lab on 2026-12-07 (every value in `settings` for 6 and 447 was set and read back in both stores); verified on the camera on 2026-12-07 for Set_CameraInfo 6 1536 (camera-1); verified in the emulator lab on 2026-12-08 (iso-low-4, in the P state): ids 111 (2, 100), 363, 406, 414-424, 469, 448, and 449 (0, 1) were each set and read back in both stores, and a menu diff of the 701 user values showed the GUI writing 111 100 and 363 1 (Picture Mode ART1), 111 101 and 363 0 (ART2), 406 1 (ART BKT On), and 414 0 (ART BKT, Pop Art Off); verified in the emulator lab on 2026-12-08 (runner-2, via the card runner's set operation, which calls the same setter): ids 2 (0, 170), 9 (0, 1), 85 (17, 31), 384 (0, 2), 385 (0, 1), 442 (0, 1), and 111 (101) were each set in both stores and read back, kept by a Myset, and still stored after a restart, with 2 170, 85 31, 384 2, and 385 1 being values the GUI wrote via keys; verified in the emulator lab on 2026-12-08 (armed-1, Disable IBIS, typed on the lab console in the PC sub-app after plugging in): 448 2 was set and read back in both stores, survived the power-off from unplugging, remained stored on restart, ran once on the first live view, and read back as 1 in both stores afterward; with 448 = 2, the row shows no value and its picker opens on Off; 82 0 and 82 255 were set and read back in both stores, the camera restarted with 82 = 0 stored, and plugging in then went straight to Storage with no selection screen. On a camera: not run.
 
 #### `set_camera_user_info`
 
@@ -377,23 +377,23 @@ Camera: `app Set_CameraInfo <setting>`: Writes the current value of a setting by
 camprim.set_camera_user_info(link: Transport, info: InfoId, value: int) -> int
 ```
 
-Write a setting's stored value; return the value the camera answered.
+Write a setting's stored value and return the value the camera replied with.
 
-Together with `app Set_CameraInfo`, to make a change act like a menu change. Prefer `camrecipes.set_setting`, which writes both values and checks them.
+Use together with `app Set_CameraInfo` to make a change behave like a menu change. Prefer `camrecipes.set_setting`, which writes both values and verifies them.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `info`: An id of `settings` that has `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode).
-- `value`: A value of `settings` for that id, or one this camera answered to a Get earlier in the run (signed: the camera answered -85 for setting 2); no leading zeros.
+- `info`: An id from `settings` that defines `values` (ISO, exposure compensation, WB, AF target, Picture Mode, highlight and shadow, ART BKT and its entries, Mysets for iAUTO, Debug Log, the card runner's row, Load Looks, USB Mode).
+- `value`: A value from `settings` for that id, or a value this camera returned from a Get earlier in the run (signed: the camera returned -85 for setting 2), with no leading zeros.
 
-Returns: `value:`: the value written, read back from the stored value.
+Returns: `value:`: The written value, read back from the stored value.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The reply could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -402,7 +402,7 @@ Example:
 1
 ```
 
-Camera: `app Set_CameraUserInfo <setting>`: Writes the stored (user) value of the setting; the GUI writes both values (lab diff of a live control ISO change), and with both set the ISO survived a mode change. Evidence: verified in the emulator lab 2026-12-07: every value of `settings` for 6 and 447, set and read back; verified in the emulator lab 2026-12-08 (iso-low-4, the P state): ids 111 (2, 100), 363, 406, 414-424, 469, 448 and 449 (0, 1), each value set and read back in both stores, and the GUI writing 111 100 and 363 1 (Picture Mode ART1), 111 101 and 363 0 (ART2), 406 1 (ART BKT On) and 414 0 (ART BKT, Pop Art Off) in a menu diff of the 701 user values; verified in the emulator lab 2026-12-08 (runner-2, by the card runner's set operation, which calls the same setter): ids 2 (0, 170), 9 (0, 1), 85 (17, 31), 384 (0, 2), 385 (0, 1), 442 (0, 1) and 111 (101), each set in both stores and read back, kept by a Myset, and the camera started again with them stored; 2 170, 85 31, 384 2 and 385 1 are values the GUI wrote by keys; verified in the emulator lab 2026-12-08 (armed-1, Disable IBIS, typed on the lab's console in the PC sub-app after a plug): 448 2 set and read back in both stores, kept by the power-off of a pull, and the camera started again with it stored, started one run at its first live view and read 1 in both stores after it; with 448 = 2 the row shows no value and its picker opens on Off; 82 0 and 82 255 set and read back in both stores, the camera started again with 82 = 0 stored, and a plug then went to Storage with no selection screen. On a camera: not run.
+Camera: `app Set_CameraUserInfo <setting>`: Writes the stored (user) value of the setting; the GUI writes both values (observed in a lab diff of a live control ISO change), and with both set, the ISO survived a mode change. Evidence: verified in the emulator lab on 2026-12-07 (every value in `settings` for 6 and 447 was set and read back); verified in the emulator lab on 2026-12-08 (iso-low-4, in the P state): ids 111 (2, 100), 363, 406, 414-424, 469, 448, and 449 (0, 1) were each set and read back in both stores, and a menu diff of the 701 user values showed the GUI writing 111 100 and 363 1 (Picture Mode ART1), 111 101 and 363 0 (ART2), 406 1 (ART BKT On), and 414 0 (ART BKT, Pop Art Off); verified in the emulator lab on 2026-12-08 (runner-2, via the card runner's set operation, which calls the same setter): ids 2 (0, 170), 9 (0, 1), 85 (17, 31), 384 (0, 2), 385 (0, 1), 442 (0, 1), and 111 (101) were each set in both stores and read back, kept by a Myset, and still stored after a restart, with 2 170, 85 31, 384 2, and 385 1 being values the GUI wrote via keys; verified in the emulator lab on 2026-12-08 (armed-1, Disable IBIS, typed on the lab console in the PC sub-app after plugging in): 448 2 was set and read back in both stores, survived the power-off from unplugging, remained stored on restart, ran once on the first live view, and read back as 1 in both stores afterward; with 448 = 2, the row shows no value and its picker opens on Off; 82 0 and 82 255 were set and read back in both stores, the camera restarted with 82 = 0 stored, and plugging in then went straight to Storage with no selection screen. On a camera: not run.
 
 #### `app_key`
 
@@ -410,19 +410,19 @@ Camera: `app Set_CameraUserInfo <setting>`: Writes the stored (user) value of th
 camprim.app_key(link: Transport, letter: AppKey) -> None
 ```
 
-Post one of the application's factory key letters.
+Send one of the application's factory key letters.
 
-Walk a menu path in a lab script. Over USB Storage the camera ignored it (camera-1, 2026-12-07: MENU twice, no change on the monitor).
+Use this in a lab script to navigate a menu path. Over USB Storage, the camera ignored the command (camera-1, 2026-12-07: sent MENU twice with no change on the monitor).
 
 Arguments:
 
-- `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `letter`: Which line to send: 'o' sends `app key o` (posts the OK key press and release (key 0x04) through 0x7E880EFF); 'u' sends `app key u` (posts the up key press and release (key 0x05) through 0x7E880EFF); 'd' sends `app key d` (posts the down key press and release (key 0x06) through 0x7E880EFF); 'l' sends `app key l` (posts the left key press and release (key 0x07) through 0x7E880EFF); 'r' sends `app key r` (posts the right key press and release (key 0x08) through 0x7E880EFF); 'm' sends `app key m` (posts the MENU key press and release (key 0x89) through 0x7E880EFF); 'i' sends `app key i` (posts the INFO key press and release (key 0x1205) through 0x7E880EFF); 'zd' sends `app key zd` (posts the Fn (help: ZOOMDOWN; the SDK table names key 0x0B CUSTOM_KEY) key press and release (key 0x0B) through 0x7E880EFF).
+- `link`: An open camera link (`camlink.open_shell` or `camlink.open_link`).
+- `letter`: The key letter to send: 'o' sends `app key o` (posts an OK key press and release, key 0x04, through 0x7E880EFF); 'u' sends `app key u` (posts an up key press and release, key 0x05, through 0x7E880EFF); 'd' sends `app key d` (posts a down key press and release, key 0x06, through 0x7E880EFF); 'l' sends `app key l` (posts a left key press and release, key 0x07, through 0x7E880EFF); 'r' sends `app key r` (posts a right key press and release, key 0x08, through 0x7E880EFF); 'm' sends `app key m` (posts a MENU key press and release, key 0x89, through 0x7E880EFF); 'i' sends `app key i` (posts an INFO key press and release, key 0x1205, through 0x7E880EFF); 'zd' sends `app key zd` (posts an Fn key press and release, key 0x0B, through 0x7E880EFF; help lists ZOOMDOWN, and the SDK table names key 0x0B CUSTOM_KEY).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -430,7 +430,7 @@ Example:
 >>> app_key(link, 'o')
 ```
 
-Camera: `app key o`: Posts the OK key press and release (key 0x04) through 0x7E880EFF. Evidence: verified in the emulator lab: same call at 0x7E880F0C as the hand key and the same screen. `app key u`: Posts the up key press and release (key 0x05) through 0x7E880EFF. Evidence: verified in the emulator lab: same call at 0x7E880F0C as the hand key. `app key d`: Posts the down key press and release (key 0x06) through 0x7E880EFF. Evidence: verified in the emulator lab: same call at 0x7E880F0C as the hand key. `app key l`: Posts the left key press and release (key 0x07) through 0x7E880EFF. Evidence: verified in the emulator lab: same call at 0x7E880F0C as the hand key. `app key r`: Posts the right key press and release (key 0x08) through 0x7E880EFF. Evidence: verified in the emulator lab: same call at 0x7E880F0C as the hand key. `app key m`: Posts the MENU key press and release (key 0x89) through 0x7E880EFF. Evidence: verified in the emulator lab: same call at 0x7E880F0C as the hand key and the same screen. `app key i`: Posts the INFO key press and release (key 0x1205) through 0x7E880EFF. Evidence: verified in the emulator lab: same call at 0x7E880F0C as the hand key and the same screen. `app key zd`: Posts the Fn (help: ZOOMDOWN; the SDK table names key 0x0B CUSTOM_KEY) key press and release (key 0x0B) through 0x7E880EFF. Evidence: verified in the emulator lab: same call at 0x7E880F0C as the hand key.
+Camera: `app key o`: Posts an OK key press and release (key 0x04) through 0x7E880EFF. Evidence: verified in the emulator lab; makes the same call at 0x7E880F0C as the physical key and produces the same screen. `app key u`: Posts an up key press and release (key 0x05) through 0x7E880EFF. Evidence: verified in the emulator lab; makes the same call at 0x7E880F0C as the physical key. `app key d`: Posts a down key press and release (key 0x06) through 0x7E880EFF. Evidence: verified in the emulator lab; makes the same call at 0x7E880F0C as the physical key. `app key l`: Posts a left key press and release (key 0x07) through 0x7E880EFF. Evidence: verified in the emulator lab; makes the same call at 0x7E880F0C as the physical key. `app key r`: Posts a right key press and release (key 0x08) through 0x7E880EFF. Evidence: verified in the emulator lab; makes the same call at 0x7E880F0C as the physical key. `app key m`: Posts a MENU key press and release (key 0x89) through 0x7E880EFF. Evidence: verified in the emulator lab; makes the same call at 0x7E880F0C as the physical key and produces the same screen. `app key i`: Posts an INFO key press and release (key 0x1205) through 0x7E880EFF. Evidence: verified in the emulator lab; makes the same call at 0x7E880F0C as the physical key and produces the same screen. `app key zd`: Posts an Fn key press and release (key 0x0B; help lists ZOOMDOWN, and the SDK table names key 0x0B CUSTOM_KEY) through 0x7E880EFF. Evidence: verified in the emulator lab; makes the same call at 0x7E880F0C as the physical key.
 
 #### `getmodeinfo`
 
@@ -438,21 +438,21 @@ Camera: `app key o`: Posts the OK key press and release (key 0x04) through 0x7E8
 camprim.getmodeinfo(link: Transport) -> dict[InfoId, tuple[int, ...]]
 ```
 
-The settings table: info id -> (current, stored, bank 0, bank 1, unknown).
+Return the settings table mapping each info id to (current, stored, bank 0, bank 1, unknown).
 
-The settings snapshot: `epm2mod camera snapshot` sends it. A diff of two dumps names the id a menu action changed. Prefer `camrecipes.snapshot_settings`.
+This captures a settings snapshot and is the command sent by `epm2mod camera snapshot`. Diffing two dumps identifies which id a menu action changed. Prefer `camrecipes.snapshot_settings`.
 
 Arguments:
 
-- `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
+- `link`: An open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `@S`: start of the table. `@D<id>`: the info id, 0 to 1034 (736 rows). `column 1`: current value: what the camera uses now; `app Set_CameraInfo` and the menus write it. `column 2`: stored value: what a mode change brings back; `app Set_CameraUserInfo` and the menus write it. `column 3`: bank 0 copy in flash: a bank save (mode change, power-off, Myset save) copies the stored value here for ids that the current mode's bank list puts in bank 0. `column 4`: bank 1 copy in flash: the same for ids in bank 1 (scene, ART and some P/A/S/M groups). `column 5`: always 0 so far; meaning unknown. `@E`: end of the table; a snapshot without it is cut.
+Returns: `@S`: Start of the table. `@D<id>`: Info id, from 0 to 1034 (736 rows). `column 1`: Current value currently in use by the camera; written by `app Set_CameraInfo` and the menus. `column 2`: Stored value restored on a mode change; written by `app Set_CameraUserInfo` and the menus. `column 3`: Bank 0 copy in flash; a bank save (mode change, power-off, or Myset save) copies the stored value here for ids that the current mode's bank list assigns to bank 0. `column 4`: Bank 1 copy in flash; works the same way for ids in bank 1 (scene, ART, and some P/A/S/M groups). `column 5`: Always 0 so far; meaning unknown. `@E`: End of the table; a snapshot missing this marker is truncated.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -460,7 +460,7 @@ Example:
 >>> getmodeinfo(link)
 ```
 
-Camera: `app tool getmodeinfo`: Prints @D<id>,<cur>,... for all 736 info ids (about 12 KiB): a settings snapshot. Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, card writes 0.
+Camera: `app tool getmodeinfo`: Prints @D<id>,<cur>,... for all 736 info ids (about 12 KiB) as a settings snapshot. Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 13,115 B, 736 ids of console text, 0 card writes.
 
 #### `getmodeconf`
 
@@ -468,19 +468,19 @@ Camera: `app tool getmodeinfo`: Prints @D<id>,<cur>,... for all 736 info ids (ab
 camprim.getmodeconf(link: Transport) -> dict[InfoId, tuple[int, ...]]
 ```
 
-The mode configuration: info id -> two numbers of unknown meaning.
+Return the mode configuration mapping each info id to two numbers of unknown meaning.
 
 Arguments:
 
-- `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
+- `link`: An open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `@S, @E`: start and end. `@D<id>,<a>,<b>`: an info id and two numbers; meaning unknown (camera: 40,0,2 and 692,25,4).
+Returns: `@S, @E`: Start and end markers. `@D<id>,<a>,<b>`: An info id and two numbers of unknown meaning (camera: 40,0,2 and 692,25,4).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -653,18 +653,18 @@ Camera: `prm getdevice <num>`: Reads the storage class of a tag. Evidence: verif
 camprim.prm_chkload(link: Transport) -> tuple[str, ...]
 ```
 
-The load code of each prm store (meaning unknown).
+Return the load code for each prm store (meaning unknown).
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `one line per store`: a code per store (FlD, ElR, BlD, MlR on the camera); meaning unknown.
+Returns: `one line per store`: One code per store (FlD, ElR, BlD, MlR on the camera); the meanings are unknown.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -681,21 +681,21 @@ Camera: `prm chkload`: Prints the load state of each store. Evidence: verified i
 camprim.debug_dump(link: Transport, what: DumpCommand) -> Dump
 ```
 
-A factory debug dump of a task's state (`take dbginfo`, `cam mem` ...).
+Return a factory debug dump of a task's state (`take dbginfo`, `cam mem` ...).
 
-Read the capture sequence's state and history after an action.
+Use this to inspect the capture sequence's state and history after an action.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `what`: Which line to send: 'take dbginfo' sends `take dbginfo` (prints the take sequence state: state, history, takerdy, takepic, recview, live bulb); 'cam dbginfo' sends `cam dbginfo` (prints cam module state: status, power count, still phases, frame sync); 'cam mem' sends `cam mem` (prints the camera task memory pools (small and large block use)); 'rec dbginfo' sends `rec dbginfo` (prints the record threads (id, address, state) and the main, prepro, image, view, ext, file, sound states); 'play info' sends `play info` (prints the play frame table (id, picture number, names)); 'lens data lens' sends `lens data lens` (no value: prints the list of values; value 0-255 prints that block of the lens or adapter data from the driver's RAM copy (255 all)); 'exp info' sends `exp info` (prints take_expose state (state, live view, mode, clip, multi)); 'ui key okey' sends `ui key okey` (prints key matrix state); 'file dbginfo' sends `file dbginfo` (prints file system queues (fileclbk jobs: card write busy), memory blocks, the SD controller); 'mec info' sends `mec info` (prints shutter client, counters, event semaphores).
+- `what`: Which command to send: 'take dbginfo' sends `take dbginfo` (prints the take sequence state: state, history, takerdy, takepic, recview, and live bulb); 'cam dbginfo' sends `cam dbginfo` (prints the cam module state: status, power count, still phases, and frame sync); 'cam mem' sends `cam mem` (prints the camera task memory pools for small and large block use); 'rec dbginfo' sends `rec dbginfo` (prints the record threads with id, address, and state, along with the main, prepro, image, view, ext, file, and sound states); 'play info' sends `play info` (prints the play frame table: id, picture number, and names); 'lens data lens' sends `lens data lens` (with no value, prints the list of values; a value of 0-255 prints that block of lens or adapter data from the driver's RAM copy, with 255 printing all blocks); 'exp info' sends `exp info` (prints the take_expose state: state, live view, mode, clip, and multi); 'ui key okey' sends `ui key okey` (prints the key matrix state); 'file dbginfo' sends `file dbginfo` (prints the file system queues, including fileclbk jobs showing whether card writes are busy, memory blocks, and the SD controller); 'mec info' sends `mec info` (prints the shutter client, counters, and event semaphores).
 
-Returns: For 'take dbginfo': `--takeseq--, --takerdy--, --takepic--, record view, live bulb`: the capture sequence's internal state; the meaning of most fields is unknown. For 'cam dbginfo': `-[file.c]- blocks`: the camera module's internal state per source file, for example `Status [00](IDLE)`; most fields unknown. For 'cam mem': `Used Block, Used Block Max Num`: blocks in use now and at most, per pool (Small, Large). `Used Block Size, Used Block Max Size`: block size in use now and at most. `Area Size / Used Size`: pool size (Small) or bytes in use (Large). For 'rec dbginfo': `TH rows`: the record module's 30 threads; field meanings unknown. `state blocks`: main, prepro, image, view, ext, file and sound states; unknown. For 'play info': `id, x, y, rx, ry, px, py`: a playback frame's id and positions. `flag`: frame flags (unknown). `picno`: picture number. `pname, oname`: names (unknown). For 'lens data lens': `usage text`: the block numbers 0 to 33 and their names (LENS_INFO_STATE ...); the line with a number is not sent. For 'exp info': `--take_expose--, --g_take_expose--`: exposure state of the capture (state, live_view, timer_flag ...); most fields unknown. For 'ui key okey': `ui_key NAME event`: the state of a switch (LpSw, Powr, MdDi, MdaC ...). `key_matrix_*`: raw key matrix registers. For 'file dbginfo': `==== name ==== blocks`: the file system's callback job, memory pools, sector semaphore and SD interface state; field meanings mostly unknown. For 'mec info': `--MEC SHUTTER--, --MEC PCNT--, --MEC SEM--, --MEC MONITOR--`: the mechanical shutter driver's state; most fields unknown.
+Returns: For 'take dbginfo': `--takeseq--, --takerdy--, --takepic--, record view, live bulb`: The capture sequence's internal state; most field meanings are unknown. For 'cam dbginfo': `-[file.c]- blocks`: The camera module's internal state per source file, such as `Status [00](IDLE)`; most field meanings are unknown. For 'cam mem': `Used Block, Used Block Max Num`: Current and peak blocks in use per pool (Small, Large). `Used Block Size, Used Block Max Size`: Current and peak block size in use. `Area Size / Used Size`: Pool size (Small) or bytes in use (Large). For 'rec dbginfo': `TH rows`: The record module's 30 threads; field meanings are unknown. `state blocks`: Main, prepro, image, view, ext, file, and sound states; meanings are unknown. For 'play info': `id, x, y, rx, ry, px, py`: A playback frame's id and positions. `flag`: Frame flags (meaning unknown). `picno`: Picture number. `pname, oname`: Names (meaning unknown). For 'lens data lens': `usage text`: Block numbers 0 to 33 and their names (LENS_INFO_STATE ...); the command is never sent with a block number. For 'exp info': `--take_expose--, --g_take_expose--`: Capture exposure state (state, live_view, timer_flag ...); most field meanings are unknown. For 'ui key okey': `ui_key NAME event`: The state of a switch (LpSw, Powr, MdDi, MdaC ...). `key_matrix_*`: Raw key matrix registers. For 'file dbginfo': `==== name ==== blocks`: The file system's callback job, memory pools, sector semaphore, and SD interface state; most field meanings are unknown. For 'mec info': `--MEC SHUTTER--, --MEC PCNT--, --MEC SEM--, --MEC MONITOR--`: The mechanical shutter driver's state; most field meanings are unknown.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -704,7 +704,7 @@ Example:
 Dump(lines=('--takeseq--', 'state\t\t 00000000', 'ev_mask\t\t 00000007', 'history\t\t<14 >14 <19 ...
 ```
 
-Camera: `take dbginfo`: Prints the take sequence state: state, history, takerdy, takepic, recview, live bulb. Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 1,066 B of console text, card writes 0. `cam dbginfo`: Prints cam module state: status, power count, still phases, frame sync. Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 7,161 B of console text, card writes 0. `cam mem`: Prints the camera task memory pools (small and large block use). Evidence: verified in the emulator lab 2026-12-07 s10: 361 B, card writes 0. `rec dbginfo`: Prints the record threads (id, address, state) and the main, prepro, image, view, ext, file, sound states. Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 1,937 B of console text, card writes 0. `play info`: Prints the play frame table (id, picture number, names). Evidence: verified in the emulator lab. `lens data lens`: No value: prints the list of values; value 0-255 prints that block of the lens or adapter data from the driver's RAM copy (255 all). Evidence: verified in the emulator lab 2026-12-07 s10: without a value it prints the usage text and the block list; card writes 0. `exp info`: Prints take_expose state (state, live view, mode, clip, multi). Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 359 B of console text, card writes 0. `ui key okey`: Prints key matrix state. Evidence: verified in the emulator lab. `file dbginfo`: Prints file system queues (fileclbk jobs: card write busy), memory blocks, the SD controller. Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 1,773 B of console text, card writes 0. `mec info`: Prints shutter client, counters, event semaphores. Evidence: verified in the emulator lab.
+Camera: `take dbginfo`: Prints the take sequence state: state, history, takerdy, takepic, recview, and live bulb. Evidence: verified in the emulator lab, including 2026-12-07 s10 (fresh boot): 1,066 B of console text, 0 card writes. `cam dbginfo`: Prints the cam module state: status, power count, still phases, and frame sync. Evidence: verified in the emulator lab, including 2026-12-07 s10 (fresh boot): 7,161 B of console text, 0 card writes. `cam mem`: Prints the camera task memory pools (small and large block use). Evidence: verified in the emulator lab 2026-12-07 s10: 361 B, 0 card writes. `rec dbginfo`: Prints the record threads (id, address, state) and the main, prepro, image, view, ext, file, and sound states. Evidence: verified in the emulator lab, including 2026-12-07 s10 (fresh boot): 1,937 B of console text, 0 card writes. `play info`: Prints the play frame table (id, picture number, names). Evidence: verified in the emulator lab. `lens data lens`: With no value, prints the list of values; a value of 0-255 prints that block of lens or adapter data from the driver's RAM copy (255 prints all blocks). Evidence: verified in the emulator lab 2026-12-07 s10: with no value it prints the usage text and the block list, 0 card writes. `exp info`: Prints the take_expose state (state, live view, mode, clip, multi). Evidence: verified in the emulator lab, including 2026-12-07 s10 (fresh boot): 359 B of console text, 0 card writes. `ui key okey`: Prints the key matrix state. Evidence: verified in the emulator lab. `file dbginfo`: Prints the file system queues (fileclbk jobs: card write busy), memory blocks, and the SD controller. Evidence: verified in the emulator lab, including 2026-12-07 s10 (fresh boot): 1,773 B of console text, 0 card writes. `mec info`: Prints the shutter client, counters, and event semaphores. Evidence: verified in the emulator lab.
 
 #### `play_dbglv`
 
@@ -712,19 +712,19 @@ Camera: `take dbginfo`: Prints the take sequence state: state, history, takerdy,
 camprim.play_dbglv(link: Transport) -> DebugLevels
 ```
 
-The playback debug level and dump level.
+Return the playback debug level and dump level.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `DbgLv:`: playback debug level. `DumpLv:`: playback dump level.
+Returns: `DbgLv:`: Playback debug level. `DumpLv:`: Playback dump level.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -733,7 +733,7 @@ Example:
 DebugLevels(debug=0, dump=0)
 ```
 
-Camera: `play dbglv`: Without arguments prints the levels; with them sets them. Evidence: verified in the emulator lab.
+Camera: `play dbglv`: Prints the levels when called without arguments; sets them when arguments are given. Evidence: verified in the emulator lab.
 
 #### `timed_shell`
 
@@ -741,22 +741,22 @@ Camera: `play dbglv`: Without arguments prints the levels; with them sets them. 
 camprim.timed_shell(link: Transport, line: str, timeout: float) -> str
 ```
 
-`link.shell(line)` from a thread, at most `timeout` s.
+Run `link.shell(line)` in a thread, waiting at most `timeout` s.
 
-Use it for a line that can hang the camera's USB handler, such as `mov exec`: the call returns or raises after `timeout` s instead of blocking for ever. For any other line call the primitive.
+Use this for commands that can hang the camera's USB handler, such as `mov exec`: the call returns or raises after `timeout` s instead of blocking forever. For any other command, call its primitive directly.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `line`: One allow-list line, sent as is.
-- `timeout`: The longest wait for the answer, in seconds.
+- `line`: A single allow-listed line, sent as is.
+- `timeout`: Maximum time to wait for a response, in seconds.
 
-Returns: The camera's answer text.
+Returns: The camera's response text.
 
 Errors:
 
-- `UnavailableError`: no answer in time (the camera answers no USB operation until it is switched off), or as the link.
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
+- `UnavailableError`: No response arrived in time (the camera will stop responding to all USB operations until it is powered off), or the link raised an error.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
 
 Example:
 
@@ -765,7 +765,7 @@ Example:
 'mov_dbg_exec \n 00000001\n...'
 ```
 
-Camera: ADJ op 0x902B sub-op 15 (the shell line), from a helper thread. A line that never answered: camera 2026-12-12, movx2 (`mov exec 1` 0.3 s after an end).
+Camera: ADJ op 0x902B sub-op 15 (the shell line), run from a helper thread. Example of a line that never responded: camera 2026-12-12, movx2 (`mov exec 1` sent 0.3 s after an end).
 
 #### `mov_exec`
 
@@ -775,22 +775,22 @@ camprim.mov_exec(link: Transport, n: Literal[1, 2], timeout: float | None = None
 
 Post MOV_CMD_RECORD_START (1) or MOV_CMD_RECORD_END (2) to the movie task, waiting at most `timeout` s (default `LINE_WAIT`).
 
-It does not check the movie task's state: a command sent in a state that does not take it never answers. Use `camrecipes.start_recording` and `camrecipes.stop_recording`.
+This function does not check the movie task's state: a command sent in a state that does not accept it never responds. Use `camrecipes.start_recording` and `camrecipes.stop_recording` instead.
 
-The movie task's own start and end, below the GUI. Use the recipes: a start sent outside state 2, or an end outside state 6 or 10, never answers, and the camera then answers no other USB operation.
+This invokes the movie task's own start and end below the GUI. Use the recipes: sending a start outside state 2, or an end outside state 6 or 10, never responds, and the camera will then stop responding to all other USB operations.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 - `n`: 1 sends `mov exec 1` (MOV_CMD_RECORD_START); 2 sends `mov exec 2` (MOV_CMD_RECORD_END).
-- `timeout`: The longest wait for the answer, in seconds; None for `LINE_WAIT` (15 s).
+- `timeout`: Maximum time to wait for a response, in seconds; None uses `LINE_WAIT` (15 s).
 
-Returns: `MovReply`: the command the movie task took (MOV_CMD_RECORD_START or MOV_CMD_RECORD_END, None when the answer names none) and the answer's text.
+Returns: `MovReply`: The command the movie task accepted (MOV_CMD_RECORD_START or MOV_CMD_RECORD_END, or None if the response names neither) and the raw response text.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -799,7 +799,7 @@ Example:
 'MOV_CMD_RECORD_START'
 ```
 
-Camera: `mov exec` 0x7E6D1A9B posts the command to MOV_TASK (0x7E6DDA43 at 0x7E6D1B2E) and waits for its answer with no time limit (0x7E506A9A). Verified on the camera 2026-12-12: movx1 (start), movx3 (the two ends), movx2 (a start 0.3 s after an end never answered).
+Camera: `mov exec` at 0x7E6D1A9B posts the command to MOV_TASK (0x7E6DDA43 at 0x7E6D1B2E) and waits indefinitely for its reply (0x7E506A9A). Verified on the camera 2026-12-12: movx1 (start), movx3 (the two ends), and movx2 (a start sent 0.3 s after an end never responded).
 
 #### `mov_through`
 
@@ -807,21 +807,21 @@ Camera: `mov exec` 0x7E6D1A9B posts the command to MOV_TASK (0x7E6DDA43 at 0x7E6
 camprim.mov_through(link: Transport) -> ThroughFlags
 ```
 
-The movie live view's start flag and running flag.
+Return the movie live view's start flag and running flag.
 
-Read before and during a recording to see which movie task state a recording needs.
+Read these before and during a recording to see which movie task state a recording requires.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `ucStateThroughStart`: the movie live-view start flag; 0 in the lab (no live view). `ucStateThroughNormal`: the movie live-view running flag; 0 in the lab.
+Returns: `ucStateThroughStart`: The movie live-view start flag; 0 in the lab (no live view). `ucStateThroughNormal`: The movie live-view running flag; 0 in the lab.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -830,7 +830,7 @@ Example:
 ThroughFlags(start=0, running=0)
 ```
 
-Camera: `mov through`: Prints MOV_TASK's movie live-view flags ucStateThroughStart and ucStateThroughNormal (`mov` table 0x7E732784, handler 0x7E6CA89B). Evidence: verified in the emulator lab 2026-12-12 on usb-tools-5: answered twice, `app show hist` answered after it, card writes 0.
+Camera: `mov through`: Prints MOV_TASK's movie live-view flags ucStateThroughStart and ucStateThroughNormal (`mov` table 0x7E732784, handler 0x7E6CA89B). Evidence: verified in the emulator lab 2026-12-12 on usb-tools-5: responded twice, `app show hist` responded afterward, 0 card writes.
 
 #### `lens_confdata`
 
@@ -838,22 +838,22 @@ Camera: `mov through`: Prints MOV_TASK's movie live-view flags ucStateThroughSta
 camprim.lens_confdata(link: Transport, part: Literal['lens', 'adapter']) -> LensInfo
 ```
 
-The mounted lens's or adapter's identity.
+Return the identity of the mounted lens or adapter.
 
-Read which lens is mounted: id, serial number and lens firmware. Prefer `camrecipes.read_lens` for the lens.
+Read which lens is mounted: its id, serial number, and firmware version. Prefer `camrecipes.read_lens` when reading the lens.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `part`: Which line to send: 'lens' sends `lens confdata lens` (prints configuration data); 'adapter' sends `lens confdata adapter` (prints the adapter configuration data).
+- `part`: Which command to send: 'lens' sends `lens confdata lens` (prints lens configuration data); 'adapter' sends `lens confdata adapter` (prints adapter configuration data).
 
-Returns: For 'lens': `id`: the lens identity; all 0 with no lens. `serial_number`: the lens serial number; empty with no lens. `firm_version`: the lens firmware, 1004 = 1.004 (inferred). For 'adapter': `id`: the adapter identity; all 0 with none. `serial_number`: empty with none. `firm_version`: 0 with none.
+Returns: For 'lens': `id`: The lens identity; all 0 if no lens is mounted. `serial_number`: The lens serial number; empty if no lens is mounted. `firm_version`: The lens firmware version, where 1004 = 1.004 (inferred). For 'adapter': `id`: The adapter identity; all 0 if no adapter is mounted. `serial_number`: Empty if no adapter is mounted. `firm_version`: 0 if no adapter is mounted.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -862,7 +862,7 @@ Example:
 LensInfo(id=(0, 0, 14, 10, 0, 0), serial='ABJG27304', firmware=1004)
 ```
 
-Camera: `lens confdata lens`: Prints configuration data. Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 adapter too. `lens confdata adapter`: Prints the adapter configuration data. Evidence: verified in the emulator lab 2026-12-07 s10.
+Camera: `lens confdata lens`: Prints configuration data. Evidence: verified in the emulator lab, including 2026-12-07 s10 (adapter tested too). `lens confdata adapter`: Prints the adapter configuration data. Evidence: verified in the emulator lab 2026-12-07 s10.
 
 #### `lens_switch`
 
@@ -870,20 +870,20 @@ Camera: `lens confdata lens`: Prints configuration data. Evidence: verified in t
 camprim.lens_switch(link: Transport, name: LensSwitch) -> int
 ```
 
-A lens driver word: focus limit switch, LLPSW, lens power or polling (1 while polling).
+Return a lens driver status word: focus limit switch, LLPSW, lens power, or polling (1 while polling).
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `name`: Which line to send: 'fcslimitsw' sends `lens fcslimitsw` (focus limit switch); 'llpsw' sends `lens llpsw` (LLPSW state); 'pow' sends `lens pow` (lens power state); 'polling' sends `lens polling` (polling state).
+- `name`: Which command to send: 'fcslimitsw' sends `lens fcslimitsw` (focus limit switch); 'llpsw' sends `lens llpsw` (LLPSW state); 'pow' sends `lens pow` (lens power state); 'polling' sends `lens polling` (polling state).
 
-Returns: For 'fcslimitsw': `FOCUS LIMIT SW :`: the lens focus limit switch state; values unknown. For 'llpsw': `LLPSW :`: a lens switch state; meaning unknown. For 'pow': `LENS POW :`: lens power state; 0 seen with power on (meaning of values unknown). For 'polling': `LENS POLLING :`: 1 while the camera polls the lens (inferred).
+Returns: For 'fcslimitsw': `FOCUS LIMIT SW :`: The lens focus limit switch state; value meanings are unknown. For 'llpsw': `LLPSW :`: A lens switch state; meaning is unknown. For 'pow': `LENS POW :`: Lens power state; 0 was seen with power on (value meanings are unknown). For 'polling': `LENS POLLING :`: 1 while the camera is polling the lens (inferred).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -934,19 +934,19 @@ Camera: `ui key skey <skey> <bit>`: Sets a key level in UI_IN (0 = pressed): UI_
 camprim.ui_power_factor(link: Transport) -> int
 ```
 
-What switched the camera on (0x0C seen over USB; meaning of the values unknown).
+Return the factor that powered the camera on (0x0C seen over USB; meaning of the values is unknown).
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `key_poweron_factor =`: what switched the camera on; values unknown (0x0C seen over USB).
+Returns: `key_poweron_factor =`: the factor that powered the camera on; value meanings are unknown (0x0C seen over USB).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -963,21 +963,21 @@ Camera: `ui key pwr_fact`: Prints the power-on factor. Evidence: verified in the
 camprim.pwr_vbat(link: Transport) -> BatteryAdc
 ```
 
-The battery voltage as raw 16-bit and 8-bit ADC readings (not volts).
+Read the battery voltage as raw 16-bit and 8-bit ADC values (not in volts).
 
-Note the battery before a long test. Prefer `camrecipes.read_battery`.
+Record the battery level before a long test. Prefer `camrecipes.read_battery`.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `vbat16`: battery voltage, raw 16-bit ADC reading, not volts. `vbat8`: the same as an 8-bit reading.
+Returns: `vbat16`: raw 16-bit ADC reading of the battery voltage (not in volts). `vbat8`: the same reading as an 8-bit value.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -986,7 +986,7 @@ Example:
 BatteryAdc(adc16=820, adc8=205)
 ```
 
-Camera: `pwr vbat`: Battery voltage (ADC). Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 55 B of console text, card writes 0.
+Camera: `pwr vbat`: Battery voltage (ADC). Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 55 B of console text, 0 card writes.
 
 #### `pwr`
 
@@ -994,22 +994,22 @@ Camera: `pwr vbat`: Battery voltage (ADC). Evidence: verified in the emulator la
 camprim.pwr(link: Transport, name: PwrWord) -> int
 ```
 
-A power word: `vac` and `tmp` raw ADC, `get_src` the source (0x200 battery), `level` percent.
+Read a power value: raw ADC for `vac` and `tmp`, power source for `get_src` (0x200 for battery), or percentage for `level`.
 
 Prefer `camrecipes.read_battery`.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `name`: Which line to send: 'vac' sends `pwr vac` (AC voltage); 'tmp' sends `pwr tmp` (temperature ADC); 'get_src' sends `pwr get_src` (power source); 'level' sends `pwr level` (battery level).
+- `name`: Command to send: 'vac' sends `pwr vac` (AC voltage); 'tmp' sends `pwr tmp` (temperature ADC); 'get_src' sends `pwr get_src` (power source); 'level' sends `pwr level` (battery level).
 
-Returns: For 'vac': `vac :`: raw ADC reading of the supply; not volts. For 'tmp': `tmp :`: raw temperature ADC reading; unit unknown. For 'get_src': `src :`: the power source: 0x200 battery (camera), 0x100 in the lab. For 'level': `Level :`: battery level in percent, 0x64 = 100.
+Returns: For 'vac': `vac :`: raw ADC reading of the supply (not in volts). For 'tmp': `tmp :`: raw temperature ADC reading (unit unknown). For 'get_src': `src :`: the power source (0x200 for battery on the camera, 0x100 in the lab). For 'level': `Level :`: battery level as a percentage (0x64 = 100).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1018,7 +1018,7 @@ Example:
 820
 ```
 
-Camera: `pwr vac`: AC voltage. Evidence: verified in the emulator lab. `pwr tmp`: Temperature ADC. Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 32 B of console text, card writes 0. `pwr get_src`: Power source. Evidence: verified in the emulator lab. `pwr level`: Battery level. Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 36 B of console text, card writes 0.
+Camera: `pwr vac`: AC voltage. Evidence: verified in the emulator lab. `pwr tmp`: Temperature ADC. Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 32 B of console text, 0 card writes. `pwr get_src`: Power source. Evidence: verified in the emulator lab. `pwr level`: Battery level. Evidence: verified in the emulator lab; verified in the emulator lab 2026-12-07 s10 (fresh boot): 36 B of console text, 0 card writes.
 
 #### `pwr_pbhtmp`
 
@@ -1026,19 +1026,19 @@ Camera: `pwr vac`: AC voltage. Evidence: verified in the emulator lab. `pwr tmp`
 camprim.pwr_pbhtmp(link: Transport) -> int | None
 ```
 
-The battery holder temperature; None on this body, which has no such sensor.
+Read the battery holder temperature; returns None on this camera body because it has no such sensor.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `no tmp`: this body has no grip temperature sensor.
+Returns: `no tmp`: this camera body has no grip temperature sensor.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1055,20 +1055,20 @@ Camera: `pwr pbhtmp`: Battery holder temperature. Evidence: verified in the emul
 camprim.file_pwd(link: Transport) -> str
 ```
 
-The shell's working folder, for example `sd:`.
+Return the shell's current working folder, such as `sd:`.
 
-Check the folder before `file memdump`.
+Check the current folder before running `file memdump`.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `device and folder`: for example `sd:`.
+Returns: `device and folder`: for example, `sd:`.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1077,7 +1077,7 @@ Example:
 'sd:'
 ```
 
-Camera: `file pwd`: Prints the shell working folder. Evidence: verified in the emulator lab.
+Camera: `file pwd`: Prints the shell's working folder. Evidence: verified in the emulator lab.
 
 #### `file_cd_root`
 
@@ -1085,9 +1085,9 @@ Camera: `file pwd`: Prints the shell working folder. Evidence: verified in the e
 camprim.file_cd_root(link: Transport) -> str
 ```
 
-Change the shell's folder to the card's root; return the new folder (`sd: /`).
+Change the shell's working folder to the card's root and return the new folder (`sd: /`).
 
-Before `file memdump`, which writes into this folder.
+Run this before `file memdump`, which writes into the current folder.
 
 Arguments:
 
@@ -1097,8 +1097,8 @@ Returns: `device and folder`: the new folder, `sd: /`.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1107,7 +1107,7 @@ Example:
 'sd: /'
 ```
 
-Camera: `file cd /`: Changes the shell working folder to the card's root. Evidence: verified in the emulator lab; verified on the camera 2026-12-07 (camera-2); only `/` ran, and memdump writes into this folder.
+Camera: `file cd /`: Changes the shell's working folder to the card's root. Evidence: verified in the emulator lab; verified on the camera 2026-12-07 (camera-2); only `/` was tested, and memdump writes into this folder.
 
 #### `file_ls`
 
@@ -1115,20 +1115,20 @@ Camera: `file cd /`: Changes the shell working folder to the card's root. Eviden
 camprim.file_ls(link: Transport) -> tuple[FileEntry, ...]
 ```
 
-The entries of the shell's folder.
+List the entries in the shell's current folder.
 
-Read the card's files and the newest file name; find EPM2MEM.BIN's cluster after a memdump.
+Use this to inspect the card's files, find the newest file name, or locate EPM2MEM.BIN's cluster after a memdump.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `attr`: FAT attributes: 0x10 folder, 0x20 file, 0x02 hidden. `cluster`: first cluster (for `file rawread -c`). `size`: file size (folders show the cluster size). `YYYY/MM/DD HH:MM:SS`: the modification time. `name`: the entry name, `/` after a folder. `status =`: 0x0000 when the listing worked.
+Returns: `attr`: FAT attributes (0x10 for folder, 0x20 for file, 0x02 for hidden). `cluster`: first cluster (for `file rawread -c`). `size`: file size (folders report the cluster size). `YYYY/MM/DD HH:MM:SS`: modification time. `name`: entry name, with a trailing `/` for folders. `status =`: 0x0000 when the listing succeeded.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1137,7 +1137,7 @@ Example:
 (FileEntry(attr=16, cluster=9, size=262144, time='2026/11/12  5:59:48', name='DCIM/'), FileEntry ...
 ```
 
-Camera: `file ls -l`: Lists the folder (name, cluster, size, date): the card file count and the last file name. Evidence: verified in the emulator lab.
+Camera: `file ls -l`: Lists the folder contents (name, cluster, size, date), giving the card file count and the last file name. Evidence: verified in the emulator lab.
 
 #### `file_rawread`
 
@@ -1145,22 +1145,22 @@ Camera: `file ls -l`: Lists the folder (name, cluster, size, date): the card fil
 camprim.file_rawread(link: Transport, lba: int) -> Sector
 ```
 
-One 512-byte card sector.
+Read one 512-byte card sector.
 
-Read a card sector without the computer, for example sector 0.
+Use this to read a card sector without a computer, such as sector 0.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `lba`: A sector number of the card, up to 10 digits; past the card's end the lab answered a status code and wrote nothing.
+- `lba`: A card sector number of up to 10 digits. Past the end of the card, the lab returned a status code and wrote nothing.
 
-Returns: `status =`: 0x0000 when the sector was read. `32 rows`: the first 512 bytes of the sector.
+Returns: `status =`: 0x0000 when the sector was read. `32 rows`: The first 512 bytes of the sector.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1169,7 +1169,7 @@ Example:
 Sector(status=0, lba=None, data=b'\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x ...
 ```
 
-Camera: `file rawread <lba>`: Prints one 512-byte sector in hex, by LBA or by cluster and sector (prints the LBA). Evidence: verified in the emulator lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0.
+Camera: `file rawread <lba>`: Prints one 512-byte sector in hex, either by LBA or by cluster and sector (also printing the LBA). Evidence: verified in the emulator lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0.
 
 #### `file_rawread_cluster`
 
@@ -1177,23 +1177,23 @@ Camera: `file rawread <lba>`: Prints one 512-byte sector in hex, by LBA or by cl
 camprim.file_rawread_cluster(link: Transport, cluster: int, sector: int) -> Sector
 ```
 
-Sector `sector` (0 to 7) of cluster `cluster`.
+Read sector `sector` (0 to 7) of cluster `cluster`.
 
-Read back the file `file memdump` wrote, so the transcript holds the bytes. Prefer `camrecipes.dump_memory`.
+Use this to read back the file written by `file memdump` so the transcript contains the bytes. Prefer `camrecipes.dump_memory`.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `cluster`: A cluster number, up to 10 digits (from `file ls -l`); past the card's end the lab answered a status code or read a sector of the file system, and wrote nothing.
-- `sector`: 0 to 7: the sectors of a 4096-byte memdump in its cluster (lab: 0 to 7 of EPM2MEM.BIN's cluster equal the image).
+- `cluster`: A cluster number of up to 10 digits (from `file ls -l`). Past the end of the card, the lab returned a status code or read a file-system sector, and wrote nothing.
+- `sector`: Sector 0 to 7 of a 4096-byte memdump within its cluster (lab: sectors 0 to 7 of EPM2MEM.BIN's cluster match the image).
 
-Returns: `LBA:`: the sector number of the cluster's sector. `status =`: 0x0000 when read. `32 rows`: the 512 bytes of the sector.
+Returns: `LBA:`: The sector number of that cluster sector. `status =`: 0x0000 when read. `32 rows`: The 512 bytes of the sector.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1210,23 +1210,23 @@ Camera: `file rawread -c <lba> <sector>`: Prints sector SCT of cluster CLS in he
 camprim.file_memdump(link: Transport, address: Address, length: int) -> int
 ```
 
-Write `length` bytes of block 0's RAM from `address` to EPM2MEM.BIN in the shell's folder; the status.
+Write `length` bytes of block 0 RAM starting at `address` to EPM2MEM.BIN in the shell's folder, and return the status.
 
-Read memory on the camera: dump, then `file ls -l` and `file rawread -c` to bring the bytes back over USB. Once per run. Prefer `camrecipes.dump_memory`, which also reads the file back.
+Use this to read memory on the camera: dump it first, then run `file ls -l` and `file rawread -c` to bring the bytes back over USB. Use once per run. Prefer `camrecipes.dump_memory`, which also reads the file back.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `address`: The range must lie in block 0's RAM, 0x7E421020 to 0x7F1A0FE0.
+- `address`: The range must stay within block 0 RAM, 0x7E421020 to 0x7F1A0FE0.
 - `length`: 16, 82, 256, or 512 to 4096 in steps of 512 (`memdump.lengths`, the lengths that ran in the lab).
 
-Returns: `status =`: 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown).
+Returns: `status =`: 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may appear first (meaning unknown).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1234,7 +1234,7 @@ Example:
 >>> file_memdump(link, 0x7e47b368, 256)
 ```
 
-Camera: `file memdump EPM2MEM.BIN <memaddr> <memlen>`: Writes LEN bytes of memory from (ADR & 0x1FFFFFFF) | 0xA0000000 (the uncached alias) to NAME (8.3) in the shell's folder; whole sectors are written, the file size is LEN; an existing NAME is replaced. Evidence: verified in the firmware code 0x7E5C3415; verified in the emulator lab 2026-12-07 s10: 256 B of 0x7E47B368 equal the image and lab RAM; a failed write (status 0x1418, seen on a second card write in one boot) removed the file of that name.
+Camera: `file memdump EPM2MEM.BIN <memaddr> <memlen>`: Writes LEN bytes of memory from (ADR & 0x1FFFFFFF) | 0xA0000000 (the uncached alias) to NAME (8.3) in the shell's folder. Whole sectors are written, the file size is LEN, and any existing NAME is replaced. Evidence: verified in the firmware code at 0x7E5C3415; verified in the emulator lab 2026-12-07 s10: 256 B at 0x7E47B368 matched the image and lab RAM; a failed write (status 0x1418, seen on a second card write in one boot) removed the file of that name.
 
 #### `file_memdump_grab`
 
@@ -1242,23 +1242,23 @@ Camera: `file memdump EPM2MEM.BIN <memaddr> <memlen>`: Writes LEN bytes of memor
 camprim.file_memdump_grab(link: Transport, grab: int, part: GrabPart) -> int
 ```
 
-Write part `part` of screen grab `grab` (1 to 9) to the card; the status. Card scripts only: over the USB cable the guard refuses it.
+Write part `part` of screen grab `grab` (1 to 9) to the card, and return the status. Card scripts only: the guard rejects this command over the USB cable.
 
-A screen grab from a camera script while a menu shows: the project's grab-to-PNG tool turns parts A and B into a PNG.
+Use this to capture a screen grab from a camera script while a menu is shown; the project's grab-to-PNG tool combines parts A and B into a PNG.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `grab`: 1 to 9: the number of the screen grab in the file name; the address and the length are fixed.
-- `part`: Which line to send: 'A' sends `file memdump EPM2S<grab>A.BIN be1f4200 2150400` (writes the display planes to EPM2S<grab>A.BIN in the card's root: two pages each of the 8-bit menu and icon plane (896 x 600 bytes a page) and of the two 4-bit planes (448 x 600 bytes a page), 0xBE1F4200 to 0xBE4011FF); 'B' sends `file memdump EPM2S<grab>B.BIN 605afaf4 1184` (writes the RAM copies of the 8-bit plane's palette (128 words) and of the shade plane's palette (16 words), each twice, to EPM2S<grab>B.BIN); 'C' sends `file memdump EPM2S<grab>C.BIN 605d7d48 408` (writes the play buffer table (17 records of 24 bytes: size words and the address of each YC buffer) to EPM2S<grab>C.BIN); 'D' sends `file memdump EPM2S<grab>D.BIN be016000 883200` (writes the memory area MENU_BG to EPM2S<grab>D.BIN: the buffer a menu's background picture is decoded to (0xBE016000) and, from offset 0xAC840, the buffer the picture's JPEG file was read to); 'E' sends `file memdump EPM2S<grab>E.BIN bd73e000 3145728` (writes the two pages of the display's video plane (memory area Video, 1024 x 768 pixels of 2 bytes a page) to EPM2S<grab>E.BIN); 'F' sends `file memdump EPM2S<grab>F.BIN 60505f40 512` (writes 512 bytes of the display driver's state to EPM2S<grab>F.BIN: the word at offset 0 is the address of the video page the screen shows); 'G' sends `file memdump EPM2S<grab>G.BIN 6059a8b0 8192` (writes the RAM copy of the picture area's directory to EPM2S<grab>G.BIN: a 32-byte head, then one record of 16 bytes per ROM picture (flash address, length)); 'H' sends `file memdump EPM2S<grab>H.BIN 60515000 4096` (writes the memory manager's table of areas to EPM2S<grab>H.BIN: records of 52 bytes, each with an area's name, the address of its first buffer, a buffer's size, the number of buffers and the area's id); 'I' sends `file memdump EPM2S<grab>I.BIN b7636200 1048576` (writes 1 MiB from the first buffer of the memory area HIGH_ISO (0xB7636200, buffers of 0x43C80 bytes) to EPM2S<grab>I.BIN: on the camera playback's histogram display showed 0xB7636240, a 640 x 480 picture).
+- `grab`: 1 to 9, used as the screen grab number in the file name; the address and length are fixed.
+- `part`: Which command to send: 'A' sends `file memdump EPM2S<grab>A.BIN be1f4200 2150400` (writes the display planes to EPM2S<grab>A.BIN in the card's root: two pages each of the 8-bit menu and icon plane (896 x 600 bytes per page) and of the two 4-bit planes (448 x 600 bytes per page), 0xBE1F4200 to 0xBE4011FF); 'B' sends `file memdump EPM2S<grab>B.BIN 605afaf4 1184` (writes the RAM copies of the 8-bit plane's palette (128 words) and the shade plane's palette (16 words), each twice, to EPM2S<grab>B.BIN); 'C' sends `file memdump EPM2S<grab>C.BIN 605d7d48 408` (writes the play buffer table (17 records of 24 bytes: size words and the address of each YC buffer) to EPM2S<grab>C.BIN); 'D' sends `file memdump EPM2S<grab>D.BIN be016000 883200` (writes the MENU_BG memory area to EPM2S<grab>D.BIN: the buffer where a menu's background picture is decoded (0xBE016000) and, starting at offset 0xAC840, the buffer where the picture's JPEG file was read); 'E' sends `file memdump EPM2S<grab>E.BIN bd73e000 3145728` (writes the two pages of the display's video plane (memory area Video, 1024 x 768 pixels of 2 bytes per page) to EPM2S<grab>E.BIN); 'F' sends `file memdump EPM2S<grab>F.BIN 60505f40 512` (writes 512 bytes of the display driver's state to EPM2S<grab>F.BIN: the word at offset 0 is the address of the video page currently shown on screen); 'G' sends `file memdump EPM2S<grab>G.BIN 6059a8b0 8192` (writes the RAM copy of the picture area's directory to EPM2S<grab>G.BIN: a 32-byte header followed by one 16-byte record per ROM picture containing its flash address and length); 'H' sends `file memdump EPM2S<grab>H.BIN 60515000 4096` (writes the memory manager's table of areas to EPM2S<grab>H.BIN: 52-byte records, each holding an area's name, the address of its first buffer, buffer size, buffer count, and area id); 'I' sends `file memdump EPM2S<grab>I.BIN b7636200 1048576` (writes 1 MiB from the first buffer of the HIGH_ISO memory area (0xB7636200, buffers of 0x43C80 bytes) to EPM2S<grab>I.BIN: on the camera, playback's histogram display showed 0xB7636240, a 640 x 480 picture).
 
-Returns: `status =`: 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may come first (meaning unknown).
+Returns: `status =`: 0x0000 when the file was written; `NO_FAT_CHAIN ??` lines may appear first (meaning unknown).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1266,7 +1266,7 @@ Example:
 >>> file_memdump_grab(link, 1, 'A')
 ```
 
-Camera: `file memdump EPM2S<grab>A.BIN be1f4200 2150400`: Writes the display planes to EPM2S<grab>A.BIN in the card's root: two pages each of the 8-bit menu and icon plane (896 x 600 bytes a page) and of the two 4-bit planes (448 x 600 bytes a page), 0xBE1F4200 to 0xBE4011FF. Evidence: verified in the firmware code 0x7E5C3415 (one write request from the uncached alias, no length limit); verified in the emulator lab 2026-12-08: from a script of runner 2 on armed-2 (Disable IBIS) with the mode screen and two menus showing, 9 dumps in each of 3 runs gave status 0, and the PNG made from parts A and B equals the lab's own screenshot of that moment in every pixel; verified on the camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, and the card file has the length asked for. `file memdump EPM2S<grab>B.BIN 605afaf4 1184`: Writes the RAM copies of the 8-bit plane's palette (128 words) and of the shade plane's palette (16 words), each twice, to EPM2S<grab>B.BIN. Evidence: verified in the emulator lab 2026-12-08, as part A: the words equal the display controller's palette registers at each grab; verified on the camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, and the card file has the length asked for. `file memdump EPM2S<grab>C.BIN 605d7d48 408`: Writes the play buffer table (17 records of 24 bytes: size words and the address of each YC buffer) to EPM2S<grab>C.BIN. Evidence: verified in the emulator lab 2026-12-08: status 0, the table is all zero in the lab (no picture is played there); not run on a camera. `file memdump EPM2S<grab>D.BIN be016000 883200`: Writes the memory area MENU_BG to EPM2S<grab>D.BIN: the buffer a menu's background picture is decoded to (0xBE016000) and, from offset 0xAC840, the buffer the picture's JPEG file was read to. Evidence: verified in the emulator lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the area's address and size are the memory table's (0x60515000), and the JPEG the lab's picture area held was complete at offset 0xAC840 after the load; verified on the camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, and the card file has the length asked for. `file memdump EPM2S<grab>E.BIN bd73e000 3145728`: Writes the two pages of the display's video plane (memory area Video, 1024 x 768 pixels of 2 bytes a page) to EPM2S<grab>E.BIN. Evidence: verified in the emulator lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the display controller's register +0x3C names one of the two pages while the mode screen shows, and the picture is resized into it; the lab moves no pixel; verified on the camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at one stop of the mode screen, and the card file has the length asked for. `file memdump EPM2S<grab>F.BIN 60505f40 512`: Writes 512 bytes of the display driver's state to EPM2S<grab>F.BIN: the word at offset 0 is the address of the video page the screen shows. Evidence: verified in the emulator lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the word equals the display controller's register +0x3C after each of three picture loads; verified on the camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, and the card file has the length asked for. `file memdump EPM2S<grab>G.BIN 6059a8b0 8192`: Writes the RAM copy of the picture area's directory to EPM2S<grab>G.BIN: a 32-byte head, then one record of 16 bytes per ROM picture (flash address, length). Evidence: verified in the emulator lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; verified in the firmware code 0x7E674DF5 (the copy from flash 0x41040000) and 0x7E6753CC (the reader); verified on the camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at one stop of the mode screen, and the card file has the length asked for. `file memdump EPM2S<grab>H.BIN 60515000 4096`: Writes the memory manager's table of areas to EPM2S<grab>H.BIN: records of 52 bytes, each with an area's name, the address of its first buffer, a buffer's size, the number of buffers and the area's id. Evidence: verified in the emulator lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at the mode screen, status 0 in each of 3 runs; the table's addresses of the areas Osd8, Osd16 and Osd256 are the display planes'; verified on the camera 2026-12-09 (the script myset-panel-4 on the build myset-panel-4, Disable IBIS): status 0 at one stop of the mode screen, and the card file has the length asked for. `file memdump EPM2S<grab>I.BIN b7636200 1048576`: Writes 1 MiB from the first buffer of the memory area HIGH_ISO (0xB7636200, buffers of 0x43C80 bytes) to EPM2S<grab>I.BIN: on the camera playback's histogram display showed 0xB7636240, a 640 x 480 picture. Evidence: verified on the camera 2026-12-11: part F of guide-shots run 1, stop 8, and run 2, stop 3 (playback's histogram display) names 0xB7636240; run 2's part I held the picture there, and the memory table (part H, release14 run 1) lists HIGH_ISO's first buffer at 0xB7636200, size 0x43C80, 71 buffers; verified in the emulator lab 2026-12-11: status 0 in a one-line probe script at live view, 3 runs, and the camera started again.
+Camera: `file memdump EPM2S<grab>A.BIN be1f4200 2150400`: Writes the display planes to EPM2S<grab>A.BIN in the card's root: two pages each of the 8-bit menu and icon plane (896 x 600 bytes per page) and of the two 4-bit planes (448 x 600 bytes per page), 0xBE1F4200 to 0xBE4011FF. Evidence: verified in the firmware code at 0x7E5C3415 (one write request from the uncached alias, with no length limit); verified in the emulator lab 2026-12-08: from a runner 2 script on armed-2 (Disable IBIS) with the mode screen and two menus showing, 9 dumps in each of 3 runs returned status 0, and the PNG built from parts A and B matched the lab's own screenshot of that moment pixel for pixel; verified on the camera 2026-12-09 (script myset-panel-4 on build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, with the card file at the requested length. `file memdump EPM2S<grab>B.BIN 605afaf4 1184`: Writes the RAM copies of the 8-bit plane's palette (128 words) and the shade plane's palette (16 words), each twice, to EPM2S<grab>B.BIN. Evidence: verified in the emulator lab 2026-12-08, as with part A: the words matched the display controller's palette registers at each grab; verified on the camera 2026-12-09 (script myset-panel-4 on build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, with the card file at the requested length. `file memdump EPM2S<grab>C.BIN 605d7d48 408`: Writes the play buffer table (17 records of 24 bytes: size words and the address of each YC buffer) to EPM2S<grab>C.BIN. Evidence: verified in the emulator lab 2026-12-08: status 0, with the table all zero in the lab (no picture is played there); not run on a camera. `file memdump EPM2S<grab>D.BIN be016000 883200`: Writes the MENU_BG memory area to EPM2S<grab>D.BIN: the buffer where a menu's background picture is decoded (0xBE016000) and, starting at offset 0xAC840, the buffer where the picture's JPEG file was read. Evidence: verified in the emulator lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the area's address and size match the memory table (0x60515000), and the JPEG held in the lab's picture area was complete at offset 0xAC840 after the load; verified on the camera 2026-12-09 (script myset-panel-4 on build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, with the card file at the requested length. `file memdump EPM2S<grab>E.BIN bd73e000 3145728`: Writes the two pages of the display's video plane (memory area Video, 1024 x 768 pixels of 2 bytes per page) to EPM2S<grab>E.BIN. Evidence: verified in the emulator lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the display controller's register +0x3C names one of the two pages while the mode screen is shown, and the picture is resized into it; the lab moves no pixels; verified on the camera 2026-12-09 (script myset-panel-4 on build myset-panel-4, Disable IBIS): status 0 at one stop of the mode screen, with the card file at the requested length. `file memdump EPM2S<grab>F.BIN 60505f40 512`: Writes 512 bytes of the display driver's state to EPM2S<grab>F.BIN: the word at offset 0 is the address of the video page currently shown on screen. Evidence: verified in the emulator lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; the word matched the display controller's register +0x3C after each of three picture loads; verified on the camera 2026-12-09 (script myset-panel-4 on build myset-panel-4, Disable IBIS): status 0 at five stops of the mode screen, with the card file at the requested length. `file memdump EPM2S<grab>G.BIN 6059a8b0 8192`: Writes the RAM copy of the picture area's directory to EPM2S<grab>G.BIN: a 32-byte header followed by one 16-byte record per ROM picture (flash address, length). Evidence: verified in the emulator lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at three stops of the mode screen, status 0 in each of 3 runs; verified in the firmware code at 0x7E674DF5 (the copy from flash 0x41040000) and 0x7E6753CC (the reader); verified on the camera 2026-12-09 (script myset-panel-4 on build myset-panel-4, Disable IBIS): status 0 at one stop of the mode screen, with the card file at the requested length. `file memdump EPM2S<grab>H.BIN 60515000 4096`: Writes the memory manager's table of areas to EPM2S<grab>H.BIN: 52-byte records, each holding an area's name, the address of its first buffer, buffer size, buffer count, and area id. Evidence: verified in the emulator lab 2026-12-09: from the script modescreen-shot-1 of runner 2 on myset-panel-3 (Disable IBIS) at the mode screen, status 0 in each of 3 runs; the table's addresses for Osd8, Osd16, and Osd256 match the display planes; verified on the camera 2026-12-09 (script myset-panel-4 on build myset-panel-4, Disable IBIS): status 0 at one stop of the mode screen, with the card file at the requested length. `file memdump EPM2S<grab>I.BIN b7636200 1048576`: Writes 1 MiB from the first buffer of the HIGH_ISO memory area (0xB7636200, buffers of 0x43C80 bytes) to EPM2S<grab>I.BIN: on the camera, playback's histogram display showed 0xB7636240, a 640 x 480 picture. Evidence: verified on the camera 2026-12-11: part F of guide-shots run 1, stop 8, and run 2, stop 3 (playback's histogram display) names 0xB7636240; run 2's part I contained the picture there, and the memory table (part H, release14 run 1) lists HIGH_ISO's first buffer at 0xB7636200, size 0x43C80, 71 buffers; verified in the emulator lab 2026-12-11: status 0 in a one-line probe script at live view across 3 runs, and the camera started up again normally.
 
 #### `damage_get`
 
@@ -1274,21 +1274,21 @@ Camera: `file memdump EPM2S<grab>A.BIN be1f4200 2150400`: Writes the display pla
 camprim.damage_get(link: Transport) -> int
 ```
 
-The count of damage records the firmware keeps.
+Return the number of damage records kept by the firmware.
 
-Check whether the camera recorded a fault.
+Use this to check whether the camera has recorded a fault.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `damage num:`: the count of recorded damage events (inferred from the name).
+Returns: `damage num:`: The count of recorded damage events (inferred from the name).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1305,18 +1305,18 @@ Camera: `damage get`: Prints the number of damage records. Evidence: verified in
 camprim.res(link: Transport) -> dict[str, int]
 ```
 
-Each resource mode and its number.
+Return each resource mode and its number.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `RES_MODE_* rows`: each resource mode and its number.
+Returns: `RES_MODE_* rows`: Each resource mode and its number.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1333,20 +1333,20 @@ Camera: `res`: Prints the resource mode list. Evidence: verified in the emulator
 camprim.shell_help(link: Transport) -> tuple[str, ...]
 ```
 
-The command families of the shell.
+Return the shell's command families.
 
-The harmless first line: it proves the USB route works.
+This is a harmless first command to verify that the USB connection works.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: `Usr commands:`: the 54 command family names.
+Returns: `Usr commands:`: The 54 command family names.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1363,21 +1363,21 @@ Camera: `help`: Prints the 54 family names. Evidence: verified on the camera.
 camprim.echo(link: Transport, word: str) -> str
 ```
 
-Print `word` (1 to 32 letters, digits, `_`, `.` or `-`); return the answer.
+Print `word` (1 to 32 letters, digits, `_`, `.`, or `-`) and return the response.
 
-Put a marker into a transcript.
+Use this to insert a marker into a transcript.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `word`: 1 to 32 letters, digits, `_`, `.` or `-`.
+- `word`: 1 to 32 letters, digits, `_`, `.`, or `-`.
 
-Returns: `the word`: the argument, unchanged.
+Returns: `the word`: The argument, unchanged.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1386,7 +1386,7 @@ Example:
 'marker'
 ```
 
-Camera: `echo <word>`: Prints its arguments (a marker in a transcript). Evidence: verified in the emulator lab.
+Camera: `echo <word>`: Prints its arguments (useful as a marker in a transcript). Evidence: verified in the emulator lab.
 
 #### `mcon_get_camera_info`
 
@@ -1394,22 +1394,22 @@ Camera: `echo <word>`: Prints its arguments (a marker in a transcript). Evidence
 camprim.mcon_get_camera_info(link: Transport, info: InfoId) -> int
 ```
 
-A setting's value read through the mode controller.
+Read a setting's value through the mode controller.
 
-The same reading as `app Get_CameraInfo`.
+Returns the same value as `app Get_CameraInfo`.
 
 Arguments:
 
-- `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `info`: One of `info_ids`: the 736 ids from 0 to 1034 that `app tool getmodeinfo` lists.
+- `link`: An open camera link (`camlink.open_shell` or `camlink.open_link`).
+- `info`: One of `info_ids`: the 736 IDs from 0 to 1034 listed by `app tool getmodeinfo`.
 
-Returns: `value:`: the setting's value; its meaning is in the Settings table of the camera API reference.
+Returns: `value:`: The setting's value. See the Settings table in the camera API reference for its meaning.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's reply could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1426,20 +1426,20 @@ Camera: `mcon Get_CameraInfo <info>`: Reads a setting. Evidence: verified in the
 camprim.mcon_camera_get(link: Transport, which: Literal['camera_get', 'camera_get2']) -> int
 ```
 
-The mode controller's camera state (`camera_get`) or its number of the shooting mode (`camera_get2`).
+Read the mode controller's camera state (`camera_get`) or shooting mode number (`camera_get2`).
 
 Arguments:
 
-- `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `which`: Which line to send: 'camera_get' sends `mcon if camera_get` (prints the mcon camera state (0 P, 1 after a mode change in the lab)); 'camera_get2' sends `mcon if camera_get2` (prints the shooting mode: 1 P, 2 A, 4 M (lab)).
+- `link`: An open camera link (`camlink.open_shell` or `camlink.open_link`).
+- `which`: Which command to send: 'camera_get' sends `mcon if camera_get`, which prints the mcon camera state (0 for P, 1 after a mode change in the lab); 'camera_get2' sends `mcon if camera_get2`, which prints the shooting mode (1 for P, 2 for A, 4 for M in the lab).
 
-Returns: For 'camera_get': `value:`: 0 in P at start, 1 after a mode change in the lab; meaning unknown. For 'camera_get2': `value:`: a mode number; meaning of each number unknown.
+Returns: For 'camera_get': `value:` is 0 in P at startup and 1 after a mode change in the lab; its meaning is unknown. For 'camera_get2': `value:` is a mode number; the meaning of each number is unknown.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's reply could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1448,7 +1448,7 @@ Example:
 0
 ```
 
-Camera: `mcon if camera_get`: Prints the mcon camera state (0 P, 1 after a mode change in the lab). Evidence: verified in the emulator lab. `mcon if camera_get2`: Prints the shooting mode: 1 P, 2 A, 4 M (lab). Evidence: verified in the emulator lab.
+Camera: `mcon if camera_get`: Prints the mcon camera state (0 for P, 1 after a mode change in the lab). Evidence: verified in the emulator lab. `mcon if camera_get2`: Prints the shooting mode (1 for P, 2 for A, 4 for M in the lab). Evidence: verified in the emulator lab.
 
 #### `sdk_api`
 
@@ -1456,23 +1456,23 @@ Camera: `mcon if camera_get`: Prints the mcon camera state (0 P, 1 after a mode 
 camprim.sdk_api(link: Transport, query: SdkQuery, arguments: str = '') -> SdkReply
 ```
 
-Call one SDK test wrapper (`query` from `sdk_queries`, `arguments` from `sdk_query_args`).
+Call an SDK test wrapper (`query` from `sdk_queries`, `arguments` from `sdk_query_args`).
 
-Read state through the camera's API; see the table of queries. Prefer `camrecipes.read_shutter_count` for l06.
+Reads state through the camera's API; see the table of queries. Prefer `camrecipes.read_shutter_count` for l06.
 
 Arguments:
 
-- `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `query`: One of 'l01', 'l04', 'l05', 'l06', 'l07', 'l08', 'A06', 'A07', 'A08', 'A12', 'A13', 'A20', 'A21', 'A22', 'A27', 'A29', 'A34', 'B02', 'B08', 'B22', 'B27', 'E01', 'F01', 'F02', 'F03', 'F06', 'F13', 'F19', 'F20', 'M03', 'M09', 'M12', 'M16', 'M17', 'M30', 'M35', 'M37', 'M39', 'M57', 'M71', 'M75', 'M77': one of `sdk_queries` (the table below).
-- `arguments`: Only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none.
+- `link`: An open camera link (`camlink.open_shell` or `camlink.open_link`).
+- `query`: One of 'l01', 'l04', 'l05', 'l06', 'l07', 'l08', 'A06', 'A07', 'A08', 'A12', 'A13', 'A20', 'A21', 'A22', 'A27', 'A29', 'A34', 'B02', 'B08', 'B22', 'B27', 'E01', 'F01', 'F02', 'F03', 'F06', 'F13', 'F19', 'F20', 'M03', 'M09', 'M12', 'M16', 'M17', 'M30', 'M35', 'M37', 'M39', 'M57', 'M71', 'M75', 'M77'—one of `sdk_queries` in the table below.
+- `arguments`: Only the arguments tested in the lab, listed in `sdk_query_args` (the Sent with column of the table below); a query without an entry takes no arguments.
 
-Returns: `Class::method`: the API method the query called, for example `Maintenance::getApiVersion`. `result`: the method's result code. `NAME value lines`: the values the method returns; `sdk api l06` gives API_MAINTENANCE_* counters in hex (RELEASE is the shutter count).
+Returns: `Class::method`: The API method called by the query, for example `Maintenance::getApiVersion`. `result`: The method's result code. `NAME value lines`: The values returned by the method; `sdk api l06` returns API_MAINTENANCE_* counters in hex (RELEASE is the shutter count).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's reply could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1481,7 +1481,7 @@ Example:
 SdkReply(method='CameraCommon::getModeDialState', values={}, words=('API_MODE_DIAL_P',))
 ```
 
-Camera: `sdk api <query>`: The 636 SDK API wrappers; classes in the SDK API table of the camera shell guide. Evidence: verified in the emulator lab (NOTES 2).
+Camera: `sdk api <query>`: The 636 SDK API wrappers; classes are listed in the SDK API table of the camera shell guide. Evidence: verified in the emulator lab (NOTES 2).
 
 #### `counters`
 
@@ -1489,15 +1489,15 @@ Camera: `sdk api <query>`: The 636 SDK API wrappers; classes in the SDK API tabl
 camprim.counters(reply: SdkReply) -> dict[str, int]
 ```
 
-The maintenance counters of `sdk api l06` by name (RELEASE is the shutter count).
+Return the maintenance counters from `sdk api l06` by name (RELEASE is the shutter count).
 
-Pass the reply of `sdk_api(link, "l06")`. `camrecipes.read_shutter_count` does both steps.
+Pass the reply from `sdk_api(link, "l06")`. `camrecipes.read_shutter_count` handles both steps.
 
 Arguments:
 
-- `reply`: An `sdk api` reply (`SdkReply`), normally of query l06.
+- `reply`: An `sdk api` reply (`SdkReply`), typically from query l06.
 
-Returns: Counter name (without API_MAINTENANCE_) -> count. RELEASE is the number of pictures taken.
+Returns: A mapping from counter name (without the API_MAINTENANCE_ prefix) to count. RELEASE is the number of pictures taken.
 
 Example:
 
@@ -1506,7 +1506,7 @@ Example:
 13214
 ```
 
-Camera: Maintenance counters of `sdk api l06` (API_MAINTENANCE_*); camera 2026-12-07 and every release run.
+Camera: Maintenance counters from `sdk api l06` (API_MAINTENANCE_*); camera 2026-12-07 and every release run.
 
 #### `peek`
 
@@ -1514,22 +1514,22 @@ Camera: Maintenance counters of `sdk api l06` (API_MAINTENANCE_*); camera 2026-1
 camprim.peek(link: Transport, address: Address, length: int) -> bytes
 ```
 
-`length` bytes of camera RAM from `address` (uncached view, even address, at most 2 MiB).
+Read `length` bytes of camera RAM starting at `address` (uncached view, even address, at most 2 MiB).
 
-The raw read under every memory word below. Use a named word function when one exists; use peek for stream and page data. The link checks the range before it sends.
+This is the raw read behind every memory-word function below. Use a named word function when one exists; use peek for stream and page data. The link validates the range before sending.
 
 Arguments:
 
-- `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `address`: Where to start, in the uncached view (0xA0000000 and up); even.
-- `length`: How many bytes, 2 to `camlink.PEEK_MAX`.
+- `link`: An open camera link (`camlink.open_shell` or `camlink.open_link`).
+- `address`: Starting address in the uncached view (0xA0000000 and up); must be even.
+- `length`: Number of bytes to read, from 2 to `camlink.PEEK_MAX`.
 
-Returns: The bytes read, `length` of them.
+Returns: The `length` bytes read.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1538,7 +1538,7 @@ Example:
 b'\x02\x00\x00\x00'
 ```
 
-Camera: The project's PTP operation peek (`camlink.PEEK`) in the usb-tools builds; camera 2026-12-11 (the live view stream) and 2026-12-12.
+Camera: The project's peek PTP operation (`camlink.PEEK`) in the usb-tools builds; camera 2026-12-11 (the live view stream) and 2026-12-12.
 
 #### `live`
 
@@ -1546,21 +1546,21 @@ Camera: The project's PTP operation peek (`camlink.PEEK`) in the usb-tools build
 camprim.live(link: Transport, mode: LiveMode) -> int
 ```
 
-Send 0x9487 live with `mode`; return the camera's answer code.
+Send the 0x9487 live command with `mode` and return the camera's response code.
 
-Starts or ends the camera's PC shooting session. `camlive.start_session` sends the right mode; call it yourself only to open or close a session by hand.
+Starts or ends the camera's PC shooting session. `camlive.start_session` sends the appropriate mode; call this directly only to open or close a session manually.
 
 Arguments:
 
-- `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `mode`: The session mode (`LiveMode`): SHOOT, the WRITES_OFF variants, OPEN_ONLY or END_SESSION.
+- `link`: An open camera link (`camlink.open_shell` or `camlink.open_link`).
+- `mode`: The session mode (`LiveMode`): SHOOT, the WRITES_OFF variants, OPEN_ONLY, or END_SESSION.
 
-Returns: The camera's PTP answer code; 0x2001 is OK.
+Returns: The camera's PTP response code (0x2001 means OK).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1577,21 +1577,21 @@ Camera: PTP operation 0x9487 live (`camlink.LIVE_PARAMETERS`); camera 2026-12-11
 camprim.word(link: Transport, address: Address) -> int
 ```
 
-The 32-bit word at `address`.
+Read the 32-bit word at `address`.
 
-Reads one little-endian 32-bit word with one peek. The state words below use it.
+Reads a single little-endian 32-bit word using one peek. The state-word functions below build on it.
 
 Arguments:
 
-- `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
-- `address`: The word's address, in the uncached view, a multiple of 2.
+- `link`: An open camera link (`camlink.open_shell` or `camlink.open_link`).
+- `address`: Address of the word in the uncached view; must be a multiple of 2.
 
 Returns: The word's value.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1600,7 +1600,7 @@ Example:
 2
 ```
 
-Camera: One `peek` of 4 bytes; camera 2026-12-12.
+Camera: A single 4-byte `peek`; camera 2026-12-12.
 
 #### `mov_task_state`
 
@@ -1608,20 +1608,20 @@ Camera: One `peek` of 4 bytes; camera 2026-12-12.
 camprim.mov_task_state(link: Transport) -> int
 ```
 
-MOV_TASK's state number.
+Read MOV_TASK's state number.
 
-2 ready (movie live view), 5 starting, 6 recording, 10 ending, 11 back to ready. A movie start goes only in 2 and a first end only in 6; `camrecipes.movie_ready` and `stop_recording` check it for you.
+States: 2 is ready (movie live view), 5 is starting, 6 is recording, 10 is ending, and 11 is returning to ready. Recording can only start in state 2 and first end in state 6; `camrecipes.movie_ready` and `stop_recording` check this for you.
 
 Arguments:
 
-- `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
+- `link`: An open camera link (`camlink.open_shell` or `camlink.open_link`).
 
 Returns: The state number.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1638,20 +1638,20 @@ Camera: Word (4) of MOV_TASK's context, `MOV_STATE` 0xA05B03D0 (dispatcher 0x7E6
 camprim.mov_task_function(link: Transport) -> int
 ```
 
-MOV_TASK's state function.
+Return MOV_TASK's current state function.
 
-The function MOV_TASK runs in its state. Read it with the state number: a command is sent only when both agree (`MOV_FN_READY` with 2, `MOV_FN_RECORDING` with 6, `MOV_ENDED` with 10).
+This is the function MOV_TASK runs in its current state. Read it together with the state number: a command is sent only when both agree (`MOV_FN_READY` with 2, `MOV_FN_RECORDING` with 6, `MOV_ENDED` with 10).
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: The function's address, for example 0x7E6C48D0 (ready).
+Returns: The address of the state function, for example 0x7E6C48D0 (ready).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1668,20 +1668,20 @@ Camera: Word (0) of MOV_TASK's context, `MOV_CONTEXT` 0xA05B03CC; camera 2026-12
 camprim.movrec_stop_words(link: Transport) -> dict[str, int]
 ```
 
-The words of `STOP_WORDS`, by name.
+Return the words of `STOP_WORDS`, keyed by name.
 
-Read when a recording stopped by itself, to tell an error, a buffer overflow and the time limit apart.
+Read this when a recording stops on its own to tell apart an error, a buffer overflow, and the time limit.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: Name -> word for each of `STOP_WORDS`: MOVREC's function and state, its stop cause (3 error, 4 buffer overflow, 5 time limit) and the AVSCA stop word (1 after an error, overflow or stop).
+Returns: A mapping of name to word for each entry in `STOP_WORDS`: MOVREC's function and state, its stop cause (3 for error, 4 for buffer overflow, 5 for time limit), and the AVSCA stop word (1 after an error, overflow, or stop).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1689,7 +1689,7 @@ Example:
 >>> movrec_stop_words(link)["MOVREC stop cause (byte 0)"]  # 5: the time limit
 ```
 
-Camera: 0x605B1F48/4C, 0x602ADFF4 (set at 0x7E6EED69, 0x7E6EED7D, 0x7E6EE006) and 0x60730810 (0x7E6D8900); read and said on the camera 2026-12-12.
+Camera: 0x605B1F48/4C, 0x602ADFF4 (set at 0x7E6EED69, 0x7E6EED7D, 0x7E6EE006), and 0x60730810 (0x7E6D8900); read and reported on the camera 2026-12-12.
 
 #### `gui_state`
 
@@ -1697,20 +1697,20 @@ Camera: 0x605B1F48/4C, 0x602ADFF4 (set at 0x7E6EED69, 0x7E6EED7D, 0x7E6EE006) an
 camprim.gui_state(link: Transport) -> int
 ```
 
-The camera's GUI state.
+Return the camera's current GUI state.
 
-Tells which screen the camera shows: 0x5000 live view at start-up, 0x5100 still live view, 0x5101 focusing, 0x5300 live view while it shoots for the PC, 0x5302 saving a photo taken during a recording, 0x6003 the USB screen. `camrecipes.return_to_live_view` brings it back to live view.
+Indicates which screen the camera is showing: 0x5000 for live view at start-up, 0x5100 for still live view, 0x5101 for focusing, 0x5300 for live view while shooting for the PC, 0x5302 for saving a photo taken during a recording, and 0x6003 for the USB screen. Use `camrecipes.return_to_live_view` to return to live view.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: The 16-bit GUI state.
+Returns: The 16-bit GUI state value.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1727,20 +1727,20 @@ Camera: The card runner's copy at `GUI_STATE` 0xBE4FD096 (log-menu state block 0
 camprim.media_writing(link: Transport) -> bool
 ```
 
-True while the camera writes a photo to the card (`MEDIA_WRITING`).
+Return True while the camera is writing a photo to the card (`MEDIA_WRITING`).
 
-Send nothing but peeks while it is True: a card scan or a movie line during a photo's save froze the camera. `camrecipes.wait_card_idle` waits it out for you.
+Send only peeks while this is True: a card scan or a movie line while saving a photo froze the camera. Use `camrecipes.wait_card_idle` to wait until it finishes.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: True while the camera writes a photo to the card.
+Returns: True while the camera is writing a photo to the card.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1757,20 +1757,20 @@ Camera: MediaCtrl::isMediaWriting's word `MEDIA_WRITING` 0xA02B0D08 (set by Reco
 camprim.media_state(link: Transport) -> int
 ```
 
-The media state the movie start check reads: the override when it is set, else the card's (0xF000 ready).
+Return the media state read by the movie start check: the override if set, otherwise the card's state (0xF000 when ready).
 
-A movie starts only at 0xF000 (card ready). `camh264` reads it before a start to report a missing or full card.
+A movie starts only when the state is 0xF000 (card ready). `camh264` reads this before starting to report a missing or full card.
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: The media state: 0xF000 ready; 0x1001 no card.
+Returns: The media state: 0xF000 for ready; 0x1001 for no card.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1787,9 +1787,9 @@ Camera: `MEDIA_OVERRIDE` 0xA02B1FA4 and `MEDIA_STATE` 0xA02B1FA0, read by isTake
 camprim.recorder_limit(link: Transport) -> int
 ```
 
-The recorder's frame limit (frames; 47850 on the camera, 2026-12-11).
+Return the recorder's frame limit (in frames; 47850 on the camera, 2026-12-11).
 
-The number of frames after which the recorder stops by itself; `camh264` restarts before it.
+This is the number of frames after which the recorder stops on its own; `camh264` restarts before reaching it.
 
 Arguments:
 
@@ -1799,8 +1799,8 @@ Returns: The frame limit (47850 on the camera).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1817,20 +1817,20 @@ Camera: Field (40) of the recorder's context, `LIMIT` 0xA05B1D44; camera 2026-12
 camprim.card_write_switch(link: Transport) -> int
 ```
 
-The card-write switch word: 0 off, else 1 + the movie writes skipped.
+Return the card-write switch word: 0 when off, otherwise 1 + the number of movie writes skipped.
 
-Shows whether the usb-tools build skips the movie's card writes (live 0x101 and 0x102 switch it on).
+Indicates whether the usb-tools build skips writing the movie to the card (live 0x101 and 0x102 turn it on).
 
 Arguments:
 
 - `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: 0 when the movie is written to the card, else 1 + the number of movie writes skipped.
+Returns: 0 when the movie is written to the card; otherwise 1 + the number of movie writes skipped.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1847,9 +1847,9 @@ Camera: `camlink.WRITES_OFF_WORD` of the usb-tools builds; camera 2026-12-11.
 camprim.stream_address(link: Transport) -> int
 ```
 
-The pool table's word that holds the H.264 stream's start (0 until a recording made it).
+Return the pool table word holding the H.264 stream's start address (0 until a recording creates it).
 
-Where `camh264` finds the H.264 stream. It is 0 until the first recording of the session starts.
+This is where `camh264` finds the H.264 stream. It stays 0 until the first recording of the session starts.
 
 Arguments:
 
@@ -1859,8 +1859,8 @@ Returns: The stream's start address, or 0.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1876,20 +1876,20 @@ Camera: Pool table entry 89 "AV middle Work", `RING_ENTRY` 0xA05B25A4; camera 20
 camprim.shown_page(link: Transport) -> int
 ```
 
-The address of the video page the display shows.
+Return the address of the video page currently shown on the display.
 
-`camlive` reads the page at this address to show the live view without a recording.
+`camlive` reads the page at this address to display live view without recording.
 
 Arguments:
 
-- `link`: The open camera link (`camlink.open_shell` or `camlink.open_link`).
+- `link`: An open camera link (`camlink.open_shell` or `camlink.open_link`).
 
-Returns: The address of the video page shown.
+Returns: The address of the currently displayed video page.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1905,20 +1905,20 @@ Camera: `SHOWN` 0xA0505F40 (uncached 0x60505F40); camera 2026-12-11.
 camprim.find_samples(peek: Callable[[int, int], bytes]) -> int
 ```
 
-Return the address of the video encoder's first sample object, found in the framework heap.
+Return the address of the video encoder's first sample object in the framework heap.
 
-Finds where the encoder keeps its 60 video samples, so that `video_samples` can read the frames' places in one peek. Call it after a recording started.
+Locates where the encoder stores its 60 video samples so `video_samples` can read the frame positions in a single peek. Call this after a recording has started.
 
 Arguments:
 
-- `peek`: A reader of camera RAM, `link.peek` or a test fake: (address, length) -> bytes.
+- `peek`: A camera RAM reader, either `link.peek` or a test fake: (address, length) -> bytes.
 
 Returns: The address of the first video sample object.
 
 Errors:
 
-- `UnavailableError`: when the heap holds no row of 60 video samples (the camera does not record).
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
+- `UnavailableError`: The heap contains no row of 60 video samples (the camera is not recording).
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
 
 Example:
 
@@ -1926,7 +1926,7 @@ Example:
 >>> first = find_samples(link.peek)  # after a recording started
 ```
 
-Camera: The framework heap `HEAP` 0xA02C02A0 (FUN_7eec5f4a) and the sample class 0x7F02FDA8; camera 2026-12-11 (87 samples on the heap while recording).
+Camera: Framework heap `HEAP` 0xA02C02A0 (FUN_7eec5f4a) and sample class 0x7F02FDA8; camera 2026-12-11 (87 samples on the heap while recording).
 
 #### `sample_row`
 
@@ -1934,21 +1934,21 @@ Camera: The framework heap `HEAP` 0xA02C02A0 (FUN_7eec5f4a) and the sample class
 camprim.sample_row(peek: Callable[[int, int], bytes], first: int) -> bool
 ```
 
-True when `first` still starts `VIDEO_SAMPLES` video sample objects (their class words), in one peek.
+Return True if `first` still points to the start of `VIDEO_SAMPLES` video sample objects (checked via their class words in a single peek).
 
-Checks that an address found earlier still holds the samples, before `video_samples` trusts it.
+Verifies that a previously found address still holds the samples before `video_samples` relies on it.
 
 Arguments:
 
-- `peek`: A reader of camera RAM, `link.peek` or a test fake: (address, length) -> bytes.
-- `first`: The address from `find_samples`.
+- `peek`: A camera RAM reader, either `link.peek` or a test fake: (address, length) -> bytes.
+- `first`: The address returned by `find_samples`.
 
-Returns: True when `VIDEO_SAMPLES` sample objects still start there.
+Returns: True if `VIDEO_SAMPLES` sample objects still start at that address.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1957,7 +1957,7 @@ Example:
 True
 ```
 
-Camera: The sample class word 0x7F02FDA8 of each object, one peek; camera 2026-12-11.
+Camera: Sample class word 0x7F02FDA8 of each object, read in one peek; camera 2026-12-11.
 
 #### `video_samples`
 
@@ -1965,21 +1965,21 @@ Camera: The sample class word 0x7F02FDA8 of each object, one peek; camera 2026-1
 camprim.video_samples(peek: Callable[[int, int], bytes], first: int) -> dict[int, VideoSample]
 ```
 
-Frame number -> its sample, from one `peek` (`link.peek`) of the 60 samples from `first`.
+Return a mapping from frame number to sample, read in one `peek` (`link.peek`) of the 60 samples starting at `first`.
 
-Gives each frame's place in the stream, so that `camh264` can cut the stream into frames.
+Provides each frame's position in the stream so `camh264` can split the stream into individual frames.
 
 Arguments:
 
-- `peek`: A reader of camera RAM, `link.peek` or a test fake: (address, length) -> bytes.
-- `first`: The address from `find_samples`.
+- `peek`: A camera RAM reader, either `link.peek` or a test fake: (address, length) -> bytes.
+- `first`: The address returned by `find_samples`.
 
-Returns: Frame number -> `VideoSample` (start address, byte count + 1 while in flight, in-flight flag).
+Returns: A mapping of frame number to `VideoSample` (start address, byte count + 1 while in flight, in-flight flag).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -1987,7 +1987,7 @@ Example:
 >>> for frame, sample in video_samples(link.peek, first).items(): ...
 ```
 
-Camera: Fields +0x50, +0x58, +0x64 and +0x68 of each sample object; camera 2026-12-11.
+Camera: Fields +0x50, +0x58, +0x64, and +0x68 of each sample object; camera 2026-12-11.
 
 ### Layer 2, `camrecipes`
 
@@ -1997,21 +1997,21 @@ Camera: Fields +0x50, +0x58, +0x64 and +0x68 of each sample object; camera 2026-
 camrecipes.movie_ready(cam: Cam, wait_for: float = 10.0) -> bool
 ```
 
-True once MOV_TASK is in state 2 with the ready function, looked at every `POLL` for `wait_for`.
+Return True once MOV_TASK reaches state 2 with the ready function, polling every `POLL` for up to `wait_for`.
 
-Use it before you send a movie start yourself; `send_start` already calls it.
+Call this before sending a movie start command yourself; `send_start` already calls it.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
-- `wait_for`: The longest wait, in seconds.
+- `cam`: The recipe context containing the link, output sink, wait function, and clock (`Cam`).
+- `wait_for`: Maximum wait time in seconds.
 
-Returns: True when MOV_TASK is ready; False after `wait_for` (the state and function are said).
+Returns: True when MOV_TASK is ready; False if `wait_for` elapses first (the current state and function are reported).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2028,21 +2028,21 @@ Camera: `MOV_STATE` and `MOV_CONTEXT`; camera 2026-12-12 (movx1 to movx5).
 camrecipes.past_start(cam: Cam, wait_for: float = 10.0) -> int
 ```
 
-MOV_TASK's state once it is not 5 (starting), or 5 after `wait_for`.
+Wait until MOV_TASK leaves state 5 (starting) and return its new state, or return 5 if `wait_for` elapses.
 
-A first end in state 5 is held by MOV_TASK and never answers, so a stop waits for this first.
+MOV_TASK holds an initial stop command sent in state 5 and never replies, so stopping a recording waits for this first.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
-- `wait_for`: The longest wait, in seconds.
+- `cam`: The recipe context containing the link, output sink, wait function, and clock (`Cam`).
+- `wait_for`: Maximum wait time in seconds.
 
-Returns: MOV_TASK's state number once it is not 5, or 5 after the wait.
+Returns: MOV_TASK's state number once it is no longer 5, or 5 after the wait.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2059,24 +2059,24 @@ Camera: `MOV_STATE`; RECORD_END is held in state 5 (0x7E6C58D4); camera 2026-12-
 camrecipes.send_start(cam: Cam) -> MovReply | None
 ```
 
-Send the movie task's start once it is ready (`movie_ready`); None when the allow-list refused it.
+Send the movie task's start command once it is ready (`movie_ready`), returning None if the allow-list rejected it.
 
-Use `start_recording` unless you need the camera's answer text. It waits for MOV_TASK, for the card and for a photo's save, then sends `mov exec 1`.
+Use `start_recording` unless you need the camera's reply text. This waits for MOV_TASK, the card, and any pending photo save, then sends `mov exec 1`.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: The recipe context containing the link, output sink, wait function, and clock (`Cam`).
 
-Returns: The movie task's answer (`MovReply`), or None when the allow-list refused the line.
+Returns: The movie task's reply (`MovReply`), or None if the allow-list rejected the line.
 
 Errors:
 
-- `NotInLiveView`: the camera is not in live view.
-- `RecordingNotReady`: MOV_TASK was not ready (state 2 with `MOV_FN_READY`) within `MOV_READY_WAIT` s.
-- `UnavailableError`: as the link, or when the line gets no answer in `camprim.LINE_WAIT` s.
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `CardBusy`: the camera still wrote to the card after `CARD_WAIT` s; the movie line was not sent.
-- `PhotoPending`: a movie start within `PHOTO_WAIT` s of a photo whose save was not seen; nothing was sent.
+- `NotInLiveView`: The camera is not in live view.
+- `RecordingNotReady`: MOV_TASK did not become ready (state 2 with `MOV_FN_READY`) within `MOV_READY_WAIT` s.
+- `UnavailableError`: The link failed, or the command received no reply within `camprim.LINE_WAIT` s.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `CardBusy`: The camera was still writing to the card after `CARD_WAIT` s; the movie command was not sent.
+- `PhotoPending`: A movie start was attempted within `PHOTO_WAIT` s of a photo whose save was not observed; nothing was sent.
 
 Example:
 
@@ -2093,26 +2093,26 @@ Camera: `mov exec 1` (MOV_CMD_RECORD_START to MOV_TASK); camera 2026-12-12, movx
 camrecipes.start_recording(cam: Cam) -> bool
 ```
 
-Start a movie recording with the movie task's own command; True when the movie task took it.
+Start a movie recording using the movie task's own command, returning True if the movie task accepted it.
 
 Proof: camera 2026-12-12 (movx1, c4314440).
 
-The start for a recording you control from the PC; it is below the GUI, so no menu or movie button state is needed. Do not take a photo while it runs: end it first.
+Starts a PC-controlled recording below the GUI layer, so no menu or movie button state is required. Do not take a photo while it is running; stop the recording first.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: The recipe context containing the link, output sink, wait function, and clock (`Cam`).
 
-Returns: True when the movie task took the start.
+Returns: True if the movie task accepted the start command.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
-- `CardBusy`: the camera still wrote to the card after `CARD_WAIT` s; the movie line was not sent.
-- `PhotoPending`: a movie start within `PHOTO_WAIT` s of a photo whose save was not seen; nothing was sent.
-- `NotInLiveView`: the camera is not in live view; nothing was sent.
-- `RecordingNotReady`: MOV_TASK is not in the state the movie line needs; the line was not sent.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
+- `CardBusy`: The camera was still writing to the card after `CARD_WAIT` s; the movie command was not sent.
+- `PhotoPending`: A movie start was attempted within `PHOTO_WAIT` s of a photo whose save was not observed; nothing was sent.
+- `NotInLiveView`: The camera is not in live view; nothing was sent.
+- `RecordingNotReady`: MOV_TASK is not in the state required by the movie command; the command was not sent.
 
 Example:
 
@@ -2129,22 +2129,22 @@ Camera: `mov exec 1`; camera 2026-12-12 (movx1, c4314440).
 camrecipes.second_end(cam: Cam) -> bool
 ```
 
-The stock stop's second end: sent once MOV_TASK waits for it in state 10 with `MOV_ENDED`; True once MOV_TASK is ready again.
+Send the second end command of a stock stop once MOV_TASK is waiting for it in state 10 with `MOV_ENDED`. Returns True once MOV_TASK is ready again.
 
-Part of `stop_recording`; call it alone only when MOV_TASK waits in state 10 after a first end.
+This is part of `stop_recording`; call it on its own only when MOV_TASK is already waiting in state 10 after a first end.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: Recipe context: the link, where lines are written, the wait, and the clock (`Cam`).
 
-Returns: True when the end was taken and MOV_TASK is ready again.
+Returns: True when the end command was accepted and MOV_TASK is ready again.
 
 Errors:
 
-- `RecordingNotReady`: MOV_TASK did not wait for the second end within `MOV_READY_WAIT` s.
-- `CardBusy`: the camera still wrote to the card after `CARD_WAIT` s.
-- `UnavailableError`: the link failed or the camera did not answer.
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
+- `RecordingNotReady`: MOV_TASK did not start waiting for the second end within `MOV_READY_WAIT` s.
+- `CardBusy`: The camera was still writing to the card after `CARD_WAIT` s.
+- `UnavailableError`: The link failed or the camera did not respond.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
 
 Example:
 
@@ -2153,7 +2153,7 @@ Example:
 True
 ```
 
-Camera: The stock stop's second RECORD_END (0x7E6C576B, 0x7E6C5797); camera 2026-12-12, movx3.
+Camera: Second RECORD_END of the stock stop (0x7E6C576B, 0x7E6C5797); camera 2026-12-12, movx3.
 
 #### `stop_recording`
 
@@ -2161,24 +2161,24 @@ Camera: The stock stop's second RECORD_END (0x7E6C576B, 0x7E6C5797); camera 2026
 camrecipes.stop_recording(cam: Cam) -> bool
 ```
 
-End a recording as the stock stop does: the first end in state 6 with the recording function (after waiting out state 5), then `second_end`. True when both ends were taken and MOV_TASK is ready again.
+Stop a recording the same way the stock stop does: wait out state 5, send the first end in state 6 with the recording function, then call `second_end`. Returns True when both ends are accepted and MOV_TASK is ready again.
 
 Proof: camera 2026-12-12 (movx3, 7fcbf8d3).
 
-The stop for a recording that `start_recording` started. It sends both ends that the stock stop sends; one end alone leaves MOV_TASK waiting in state 10.
+Use this to stop a recording started by `start_recording`. It sends both end commands that the stock stop sends; a single end leaves MOV_TASK waiting in state 10.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: Recipe context: the link, where lines are written, the wait, and the clock (`Cam`).
 
-Returns: True when both ends were taken and MOV_TASK is ready again; False when the camera answered an end without taking it.
+Returns: True when both ends were accepted and MOV_TASK is ready again; False when the camera responded to an end without accepting it.
 
 Errors:
 
 - `RecordingNotReady`: MOV_TASK is not recording (state 6 with `MOV_FN_RECORDING`), or it did not wait for the second end.
-- `UnavailableError`: the link failed or the camera did not answer.
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `CardBusy`: the camera still wrote to the card after `CARD_WAIT` s; the movie line was not sent.
+- `UnavailableError`: The link failed or the camera did not respond.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `CardBusy`: The camera was still writing to the card after `CARD_WAIT` s; the movie line was not sent.
 
 Example:
 
@@ -2195,20 +2195,20 @@ Camera: `mov exec 2` twice (TAKE 0x7E597A19 sends RECORD_END twice); camera 2026
 camrecipes.finish_end(cam: Cam) -> None
 ```
 
-Before a start after the encoder stopped by itself: run what is left of the stock end, so that MOV_TASK is in state 2.
+Finish the remaining steps of a stock stop after the encoder stops on its own, leaving MOV_TASK in state 2 before the next start.
 
-Call it before a start when a recording stopped by itself: MOV_TASK may still record or wait for a second end. `start_after_stop` calls it.
+Call this before starting a new recording when the previous one stopped on its own, since MOV_TASK may still be recording or waiting for a second end. `start_after_stop` calls this automatically.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: Recipe context: the link, where lines are written, the wait, and the clock (`Cam`).
 
 Errors:
 
-- `UnavailableError`: the link failed or the camera did not answer.
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `CardBusy`: the camera still wrote to the card after `CARD_WAIT` s; the movie line was not sent.
-- `RecordingNotReady`: MOV_TASK is not in the state the movie line needs; the line was not sent.
+- `UnavailableError`: The link failed or the camera did not respond.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `CardBusy`: The camera was still writing to the card after `CARD_WAIT` s; the movie line was not sent.
+- `RecordingNotReady`: MOV_TASK is not in the state required by the movie line; the line was not sent.
 
 Example:
 
@@ -2224,26 +2224,26 @@ Camera: `MOV_STATE` and `MOV_CONTEXT`, then `mov exec 2` when needed; camera 202
 camrecipes.start_after_stop(cam: Cam) -> bool
 ```
 
-Start a recording after one ended (by itself or by a stop): finish its end, start, and when MOVREC still ran the old recording (after a photo), end it as the stock stop does and start again. True when started.
+Start a recording after a previous one has ended (either on its own or via a stop). Finishes any remaining end steps, starts the new recording, and if MOVREC is still running the old recording (after a photo), ends it like a stock stop and starts again. Returns True when started.
 
 Proof: camera 2026-12-12 (movx4).
 
-Use it for every start after the first one of a session, including after a photo.
+Use this for every recording start after the first one in a session, including after taking a photo.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: Recipe context: the link, where lines are written, the wait, and the clock (`Cam`).
 
-Returns: True when the new recording started.
+Returns: True when the new recording has started.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
-- `CardBusy`: the camera still wrote to the card after `CARD_WAIT` s; the movie line was not sent.
-- `PhotoPending`: a movie start within `PHOTO_WAIT` s of a photo whose save was not seen; nothing was sent.
-- `NotInLiveView`: the camera is not in live view; nothing was sent.
-- `RecordingNotReady`: MOV_TASK is not in the state the movie line needs; the line was not sent.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
+- `CardBusy`: The camera was still writing to the card after `CARD_WAIT` s; the movie line was not sent.
+- `PhotoPending`: A movie start was attempted within `PHOTO_WAIT` s of a photo whose save was not seen; nothing was sent.
+- `NotInLiveView`: The camera is not in live view; nothing was sent.
+- `RecordingNotReady`: MOV_TASK is not in the state required by the movie line; the line was not sent.
 
 Example:
 
@@ -2260,25 +2260,25 @@ Camera: `mov exec` 2 and 1; MOV_RET_UNDEF_COMMAND from MOVREC 0x7E6ED2E2 after a
 camrecipes.restart_segment(cam: Cam) -> None
 ```
 
-End the recording and start a new one (a new movie file): `stop_recording`, then `start_after_stop` at once. After both ends MOV_TASK is in state 2 and the encoder has stopped, so there is nothing to wait out. After a failed end nothing more is sent.
+End the current recording and immediately start a new one (creating a new movie file) by calling `stop_recording` followed at once by `start_after_stop`. After both ends, MOV_TASK is in state 2 and the encoder has stopped, so no extra wait is needed. If ending fails, nothing further is sent.
 
-Proof: camera 2026-12-12 (run1000: a restart every 600 s; run1100: the start at once after both ends).
+Proof: camera 2026-12-12 (run1000: a restart every 600 s; run1100: immediate start after both ends).
 
-Use it to start a new movie file before the camera's own limit ends the recording.
+Use this to begin a new movie file before the camera's own recording limit stops the recording.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: Recipe context: the link, where lines are written, the wait, and the clock (`Cam`).
 
 Errors:
 
-- `StartError`: the end or the start was not taken.
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
-- `CardBusy`: the camera still wrote to the card after `CARD_WAIT` s; the movie line was not sent.
-- `PhotoPending`: a movie start within `PHOTO_WAIT` s of a photo whose save was not seen; nothing was sent.
-- `NotInLiveView`: the camera is not in live view; nothing was sent.
-- `RecordingNotReady`: MOV_TASK is not in the state the movie line needs; the line was not sent.
+- `StartError`: The end or start command was not accepted.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
+- `CardBusy`: The camera was still writing to the card after `CARD_WAIT` s; the movie line was not sent.
+- `PhotoPending`: A movie start was attempted within `PHOTO_WAIT` s of a photo whose save was not seen; nothing was sent.
+- `NotInLiveView`: The camera is not in live view; nothing was sent.
+- `RecordingNotReady`: MOV_TASK is not in the state required by the movie line; the line was not sent.
 
 Example:
 
@@ -2294,20 +2294,20 @@ Camera: `mov exec` 2, 2, 1; camera 2026-12-12 (run1000: a restart every 600 s; r
 camrecipes.stop_words(cam: Cam) -> dict[str, int]
 ```
 
-MOVREC's stop words and MOV_TASK's function and state, said in one line (when a recording stopped by itself).
+Read and report MOVREC's stop words along with MOV_TASK's function and state on a single line (for use when a recording stopped on its own).
 
-Call it when a recording stopped by itself; the line it says tells why it stopped.
+Call this when a recording stops on its own; the line it outputs explains why it stopped.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: Recipe context: the link, where lines are written, the wait, and the clock (`Cam`).
 
-Returns: Name -> word: the `camprim.STOP_WORDS` and MOV_TASK's function and state.
+Returns: A mapping of name to word containing `camprim.STOP_WORDS` along with MOV_TASK's function and state.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2324,13 +2324,13 @@ Camera: `camprim.STOP_WORDS`, `MOV_CONTEXT` and `MOV_STATE`; camera 2026-12-12.
 camrecipes.key_line(press: KeyPress) -> str
 ```
 
-The shell line of a key level (`camprim.ui_key`).
+Return the shell line for a key level (`camprim.ui_key`).
 
-Use it to show or log the line that a key press sends.
+Use this to display or log the line that a key press sends.
 
 Arguments:
 
-- `press`: A key and its level: (`camprim.Key`, 0 pressed or 1 released).
+- `press`: A key and its level: (`camprim.Key`, 0 for pressed or 1 for released).
 
 Returns: The shell line, for example `ui key skey 257 0`.
 
@@ -2341,7 +2341,7 @@ Example:
 'ui key skey 257 0'
 ```
 
-Camera: None: it builds the text of `ui key skey`; it sends nothing.
+Camera: None: builds the `ui key skey` command text without sending anything.
 
 #### `press_keys`
 
@@ -2349,24 +2349,24 @@ Camera: None: it builds the text of `ui key skey`; it sends nothing.
 camrecipes.press_keys(cam: Cam, presses: Iterable[KeyPress], gap: float = 0.25) -> list[str]
 ```
 
-Send key levels `gap` s apart, never cut in half by Ctrl-C; return the answers.
+Send a sequence of key levels spaced `gap` s apart without being interrupted mid-sequence by Ctrl-C, and return the camera's responses.
 
 Proof: camera 2026-12-12 (a photo during `camera live`).
 
-The base of every key recipe. Use `focus`, `take_photo` or `press_movie_button` for those presses; use this for other keys (menu navigation).
+This is the basis for every key recipe. Use `focus`, `take_photo`, or `press_movie_button` for those specific actions; use this function for other keys, such as menu navigation.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
-- `presses`: The key levels to send in order, each (`camprim.Key`, 0 pressed or 1 released).
-- `gap`: The time between two levels, in seconds.
+- `cam`: Recipe context: the link, where lines are written, the wait, and the clock (`Cam`).
+- `presses`: Key levels to send in order, each as (`camprim.Key`, 0 for pressed or 1 for released).
+- `gap`: Delay between consecutive levels, in seconds.
 
-Returns: The camera's answer to each level.
+Returns: The camera's response to each key level.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2383,20 +2383,20 @@ Camera: `ui key skey` (UI_IN, emitter 0x7E50A7AC); camera 2026-12-12 (a photo du
 camrecipes.focus(cam: Cam) -> list[str]
 ```
 
-A half press of the shutter button: the camera focuses.
+Half-press the shutter button to focus the camera.
 
-The camera focuses as for a half press of the shutter button by hand.
+Focuses the camera just like a manual half-press of the shutter button.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: The recipe context: the link, where lines are logged, the wait, and the clock (`Cam`).
 
-Returns: The camera's answer to each of the two levels.
+Returns: The camera's response to each of the two levels.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2413,22 +2413,22 @@ Camera: `ui key skey 256` 0 and 1; camera 2026-12-12.
 camrecipes.take_photo(cam: Cam) -> list[str]
 ```
 
-A full press of the shutter button: the camera takes a photo, written to the card as usual.
+Fully press the shutter button to take a photo and save it to the card as usual.
 
-Takes a photo as the shutter button does. During a recording started with `start_recording` it refuses: `camh264.Recorder.photo` ends that recording, takes the photo and starts it again.
+Takes a photo just like pressing the shutter button. It refuses to run during a recording started with `start_recording`; `camh264.Recorder.photo` stops that recording, takes the photo, and restarts it.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: The recipe context: the link, where lines are logged, the wait, and the clock (`Cam`).
 
-Returns: The camera's answer to each of the four levels (half, full, release full, release half).
+Returns: The camera's response to each of the four levels (half, full, release full, release half).
 
 Errors:
 
-- `NotInLiveView`: the camera is not in live view.
-- `DirectRecordingActive`: a recording that this `Cam` started with `mov exec` still runs (MOV_TASK state 6 or 10): end it first (`camh264.Recorder.photo` does).
-- `UnavailableError`: the link failed or the camera did not answer.
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
+- `NotInLiveView`: The camera is not in live view.
+- `DirectRecordingActive`: A recording started by this `Cam` with `mov exec` is still running (MOV_TASK state 6 or 10). End it first (as `camh264.Recorder.photo` does).
+- `UnavailableError`: The link failed or the camera did not respond.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
 
 Example:
 
@@ -2437,7 +2437,7 @@ Example:
 ['', '', '', '']
 ```
 
-Camera: `ui key skey` 256 and 257; camera 2026-12-12 (photos during `camera live`; the hangs with `mov exec` recordings: teth6, movx6, mflag2).
+Camera: `ui key skey` 256 and 257; camera 2026-12-12 (photos during `camera live`; hangs with `mov exec` recordings: teth6, movx6, mflag2).
 
 #### `press_movie_button`
 
@@ -2445,21 +2445,21 @@ Camera: `ui key skey` 256 and 257; camera 2026-12-12 (photos during `camera live
 camrecipes.press_movie_button(cam: Cam, why: str) -> None
 ```
 
-Press and release the movie button as a hand does (0.5 s held); say each line and its answer.
+Press and release the movie button as if by hand (held for 0.5 s), logging each line and its response.
 
 Proof: camera 2026-12-11.
 
-Starts or stops a recording as the movie button does. `camh264.Recorder` uses it by default.
+Starts or stops a recording just like the movie button. `camh264.Recorder` uses this by default.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
-- `why`: A word for the said lines, such as "start" or "stop".
+- `cam`: The recipe context: the link, where lines are logged, the wait, and the clock (`Cam`).
+- `why`: A label for the logged lines, such as "start" or "stop".
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2475,23 +2475,23 @@ Camera: `ui key skey 4617` 0 and 1; camera 2026-12-11.
 camrecipes.return_to_live_view(cam: Cam, wait_for: float) -> int
 ```
 
-Bring the camera to plain live view (a GUI state of `LIVE_VIEWS`) within `wait_for` s; return the state.
+Return the camera to plain live view (a GUI state in `LIVE_VIEWS`) within `wait_for` s, and return the resulting state.
 
-In `FOCUSING` a half press and its release end it; in `AFTER_SHOT` one movie press leaves it without recording (camera, MTP runs 2026-12-12).
+In `FOCUSING`, a half press and release exits focusing; in `AFTER_SHOT`, a single movie button press exits without starting a recording (camera, MTP runs 2026-12-12).
 
-Call it before a movie button press: a press in another screen does something else.
+Call this before pressing the movie button, because pressing it on another screen has a different effect.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
-- `wait_for`: The longest wait, in seconds.
+- `cam`: The recipe context: the link, where lines are logged, the wait, and the clock (`Cam`).
+- `wait_for`: Maximum wait time, in seconds.
 
-Returns: The GUI state at the end: one of `LIVE_VIEWS`, or another state after the wait.
+Returns: The final GUI state: either a state in `LIVE_VIEWS` or whatever state remains after the wait.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2500,7 +2500,7 @@ Example:
 '0x5300'
 ```
 
-Camera: `camprim.GUI_STATE`; 0x5302 -> 0x5300 after a movie press with the cable in (camera MTP run 2026-12-12).
+Camera: `camprim.GUI_STATE`; 0x5302 -> 0x5300 after a movie press with the cable connected (camera MTP run 2026-12-12).
 
 #### `read_setting`
 
@@ -2508,23 +2508,23 @@ Camera: `camprim.GUI_STATE`; 0x5302 -> 0x5300 after a movie press with the cable
 camrecipes.read_setting(cam: Cam, info: camprim.InfoId, stored: bool = False) -> int
 ```
 
-A setting's current value, or its stored value. Proof: camera-1, 2026-12-07.
+Read a setting's current or stored value. Proof: camera-1, 2026-12-07.
 
-The way to read a setting. The value's meaning is in the settings table of the camera API reference.
+Use this function to read a camera setting. For what each value means, see the settings table in the camera API reference.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
-- `info`: The setting's info id (`camprim.InfoId`), one of the allow-list's `info_ids`.
-- `stored`: True for the stored value (the one a mode change brings back), False for the current one.
+- `cam`: The recipe context: the link, where lines are logged, the wait, and the clock (`Cam`).
+- `info`: The setting's info ID (`camprim.InfoId`), which must be in the allow-list's `info_ids`.
+- `stored`: True to read the stored value (the one restored by a mode change), or False for the current value.
 
 Returns: The setting's value.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2541,25 +2541,25 @@ Camera: `app Get_CameraInfo` (0x7E67F822) or `app Get_CameraUserInfo`; camera-1,
 camrecipes.set_setting(cam: Cam, info: camprim.InfoId, value: int) -> int
 ```
 
-Write a setting as a menu change does (stored, then current) and read the stored value back.
+Write a setting the way a menu change does (stored value, then current value) and read the stored value back.
 
 Proof: camera, the arm scripts of every release run.
 
-The way to change a setting: it writes both values as a menu change does and checks the result. Only the values the allow-list lists for the id, or a value read from this camera in this run, are sent.
+Use this function to change a setting: it updates both values just like a menu change and verifies the result. Only values listed for this ID in the allow-list, or a value previously read from this camera during the same run, are sent.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
-- `info`: The setting's info id (`camprim.InfoId`); it must be in the allow-list's `settings`.
+- `cam`: The recipe context: the link, where lines are logged, the wait, and the clock (`Cam`).
+- `info`: The setting's info ID (`camprim.InfoId`), which must be in the allow-list's `settings`.
 - `value`: The value to write.
 
 Returns: The stored value read back (equal to `value`).
 
 Errors:
 
-- `PermissionError`: a value that the allow-list does not list for `info` and that was not read in this run.
-- `ReplyError`: the value read back differs.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The value is not listed for `info` in the allow-list and was not read during this run.
+- `ReplyError`: The value read back does not match.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2576,22 +2576,22 @@ Camera: `app Set_CameraUserInfo`, `app Set_CameraInfo`, `app Get_CameraUserInfo`
 camrecipes.set_usb_mode(cam: Cam, mode: UsbMode) -> int
 ```
 
-Set USB Mode. Storage: the camera connects as a disk without its USB screen. Proof: camera 2026-12-11.
+Set USB Mode. In Storage mode, the camera connects as a disk without showing its USB screen. Proof: camera 2026-12-11.
 
-Choose how the camera connects at the next plug: Storage, MTP or Auto (it asks).
+Chooses how the camera connects the next time it is plugged in: Storage, MTP, or Auto (prompts on screen).
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: The recipe context: the link, where lines are logged, the wait, and the clock (`Cam`).
 - `mode`: The USB Mode (`UsbMode`).
 
 Returns: The stored value read back.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2600,7 +2600,7 @@ Example:
 0
 ```
 
-Camera: Setting 82; Storage camera 2026-12-11; MTP = 4 set and read back on the camera 2026-12-12.
+Camera: Setting 82; Storage on camera 2026-12-11; MTP = 4 set and read back on camera 2026-12-12.
 
 #### `enable_debug_log`
 
@@ -2608,21 +2608,21 @@ Camera: Setting 82; Storage camera 2026-12-11; MTP = 4 set and read back on the 
 camrecipes.enable_debug_log(cam: Cam) -> int
 ```
 
-Switch the Debug Log On (setting 447); the log is written after the next power cycle. Proof: myset-panel-11.
+Turn Debug Log On (setting 447); the log is written after the next power cycle. Proof: myset-panel-11.
 
-Switch it on before a test whose Debug Log you want to read from the card.
+Enable this before a test when you want to read the Debug Log from the card afterward.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: The recipe context: the link, where lines are logged, the wait, and the clock (`Cam`).
 
 Returns: The stored value read back (1).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's response could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2639,21 +2639,21 @@ Camera: Setting 447 (Debug Log); camera, build myset-panel-11.
 camrecipes.snapshot_settings(cam: Cam) -> dict[camprim.InfoId, tuple[int, ...]]
 ```
 
-The settings table: id -> (current, stored, bank 0, bank 1, unknown). Proof: camera 2026-12-07.
+Return the settings table mapping each id to (current, stored, bank 0, bank 1, unknown). Verified on camera 2026-12-07.
 
-Take it before a test that changes settings, in an earlier connection than the restore.
+Take a snapshot before a test that changes settings, in an earlier connection than the restore.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: The recipe context (`Cam`): the link, where lines are output, the wait, and the clock.
 
-Returns: Info id -> (current, stored, bank 0, bank 1, unknown).
+Returns: A mapping of info id -> (current, stored, bank 0, bank 1, unknown).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's reply could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2670,24 +2670,24 @@ Camera: `app tool getmodeinfo`; camera 2026-12-07.
 camrecipes.restore_settings(cam: Cam, saved: Mapping[camprim.InfoId, Sequence[int]], ids: Iterable[camprim.InfoId], guard: Guard) -> None
 ```
 
-Write back the stored and current values (columns 2 and 1 of `saved`, a `snapshot_settings` table) of `ids`; each stored value is read back.
+Write back the stored and current values (columns 2 and 1 of `saved`, a `snapshot_settings` table) for `ids`; each stored value is read back.
 
-`guard` is the link's guard (`PtpTransport.guard`): it is told that the values were read from this camera, so it lets them be written back, as `recall` does in `camera run`. Only ids of `settings` in the allow-list can be written. Take the snapshot in an earlier connection: a restore straight after the reads in the same connection stopped with a stale status tag (camera 2026-12-11).
+`guard` is the link's guard (`PtpTransport.guard`). It is informed that the values were read from this camera so it allows them to be written back, just as `recall` does in `camera run`. Only ids listed under `settings` in the allow-list can be written. Take the snapshot in an earlier connection: restoring immediately after the reads in the same connection stopped with a stale status tag (camera 2026-12-11).
 
-Puts back the settings a test changed, from a `snapshot_settings` table.
+Restores settings changed by a test from a `snapshot_settings` table.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
-- `saved`: A `snapshot_settings` table: info id -> (current, stored, ...).
+- `cam`: The recipe context (`Cam`): the link, where lines are output, the wait, and the clock.
+- `saved`: A `snapshot_settings` table mapping info id -> (current, stored, ...).
 - `ids`: The info ids to write back; each must be in the allow-list's `settings`.
-- `guard`: The link's guard (`PtpTransport.guard`), told that these values came from this camera.
+- `guard`: The link's guard (`PtpTransport.guard`), informed that these values came from this camera.
 
 Errors:
 
-- `PermissionError`: a value that the allow-list does not list for its id and that was not read in this run.
-- `ReplyError`: the value read back differs.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: A value is not listed for its id in the allow-list and was not read during this run.
+- `ReplyError`: The value read back does not match.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2695,7 +2695,7 @@ Example:
 >>> restore_settings(cam, saved, [InfoId(447)], link.guard)
 ```
 
-Camera: The same Set lines as `set_setting`; run through `camera run` in the release runs; the stale status tag: camera 2026-12-11.
+Camera: Uses the same Set lines as `set_setting`; run through `camera run` in the release runs; stale status tag observed on camera 2026-12-11.
 
 #### `read_battery`
 
@@ -2703,21 +2703,21 @@ Camera: The same Set lines as `set_setting`; run through `camera run` in the rel
 camrecipes.read_battery(cam: Cam) -> Battery
 ```
 
-The battery level and voltage. Proof: camera 2026-12-07 (snapshot).
+Return the battery level and voltage. Verified on camera 2026-12-07 (snapshot).
 
-Check the battery before a long test.
+Use this to check the battery before a long test.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: The recipe context (`Cam`): the link, where lines are output, the wait, and the clock.
 
-Returns: `Battery`: the level in percent and the raw 16-bit and 8-bit ADC readings.
+Returns: `Battery`: the battery level in percent, along with the raw 16-bit and 8-bit ADC readings.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's reply could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2734,21 +2734,21 @@ Camera: `pwr level` and `pwr vbat`; camera 2026-12-07 (snapshot).
 camrecipes.read_shutter_count(cam: Cam) -> int
 ```
 
-The number of pictures the camera has taken (RELEASE of `sdk api l06`). Proof: every release run.
+Return the number of pictures the camera has taken (the RELEASE value of `sdk api l06`). Verified on every release run.
 
-The number of pictures the camera has taken in its life.
+Reports the total number of pictures the camera has taken over its lifetime.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: The recipe context (`Cam`): the link, where lines are output, the wait, and the clock.
 
 Returns: The RELEASE counter.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's reply could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2765,21 +2765,21 @@ Camera: `sdk api l06` (API_MAINTENANCE_RELEASE); every release run.
 camrecipes.read_lens(cam: Cam) -> LensInfo
 ```
 
-The mounted lens's identity. Proof: camera-3, 2026-12-07.
+Return the identity of the mounted lens. Verified on camera-3, 2026-12-07.
 
-Tells which lens is mounted and its firmware.
+Reports which lens is mounted and its firmware version.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: The recipe context (`Cam`): the link, where lines are output, the wait, and the clock.
 
-Returns: `LensInfo`: 6 id numbers (all 0 with no lens), the serial number and the firmware (1004 = 1.004).
+Returns: `LensInfo`: 6 id numbers (all 0 when no lens is mounted), the serial number, and the firmware version (1004 = 1.004).
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's reply could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2796,25 +2796,25 @@ Camera: `lens confdata lens`; camera-3, 2026-12-07.
 camrecipes.dump_memory(cam: Cam, address: camprim.Address, length: int) -> bytes
 ```
 
-Read `length` bytes of block 0's RAM from `address` through a card file: `file cd /`, `file memdump`, the file's cluster from `file ls -l`, then `file rawread -c` for each sector. Once per connection (the guard allows one memdump per run).
+Read `length` bytes of block 0's RAM starting at `address` through a card file: run `file cd /` and `file memdump`, get the file's cluster from `file ls -l`, and read each sector with `file rawread -c`. Limited to once per connection (the guard allows one memdump per run).
 
-Proof: camera-2, 2026-12-07 (the camera shell guide, Dump a memory range).
+Verified on camera-2, 2026-12-07 (the camera shell guide, Dump a memory range).
 
 Reads firmware memory over USB through a card file. Use it once per connection; prefer peek for RAM in the uncached view.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
-- `address`: The start, in block 0's RAM (0x7E421020 to 0x7F1A0FE0).
-- `length`: The byte count, one of the allow-list's `memdump.lengths`.
+- `cam`: The recipe context (`Cam`): the link, where lines are output, the wait, and the clock.
+- `address`: Start address in block 0's RAM (0x7E421020 to 0x7F1A0FE0).
+- `length`: Number of bytes to read; must be one of the allow-list's `memdump.lengths`.
 
 Returns: The bytes read.
 
 Errors:
 
-- `PermissionError`: a range or a length that the allow-list does not allow, or a second dump.
-- `ReplyError`: a status other than 0 or no file of that size.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The address range or length is not allowed by the allow-list, or a second dump was attempted.
+- `ReplyError`: The command returned a status other than 0, or no file of that size was found.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2831,21 +2831,21 @@ Camera: `file memdump` (0x7E5C3415), `file ls -l`, `file rawread -c`; camera-2, 
 camrecipes.read_build_label(cam: Cam) -> str
 ```
 
-The firmware's build label (`EPM2Mod ...`), to check that a flash took. Proof: camera 2026-12-07.
+Return the firmware's build label (`EPM2Mod ...`) to check that a flash took effect. Verified on camera 2026-12-07.
 
-Check that a flash took: the label names the build.
+Use this to confirm that a flash took effect: the label names the build.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: The recipe context (`Cam`): the link, where lines are output, the wait, and the clock.
 
 Returns: The build label, for example `EPM2Mod usb-tools-7`.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `ReplyError`: the answer did not parse.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `ReplyError`: The camera's reply could not be parsed.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2854,7 +2854,7 @@ Example:
 'EPM2Mod ...'
 ```
 
-Camera: 82 bytes at `LABEL_AT` 0x7EBB2FFA through `dump_memory`; camera 2026-12-07.
+Camera: Reads 82 bytes at `LABEL_AT` 0x7EBB2FFA through `dump_memory`; camera 2026-12-07.
 
 #### `power_off`
 
@@ -2862,19 +2862,19 @@ Camera: 82 bytes at `LABEL_AT` 0x7EBB2FFA through `dump_memory`; camera 2026-12-
 camrecipes.power_off(cam: Cam) -> None
 ```
 
-Refuse: there is no clean power-off over USB (`CONNECTED_OFF`). Kept so callers get the reason.
+Refuse to power off: there is no clean power-off over USB (`CONNECTED_OFF`). Kept so callers receive the reason.
 
-Proof: boot lab 2026-12-12 and the camera runs named at `CONNECTED_OFF` (the power-off notes of the USB live view work).
+Verified in the boot lab on 2026-12-12 and in the camera runs named at `CONNECTED_OFF` (the power-off notes of the USB live view work).
 
-Always raises: there is no clean power-off while the cable is in. Unplug the cable instead.
+Always raises an error: there is no clean power-off while the cable is connected. Unplug the cable instead.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
+- `cam`: The recipe context (`Cam`): the link, where lines are output, the wait, and the clock.
 
 Errors:
 
-- `StartError`: always.
+- `StartError`: Always raised.
 
 Example:
 
@@ -2892,23 +2892,23 @@ Camera: `app evstat 200000c`/`201000c` (the ON/OFF button's events): boot lab 20
 camrecipes.wait_card_idle(cam: Cam, timeout: float = 15.0) -> bool
 ```
 
-True once the camera does not write a photo to the card (`camprim.media_writing`), looked at with peek every `POLL` for at most `timeout` s; after a 1 it takes `CLEAR_READS` reads of 0 in a row. Nothing is sent to the shell meanwhile. False after `timeout` (said): the caller then sends nothing. The GUI state is not a condition yet: a `mov exec` start in GUI state 0x5302 worked (camera movx4), and whether the flag covers the whole save is still to be measured with a peek-only camera probe.
+Return True once the camera is no longer writing a photo to the card (`camprim.media_writing`). The flag is checked with peek every `POLL` for at most `timeout` s; after seeing a 1, it requires `CLEAR_READS` consecutive reads of 0. Nothing is sent to the shell in the meantime. If `timeout` expires, it reports this and returns False; the caller then sends nothing. The GUI state is not checked yet: starting `mov exec` in GUI state 0x5302 worked (camera movx4), and whether the flag covers the entire save still needs to be measured with a peek-only camera probe.
 
-Why: on usb-tools-6 a card scan (objsync) and a `mov exec` sent while the camera saved a photo each left the camera frozen until its battery was pulled (camera 2026-12-12, teth6 and movx6).
+Why: on usb-tools-6, a card scan (objsync) and a `mov exec` sent while the camera was saving a photo each froze the camera until its battery was pulled (camera 2026-12-12, teth6 and movx6).
 
-Call it before anything other than a peek after a photo. The movie recipes call it for you.
+Call this after taking a photo before doing anything other than a peek. The movie recipes call it for you.
 
 Arguments:
 
-- `cam`: The recipe context: the link, where lines are said, the wait and the clock (`Cam`).
-- `timeout`: The longest wait, in seconds.
+- `cam`: The recipe context: the link, message output, wait, and clock (`Cam`).
+- `timeout`: Maximum wait time, in seconds.
 
 Returns: True when the card is idle; False after `timeout`.
 
 Errors:
 
-- `PermissionError`: the allow-list refused the line, the address or the value; nothing was sent.
-- `UnavailableError`: the link failed or the camera did not answer.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
 
 Example:
 
@@ -2917,7 +2917,7 @@ Example:
 True
 ```
 
-Camera: `camprim.MEDIA_WRITING` 0xA02B0D08; camera mflag1 2026-12-12; the freezes: teth6 and movx6.
+Camera: `camprim.MEDIA_WRITING` 0xA02B0D08; camera mflag1 2026-12-12; freezes: teth6 and movx6.
 
 ### The recipes' state errors
 
