@@ -38,10 +38,8 @@
         .equ    OK, 0x2001
         .equ    BUSY, 0x2019
         .equ    BAD_PARAMETER, 0x201D
-        .equ    PAGE0, 0xBD73E000               # the two video pages (uncached view), 0x180000 bytes each
-        .equ    PAGE1, 0xBD8BE000
-        .equ    IMAGE, 0xF0000                  # lines 0-479 of a page (2,048 bytes each); gather reads only these
-        .equ    SPARE, 0x90000                  # lines 480-767: gather's copy, sent from there
+        .equ    LIMIT, 0xA05B1D44               # the recorder's frame limit, ctx+40 (uncached view of 0x605B1D44)
+        .equ    NOLIMIT, 7158278                # floor((2^32 - 1) / 600): 66 h at 29.97 fps
 
         .text
 REG_A:                                          # builder A, 0x7F0898D6: `mov 0x9117,d0; clr d1` (7 bytes)
@@ -64,10 +62,10 @@ ours:
         mov     0,a1
         mov     live,a0
         call    REGISTER,[d2,d3,a2,a3],20
-        mov     0x9488,d0                       # gather: camera to host, needs a session
-        mov     1,d1
+        mov     0x948A,d0                       # nolimit: no data, needs a session
+        clr     d1
         mov     0,a1
-        mov     gather,a0
+        mov     nolimit,a0
         call    REGISTER,[d2,d3,a2,a3],20
         call    REG_MORE,[d2,d3,a2,a3],20      # objsync, registered in segment 2
         mov     d2,d1                           # usb_tools_reg: the builder
@@ -189,101 +187,36 @@ done:
         mov     d0,(12,a2)
         ret     [d2,d3,a2,a3],24
 
-# gather: parameter 1 = address, 2 = rows, 3 = row bytes, 4 = stride. Copies `rows` rows of `row bytes` bytes, one
-# every `stride` bytes from `address`, into lines 480-767 of the same video page (which live view does not fill), then
-# sends them as one block and answers 0x2001. The copy takes a few milliseconds, so the frame sent is one picture
-# even while the camera writes the page. It answers 0x201D, copies and sends nothing, and writes usb_gather_refused
-# unless: the address lies in lines 0-479 of a video page; address, row bytes and stride are multiples of 4; rows is
-# 1 to 480; row bytes is 4 to the stride; the stride is at most 2,048; the last row ends in line 479; and the block
-# fits in lines 480-767.
-gather:
+# nolimit (usb-tools-8, in the place of usb-tools-2's gather 0x9488, which the computer no longer used): no parameter.
+# While `writes_off` is not 0 and a PTP session is open, stores NOLIMIT in the recorder's frame limit, ctx+40 (set at
+# each recording start by 0x7E6EDE08, compared each frame by 0x7E6EE006, which ends the recording at count - 15) and
+# answers 0x2001; otherwise stores nothing and answers 0x2019, so a recording that goes to the card keeps its stock
+# limit. NOLIMIT is the largest value that the remaining-time conversion 0x7E681D87 (x 600, 32 bits) does not wrap.
+# Writes usb_nolimit: the limit before, the answer.
+nolimit:
         movm    [d2,d3,a2,a3],(sp)
-        add     -20,sp                          # (8,sp) stride, (12,sp) page, (16,sp) offset, then the total
+        add     -8,sp
         mov     a1,a2                           # response
-        mov     (16,a0),a3                      # address
-        mov     (20,a0),d2                      # rows
-        mov     (24,a0),d3                      # row bytes
-        mov     (28,a0),d0                      # stride
-        mov     d0,(8,sp)
-        mov     a3,d1
-        or      d3,d1
-        or      d0,d1
-        and     3,d1
-        bne     grefuse
-        cmp     0,d2
-        beq     grefuse
-        cmp     480,d2
-        bhi     grefuse
-        cmp     0,d3
-        beq     grefuse
-        cmp     d0,d3                           # row bytes over the stride
-        bhi     grefuse
-        cmp     2048,d0
-        bhi     grefuse
-        mov     PAGE0,d1
-        mov     a3,d0
-        sub     d1,d0                           # offset in page 0
-        cmp     IMAGE,d0
-        bcs     1f
-        mov     PAGE1,d1
-        mov     a3,d0
-        sub     d1,d0                           # offset in page 1
-        cmp     IMAGE,d0
-        bcc     grefuse
-1:      mov     d1,(12,sp)                      # the page
-        mov     d0,(16,sp)                      # the offset
-        mov     d2,d1
-        add     -1,d1
-        mov     (8,sp),d0
-        mul     d0,d1                           # (rows - 1) * stride
-        add     d3,d1
-        mov     (16,sp),d0
-        add     d0,d1                           # where the last row ends
-        cmp     IMAGE,d1
-        bhi     grefuse
-        mov     d2,d1
-        mul     d3,d1                           # the total
-        cmp     SPARE,d1
-        bhi     grefuse
-        mov     d1,(16,sp)
-        mov     (12,sp),d0
-        add     IMAGE,d0
-        mov     d0,a1                           # the copy's start
-        mov     a3,a0
-grow:   mov     d3,d0
-gword:  mov     (a0),d1
-        mov     d1,(a1)
-        inc4    a0
-        inc4    a1
-        add     -4,d0
-        bne     gword
-        mov     (8,sp),d0
-        add     d0,a3                           # the next row
-        mov     a3,a0
-        add     -1,d2
-        bne     grow
-        mov     (12,sp),d0
-        add     IMAGE,d0
-        mov     d0,a0                           # data
-        mov     (16,sp),d0                      # this piece: all of it
-        mov     d0,d1                           # total
-        call    PTP_SEND,[d2,d3,a2,a3],24
-        mov     OK,d0
-        bra     ganswer
-grefuse:
-        mov     a3,d1                           # usb_gather_refused: address, rows << 16 | row bytes
-        mov     d2,d0
-        asl     16,d0
-        or      d3,d0
-        mov     d0,a0
-        mov     EV_GATHER,d0
+        mov     (LIMIT),d3                      # the limit before
+        mov     BUSY,d2
+        mov     (writes_off_u),d0
+        cmp     0,d0
+        beq     1f
+        movhu   (SESSION),d0
+        cmp     1,d0
+        bne     1f
+        mov     NOLIMIT,d0
+        mov     d0,(LIMIT)
+        mov     OK,d2
+1:      mov     d3,d1                           # usb_nolimit: the limit before, the answer
+        mov     d2,a0
+        mov     EV_NOLIMIT,d0
         call    log_put,[],0
-        mov     BAD_PARAMETER,d0
-ganswer:
+        mov     d2,d0
         movhu   d0,(a2)
         clr     d0
-        mov     d0,(12,a2)
-        ret     [d2,d3,a2,a3],36
+        mov     d0,(12,a2)                      # no response parameters
+        ret     [d2,d3,a2,a3],24
 
 # close: replaces CloseSession's `clr d0; movhu d0,(SESSION)` (0x7F0937D1, the handler that builders A and B both
 # register for 0x1003). Does those two things, clears `writes_off` and writes usb_session_close with the value it

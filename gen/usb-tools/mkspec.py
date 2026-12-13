@@ -1,4 +1,4 @@
-"""Write data/specs/usb-tools-7.json, its log dictionary and data/builds/usb-tools-7.json: the PTP operations 0x9484
+"""Write data/specs/usb-tools-8.json, its log dictionary and data/builds/usb-tools-8.json: the PTP operations 0x9484
 peek, 0x9487 live, 0x9488 gather and 0x9489 objsync for USB live view and tethering, and the switch that keeps a live view recording off the card
 (experiments/2026-12-11-usb-live-view/PLAN.md, NOTES.md, ENCODER-NO-CARD.md).
 
@@ -11,7 +11,7 @@ at power-on. The kernel's word 0x7F0EB484 at 0x7E44B720 is the start of overlay 
 walker 0x7E44B6B0 reads with a count of 0 (case 5, `mov 0,d2`), so it reads none of the tail. Two hook sites replace
 the first 7 bytes of one registration each in builder A (Storage) and builder B (MTP) with a call to REG_A or REG_B,
 which register 0x9484, 0x9487 and 0x9488, set the registers those bytes set, and return to the stock registration. The Debug Log writes usb_tools_reg at each op list build,
-usb_peek_refused at each refused peek, usb_live_start at each live and usb_gather_refused at each refused gather.
+usb_peek_refused at each refused peek, usb_live_start at each live and usb_nolimit at each nolimit.
 
 Card writes off (usb-tools-3): live with 0x100 in its parameter sets a word in the tail, `writes_off`. A third hook
 replaces CloseSession's clear of the session word (0x7F0937D1, overlay B) with a call that also clears `writes_off` and
@@ -38,6 +38,10 @@ reaches the computer and no handle the computer knows changes (MTP-OBJECTS.md). 
 (flashed 2026-12-12: the camera froze when objsync scanned the card while a photo was being saved): objsync waits
 while RecordController writes to the card. The build usb-tools-7 is myset-panel-14 with this
 spec last; it is a developer build: peek reads any RAM address over the cable.
+usb-tools-8 replaces usb-tools-7: the gather operation 0x9488 (unused by the computer since usb-tools-3) gives its place
+to 0x948A nolimit, which sets the recorder's frame limit to 7,158,278 while the card writes are off and a session is
+open, so a webcam session's recording does not end at its stock limit (experiments/2026-12-13-webcam-rebuild/
+RECORDING-END.md on rebuild/webcam).
 """
 
 import copy
@@ -56,7 +60,7 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-7", "myset-panel-14", "usb-tools-7", "2027.01.30"
+NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-8", "myset-panel-14", "usb-tools-8", "2027.02.01"
 NOTES = "experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md, MTP-OBJECTS.md"
 SEG2, SEG2_END = 0x7EBF2280, 0x7EBF2512             # 658 B of the `sdk` name list that no spec of the base changes
 SEG2B, SEG2B_END = 0x7ECB0FED, 0x7ECB1000           # 19 B of segment 2's 0xFF tail that no spec of the base uses
@@ -84,7 +88,7 @@ TARGETS = {"REGISTER": 0x7F08E975, "PTP_SEND": 0x7F08EAF5, "PC_CALLBACK": 0x7ECE
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 EVENTS = [
     {"id": 3840, "name": "usb_tools_reg", "level": "info",
-     "doc": "A USB connection built its op list and the build registered 0x9484 peek, 0x9487 live and 0x9488 gather. builder: 0 = "
+     "doc": "A USB connection built its op list and the build registered 0x9484 peek, 0x9487 live and 0x948A nolimit. builder: 0 = "
      "builder A (Storage), 1 = builder B (MTP)",
      "args": [{"name": "builder", "format": "dec"}, {"name": "zero", "format": "hex"}]},
     {"id": 3841, "name": "usb_peek_refused", "level": "warn",
@@ -101,14 +105,11 @@ EVENTS = [
          {"name": "answer", "shift": 0, "bits": 16, "format": "hex"},
          {"name": "parameter", "shift": 16, "bits": 16, "format": "dec"}]},
          {"name": "object", "format": "hex"}]},
-    {"id": 3843, "name": "usb_gather_refused", "level": "warn",
-     "doc": "0x9488 gather answered 0x201D, copied and sent nothing: the address is not in lines 0-479 of a video page, "
-     "an argument is not a multiple of 4, rows is not 1 to 480, row bytes is 0 or over the stride, the stride is over "
-     "2,048, the last row ends past line 479, or the block is over 0x90000 bytes. what.rows, what.row_bytes: its "
-     "arguments (row_bytes modulo 65536)",
-     "args": [{"name": "address", "format": "hex"}, {"name": "what", "format": "hex", "fields": [
-         {"name": "row_bytes", "shift": 0, "bits": 16, "format": "dec"},
-         {"name": "rows", "shift": 16, "bits": 16, "format": "dec"}]}]},
+    {"id": 3846, "name": "usb_nolimit", "level": "info",
+     "doc": "0x948A nolimit. before: the recorder's frame limit (ctx+40, 0x605B1D44) before; answer: 0x2001 = it was "
+     "set to 7,158,278 (card writes off and a PTP session open), 0x2019 = nothing stored (card writes on, or no "
+     "session), so the recording keeps its stock limit",
+     "args": [{"name": "before", "format": "dec"}, {"name": "answer", "format": "hex"}]},
     {"id": 3844, "name": "usb_session_close", "level": "info",
      "doc": "CloseSession closed the PTP session and switched the card writes back on. writes_off: 0 when they were on; "
      "n >= 1 when a live with 0x100 had switched them off, and n - 1 movie writes were skipped",
@@ -164,7 +165,7 @@ def main():
     at = [lo_put + i for i in range(0x40) if o.get(lo_put + i, 4) == bytes.fromhex("cff0f2e6")]
     assert len(at) == 3 and at[0] == lo_put, at
 
-    asm = "".join(".equ %s, %d\n" % (e, v["id"]) for e, v in zip(("EV_REG", "EV_PEEK", "EV_LIVE", "EV_GATHER", "EV_CLOSE",
+    asm = "".join(".equ %s, %d\n" % (e, v["id"]) for e, v in zip(("EV_REG", "EV_PEEK", "EV_LIVE", "EV_NOLIMIT", "EV_CLOSE",
                                                                   "EV_SYNC"), EVENTS))
     asm += open(os.path.join(HERE, "usb.s")).read()
     args = ["--defsym=%s=%#x" % kv for kv in TARGETS.items()] + ["--defsym=log_put=%#x" % at[2]]
@@ -192,7 +193,7 @@ def main():
     used = len(code)
     code += b"\xff" * (VARS - LO - used) + section(".vars")
     assert LO + len(code) == END
-    o.add(LO, code, "REG_A, REG_B, peek (0x9484), live (0x9487), gather (0x9488), close and tpcoff: %d B in overlay B's 0xFF "
+    o.add(LO, code, "REG_A, REG_B, peek (0x9484), live (0x9487), nolimit (0x948A), close and tpcoff: %d B in overlay B's 0xFF "
           "tail (0x7F0EB484-0x7F0EB800; the constructor table word 0x7F0EB484 is read with a count of 0), %d B left; "
           "the words saved_a1 and writes_off at 0x%08X" % (used, VARS - LO - used, VARS))
     stock, _ = image([])
@@ -257,29 +258,29 @@ def main():
     spec(NAME, "USB live view's PTP operations (%s): 0x9484 peek (parameter 1 address, parameter 2 length) sends that "
          "much RAM from the uncached view 0x80000000-0xBFFFFFFF (even address, 1 B to 2 MiB) and answers 0x2001, or "
          "answers 0x201D and sends nothing; 0x9487 live (parameter 1 or 2) sends the PC sub-app's link callback "
-         "status 50 with that parameter and answers 0x2001, or 0x2019 when there is no PC object; 0x9488 gather (address, "
-         "rows, row bytes, stride) copies those rows of lines 0-479 of a video page into its lines 480-767 and sends "
-         "them as one block, or answers 0x201D and sends nothing; 0x9489 objsync, while live holds our session, adds each "
+         "status 50 with that parameter and answers 0x2001, or 0x2019 when there is no PC object; 0x948A nolimit, while the card "
+         "writes are off and a session is open, sets the recorder's frame limit (0x605B1D44) to 7,158,278 so a live view "
+         "recording does not end at its stock limit, or answers 0x2019 and stores nothing; 0x9489 objsync, while live holds our session, adds each "
          "object of the card that the MTP object list does not hold under a new handle and sends ObjectAdded for it, or "
          "answers 0x2019 or 0x2002. live with 0x100 in its parameter (257, 258) also switches "
          "the movie writer's card writes off until CloseSession, a new USB connection or power-off; the writer "
          "(segment 1, 0x7E6D70C2) then writes nothing while a session is open. All need an open "
          "session and are registered in builder A (Storage) and builder B (MTP) just before a stock registration. "
          "%d B of code in overlay B's 0xFF tail (from 0x%08X) and objsync in segment 2; five hook sites; the Debug Log writes "
-         "usb_tools_reg, usb_peek_refused, usb_live_start, usb_gather_refused, usb_session_close and usb_objsync (%d-%d); the build id %s of "
+         "usb_tools_reg, usb_peek_refused, usb_live_start, usb_nolimit, usb_session_close and usb_objsync (%d-%d); the build id %s of "
          "data/logdict/events-%s.json in the log's block header. Developer tool: peek reads any RAM. Needs the specs "
-         "of data/builds/%s.json before it." % (NOTES, used, LO, EVENTS[0]["id"], EVENTS[-1]["id"], bid.hex(),
+         "of data/builds/%s.json before it." % (NOTES, used, LO, EVENTS[0]["id"], max(e["id"] for e in EVENTS), bid.hex(),
                                                  bid.hex(), BASE_BUILD), o.ops, _build_id=bid.hex())
 
     desc = dict(desc)
     desc["what"] = desc["what"].replace(BASE_BUILD, BUILD).replace(desc["label"], LABEL)
     desc["what"] += ("; a developer tool for USB live view: over the USB cable, `epm2mod camera live` reads the "
                      "screen's video page with the operation 0x9484 and shows it on the computer, after it starts "
-                     "shooting from the computer connection with 0x9487; 0x9488 sends only the live view part of the page, copied at once "
-                     "on the camera; with 0x9487's parameter 257 or 258 the movie a live view session records is not written to the card "
+                     "shooting from the computer connection with 0x9487; with 0x9487's parameter 257 or 258 the movie a live view session records is not written to the card "
                      "; in USB mode MTP the shell answers and live starts shooting while a session of ours holds live view, "
                      "and live with 3 opens that session without shooting; "
-                     "0x9489 objsync lists a photo taken during the session and sends ObjectAdded for it "
+                     "0x9489 objsync lists a photo taken during the session and sends ObjectAdded for it; 0x948A nolimit lifts the "
+                     "frame limit of a recording while its card writes are off, so a webcam session needs no restart "
                      "(data/specs/%s.json)" % NAME)
     desc["specs"] = desc["specs"] + ["data/specs/%s.json" % NAME]
     desc["label"] = LABEL

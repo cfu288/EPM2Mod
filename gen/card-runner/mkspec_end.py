@@ -1,8 +1,9 @@
 """Write data/specs/card-runner-end.json, its log dictionary and data/builds/runner-end.json: the card runner ends
 each run on the Firmware screen, not with three half presses of the shutter button (end.s).
 
-    uv run python gen/card-runner/mkspec_end.py WORKDIR
+    uv run python gen/card-runner/mkspec_end.py WORKDIR [SPEC BASE_BUILD BUILD LABEL]
     WORKDIR  scratch folder for the assembler files (outside the repository)
+    SPEC ... the same end on another base build, for example card-runner-end-2 usb-tools-8 webcam-1 2027.02.02
 
 The base is data/builds/usb-tools-7.json. console-restore moved card-runner-10's code unchanged into the string pool
 0x7E813170-0x7E813ED0 of segment 1 (tools/space-ledger/candidates.tsv: nothing reads it); the end's loop is found
@@ -29,6 +30,8 @@ from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
 NAME, BASE_BUILD, BUILD, LABEL = "card-runner-end", "usb-tools-7", "runner-end", "2027.01.31"
+if len(sys.argv) == 6:  # the same end on another base: WORKDIR SPEC BASE_BUILD BUILD LABEL (webcam-1)
+    NAME, BASE_BUILD, BUILD, LABEL = sys.argv[2:]
 POOL = (0x7E813170, 0x7E813ED0)                  # console-restore's pool for the runner
 LO = 0x7E813DC0                                  # after console-restore's last piece there (BK21, to 0x7E813DBE)
 # R_END from `mov 3,d3` (the half presses) to RUNNER's `ret [d2,d3,a2,a3],48`; S_HALF's address is read from it
