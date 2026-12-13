@@ -1619,7 +1619,7 @@
    ]
   },
   "82": {
-   "name": "USB Mode (255 Auto: the camera asks at each connection; 0 Storage: it connects as a disk at once; 4 MTP: it connects as MTP with no selection screen, camera 2026-12-13: set over the cable, the camera's menu showed MTP, the next plug-in connected as MTP 0x012F with no selection screen, experiments/2026-12-11-usb-live-view/results/camera-2026-12-13.txt on feat/camera-api)",
+   "name": "USB Mode (255 Auto: the camera asks at each connection; 0 Storage: it connects as a disk at once; 4 MTP: it connects as MTP with no selection screen, camera 2026-12-13: set over the cable, the camera's menu showed MTP, the next plug-in connected as MTP 0x012F with no selection screen; the POC camera runs of 2026-12-13, run 5, on feat/camera-api)",
    "values": [
     0,
     4,
