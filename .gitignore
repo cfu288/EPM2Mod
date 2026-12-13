@@ -50,3 +50,4 @@ cli/src/epm2mod/app/
 
 
 web/apps/site/public/lut/
+cli/src/epm2mod/ptp_helper

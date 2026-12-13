@@ -88,7 +88,7 @@ not ready: HEAD is not origin/main: push, or check out main
 
 ## release package
 
-Build the release zip archive locally without publishing. First build the installer page once in your clone with `cd web && npm ci && npm run build:app` (`repo init` does not build it).
+Build the release zip archive locally without publishing. First build the installer page once in your clone with `cd web && npm ci && npm run build:app` (`repo init` does not build it). The zip also needs the macOS camera helper, which only a Mac builds: run `release/mac/build-helper.sh` there once (the Installer workflow's helper job does it in CI). Without it the command refuses.
 
 ```sh
 uv run epm2mod release package --release-version 2026.12.09-rc.1 --dry-run
