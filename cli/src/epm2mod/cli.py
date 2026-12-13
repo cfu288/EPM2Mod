@@ -1776,6 +1776,7 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
 
         threading.Thread(target=watch, daemon=True).start()
     latest, report = camwebcam.Latest(), camwebcam.Report()
+    kept: dict[str, int] = {}  # the user's Debug Log value, read by the first session
     server = camwebcam.serve(latest, report, args.port)
 
     def say(text: str) -> None:
@@ -1795,7 +1796,7 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
 
     try:
         camwebcam.run(
-            lambda: cammovie.open_recorder(open_link, say),
+            lambda: cammovie.open_recorder(open_link, say, kept),
             decoder,
             latest,
             report,

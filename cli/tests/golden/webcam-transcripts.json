@@ -10,6 +10,62 @@
   ],
   [
    "shell",
+   "app Get_CameraUserInfo 447"
+  ],
+  [
+   "shell",
+   "app Set_CameraUserInfo 447 1"
+  ],
+  [
+   "shell",
+   "app Set_CameraInfo 447 1"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 447"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 447"
+  ],
+  [
+   "read",
+   "0x1004"
+  ],
+  [
+   "read",
+   "0x1007"
+  ],
+  [
+   "read",
+   "0x1008"
+  ],
+  [
+   "read",
+   "0x100b"
+  ],
+  [
+   "delete",
+   "PC120001.MOV"
+  ],
+  [
+   "read",
+   "0x1008"
+  ],
+  [
+   "read",
+   "0x1008"
+  ],
+  [
+   "read",
+   "0x100b"
+  ],
+  [
+   "delete",
+   "PC120003.MOV"
+  ],
+  [
+   "shell",
    "ui key skey 4617 0"
   ],
   [
@@ -39,6 +95,22 @@
   [
    "shell",
    "ui key skey 4617 1"
+  ],
+  [
+   "shell",
+   "app Set_CameraUserInfo 447 0"
+  ],
+  [
+   "shell",
+   "app Set_CameraInfo 447 0"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 447"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 447"
   ],
   [
    "live",

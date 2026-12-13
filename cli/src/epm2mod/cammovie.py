@@ -38,8 +38,6 @@ MEDIA_OVERRIDE, MEDIA_STATE = 0xA02B1FA4, 0xA02B1FA0
 MEDIA_READY = 0xF000
 #: usb-tools' card-write switch: 0 off, else 1 + the movie writes skipped (the card-write notes, camera-log usb-tools-5).
 WRITE_SWITCH = 0xBF0EB7FC
-#: The camera's battery level line and its field (``pwr level``, allow-listed; "Level : 00000064" is 100 %).
-BATTERY_LINE = "pwr level"
 
 
 def _word(peek: Peek, address: int) -> int:
@@ -208,11 +206,19 @@ class MovieRecorder:
     Every key press and its release go out together (``deferred_signals``), each with a timed line (``say``).
     """
 
-    def __init__(self, link: Transport, cam: Cam | None = None) -> None:
-        """Use ``link``; nothing is sent yet."""
+    def __init__(
+        self,
+        link: Transport,
+        cam: Cam | None = None,
+        kept: dict[str, int] | None = None,
+    ) -> None:
+        """Use ``link``; nothing is sent yet. ``kept`` holds what the first session of a run read before it changed
+        it (Debug Log), so a later session after a reconnect writes back the user's value, not its own.
+        """
         self.link = link
         self.cam = cam or Cam(link)
         self.first = 0  # the encoder's samples, once a recording made them
+        self.kept = {} if kept is None else kept
 
     # the Recorder protocol
 
@@ -222,7 +228,7 @@ class MovieRecorder:
         Raises:
             UnavailableError: The link failed.
         """
-        return self.link.peek(address, length)
+        return camprim.peek(self.link, address, length)
 
     def start(self) -> None:
         """Open our session with card writes off, check the camera, and start recording.
@@ -243,13 +249,15 @@ class MovieRecorder:
         self._say(
             "live 0x101: our session, shooting with the cable in, card writes off"
         )
-        level = int(self.link.shell(BATTERY_LINE).split(":")[-1].strip() or "0", 16)
+        level = int(camprim.pwr_level(self.link).split(":")[-1].strip() or "0", 16)
         if level < BATTERY_MIN:
             raise LowBattery(
                 "battery low",
                 {"pwr level": level},
                 "charge the battery, then start again",
             )
+        self._debug_log_on()
+        self.delete_empty_movies()
         self._wait_state(RECORD_STATES, LIVE_WAIT)
         self._press_start("start")
 
@@ -309,6 +317,7 @@ class MovieRecorder:
         if self.running():
             self._press("stop (end of the session)")
             self.cam.wait(STOP_WATCH)
+        self._debug_log_back()
         skipped = max(0, write_switch(self.peek) - 1)
         camprim.live(self.link, END_SESSION)
         after = write_switch(self.peek)
@@ -329,7 +338,72 @@ class MovieRecorder:
         """Give the link back."""
         self.link.close()
 
+    def delete_empty_movies(self) -> list[str]:
+        """Delete every 0-byte .MOV file on the card; keep every other file. Return the names deleted.
+
+        Each recording with card writes off leaves a 0-byte MOV. The MTP list shows a session's new files only after
+        the next connection, so the files this deletes are those of earlier sessions; at the start of each session
+        the list is fresh.
+
+        Raises:
+            camrecipes.CardBusy: the camera still writes to the card.
+            UnavailableError: the link failed or the camera refused a delete (the files after it are kept).
+
+        Camera:
+            The POC's cleanup at a session start deleted 50 empty MOV files and kept the 2 real movies (camera
+            2026-12-13, card read in Storage mode afterwards); new MOVs do not show over MTP in the same session
+            (results of 2026-12-13, run 4).
+        """
+        if not camrecipes.wait_card_idle(self.cam):
+            raise camrecipes.CardBusy(
+                "no delete", {"media writing": 1}, "wait until the photo is saved"
+            )
+        deleted = []
+        for handle in sorted(camprim.object_handles(self.link)):
+            info = camprim.object_info(self.link, handle)
+            if info.folder or info.size or not info.name.upper().endswith(".MOV"):
+                continue
+            answer = camprim.delete_object(self.link, handle)
+            if answer != 0x2001:
+                raise UnavailableError(
+                    f"card: {info.name} not deleted (answer 0x{answer:04X}): delete it on the camera"
+                )
+            deleted.append(info.name)
+        self._say(
+            f"card: {len(deleted)} empty movie files deleted"
+            + (f" ({', '.join(deleted)})" if deleted else "")
+            + "; every other file kept"
+        )
+        return deleted
+
     # the steps
+
+    def _debug_log_on(self) -> None:
+        """Set Debug Log On for the session, so the firmware's USB events reach the log; keep the user's value.
+
+        Raises:
+            camrecipes.SettingNotSet: the camera read back another value.
+            UnavailableError: the link failed.
+        """
+        if "debug log" not in self.kept:
+            self.kept["debug log"] = camprim.get_setting(
+                self.link, camrecipes.DEBUG_LOG, stored=True
+            )
+        camrecipes.write_setting(self.cam, camrecipes.DEBUG_LOG, 1)
+        self._say(f"Debug Log On for the session (it was {self.kept['debug log']})")
+
+    def _debug_log_back(self) -> None:
+        """Write the user's Debug Log value back (at the end of the session).
+
+        Raises:
+            camrecipes.SettingNotSet: the camera read back another value.
+            UnavailableError: the link failed.
+        """
+        if "debug log" in self.kept:
+            camrecipes.write_setting(
+                self.cam, camrecipes.DEBUG_LOG, self.kept["debug log"]
+            )
+            self._say(f"Debug Log written back to {self.kept['debug log']}")
 
     def _say(self, text: str) -> None:
         """One timed line."""
@@ -415,9 +489,12 @@ def _level(value: int) -> Literal[0, 1]:
 
 
 def open_recorder(
-    open_link: Callable[[], Transport], say: Callable[[str], None]
+    open_link: Callable[[], Transport],
+    say: Callable[[str], None],
+    kept: dict[str, int] | None = None,
 ) -> MovieRecorder:
-    """Open the camera and return its recorder; nothing is sent beyond the link's own start.
+    """Open the camera and return its recorder; nothing is sent beyond the link's own start. Pass the same ``kept``
+    to every session of one run.
 
     Example:
         >>> recorder = open_recorder(lambda: macptp.open_mtp(allow), print)
@@ -426,4 +503,4 @@ def open_recorder(
         As ``MovieRecorder``.
     """
     link = open_link()
-    return MovieRecorder(link, Cam(link, say=say))
+    return MovieRecorder(link, Cam(link, say=say), kept)

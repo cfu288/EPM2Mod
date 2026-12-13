@@ -64,6 +64,39 @@ class Session(unittest.TestCase):
         self.assertTrue(any("again" in line for line in said))
 
 
+class Card(unittest.TestCase):
+    """The empty-movie cleanup at the session start, and the Debug Log around the session."""
+
+    def test_deletes_only_empty_movies(self) -> None:
+        """The two 0-byte MOVs go, the real movie stays, before the first movie key press."""
+        link, rec, _ = camera()
+        rec.start()
+        deleted = [name for kind, name in link.log if kind == "delete"]
+        self.assertEqual(deleted, ["PC120001.MOV", "PC120003.MOV"])
+        self.assertEqual([n for n, _ in link.card.values()], ["PC120002.MOV"])
+        first_key = next(i for i, (_, l) in enumerate(link.log) if l.startswith("ui key skey 4617"))
+        self.assertLess(max(i for i, (k, _) in enumerate(link.log) if k == "delete"), first_key)
+
+    def test_debug_log_on_then_back(self) -> None:
+        """Debug Log is On while the session runs and the user's value (Off) after it."""
+        link, rec, _ = camera()
+        rec.start()
+        self.assertEqual(link.settings[447], 1)
+        rec.finish()
+        self.assertEqual(link.settings[447], 0)
+
+    def test_debug_log_kept_across_reconnect(self) -> None:
+        """A session after a reconnect writes back the first session's value, not its own."""
+        link, rec, _ = camera()
+        kept: dict[str, int] = {}
+        rec.kept = kept
+        rec.start()  # the cable comes out here: no finish
+        again = M.MovieRecorder(link, rec.cam, kept)
+        again.start()
+        again.finish()
+        self.assertEqual(link.settings[447], 0)
+
+
 class Refusals(unittest.TestCase):
     """W11: each cause is its own error, and no movie key goes out."""
 

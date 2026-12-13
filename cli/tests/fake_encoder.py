@@ -11,7 +11,12 @@ from __future__ import annotations
 import struct
 from collections.abc import Sequence
 
+import json
+
+from support import ROOT
+
 from epm2mod import cammovie as W
+from epm2mod import camshell
 from epm2mod.camwebcam import AUD
 from epm2mod.errors import UnavailableError
 
@@ -180,6 +185,11 @@ class FakeLink:
         self.gui, self.media, self.switch, self.battery = 0x6003, 0xF000, 0, 100
         self.log: list[tuple[str, str]] = []
         self.ignore_presses = 0  # movie presses the camera ignores (just after a stop)
+        allow = json.loads((ROOT / "data" / "cam" / "allow.json").read_text())
+        self.guard = camshell.Guard(camshell.AllowList.load(allow))
+        self.settings = {447: 0}  # Debug Log Off
+        #: The card: handle -> (name, size). Two empty movies of earlier sessions and one real movie.
+        self.card = {1: ("PC120001.MOV", 0), 2: ("PC120002.MOV", 21282424), 3: ("PC120003.MOV", 0)}
 
     def peek(self, address: int, length: int) -> bytes:
         """The words above, else the encoder's RAM."""
@@ -208,6 +218,11 @@ class FakeLink:
         self.log.append(("shell", line))
         if line == "pwr level":
             return f"Level : {self.battery:08X}"
+        words = line.split()
+        if words[:2] == ["app", "Set_CameraUserInfo"] or words[:2] == ["app", "Set_CameraInfo"]:
+            self.settings[int(words[2])] = int(words[3])
+        if words[0] == "app" and words[1].startswith(("Get_Camera", "Set_Camera")):
+            return f"value:{self.settings.get(int(words[2]), 0)}"
         if line == "ui key skey 4617 0":
             if self.ignore_presses:
                 self.ignore_presses -= 1
@@ -227,6 +242,16 @@ class FakeLink:
             return 0x2001, struct.pack("<II", 1, 0x10001)
         if code == 0x1005:
             return 0x2001, bytes(14) + struct.pack("<Q", 1 << 30)
+        if code == 0x1007:
+            return 0x2001, struct.pack(f"<I{len(self.card)}I", len(self.card), *self.card)
+        if code == 0x1008:
+            name, size = self.card[params[0]]
+            units = (name + "\0").encode("utf-16-le")
+            head = struct.pack("<IHHI", 0x10001, 0x300D, 0, size) + bytes(40)
+            return 0x2001, head + bytes([len(units) // 2]) + units
+        if code == 0x100B:
+            self.log.append(("delete", self.card.pop(params[0])[0]))
+            return 0x2001, b""
         return 0x2005, b""
 
     def events(self) -> bytes:
