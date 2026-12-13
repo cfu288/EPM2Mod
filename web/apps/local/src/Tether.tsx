@@ -22,11 +22,11 @@ function statusLine(run: TetherState | null): string {
     case 'connected':
       return "Connected to the camera. Take photos with the camera's shutter button or with Take a photo."
     case 'reconnecting':
-      return 'The camera is disconnected. Plug the cable back in. The photos so far are in the folder.'
+      return 'The camera is disconnected. Plug the cable back in; if the camera shows a USB screen, choose MTP. Tethering resumes by itself and waits up to 5 minutes. The photos so far are in the folder.'
     case 'stopped':
       return 'Stopped. The photos received are in the folder.'
     case 'failed':
-      return `${sentence(run.error ?? 'the camera stopped answering, so tethering stopped')} Plug the camera in and press Continue in this folder.`
+      return `${sentence(run.error ?? 'the camera stopped answering, so tethering stopped')} Plug the camera in (if it shows a USB screen, choose MTP) and press Continue in this folder.`
     default:
       return ''
   }
@@ -130,7 +130,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
           >
             <p>
               Each photo you take goes into a folder on this computer, under the name it has on the card. If a file with
-              that name is already there, the new one is saved as NAME-2.
+              that name is already there, the new one is saved as P1010001-2.
             </p>
             <div className="space-y-2">
               <label htmlFor={folderId} className="block font-bold">
@@ -173,7 +173,8 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 />
               ))}
               <p className="text-ink-soft text-sm">
-                The camera's picture quality setting decides which files it makes.
+                Only these file types are copied to the folder. The camera's picture quality setting decides which files
+                it makes.
               </p>
             </fieldset>
             <ConnectSteps />
