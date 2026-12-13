@@ -18,7 +18,7 @@ EPM2Mod is custom firmware for the Olympus PEN **E-PM2**. It replaces the art fi
 | [ART BKT in RAW Data Edit](docs/guide/art-bkt.md)<br>Develop one RAW in each film simulation you choose, to compare them in the camera. | <img src="docs/images/ui/art-bkt-raw-edit.png" width="240" alt="RAW Data Edit with Current, Custom1, Custom2, ART BKT and No"> |
 | [Disable IBIS](docs/guide/disable-ibis.md)<br>Turn off a broken image stabilizer so the camera starts faster without a blinking icon. | <img src="docs/images/ui/image-stabilizer-gray.png" width="240" alt="Shooting Menu 2 with Image Stabilizer grayed out"> |
 | [Mysets on Fn and the top menu](docs/guide/mysets.md)<br>Switch to a saved Myset with one press of Fn or select it on the top menu in place of iAUTO. | <img src="docs/images/ui/myset-top-menu-camera.png" width="240" alt="The camera's top menu with My1 to My4 where iAUTO was"> |
-| [Snap focus](docs/guide/snap-focus.md)<br>Focus at a preset distance with one press of Fn so you can shoot without waiting for AF. Tested on three Olympus M.Zuiko lenses: 17 mm f/2.8, 45 mm f/1.8, and 40-150 mm. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
+| [Snap focus](docs/guide/snap-focus.md)<br>Focus at a preset distance with one press of Fn so you can shoot without waiting for AF. Works with the five Olympus M.Zuiko lenses tested so far, but not with Panasonic Lumix lenses. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
 
 [![Nine photos, each developed in the camera with Natural and the film simulations](docs/images/film-sim-comparison.jpg)](https://cfu288.github.io/EPM2Mod/films)
 
