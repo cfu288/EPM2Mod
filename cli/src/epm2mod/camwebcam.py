@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-from .camlink import PEEK_MAX, StartError
+from .camlink import PEEK_MAX, StartError, Transport
 from .cammovie import VIDEO_CAPACITY, VIDEO_SAMPLES, find_samples, read_samples
 from .errors import UnavailableError
 
@@ -55,6 +55,8 @@ FRAMES_CHECK = 5.0
 SEGMENT = 0.0
 #: A planned restart: with no new recording this long after the end press, the run starts it as after any end.
 RESTART_GIVE_UP = 8.0
+#: The longest picture pause for a photo during the stream (s): tether camera run T3; the POC's was 3.8 s.
+PHOTO_PAUSE_MAX = 4.0
 #: No frame for this long: ask the recorder whether the camera ended the recording (a shutter press does).
 STALL = 0.5
 #: Seconds between tries to open the camera again after it left USB.
@@ -64,8 +66,14 @@ RETRY = 1.0
 class Recorder(Protocol):
     """What ``run`` needs from layer 2: one camera session that records the movie feeding the encoder."""
 
+    #: The session's link (a tether run sends its calls on it, ``Session``).
+    link: Transport
+
     def peek(self, address: int, length: int) -> bytes:
         """Read camera RAM."""
+
+    def photo(self) -> bool:
+        """End the recording and take a photo; return True when it was taken and the card is idle again."""
 
     def start(self) -> None:
         """Open our session with card writes off, wait for live view and start recording."""
@@ -329,6 +337,8 @@ class Report:
     active: dict[str, int] = field(default_factory=dict)
     lines: list[tuple[float, str]] = field(default_factory=list)
     ended: str = ""
+    #: One row per photo during the stream: asked, frames back (None: the stream did not come back), taken.
+    photos: list[tuple[float, float | None, bool]] = field(default_factory=list)
 
     def save(self, path: Path) -> None:
         """Write the report as JSON."""
@@ -345,7 +355,8 @@ def verdicts(
         seconds: The run length W4 needs (1,000 s; a short restart probe asks for less).
 
     Returns:
-        (requirement id, passed, what was measured) for W2, W3, W4, W5, W7, W8, W9 and W14.
+        (requirement id, passed, what was measured) for W2, W3, W4, W5, W7, W8, W9 and W14, and W13 when the run
+        took photos.
 
     Example:
         >>> [v[0] for v in verdicts(json.load(open(path))) if not v[1]]
@@ -397,7 +408,19 @@ def verdicts(
         ),
         ("W9", delay <= 0.05, f"median delay {1000 * delay:.0f} ms"),
         ("W14", need <= said, f"lines {sorted(said)}"),
-    ]
+    ] + _photo_verdicts(report.get("photos", []))
+
+
+def _photo_verdicts(photos: list[list[Any]]) -> list[tuple[str, bool, str]]:
+    """W13 for a run with photos (``--tether``): each taken, and the stream back within ``PHOTO_PAUSE_MAX``."""
+    if not photos:
+        return []
+    pauses = [None if back is None else back - asked for asked, back, _ in photos]
+    ok = all(taken for _, _, taken in photos) and all(
+        p is not None and p <= PHOTO_PAUSE_MAX for p in pauses
+    )
+    shown = ", ".join("never" if p is None else f"{p:.2f} s" for p in pauses)
+    return [("W13", ok, f"{len(photos)} photos, stream back after {shown}")]
 
 
 PAGE = (
@@ -502,6 +525,33 @@ def serve(latest: Latest, report: Report, port: int) -> http.server.ThreadingHTT
     return server
 
 
+class Session:
+    """The running stream as a tether run sees it (``camtether.Stream``): its link, when to keep quiet, its photos.
+
+    ``photo`` comes from the tether's thread; the stream's thread takes the photo at its next poll.
+    """
+
+    def __init__(self) -> None:
+        """No recorder yet: ``link`` is None until ``run`` has started one."""
+        self.recorder: Recorder | None = None
+        self.asked = threading.Event()
+        #: True from a restart's end press, or a photo's, until the new recording's frames come.
+        self.restarting = False
+
+    def link(self) -> Transport | None:
+        """The recorder's link; None while the stream reconnects."""
+        recorder = self.recorder
+        return None if recorder is None else recorder.link
+
+    def quiet(self) -> bool:
+        """True from ``photo`` until the frames come again, and during each restart."""
+        return self.asked.is_set() or self.restarting or self.recorder is None
+
+    def photo(self) -> None:
+        """Ask the stream for a photo; ``quiet`` is True from now on until the stream is back."""
+        self.asked.set()
+
+
 def run(
     open_recorder: Callable[[], Recorder],
     decoder: Jpegs,
@@ -513,6 +563,7 @@ def run(
     clock: Callable[[], float] = time.monotonic,
     wait: Callable[[float], None] = time.sleep,
     segment: float = SEGMENT,
+    session: Session | None = None,
 ) -> None:
     """Stream until ``stop`` is set or ``seconds`` passed (0: no limit); write what happened into ``report``.
 
@@ -529,6 +580,7 @@ def run(
             seconds, to measure the restart gap in a short run.
         say: Where the timed lines go (stderr).
         clock, wait: Time, for tests.
+        session: Gets the running recorder, for a tether run alongside (``Session``).
 
     Raises:
         StartError: The first start failed: one sentence with the cause and the fix.
@@ -584,6 +636,8 @@ def run(
                 except UnavailableError:
                     early = None  # no samples yet: nothing stale
                 recorder.start()
+                if session is not None:
+                    session.recorder = recorder
                 line("start: recording, card writes off")
                 if down:
                     report.reconnects.append((down, clock() - began))
@@ -601,6 +655,7 @@ def run(
                     clock,
                     wait,
                     segment,
+                    session,
                 )
                 skipped, report.switch_after = recorder.finish()
                 report.skipped += skipped
@@ -614,6 +669,8 @@ def run(
                 line(f"camera left: {error}; waiting for it")
                 report.ended = "camera left"
             finally:
+                if session is not None:
+                    session.recorder, session.restarting = None, False
                 recorder.close()
             if report.ended == "stopped":
                 break
@@ -634,6 +691,7 @@ def _stream(
     clock: Callable[[], float],
     wait: Callable[[float], None],
     every: float = SEGMENT,
+    session: Session | None = None,
 ) -> None:
     """Follow one recording session until ``stop`` or ``seconds``; restart and resume the recording as needed."""
     first = find_samples(recorder.peek)
@@ -651,7 +709,20 @@ def _stream(
     checked = clock()  # when the frame count was last read
     lift = True  # False once the camera refused nolimit
     powered = clock() - BATTERY_CHECK  # when the battery was last logged
+    photo: tuple[float, bool] | None = (
+        None  # a photo's restart in progress: when it was asked, taken
+    )
     while not stop.is_set() and not (seconds and clock() - began >= seconds):
+        if session is not None and session.asked.is_set() and ended is None:
+            # a photo is a planned restart with the shutter between the end press and the start press
+            asked = clock()
+            session.restarting = True
+            taken = recorder.photo()
+            reader.new_recording()  # the recording has ended: any frames from now on are the next one's
+            line(f"photo: {'taken' if taken else 'not taken'}; recording again")
+            photo, ended, pressed = (asked, taken), clock(), False
+            session.asked.clear()
+            continue
         due = False
         if ended is None and every > 0:
             due = clock() - segment >= every
@@ -677,6 +748,8 @@ def _stream(
             # the reader keeps polling through the restart: the samples hold only 2 s, and a restart that blocked
             # the reader for 5 s lost the new recording's first second (camera R1b 2026-12-13, frames 1-28)
             before, ended, pressed = reader.last, None, False
+            if session is not None:
+                session.restarting = True
             recorder.end_recording()
             ended = clock()
         elif ended is not None:
@@ -686,6 +759,9 @@ def _stream(
                 pressed = True
             elif clock() - ended >= RESTART_GIVE_UP:
                 ended = None
+                if photo is not None:
+                    report.photos.append((photo[0] - began, None, photo[1]))
+                    photo = None
                 reader.new_recording()
                 recorder.resume()
                 line("resume: the restart did not start the recording; recording again")
@@ -716,12 +792,21 @@ def _stream(
             units.put(frame)
         if frames:
             last = clock()
-            if ended is not None and min(f.number for f in frames) < before:
+            if ended is not None and (
+                photo is not None or min(f.number for f in frames) < before
+            ):
                 # the new recording numbers from 1: the restart is done
-                report.restarts.append(clock() - began)
-                line("restart: planned, before the camera's own end")
+                if photo is not None:
+                    report.photos.append((photo[0] - began, clock() - began, photo[1]))
+                    line(f"photo: streaming again after {clock() - photo[0]:.2f} s")
+                    photo = None
+                else:
+                    report.restarts.append(clock() - began)
+                    line("restart: planned, before the camera's own end")
                 ended, segment = None, clock()
         report.missed = reader.missed
+        if session is not None:
+            session.restarting = ended is not None
         wait(PACE)
 
 

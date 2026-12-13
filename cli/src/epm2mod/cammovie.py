@@ -341,6 +341,32 @@ class MovieRecorder:
             )
         self._press("start (planned restart)")
 
+    def photo(self) -> bool:
+        """Take a photo during the stream: end the recording, press the shutter fully in live view, wait for the
+        card, and go back to live view. The run then starts the next recording, as after a planned restart.
+
+        Returns:
+            True when the photo was taken; False when the camera did not take it or stayed on its shot screen
+            (the reason is logged; the run's restart then starts the recording or gives up and resumes).
+
+        Raises:
+            UnavailableError: the link failed.
+
+        Camera:
+            Story S7: shutter presses during movie-key recordings caused no hang (results-13); the end press first,
+            as a photo ends the recording itself. The card wait: ``camrecipes.wait_card_idle`` (camera 2026-12-12).
+        """
+        self._press("stop (photo)")
+        try:
+            self._wait_state(RECORD_STATES, LIVE_WAIT)
+            camrecipes.take_photo(self.cam)
+            self._back_to_live()
+        except camrecipes.CameraStateError as error:
+            self._say(f"photo: {error}")
+            return False
+        self._say("photo: taken, card idle, live view")
+        return True
+
     def ready(self) -> bool:
         """Return True when a start press starts a recording: GUI 0x5100 or 0x5300 and MOV_TASK ready.
 
@@ -446,6 +472,17 @@ class MovieRecorder:
             StartError: the recording did not start.
             UnavailableError: the link failed.
         """
+        self._back_to_live()
+        self._press_start("start (the camera ended the recording)")
+
+    def _back_to_live(self) -> None:
+        """Wait for the card, then leave the shot screen or end focusing, and wait for live view.
+
+        Raises:
+            camrecipes.NotInLiveView: no live view within ``LIVE_WAIT`` s.
+            camrecipes.CardBusy: the camera still writes the photo after ``camrecipes.CARD_WAIT`` s.
+            UnavailableError: the link failed.
+        """
         if not camrecipes.wait_card_idle(self.cam):
             raise camrecipes.CardBusy(
                 "no movie key", {"media writing": 1}, "wait until the photo is saved"
@@ -456,7 +493,6 @@ class MovieRecorder:
         elif state == FOCUSING:
             self._keys(Key.SHUTTER_HALF, "end focusing")
         self._wait_state(RECORD_STATES, LIVE_WAIT)
-        self._press_start("start (the camera ended the recording)")
 
     def finish(self) -> tuple[int, int]:
         """Stop recording if it runs, end our session; return (movie writes skipped, switch word after).

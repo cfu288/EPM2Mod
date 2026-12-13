@@ -9,7 +9,8 @@ size are smaller than the camera's so the tests stay fast; the reader does not d
 from __future__ import annotations
 
 import struct
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from typing import Any
 
 import json
 
@@ -126,6 +127,11 @@ class FakeRecorder:
         #: press.
         self.ready_after, self.start_latency, self.ended_at = 0.77, 0.47, 0.0
         self.limit = 47850
+        #: The link a tether run uses (``camwebcam.Session``), and what the shutter does.
+        self.link: Any = None
+        self.shutter: Callable[[], None] = lambda: None
+        #: The camera's photo save: the card is busy this long after the shutter press (s).
+        self.save_time = 1.5
 
     def peek(self, address: int, length: int) -> bytes:
         """The fake's RAM."""
@@ -141,6 +147,16 @@ class FakeRecorder:
         self.calls.append("end")
         self.ram.recording = False
         self.ended_at = self.clock()
+
+    def photo(self) -> bool:
+        """The end press, live view back after ``ready_after``, the shutter, the card idle after ``save_time``."""
+        self.end_recording()
+        while not self.ready():
+            self.clock.wait(0.05)
+        self.calls.append("photo")
+        self.shutter()
+        self.clock.wait(self.save_time)
+        return True
 
     def frames_left(self) -> int:
         """The camera's frame limit (47,850, or 7,158,278 once lifted) minus this recording's frames."""
@@ -271,6 +287,8 @@ class FakeLink:
             self.settings[int(words[2])] = int(words[3])
         if words[0] == "app" and words[1].startswith(("Get_Camera", "Set_Camera")):
             return f"value:{self.settings.get(int(words[2]), 0)}"
+        if line == "ui key skey 257 0" and self.gui in (0x5100, 0x5300):
+            self.gui = 0x5302  # the shot screen after a full press
         if line == "ui key skey 4617 0":
             if self.ignore_presses:
                 self.ignore_presses -= 1

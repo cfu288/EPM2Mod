@@ -809,11 +809,13 @@ COMMANDS: dict[str, Command] = {
             (
                 "epm2mod camera webcam",
                 "epm2mod camera webcam --width 1280 --report REPORT",
+                "epm2mod camera webcam --tether ~/tether --shoot 2 --seconds 120 --report REPORT",
             ),
             {},
             {
+                1: "with --tether: a photo did not land, or the stream did not come back after one",
                 6: "no camera in USB mode MTP, no agent, a firmware without usb-tools, no live view, no card, a low "
-                "battery, or PyAV missing"
+                "battery, or PyAV missing",
             },
         ),
         Command(
@@ -1867,6 +1869,31 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
         report.product = link.product
         return link
 
+    if args.shoot and not args.tether:
+        raise UsageError("--shoot needs --tether DIR")
+    session = camwebcam.Session() if args.tether else None
+    tethered: list[Any] = []  # the tether's report, once it ended
+    if session is not None:
+        from . import camtether
+
+        def unused() -> camlink.Transport:
+            """A stream run uses the stream's link."""
+            raise AssertionError("a tether run on the stream opens no link")
+
+        tether = camtether.Tether(
+            unused, Path(args.tether).expanduser(), say=_hint, stream=session
+        )
+        tether.shots_asked = args.shoot
+
+        def ride() -> None:
+            """The tether run, until its shots landed or the stream ends."""
+            try:
+                tethered.append(tether.run(first_wait=None))
+            except Exception as error:  # the stream goes on; the report says why
+                _hint(f"tether: {error}")
+
+        riding = threading.Thread(target=ride, daemon=True)
+        riding.start()
     try:
         camwebcam.run(
             lambda: cammovie.open_recorder(open_link, say, kept),
@@ -1877,12 +1904,27 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
             seconds=args.seconds,
             say=say,
             segment=args.segment,
+            session=session,
         )
     finally:
         server.shutdown()
+        if session is not None:
+            tether.stop()
+            riding.join(10)
         if args.report:
             report.save(Path(args.report))
-    return 0
+    if session is None:
+        return 0
+    checks = list(camtether.verdict(tethered[0], args.shoot)) if tethered else []
+    checks += [
+        v
+        for v in camwebcam.verdicts(json.loads(json.dumps(report.__dict__)))
+        if v[0] == "W13"
+    ]
+    print(f"{len(tethered[0].files) if tethered else 0} files written")
+    for name, passed, detail in checks:
+        print(f"{'PASS' if passed else 'FAIL'} {name}: {detail}")
+    return 0 if tethered and all(passed for _, passed, _ in checks) else DIFFERS
 
 
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
@@ -2686,6 +2728,18 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--stop-file",
             metavar="FILE",
             help="stop as Ctrl-C does when FILE appears (for a script that started it)",
+        )
+        parser.add_argument(
+            "--tether",
+            metavar="DIR",
+            help="also write each photo the camera takes into DIR, as camera tether does",
+        )
+        parser.add_argument(
+            "--shoot",
+            metavar="N",
+            type=int,
+            default=0,
+            help="with --tether: take N photos from this computer during the stream, one after another",
         )
     elif command == "camera diff":
         parser.add_argument("a", metavar="A", help="the earlier snapshot")

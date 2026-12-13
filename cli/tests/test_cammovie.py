@@ -232,6 +232,26 @@ class Live(unittest.TestCase):
         self.assertEqual(len(presses), 3)
         self.assertTrue(rec.running())
 
+    def test_photo(self) -> None:
+        """A photo: the end press, the shutter in live view, the shot screen left; no recording until the run's
+        start press (story S7)."""
+        link, rec, _ = camera()
+        rec.start()
+        self.assertTrue(rec.photo())
+        keys = [line for _, line in link.log if line.startswith("ui key")]
+        self.assertIn("ui key skey 257 0", keys)
+        self.assertEqual(link.gui, 0x5300)
+        self.assertFalse(rec.running())
+        self.assertTrue(rec.ready())
+
+    def test_photo_not_in_live_view(self) -> None:
+        """No live view after the end press: no shutter key, False."""
+        link, rec, _ = camera()
+        rec.start()
+        link.gui = 0x6003
+        self.assertFalse(rec.photo())
+        self.assertNotIn(("shell", "ui key skey 257 0"), link.log)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1047,7 +1047,7 @@ epm2mod camera battery
 Use the camera as a 1080p webcam over USB mode MTP (no admin rights): a motion JPEG stream for OBS (build usb-tools-6).
 
 ```
-epm2mod camera webcam [-h] [--width {1920,1280,640}] [--port PORT] [--seconds SECONDS] [--report FILE] [--segment SECONDS] [--stop-file FILE]
+epm2mod camera webcam [-h] [--width {1920,1280,640}] [--port PORT] [--seconds SECONDS] [--report FILE] [--segment SECONDS] [--stop-file FILE] [--tether DIR] [--shoot N]
 ```
 
 - Output: the stream's address, then a timed line per camera action on stderr.
@@ -1061,7 +1061,10 @@ epm2mod camera webcam [-h] [--width {1920,1280,640}] [--port PORT] [--seconds SE
 | `--report FILE` | write what the session measured (JSON) |  |
 | `--segment SECONDS` | restart the recording this often, to measure the restart gap in a short run (default: once, 60 s before the camera's own end at about 26 minutes) |  |
 | `--stop-file FILE` | stop as Ctrl-C does when FILE appears (for a script that started it) |  |
+| `--tether DIR` | also write each photo the camera takes into DIR, as camera tether does |  |
+| `--shoot N` | with --tether: take N photos from this computer during the stream, one after another |  |
 
+- Exit 1: with --tether: a photo did not land, or the stream did not come back after one.
 - Exit 6: no camera in USB mode MTP, no agent, a firmware without usb-tools, no live view, no card, a low battery, or PyAV missing.
 
 Examples:
@@ -1069,6 +1072,7 @@ Examples:
 ```sh
 epm2mod camera webcam
 epm2mod camera webcam --width 1280 --report REPORT
+epm2mod camera webcam --tether ~/tether --shoot 2 --seconds 120 --report REPORT
 ```
 
 ### epm2mod script
