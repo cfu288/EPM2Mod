@@ -123,7 +123,7 @@ export function FlashSteps() {
       </div>
       {/* the note keeps its place on the other slides, so the page does not move when it shows */}
       <p className={`text-sm ${missed ? '' : 'invisible'}`} aria-hidden={!missed}>
-        If the screen comes on and the lamp stays off, press ON/OFF to turn the camera off and{' '}
+        If instead the screen comes on and the lamp stays off, press ON/OFF to turn the camera off and{' '}
         <button
           type="button"
           className="hover:text-ink underline"

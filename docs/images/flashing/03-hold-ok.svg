@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 205" role="img" aria-label="The OK button in the center of the arrow pad is held down."><title>The OK button in the center of the arrow pad is held down.</title><style>
 .fs-line{fill:none;stroke:#000;stroke-width:1.5;stroke-linejoin:round}
 .fs-thin{fill:none;stroke:#000;stroke-width:1}
+.fs-arrow{fill:none;stroke:#000;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .fs-key{fill:#fff;stroke:#000;stroke-width:1.5}
 .fs-on .fs-key{fill:#000}
 .fs-release .fs-key{fill:#fff}

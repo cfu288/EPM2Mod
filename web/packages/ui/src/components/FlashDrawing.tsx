@@ -7,6 +7,7 @@ import type { FlashStep } from '../lib/flashSteps'
 const STYLE = `
 .fs-line{fill:none;stroke:#000;stroke-width:1.5;stroke-linejoin:round}
 .fs-thin{fill:none;stroke:#000;stroke-width:1}
+.fs-arrow{fill:none;stroke:#000;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .fs-key{fill:#fff;stroke:#000;stroke-width:1.5}
 .fs-on .fs-key{fill:#000}
 .fs-release .fs-key{fill:#fff}
@@ -104,12 +105,12 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
       {power && (
         <>
           <path
-            className="fs-thin"
+            className={power === 'point' ? 'fs-thin' : 'fs-arrow'}
             d={
               {
                 point: 'M170 25v6',
-                press: 'M170 24v7m-4-4l4 4l4-4',
-                twice: 'M165 24v7m-4-4l4 4l4-4M175 24v7m-4-4l4 4l4-4',
+                press: 'M170 22v10m-6-6l6 6l6-6',
+                twice: 'M162 22v10m-5-5l5 5l5-5M178 22v10m-5-5l5 5l5-5',
               }[power]
             }
           />
