@@ -650,7 +650,7 @@ COMMANDS: dict[str, Command] = {
             _DOWNLOAD,
             (
                 "epm2mod lut convert Look.cube",
-                "epm2mod lut convert Look.cube -o look.npz --json",
+                "epm2mod lut convert Look.cube --json",
             ),
             {
                 "name": "the LUT's file name",
@@ -678,7 +678,7 @@ COMMANDS: dict[str, Command] = {
             "lut tune",
             DEVELOPERS,
             "Fit every test LUT with each configuration of the fitter and keep the winner by the fixed rule.",
-            "the configurations and their verdicts; data/films/lut-fit-settings.json and lut-fit-tuning.md",
+            "the configurations and their verdicts; the fitter's settings file and its evidence table",
             True,
             _DOWNLOAD,
             ("epm2mod lut tune", "epm2mod lut tune --luts /path/to/luts --jobs 24"),
@@ -1220,8 +1220,7 @@ def _lut_inputs(ctx: Context) -> tuple[Any, Any, dict[str, Any], dict[str, list[
         from . import lutcmd, lutfit
     except ModuleNotFoundError as error:
         raise _numpy_needed(error) from None
-    films = checkout.root / "data" / "films"
-    model = json.loads((films / "lut-model.json").read_text())
+    model = json.loads(checkout.location("lut_model").read_text())
     stock = obtain_stock(ctx.locator, ctx.locator.pinned_build().stock_firmware)
     tables = lutfit.firmware_tables(container.parse(stock).blocks[0].payload)
     return lutcmd, lutfit, model, tables
@@ -1230,9 +1229,7 @@ def _lut_inputs(ctx: Context) -> tuple[Any, Any, dict[str, Any], dict[str, list[
 def _lut_convert(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod lut convert``: fit a LUT as the website does and score it."""
     lutcmd, lutfit, model, tables = _lut_inputs(ctx)
-    settings = lutfit.load_settings(
-        ctx.checkout().root / "data" / "films" / "lut-fit-settings.json"
-    )
+    settings = lutfit.load_settings(ctx.checkout().location("lut_settings"))
     lut = Path(args.lut)
     out = Path(args.out) if args.out else Path(lut.with_suffix(".npz").name)
     result = lutcmd.convert(lut, model, tables, settings, out)
@@ -1259,11 +1256,10 @@ def _lut_convert(args: argparse.Namespace, ctx: Context) -> int:
 def _lut_tune(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod lut tune``: choose the fitter's settings by the fixed rule over the test LUTs."""
     lutcmd, _, model, tables = _lut_inputs(ctx)
-    root = ctx.checkout().root
-    luts = sorted(
-        (root / "web" / "packages" / "ui" / "src" / "test" / "luts").glob("*.cube")
-    )
-    corpus = f"the {len(luts)} test LUTs of web/packages/ui/src/test/luts"
+    checkout = ctx.checkout()
+    folder = checkout.location("lut_test_luts")
+    luts = sorted(folder.glob("*.cube"))
+    corpus = f"the {len(luts)} test LUTs of {checkout.relative(folder)}"
     if args.luts:
         extra = sorted(Path(args.luts).glob("*.cube"))
         luts += extra
@@ -1275,21 +1271,29 @@ def _lut_tune(args: argparse.Namespace, ctx: Context) -> int:
         tables,
         args.jobs,
         log=print,
-        seconds=lambda settings: lutcmd.time_fits(root, model, tables, settings, timed),
+        seconds=lambda settings: lutcmd.time_fits(
+            checkout.location("node_tool"),
+            checkout.location("lut_fit_script"),
+            model,
+            tables,
+            settings,
+            timed,
+        ),
     )
     rows = [
         {"name": n, "passes": ok, "sum": total, "failure": fail, "seconds": t}
         for n, ok, total, fail, t in choice.rows
     ]
     if not args.dry_run:
-        films = root / "data" / "films"
-        (films / "lut-fit-tuning.md").write_text(
+        checkout.location("lut_tuning").write_text(
             lutcmd.evidence(choice, scores, noise, corpus)
         )
         if choice.winner is not None:
             took = next(r["seconds"] for r in rows if r["name"] == choice.winner)
             lutcmd.write_settings(
-                films / "lut-fit-settings.json", lutcmd.settings_of(choice.winner), took
+                checkout.location("lut_settings"),
+                lutcmd.settings_of(choice.winner),
+                took,
             )
     if args.json:
         _document(

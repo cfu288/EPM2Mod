@@ -1,10 +1,9 @@
 """The LUT fitter: fit a .cube LUT as a film simulation of the E-PM2's colour stages.
 
-The Python twin of the page's fitter (web/packages/ui/src/lib/lut: cube.ts, color.ts, dmath.ts, model.ts, lm.ts,
-fit.ts), line for line, with the same float64 arithmetic in the same order, so that the two give the same fit
-(cli/tests/test_lut_parity.py). Sums that decide the steps (the cost, Jᵀr, JᵀJ) are sequential like the TypeScript
+The Python twin of the website's fitter (its modules cube, color, dmath, model, lm and fit), line for line, with the same
+float64 arithmetic in the same order, so that the two give the same fit (the parity test of the CLI tests). Sums that decide the steps (the cost, Jᵀr, JᵀJ) are sequential like the TypeScript
 loops, and the Cholesky solve is plain Python. Only the last bit of a transcendental function (pow, cbrt, atan2, sin,
-cos, exp, log10) can differ between V8 and the C library. The settings come from data/films/lut-fit-settings.json.
+cos, exp, log10) can differ between V8 and the C library. The settings come from the project's settings file (manifest key ``lut_settings``).
 Needs numpy (the ``looks`` extra).
 """
 
@@ -37,9 +36,9 @@ np.seterr(
 P25_7 = 25**7
 
 
-# ---- cube.ts ----
+# ---- the page's cube ----
 def parse_cube(text: Any) -> Any:
-    """Parse a .cube file into its 1-D and 3-D tables (cube.ts parseCube)."""
+    """Parse a .cube file into its 1-D and 3-D tables (the page's cube parseCube)."""
     size1 = size3 = 0
     dmin, dmax, range1, range3, rows = [0.0] * 3, [1.0] * 3, None, None, []
     for line, raw in enumerate(text.splitlines(), 1):
@@ -67,7 +66,7 @@ def parse_cube(text: Any) -> Any:
     assert len(rows) == 3 * (size1 + size3**3), "the table does not match its sizes"
     data = np.array(rows, np.float32).astype(
         float
-    )  # cube.ts keeps the table as Float32Array
+    )  # the page's cube keeps the table as Float32Array
 
     def table(size: Any, d: Any, rng: Any) -> Any:
         """Return one table with its domain."""
@@ -87,7 +86,7 @@ def _at(t: Any, x: Any, c: Any) -> Any:
 
 
 def apply_cube(cube: Any, r: Any, g: Any, b: Any) -> Any:
-    """Return the LUT applied to one colour, RGB 0 to 1 (cube.ts applyCube)."""
+    """Return the LUT applied to one colour, RGB 0 to 1 (the page's cube applyCube)."""
     rgb = [min(max(v, 0), 1) for v in (r, g, b)]
     t1, t3 = cube
     if t1:
@@ -126,11 +125,12 @@ def gray_out(cube: Any, level: Any) -> Any:
 
 
 def for_finished_pictures(cube: Any) -> Any:
-    """Return whether the LUT is made for finished pictures (cube.ts forFinishedPictures)."""
+    """Return whether the LUT is made for finished pictures (the page's cube forFinishedPictures)."""
     return gray_out(cube, 0.5) < 0.6 and gray_out(cube, 0.1) > 0.02
 
 
-# F-Log2 C Data Sheet Ver.1.0 (2024-11-21), https://dl.fujifilm-x.com/technical-data/F-Log2C_DataSheet_E_Ver.1.0.pdf (cube.ts)
+# Fujifilm's F-Log2 C Data Sheet Ver.1.0 (2024-11-21), sections 2-3 and 3 (fujifilm-x.com, Support, Download,
+# Technical data); the page's cube module names its address
 FLOG2 = dict(
     a=5.555556, b=0.064829, c=0.245281, d=0.384316, e=8.799461, f=0.092864, cut=0.000889
 )
@@ -162,7 +162,7 @@ CONVERTED_SIZE = 33
 
 
 def log_curve_of(name: Any) -> Any:
-    """Return the log curve that the file name names, or None (cube.ts logCurveOf)."""
+    """Return the log curve that the file name names, or None (the page's cube logCurveOf)."""
     if re.search(r"f[\s_-]?log[\s_-]?2[\s_-]?c", name, re.I):
         return "F-Log2C"
     if re.search(r"f[\s_-]?log[\s_-]?2(?![\s_-]?c)", name, re.I):
@@ -186,13 +186,13 @@ def decode(v: Any) -> Any:
 
 
 def fits_flog2(cube: Any) -> Any:
-    """Return whether a log LUT has the shape of an F-Log2 LUT (cube.ts fitsFlog2)."""
+    """Return whether a log LUT has the shape of an F-Log2 LUT (the page's cube fitsFlog2)."""
     gray = gray_out(cube, flog2(0.18))
     return 0.3 < gray < 0.65 and gray_out(cube, flog2(0)) < 0.1
 
 
 def to_srgb_input(cube: Any, curve: Any, title: Any = "LUT") -> Any:
-    """Return the .cube text of the LUT for sRGB input that a LUT for `curve` footage gives (cube.ts toSrgbInput)."""
+    """Return the .cube text of the LUT for sRGB input that a LUT for `curve` footage gives (the page's cube toSrgbInput)."""
     m, n = TO_GAMUT[curve], CONVERTED_SIZE - 1
     rows = [f'TITLE "{title} for sRGB"', f"LUT_3D_SIZE {CONVERTED_SIZE}"]
     for b in range(n + 1):
@@ -215,7 +215,7 @@ def to_srgb_input(cube: Any, curve: Any, title: Any = "LUT") -> Any:
 
 
 def read_lut(name: Any, text: Any) -> Any:
-    """cube.ts readLut: a LUT for F-Log2 or F-Log2C footage (by its name and shape) is converted to sRGB input."""
+    """the page's cube readLut: a LUT for F-Log2 or F-Log2C footage (by its name and shape) is converted to sRGB input."""
     cube = parse_cube(text)
     curve = log_curve_of(name)
     if not curve or for_finished_pictures(cube) or not fits_flog2(cube):
@@ -224,7 +224,7 @@ def read_lut(name: Any, text: Any) -> Any:
     return parse_cube(converted), converted, curve
 
 
-# ---- dmath.ts: elementary functions from +, -, *, /, sqrt and floor, the same bits in both languages ----
+# ---- the page's dmath: elementary functions from +, -, *, /, sqrt and floor, the same bits in both languages ----
 PI = 3.141592653589793
 LN2_HI, LN2_LO = 0.6931471803691238, 1.9082149292705877e-10
 PIO2_HI, PIO2_LO = 1.5707963267341256, 6.077100506506192e-11
@@ -344,9 +344,9 @@ def atan2(y: Any, x: Any) -> Any:
     return np.where(y < 0, -a, a)
 
 
-# ---- color.ts ----
+# ---- the page's color ----
 def srgb_to_lab(r: Any, g: Any, b: Any) -> Any:
-    """Return CIELAB (D65) of 8-bit sRGB colours (color.ts srgbToLab)."""
+    """Return CIELAB (D65) of 8-bit sRGB colours (the page's color srgbToLab)."""
 
     def decode(c: Any) -> Any:
         """Return the linear light of an sRGB value."""
@@ -371,7 +371,7 @@ def srgb_to_lab(r: Any, g: Any, b: Any) -> Any:
 
 
 def de2000(L1: Any, a1: Any, b1: Any, L2: Any, a2: Any, b2: Any) -> Any:
-    """Return CIEDE2000 between two Lab colours (color.ts de2000)."""
+    """Return CIEDE2000 between two Lab colours (the page's color de2000)."""
     Cm = (hypot(a1, b1) + hypot(a2, b2)) / 2
     Cm7 = pow7(Cm)
     G = 0.5 * (1 - np.sqrt(Cm7 / (Cm7 + P25_7)))
@@ -410,14 +410,14 @@ def de2000(L1: Any, a1: Any, b1: Any, L2: Any, a2: Any, b2: Any) -> Any:
     return np.sqrt(lt * lt + ct * ct + ht * ht + Rt * ct * ht)
 
 
-# ---- model.ts ----
+# ---- the page's model ----
 def rint(x: Any) -> Any:
     """Return numpy's round: halves to even."""
     return float(np.rint(x))
 
 
 def tab(t: Any, x: Any) -> Any:
-    """Return the table t at x, linearly interpolated (model.ts tab)."""
+    """Return the table t at x, linearly interpolated (the page's model tab)."""
     n = len(t) - 1
     i = np.clip(np.floor(x), 0, n - 1).astype(int)
     a = t[i]
@@ -426,7 +426,7 @@ def tab(t: Any, x: Any) -> Any:
 
 
 def interp(x: Any, xp: Any, fp: Any) -> Any:
-    """Return fp at x over the rising xp, linearly interpolated (model.ts interp)."""
+    """Return fp at x over the rising xp, linearly interpolated (the page's model interp)."""
     n = len(xp) - 1
     i = np.clip(np.searchsorted(xp, x, "left") - 1, 0, n - 1)
     x0, f0 = xp[i], fp[i]
@@ -449,7 +449,7 @@ def ycc2rgb(y: Any, cb: Any, cr: Any) -> Any:
 def render_pre(
     m: Any, G: Any, sat: Any, S: Any, H: Any, P: Any, u0: Any, u1: Any, u2: Any
 ) -> Any:
-    """Return the model's RGB before the chroma curves, not clipped (model.ts renderPre)."""
+    """Return the model's RGB before the chroma curves, not clipped (the page's model renderPre)."""
     v = np.stack(
         [
             P[0] * u0 + P[1] * u1 + P[2] * u2,
@@ -491,7 +491,7 @@ def render_pre(
 
 
 def chroma_float(r: Any, g: Any, b: Any, cb_ys: Any, cr_ys: Any) -> Any:
-    """Return the colours through chroma curves given as y at the knots (model.ts chromaFloat)."""
+    """Return the colours through chroma curves given as y at the knots (the page's model chromaFloat)."""
     y = 0.299 * r + 0.587 * g + 0.114 * b
     return ycc2rgb(
         y,
@@ -508,7 +508,7 @@ def ev_bytes(c: Any, k: Any) -> Any:
 
 
 def chroma_stored(r: Any, g: Any, b: Any, cb: Any, cr: Any) -> Any:
-    """Return the colours through the stored chroma curves (model.ts chromaStored)."""
+    """Return the colours through the stored chroma curves (the page's model chromaStored)."""
     y = 0.299 * r + 0.587 * g + 0.114 * b
     return ycc2rgb(
         y, ev_bytes(128 + (b - y) * 0.564, cb), ev_bytes(128 + (r - y) * 0.713, cr)
@@ -516,7 +516,7 @@ def chroma_stored(r: Any, g: Any, b: Any, cb: Any, cr: Any) -> Any:
 
 
 def ys_of(q: Any) -> Any:
-    """Return y at the 11 knots of 8 segment heights given as square roots (model.ts ysOf)."""
+    """Return y at the 11 knots of 8 segment heights given as square roots (the page's model ysOf)."""
     h = [v * v for v in q]
     lo: list[float] = []
     s = 108.0
@@ -532,12 +532,12 @@ def ys_of(q: Any) -> Any:
 
 
 def q_of(ys: Any) -> Any:
-    """Return the 8 segment heights (as square roots) of y at the knots (model.ts qOf)."""
+    """Return the 8 segment heights (as square roots) of y at the knots (the page's model qOf)."""
     return [math.sqrt(ys[i + 1] - ys[i]) for i in (0, 1, 2, 3, 6, 7, 8, 9)]
 
 
 def quantise(ys: Any) -> Any:
-    """Return a chroma curve as stored: x, y and slopes (model.ts quantise)."""
+    """Return a chroma curve as stored: x, y and slopes (the page's model quantise)."""
     y = [min(max(rint(v), 0), 255) for v in ys]
     y[4:7] = [108, 128, 148]
     for i in range(1, len(y)):
@@ -594,7 +594,7 @@ MINV = inv3(M5300)
 
 
 def renormalise(A256: Any) -> Any:
-    """Return the 7-bit matrix that the camera loads for an art table ×256 (model.ts renormalise)."""
+    """Return the 7-bit matrix that the camera loads for an art table ×256 (the page's model renormalise)."""
     p = [math.floor(v / 256) for v in mul3(A256, M7)]
     p[1] &= ~1
     if (p[3] + p[5]) & 1:
@@ -607,7 +607,7 @@ def renormalise(A256: Any) -> Any:
 
 
 def find_a(Pt: Any) -> Any:
-    """Return the integer art table whose renormalised matrix is nearest the wanted one (model.ts findA)."""
+    """Return the integer art table whose renormalised matrix is nearest the wanted one (the page's model findA)."""
     A = [int(rint(v * 256)) for v in mul3(Pt, MINV)]
     for i in range(3):
         A[4 * i] = A[4 * i] + 256 - (A[3 * i] + A[3 * i + 1] + A[3 * i + 2])
@@ -638,14 +638,14 @@ def find_a(Pt: Any) -> Any:
     return bA
 
 
-# ---- lm.ts ----
+# ---- the page's lm ----
 def seqsum(a: Any) -> Any:
     """A sum in index order, as a JavaScript loop adds."""
     return float(np.cumsum(a)[-1]) if len(a) else 0.0
 
 
 def robust(raw: Any, fs: Any) -> Any:
-    """Return the soft_l1 residuals and the cost; a residual with scale inf is plain least squares (lm.ts robust)."""
+    """Return the soft_l1 residuals and the cost; a residual with scale inf is plain least squares (the page's lm robust)."""
     q = raw / fs
     z = q * q
     v = np.where(
@@ -692,7 +692,7 @@ def lm(
     cheap_from: Any = None,
     on_iteration: Any = None,
 ) -> Any:
-    """Minimise the robust cost of `fun` within the bounds (lm.ts lm); return x, the cost and the evaluations."""
+    """Minimise the robust cost of `fun` within the bounds (the page's lm lm); return x, the cost and the evaluations."""
     n = len(x0)
     lo, hi = list(map(float, lo)), list(map(float, hi))
     x = [min(max(float(v), lo[j]), hi[j]) for j, v in enumerate(x0)]
@@ -768,9 +768,9 @@ def lm(
     return np.array(x), cost, nfev
 
 
-# ---- fit.ts ----
+# ---- the page's fit ----
 def curves_of(p: Any) -> Any:
-    """Return the three 1,024-point tone curves of 16 knots per channel (fit.ts curvesOf)."""
+    """Return the three 1,024-point tone curves of 16 knots per channel (the page's fit curvesOf)."""
     out = []
     for c in range(3):
         ys, s = [], 0.0
@@ -783,7 +783,7 @@ def curves_of(p: Any) -> Any:
 
 
 def knots_of(G: Any) -> Any:
-    """Return the 16 knots per channel of three tone curves (fit.ts knotsOf)."""
+    """Return the 16 knots per channel of three tone curves (the page's fit knotsOf)."""
     out = []
     for curve in G:
         prev = 0.0
@@ -806,7 +806,7 @@ def off(P: Any) -> Any:
 
 
 def load_model(data: Any, fw: Any) -> Any:
-    """Return the model of lut-model.json and the firmware's two tone tables."""
+    """Return the model of the model data and the firmware's two tone tables."""
     return {
         "xv": np.array(data["Xv"], float),
         "K": data["K"],
@@ -852,7 +852,7 @@ def fit_lut(
     f_scale: Any = 3.0,
     progress: Any = None,
 ) -> Any:
-    """Fit a LUT as a film simulation (fit.ts fitLut); return the stages as the look file stores them, and the costs."""
+    """Fit a LUT as a film simulation (the page's fit fitLut); return the stages as the look file stores them, and the costs."""
     st = dict(settings)
     m = load_model(data, fw)
     pt = data["patches"]
@@ -1066,7 +1066,7 @@ def fit_lut(
     )
     G = curves_of(x2)
     gain = int(rint(x2[I_SAT] / m["satPerGain"]))
-    # the prediction of every patch with the values as written (fit.ts)
+    # the prediction of every patch with the values as written (the page's fit)
     r0, g0, b0 = render_pre(
         m, G, gain * m["satPerGain"], S, H, Pq, u[:, 0], u[:, 1], u[:, 2]
     )
@@ -1103,11 +1103,11 @@ def fit_lut(
     }
 
 
-# ---- groups.ts ----
-#: The patch kinds of the test RAW that stand for a photographer's colours (groups.ts KIND).
+# ---- the page's groups ----
+#: The patch kinds of the test RAW that stand for a photographer's colours (the page's groups KIND).
 KIND_GRAY_RAMP, KIND_NATURAL, KIND_SKIN = 2, 5, 8
 TEST_KINDS = (2, 3, 5, 6, 7, 8, 9)
-#: The lightness (L*) above which a target colour counts as a highlight (groups.ts HIGHLIGHT_L).
+#: The lightness (L*) above which a target colour counts as a highlight (the page's groups HIGHLIGHT_L).
 HIGHLIGHT_L = 85
 
 
@@ -1121,7 +1121,7 @@ def _hue_group(lo: float, hi: float) -> Callable[[int, float, float, float], boo
     return lambda _k, c, h, _l: c >= 10 and _hue_in(h, lo, hi)
 
 
-#: The colour groups of the score (groups.ts GROUPS): id, label, and the test of kind, chroma, hue and lightness.
+#: The colour groups of the score (the page's groups GROUPS): id, label, and the test of kind, chroma, hue and lightness.
 GROUPS: tuple[tuple[str, str, Callable[[int, float, float, float], bool]], ...] = (
     ("all", "All colors", lambda _k, _c, _h, _l: True),
     ("skin", "Skin tones", lambda k, _c, _h, _l: k == KIND_SKIN),
@@ -1138,7 +1138,7 @@ GROUPS: tuple[tuple[str, str, Callable[[int, float, float, float], bool]], ...] 
 
 
 def percentile(values: list[float], q: float) -> float:
-    """Return the q-th percentile with linear interpolation (groups.ts percentile)."""
+    """Return the q-th percentile with linear interpolation (the page's groups percentile)."""
     if not values:
         return math.nan
     s = sorted(values)
@@ -1148,7 +1148,7 @@ def percentile(values: list[float], q: float) -> float:
 
 
 def grade_of(mean: float, p95: float) -> str:
-    """Return the grade of natural colours: close, approximate or poor (groups.ts gradeOf)."""
+    """Return the grade of natural colours: close, approximate or poor (the page's groups gradeOf)."""
     if mean < 1.5 and p95 < 3:
         return "close"
     if mean < 3 and p95 < 6:
@@ -1165,7 +1165,7 @@ def _mean(values: list[float]) -> float:
 
 
 def score(target: Any, kind: Any, de: Any) -> dict[str, Any]:
-    """Score per-patch ΔE2000 against the target: the grade and each group (groups.ts score)."""
+    """Score per-patch ΔE2000 against the target: the grade and each group (the page's groups score)."""
     natural: list[float] = []
     buckets: list[list[float]] = [[] for _ in GROUPS]
     for i, k in enumerate(kind):
@@ -1199,7 +1199,7 @@ def score(target: Any, kind: Any, de: Any) -> dict[str, Any]:
 
 
 # ---- inputs and outputs ----
-#: The settings that data/films/lut-fit-settings.json holds (settings.ts FitSettings).
+#: The settings that the settings file holds (the page's settings FitSettings).
 SETTING_KEYS = (
     "plainHighlightL",
     "hardWeight",
@@ -1258,5 +1258,5 @@ def save_fit(path: Path, fit: dict[str, Any], source: str) -> None:
         Cr=np.array([cr["x"], cr["y"], cr["s"][:16]]),
         Cr_slope17=np.array(cr["s"]),
         lut=source,
-        model="lm.ts",
+        model="the page's lm",
     )

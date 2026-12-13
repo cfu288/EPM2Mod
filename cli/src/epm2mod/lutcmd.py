@@ -1,7 +1,7 @@
 """``epm2mod lut convert`` and ``epm2mod lut tune``: fit a .cube LUT as a film simulation, and choose the fitter's settings.
 
 ``convert`` reads a LUT as the page does (a LUT for F-Log2 or F-Log2C footage is converted to sRGB input, another log
-or linear LUT is refused), fits it with the settings of data/films/lut-fit-settings.json, and returns a ``LutResult``:
+or linear LUT is refused), fits it with the settings of the settings file, and returns a ``LutResult``:
 the scores of the colour groups that the page shows, each against ``REGION_LIMIT``, and the warnings the page shows.
 
 ``tune`` fits every LUT of a corpus with each configuration of ``GRID`` and keeps the winner by ``choose``: no LUT's
@@ -28,17 +28,17 @@ import numpy as np
 from . import lutfit
 from .errors import FileError
 
-#: A colour group whose mean ΔE2000 reaches this differs noticeably from the LUT (groups.ts BAND_EDGES: 3).
+#: A colour group whose mean ΔE2000 reaches this differs noticeably from the LUT (the page's groups BAND_EDGES: 3).
 REGION_LIMIT = 3.0
-#: A miss of the LUT's near-white grays, in L*, from which highlights differ (accuracy.ts HIGHLIGHT_MISS).
+#: A miss of the LUT's near-white grays, in L*, from which highlights differ (the page's accuracy HIGHLIGHT_MISS).
 HIGHLIGHT_MISS = 2.0
-#: The page's notes (LutCreator.tsx), word for word.
+#: The page's notes (the page's LutCreator), word for word.
 CANNOT_REACH = (
     "The camera cannot change colors as strongly as your LUT does. Strong colors come out closer to the "
     "camera's own colors."
 )
 REFUSED = "{name} is not made for finished pictures. It expects linear or log input, so the result would be wrong."
-#: The most seconds one fit may take in the website's code path (web/scripts/lut_fit.mjs) on the tuning computer.
+#: The most seconds one fit may take in the website's code path (manifest key ``lut_fit_script``) on the tuning computer.
 TIME_LIMIT = 60.0
 #: The test LUTs that ``time_fits`` times; the slowest counts.
 TIMED = ("velvia-like.cube", "dimmed-white.cube", "teal-orange.cube")
@@ -57,7 +57,7 @@ class Region:
     """One colour group of the result, as the page's table shows it.
 
     Attributes:
-        id: the group's id (groups.ts GROUPS).
+        id: the group's id (the page's groups GROUPS).
         label: its name on the page.
         n: how many test patches it holds.
         mean: the mean ΔE2000 between the camera (the model) and the LUT.
@@ -328,27 +328,37 @@ def choose(
 
 
 def time_fits(
-    root: Path,
+    node: Path,
+    script: Path,
     model: dict[str, Any],
     tables: dict[str, list[int]],
     settings: dict[str, Any],
     luts: Sequence[Path],
 ) -> float:
-    """Return the seconds of the slowest fit of the LUTs in the website's code path (web/scripts/lut_fit.mjs).
+    """Return the seconds of the slowest fit of the LUTs in the website's code path.
+
+    Args:
+        node: the project's Node tool (manifest key ``node_tool``).
+        script: the website's fitter for Node (manifest key ``lut_fit_script``); the folder above it holds the web
+            packages.
+        model: the model data.
+        tables: the firmware's tone tables.
+        settings: the settings to time.
+        luts: the LUT files to fit.
 
     Raises:
         subprocess.CalledProcessError: if Node, the web packages or a fit fail.
     """
-    node = [str(root / "tools" / "node.sh")]
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         bundle = str(folder / "lut_fit.mjs")
+        web = script.parent.parent
         subprocess.run(
             [
-                *node,
+                str(node),
                 "npx",
                 "rolldown",
-                "scripts/lut_fit.mjs",
+                str(script.relative_to(web)),
                 "--format",
                 "esm",
                 "--platform",
@@ -356,21 +366,22 @@ def time_fits(
                 "-o",
                 bundle,
             ],
-            cwd=root / "web",
+            cwd=web,
             check=True,
             capture_output=True,
         )
-        for path, content in (
-            ("data/films/lut-model.json", json.dumps(model)),
-            ("web/apps/site/public/lut/firmware-tables.json", json.dumps(tables)),
-        ):
-            (folder / path).parent.mkdir(parents=True, exist_ok=True)
-            (folder / path).write_text(content)
+        (folder / "model").write_text(json.dumps(model))
+        (folder / "tables").write_text(json.dumps(tables))
+        env = {
+            **os.environ,
+            "EPM2_LUT_MODEL": str(folder / "model"),
+            "EPM2_LUT_TABLES": str(folder / "tables"),
+        }
         slowest = 0.0
         for lut in luts:
             done = subprocess.run(
                 [
-                    *node,
+                    str(node),
                     "node",
                     bundle,
                     "fit",
@@ -378,7 +389,7 @@ def time_fits(
                     "--settings",
                     json.dumps(settings),
                 ],
-                env={**os.environ, "EPM2_ROOT": str(folder)},
+                env=env,
                 check=True,
                 capture_output=True,
                 text=True,

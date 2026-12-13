@@ -18,7 +18,12 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "cli" / "src"))
 from epm2mod import lutfit  # noqa: E402
-from epm2mod.lutfit import *  # noqa: E402,F401,F403  (the functions that experiments and tests call)
+
+
+def __getattr__(name):
+    """The package fitter's other names (parse_cube, render_pre, ...), which experiments and tests call."""
+    return getattr(lutfit, name)
+
 
 SETTINGS = lutfit.load_settings(ROOT / "data" / "films" / "lut-fit-settings.json")
 
@@ -41,10 +46,10 @@ if __name__ == "__main__":
     ap.add_argument("-o", "--out", type=Path)
     a = ap.parse_args()
     t0 = time.time()
-    cube, _, converted = read_lut(a.lut.name, a.lut.read_text())  # noqa: F405
+    cube, _, converted = lutfit.read_lut(a.lut.name, a.lut.read_text())
     if converted:
         print(f"{a.lut.name} is made for {converted} footage, so it is converted for sRGB pictures.")
-    elif not for_finished_pictures(cube):  # noqa: F405
+    elif not lutfit.for_finished_pictures(cube):
         raise SystemExit(f"{a.lut.name} is not made for finished pictures. It expects linear or log input, so the result would be wrong.")
     fit = fit_lut(*load_inputs(), cube, a.fast, progress=lambda s, nf, c: print(f"  {s}: {nf} evaluations, cost {c:.1f}"))
     print(f"{a.lut.name}: {time.time() - t0:.0f} s; gain {fit['gain']}; S {fit['S']}; H {fit['H']}; A {fit['A']}")

@@ -830,7 +830,7 @@ Examples:
 
 ```sh
 epm2mod lut convert Look.cube
-epm2mod lut convert Look.cube -o look.npz --json
+epm2mod lut convert Look.cube --json
 ```
 
 ### epm2mod lut tune
@@ -841,7 +841,7 @@ Fit every test LUT with each configuration of the fitter and keep the winner by 
 epm2mod lut tune [-h] [--luts DIR] [--jobs JOBS] [--dry-run] [--json]
 ```
 
-- Output: the configurations and their verdicts; data/films/lut-fit-settings.json and lut-fit-tuning.md.
+- Output: the configurations and their verdicts; the fitter's settings file and its evidence table.
 - Needs: a checkout. Network: when original Olympus firmware is not downloaded yet.
 
 | Argument | What | Default |

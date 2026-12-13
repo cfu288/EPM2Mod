@@ -9,7 +9,8 @@
 //                                                         ({"u": [...], "G": [3 curves], "gain", "S", "H", "P": 9, "cb"/"cr": {x, y, s}})
 //   node OUT.mjs target FILE.cube > lab.json               the LUT's target (Lab) of each patch of lut-model.json
 //
-// Run from the repository root (or set EPM2_ROOT). Both need data/films/lut-model.json and web/apps/site/public/lut/firmware-tables.json (export_lut_model.py).
+// Run from the repository root (or set EPM2_ROOT). Both need data/films/lut-model.json and web/apps/site/public/lut/firmware-tables.json (export_lut_model.py);
+// EPM2_LUT_MODEL and EPM2_LUT_TABLES name other files for them.
 import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { applyCube, parseCube, readLut } from '../packages/ui/src/lib/lut/cube'
@@ -21,8 +22,12 @@ import { encodeColourLook } from '../packages/ui/src/lib/lut/record'
 
 const ROOT = process.env.EPM2_ROOT ?? process.cwd() // the repository root
 const [command, file, ...flags] = process.argv.slice(2)
-const data = () => JSON.parse(readFileSync(join(ROOT, 'data/films/lut-model.json'), 'utf8'))
-const firmware = () => JSON.parse(readFileSync(join(ROOT, 'web/apps/site/public/lut/firmware-tables.json'), 'utf8'))
+const data = () =>
+  JSON.parse(readFileSync(process.env.EPM2_LUT_MODEL ?? join(ROOT, 'data/films/lut-model.json'), 'utf8'))
+const firmware = () =>
+  JSON.parse(
+    readFileSync(process.env.EPM2_LUT_TABLES ?? join(ROOT, 'web/apps/site/public/lut/firmware-tables.json'), 'utf8'),
+  )
 
 if (command === 'score') {
   const p = JSON.parse(readFileSync(file, 'utf8'))
