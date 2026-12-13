@@ -47,7 +47,7 @@ export function sentence(s: WebcamState): string {
         ? 'Live. OBS is receiving the picture. Keep this page open during the call.'
         : 'Live, but nothing reads the picture yet: do step 3.'
     case 'waiting':
-      return 'The camera is unplugged. Switch it off, plug it in again and switch it on: the picture comes back by itself, in OBS too. If it does not come back within a minute, select Stop, then Start.'
+      return 'The camera is unplugged. Switch it off, plug it in again, switch it on, and choose MTP if it asks. The picture comes back by itself, in OBS and in the call, with nothing to redo there. If it does not come back within a minute, select Stop, then Start.'
     case 'stopping':
       return 'Stopping.'
     case 'error':

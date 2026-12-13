@@ -108,7 +108,8 @@ export function Webcam({ onBack }: { onBack: () => void }) {
             )}
             {live && (
               <p className="text-ink-soft text-sm">
-                To change the size or go back, select Stop first. Stop ends the picture in OBS and in the call.
+                Keep this page open while the webcam runs. To change the size or go back, select Stop first: Stop ends
+                the picture in OBS and in the call until you select Start again.
               </p>
             )}
           </li>
