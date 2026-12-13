@@ -11,7 +11,7 @@
 .fs-lit .fs-lamp{fill:#ff8a00}
 .fs-glow{fill:#ff8a00;opacity:0}
 .fs-lit .fs-glow{opacity:.35}
-.fs-rays{stroke:#ff8a00;stroke-width:3;stroke-linecap:round}
+.fs-rays{stroke:#ff8a00;stroke-width:3.5;stroke-linecap:round}
 .fs-ring{fill:none;stroke:#000;stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center}
 .fs-first{opacity:0}
 @media (prefers-reduced-motion:no-preference){

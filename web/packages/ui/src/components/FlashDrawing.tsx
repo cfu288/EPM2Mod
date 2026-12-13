@@ -17,7 +17,7 @@ const STYLE = `
 .fs-lit .fs-lamp{fill:#ff8a00}
 .fs-glow{fill:#ff8a00;opacity:0}
 .fs-lit .fs-glow{opacity:.35}
-.fs-rays{stroke:#ff8a00;stroke-width:3;stroke-linecap:round}
+.fs-rays{stroke:#ff8a00;stroke-width:3.5;stroke-linecap:round}
 .fs-ring{fill:none;stroke:#000;stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center}
 .fs-first{opacity:0}
 @media (prefers-reduced-motion:no-preference){
@@ -54,7 +54,7 @@ const rays = (x: number, y: number) =>
     .map((deg) => {
       const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)]
       const at = (r: number) => `${(x + r * c).toFixed(1)} ${(y + r * s).toFixed(1)}`
-      return `M${at(9)}L${at(16)}`
+      return `M${at(9)}L${at(19)}`
     })
     .join('')
 
@@ -98,7 +98,7 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
       </g>
       {power && (
         <>
-          <path className="fs-thin" d="M170 25v6" />
+          <path className="fs-thin" d={power === 'point' ? 'M170 25v6' : 'M170 24v7m-4-4l4 4l4-4'} />
           <text className="fs-label" x="170" y="20" textAnchor="middle">
             {POWER_LABEL[power]}
           </text>
