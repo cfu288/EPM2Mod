@@ -283,3 +283,24 @@ The long run on webcam-2 recorded 2,402 s with the frame limit lifted and no oth
 build to pin, and webcam-3 stays only as a record (its lab scripts and RECORDING-END.md sections 7 and 8). Why the
 table does not cap is in RECORDING-END.md section 9.
 
+## 9. The photo pause during a stream (2026-12-13)
+
+A photo during the stream pauses the picture for about 4 s, and W13 allows 5 s. The pause runs from the photo's
+request to the next recording's first frame. On the camera (T3 at 47493d75, 2026-12-13) it was 4.08 s and 4.23 s.
+The first photo, step by step from the run log's times:
+
+| Step | Time | Why it cannot be shorter |
+|---|---|---|
+| Shutter key levels (half, full, release, release) | 0.75 s | 0.25 s between levels, as in the proven photos (camera 2026-12-12) |
+| Card idle read twice, then the movie key to leave the shot screen (0.5 s hold) | 0.73 s | In the shot screen a start press only returns to live view (results-13 run 1) |
+| The camera's save, until live view is back | 1.65 s | The camera's own time; the stream sends only peeks, and the tether nothing (objsync during a save froze the camera, camera log usb-tools-6) |
+| Start key (0.5 s hold) and the first new frame | 0.95 s | The movie key's hold, then the encoder's first frame 0.37 s after the release |
+
+From the full press to live view is 2.88 s of camera time. The first T3 run (55e8c2f6) pressed the movie key to end
+the recording before the shutter. That made the pauses 4.51 s and 4.40 s, because of the key's 0.5 s hold and the
+wait for live view after it. 47493d75 presses the shutter during the recording, and the photo ends the recording. The
+POC paused 3.77 s and 3.76 s with tethering (its run log of 2026-12-13 at 9f055d37), and 3.23 s and 3.61 s without it
+(POC results, run 1).
+
+Unknown: the card's write flag read 0 twice within 0.23 s of the last shutter level, though it read 1 for 1.24 s
+after a full press on 2026-12-12 (tether design note). The smallest probe: log the flag at each poll during T3's photo.

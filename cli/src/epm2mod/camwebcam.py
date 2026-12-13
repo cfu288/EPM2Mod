@@ -55,8 +55,9 @@ FRAMES_CHECK = 5.0
 SEGMENT = 0.0
 #: A planned restart: with no new recording this long after the end press, the run starts it as after any end.
 RESTART_GIVE_UP = 8.0
-#: The longest picture pause for a photo during the stream (s): tether camera run T3; the POC's was 3.8 s.
-PHOTO_PAUSE_MAX = 4.0
+#: W13: the longest picture pause for a photo during the stream (s). From the full press to live view is 2.88 s of
+#: camera time (T3 2026-12-13: 4.08 s and 4.23 s in all); the webcam design note, section 9.
+PHOTO_PAUSE_MAX = 5.0
 #: The built-in viewer's read timeout (s): longer than a session's start, 6.07 s on the camera (2026-12-13).
 READ_TIMEOUT = 30.0
 #: No frame for this long: ask the recorder whether the camera ended the recording (a shutter press does).

@@ -23,7 +23,7 @@ class Tethered(unittest.TestCase):
 
     def test_two_photos_during_the_stream(self) -> None:
         """Both photos land, the tether sends nothing while the stream is quiet, and the stream comes back within
-        ``PHOTO_PAUSE_MAX`` on the timeline camera run T3 measured, less its end press."""
+        ``PHOTO_PAUSE_MAX`` on the timeline that camera run T3 measured."""
         ram, calls = FakeRam(), list[str]()
         clock = Clock(ram)
         camera = FakeCamera()
