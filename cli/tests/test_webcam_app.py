@@ -230,6 +230,20 @@ class Firmware(unittest.TestCase):
             self.assertIn("webcam-2", other.fix)
 
 
+class Signals(unittest.TestCase):
+    def test_windows_has_no_sighup(self) -> None:
+        """Windows: SIGTERM only, and no error (the installer must start there; CI windows-2025 2026-12-13)."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        handled: list[int] = []
+        windows = SimpleNamespace(SIGTERM=15, signal=lambda number, handler: handled.append(number))
+        app = mock.Mock()
+        with mock.patch.object(serve, "signal", windows):
+            serve.stop_on_signals(app)
+        self.assertEqual(handled, [15])
+
+
 class NoWebcam(unittest.TestCase):
     """A folder that cannot drive a camera says so."""
 

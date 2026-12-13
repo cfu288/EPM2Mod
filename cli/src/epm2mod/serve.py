@@ -785,6 +785,14 @@ def webcam_decoder(width: int) -> camwebcam.Decoder:
     return camwebcam.Decoder(width)
 
 
+def stop_on_signals(app: App) -> None:
+    """Stop the server as Close the installer does when the Mac app quits or the Terminal window closes (SIGTERM,
+    SIGHUP); Windows has no SIGHUP."""
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), lambda *_: app.quit.set())
+
+
 def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
     """Run the local app until the process is stopped.
 
@@ -814,9 +822,7 @@ def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
 
     threading.Thread(target=watch, daemon=True).start()
     if threading.current_thread() is threading.main_thread():
-        # quitting the Mac app or closing the Terminal window: stop as Close the installer does
-        for sig in (signal.SIGTERM, signal.SIGHUP):
-            signal.signal(sig, lambda *_: app.quit.set())
+        stop_on_signals(app)
     try:
         httpd.serve_forever()
     finally:

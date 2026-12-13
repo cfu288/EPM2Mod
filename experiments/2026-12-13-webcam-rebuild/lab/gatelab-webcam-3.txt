@@ -1,7 +1,0 @@
-PASS card writes on, full 1000/100: refused as stock (d0 0xab010003), counts 1000,100, no record
-PASS no session, full 1000/100: refused as stock (d0 0xab010003), counts 1000,100, no record
-PASS writes off, 500/40: 501,41, no wrap
-PASS writes off, full 1000/100: wrapped and added -> 1,1 (d0 0x0), records [[3847,2700083200,1000]]
-PASS the next add goes on -> 2,2
-PASS chunks full, 600/100: wrapped -> 1,1
-PASS: all checks

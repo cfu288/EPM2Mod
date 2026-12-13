@@ -1427,7 +1427,7 @@
  },
  "settings": {
   "19": {
-   "name": "Rec View (Setup Menu; tenths of a second: 0 Off, 3 is 0.3 s, 5 is 0.5 s, 20 is 2 s, 255 Auto). V lab 2026-12-13 on webcam-2 (Disable IBIS): two steps up in its picker from 0.5 s to 2 s, then OK, changed user info 19 from 5 to 20 and no other of the 800 user values read; 19 = 0 set by cable showed Off in the menu row, Auto read 255 (experiments/2026-12-13-webcam-rebuild/lab/recview/RESULTS.txt); Off during a webcam session lets the camera go back to live view at once after a photo",
+   "name": "Rec View (Setup Menu; tenths of a second: 0 Off, 3 is 0.3 s, 5 is 0.5 s, 20 is 2 s, 255 Auto). V lab 2026-12-13 on webcam-2 (Disable IBIS): two steps up in its picker from 0.5 s to 2 s, then OK, changed user info 19 from 5 to 20 and no other of the 800 user values read; 19 = 0 set by cable showed Off in the menu row, Auto read 255 (experiments/2026-12-13-webcam-rebuild/lab/recview/NOTES.md); Off during a webcam session lets the camera go back to live view at once after a photo",
    "values": [0, 3, 5, 20, 255]
   },
   "31": {

@@ -1,9 +1,0 @@
-PASS builder B returned to the pad
-PASS 0x948A registered, handler 0x7f0eb608
-lab warm-up call (not a check): answer 0xeeee
-PASS mode 0: answer 0x2001, limit 7158278, records [[3846,7158278,8193]]
-PASS mode 1: answer 0x201d, nothing changed
-PASS mode 2: answer 0x201d, nothing changed
-PASS card writes on, mode 0: answer 0x2019, limit unchanged
-PASS no session, mode 0: answer 0x2019, limit unchanged
-all checks passed

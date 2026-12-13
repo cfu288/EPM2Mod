@@ -1,8 +1,0 @@
-WRITES-ON video 0/0: done true d0 0x0 counts 1,1 memory 6cc36e05 records 0
-WRITES-ON video 500/40: done true d0 0x0 counts 501,41 memory 62c6fe94 records 0
-WRITES-ON video 999/99: done true d0 0x0 counts 1000,100 memory b80dcbaf records 0
-WRITES-ON video 1000/100: done true d0 0xab010003 counts 1000,100 memory c8fedabb records 0
-WRITES-ON audio 0/0: done true (cut at the udf) d0 0x0 counts 1,1 memory 313b617b records 0
-WRITES-ON audio 500/40: done true (cut at the udf) d0 0x0 counts 501,41 memory 5a275c9b records 0
-WRITES-ON audio 999/99: done true (cut at the udf) d0 0x0 counts 1000,100 memory 5385a4fb records 0
-WRITES-ON audio 1000/100: done true d0 0xab010003 counts 1000,100 memory baf9645d records 0
