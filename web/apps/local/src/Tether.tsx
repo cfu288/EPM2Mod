@@ -234,7 +234,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                     }}
                     className={`${secondary} sm:mr-auto`}
                   >
-                    Stop
+                    Stop tethering
                   </button>
                   <button
                     type="button"
@@ -275,7 +275,10 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   </li>
                   <li>If the camera shows a USB screen, choose MTP.</li>
                 </ol>
-                <p className="text-ink-soft text-sm">The photos so far are in the folder.</p>
+                <p className="text-ink-soft text-sm">
+                  The photos so far are in the folder. Photos taken while the cable is out are saved on the
+                  camera&apos;s card.
+                </p>
               </div>
             )}
             {run?.status === 'failed' && (
@@ -295,8 +298,8 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               <p role="alert">
                 The camera saves {run?.camera_saves === 'raw' ? 'RAW only' : 'JPEG only'}, and you keep{' '}
                 {run?.only === 'raw' ? 'RAW only' : 'JPEG only'}. On the camera, set MENU → Shooting Menu 1 → image
-                quality (K) to {run?.only === 'raw' ? 'RAW' : 'a JPEG option'} or a RAW+JPEG option, or press Stop, then
-                Change settings.
+                quality to {run?.only === 'raw' ? 'RAW' : 'a JPEG option'} or a RAW+JPEG option, then press Stop
+                tethering and Start again in this folder. Or press Stop tethering, then Change settings.
               </p>
             )}
             <dl className="space-y-1">

@@ -92,7 +92,7 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: 'Take a photo' }).click()
     await expect(page.getByText('3 photos received, the last one P1010003')).toBeVisible()
     Object.assign(run, { skipped: 3, last_skipped: 'P1010003.JPG' })
-    await page.getByRole('button', { name: 'Stop' }).click()
+    await page.getByRole('button', { name: 'Stop tethering' }).click()
     await expect(page.getByRole('status')).toHaveText(
       'Stopped. The photos received are in the folder. You can unplug the camera.',
     )
@@ -117,7 +117,7 @@ for (const width of [1280, 390]) {
     Object.assign(run, { status: 'connected', error: null, camera_saves: 'jpeg' })
     await expect(page.getByRole('alert')).toContainText('you keep RAW only')
     await shot(page, `${String(width)}-9-nothing-kept`)
-    await page.getByRole('button', { name: 'Stop' }).click()
+    await page.getByRole('button', { name: 'Stop tethering' }).click()
     await page.getByRole('button', { name: 'Change settings' }).click()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 13/Capture')
   })
