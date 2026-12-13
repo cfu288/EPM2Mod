@@ -831,3 +831,37 @@ class Controller:
             self.status = "stopped"
         except (UnavailableError, PermissionError) as error:
             self.status, self.error = "error", str(error)
+
+
+def read_stream(url: str, stop: threading.Event, counts: dict[str, int]) -> None:
+    """Read the motion JPEG stream at ``url`` until ``stop``, counting its JPEG parts in ``counts["parts"]``.
+
+    A built-in viewer for runs with no OBS (check W7), started in a thread. It reconnects after an error.
+
+    Args:
+        url: The stream's address.
+        stop: Ends the reading when set.
+        counts: Gets "parts", the JPEG parts read, and "errors".
+
+    Camera:
+        None: reads the computer's own server.
+    """
+    import urllib.request
+
+    counts.setdefault("parts", 0)
+    counts.setdefault("errors", 0)
+    while not stop.is_set():
+        try:
+            with urllib.request.urlopen(url, timeout=5) as answer:
+                while not stop.is_set():
+                    head = answer.readline()
+                    if not head:
+                        break
+                    if head.lower().startswith(b"content-length:"):
+                        length = int(head.split(b":")[1])
+                        answer.readline()
+                        answer.read(length)
+                        counts["parts"] += 1
+        except OSError:
+            counts["errors"] += 1
+            stop.wait(1.0)

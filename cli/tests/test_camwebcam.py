@@ -8,6 +8,7 @@ from __future__ import annotations
 import http.client
 import inspect
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -288,6 +289,28 @@ class Http(unittest.TestCase):
         answer.fp.readline()
         self.assertEqual(answer.fp.read(9), b"\xff\xd8frame\xff\xd9")
         conn.close()
+
+    def test_read_stream(self) -> None:
+        """The built-in reader counts the parts it reads and stops when asked."""
+        latest, report = W.Latest(), W.Report()
+        server = W.serve(latest, report, 0)
+        self.addCleanup(server.shutdown)
+        stop, counts = threading.Event(), dict[str, int]()
+        reader = threading.Thread(
+            target=W.read_stream,
+            args=(f"http://127.0.0.1:{server.server_address[1]}/stream.mjpg", stop, counts),
+            daemon=True,
+        )
+        reader.start()
+        for _ in range(5):
+            time.sleep(0.05)
+            latest.put(b"\xff\xd8frame\xff\xd9")
+        time.sleep(0.2)
+        stop.set()
+        latest.put(b"\xff\xd8")  # wakes the reader so it sees the stop
+        reader.join(5)
+        self.assertGreaterEqual(counts["parts"], 3)
+        self.assertEqual(counts["errors"], 0)
 
     def test_page(self) -> None:
         """``/`` is a page with the stream only, on black."""

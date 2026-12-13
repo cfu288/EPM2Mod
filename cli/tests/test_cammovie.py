@@ -157,6 +157,28 @@ class Muxer(unittest.TestCase):
         self.assertFalse(any(kind == "shell" and "muxer" in text for kind, text in link.log))
 
 
+class MovieCheck(unittest.TestCase):
+    """movie_verdicts judges a normal movie."""
+
+    def mov(self, size: int) -> bytes:
+        """A made-up QuickTime file of ``size`` bytes: ftyp first, moov at the end."""
+        head = b"\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00qt  "
+        tail = b"\x00\x00\x00\x08moov"
+        return head + bytes(size - len(head) - len(tail)) + tail
+
+    def test_good(self) -> None:
+        """50 MB in 20 s with both boxes passes."""
+        mov = self.mov(50_000_000)
+        self.assertEqual([v[0] for v in M.movie_verdicts(len(mov), 20.0, mov) if not v[1]], [])
+
+    def test_bad(self) -> None:
+        """A 0-byte movie fails size and the boxes; a short read fails the read-back."""
+        self.assertEqual({v[0] for v in M.movie_verdicts(0, 20.0, b"") if not v[1]}, {"size", "ftyp", "moov"})
+        mov = self.mov(30_000_000)
+        failed = {v[0] for v in M.movie_verdicts(len(mov), 20.0, mov[: len(mov) // 2]) if not v[1]}
+        self.assertIn("read back", failed)
+
+
 class Refusals(unittest.TestCase):
     """W11: each cause is its own error, and no movie key goes out."""
 

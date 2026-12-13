@@ -702,3 +702,44 @@ def open_recorder(
     """
     link = open_link()
     return MovieRecorder(link, Cam(link, say=say), kept)
+
+
+#: A normal 1080p movie: at least this many bytes per second recorded (the camera's 1080p is about 2.5 MB/s, 20 Mb/s).
+MOVIE_BYTES_PER_S = 1_000_000
+
+
+def movie_verdicts(
+    size: int, seconds: float, data: bytes
+) -> list[tuple[str, bool, str]]:
+    """Judge a movie the camera recorded with its card writes on (the normal-movie safety check).
+
+    Args:
+        size: The file's size from its object information.
+        seconds: How long it was recorded.
+        data: The file's bytes as read back.
+
+    Returns:
+        (check, passed, what was measured) for the size per second, the read-back length and the QuickTime boxes.
+
+    Example:
+        >>> [v[0] for v in movie_verdicts(len(mov), 20.0, mov) if not v[1]]
+        []
+
+    Camera:
+        None: judges bytes already read.
+    """
+    rate = size / seconds if seconds else 0.0
+    return [
+        (
+            "size",
+            rate >= MOVIE_BYTES_PER_S,
+            f"{size} B in {seconds:.1f} s = {rate / 1e6:.2f} MB/s",
+        ),
+        ("read back", len(data) == size, f"{len(data)} of {size} B read"),
+        ("ftyp", data[4:8] == b"ftyp", f"bytes 4-8 {data[4:8]!r}"),
+        (
+            "moov",
+            b"moov" in data,
+            "a moov box " + ("found" if b"moov" in data else "missing"),
+        ),
+    ]
