@@ -400,16 +400,44 @@ def cam_api_block(paths: RepoPaths, folder: Path) -> str:
     return "\n".join(out).lstrip("\n") + "\n"
 
 
-def _raises(doc: str) -> list[tuple[str, str]]:
-    """Return the (error, meaning) entries of the ``Raises:`` section of the docstring ``doc``."""
+#: The sections of a layer function's docstring, in their order (Google style).
+SECTIONS = ("Args", "Returns", "Raises", "Example", "Camera")
+
+
+def _sections(doc: str) -> tuple[str, dict[str, str]]:
+    """Split the docstring ``doc`` (``inspect.getdoc``) into its prose and its ``SECTIONS``, each as the text
+    under its heading with the heading's indent taken away."""
+    prose: list[str] = []
+    parts: dict[str, list[str]] = {}
+    current: list[str] | None = None
+    for line in doc.splitlines():
+        heading = line.rstrip()[:-1] if line.rstrip().endswith(":") else ""
+        if heading in SECTIONS and not line.startswith(" "):
+            current = parts.setdefault(heading, [])
+        elif current is None:
+            prose.append(line)
+        else:
+            current.append(line[4:] if line.startswith("    ") else line)
+    return "\n".join(prose).strip(), {
+        k: "\n".join(v).strip("\n") for k, v in parts.items()
+    }
+
+
+def _entries(text: str) -> list[tuple[str, str]]:
+    """Return the (name, meaning) entries of an Args or Raises section; continuation lines are indented more."""
     entries: list[tuple[str, str]] = []
-    for line in doc.split("Raises:", 1)[1].splitlines() if "Raises:" in doc else []:
+    for line in text.splitlines():
         name, colon, meaning = line.strip().partition(": ")
-        if line.startswith("    ") and not line.startswith("     ") and colon:
+        if not line.startswith(" ") and colon:
             entries.append((name, meaning))
         elif entries and line.strip():
             entries[-1] = (entries[-1][0], entries[-1][1] + " " + line.strip())
     return entries
+
+
+def _raises(doc: str) -> list[tuple[str, str]]:
+    """Return the (error, meaning) entries of the ``Raises:`` section of the docstring ``doc``."""
+    return _entries(_sections(doc)[1].get("Raises", ""))
 
 
 def cam_layers_block(paths: RepoPaths, folder: Path) -> str:
@@ -425,13 +453,7 @@ def cam_layers_block(paths: RepoPaths, folder: Path) -> str:
         (camprim, "Layer 1, `camprim`"),
         (camrecipes, "Layer 2, `camrecipes`"),
     ):
-        out += [
-            "",
-            f"### {title}",
-            "",
-            "| Function | Returns | What it does | Raises |",
-            "|---|---|---|---|",
-        ]
+        out += ["", f"### {title}"]
         for name, function in vars(module).items():
             if (
                 name.startswith("_")
@@ -440,9 +462,8 @@ def cam_layers_block(paths: RepoPaths, folder: Path) -> str:
             ):
                 continue
             signature = inspect.signature(function)
-            doc = (inspect.getdoc(function) or "").replace("``", "`")
-            raises = "<br>".join(
-                f"{_code(error)}: {cell(meaning)}" for error, meaning in _raises(doc)
+            prose, sections = _sections(
+                (inspect.getdoc(function) or "").replace("``", "`")
             )
             # the annotations are strings (``from __future__ import annotations``): show them without quotes
             parameters = ", ".join(
@@ -457,13 +478,36 @@ def cam_layers_block(paths: RepoPaths, folder: Path) -> str:
                 )
                 for parameter in signature.parameters.values()
             )
-            cells = [
-                _code(f"{name}({parameters})"),
-                _code(str(signature.return_annotation)),
-                cell(doc.split("\n\n", 1)[0]),
-                raises or "nothing",
+            out += [
+                "",
+                f"#### `{name}`",
+                "",
+                "```python",
+                f"{module.__name__.split('.')[-1]}.{name}({parameters}) -> {signature.return_annotation}",
+                "```",
+                "",
+                " ".join(prose.split("\n\n", 1)[0].split()),
             ]
-            out.append("| " + " | ".join(cells) + " |")
+            for para in prose.split("\n\n")[1:]:
+                out += ["", " ".join(para.split())]
+            for title_, key in (
+                ("Arguments", "Args"),
+                ("Returns", "Returns"),
+                ("Errors", "Raises"),
+            ):
+                if key == "Returns":
+                    if key in sections:
+                        out += ["", "Returns: " + " ".join(sections[key].split())]
+                    continue
+                entries = _entries(sections.get(key, ""))
+                if entries:
+                    out += ["", f"{title_}:", ""]
+                    out += [
+                        f"- `{entry}`: {' '.join(text.split())}"
+                        for entry, text in entries
+                    ]
+            out += ["", "Example:", "", "```python", sections.get("Example", ""), "```"]
+            out += ["", "Camera: " + " ".join(sections.get("Camera", "").split())]
     out += [
         "",
         "### The recipes' state errors",

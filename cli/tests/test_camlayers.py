@@ -118,5 +118,26 @@ class LayerTests(unittest.TestCase):
                     self.assertEqual({e for e, _ in readme._raises(doc)}, errors[name])
 
 
+    def test_each_layer_function_has_every_docstring_section(self) -> None:
+        from epm2mod import camprim, camrecipes, readme
+
+        for module in (camprim, camrecipes):
+            for name, function in vars(module).items():
+                if name.startswith("_") or not inspect.isfunction(function) or function.__module__ != module.__name__:
+                    continue
+                with self.subTest(f"{module.__name__}.{name}"):
+                    prose, sections = readme._sections(inspect.getdoc(function) or "")
+                    self.assertTrue(prose, "no description")
+                    parameters = list(inspect.signature(function).parameters)
+                    args = [entry for entry, _ in readme._entries(sections.get("Args", ""))]
+                    self.assertEqual(args, parameters, "Args must name each parameter, in order")
+                    returns = inspect.signature(function).return_annotation not in ("None", None)
+                    self.assertEqual("Returns" in sections, returns, "Returns, exactly when it returns a value")
+                    for section in ("Raises", "Example", "Camera"):
+                        self.assertTrue(sections.get(section, "").strip(), f"no {section}")
+                    self.assertEqual(
+                        [s for s in readme.SECTIONS if s in sections], list(sections), "the sections' order"
+                    )
+
 if __name__ == "__main__":
     unittest.main()

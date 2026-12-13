@@ -141,9 +141,25 @@ DIRECT = {"start": ("mov exec 1", START), "stop": ("mov exec 2", END)}
 def movie_ready(cam: Cam, wait_for: float = MOV_READY_WAIT) -> bool:
     """True once MOV_TASK is in state 2 with the ready function, looked at every ``POLL`` for ``wait_for``.
 
+    Use it before you send a movie start yourself; ``send_start`` already calls it.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+        wait_for: The longest wait, in seconds.
+
+    Returns:
+        True when MOV_TASK is ready; False after ``wait_for`` (the state and function are said).
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> movie_ready(cam)
+        True
+
+    Camera:
+        ``MOV_STATE`` and ``MOV_CONTEXT``; camera 2026-12-12 (movx1 to movx5).
     """
     link, waited = cam.link, 0.0
     while (state := camprim.mov_task_state(link)) != MOV_READY or (
@@ -165,9 +181,25 @@ def movie_ready(cam: Cam, wait_for: float = MOV_READY_WAIT) -> bool:
 def past_start(cam: Cam, wait_for: float = MOV_READY_WAIT) -> int:
     """MOV_TASK's state once it is not 5 (starting), or 5 after ``wait_for``.
 
+    A first end in state 5 is held by MOV_TASK and never answers, so a stop waits for this first.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+        wait_for: The longest wait, in seconds.
+
+    Returns:
+        MOV_TASK's state number once it is not 5, or 5 after the wait.
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> past_start(cam)
+        6
+
+    Camera:
+        ``MOV_STATE``; RECORD_END is held in state 5 (0x7E6C58D4); camera 2026-12-12.
     """
     waited = 0.0
     while (
@@ -235,6 +267,15 @@ def _words(cam: Cam, *addresses: camprim.Address) -> dict[str, int]:
 def send_start(cam: Cam) -> MovReply | None:
     """Send the movie task's start once it is ready (``movie_ready``); None when the allow-list refused it.
 
+    Use ``start_recording`` unless you need the camera's answer text. It waits for MOV_TASK, for the card and for a
+    photo's save, then sends ``mov exec 1``.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        The movie task's answer (``MovReply``), or None when the allow-list refused the line.
+
     Raises:
         NotInLiveView: the camera is not in live view.
         RecordingNotReady: MOV_TASK was not ready (state 2 with ``MOV_FN_READY``) within ``MOV_READY_WAIT`` s.
@@ -242,6 +283,13 @@ def send_start(cam: Cam) -> MovReply | None:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         CardBusy: the camera still wrote to the card after ``CARD_WAIT`` s; the movie line was not sent.
         PhotoPending: a movie start within ``PHOTO_WAIT`` s of a photo whose save was not seen; nothing was sent.
+
+    Example:
+        >>> send_start(cam).command
+        'MOV_CMD_RECORD_START'
+
+    Camera:
+        ``mov exec 1`` (MOV_CMD_RECORD_START to MOV_TASK); camera 2026-12-12, movx1.
     """
     if not movie_ready(cam):
         _not_ready(cam, "movie task (start)", "ready (state 2)")
@@ -265,6 +313,15 @@ def start_recording(cam: Cam) -> bool:
 
     Proof: camera 2026-12-12 (movx1, c4314440).
 
+    The start for a recording you control from the PC; it is below the GUI, so no menu or movie button state is
+    needed. Do not take a photo while it runs: end it first.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        True when the movie task took the start.
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
@@ -272,6 +329,13 @@ def start_recording(cam: Cam) -> bool:
         PhotoPending: a movie start within ``PHOTO_WAIT`` s of a photo whose save was not seen; nothing was sent.
         NotInLiveView: the camera is not in live view; nothing was sent.
         RecordingNotReady: MOV_TASK is not in the state the movie line needs; the line was not sent.
+
+    Example:
+        >>> start_recording(cam)
+        True
+
+    Camera:
+        ``mov exec 1``; camera 2026-12-12 (movx1, c4314440).
     """
     reply = send_start(cam)
     return reply is not None and START in reply.text
@@ -281,11 +345,26 @@ def second_end(cam: Cam) -> bool:
     """The stock stop's second end: sent once MOV_TASK waits for it in state 10 with ``MOV_ENDED``; True once
     MOV_TASK is ready again.
 
+    Part of ``stop_recording``; call it alone only when MOV_TASK waits in state 10 after a first end.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        True when the end was taken and MOV_TASK is ready again.
+
     Raises:
         RecordingNotReady: MOV_TASK did not wait for the second end within ``MOV_READY_WAIT`` s.
         CardBusy: the camera still wrote to the card after ``CARD_WAIT`` s.
         UnavailableError: the link failed or the camera did not answer.
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+
+    Example:
+        >>> second_end(cam)
+        True
+
+    Camera:
+        The stock stop's second RECORD_END (0x7E6C576B, 0x7E6C5797); camera 2026-12-12, movx3.
     """
     waited, link = 0.0, cam.link
     while (
@@ -324,12 +403,29 @@ def stop_recording(cam: Cam) -> bool:
 
     Proof: camera 2026-12-12 (movx3, 7fcbf8d3).
 
+    The stop for a recording that ``start_recording`` started. It sends both ends that the stock stop sends; one end
+    alone leaves MOV_TASK waiting in state 10.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        True when both ends were taken and MOV_TASK is ready again; False when the camera answered an end without
+        taking it.
+
     Raises:
         RecordingNotReady: MOV_TASK is not recording (state 6 with ``MOV_FN_RECORDING``), or it did not wait for the
             second end.
         UnavailableError: the link failed or the camera did not answer.
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         CardBusy: the camera still wrote to the card after ``CARD_WAIT`` s; the movie line was not sent.
+
+    Example:
+        >>> stop_recording(cam)
+        True
+
+    Camera:
+        ``mov exec 2`` twice (TAKE 0x7E597A19 sends RECORD_END twice); camera 2026-12-12 (movx3, 7fcbf8d3).
     """
     if (
         past_start(cam) != MOV_RECORDING
@@ -347,11 +443,23 @@ def finish_end(cam: Cam) -> None:
     """Before a start after the encoder stopped by itself: run what is left of the stock end, so that MOV_TASK is in
     state 2.
 
+    Call it before a start when a recording stopped by itself: MOV_TASK may still record or wait for a second end.
+    ``start_after_stop`` calls it.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
     Raises:
         UnavailableError: the link failed or the camera did not answer.
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         CardBusy: the camera still wrote to the card after ``CARD_WAIT`` s; the movie line was not sent.
         RecordingNotReady: MOV_TASK is not in the state the movie line needs; the line was not sent.
+
+    Example:
+        >>> finish_end(cam)
+
+    Camera:
+        ``MOV_STATE`` and ``MOV_CONTEXT``, then ``mov exec 2`` when needed; camera 2026-12-12, movx4.
     """
     if past_start(cam) == MOV_RECORDING:
         cam.say("the movie task still records: ending it first")
@@ -367,6 +475,14 @@ def start_after_stop(cam: Cam) -> bool:
 
     Proof: camera 2026-12-12 (movx4).
 
+    Use it for every start after the first one of a session, including after a photo.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        True when the new recording started.
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
@@ -374,6 +490,13 @@ def start_after_stop(cam: Cam) -> bool:
         PhotoPending: a movie start within ``PHOTO_WAIT`` s of a photo whose save was not seen; nothing was sent.
         NotInLiveView: the camera is not in live view; nothing was sent.
         RecordingNotReady: MOV_TASK is not in the state the movie line needs; the line was not sent.
+
+    Example:
+        >>> start_after_stop(cam)
+        True
+
+    Camera:
+        ``mov exec`` 2 and 1; MOV_RET_UNDEF_COMMAND from MOVREC 0x7E6ED2E2 after a photo; camera 2026-12-12, movx4.
     """
     finish_end(cam)
     reply = send_start(cam)
@@ -392,6 +515,11 @@ def restart_segment(cam: Cam) -> None:
 
     Proof: camera 2026-12-12 (run1000: a restart every 600 s; run1100: the start at once after both ends).
 
+    Use it to start a new movie file before the camera's own limit ends the recording.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
     Raises:
         StartError: the end or the start was not taken.
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
@@ -400,6 +528,12 @@ def restart_segment(cam: Cam) -> None:
         PhotoPending: a movie start within ``PHOTO_WAIT`` s of a photo whose save was not seen; nothing was sent.
         NotInLiveView: the camera is not in live view; nothing was sent.
         RecordingNotReady: MOV_TASK is not in the state the movie line needs; the line was not sent.
+
+    Example:
+        >>> restart_segment(cam)
+
+    Camera:
+        ``mov exec`` 2, 2, 1; camera 2026-12-12 (run1000: a restart every 600 s; run1100).
     """
     if not stop_recording(cam):
         # nothing more is sent: a start now could meet a movie task that does not answer it
@@ -415,9 +549,24 @@ def restart_segment(cam: Cam) -> None:
 def stop_words(cam: Cam) -> dict[str, int]:
     """MOVREC's stop words and MOV_TASK's function and state, said in one line (when a recording stopped by itself).
 
+    Call it when a recording stopped by itself; the line it says tells why it stopped.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        Name -> word: the ``camprim.STOP_WORDS`` and MOV_TASK's function and state.
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> stop_words(cam)["MOV_TASK state"]
+        2
+
+    Camera:
+        ``camprim.STOP_WORDS``, ``MOV_CONTEXT`` and ``MOV_STATE``; camera 2026-12-12.
     """
     got = camprim.movrec_stop_words(cam.link)
     got["MOV_TASK function"], got["MOV_TASK state"] = (
@@ -444,7 +593,26 @@ PHOTO: tuple[KeyPress, ...] = (
 
 
 def key_line(press: KeyPress) -> str:
-    """The shell line of a key level (``camprim.ui_key``)."""
+    """The shell line of a key level (``camprim.ui_key``).
+
+    Use it to show or log the line that a key press sends.
+
+    Args:
+        press: A key and its level: (``camprim.Key``, 0 pressed or 1 released).
+
+    Returns:
+        The shell line, for example ``ui key skey 257 0``.
+
+    Raises:
+        None.
+
+    Example:
+        >>> key_line((Key.SHUTTER_FULL, 0))
+        'ui key skey 257 0'
+
+    Camera:
+        None: it builds the text of ``ui key skey``; it sends nothing.
+    """
     return f"ui key skey {int(press[0])} {press[1]}"
 
 
@@ -453,9 +621,27 @@ def press_keys(cam: Cam, presses: Iterable[KeyPress], gap: float = 0.25) -> list
 
     Proof: camera 2026-12-12 (a photo during ``camera live``).
 
+    The base of every key recipe. Use ``focus``, ``take_photo`` or ``press_movie_button`` for those presses; use
+    this for other keys (menu navigation).
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+        presses: The key levels to send in order, each (``camprim.Key``, 0 pressed or 1 released).
+        gap: The time between two levels, in seconds.
+
+    Returns:
+        The camera's answer to each level.
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> press_keys(cam, [(Key.MENU, 0), (Key.MENU, 1)])
+        ['event = 00000089\\nstate = 00000000\\n', ...]
+
+    Camera:
+        ``ui key skey`` (UI_IN, emitter 0x7E50A7AC); camera 2026-12-12 (a photo during ``camera live``).
     """
     answers = []
     with deferred_signals():
@@ -469,9 +655,24 @@ def press_keys(cam: Cam, presses: Iterable[KeyPress], gap: float = 0.25) -> list
 def focus(cam: Cam) -> list[str]:
     """A half press of the shutter button: the camera focuses.
 
+    The camera focuses as for a half press of the shutter button by hand.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        The camera's answer to each of the two levels.
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> focus(cam)
+        ['', '']
+
+    Camera:
+        ``ui key skey 256`` 0 and 1; camera 2026-12-12.
     """
     return press_keys(cam, HALF)
 
@@ -479,12 +680,29 @@ def focus(cam: Cam) -> list[str]:
 def take_photo(cam: Cam) -> list[str]:
     """A full press of the shutter button: the camera takes a photo, written to the card as usual.
 
+    Takes a photo as the shutter button does. During a recording started with ``start_recording`` it refuses:
+    ``camh264.Recorder.photo`` ends that recording, takes the photo and starts it again.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        The camera's answer to each of the four levels (half, full, release full, release half).
+
     Raises:
         NotInLiveView: the camera is not in live view.
         DirectRecordingActive: a recording that this ``Cam`` started with `mov exec` still runs (MOV_TASK state 6 or
             10): end it first (``camh264.Recorder.photo`` does).
         UnavailableError: the link failed or the camera did not answer.
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
+
+    Example:
+        >>> take_photo(cam)
+        ['', '', '', '']
+
+    Camera:
+        ``ui key skey`` 256 and 257; camera 2026-12-12 (photos during ``camera live``; the hangs with ``mov exec``
+        recordings: teth6, movx6, mflag2).
     """
     if cam.direct:
         state = camprim.mov_task_state(cam.link)
@@ -506,9 +724,21 @@ def press_movie_button(cam: Cam, why: str) -> None:
 
     Proof: camera 2026-12-11.
 
+    Starts or stops a recording as the movie button does. ``camh264.Recorder`` uses it by default.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+        why: A word for the said lines, such as "start" or "stop".
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> press_movie_button(cam, "start")
+
+    Camera:
+        ``ui key skey 4617`` 0 and 1; camera 2026-12-11.
     """
     with deferred_signals():
         for level in (0, 1):
@@ -536,9 +766,25 @@ def return_to_live_view(cam: Cam, wait_for: float) -> int:
     In ``FOCUSING`` a half press and its release end it; in ``AFTER_SHOT`` one movie press leaves it without
     recording (camera, MTP runs 2026-12-12).
 
+    Call it before a movie button press: a press in another screen does something else.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+        wait_for: The longest wait, in seconds.
+
+    Returns:
+        The GUI state at the end: one of ``LIVE_VIEWS``, or another state after the wait.
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> hex(return_to_live_view(cam, 5.0))
+        '0x5300'
+
+    Camera:
+        ``camprim.GUI_STATE``; 0x5302 -> 0x5300 after a movie press with the cable in (camera MTP run 2026-12-12).
     """
     waited, sent = 0.0, False
     while (
@@ -578,10 +824,27 @@ class UsbMode(IntEnum):
 def read_setting(cam: Cam, info: camprim.InfoId, stored: bool = False) -> int:
     """A setting's current value, or its stored value. Proof: camera-1, 2026-12-07.
 
+    The way to read a setting. The value's meaning is in the settings table of the camera API reference.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+        info: The setting's info id (``camprim.InfoId``), one of the allow-list's ``info_ids``.
+        stored: True for the stored value (the one a mode change brings back), False for the current one.
+
+    Returns:
+        The setting's value.
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         ReplyError: the answer did not parse.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> read_setting(cam, InfoId(6))
+        1536
+
+    Camera:
+        ``app Get_CameraInfo`` (0x7E67F822) or ``app Get_CameraUserInfo``; camera-1, 2026-12-07.
     """
     if stored:
         return camprim.get_camera_user_info(cam.link, info)
@@ -593,10 +856,29 @@ def set_setting(cam: Cam, info: camprim.InfoId, value: int) -> int:
 
     Proof: camera, the arm scripts of every release run.
 
+    The way to change a setting: it writes both values as a menu change does and checks the result. Only the values
+    the allow-list lists for the id, or a value read from this camera in this run, are sent.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+        info: The setting's info id (``camprim.InfoId``); it must be in the allow-list's ``settings``.
+        value: The value to write.
+
+    Returns:
+        The stored value read back (equal to ``value``).
+
     Raises:
         PermissionError: a value that the allow-list does not list for ``info`` and that was not read in this run.
         ReplyError: the value read back differs.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> set_setting(cam, InfoId(447), 1)
+        1
+
+    Camera:
+        ``app Set_CameraUserInfo``, ``app Set_CameraInfo``, ``app Get_CameraUserInfo``; camera, the arm scripts of
+        every release run.
     """
     camprim.set_camera_user_info(cam.link, info, value)
     camprim.set_camera_info(cam.link, info, value)
@@ -613,10 +895,26 @@ USB_MODE, DEBUG_LOG = camprim.InfoId(82), camprim.InfoId(447)
 def set_usb_mode(cam: Cam, mode: UsbMode) -> int:
     """Set USB Mode. Storage: the camera connects as a disk without its USB screen. Proof: camera 2026-12-11.
 
+    Choose how the camera connects at the next plug: Storage, MTP or Auto (it asks).
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+        mode: The USB Mode (``UsbMode``).
+
+    Returns:
+        The stored value read back.
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         ReplyError: the answer did not parse.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> set_usb_mode(cam, UsbMode.STORAGE)
+        0
+
+    Camera:
+        Setting 82; Storage camera 2026-12-11; MTP = 4 set and read back on the camera 2026-12-12.
     """
     return set_setting(cam, USB_MODE, int(mode))
 
@@ -624,10 +922,25 @@ def set_usb_mode(cam: Cam, mode: UsbMode) -> int:
 def enable_debug_log(cam: Cam) -> int:
     """Switch the Debug Log On (setting 447); the log is written after the next power cycle. Proof: myset-panel-11.
 
+    Switch it on before a test whose Debug Log you want to read from the card.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        The stored value read back (1).
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         ReplyError: the answer did not parse.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> enable_debug_log(cam)
+        1
+
+    Camera:
+        Setting 447 (Debug Log); camera, build myset-panel-11.
     """
     return set_setting(cam, DEBUG_LOG, 1)
 
@@ -635,10 +948,25 @@ def enable_debug_log(cam: Cam) -> int:
 def snapshot_settings(cam: Cam) -> dict[camprim.InfoId, tuple[int, ...]]:
     """The settings table: id -> (current, stored, bank 0, bank 1, unknown). Proof: camera 2026-12-07.
 
+    Take it before a test that changes settings, in an earlier connection than the restore.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        Info id -> (current, stored, bank 0, bank 1, unknown).
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         ReplyError: the answer did not parse.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> snapshot_settings(cam)[InfoId(6)][:2]
+        (1536, 1536)
+
+    Camera:
+        ``app tool getmodeinfo``; camera 2026-12-07.
     """
     return camprim.getmodeinfo(cam.link)
 
@@ -657,10 +985,25 @@ def restore_settings(
     written. Take the snapshot in an earlier connection: a restore straight after the reads in the same connection
     stopped with a stale status tag (camera 2026-12-11).
 
+    Puts back the settings a test changed, from a ``snapshot_settings`` table.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+        saved: A ``snapshot_settings`` table: info id -> (current, stored, ...).
+        ids: The info ids to write back; each must be in the allow-list's ``settings``.
+        guard: The link's guard (``PtpTransport.guard``), told that these values came from this camera.
+
     Raises:
         PermissionError: a value that the allow-list does not list for its id and that was not read in this run.
         ReplyError: the value read back differs.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> restore_settings(cam, saved, [InfoId(447)], link.guard)
+
+    Camera:
+        The same Set lines as ``set_setting``; run through ``camera run`` in the release runs; the stale status tag:
+        camera 2026-12-11.
     """
     for info in ids:
         current, stored = saved[info][0], saved[info][1]
@@ -688,10 +1031,25 @@ class Battery:
 def read_battery(cam: Cam) -> Battery:
     """The battery level and voltage. Proof: camera 2026-12-07 (snapshot).
 
+    Check the battery before a long test.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        ``Battery``: the level in percent and the raw 16-bit and 8-bit ADC readings.
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         ReplyError: the answer did not parse.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> read_battery(cam).level
+        100
+
+    Camera:
+        ``pwr level`` and ``pwr vbat``; camera 2026-12-07 (snapshot).
     """
     vbat16, vbat8 = camprim.pwr_vbat(cam.link)
     return Battery(camprim.pwr(cam.link, "level"), vbat16, vbat8)
@@ -700,10 +1058,25 @@ def read_battery(cam: Cam) -> Battery:
 def read_shutter_count(cam: Cam) -> int:
     """The number of pictures the camera has taken (RELEASE of ``sdk api l06``). Proof: every release run.
 
+    The number of pictures the camera has taken in its life.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        The RELEASE counter.
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         ReplyError: the answer did not parse.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> read_shutter_count(cam)
+        13214
+
+    Camera:
+        ``sdk api l06`` (API_MAINTENANCE_RELEASE); every release run.
     """
     count = camprim.counters(camprim.sdk_api(cam.link, "l06")).get("RELEASE")
     if count is None:
@@ -714,10 +1087,25 @@ def read_shutter_count(cam: Cam) -> int:
 def read_lens(cam: Cam) -> LensInfo:
     """The mounted lens's identity. Proof: camera-3, 2026-12-07.
 
+    Tells which lens is mounted and its firmware.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        ``LensInfo``: 6 id numbers (all 0 with no lens), the serial number and the firmware (1004 = 1.004).
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         ReplyError: the answer did not parse.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> read_lens(cam).firmware
+        1004
+
+    Camera:
+        ``lens confdata lens``; camera-3, 2026-12-07.
     """
     return camprim.lens_confdata(cam.link, "lens")
 
@@ -735,10 +1123,28 @@ def dump_memory(cam: Cam, address: camprim.Address, length: int) -> bytes:
 
     Proof: camera-2, 2026-12-07 (the camera shell guide, Dump a memory range).
 
+    Reads firmware memory over USB through a card file. Use it once per connection; prefer peek for RAM in the
+    uncached view.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+        address: The start, in block 0's RAM (0x7E421020 to 0x7F1A0FE0).
+        length: The byte count, one of the allow-list's ``memdump.lengths``.
+
+    Returns:
+        The bytes read.
+
     Raises:
         PermissionError: a range or a length that the allow-list does not allow, or a second dump.
         ReplyError: a status other than 0 or no file of that size.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> dump_memory(cam, Address(0x7E47B368), 256)[:4]
+        b'...'
+
+    Camera:
+        ``file memdump`` (0x7E5C3415), ``file ls -l``, ``file rawread -c``; camera-2, 2026-12-07.
     """
     camprim.file_cd_root(cam.link)
     status = camprim.file_memdump(cam.link, address, length)
@@ -774,10 +1180,25 @@ LABEL_AT, LABEL_LENGTH = camprim.Address(0x7EBB2FFA), 82
 def read_build_label(cam: Cam) -> str:
     """The firmware's build label (``EPM2Mod ...``), to check that a flash took. Proof: camera 2026-12-07.
 
+    Check that a flash took: the label names the build.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
+    Returns:
+        The build label, for example ``EPM2Mod usb-tools-7``.
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         ReplyError: the answer did not parse.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> read_build_label(cam)
+        'EPM2Mod ...'
+
+    Camera:
+        82 bytes at ``LABEL_AT`` 0x7EBB2FFA through ``dump_memory``; camera 2026-12-07.
     """
     raw = dump_memory(cam, LABEL_AT, LABEL_LENGTH)
     return raw.decode("utf-16-le", errors="replace").split("\0")[0].strip()
@@ -805,8 +1226,21 @@ def power_off(cam: Cam) -> None:
     Proof: boot lab 2026-12-12 and the camera runs named at ``CONNECTED_OFF`` (the power-off notes of the USB live
     view work).
 
+    Always raises: there is no clean power-off while the cable is in. Unplug the cable instead.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+
     Raises:
         StartError: always.
+
+    Example:
+        >>> power_off(cam)
+        Traceback (most recent call last):
+        ...StartError: a camera connected over USB cannot be switched off by command ...
+
+    Camera:
+        ``app evstat 200000c``/``201000c`` (the ON/OFF button's events): boot lab 2026-12-12; never sent over USB.
     """
     raise StartError(CONNECTED_OFF)
 
@@ -825,9 +1259,25 @@ def wait_card_idle(cam: Cam, timeout: float = CARD_WAIT) -> bool:
     Why: on usb-tools-6 a card scan (objsync) and a `mov exec` sent while the camera saved a photo each left the camera
     frozen until its battery was pulled (camera 2026-12-12, teth6 and movx6).
 
+    Call it before anything other than a peek after a photo. The movie recipes call it for you.
+
+    Args:
+        cam: The recipe context: the link, where lines are said, the wait and the clock (``Cam``).
+        timeout: The longest wait, in seconds.
+
+    Returns:
+        True when the card is idle; False after ``timeout``.
+
     Raises:
         PermissionError: the allow-list refused the line, the address or the value; nothing was sent.
         UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> wait_card_idle(cam)
+        True
+
+    Camera:
+        ``camprim.MEDIA_WRITING`` 0xA02B0D08; camera mflag1 2026-12-12; the freezes: teth6 and movx6.
     """
     waited, link, clear, seen = 0.0, cam.link, 0, False
     while True:
