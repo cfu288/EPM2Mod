@@ -6,7 +6,7 @@ import type { TetherState } from './api'
 /** A fake `epm2mod serve` for the tether calls: the camera connects at the first poll after Start, a shot adds a
  * photo of two files. */
 function server(options: { choose?: string | null; saves?: TetherState['only'] } = {}) {
-  let run: TetherState = { status: 'idle', folder: '/path/to/Pictures/EPM2Mod Tether', only: 'both' }
+  let run: TetherState = { status: 'idle', folder: '', only: 'both' }
   const started: unknown[] = []
   const reply = (value: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(value), { status }))
   vi.stubGlobal(
@@ -62,16 +62,16 @@ afterEach(() => {
 const folder = () => screen.getByLabelText('Folder for the photos')
 
 describe('the tether page', () => {
-  it('starts with the suggested folder, connects, takes photos and stops', async () => {
+  it('starts with no folder, connects, takes photos and stops', async () => {
     const { started } = server()
     const user = userEvent.setup()
     render(<App />)
-    await waitFor(() => {
-      expect(folder()).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
-    })
+    await screen.findByLabelText('Folder for the photos')
+    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled()
+    await user.type(await screen.findByLabelText('Folder for the photos'), '/path/to/Session/Capture')
     await user.click(screen.getByRole('radio', { name: 'JPEG only' }))
     await user.click(screen.getByRole('button', { name: 'Start' }))
-    expect(started).toEqual([{ folder: '/path/to/Pictures/EPM2Mod Tether', only: 'jpeg' }])
+    expect(started).toEqual([{ folder: '/path/to/Session/Capture', only: 'jpeg' }])
     expect(screen.getByRole('status')).toHaveTextContent('Waiting for the camera.')
     expect(screen.getByText('no camera in USB mode MTP', { exact: false })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Take a photo' })).toBeDisabled()
@@ -88,7 +88,7 @@ describe('the tether page', () => {
       'Stopped. The photos received are in the folder. You can unplug the camera.',
     )
     await user.click(screen.getByRole('button', { name: 'Use another folder' }))
-    expect(folder()).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
+    expect(folder()).toHaveValue('/path/to/Session/Capture')
     expect(screen.getByRole('radio', { name: 'JPEG only' })).toBeChecked()
   })
 
@@ -96,9 +96,7 @@ describe('the tether page', () => {
     server({ saves: 'jpeg' })
     const user = userEvent.setup()
     render(<App />)
-    await waitFor(() => {
-      expect(folder()).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
-    })
+    await user.type(await screen.findByLabelText('Folder for the photos'), '/path/to/Session/Capture')
     await user.click(screen.getByRole('radio', { name: 'RAW only' }))
     await user.click(screen.getByRole('button', { name: 'Start' }))
     expect(
@@ -114,11 +112,7 @@ describe('the tether page', () => {
     server({ choose: '/path/to/Session/Capture' })
     const user = userEvent.setup()
     render(<App />)
-    await waitFor(() => {
-      expect(folder()).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
-    })
-    await user.clear(folder())
-    await user.type(folder(), 'Capture')
+    await user.type(await screen.findByLabelText('Folder for the photos'), 'Capture')
     expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Choose…' }))
     expect(folder()).toHaveValue('/path/to/Session/Capture')

@@ -21,7 +21,7 @@ API (JSON):
   steps (``camera_steps``).
 - ``GET /api/zip``: the files of the last finished job, as a zip.
 - ``GET /api/ping``: the page is still open. ``POST /api/quit``: stop the server.
-- ``GET /api/tether``: the tether run (``camtether.Tether.state``), or ``{"status": "idle", "folder": DEFAULT}``.
+- ``GET /api/tether``: the tether run (``camtether.Tether.state``), or ``{"status": "idle", "folder": ""}``.
   ``POST /api/tether/start`` with ``{"folder": PATH, "only": "both", "jpeg" or "raw"}``: start one, which waits for
   the camera. ``POST /api/tether/shoot``: one photo from the computer. ``POST /api/tether/stop``: end it.
   ``POST /api/tether/choose``: the folder picked in the system's dialog (macOS), or 501. ``POST /api/tether/open``:
@@ -256,11 +256,11 @@ class App:
         return macptp.open_mtp(camshell.AllowList.load(allow))
 
     def tether_state(self) -> dict[str, Any]:
-        """The tether run's state, or idle with the default folder."""
+        """The tether run's state, or idle with no folder."""
         if self.tether is None:
             return {
                 "status": "idle",
-                "folder": str(DEFAULT_TETHER_FOLDER),
+                "folder": "",
                 "only": "both",
             }
         return self.tether.state()
@@ -571,10 +571,6 @@ class Handler(BaseHTTPRequestHandler):
             return
         kind = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
         self._send(HTTPStatus.OK, target.read_bytes(), kind)
-
-
-#: Where the page suggests the photos go (the photographer points it at the editor's watched folder).
-DEFAULT_TETHER_FOLDER = Path.home() / "Pictures" / "EPM2Mod Tether"
 
 
 def open_folder(folder: Path) -> bool:

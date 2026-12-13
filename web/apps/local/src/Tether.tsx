@@ -79,7 +79,7 @@ const clock = (seconds: number) => `${String(Math.floor(seconds / 60))}:${String
 function ConnectSteps() {
   return (
     <div className="space-y-1 text-sm">
-      <p className="font-bold">Connect the camera</p>
+      <p className="font-bold">Connect the camera, if it is not connected yet</p>
       <ol className="list-decimal pl-5">
         <li>Switch the camera off.</li>
         <li>Plug it into this computer with its USB cable. The camera switches on.</li>
@@ -171,6 +171,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   }}
                   aria-describedby={`${folderId}-hint`}
                   ref={folderRef}
+                  placeholder="Choose the folder your editor watches"
                   className="border-ink w-full border bg-white px-2 py-2"
                 />
                 <button type="button" onClick={choose} className="btn shrink-0 justify-center px-4 py-2">

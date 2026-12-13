@@ -9,12 +9,12 @@ const run = (status: TetherState['status'], more: Partial<TetherState> = {}): Te
 })
 
 describe('the tether page flow', () => {
-  it('starts with the suggested folder, and keeps one the user typed', () => {
+  it('starts with no folder, and keeps one the user typed', () => {
     const loaded = reduce(initial, {
       type: 'loaded',
-      run: run('idle', { folder: '/path/to/Pictures/EPM2Mod Tether' }),
+      run: run('idle', { folder: '' }),
     })
-    expect(loaded.folder).toBe('/path/to/Pictures/EPM2Mod Tether')
+    expect(loaded.folder).toBe('')
     const typed = reduce({ ...initial, folder: '/x' }, { type: 'loaded', run: run('idle') })
     expect(typed.folder).toBe('/x')
   })

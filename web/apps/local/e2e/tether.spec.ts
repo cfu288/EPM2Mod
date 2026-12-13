@@ -6,7 +6,7 @@ type Status = 'idle' | 'waiting' | 'connected' | 'reconnecting' | 'stopped' | 'f
 async function fakeServer(page: Page) {
   const run = {
     status: 'idle' as Status,
-    folder: '/path/to/Pictures/EPM2Mod Tether',
+    folder: '',
     only: 'both',
     photos: 0,
     files: 0,
@@ -63,8 +63,8 @@ for (const width of [1280, 390]) {
     const run = await fakeServer(page)
     await page.goto('/#token=t0k3n')
     await page.getByRole('button', { name: 'Shoot tethered' }).click()
-    await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
-    await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled()
+    await expect(page.getByLabel('Folder for the photos')).toHaveValue('')
+    await expect(page.getByRole('button', { name: 'Start' })).toBeDisabled()
     await shot(page, `${String(width)}-1-setup`)
     await page.getByRole('button', { name: 'Choose…' }).click()
     await page.getByRole('radio', { name: 'RAW only' }).check()
