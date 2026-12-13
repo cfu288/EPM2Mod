@@ -399,8 +399,3 @@ def find_root(start: Path | None = None, project: Path | None = None) -> Path:
         f"no {MANIFEST} in {here} or a folder above it: "
         "run the command in the project folder, or give --project DIR"
     )
-
-
-def repo_paths(start: Path | None = None) -> RepoPaths:
-    """Return the paths of the project that holds ``start``."""
-    return RepoPaths(find_root(start))
