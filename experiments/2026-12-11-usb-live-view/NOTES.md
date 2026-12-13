@@ -141,3 +141,17 @@ Background: ENCODER-DIRECT.md on exp/usb-live-view. Labels as above.
 
 Decision 2026-12-12 (coordinator, AGENTS.md rule 5): `data/cam/allow.json` allows `mov through`, `mov exec 1`,
 `mov exec 2` and value 4 of setting 82; the camera results are pending.
+
+## 10. Camera runs of the camera API builds (2026-12-13)
+
+Every run used usb-tools-6 over USB mode MTP on the owner's Mac, with recording started by the movie button. The numbers are in `results/camera-2026-12-13.txt`. Labels are as above.
+
+| Question | Result | Label |
+|---|---|---|
+| Does taking a photo during a stream hang the camera (host b142b767, two `camera control photo`)? | No. Pauses were 3.61 s and 3.23 s; 27.21 fps over 77 s with 0.43 % dropped; 159 movie writes were skipped; the two photos used about 30.9 MB. | V camera |
+| Does tether transfer the photos to the Mac (6d8b75e9)? | Yes, both photos arrived as JPEG and ORF. It also transferred 4 older photos because the object list was stale at the start (fixed in 671b73a6). Pauses were 6.22 s and 4.31 s; 26.21 fps over 83 s. | V camera |
+| Tether after the fix (ef9e07b2) | Transferred 2 of 2 new photos and no older ones. Pauses were 4.51 s and 4.36 s; 26.32 fps over 78 s with 0.58 % dropped. `camera usb-mode` reported MTP. | V camera |
+| Are empty movie files from a writes-off session deleted (eba7b1a1)? | There was nothing to delete: no new MOV appeared in the MTP list during or after the session (50 MOV files, 48 of them 0 bytes, both before and after). The session's photo was kept. | V camera |
+| Do a session's new MOV files appear in the list only after a reconnect? | Unknown. | U |
+| Does USB Mode 4 connect as MTP? | When set over the cable, the menu showed MTP. One plug-in produced a black screen and no USB device on the Mac (cause unknown); the next connected as MTP without a selection screen. | V camera; cause of the black screen U |
+| Can the host write a file over MTP (PR #113)? | No: SendObjectInfo returned 0x2005, and nothing was written. | V camera |

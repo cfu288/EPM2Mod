@@ -1,0 +1,35 @@
+Camera runs of 2026-12-13, as the coordinator reported them from the owner's Mac.
+Firmware usb-tools-6 on every run; link USB mode MTP; recordings started with the movie button.
+
+1. b142b767, camera live with two `camera control photo` during the stream
+   photo pauses: 3.61 s, 3.23 s
+   stream: 2091 frames in 77 s, 27.21 fps, 0.43 % dropped
+   movie writes skipped: 159
+   hang: none
+   card space used: about 30.9 MB, by the two photos
+
+2. 6d8b75e9, camera tether during a stream, two photos
+   both photos (JPEG + ORF) reached the Mac
+   also downloaded: 4 older photos (PC120123 to PC120130), from a stale object list at the start
+   photo pauses: 6.22 s, 4.31 s
+   stream: 26.21 fps over 83 s
+
+3. ef9e07b2, camera tether during a stream, two photos
+   new photos: 2 of 2; older photos: none
+   photo pauses: 4.51 s, 4.36 s
+   stream: 26.32 fps over 78 s, 0.58 % dropped
+   `camera usb-mode`: read MTP
+
+4. eba7b1a1, empty movie file delete with the card writes off
+   MOV files in the MTP list: 50 before and after the session, 48 of them 0 bytes
+   new MOV during or after the session: none listed, so nothing was deleted
+   the photo of the session: kept
+   open: whether a session's new MOV files show in the list only after a reconnect
+
+5. USB Mode 4 (MTP), set over the cable
+   one plug-in: black screen, no USB device on the Mac (cause unknown)
+   camera menu: USB Mode showed MTP
+   next plug-in: connected as MTP with no selection screen
+
+6. PR #113, MTP write
+   SendObjectInfo answered 0x2005 (operation not supported); nothing was written
