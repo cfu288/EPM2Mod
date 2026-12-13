@@ -46,7 +46,7 @@ const STYLE = `
 @keyframes fs-card{0%{transform:translateY(0);opacity:1}70%{transform:translateY(-22px);opacity:1}100%{transform:translateY(-22px);opacity:0}}
 `
 
-const POWER_LABEL = { point: 'ON/OFF', press: 'Press ON/OFF', twice: 'Then press ON/OFF ×2' } as const
+const POWER_LABEL = { point: 'ON/OFF', press: 'Press ON/OFF', twice: 'Press ON/OFF ×2' } as const
 
 /** Short rays around the lamp at (x, y): the sign of a blinking lamp. */
 const rays = (x: number, y: number) =>
