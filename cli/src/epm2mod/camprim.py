@@ -83,7 +83,7 @@ class Key(IntEnum):
 #: sends it only for an empty movie file (``camrecipes``), as the POC did on the camera 2026-12-13 (50 deleted).
 DELETE_OBJECT = 0x100B
 #: usb-tools-9's nolimit, only while the card writes are off and our session is open: mode 0 lifts the recorder's frame
-#: limit, mode 1 empties the muxer's sample tables of the tracks given, mode 2 sets them 60 samples short of full.
+#: limit. Its modes 1 and 2 are never sent (see ``nolimit``).
 NOLIMIT = 0x948A
 
 
@@ -98,7 +98,7 @@ def allowed_op(code: int, params: Sequence[int]) -> bool:
     if code == DELETE_OBJECT:
         return len(params) == 1
     if code == NOLIMIT:
-        return len(params) == 3 and params[0] in (0, 1, 2)
+        return list(params) == [0, 0, 0]
     return code in READ_OPS and len(params) == READ_OPS[code]
 
 
@@ -477,24 +477,20 @@ def read_object(link: Transport, handle: int, size: int) -> bytes:
     return bytes(out)
 
 
-def nolimit(
-    link: Transport, mode: Literal[0, 1, 2] = 0, video: int = 0, audio: int = 0
-) -> int:
-    """Lift a writes-off recording's limits (0x948A, usb-tools-9); return the camera's answer.
+def nolimit(link: Transport) -> int:
+    """Lift a writes-off recording's frame limit (0x948A mode 0, usb-tools-9); return the camera's answer.
+
+    Modes 1 and 2 of the operation (the muxer's sample tables) are not sent: their writes do not last on the camera,
+    whose muxer keeps the counts in CPU 1's data cache (camera 2026-12-13, webcam-2).
 
     Args:
         link: The open camera link; live must hold our session with the card writes off.
-        mode: 0 lifts the frame limit (7,158,278 frames); 1 sets the sample and chunk counts of the muxer's track
-            objects ``video`` and ``audio`` to 0; 2 sets them 60 samples and 4 chunks short of full (a probe).
-        video: The muxer's video track object (uncached address), or 0 for none; modes 1 and 2.
-        audio: The muxer's audio track object, or 0 for none; modes 1 and 2.
 
     Returns:
-        0x2001 done; 0x2019 nothing stored (card writes on, or no session); 0x201D another mode or a track the
-        firmware does not recognize; 0x2005 a firmware without the operation.
+        0x2001: the limit is now 7,158,278 frames; 0x2019: nothing stored (card writes on, or no session); 0x2005: a
+        firmware without the operation.
 
     Raises:
-        PermissionError: a mode other than 0, 1 or 2; nothing was sent.
         UnavailableError: the link failed.
 
     Example:
@@ -502,9 +498,9 @@ def nolimit(
         '0x2001'
 
     Camera:
-        Not run on a camera yet. The firmware writes usb_nolimit (mode 0) and usb_table_wrap (modes 1 and 2).
+        webcam-2, 2026-12-13: answer 0x2001, the frame limit read back 7,158,278.
     """
-    return _read(link, NOLIMIT, [mode, video, audio])[0]
+    return _read(link, NOLIMIT, [0, 0, 0])[0]
 
 
 def delete_object(link: Transport, handle: int) -> int:
