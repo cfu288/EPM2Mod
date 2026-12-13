@@ -83,8 +83,12 @@ for (const width of [1280, 390]) {
     run.status = 'connected'
     await page.getByRole('button', { name: 'Take a photo' }).click()
     await expect(page.getByText('3 photos received (6 files), the last one P1010003')).toBeVisible()
+    Object.assign(run, { skipped: 1 })
     await page.getByRole('button', { name: 'Stop' }).click()
-    await expect(page.getByRole('status')).toHaveText('Stopped. The photos received are in the folder.')
+    await expect(page.getByRole('status')).toHaveText(
+      'Stopped. The photos received are in the folder. You can unplug the camera.',
+    )
+    await expect(page.getByText('1 file not kept', { exact: false })).toBeVisible()
     await shot(page, `${String(width)}-6-stopped`)
     await page.getByRole('button', { name: 'Use another folder' }).click()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 12/Capture')

@@ -66,6 +66,8 @@ class Report:
     files: list[dict[str, Any]] = field(default_factory=list)
     shots: list[dict[str, Any]] = field(default_factory=list)
     reconnects: int = 0
+    #: The new photo files not written because ``only`` leaves their type out.
+    skipped: list[str] = field(default_factory=list)
     settings: dict[str, int] = field(default_factory=dict)
 
     def note(self, t: float, event: str, **values: Any) -> None:
@@ -158,9 +160,13 @@ class Watcher:
             self.seen.add(handle)
             info = camprim.object_info(self.cam.link, handle)
             key = (info.name, info.size)
-            if info.folder or not info.name.upper().endswith(self.kinds):
+            if info.folder or key in self.baseline or key in self.taken:
                 continue
-            if key in self.baseline or key in self.taken:
+            if not info.name.upper().endswith(self.kinds):
+                if info.name.upper().endswith(KINDS["both"]):
+                    self.report.skipped.append(
+                        info.name
+                    )  # a photo file of a type not kept
                 continue
             new.append(
                 Photo(
@@ -265,6 +271,7 @@ class Tether:
             "error": self.error,
             "photos": len(stems),
             "files": len(self.report.files),
+            "skipped": len(self.report.skipped),
             "last": last,
             "shots_waiting": self.shots_asked - len(self.report.shots),
             # while reconnecting: the seconds left before the run gives up

@@ -24,7 +24,7 @@ function statusLine(run: TetherState | null): string {
     case 'reconnecting':
       return 'The camera is disconnected.'
     case 'stopped':
-      return 'Stopped. The photos received are in the folder.'
+      return 'Stopped. The photos received are in the folder. You can unplug the camera.'
     case 'failed':
       return `${sentence(run.error ?? 'the camera stopped answering, so tethering stopped')} Plug the camera in (if it shows a USB screen, choose MTP) and press Continue in this folder.`
     default:
@@ -282,6 +282,15 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   {run?.last ? `, the last one ${photoName(run.last)}` : ''}
                 </dd>
               </div>
+              {(run?.skipped ?? 0) > 0 && (
+                <div>
+                  <dt className="sr-only">Not kept</dt>
+                  <dd>
+                    {count(run?.skipped ?? 0, 'file', 'files')} not kept: their type is not in Files to keep. Check the
+                    camera&apos;s picture quality.
+                  </dd>
+                </div>
+              )}
             </dl>
           </Step>
         )}

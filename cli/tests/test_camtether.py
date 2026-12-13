@@ -113,8 +113,9 @@ class ShortRead(Base):
 
 class Only(Base):
     def test_raw_only(self) -> None:  # R5
-        tether(self.camera, self.dir, self.clock, shoot=1, only="raw")
+        report = tether(self.camera, self.dir, self.clock, shoot=1, only="raw")
         self.assertEqual(self.written(), ["P1010101.ORF"])
+        self.assertEqual(report.skipped, ["P1010101.JPG"])
 
 
 class Baseline(Base):

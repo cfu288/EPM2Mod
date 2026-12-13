@@ -83,7 +83,9 @@ describe('the tether page', () => {
     await user.click(screen.getByRole('button', { name: 'Take a photo' }))
     expect(screen.getByText('1 photo received (2 files), the last one P1010001')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Stop' }))
-    expect(screen.getByRole('status')).toHaveTextContent('Stopped. The photos received are in the folder.')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Stopped. The photos received are in the folder. You can unplug the camera.',
+    )
     await user.click(screen.getByRole('button', { name: 'Use another folder' }))
     expect(folder()).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
     expect(screen.getByRole('radio', { name: 'JPEG only' })).toBeChecked()
