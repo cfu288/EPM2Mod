@@ -24,7 +24,8 @@ API (JSON):
 - ``GET /api/tether``: the tether run (``camtether.Tether.state``), or ``{"status": "idle", "folder": DEFAULT}``.
   ``POST /api/tether/start`` with ``{"folder": PATH, "only": "both", "jpeg" or "raw"}``: start one, which waits for
   the camera. ``POST /api/tether/shoot``: one photo from the computer. ``POST /api/tether/stop``: end it.
-  ``POST /api/tether/choose``: the folder picked in the system's dialog (macOS), or 501.
+  ``POST /api/tether/choose``: the folder picked in the system's dialog (macOS), or 501. ``POST /api/tether/open``:
+  show the run's folder in the system's file manager.
 
 The server stops by itself on ``POST /api/quit`` (the page's Close the installer), or when no page has called it for
 ``IDLE_SECONDS`` and no job runs (the page was closed).
@@ -251,7 +252,7 @@ class App:
         from . import camshell, macptp
         from .fileio import read_json
 
-        allow = read_json(self.paths.checkout().cam_allow)
+        allow = read_json(self.paths.cam_allow)
         return macptp.open_mtp(camshell.AllowList.load(allow))
 
     def tether_state(self) -> dict[str, Any]:
@@ -521,6 +522,14 @@ class Handler(BaseHTTPRequestHandler):
                 tether.stop()
             self._json(HTTPStatus.OK, tether.state())
             return
+        if path == "/api/tether/open":
+            if tether is None:
+                self._json(HTTPStatus.CONFLICT, {"error": "tethering has not started"})
+            elif open_folder(tether.folder):
+                self._json(HTTPStatus.OK, {"ok": True})
+            else:
+                self._json(HTTPStatus.NOT_FOUND, {"error": "the folder is not there"})
+            return
         if path == "/api/tether/choose":
             folder = choose_folder()
             if folder is None:
@@ -566,6 +575,16 @@ class Handler(BaseHTTPRequestHandler):
 
 #: Where the page suggests the photos go (the photographer points it at the editor's watched folder).
 DEFAULT_TETHER_FOLDER = Path.home() / "Pictures" / "EPM2Mod Tether"
+
+
+def open_folder(folder: Path) -> bool:
+    """Show ``folder`` in the system's file manager (Finder, Explorer, the desktop's); return False when it is not
+    there."""
+    if not folder.is_dir():
+        return False
+    tool = {"darwin": ["open"], "win32": ["explorer"]}.get(sys.platform, ["xdg-open"])
+    subprocess.Popen([*tool, str(folder)])
+    return True
 
 
 def choose_folder(

@@ -114,6 +114,8 @@ export const api = {
   tetherShoot: () => json<TetherState>('/api/tether/shoot', { method: 'POST' }),
   tetherStop: () => json<TetherState>('/api/tether/stop', { method: 'POST' }),
   /** When the system has a folder dialog (macOS), open it and return the folder picked ('' when cancelled). */
+  /** Show the run's folder in the system's file manager. */
+  openFolder: () => json<{ ok: boolean }>('/api/tether/open', { method: 'POST' }),
   chooseFolder: () => json<{ folder: string }>('/api/tether/choose', { method: 'POST' }),
   ping: () => call('/api/ping'),
   quit: () => call('/api/quit', { method: 'POST' }),

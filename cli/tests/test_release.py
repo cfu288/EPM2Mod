@@ -153,9 +153,9 @@ class ZipTests(unittest.TestCase):
         self.assertEqual(manifest[RELEASE_KEY], VERSION)
         self.assertEqual(
             set(manifest) - {RELEASE_KEY},
-            {"pinned", "builds", "specs", "label_spec", "film_records", "cache", "app"},
+            {"pinned", "builds", "specs", "label_spec", "film_records", "cam_allow", "cache", "app"},
         )
-        for key in ("pinned", "film_records", "label_spec"):
+        for key in ("pinned", "film_records", "label_spec", "cam_allow"):
             self.assertIn(manifest[key], inside, key)
         for key in ("builds", "specs", "app"):
             self.assertTrue(

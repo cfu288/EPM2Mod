@@ -191,6 +191,15 @@ class Settings(Base):
         self.assertEqual(seen, [{10: [1, 1], 22: [1, 1], 447: [1, 1]}])
         self.assertEqual(self.camera.settings, {10: [4, 4], 22: [0, 0], 447: [0, 0]})
         self.assertEqual(report.settings, {"10": 1, "22": 1, "447": 1})
+        self.assertEqual([(r["info"], r["ok"]) for r in report.settings_restored], [(447, True), (22, True), (10, True)])
+        self.assertIn(("settings restored", True), [(n, p) for n, p, _ in camtether.verdict(report, count=1)])
+
+    def test_a_setting_that_is_not_written_back_fails_the_check(self) -> None:
+        self.clock.at.append((1.0, lambda: self.camera.stuck.add(447)))  # the camera keeps Debug Log On
+        self.clock.at.append((2.0, self.camera.shoot))
+        report = tether(self.camera, self.dir, self.clock, count=1, settings={camrecipes.DEBUG_LOG: 1})
+        check = [(p, d) for n, p, d in camtether.verdict(report, count=1) if n == "settings restored"]
+        self.assertEqual(check, [(False, "447: saved (0, 0), read back (1, 1)")])
 
 
 class Freeze(Base):

@@ -129,7 +129,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
   const run = state.run
 
   return (
-    <PageFrame subtitle="Tethered shooting">
+    <PageFrame subtitle="Installer">
       <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
         {state.problem && (
           <p role="alert" className="border-ink border-l-4 pl-3 text-sm">
@@ -265,9 +265,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   </li>
                   <li>If the camera shows a USB screen, choose MTP.</li>
                 </ol>
-                <p className="text-ink-soft text-sm">
-                  The photos so far are in the folder. Photos taken while the cable is out arrive when it is back.
-                </p>
+                <p className="text-ink-soft text-sm">The photos so far are in the folder.</p>
               </div>
             )}
             {run?.status === 'failed' && (
@@ -283,10 +281,22 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               </details>
             )}
             {run?.status === 'waiting' && <ConnectSteps />}
+            {live && !canShoot(state) && (
+              <p className="text-ink-soft text-sm">Take a photo works once the camera is connected.</p>
+            )}
             <dl className="space-y-1">
               <div>
                 <dt className="inline font-bold">Folder: </dt>
-                <dd className="inline break-all">{run?.folder ?? state.folder}</dd>
+                <dd className="inline break-all">{run?.folder ?? state.folder}</dd>{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    api.openFolder().catch(fail)
+                  }}
+                  className="underline"
+                >
+                  Open the folder
+                </button>
               </div>
               <div>
                 <dt className="sr-only">Photos</dt>

@@ -402,6 +402,9 @@ class TetherTests(unittest.TestCase):
         self.assertEqual(self.server.request("POST", "/api/tether/stop")[0], 200)
         self.until("status", "stopped")
         self.assertEqual(self.server.request("POST", "/api/tether/shoot")[0], 409)
+        with mock.patch.object(serve.subprocess, "Popen") as popen:
+            self.assertEqual(self.server.request("POST", "/api/tether/open")[0], 200)
+        self.assertEqual(popen.call_args.args[0][-1], str(target))
 
     def test_wrong_starts_are_refused(self) -> None:
         for body in ({}, {"folder": "relative/path"}, {"folder": "/tmp/x", "only": "tiff"}):

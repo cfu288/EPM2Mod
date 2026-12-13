@@ -66,6 +66,8 @@ class Report:
     files: list[dict[str, Any]] = field(default_factory=list)
     shots: list[dict[str, Any]] = field(default_factory=list)
     reconnects: int = 0
+    #: Each setting written back at the end: info id, the saved and the read-back (stored, current), ok.
+    settings_restored: list[dict[str, Any]] = field(default_factory=list)
     #: The new photo files not written because ``only`` leaves their type out.
     skipped: list[str] = field(default_factory=list)
     settings: dict[str, int] = field(default_factory=dict)
@@ -332,9 +334,10 @@ class Tether:
         if cam.link is None:
             return  # stopped before a camera came
         watcher = Watcher(cam, self.report, self.only)
+        restored: list[camrecipes.Restore] = []
         try:
             camrecipes.start_shooting(cam)
-            with camrecipes.settings_for(cam, self.settings):
+            with camrecipes.settings_for(cam, self.settings) as restored:
                 self.report.settings = {str(k): v for k, v in self.settings.items()}
                 watcher.start()
                 self.status = CONNECTED
@@ -343,6 +346,8 @@ class Tether:
                 )
                 self._loop(cam, watcher, count, until_shots)
         finally:
+            # settings_for fills the list when its block ends, the error case too
+            self.report.settings_restored = [asdict(r) | {"ok": r.ok} for r in restored]
             with contextlib.suppress(UnavailableError, OSError):
                 cam.link.close()
 
@@ -566,6 +571,20 @@ def verdict(
         )
     if count is not None:
         checks.append((f"{count} photos", len(stems) >= count, f"{len(stems)} landed"))
+    if report.settings:
+        restored = report.settings_restored
+        back = {str(r["info"]) for r in restored if r["ok"]}
+        detail = "; ".join(
+            f"{r['info']}: saved {tuple(r['saved'])}, read back {r['read_back'] and tuple(r['read_back'])}"
+            for r in restored
+        )
+        checks.append(
+            (
+                "settings restored",
+                back == set(report.settings),
+                detail or "none written back",
+            )
+        )
     return checks
 
 
