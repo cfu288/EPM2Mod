@@ -74,23 +74,27 @@ for (const width of [1280, 390]) {
     await shot(page, `${String(width)}-3-connected`)
     await page.getByRole('button', { name: 'Take a photo' }).click()
     await page.getByRole('button', { name: 'Take a photo' }).click()
-    await expect(page.getByText('2 photos received (4 files), the last one P1010002.ORF')).toBeVisible()
+    await expect(page.getByText('2 photos received (4 files), the last one P1010002')).toBeVisible()
     await shot(page, `${String(width)}-4-received`)
     run.status = 'reconnecting'
-    await expect(page.getByRole('status')).toContainText('Plug the cable back in')
+    await expect(page.getByRole('status')).toContainText('Plug the cable back in within 5 minutes.')
     await shot(page, `${String(width)}-5-reconnecting`)
     run.status = 'connected'
     await page.getByRole('button', { name: 'Take a photo' }).click()
-    await expect(page.getByText('3 photos received (6 files), the last one P1010003.ORF')).toBeVisible()
+    await expect(page.getByText('3 photos received (6 files), the last one P1010003')).toBeVisible()
     await page.getByRole('button', { name: 'Stop' }).click()
     await expect(page.getByRole('status')).toHaveText('Stopped. The photos received are in the folder.')
     await shot(page, `${String(width)}-6-stopped`)
-    await page.getByRole('button', { name: 'Start a new session' }).click()
+    await page.getByRole('button', { name: 'Use another folder' }).click()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 12/Capture')
     await shot(page, `${String(width)}-7-new-session`)
     await page.keyboard.type('/path/to/Studio/Session 13/Capture')
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 13/Capture')
     await page.getByRole('button', { name: 'Start' }).click()
+    run.status = 'connected'
+    await expect(page.getByRole('status')).toContainText('Connected to the camera.')
+    run.status = 'reconnecting'
+    await expect(page.getByRole('status')).toContainText('within 5 minutes')
     run.status = 'failed'
     run.error = 'the camera did not come back within 5 minutes, so tethering stopped'
     await expect(page.getByRole('status')).toContainText('so tethering stopped')

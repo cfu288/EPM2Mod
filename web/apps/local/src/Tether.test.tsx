@@ -81,10 +81,10 @@ describe('the tether page', () => {
       { timeout: 3000 },
     )
     await user.click(screen.getByRole('button', { name: 'Take a photo' }))
-    expect(screen.getByText('1 photo received (2 files), the last one P1010001.ORF')).toBeInTheDocument()
+    expect(screen.getByText('1 photo received (2 files), the last one P1010001')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Stop' }))
     expect(screen.getByRole('status')).toHaveTextContent('Stopped. The photos received are in the folder.')
-    await user.click(screen.getByRole('button', { name: 'Start a new session' }))
+    await user.click(screen.getByRole('button', { name: 'Use another folder' }))
     expect(folder()).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
     expect(screen.getByRole('radio', { name: 'JPEG only' })).toBeChecked()
   })

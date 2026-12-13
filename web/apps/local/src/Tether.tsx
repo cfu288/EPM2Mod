@@ -22,7 +22,7 @@ function statusLine(run: TetherState | null): string {
     case 'connected':
       return "Connected to the camera. Take photos with the camera's shutter button or with Take a photo."
     case 'reconnecting':
-      return 'The camera is disconnected. Plug the cable back in; if the camera shows a USB screen, choose MTP. It waits up to 5 minutes, and the photos so far are in the folder.'
+      return 'The camera is disconnected. The photos so far are in the folder. Plug the cable back in within 5 minutes.'
     case 'stopped':
       return 'Stopped. The photos received are in the folder.'
     case 'failed':
@@ -46,7 +46,22 @@ const received = (run: TetherState | null) => {
   const both = files > photos ? ` (${count(files, 'file', 'files')})` : ''
   return `${count(photos, 'photo', 'photos')} received${both}`
 }
-const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path
+/** The photo's name without folder and suffix: its JPEG and RAW share it. */
+const photoName = (path: string) => (path.split(/[\\/]/).pop() ?? path).replace(/\.[^.]*$/, '')
+
+/** How to connect the camera: on the setup screen, and while the page waits for the camera. */
+function ConnectSteps() {
+  return (
+    <div className="space-y-1 text-sm">
+      <p className="font-bold">Connect the camera</p>
+      <ol className="list-decimal pl-5">
+        <li>Switch the camera off.</li>
+        <li>Plug it into this computer with its USB cable. The camera switches on.</li>
+        <li>If the camera shows a USB screen, choose MTP.</li>
+      </ol>
+    </div>
+  )
+}
 
 export function TetherPage({ onBack }: { onBack: () => void }) {
   const [state, dispatch] = useReducer(reduce, initial)
@@ -161,14 +176,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 These are kept from what the camera saves; its picture quality setting decides what it saves.
               </p>
             </fieldset>
-            <div className="space-y-1 text-sm">
-              <p className="font-bold">Connect the camera</p>
-              <ol className="list-decimal pl-5">
-                <li>Switch the camera off.</li>
-                <li>Plug it into this computer with its USB cable. The camera switches on.</li>
-                <li>If the camera shows a USB screen, choose MTP.</li>
-              </ol>
-            </div>
+            <ConnectSteps />
           </Step>
         ) : (
           <Step
@@ -212,7 +220,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                     }}
                     className={secondary}
                   >
-                    Start a new session
+                    Use another folder
                   </button>
                   <button type="button" onClick={start} className={primary}>
                     Continue in this folder
@@ -233,6 +241,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 {run.error}
               </details>
             )}
+            {run?.status !== 'connected' && run?.status !== 'stopped' && <ConnectSteps />}
             <dl className="space-y-1">
               <div>
                 <dt className="inline font-bold">Folder: </dt>
@@ -242,7 +251,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 <dt className="sr-only">Photos</dt>
                 <dd>
                   {received(run)}
-                  {run?.last ? `, the last one ${fileName(run.last)}` : ''}
+                  {run?.last ? `, the last one ${photoName(run.last)}` : ''}
                 </dd>
               </div>
             </dl>
