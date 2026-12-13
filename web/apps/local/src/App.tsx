@@ -622,6 +622,11 @@ function Installer({ onTether }: { onTether: () => void }) {
             onBack={() => {
               setWebcam(false)
             }}
+            onFirmware={() => {
+              // the card step first when no card is chosen yet; the firmware step at once when one is
+              setWebcam(false)
+              go('firmware')
+            }}
           />
         </main>
       </PageFrame>
@@ -632,10 +637,7 @@ function Installer({ onTether }: { onTether: () => void }) {
       <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
         {step === 'start' && webcamHere && (
           <div className="border-rule flex flex-wrap items-center justify-between gap-3 border p-4 text-sm">
-            <p>
-              Use the camera as a webcam for OBS, Zoom or Meet. It needs EPM2Mod's developer webcam firmware on the
-              camera, which is not in a release yet.
-            </p>
+            <p>Use the camera as a webcam for OBS, Zoom or Meet, over its USB cable.</p>
             <button
               type="button"
               className="btn px-3 py-1"

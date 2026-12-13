@@ -18,6 +18,7 @@ async function fakeServer(page: Page) {
     viewers: 0,
     address: 'http://127.0.0.1:8484',
     problem: '',
+    firmware: { need: '2026.12.20', installer: true },
   }
   const sent: unknown[] = []
   await page.route('/api/**', async (route) => {
@@ -77,30 +78,38 @@ for (const width of [1280, 390]) {
     await expect(page.getByRole('status')).toContainText('OBS is receiving the picture')
     await expect(page.getByText('OBS shows the picture.')).toBeVisible()
     await shot(page, `${String(width)}-4-obs`)
-    Object.assign(cam, { status: 'waiting', fps: 0, viewers: 0 })
-    await expect(page.getByRole('status')).toContainText('The camera is unplugged')
+    Object.assign(cam, { status: 'waiting', fps: 0, viewers: 0, error: '', problem: '' })
+    await expect(page.getByRole('status')).toContainText('The camera stopped answering')
     await shot(page, `${String(width)}-5-unplugged`)
     Object.assign(cam, { status: 'streaming', fps: 29.9, viewers: 1 })
     await page.getByRole('button', { name: 'Stop' }).click()
     await expect(page.getByRole('status')).toContainText('Stopped.')
     await shot(page, `${String(width)}-6-stopped`)
+    // the server's own sentences (cli/src/epm2mod: macptp, cammovie)
     Object.assign(cam, {
       status: 'error',
       error:
-        "no Olympus camera in USB mode MTP: connect it, switch it on and choose MTP on its USB screen (ImageCaptureCore sees cameras only in the user's login session)",
+        'no Olympus camera in USB mode MTP: unplug the cable, switch the camera off, plug the cable straight into this Mac (not into a hub or dock), switch the camera on, and on its USB screen press up or down to MTP, then press OK',
     })
-    await expect(page.getByRole('status')).toHaveText(
-      'Problem: No Olympus camera in USB mode MTP: connect it, switch it on and choose MTP on its USB screen. Then select Start.',
-    )
+    await expect(page.getByRole('status')).toContainText('Problem: No Olympus camera in USB mode MTP: unplug the cable')
     await shot(page, `${String(width)}-6b-no-camera`)
+    Object.assign(cam, {
+      status: 'error',
+      error:
+        "battery low (pwr level 0x5): the camera does not charge over USB: unplug the cable, take the battery out, charge it in the camera's charger and put it back",
+    })
+    await expect(page.getByRole('status')).toContainText(
+      "charge it in the camera's charger and put it back. Then select Start.",
+    )
+    await shot(page, `${String(width)}-6c-low-battery`)
     Object.assign(cam, {
       status: 'error',
       problem: 'firmware',
       error:
-        "this camera runs EPM2Mod 2026.11.20, which has no webcam: install this installer's firmware (select Back to the installer and follow its steps), then plug the camera in again",
+        'this camera runs EPM2Mod 2026.11.20, which has no webcam: write EPM2Mod 2026.12.20 to the card with this installer, update the camera from the card as its steps show, then plug the camera in again',
     })
-    await expect(page.getByRole('status')).toContainText("install this installer's firmware")
-    await expect(page.getByRole('button', { name: 'Back to the installer' }).first()).toBeEnabled()
+    await expect(page.getByRole('status')).toContainText('write EPM2Mod 2026.12.20 to the card with this installer')
+    await expect(page.getByRole('button', { name: 'Write the webcam firmware to the card' })).toBeEnabled()
     await shot(page, `${String(width)}-7-wrong-firmware`)
     expect(sent).toEqual([
       { action: 'start', width: 1920 },

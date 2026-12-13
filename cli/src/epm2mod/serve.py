@@ -705,7 +705,7 @@ def make_webcam(paths: Locator) -> camwebcam.Controller | None:
         """The camera over MTP with the shipped allow-list."""
         return macptp.open_mtp(camshell.AllowList.load(read_json(paths.cam_allow)))
 
-    return camwebcam.Controller(
+    webcam = camwebcam.Controller(
         # the camera's steps go to the server's log (start.log in a release): what was set, and what was restored
         lambda: cammovie.open_recorder(
             open_link,
@@ -716,6 +716,8 @@ def make_webcam(paths: Locator) -> camwebcam.Controller | None:
         ),
         webcam_decoder,
     )
+    webcam.firmware = firmware
+    return webcam
 
 
 def webcam_firmware(build: BuildDescription) -> cammovie.Firmware:
@@ -726,8 +728,8 @@ def webcam_firmware(build: BuildDescription) -> cammovie.Firmware:
         return cammovie.Firmware()
     return cammovie.Firmware(
         {**cammovie.WEBCAM_LABELS, build.label or "": build.name},
-        "install this installer's firmware (select Back to the installer and follow its steps), then plug the "
-        "camera in again",
+        build.label or cammovie.WEBCAM_LABEL,
+        installer=True,
     )
 
 

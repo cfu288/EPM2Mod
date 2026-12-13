@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialWebcam, plain, reduceWebcam, running, sentence, type WebcamState } from './webcam'
+import { detail, initialWebcam, plain, reduceWebcam, running, sentence, type WebcamState } from './webcam'
 
 const at = (patch: Partial<WebcamState>): WebcamState => ({ ...initialWebcam, ...patch })
 
@@ -21,7 +21,7 @@ describe('the Webcam screen', () => {
 
   it('says what to do when the cable comes out, and comes back by itself', () => {
     let s = reduceWebcam(at({ status: 'streaming' }), { type: 'server', status: 'waiting', error: '', fps: 0 })
-    expect(sentence(s)).toContain('plug it in again')
+    expect(sentence(s)).toContain('plug the cable straight into this Mac')
     s = reduceWebcam(s, { type: 'server', status: 'streaming', error: '', fps: 30 })
     expect(s.status).toBe('streaming')
   })
@@ -43,4 +43,30 @@ it("drops the camera's raw values from an error", () => {
   expect(plain('no recording (media state 0x1001): put a card in the camera')).toBe(
     'No recording: put a card in the camera.',
   )
+})
+
+describe('the end-to-end criteria (DESIGN.md section 13)', () => {
+  it('X16: the stopped state says the settings are back and the camera may be unplugged', () => {
+    expect(sentence(at({ status: 'stopped' }))).toMatch(/settings are back.*unplug it now/)
+  })
+  it('X22: a camera that stops answering names the battery as well as the cable', () => {
+    expect(sentence(at({ status: 'waiting' }))).toMatch(/cable came out, or its battery is empty/)
+  })
+  it('X9, X13, X15: the live state names the dark screen, the photo pause and what a closed tab does', () => {
+    const text = detail(at({ status: 'streaming' }))
+    expect(text).toContain('screen stays dark')
+    expect(text).toContain('about 4 seconds')
+    expect(text).toMatch(/close this tab first, the webcam keeps running.*select Stop/)
+  })
+  it('X5, X24: a firmware problem gets no "Then select Start", other problems get one', () => {
+    expect(sentence(at({ status: 'error', problem: 'firmware', error: 'this camera runs X: write it' }))).not.toContain(
+      'Then select Start',
+    )
+    expect(sentence(at({ status: 'error', error: 'put a card in' }))).toContain('Then select Start')
+  })
+  it('X24: the helper notes and raw values never reach the page', () => {
+    expect(plain("no camera: plug it in (ImageCaptureCore sees cameras only in the user's login session)")).toBe(
+      'No camera: plug it in.',
+    )
+  })
 })

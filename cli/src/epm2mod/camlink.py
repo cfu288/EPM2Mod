@@ -54,6 +54,14 @@ class StartError(UnavailableError):
     """A link or a feature that cannot start: one sentence that names the cause and the fix (exit status 6)."""
 
 
+#: The camera's plug-in, in its order (E-PM2 manual p. 97; the USB screen comes only when the cable goes in while the
+#: camera is off, owner 2026-12-12): every sentence that asks for a new connection ends with it.
+REPLUG = (
+    "unplug the cable, switch the camera off, plug the cable straight into this Mac (not into a hub or dock), switch "
+    "the camera on, and on its USB screen press up or down to MTP, then press OK"
+)
+
+
 class Transport(Protocol):
     """What the camera layers ask of a link. Each call is one whole exchange; calls may come from threads."""
 

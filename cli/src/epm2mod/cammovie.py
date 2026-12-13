@@ -19,7 +19,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Literal
 
 from . import camprim, camrecipes
-from .camlink import END_SESSION, PEEK_MAX, WRITES_OFF, StartError, Transport
+from .camlink import END_SESSION, PEEK_MAX, REPLUG, WRITES_OFF, StartError, Transport
 from .camprim import Key
 from .camrecipes import Cam, CameraStateError
 from .camshell import deferred_signals
@@ -314,7 +314,8 @@ class MovieRecorder:
             raise LowBattery(
                 "battery low",
                 {"pwr level": level},
-                "charge the battery, then start again",
+                "the camera does not charge over USB: unplug the cable, take the battery out, charge it in the "
+                "camera's charger and put it back",
             )
         self._mode("after live 0x101")
         self._restore_journal()
@@ -346,8 +347,9 @@ class MovieRecorder:
             raise CardNotReady(
                 "the camera has no card it can use (none, full or locked)",
                 {"media state": media},
-                "unplug the cable, switch the camera off, put in a card with free space, then do step 1 again. "
-                "The camera needs a card to stream, though the webcam saves nothing to it",
+                "the camera needs a card to stream, though the webcam saves nothing to it: unplug the cable, switch "
+                "the camera off, put in a card with free space, then plug the cable straight into this Mac, switch "
+                "the camera on, and on its USB screen press up or down to MTP, then press OK",
             )
         if (state := camprim.gui_state(self.link)) not in RECORD_STATES:
             raise camrecipes.NotInLiveView(
@@ -771,8 +773,9 @@ class MovieRecorder:
             raise CardNotReady(
                 "the camera has no card it can use (none, full or locked)",
                 {"media state": media},
-                "unplug the cable, switch the camera off, put in a card with free space, then do step 1 again. "
-                "The camera needs a card to stream, though the webcam saves nothing to it",
+                "the camera needs a card to stream, though the webcam saves nothing to it: unplug the cable, switch "
+                "the camera off, put in a card with free space, then plug the cable straight into this Mac, switch "
+                "the camera on, and on its USB screen press up or down to MTP, then press OK",
             )
         if not camrecipes.wait_card_idle(self.cam):
             raise camrecipes.CardBusy(
@@ -788,9 +791,7 @@ class MovieRecorder:
                     return
                 self.cam.wait(camrecipes.POLL * 2)
             self.cam.wait(REC_READY)
-        raise StartError(
-            "the camera did not start recording: switch it off and on, then start again"
-        )
+        raise StartError("the camera did not start recording: " + REPLUG)
 
     def _entries(self) -> set[tuple[int, int]]:
         """The samples' (frame number, start) pairs now, finding the samples once a recording made them.
@@ -874,10 +875,22 @@ class Firmware:
     """Which firmware the webcam takes, by build label, and what to tell a camera with another one."""
 
     labels: Mapping[str, str] = field(default_factory=lambda: dict(WEBCAM_LABELS))
-    fix: str = (
-        f"flash the EPM2Mod build {WEBCAM_BUILD} (its Firmware screen, at the end of the Setup Menu, reads "
-        f"EPM2Mod {WEBCAM_LABEL}), then plug the camera in again"
-    )
+    #: The firmware date to name (the camera's Setup Menu > Firmware shows it), and whether this installer writes it.
+    need: str = WEBCAM_LABEL
+    installer: bool = False
+
+    @property
+    def fix(self) -> str:
+        """What to do, in the user's words."""
+        if self.installer:
+            return (
+                f"write EPM2Mod {self.need} to the card with this installer, update the camera from the card as its "
+                "steps show, then plug the camera in again"
+            )
+        return (
+            f"the webcam needs EPM2Mod {self.need} or a later webcam firmware (Setup Menu > Firmware shows the date), "
+            "which this installer does not write yet"
+        )
 
 
 class WrongFirmware(StartError):

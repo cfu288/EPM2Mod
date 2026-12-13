@@ -46,6 +46,8 @@ export interface WebcamServer {
   address: string
   /** `firmware` when the camera needs other firmware, else empty. */
   problem: string
+  /** The firmware date the webcam needs, and whether this installer writes it. */
+  firmware: { need: string; installer: boolean }
 }
 
 export interface Job {

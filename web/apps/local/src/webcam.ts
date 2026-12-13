@@ -12,6 +12,8 @@ export interface WebcamState {
   viewers: number
   /** OBS has read the picture in this visit to the page: its setup is done. */
   obsSeen: boolean
+  /** The firmware date the webcam needs, and whether this installer writes it. */
+  firmware: { need: string; installer: boolean }
   /** What kind of problem the error is: `firmware` when the camera needs other firmware. */
   problem: string
   /** The stream's server for OBS, the same for every session: `http://127.0.0.1:8484`. */
@@ -19,7 +21,16 @@ export interface WebcamState {
 }
 
 export type WebcamAction =
-  | { type: 'server'; status: Status; error: string; fps: number; viewers?: number; address?: string; problem?: string }
+  | {
+      type: 'server'
+      status: Status
+      error: string
+      fps: number
+      viewers?: number
+      address?: string
+      problem?: string
+      firmware?: WebcamState['firmware']
+    }
   | { type: 'width'; width: WebcamState['width'] }
   | { type: 'start' }
   | { type: 'stop' }
@@ -34,6 +45,7 @@ export const initialWebcam: WebcamState = {
   address: 'http://127.0.0.1:8484',
   problem: '',
   obsSeen: false,
+  firmware: { need: '', installer: false },
 }
 
 /** A session runs or is on its way: Start is replaced by Stop, and the size is fixed. */
@@ -45,7 +57,7 @@ export function sentence(s: WebcamState): string {
     case 'idle':
       return 'Not started. Do steps 1 and 2.'
     case 'stopped':
-      return 'Stopped. OBS and the call show no picture until you select Start again.'
+      return "Stopped. The camera's screen and settings are back as before, and you can unplug it now. OBS and the call show no picture until you select Start again."
     case 'starting':
       return "Starting the camera. This takes up to 10 seconds, and up to a minute the first time, when EPM2Mod also downloads the program that turns the camera's video into a picture (about 30 MB)."
     case 'streaming':
@@ -53,11 +65,11 @@ export function sentence(s: WebcamState): string {
         ? 'Live. OBS is receiving the picture.'
         : 'Live, but OBS does not show the picture yet: do step 3.'
     case 'waiting':
-      return 'The camera is unplugged. Switch it off, plug it in again, and switch it on: the picture then comes back by itself, in OBS and in the call.'
+      return 'The camera stopped answering: its cable came out, or its battery is empty. Put in a charged battery if it is empty. Then switch the camera off, plug the cable straight into this Mac, switch the camera on, and choose MTP on its USB screen: the picture then comes back by itself, in OBS and in the call.'
     case 'stopping':
       return 'Stopping.'
     case 'error':
-      return `Problem: ${plain(s.error)} Then select Start.`
+      return s.problem === 'firmware' ? `Problem: ${plain(s.error)}` : `Problem: ${plain(s.error)} Then select Start.`
     case 'unavailable':
       return 'The webcam works on a Mac.'
   }
@@ -74,7 +86,7 @@ export function plain(error: string): string {
 export function detail(s: WebcamState): string {
   if (s.status === 'waiting') return 'If it does not come back within a minute, select Stop, then Start.'
   if (s.status === 'streaming')
-    return 'Keep this page open during the call. When you are done, select Stop, then Back to the installer.'
+    return "The camera's screen stays dark while the webcam runs; Stop turns it back on. A press of the camera's shutter button takes a photo, and the picture pauses for about 4 seconds. When you are done, select Stop, then unplug the camera and close this tab. If you close this tab first, the webcam keeps running for OBS: open EPM2Mod again and select Stop."
   return ''
 }
 
@@ -94,6 +106,7 @@ export function reduceWebcam(state: WebcamState, action: WebcamAction): WebcamSt
         viewers: action.viewers ?? 0,
         address: action.address ?? state.address,
         problem: action.problem ?? '',
+        firmware: action.firmware ?? state.firmware,
         obsSeen: state.obsSeen || (action.viewers ?? 0) > 0,
       }
     case 'width':

@@ -115,7 +115,7 @@ class Card(unittest.TestCase):
             with self.assertRaises(M.WrongFirmware) as raised:
                 rec.start()
             self.assertIn(named, str(raised.exception))
-            self.assertIn("webcam-2", str(raised.exception))
+            self.assertIn("EPM2Mod 2027.02.04", str(raised.exception))  # the date, not a build name (X5)
             self.assertFalse(any(kind == "live" for kind, _ in link.log))
 
     def test_webcam_labels_match_the_builds(self) -> None:
@@ -168,6 +168,29 @@ class Card(unittest.TestCase):
             again.finish()
             self.assertEqual((link.settings[447], link.settings[31], link.settings[19]), (0, 0, 5))
             self.assertFalse(journal.exists())
+
+    def test_the_site_names_the_firmware_the_webcam_needs(self) -> None:
+        """X1: the site's webcam line names the date that WEBCAM_LABEL holds."""
+        site = (ROOT / "web" / "apps" / "site" / "src" / "features.ts").read_text()
+        self.assertIn(f"EPM2Mod {M.WEBCAM_LABEL} or a later webcam firmware", site)
+
+    def test_x5_x21_x23_x24_the_sentences_name_one_next_action(self) -> None:
+        """No build name, no "flash", no "step 1", no "start again", no internal names; the charger for a low
+        battery."""
+        link, rec, _ = camera()
+        link.battery = 5
+        with self.assertRaises(M.LowBattery) as low:
+            rec.start()
+        self.assertIn("take the battery out, charge it in the camera's charger", str(low.exception))
+        link, rec, _ = camera()
+        link.media = 0x1001
+        with self.assertRaises(M.CardNotReady) as card:
+            rec.start()
+        texts = [str(low.exception), str(card.exception), M.Firmware().fix, M.Firmware(need="2026.12.20", installer=True).fix]
+        for text in texts:
+            for word in ("webcam-2", "flash", "step 1", "start again", "helper", "ImageCaptureCore", "port"):
+                self.assertNotIn(word, text)
+        self.assertIn("with this installer", texts[3])
 
     def test_rec_view_off_then_back(self) -> None:
         """Rec View is Off while the session runs, so a photo goes back to live view at once; the user's value

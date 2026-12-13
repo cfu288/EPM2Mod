@@ -36,7 +36,7 @@ This firmware is only for the Olympus PEN E-PM2. It is unofficial software that 
 
 1. Download the [latest release](https://github.com/cfu288/EPM2Mod/releases/latest). Choose the `.dmg` file for macOS or the zip archive for Windows and Linux.
 2. Start the installer:
-   - On macOS, open the `.dmg` file and double-click **EPM2Mod**. Drag it to Applications if you want to keep it. Select **Open** when macOS prompts you.
+   - On macOS, open the `.dmg` file and drag **EPM2Mod** to Applications. Eject the `.dmg`, then open **EPM2Mod** from Applications. Select **Open** when macOS prompts you.
    - On Windows, unzip the archive and double-click **Start (Windows).bat**.
    - On Linux, unzip the archive and run `./start.sh`.
 3. Follow the instructions on the page that opens in your browser.

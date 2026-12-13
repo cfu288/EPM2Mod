@@ -104,7 +104,8 @@ class Controller(unittest.TestCase):
             webcam.port = taken.getsockname()[1]
             webcam.start()
             self.assertEqual(webcam.state()["status"], "error")
-            self.assertIn(f"port {webcam.port}", webcam.state()["error"])
+            self.assertIn("another program already uses the webcam's address", webcam.state()["error"])
+            self.assertNotIn("port", webcam.state()["error"])  # X24
             self.assertIsNone(webcam.thread)
 
     def test_wrong_firmware_is_a_firmware_problem(self) -> None:
@@ -223,11 +224,14 @@ class Firmware(unittest.TestCase):
         webcam = replace(paths.build("webcam-2"), label="2026.12.20")  # a release stamps its own date
         firmware = serve.webcam_firmware(webcam)
         self.assertEqual(firmware.labels["2026.12.20"], "webcam-2")
-        self.assertIn("Back to the installer", firmware.fix)
+        self.assertTrue(firmware.installer)
+        self.assertEqual(firmware.need, "2026.12.20")  # the name comes from the shipped build (X5)
+        self.assertIn("write EPM2Mod 2026.12.20 to the card with this installer", firmware.fix)
         other = serve.webcam_firmware(paths.pinned_build())
         if not cammovie.webcam_build(paths.pinned_build().specs):
             self.assertEqual(other, cammovie.Firmware())
-            self.assertIn("webcam-2", other.fix)
+            self.assertFalse(other.installer)
+            self.assertNotIn("webcam-2", other.fix)
 
 
 class Signals(unittest.TestCase):

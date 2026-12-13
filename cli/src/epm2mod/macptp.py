@@ -258,7 +258,7 @@ def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
         StartError: not macOS, no helper, no camera in MTP mode, or no session.
     """
     try:
-        return _open_mtp(allow, sock)
+        return _plain(lambda: _open_mtp(allow, sock))
     except StartError as error:
         if not (str(error).startswith(NO_CAMERA) and sock.exists() and camera_on_usb()):
             raise
@@ -279,7 +279,32 @@ def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
         time.sleep(0.2)
         if _inode(sock) not in (None, old):
             break
-    return _open_mtp(allow, sock)
+    return _plain(lambda: _open_mtp(allow, sock))
+
+
+#: The helper's session error that macOS words as "The operation couldn't be completed." (camera 2026-12-13): the
+#: cause is not known; another app that holds the camera is the one the user can act on (I).
+SESSION_FAILED = "the camera's session:"
+
+
+def _plain(opener: Callable[[], PtpTransport]) -> PtpTransport:
+    """``opener()``, with the helper's own no-camera and session sentences in the user's steps.
+
+    Raises:
+        StartError: as ``opener``, in plain words.
+    """
+    try:
+        return opener()
+    except StartError as error:
+        text = str(error)
+        if text.startswith(NO_CAMERA):
+            raise StartError(f"{NO_CAMERA}: {camlink.REPLUG}") from None
+        if text.startswith(SESSION_FAILED):
+            raise StartError(
+                "the camera did not open its connection: quit Photos and Image Capture if one is open, then "
+                + camlink.REPLUG
+            ) from None
+        raise
 
 
 def _inode(path: Path) -> int | None:

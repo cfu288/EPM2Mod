@@ -169,4 +169,16 @@ export const features: Feature[] = [
     ],
     screens: [{ src: 'ui/image-stabilizer-gray.png', alt: 'Shooting Menu 2 with Image Stabilizer grayed out' }],
   },
+  {
+    id: 'webcam',
+    name: 'Webcam',
+    summary:
+      "The camera streams 1080p at 30 pictures a second to OBS, and through OBS to Zoom or Meet. It needs a Mac, the camera's USB cable and EPM2Mod 2027.02.04 or a later webcam firmware (MENU → SETUP → Setup Menu → Firmware shows the date).",
+    steps: [
+      'Open EPM2Mod on the Mac and select Use the camera as a webcam.',
+      'Switch the camera off, plug its USB cable into the Mac, and switch it on. On the USB screen, choose MTP and press OK.',
+      'Select Start, then follow the OBS steps on the page.',
+    ],
+    screens: [],
+  },
 ]

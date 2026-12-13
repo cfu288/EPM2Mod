@@ -29,6 +29,7 @@ from .camlink import PEEK_MAX, StartError, Transport
 from .cammovie import (
     VIDEO_CAPACITY,
     VIDEO_SAMPLES,
+    Firmware,
     WrongFirmware,
     find_samples,
     read_samples,
@@ -863,6 +864,8 @@ class Controller:
         self.status, self.error, self.width = "idle", "", 1920
         #: The kind of the error: "firmware" when the camera needs other firmware (the page offers the installer).
         self.problem = ""
+        #: The firmware the sessions take, for the page's line before Start (``make_webcam`` sets this installer's).
+        self.firmware = Firmware()
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
         self.lock = threading.Lock()
@@ -887,8 +890,8 @@ class Controller:
                 except OSError:
                     self.status = "error"
                     self.error = (
-                        f"another program uses port {self.port}, which the webcam's address needs: close it "
-                        "(an epm2mod camera webcam in a Terminal window, for example)"
+                        "another program already uses the webcam's address: quit any other EPM2Mod, then "
+                        "open EPM2Mod again"
                     )
                     return
             self.status, self.error, self.problem = "starting", "", ""
@@ -921,6 +924,11 @@ class Controller:
         )
         return {
             "status": self.status,
+            # the firmware date the webcam needs, and whether this installer writes it (the page's line before Start)
+            "firmware": {
+                "need": self.firmware.need,
+                "installer": self.firmware.installer,
+            },
             "error": self.error,
             "problem": self.problem,
             # the card's free bytes before and after the session, and the movie writes it skipped (card writes off)

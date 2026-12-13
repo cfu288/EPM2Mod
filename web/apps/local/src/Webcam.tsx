@@ -12,7 +12,7 @@ const SIZES: { width: WebcamState['width']; label: string }[] = [
 ]
 
 /** The Webcam screen: start and stop the camera as a webcam, see it, and copy its address into OBS. */
-export function Webcam({ onBack }: { onBack: () => void }) {
+export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware: () => void }) {
   const [state, dispatch] = useReducer(reduceWebcam, initialWebcam)
   const live = running(state)
 
@@ -27,6 +27,7 @@ export function Webcam({ onBack }: { onBack: () => void }) {
           viewers: s.viewers,
           address: s.address,
           problem: s.problem,
+          firmware: s.firmware,
         })
       },
       (error: unknown) => {
@@ -59,9 +60,9 @@ export function Webcam({ onBack }: { onBack: () => void }) {
         {sentence(state)}
       </p>
       {detail(state) && <p className="text-sm">{detail(state)}</p>}
-      {state.status === 'error' && state.problem === 'firmware' && (
-        <button type="button" onClick={onBack} className={primary}>
-          Back to the installer
+      {state.status === 'error' && state.problem === 'firmware' && state.firmware.installer && (
+        <button type="button" onClick={onFirmware} className={primary}>
+          Write the webcam firmware to the card
         </button>
       )}
 
@@ -73,9 +74,32 @@ export function Webcam({ onBack }: { onBack: () => void }) {
         />
       )}
 
+      {!unavailable && state.problem !== 'firmware' && !live && state.firmware.need && (
+        <ul className="list-disc space-y-1 pl-5 text-sm">
+          <li>
+            The webcam needs EPM2Mod {state.firmware.need} or a later webcam firmware on the camera. To check, on the
+            camera: MENU, Setup Menu, Firmware.
+          </li>
+          <li>
+            The camera does not charge over USB. For a long call, start with a full battery. During the stream the
+            camera&apos;s screen stays dark to save the battery.
+          </li>
+        </ul>
+      )}
+
       {!unavailable && state.problem !== 'firmware' && (
         <ol className="list-decimal space-y-4 pl-5">
-          <li>{plugStep(state.status)}</li>
+          <li className="space-y-2">
+            <p>{plugStep(state.status)}</p>
+            {!live && (
+              <p className="text-sm">
+                If the USB screen does not appear, set USB Mode to Auto on the camera: MENU, Custom Menu, tab U, USB
+                Mode, Auto. If the menu has no Custom Menu, first turn it on: MENU, Setup Menu, Menu Display, Custom
+                Menu Display, On. If you chose Storage by mistake, unplug the cable and plug it in again with the camera
+                off.
+              </p>
+            )}
+          </li>
           <li className="space-y-3">
             <p>{live ? 'The picture size, while it runs:' : 'Choose a picture size and select Start.'}</p>
             <fieldset disabled={live} className="space-y-2">
@@ -118,7 +142,7 @@ export function Webcam({ onBack }: { onBack: () => void }) {
             )}
             {live && (
               <p className="text-ink-soft text-sm">
-                To change the size or go back, select Stop first: Stop ends the picture in OBS and in the call until you
+                To change the size or go back, select Stop first. Stop ends the picture in OBS and in the call until you
                 select Start again.
               </p>
             )}
@@ -204,9 +228,9 @@ function plugStep(status: WebcamState['status']): string {
     case 'stopping':
       return 'The camera is plugged in.'
     case 'waiting':
-      return 'Plug the camera in again, as the line at the top says.'
+      return 'Reconnect the camera as the line at the top says.'
     default:
-      return "Switch the camera off, plug it into this computer with its USB cable, and switch it on. If the camera's screen asks how to connect, choose MTP (not Storage)."
+      return "Switch the camera off. Plug its USB cable straight into this Mac, not into a hub or dock. Switch the camera on. On the camera's USB screen, press up or down on the arrow pad to choose MTP, then press OK."
   }
 }
 

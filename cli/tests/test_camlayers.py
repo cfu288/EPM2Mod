@@ -210,6 +210,34 @@ class WedgedAgent(unittest.TestCase):
         self.assertIsInstance(got, camlink.StartError)
 
 
+class Sentences(unittest.TestCase):
+    """The user's sentences of the camera link (the end-to-end criteria, DESIGN.md section 13)."""
+
+    def opened(self, helper_says: str) -> str:
+        from unittest import mock
+
+        def fails(allow: object, sock: Path) -> object:
+            raise camlink.StartError(helper_says)
+
+        with mock.patch.object(macptp, "_open_mtp", fails), mock.patch.object(macptp, "camera_on_usb", return_value=False):
+            with self.assertRaises(camlink.StartError) as raised:
+                macptp.open_mtp(ALLOW, Path("/nonexistent"))
+        return str(raised.exception)
+
+    def test_x6_x17_x18_no_camera_names_the_plug_in_order(self) -> None:
+        text = self.opened(macptp.NO_CAMERA + ": connect it (ImageCaptureCore sees cameras only in the user's login session)")
+        order = ["unplug the cable", "switch the camera off", "straight into this Mac (not into a hub or dock)",
+                 "switch the camera on", "USB screen press up or down to MTP", "press OK"]
+        self.assertEqual([w for w in order if w in text], order)
+        self.assertLess(text.index("unplug"), text.index("switch the camera on"))
+        self.assertNotIn("ImageCaptureCore", text)
+
+    def test_x19_a_failed_session_names_the_apps_to_quit(self) -> None:
+        text = self.opened("the camera's session: The operation couldn't be completed.")
+        self.assertIn("quit Photos and Image Capture", text)
+        self.assertNotIn("couldn't be completed", text)
+
+
 class Recipes(unittest.TestCase):
     """The layer 2 rules."""
 
