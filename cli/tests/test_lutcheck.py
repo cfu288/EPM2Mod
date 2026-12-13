@@ -232,12 +232,14 @@ class CameraCheck(unittest.TestCase):
             (volumes / "UNTITLED" / "DCIM").mkdir()
             disks = {
                 str(volumes / "Extreme SSD"): {"MediaName": "Extreme SSD", "DeviceNode": "/dev/disk5s1"},
-                str(volumes / "UNTITLED"): {"MediaName": "OLYMPUS Digital Camera Media", "DeviceNode": "/dev/disk7s1"},
+                # as diskutil answered on the camera (2026-12-13): the partition has no media name, its disk does
+                str(volumes / "UNTITLED"): {"MediaName": "", "DeviceNode": "/dev/disk7s1", "ParentWholeDisk": "disk7"},
+                "disk7": {"MediaName": "E-PM2", "IORegistryEntryName": "OLYMPUS E-PM2 Media"},
                 "/dev/disk7s1": {"MountPoint": str(volumes / "UNTITLED")},
             }
             card = lutcheck.DiskutilCard(lambda target: disks.get(target, {}), volumes)
             self.assertEqual(card._find(), "/dev/disk7s1")
-            disks[str(volumes / "UNTITLED")]["MediaName"] = "Generic SD"
+            disks["disk7"] = {"MediaName": "Generic SD", "IORegistryEntryName": "Generic SD Media"}
             with self.assertRaises(lutcheck.CheckError):
                 lutcheck.DiskutilCard(lambda target: disks.get(target, {}), volumes)._find()
 

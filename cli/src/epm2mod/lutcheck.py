@@ -402,7 +402,13 @@ class DiskutilCard:
             if not (volume / "DCIM").is_dir():
                 continue
             data = self.info(str(volume))
-            media = f"{data.get('MediaName', '')} {data.get('IORegistryEntryName', '')}".upper()
+            # The partition has no media name; its whole disk does ('E-PM2', 'OLYMPUS E-PM2 Media', camera 2026-12-13).
+            whole = (
+                self.info(str(data["ParentWholeDisk"]))
+                if data.get("ParentWholeDisk")
+                else data
+            )
+            media = f"{whole.get('MediaName', '')} {whole.get('IORegistryEntryName', '')}".upper()
             if "OLYMPUS" in media:
                 return str(data["DeviceNode"])
         raise CheckError(
