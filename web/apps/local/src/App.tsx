@@ -555,6 +555,7 @@ export default function App() {
   const [build, setBuild] = useState<Build | null>(null)
   const [cards, setCards] = useState<Card[]>([])
   const [webcam, setWebcam] = useState(false)
+  const [webcamHere, setWebcamHere] = useState(false)
   const { step, firmware, zip, card, job, problem } = state
   const running = job !== null && !job.done
   const flow = FLOWS[firmware]
@@ -582,6 +583,13 @@ export default function App() {
       dispatch({ type: 'problem', problem: message(error) })
     })
     refreshCards()
+    // the webcam is offered only where this copy can drive a camera
+    api.webcam().then(
+      (found) => {
+        setWebcamHere(found.status !== 'unavailable')
+      },
+      () => undefined,
+    )
   }, [refreshCards])
 
   // tell the server the page is open; it stops a few minutes after the page is closed
@@ -652,7 +660,7 @@ export default function App() {
   return (
     <PageFrame subtitle="Installer">
       <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
-        {step === 'start' && (
+        {step === 'start' && webcamHere && (
           <div className="border-rule flex flex-wrap items-center justify-between gap-3 border p-4 text-sm">
             <p>Your camera already runs the webcam firmware? Use it as a webcam for OBS, Zoom or Meet.</p>
             <button

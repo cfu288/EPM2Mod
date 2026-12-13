@@ -8,16 +8,24 @@ const states = [
   ['streaming', ''],
   ['waiting', ''],
   ['error', 'Put a card in the camera that has free space (media state 0x1001).'],
-  ['unavailable', 'this folder cannot drive a camera over USB'],
 ]
 const browser = await chromium.launch()
 for (const [name, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]]) {
   const page = await browser.newPage({ viewport: { width, height } })
+  const set = (status, error = '') =>
+    page.request.post(`${base}/state`, { data: { status, error }, headers: { Host: `127.0.0.1:${port}` } })
+  // a copy that cannot drive a camera shows no webcam on the first screen
+  await set('unavailable', 'this folder cannot drive a camera over USB')
   await page.goto(`${base}/#token=shots`)
+  await page.waitForTimeout(1000)
+  await page.screenshot({ path: `${out}/installer-start-unavailable-${name}.png`, fullPage: true })
+  await set('idle')
+  await page.goto(`${base}/#token=shots`)
+  await page.waitForTimeout(1000)
   await page.screenshot({ path: `${out}/installer-start-${name}.png`, fullPage: true })
   await page.getByRole('button', { name: 'Use the camera as a webcam' }).click()
   for (const [status, error] of states) {
-    await page.request.post(`${base}/state`, { data: { status, error }, headers: { Host: `127.0.0.1:${port}` } })
+    await set(status, error)
     await page.waitForTimeout(1500)
     await page.screenshot({ path: `${out}/webcam-${status}-${name}.png`, fullPage: true })
   }

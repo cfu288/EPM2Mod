@@ -60,10 +60,10 @@ export function Webcam({ onBack }: { onBack: () => void }) {
         <ol className="list-decimal space-y-4 pl-5">
           <li>
             Switch the camera off, plug it into this computer with its USB cable, and switch it on. If the camera asks
-            how to connect, choose MTP.
+            how to connect, choose MTP (not Storage).
           </li>
-          <li className="space-y-2">
-            <p>Choose a picture size, then select Start.</p>
+          <li className="space-y-3">
+            <p>Choose a picture size and select Start.</p>
             <fieldset disabled={live} className="space-y-2">
               <legend className="sr-only">Picture size</legend>
               {SIZES.map((size) => (
@@ -80,6 +80,33 @@ export function Webcam({ onBack }: { onBack: () => void }) {
                 </label>
               ))}
             </fieldset>
+            {live ? (
+              <button
+                type="button"
+                className={primary}
+                onClick={() => {
+                  act('stop')
+                }}
+              >
+                Stop
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={primary}
+                disabled={state.status === 'stopping'}
+                onClick={() => {
+                  act('start')
+                }}
+              >
+                Start
+              </button>
+            )}
+            {live && (
+              <p className="text-ink-soft text-sm">
+                To change the size or go back, select Stop first. Stop ends the picture in OBS and in the call.
+              </p>
+            )}
           </li>
           <li className="space-y-2">
             <p>
@@ -91,7 +118,7 @@ export function Webcam({ onBack }: { onBack: () => void }) {
               and select OK.
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <code className="border-ink border px-2 py-1 text-sm">{address}</code>
+              <code className="border-ink border px-2 py-1 text-sm break-all">{address}</code>
               <button
                 type="button"
                 className="btn px-3 py-1 text-sm"
@@ -109,42 +136,17 @@ export function Webcam({ onBack }: { onBack: () => void }) {
             </div>
             <p>
               For Zoom or Meet: in OBS select Start Virtual Camera, then choose OBS Virtual Camera as the camera in the
-              call.
+              call. The first time, OBS may ask you to allow its camera, and the call app may need a restart before OBS
+              Virtual Camera shows in its list.
             </p>
           </li>
         </ol>
       )}
 
-      {live && <p className="text-ink-soft text-sm">Stop ends the picture in OBS and in the call.</p>}
-
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <button type="button" onClick={onBack} disabled={live} className={`${secondary} sm:mr-auto`}>
+      <div>
+        <button type="button" onClick={onBack} disabled={live} className={secondary}>
           Back to the installer
         </button>
-        {live ? (
-          <button
-            type="button"
-            className={primary}
-            onClick={() => {
-              act('stop')
-            }}
-          >
-            Stop
-          </button>
-        ) : (
-          !unavailable && (
-            <button
-              type="button"
-              className={primary}
-              disabled={state.status === 'stopping'}
-              onClick={() => {
-                act('start')
-              }}
-            >
-              Start
-            </button>
-          )
-        )}
       </div>
     </section>
   )

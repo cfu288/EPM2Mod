@@ -34,15 +34,15 @@ export function sentence(s: WebcamState): string {
     case 'starting':
       return 'Starting the camera. This takes up to 10 seconds.'
     case 'streaming':
-      return 'Live. OBS can show the picture now.'
+      return 'Live. OBS can show the picture now. Keep this page open during the call.'
     case 'waiting':
-      return 'The camera is unplugged. Switch it off, plug it in again and switch it on: the picture comes back by itself. If it does not come back within a minute, select Stop, then Start.'
+      return 'The camera is unplugged. Switch it off, plug it in again and switch it on: the picture comes back by itself, in OBS too. If it does not come back within a minute, select Stop, then Start.'
     case 'stopping':
       return 'Stopping.'
     case 'error':
       return `${plain(s.error)} Then select Start.`
     case 'unavailable':
-      return 'This version of EPM2Mod has no webcam yet.'
+      return 'The webcam works only in the developer version of EPM2Mod for now.'
   }
 }
 

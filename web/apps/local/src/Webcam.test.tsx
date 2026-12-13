@@ -39,7 +39,7 @@ it('starts the webcam from the first screen, shows it live, and stops it', async
   const sent = server()
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Use the camera as a webcam' }))
+  await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
   expect(screen.getByRole('status')).toHaveTextContent('Ready')
   await user.click(screen.getByRole('radio', { name: /Small/ }))
   await user.click(screen.getByRole('button', { name: 'Start' }))
@@ -63,26 +63,24 @@ it('says when the cable is out, and what the server says went wrong', async () =
   server('waiting')
   const user = userEvent.setup()
   const { unmount } = render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Use the camera as a webcam' }))
+  await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
   await waitFor(() => {
     expect(screen.getByRole('status')).toHaveTextContent('comes back by itself')
   })
   unmount()
   server('error', 'Put a card in the camera that has free space.')
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Use the camera as a webcam' }))
+  await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
   await waitFor(() => {
     expect(screen.getByRole('status')).toHaveTextContent('Put a card in the camera')
   })
 })
 
-it('cannot start where the camera cannot be used', async () => {
+it('offers no webcam where the camera cannot be used', async () => {
   server('unavailable', 'this folder cannot drive a camera over USB')
-  const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Use the camera as a webcam' }))
   await waitFor(() => {
-    expect(screen.getByRole('status')).toHaveTextContent('no webcam yet')
+    expect(screen.getByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
   })
-  expect(screen.queryByRole('button', { name: 'Start' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Use the camera as a webcam' })).toBeNull()
 })
