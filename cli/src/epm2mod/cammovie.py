@@ -355,6 +355,7 @@ class MovieRecorder:
         Camera:
             Story S7: shutter presses during movie-key recordings caused no hang (results-13); the end press first,
             as a photo ends the recording itself. The card wait: ``camrecipes.wait_card_idle`` (camera 2026-12-12).
+            Photos save with card writes off, which skips only the movie writer (POC runs 1-3, camera 2026-12-13).
         """
         self._press("stop (photo)")
         try:
