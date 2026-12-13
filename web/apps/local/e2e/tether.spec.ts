@@ -115,7 +115,7 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: 'Start again in this folder' }).click()
     await expect(page.getByRole('status')).toHaveText('Waiting for the camera.')
     Object.assign(run, { status: 'connected', error: null, camera_saves: 'jpeg' })
-    await expect(page.getByRole('alert')).toContainText('Nothing will reach the folder')
+    await expect(page.getByRole('alert')).toContainText('you keep RAW only')
     await shot(page, `${String(width)}-9-nothing-kept`)
     await page.getByRole('button', { name: 'Stop' }).click()
     await page.getByRole('button', { name: 'Change settings' }).click()

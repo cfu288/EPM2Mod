@@ -238,7 +238,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   </button>
                   <button
                     type="button"
-                    disabled={!canShoot(state) || (run?.shots_waiting ?? 0) > 0}
+                    disabled={!canShoot(state) || (run?.shots_waiting ?? 0) > 0 || nothingKept(run)}
                     onClick={() => {
                       api.tetherShoot().then((next) => {
                         dispatch({ type: 'polled', run: next })
@@ -253,24 +253,6 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 <>
                   <button type="button" onClick={onBack} className={`${secondary} sm:mr-auto`}>
                     Back to the installer
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      dispatch({ type: 'settings' })
-                    }}
-                    className={secondary}
-                  >
-                    Change settings
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      dispatch({ type: 'again' })
-                    }}
-                    className={secondary}
-                  >
-                    Use another folder
                   </button>
                   <button type="button" onClick={start} className={primary}>
                     Start again in this folder
@@ -310,14 +292,12 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
             )}
             {run?.status === 'waiting' && <ConnectSteps />}
             {nothingKept(run) && (
-              <p role="alert" className="border-l-4 border-amber-600 pl-3 font-bold text-amber-800">
-                Nothing will reach the folder: the camera saves {run?.camera_saves === 'raw' ? 'RAW only' : 'JPEG only'}{' '}
-                and Files to keep is {run?.only === 'raw' ? 'RAW only' : 'JPEG only'}. On the camera, set MENU →
-                Shooting Menu 1 → image quality (K) to a RAW+JPEG option, or press Stop, then Change settings.
+              <p role="alert">
+                The camera saves {run?.camera_saves === 'raw' ? 'RAW only' : 'JPEG only'}, and you keep{' '}
+                {run?.only === 'raw' ? 'RAW only' : 'JPEG only'}. On the camera, set MENU → Shooting Menu 1 → image
+                quality (K) to {run?.only === 'raw' ? 'RAW' : 'a JPEG option'} or a RAW+JPEG option, or press Stop, then
+                Change settings.
               </p>
-            )}
-            {run?.status === 'waiting' && (
-              <p className="text-ink-soft text-sm">Take a photo works once the camera is connected.</p>
             )}
             <dl className="space-y-1">
               <div>
@@ -332,10 +312,38 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 >
                   Open the folder
                 </button>
+                {!live && (
+                  <>
+                    {' · '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        dispatch({ type: 'again' })
+                      }}
+                      className="underline"
+                    >
+                      Use another folder
+                    </button>
+                  </>
+                )}
               </div>
               <div>
                 <dt className="inline font-bold">Keeping: </dt>
                 <dd className="inline">{KEEP.find((k) => k.keep === (run?.only ?? state.keep))?.title}</dd>
+                {!live && (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        dispatch({ type: 'settings' })
+                      }}
+                      className="underline"
+                    >
+                      Change settings
+                    </button>
+                  </>
+                )}
               </div>
               {run?.camera_saves && (
                 <div>

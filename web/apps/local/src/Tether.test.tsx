@@ -100,13 +100,11 @@ describe('the tether page', () => {
     await user.type(await screen.findByLabelText('Folder for the photos'), '/path/to/Session/Capture')
     await user.click(screen.getByRole('radio', { name: 'RAW only' }))
     await user.click(screen.getByRole('button', { name: 'Start' }))
-    expect(
-      await screen.findByText(
-        /Nothing will reach the folder: the camera saves JPEG only and Files to keep is RAW only/,
-        {},
-        { timeout: 3000 },
-      ),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
+      'The camera saves JPEG only, and you keep RAW only.',
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('nothing will reach the folder')
+    expect(screen.getByRole('button', { name: 'Take a photo' })).toBeDisabled()
   })
 
   it('needs a full path, and Choose fills the folder or says to type it', async () => {
