@@ -174,7 +174,7 @@ describe('the local app', () => {
     const [first] = made as MakeBody[]
     expect([first?.firmware, first?.card, first?.choices[1]]).toEqual(['films', CARD.path, 'ART2=c200'])
     expect(await screen.findByRole('heading', { name: 'Load on the camera' })).toBeInTheDocument()
-    expect(screen.getByText('The film simulations are on the SD card CARD.')).toBeInTheDocument()
+    expect(screen.getByText('The film simulations are on the SD card.')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Install steps' })).toHaveTextContent('Load Looks → Load → OK.')
     expect(screen.getByText(/If there is no Load Looks row, install EPM2Mod first./)).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Flash steps' })).toBeNull()
@@ -209,7 +209,7 @@ describe('the local app', () => {
     await next(user)
     await user.click(screen.getByRole('button', { name: 'Use the default film simulations' }))
     expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: true }])
-    expect(await screen.findByText('EPM2Mod with IBIS disabled is on the SD card CARD.')).toBeInTheDocument()
+    expect(await screen.findByText('EPM2Mod with IBIS disabled is on the SD card.')).toBeInTheDocument()
   })
 
   it('sends the tick only with the EPM2Mod firmware', async () => {

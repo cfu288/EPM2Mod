@@ -495,7 +495,6 @@ function BuildStep(props: {
 /** The steps on the camera come from the server (`epm2mod serve`), the same as the command line prints. */
 function InstallStep(props: {
   job: Job
-  cardName: string
   noStabilizer: boolean
   onZip: () => void
   onRestart: () => void
@@ -533,7 +532,7 @@ function InstallStep(props: {
           ? props.noStabilizer
             ? `The zip with ${NO_STABILIZER} is ready.`
             : 'The zip is ready.'
-          : `${what} on the SD card${props.cardName ? ` ${props.cardName}` : ''}.`}
+          : `${what} on the SD card.`}
       </p>
       {zip && (
         <button type="button" onClick={props.onZip} className={`${primary} w-full`}>
@@ -740,7 +739,6 @@ export default function App() {
           <InstallStep
             job={job}
             noStabilizer={noStabilizer(state)}
-            cardName={cards.find((c) => c.path === job.card && c.name !== '')?.name ?? ''}
             onZip={downloadZip}
             onFinish={() => {
               api.quit().then(() => {

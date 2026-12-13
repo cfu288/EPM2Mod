@@ -5,12 +5,10 @@ import { FlashDrawing } from './FlashDrawing'
 
 /** The step to start again from when the camera starts normally. */
 const HOLD_OK = FLASH_STEPS.findIndex((s) => s.id === 'hold-ok')
-/** The steps where a missed start shows: ON/OFF is pressed and the lamp should light. */
-const MISSED = new Set(['power-on', 'let-go'])
 const SWIPE = 40 // px of a horizontal drag that turns the step
 
 const arrow =
-  'border-ink hover:bg-ink focus-visible:outline-ink disabled:border-rule disabled:text-rule inline-flex size-10 items-center justify-center border hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:hover:bg-transparent'
+  'border-ink hover:bg-ink focus-visible:outline-ink disabled:border-muted disabled:text-muted inline-flex size-10 items-center justify-center border hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:hover:bg-transparent'
 
 /** The flash on the camera, one step at a time: a drawing and its sentence, with arrows, dots, the arrow keys and
  * swipes to move. */
@@ -38,7 +36,6 @@ export function FlashSteps() {
   const step = FLASH_STEPS[index] ?? FLASH_STEPS[0]
   if (!step) return null
   const last = FLASH_STEPS.length - 1
-  const missed = MISSED.has(step.id)
 
   const onPointerUp = (event: PointerEvent) => {
     if (start.current === null) return
@@ -121,9 +118,8 @@ export function FlashSteps() {
           <ChevronRightIcon aria-hidden="true" className="size-5" />
         </button>
       </div>
-      {/* the note keeps its place on the other slides, so the page does not move when it shows */}
-      <p className={`text-sm ${missed ? '' : 'invisible'}`} aria-hidden={!missed}>
-        If instead the screen comes on and the lamp stays off, press ON/OFF to turn the camera off and{' '}
+      <p className="text-sm">
+        If the screen comes on at slide {HOLD_OK + 2} instead of the lamp, press ON/OFF to turn the camera off and{' '}
         <button
           type="button"
           className="hover:text-ink underline"

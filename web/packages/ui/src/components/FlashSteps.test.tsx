@@ -29,8 +29,6 @@ describe('FlashSteps', () => {
     expect(caption()).toContain(FLASH_STEPS[0]?.text)
     expect(drawing()).toHaveAccessibleName(FLASH_STEPS[0]?.alt)
     expect(screen.getByRole('button', { name: 'Previous slide' })).toBeDisabled()
-    // the way back after a missed start shows once the camera has been switched on
-    expect(screen.queryByRole('button', { name: 'go back to slide 3/7 (Hold OK)' })).toBeNull()
   })
 
   it('moves with the arrows, the dots and the arrow keys', async () => {
@@ -46,9 +44,6 @@ describe('FlashSteps', () => {
     expect(caption()).toContain(FLASH_STEPS[last - 1]?.text)
     await user.keyboard('{ArrowRight}')
     expect(drawing()).toHaveAccessibleName(FLASH_STEPS[last]?.alt)
-    // the way back after a missed start is offered where ON/OFF is pressed
-    expect(screen.queryByRole('button', { name: 'go back to slide 3/7 (Hold OK)' })).toBeNull()
-    await user.click(screen.getByRole('button', { name: /^Slide 4:/ }))
     await user.click(screen.getByRole('button', { name: 'go back to slide 3/7 (Hold OK)' }))
     expect(caption()).toContain(FLASH_STEPS[2]?.text)
   })
