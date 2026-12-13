@@ -1,10 +1,10 @@
 import { useEffect, useReducer, useRef, type PointerEvent } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/20/solid'
-import { FLASH_STEPS, flashStep } from '../lib/flashSteps'
+import { FLASH_CREDIT, FLASH_STEPS, flashStep } from '../lib/flashSteps'
 import { FlashDrawing } from './FlashDrawing'
 
 /** The step to start again from when the camera starts normally. */
-const HOLD_OK = FLASH_STEPS.findIndex((s) => s.id === 'hold-ok')
+const HOLD = FLASH_STEPS.findIndex((s) => s.id === 'hold')
 const SWIPE = 40 // px of a horizontal drag that turns the step
 
 const arrow =
@@ -51,7 +51,6 @@ export function FlashSteps() {
       ref={root}
       className="border-rule space-y-3 border p-3 sm:p-4"
     >
-      <p className="text-sm font-bold">Read all seven slides first: from slide 3 on, your hands are on the camera.</p>
       <div
         aria-live="polite"
         className="touch-pan-y select-none"
@@ -124,13 +123,14 @@ export function FlashSteps() {
           type="button"
           className="hover:text-ink underline"
           onClick={() => {
-            dispatch({ type: 'go', index: HOLD_OK })
+            dispatch({ type: 'go', index: HOLD })
           }}
         >
-          go back to slide {HOLD_OK + 1}/{FLASH_STEPS.length} (Hold OK) and try again
+          go back to slide {HOLD + 1}/{FLASH_STEPS.length} and try again
         </button>
         .
       </p>
+      <p className="text-muted text-xs">{FLASH_CREDIT}</p>
     </section>
   )
 }

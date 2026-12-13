@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { FLASH_STEPS, flashSvgName } from '../lib/flashSteps'
+import { FLASH_CREDIT, FLASH_STEPS, flashSvgName } from '../lib/flashSteps'
 import { FlashDrawing } from './FlashDrawing'
 
 const DOCS = resolve(import.meta.dirname, '../../../../../docs')
@@ -28,7 +28,7 @@ const table = () =>
       (step, i) =>
         `| ${String(i + 1)}. ${step.text.replaceAll('slides', 'steps')} | <img src="../images/flashing/${flashSvgName(i)}" width="320" alt="${step.alt}"> |`,
     ),
-  ].join('\n') + '\n'
+  ].join('\n') + `\n\n${FLASH_CREDIT}\n`
 
 describe('the flash steps in the Markdown guide', () => {
   it.each(FLASH_STEPS.map((_, i) => [flashSvgName(i), i] as const))('%s is the drawing of its step', (name, i) => {

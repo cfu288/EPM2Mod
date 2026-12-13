@@ -1,204 +1,209 @@
+import back from '../assets/manual/back.svg?raw'
+import bottom from '../assets/manual/bottom.svg?raw'
+import front from '../assets/manual/front.svg?raw'
 import type { FlashStep } from '../lib/flashSteps'
 
-// Our own outline of the E-PM2, back and front side by side; button and lamp places from the camera manual's
-// "Names of parts". The style is inside the SVG so the same markup plays as a file in Markdown (flashSvgs.test.tsx).
-// Without animation (prefers-reduced-motion) every state is drawn at rest with the same meaning: a held button is
-// filled, a quick press has an arrow, the lamp is lit, a blinking lamp has rays, and the labels say the rest.
+// The camera drawings are the E-PM2 instruction manual's own (pages 8 and 9, cut by web/scripts/manual_figures.py);
+// our layer on top marks what the step asks for. The style is inside the SVG so the same markup plays as a file in
+// Markdown (flashSvgs.test.tsx). Without animation (prefers-reduced-motion) every state is drawn at rest with the
+// same meaning: a held button is filled, a quick press has an arrow, a button to find is ringed in blue, the lamp
+// is lit, a blinking lamp has rays, and the numbered labels give the order of the hold.
 const STYLE = `
-.fs-line{fill:none;stroke:#000;stroke-width:1.5;stroke-linejoin:round}
 .fs-thin{fill:none;stroke:#000;stroke-width:1}
 .fs-arrow{fill:none;stroke:#000;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-.fs-key{fill:#fff;stroke:#000;stroke-width:1.5}
-.fs-on .fs-key{fill:#000}
-.fs-release .fs-key,.fs-twice .fs-key{fill:#fff}
-.fs-point{stroke:#2563eb;stroke-width:3}
-.fs-label{font:600 20px Helvetica,Arial,sans-serif;fill:#000}
-.fs-view{font:20px Helvetica,Arial,sans-serif;fill:#333}
-.fs-lamp{fill:#fff;stroke:#000;stroke-width:1}
-.fs-lit .fs-lamp{fill:#ff8a00}
-.fs-glow{fill:#ff8a00;opacity:0}
-.fs-lit .fs-glow{opacity:.35}
+.fs-key{fill:#000;fill-opacity:.85;stroke:#000;stroke-width:1.5}
+.fs-tap{fill:none;stroke:#000;stroke-width:1.5}
+.fs-find{fill:none;stroke:#2563eb;stroke-width:3}
+.fs-label{font:600 18px Helvetica,Arial,sans-serif;fill:#000;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.fs-lamp{fill:#ff8a00;stroke:#000;stroke-width:1}
+.fs-glow{fill:#ff8a00;opacity:.4}
 .fs-rays{stroke:#ff8a00;stroke-width:3.5;stroke-linecap:round}
-.fs-ring{fill:none;stroke:#000;stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center}
-.fs-first{opacity:0}
 @media (prefers-reduced-motion:no-preference){
-.fs-hold .fs-ring{animation:fs-ring 1.6s ease-out infinite}
-.fs-twice .fs-key{animation:fs-tap2 2.4s infinite}
-.fs-release .fs-key{animation:fs-let 4s infinite}
-.fs-lights .fs-lamp{animation:fs-on 4s infinite}
-.fs-lights .fs-glow{animation:fs-glow-on 4s infinite}
-.fs-blink .fs-lamp{animation:fs-blink 1s steps(1) infinite}
-.fs-blink .fs-glow,.fs-blink .fs-rays{animation:fs-glow-blink 1s steps(1) infinite}
+.fs-tap{animation:fs-tap 1.6s infinite}
+.fs-twice .fs-tap{animation:fs-tap2 2.4s infinite}
+.fs-blink{animation:fs-blink 1s steps(1) infinite}
 .fs-card{animation:fs-card 2.4s ease-in-out infinite}
-.fs-first{animation:fs-first 4s infinite}
-.fs-then{animation:fs-then 4s infinite}
+.fs-s1{animation:fs-s1 7s infinite}
+.fs-s2{animation:fs-s2 7s infinite}
+.fs-s3{animation:fs-s3 7s infinite}
+.fs-s4{animation:fs-s4 7s infinite}
 }
-@keyframes fs-first{0%,55%{opacity:1}57%,100%{opacity:0}}
-@keyframes fs-then{0%,55%{opacity:0}57%,100%{opacity:1}}
-@keyframes fs-ring{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.8)}}
-@keyframes fs-tap2{0%,30%,50%,60%,80%,100%{fill:#fff}33%,47%,63%,77%{fill:#000}}
-@keyframes fs-let{0%,57%{fill:#000}60%,100%{fill:#fff}}
-@keyframes fs-on{0%,55%{fill:#fff}57%,100%{fill:#ff8a00}}
-@keyframes fs-glow-on{0%,55%{opacity:0}57%,100%{opacity:.35}}
-@keyframes fs-blink{50%{fill:#fff}}
-@keyframes fs-glow-blink{50%{opacity:0}}
+@keyframes fs-tap{0%,40%,80%,100%{fill:none}45%,75%{fill:#000}}
+@keyframes fs-tap2{0%,30%,50%,60%,80%,100%{fill:none}33%,47%,63%,77%{fill:#000}}
+@keyframes fs-blink{50%{opacity:0}}
 @keyframes fs-card{0%{transform:translateY(0);opacity:1}70%{transform:translateY(-22px);opacity:1}100%{transform:translateY(-22px);opacity:0}}
+@keyframes fs-s1{0%,10%{opacity:0}12%,72%{opacity:1}74%,100%{opacity:0}}
+@keyframes fs-s2{0%,30%{opacity:0}32%,72%{opacity:1}74%,100%{opacity:0}}
+@keyframes fs-s3{0%,52%{opacity:0}54%,100%{opacity:1}}
+@keyframes fs-s4{0%,72%{opacity:0}74%,100%{opacity:1}}
 `
 
-const POWER_LABEL = {
-  point: 'Find ON/OFF',
-  hold: 'Hold ON/OFF too',
-  release: 'Let go of ON/OFF',
-  twice: 'ON/OFF: off, then on',
-} as const
+/** The inside of a figure's SVG file, and its viewBox. */
+const art = (svg: string) => ({
+  box: /viewBox="([^"]+)"/.exec(svg)?.[1] ?? '0 0 1 1',
+  inner: svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, ''),
+})
+const BACK = art(back)
+const FRONT = art(front)
+const BOTTOM = art(bottom)
 
-/** Short rays around the lamp at (x, y): the sign of a blinking lamp. */
-const rays = (x: number, y: number) =>
+// Where the parts are in this drawing's 400 x 205 box: the back view at (0, 22) scaled 1.468 from the manual's
+// points, the front view at (212, 38) scaled 1.139.
+const ON_OFF = { x: 135, y: 57.5 }
+const ON_OFF_FRONT = { x: 285.5, y: 62.8 }
+const OK = { x: 165.9, y: 148.2 }
+const MENU = { x: 157.8, y: 165.1 }
+const LAMP = { x: 365.3, y: 95.4 }
+
+/** Short rays around the lamp: the sign of a blinking lamp. */
+const rays = ({ x, y }: { x: number; y: number }) =>
   [0, 60, 120, 180, 240, 300]
     .map((deg) => {
       const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)]
       const at = (r: number) => `${(x + r * c).toFixed(1)} ${(y + r * s).toFixed(1)}`
-      return `M${at(9)}L${at(19)}`
+      return `M${at(8)}L${at(16)}`
     })
     .join('')
 
+const Figure = ({
+  fig,
+  x,
+  y,
+  width,
+  height,
+}: {
+  fig: typeof BACK
+  x: number
+  y: number
+  width: number
+  height: number
+}) => (
+  <svg
+    aria-hidden="true"
+    x={x}
+    y={y}
+    width={width}
+    height={height}
+    viewBox={fig.box}
+    dangerouslySetInnerHTML={{ __html: fig.inner }}
+  />
+)
+
+const Key = ({
+  at,
+  className,
+  rx = 7,
+  ry = 4,
+}: {
+  at: { x: number; y: number }
+  className: string
+  rx?: number
+  ry?: number
+}) => <ellipse className={className} cx={at.x} cy={at.y} rx={rx} ry={ry} />
+
+const Lamp = ({ className = '' }: { className?: string }) => (
+  <g className={className}>
+    <circle className="fs-glow" cx={LAMP.x} cy={LAMP.y} r="10" />
+    <circle className="fs-lamp" cx={LAMP.x} cy={LAMP.y} r="4" />
+  </g>
+)
+
 /** The drawing of one flash step. */
 export function FlashDrawing({ step }: { step: FlashStep }) {
-  const { card, ok, power, lamp, handsOff, menu } = step.scene
-  const okOn = ok === undefined ? '' : `fs-on fs-${ok}`
-  const powerOn = power === undefined || power === 'point' ? '' : `fs-on fs-${power}`
-  const lampOn = lamp === undefined ? '' : `fs-lit fs-${lamp}`
-  const then = (on: boolean) => (on ? 'fs-label fs-then' : 'fs-label')
+  const { card, power, hold, lamp, handsOff, menu } = step.scene
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 205" role="img" aria-label={step.alt}>
       <title>{step.alt}</title>
       <style>{STYLE}</style>
-      {/* the back: body, monitor, hot shoe, shutter button, the small buttons and the arrow pad */}
-      <rect className="fs-line" x="10" y="40" width="232" height="128" rx="14" />
-      <rect className="fs-thin" x="24" y="54" width="138" height="100" rx="3" />
-      <path className="fs-line" d="M92 40v-9h44v9" />
-      <rect className="fs-line" x="192" y="31" width="30" height="9" rx="3" />
-      <circle className="fs-thin" cx="226" cy="64" r="5" />
-      <circle className="fs-thin" cx="182" cy="88" r="4.5" />
-      <circle className={menu ? 'fs-thin fs-point' : 'fs-thin'} cx="182" cy="146" r="4.5" />
-      {menu && (
+      {card ? (
         <>
-          <path className="fs-thin" d="M182 152v20" />
-          <text className="fs-label" x="182" y="192" textAnchor="middle">
-            Find MENU
-          </text>
-        </>
-      )}
-      <circle className="fs-line" cx="206" cy="117" r="22" />
-      <g className={okOn}>
-        <circle className="fs-ring" cx="206" cy="117" r="9" />
-        <circle className="fs-key" cx="206" cy="117" r="9" />
-      </g>
-      <text className="fs-view" x="10" y="18">
-        Back
-      </text>
-      {/* ON/OFF sits on top, nearer the middle than the shutter button */}
-      <g className={powerOn}>
-        <rect className="fs-ring" x="160" y="33" width="20" height="7" rx="2" />
-        <rect
-          className={power === 'point' ? 'fs-key fs-point' : 'fs-key'}
-          x="160"
-          y="33"
-          width="20"
-          height="7"
-          rx="2"
-        />
-      </g>
-      {handsOff && (
-        <text className="fs-label" x="93" y="192" textAnchor="middle">
-          Hands off
-        </text>
-      )}
-      {power && (
-        <>
-          <path
-            className={power === 'twice' ? 'fs-arrow' : 'fs-thin'}
-            d={
-              {
-                point: 'M170 25v6',
-                hold: 'M170 25v6',
-                release: 'M170 25v6',
-                twice: 'M156 22v10m-6-6l6 6l6-6M184 22v10m-6-6l6 6l6-6',
-              }[power]
-            }
-          />
-          {power === 'release' && (
-            <text className="fs-label fs-first" x="170" y="15" textAnchor="middle">
-              {POWER_LABEL.hold}
-            </text>
-          )}
-          <text className={then(power === 'release')} x="170" y="15" textAnchor="middle">
-            {POWER_LABEL[power]}
-          </text>
-        </>
-      )}
-      {ok && (
-        <>
-          <path className="fs-thin" d="M206 142v30" />
-          {ok === 'release' && (
-            <text className="fs-label fs-first" x="206" y="192" textAnchor="middle">
-              Hold OK
-            </text>
-          )}
-          <text className={then(ok === 'release')} x="206" y="192" textAnchor="middle">
-            {ok === 'release' ? 'Let go of OK' : 'Hold OK'}
-          </text>
-        </>
-      )}
-      {card && (
-        <>
+          <Figure fig={BOTTOM} x={40} y={4} width={320} height={196} />
+          {/* the battery and card compartment cover */}
+          <rect className="fs-find" x="174" y="127" width="84" height="53" rx="6" transform="rotate(-4 216 153)" />
           <g className="fs-card">
-            <path className="fs-key" d="M60 172h16l6 6v18h-22z" />
+            <path fill="#fff" stroke="#000" strokeWidth="1.5" d="M300 160h16l6 6v18h-22z" />
           </g>
-          <path className="fs-line" d="M96 196v-26m-5 5l5-5l5 5" />
-          <text className="fs-label" x="106" y="190">
+          <text className="fs-label" x="398" y="24" textAnchor="end">
             Battery and card
           </text>
+          <path className="fs-thin" d="M340 30L262 132" />
+        </>
+      ) : (
+        <>
+          <Figure fig={BACK} x={0} y={22} width={210} height={161.5} />
+          <Figure fig={FRONT} x={212} y={38} width={188} height={139} />
         </>
       )}
-      {/* the front: body, grip, mount, the buttons on top and the lamp */}
-      <rect className="fs-line" x="258" y="72" width="132" height="82" rx="10" />
-      <path className="fs-thin" d="M272 76v74" />
-      <circle className="fs-line" cx="328" cy="115" r="30" />
-      <circle className="fs-thin" cx="328" cy="115" r="24" />
-      <rect className="fs-line" x="276" y="64" width="20" height="8" rx="3" />
-      <g className={powerOn}>
-        <rect
-          className={power === 'point' ? 'fs-key fs-point' : 'fs-key'}
-          x="302"
-          y="66"
-          width="13"
-          height="6"
-          rx="2"
-        />
-      </g>
-      <g className={lampOn}>
-        <circle className="fs-glow" cx="372" cy="88" r="10" />
-        {lamp === 'blink' && <path className="fs-rays" d={rays(372, 88)} />}
-        <circle className="fs-lamp" cx="372" cy="88" r="5" />
-      </g>
-      {/* before it lights, the lamp is pointed at so the user knows where to look */}
-      {!lamp && (
+      {power && (
+        <g className={power === 'twice' ? 'fs-twice' : ''}>
+          <Key at={ON_OFF} className="fs-tap" />
+          <Key at={ON_OFF_FRONT} className="fs-tap" />
+          <path
+            className="fs-arrow"
+            d={
+              power === 'twice'
+                ? `M${String(ON_OFF.x - 8)} 30v18m-6-6l6 6l6-6M${String(ON_OFF.x + 8)} 30v18m-6-6l6 6l6-6`
+                : `M${String(ON_OFF.x)} 30v18m-6-6l6 6l6-6`
+            }
+          />
+          <text className="fs-label" x={ON_OFF.x} y="22" textAnchor="middle">
+            {power === 'twice' ? 'ON/OFF: off, then on' : 'Press ON/OFF'}
+          </text>
+        </g>
+      )}
+      {hold && (
         <>
-          <path className="fs-thin" d="M372 58v22" />
-          <text className="fs-view" x="390" y="54" textAnchor="end">
-            Lamp
+          <g className="fs-s1">
+            <Key at={OK} className="fs-key" rx={6} ry={6} />
+            <path className="fs-thin" d={`M${String(OK.x)} ${String(OK.y + 7)}V190`} />
+            <text className="fs-label" x={OK.x} y="202" textAnchor="middle">
+              1 Hold OK
+            </text>
+          </g>
+          <g className="fs-s2">
+            <Key at={ON_OFF} className="fs-key" />
+            <Key at={ON_OFF_FRONT} className="fs-key" />
+            <path className="fs-thin" d={`M${String(ON_OFF.x)} 28V52`} />
+            <text className="fs-label" x={ON_OFF.x} y="22" textAnchor="middle">
+              2 Hold ON/OFF too
+            </text>
+          </g>
+          <g className="fs-s3">
+            <Lamp />
+            <path className="fs-thin" d={`M${String(LAMP.x)} 34V84`} />
+            <text className="fs-label" x="398" y="28" textAnchor="end">
+              3 Lamp lit
+            </text>
+          </g>
+          <text className="fs-label fs-s4" x="398" y="202" textAnchor="end">
+            4 Let go of both
           </text>
         </>
       )}
       {lamp && (
-        <text className={then(lamp === 'lights')} x="390" y="54" textAnchor="end">
-          {{ blink: 'Lamp blinks', lit: 'Lamp lit', lights: 'Lamp lit' }[lamp]}
+        <>
+          <Lamp className={lamp === 'blink' ? 'fs-blink' : ''} />
+          {lamp === 'blink' && <path className="fs-rays" d={rays(LAMP)} />}
+          <path className="fs-thin" d={`M${String(LAMP.x)} 34V84`} />
+          <text className="fs-label" x="398" y="28" textAnchor="end">
+            {lamp === 'blink' ? 'Lamp blinks' : 'Lamp lit'}
+          </text>
+        </>
+      )}
+      {handsOff && (
+        <text className="fs-label" x="200" y="202" textAnchor="middle">
+          Hands off
         </text>
       )}
-      <text className="fs-view" x="390" y="18" textAnchor="end">
-        Front
-      </text>
+      {menu && (
+        <>
+          <Key at={MENU} className="fs-find" rx={7} ry={6} />
+          <path className="fs-thin" d={`M${String(MENU.x)} ${String(MENU.y + 7)}V188`} />
+          <text className="fs-label" x={MENU.x} y="202" textAnchor="middle">
+            Find MENU
+          </text>
+        </>
+      )}
     </svg>
   )
 }

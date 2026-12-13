@@ -1,28 +1,28 @@
 // The steps of a flash on the camera: the one source of their text and drawings for the installer, the site and the
 // Markdown guide (docs/images/flashing/*.svg and the table in docs/user/flashing.md, kept equal by flashSvgs.test.tsx).
-// The order is the one of docs/user/flashing.md and the camera log: the camera takes an update when it starts with OK
-// held, the lamp stays lit while it writes and blinks when it is done.
+// The order is the one of docs/user/flashing.md and the camera log: the camera takes an update when OK and ON/OFF are
+// held together, OK first; the lamp stays lit while it writes and blinks when it is done.
 
 /** What the drawing of a step shows. */
 export interface FlashScene {
-  /** The SD card goes into the bottom of the camera. */
+  /** The view from below: the battery and card go in under the cover. */
   card?: boolean
-  /** OK: held down, or held until the lamp lights and then let go. */
-  ok?: 'hold' | 'release'
-  /** ON/OFF: pointed at, held down with OK, let go with OK, or pressed twice. */
-  power?: 'point' | 'hold' | 'release' | 'twice'
-  /** MENU, to find after the update. */
-  menu?: boolean
+  /** ON/OFF: pressed once, or twice (off, then on). */
+  power?: 'press' | 'twice'
+  /** The hold, in order: OK, then ON/OFF too, until the lamp stays lit, then let go of both. */
+  hold?: boolean
+  /** The orange lamp on the front: lit, or blinking. */
+  lamp?: 'lit' | 'blink'
   /** Nothing is pressed: the user waits. */
   handsOff?: boolean
-  /** The orange lamp on the front: lit, lit once OK is let go (with ok 'release'), or blinking. */
-  lamp?: 'lit' | 'lights' | 'blink'
+  /** MENU, to find after the update. */
+  menu?: boolean
 }
 
 export interface FlashStep {
   /** A stable name, for file names and tests. */
   id: string
-  /** What the user does, one sentence. */
+  /** What the user does. */
   text: string
   /** What the drawing shows, one sentence. */
   alt: string
@@ -33,32 +33,20 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   {
     id: 'card',
     text: 'Open the cover on the bottom of the camera and put in a charged battery and the SD card.',
-    alt: 'The SD card goes into the bottom of the camera.',
+    alt: 'The battery and card cover on the bottom of the camera.',
     scene: { card: true },
   },
   {
     id: 'off',
-    text: 'Make sure the camera is off: if the screen is on, press ON/OFF on the top.',
-    alt: 'The ON/OFF button on top of the camera.',
-    scene: { power: 'point' },
+    text: 'If the screen is on, press ON/OFF to turn the camera off.',
+    alt: 'ON/OFF on the top of the camera is pressed.',
+    scene: { power: 'press' },
   },
   {
-    id: 'hold-ok',
-    text: 'Read slides 4 and 5 first. Then, with the camera off, press OK, the center of the arrow pad, and keep holding it.',
-    alt: 'The OK button in the center of the arrow pad is held down.',
-    scene: { ok: 'hold' },
-  },
-  {
-    id: 'power-on',
-    text: 'Keep holding OK, then press and hold ON/OFF as well. Keep both held until the orange lamp on the front stays lit.',
-    alt: 'OK and ON/OFF are both held down.',
-    scene: { ok: 'hold', power: 'hold' },
-  },
-  {
-    id: 'let-go',
-    text: 'When the orange lamp on the front of the camera stays lit, let go of both buttons.',
-    alt: 'The lamp on the front lights and both buttons are let go.',
-    scene: { ok: 'release', power: 'release', lamp: 'lights' },
+    id: 'hold',
+    text: 'Press and hold OK, the center of the arrow pad. Then press and hold ON/OFF too. Keep both held until the orange lamp on the front stays lit, then let go of both.',
+    alt: 'OK is held, then ON/OFF too, the lamp on the front lights, and both are let go.',
+    scene: { hold: true },
   },
   {
     id: 'wait',
@@ -73,6 +61,9 @@ export const FLASH_STEPS: readonly FlashStep[] = [
     scene: { lamp: 'blink', power: 'twice' },
   },
 ]
+
+/** The source of the camera drawings, shown with them. */
+export const FLASH_CREDIT = 'Camera drawings: Olympus PEN E-PM2 instruction manual, pages 8 and 9.'
 
 /** Where MENU is, for the check after the update (not a flash step). */
 export const FIND_MENU: FlashStep = {
