@@ -202,7 +202,8 @@ def settings_for(cam: Cam, values: Mapping[int, int]) -> Iterator[list[Restore]]
     """Set ``values`` for the block, then write back what the camera held before, even when the block fails, and
     read each one back.
 
-    The old values are read first, so the allow-list lets them be written back. The block gets a list that holds,
+    The old values are read first, so the allow-list lets them be written back, also over a new link when the
+    block reconnected (camera run T2, 2026-12-13: a restore after a reconnect was refused before this). The block gets a list that holds,
     after it, one ``Restore`` per setting written back; a failed restore is said and recorded there, not raised over
     the block's own error.
 
@@ -248,6 +249,10 @@ def settings_for(cam: Cam, values: Mapping[int, int]) -> Iterator[list[Restore]]
         for info in reversed(done):
             entry = Restore(info, old[info])
             stored, current = old[info]
+            # The block may have reconnected: the guard of a new link never saw these values, though this run read
+            # them from this camera at the start (``old``), which is what the allow-list's rule asks.
+            cam.link.guard.learn(f"app Get_CameraUserInfo {info}", f"value:{stored}")
+            cam.link.guard.learn(f"app Get_CameraInfo {info}", f"value:{current}")
             try:
                 camprim.set_setting(cam.link, info, stored, stored=True)
                 camprim.set_setting(cam.link, info, current, stored=False)

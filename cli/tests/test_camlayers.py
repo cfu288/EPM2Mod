@@ -216,6 +216,15 @@ class Settings(unittest.TestCase):
         self.assertEqual(camera.settings, {10: [4, 4], 22: [0, 0], 447: [0, 0]})
         self.assertEqual([(r.info, r.saved, r.ok) for r in restored], [(447, (0, 0), True), (22, (0, 0), True), (10, (4, 4), True)])
 
+    def test_a_restore_after_a_reconnect_writes_a_value_the_lab_never_saw(self) -> None:
+        camera = FakeCamera()
+        camera.settings[10] = [5, 5]  # the owner's camera at T2; 5 is not in the allow-list's values for 10
+        cam, _ = cam_for(camera)
+        with camrecipes.settings_for(cam, {camrecipes.QUALITY: 1}) as restored:
+            cam.link = camera.link()  # the cable came out and back: a new link with a new guard
+        self.assertEqual([(r.info, r.ok, r.error) for r in restored], [(10, True, None)])
+        self.assertEqual(camera.settings[10], [5, 5])
+
     def test_a_restore_that_does_not_stay_is_recorded(self) -> None:
         camera = FakeCamera()
         cam, _ = cam_for(camera)
