@@ -61,6 +61,11 @@ STORAGE_PRODUCT, MTP_PRODUCT = 0x012E, 0x012F
 #: GetObjectHandles (storage, format, folder), GetObjectInfo, GetObject (handle), GetPartialObject (handle,
 #: offset, most bytes) and ``OBJSYNC``.
 READ_OPS = {0x1004: 0, 0x1005: 1, 0x1007: 3, 0x1008: 1, 0x1009: 1, 0x101B: 3, 0x9489: 0}
+#: The PTP operations that change the card, and the parameter counts they take: DeleteObject (handle). Kept apart
+#: from ``READ_OPS`` so that a read can never write; ``write`` sends these only. Add an operation here to allow it.
+WRITE_OPS = {0x100B: 1}
+#: DeleteObject: removes one object (file) from the card.
+DELETE_OBJECT = 0x100B
 #: objsync (usb-tools-6): the camera builds its object list again from the card and sends ObjectAdded for each new
 #: object, so a photo taken during the session gets a handle. It reads the card only.
 OBJSYNC = 0x9489
@@ -93,6 +98,9 @@ class Transport(Protocol):
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         """Send one operation of ``READ_OPS``; return the answer code and the data."""
+
+    def write(self, code: int, params: Sequence[int]) -> int:
+        """Send one operation of ``WRITE_OPS``; return the answer code."""
 
     def events(self) -> tuple[bytes, list[int]]:
         """Return the PTP events the camera sent since the last call (event containers one after another) and the
@@ -143,6 +151,10 @@ class LiveSession(Session):
                 raise PermissionError(f"0x{code:04X} {list(params)} is not allowed")
             limit = OBJECT_MAX if code == 0x1009 else READ_MAX
             return self.wrap.request(code, params, receive=True, limit=limit)
+        if code in WRITE_OPS:
+            if len(params) != WRITE_OPS[code] or send is not None:
+                raise PermissionError(f"0x{code:04X} {list(params)} is not allowed")
+            return self.wrap.request(code, params)
         return super().request(code, params, send=send, receive=receive)
 
 
@@ -239,6 +251,14 @@ class PtpTransport:
         with self.lock:
             answer, _, data = self.live_session.request(code, params)
         return answer, data
+
+    def write(self, code: int, params: Sequence[int]) -> int:
+        """Send one operation that changes the card (``WRITE_OPS``)."""
+        if code not in WRITE_OPS:
+            raise PermissionError(f"0x{code:04X} is not a write operation")
+        with self.lock:
+            answer, _, _ = self.live_session.request(code, params)
+        return answer
 
     def events(self) -> tuple[bytes, list[int]]:
         """Ask the wrap for the events, when it hears them (the macOS helper); else none."""
@@ -466,6 +486,10 @@ class Slot:
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         """As the link's."""
         return self._now().read(code, params)
+
+    def write(self, code: int, params: Sequence[int]) -> int:
+        """As the link's."""
+        return self._now().write(code, params)
 
     def events(self) -> tuple[bytes, list[int]]:
         """As the link's."""

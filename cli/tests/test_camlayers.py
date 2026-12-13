@@ -13,10 +13,10 @@ PACKAGE = Path(__file__).resolve().parents[1] / "src" / "epm2mod"
 USER_MODULES = ("cli.py", "camlive.py", "camh264.py", "camtether.py")
 
 #: The layer-1 primitives that start or end a recording, take a photo, or switch the camera off.
-ACTIONS = {"mov_exec", "mov_through", "ui_key", "app_key", "app_evstat", "sdk_api"}
+ACTIONS = {"mov_exec", "mov_through", "ui_key", "app_key", "app_evstat", "sdk_api", "delete_object"}
 
 #: The link operations that touch the card, which a user command module may not name (``camrecipes.sync_objects``).
-CARD_OPS = {"OBJSYNC"}
+CARD_OPS = {"OBJSYNC", "DELETE_OBJECT", "WRITE_OPS"}
 
 #: The raw command lines of those primitives.
 LINES = ("mov exec", "ui key", "app key", "app evstat", "sdk api")
@@ -86,7 +86,7 @@ def raised(path: Path, below: dict[str, set[str]]) -> dict[str, set[str]]:
                 owner = node.func.value
                 if isinstance(owner, ast.Name) and owner.id == "camprim":
                     errors |= below.get(node.func.attr, set())
-                elif node.func.attr in ("shell", "peek", "live", "read") and not (
+                elif node.func.attr in ("shell", "peek", "live", "read", "write") and not (
                     isinstance(owner, ast.Name) and owner.id == "re"
                 ):
                     errors |= LINK_RAISES

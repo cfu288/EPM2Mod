@@ -40,6 +40,7 @@ class ScriptLink:
         card_script: bool = False,
     ) -> None:
         self.answer, self.words = answer, words or {}
+        self.writes: list[tuple[int, list[int]]] = []
         self.guard = camshell.Guard(ALLOW, card_script=card_script)
         self.lines: list[str] = []
         self.lives: list[int] = []
@@ -53,6 +54,10 @@ class ScriptLink:
 
     def has_op(self, code: int) -> bool:
         return True
+
+    def write(self, code: int, params: Sequence[int]) -> int:
+        self.writes.append((code, list(params)))
+        return 0x2001
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         return camlink.NOT_SUPPORTED, b""

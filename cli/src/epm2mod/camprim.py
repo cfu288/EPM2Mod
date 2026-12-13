@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 from typing import Any, Literal, NamedTuple, NewType, TypeVar, get_args
 
-from .camlink import PEEK_MAX, WRITES_OFF_WORD, Transport
+from .camlink import DELETE_OBJECT, PEEK_MAX, WRITES_OFF_WORD, Transport
 from .camshell import parse_settings
 from .errors import UnavailableError
 
@@ -1966,6 +1966,38 @@ def peek(link: Transport, address: Address, length: int) -> bytes:
         view stream) and 2026-12-12.
     """
     return link.peek(address, length)
+
+
+#: A PTP object handle, as GetObjectHandles lists it (one file or folder on the card).
+ObjectHandle = NewType("ObjectHandle", int)
+
+
+def delete_object(link: Transport, handle: ObjectHandle) -> int:
+    """Delete one object from the card using PTP DeleteObject and return the camera's response code.
+
+    This removes the file immediately without any checks; use ``camrecipes.delete_empty_movies``, which deletes only
+    the session's empty movie files once the card is idle.
+
+    Args:
+        link: An open camera link (``camlink.open_shell`` or ``camlink.open_link``).
+        handle: The object's handle (``ObjectHandle``) from GetObjectHandles.
+
+    Returns:
+        The PTP response code: 0x2001 if deleted; any other code (for example, 0x2009 for no such object or 0x200F
+        for write-protected) leaves the card unchanged.
+
+    Raises:
+        PermissionError: The allow-list rejected the line, address, or value; nothing was sent.
+        UnavailableError: The link failed or the camera did not respond.
+
+    Example:
+        >>> delete_object(link, ObjectHandle(0x101))
+        8193
+
+    Camera:
+        PTP operation 0x100B DeleteObject, the only operation in ``camlink.WRITE_OPS``. Not yet run on the camera.
+    """
+    return link.write(DELETE_OBJECT, [handle])
 
 
 def live(link: Transport, mode: LiveMode) -> int:

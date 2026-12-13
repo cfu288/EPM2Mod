@@ -1540,6 +1540,37 @@ b'\x02\x00\x00\x00'
 
 Camera: The project's peek PTP operation (`camlink.PEEK`) in the usb-tools builds; camera 2026-12-11 (the live view stream) and 2026-12-12.
 
+#### `delete_object`
+
+```python
+camprim.delete_object(link: Transport, handle: ObjectHandle) -> int
+```
+
+Delete one object from the card using PTP DeleteObject and return the camera's response code.
+
+This removes the file immediately without any checks; use `camrecipes.delete_empty_movies`, which deletes only the session's empty movie files once the card is idle.
+
+Arguments:
+
+- `link`: An open camera link (`camlink.open_shell` or `camlink.open_link`).
+- `handle`: The object's handle (`ObjectHandle`) from GetObjectHandles.
+
+Returns: The PTP response code: 0x2001 if deleted; any other code (for example, 0x2009 for no such object or 0x200F for write-protected) leaves the card unchanged.
+
+Errors:
+
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
+
+Example:
+
+```python
+>>> delete_object(link, ObjectHandle(0x101))
+8193
+```
+
+Camera: PTP operation 0x100B DeleteObject, the only operation in `camlink.WRITE_OPS`. Not yet run on the camera.
+
 #### `live`
 
 ```python
@@ -2885,6 +2916,71 @@ Traceback (most recent call last):
 ```
 
 Camera: `app evstat 200000c`/`201000c` (the ON/OFF button's events): boot lab 2026-12-12; never sent over USB.
+
+#### `card_snapshot`
+
+```python
+camrecipes.card_snapshot(cam: Cam) -> CardSnapshot
+```
+
+Read the objects currently on the card once it is idle and the object list is up to date.
+
+Take this snapshot at the start of a session with movie card writes disabled: `delete_empty_movies` deletes only objects that are not in it.
+
+Arguments:
+
+- `cam`: The recipe context: the link, where lines are output, the wait, and the clock (`Cam`).
+
+Returns: The handles and file names of the objects on the card.
+
+Errors:
+
+- `CardBusy`: The camera was still writing to the card after `CARD_WAIT` s; nothing was sent.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
+
+Example:
+
+```python
+>>> len(card_snapshot(cam).names)
+412
+```
+
+Camera: objsync (0x9489), GetObjectHandles (0x1007), and GetObjectInfo (0x1008). Not yet run on the camera.
+
+#### `delete_empty_movies`
+
+```python
+camrecipes.delete_empty_movies(cam: Cam, start: CardSnapshot, keep_newest: bool) -> list[str]
+```
+
+Delete the empty movie files left on the card by this session, reporting each file deleted or kept.
+
+When movie card writes are off, each recording start leaves a 0-byte .MOV file (36 on the camera, 2026-12-13). A file is deleted only when all of the following hold: its name ends in .MOV, its size is 0 bytes, and neither its handle nor its name is in `start`. Every other new file is kept and reported. Call this after a stop or a restart.
+
+Arguments:
+
+- `cam`: Recipe context: the link, line output, wait, and clock (`Cam`).
+- `start`: The `card_snapshot` from the start of the session.
+- `keep_newest`: True while a recording is running; keeps the newest empty movie file, which may belong to that recording.
+
+Returns: The names of the deleted files.
+
+Errors:
+
+- `CardBusy`: The camera was still writing to the card after `CARD_WAIT` s; nothing was sent.
+- `DeleteFailed`: The camera failed to delete a file; subsequent files are not attempted.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
+
+Example:
+
+```python
+>>> delete_empty_movies(cam, start, keep_newest=False)
+['PC130001.MOV', 'PC130002.MOV']
+```
+
+Camera: DeleteObject (0x100B, `camprim.delete_object`) after objsync, GetObjectHandles, and GetObjectInfo. Not yet run on the camera.
 
 #### `sync_objects`
 

@@ -604,6 +604,9 @@ class Recorder:
         self.photo_pauses: list[tuple[float, float]] = []
         #: True when live switched the card writes off: ``stop`` then reads how many writes the camera skipped.
         self.writes_off = False
+        #: The card's objects when this session started with the writes off (``camrecipes.card_snapshot``); None
+        #: until then, or when the camera did not list them: then no file is deleted.
+        self.card_start: camrecipes.CardSnapshot | None = None
         self.skipped: int | None = None
 
     def photo(self, take: Callable[[], list[str]]) -> list[str]:
@@ -639,6 +642,7 @@ class Recorder:
                 )
             self._direct_start("again after the photo")
             self.restarted_after = self.photos_taken
+            self.tidy(keep_newest=True)
             self.photo_pauses.append((before, self.clock()))
             self.say(f"the photo paused the stream for {self.clock() - before:.1f} s")
             return answers
@@ -784,6 +788,13 @@ class Recorder:
                 "live view did not start within 10 s, so the movie button was not pressed: switch the camera off "
                 "and on, then run again"
             )
+        if self.writes_off and self.card_start is None:
+            try:
+                self.card_start = camrecipes.card_snapshot(self.cam)
+            except UnavailableError as error:
+                self.say(
+                    f"card: its files were not listed ({error}): no empty movie file will be deleted"
+                )
         with contextlib.suppress(UnavailableError):
             self._find()
             if self.encoder_runs():
@@ -866,11 +877,26 @@ class Recorder:
                     f"recording stopped: the encoder writes no more ({check + 1} checks)"
                 )
                 self.count_skips()
+                self.tidy(keep_newest=False)
                 return
         self.say(
             "the encoder still writes 5 s after the stop press: the recording goes on; press the movie button "
             "on the camera"
         )
+
+    def tidy(self, keep_newest: bool) -> None:
+        """With the card writes off, delete the empty movie files this session left (each start leaves one):
+        ``camrecipes.delete_empty_movies``. A failure is said, and the stream goes on.
+
+        Raises:
+            PermissionError: the guard refused an operation (a bug: nothing is sent).
+        """
+        if not self.writes_off or self.card_start is None:
+            return
+        try:
+            camrecipes.delete_empty_movies(self.cam, self.card_start, keep_newest)
+        except UnavailableError as error:
+            self.say(f"card: the empty movie files were not deleted: {error}")
 
     def count_skips(self) -> None:
         """With the card writes off, read and say how many movie writes the camera skipped (usb-tools-3)."""
@@ -1178,6 +1204,7 @@ def run(
                 with recorder.busy:
                     restart()
                     recorder.restarted_after = recorder.photos_taken
+                    recorder.tidy(keep_newest=True)
                 report.restarts.append((before, clock()))
                 if not (
                     isinstance(ring, Samples) and ring.first == recorder.samples_at

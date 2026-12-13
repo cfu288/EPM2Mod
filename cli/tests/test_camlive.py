@@ -148,6 +148,9 @@ class FakeLink:
     def has_op(self, code: int) -> bool:
         return code in self.ops
 
+    def write(self, code: int, params: Sequence[int]) -> int:
+        return 0x2005  # no card operations
+
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         return self.objects(code, list(params)) if hasattr(self, "objects") else (0x2005, b"")
 

@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from support import ROOT  # noqa: E402
 
-from epm2mod import camlink, camlive, camprim, camshell, camtether, cli  # noqa: E402
+from epm2mod import camlink, camlive, camprim, camrecipes, camshell, camtether, cli  # noqa: E402
 from epm2mod.errors import UnavailableError  # noqa: E402
 
 ALLOW = camshell.AllowList.load(json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8")))
@@ -56,6 +56,7 @@ class Card:
         #: The flag reads and the objsync calls, in order.
         self.order: list[str] = []
         self.reads: list[int] = []
+        self.writes: list[tuple[int, list[int]]] = []
         self.lives: list[int] = []
         self.lines: list[str] = []
         self.closed = False
@@ -69,6 +70,15 @@ class Card:
             if event:
                 self.pending += struct.pack("<IHHII", 16, 4, camtether.OBJECT_ADDED, 0, handle)
             return handle
+
+    def write(self, code: int, params: Sequence[int]) -> int:
+        with self.lock:
+            self.writes.append((code, list(params)))
+            if code == camlink.DELETE_OBJECT and params[0] in self.files:
+                del self.files[params[0]]
+                self.start.discard(params[0])
+                return camlink.OK
+            return 0x2009 if code == camlink.DELETE_OBJECT else camlink.NOT_SUPPORTED
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         with self.lock:
@@ -320,6 +330,55 @@ class PullTests(unittest.TestCase):
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+
+class EmptyMovieTests(unittest.TestCase):
+    """With the card writes off each start leaves a 0-byte .MOV (camera 2026-12-13): only the session's go."""
+
+    def setUp(self) -> None:
+        self.card = Card()
+        self.said: list[str] = []
+        self.cam = camrecipes.Cam(self.card, self.said.append, wait=lambda seconds: None)
+        self.old_empty = self.card.shoot("PC120001.MOV", 0)  # an empty movie file from before the session
+        self.card.shoot("PC120002.JPG", 10)
+
+    def test_only_the_sessions_empty_movie_files_are_deleted(self) -> None:
+        start = camrecipes.card_snapshot(self.cam)
+        mine = self.card.shoot("PC130003.MOV", 0)
+        self.card.shoot("PC130004.MOV", 20)  # a movie with data
+        self.card.shoot("PC130005.JPG", 0)  # not a movie
+        deleted = camrecipes.delete_empty_movies(self.cam, start, keep_newest=False)
+        self.assertEqual(deleted, ["PC130003.MOV"])
+        self.assertEqual(self.card.writes, [(camlink.DELETE_OBJECT, [mine])])
+        self.assertIn(self.old_empty, self.card.files)
+        self.assertEqual(
+            sorted(name for name, _ in self.card.files.values()),
+            ["PC120001.MOV", "PC120002.JPG", "PC130004.MOV", "PC130005.JPG"],
+        )
+        self.assertTrue(any("deleted PC130003.MOV" in line for line in self.said), self.said)
+        self.assertTrue(any("kept PC130004.MOV" in line for line in self.said), self.said)
+        self.assertTrue(any("kept PC130005.JPG" in line for line in self.said), self.said)
+
+    def test_a_file_from_before_under_a_new_handle_is_kept(self) -> None:
+        start = camrecipes.card_snapshot(self.cam)
+        name, data = self.card.files.pop(self.old_empty)
+        self.card.files[999] = (name, data)  # objsync numbered it again
+        self.assertEqual(camrecipes.delete_empty_movies(self.cam, start, keep_newest=False), [])
+        self.assertEqual(self.card.writes, [])
+
+    def test_the_running_recordings_file_is_kept(self) -> None:
+        start = camrecipes.card_snapshot(self.cam)
+        self.card.shoot("PC130003.MOV", 0)
+        self.card.shoot("PC130004.MOV", 0)  # the new recording's, after a restart
+        self.assertEqual(camrecipes.delete_empty_movies(self.cam, start, keep_newest=True), ["PC130003.MOV"])
+        self.assertTrue(any("kept PC130004.MOV" in line for line in self.said), self.said)
+
+    def test_a_failed_delete_raises(self) -> None:
+        start = camrecipes.card_snapshot(self.cam)
+        self.card.shoot("PC130003.MOV", 0)
+        self.card.write = lambda code, params: 0x200F  # type: ignore[method-assign]  # write protected
+        with self.assertRaises(camrecipes.DeleteFailed):
+            camrecipes.delete_empty_movies(self.cam, start, keep_newest=False)
 
 
 class CommandTests(unittest.TestCase):
