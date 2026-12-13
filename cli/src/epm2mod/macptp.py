@@ -46,7 +46,7 @@ PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 #: The helper's source, next to this module.
 SOURCE = Path(__file__).with_name("ptp_helper.swift")
 #: The helper built for Apple silicon and Intel Macs, next to the source in a release (the Installer workflow builds
-#: it with release/mac/build-helper.sh; make-dmg.sh signs it with the app); a checkout has none, so swiftc builds it.
+#: it on a Mac and the disk image signs it); a checkout has none, so swiftc builds it.
 SHIPPED = SOURCE.with_name("ptp_helper")
 #: With the environment variable EPM2MOD_PTP_DEBUG set, each transaction is logged on stderr: op, parameters, the
 #: bytes sent, the answer code, its parameter count and the bytes received.
