@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDownTrayIcon } from '@heroicons/react/20/solid'
-import { FlashSteps, PRESET, REPO } from '@epm2mod/ui'
+import { FIND_MENU, FlashDrawing, FlashSteps, PRESET, REPO } from '@epm2mod/ui'
 
 const DOWNLOAD = `${REPO}/releases/latest`
 const UV = 'https://docs.astral.sh/uv/getting-started/installation/'
@@ -19,7 +19,7 @@ function LoadLooks({ n }: { n: number }) {
     <Step n={n} title="Load the film simulations">
       <p>
         The card also holds a look pack: the film simulations you chose for the 12 ART entries. Load it: MENU → SETUP →
-        Custom Menu → J → Load Looks → Load.
+        gears tab → J → Load Looks → Load → OK.
       </p>
     </Step>
   )
@@ -44,9 +44,14 @@ function Code({ children }: { children: string }) {
 /** The flash step. `date` names the date that the Firmware screen shows after this way of installing. */
 function Flash({ n, date }: { n: number; date: string }) {
   return (
-    <Step n={n} title="Flash">
+    <Step n={n} title="Update the camera">
       <FlashSteps />
-      <p>Check that MENU → SETUP → Setup Menu (wrench tab) → Firmware reads Body : 1.6 EPM2Mod and {date}.</p>
+      <p>
+        {FIND_MENU.text} Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6 EPM2Mod and {date}.
+      </p>
+      <div className="max-w-xs">
+        <FlashDrawing step={FIND_MENU} />
+      </div>
     </Step>
   )
 }
@@ -55,8 +60,8 @@ function CustomMenu({ n }: { n: number }) {
   return (
     <Step n={n} title="Show the Custom Menu">
       <p>
-        Most features are in the Custom Menu (gears tab). If it is missing: MENU → SETUP → Setup Menu (wrench tab) →
-        Menu Display → Custom Menu → On.
+        Most features are in the Custom Menu (gears tab). If it is missing: MENU → SETUP → wrench tab → Menu Display →
+        Custom Menu → On.
       </p>
     </Step>
   )

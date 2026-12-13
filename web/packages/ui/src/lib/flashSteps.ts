@@ -11,6 +11,8 @@ export interface FlashScene {
   ok?: 'hold' | 'release'
   /** ON/OFF: pointed at, pressed, or pressed twice. */
   power?: 'point' | 'press' | 'twice'
+  /** MENU, to find after the update. */
+  menu?: boolean
   /** Nothing is pressed: the user waits. */
   handsOff?: boolean
   /** The orange lamp on the front: lit, lit once OK is let go (with ok 'release'), or blinking. */
@@ -71,6 +73,14 @@ export const FLASH_STEPS: readonly FlashStep[] = [
     scene: { lamp: 'blink', power: 'twice' },
   },
 ]
+
+/** Where MENU is, for the check after the update (not a flash step). */
+export const FIND_MENU: FlashStep = {
+  id: 'menu',
+  text: 'Find MENU at the lower left of the arrow pad.',
+  alt: 'The MENU button at the lower left of the arrow pad, on the back of the camera.',
+  scene: { menu: true },
+}
 
 /** The file of a step's drawing in docs/images/flashing/. */
 export const flashSvgName = (index: number) =>

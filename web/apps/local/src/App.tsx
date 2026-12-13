@@ -4,6 +4,8 @@ import {
   choicesOf,
   filmById,
   FilmCredit,
+  FIND_MENU,
+  FlashDrawing,
   FlashSteps,
   MenuEditor,
   PageFrame,
@@ -544,8 +546,15 @@ function InstallStep(props: {
         {steps.map((step) =>
           step === 'flash' ? (
             <li key="flash" className="space-y-2">
-              <p>Flash the camera:</p>
+              <p>Update the camera&apos;s firmware:</p>
               <FlashSteps />
+            </li>
+          ) : step.id === 'check-firmware' ? (
+            <li key={step.id} className="space-y-2">
+              <p>{step.text}</p>
+              <div className="max-w-xs">
+                <FlashDrawing step={FIND_MENU} />
+              </div>
             </li>
           ) : (
             <li key={step.id}>{step.text}</li>

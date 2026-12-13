@@ -22,6 +22,7 @@ test('the Install page shows the flash steps one at a time, with screenshots for
     await carousel.getByRole('button', { name: 'Next slide' }).click()
     await expect(carousel.getByRole('img')).toHaveAccessibleName(/ON\/OFF button on top/)
     await page.mouse.move(0, 0)
+    await page.mouse.wheel(0, -10000)
     await page.screenshot({ path: `test-results/flash-steps/install-${String(width)}.png`, fullPage: true })
   }
 })

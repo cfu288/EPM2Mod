@@ -61,7 +61,7 @@ const rays = (x: number, y: number) =>
 
 /** The drawing of one flash step. */
 export function FlashDrawing({ step }: { step: FlashStep }) {
-  const { card, ok, power, lamp, handsOff } = step.scene
+  const { card, ok, power, lamp, handsOff, menu } = step.scene
   const okOn = ok === undefined ? '' : `fs-on fs-${ok}`
   const powerOn = power === undefined || power === 'point' ? '' : `fs-on fs-${power}`
   const lampOn = lamp === undefined ? '' : `fs-lit fs-${lamp}`
@@ -77,7 +77,15 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
       <rect className="fs-line" x="192" y="31" width="30" height="9" rx="3" />
       <circle className="fs-thin" cx="226" cy="64" r="5" />
       <circle className="fs-thin" cx="182" cy="88" r="4.5" />
-      <circle className="fs-thin" cx="182" cy="146" r="4.5" />
+      <circle className={menu ? 'fs-thin fs-point' : 'fs-thin'} cx="182" cy="146" r="4.5" />
+      {menu && (
+        <>
+          <path className="fs-thin" d="M182 152v20" />
+          <text className="fs-label" x="182" y="192" textAnchor="middle">
+            Find MENU
+          </text>
+        </>
+      )}
       <circle className="fs-line" cx="206" cy="117" r="22" />
       <g className={okOn}>
         <circle className="fs-ring" cx="206" cy="117" r="9" />
