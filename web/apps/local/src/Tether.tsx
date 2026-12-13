@@ -22,11 +22,11 @@ function statusLine(run: TetherState | null): string {
     case 'connected':
       return "Connected to the camera. Take photos with the camera's shutter button or with Take a photo."
     case 'reconnecting':
-      return 'The camera is disconnected. The photos so far are in the folder. Plug the cable back in within 5 minutes.'
+      return 'The camera is disconnected. Plug the cable back in. The photos so far are in the folder.'
     case 'stopped':
       return 'Stopped. The photos received are in the folder.'
     case 'failed':
-      return sentence(run.error ?? 'the camera stopped answering, so tethering stopped')
+      return `${sentence(run.error ?? 'the camera stopped answering, so tethering stopped')} Plug the camera in and press Continue in this folder.`
     default:
       return ''
   }
@@ -129,8 +129,8 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
             }
           >
             <p>
-              Each photo you take goes into a folder on this computer, under the name it has on the card. A file of that
-              name already there is kept, and the new one gets -2 added to its name.
+              Each photo you take goes into a folder on this computer, under the name it has on the card. If a file with
+              that name is already there, the new one is saved as NAME-2.
             </p>
             <div className="space-y-2">
               <label htmlFor={folderId} className="block font-bold">
@@ -173,7 +173,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 />
               ))}
               <p className="text-ink-soft text-sm">
-                These are kept from what the camera saves; its picture quality setting decides what it saves.
+                The camera's picture quality setting decides which files it makes.
               </p>
             </fieldset>
             <ConnectSteps />
@@ -241,7 +241,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 {run.error}
               </details>
             )}
-            {run?.status !== 'connected' && run?.status !== 'stopped' && <ConnectSteps />}
+            {run?.status === 'waiting' && <ConnectSteps />}
             <dl className="space-y-1">
               <div>
                 <dt className="inline font-bold">Folder: </dt>
