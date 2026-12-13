@@ -118,7 +118,7 @@ def release_files(paths: RepoPaths, version: str) -> list[tuple[str, bytes]]:
     if not helper.is_file():
         raise BuildError(
             f"{helper}: the macOS camera helper is missing, so the release could not tether on a Mac: build it on a "
-            "Mac with the build-helper.sh script of the release folder's mac tools (the Installer workflow's helper job does)"
+            "Mac (the Installer workflow's helper job does)"
         )
     sources = [(path.name, path) for path in paths.release_files]
     sources += list(_package(paths))
