@@ -145,6 +145,21 @@ class Helper(unittest.TestCase):
             camprim.gui_state(link)
 
 
+class ShippedHelper(unittest.TestCase):
+    """A release carries the helper built on macOS, so a user's Mac needs no swiftc."""
+
+    def test_the_shipped_helper_is_copied_not_compiled(self) -> None:
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as folder:
+            home, shipped = Path(folder) / "home", Path(folder) / "ptp_helper"
+            shipped.write_bytes(b"helper")
+            with mock.patch.multiple(macptp, HOME=home, HELPER=home / "ptp_helper", SHIPPED=shipped), \
+                    mock.patch.object(macptp, "blocked", return_value=False), \
+                    mock.patch.object(macptp, "_compile", side_effect=AssertionError("compiled")):
+                self.assertEqual(macptp.helper_binary(rebuild=True).read_bytes(), b"helper")
+
 def cam_for(camera: FakeCamera) -> tuple[camrecipes.Cam, list[float]]:
     """A recipe context with a made-up clock that each wait moves."""
     now = [0.0]
@@ -196,9 +211,17 @@ class Settings(unittest.TestCase):
     def test_set_and_restore(self) -> None:
         camera = FakeCamera()
         cam, _ = cam_for(camera)
-        with camrecipes.settings_for(cam, {**camrecipes.RAW_AND_JPEG, camrecipes.DEBUG_LOG: 1}):
+        with camrecipes.settings_for(cam, {**camrecipes.RAW_AND_JPEG, camrecipes.DEBUG_LOG: 1}) as restored:
             self.assertEqual(camera.settings, {10: [1, 1], 22: [1, 1], 447: [1, 1]})
         self.assertEqual(camera.settings, {10: [4, 4], 22: [0, 0], 447: [0, 0]})
+        self.assertEqual([(r.info, r.saved, r.ok) for r in restored], [(447, (0, 0), True), (22, (0, 0), True), (10, (4, 4), True)])
+
+    def test_a_restore_that_does_not_stay_is_recorded(self) -> None:
+        camera = FakeCamera()
+        cam, _ = cam_for(camera)
+        with camrecipes.settings_for(cam, {camrecipes.DEBUG_LOG: 1}) as restored:
+            camera.stuck.add(447)  # the camera keeps 1
+        self.assertEqual((restored[0].read_back, restored[0].ok), ((1, 1), False))
 
     def test_restore_after_a_failure(self) -> None:
         camera = FakeCamera()

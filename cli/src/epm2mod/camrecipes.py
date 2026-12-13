@@ -181,16 +181,37 @@ def write_setting(cam: Cam, info: int, value: int) -> None:
         )
 
 
-@contextlib.contextmanager
-def settings_for(cam: Cam, values: Mapping[int, int]) -> Iterator[None]:
-    """Set ``values`` for the block, then write back what the camera held before, even when the block fails.
+@dataclass
+class Restore:
+    """One setting that ``settings_for`` wrote back: its saved (stored, current) values, the values read back after
+    the write, or None when the write or the read failed, and the error."""
 
-    The old values are read first, so the allow-list lets them be written back. A failed restore is said, not
-    raised over the block's own error.
+    info: int
+    saved: tuple[int, int]
+    read_back: tuple[int, int] | None = None
+    error: str | None = None
+
+    @property
+    def ok(self) -> bool:
+        """The values read back are the saved ones."""
+        return self.read_back == self.saved
+
+
+@contextlib.contextmanager
+def settings_for(cam: Cam, values: Mapping[int, int]) -> Iterator[list[Restore]]:
+    """Set ``values`` for the block, then write back what the camera held before, even when the block fails, and
+    read each one back.
+
+    The old values are read first, so the allow-list lets them be written back. The block gets a list that holds,
+    after it, one ``Restore`` per setting written back; a failed restore is said and recorded there, not raised over
+    the block's own error.
 
     Args:
         cam: The recipe context; over MTP, live must hold our session.
         values: Info id to value.
+
+    Returns:
+        The list of ``Restore`` (filled when the block ends).
 
     Raises:
         SettingNotSet: a value read back differs (then the values set so far are written back).
@@ -199,8 +220,10 @@ def settings_for(cam: Cam, values: Mapping[int, int]) -> Iterator[None]:
         UnavailableError: the link failed.
 
     Example:
-        >>> with settings_for(cam, {DEBUG_LOG: 1}):
+        >>> with settings_for(cam, {DEBUG_LOG: 1}) as restored:
         ...     take_photo(cam)
+        >>> all(r.ok for r in restored)
+        True
 
     Camera:
         As ``write_setting``. A restore right after the reads in the same Storage connection once stopped with a
@@ -214,21 +237,35 @@ def settings_for(cam: Cam, values: Mapping[int, int]) -> Iterator[None]:
         for info in values
     }
     done: list[int] = []
+    restored: list[Restore] = []
     try:
         for info, value in values.items():
             done.append(info)
             if old[info] != (value, value):
                 write_setting(cam, info, value)
-        yield
+        yield restored
     finally:
         for info in reversed(done):
+            entry = Restore(info, old[info])
             stored, current = old[info]
             try:
                 camprim.set_setting(cam.link, info, stored, stored=True)
                 camprim.set_setting(cam.link, info, current, stored=False)
+                entry.read_back = (
+                    camprim.get_setting(cam.link, info, stored=True),
+                    camprim.get_setting(cam.link, info, stored=False),
+                )
             except (UnavailableError, PermissionError) as error:
+                entry.error = str(error)
+            restored.append(entry)
+            if entry.ok:
                 cam.say(
-                    f"setting {info} not written back to {stored} ({error}): set it on the camera's menu"
+                    f"setting {info} written back to {stored} (stored) and {current} (current)"
+                )
+            else:
+                cam.say(
+                    f"setting {info} not written back to {stored} ({entry.error or entry.read_back}): set it on "
+                    "the camera's menu"
                 )
 
 

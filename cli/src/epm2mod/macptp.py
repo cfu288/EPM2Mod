@@ -22,6 +22,7 @@ import contextlib
 import hashlib
 import json
 import os
+import shutil
 import socket
 import struct
 import subprocess
@@ -44,6 +45,9 @@ HELPER = HOME / "ptp_helper"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 #: The helper's source, next to this module.
 SOURCE = Path(__file__).with_name("ptp_helper.swift")
+#: The helper built for Apple silicon and Intel Macs, next to the source in a release (the Installer workflow builds
+#: it with release/mac/build-helper.sh; make-dmg.sh signs it with the app); a checkout has none, so swiftc builds it.
+SHIPPED = SOURCE.with_name("ptp_helper")
 #: With the environment variable EPM2MOD_PTP_DEBUG set, each transaction is logged on stderr: op, parameters, the
 #: bytes sent, the answer code, its parameter count and the bytes received.
 DEBUG = bool(os.environ.get("EPM2MOD_PTP_DEBUG"))
@@ -145,22 +149,44 @@ class HelperWrap:
 
 def helper_binary(rebuild: bool = False) -> Path:
     """The helper, at the one fixed path ``HELPER``: macOS keeps the user's permission for the camera on that file,
-    so it is replaced only by ``agent_install`` (``rebuild``), and made here only when it is missing; swiftc builds
-    it.
+    so it is replaced only by ``agent_install`` (``rebuild``), and made here only when it is missing. It is a copy
+    of ``SHIPPED`` when the release carries one that macOS starts, else swiftc builds it.
 
     Raises:
-        StartError: when swiftc is missing or fails.
+        StartError: when there is no helper macOS starts and swiftc is missing or fails.
     """
     if HELPER.exists() and not rebuild:
         return HELPER
     HOME.mkdir(parents=True, exist_ok=True)
     built = HELPER.with_name(HELPER.name + ".new")
-    _compile(built)
+    if SHIPPED.is_file() and not blocked(SHIPPED):
+        shutil.copyfile(SHIPPED, built)
+        built.chmod(0o755)
+    else:
+        _compile(built)
     built.replace(HELPER)
     HELPER.with_name("ptp_helper.sha256").write_text(
         hashlib.sha256(SOURCE.read_bytes()).hexdigest() + "\n", encoding="utf-8"
     )
     return HELPER
+
+
+def blocked(path: Path) -> bool:
+    """Return True if Gatekeeper refuses to start ``path``: it came from the internet (it has the quarantine
+    attribute, which a copy keeps: macOS 15.7, 2026-12-12) and is not signed with a Developer ID and notarized.
+    """
+    try:
+        quarantined = subprocess.run(
+            ["xattr", "-p", "com.apple.quarantine", str(path)], capture_output=True
+        )
+        if quarantined.returncode:
+            return False
+        assessed = subprocess.run(
+            ["spctl", "--assess", "--type", "execute", str(path)], capture_output=True
+        )
+    except OSError:  # not macOS
+        return False
+    return assessed.returncode != 0
 
 
 def _compile(built: Path) -> None:
@@ -177,6 +203,12 @@ def _compile(built: Path) -> None:
             timeout=600,
         )
     except (OSError, subprocess.SubprocessError) as error:
+        if SHIPPED.is_file():
+            raise StartError(
+                "macOS does not start the camera helper of this download, because it came from the internet "
+                "and is not notarized: install EPM2Mod from the .dmg for macOS, or run 'xcode-select --install' "
+                "once so that swiftc builds the helper, then run again"
+            ) from None
         raise StartError(
             f"the MTP helper needs swiftc ({error}): run 'xcode-select --install' once, then run again"
         ) from None
@@ -313,7 +345,12 @@ def agent_install() -> list[str]:
             f"launchctl did not load the agent ({answer.stderr.strip()}): log in on the Mac's screen, then run "
             "again"
         )
-    return [f"built {binary}", f"wrote {PLIST}", f"loaded {LABEL} in {domain}"]
+    made = (
+        "copied the shipped helper to"
+        if SHIPPED.is_file() and not blocked(SHIPPED)
+        else "built"
+    )
+    return [f"{made} {binary}", f"wrote {PLIST}", f"loaded {LABEL} in {domain}"]
 
 
 def loaded(domain: str) -> bool:
