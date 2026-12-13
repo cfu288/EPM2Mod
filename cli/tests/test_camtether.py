@@ -147,6 +147,47 @@ class Reconnect(Base):
         self.assertTrue(all(ok for _, ok, _ in camtether.verdict(report, count=3)))
 
 
+class Bounded(Base):
+    def test_a_file_that_never_reads_in_full_ends_the_run(self) -> None:  # bounded retries
+        self.camera.short_reads |= {"P1010101.JPG", "P1010101.ORF"}
+        self.camera.card_size = 5000  # type: ignore[attr-defined]
+        self.clock.at.append((2.0, self.camera.shoot))
+        orig = self.camera.step
+
+        def big() -> None:
+            orig()
+            for name in ("P1010101.JPG", "P1010101.ORF"):
+                if name in self.camera.card and len(self.camera.card[name]) < 5000:
+                    self.camera.card[name] = b"x" * 5000
+
+        self.camera.step = big  # type: ignore[method-assign]
+        with self.assertRaises(camtether.CameraGone):
+            tether(self.camera, self.dir, self.clock, count=1)
+        self.assertEqual(self.written(), [])
+
+    def test_a_camera_that_never_comes_back(self) -> None:
+        def pull() -> None:
+            self.camera.unplug()
+            self.camera.unplugged = True  # type: ignore[attr-defined]
+
+        self.clock.at.append((2.0, pull))
+        with self.assertRaises(camtether.CameraGone):
+            tether(self.camera, self.dir, self.clock, count=1)
+        self.assertGreater(self.clock.now, camtether.RECONNECT_WAIT)
+
+
+class Settings(Base):
+    def test_raw_jpeg_and_debug_log_for_the_run_then_back(self) -> None:
+        seen: list[dict[int, list[int]]] = []
+        self.clock.at.append((2.0, lambda: seen.append({k: list(v) for k, v in self.camera.settings.items()})))
+        self.clock.at.append((3.0, self.camera.shoot))
+        values = {**camrecipes.RAW_AND_JPEG, camrecipes.DEBUG_LOG: 1}
+        report = tether(self.camera, self.dir, self.clock, count=1, settings=values)
+        self.assertEqual(seen, [{10: [1, 1], 22: [1, 1], 447: [1, 1]}])
+        self.assertEqual(self.camera.settings, {10: [4, 4], 22: [0, 0], 447: [0, 0]})
+        self.assertEqual(report.settings, {"10": 1, "22": 1, "447": 1})
+
+
 class Freeze(Base):
     def test_no_objsync_unless_two_zero_reads_came_before(self) -> None:  # R10
         self.clock.at += [(2.0, self.camera.shoot), (5.0, self.camera.shoot)]

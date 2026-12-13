@@ -1743,15 +1743,19 @@ def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera tether``."""
-    from . import camshell, camtether, macptp
+    from . import camrecipes, camshell, camtether, macptp
 
     allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    settings = dict(camrecipes.RAW_AND_JPEG) if args.raw_jpeg else {}
+    if args.debug_log:
+        settings[camrecipes.DEBUG_LOG] = 1
     report = camtether.run(
         lambda: macptp.open_mtp(allow),
         Path(args.folder).expanduser(),
         shoot=args.shoot,
         count=args.count,
         only=args.only,
+        settings=settings,
         say=_hint,
     )
     print(f"{len(report.files)} files written")
@@ -2522,6 +2526,16 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             choices=("both", "jpeg", "raw"),
             default="both",
             help="which files of each photo to keep: %(choices)s; default: %(default)s",
+        )
+        parser.add_argument(
+            "--raw-jpeg",
+            action="store_true",
+            help="set the camera to RAW+JPEG for the run over the cable, and back at the end",
+        )
+        parser.add_argument(
+            "--debug-log",
+            action="store_true",
+            help="switch the camera's Debug Log On for the run over the cable, and back at the end",
         )
         parser.add_argument(
             "--report",

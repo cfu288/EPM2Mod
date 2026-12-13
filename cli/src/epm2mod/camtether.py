@@ -15,7 +15,7 @@ from __future__ import annotations
 import contextlib
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -34,6 +34,14 @@ SHOT_WAIT = 30.0
 LATENCY_MAX = 10.0
 #: How many times the start asks for objsync while it answers "not now" (0x2019).
 START_TRIES = 10
+#: How long a reconnect waits for the camera (s), and how many reconnects in a row, with no good poll between
+#: them, end the run: a file that never reads in full must not retry for ever.
+RECONNECT_WAIT, RECONNECT_TRIES = 300.0, 5
+
+
+class CameraGone(UnavailableError):
+    """The camera did not come back within ``RECONNECT_WAIT``, or the link failed ``RECONNECT_TRIES`` times in a
+    row (exit status 6)."""
 
 
 @dataclass(frozen=True)
@@ -56,6 +64,7 @@ class Report:
     files: list[dict[str, Any]] = field(default_factory=list)
     shots: list[dict[str, Any]] = field(default_factory=list)
     reconnects: int = 0
+    settings: dict[str, int] = field(default_factory=dict)
 
     def note(self, t: float, event: str, **values: Any) -> None:
         """Add one event at time ``t``."""
@@ -151,7 +160,6 @@ class Watcher:
                 continue
             if key in self.baseline or key in self.taken:
                 continue
-            self.taken.add(key)
             new.append(
                 Photo(
                     handle, info.name, info.size, "event" if handle in added else "list"
@@ -194,6 +202,7 @@ def run(
     shoot: int = 0,
     count: int | None = None,
     only: str = "both",
+    settings: Mapping[int, int] | None = None,
     say: Callable[[str], None] = print,
     wait: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
@@ -206,6 +215,8 @@ def run(
         shoot: Photos to take from the computer, one after another (0: none).
         count: Stop after this many photos (by file name without its suffix) have landed.
         only: ``both``, ``jpeg`` or ``raw``.
+        settings: Settings to set over the cable for the run (info id to value); the old values are written back
+            at the end (``camrecipes.settings_for``).
         say: Gets one line per file and per event.
         wait: Sleeps.
         clock: Seconds.
@@ -215,7 +226,9 @@ def run(
 
     Raises:
         StartError: the first link could not open, or the camera does not shoot for this computer.
-        KeyboardInterrupt: Ctrl-C; the link is closed first.
+        CameraGone: the camera did not come back after the link failed.
+        SettingNotSet: a setting did not take.
+        KeyboardInterrupt: Ctrl-C; the settings are written back and the link is closed first.
 
     Example:
         >>> run(open_mtp, Path("~/tether"), shoot=3)
@@ -227,43 +240,69 @@ def run(
     report = Report(started=clock())
     cam = camrecipes.Cam(open_link(), say=say, wait=wait, clock=clock)
     watcher = Watcher(cam, report, only)
-    stems: set[str] = set()
-    shot_at: float | None = None
     try:
         camrecipes.start_shooting(cam)
-        watcher.start()
-        say(f"tethering into {folder}; the card had {len(watcher.baseline)} files")
-        while True:
-            if shoot and shot_at is None and len(report.shots) < shoot:
-                camrecipes.take_photo(cam)
-                shot_at = clock()
-                report.shots.append({"at": round(shot_at - report.started, 3)})
-                say(f"photo {len(report.shots)} of {shoot} taken")
-            try:
-                landed = _land(watcher, folder, report, say)
-            except UnavailableError as error:
-                report.reconnects += 1
-                report.note(clock(), "reconnect", why=str(error))
-                say(f"the camera left ({error}): waiting for it")
-                _reopen(cam, watcher, open_link, wait)
-                continue
-            stems |= {Path(p.name).stem for p in landed}
-            if shot_at is not None and landed:
-                report.shots[-1]["latency_s"] = round(clock() - shot_at, 3)
-                report.shots[-1]["files"] = [p.name for p in landed]
-                shot_at = None
-            elif shot_at is not None and clock() - shot_at > SHOT_WAIT:
-                report.shots[-1]["lost"] = True
-                shot_at = None
-            if count is not None and len(stems) >= count:
-                break
-            if shoot and len(report.shots) == shoot and shot_at is None:
-                break
-            wait(POLL)
+        with camrecipes.settings_for(cam, settings or {}):
+            report.settings = {str(k): v for k, v in (settings or {}).items()}
+            watcher.start()
+            say(f"tethering into {folder}; the card had {len(watcher.baseline)} files")
+            _loop(cam, watcher, open_link, folder, report, shoot, count)
     finally:
         with contextlib.suppress(UnavailableError, OSError):
             cam.link.close()
     return report
+
+
+def _loop(
+    cam: camrecipes.Cam,
+    watcher: Watcher,
+    open_link: Callable[[], Transport],
+    folder: Path,
+    report: Report,
+    shoot: int,
+    count: int | None,
+) -> None:
+    """Shoot and land files until the run's end (``run``).
+
+    Raises:
+        CameraGone: the link failed ``RECONNECT_TRIES`` times in a row, or the camera did not come back.
+    """
+    stems: set[str] = set()
+    shot_at: float | None = None
+    failures = 0
+    while True:
+        if shoot and shot_at is None and len(report.shots) < shoot:
+            camrecipes.take_photo(cam)
+            shot_at = cam.clock()
+            report.shots.append({"at": round(shot_at - report.started, 3)})
+            cam.say(f"photo {len(report.shots)} of {shoot} taken")
+        try:
+            landed = _land(watcher, folder, report, cam.say)
+        except UnavailableError as error:
+            failures += 1
+            if failures > RECONNECT_TRIES:
+                raise CameraGone(
+                    f"the link failed {failures} times in a row ({error}): switch the camera off and on"
+                ) from None
+            report.reconnects += 1
+            report.note(cam.clock(), "reconnect", why=str(error))
+            cam.say(f"the camera left ({error}): waiting for it")
+            _reopen(cam, watcher, open_link)
+            continue
+        failures = 0
+        stems |= {Path(p.name).stem for p in landed}
+        if shot_at is not None and landed:
+            report.shots[-1]["latency_s"] = round(cam.clock() - shot_at, 3)
+            report.shots[-1]["files"] = [p.name for p in landed]
+            shot_at = None
+        elif shot_at is not None and cam.clock() - shot_at > SHOT_WAIT:
+            report.shots[-1]["lost"] = True
+            shot_at = None
+        if count is not None and len(stems) >= count:
+            return
+        if shoot and len(report.shots) == shoot and shot_at is None:
+            return
+        cam.wait(POLL)
 
 
 def _land(
@@ -278,6 +317,8 @@ def _land(
     for photo in watcher.poll():
         data = watcher.fetch(photo)
         path = save(folder, photo.name, data)
+        # taken only once written: a file whose read failed is read again after the reconnect
+        watcher.taken.add((photo.name, photo.size))
         if path is None:
             continue
         clock = watcher.cam.clock
@@ -295,22 +336,28 @@ def _land(
 
 
 def _reopen(
-    cam: camrecipes.Cam,
-    watcher: Watcher,
-    open_link: Callable[[], Transport],
-    wait: Callable[[float], None],
+    cam: camrecipes.Cam, watcher: Watcher, open_link: Callable[[], Transport]
 ) -> None:
-    """Close the old link, then open one again until the camera answers, and start shooting on it."""
+    """Close the old link, then open one again until the camera answers, and start shooting on it.
+
+    Raises:
+        CameraGone: no camera answered within ``RECONNECT_WAIT``.
+    """
     with contextlib.suppress(UnavailableError, OSError):
         cam.link.close()
+    start = cam.clock()
     while True:
         try:
             cam.link = open_link()
             camrecipes.start_shooting(cam)
             watcher.start(cam.link)
             return
-        except (StartError, UnavailableError):
-            wait(POLL)
+        except (StartError, UnavailableError) as error:
+            if cam.clock() - start > RECONNECT_WAIT:
+                raise CameraGone(
+                    f"the camera did not come back in {RECONNECT_WAIT:.0f} s ({error}): connect it, then run again"
+                ) from None
+            cam.wait(POLL)
 
 
 def verdict(
