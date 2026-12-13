@@ -115,25 +115,32 @@ only the lines the two features send (open question 1).
 
 ## 4. Test plan, emulator and fake camera
 
-A single command runs the full host test suite: `uv run python -m unittest discover -s cli/tests -p 'test_cam*.py'` (pass: exit 0). For the firmware, `gen/run.sh --check` and `uv run epm2mod build check usb-tools-6` (both with and without `--disable-ibis`) must exit 0. Because no hooks changed, the POC's hookcheck, boot-test, and update-path-test results still stand, and the build check reruns them.
+One command runs the webcam's checks: `uv run python -m unittest test_camwebcam test_cammovie test_camlayers` from
+`cli/tests` (pass: exit 0); the whole suite is `uv run python -m unittest discover -s cli/tests`. The firmware is not
+changed, so no hook check applies; when usb-tools-6 comes into the repository (F1), `gen/run.sh --check` and
+`uv run epm2mod build check usb-tools-6` with and without `--disable-ibis` must exit 0.
 
-| Requirement or rule | Test (module.class.method) | Pass criterion |
+| Requirement or rule | Test (module.Class.method) | Pass criterion |
 |---|---|---|
-| W1 | `test_camwebcam.NoAdmin.test_no_sudo`, `test_macptp.Install.test_writes_only_home` | No `sudo` appears in any string in the modules or help text; every written path stays under a fake home directory |
-| W3, W4 | `test_camwebcam.Stream.test_counts`, `.test_restart_gap` | Fake encoder at 30 fps for 1,100 fake s: 30 fps served, 0 missed, restart at 600 s, longest gap under 2 s |
-| W5, W8 | `test_camwebcam.Stream.test_end_clears` | Transcript ends with key 4617 press and release followed by live 0x200; fake switch word is 0; skip count is recorded in the report |
-| W7 | `test_camwebcam.Http.test_mjpeg`, `.test_early_client` | Parts have content type `image/jpeg` with the frame's exact bytes; a client connecting before frame 1 receives frame 1 |
-| W9 | `test_camwebcam.Stream.test_delay` | Median of served time minus seen time is at most 50 ms on the fake clock |
-| W10 | `test_camwebcam.Stream.test_reconnect` | Fake link fails and is replaced by a new link: stream resumes and live 0x101 is sent again |
-| W11 | `test_camrecipes.Refusals.*` (one per cause) | Raises the appropriate `CameraStateError` subclass, sends no key line in the transcript, and the CLI exits with status 6 |
-| W12 | `test_camwebcam.Decode.test_width` (skipped without PyAV) | Output JPEG matches the requested width |
-| W14 | `test_camwebcam.Stream.test_lines` | Every press, restart, reconnect, and end has a timestamped line in the report |
-| Movie key only in 0x5100/0x5300 | `test_camrecipes.Refusals.test_not_live_view` | Refuses and sends no key |
-| No shell line while the card is written | `test_camrecipes.Card.test_waits_idle` | Only peeks appear in the transcript while the word is 1 |
-| 0x5302 to 0x5300 by one press | `test_camrecipes.Live.test_after_shot` | One press transitions to state 0x5300 |
-| Layer boundary | `test_camlayers.Boundary.test_feature_uses_recipes` | `camwebcam` never calls movie, photo, power, or card-write primitives directly |
-| Layer 1 matches allow list | `test_camprim.AllowList.*` | Every line sent by a primitive passes the Guard; a rejected value sends nothing |
-| Golden transcripts | `test_camprim.Golden.*` | Bytes sent by each primitive match `cli/tests/golden/cam-transcripts.json` |
+| W1 | `test_camwebcam.NoAdmin.test_no_sudo` | no `sudo` in the webcam module |
+| W3 | `test_camwebcam.Stream.test_counts` | fake encoder at 29.97 fps for 20 s: served above 29.5 fps, 0 missed, 1920 x 1080 |
+| W4 | `test_camwebcam.Stream.test_restart_gap` | SEGMENT 6 s over 20 s: 2 restarts, longest gap at most 2 s |
+| W8 | `test_camwebcam.Stream.test_end`, `test_cammovie.Session.test_golden` | ends with finish then close; transcript ends with the stop press, live 0x200, close; switch word 0 |
+| W5 | `test_cammovie.Session.test_golden` | skipped writes above 0, switch word 0 after live 0x200 |
+| W7 | `test_camwebcam.Http.test_early_client`, `.test_page` | a client connected before frame 1 gets it as one `image/jpeg` part; `/` holds only the stream |
+| W9 | `test_camwebcam.Stream.test_delay` | median served minus seen at most 50 ms |
+| W10 | `test_camwebcam.Stream.test_reconnect` | 5 s without camera: one reconnect, a second start, frames after it |
+| W11 | `test_cammovie.Refusals.*`, `test_camwebcam.Stream.test_first_start_fails` | one error class per cause (no live view, no card, low battery, old firmware); no movie key sent |
+| W12 | `test_camwebcam.Decode.test_width` (skipped without PyAV) | a 1920 x 1080 stream at width 1280 gives 1280 x 720 JPEGs |
+| W13 | `test_camwebcam.Stream.test_resume` | the camera ends the recording: the run calls resume |
+| W14 | `test_camwebcam.Stream.test_lines`, `test_cammovie.Session.test_lines` | a timed line for start, restart, reconnect, camera left, end, each key and live 0x200 |
+| Movie key only in 0x5100/0x5300 | `test_cammovie.Refusals.test_not_live_view` | NotInLiveView, no key sent |
+| 0x5302 to 0x5300 by one press | `test_cammovie.Live.test_after_shot` | one press to leave, one to start; recording runs |
+| An ignored start press gets one more | `test_cammovie.Session.test_second_press` | recording runs, the line says "again" |
+| A new recording renumbers frames | `test_camwebcam.Reader.test_new_recording`, `.test_reconnect` | frame 1 of the new recording is served; stale frames are not |
+| Layer boundary | `test_camwebcam.Boundary.test_no_actions` | `camwebcam` holds no primitive, recipe, key, live or shell call |
+| The verdicts | `test_camwebcam.Verdicts.*` | a good report passes all; a long gap, a card write and Storage mode fail W4, W5, W2 |
+| Golden transcript | `test_cammovie.Session.test_golden` | equals `cli/tests/golden/webcam-transcripts.json` |
 
 ## 5. Test plan, in the camera
 
@@ -172,8 +179,9 @@ Pass (W6): `check.py r2.json` finds three new MOV files, from steps 4, 5 and 6, 
 
 Built on `rebuild/webcam` (local): `cammovie.py`, `camwebcam.py`, the `camera webcam` command, the `webcam` extra
 (PyAV), `cli/tests/fake_encoder.py`, `test_cammovie.py`, `test_camwebcam.py`, the golden transcript
-`cli/tests/golden/webcam-transcripts.json`, and the run scripts `check.py` and `r2.py`. The tests pass against the
-foundation's working files (26 tests); the branch is rebased onto the foundation once its commits exist.
+`cli/tests/golden/webcam-transcripts.json`, and the run scripts `check.py` and `r2.py`. The branch is rebased on the
+foundation (with F7 and F8 committed there); the whole suite passes (598 tests, 24 skipped), black and mypy --strict
+are clean.
 
 ## 7. Open questions
 
