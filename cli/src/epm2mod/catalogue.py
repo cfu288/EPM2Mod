@@ -73,7 +73,7 @@ class Locator(Protocol):
 
     @property
     def cam_allow(self) -> Path:
-        """The allow-list of the camera commands (``data/cam/allow.json``)."""
+        """The allow-list of the camera commands."""
 
     @property
     def app(self) -> Path:

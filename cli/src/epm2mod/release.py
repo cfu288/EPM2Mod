@@ -98,7 +98,7 @@ def data_files(paths: RepoPaths, version: str) -> list[tuple[str, bytes]]:
     ]
 
 
-#: The macOS camera helper built for Apple silicon and Intel Macs (release/mac/build-helper.sh), in the package
+#: The macOS camera helper built for Apple silicon and Intel Macs (the Installer workflow's helper job), in the package
 #: folder beside its source: a user's Mac has no swiftc (``macptp.SHIPPED``).
 MAC_HELPER = "ptp_helper"
 
@@ -118,7 +118,7 @@ def release_files(paths: RepoPaths, version: str) -> list[tuple[str, bytes]]:
     if not helper.is_file():
         raise BuildError(
             f"{helper}: the macOS camera helper is missing, so the release could not tether on a Mac: build it on a "
-            "Mac with release/mac/build-helper.sh (the Installer workflow's helper job does)"
+            "Mac with the build-helper.sh script of the release folder's mac tools (the Installer workflow's helper job does)"
         )
     sources = [(path.name, path) for path in paths.release_files]
     sources += list(_package(paths))

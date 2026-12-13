@@ -217,15 +217,11 @@ Run all tests with: `uv run python -m unittest discover -s cli/tests` (in the te
 | `web/apps/local/e2e/tether.spec.ts` (`npm run e2e`) | the screen | every state in a real browser at 1280 and 390 px, with a screenshot each, for the UX review |
 | UX review | the screen | a blind reviewer with the screenshots, a novice persona and tasks, until a round reports no blocker or major |
 
-UX review record (2026-12-13): ten rounds, each a fresh blind reviewer with the 16 screenshots of `e2e/tether.spec.ts`,
-a portrait-photographer persona and five tasks. No round found a blocker. Majors fixed one by one: a way back after a
-stop, Continue in this folder, Use another folder (not "session", Capture One's word), the connect steps while
-waiting, a coloured status, the time left while disconnected, when the camera can be unplugged, the file not kept
-named. Round 10's majors are fixed; a round 11 has not run. Minors left open: a Show in Finder link, a reason on the
-greyed Take a photo, the repeated "Tethered shooting" title. The reconnect screen says that photos taken while the
-cable is out arrive after it: designed and tested on the made-up camera only; camera run T2 decides it.
-| `test_camtether.Layers` | layers | neither `camtether` nor `cli` calls a layer-1 action |
-| `test_camlayers.Helper` | link | framing over the fake helper: hello, peek, shell, events, and a helper failure |
+UX review record (2026-12-13): 22 rounds, each a fresh blind reviewer with the screenshots of `e2e/tether.spec.ts`
+(9 states at 1280 and 390 px), a portrait-photographer persona on a Mac and five tasks. No round found a blocker;
+round 22 found no major either (converged). Minors left open from round 22: the field looks typeable (it is),
+"Use another folder" and "Change settings" could be one link, the header says "Installer". The reconnect screen
+claims nothing about photos taken while the cable is out until camera run T2 shows it.
 
 The emulator has no USB host (MTP-OBJECTS section 5), so it cannot run the host code; the firmware lab checks for objsync are already recorded (`objlab.mjs`, V lab). Since no new firmware is offered, hookcheck, boot-test, and update-path-test have nothing new to check; T0 (usb-tools-7) has already passed them (camera log `2026-12-12-usb-tools-7.md`).
 

@@ -308,7 +308,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
             {nothingKept(run) && (
               <p role="alert">
                 The camera saves {run?.camera_saves === 'raw' ? 'RAW only' : 'JPEG only'}, and you keep{' '}
-                {run?.only === 'raw' ? 'RAW only' : 'JPEG only'}. On the camera, set MENU → Shooting Menu 1 → image
+                {run?.only === 'raw' ? 'RAW only' : 'JPEG only'}. On the camera, set MENU → Shooting Menu 1 → Image
                 quality to {run?.only === 'raw' ? 'RAW' : 'a JPEG option'} or a RAW+JPEG option. This page notices the
                 change within about 10 seconds. Or press Stop tethering, then Change settings.
               </p>
