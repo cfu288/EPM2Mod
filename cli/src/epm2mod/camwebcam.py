@@ -42,6 +42,9 @@ MARGIN_FRAMES = 1800  # 60 s at 29.97 fps
 #: Fewer frames left than this: the limit is the camera's own, and the run lifts it (usb-tools-8 nolimit sets
 #: 7,158,278, 66 h).
 LIFTED = 1_000_000
+#: How often the run logs the battery (s). The level stays at 100 for most of a charge (camera recend2 2026-12-13), so
+#: the raw vbat16 is logged with it, to learn the discharge curve that a low-battery stop needs.
+BATTERY_CHECK = 60.0
 #: W4: the longest gap between two served frames of a run with no restart (0.29 s in the camera runs of 2026-12-13,
 #: outside the restarts).
 GAP_MAX = 0.5
@@ -84,6 +87,9 @@ class Recorder(Protocol):
 
     def keep_tables(self) -> str:
         """Keep the muxer's sample tables from filling; return a line saying what was done, or ""."""
+
+    def battery(self) -> str:
+        """The battery level and raw voltage in one short line."""
 
     def trace(self) -> str:
         """The camera's state in one short line, read with peeks only (logged at each change during a restart)."""
@@ -629,6 +635,7 @@ def _stream(
     seen = ""  # the last camera state logged during a restart
     checked = clock()  # when the frame count was last read
     lift = True  # False once the camera refused nolimit
+    powered = clock() - BATTERY_CHECK  # when the battery was last logged
     while not stop.is_set() and not (seconds and clock() - began >= seconds):
         due = False
         if ended is None and every > 0:
@@ -637,7 +644,7 @@ def _stream(
             checked = clock()
             left = recorder.frames_left()
             if left < LIFTED and reader.last >= 30 and lift:
-                # the camera sets the limit at each start, from the frame count 30 on it stays (RECORDING-END.md 5.1)
+                # the camera sets the limit at each start, from the frame count 30 on it stays (camera code 0x7E6EDE08)
                 if recorder.lift_limit():
                     line(f"limit: lifted (was {left} frames from the end)")
                     left = recorder.frames_left()
@@ -649,6 +656,9 @@ def _stream(
             if lift and left >= LIFTED and (note := recorder.keep_tables()):
                 line(note)
             due = left <= MARGIN_FRAMES
+        if ended is None and clock() - powered >= BATTERY_CHECK:
+            powered = clock()
+            line(f"battery: {recorder.battery()}")
         if due:
             # the reader keeps polling through the restart: the samples hold only 2 s, and a restart that blocked
             # the reader for 5 s lost the new recording's first second (camera R1b 2026-12-13, frames 1-28)

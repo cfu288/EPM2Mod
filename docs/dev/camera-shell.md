@@ -168,6 +168,12 @@ agent of your login session. No admin rights are needed. `uv run epm2mod camera 
 `uv run epm2mod camera agent uninstall` removes it. Without the agent, a command run from a Terminal of the login
 session starts the helper itself.
 
+### camera battery
+
+To check the battery before a long run, connect the camera in USB mode MTP and run `uv run epm2mod camera battery`. It
+prints the level in % and the raw voltage readings vbat16 and vbat8. The level stays at 100 for most of a charge, so
+the raw readings show the discharge first.
+
 ### camera usb-mode
 
 To switch the camera's USB Mode from the computer, connect it in USB mode MTP and run

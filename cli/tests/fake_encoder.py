@@ -150,6 +150,10 @@ class FakeRecorder:
         """The fake muxer has no tables."""
         return ""
 
+    def battery(self) -> str:
+        """A full battery, as the camera read on 2026-12-13."""
+        return "level 100 %, vbat16 0x2DF, vbat8 0xB7"
+
     def lift_limit(self) -> bool:
         """nolimit: taken unless ``refuse_lift``."""
         self.calls.append("lift")

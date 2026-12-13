@@ -754,6 +754,17 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
+            "camera battery",
+            DEVELOPERS,
+            "Read the camera's battery over USB mode MTP: the level in % and the raw voltage (vbat16, vbat8).",
+            "one line: the level, vbat16 and vbat8",
+            True,
+            "",
+            ("epm2mod camera battery",),
+            {},
+            {6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools"},
+        ),
+        Command(
             "camera agent",
             DEVELOPERS,
             "Install, remove or check the per-user macOS agent that gives the camera commands the camera in USB "
@@ -1740,6 +1751,24 @@ def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera battery``: open our session without shooting and read the battery."""
+    from . import camrecipes, camshell, macptp
+
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    link = macptp.open_mtp(allow)
+    try:
+        cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
+        camrecipes.open_session(cam)
+        battery = camrecipes.read_battery(cam)
+    finally:
+        link.close()
+    print(
+        f"level {battery.level} %, vbat16 0x{battery.vbat16:X}, vbat8 0x{battery.vbat8:X}"
+    )
+    return 0
+
+
 def _cam_agent(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera agent``."""
     from . import macptp
@@ -2119,6 +2148,7 @@ HANDLERS: dict[str, Handler] = {
     "camera diff": _cam,
     "camera agent": _cam_agent,
     "camera usb-mode": _cam_usb_mode,
+    "camera battery": _cam_battery,
     "camera webcam": _cam_webcam,
     "script check": _script,
     "script stage": _script,

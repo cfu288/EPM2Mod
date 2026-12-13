@@ -143,7 +143,7 @@ def read_samples(peek: Peek, first: int) -> dict[int, tuple[int, int]] | None:
 
 
 #: The muxer's track objects: class words, and the sample capacity, chunk capacity, sample count and chunk count at
-#: +396..+408 (RECORDING-END.md section 7; V code, not yet read on the camera).
+#: +396..+408 (the webcam rebuild notes on what ends a recording, section 7; V code, not yet read on the camera).
 TRACK_CLASSES = {0x7F030DBC: "video", 0x7F030F04: "audio"}
 TRACK_TABLE = 396
 
@@ -161,7 +161,7 @@ def find_tracks(peek: Peek) -> dict[str, int]:
         {'video': 2690744320, 'audio': 2690745344}
 
     Camera:
-        Not read on the camera yet (probe tracks.py); the layout is from the code (RECORDING-END.md 7).
+        Not read on the camera yet (the webcam-2 probe reads it); the layout is from the code (the notes on what ends a recording, section 7).
     """
     words = struct.unpack("<449I", peek(HEAP, 4 * 449))
     found: dict[str, int] = {}
@@ -399,6 +399,15 @@ class MovieRecorder:
             return ""
         answer = camprim.nolimit(self.link, 1, video, self.tracks.get("audio", 0))
         return f"tables: emptied at {count} of {cap} samples (0x{answer:04X})"
+
+    def battery(self) -> str:
+        """The battery level and raw voltage in one short line (``camrecipes.read_battery``).
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        b = camrecipes.read_battery(self.cam)
+        return f"level {b.level} %, vbat16 0x{b.vbat16:X}, vbat8 0x{b.vbat8:X}"
 
     def trace(self) -> str:
         """The GUI state, MOV_TASK's state and state function, and the media-writing flag, in one short line.

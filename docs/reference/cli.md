@@ -992,6 +992,25 @@ epm2mod camera usb-mode storage
 epm2mod camera usb-mode mtp
 ```
 
+### epm2mod camera battery
+
+Read the camera's battery over USB mode MTP: the level in % and the raw voltage (vbat16, vbat8).
+
+```
+epm2mod camera battery [-h]
+```
+
+- Output: one line: the level, vbat16 and vbat8.
+- Needs: a checkout. Network: never.
+
+- Exit 6: no camera in USB mode MTP, no agent, or a firmware without usb-tools.
+
+Examples:
+
+```sh
+epm2mod camera battery
+```
+
 ### epm2mod camera webcam
 
 Use the camera as a 1080p webcam over USB mode MTP (no admin rights): a motion JPEG stream for OBS (build usb-tools-6).
