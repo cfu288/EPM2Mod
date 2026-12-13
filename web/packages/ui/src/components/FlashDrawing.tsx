@@ -98,7 +98,16 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
       </g>
       {power && (
         <>
-          <path className="fs-thin" d={power === 'point' ? 'M170 25v6' : 'M170 24v7m-4-4l4 4l4-4'} />
+          <path
+            className="fs-thin"
+            d={
+              {
+                point: 'M170 25v6',
+                press: 'M170 24v7m-4-4l4 4l4-4',
+                twice: 'M165 24v7m-4-4l4 4l4-4M175 24v7m-4-4l4 4l4-4',
+              }[power]
+            }
+          />
           <text className="fs-label" x="170" y="20" textAnchor="middle">
             {POWER_LABEL[power]}
           </text>
