@@ -97,9 +97,9 @@ uv run epm2mod build check myset-panel-14  # checks the build in the emulator be
 uv run epm2mod repo check python           # runs the CI checks before you open a pull request
 ```
 
-### Developer commands
+### Build and test EPM2Mod
 
-Run these commands from your clone (for example `uv run epm2mod build make NAME`). Each command group has a guide:
+Run these commands from your clone, for example `uv run epm2mod build make NAME`. Each command has a guide:
 
 - [`epm2mod build`](docs/dev/commands-build.md): Build and check and lint and pin firmware builds. Apply patch specs directly.
 - [`epm2mod repo`](docs/dev/commands-repo.md): Set up a clone and regenerate docs. Run CI checks and download Olympus firmware.
