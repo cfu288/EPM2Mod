@@ -118,25 +118,32 @@ class FakeCamera:
         self.lines: list[str] = []
         self.settings: dict[int, int] = {449: 1, 448: 1, 9: 0, 82: 255, 111: 100}
         self.closed = self.waits = 0
+        #: The Olympus product ids on USB.
+        self.usb = {camlink.STORAGE_PRODUCT}
 
     def hands(self, _: float) -> None:
         self.waits += 1
         if self.waits == 1:
             assert not self.card.mounted, "the cable is pulled only with the card unmounted"
-            self.card.connected = False
+            self.usb, self.card.connected = set(), False
         elif self.waits == 2:
             files = self.card.files()
             if self.settings[448] == 2 and self.starts and {"EPM2CMD.BIN", "DCIM/100OLYMP/LUTC9999.ORF"} <= set(files):
                 self.settings[448] = 1
                 for k, data in enumerate(self.jpegs):
                     (self.card.top / "DCIM" / "100OLYMP" / f"PC13{k + 2:04d}.JPG").write_bytes(data)
-            self.card.connected = self.settings[82] == 0
+            self.usb = {camlink.STORAGE_PRODUCT} if self.settings[82] == 0 else set()
+        elif self.waits == 3:
+            self.card.connected = bool(self.usb)
 
     def peek(self, address: int, length: int) -> bytes:
         return bytes(length)
 
     def live(self, parameter: int) -> int:
         raise AssertionError("the check opens no live view")
+
+    def replug(self, _: float) -> None:
+        self.card.connected = True
 
     def has_op(self, code: int) -> bool:
         return True
@@ -197,7 +204,7 @@ class CameraCheck(unittest.TestCase):
             script,
             RAW,
             backup,
-            lambda c: lutcheck.prompt_power_cycle(c, said.append, camera.hands),
+            lambda c: lutcheck.prompt_power_cycle(c, lambda: camera.usb, said.append, camera.hands),
             NO_WAIT,
             said.append,
         )
@@ -234,7 +241,7 @@ class CameraCheck(unittest.TestCase):
         self.assertIn("0 of 13 JPEGs", str(caught.exception))
         self.assertEqual((camera.settings[9], camera.settings[82]), (0, 255))
 
-    def test_a_cable_that_is_not_pulled_stops_the_check_and_cleans_up(self) -> None:
+    def test_a_camera_that_never_leaves_usb_stops_the_check_and_cleans_up(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             card = FakeCard(Path(tmp) / "card")
             before = card.files()
@@ -243,7 +250,7 @@ class CameraCheck(unittest.TestCase):
             with self.assertRaises(lutcheck.CheckError) as caught:
                 self.check(card, camera, Path(tmp) / "backup")
             self.assertEqual(card.files(), before)
-        self.assertIn("the cable was not pulled", str(caught.exception))
+        self.assertIn("did not leave USB", str(caught.exception))
         self.assertEqual((camera.settings[9], camera.settings[448]), (0, 1))
 
     def test_a_card_that_does_not_come_back_leaves_the_settings_restored_and_says_what_is_left(self) -> None:
@@ -260,6 +267,79 @@ class CameraCheck(unittest.TestCase):
         self.assertIn("DCIM/100OLYMP/LUTC9999.ORF", message)
         self.assertIn(str(backup), message)
         self.assertEqual([camera.settings[i] for i in (9, 82, 448)], [0, 255, 1])  # restored with no card
+
+    def test_on_macos_the_disk_gone_after_the_unmount_comes_back_with_the_power_cycle(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card = FakeCard(Path(tmp) / "card")
+            before = card.files()
+            camera = FakeCamera(card, self.jpegs)
+            unmount = card.unmount
+            card.unmount = lambda: (unmount(), setattr(card, "connected", False))  # type: ignore[method-assign]
+            got, _ = self.check(card, camera, Path(tmp) / "backup")
+            self.assertEqual(card.files(), before)
+        self.assertEqual(len(got), lutcheck.JPEGS)
+
+    def test_on_macos_a_failed_arm_restores_the_settings_then_asks_for_a_replug(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card = FakeCard(Path(tmp) / "card")
+            before = card.files()
+            camera = FakeCamera(card, self.jpegs)
+            answer = camera.shell
+
+            def shell(line: str) -> str:  # the link fails at the arm's write
+                if "448 2" in line:
+                    raise camlink.UnavailableError("the link failed")
+                return answer(line)
+
+            camera.shell = shell  # type: ignore[method-assign]
+            unmount = card.unmount
+            card.unmount = lambda: (unmount(), setattr(card, "connected", False))  # type: ignore[method-assign]
+            said: list[str] = []
+            with self.assertRaises(lutcheck.CheckError):
+                lutcheck.run(
+                    card, lutcheck.DirectShell(lambda: camera, cam_of), lutcheck.pack(self.slots),
+                    lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM), RAW, Path(tmp) / "backup",
+                    lambda c: self.fail("no power cycle after a failed arm"), camera.replug, said.append,
+                )  # fmt: skip
+            self.assertEqual(card.files(), before)
+        self.assertIn(lutcheck.REPLUG, said)
+        self.assertEqual(camera.settings[9], 0)
+
+    def test_on_macos_a_disk_that_does_not_come_back_is_not_waited_for(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card = FakeCard(Path(tmp) / "card")
+            camera = FakeCamera(card, self.jpegs)
+            waits: list[float] = []
+            with self.assertRaises(lutcheck.CheckError) as caught:
+                lutcheck.run(
+                    card, lutcheck.DirectShell(lambda: camera, cam_of), lutcheck.pack(self.slots),
+                    lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM), RAW, Path(tmp) / "backup",
+                    lambda c: setattr(c, "connected", False), waits.append, lambda _: None,
+                )  # fmt: skip
+        self.assertEqual(waits, [])
+        self.assertIn("did not come back", str(caught.exception))
+        self.assertEqual(camera.settings[9], 0)
+
+    def test_a_card_still_mounted_at_the_prompt_is_unmounted_and_does_not_count(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card = FakeCard(Path(tmp) / "card")
+            camera = FakeCamera(card, self.jpegs)
+            camera.settings[82] = 0  # USB Mode Storage, as the arm leaves it
+            card.mount()
+            lutcheck.prompt_power_cycle(card, lambda: camera.usb, lambda _: None, camera.hands)
+        self.assertEqual(camera.waits, 3)  # left USB, back in Storage, then the card
+
+    def test_the_camera_on_usb_is_read_from_ioreg(self) -> None:
+        text = """+-o Root  <class IORegistryEntry>
+  +-o Extreme SSD@01100000  <class IOUSBHostDevice>
+      "idProduct" = 4402
+      "idVendor" = 1921
+  +-o E-PM2@01200000  <class IOUSBHostDevice>
+      "idProduct" = 302
+      "idVendor" = 1972
+"""
+        self.assertEqual(lutcheck.usb_products_of_ioreg(text), {0x012E})
+        self.assertEqual(lutcheck.usb_products_of_ioreg(text.split("  +-o E-PM2")[0]), set())
 
     def test_a_card_that_comes_back_late_is_cleaned_up(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

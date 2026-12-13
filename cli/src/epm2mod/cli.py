@@ -1441,7 +1441,9 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
         script,
         raw,
         backup,
-        lambda card: lutcheck.prompt_power_cycle(card, say, time.sleep),
+        lambda card: lutcheck.prompt_power_cycle(
+            card, lutcheck.usb_products, say, time.sleep
+        ),
         time.sleep,
         say,
     )

@@ -18,6 +18,7 @@ the white balance or the exposure differs and the check stops. Needs numpy and P
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
@@ -27,7 +28,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from . import camlink, camprim, camrecipes, camscript, lutfit, testraw
+from . import camlink, camprim, camrecipes, camscript, camshell, lutfit, testraw
 from .errors import UnavailableError
 from .looks import lookfile, lookpack
 
@@ -51,6 +52,9 @@ POWER_CYCLE = (
     "When it has focused three times in a row, or after 5 minutes, press ON/OFF to switch it off. "
     "Plug the cable back in and press nothing."
 )
+#: The hand step that brings the card back without a run: macOS drops the camera's disk once its card is unmounted,
+#: until the cable is plugged in again (camera 2026-12-13).
+REPLUG = "Replug the camera: pull the cable and plug it back in."
 #: The most mean ΔE2000 between this run's Natural JPEG and the reading of the model data.
 NATURAL_LIMIT = 1.0
 #: The modules whose camera behaviour a pass shows (the evidence lines of the camera log's README).
@@ -432,7 +436,7 @@ class DiskutilCard:
             if "OLYMPUS" in media:
                 return str(data["DeviceNode"])
         raise CheckError(
-            "no card of an OLYMPUS camera is mounted: connect the camera in USB mode Storage"
+            "no camera disk: replug the camera, in USB mode Storage (macOS drops the disk once its card is unmounted)"
         )
 
     def mount(self) -> Path:
@@ -450,10 +454,7 @@ class DiskutilCard:
             subprocess.run(["diskutil", "unmount", self.device], capture_output=True)
 
     def present(self) -> bool:
-        """Return whether the camera's disk is connected: its known device, or (after a new plug-in, when macOS has
-        mounted it) the volume found again."""
-        if self.device is not None and self.info(self.device):
-            return True
+        """Return whether the camera's card volume is mounted (macOS mounts it at each plug-in); find it again."""
         try:
             self.device = self._find()
         except CheckError:
@@ -701,29 +702,94 @@ def mount_waiting(
             waited += 2.0
 
 
+def usb_products() -> set[int]:
+    """Return the USB product ids of the Olympus devices on USB (no root): ioreg on macOS, sysfs on Linux.
+
+    Raises:
+        CheckError: when the USB devices cannot be listed.
+    """
+    import sys
+
+    if sys.platform == "darwin":
+        done = subprocess.run(
+            ["ioreg", "-p", "IOUSB", "-l", "-w0"], capture_output=True, text=True
+        )
+        if done.returncode != 0:
+            raise CheckError(
+                f"ioreg did not list the USB devices: {done.stderr.strip()}"
+            )
+        return usb_products_of_ioreg(done.stdout)
+    found = set()
+    for device in Path("/sys/bus/usb/devices").glob("*"):
+        try:
+            vendor = int((device / "idVendor").read_text(), 16)
+            product = int((device / "idProduct").read_text(), 16)
+        except (OSError, ValueError):
+            continue
+        if vendor == camshell.VID:
+            found.add(product)
+    return found
+
+
+def usb_products_of_ioreg(text: str) -> set[int]:
+    """Return the Olympus product ids in ``ioreg -p IOUSB -l`` output (one block per device, each from "+-o")."""
+    found = set()
+    for block in text.split("+-o ")[1:]:
+        ids = dict(re.findall(r'"(idVendor|idProduct)" = (\d+)', block))
+        if int(ids.get("idVendor", -1)) == camshell.VID and "idProduct" in ids:
+            found.add(int(ids["idProduct"]))
+    return found
+
+
 def prompt_power_cycle(
     card: Card,
+    usb: Callable[[], set[int]],
     say: Callable[[str], None],
     wait: Callable[[float], None],
     timeout: float = CYCLE_WAIT,
 ) -> None:
     """Have the person switch the camera off and on, so that the armed card script runs, and return once the camera's
-    disk is back on this computer. A rig with cable power and an ON/OFF finger replaces this step.
+    card is back on this computer. A rig with cable power and an ON/OFF finger replaces this step.
+
+    The step waits for three events in order, so a state that was already true before the prompt never counts: the
+    camera leaves USB (no Olympus device), it comes back in USB mode Storage, then its card volume appears. The card is
+    unmounted first, so that a stale mount cannot count.
 
     Raises:
-        CheckError: when the cable is not pulled, or the camera is not back, within ``timeout`` each.
+        CheckError: when an event does not come within ``timeout``.
     """
+    card.unmount()
     say(POWER_CYCLE)
-    for want, what in (
-        (False, "the cable was not pulled"),
-        (True, "the camera did not come back"),
+    for done, what in (
+        (lambda: not usb(), "the camera did not leave USB (the cable was not pulled)"),
+        (
+            lambda: camlink.STORAGE_PRODUCT in usb(),
+            "the camera did not come back on USB in mode Storage",
+        ),
+        (card.present, "the camera's card did not appear"),
     ):
-        waited = 0.0
-        while card.present() != want:
-            if waited >= timeout:
-                raise CheckError(f"{what} in {timeout:.0f} s")
-            wait(2.0)
-            waited += 2.0
+        if not wait_until(done, wait, timeout):
+            raise CheckError(f"{what} in {timeout:.0f} s")
+
+
+def wait_until(
+    done: Callable[[], bool], wait: Callable[[float], None], timeout: float
+) -> bool:
+    """Wait until ``done()``; return False after ``timeout``."""
+    waited = 0.0
+    while not done():
+        if waited >= timeout:
+            return False
+        wait(2.0)
+        waited += 2.0
+    return True
+
+
+def wait_present(
+    card: Card, wait: Callable[[float], None], timeout: float, want: bool = True
+) -> bool:
+    """Wait until the camera's disk is connected (``want``) or gone; return False after ``timeout``."""
+    return wait_until(lambda: card.present() == want, wait, timeout)
 
 
 def run(
@@ -773,15 +839,32 @@ def run(
     failed: CheckError | None = None
     try:
         saved = shell.arm()
-        power_cycle(card)
     except StartFailed as error:
         saved, failed = error.saved, error
     except CheckError as error:
         failed = error
-    back = mount_waiting(card, wait)
-    if back is None:
+    if failed is None:
+        try:
+            power_cycle(card)
+        except CheckError as error:
+            failed = error
+    else:
         if saved:
             shell.restore(saved, reload=False)
+            saved = {}
+        if not card.present():
+            say(REPLUG)
+            wait_present(card, wait, CYCLE_WAIT)
+    # A disk that is gone cannot mount: do not wait for it.
+    back = mount_waiting(card, wait) if card.present() else None
+    if back is None:
+        if saved:
+            try:
+                shell.restore(saved, reload=False)
+            except (CheckError, UnavailableError) as error:
+                failed = CheckError(
+                    f"{failed}; the settings were not restored: {error}"
+                )
         raise CheckError(
             f"the card did not come back in {MOUNT_WAIT:.0f} s: on it are left "
             f"{', '.join(p.as_posix() for p in copied)} and any new JPEG; the card's own files are in {backup}"

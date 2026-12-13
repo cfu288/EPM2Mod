@@ -41,7 +41,7 @@ The command:
 
 1. Copies the test RAW to the card as the last picture of its last picture folder, with a card script and a look pack of the 12 fitted test LUTs in `data/films/lut-check`.
 2. Sets White Balance Sunny over the shell, the white balance of the model's reading. It sets USB Mode to Storage and arms the card script for the camera's next start.
-3. Prints the power cycle and waits until the camera's disk is gone and back: "Pull the cable: the camera switches off. Press ON/OFF and keep your hands off the camera. When it has focused three times in a row, or after 5 minutes, press ON/OFF to switch it off. Plug the cable back in and press nothing." At that start the script loads the look pack and develops the test RAW with RAW Data Edit and ART BKT.
+3. Unmounts the card and prints the power cycle. It waits until the camera leaves USB. It waits until the camera is back in mode Storage. It waits until the card shows. The power cycle is "Pull the cable: the camera switches off. Press ON/OFF and keep your hands off the camera. When it has focused three times in a row, or after 5 minutes, press ON/OFF to switch it off. Plug the cable back in and press nothing." At that start the script loads the look pack and develops the test RAW with RAW Data Edit and ART BKT.
 4. Reads the 13 JPEGs from the card, then deletes them and every file it copied, and puts back the EPM2LOOK.BIN and EPM2CMD.BIN that were on the card. Before it writes, it copies those two to a backup folder under the output folder and prints its path.
 5. Writes back each setting it changed, also when the card does not come back, and asks the camera to load its look pack again at the next screen.
 
