@@ -26,7 +26,7 @@ function statusLine(run: TetherState | null): string {
     case 'stopped':
       return 'Stopped. The photos received are in the folder. You can unplug the camera.'
     case 'failed':
-      return `${sentence(run.error ?? 'the camera stopped answering, so tethering stopped')} Plug the camera in (if it shows a USB screen, choose MTP) and press Continue in this folder.`
+      return sentence(run.error ?? 'the camera stopped answering, so tethering stopped')
     default:
       return ''
   }
@@ -257,11 +257,24 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               {statusLine(run)}
             </p>
             {run?.status === 'reconnecting' && (
-              <p>
-                Plug the cable back in; if the camera shows a USB screen, choose MTP. Tethering resumes by itself
-                {run.wait_left != null ? ` and gives up in ${clock(run.wait_left)}` : ''}. The photos so far are in the
-                folder.
-              </p>
+              <div className="space-y-1">
+                <ol className="list-decimal pl-5">
+                  <li>
+                    Plug the cable back in
+                    {run.wait_left != null ? ` within ${clock(run.wait_left)}` : ''}. Tethering carries on by itself.
+                  </li>
+                  <li>If the camera shows a USB screen, choose MTP.</li>
+                </ol>
+                <p className="text-ink-soft text-sm">
+                  The photos so far are in the folder. Photos taken while the cable is out arrive when it is back.
+                </p>
+              </div>
+            )}
+            {run?.status === 'failed' && (
+              <ol className="list-decimal pl-5">
+                <li>Plug the camera in. If it shows a USB screen, choose MTP.</li>
+                <li>Press Continue in this folder.</li>
+              </ol>
             )}
             {run?.status === 'waiting' && run.error && (
               <details className="text-ink-soft text-sm">
@@ -282,12 +295,15 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   {run?.last ? `, the last one ${photoName(run.last)}` : ''}
                 </dd>
               </div>
-              {(run?.skipped ?? 0) > 0 && (
+              {(run?.skipped ?? 0) > 0 && run?.last_skipped && (
                 <div>
                   <dt className="sr-only">Not kept</dt>
                   <dd>
-                    {count(run?.skipped ?? 0, 'file', 'files')} not kept: their type is not in Files to keep. Check the
-                    camera&apos;s picture quality.
+                    {run.last_skipped}
+                    {(run.skipped ?? 0) > 1
+                      ? ` and ${count((run.skipped ?? 0) - 1, 'other file', 'other files')}`
+                      : ''}{' '}
+                    not kept: {/\.ORF$/i.test(run.last_skipped) ? 'RAW' : 'JPEG'} is off in Files to keep.
                   </dd>
                 </div>
               )}

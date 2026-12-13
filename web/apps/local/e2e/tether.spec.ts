@@ -23,6 +23,8 @@ async function fakeServer(page: Page) {
       Object.assign(run, {
         photos: 0,
         files: 0,
+        skipped: 0,
+        last_skipped: null,
         last: null,
         status: 'waiting',
         folder: body.folder,
@@ -33,7 +35,7 @@ async function fakeServer(page: Page) {
     }
     if (path === '/api/tether/shoot') {
       run.photos += 1
-      run.files += 2
+      run.files += run.only === 'both' ? 2 : 1
       run.last = `${run.folder}/P101000${String(run.photos)}.ORF`
       return route.fulfill({ json: run })
     }
@@ -64,6 +66,7 @@ for (const width of [1280, 390]) {
     await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled()
     await shot(page, `${String(width)}-1-setup`)
     await page.getByRole('button', { name: 'Choose…' }).click()
+    await page.getByRole('radio', { name: 'RAW only' }).check()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 12/Capture')
     await page.getByRole('button', { name: 'Start' }).click()
     await expect(page.getByRole('status')).toHaveText('Waiting for the camera.')
@@ -74,21 +77,21 @@ for (const width of [1280, 390]) {
     await shot(page, `${String(width)}-3-connected`)
     await page.getByRole('button', { name: 'Take a photo' }).click()
     await page.getByRole('button', { name: 'Take a photo' }).click()
-    await expect(page.getByText('2 photos received (4 files), the last one P1010002')).toBeVisible()
+    await expect(page.getByText('2 photos received, the last one P1010002')).toBeVisible()
     await shot(page, `${String(width)}-4-received`)
     run.status = 'reconnecting'
     Object.assign(run, { wait_left: 252 })
-    await expect(page.getByText('gives up in 4:12', { exact: false })).toBeVisible()
+    await expect(page.getByText('within 4:12', { exact: false })).toBeVisible()
     await shot(page, `${String(width)}-5-reconnecting`)
     run.status = 'connected'
     await page.getByRole('button', { name: 'Take a photo' }).click()
-    await expect(page.getByText('3 photos received (6 files), the last one P1010003')).toBeVisible()
-    Object.assign(run, { skipped: 1 })
+    await expect(page.getByText('3 photos received, the last one P1010003')).toBeVisible()
+    Object.assign(run, { skipped: 1, last_skipped: 'P1010003.JPG' })
     await page.getByRole('button', { name: 'Stop' }).click()
     await expect(page.getByRole('status')).toHaveText(
       'Stopped. The photos received are in the folder. You can unplug the camera.',
     )
-    await expect(page.getByText('1 file not kept', { exact: false })).toBeVisible()
+    await expect(page.getByText('P1010003.JPG not kept: JPEG is off in Files to keep.')).toBeVisible()
     await shot(page, `${String(width)}-6-stopped`)
     await page.getByRole('button', { name: 'Use another folder' }).click()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 12/Capture')

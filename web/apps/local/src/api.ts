@@ -70,6 +70,8 @@ export interface TetherState {
   files?: number
   /** New photo files of a type that Files to keep leaves out. */
   skipped?: number
+  /** The last of them. */
+  last_skipped?: string | null
   /** The path of the last file written. */
   last?: string | null
   /** Photos asked for from the computer and not taken yet. */

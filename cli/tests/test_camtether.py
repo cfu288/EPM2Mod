@@ -303,6 +303,7 @@ class Session(Base):
         state = tether.state()
         self.assertEqual((state["status"], state["files"], state["shots_waiting"]), (camtether.STOPPED, 2, 0))
         self.assertIsNone(state["wait_left"])
+        self.assertEqual((state["skipped"], state["last_skipped"]), (0, None))
         tether.status, tether.lost_at = camtether.RECONNECTING, tether.clock() - 60
         self.assertIn(tether.state()["wait_left"], (239, 240))
         self.assertIn("P1010101", state["last"])

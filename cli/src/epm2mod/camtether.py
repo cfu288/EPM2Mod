@@ -272,6 +272,7 @@ class Tether:
             "photos": len(stems),
             "files": len(self.report.files),
             "skipped": len(self.report.skipped),
+            "last_skipped": self.report.skipped[-1] if self.report.skipped else None,
             "last": last,
             "shots_waiting": self.shots_asked - len(self.report.shots),
             # while reconnecting: the seconds left before the run gives up
