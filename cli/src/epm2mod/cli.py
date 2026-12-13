@@ -731,7 +731,9 @@ COMMANDS: dict[str, Command] = {
             "each color group's camera-to-model difference before and after; the refitted model file",
             True,
             _DOWNLOAD,
-            ("epm2mod lut refit-model output/lut-check/20261213-215400 -o refit.json",),
+            (
+                "epm2mod lut refit-model output/lut-check/20261213-215400 -o /path/to/camera-model.json",
+            ),
             {
                 "before": "per color group, the mean color difference of the camera from the model",
                 "after": "the same, with the refitted model",

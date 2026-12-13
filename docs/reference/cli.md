@@ -946,7 +946,7 @@ epm2mod lut refit-model [-h] -o FILE [--json] DIR
 Examples:
 
 ```sh
-epm2mod lut refit-model output/lut-check/20261213-215400 -o refit.json
+epm2mod lut refit-model output/lut-check/20261213-215400 -o /path/to/camera-model.json
 ```
 
 ### epm2mod log
