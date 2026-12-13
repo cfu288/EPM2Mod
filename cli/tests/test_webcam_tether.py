@@ -53,7 +53,7 @@ class Tethered(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder:
             tether = camtether.Tether(
-                lambda: (_ for _ in ()).throw(AssertionError("a stream run opens no link")),  # type: ignore[arg-type]
+                lambda: (_ for _ in ()).throw(AssertionError("a stream run opens no link")),
                 Path(folder),
                 say=lambda _: None,
                 wait=lambda _: time.sleep(0.002),  # the stream's thread moves the fake time on
@@ -87,5 +87,7 @@ class Tethered(unittest.TestCase):
             assert back is not None
             self.assertLess(back - asked, 4.0)  # T3: each pause at most 4 s
         self.assertEqual(report.restarts, [])  # a photo's restart is not a planned restart (W4)
-        self.assertGreater(max(r[2] for r in report.frames), report.photos[-1][1] + 5.0)
+        last_back = report.photos[-1][1]
+        assert last_back is not None
+        self.assertGreater(max(r[2] for r in report.frames), last_back + 5.0)
         self.assertTrue(all(ok for _, ok, _ in camtether.verdict(results[0], shoot=2)))

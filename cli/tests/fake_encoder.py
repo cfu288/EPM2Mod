@@ -129,7 +129,7 @@ class FakeRecorder:
         self.limit = 47850
         #: The link a tether run uses (``camwebcam.Session``), and what the shutter does.
         self.link: Any = None
-        self.shutter: Callable[[], None] = lambda: None
+        self.shutter: Callable[[], object] = lambda: None
         #: The camera's photo save: the card is busy this long after the shutter press (s).
         self.save_time = 1.5
 

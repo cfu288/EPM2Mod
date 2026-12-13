@@ -180,8 +180,8 @@ class FakeLink:
         if code == 0x1007:
             handles = sorted(self.handles)
             return camlink.OK, struct.pack(f"<{len(handles) + 1}I", len(handles), *handles)
-        name = self.handles.get(params[0])
-        if name is None or name not in self.camera.card:
+        name = self.handles.get(params[0], "")
+        if name not in self.camera.card:
             return 0x2009, b""
         data = self.camera.card[name]
         if code == 0x1008:
