@@ -17,7 +17,7 @@ from enum import IntEnum
 from typing import Literal, NoReturn
 
 from . import camprim
-from .camlink import StartError, Transport
+from .camlink import OBJSYNC, StartError, Transport
 from .camprim import (
     MOV_ENDED,
     MOV_FN_READY,
@@ -1273,6 +1273,44 @@ def power_off(cam: Cam) -> None:
 #: The longest ``wait_card_idle`` of the movie recipes (s): a photo's save takes 4 to 8 s (camera, MTP runs
 #: 2026-12-12).
 CARD_WAIT = 15.0
+
+
+def sync_objects(cam: Cam, timeout: float = CARD_WAIT) -> int:
+    """Ask the camera to rebuild its object list (usb-tools-6 objsync) once the card is idle.
+
+    Use this when the card's free space has changed so the camera lists the new photo and sends ObjectAdded. Because
+    this scans the card, the request waits until the camera finishes saving the photo (``wait_card_idle``, with the
+    ``CLEAR_READS`` debounce) and is not sent while the camera is still writing.
+
+    Args:
+        cam: The recipe context providing the link, line output, wait, and clock (``Cam``).
+        timeout: Maximum time to wait for the card to become idle, in seconds.
+
+    Returns:
+        The camera's PTP response: 0x2001 if the list was rebuilt; 0x2019 if the scan came back short (try again
+        later); 0x2005 if the firmware does not support objsync.
+
+    Raises:
+        CardBusy: The camera was still writing to the card after ``timeout`` s; nothing was sent.
+        PermissionError: The allow-list rejected the line, address, or value; nothing was sent.
+        UnavailableError: The link failed or the camera did not respond.
+
+    Example:
+        >>> sync_objects(cam)
+        8193
+
+    Camera:
+        PTP operation 0x9489 (``camlink.OBJSYNC``) from usb-tools-6. Sending it while a photo was being saved froze
+        the camera until the battery was pulled (camera 2026-12-12, teth6); it has not yet been run on the camera
+        after a save.
+    """
+    if not wait_card_idle(cam, timeout):
+        raise CardBusy(
+            "objsync: not sent, the camera still writes to the card",
+            _words(cam, camprim.MEDIA_WRITING),
+            "wait until the camera has saved the photo; the next poll asks again",
+        )
+    return cam.link.read(OBJSYNC, [])[0]
 
 
 def wait_card_idle(cam: Cam, timeout: float = CARD_WAIT) -> bool:

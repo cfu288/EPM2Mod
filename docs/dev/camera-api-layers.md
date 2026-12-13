@@ -2886,6 +2886,38 @@ Traceback (most recent call last):
 
 Camera: `app evstat 200000c`/`201000c` (the ON/OFF button's events): boot lab 2026-12-12; never sent over USB.
 
+#### `sync_objects`
+
+```python
+camrecipes.sync_objects(cam: Cam, timeout: float = 15.0) -> int
+```
+
+Ask the camera to rebuild its object list (usb-tools-6 objsync) once the card is idle.
+
+Use this when the card's free space has changed so the camera lists the new photo and sends ObjectAdded. Because this scans the card, the request waits until the camera finishes saving the photo (`wait_card_idle`, with the `CLEAR_READS` debounce) and is not sent while the camera is still writing.
+
+Arguments:
+
+- `cam`: The recipe context providing the link, line output, wait, and clock (`Cam`).
+- `timeout`: Maximum time to wait for the card to become idle, in seconds.
+
+Returns: The camera's PTP response: 0x2001 if the list was rebuilt; 0x2019 if the scan came back short (try again later); 0x2005 if the firmware does not support objsync.
+
+Errors:
+
+- `CardBusy`: The camera was still writing to the card after `timeout` s; nothing was sent.
+- `PermissionError`: The allow-list rejected the line, address, or value; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not respond.
+
+Example:
+
+```python
+>>> sync_objects(cam)
+8193
+```
+
+Camera: PTP operation 0x9489 (`camlink.OBJSYNC`) from usb-tools-6. Sending it while a photo was being saved froze the camera until the battery was pulled (camera 2026-12-12, teth6); it has not yet been run on the camera after a save.
+
 #### `wait_card_idle`
 
 ```python

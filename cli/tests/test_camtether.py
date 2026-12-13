@@ -51,6 +51,10 @@ class Card:
         self.partial = partial
         self.objsync = False  # True: the firmware has objsync (usb-tools-6), which lists the card again
         self.short = 0  # how many objsync calls answer 0x2019 first
+        #: The media-writing flag's next reads (1 while a photo is saved); 0 once they are used up.
+        self.flag: list[int] = []
+        #: The flag reads and the objsync calls, in order.
+        self.order: list[str] = []
         self.reads: list[int] = []
         self.lives: list[int] = []
         self.lines: list[str] = []
@@ -75,6 +79,7 @@ class Card:
                 used = sum(len(d) for _, d in self.files.values())
                 return camlink.OK, struct.pack("<HHHQQ", 4, 2, 0, 1 << 30, (1 << 30) - used) + bytes(8)
             if code == camlink.OBJSYNC:
+                self.order.append("objsync")
                 if not self.objsync:
                     return camlink.NOT_SUPPORTED, b""
                 if self.short:
@@ -103,6 +108,10 @@ class Card:
         return raw, []
 
     def peek(self, address: int, length: int) -> bytes:
+        if address == camprim.MEDIA_WRITING:
+            value = self.flag.pop(0) if self.flag else 0
+            self.order.append(f"flag {value}")
+            return struct.pack("<I", value)[:length]
         nodes = {camlink.LIST_ROOT: 0xA06DECD8, 0xA06DECD8 + 12: 0x606E0000, 0xA06E0000: camlink.LIVE}
         nodes[camprim.GUI_STATE] = 0x5100  # live view: a photo may go
         return struct.pack("<I", nodes.get(address, 0))[:length].ljust(length, b"\0")
@@ -164,6 +173,36 @@ class WatcherTests(unittest.TestCase):
         self.assertEqual(watcher.poll(), [])  # 0x2019: asked again at the next poll, with no new free space
         self.assertEqual([(p.handle, p.found) for p in watcher.poll()], [(500, "list")])
         self.assertEqual(card.reads.count(camlink.OBJSYNC), 2)
+
+    def test_no_objsync_while_the_photo_is_saved(self) -> None:
+        # usb-tools-6, camera teth6: an objsync sent while a photo was saved froze the camera
+        card = Card()
+        card.listed, card.objsync = False, True
+        watcher = camtether.Watcher(card, lambda text: None)
+        watcher.cam.wait = lambda seconds: None
+        watcher.poll()
+        card.shoot("P1010002.JPG", 10)  # the free space changes while the camera saves it
+        card.flag = [1, 1, 0, 1, 0, 0]
+        watcher.poll()
+        self.assertEqual(
+            card.order, ["flag 1", "flag 1", "flag 0", "flag 1", "flag 0", "flag 0", "objsync"]
+        )  # one 0 is not enough: two in a row
+
+    def test_a_save_that_does_not_end_puts_the_objsync_off(self) -> None:
+        card = Card()
+        card.listed, card.objsync = False, True
+        said: list[str] = []
+        watcher = camtether.Watcher(card, said.append)
+        watcher.cam.wait = lambda seconds: None
+        watcher.poll()
+        card.shoot("P1010002.JPG", 10)
+        card.flag = [1] * 400  # longer than the card wait
+        self.assertEqual(watcher.poll(), [])
+        self.assertNotIn("objsync", card.order)
+        self.assertTrue(any("objsync: not sent" in line for line in said), said)
+        card.flag = []
+        self.assertEqual([p.name for p in watcher.poll()], ["P1010002.JPG"])  # asked again once the card is idle
+        self.assertEqual(card.order.count("objsync"), 1)
 
     def test_the_next_handle_when_neither_list_nor_event_shows_it(self) -> None:
         card = Card()

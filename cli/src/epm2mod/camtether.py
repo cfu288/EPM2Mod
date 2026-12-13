@@ -9,8 +9,8 @@
 - ``next``: one of the ``NEXT`` handles above the highest seen that GetObjectInfo answers, for a camera that numbers
   its objects in order but lists only those of the connection.
 
-When the card's free space changed since the last poll, ``poll`` first sends ``camlink.OBJSYNC`` (usb-tools-6): the
-camera builds its object list again and sends ObjectAdded, so the photo shows in the list and in the events. A
+When the card's free space changed since the last poll, ``poll`` first asks for objsync (usb-tools-6,
+``camrecipes.sync_objects``, sent only once the camera has saved the photo): the camera builds its object list again and sends ObjectAdded, so the photo shows in the list and in the events. A
 firmware without it answers 0x2005, and the other signs stay.
 
 Over USB mode MTP the camera's object list held only the files of the connection (camera 2026-12-12, D1 of the MTP
@@ -38,13 +38,13 @@ from typing import Any
 from .camlink import (
     BUSY,
     FOLDER,
-    OBJSYNC,
     OK,
     Transport,
     free_bytes,
     object_handles,
     object_info,
 )
+from . import camrecipes
 from .errors import UnavailableError
 
 #: The PTP operations that read an object, and the event of a new object.
@@ -76,6 +76,8 @@ class Watcher:
     def __init__(self, link: Transport, say: Callable[[str], None] = print) -> None:
         """Use ``link``; ``say`` gets a line for each PTP event the camera sends."""
         self.link, self.say = link, say
+        #: The recipe context of the card's objsync, which waits for the card to be idle.
+        self.cam = camrecipes.Cam(link, say)
         self.photos: list[Photo] = []
         #: The handles seen in this connection; None until the first poll (or after ``rebase``).
         self.seen: set[int] | None = None
@@ -97,8 +99,14 @@ class Watcher:
         free = free_bytes(self.link)
         if self.free is not None and free != self.free:
             # 0x2019: a scan came back short, so ask again at the next poll; 0x2005: a firmware before usb-tools-6
-            if self.link.read(OBJSYNC, [])[0] == BUSY:
-                free = self.free
+            try:
+                if camrecipes.sync_objects(self.cam) == BUSY:
+                    free = self.free
+            except camrecipes.CardBusy as error:
+                self.say(str(error))
+                free = (
+                    self.free
+                )  # the save is still running: ask again at the next poll
         self.free = free
         raw, items = self.link.events()
         for code, params in events(raw):

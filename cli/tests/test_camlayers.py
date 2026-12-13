@@ -15,6 +15,9 @@ USER_MODULES = ("cli.py", "camlive.py", "camh264.py", "camtether.py")
 #: The layer-1 primitives that start or end a recording, take a photo, or switch the camera off.
 ACTIONS = {"mov_exec", "mov_through", "ui_key", "app_key", "app_evstat", "sdk_api"}
 
+#: The link operations that touch the card, which a user command module may not name (``camrecipes.sync_objects``).
+CARD_OPS = {"OBJSYNC"}
+
 #: The raw command lines of those primitives.
 LINES = ("mov exec", "ui key", "app key", "app evstat", "sdk api")
 
@@ -25,6 +28,12 @@ def direct_uses(source: str) -> list[str]:
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Attribute) and node.attr in ACTIONS:
             found.append(f"line {node.lineno}: .{node.attr}")
+        elif isinstance(node, ast.Attribute) and node.attr in CARD_OPS:
+            found.append(f"line {node.lineno}: .{node.attr}")
+        elif isinstance(node, ast.Name) and node.id in CARD_OPS:
+            found.append(f"line {node.lineno}: {node.id}")
+        elif isinstance(node, ast.alias) and node.name in CARD_OPS:
+            found.append(f"import {node.name}")
         elif isinstance(node, ast.ImportFrom) and node.module and node.module.endswith("camprim"):
             found += [f"line {node.lineno}: import {a.name}" for a in node.names if a.name in ACTIONS]
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
@@ -77,7 +86,7 @@ def raised(path: Path, below: dict[str, set[str]]) -> dict[str, set[str]]:
                 owner = node.func.value
                 if isinstance(owner, ast.Name) and owner.id == "camprim":
                     errors |= below.get(node.func.attr, set())
-                elif node.func.attr in ("shell", "peek", "live") and not (
+                elif node.func.attr in ("shell", "peek", "live", "read") and not (
                     isinstance(owner, ast.Name) and owner.id == "re"
                 ):
                     errors |= LINK_RAISES
@@ -98,6 +107,7 @@ class LayerTests(unittest.TestCase):
 
     def test_the_check_finds_a_direct_call(self) -> None:
         self.assertEqual(len(direct_uses("camprim.mov_exec(link, 1)\nlink.run('ui key skey 257 0')\n")), 2)
+        self.assertEqual(len(direct_uses("from .camlink import OBJSYNC\nlink.read(camlink.OBJSYNC, [])\n")), 2)
 
     def test_user_modules_go_through_the_recipes(self) -> None:
         for name in USER_MODULES:
