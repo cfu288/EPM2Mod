@@ -176,6 +176,8 @@ To build a release zip locally without publishing, run `uv run epm2mod release p
 
 ## Checks
 
+See [Testing flow](testing.md) for the order of checks from a change to a final release.
+
 Each verification check belongs to one layer:
 
 | Layer | What it checks | Where |
