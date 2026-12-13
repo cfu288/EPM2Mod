@@ -55,7 +55,10 @@ function cameraSteps(body: MakeBody) {
     },
     { id: 'wait', text: 'Leave the camera alone until the lamp blinks (1 to 2 minutes).' },
     { id: 'restart', text: 'Turn the camera off and on.' },
-    { id: 'check-firmware', text: 'Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6.' },
+    {
+      id: 'check-firmware',
+      text: 'Find MENU at the lower left of the arrow pad. Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6.',
+    },
     ...(films ? [{ id: 'load-films', text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK.' }] : []),
     { id: 'check-art', text: `Check that MENU → ART shows ${art}` },
   ]

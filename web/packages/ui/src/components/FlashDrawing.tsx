@@ -109,12 +109,12 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
             d={
               {
                 point: 'M170 25v6',
-                press: 'M170 21v11m-6-6l6 6l6-6',
-                twice: 'M156 21v11m-6-6l6 6l6-6M184 21v11m-6-6l6 6l6-6',
+                press: 'M170 22v10m-6-6l6 6l6-6',
+                twice: 'M156 22v10m-6-6l6 6l6-6M184 22v10m-6-6l6 6l6-6',
               }[power]
             }
           />
-          <text className="fs-label" x="170" y="18" textAnchor="middle">
+          <text className="fs-label" x="170" y="15" textAnchor="middle">
             {POWER_LABEL[power]}
           </text>
         </>

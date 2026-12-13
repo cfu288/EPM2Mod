@@ -107,6 +107,7 @@ def flash_steps(
         Step("restart", "Turn the camera off and on."),
         Step(
             "check-firmware",
+            "Find MENU at the lower left of the arrow pad. "
             f"Check that MENU → SETUP → wrench tab → Firmware reads {firmware}.",
         ),
     ]

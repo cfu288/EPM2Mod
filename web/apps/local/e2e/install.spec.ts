@@ -48,9 +48,12 @@ async function fakeServer(page: Page) {
             { id: 'restart', text: 'Turn the camera off and on.' },
             {
               id: 'check-firmware',
-              text: 'Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6  EPM2Mod 2026.12.30.',
+              text: 'Find MENU at the lower left of the arrow pad. Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6  EPM2Mod 2026.12.30.',
             },
-            { id: 'load-films', text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK.' },
+            {
+              id: 'load-films',
+              text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded. If there is no gears tab, set wrench tab → Menu Display → Custom Menu to On.',
+            },
           ]
         : [],
       // as Outcome.slots of cli/src/epm2mod/pipeline.py makes them

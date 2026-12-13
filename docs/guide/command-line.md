@@ -34,7 +34,7 @@ On the camera:
   3. Hold OK (center of the arrow pad) and press ON/OFF. Keep holding OK until the orange lamp on the front stays lit, then let go.
   4. Leave the camera alone until the lamp blinks (1 to 2 minutes).
   5. Turn the camera off and on.
-  6. Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6  EPM2Mod 2027.01.23.
+  6. Find MENU at the lower left of the arrow pad. Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6  EPM2Mod 2027.01.23.
   7. MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded. If there is no gears tab, set wrench tab → Menu Display → Custom Menu to On.
   8. Check that MENU → ART shows Portra 400 in ART 1.
 wrote /path/to/card/DCOLYMP/E1019999.BIN (firmware, sha256 1ea258a6...)
