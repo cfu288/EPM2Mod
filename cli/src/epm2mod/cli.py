@@ -682,9 +682,9 @@ COMMANDS: dict[str, Command] = {
         Command(
             "camera",
             DEVELOPERS,
-            "Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff), or show its "
-            "live view (live, control).",
-            "nothing by itself: give an action (run, snapshot, diff, live or control)",
+            "Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff), show its "
+            "live view (live, control), or set how it connects (usb-mode).",
+            "nothing by itself: give an action (run, snapshot, diff, live, control or usb-mode)",
             True,
             "",
             ("epm2mod camera run --help",),
@@ -806,6 +806,22 @@ COMMANDS: dict[str, Command] = {
             {
                 6: "not macOS, no helper that macOS starts and no swiftc (the Xcode command line tools), or "
                 "launchctl refused"
+            },
+        ),
+        Command(
+            "camera usb-mode",
+            DEVELOPERS,
+            "Show or set how the camera connects at the next plug-in (USB Mode: MTP, Storage or Auto).",
+            "one line: the USB Mode stored on the camera and what the next plug-in does",
+            True,
+            "",
+            ("epm2mod camera usb-mode", "epm2mod camera usb-mode mtp"),
+            {
+                "mode": "the stored USB Mode: mtp, storage, auto, or null for another value",
+                "value": "the stored value of setting 82 (0 Storage, 4 MTP, 255 Auto)",
+            },
+            {
+                6: "no camera answers over USB, or the value read back differs from the one written",
             },
         ),
         Command(
@@ -2136,6 +2152,44 @@ def _cam_agent(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+#: What the camera does at the next plug-in in each USB Mode (camera 2026-12-11 for Storage; the lab and camera
+#: 2026-12-12 for MTP's stored value, its connection untested).
+USB_MODE_NEXT = {
+    "storage": "it connects as a disk at once, with no selection screen",
+    "mtp": "it skips the selection screen and opens the PC link (not yet tested on a camera)",
+    "auto": "it shows the selection screen and asks how to connect",
+}
+
+
+def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera usb-mode``: read or set USB Mode (setting 82) through the layer-2 recipes."""
+    from . import camlink, camrecipes, camshell
+
+    allow = camshell.AllowList.load(read_json(ctx.locator.cam_allow))
+    link = camlink.open_shell(allow, args.transport)
+    try:
+        cam = camrecipes.Cam(link, say=lambda text: None)
+        if args.mode is not None:
+            value = camrecipes.set_usb_mode(cam, camrecipes.UsbMode[args.mode.upper()])
+        else:
+            value = camrecipes.read_setting(cam, camrecipes.USB_MODE, stored=True)
+    finally:
+        link.close()
+    names = {int(m): m.name.lower() for m in camrecipes.UsbMode}
+    name = names.get(value)
+    if args.json:
+        _document(args.command_name, True, mode=name, value=value)
+    elif name is None:
+        print(
+            f"USB Mode is {value}, not a value this command knows (0 Storage, 4 MTP, 255 Auto)"
+        )
+    else:
+        print(
+            f"USB Mode is {name.upper() if name == 'mtp' else name.title()}: at the next plug-in {USB_MODE_NEXT[name]}"
+        )
+    return 0
+
+
 def _cam_control(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera control``: send one control to the running ``camera live``."""
     import urllib.error
@@ -2390,6 +2444,7 @@ HANDLERS: dict[str, Handler] = {
     "camera diff": _cam,
     "camera live": _cam_live,
     "camera control": _cam_control,
+    "camera usb-mode": _cam_usb_mode,
     "camera files": _cam_files,
     "camera tether": _cam_tether,
     "camera agent": _cam_agent,
@@ -2891,6 +2946,21 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             metavar="FILE",
             help="stop as Ctrl-C does when FILE appears (for a session that another program started)",
         )
+    elif command == "camera usb-mode":
+        parser.add_argument(
+            "mode",
+            nargs="?",
+            choices=("mtp", "storage", "auto"),
+            help="the USB Mode to store; without it, the stored mode is shown",
+        )
+        parser.add_argument(
+            "--transport",
+            choices=("auto", "mtp", "storage"),
+            default="auto",
+            help="the camera link: mtp (macOS, no root), storage, or auto by the camera's USB mode; default: "
+            "%(default)s",
+        )
+        _add_json(parser)
     elif command == "camera files":
         parser.add_argument(
             "--transport",

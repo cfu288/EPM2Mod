@@ -199,8 +199,15 @@ uv run epm2mod camera tether DIR
 
 On macOS, install the per-user agent that gives `camera live` the camera in USB mode MTP from any session: [usb-live-view.md](usb-live-view.md#macos-without-root-mtp).
 
-```sh
 uv run epm2mod camera agent install
+```
+
+### camera usb-mode
+
+Store the camera's USB Mode to choose how it connects the next time you plug it in: `storage` mounts it as a disk immediately, `auto` shows the camera's selection screen, and `mtp` skips that screen. Without a mode, the command shows the stored mode:
+
+```sh
+uv run epm2mod camera usb-mode storage
 ```
 
 ### Script format

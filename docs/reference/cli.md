@@ -842,13 +842,13 @@ epm2mod log compact FILE
 
 ### epm2mod camera
 
-Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff), or show its live view (live, control).
+Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff), show its live view (live, control), or set how it connects (usb-mode).
 
 ```
 epm2mod camera [-h] ACTION ...
 ```
 
-- Output: nothing by itself: give an action (run, snapshot, diff, live or control).
+- Output: nothing by itself: give an action (run, snapshot, diff, live, control or usb-mode).
 - Needs: a checkout. Network: never.
 - Guide: [camera-shell.md](../dev/camera-shell.md).
 
@@ -1008,6 +1008,37 @@ Examples:
 epm2mod camera control show
 epm2mod camera control set 2 170
 epm2mod camera control photo
+```
+
+### epm2mod camera usb-mode
+
+Show or set how the camera connects at the next plug-in (USB Mode: MTP, Storage or Auto).
+
+```
+epm2mod camera usb-mode [-h] [--transport {auto,mtp,storage}] [--json] [{mtp,storage,auto}]
+```
+
+- Output: one line: the USB Mode stored on the camera and what the next plug-in does.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `mode` | the USB Mode to store; without it, the stored mode is shown |  |
+| `--transport TRANSPORT` | the camera link: mtp (macOS, no root), storage, or auto by the camera's USB mode; default: auto | auto |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `mode`: the stored USB Mode: mtp, storage, auto, or null for another value
+- `value`: the stored value of setting 82 (0 Storage, 4 MTP, 255 Auto)
+
+- Exit 6: no camera answers over USB, or the value read back differs from the one written.
+
+Examples:
+
+```sh
+epm2mod camera usb-mode
+epm2mod camera usb-mode mtp
 ```
 
 ### epm2mod camera files
