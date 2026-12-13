@@ -44,7 +44,12 @@ async function fakeServer(page: Page) {
   return run
 }
 
-const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/tether/${name}.png`, fullPage: true })
+/** A screenshot once the buttons' colour transitions are over, with the mouse off every button. */
+async function shot(page: Page, name: string) {
+  await page.mouse.move(0, 0)
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: `test-results/tether/${name}.png`, fullPage: true })
+}
 
 for (const width of [1280, 390]) {
   test(`every state of the tether page at ${String(width)} px`, async ({ page }) => {
@@ -53,6 +58,7 @@ for (const width of [1280, 390]) {
     await page.goto('/#token=t0k3n')
     await page.getByRole('button', { name: 'Shoot tethered' }).click()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
+    await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled()
     await shot(page, `${String(width)}-1-setup`)
     await page.getByRole('button', { name: 'Choose…' }).click()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 12/Capture')
@@ -65,16 +71,22 @@ for (const width of [1280, 390]) {
     await shot(page, `${String(width)}-3-connected`)
     await page.getByRole('button', { name: 'Take a photo' }).click()
     await page.getByRole('button', { name: 'Take a photo' }).click()
-    await expect(page.getByText('2 photos received, the last one P1010002.ORF')).toBeVisible()
+    await expect(page.getByText('2 photos received (4 files), the last one P1010002.ORF')).toBeVisible()
     await shot(page, `${String(width)}-4-received`)
+    await page.getByRole('button', { name: 'Stop' }).click()
+    await expect(page.getByRole('status')).toHaveText('Stopped.')
+    await shot(page, `${String(width)}-4b-stopped`)
+    await page.getByRole('button', { name: 'New session' }).click()
+    await page.getByRole('button', { name: 'Start' }).click()
+    run.status = 'connected'
     run.status = 'reconnecting'
     await expect(page.getByRole('status')).toContainText('Plug the cable back in.')
     await shot(page, `${String(width)}-5-reconnecting`)
     run.status = 'failed'
-    run.error = 'the camera did not come back in 300 s: connect it, then run again'
+    run.error = 'the camera did not come back within 5 minutes: connect it, then start a new session'
     await expect(page.getByRole('status')).toContainText('Stopped:')
     await shot(page, `${String(width)}-6-failed`)
-    await page.getByRole('button', { name: 'Start again' }).click()
+    await page.getByRole('button', { name: 'New session' }).click()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 12/Capture')
   })
 }

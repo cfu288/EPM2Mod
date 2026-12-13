@@ -22,17 +22,30 @@ function statusLine(run: TetherState | null): string {
     case 'connected':
       return 'Connected. Take photos with the camera or with Take a photo.'
     case 'reconnecting':
-      return 'The camera is disconnected. Plug the cable back in.'
+      return 'The camera is disconnected. Plug the cable back in. If the camera shows a USB screen, choose MTP.'
     case 'stopped':
       return 'Stopped.'
     case 'failed':
-      return `Stopped: ${run.error ?? 'the camera stopped answering'}`
+      return `Stopped: ${sentence(run.error ?? 'the camera stopped answering')}`
     default:
       return ''
   }
 }
 
-const photoCount = (n: number) => (n === 1 ? '1 photo received' : `${String(n)} photos received`)
+/** A message from the server as a sentence: a capital first letter and a final period. */
+const sentence = (text: string) => {
+  const trimmed = text.trim()
+  return `${trimmed.charAt(0).toUpperCase()}${trimmed.slice(1)}${/[.!?]$/.test(trimmed) ? '' : '.'}`
+}
+
+const count = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`
+/** The photos and, when a photo has more than one file (JPEG and RAW), the files. */
+const received = (run: TetherState | null) => {
+  const photos = run?.photos ?? 0
+  const files = run?.files ?? 0
+  const both = files > photos ? ` (${count(files, 'file', 'files')})` : ''
+  return `${count(photos, 'photo', 'photos')} received${both}`
+}
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path
 
 export function TetherPage({ onBack }: { onBack: () => void }) {
@@ -141,8 +154,8 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               <p className="font-bold">Connect the camera</p>
               <ol className="list-decimal pl-5">
                 <li>Switch the camera off.</li>
-                <li>Plug it into this computer with its USB cable.</li>
-                <li>Switch the camera on. If it shows a USB screen, choose MTP.</li>
+                <li>Plug it into this computer with its USB cable. The camera switches on.</li>
+                <li>If the camera shows a USB screen, choose MTP.</li>
               </ol>
             </div>
           </Step>
@@ -165,7 +178,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   </button>
                   <button
                     type="button"
-                    disabled={!canShoot(state)}
+                    disabled={!canShoot(state) || (run?.shots_waiting ?? 0) > 0}
                     onClick={() => {
                       api.tetherShoot().then((next) => {
                         dispatch({ type: 'polled', run: next })
@@ -173,7 +186,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                     }}
                     className={primary}
                   >
-                    Take a photo
+                    {(run?.shots_waiting ?? 0) > 0 ? 'Taking a photo…' : 'Take a photo'}
                   </button>
                 </>
               ) : (
@@ -184,7 +197,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   }}
                   className={primary}
                 >
-                  Start again
+                  New session
                 </button>
               )
             }
@@ -195,7 +208,9 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               ) : null}
               {statusLine(run)}
             </p>
-            {run?.status === 'waiting' && run.error && <p className="text-ink-soft text-sm">{run.error}</p>}
+            {run?.status === 'waiting' && run.error && (
+              <p className="text-ink-soft text-sm">Not found yet: {run.error}</p>
+            )}
             <dl className="space-y-1">
               <div>
                 <dt className="inline font-bold">Folder: </dt>
@@ -204,7 +219,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               <div>
                 <dt className="sr-only">Photos</dt>
                 <dd>
-                  {photoCount(run?.photos ?? 0)}
+                  {received(run)}
                   {run?.last ? `, the last one ${fileName(run.last)}` : ''}
                 </dd>
               </div>

@@ -502,7 +502,7 @@ def _reopen(
         except (StartError, UnavailableError) as error:
             if cam.clock() - start > RECONNECT_WAIT:
                 raise CameraGone(
-                    f"the camera did not come back in {RECONNECT_WAIT:.0f} s ({error}): connect it, then run again"
+                    f"the camera did not come back within {RECONNECT_WAIT / 60:.0f} minutes ({error}): connect it, then start again"
                 ) from None
             cam.wait(POLL)
 

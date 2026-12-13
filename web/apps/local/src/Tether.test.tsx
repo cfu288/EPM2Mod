@@ -72,7 +72,7 @@ describe('the tether page', () => {
     await user.click(screen.getByRole('button', { name: 'Start' }))
     expect(started).toEqual([{ folder: '/path/to/Pictures/EPM2Mod Tether', only: 'jpeg' }])
     expect(screen.getByRole('status')).toHaveTextContent('Waiting for the camera.')
-    expect(screen.getByText('no camera in USB mode MTP')).toBeInTheDocument()
+    expect(screen.getByText('Not found yet: no camera in USB mode MTP')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Take a photo' })).toBeDisabled()
     await waitFor(
       () => {
@@ -81,10 +81,10 @@ describe('the tether page', () => {
       { timeout: 3000 },
     )
     await user.click(screen.getByRole('button', { name: 'Take a photo' }))
-    expect(screen.getByText('1 photo received, the last one P1010001.ORF')).toBeInTheDocument()
+    expect(screen.getByText('1 photo received (2 files), the last one P1010001.ORF')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Stop' }))
     expect(screen.getByRole('status')).toHaveTextContent('Stopped.')
-    await user.click(screen.getByRole('button', { name: 'Start again' }))
+    await user.click(screen.getByRole('button', { name: 'New session' }))
     expect(folder()).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
     expect(screen.getByRole('radio', { name: 'JPEG only' })).toBeChecked()
   })
