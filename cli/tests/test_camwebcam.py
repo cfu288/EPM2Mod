@@ -115,12 +115,18 @@ class Stream(unittest.TestCase):
         self.assertEqual((report.width, report.height), (1920, 1080))
 
     def test_restart_gap(self) -> None:
-        """A planned restart every SEGMENT s, and no gap over 2 s (W4)."""
+        """A planned restart keeps reading through it: the gap is the camera's own, from frame 1 of the new
+        recording (W4). The camera R1b lost 1 s of frames while a blocking restart stopped the reader."""
         with mock.patch.object(W, "SEGMENT", 6.0):
             report, calls = session(20.0)
-        self.assertEqual(calls.count("restart"), 2)  # at 6 s and 13.5 s
+        self.assertEqual(calls.count("end"), 2)
+        self.assertEqual(len(report.restarts), 2)
         served = [r[2] for r in report.frames]
-        self.assertLessEqual(max(b - a for a, b in zip(served, served[1:])), 2.0)
+        gap = max(b - a for a, b in zip(served, served[1:]))
+        self.assertLessEqual(gap, W.RESTART_PRESS + 0.5 + 2 * W.PACE + 0.01)  # press delay, encoder start, 2 polls
+        numbers = [r[0] for r in report.frames]
+        after = [b for a, b in zip(numbers, numbers[1:]) if b < a]
+        self.assertEqual(after, [1, 1])  # each new recording is served from its first frame
 
     def test_end(self) -> None:
         """The session ends with ``finish`` then ``close``; the skip count is in the report (W8)."""
@@ -180,7 +186,7 @@ class Stream(unittest.TestCase):
     def test_lines(self) -> None:
         """Every start, restart, reconnect and end is a timed line (W14)."""
         with mock.patch.object(W, "SEGMENT", 4.0):
-            report, _ = session(12.0, unplug=(5.0, 7.0))
+            report, _ = session(16.0, unplug=(10.0, 12.0))
         said = {text.split(":")[0] for _, text in report.lines}
         self.assertLessEqual({"start", "restart", "reconnect", "end", "camera left"}, said)
 

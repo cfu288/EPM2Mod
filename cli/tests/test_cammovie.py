@@ -36,7 +36,10 @@ class Session(unittest.TestCase):
         """What the session sends equals the golden transcript."""
         link, rec, _ = camera()
         rec.start()
-        rec.restart()
+        rec.end_recording()
+        link.clock.wait(M.REC_READY)
+        rec.start_recording()
+        link.clock.wait(1.0)
         skipped, after = rec.finish()
         rec.close()
         self.assertGreater(skipped, 0)
@@ -55,22 +58,22 @@ class Session(unittest.TestCase):
         self.assertTrue(any("key 4617 (start)" in line for line in said))
         self.assertTrue(any("live 0x200" in line for line in said))
 
-    def test_restart_ends_at_the_first_new_frame(self) -> None:
-        """A planned restart returns as soon as the new recording's first frame is in the samples.
+    def test_start_ends_at_the_first_new_frame(self) -> None:
+        """Starting again returns as soon as the new recording's first frame is in the samples.
 
         The new recording numbers from 1 while the old numbers stay in the samples it has not reached; waiting for
-        the highest number to change made the restart take 5.28 s on the camera (R1, 2026-12-13).
+        the highest number to change cost 2 s more on the camera (R1, 2026-12-13).
         """
         link, rec, _ = camera()
         link.start_latency = 0.5
         rec.start()
         link.clock.wait(30.0)  # a recording long past its 60th frame
+        link.ram.recording = False  # the camera ended it
         began = link.clock()
-        rec.restart()
+        rec.resume()
         took = link.clock() - began
-        self.assertLessEqual(took, M.HOLD + M.REC_READY + M.HOLD + link.start_latency + 0.3)
-        table = M.read_samples(link.peek, rec.first) or {}
-        self.assertIn(1, table)
+        self.assertLessEqual(took, M.HOLD + link.start_latency + 0.3)
+        self.assertIn(1, M.read_samples(link.peek, rec.first) or {})
 
     def test_second_press(self) -> None:
         """A start press the camera ignores gets one more press."""

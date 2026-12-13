@@ -247,16 +247,29 @@ class MovieRecorder:
         self._wait_state(RECORD_STATES, LIVE_WAIT)
         self._press_start("start")
 
-    def restart(self) -> None:
-        """Stop, wait ``REC_READY``, start again; a second start press if the camera ignored the first.
+    def end_recording(self) -> None:
+        """Press the movie key to end the recording, the first half of a planned restart.
 
         Raises:
-            StartError: the recording did not start again.
             UnavailableError: the link failed.
         """
         self._press("stop (planned restart)")
-        self.cam.wait(REC_READY)
-        self._press_start("start (planned restart)")
+
+    def start_recording(self) -> None:
+        """Press the movie key to start a recording and return at once; the run sees the new frames.
+
+        Raises:
+            CardNotReady: the media state is not ``MEDIA_READY``.
+            UnavailableError: the link failed.
+        """
+        if (media := media_state(self.peek)) != MEDIA_READY:
+            raise CardNotReady(
+                "the camera has no card it can use (none, full or locked)",
+                {"media state": media},
+                "unplug the cable, switch the camera off, put in a card with free space, then do step 1 again. "
+                "The camera needs a card to stream, though the webcam saves nothing to it",
+            )
+        self._press("start (planned restart)")
 
     def running(self) -> bool:
         """Return True when the encoder made a frame in the last ``camrecipes.POLL`` * 4 s.

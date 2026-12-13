@@ -38,6 +38,10 @@ PACE = 0.1
 #: A planned restart of the recording every 600 s: the muxer ended a recording by itself at 780 s once; 1,119 s ran
 #: clean with this restart (camera-log usb-tools-5 on feat/usb-live-view).
 SEGMENT = 600.0
+#: A planned restart: the start press goes out this long after the end press (the camera ignores the movie key for
+#: about 1.5 s after a stop: Mark One on the E-M5); with no new recording this long after the end press, the run
+#: starts it as after any end.
+RESTART_PRESS, RESTART_GIVE_UP = 1.5, 8.0
 #: No frame for this long: ask the recorder whether the camera ended the recording (a shutter press does).
 STALL = 0.5
 #: Seconds between tries to open the camera again after it left USB.
@@ -53,8 +57,11 @@ class Recorder(Protocol):
     def start(self) -> None:
         """Open our session with card writes off, wait for live view and start recording."""
 
-    def restart(self) -> None:
-        """Stop and start the recording again (a planned restart)."""
+    def end_recording(self) -> None:
+        """Press the movie key to end the recording (the first half of a planned restart)."""
+
+    def start_recording(self) -> None:
+        """Press the movie key to start a recording, and return at once (the second half)."""
 
     def running(self) -> bool:
         """Return True while the camera records."""
@@ -581,13 +588,27 @@ def _stream(
         else FrameReader(recorder.peek, first, clock)
     )
     segment = last = clock()
+    #: A planned restart in progress: when its end press went out, and whether its start press did.
+    ended: float | None = None
+    pressed = False
+    before = 0  # the last frame number of the recording being ended
     while not stop.is_set() and not (seconds and clock() - began >= seconds):
-        if clock() - segment >= SEGMENT:
-            reader.new_recording()
-            recorder.restart()
-            report.restarts.append(clock() - began)
-            line("restart: planned, before the camera's own end")
-            segment = clock()
+        if ended is None and clock() - segment >= SEGMENT:
+            # the reader keeps polling through the restart: the samples hold only 2 s, and a restart that blocked
+            # the reader for 5 s lost the new recording's first second (camera R1b 2026-12-13, frames 1-28)
+            before, ended, pressed = reader.last, None, False
+            recorder.end_recording()
+            ended = clock()
+        elif ended is not None:
+            if not pressed and clock() - ended >= RESTART_PRESS:
+                recorder.start_recording()
+                pressed = True
+            elif clock() - ended >= RESTART_GIVE_UP:
+                ended = None
+                reader.new_recording()
+                recorder.resume()
+                line("resume: the restart did not start the recording; recording again")
+                segment = last = clock()
         elif clock() - last > STALL and not recorder.running():
             reader.new_recording()
             recorder.resume()
@@ -604,6 +625,11 @@ def _stream(
             units.put(frame)
         if frames:
             last = clock()
+            if ended is not None and min(f.number for f in frames) < before:
+                # the new recording numbers from 1: the restart is done
+                report.restarts.append(clock() - began)
+                line("restart: planned, before the camera's own end")
+                ended, segment = None, clock()
         report.missed = reader.missed
         wait(PACE)
 

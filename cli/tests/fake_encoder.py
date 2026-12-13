@@ -119,6 +119,7 @@ class FakeRecorder:
     def __init__(self, ram: FakeRam, clock: Clock, calls: list[str]) -> None:
         """Use ``ram`` and ``clock``; append each call to ``calls``."""
         self.ram, self.clock, self.calls = ram, clock, calls
+        self.start_latency = 0.5  # I: the camera's encoder starts about this long after the press
 
     def peek(self, address: int, length: int) -> bytes:
         """The fake's RAM."""
@@ -129,12 +130,15 @@ class FakeRecorder:
         self.calls.append("start")
         self.ram.record(self.clock())
 
-    def restart(self) -> None:
-        """Stop, 1.5 s, start (the camera's restart time, camera-log usb-tools-5 runseg)."""
-        self.calls.append("restart")
+    def end_recording(self) -> None:
+        """The end press: the encoder stops."""
+        self.calls.append("end")
         self.ram.recording = False
-        self.clock.wait(1.5)
-        self.ram.record(self.clock())
+
+    def start_recording(self) -> None:
+        """The start press: the encoder starts after ``start_latency``."""
+        self.calls.append("start again")
+        self.ram.record(self.clock() + self.start_latency)
 
     def running(self) -> bool:
         """The camera records."""
