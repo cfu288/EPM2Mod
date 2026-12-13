@@ -200,8 +200,9 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
                 select Start Virtual Camera again.
               </li>
               <li>
-                In the call, choose OBS Virtual Camera as the camera (in Zoom: the arrow next to Start Video). If it is
-                not in the list, quit the call app and open it again.
+                In the call, choose OBS Virtual Camera as the camera: in Zoom, the arrow next to Start Video; in Meet,
+                Settings, then Video; in FaceTime, the Video menu. If it is not in the list, quit the call app and open
+                it again.
               </li>
             </ol>
           </li>

@@ -683,6 +683,18 @@ def run(
                 report.ended = "stopped"
                 line(f"end: recording stopped, {report.skipped} movie writes skipped")
             except UnavailableError as error:
+                # an error ended the session: end it and write the user's settings back while the camera still
+                # answers (the 2026-12-13 4 h run ended on an error with nothing restored); when it does not, the
+                # journal restores them at the next start
+                try:
+                    recorder.finish()
+                    line(
+                        "end: the session ended after an error, the camera's settings written back"
+                    )
+                except Exception as late:  # the camera has gone: nothing more to send
+                    line(
+                        f"end: settings not written back now ({late}); the next start restores them"
+                    )
                 if first:
                     raise
                 down = clock() - began

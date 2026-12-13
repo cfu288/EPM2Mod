@@ -14,6 +14,7 @@ from unittest import mock
 
 from epm2mod import cammovie
 from epm2mod import camwebcam as W
+from epm2mod.camlink import StartError
 from epm2mod.errors import UnavailableError
 
 from fake_encoder import SAMPLES_CACHED, Clock, FakeRam, FakeRecorder, StubDecoder
@@ -253,6 +254,28 @@ class Stream(unittest.TestCase):
             wait=wait,
         )
         self.assertIn("resume", calls)
+
+    def test_an_error_in_the_session_still_restores(self) -> None:
+        """The recording does not start again after the camera ended it (the 4 h run, 2026-12-13): the session ends
+        with finish, so the camera's settings come back, before the run waits for the camera."""
+        ram, calls = FakeRam(), list[str]()
+        clock = Clock(ram)
+
+        class Stuck(FakeRecorder):
+            def resume(self) -> None:
+                self.calls.append("resume")
+                raise StartError("the camera did not start recording")
+
+        def wait(s: float) -> None:
+            clock.wait(s)
+            if 3.0 <= clock() < 3.1:
+                ram.recording = False  # the camera ends the recording
+
+        report = W.Report()
+        W.run(lambda: Stuck(ram, clock, calls), StubDecoder(), W.Latest(), report, threading.Event(),
+              seconds=6.0, say=lambda _: None, clock=clock, wait=wait)
+        self.assertEqual(calls[calls.index("resume") + 1], "finish")
+        self.assertTrue(any("settings written back" in text for _, text in report.lines))
 
     def test_first_start_fails(self) -> None:
         """A camera that is not there at the start: the error goes to the caller (W11, exit 6 in the CLI)."""
