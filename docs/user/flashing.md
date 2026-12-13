@@ -19,7 +19,7 @@ The owner tested this procedure on an E-PM2 with both stock and modified firmwar
 |---|---|
 | 1. Open the cover on the bottom of the camera and put in a charged battery and the SD card. | <img src="../images/flashing/01-card.svg" width="320" alt="The SD card goes into the bottom of the camera."> |
 | 2. Make sure the camera is off: if the screen is on, press ON/OFF. | <img src="../images/flashing/02-off.svg" width="320" alt="The ON/OFF button on top of the camera."> |
-| 3. With the camera off, press OK, the center of the arrow pad, and keep holding it through the next two slides. | <img src="../images/flashing/03-hold-ok.svg" width="320" alt="The OK button in the center of the arrow pad is held down."> |
+| 3. Read slides 4 and 5 first. Then, with the camera off, press OK, the center of the arrow pad, and keep holding it. | <img src="../images/flashing/03-hold-ok.svg" width="320" alt="The OK button in the center of the arrow pad is held down."> |
 | 4. Keep holding OK, press ON/OFF, and hold OK until the orange lamp on the front stays lit. | <img src="../images/flashing/04-power-on.svg" width="320" alt="OK stays held down while ON/OFF on top is pressed."> |
 | 5. When the orange lamp on the front of the camera stays lit, let go of OK. | <img src="../images/flashing/05-let-go.svg" width="320" alt="The lamp on the front lights and OK is let go."> |
 | 6. Do not touch or turn off the camera: the lamp blinks after 1 to 2 minutes. | <img src="../images/flashing/06-wait.svg" width="320" alt="The lamp on the front stays lit while the camera writes the update."> |
