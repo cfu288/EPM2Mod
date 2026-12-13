@@ -1,6 +1,9 @@
+# /// script
+# dependencies = ["pymupdf"]
+# ///
 """Cut the camera drawings of the flash steps out of the E-PM2 instruction manual, as vector SVG.
 
-    uv run --with pymupdf python web/scripts/manual_figures.py /path/to/manual_epm2_ENU.pdf
+    uv run web/scripts/manual_figures.py /path/to/manual_epm2_ENU.pdf
 
 Writes web/packages/ui/src/assets/manual/{back,front,bottom}.svg: the paths of one figure each, in the manual's PDF
 points (the viewBox is the cut). Pages 8 ("Names of parts": the front view and the view from below) and 9 (the back
