@@ -19,8 +19,8 @@ Camo, Mark One for the E-M5).
 
 | Story | I expect | Checks (1.2) | Met by this design? |
 |---|---|---|---|
-| S1 | I plug my camera into my Mac and pick it as my camera in OBS, Zoom or Meet, like any webcam. | W7, W15 | **Partly.** OBS: yes, as a Media or Browser source. Zoom and Meet list only camera devices: they see the camera only through OBS's Virtual Camera, or through our own camera device (a CoreMediaIO camera extension, as Mark One ships for the E-M5). Neither is built. |
-| S2 | It starts from the EPM2Mod app with one click, without a password or the Terminal. | W1, W16, W17 | **Not yet.** Today it is a command, and the helper is built with the Xcode tools. The app (web/apps/local) gets a Webcam screen, and a release has to ship the helper already built. |
+| S1 | I plug my camera into my computer (Mac, Windows or Linux) and pick it as my camera in OBS, Zoom or Meet, like any webcam. | W7, W15 | **Partly.** OBS: yes, as a Media or Browser source. Zoom and Meet list only camera devices: they see the camera only through OBS's Virtual Camera, or through our own camera device (a CoreMediaIO camera extension, as Mark One ships for the E-M5). Neither is built. |
+| S2 | It starts with one click from the EPM2Mod app I already installed (the installer app: the Mac disk image, and the Windows and Linux release), without a password or a terminal. | W1, W16, W17 | **Not yet.** Today it is a command, and the helper is built with the Xcode tools. The app (web/apps/local) gets a Webcam screen, and a release has to ship the helper already built. |
 | S3 | The picture is sharp, smooth and in sync with my voice. | W3, W9, W18 | Sharp and smooth: yes (1080p, 29.9 fps measured). Sync: the computer's own delay is measured; the delay from the lens to the screen is not. |
 | S4 | It keeps going for a whole meeting. | W4, W19 | 1,000 s measured. An hour needs mains power: the camera does not charge over USB, so a meeting needs a mains adapter (a dummy battery). |
 | S5 | If the cable is knocked out, I plug it back in and the picture comes back by itself. | W10 | Yes, designed; R2 measures it. The camera switches off when the cable comes out, so the user switches it on again. |
@@ -85,22 +85,44 @@ Firmware Debug Log events (defined in `data/logdict/events-d9a728ab19e4181d.json
 
 The helper `ptp_helper.swift` is kept unchanged because it has been tested on the camera and this host cannot compile Swift. The Python side is rebuilt from scratch.
 
-### User surface: the EPM2Mod app
+### User surface: a Webcam screen in the installer app
 
-The app already runs a local server (`serve.py`) and a page (`web/apps/local`) in the user's login session, which is
-also where ImageCaptureCore sees the camera, so the app needs no agent. Plan:
+The webcam is not a separate program. It is a new screen of the app users already install (the installer app:
+`web/apps/local` with the CLI behind it, shipped as the Mac disk image and in the Windows and Linux release folders).
+The app's server (`serve.py`) runs in the user's own session, which on macOS is also where ImageCaptureCore sees the
+camera, so the app needs no agent; the agent stays for ssh and scripts.
 
-- Server: `POST /api/webcam` start and stop, `GET /api/webcam` the state (idle, waiting, streaming, camera left,
-  error with its sentence, the frame rate) and `/webcam/stream.mjpg`, the stream on the same server.
-- Page: a Webcam screen with Start and Stop, a live preview, the state in one line, and the address to paste into
-  OBS with a Copy button. Its screen state is one tested reducer in `flow.ts`, as the installer's.
-- The command `epm2mod camera webcam` stays, for developers and the camera runs.
-- S1 gap: a camera device for Zoom and Meet. OBS Virtual Camera works today, if the user installs OBS. Our own device
-  is a CoreMediaIO camera extension in a signed app: macOS asks the user to allow it once in System Settings; whether
-  that asks for an admin password is unknown (U, a probe on the owner's Mac settles it). It is a separate project
-  for the owner to decide.
-- S2 gap: the release ships the helper built and signed (the POC's `release/mac` scripts), so no Xcode tools are
-  needed.
+- Server: `GET /api/webcam` the state (idle, starting, streaming, waiting, stopping, stopped, error with its
+  sentence, unavailable), `POST /api/webcam` start and stop, `GET /webcam/stream.mjpg` the stream for the page and
+  for OBS (built, `7dd7b5b0`).
+- Page: the first screen offers "Use the camera as a webcam" only where this copy can drive a camera. The Webcam
+  screen has three steps (plug in, size and Start, paste into OBS), the live picture, the state in one line, Stop,
+  and Back to the installer. Its state is one reducer (`webcam.ts`), as the installer's (built, `af80e4ca`,
+  `a0b0b963`).
+- The command `epm2mod camera webcam` stays for developers and the camera runs.
+
+### Per operating system
+
+The transport stays behind `camlink.Transport` (peek, live, shell, read, events, close): one link class per system,
+nothing above it changes.
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Reach the camera in MTP without admin | ImageCaptureCore through the Swift helper. V: every MTP run (peek at 28.6 MB/s, the 1,119 s run, R1 2026-12-13) | WPD (the Windows MTP driver) with vendor operations through `WPD_COMMAND_MTP_EXT_EXECUTE_COMMAND_WITH_DATA_TO_READ` and its siblings. I: Microsoft documents these for vendor operations; U: whether WPD passes 0x9484/0x9487 and 2 MiB reads for the E-PM2, and the rate | libusb on the camera's interface. I: distributions' libmtp udev rules give the logged-in user access to MTP devices (`uaccess`); U: whether 0x07B4:0x012F is matched (by the rules or `mtp-probe`), and whether gvfs or KDE's MTP service holds the interface and must let go |
+| Helper | Swift helper, built today with Xcode tools; a release ships it built and signed (gap S2) | a small WPD helper (C# or C++), shipped built | none: pyusb in the release (libusb bundled) |
+| Video to OBS | Media Source or Browser source on `http://127.0.0.1:PORT/webcam/stream.mjpg`, the same on all three. V: served to `curl` and counted in R1; U: OBS itself showing it (the POC's Browser source stayed black once) | same | same |
+| A camera device Zoom and Meet list | CoreMediaIO camera extension in the signed app (as Mark One for the E-M5). I: the user allows it once in System Settings; U: whether that asks for an admin password | Media Foundation virtual camera, `MFCreateVirtualCamera`, Windows 11 only. I: a session-lifetime camera needs no admin, a system-wide one does | v4l2loopback: a kernel module, so loading it needs admin. V (it is a kernel module). No admin-free device known; OBS's own virtual camera uses the same module |
+| Through OBS Virtual Camera | I: OBS installs a camera extension on first use, approved once by the user | I: OBS registers its camera at install (the OBS installer runs as admin) | needs v4l2loopback (admin) |
+
+Smallest probe per system:
+
+- macOS, camera device: build Apple's camera-extension template signed with the owner's Developer ID, activate it,
+  and note every prompt (admin password or not). No camera needed.
+- Windows: a 50-line helper that opens the E-PM2 in MTP through WPD and sends 0x9484 peek (1 KiB, then 2 MiB) on
+  usb-tools-6; record the answers and the rate. Then `MFCreateVirtualCamera` with session lifetime from a normal
+  account, noting any prompt.
+- Linux: plug the camera in MTP, `ls -l` its `/dev/bus/usb` node (is it the user's?), then open and claim the
+  interface with pyusb as the user and send one peek; if the claim fails, see which process holds it.
 
 ### Host layers
 
