@@ -147,6 +147,10 @@ class SettingNotSet(CameraStateError):
 #: 2026-12-07, myset-panel-11 on the camera).
 QUALITY, RAW_WITH_JPEG, DEBUG_LOG = 10, 22, 447
 RAW_AND_JPEG = {QUALITY: 1, RAW_WITH_JPEG: 1}
+#: Monitor brightness, -7 to +7 (user info 31; lab 2026-12-13, the Setup Menu's monitor adjustment). Unattended runs
+#: set it to its lowest with ``settings_for`` to save battery, and the user's value comes back at the end.
+MONITOR_BRIGHTNESS = 31
+DIM_MONITOR = {MONITOR_BRIGHTNESS: -7}
 
 
 def write_setting(cam: Cam, info: int, value: int) -> None:

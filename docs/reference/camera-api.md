@@ -322,6 +322,7 @@ Menu paths are taken from the guides in `docs/guide/` or the firmware's menu tab
 | 16 | Unknown; changes with the shooting mode | 0 in P, 1 in S and M; only column 1 changes | u8, 0 | 3 (4 when info 109 = 2) | lab (2026-12-11) |
 | 18 | Unknown | Resetting Myset1 sets its Myset bank value to the default | u8, 1 | 3 | camera (the Reset effect); meaning unknown |
 | 22 | RAW with the JPEG | 0 = Off (LN), 1 = On (LN+RAW) | u8, 0 | 3 | camera (guide-shots run 1), lab |
+| 31 | Monitor brightness (Setup Menu, monitor adjustment) | -7 to +7, 0 = the default | s8, 0 | unknown | lab (2026-12-13, one step in the dialog changed only this value) |
 | 24 | Shooting mode in use | Same as 43 | u8, 0 | none | lab (2026-12-11) |
 | 25 | Focus mode in use | 1 with AF Mode MF; 2 with touch tracking | u8, 0 | 3 | lab (myset-panel tests, spot-metering notes) |
 | 26 | Mode code | Same as 43 in P, A, S, M; 115 is the 3D lens mode | u8, 2 | none | lab, code |
