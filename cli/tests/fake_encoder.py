@@ -119,7 +119,9 @@ class FakeRecorder:
     def __init__(self, ram: FakeRam, clock: Clock, calls: list[str]) -> None:
         """Use ``ram`` and ``clock``; append each call to ``calls``."""
         self.ram, self.clock, self.calls = ram, clock, calls
-        self.start_latency = 0.5  # I: the camera's encoder starts about this long after the press
+        #: R1d 2026-12-13: GUI 0x5300 and MOV_TASK ready 0.77 s after the end press; recording 0.47 s after a start
+        #: press.
+        self.ready_after, self.start_latency, self.ended_at = 0.77, 0.47, 0.0
 
     def peek(self, address: int, length: int) -> bytes:
         """The fake's RAM."""
@@ -134,6 +136,11 @@ class FakeRecorder:
         """The end press: the encoder stops."""
         self.calls.append("end")
         self.ram.recording = False
+        self.ended_at = self.clock()
+
+    def ready(self) -> bool:
+        """Ready for a start press 0.77 s after the end press, as the camera was (R1d 2026-12-13)."""
+        return not self.ram.recording and self.clock() - self.ended_at >= self.ready_after
 
     def start_recording(self) -> None:
         """The start press: the encoder starts after ``start_latency``."""
@@ -191,6 +198,7 @@ class FakeLink:
         """A camera on its USB screen (GUI 0x6003), card ready, battery 100 %."""
         self.ram, self.clock = ram, clock
         self.gui, self.media, self.switch, self.battery = 0x6003, 0xF000, 0, 100
+        self.mov_state, self.mov_function = 2, 0x7E6C48D0  # MOV_TASK ready
         self.log: list[tuple[str, str]] = []
         self.ignore_presses = 0  # movie presses the camera ignores (just after a stop)
         #: Seconds from a start press to the encoder's first frame (I: the camera's is not measured alone).
@@ -209,6 +217,8 @@ class FakeLink:
             self.OVERRIDE: 0xFFFF,
             self.MEDIA: self.media,
             self.SWITCH: self.switch + self.ram.total if self.switch else 0,
+            0xA05B03D0: self.mov_state,
+            0xA05B03CC: self.mov_function,
         }
         if address in words:
             return struct.pack("<I", words[address])[:length].ljust(length, b"\x00")

@@ -38,10 +38,8 @@ PACE = 0.1
 #: A planned restart of the recording every 600 s: the muxer ended a recording by itself at 780 s once; 1,119 s ran
 #: clean with this restart (camera-log usb-tools-5 on feat/usb-live-view).
 SEGMENT = 600.0
-#: A planned restart: the start press goes out this long after the end press (the camera ignores the movie key for
-#: about 1.5 s after a stop: Mark One on the E-M5); with no new recording this long after the end press, the run
-#: starts it as after any end.
-RESTART_PRESS, RESTART_GIVE_UP = 1.5, 8.0
+#: A planned restart: with no new recording this long after the end press, the run starts it as after any end.
+RESTART_GIVE_UP = 8.0
 #: No frame for this long: ask the recorder whether the camera ended the recording (a shutter press does).
 STALL = 0.5
 #: Seconds between tries to open the camera again after it left USB.
@@ -62,6 +60,9 @@ class Recorder(Protocol):
 
     def start_recording(self) -> None:
         """Press the movie key to start a recording, and return at once (the second half)."""
+
+    def ready(self) -> bool:
+        """Return True when the camera takes a start press: live view and the movie task ready (peeks only)."""
 
     def running(self) -> bool:
         """Return True while the camera records."""
@@ -295,11 +296,14 @@ class Report:
         path.write_text(json.dumps(self.__dict__, indent=1) + "\n")
 
 
-def verdicts(report: dict[str, Any]) -> list[tuple[str, bool, str]]:
+def verdicts(
+    report: dict[str, Any], seconds: float = 1000.0
+) -> list[tuple[str, bool, str]]:
     """Judge a saved report against the webcam's requirements (the design note of the webcam rebuild, section 1).
 
     Args:
         report: The JSON of ``Report.save``.
+        seconds: The run length W4 needs (1,000 s; a short restart probe asks for less).
 
     Returns:
         (requirement id, passed, what was measured) for W2, W3, W4, W5, W7, W8, W9 and W14.
@@ -330,7 +334,11 @@ def verdicts(report: dict[str, Any]) -> list[tuple[str, bool, str]]:
             and missed < 0.01,
             f"{report['width']} x {report['height']}, {fps:.2f} fps, {100 * missed:.2f} % missed",
         ),
-        ("W4", span >= 1000 and gap <= 2.0, f"{span:.0f} s, longest gap {gap:.2f} s"),
+        (
+            "W4",
+            span >= seconds and gap <= 2.0,
+            f"{span:.0f} s, longest gap {gap:.2f} s",
+        ),
         (
             "W5",
             report["free_before"] is not None
@@ -465,6 +473,7 @@ def run(
     say: Callable[[str], None] = print,
     clock: Callable[[], float] = time.monotonic,
     wait: Callable[[float], None] = time.sleep,
+    segment: float = SEGMENT,
 ) -> None:
     """Stream until ``stop`` is set or ``seconds`` passed (0: no limit); write what happened into ``report``.
 
@@ -477,6 +486,7 @@ def run(
         report: Gets each frame, restart, reconnect and line.
         stop: Ends the session when set.
         seconds: Run time, 0 for no limit.
+        segment: Seconds between planned restarts; shorter ones measure the restart gap in a short run.
         say: Where the timed lines go (stderr).
         clock, wait: Time, for tests.
 
@@ -550,6 +560,7 @@ def run(
                     line,
                     clock,
                     wait,
+                    segment,
                 )
                 skipped, report.switch_after = recorder.finish()
                 report.skipped += skipped
@@ -582,6 +593,7 @@ def _stream(
     line: Callable[[str], None],
     clock: Callable[[], float],
     wait: Callable[[float], None],
+    every: float = SEGMENT,
 ) -> None:
     """Follow one recording session until ``stop`` or ``seconds``; restart and resume the recording as needed."""
     first = find_samples(recorder.peek)
@@ -597,14 +609,15 @@ def _stream(
     before = 0  # the last frame number of the recording being ended
     seen = ""  # the last camera state logged during a restart
     while not stop.is_set() and not (seconds and clock() - began >= seconds):
-        if ended is None and clock() - segment >= SEGMENT:
+        if ended is None and clock() - segment >= every:
             # the reader keeps polling through the restart: the samples hold only 2 s, and a restart that blocked
             # the reader for 5 s lost the new recording's first second (camera R1b 2026-12-13, frames 1-28)
             before, ended, pressed = reader.last, None, False
             recorder.end_recording()
             ended = clock()
         elif ended is not None:
-            if not pressed and clock() - ended >= RESTART_PRESS:
+            if not pressed and recorder.ready():
+                # at once: a fixed wait here cost 1.4 s of picture (camera R1d 2026-12-13)
                 recorder.start_recording()
                 pressed = True
             elif clock() - ended >= RESTART_GIVE_UP:

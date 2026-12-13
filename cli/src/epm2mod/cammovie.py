@@ -39,6 +39,9 @@ MEDIA_READY = 0xF000
 #: MOV_TASK's state number and its state function, words (4) and (0) of its context: 2 ready, 5 starting,
 #: 6 recording, 10 ended (camera 2026-12-12, movx3 and movx5 on feat/usb-live-view).
 MOV_STATE, MOV_FUNCTION = 0xA05B03D0, 0xA05B03CC
+#: MOV_TASK ready for a new recording: state 2 in its ready function (camera R1d 2026-12-13: 0.6 s after the end
+#: press, 0.2 s before the GUI returned to 0x5300).
+MOV_READY, MOV_FN_READY = 2, 0x7E6C48D0
 #: usb-tools' card-write switch: 0 off, else 1 + the movie writes skipped (the card-write notes, camera-log usb-tools-5).
 WRITE_SWITCH = 0xBF0EB7FC
 
@@ -272,7 +275,29 @@ class MovieRecorder:
                 "unplug the cable, switch the camera off, put in a card with free space, then do step 1 again. "
                 "The camera needs a card to stream, though the webcam saves nothing to it",
             )
+        if (state := camprim.gui_state(self.link)) not in RECORD_STATES:
+            raise camrecipes.NotInLiveView(
+                "no start press",
+                {"GUI state": state},
+                "the run starts the recording once live view is back",
+            )
         self._press("start (planned restart)")
+
+    def ready(self) -> bool:
+        """Return True when a start press starts a recording: GUI 0x5100 or 0x5300 and MOV_TASK ready.
+
+        Raises:
+            UnavailableError: the link failed.
+
+        Camera:
+            R1d 2026-12-13: after the end press GUI 0x5302 and MOV_TASK 10, 11, then 2 in 0x7E6C48D0 at +0.59 s
+            and GUI 0x5300 at +0.77 s; a start press then gave 0x5301, MOV_TASK 5 and 6 (recording) 0.47 s later.
+        """
+        return (
+            camprim.gui_state(self.link) in RECORD_STATES
+            and _word(self.peek, MOV_STATE) == MOV_READY
+            and _word(self.peek, MOV_FUNCTION) == MOV_FN_READY
+        )
 
     def running(self) -> bool:
         """Return True when the encoder made a frame in the last ``camrecipes.POLL`` * 4 s.

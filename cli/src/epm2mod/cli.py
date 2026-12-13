@@ -1803,6 +1803,7 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
             stop,
             seconds=args.seconds,
             say=say,
+            segment=args.segment,
         )
     finally:
         server.shutdown()
@@ -2559,6 +2560,14 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         )
         parser.add_argument(
             "--report", metavar="FILE", help="write what the session measured (JSON)"
+        )
+        parser.add_argument(
+            "--segment",
+            type=float,
+            default=600.0,
+            metavar="SECONDS",
+            help="restart the recording this often (default 600, before the camera's own end); a short value "
+            "measures the restart gap in a short run",
         )
         parser.add_argument(
             "--stop-file",

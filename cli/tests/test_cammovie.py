@@ -117,6 +117,24 @@ class Card(unittest.TestCase):
         self.assertEqual(link.settings[447], 0)
 
 
+class Ready(unittest.TestCase):
+    """When a start press may go out after an end press (camera R1d 2026-12-13)."""
+
+    def test_states(self) -> None:
+        """Ready only in live view with MOV_TASK ready; the start press refuses otherwise and sends nothing."""
+        link, rec, _ = camera()
+        link.gui = 0x5300
+        self.assertTrue(rec.ready())
+        link.gui, link.mov_state = 0x5302, 10
+        self.assertFalse(rec.ready())
+        link.gui, link.mov_state = 0x5300, 11
+        self.assertFalse(rec.ready())
+        link.gui = 0x5302
+        with self.assertRaises(camrecipes.NotInLiveView):
+            rec.start_recording()
+        self.assertFalse(any(line.startswith("ui key skey 4617") for _, line in link.log))
+
+
 class Refusals(unittest.TestCase):
     """W11: each cause is its own error, and no movie key goes out."""
 

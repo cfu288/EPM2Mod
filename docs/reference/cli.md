@@ -997,7 +997,7 @@ epm2mod camera usb-mode mtp
 Use the camera as a 1080p webcam over USB mode MTP (no admin rights): a motion JPEG stream for OBS (build usb-tools-6).
 
 ```
-epm2mod camera webcam [-h] [--width {1920,1280,640}] [--port PORT] [--seconds SECONDS] [--report FILE] [--stop-file FILE]
+epm2mod camera webcam [-h] [--width {1920,1280,640}] [--port PORT] [--seconds SECONDS] [--report FILE] [--segment SECONDS] [--stop-file FILE]
 ```
 
 - Output: the stream's address, then a timed line per camera action on stderr.
@@ -1009,6 +1009,7 @@ epm2mod camera webcam [-h] [--width {1920,1280,640}] [--port PORT] [--seconds SE
 | `--port PORT` | the local port (default 8484) | 8484 |
 | `--seconds SECONDS` | stop after this many seconds (default: run until Ctrl-C) |  |
 | `--report FILE` | write what the session measured (JSON) |  |
+| `--segment SECONDS` | restart the recording this often (default 600, before the camera's own end); a short value measures the restart gap in a short run | 600.0 |
 | `--stop-file FILE` | stop as Ctrl-C does when FILE appears (for a script that started it) |  |
 
 - Exit 6: no camera in USB mode MTP, no agent, a firmware without usb-tools, no live view, no card, a low battery, or PyAV missing.

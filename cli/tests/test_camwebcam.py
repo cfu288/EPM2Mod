@@ -19,7 +19,7 @@ from fake_encoder import SAMPLES_CACHED, Clock, FakeRam, FakeRecorder, StubDecod
 
 
 def session(
-    seconds: float, unplug: tuple[float, float] | None = None
+    seconds: float, unplug: tuple[float, float] | None = None, segment: float = W.SEGMENT
 ) -> tuple[W.Report, list[str]]:
     """Run a webcam session on the fake camera for ``seconds`` fake s; ``unplug``: (from, to) with no camera."""
     ram, calls = FakeRam(), list[str]()
@@ -48,6 +48,7 @@ def session(
         say=lambda _: None,
         clock=clock,
         wait=wait,
+        segment=segment,
     )
     return report, calls
 
@@ -117,13 +118,14 @@ class Stream(unittest.TestCase):
     def test_restart_gap(self) -> None:
         """A planned restart keeps reading through it: the gap is the camera's own, from frame 1 of the new
         recording (W4). The camera R1b lost 1 s of frames while a blocking restart stopped the reader."""
-        with mock.patch.object(W, "SEGMENT", 6.0):
-            report, calls = session(20.0)
+        report, calls = session(20.0, segment=6.0)
         self.assertEqual(calls.count("end"), 2)
         self.assertEqual(len(report.restarts), 2)
         served = [r[2] for r in report.frames]
         gap = max(b - a for a, b in zip(served, served[1:]))
-        self.assertLessEqual(gap, W.RESTART_PRESS + 0.5 + 2 * W.PACE + 0.01)  # press delay, encoder start, 2 polls
+        # the camera's timeline (R1d): ready 0.77 s after the end press, recording 0.47 s after the start press;
+        # the run adds at most two polls
+        self.assertLessEqual(gap, 0.77 + 0.47 + 2 * W.PACE + 0.01)
         numbers = [r[0] for r in report.frames]
         after = [b for a, b in zip(numbers, numbers[1:]) if b < a]
         self.assertEqual(after, [1, 1])  # each new recording is served from its first frame
@@ -149,11 +151,10 @@ class Stream(unittest.TestCase):
             start(self)
 
         with (
-            mock.patch.object(W, "SEGMENT", 6.0),
             mock.patch.object(FakeRecorder, "end_recording", freeing_end),
             mock.patch.object(FakeRecorder, "start_recording", restoring_start),
         ):
-            report, calls = session(12.0)
+            report, calls = session(12.0, segment=6.0)
         said = [text for _, text in report.lines]
         self.assertFalse(any(text.startswith("camera left") for text in said))
         self.assertEqual(len(report.restarts), 1)
@@ -217,8 +218,7 @@ class Stream(unittest.TestCase):
 
     def test_lines(self) -> None:
         """Every start, restart, reconnect and end is a timed line (W14)."""
-        with mock.patch.object(W, "SEGMENT", 4.0):
-            report, _ = session(16.0, unplug=(10.0, 12.0))
+        report, _ = session(16.0, unplug=(10.0, 12.0), segment=4.0)
         said = {text.split(":")[0] for _, text in report.lines}
         self.assertLessEqual({"start", "restart", "reconnect", "end", "camera left"}, said)
 
