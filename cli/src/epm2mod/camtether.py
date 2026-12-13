@@ -70,6 +70,10 @@ class Photo:
     found: str
 
 
+#: The longest a photo read waits for the stream to run again after a photo (s); then it reads anyway.
+FETCH_WAIT = 20.0
+
+
 class Watcher:
     """The photos that reach the card after the first ``poll``, through ``link``'s read operations."""
 
@@ -78,6 +82,9 @@ class Watcher:
         self.link, self.say = link, say
         #: The recipe context of the card's objsync, which waits for the card to be idle.
         self.cam = camrecipes.Cam(link, say)
+        #: Called before a photo is read: ``camera live`` waits there until the stream runs again after a photo,
+        #: so that the reads do not slow the restart (photo pauses 6.2 s and 4.3 s with tether, 3.6 s without).
+        self.before_read: Callable[[], object] | None = None
         self.photos: list[Photo] = []
         #: The handles seen in this connection; None until the first poll (or after ``rebase``).
         self.seen: set[int] | None = None
@@ -97,16 +104,19 @@ class Watcher:
             UnavailableError: when the camera does not answer.
         """
         free = free_bytes(self.link)
-        if self.free is not None and free != self.free:
+        # the first poll too: over MTP the camera's list can be stale at the start, and its old photos would look
+        # new after the next objsync (camera tether run on 6d8b75e9: four photos of earlier runs)
+        if self.seen is None or (self.free is not None and free != self.free):
             # 0x2019: a scan came back short, so ask again at the next poll; 0x2005: a firmware before usb-tools-6
             try:
-                if camrecipes.sync_objects(self.cam) == BUSY:
-                    free = self.free
+                busy = camrecipes.sync_objects(self.cam) == BUSY
             except camrecipes.CardBusy as error:
                 self.say(str(error))
-                free = (
-                    self.free
-                )  # the save is still running: ask again at the next poll
+                busy = True  # the save is still running: ask again at the next poll
+            if busy and self.seen is None:
+                return []  # the start's list must be fresh
+            if busy and self.free is not None:
+                free = self.free
         self.free = free
         raw, items = self.link.events()
         for code, params in events(raw):
@@ -155,6 +165,8 @@ class Watcher:
         photo = next((p for p in self.photos if p.number == number), None)
         if photo is None:
             raise KeyError(f"no photo {number}")
+        if self.before_read is not None:
+            self.before_read()
         # the size now: usb-tools-6's objsync gives the list a file's size again when it grew since it was listed
         size = object_info(self.link, photo.handle)[1]
         data = read_object(self.link, photo.handle, size)

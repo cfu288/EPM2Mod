@@ -167,12 +167,12 @@ class WatcherTests(unittest.TestCase):
         watcher = camtether.Watcher(card, lambda text: None)
         watcher.poll()
         self.assertEqual(watcher.poll(), [])
-        self.assertNotIn(camlink.OBJSYNC, card.reads)  # nothing changed: no rebuild
+        self.assertEqual(card.reads.count(camlink.OBJSYNC), 1)  # the start's; nothing changed since: no rebuild
         card.files[500] = ("P1010002.JPG", b"x" * 10)  # a handle the next-handle probe does not reach
         card.short = 1
         self.assertEqual(watcher.poll(), [])  # 0x2019: asked again at the next poll, with no new free space
         self.assertEqual([(p.handle, p.found) for p in watcher.poll()], [(500, "list")])
-        self.assertEqual(card.reads.count(camlink.OBJSYNC), 2)
+        self.assertEqual(card.reads.count(camlink.OBJSYNC), 3)
 
     def test_no_objsync_while_the_photo_is_saved(self) -> None:
         # usb-tools-6, camera teth6: an objsync sent while a photo was saved froze the camera
@@ -181,6 +181,7 @@ class WatcherTests(unittest.TestCase):
         watcher = camtether.Watcher(card, lambda text: None)
         watcher.cam.wait = lambda seconds: None
         watcher.poll()
+        card.order.clear()
         card.shoot("P1010002.JPG", 10)  # the free space changes while the camera saves it
         card.flag = [1, 1, 0, 1, 0, 0]
         watcher.poll()
@@ -195,6 +196,7 @@ class WatcherTests(unittest.TestCase):
         watcher = camtether.Watcher(card, said.append)
         watcher.cam.wait = lambda seconds: None
         watcher.poll()
+        card.order.clear()
         card.shoot("P1010002.JPG", 10)
         card.flag = [1] * 400  # longer than the card wait
         self.assertEqual(watcher.poll(), [])
@@ -203,6 +205,35 @@ class WatcherTests(unittest.TestCase):
         card.flag = []
         self.assertEqual([p.name for p in watcher.poll()], ["P1010002.JPG"])  # asked again once the card is idle
         self.assertEqual(card.order.count("objsync"), 1)
+
+    def test_a_stale_list_at_the_start_is_built_again_first(self) -> None:
+        # camera tether run on 6d8b75e9: over MTP four photos of earlier runs came as new after the first objsync
+        card = Card()
+        card.listed, card.objsync = False, True
+        for name in ("PC120123.JPG", "PC120124.JPG"):
+            card.shoot(name, 10)  # on the card, but not in the camera's stale list
+        watcher = camtether.Watcher(card, lambda text: None)
+        self.assertEqual(watcher.poll(), [])  # the start: objsync, then the baseline
+        self.assertEqual(card.reads.index(camlink.OBJSYNC) < card.reads.index(0x1007), True)
+        card.shoot("P1010002.JPG", 10)
+        self.assertEqual([p.name for p in watcher.poll()], ["P1010002.JPG"])
+
+    def test_no_photo_read_before_the_stream_runs_again(self) -> None:
+        card = Card()
+        watcher = camtether.Watcher(card, lambda text: None)
+        watcher.poll()
+        card.shoot("P1010002.JPG", 10, event=True)
+        self.assertEqual(len(watcher.poll()), 1)
+        flowing = threading.Event()  # what ``camera live`` gives: the recorder's first frame after the restart
+        watcher.before_read = lambda: flowing.wait(5)
+        got: list[bytes] = []
+        thread = threading.Thread(target=lambda: got.append(watcher.fetch(1)[1]))
+        thread.start()
+        time.sleep(0.2)
+        self.assertNotIn(camtether.GET_PARTIAL, card.reads)  # the restart runs: no read yet
+        flowing.set()
+        thread.join(5)
+        self.assertEqual(got, [card.files[100][1]])
 
     def test_the_next_handle_when_neither_list_nor_event_shows_it(self) -> None:
         card = Card()

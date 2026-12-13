@@ -34,6 +34,8 @@ class NoRecorder:
 
     restart_at = 0.0
     recording = False
+    photos_taken = restarted_after = 0
+    flowing = threading.Event()
 
     def due(self, now: float) -> bool:
         return False
@@ -1396,9 +1398,11 @@ class StallTests(unittest.TestCase):
             def due(self, now: float) -> bool:
                 return False
             recording = True
+            photos_taken = restarted_after = 0
 
             def __init__(self) -> None:
                 self.nudge = threading.Event()
+                self.flowing = threading.Event()
                 self.running = True
                 self.resumed: list[float] = []
 
@@ -1408,10 +1412,12 @@ class StallTests(unittest.TestCase):
 
             def resume(self) -> None:
                 self.resumed.append(time.monotonic())
+                after.append((False, self.flowing.is_set()))  # the photo's last unit did not set it
                 time.sleep(0.8)  # the start press and the encoder check
                 self.running = True
 
         recorder = Recorder()
+        after: list[tuple[bool, bool]] = []  # (restarted, flowing) at each poll after the photo
 
         class Units:
             n = 0
@@ -1422,7 +1428,11 @@ class StallTests(unittest.TestCase):
                     return []
                 self.n += 1
                 if self.n == 15 and not recorder.resumed:
-                    recorder.running = False
+                    recorder.running = False  # a photo ended the recording; this unit is its last
+                    recorder.photos_taken += 1
+                    recorder.flowing.clear()
+                if self.n > 15:
+                    after.append((bool(recorder.resumed), recorder.flowing.is_set()))
                 return [b"unit %d" % self.n]
 
         class Fast:
@@ -1451,6 +1461,10 @@ class StallTests(unittest.TestCase):
         self.assertEqual(len(recorder.resumed), 1)
         gaps = [b - a for a, b in zip(times, times[1:])]
         self.assertLess(max(gaps), 2.0, sorted(gaps)[-3:])
+        # a tether read waits for ``flowing``: clear from the photo, through its last unit, until the restart
+        self.assertEqual(after[0], (False, False))
+        self.assertEqual(after[1], (True, True))  # set again by the units after the restart
+        self.assertTrue(recorder.flowing.is_set())
 
     def test_a_photo_nudges_the_run(self) -> None:
         link = RecCamera()

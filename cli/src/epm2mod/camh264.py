@@ -594,6 +594,12 @@ class Recorder:
         self.nudge = threading.Event()
         #: Held by ``photo`` and by the run's restarts, so that neither runs inside the other.
         self.busy = threading.Lock()
+        #: Set while the stream runs; cleared by ``photo`` until the first frame after the restart (``run``). A
+        #: tether read waits for it, so it does not slow the restart.
+        self.flowing = threading.Event()
+        self.flowing.set()
+        #: The photos taken, and how many of them a restart has followed (``run`` sets ``flowing`` when equal).
+        self.photos_taken = self.restarted_after = 0
         #: (start, end) clock times of each pause that ``photo`` made in a `mov exec` recording.
         self.photo_pauses: list[tuple[float, float]] = []
         #: True when live switched the card writes off: ``stop`` then reads how many writes the camera skipped.
@@ -615,6 +621,8 @@ class Recorder:
                 again.
         """
         with self.busy:
+            self.photos_taken += 1
+            self.flowing.clear()
             if not (self.recording and self.started_direct):
                 return take()
             before = self.clock()
@@ -630,6 +638,7 @@ class Recorder:
                     "the camera still saves the photo: the recording is not started again; wait, then run again"
                 )
             self._direct_start("again after the photo")
+            self.restarted_after = self.photos_taken
             self.photo_pauses.append((before, self.clock()))
             self.say(f"the photo paused the stream for {self.clock() - before:.1f} s")
             return answers
@@ -1152,7 +1161,11 @@ def run(
                 recorder.nudge.clear()
                 if not recorder.encoder_runs(0.3):
                     restart = recorder.resume
-                elif clock() - last_unit[0] > LOST_READER:
+                else:
+                    recorder.restarted_after = (
+                        recorder.photos_taken
+                    )  # the photo did not end it
+                if restart is None and clock() - last_unit[0] > LOST_READER:
                     say(
                         "the encoder runs but no frame came: following its stream again"
                     )
@@ -1164,6 +1177,7 @@ def run(
                 before = clock()
                 with recorder.busy:
                     restart()
+                    recorder.restarted_after = recorder.photos_taken
                 report.restarts.append((before, clock()))
                 if not (
                     isinstance(ring, Samples) and ring.first == recorder.samples_at
@@ -1184,6 +1198,8 @@ def run(
             numbers = getattr(ring, "numbers", None) or [0] * len(got)
             if got:
                 last_unit[0] = now
+                if recorder.restarted_after == recorder.photos_taken:
+                    recorder.flowing.set()  # the first frame after the restart: tether reads may go
             for i, unit in enumerate(got):
                 profile.reads += 1
                 total += len(unit)

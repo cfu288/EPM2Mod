@@ -1981,6 +1981,10 @@ def _cam_live(args: argparse.Namespace, ctx: Context) -> int:
                     recorder.writes_off = not args.save_movie
                     controls.on_photo = recorder.nudge.set
                     controls.around_photo = recorder.photo
+                    # a tether read waits until the stream runs again after a photo
+                    watcher.before_read = lambda r=recorder: r.flowing.wait(
+                        camtether.FETCH_WAIT
+                    )
                     controls.cam = (
                         recorder.cam
                     )  # one record of the recording, so a photo knows how it started
