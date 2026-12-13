@@ -295,3 +295,46 @@ def open_session(cam: Cam) -> None:
         raise StartError(
             f"live 3 answered 0x{answer:04X}, so the camera's shell stays closed over MTP: flash usb-tools-6"
         )
+
+
+@dataclass(frozen=True)
+class Battery:
+    """The battery as the camera reports it: the level in % (coarse: 100 for a whole 1,608 s run, camera recend2
+    2026-12-13) and the raw voltage readings vbat16 and vbat8 (ADC counts, not volts; no discharge curve yet).
+    """
+
+    level: int
+    vbat16: int
+    vbat8: int
+
+
+def read_battery(cam: Cam) -> Battery:
+    """Read the battery level and the raw voltage (``pwr level``, ``pwr vbat``).
+
+    Args:
+        cam: The recipe context; over MTP, live must hold our session.
+
+    Returns:
+        The level in % and the raw readings.
+
+    Raises:
+        ReplyError: an answer lacks its field.
+        UnavailableError: the link failed.
+
+    Example:
+        >>> read_battery(cam)
+        Battery(level=100, vbat16=735, vbat8=183)
+
+    Camera:
+        2026-12-13 over MTP: level 0x64, vbat16 0x2DF, vbat8 0xB7.
+    """
+    fields: dict[str, int] = {}
+    for text in (camprim.pwr_level(cam.link), camprim.pwr_vbat(cam.link)):
+        for line in text.splitlines():
+            name, _, value = line.partition(":")
+            if value.strip():
+                fields[name.strip().lower()] = int(value.strip(), 16)
+    try:
+        return Battery(fields["level"], fields["vbat16"], fields["vbat8"])
+    except KeyError as missing:
+        raise camprim.ReplyError(f"no {missing} in the battery answers") from None
