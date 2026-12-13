@@ -343,8 +343,8 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 <div>
                   <dt className="sr-only">Not kept</dt>
                   <dd className="text-ink-soft">
-                    {count(run.skipped ?? 0, 'file', 'files')} left on the card, the last one {run.last_skipped} (you
-                    keep {KEEP.find((k) => k.keep === run.only)?.title ?? ''})
+                    The {/\.ORF$/i.test(run.last_skipped) ? 'RAW' : 'JPEG'} files stay on the camera&apos;s card: you
+                    chose {KEEP.find((k) => k.keep === run.only)?.title ?? ''}.
                   </dd>
                 </div>
               )}
