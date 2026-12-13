@@ -37,7 +37,7 @@ Camo, Mark One for the E-M5).
 | W1 | No admin rights anywhere | Agent installation writes only under the user's home directory; no command, help text, or message in `camera webcam` or `camera agent` mentions `sudo`; neither command invokes `sudo` | fake (test), camera (run R1 uses only these commands) |
 | W2 | The same transport professional tools use | The helper's hello message reports USB product 0x012F (MTP), and the report records it | camera R1 |
 | W3 | 1080p at 30 fps | Decoded frames are 1920 x 1080; served frame rate over the run is at least 29.5 fps; missed encoder frames are under 1 % | fake (counters), camera R1 |
-| W4 | No end, any length (owner, 2026-12-13: a webcam is unlimited by definition) | The run has no restart and no end the user did not ask for, whatever its length; no gap between served frames over 0.5 s; the camera's limits are lifted while the card writes are off (usb-tools-8 nolimit, webcam-1) | fake (`test_no_restart_once_lifted`), camera: short probes per cap (RECORDING-END.md), then one long run |
+| W4 | No end, any length (owner, 2026-12-13: a webcam is unlimited by definition) | The run has no restart and no end the user did not ask for, whatever its length; no gap between served frames over 0.5 s; the frame limit is lifted while the card writes are off (usb-tools nolimit). Shown on the camera to 2,402 s with webcam-2 (0 restarts, longest gap 0.53 s from a host reader bug at the frame-number wrap, fixed) | fake (`test_no_restart_once_lifted`, `test_numbers_wrap_at_65536`), camera long3 |
 | W5 | Card writes off | Card free space (GetStorageInfo) is identical before and after; the firmware's skip counter is above 0; the switch word reads 0 after the session | fake, camera R1 |
 | W6 | Normal movies remain safe | After a session ends via (a) Ctrl-C, (b) unplugging the cable, or (c) pulling the battery, a movie recorded with the movie button and no cable is saved on the card and is larger than 1,000,000 bytes | camera R2 |
 | W7 | A source OBS and meeting apps can use | `/stream.mjpg` serves `multipart/x-mixed-replace` with one JPEG per part; `/` is a page containing only the stream; a client that connects before the first frame receives the first frame as soon as it arrives (fixing the POC's black OBS page) | fake (HTTP test), camera R1 (report counts frames served to each client) |
@@ -275,3 +275,11 @@ the owner's Mac.
    `release/mac` scripts; the hardened-runtime helper has not reached a camera, U).
 4. The 9 screen-grab lines of the allow-list have no layer 1 primitive: the guard lets only card runner scripts send
    them, never the cable.
+
+## 8. Decision on the muxer tables (2026-12-13)
+
+The long run on webcam-2 recorded 2,402 s with the frame limit lifted and no other change: the muxer's sample table
+(53,947 frames, about 1,800 s) did not end it. webcam-3's add-sample hooks are therefore not needed; webcam-2 is the
+build to pin, and webcam-3 stays only as a record (its lab scripts and RECORDING-END.md sections 7 and 8). Why the
+table does not cap is in RECORDING-END.md section 9.
+
