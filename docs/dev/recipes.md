@@ -409,8 +409,9 @@ Run a camera script on the camera with no hands on its keys. Then read its verdi
 
 3. Copy `EPM2CMD.BIN` to the card's root and delete an old `EPM2LOG.BIN` there. Eject the card's disk.
 4. Copy [tools/release-test/host/arm-1.txt](../../tools/release-test/host/arm-1.txt) to `/path/to/arm.txt`. In the
-   line `expect  2047 ...`, put the staged size. Change the lines `expect 0010` and `expect 0020` for another build.
-   They hold the date of the build's label as hex bytes. Each byte is followed by `00`.
+   line `expect  2047 ...`, put the staged size. For another build, replace the lines `expect 0010` and `expect 0020`
+   with the build's label rows: `label_lines` in [tools/release-test/stage.py](../../tools/release-test/stage.py)
+   writes them. For a release test run, `stage.py` writes the whole arm file.
 5. Arm the run with `uv run epm2mod camera run /path/to/arm.txt`. The script also checks the shooting mode. Setting 43
    must read 3 to 6 (P to M).
 6. Pull the cable. The camera switches off. Press **ON/OFF**. The run starts about 3 s after live view shows.

@@ -802,7 +802,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "script stage",
             DEVELOPERS,
-            "Check a script source, then write the stamped file for the camera into a card folder.",
+            "Check a script source and write it with its build checksum into a card folder.",
             "as check, then a line with the sha256 of each staged file",
             True,
             _DOWNLOAD,

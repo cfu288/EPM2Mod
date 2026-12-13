@@ -4,7 +4,8 @@ These scripts run the automated camera acceptance test for a release build. The 
 
 | File | Purpose |
 |---|---|
-| `release-1.src` to `release-3.src` | Camera scripts staged with `uv run epm2mod script stage FILE CARD --build NAME --disable-ibis` (`release-2.src` also requires `--looks EPM2LOOK.BIN`) |
+| `stage.py` | Stages every camera run for a build: `uv run python tools/release-test/stage.py NAME OUT --looks EPM2LOOK.BIN`. It writes each card's `EPM2CMD.BIN`, the arm files with the build's label and the script's size, `SHA256SUMS`, and in `OUT/lab` the emulator replays that the host checks compare with. A new release build needs no edit of the scripts or arm files here |
+| `release-1.src` to `release-3.src` | The release camera scripts. `stage.py` checks and stages each one |
 | `host/arm-1.txt` to `arm-3.txt`, `host/after.txt`, `host/after-taps.txt` | USB scripts (`epm2mod camera run`) run before and after each camera run and after the manual touch test following run 1. They record settings, shutter count, and build label, and schedule the next run. Save the touch test transcript as `after-taps.log` in the run 1 folder so `SETS` checks the run and touch steps separately |
 | `regression-shipped.src`, `regression-lss.src`, `host/arm-regression.txt`, `host/arm-lss.txt` | Regression runs for the features shipped before the Myset release, and their USB arm scripts. The plan is `docs/release-tests/regression-shipped.md`. `release_check.py --regression RUN LAB` and `--lss RUN` run their computer-side checks, and `--flow OUT --run regression` checks `FLOW` |
 | `host/help-on.txt` | USB script before run 1 enabling menu help so the help box opens at capture point 6 |
@@ -13,8 +14,11 @@ These scripts run the automated camera acceptance test for a release build. The 
 | `release_check.py` | Computer-side checks (`HLP`, `STK`, `LOOK`, `SHUT`, `SETS`, `CARD`, `LOG`, `RAW`) comparing run folders against emulator replays; `--tch`, `--lbl`, and `--list` parse Myset logs |
 | `usb-probe.sh`, `host/debug-log-on.txt` | macOS USB card-safety test: enables Debug Log over USB, copies a 43 MB file, waits while you unplug and move the card to a reader, and verifies volume integrity (`USB`) |
 | `console_check.py`, `console_run.mjs`, `console-lines.txt` | `CON`: `uv run python tools/release-test/console_check.py NAME` boots stock and Disable IBIS images 131 times each in the emulator to compare all 1,546 console commands plus the shot sequence (run on a many-core machine) |
+| `check-run.sh` | Every check of one run: `script read` and the run's `release_check.py` checks |
 | `check-scripts.sh` | Runs `epm2mod script check` on every release script with the release look pack (`tools/ci.sh` runs it) |
 | `lab/run.sh NAME` | Runs emulator tests (`touch.sh`, `label.sh`, `list.sh`, `touch-probe.mjs`) on the Disable IBIS variant: each touch case, the label after entering and leaving a Myset (`label.sh`, up to `myset-panel-13`), the list at every cursor position with active mark and off-cursor touch (`list.sh`, from `myset-panel-14`), and Myset banks after load and leave (`tools/ci.sh` runs it on the pinned build) |
+
+After each camera run, before you arm the next one, run `tools/release-test/check-run.sh NAME CAMERA OUT RUN`. It reads the run's log against its script and runs that run's host checks, so a fault costs one run.
 
 After completing the camera runs:
 

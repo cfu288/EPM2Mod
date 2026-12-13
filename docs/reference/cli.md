@@ -1041,7 +1041,7 @@ epm2mod script check SOURCE --disable-ibis
 
 ### epm2mod script stage
 
-Check a script source, then write the stamped file for the camera into a card folder.
+Check a script source and write it with its build checksum into a card folder.
 
 ```
 epm2mod script stage [-h] [--looks FILE] [--build NAME] [--disable-ibis] SOURCE CARD
