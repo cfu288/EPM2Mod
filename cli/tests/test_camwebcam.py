@@ -139,8 +139,9 @@ class Stream(unittest.TestCase):
         report, calls = session(20.0, segment=6.0)
         self.assertEqual(calls.count("end"), 2)
         self.assertEqual(len(report.restarts), 2)
-        served = [r[2] for r in report.frames]
-        gap = max(b - a for a, b in zip(served, served[1:]))
+        # when the reader first saw each frame (the decode thread's serve time races the fake clock)
+        seen = [r[1] for r in report.frames]
+        gap = max(b - a for a, b in zip(seen, seen[1:]))
         # the camera's timeline (R1d): ready 0.77 s after the end press, recording 0.47 s after the start press;
         # the run adds at most two polls
         self.assertLessEqual(gap, 0.77 + 0.47 + 2 * W.PACE + 0.01)
