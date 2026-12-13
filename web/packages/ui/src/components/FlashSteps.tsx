@@ -5,8 +5,8 @@ import { FlashDrawing } from './FlashDrawing'
 
 /** The step to start again from when the camera starts normally. */
 const HOLD_OK = FLASH_STEPS.findIndex((s) => s.id === 'hold-ok')
-/** The steps after ON/OFF and before the lamp blinks, where a missed start shows. */
-const MISSED = new Set(['power-on', 'let-go', 'wait'])
+/** The steps after ON/OFF and before the lamp is lit, where a missed start shows. */
+const MISSED = new Set(['power-on', 'let-go'])
 const SWIPE = 40 // px of a horizontal drag that turns the step
 
 const arrow =
@@ -54,6 +54,7 @@ export function FlashSteps() {
       ref={root}
       className="border-rule space-y-3 border p-3 sm:p-4"
     >
+      <p className="text-sm font-bold">Read all seven slides first: from slide 3 on, your hands are on the camera.</p>
       <div
         aria-live="polite"
         className="touch-pan-y select-none"
@@ -121,7 +122,7 @@ export function FlashSteps() {
         </button>
       </div>
       {/* the note keeps its place on the other slides, so the page does not move when it shows */}
-      <p className={`text-ink-soft text-sm ${missed ? '' : 'invisible'}`} aria-hidden={!missed}>
+      <p className={`text-sm ${missed ? '' : 'invisible'}`} aria-hidden={!missed}>
         If the screen comes on and the lamp stays off, press ON/OFF to turn the camera off and{' '}
         <button
           type="button"

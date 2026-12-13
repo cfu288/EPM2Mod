@@ -11,8 +11,8 @@ const STYLE = `
 .fs-on .fs-key{fill:#000}
 .fs-release .fs-key{fill:#fff}
 .fs-point{stroke-width:3}
-.fs-label{font:600 17px Helvetica,Arial,sans-serif;fill:#000}
-.fs-view{font:16px Helvetica,Arial,sans-serif;fill:#444}
+.fs-label{font:600 20px Helvetica,Arial,sans-serif;fill:#000}
+.fs-view{font:18px Helvetica,Arial,sans-serif;fill:#444}
 .fs-lamp{fill:#fff;stroke:#000;stroke-width:1}
 .fs-lit .fs-lamp{fill:#ff8a00}
 .fs-glow{fill:#ff8a00;opacity:0}
@@ -147,7 +147,7 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
           {{ blink: 'Lamp blinks', lit: 'Lamp lit', lights: 'Lamp lit' }[lamp]}
         </text>
       )}
-      <text className="fs-view" x="322" y="200">
+      <text className="fs-view" x="334" y="200">
         Front
       </text>
     </svg>
