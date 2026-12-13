@@ -68,7 +68,9 @@ try:
         start = word(cammovie.FRAMES)
         time.sleep(15.0)
         later = word(cammovie.FRAMES)
-        verdict["reset"] = later - start > 300 and recorder.running()
+        # the counts must restart from 0: at most the frames made since the reset (camera 2026-12-13 on webcam-2: the
+        # table read 555 after 450 frames, so the muxer had written its own count back over the reset)
+        verdict["reset"] = later - start > 300 and recorder.running() and table(video)[2] <= later - start + 60
         log("3 after 15 s", frames_made=later - start, video_table=table(video), running=recorder.running())
         log("4 preset again", answer=hex(camprim.nolimit(link, 2, video, 0)), video_table=table(video))
         end = time.monotonic() + 10
