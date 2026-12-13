@@ -11,11 +11,26 @@ Labels: **V** verified, with its record; **I** inferred; **U** unknown. Record n
 
 ## 1. Requirements
 
-The owner's goal (2026-12-12): "a webcam and tethering feature people can use with no sudo. That works today in MTP mode: 1080p at 30 fps for 1,000 seconds clean, with card writes off and normal movies proven safe." Webcam takes priority ("the goal was webcam first not tethering"). Other owner statements that shape the requirements: "sudo it a breaking blocker, useless if needed"; "Focus on what works today, considering if it breaks our tool it breaks professional tools like capture one" (MTP is the transport those tools use); "obs browser set to http://127.0.0.1:8484/ but black screen"; "Web stream is laggy"; the plug-in waits are "a usability issue obviously for prod"; and the USB menu appears only when the cable is plugged in while the camera is off.
+### 1.1 What the user expects
 
-Users expect a webcam tool (like OBS sources, Zoom, Camo, EOS Webcam Utility, or the OM Workspace webcam mode) to provide a single start action, a video source that OBS and meeting apps can select, selectable resolution and frame rate, video that does not visibly lag behind audio, recovery after unplugging the cable, installation without admin rights, and no interference with normal camera use.
+Written as the user would say it, from the owner's goal ("a webcam and tethering feature people can use with no
+sudo", webcam first) and from what webcam tools on the market do (EOS Webcam Utility, OM Workspace's webcam mode,
+Camo, Mark One for the E-M5).
 
-Each requirement has one automated pass/fail check. "Fake" refers to unit tests run against the fake camera (`cli/tests/fakecam.py`); "camera" refers to a hardware run in section 5.
+| Story | I expect | Checks (1.2) | Met by this design? |
+|---|---|---|---|
+| S1 | I plug my camera into my Mac and pick it as my camera in OBS, Zoom or Meet, like any webcam. | W7, W15 | **Partly.** OBS: yes, as a Media or Browser source. Zoom and Meet list only camera devices: they see the camera only through OBS's Virtual Camera, or through our own camera device (a CoreMediaIO camera extension, as Mark One ships for the E-M5). Neither is built. |
+| S2 | It starts from the EPM2Mod app with one click, without a password or the Terminal. | W1, W16, W17 | **Not yet.** Today it is a command, and the helper is built with the Xcode tools. The app (web/apps/local) gets a Webcam screen, and a release has to ship the helper already built. |
+| S3 | The picture is sharp, smooth and in sync with my voice. | W3, W9, W18 | Sharp and smooth: yes (1080p, 29.9 fps measured). Sync: the computer's own delay is measured; the delay from the lens to the screen is not. |
+| S4 | It keeps going for a whole meeting. | W4, W19 | 1,000 s measured. An hour needs mains power: the camera does not charge over USB, so a meeting needs a mains adapter (a dummy battery). |
+| S5 | If the cable is knocked out, I plug it back in and the picture comes back by itself. | W10 | Yes, designed; R2 measures it. The camera switches off when the cable comes out, so the user switches it on again. |
+| S6 | Nothing fills my card, and my normal movies still record fine. | W5, W6, W20 | Yes: no movie is written during the call, empty movie files are deleted, a movie afterwards records normally (R2). |
+| S7 | I can take a photo during a call without the video dying. | W13 | Partly: the picture pauses for 3 to 4 s at each photo (measured), then comes back. |
+| S8 | When something is wrong, it tells me in plain words what to do. | W11, W16 | Yes for the command; the app shows the same sentence. |
+| S9 | I can make the picture smaller when my computer or my call is slow. | W12 | Yes. |
+| S10 | Afterwards my camera is as I left it. | W8, W14 | Yes: card writes on again, Debug Log back to its old value. |
+
+### 1.2 Checks
 
 | Id | The user gets | Measure and threshold | Where |
 |---|---|---|---|
@@ -33,6 +48,12 @@ Each requirement has one automated pass/fail check. "Fake" refers to unit tests 
 | W12 | Selectable resolution | `--width` 1920, 1280, or 640 outputs JPEGs of that width while preserving the camera's aspect ratio | fake |
 | W13 | No freeze from pressing the shutter | Pressing the shutter during a stream: the camera answers peek within 10 s and the stream resumes within 5 s | camera R2 |
 | W14 | Logs for every decision | Firmware: `usb_tools_reg`, `usb_live_start` (with parameter), and `usb_session_close` (with switch value) appear in EPM2LOG.BIN when Debug Log is On. Host: every key press, restart, reconnect, refusal, and session end is logged as a timestamped line on stderr and in the report | fake (host lines), camera R1 (log file) |
+| W15 | Zoom or Meet lists the camera | The camera appears in Zoom's and Meet's camera list and shows the picture | camera, not designed yet (gap S1) |
+| W16 | One click in the app, with the state shown | The Webcam screen: Start, then "Waiting for the camera" / "Streaming" / "Camera unplugged" / the error sentence, then Stop; each state reached in the flow test and shown in a screenshot; a blind review round with no blocker or major finding | fake (flow and UI tests), review loop |
+| W17 | No Terminal, no password | A release folder runs the webcam with no swiftc and no admin prompt | release check, not built yet (gap S2) |
+| W18 | In sync | The delay from the lens to the computer's screen, median at most 0.2 s (the camera films a flashing page) | camera, not built yet |
+| W19 | A whole meeting | 3,600 s on mains power with W3 and W4 | camera R3 |
+| W20 | No card clutter | 0 empty movie files on the card after a session and a reconnect | camera R2 (card listing over MTP) |
 
 Out of scope for this rebuild (each would be a scope change for the owner): a system camera device that apps can select without OBS (OBS Virtual Camera covers this; a macOS camera extension is a separate project, and it is U whether it requires admin approval); sound; Windows and Linux hosts (Linux requires a udev rule, which is an admin step; Windows MTP from Python is U); and glass-to-glass latency (the POC's `/latency` page; median was about 0.1 s to the page in the POC, I).
 
@@ -63,6 +84,23 @@ Firmware Debug Log events (defined in `data/logdict/events-d9a728ab19e4181d.json
 | The helper protocol (length-prefixed frames, hello, op 0 for events) | V camera, every MTP run |
 
 The helper `ptp_helper.swift` is kept unchanged because it has been tested on the camera and this host cannot compile Swift. The Python side is rebuilt from scratch.
+
+### User surface: the EPM2Mod app
+
+The app already runs a local server (`serve.py`) and a page (`web/apps/local`) in the user's login session, which is
+also where ImageCaptureCore sees the camera, so the app needs no agent. Plan:
+
+- Server: `POST /api/webcam` start and stop, `GET /api/webcam` the state (idle, waiting, streaming, camera left,
+  error with its sentence, the frame rate) and `/webcam/stream.mjpg`, the stream on the same server.
+- Page: a Webcam screen with Start and Stop, a live preview, the state in one line, and the address to paste into
+  OBS with a Copy button. Its screen state is one tested reducer in `flow.ts`, as the installer's.
+- The command `epm2mod camera webcam` stays, for developers and the camera runs.
+- S1 gap: a camera device for Zoom and Meet. OBS Virtual Camera works today, if the user installs OBS. Our own device
+  is a CoreMediaIO camera extension in a signed app: macOS asks the user to allow it once in System Settings; whether
+  that asks for an admin password is unknown (U, a probe on the owner's Mac settles it). It is a separate project
+  for the owner to decide.
+- S2 gap: the release ships the helper built and signed (the POC's `release/mac` scripts), so no Xcode tools are
+  needed.
 
 ### Host layers
 
@@ -142,6 +180,11 @@ changed, so no hook check applies; when usb-tools-6 comes into the repository (F
 | The verdicts | `test_camwebcam.Verdicts.*` | a good report passes all; a long gap, a card write and Storage mode fail W4, W5, W2 |
 | Golden transcript | `test_cammovie.Session.test_golden` | equals `cli/tests/golden/webcam-transcripts.json` |
 
+Story checks for the app (W16): `flow.test.ts` drives the Webcam reducer through every state; `App.test.tsx`
+renders each state; screenshots of each state at desktop and phone width go to a blind reviewer with a novice
+persona and tasks ("start the webcam and get it into OBS", "the cable came out, get the picture back", "stop it"),
+round after round, until no blocker or major finding remains (the owner's review loop).
+
 ## 5. Test plan, in the camera
 
 The owner handles only the physical actions a program cannot perform: plugging the cable, flipping the power switch, pulling the battery, and pressing the shutter. Everything else is run by the CLI on the owner's Mac (`ssh USER@HOST`, checkout `/path/to/buildtest`). Plug-in sequence, every time: camera off, plug in the cable, switch the camera on. Firmware: usb-tools-6 Disable IBIS (`c0754e2f4027649bb96e5c5db18f74ef34248bade6f79d7ffbcc3d4626cdfbdb`). Before R1, the CLI checks the build label; flashing is needed only if it does not read 2027.01.29.
@@ -172,6 +215,13 @@ steps, in order:
 7. "Switch the camera off, plug the cable in, switch it on." The script lists the card over MTP.
 
 Pass (W6): `check.py r2.json` finds three new MOV files, from steps 4, 5 and 6, each larger than 1,000,000 bytes.
+
+**R3, a whole meeting (S2, S4, W16, W19).** On mains power. Owner: camera off, plug in, switch on. The CLI opens
+the app's server and presses Start through `POST /api/webcam`, reads the stream for 3,600 s, then Stop, and judges
+the report with `check.py --seconds 3600`.
+
+**R4, Zoom and Meet (S1, W15).** Only after the owner decides the camera device: OBS Virtual Camera or our own
+extension.
 
 ## 6. Build status
 
