@@ -151,7 +151,7 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: 'Use the default film simulations' }).click()
     const carousel = page.getByRole('region', { name: 'Flash steps' })
     await expect(carousel).toBeVisible()
-    const dots = carousel.getByRole('button', { name: /^Step \d+:/ })
+    const dots = carousel.getByRole('button', { name: /^Slide \d+:/ })
     const count = await dots.count()
     expect(count).toBe(7)
     for (let i = 0; i < count; i++) {

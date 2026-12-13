@@ -64,7 +64,7 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
   {
     id: 'done',
-    text: 'When the lamp blinks, press ON/OFF to turn the camera off and on again, then go on below.',
+    text: 'When the lamp blinks, the update is done: press ON/OFF to turn the camera off and on again.',
     alt: 'The lamp on the front blinks and ON/OFF is pressed twice.',
     scene: { lamp: 'blink', power: 'twice' },
   },

@@ -12,7 +12,7 @@ const STYLE = `
 .fs-release .fs-key{fill:#fff}
 .fs-point{stroke-width:3}
 .fs-label{font:600 17px Helvetica,Arial,sans-serif;fill:#000}
-.fs-view{font:14px Helvetica,Arial,sans-serif;fill:#444}
+.fs-view{font:16px Helvetica,Arial,sans-serif;fill:#444}
 .fs-lamp{fill:#fff;stroke:#000;stroke-width:1}
 .fs-lit .fs-lamp{fill:#ff8a00}
 .fs-glow{fill:#ff8a00;opacity:0}
@@ -123,8 +123,8 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
             <path className="fs-key" d="M150 172h16l6 6v18h-22z" />
           </g>
           <path className="fs-line" d="M186 196v-20m-5 5l5-5l5 5" />
-          <text className="fs-label" x="142" y="190" textAnchor="end">
-            SD card
+          <text className="fs-label" x="196" y="190">
+            Bottom cover
           </text>
         </>
       )}
@@ -147,7 +147,7 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
           {{ blink: 'Lamp blinks', lit: 'Lamp lit', lights: 'Lamp lit' }[lamp]}
         </text>
       )}
-      <text className="fs-view" x="270" y="200">
+      <text className="fs-view" x="322" y="200">
         Front
       </text>
     </svg>

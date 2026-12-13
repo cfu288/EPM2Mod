@@ -62,7 +62,7 @@ export function FlashSteps() {
           start.current = null
         }}
       >
-        <figure aria-roledescription="slide" aria-label={`Step ${String(index + 1)} of ${String(last + 1)}`}>
+        <figure aria-roledescription="slide" aria-label={`Slide ${String(index + 1)} of ${String(last + 1)}`}>
           <div className="mx-auto max-w-md">
             <FlashDrawing step={step} />
           </div>
@@ -78,7 +78,7 @@ export function FlashSteps() {
         <button
           type="button"
           className={arrow}
-          aria-label="Previous step"
+          aria-label="Previous slide"
           disabled={index === 0}
           onClick={() => {
             dispatch({ type: 'prev' })
@@ -91,7 +91,7 @@ export function FlashSteps() {
             <button
               key={s.id}
               type="button"
-              aria-label={`Step ${String(i + 1)}: ${s.text}`}
+              aria-label={`Slide ${String(i + 1)}: ${s.text}`}
               aria-current={i === index ? 'step' : undefined}
               className="group flex size-8 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
               onClick={() => {
@@ -108,7 +108,7 @@ export function FlashSteps() {
         <button
           type="button"
           className={arrow}
-          aria-label="Next step"
+          aria-label="Next slide"
           disabled={index === last}
           onClick={() => {
             dispatch({ type: 'next' })
@@ -117,21 +117,20 @@ export function FlashSteps() {
           <ChevronRightIcon aria-hidden="true" className="size-5" />
         </button>
       </div>
-      {index >= HOLD_OK + 1 && (
-        <p className="text-ink-soft text-sm">
-          If the screen shows the live picture instead, turn the camera off and{' '}
-          <button
-            type="button"
-            className="hover:text-ink underline"
-            onClick={() => {
-              dispatch({ type: 'go', index: HOLD_OK })
-            }}
-          >
-            go to step 3 (Hold OK)
-          </button>
-          .
-        </p>
-      )}
+      {/* the note keeps its place on the first slides, so the page does not move when it shows */}
+      <p className={`text-ink-soft text-sm ${index > HOLD_OK ? '' : 'invisible'}`} aria-hidden={index <= HOLD_OK}>
+        If the screen comes on instead of the lamp, turn the camera off and{' '}
+        <button
+          type="button"
+          className="hover:text-ink underline"
+          onClick={() => {
+            dispatch({ type: 'go', index: HOLD_OK })
+          }}
+        >
+          go back to slide {HOLD_OK + 1}/{FLASH_STEPS.length} (Hold OK)
+        </button>
+        .
+      </p>
     </section>
   )
 }

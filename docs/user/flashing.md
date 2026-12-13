@@ -23,7 +23,7 @@ The owner tested this procedure on an E-PM2 with both stock and modified firmwar
 | 4. Keep holding OK and press ON/OFF. | <img src="../images/flashing/04-power-on.svg" width="320" alt="OK stays held down while ON/OFF on top is pressed."> |
 | 5. When the orange lamp on the front stays lit, let go of OK. | <img src="../images/flashing/05-let-go.svg" width="320" alt="The lamp on the front lights and OK is let go."> |
 | 6. Do not touch or turn off the camera while the lamp stays lit, 1 to 2 minutes. | <img src="../images/flashing/06-wait.svg" width="320" alt="The lamp on the front stays lit while the camera writes the update."> |
-| 7. When the lamp blinks, press ON/OFF to turn the camera off and on again, then go on below. | <img src="../images/flashing/07-done.svg" width="320" alt="The lamp on the front blinks and ON/OFF is pressed twice."> |
+| 7. When the lamp blinks, the update is done: press ON/OFF to turn the camera off and on again. | <img src="../images/flashing/07-done.svg" width="320" alt="The lamp on the front blinks and ON/OFF is pressed twice."> |
 <!-- END flash-steps -->
 
 ## Check
