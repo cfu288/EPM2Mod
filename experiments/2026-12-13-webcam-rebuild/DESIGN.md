@@ -99,12 +99,12 @@ interfaces: `camlink.Transport` (peek, live, shell, read, events, close), `campr
 
 | Item | Why it is needed first | Who |
 |---|---|---|
-| F1 usb-tools-6 firmware (generator, spec, build description, log dictionary) | The camera runs need a build the repository can make and check | open: the tethering note keeps it on `feat/usb-live-view` until a build is pinned |
+| F1 usb-tools-6 firmware (generator, spec, build description, log dictionary) | The camera runs need a build the repository can make and check | done (owner decision): `aa0fa172`; `build make usb-tools-6` gives c0754e2f (Disable IBIS) and 72b6d3ac (standard), the flashed sha256s; boot-test and update-path-test pass on both |
 | F2 `camlink`, F3 `macptp` and `ptp_helper.swift` | The only no-root transport | tethering session |
-| F4 `camprim`, F5 `camrecipes` | Layers 1 and 2 | tethering session |
+| F4 `camprim`, F5 `camrecipes` | Layers 1 and 2 | layer 1 checks only the allow-list and the never-send list, layer 0 none (owner decision; tethering session, `4d341ad6`). One typed primitive per allowed line, DeleteObject, coverage test: webcam session, `85283410` (owner decision); `camprim.py` is the webcam session's until it reports done |
 | F6 fake camera, golden transcripts | Tests follow camera records | tethering session (`cli/tests/fakecam.py`); the webcam's encoder fake is `cli/tests/fake_encoder.py` |
 | F7 `camprim.Key.MOVIE = 4617` | The movie key is the only way the webcam starts a recording | webcam, one commit on the foundation |
-| F8 the helper's hello (USB product id) kept on the transport | W2 reads it | request to the foundation |
+| F8 the helper's hello (USB product id) kept on the transport | W2 reads it | done, `e32c3789` |
 
 Webcam-only layers live in their own modules, so the two features do not edit the same file: `cammovie` (layer 1
 words of the encoder and the card, layer 2 `MovieRecorder`) and `camwebcam` (layer 3).
@@ -151,12 +151,10 @@ Results go into one camera-log entry, `docs/camera-log/YYYY-MM-DD-webcam-1.md`, 
 
 **R1, the long run (W1 to W5, W7 to W9, W14).** Owner: camera off, plug in, switch on. Then the CLI runs:
 
-1. `uv run epm2mod camera agent status` (verifies the agent is running, the camera is detected, and the product ID is 0x012F).
-2. Debug Log On: a hand step until a command sets setting 447 over MTP (open question 5): Custom Menu J, Debug Log, On.
-3. `uv run epm2mod camera webcam --seconds 1100 --report r1.json`, with `curl -s localhost:8484/stream.mjpg` attached as a second client for 30 s.
-4. `uv run python experiments/2026-12-13-webcam-rebuild/check.py r1.json`.
+1. `uv run epm2mod camera webcam --seconds 1100 --report r1.json`, with `curl -s -m 30 -o /dev/null http://127.0.0.1:8484/stream.mjpg` alongside as a second client. The command sets Debug Log On at the start (setting 447 over the cable) and writes the user's value back at the end; at the session start it deletes every 0-byte MOV of earlier sessions.
+2. `uv run python experiments/2026-12-13-webcam-rebuild/check.py r1.json`.
 
-Pass: `check.py` prints PASS for W2, W3, W4, W5, W7, W8, W9, and the W14 host lines, and exits 0. Next, the owner switches the camera off, removes the card, and inserts it into the Mac; the CLI runs `uv run epm2mod log decode` on EPM2LOG.BIN. Pass (W14): all three firmware events appear, and `usb_session_close` has a value above 1.
+Pass: `check.py` prints PASS for W2, W3, W4, W5, W7, W8, W9, and the W14 host lines, and exits 0. The CLI then reads EPM2LOG.BIN over MTP and decodes it with `uv run epm2mod log decode` (U: GetObject of the log file over MTP; if it fails, this one check needs the card in the Mac). Pass (W14): all three firmware events appear, and `usb_session_close` has a value above 1.
 
 **R2, recovery and movies (W6, W10, W13).** The run script `experiments/2026-12-13-webcam-rebuild/r2.py r2.json`
 drives the webcam session in-process, prints each hand step as a prompt, waits for Enter and records the time. Hand
@@ -185,10 +183,14 @@ are clean.
 
 ## 7. Open questions
 
-1. Whether layer 1 should cover every allow-list entry (the owner's 1:1 idea) or only the lines features actually send. This rebuild takes the second approach; the first would add about 50 unused functions.
-2. Empty 0-byte MOV files: each recording start leaves one behind (V, EMPTY-MOV.md), though the MTP listing does not show them during the session (V, results-13 run 4). Fixing this requires a firmware change (EMPTY-MOV.md option 1).
-3. A shipped, signed helper so releases do not require Xcode tools: the POC has `release/mac` scripts, but the hardened-runtime helper has not yet been tested on a camera (U).
-4. Physical shutter press during a button-started stream (W13): not yet measured (U); run R2 will settle it.
-5. Setting Debug Log over MTP from the CLI (setting 447 is allowed; the line over MTP is not yet camera-tested).
-6. The foundation keeps the op checks (peek range, live parameters) in layer 0 (`camlink.LiveSession`); the
-   rebuild spec of `docs/webcam-rebuild-spec` puts all checks in layers 1 and 2. A design decision for the owner.
+Decided by the owner (2026-12-13): the firmware is in the repository (F1); checks are in layer 1 (allow-list only)
+and layer 2 (state), none in layer 0; layer 1 has one primitive per allowed line; the empty-MOV cleanup runs at the
+start of every writes-off session; Debug Log is set over the cable, never by hand; the agent is already installed on
+the owner's Mac.
+
+1. Physical shutter press during a button-started stream (W13): not yet measured (U); R2 settles it.
+2. Reading EPM2LOG.BIN over MTP for W14's firmware events (U).
+3. Release item, out of scope now: a shipped, signed helper, so a release needs no Xcode tools (the POC's
+   `release/mac` scripts; the hardened-runtime helper has not reached a camera, U).
+4. The 9 screen-grab lines of the allow-list have no layer 1 primitive: the guard lets only card runner scripts send
+   them, never the cable.

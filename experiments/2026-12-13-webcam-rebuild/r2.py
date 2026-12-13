@@ -17,6 +17,7 @@ from epm2mod import cammovie, camprim, camshell, camwebcam, macptp
 ROOT = Path(__file__).resolve().parents[2]
 allow = camshell.AllowList.load(json.loads((ROOT / "data/cam/allow.json").read_text()))
 out = {"steps": []}
+kept = {}  # the user's Debug Log value, across every session of the run
 began = time.monotonic()
 
 
@@ -34,7 +35,7 @@ def session():
     thread = threading.Thread(
         target=camwebcam.run,
         args=(
-            lambda: cammovie.open_recorder(lambda: macptp.open_mtp(allow), say),
+            lambda: cammovie.open_recorder(lambda: macptp.open_mtp(allow), say, kept),
             camwebcam.Decoder(640),
             camwebcam.Latest(),
             report,
