@@ -1,5 +1,5 @@
 {
- "about": "The compiled form of a camera script (EPM2CMD.BIN) and the emulator set-up of its check. One source: the firmware generator gen/card-runner/mkspec.py fills runner.s from `format`, and `epm2mod script` compiles, reads and checks with it. `format.keys` is in operation order: the first key is operation 0. `lab` belongs to the build data/builds/runner-2.json: `log_put` is log-menu's record routine, `run_byte` the runner's byte that is 1 during a run, `setd0` a stand-in for start check 15, and the walks are keys from live view (`arm`: Custom Menu J, Run EPM2CMD.BIN, On; `debug_log_on`: Custom Menu J, Debug Log, On; `history`: another place in the menus; `mode_m`: shooting mode M); `files` names what a check writes into a run's folder.",
+ "about": "The compiled form of a camera script (EPM2CMD.BIN) and the emulator set-up of its check. One source: the firmware generator gen/card-runner/mkspec.py fills runner.s from `format`, and `epm2mod script` compiles, reads and checks with it. `format.keys` is in operation order: the first key is operation 0. `lab` belongs to the build data/builds/runner-2.json: `log_put` is log-menu's record routine, `run_byte` the runner's byte that is 1 during a run, `setd0` a stand-in for start check 15, and the walks are keys from live view (`arm`: Custom Menu J, Run EPM2CMD.BIN, On; `debug_log_on`: Custom Menu J, Debug Log, On; `history`: another place in the menus, after the writes of `history_sets`: values a camera remembers between runs, which a script must set itself, as the owner's camera held them where they differ from the lab (527 the RAW Data Edit cursor on Custom2, from the settings table of the release test of 2026-12-10; menu help 433 Off is left out: in the emulator a later write of 433 then does not open the help box, on the camera it does); `mode_m`: shooting mode M); `files` names what a check writes into a run's folder.",
  "format": {
   "magic": "EPC",
   "version": 2,
@@ -35,6 +35,7 @@
   "arm": "MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN DOWN DOWN RIGHT DOWN OK",
   "debug_log_on": "MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN DOWN RIGHT DOWN OK",
   "history": "MENU RIGHT OK DOWN RIGHT DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN MENU DOWN DOWN DOWN",
+  "history_sets": [[527, 1]],
   "mode_m": "MENU UP OK",
   "files": {"config": "cfg.json", "record": "replay.json", "transcript": "transcript.txt"},
   "keep_files": ["/EPM2LOG.BIN"],
