@@ -31,9 +31,14 @@ if [ $# -eq 0 ] && [ -n "$PID" ] && ps -p "$PID" -o command= 2>/dev/null | grep 
 fi
 
 mkdir -p "$DEST" || { message "EPM2Mod could not make its folder: $DEST"; exit 1; }
-# a new or changed app: replace the code and data, keep the downloads and the log
-if ! diff -rq -x .uv -x firmware -x build -x start.log -x __pycache__ "$SRC" "$DEST" >/dev/null 2>&1; then
-  find "$DEST" -mindepth 1 -maxdepth 1 ! -name .uv ! -name firmware ! -name build ! -name start.log -exec rm -rf {} +
+# a new or changed app: replace the code and data, keep the downloads, the log, the running server's pid and the
+# camera agent's files (`epm2mod camera agent install` puts its helper, socket and log in this folder: removing the
+# socket cut every camera command off from the agent, camera run A1 2026-12-13)
+# (a difference is any line of diff other than one of those files at the top of the folder)
+if diff -rq -x .uv -x firmware -x build -x __pycache__ "$SRC" "$DEST" 2>&1 |
+  grep -qvE "^Only in $DEST: (start\.log|server\.pid|ptp-agent\..*|ptp_helper.*)\$"; then
+  find "$DEST" -mindepth 1 -maxdepth 1 ! -name .uv ! -name firmware ! -name build ! -name start.log ! -name server.pid \
+    ! -name 'ptp-agent.*' ! -name 'ptp_helper*' -exec rm -rf {} +
   # u+w: a copy keeps the app's modes, and the next new app must be able to replace it
   cp -R "$SRC/." "$DEST/" && chmod -R u+w "$DEST" || { message "EPM2Mod could not copy its files to $DEST"; exit 1; }
 fi

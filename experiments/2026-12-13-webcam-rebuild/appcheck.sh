@@ -37,10 +37,11 @@ for _ in $(seq 180); do  # the first start also downloads PyAV
   [ "$STATUS" = streaming ] || [ "$STATUS" = error ] && break
   sleep 1
 done
-[ "$STATUS" = streaming ]; check "the webcam streams (A1.2): $STATUS $(api "http://127.0.0.1:$PORT/api/webcam")" $?
+SEEN=$(api "http://127.0.0.1:$PORT/api/webcam")
+[ "$STATUS" = streaming ]; check "the webcam streams (A1.2): $SEEN" $?
 
 PARTS=$(curl -s --max-time "$RUN" "http://127.0.0.1:8484/stream.mjpg" | grep -ac 'Content-Type: image/jpeg')
-[ "$PARTS" -ge $((RUN * 25)) ]; check "OBS's address served $PARTS pictures in $RUN s, at least 25 a second (A1.3)" $?
+[ "${PARTS:-0}" -ge $((RUN * 25)) ]; check "OBS's address served $PARTS pictures in $RUN s, at least 25 a second (A1.3)" $?
 
 api -X POST "http://127.0.0.1:$PORT/api/quit" >/dev/null
 for _ in $(seq 60); do kill -0 "$APP" 2>/dev/null || break; sleep 1; done
@@ -48,5 +49,5 @@ for _ in $(seq 60); do kill -0 "$APP" 2>/dev/null || break; sleep 1; done
 for line in "Rec View written back" "brightness back" "Debug Log written back" "session ended"; do
   grep -q "webcam: .*$line" "$LOG"; check "the log says: $line (A1.5)" $?
 done
-grep 'webcam: ' "$LOG" | tail -n 8
+grep 'webcam: ' "$LOG" | grep -E 'mode |Rec View|brightness|Debug Log|session' | tail -n 12
 exit $FAILED
