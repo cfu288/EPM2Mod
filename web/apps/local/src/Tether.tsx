@@ -20,6 +20,7 @@ function statusLine(run: TetherState | null): string {
     case 'waiting':
       return 'Waiting for the camera.'
     case 'connected':
+      if (nothingKept(run)) return 'Connected to the camera, but nothing will reach the folder.'
       return "Connected to the camera. Take photos with the camera's shutter button or with Take a photo."
     case 'reconnecting':
       return 'The camera is disconnected.'
@@ -51,7 +52,7 @@ const photoName = (path: string) => (path.split(/[\\/]/).pop() ?? path).replace(
 
 /** The status's color: green connected, amber waiting or disconnected, red stopped by a failure. */
 const tone = (run: TetherState | null) =>
-  run?.status === 'connected'
+  run?.status === 'connected' && !nothingKept(run)
     ? 'border-green-700 text-green-800'
     : run?.status === 'failed'
       ? 'border-red-700 text-red-800'
@@ -61,8 +62,8 @@ const tone = (run: TetherState | null) =>
 
 function StatusIcon({ run }: { run: TetherState | null }) {
   const icon = 'mt-1 size-5 shrink-0'
-  if (run?.status === 'connected') return <CheckCircleIcon aria-hidden="true" className={icon} />
-  if (run?.status === 'failed' || run?.status === 'reconnecting')
+  if (run?.status === 'connected' && !nothingKept(run)) return <CheckCircleIcon aria-hidden="true" className={icon} />
+  if (run?.status === 'failed' || run?.status === 'reconnecting' || nothingKept(run))
     return <ExclamationTriangleIcon aria-hidden="true" className={icon} />
   if (run?.status === 'waiting') return <ArrowPathIcon aria-hidden="true" className={`${icon} animate-spin`} />
   return null
@@ -311,8 +312,8 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
             {nothingKept(run) && (
               <p role="alert" className="border-l-4 border-amber-600 pl-3 font-bold text-amber-800">
                 Nothing will reach the folder: the camera saves {run?.camera_saves === 'raw' ? 'RAW only' : 'JPEG only'}{' '}
-                and Files to keep is {run?.only === 'raw' ? 'RAW only' : 'JPEG only'}. Change the camera&apos;s picture
-                quality, or press Stop, then Change settings.
+                and Files to keep is {run?.only === 'raw' ? 'RAW only' : 'JPEG only'}. On the camera, set MENU →
+                Shooting Menu 1 → image quality (K) to a RAW+JPEG option, or press Stop, then Change settings.
               </p>
             )}
             {run?.status === 'waiting' && (
