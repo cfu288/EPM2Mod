@@ -8,16 +8,33 @@ Labels: **V** verified (a camera run, a lab run, or the firmware bytes, cited), 
 
 ## 1. Requirements
 
-### What a photographer expects
+### How photographers tether, and the stories
 
-Based on Capture One and Lightroom tethered capture, as well as `gphoto2 --capture-tethered` and `gphoto2 --capture-image-and-download`:
+The sources are in [RESEARCH.md](RESEARCH.md). In short: photographers tether in the studio (product, food, portrait)
+to check focus on a big screen, to show the client and to rate shots as they come in. The photos land in their
+editor, Capture One or Lightroom, which names and files them. No editor tethers an Olympus PEN today: Lightroom's
+list has no Olympus, Capture One has no plans for Olympus, and OM Capture covers only OM-1 and E-M1 bodies. For such
+cameras the documented route is a small camera-control program that saves into a folder the editor watches: Capture
+One's Hot Folder or Lightroom's Auto Import.
 
-- Trigger the shutter using either the camera's own shutter button or the computer.
-- Save each photo soon after capture into a chosen folder, keeping the camera's file name.
-- Choose which file formats to keep: JPEG, RAW, or both.
-- Never duplicate a photo, never download photos taken before the session, and never lose a photo if the cable is unplugged and plugged back in.
-- Work standalone or while the camera streams as a webcam.
-- Require no admin rights: Capture One and Lightroom run as a normal user and talk to the camera through the platform's camera framework (ImageCaptureCore on macOS). As the owner put it: "if it breaks our tool it breaks professional tools like capture one" (2026-12-12), and "sudo [is] a breaking blocker, useless if needed" (2026-12-11).
+**So our tool fits in as that camera-control program:** it puts each photo into the folder the editor watches. It has
+no viewer of its own.
+
+| # | Story (first person) | Source | Checks |
+|---|---|---|---|
+| S1 | My E-PM2 isn't supported by Capture One or Lightroom tethering, so I point a small program at my Capture One session's Capture folder (Hot Folder) or a Lightroom Auto Import folder, and my editor does the rest. | Adobe tethered camera list; Capture One forum; Tether Tools hot folder tip | R3, R4, R15 |
+| S2 | I take a photo and a few seconds later it is big on my screen in my editor, so I can check focus and show the client. | Tether Tools product and food guides; Fstoppers | R6 |
+| S3 | I press the shutter on the camera, or trigger it from the computer when the camera is out of reach. | gphoto2 `--capture-tethered`; Smart Shooter in the Tether Tools tip | R1, R2 |
+| S4 | Each photo arrives once and complete, JPEG and RAW as I shoot them; my editor names and files it. | Capture One Next Capture Naming; Lightroom Auto Import naming | R4, R5, R7, R8 |
+| S5 | When the connection drops (cable, battery, the camera sleeping), I plug back in and carry on; nothing is lost and nothing comes twice. | Capture One troubleshooting; Tether Tools connectivity guide; Canon and Adobe forums | R8, R9, R10 |
+| S6 | I install nothing that asks for an admin password, and the camera keeps working as before when I unplug it. | Capture One and Lightroom run as the user; the owner on sudo | R12, R13 |
+| S7 | If I compose on the computer with live view, shooting does not break it. | Capture One Live View | R11 |
+
+R15 is new: **the editor imports each file once, complete.** A file must appear in the folder in one step, under a
+name the watcher takes only when it is whole. `save` writes `NAME.part` and renames it; whether Capture One's Hot
+Folder and Lightroom's Auto Import skip `.part` files is unknown (U). Lightroom's Auto Import also needs an empty
+folder and moves each file out (Adobe), so duplicates must never be judged by what is in the folder: the run's own
+record of what it wrote decides (V in the code: `Watcher.taken`).
 
 ### What the owner said (session transcript)
 
@@ -27,7 +44,7 @@ Based on Capture One and Lightroom tethered capture, as well as `gphoto2 --captu
 - "MTP is only accessible when the camera is off" (2026-12-12): the camera displays its USB screen only if the cable is connected while the camera is turned off. The required sequence is: turn the camera off, plug in the cable, and turn it on.
 - Fix the root issue rather than adding a workaround (2026-12-12 goal note).
 
-### Requirements and their checks
+### The checks
 
 Each check produces a programmatic verdict. "Fake" refers to the simulated camera used in unit tests (`cli/tests/fake_ptp_helper.py` and an in-process fake link). "Camera" refers to a run in section 6.
 
@@ -47,6 +64,7 @@ Each check produces a programmatic verdict. "Fake" refers to the simulated camer
 | R12 | No admin rights on the user path | `sudo` in the command, its help, or its guide | none | unit test over the command registry and the guide |
 | R13 | Read-only card access: tethering sends no operation that writes to the card | ops sent, checked against `camlink.READ_OPS` plus the shell's shutter lines | only those | fake (transcript rule); `camprim` refuses anything else before it reaches the link |
 | R14 | Logs | the run report (JSON) and, on the camera with Debug Log On, `usb_objsync` events | every objsync answer, every refusal, and every file with its time, size, and how it was found | fake (report keys); camera T1 (the report); with `--debug-log`, the `usb_objsync` events on the card (section 7) |
+| R15 | The watching editor imports each photo once and complete | files Capture One's Hot Folder and Lightroom's Auto Import show, against the files written | each file once, its size equal | fake: a file appears only by rename (`test_camtether.Atomic`); desktop run D1 |
 
 The R6 threshold comes from the POC's photo pause during a stream (3.8 s, POC results run 3 and the webcam spec), plus one poll and reading about 15 MB at 28.6 MB/s (peek rate, `macptp.py` docstring on `feat/camera-api`, V camera 2026-12-11), totaling about 5 s (I). The POC measured 6 to 9 s per photo during a stream: its tether log on the owner's Mac (`~/usb-live/tether2/tether.log`, run 2 of the POC results) has shots at 19:34:38 and 19:35:09 and their files written 19:34:44-46 and 19:35:16-18 (V POC camera run, as the coordinator read it). T1 decides R6.
 
@@ -72,6 +90,14 @@ Measured camera facts the design respects:
 - Tether reads during the stream restart after a photo extended the pause by 1.3 s and 0.9 s (V: run 3 compared to run 1); keeping tether quiet until the first frame kept pauses to 3.77 s and 3.76 s (V per the webcam spec, section 4).
 
 **Firmware decision.** Tethering needs no new firmware. The host works on both usb-tools-6 (currently flashed) and usb-tools-7. A race condition remains on usb-tools-6 (I): a manual shutter press can start a save between the host's two 0 reads and the objsync call. usb-tools-7 closes most of this window in firmware, which is the root fix. Flashing it is run T0, offered only with the owner's agreement (one change: the guard; it is not camera-tested).
+
+### Where the photographer meets it
+
+From S1: the photographer works in Capture One or Lightroom, and our part is to fill the folder that it watches. The
+surface is `epm2mod camera tether DIR` with DIR the Capture One session's Capture folder or the Lightroom Auto Import
+folder. No window of our own is planned: no source shows Olympus users wanting one, and a viewer would repeat what
+the editor does. Starting the command from the installer page (a Start button and a folder field) is open for the
+owner to decide; it would add a screen to the page's flow reducer, its reducer tests and a UX review round.
 
 ### Host layers
 
@@ -146,6 +172,7 @@ Run all tests with: `uv run python -m unittest discover -s cli/tests` (in the te
 | `test_camtether.NoSudo` | R12 | no `sudo` in the tether or agent commands' examples and help |
 | `test_camlayers.AllowList`, `test_camtether.ReadOnly` | R13 | layer 1 refuses ops outside its lists, peeks outside the range, unknown live parameters and never-send shell lines; the link receives nothing |
 | `test_camtether.ReportKeys` | R14 | the report records every objsync answer, refusal, reconnect, and file |
+| `test_camtether.Atomic` | R15 | while a file is written, the folder holds only `NAME.part`; `NAME` appears in one rename, complete |
 | `test_camtether.Layers` | layers | neither `camtether` nor `cli` calls a layer-1 action |
 | `test_camlayers.Helper` | link | framing over the fake helper: hello, peek, shell, events, and a helper failure |
 
@@ -162,6 +189,7 @@ Owner steps before each run: turn the camera off, plug the USB cable into the ca
 | T1 | `uv run epm2mod camera tether ~/tether/T1 --shoot 3 --raw-jpeg --debug-log --report ~/tether/T1.json` | none | photos and files in DIR; `latency_s` per photo; objsync answers; old photos | 3 photos, each with all its files, each size equal to GetObjectInfo's; every `latency_s` at most 10; 0 old photos; camera still responds at the end (exit 0) | R2, R4, R6, R7, R10, R13, R14 |
 | T2 | `uv run epm2mod camera tether ~/tether/T2 --count 3 --raw-jpeg --debug-log --report ~/tether/T2.json` | 1. Press the shutter button. 2. Wait 15 s. 3. Unplug the cable. 4. Press ON/OFF, press the shutter button, wait for the save, press ON/OFF. 5. Plug the cable back in. 6. Press the shutter button. (Unplugging the cable switches the camera off and plugging it in switches it on, owner 2026-12-13; the photo of step 4 is on the card before the reconnect, and the new session's object list holds it) | photos in DIR; reconnects; duplicates | 3 photos, each with all its files, 1 reconnect in the report, 0 duplicates, 0 old photos, exit 0 | R1, R8, R9, R10 |
 | T3 | (blocked on the webcam rebuild) `camera live` running, then `uv run epm2mod camera tether ~/tether/T3 --from http://127.0.0.1:8484 --shoot 2 --report ~/tether/T3.json` | none | same as T1, plus the stream's photo pauses | 2 photos; each pause at most 4 s (webcam spec A6) | R11 |
+| D1 (desktop, no camera) | Capture One with a Session and its Hot Folder on the Capture folder, and Lightroom Classic with Auto Import on an empty folder; then `uv run python experiments/2026-12-13-tether-rebuild/scripts/hotfolder.py DIR` writes 10 photo files the way the tether does (`camtether.save`, from 1 to 30 MB, the `.part` step slowed to 2 s) | open Capture One or Lightroom and set the folder (once) | each file shows in the editor once, complete | 10 of 10, none twice, none broken | R15 |
 | T0 (optional, needs the owner's agreement) | flash usb-tools-7, then T2 | as T2 | as T2 | as T2 | firmware guard |
 
 Pass verdicts are produced programmatically: the command prints `PASS` or `FAIL` for each threshold from its report (`camtether.verdict`), and exits with code 1 on any FAIL. After each run, record the result in a camera-log entry with a `Tested:` line following the camera-log README on `ci/camera-evidence`: the run's report path, its sha256, PASS or FAIL, and the commit.
