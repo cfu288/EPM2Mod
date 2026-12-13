@@ -277,7 +277,9 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   </li>
                   <li>If the camera shows a USB screen, choose MTP.</li>
                 </ol>
-                <p className="text-ink-soft text-sm">The photos so far are in the folder.</p>
+                <p className="text-ink-soft text-sm">
+                  The photos so far are in the folder. Photos you take with the cable out arrive once it is back.
+                </p>
               </div>
             )}
             {run?.status === 'failed' && (

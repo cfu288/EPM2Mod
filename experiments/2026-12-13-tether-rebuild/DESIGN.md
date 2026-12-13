@@ -221,8 +221,8 @@ UX review record (2026-12-13): 24 rounds, each a fresh blind reviewer with the s
 (9 states at 1280 and 390 px), a portrait-photographer persona on a Mac and five tasks. No round found a blocker.
 Rounds 22 and 24 found no major (converged); round 23's major (the way to a new folder) was fixed with a Change
 folder or settings button. Minors left open from round 24: "Keeping:" could read "Files kept:", a link gap after the
-folder path, the reconnect reassurance in the banner. The reconnect screen claims nothing about photos taken while
-the cable is out until camera run T2 shows it.
+folder path, the reconnect reassurance in the banner. Camera run T2 has since shown that photos taken
+with the cable out arrive, and the reconnect screen says so.
 
 The emulator has no USB host (MTP-OBJECTS section 5), so it cannot run the host code; the firmware lab checks for objsync are already recorded (`objlab.mjs`, V lab). Since no new firmware is offered, hookcheck, boot-test, and update-path-test have nothing new to check; T0 (usb-tools-7) has already passed them (camera log `2026-12-12-usb-tools-7.md`).
 
@@ -247,8 +247,9 @@ Pass verdicts are produced programmatically: the command prints `PASS` or `FAIL`
 | Date | Run | Result | Record |
 |---|---|---|---|
 | 2026-12-13 | T1 at e859453e: `camera tether ~/tether/T1 --shoot 3 --raw-jpeg --debug-log --report ~/tether/T1.json`, usb-tools-6 Disable IBIS, MTP | Pass: exit 0; 3 of 3 shots landed; latency 3.44, 3.62 and 3.62 s (R6 threshold 10 s); 6 complete files; no duplicates; none of the 134 files on the card before. Gap: the report recorded the settings set (10, 22 and 447 to 1), but not that they were written back; the check "settings restored" (read back stored and current after the restore, against the values saved at the start) was added after this run, so T1 does not show it | `~/tether/T1.log` and `~/tether/T1.json` on the owner's Mac, as the coordinator reported them |
+| 2026-12-13 | T2 at 603a871e: `camera tether ~/tether/T2 --count 3 --raw-jpeg --debug-log --report ~/tether/T2.json`, usb-tools-6 Disable IBIS, MTP; the owner pressed the shutter, unplugged, took a photo with the cable out, plugged back in, pressed the shutter | 3 photos landed (PC120167 before the unplug, PC120168 taken with the cable out, PC120169 after the replug), 6 complete files, no duplicates, none of the 140 files on the card before; the reconnect worked. FAIL "settings restored": 447 and 22 written back; 10 saved (5, 5) was refused after the reconnect ("value 5 for info 10 was neither seen in the lab nor read from this camera"), because the new link's guard had not seen it. Fixed in 402ec000 (the restore tells the new link's guard the values this run read at the start); fake test `test_camlayers.Settings.test_a_restore_after_a_reconnect_writes_a_value_the_lab_never_saw`. Setting 10 to be written back to 5 by hand after the run | `~/tether/T2.log` and `~/tether/T2.json` on the owner's Mac, as the coordinator reported them |
 
-T1 settles R2, R4, R6, R7 and R13 on the camera (V). R10 has no freeze in 3 shots (V for this run). The settings
+T1 settles R2, R4, R6, R7 and R13 on the camera (V). T2 settles R1, R8 and R9 (V): the photo taken with the cable out arrives after the replug, so the reconnect screen now says so. The settings restore after a reconnect waits for the next camera run. R10 has no freeze in 3 shots (V for this run). The settings
 restore check runs from the next camera run on.
 
 ## 7. Open questions
