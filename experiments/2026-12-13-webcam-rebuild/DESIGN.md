@@ -317,3 +317,133 @@ UX review loop: five rounds of a blind reviewer (screenshots of every state from
 tasks A to E). Round 1: 5 majors; round 2: 5; round 3: 4; round 4: 5; round 5: 0 blockers, 0 majors, 14 minors.
 
 Camera run A1 (`appcheck.sh DMG`): the shipped disk image, no hands. Not yet run.
+
+## 13. The whole webcam flow for a first-time Mac user: stories and pass criteria (2026-12-13)
+
+Sections 11 and 12 (on `feat/camera-extension`, draft #127) judge the Webcam screen by itself. This section judges the
+whole path from "I have an E-PM2 with EPM2Mod and a cable" to unplugging it after the call. It covers the site, the
+disk image, the app, the camera and OBS or the call app, and the gaps between them. It is numbered 13 so that it does
+not collide with #127's sections 11 and 12. The review walks the Webcam screen of #127 (`968113ff`), because that is
+the screen a release would ship.
+
+Camera facts come from the E-PM2 manual (`manual_epm2_ENU.pdf`, pages as printed). P. 97: "Turn the camera off and
+connect it to the computer. Turn on the camera. The selection screen for the USB connection is displayed. Press FG to
+select [Storage]. Press Q." The screen is titled USB and lists MTP, Storage, Print and Exit. P. 73 and p. 113: USB Mode
+in Custom Menu tab U (Disp/8/PC), default Auto ("Choose [Auto] to display USB mode options every time the camera is
+connected"). P. 70: the Custom Menu is shown only after Setup Menu > c/# Menu Display > c Menu Display > On (default
+Off, p. 112). P. 97: "Data transfer is not guaranteed ... Computers with a USB port added by means of an extension
+card". Owner, 2026-12-12: the USB screen appears only when the cable is plugged in while the camera is off.
+
+### 13.1 Stories
+
+| Story | I expect |
+|---|---|
+| F1 | I read on the EPM2Mod site that my camera can be a webcam, and what I need: a Mac, the cable, and the right firmware. |
+| F2 | I download EPM2Mod and install it as the site says, and it is ready for both the installer and the webcam. |
+| F3 | I open EPM2Mod and find the webcam on the first screen, with no developer words. |
+| F4 | Before I plug anything in, I know whether my camera's firmware can do the webcam, and if not, EPM2Mod puts the right firmware on my card. |
+| F5 | I plug the camera in, the camera asks how to connect, I make the choice the page told me, and the page shows me it works. |
+| F6 | I show the picture in OBS, or I pick the camera in Zoom, Meet or FaceTime. |
+| F7 | During the call I know what the camera does (its screen, its battery, a photo if I press the shutter). |
+| F8 | When I am done I stop, close EPM2Mod and unplug, and my camera is as before. |
+| F9 | When something goes wrong (wrong choice on the camera, a dock, old firmware, another app holding the camera, EPM2Mod closed during the call, a low battery), the page says what happened and what I do next, and that works. |
+
+### 13.2 Settled decisions (reviewers do not reopen them)
+
+- G1. Start works without the Zoom, Meet and FaceTime box (12.7 D1); the box only adds the camera to call apps (D2).
+- G2. Install is: drag EPM2Mod to Applications, eject the disk image, open EPM2Mod from Applications (12.7 D4).
+- G3. macOS only this round (owner, 2026-12-13). Windows and Linux are out of scope.
+- G4. The app is a page in the browser with EPM2Mod's server behind it (section 2).
+- G5. The per-screen criteria of 12.7 stay as written; this section adds flow criteria.
+- G6. The camera's monitor is dimmed during a session to save the battery (`cammovie._screen_off`); the page shows the
+  picture instead.
+- G7. The Webcam screen has no photo button; a press of the camera's shutter takes a photo and pauses the picture about
+  4 s (section 9).
+- G8. Which firmware a release ships is the owner's decision. The criteria judge only what the user is told and
+  whether the path works.
+
+### 13.3 Pass criteria
+
+Each criterion is checked on the e2e screenshots (1280 and 390 px), the site page, or the server's own sentence (the
+real text from `cli/src/epm2mod`, not the e2e fake's text). A finding is major only if it breaks one of them.
+
+| Id | Step | Pass when |
+|---|---|---|
+| X1 | F1 site | The site names the webcam on a page a visitor reaches from the home page, with what it needs: a Mac, the USB cable, and the firmware it needs (name or date as the camera's Firmware screen shows it). |
+| X2 | F2 site | The site's macOS Start step says what G2 says: drag to Applications, eject, open from Applications. It does not say that dragging is optional. |
+| X3 | F2 Gatekeeper | The site or the app says what to select when macOS asks about opening an app from the internet, using macOS's own button names. |
+| X4 | F3 entry | The first screen's webcam entry has no "developer", "build" or "release" words, and does not say the feature cannot work. |
+| X5 | F4 firmware | Before Start, the user can learn which firmware date the webcam needs; when the camera's firmware lacks it, the sentence names a path that EPM2Mod itself offers (no build name such as webcam-2, no "flash" without the steps). |
+| X6 | F5 order | The plug step names the physical order of manual p. 97 and the owner's note: camera off, cable in, camera on, then the USB screen. |
+| X7 | F5 choice | The plug step names the camera's own screen and choice: on the USB screen, MTP, with the arrow pad and OK. |
+| X8 | F5 no menu | The page says what to do when the USB screen does not appear (USB Mode not Auto), with the camera's menu path: Custom Menu > U > USB Mode > Auto (and how to show the Custom Menu). |
+| X9 | F5 feedback | After Start the page says what the user should see on the camera, including that its monitor goes dark during the stream (G6). |
+| X10 | F6 OBS | The OBS steps reach a picture with OBS's own names (Sources, +, Media Source, Local File, Input), and say what to do if it stays black. |
+| X11 | F6 calls | Call apps: one line each for Zoom, Meet and FaceTime saying where to choose EPM2Mod E-PM2 (12.7 c6). |
+| X12 | F7 battery | Before or during a long session the page says the camera does not charge over USB, so a long call needs a full battery or mains power. |
+| X13 | F7 photo | The page says what a shutter press does during the stream (a photo, the picture pauses for a few seconds) or the press is harmless and needs no word. Passes if no criterion breaks when the user presses it. |
+| X14 | F8 stop | Stop is shown while live, and the stopped state says what the call or OBS now shows. |
+| X15 | F8 close | The page says how to close EPM2Mod when done, and what happens to the camera if the tab is closed while streaming. |
+| X16 | F8 unplug | The page says when it is safe to unplug, and that the camera's settings come back. |
+| X17 | F9 Storage | Error after the user chose Storage (or Print): the sentence says to unplug, switch off, plug in, switch on and choose MTP (the order of X6). |
+| X18 | F9 dock | The no-camera sentence or the plug step names a direct cable to the Mac as the thing to try when a hub or dock is used. |
+| X19 | F9 other app | When another app (Photos, Image Capture) holds the camera, the sentence names the app or the action (quit it), not only "the operation couldn't be completed". |
+| X20 | F9 tab closed | Reopening EPM2Mod after the tab was closed during a session shows the running session and Stop, within one action. |
+| X21 | F9 low battery | The low-battery sentence says how to charge (the camera does not charge over USB: take the battery out and use the charger) and is one sentence with one Start. |
+| X22 | F9 battery dies | When the battery dies during the stream, the page does not tell the user only that the cable is out; it names the battery too. |
+| X23 | F9 no card | The no-card sentence names the steps in the camera's order (unplug, off, card, then the plug step). |
+| X24 | All | Every error state shows one next action that works, and no raw code, internal name (helper, ImageCaptureCore, port, build name) or "Then select Start" after an instruction that already says to start again. |
+
+Task scripts for the reviewer rounds (each round walks all of them):
+
+- T1 First time, OBS: from the site's home page to the picture in OBS (site text, first screen, 01, 02, 05, 06, 08).
+- T2 First time, Zoom: from the disk image to a picture in Zoom (site text, 12, 01, 03, 04, 05, 06, 07).
+- T3 The camera: every hand step on the camera, from the camera in a bag to the end of the call (the plug step text, the manual facts above, 05, 06, 10).
+- T4 Something is wrong: each error screen (11-*, 09), say what you would do next and whether it works.
+- T5 Done: stop, close EPM2Mod, unplug, and the next day start again (10, 04, the first screen).
+### 13.4 The walk (2026-12-13)
+
+Screenshots: a capture spec run against the built app of `feat/camera-extension` (`968113ff`) with a fake server
+answering the real sentences of `cli/src/epm2mod` (not the e2e fake's), at 1280 and 390 px, 39 files (kept outside
+the repository). Physical steps: from 13's manual quotes.
+
+The physical steps, in order: format the card in the camera, put it in, check Firmware (Setup Menu); show the Custom
+Menu if needed; check USB Mode (Custom Menu tab U) is Auto; camera off; cable straight into the Mac; camera on; on
+the USB screen press up or down to MTP, press OK; the monitor then goes dark once the session starts; at the end, Stop,
+then unplug (the camera switches off with the cable).
+
+Verdicts: 7 pass (X3, X6, X10, X11, X13, X14, X20), 17 fail. My walk, round 1 and round 2 agree on every criterion,
+except that round 1 failed X20 for want of a screenshot. Round 2 had the screenshot (reopened while live, then one
+press shows Stop) and passed it. No code changed between rounds, so a third round was not run.
+
+| Id | What the user sees | Why it fails | Label |
+|---|---|---|---|
+| X1 | No site page names the webcam, OBS, Zoom or USB | The user never learns the feature exists or what it needs | V (site source) |
+| X2 | Site Start step: "Drag it to Applications if you want to keep it." | Contradicts G2; the call-app box then sends the user to the move steps (screen 12) | V |
+| X4 | First screen: "It needs EPM2Mod's developer webcam firmware on the camera, which is not in a release yet." | Says the feature cannot work, in developer words | V |
+| X5 | Nothing before Start names the firmware. With the release firmware (pinned `myset-panel-14`, no webcam spec): "flash the EPM2Mod build webcam-2 ..." | A build name, "flash" with no steps; Back to the installer offers only the pinned build, so there is no way forward (e2e's fake text, "install this installer's firmware", applies only when a webcam build is pinned) | V (`serve.webcam_firmware`, `cammovie.Firmware`) |
+| X7 | "If the camera's screen asks how to connect, choose MTP (not Storage)." | No USB screen name, no arrow pad and OK (manual p. 97) | V |
+| X8 | Nothing about USB Mode | With USB Mode on Storage or MTP the USB screen never appears; the Custom Menu is hidden by default (p. 70, p. 112) | V |
+| X9 | Nothing about the camera's monitor | The session dims it and turns the backlight off; the user may think the camera froze | V (`cammovie._screen_off`) |
+| X12 | Nothing about battery or mains | The camera does not charge over USB; a long call drains it | V |
+| X15 | "Keep this page open during the call." only | No way to close EPM2Mod is named; a closed tab leaves the session running (the server's idle stop skips a running webcam) | V (`serve.App.idle`) |
+| X16 | Stopped state says nothing about unplugging | The user does not know when it is safe, or that the settings come back | V |
+| X17 | No-camera sentence: "connect it, switch it on and choose MTP on its USB screen" | After Storage the camera is already on and plugged in; without "unplug, switch off" the USB screen does not appear again | V (`ptp_helper.swift`) |
+| X18 | No mention of a hub or dock | Manual p. 97 does not guarantee added USB ports | V |
+| X19 | "The camera's session: The operation couldn't be completed." | No cause and no action; whether Photos or Image Capture holds the camera is U | I (text) |
+| X21 | "Battery low: charge the battery, then start again. Then select Start." | No charger step; two starts | V |
+| X22 | Dead battery shows "The camera is unplugged." | The battery is not named; the session reads a dead camera as a pulled cable | I (no camera run) |
+| X23 | No card: "... then do step 1 again" | Step 1 is the call-app box in #127; the plug step is step 2 | V |
+| X24 | "port 8484 ... (an epm2mod camera webcam in a Terminal window, for example)", "build webcam-2", "start again. Then select Start" | Internal names and a doubled action | V |
+
+Proposals (not criteria; for the owner): a webcam page on the site with a link from the home page; a firmware line on
+the Webcam screen before Start ("Needs EPM2Mod DATE: Setup Menu > Firmware"); a firmware-error button that opens the
+installer with the webcam firmware chosen; on the first screen, say which USB choice is for which task (the card path
+says Storage, the webcam says MTP); "No shooting live view" in plain words; the waiting state (09) also says "choose
+MTP"; drop "developer build" from the Shoot tethered line; a line in the stopped state that the camera may be
+unplugged and its screen settings are back; a card in the camera named in the plug step; a word about the 4 s pause
+at a shutter press.
+
+Unknowns: whether Photos or Image Capture opening on plug-in blocks the session, and the sentence the user then sees
+(smallest probe: Image Capture set to open Photos, plug in, Start, read `GET /api/webcam`); what a dead battery shows
+(a session run to an empty battery, reading the status line).
