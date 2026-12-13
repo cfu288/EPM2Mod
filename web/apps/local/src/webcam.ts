@@ -47,7 +47,7 @@ export function sentence(s: WebcamState): string {
         ? 'Live. OBS is receiving the picture. Keep this page open during the call.'
         : 'Live, but nothing reads the picture yet: do step 3.'
     case 'waiting':
-      return 'The camera is unplugged. Switch it off, plug it in again, switch it on, and choose MTP if it asks. The picture comes back by itself, in OBS and in the call, with nothing to redo there. If it does not come back within a minute, select Stop, then Start.'
+      return 'The camera is unplugged. Switch it off, plug it in again, switch it on, and choose MTP if it asks.'
     case 'stopping':
       return 'Stopping.'
     case 'error':
@@ -62,6 +62,15 @@ export function plain(error: string): string {
   const text = error.replace(/\s*\([^()]*0x[0-9A-Fa-f]+[^()]*\)/g, '').trim()
   const first = text.charAt(0).toUpperCase() + text.slice(1)
   return /[.!?]$/.test(first) ? first : `${first}.`
+}
+
+/** A second line under the state, for the states that need one. */
+export function detail(s: WebcamState): string {
+  if (s.status === 'waiting')
+    return 'The picture then comes back by itself, in OBS and in the call. If it does not come back within a minute, select Stop, then Start.'
+  if (s.status === 'streaming' || s.status === 'starting')
+    return 'Keep this page open while the webcam runs. OBS needs no new setup after a Stop and Start.'
+  return ''
 }
 
 /** States the page marks as a problem to act on. */

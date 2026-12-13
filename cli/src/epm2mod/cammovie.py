@@ -419,9 +419,10 @@ class MovieRecorder:
         """
         if (media := media_state(self.peek)) != MEDIA_READY:
             raise CardNotReady(
-                "no card the camera can use",
+                "the camera has no card it can use (none, full or locked)",
                 {"media state": media},
-                "switch the camera off, put in a card with free space, and switch it on: the camera needs a card to stream, though the webcam saves nothing to it",
+                "switch the camera off, put in a card with free space, switch it on, and choose MTP if it asks. "
+                "The camera needs a card to stream, though the webcam saves nothing to it",
             )
         if not camrecipes.wait_card_idle(self.cam):
             raise camrecipes.CardBusy(

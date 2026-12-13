@@ -65,7 +65,7 @@ it('says when the cable is out, and what the server says went wrong', async () =
   const { unmount } = render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
   await waitFor(() => {
-    expect(screen.getByRole('status')).toHaveTextContent('comes back by itself')
+    expect(screen.getByRole('status')).toHaveTextContent('The camera is unplugged')
   })
   unmount()
   server('error', 'Put a card in the camera that has free space.')

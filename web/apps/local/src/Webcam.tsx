@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer } from 'react'
 import { api } from './api'
-import { alarming, initialWebcam, reduceWebcam, running, sentence, type WebcamState } from './webcam'
+import { alarming, detail, initialWebcam, reduceWebcam, running, sentence, type WebcamState } from './webcam'
 
 const primary =
   'btn bg-ink hover:text-ink disabled:bg-rule justify-center px-6 py-3 text-base text-white hover:bg-white'
@@ -51,6 +51,7 @@ export function Webcam({ onBack }: { onBack: () => void }) {
       <p role="status" className={alarming(state) ? 'border-ink border-l-4 pl-3 font-bold' : ''}>
         {sentence(state)}
       </p>
+      {detail(state) && <p className="text-sm">{detail(state)}</p>}
 
       {state.status === 'streaming' && (
         <img
@@ -63,7 +64,7 @@ export function Webcam({ onBack }: { onBack: () => void }) {
       {!unavailable && (
         <ol className="list-decimal space-y-4 pl-5">
           <li>
-            {live
+            {state.status === 'streaming' || state.status === 'starting'
               ? 'The camera is plugged in.'
               : 'Switch the camera off, plug it into this computer with its USB cable, and switch it on. If the camera asks how to connect, choose MTP (not Storage).'}
           </li>
@@ -109,8 +110,8 @@ export function Webcam({ onBack }: { onBack: () => void }) {
             )}
             {live && (
               <p className="text-ink-soft text-sm">
-                Keep this page open while the webcam runs. To change the size or go back, select Stop first: Stop ends
-                the picture in OBS and in the call until you select Start again.
+                To change the size or go back, select Stop first: Stop ends the picture in OBS and in the call until you
+                select Start again.
               </p>
             )}
           </li>
@@ -120,9 +121,13 @@ export function Webcam({ onBack }: { onBack: () => void }) {
               <a className="underline" href="https://obsproject.com" target="_blank" rel="noreferrer">
                 obsproject.com
               </a>
-              ): under Sources select +, then Media Source, then OK. Untick Local File, paste this address into Input,
-              and select OK.
+              ):
             </p>
+            <ol className="list-[lower-alpha] space-y-1 pl-5">
+              <li>In OBS, find the Sources box and select + under it, then Media Source.</li>
+              <li>Keep the name it offers and select OK.</li>
+              <li>Untick Local File, paste the address below into Input, and select OK.</li>
+            </ol>
             <div className="flex flex-wrap items-center gap-2">
               <code className="border-ink border px-2 py-1 text-sm break-all">{address}</code>
               <button

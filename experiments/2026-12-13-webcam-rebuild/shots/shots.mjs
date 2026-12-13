@@ -9,7 +9,7 @@ const states = [
   ["waiting", ""],
   [
     "error",
-    "no card the camera can use (media state 0x1001): switch the camera off, put in a card with free space, and switch it on: the camera needs a card to stream, though the webcam saves nothing to it",
+    "the camera has no card it can use (none, full or locked) (media state 0x1001): switch the camera off, put in a card with free space, switch it on, and choose MTP if it asks. The camera needs a card to stream, though the webcam saves nothing to it",
   ],
 ];
 const browser = await chromium.launch();
