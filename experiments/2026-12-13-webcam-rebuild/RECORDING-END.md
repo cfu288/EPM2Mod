@@ -313,3 +313,51 @@ one CPU. So it cannot show or rule out the cache effect of 8.2.
    muxer uses the cached view (settles the I of 8.2, second point).
 2. During a recording, peek trk+404 every 100 ms for 10 s. A count that holds and then jumps by many frames at once
    is a write-back cache on the muxer's side; a count that rises by one per frame is not (settles the cache I).
+
+## 9. Why the sample table did not end the 2,402 s run (desk research, 2026-12-13)
+
+Question: on webcam-2 (frame limit lifted, card writes off) a recording ran 2,402 s with no end, past the video
+table's capacity of 53,947 samples (about 1,800 s). Why did the refusal 0xAB010003 of add-sample 0x7EEAE2C0 not end
+it? Labels as above. Nothing was run on the camera or in the emulator for this section.
+
+### 9.1 The refusal path, traced (V, bytes)
+
+| Step | Code | What it does with 0xAB010003 |
+|---|---|---|
+| 1 | 0x7EEAE93E (video slot 5, the only caller of 0x7EEAE2C0, call at 0x7EEAE94E) | `cmp 0,d0; bge` else `ret`: returns it unchanged |
+| 2 | 0x7EEAD4CD (writer add, call at 0x7EEAD52D) | `cmp 0,d0; bge` and `bra` go to the same `ret`: returns it unchanged |
+| 3 | 0x7EEABC59 (muxer main, call at 0x7EEAC014) | `cmp 0,d0; bge 0x7EEAC020` else `ret`. It returns before the near-full post (0x0B230008), before 0x7EEAC678 and before any write |
+| 4 | 0x7EEAAB0C (the muxer element's process slot, class table entry 0x7F030C24) | Not 0 and not 0x0B000002: `mov 816,d1; mov 1,a1; call 0x7EEAB927`. The input sample taken into (a3) is not released on this path (the release at 0x7EEAAC2D runs only for d0 = 0); mux+440 is cleared |
+| 5 | 0x7EEAB927 | d0 & 0xF0000000 = 0xA0000000 and a1 = 1: `call 0x7EE9DD62` |
+| 6 | 0x7EE9DD62 | If element state +24 is not 1 or 4, store 1 at element+92; then post the error to the element's listener (+36) through 0x7EE94A22 -> 0x7EE9225E |
+| 7 | Next calls of 0x7EEAAB0C | At 0x7EEAAB5D: +88 or +92 not 0 -> `jmp 0x7EEAAE5D` (clear mux+440, return). The state is not 1 or 4 while the muxer works (0x7EEAAB7D skips work in those states), so step 6 sets +92, and from then on the muxer does no work: it takes no sample, adds nothing, writes nothing |
+
+### 9.2 The candidates
+
+| # | Candidate | Verdict | Label |
+|---|---|---|---|
+| a | The muxer handles a full table (flush, fragment, moov, count reset) and goes on | **No.** No step in 9.1 tests the code or acts on it; it reaches the generic element error path. Nothing depends on a write's result there: step 3 returns before any write | V |
+| b | Counts reset at a chunk or segment boundary | **No in the add path** (8.1, V). The track init 0x7EEADF2F, the only other store of 0, is reached only from the writer's 0x7EEAD09C, called from the element slot 0x7EEAAED7 (class table entry 0x7F030BF4), a lifecycle slot that runs at the start | V callers; I that the slot runs only at the start |
+| c | The error stops the muxer, nothing stops the recording, the stream goes on | **Fits best.** At about 1,800 s the muxer goes inert (9.1 step 7) and its error is posted. The recording does not end because the app does not act on what is posted: the stop words did not change (in section 7.2, the code that reaches the QT callback 0x7E6D8900 is U). The host reads the encoder's 60 media samples (`cammovie.read_samples`), not the muxer. With writes off, a dead muxer only means that no movie is written, and nothing is written anyway | V path; I outcome |
+| d | The count never reached the capacity | No mechanism was found: the count is +404 itself (8.1) and grows by one per sample | U |
+
+Open point for (c): the encoder has 60 samples, and the dead muxer keeps the one it took and takes no more. The
+stream ran 600 s after the expected refusal, so something must free samples that go to a failed element (the
+framework's push, or the encoder reusing samples nobody gave back). That code was not found (U). The 5,391 skipped
+writes do not settle (c) against (d): the write rate varies between runs (2.08/s in run1100, 3.76/s in stage1check,
+section 1), so 5,391 by 1,800 s (3.0/s) is possible.
+
+### 9.3 Host-only peek that confirms it (no build)
+
+One writes-off run to 2,100 s, peeked every 10 s from 1,700 s:
+
+| Word | (c) predicts | Otherwise |
+|---|---|---|
+| Video trk+396/+400/+404/+408 (track found by the class 0x7F030DBC scan, `tracks.py`) | +404/+408 stop at 53,947 / 3,597 near 1,800 s and stay there (the DRAM copy lags but cannot pass the capacity; it settles once the muxer stops touching the line) | Counts keep rising or fall back near 0: (b) or (d) |
+| `writes_off` 0xBF0EB7FC (1 + writes skipped) | Stops growing within a few seconds of the freeze | Keeps growing: the muxer lives, so (c) is wrong |
+| Muxer element +24 and +92 (find it by its class table pointer, whose process slot is 0x7F030C24 = 0x7EEAAB0C, among the heap objects near the track; the exact table start is U) | +92 goes 0 -> 1 at the freeze; mux+592 (near-full post) is 1 about 2 s earlier | +92 stays 0 |
+| Cause byte 0xA02ADFF4, stop word 0xA0730810, MOV_TASK state 0xA05B03D0 | Unchanged (6, recording), frames still served | A change here means the error is acted on late |
+
+If (c) holds, the table cap only stops the card file, which is not written with writes off, so webcam-3's
+add-sample gates stay unneeded (camera log webcam-3). A writes-on movie never reaches the table: the stock frame
+limit ends it at 1,740 s at most (section 2, row A).
