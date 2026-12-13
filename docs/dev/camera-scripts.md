@@ -323,7 +323,7 @@ Decode logs with `uv run epm2mod log decode /path/to/EPM2LOG.BIN`:
 |---|---|---|
 | `cmd_arm` | `state`, `what` (`1` armed, `2` not armed: already active, `3` not armed: On at initial GUI state, `4` armed via setting 448 in `myset-panel-6` dictionary only) | Runner triggered |
 | `cmd_armrun` | `stored` (`1` cleared), `save` (`0` saved) (`myset-panel-6` dictionary only) | Before `cmd_start` of a USB-scheduled run |
-| `cmd_start` | `size`, `stamp` | Valid `EPM2CMD.BIN` loaded and checksum matched |
+| `cmd_start` | `size`, `stamp` (the build checksum) | Valid `EPM2CMD.BIN` loaded and build checksum matched |
 | `cmd_op` | `op.offset`, `op.code`, `at.state`, `at.row`, `at.tab` | Before each key, set, get, or shell op (not `wait`) |
 | `cmd_val` | `op.offset`, `op.length`, `value` | After `get` or `shell` (missing `cmd_val` means shell line did not return) |
 | `cmd_data` | `text0`, `text4` | 8-byte chunks of shell answer after `cmd_val` |
@@ -420,4 +420,12 @@ uv run python tools/shot2png.py /path/to/folder 1 /path/to/shot-1.png
 - **Variant-specific staging.** Standard and Disable IBIS images have different Shooting Menu 2 layouts. Always stage for the exact variant installed on the camera (otherwise status 9 refuses the script).
 - **Interrupted runs.** If the camera stops responding during a run, remove and reinsert the battery and decode `EPM2LOG.BIN` to see the last logged operation.
 - **Clean up and recovery.** Delete `EPM2CMD.BIN` from the card when finished. To go back from a runner build, flash `runner-2` or stock firmware ([install.md](../user/install.md)).
+- **No touch.** A script presses keys only. Test touch by hand after the run ([release test notes](../../experiments/2026-12-09-release-test/NOTES.md), section 7).
+- **AF Mode needs a mode change.** A `set` of AF Mode (291) takes effect only after the script changes the shooting mode and changes it back. On run 3 of `myset-panel-10` the writes alone left S-AF on ([release-3.src](../../tools/release-test/release-3.src)).
+- **Remembered state.** The camera keeps values that a script did not set, such as the RAW Data Edit cursor (527) and menu help (433). Set each value that a step needs at the start of the script ([release-3.src](../../tools/release-test/release-3.src), [release-1.src](../../tools/release-test/release-1.src)).
+- **Autofocus in dim light.** In a dim room S-AF can refuse the shutter release, and the run takes no picture. Write MF and change the mode before each shot ([release-2.src](../../tools/release-test/release-2.src)).
+- **Debug Log after USB.** After a USB session the camera writes no log until it is switched off and on. Switch the camera off and on before a hand test that needs the log. The taps after the `myset-panel-13` run left no record this way ([record](../release-tests/myset-panel-13.md)).
+- **End signal.** The runner presses the shutter button halfway three times after every run, also after a refusal. A script cannot turn this off ([runner-2 notes](../../experiments/2026-12-08-runner-2/NOTES.md), section 3.1).
+- **Myset writes are real.** A script that saves or resets a Myset overwrites the Myset on the camera. Run 1 of the release test leaves four test Mysets saved ([release test notes](../../experiments/2026-12-09-release-test/NOTES.md), section 9).
+- **Settings outside the script.** The arm scripts set USB Mode (82) to Storage. `host/help-on.txt` sets menu help On. The runner sets Debug Log On. To put back the values from before the test, run `host/restore.txt` at the end ([release test tools](../../tools/release-test/README.md)).
 - **Release guard.** `epm2mod release check` refuses any build with `"developer_tool": true` unless you pass `--developer-tool`.
