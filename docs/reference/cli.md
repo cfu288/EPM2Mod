@@ -944,6 +944,35 @@ Examples:
 epm2mod camera diff BEFORE AFTER
 ```
 
+### epm2mod camera tether
+
+Write each photo the camera takes into a folder on this computer, under its camera file name: shot with the camera's shutter button, or from this computer with --shoot (USB mode MTP, build usb-tools-6).
+
+```
+epm2mod camera tether [-h] [--shoot N] [--count N] [--only {both,jpeg,raw}] [--report FILE] DIR
+```
+
+- Output: a line per file written; with --report, the run's report and a PASS or FAIL line per check.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `DIR` | the folder the photos go into |  |
+| `--shoot N` | take N photos from this computer, one after another, then stop |  |
+| `--count N` | stop after N photos have landed; default: run until Ctrl-C |  |
+| `--only ONLY` | which files of each photo to keep: %(choices)s; default: both | both |
+| `--report FILE` | write the run's report (JSON) with its checks; exit 1 if a check fails |  |
+
+- Exit 1: a check of --report failed.
+- Exit 6: no camera in USB mode MTP, or a firmware without the USB operations: the line names the fix.
+
+Examples:
+
+```sh
+epm2mod camera tether ~/tether
+epm2mod camera tether ~/tether --shoot 3 --report REPORT
+```
+
 ### epm2mod camera agent
 
 Install, remove or check the per-user macOS agent that gives the camera commands the camera in USB mode MTP from any session (no admin rights).

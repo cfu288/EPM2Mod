@@ -139,15 +139,15 @@ Run all tests with: `uv run python -m unittest discover -s cli/tests` (in the te
 | `test_camtether.Only` | R5 | `only="raw"` writes only `.ORF` |
 | `test_camtether.Baseline` | R7 | photos already on the card at startup, and a stale list, are never written |
 | `test_camtether.Reconnect` | R8, R9 | the link drops; a photo shot while disconnected lands once, with nothing written twice |
-| `test_camrecipes.IdleBeforeObjsync` | R10 | in the transcript, every objsync follows two 0 reads of 0xA02B0D08; a flag stuck at 1 raises `CardBusy` and sends no objsync |
-| `test_camrecipes.PhotoNeedsLiveView` | camera rule (GUI 0x5000-0x5FFF) | `take_photo` outside live view raises `NotInLiveView` and sends no key |
+| `test_camtether.Freeze`, `test_camlayers.Recipes.test_idle_needs_two_zero_reads` | R10 | in the transcript, every objsync follows two 0 reads of 0xA02B0D08; a flag stuck at 1 raises `CardBusy` and sends no objsync |
+| `test_camlayers.Recipes.test_photo_needs_live_view`, `test_camtether.Shoot.test_a_shot_outside_live_view_sends_no_key` | camera rule (GUI 0x5000-0x5FFF) | `take_photo` outside live view raises `NotInLiveView` and sends no key |
 | `test_camtether.Quiet` | R11 | while `quiet()` is true, polling makes 0 link calls |
-| `test_camtether.Pull` | R11 | `pull` against a local HTTP server over a `Watcher` writes the same files |
+| `test_camtether.Pull` (not built: waits for the webcam rebuild's server) | R11 | `pull` against a local HTTP server over a `Watcher` writes the same files |
 | `test_camtether.NoSudo` | R12 | no `sudo` in the tether or agent commands' examples and help |
-| `test_camlink.*` | R13 | `LiveSession` refuses ops outside its lists, peeks outside the range, and unknown live parameters |
+| `test_camlayers.OpCheck`, `test_camtether.ReadOnly` | R13 | `LiveSession` refuses ops outside its lists, peeks outside the range, and unknown live parameters |
 | `test_camtether.ReportKeys` | R14 | the report records every objsync answer, refusal, reconnect, and file |
-| `test_camlayers` | layers | neither `camtether` nor `cli` calls a layer-1 action |
-| `test_macptp.*` | link | framing over the fake helper: hello, peek, shell, events, and a helper failure |
+| `test_camtether.Layers` | layers | neither `camtether` nor `cli` calls a layer-1 action |
+| `test_camlayers.Helper` | link | framing over the fake helper: hello, peek, shell, events, and a helper failure |
 
 The emulator has no USB host (MTP-OBJECTS section 5), so it cannot run the host code; the firmware lab checks for objsync are already recorded (`objlab.mjs`, V lab). Since no new firmware is offered, hookcheck, boot-test, and update-path-test have nothing new to check; T0 (usb-tools-7) has already passed them (camera log `2026-12-12-usb-tools-7.md`).
 

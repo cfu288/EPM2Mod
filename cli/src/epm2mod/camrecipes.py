@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 
 from . import camprim
-from .camlink import OK, OPEN_ONLY, StartError, Transport
+from .camlink import BUILD, OK, OPEN_ONLY, StartError, Transport
 from .camprim import Key
 from .camshell import deferred_signals
 from .errors import UnavailableError
@@ -342,3 +342,60 @@ def read_battery(cam: Cam) -> Battery:
         return Battery(fields["level"], fields["vbat16"], fields["vbat8"])
     except KeyError as missing:
         raise camprim.ReplyError(f"no {missing} in the battery answers") from None
+
+
+def start_shooting(cam: Cam) -> None:
+    """Open our session and switch the camera to shooting with the cable in (live 1).
+
+    Args:
+        cam: The recipe context.
+
+    Raises:
+        StartError: the camera did not answer 0x2001 (a firmware before usb-tools-5, or no PC object).
+        UnavailableError: the link failed.
+
+    Example:
+        >>> start_shooting(cam)
+
+    Camera:
+        live 1 over MTP, usb-tools-5 and later: the camera shows live view (GUI 0x5300) and its shutter button
+        takes photos (camera 2026-12-12; camera log 2026-12-12-usb-tools-6 on feat/usb-live-view).
+    """
+    answer = camprim.live(cam.link, 1)
+    if answer != OK:
+        raise StartError(
+            f"live answered 0x{answer:04X}, so the camera does not shoot for this computer: flash {BUILD}"
+        )
+
+
+def sync_objects(cam: Cam, timeout: float = CARD_WAIT) -> int:
+    """Ask the camera to add the card's new files to its object list (objsync), once the card is idle.
+
+    Args:
+        cam: The recipe context; live must hold our session.
+        timeout: The longest wait for an idle card, in seconds.
+
+    Returns:
+        objsync's answer: 0x2001 done, 0x2019 not now (ask again later), 0x2002 the list is too long, 0x2005 a
+        firmware without objsync.
+
+    Raises:
+        CardBusy: the camera still wrote to the card after ``timeout`` s; objsync was not sent.
+        UnavailableError: the link failed.
+
+    Example:
+        >>> hex(sync_objects(cam))
+        '0x2001'
+
+    Camera:
+        objsync sent while a photo was saved froze the camera until a battery pull (camera log
+        2026-12-12-usb-tools-6); sent after an idle card it listed 2 of 2 new photos (POC tether run 3,
+        2026-12-13).
+    """
+    if not wait_card_idle(cam, timeout):
+        raise CardBusy(
+            "objsync: not sent, the camera still writes to the card",
+            {"media writing": int(camprim.media_writing(cam.link))},
+            "wait until the camera has saved the photo; the next poll asks again",
+        )
+    return camprim.objsync(cam.link)
