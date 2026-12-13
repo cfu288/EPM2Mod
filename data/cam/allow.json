@@ -1415,7 +1415,8 @@
   "22": {
    "name": "RAW with the JPEG (0 Off: LN; 1 On: LN+RAW; the Still Picture picker of Shooting Menu 1 wrote 1 with LN+RAW and 10 = 0 in the lab, and the lab reads 0 with LN; the camera read 1 with 10 = 1 and wrote LN+RAW, guide-shots run 1, 2026-12-11)",
    "values": [
-    0
+    0,
+    1
    ]
   },
   "25": {

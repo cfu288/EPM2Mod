@@ -190,5 +190,37 @@ class Recipes(unittest.TestCase):
         self.assertEqual(len(camera.pending), 2)
 
 
+class Settings(unittest.TestCase):
+    """The settings recipe: set for a block, read back, write the old values back."""
+
+    def test_set_and_restore(self) -> None:
+        camera = FakeCamera()
+        cam, _ = cam_for(camera)
+        with camrecipes.settings_for(cam, {**camrecipes.RAW_AND_JPEG, camrecipes.DEBUG_LOG: 1}):
+            self.assertEqual(camera.settings, {10: [1, 1], 22: [1, 1], 447: [1, 1]})
+        self.assertEqual(camera.settings, {10: [4, 4], 22: [0, 0], 447: [0, 0]})
+
+    def test_restore_after_a_failure(self) -> None:
+        camera = FakeCamera()
+        cam, _ = cam_for(camera)
+        with self.assertRaises(RuntimeError), camrecipes.settings_for(cam, {camrecipes.DEBUG_LOG: 1}):
+            raise RuntimeError("the block failed")
+        self.assertEqual(camera.settings[447], [0, 0])
+
+    def test_a_value_that_does_not_stay(self) -> None:
+        camera = FakeCamera()
+        camera.stuck.add(447)
+        cam, _ = cam_for(camera)
+        with self.assertRaises(camrecipes.SettingNotSet), camrecipes.settings_for(cam, {camrecipes.DEBUG_LOG: 1}):
+            pass
+
+    def test_an_unlisted_value_sends_nothing(self) -> None:
+        camera = FakeCamera()
+        cam, _ = cam_for(camera)
+        with self.assertRaises(PermissionError):
+            camrecipes.write_setting(cam, camrecipes.DEBUG_LOG, 7)
+        self.assertFalse([e for e in cam.link.log if e[0] == "shell" and "Set" in str(e[1])])  # type: ignore[attr-defined]
+
+
 if __name__ == "__main__":
     unittest.main()

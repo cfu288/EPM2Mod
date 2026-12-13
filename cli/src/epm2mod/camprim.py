@@ -9,6 +9,7 @@ sent are in layer 2 (``camrecipes``).
 
 from __future__ import annotations
 
+import re
 import struct
 from dataclasses import dataclass
 from enum import IntEnum
@@ -461,3 +462,76 @@ def added_handles(link: Transport) -> list[int]:
         for code, params in parse_events(link.events())
         if code == OBJECT_ADDED and params
     ]
+
+
+class ReplyError(UnavailableError):
+    """An answer that does not parse (exit status 6)."""
+
+
+def _value(link: Transport, line: str) -> int:
+    """Send ``line`` and return the ``value:`` of its answer.
+
+    Raises:
+        PermissionError: the allow-list refused the line; nothing was sent.
+        ReplyError: the answer holds no ``value:``.
+        UnavailableError: the link failed.
+    """
+    text = shell(link, line)
+    found = re.search(r"value:(-?\d+)", text)
+    if found is None:
+        raise ReplyError(f"{line!r}: no value in the answer {text.strip()!r}")
+    return int(found[1])
+
+
+def get_setting(link: Transport, info: int, stored: bool) -> int:
+    """Return a setting's current value, or its stored value (the one a mode change brings back).
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+        info: The setting's info id (``info_ids`` of the allow-list).
+        stored: True for the stored value, False for the current value.
+
+    Returns:
+        The value.
+
+    Raises:
+        PermissionError: the allow-list refused the line; nothing was sent.
+        ReplyError: the answer holds no value.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> get_setting(link, 447, stored=True)
+        0
+
+    Camera:
+        ``app Get_CameraInfo`` and ``app Get_CameraUserInfo`` (0x7E67F822), camera-1 2026-12-07.
+    """
+    return _value(link, f"app Get_Camera{'User' if stored else ''}Info {info}")
+
+
+def set_setting(link: Transport, info: int, value: int, stored: bool) -> int:
+    """Write a setting's current value, or its stored value; return the value the camera answered.
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+        info: The setting's info id (``settings`` of the allow-list).
+        value: A value the allow-list lists for it, or one this camera answered earlier on this link.
+        stored: True for the stored value, False for the current value.
+
+    Returns:
+        The value in the camera's answer.
+
+    Raises:
+        PermissionError: the allow-list refused the line or the value; nothing was sent.
+        ReplyError: the answer holds no value.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> set_setting(link, 447, 1, stored=True)
+        1
+
+    Camera:
+        ``app Set_CameraInfo`` and ``app Set_CameraUserInfo`` (0x7E67F882): every value of 6 and 447 in the lab
+        (2026-12-07); the release runs' arm scripts on the camera.
+    """
+    return _value(link, f"app Set_Camera{'User' if stored else ''}Info {info} {value}")

@@ -10,6 +10,7 @@ Each behaviour cites its record; behaviour no record shows is not modelled.
 - objsync while the flag reads 1 freezes the camera: every later call raises (camera log 2026-12-12-usb-tools-6).
   objsync adds each new file under the next handle and queues an ObjectAdded event (MTP-OBJECTS.md, V lab).
 - The GUI state is 0x5300 while shooting for the computer (camera MTP runs 2026-12-12).
+- Settings answer ``value:N`` to their Get and Set lines (camera-1 2026-12-07); ``stuck`` ids keep their value.
 
 ``log`` is the transcript: one tuple per call, for the tests' order rules.
 """
@@ -62,6 +63,9 @@ class FakeCamera:
         self.writing_left = 0
         self.connected: FakeLink | None = None
         self.short_reads: set[str] = set()  # files whose GetPartialObject stops early
+        #: (stored, current) per info id; the camera's own menu values
+        self.settings: dict[int, list[int]] = {10: [4, 4], 22: [0, 0], 447: [0, 0]}
+        self.stuck: set[int] = set()
 
     def link(self) -> FakeLink:
         """A new connection: OpenSession builds the list from the card."""
@@ -143,6 +147,13 @@ class FakeLink:
         self.log.append(("shell", line))
         if line == "ui key skey 257 1":
             self.camera.shoot()
+        words = line.split()
+        if words[:1] == ["app"] and words[1].startswith(("Get_Camera", "Set_Camera")):
+            column = 0 if "User" in words[1] else 1
+            values = self.camera.settings[int(words[2])]
+            if words[1].startswith("Set") and int(words[2]) not in self.camera.stuck:
+                values[column] = int(words[3])
+            return f"value:{values[column]}"
         return ""
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:

@@ -7,14 +7,16 @@ and uses ``Cam.wait`` and ``Cam.clock``, so a test runs it without real time.
 
 from __future__ import annotations
 
+import contextlib
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 
 from . import camprim
 from .camlink import StartError, Transport
 from .camprim import Key
 from .camshell import deferred_signals
+from .errors import UnavailableError
 
 
 @dataclass
@@ -134,3 +136,97 @@ def take_photo(cam: Cam) -> None:
             if i:
                 cam.wait(KEY_GAP)
             camprim.ui_key(cam.link, key, 0 if level == 0 else 1)
+
+
+class SettingNotSet(CameraStateError):
+    """A setting read back another value than the one written."""
+
+
+#: The settings the recipes change: image quality (1 LN), RAW with the JPEG (1 On) and Debug Log (1 On). The camera
+#: read 22 = 1 with 10 = 1 and wrote LN+RAW (guide-shots run 1, 2026-12-11); 447 = 1 turns the Debug Log On (lab
+#: 2026-12-07, myset-panel-11 on the camera).
+QUALITY, RAW_WITH_JPEG, DEBUG_LOG = 10, 22, 447
+RAW_AND_JPEG = {QUALITY: 1, RAW_WITH_JPEG: 1}
+
+
+def write_setting(cam: Cam, info: int, value: int) -> None:
+    """Write a setting as a menu change does (stored value, then current value) and read both back.
+
+    Args:
+        cam: The recipe context; over MTP, live must hold our session.
+        info: The setting's info id.
+        value: A value the allow-list lists for it, or one this camera answered earlier on this link.
+
+    Raises:
+        SettingNotSet: a value read back differs; the setting may be half written.
+        PermissionError: the allow-list refused the value; nothing was sent.
+        ReplyError: an answer holds no value.
+        UnavailableError: the link failed.
+
+    Example:
+        >>> write_setting(cam, DEBUG_LOG, 1)
+
+    Camera:
+        ``app Set_CameraUserInfo``, then ``app Set_CameraInfo``, then both Gets: the release runs' arm scripts.
+    """
+    camprim.set_setting(cam.link, info, value, stored=True)
+    camprim.set_setting(cam.link, info, value, stored=False)
+    got = {
+        "stored": camprim.get_setting(cam.link, info, stored=True),
+        "current": camprim.get_setting(cam.link, info, stored=False),
+    }
+    if set(got.values()) != {value}:
+        raise SettingNotSet(
+            f"setting {info}: wrote {value}", got, "set it on the camera's menu"
+        )
+
+
+@contextlib.contextmanager
+def settings_for(cam: Cam, values: Mapping[int, int]) -> Iterator[None]:
+    """Set ``values`` for the block, then write back what the camera held before, even when the block fails.
+
+    The old values are read first, so the allow-list lets them be written back. A failed restore is said, not
+    raised over the block's own error.
+
+    Args:
+        cam: The recipe context; over MTP, live must hold our session.
+        values: Info id to value.
+
+    Raises:
+        SettingNotSet: a value read back differs (then the values set so far are written back).
+        PermissionError: the allow-list refused a value; nothing more was sent.
+        ReplyError: an answer holds no value.
+        UnavailableError: the link failed.
+
+    Example:
+        >>> with settings_for(cam, {DEBUG_LOG: 1}):
+        ...     take_photo(cam)
+
+    Camera:
+        As ``write_setting``. A restore right after the reads in the same Storage connection once stopped with a
+        stale status tag (camera 2026-12-11); over MTP it has not run yet.
+    """
+    old = {
+        info: (
+            camprim.get_setting(cam.link, info, stored=True),
+            camprim.get_setting(cam.link, info, stored=False),
+        )
+        for info in values
+    }
+    done: list[int] = []
+    try:
+        for info, value in values.items():
+            done.append(info)
+            if old[info] != (value, value):
+                write_setting(cam, info, value)
+        yield
+    finally:
+        for info in reversed(done):
+            stored, current = old[info]
+            try:
+                camprim.set_setting(cam.link, info, stored, stored=True)
+                camprim.set_setting(cam.link, info, current, stored=False)
+            except (UnavailableError, PermissionError) as error:
+                cam.say(
+                    f"setting {info} not written back to {stored} ({error}): set it on the camera's menu"
+                )
