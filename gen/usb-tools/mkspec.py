@@ -42,9 +42,9 @@ usb-tools-8 replaces usb-tools-7: the gather operation 0x9488 (unused by the com
 to 0x948A nolimit, which sets the recorder's frame limit to 7,158,278 while the card writes are off and a session is
 open, so a webcam session's recording does not end at its stock limit (experiments/2026-12-13-webcam-rebuild/
 RECORDING-END.md on rebuild/webcam).
-usb-tools-9 gives 0x948A nolimit a mode (parameter 1; parameters 2 and 3 the muxer's video and audio track objects): mode 0
-lifts the frame limit as before, mode 1 empties the muxer's sample tables, filled in RAM even with the writes off, are emptied (or,
-for a probe, set 60 samples short of full) under the same guard (RECORDING-END.md section 7).
+usb-tools-10 replaces usb-tools-9 (whose nolimit modes 1 and 2 wrote the muxer's counts from the wrong CPU, camera
+2026-12-13): nolimit takes mode 0 only, and two segment-3 hooks call gates in segment 2 that wrap a full muxer sample
+table in the muxer's own call, under the same guard (RECORDING-END.md sections 7 and 8).
 """
 
 import copy
@@ -63,7 +63,7 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-9", "myset-panel-14", "usb-tools-9", "2027.02.03"
+NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-10", "myset-panel-14", "usb-tools-10", "2027.02.05"
 NOTES = "experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md, MTP-OBJECTS.md"
 SEG2, SEG2_END = 0x7EBF2280, 0x7EBF2512             # 658 B of the `sdk` name list that no spec of the base changes
 SEG2B, SEG2B_END = 0x7ECB0FED, 0x7ECB1000           # 19 B of segment 2's 0xFF tail that no spec of the base uses
@@ -74,6 +74,12 @@ SITE_A, OLD_A = 0x7F0898D6, "fccc17910000" "04"   # 0x9117 registration: mov 0x9
 SITE_B, OLD_B = 0x7F089941, "2c0110" "8501" "9501"   # 0x1001 registration: mov 0x1001,d0; mov 1,d1; mov 1,a1
 SITE_C, OLD_C = 0x7F0937D1, "00" "fc834c036ea0"     # CloseSession: clr d0; movhu d0,(0xA06E034C)
 SITE_D, OLD_D = 0x7F089442, "92" "fcdc22380d7f"     # TPC_OFF: mov a0,a2; mov 0x7F0D3822,a0
+# the muxer's capacity tests (segment 3): video `mov (a0),d0; mov (20,sp),d1; inc d0; add 396,d1`, audio
+# `mov 404,a1; add a0,a1; mov a1,(8,sp)`; and the gates' place: a free run of the `sdk api` handlers reclaimed for the
+# card runner (tools/space-ledger/candidates.tsv, experiments/2026-12-07-card-runner/NOTES.md section 3)
+SITE_V, OLD_V = 0x7EEAE2D8, "70591440fac18c01"
+SITE_T, OLD_T = 0x7EEB117D, "259401f1714708"
+SEG2C, SEG2C_END = 0x7E9BB480, 0x7E9BB6BA
 VARS = 0x7F0EB7F4                                   # live_on, saved_a1, writes_off (camlink.WRITES_OFF_WORD: the third)
 SITE_E, OLD_E = 0x7F08CDAF, "cd72c50004"            # the ADJ gate: call 0x7F089321,[],4
 # the PC sub-app's state table 0x7EEDAD70 {state, list, count}: 0x6005's list (3 entries) becomes 0x6004's (8), which
@@ -127,10 +133,10 @@ EVENTS = [
          {"name": "added", "shift": 16, "bits": 16, "format": "dec"}]},
          {"name": "count", "format": "dec"}]},
     {"id": 3847, "name": "usb_table_wrap", "level": "info",
-     "doc": "0x948A nolimit, mode 1 or 2, set a muxer track's sample and chunk counts to 0 (mode 1) or 60 samples and 4 chunks short "
-     "of its capacity (mode 2, a probe), while the card writes were off. track: the track object (uncached view); "
-     "before: its sample count before",
-     "args": [{"name": "track", "format": "hex"}, {"name": "before", "format": "dec"}]},
+     "doc": "A muxer track's sample table was full while the card writes were off and a session open: wrapfull set its "
+     "sample and chunk counts to 0 in the muxer's own call, so the recording goes on. track: the track object; "
+     "samples: its sample count before",
+     "args": [{"name": "track", "format": "hex"}, {"name": "samples", "format": "dec"}]},
 ]
 
 
@@ -164,7 +170,7 @@ def main():
     blk, _ = image(desc["specs"])
     o = Ops(blk, b"")
     for site, old in (CTOR, CTOR_COUNT, (SITE_A, OLD_A), (SITE_B, OLD_B), (SITE_C, OLD_C), (SITE_D, OLD_D), (SITE_W, OLD_W),
-                      (SITE_E, OLD_E), (STATE_6005, OLD_6005)):
+                      (SITE_E, OLD_E), (STATE_6005, OLD_6005), (SITE_V, OLD_V), (SITE_T, OLD_T)):
         assert o.get(site, len(old) // 2).hex() == old, hex(site)
     assert o.get(0x7F0EB484, 0x7F0EB800 - 0x7F0EB484) == b"\xff" * (0x7F0EB800 - 0x7F0EB484), "the tail is in use"
     old_id, bid = dictionary(desc["specs"])
@@ -180,7 +186,9 @@ def main():
     args += ["--section-start=.text=%#x" % LO, "--section-start=.hooka=%#x" % SITE_A, "--section-start=.hookb=%#x" % SITE_B,
              "--section-start=.hookc=%#x" % SITE_C, "--section-start=.hookw=%#x" % SITE_W,
              "--section-start=.hookd=%#x" % SITE_D, "--section-start=.vars=%#x" % VARS,
-             "--section-start=.hooke=%#x" % SITE_E, "--section-start=.seg2=%#x" % SEG2, "--section-start=.seg2b=%#x" % SEG2B]
+             "--section-start=.hooke=%#x" % SITE_E, "--section-start=.seg2=%#x" % SEG2, "--section-start=.seg2b=%#x" % SEG2B,
+             "--section-start=.seg2c=%#x" % SEG2C, "--section-start=.hookv=%#x" % SITE_V,
+             "--section-start=.hookt=%#x" % SITE_T]
     s, ob, e, sb = (os.path.join(work, "usb." + k) for k in ("s", "o", "elf", "bin"))
     with open(s, "w") as fh:
         fh.write(asm)
@@ -235,6 +243,19 @@ def main():
     o.add(STATE_6005 + 4, bytes.fromhex(NEW_6005[8:]), "the PC sub-app's state 0x6005 (MTP connected) takes the list of "
           "0x6004 (Storage connected), 0x7EEDA740 with 8 entries: its own 3 and the status-50 events 0x0300004E-52 "
           "that start shooting; only the live operation sends status 50")
+    seg2c = section(".seg2c")
+    assert SEG2C + len(seg2c) <= SEG2C_END, "the gates do not fit: %d B" % len(seg2c)
+    assert o.get(SEG2C, SEG2C_END - SEG2C) == stock[SEG2C - BASE:SEG2C_END - BASE], "the gates' area is in use"
+    o.add(SEG2C, seg2c, "vgate, agate and wrapfull: %d B in a free run of the `sdk api` handlers that the card runner's "
+          "spec reclaimed (segment 2); while the card writes are off and a session is open they set a full muxer table's "
+          "sample and chunk counts to 0 in the muxer's own call, and write usb_table_wrap" % len(seg2c))
+    for name, site, old, gate in ((".hookv", SITE_V, OLD_V, "vgate"), (".hookt", SITE_T, OLD_T, "agate")):
+        hook = section(name)
+        assert len(hook) == len(old) // 2 and hook[0] == 0xDD and struct.unpack("<i", hook[1:5])[0] + site == syms[gate]
+        o.add(site, hook, "the muxer's %s track add-sample (segment 3): its capacity test set-up -> `call %s,[],%d`%s, "
+              "which runs wrapfull first and then the same steps" % ("video" if gate == "vgate" else "audio", gate,
+                                                                    12 if gate == "vgate" else 8,
+                                                                    " and a nop" if len(hook) == 8 else ""))
     hook = section(".hookd")
     assert len(hook) == len(OLD_D) // 2 and hook[0] == 0xDD and struct.unpack("<i", hook[1:5])[0] + SITE_D == syms["tpcoff"]
     o.add(SITE_D, hook, "TPC_OFF 0x7F089442, the USB task's disconnect command: `mov a0,a2; mov 0x7F0D3822,a0` -> "
@@ -250,7 +271,7 @@ def main():
           "code 0xFF02 as stock; its two debug prints are left out to make room")
     hits = L.branch_targets_inside([(SITE_A, len(OLD_A) // 2), (SITE_B, len(OLD_B) // 2), (SITE_C, len(OLD_C) // 2),
                                     (SITE_D, len(OLD_D) // 2), (SITE_E, len(OLD_E) // 2),
-                                    (SITE_W, room)], blk, work)
+                                    (SITE_W, room), (SITE_V, len(OLD_V) // 2), (SITE_T, len(OLD_T) // 2)], blk, work)
     assert not hits, hits
 
     for half in (0, 4):
@@ -268,9 +289,9 @@ def main():
          "answers 0x201D and sends nothing; 0x9487 live (parameter 1 or 2) sends the PC sub-app's link callback "
          "status 50 with that parameter and answers 0x2001, or 0x2019 when there is no PC object; 0x948A nolimit with mode 0, while the card "
          "writes are off and a session is open, sets the recorder's frame limit (0x605B1D44) to 7,158,278 so a live view "
-         "recording does not end at its stock limit, or answers 0x2019 and stores nothing; its modes 1 and 2 (parameters 2 and 3: the video and audio track), under the same guard, sets the "
-         "muxer's sample and chunk counts of those tracks to 0 (mode 1) or 60 samples short of full (mode 2, a probe) so "
-         "its RAM sample tables never fill; 0x9489 objsync, while live holds our session, adds each "
+         "recording does not end at its stock limit, or answers 0x2019 and stores nothing; under the same guard, the muxer's video and audio "
+         "add-sample (segment 3, 0x7EEAE2D8, 0x7EEB117D) call gates in segment 2 that set a full sample table's counts to 0 "
+         "so the RAM tables never end the recording; 0x9489 objsync, while live holds our session, adds each "
          "object of the card that the MTP object list does not hold under a new handle and sends ObjectAdded for it, or "
          "answers 0x2019 or 0x2002. live with 0x100 in its parameter (257, 258) also switches "
          "the movie writer's card writes off until CloseSession, a new USB connection or power-off; the writer "
@@ -290,8 +311,8 @@ def main():
                      "; in USB mode MTP the shell answers and live starts shooting while a session of ours holds live view, "
                      "and live with 3 opens that session without shooting; "
                      "0x9489 objsync lists a photo taken during the session and sends ObjectAdded for it; 0x948A nolimit lifts the "
-                     "frame limit of a recording while its card writes are off, and its modes keep the muxer's sample tables from "
-                     "filling, so a webcam session needs no restart "
+                     "frame limit of a recording while its card writes are off, and the muxer's full sample tables are wrapped "
+                     "in its own call, so a webcam session needs no restart "
                      "(data/specs/%s.json)" % NAME)
     desc["specs"] = desc["specs"] + ["data/specs/%s.json" % NAME]
     desc["label"] = LABEL

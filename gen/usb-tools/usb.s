@@ -40,10 +40,6 @@
         .equ    BAD_PARAMETER, 0x201D
         .equ    LIMIT, 0xA05B1D44               # the recorder's frame limit, ctx+40 (uncached view of 0x605B1D44)
         .equ    NOLIMIT, 7158278                # floor((2^32 - 1) / 600): 66 h at 29.97 fps
-        .equ    TRK_VIDEO, 0x7F030DBC           # the muxer's video track class (its init 0x7EEADF2F)
-        .equ    TRK_AUDIO, 0x7F030F04           # the audio track class
-        .equ    PRESET_SAMPLES, 60              # wrap's mode 2: the counts this short of the capacity
-        .equ    PRESET_CHUNKS, 4
 
         .text
 REG_A:                                          # builder A, 0x7F0898D6: `mov 0x9117,d0; clr d1` (7 bytes)
@@ -191,27 +187,22 @@ done:
         mov     d0,(12,a2)
         ret     [d2,d3,a2,a3],24
 
-# nolimit (0x948A, in the place of usb-tools-2's gather 0x9488, which the computer no longer used): parameter 1 = mode,
-# 2 = the muxer's video track object, 3 = its audio track object (uncached addresses, or 0 for none). Only while
-# `writes_off` is not 0 and a PTP session is open, so a recording that goes to the card keeps its stock limits; else
-# it stores nothing and answers 0x2019. Answers 0x2001, or 0x201D for another mode or a track wtrack refuses (the
-# tracks before it are already done).
-#   mode 0: stores NOLIMIT in the recorder's frame limit, ctx+40 (set at each recording start by 0x7E6EDE08,
-#           compared each frame by 0x7E6EE006, which ends the recording at count - 15). NOLIMIT is the largest value
-#           that the remaining-time conversion 0x7E681D87 (x 600, 32 bits) does not wrap. Writes usb_nolimit: the
-#           limit after, the answer.
-#   mode 1: the muxer fills each track's sample table in RAM even while the writes are off; its add-sample 0x7EEAE2C0
-#           (audio 0x7EEB117D) refuses a sample once the sample count +404 reaches the capacity +396 or the chunk count
-#           +408 reaches +400 (sized from ulMaxRecTime, 1,800 s), and the recording ends. Sets both counts to 0, so
-#           the table is filled again from its start; nothing reaches the card, so what it held does not matter.
-#   mode 2: a probe: sets them PRESET_SAMPLES and PRESET_CHUNKS short of the capacity, so the cap comes in 2 s.
+# nolimit (0x948A, in the place of usb-tools-2's gather 0x9488, which the computer no longer used): parameter 1 = mode
+# (0; parameters 2 and 3 are 0). While `writes_off` is not 0 and a PTP session is open, stores NOLIMIT in the
+# recorder's frame limit, ctx+40 (set at each recording start by 0x7E6EDE08, compared each frame by 0x7E6EE006,
+# which ends the recording at count - 15), and answers 0x2001; else stores nothing and answers 0x2019, so a recording
+# that goes to the card keeps its stock limit. 0x201D for another mode. NOLIMIT is the largest value that the
+# remaining-time conversion 0x7E681D87 (x 600, 32 bits) does not wrap. Writes usb_nolimit: the limit after, the answer.
+# (usb-tools-9's modes 1 and 2 wrote the muxer's sample counts from this CPU; the muxer, on the other CPU, kept its
+# cached counts, camera 2026-12-13. usb-tools-10 wraps the counts in the muxer's own call: vgate, agate.)
 nolimit:
         movm    [d2,d3,a2,a3],(sp)
         add     -8,sp
         mov     a1,a2                           # response
         mov     (16,a0),d3                      # mode
-        mov     (24,a0),a3                      # audio track
-        mov     (20,a0),a1                      # video track
+        mov     BAD_PARAMETER,d2
+        cmp     0,d3
+        bne     9f
         mov     BUSY,d2
         movhu   (SESSION),d0
         cmp     1,d0
@@ -219,81 +210,18 @@ nolimit:
         mov     (writes_off_u),d0
         cmp     0,d0
         beq     8f
-        cmp     0,d3
-        bne     6f
-        mov     NOLIMIT,d0                      # mode 0: the frame limit
+        mov     NOLIMIT,d0
         mov     d0,(LIMIT)
         mov     OK,d2
-8:      cmp     0,d3
-        bne     9f
-        mov     (LIMIT),d1                      # usb_nolimit: the limit after, the answer
+8:      mov     (LIMIT),d1                      # usb_nolimit: the limit after, the answer
         mov     d2,a0
         mov     EV_NOLIMIT,d0
         call    log_put,[],0
-        bra     9f
-6:      mov     BAD_PARAMETER,d2
-        cmp     2,d3
-        bhi     9f                              # not 0, 1 or 2
-        mov     a1,a0
-        call    wtrack,[],4
-        cmp     0,d0
-        bne     9f
-        mov     a3,a0
-        call    wtrack,[],4
-        cmp     0,d0
-        bne     9f
-        mov     OK,d2
 9:      mov     d2,d0
         movhu   d0,(a2)
         clr     d0
         mov     d0,(12,a2)                      # no response parameters
         ret     [d2,d3,a2,a3],24
-
-# wtrack: a0 = a track object or 0, d3 = nolimit's mode (1 or 2). Refuses (d0 = 1) unless a0 is 0, or a word-aligned address in
-# the uncached view 0xA0000000-0xBFFFFFFF whose first word is a track class and whose counts are within its capacity
-# (mode 2 is a probe and assumes a capacity of at least the preset); else treats it, writes usb_table_wrap (the track, the sample
-# count before) and returns d0 = 0. d0, d1, a0 and a1 are not kept; d2, d3, a2 and a3 are.
-wtrack:
-        cmp     0,a0
-        beq     2f
-        mov     a0,d0
-        and     0xE0000003,d0
-        cmp     0xA0000000,d0
-        bne     3f
-        mov     (a0),d0
-        cmp     TRK_VIDEO,d0
-        beq     1f
-        cmp     TRK_AUDIO,d0
-        bne     3f
-1:      mov     a0,a1
-        mov     (396,a1),d0
-        mov     (404,a1),d1
-        cmp     d0,d1                           # samples over the capacity
-        bhi     3f
-        mov     (400,a1),d0
-        mov     (408,a1),d1
-        cmp     d0,d1                           # chunks over the capacity
-        bhi     3f
-        mov     (404,a1),a0                     # usb_table_wrap's second word: the sample count before
-        cmp     2,d3
-        bne     4f
-        mov     (396,a1),d0
-        add     -PRESET_SAMPLES,d0
-        mov     d0,(404,a1)
-        mov     (400,a1),d0
-        add     -PRESET_CHUNKS,d0
-        mov     d0,(408,a1)
-        bra     5f
-4:      clr     d0
-        mov     d0,(404,a1)
-        mov     d0,(408,a1)
-5:      mov     a1,d1                           # usb_table_wrap: the track, the sample count before
-        mov     EV_WRAP,d0
-        call    log_put,[],0
-2:      clr     d0
-        ret     [],4
-3:      mov     1,d0
-        ret     [],4
 
 # close: replaces CloseSession's `clr d0; movhu d0,(SESSION)` (0x7F0937D1, the handler that builders A and B both
 # register for 0x1003). Does those two things, clears `writes_off` and writes usb_session_close with the value it
@@ -404,6 +332,80 @@ writes_off:                                     # 0: off; n >= 1: on, n - 1 movi
         .equ    saved_a1_u, saved_a1 + 0x40000000
         .equ    live_on_u, live_on + 0x40000000
         .equ    writes_off_u, writes_off + 0x40000000   # the uncached view: the USB task and the movie task share it
+
+        .section .seg2c,"ax"                    # segment 2, 0x7E9BB480: a free run of the reclaimed `sdk api` handlers
+# The muxer's sample tables (usb-tools-10). Each track's add-sample (video 0x7EEAE2C0, audio 0x7EEB1166, segment 3)
+# refuses a sample once its sample count +404 + 1 passes the capacity +396 or its chunk count +408 + 1 passes +400
+# (sized from ulMaxRecTime, 1,800 s), and the recording ends. The tables are filled in RAM even while the card writes
+# are off, and the muxer keeps the counts in its CPU's data cache, so they can be changed only from the muxer's own
+# call (camera 2026-12-13, webcam-2). vgate and agate run there, at the start of each track's capacity test.
+#
+# vgate: from the video track's add-sample at 0x7EEAE2D8, `call vgate,[],12` and a nop in place of its
+# `mov (a0),d0; mov (20,sp),d1; inc d0; add 396,d1`: a0 = trk+404, the caller's (20,sp) = trk. Does those four
+# steps after wrapfull; returns d0 and d1 as they leave, and a0 and a1 as they came (add-sample reads a1, its sample
+# record, at 0x7EEAE30B: a wrap that changed a1 made the add fail with 0xAB030002 in the boot lab).
+vgate:
+        mov     a0,(4,sp)
+        mov     a1,(8,sp)
+        mov     (32,sp),a0                      # trk: the caller's (20,sp)
+        call    wrapfull,[],4
+        mov     (8,sp),a1
+        mov     (4,sp),a0
+        mov     (a0),d0
+        mov     (32,sp),d1
+        inc     d0
+        add     396,d1
+        ret     [],12
+
+# agate: from the audio track's add-sample at 0x7EEB117D, `call agate,[],8` in place of its
+# `mov 404,a1; add a0,a1; mov a1,(8,sp)`: a0 = trk. Does those three steps after wrapfull.
+agate:
+        mov     a0,(4,sp)
+        call    wrapfull,[],4
+        mov     (4,sp),a0
+        mov     404,a1
+        add     a0,a1
+        mov     a1,(16,sp)                      # the caller's (8,sp)
+        ret     [],8
+
+# wrapfull: a0 = a track. While `writes_off` is not 0 and a PTP session is open, and the next sample would not fit
+# (count + 1 > capacity, or chunks + 1 > chunk capacity), sets both counts to 0, so the table is filled again from its
+# start (nothing reaches the card, so what it held does not matter), and writes usb_table_wrap: the track, the sample
+# count before. d0, d1, a0 and a1 are not kept (log_put may change a1).
+wrapfull:
+        mov     (writes_off_u),d0
+        cmp     0,d0
+        beq     9f
+        movhu   (SESSION),d0
+        cmp     1,d0
+        bne     9f
+        mov     (404,a0),d0
+        inc     d0
+        mov     (396,a0),d1
+        cmp     d1,d0
+        bhi     1f
+        mov     (408,a0),d0
+        inc     d0
+        mov     (400,a0),d1
+        cmp     d1,d0
+        bls     9f
+1:      mov     (404,a0),d1                     # the sample count before
+        clr     d0
+        mov     d0,(404,a0)
+        mov     d0,(408,a0)
+        mov     a0,d0
+        mov     d1,a0                           # usb_table_wrap: the track, the count before
+        mov     d0,d1
+        mov     EV_WRAP,d0
+        call    log_put,[],0
+9:      ret     [],4
+
+        .section .hookv,"ax"                    # the video track's add-sample, 0x7EEAE2D8: 8 bytes
+        call    vgate,[],12
+        nop
+
+        .section .hookt,"ax"                    # the audio track's add-sample, 0x7EEB117D: 7 bytes
+        call    agate,[],8
 
         .section .hookd,"ax"                    # TPC_OFF, 0x7F089442: 7 bytes
         call    tpcoff,[],8
