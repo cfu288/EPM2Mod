@@ -842,13 +842,13 @@ epm2mod log compact FILE
 
 ### epm2mod camera
 
-Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff).
+Run shell lines on a camera over USB, from a guarded list (run, snapshot, diff, commands).
 
 ```
 epm2mod camera [-h] ACTION ...
 ```
 
-- Output: nothing by itself: give an action (run, snapshot or diff).
+- Output: nothing by itself: give an action (run, snapshot, diff or commands).
 - Needs: a checkout. Network: never.
 - Guide: [camera-shell.md](../dev/camera-shell.md).
 
@@ -942,6 +942,35 @@ Examples:
 
 ```sh
 epm2mod camera diff BEFORE AFTER
+```
+
+### epm2mod camera commands
+
+List every command of the camera's shell that the stock firmware accepts, or those that match words.
+
+```
+epm2mod camera commands [-h] [--search WORD [WORD ...]] [--json]
+```
+
+- Output: a line per command: the command, its status (allowed, never-send, not-yet-tested), its outcome in the emulator, its help line or how it reads its arguments.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `--search WORD` | show only the commands whose row holds every WORD (any case): a name, a help word, an address | [] |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `commands`: one object per matching command: the columns of the inventory and of its status file
+
+- Exit 1: no command matches.
+
+Examples:
+
+```sh
+epm2mod camera commands --search power
+epm2mod camera commands --search rtc --json
 ```
 
 ### epm2mod script
