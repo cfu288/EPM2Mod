@@ -149,6 +149,15 @@ class Stream(unittest.TestCase):
         self.assertEqual(calls.count("end"), 1)
         self.assertTrue(9.0 <= report.restarts[0] <= 13.0)
 
+    def test_battery_every_minute(self) -> None:
+        """One battery line per BATTERY_CHECK s, with the level, vbat16 and vbat8."""
+        report, _ = session(130.0)
+        lines = [(t, text) for t, text in report.lines if text.startswith("battery:")]
+        self.assertEqual(len(lines), 3)  # at the start, 60 s and 120 s
+        self.assertTrue(all("level 100 %" in text and "vbat16 0x2DF" in text and "vbat8 0xB7" in text for _, text in lines))
+        times = [t for t, _ in lines]
+        self.assertTrue(all(59.0 <= b - a <= 61.0 for a, b in zip(times, times[1:])))
+
     def test_restart_survives_freed_samples(self) -> None:
         """Between two recordings the camera frees the samples: the run waits for the new ones, and logs each
         camera step, instead of treating the camera as gone (camera R1c, 2026-12-13)."""
