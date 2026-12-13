@@ -73,7 +73,7 @@ export function Webcam({ onBack }: { onBack: () => void }) {
         />
       )}
 
-      {!unavailable && (
+      {!unavailable && state.problem !== 'firmware' && (
         <ol className="list-decimal space-y-4 pl-5">
           <li>{plugStep(state.status)}</li>
           <li className="space-y-3">
@@ -125,6 +125,8 @@ export function Webcam({ onBack }: { onBack: () => void }) {
           </li>
           {state.status === 'streaming' && state.viewers > 0 ? (
             <li>OBS shows the picture.</li>
+          ) : state.obsSeen ? (
+            <li>OBS is set up: it keeps its setup, and shows the picture again after Start.</li>
           ) : (
             <li className="space-y-3">
               <p>
@@ -142,10 +144,10 @@ export function Webcam({ onBack }: { onBack: () => void }) {
                 </li>
                 <li className="space-y-2">
                   <p>
-                    A window with the source&apos;s settings opens. Untick the box Local File: a box named Input
-                    appears. Copy this address, paste it into Input, then select OK:
+                    A window with the source&apos;s settings opens. Untick the box <strong>Local File</strong>: a box
+                    named Input appears. Copy the Media Source address, paste it into Input, then select OK:
                   </p>
-                  <Address value={`${state.address}/stream.mjpg`} />
+                  <Address label="Media Source address" value={`${state.address}/stream.mjpg`} />
                 </li>
                 <li>
                   The camera&apos;s picture shows in OBS within a few seconds, and the line at the top of this page then
@@ -156,11 +158,12 @@ export function Webcam({ onBack }: { onBack: () => void }) {
                 <summary className="cursor-pointer underline">OBS still shows black after 10 seconds?</summary>
                 <p className="mt-2">
                   In Sources, select the Media Source, then the − button to remove it. Select +, then Browser, then OK.
-                  Copy this second address into URL, set Width and Height to{' '}
+                  A Browser source shows the same picture another way. Copy the Browser address into URL, set Width and
+                  Height to{' '}
                   {state.width === 1920 ? '1920 and 1080' : state.width === 1280 ? '1280 and 720' : '640 and 360'}, and
                   select OK:
                 </p>
-                <Address value={`${state.address}/`} />
+                <Address label="Browser address" value={`${state.address}/`} />
               </details>
             </li>
           )}
@@ -181,11 +184,13 @@ export function Webcam({ onBack }: { onBack: () => void }) {
         </ol>
       )}
 
-      <div>
-        <button type="button" onClick={onBack} disabled={live} className={secondary}>
-          Back to the installer
-        </button>
-      </div>
+      {state.problem !== 'firmware' && (
+        <div>
+          <button type="button" onClick={onBack} disabled={live} className={secondary}>
+            Back to the installer
+          </button>
+        </div>
+      )}
     </section>
   )
 }
@@ -206,10 +211,11 @@ function plugStep(status: WebcamState['status']): string {
 }
 
 /** An address for OBS, with a button that copies it; the button says Copied for 2 seconds. */
-function Address({ value }: { value: string }) {
+function Address({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false)
   return (
     <div className="flex flex-wrap items-center gap-2">
+      <span className="text-sm font-bold">{label}:</span>
       <code className="border-ink border px-2 py-1 text-sm break-all">{value}</code>
       <button
         type="button"

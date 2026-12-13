@@ -10,6 +10,8 @@ export interface WebcamState {
   fps: number
   /** Programs reading the picture now, other than this page (OBS). */
   viewers: number
+  /** OBS has read the picture in this visit to the page: its setup is done. */
+  obsSeen: boolean
   /** What kind of problem the error is: `firmware` when the camera needs other firmware. */
   problem: string
   /** The stream's server for OBS, the same for every session: `http://127.0.0.1:8484`. */
@@ -31,6 +33,7 @@ export const initialWebcam: WebcamState = {
   viewers: 0,
   address: 'http://127.0.0.1:8484',
   problem: '',
+  obsSeen: false,
 }
 
 /** A session runs or is on its way: Start is replaced by Stop, and the size is fixed. */
@@ -60,9 +63,9 @@ export function sentence(s: WebcamState): string {
   }
 }
 
-/** The server's sentence without the camera's raw values in brackets, with a capital and a full stop. */
+/** The server's sentence without the camera's raw values or the helper's notes in brackets, with a capital and a full stop. */
 export function plain(error: string): string {
-  const text = error.replace(/\s*\([^()]*0x[0-9A-Fa-f]+[^()]*\)/g, '').trim()
+  const text = error.replace(/\s*\([^()]*(?:0x[0-9A-Fa-f]+|ImageCaptureCore)[^()]*\)/g, '').trim()
   const first = text.charAt(0).toUpperCase() + text.slice(1)
   return /[.!?]$/.test(first) ? first : `${first}.`
 }
@@ -91,6 +94,7 @@ export function reduceWebcam(state: WebcamState, action: WebcamAction): WebcamSt
         viewers: action.viewers ?? 0,
         address: action.address ?? state.address,
         problem: action.problem ?? '',
+        obsSeen: state.obsSeen || (action.viewers ?? 0) > 0,
       }
     case 'width':
       return running(state) ? state : { ...state, width: action.width }

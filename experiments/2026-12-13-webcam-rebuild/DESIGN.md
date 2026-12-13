@@ -304,3 +304,16 @@ POC paused 3.77 s and 3.76 s with tethering (its run log of 2026-12-13 at 9f055d
 
 Unknown: the card's write flag read 0 twice within 0.23 s of the last shutter level, though it read 1 for 1.24 s
 after a full press on 2026-12-12 (tether design note). The smallest probe: log the flag at each poll during T3's photo.
+
+## 10. The Webcam screen in the shipped app (2026-12-13)
+
+The installer app's Webcam screen runs `camwebcam.Controller` in the app's own server, with the release folder's
+allow-list and a pinned PyAV that the app installs into the folder on the first start (hashes checked by uv). The OBS
+address is fixed (`http://127.0.0.1:8484/stream.mjpg`, Browser Source `http://127.0.0.1:8484/`), so OBS needs no new
+setup after a restart of the app. Closing the app ends the camera session, so Debug Log, the brightness and Rec View
+come back. A camera whose build label is not a webcam build gets one sentence that says what to install.
+
+UX review loop: five rounds of a blind reviewer (screenshots of every state from `e2e/webcam.spec.ts`, novice persona,
+tasks A to E). Round 1: 5 majors; round 2: 5; round 3: 4; round 4: 5; round 5: 0 blockers, 0 majors, 14 minors.
+
+Camera run A1 (`appcheck.sh DMG`): the shipped disk image, no hands. Not yet run.

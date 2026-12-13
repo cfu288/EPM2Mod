@@ -86,6 +86,15 @@ for (const width of [1280, 390]) {
     await shot(page, `${String(width)}-6-stopped`)
     Object.assign(cam, {
       status: 'error',
+      error:
+        "no Olympus camera in USB mode MTP: connect it, switch it on and choose MTP on its USB screen (ImageCaptureCore sees cameras only in the user's login session)",
+    })
+    await expect(page.getByRole('status')).toHaveText(
+      'Problem: No Olympus camera in USB mode MTP: connect it, switch it on and choose MTP on its USB screen. Then select Start.',
+    )
+    await shot(page, `${String(width)}-6b-no-camera`)
+    Object.assign(cam, {
+      status: 'error',
       problem: 'firmware',
       error:
         "this camera runs EPM2Mod 2026.11.20, which has no webcam: install this installer's firmware (select Back to the installer and follow its steps), then plug the camera in again",
