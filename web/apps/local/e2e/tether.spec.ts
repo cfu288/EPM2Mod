@@ -43,6 +43,7 @@ async function fakeServer(page: Page) {
       run.status = 'stopped'
       return route.fulfill({ json: run })
     }
+    if (path === '/api/tether/open') return route.fulfill({ json: { ok: true } })
     if (path === '/api/tether/choose') return route.fulfill({ json: { folder: '/path/to/Studio/Session 12/Capture' } })
     return route.fulfill({ status: 404, json: { error: 'no such call' } })
   })

@@ -122,10 +122,15 @@ has no camera, so it can only check that each wrap builds and answers the made-u
 
 ### What the shipped app needs
 
-The app's server finds the shell allow-list through the checkout today (`checkout().cam_allow`). For the release
-folder: the release manifest names `cam_allow` and the zip carries `data/cam/allow.json`; on macOS the disk image
-carries the helper built for arm64 and x86_64 and signed with the app (the POC's `release/mac/build-helper.sh` and
-`helper.entitlements` on `feat/camera-api` as the guide), because a user has no swiftc. Not built yet.
+The release zip carries `data/cam/allow.json` (named `cam_allow` in its manifest) and the macOS helper
+`cli/src/epm2mod/ptp_helper`, built for arm64 and x86_64 by `release/mac/build-helper.sh` in the Installer workflow's
+`helper` job (macos-15). `release package` refuses a zip without the helper (`release.MAC_HELPER`, test
+`test_release.HelperTests`). `make-dmg.sh` refuses a zip without it and signs it with the Developer ID and the
+hardened runtime (`release/mac/helper.entitlements`: camera and USB devices). `macptp.helper_binary` copies the
+shipped helper unless Gatekeeper refuses it (quarantine without notarization), else swiftc builds it.
+
+Release item, open: whether notarization accepts the helper with these entitlements, and whether macOS asks the user
+for camera access on first use, are unknown until the next signed release builds the disk image.
 
 ### Host layers
 
@@ -235,6 +240,15 @@ Owner steps before each run: turn the camera off, plug the USB cable into the ca
 | T0 (optional, needs the owner's agreement) | flash usb-tools-7, then T2 | as T2 | as T2 | as T2 | firmware guard |
 
 Pass verdicts are produced programmatically: the command prints `PASS` or `FAIL` for each threshold from its report (`camtether.verdict`), and exits with code 1 on any FAIL. After each run, record the result in a camera-log entry with a `Tested:` line following the camera-log README on `ci/camera-evidence`: the run's report path, its sha256, PASS or FAIL, and the commit.
+
+### Camera results
+
+| Date | Run | Result | Record |
+|---|---|---|---|
+| 2026-12-13 | T1 at e859453e: `camera tether ~/tether/T1 --shoot 3 --raw-jpeg --debug-log --report ~/tether/T1.json`, usb-tools-6 Disable IBIS, MTP | Pass: exit 0; 3 of 3 shots landed; latency 3.44, 3.62 and 3.62 s (R6 threshold 10 s); 6 complete files; no duplicates; none of the 134 files on the card before. Gap: the report recorded the settings set (10, 22 and 447 to 1), but not that they were written back; the check "settings restored" (read back stored and current after the restore, against the values saved at the start) was added after this run, so T1 does not show it | `~/tether/T1.log` and `~/tether/T1.json` on the owner's Mac, as the coordinator reported them |
+
+T1 settles R2, R4, R6, R7 and R13 on the camera (V). R10 has no freeze in 3 shots (V for this run). The settings
+restore check runs from the next camera run on.
 
 ## 7. Open questions
 
