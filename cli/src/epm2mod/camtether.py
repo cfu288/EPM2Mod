@@ -242,6 +242,8 @@ class Tether:
         self.status = WAITING
         self.error: str | None = None
         self.shots_asked = 0
+        #: When the link failed last (clock seconds).
+        self.lost_at = 0.0
         self.stopping = threading.Event()
 
     def shoot(self) -> None:
@@ -265,6 +267,12 @@ class Tether:
             "files": len(self.report.files),
             "last": last,
             "shots_waiting": self.shots_asked - len(self.report.shots),
+            # while reconnecting: the seconds left before the run gives up
+            "wait_left": (
+                round(max(0.0, RECONNECT_WAIT - (self.clock() - self.lost_at)))
+                if self.status == RECONNECTING
+                else None
+            ),
         }
 
     def run(self, count: int | None = None, first_wait: float | None = 0.0) -> Report:
@@ -384,7 +392,7 @@ class Tether:
                 report.reconnects += 1
                 report.note(cam.clock(), "reconnect", why=str(error))
                 cam.say(f"the camera left ({error}): waiting for it")
-                self.status = RECONNECTING
+                self.status, self.lost_at = RECONNECTING, cam.clock()
                 _reopen(cam, watcher, self.open_link)
                 self.status = CONNECTED
                 continue

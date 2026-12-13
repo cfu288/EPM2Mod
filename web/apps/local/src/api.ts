@@ -72,6 +72,8 @@ export interface TetherState {
   last?: string | null
   /** Photos asked for from the computer and not taken yet. */
   shots_waiting?: number
+  /** While reconnecting: the seconds left before the run gives up. */
+  wait_left?: number | null
 }
 
 const token = () => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''

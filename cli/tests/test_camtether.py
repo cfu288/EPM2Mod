@@ -301,6 +301,9 @@ class Session(Base):
         thread.join(5)
         state = tether.state()
         self.assertEqual((state["status"], state["files"], state["shots_waiting"]), (camtether.STOPPED, 2, 0))
+        self.assertIsNone(state["wait_left"])
+        tether.status, tether.lost_at = camtether.RECONNECTING, tether.clock() - 60
+        self.assertIn(tether.state()["wait_left"], (239, 240))
         self.assertIn("P1010101", state["last"])
 
     def test_stop_before_a_camera_comes(self) -> None:

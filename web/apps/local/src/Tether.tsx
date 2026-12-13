@@ -1,6 +1,6 @@
 // The tether page: each photo the camera takes goes into a folder that the photographer's editor watches.
 import { useCallback, useEffect, useId, useReducer, useRef } from 'react'
-import { ArrowPathIcon } from '@heroicons/react/20/solid'
+import { ArrowPathIcon, CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/react/20/solid'
 import { PageFrame } from '@epm2mod/ui'
 import { api, type Keep, type TetherState } from './api'
 import { Choice, primary, secondary, Step } from './parts'
@@ -22,7 +22,7 @@ function statusLine(run: TetherState | null): string {
     case 'connected':
       return "Connected to the camera. Take photos with the camera's shutter button or with Take a photo."
     case 'reconnecting':
-      return 'The camera is disconnected. Plug the cable back in; if the camera shows a USB screen, choose MTP. Tethering resumes by itself and waits up to 5 minutes. The photos so far are in the folder.'
+      return 'The camera is disconnected.'
     case 'stopped':
       return 'Stopped. The photos received are in the folder.'
     case 'failed':
@@ -48,6 +48,28 @@ const received = (run: TetherState | null) => {
 }
 /** The photo's name without folder and suffix: its JPEG and RAW share it. */
 const photoName = (path: string) => (path.split(/[\\/]/).pop() ?? path).replace(/\.[^.]*$/, '')
+
+/** The status's color: green connected, amber waiting or disconnected, red stopped by a failure. */
+const tone = (run: TetherState | null) =>
+  run?.status === 'connected'
+    ? 'border-green-700 text-green-800'
+    : run?.status === 'failed'
+      ? 'border-red-700 text-red-800'
+      : run?.status === 'stopped'
+        ? 'border-ink'
+        : 'border-amber-600 text-amber-800'
+
+function StatusIcon({ run }: { run: TetherState | null }) {
+  const icon = 'mt-1 size-5 shrink-0'
+  if (run?.status === 'connected') return <CheckCircleIcon aria-hidden="true" className={icon} />
+  if (run?.status === 'failed' || run?.status === 'reconnecting')
+    return <ExclamationTriangleIcon aria-hidden="true" className={icon} />
+  if (run?.status === 'waiting') return <ArrowPathIcon aria-hidden="true" className={`${icon} animate-spin`} />
+  return null
+}
+
+/** Seconds as M:SS. */
+const clock = (seconds: number) => `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, '0')}`
 
 /** How to connect the camera: on the setup screen, and while the page waits for the camera. */
 function ConnectSteps() {
@@ -230,15 +252,20 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               )
             }
           >
-            <p role="status" className="flex items-center gap-x-2">
-              {run?.status === 'waiting' || run?.status === 'reconnecting' ? (
-                <ArrowPathIcon aria-hidden="true" className="size-4 shrink-0 animate-spin" />
-              ) : null}
+            <p role="status" className={`flex items-start gap-x-2 border-l-4 py-2 pl-3 text-lg font-bold ${tone(run)}`}>
+              <StatusIcon run={run} />
               {statusLine(run)}
             </p>
+            {run?.status === 'reconnecting' && (
+              <p>
+                Plug the cable back in; if the camera shows a USB screen, choose MTP. Tethering resumes by itself
+                {run.wait_left != null ? ` and gives up in ${clock(run.wait_left)}` : ''}. The photos so far are in the
+                folder.
+              </p>
+            )}
             {run?.status === 'waiting' && run.error && (
               <details className="text-ink-soft text-sm">
-                <summary className="cursor-pointer">Why it is still waiting</summary>
+                <summary className="cursor-pointer">Camera not found?</summary>
                 {run.error}
               </details>
             )}
