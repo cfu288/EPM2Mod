@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
+import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
@@ -180,20 +182,230 @@ class Watcher:
         return data
 
 
+def incoming(folder: Path) -> Path:
+    """The hidden folder beside ``folder`` where a file is written before it moves in: on the same volume, so the
+    move is one rename, and outside the folder, so an editor that watches it (Capture One's Hot Folder,
+    Lightroom's Auto Import) never sees a file that is not whole."""
+    return folder.parent / f".{folder.name}.incoming"
+
+
 def save(folder: Path, name: str, data: bytes) -> Path | None:
-    """Write ``data`` into ``folder`` as ``name`` through a ``.part`` file; return the path, or None when a file
-    there already holds these bytes. A file of that name with other bytes is kept, and this one gets ``-2``,
-    ``-3``."""
+    """Write ``data`` into ``folder`` as ``name``, whole in one rename; return the path, or None when a file there
+    already holds these bytes. A file of that name with other bytes is kept, and this one gets ``-2``, ``-3``.
+    """
     path, n = folder / name, 1
     while path.exists():
         if path.read_bytes() == data:
             return None
         n += 1
         path = folder / f"{Path(name).stem}-{n}{Path(name).suffix}"
-    part = path.with_name(path.name + ".part")
+    temp = incoming(folder)
+    temp.mkdir(exist_ok=True)
+    part = temp / path.name
     part.write_bytes(data)
-    part.replace(path)
+    os.replace(part, path)
     return path
+
+
+#: The states of a tether run, as ``Tether.state`` gives them.
+WAITING, CONNECTED, RECONNECTING, STOPPED, FAILED = (
+    "waiting",
+    "connected",
+    "reconnecting",
+    "stopped",
+    "failed",
+)
+#: The states in which a run holds or waits for the camera.
+RUNNING = (WAITING, CONNECTED, RECONNECTING)
+
+
+class Tether:
+    """One tether run: ``run`` holds the link in one thread; ``shoot``, ``stop`` and ``state`` may come from others
+    (the installer page's server)."""
+
+    def __init__(
+        self,
+        open_link: Callable[[], Transport],
+        folder: Path,
+        only: str = "both",
+        settings: Mapping[int, int] | None = None,
+        say: Callable[[str], None] = print,
+        wait: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """Tether into ``folder``; ``settings`` (info id to value) are set over the cable for the run and written
+        back at its end (``camrecipes.settings_for``)."""
+        self.open_link, self.folder, self.only = open_link, folder, only
+        self.settings = dict(settings or {})
+        self.say, self.wait, self.clock = say, wait, clock
+        self.report = Report(started=clock())
+        self.status = WAITING
+        self.error: str | None = None
+        self.shots_asked = 0
+        self.stopping = threading.Event()
+
+    def shoot(self) -> None:
+        """Take one more photo from the computer (the run takes them one after another)."""
+        self.shots_asked += 1
+
+    def stop(self) -> None:
+        """End the run at its next poll; the settings are written back and the link closed."""
+        self.stopping.set()
+
+    def state(self) -> dict[str, Any]:
+        """What the page shows: the status, the folder, the error, the photos and files received, the last file."""
+        stems = {Path(f["name"]).stem for f in self.report.files}
+        last = self.report.files[-1]["path"] if self.report.files else None
+        return {
+            "status": self.status,
+            "folder": str(self.folder),
+            "only": self.only,
+            "error": self.error,
+            "photos": len(stems),
+            "files": len(self.report.files),
+            "last": last,
+            "shots_waiting": self.shots_asked - len(self.report.shots),
+        }
+
+    def run(self, count: int | None = None, first_wait: float | None = 0.0) -> Report:
+        """Tether until ``count`` photos have landed, every shot asked for (``shoot``) has landed when ``count``
+        is None and shots were asked before the run, ``stop``, or Ctrl-C.
+
+        Args:
+            count: Stop after this many photos (by file name without its suffix) have landed.
+            first_wait: How long to wait for the camera at the start (s); None: until ``stop``.
+
+        Returns:
+            The ``Report``.
+
+        Raises:
+            StartError: no camera answered within ``first_wait``, or the camera does not shoot for this computer.
+            CameraGone: the camera did not come back after the link failed.
+            SettingNotSet: a setting did not take.
+            KeyboardInterrupt: Ctrl-C; the settings are written back and the link is closed first.
+
+        Example:
+            >>> Tether(open_mtp, Path("~/tether")).run(count=3)
+
+        Camera:
+            The rules of ``camrecipes.sync_objects`` and ``take_photo``; POC tether runs 2 and 3 (2026-12-13).
+        """
+        try:
+            self._run(count, first_wait)
+            self.status = STOPPED
+        except KeyboardInterrupt:
+            self.status = STOPPED
+            raise
+        except BaseException as error:
+            self.status, self.error = FAILED, str(error) or type(error).__name__
+            raise
+        return self.report
+
+    def _run(self, count: int | None, first_wait: float | None) -> None:
+        """``run``'s work.
+
+        Raises:
+            StartError: as ``run``.
+            CameraGone: as ``run``.
+        """
+        self.folder.mkdir(parents=True, exist_ok=True)
+        until_shots = self.shots_asked > 0 and count is None
+        cam = camrecipes.Cam(
+            self._first_link(first_wait), self.say, self.wait, self.clock
+        )
+        if cam.link is None:
+            return  # stopped before a camera came
+        watcher = Watcher(cam, self.report, self.only)
+        try:
+            camrecipes.start_shooting(cam)
+            with camrecipes.settings_for(cam, self.settings):
+                self.report.settings = {str(k): v for k, v in self.settings.items()}
+                watcher.start()
+                self.status = CONNECTED
+                self.say(
+                    f"tethering into {self.folder}; the card had {len(watcher.baseline)} files"
+                )
+                self._loop(cam, watcher, count, until_shots)
+        finally:
+            with contextlib.suppress(UnavailableError, OSError):
+                cam.link.close()
+
+    def _first_link(self, first_wait: float | None) -> Any:
+        """The first link, waiting for the camera up to ``first_wait`` (None: until ``stop``); None when stopped.
+
+        Raises:
+            StartError: no camera answered within ``first_wait``.
+        """
+        start = self.clock()
+        while True:
+            try:
+                link = self.open_link()
+                self.error = None
+                return link
+            except StartError as error:
+                self.error = str(error)  # the page shows why it still waits
+                waited = self.clock() - start
+                if first_wait is not None and waited >= first_wait:
+                    raise
+            if self.stopping.is_set():
+                return None
+            self.wait(POLL)
+
+    def _loop(
+        self,
+        cam: camrecipes.Cam,
+        watcher: Watcher,
+        count: int | None,
+        until_shots: bool,
+    ) -> None:
+        """Shoot and land files until the run's end.
+
+        Raises:
+            CameraGone: the link failed ``RECONNECT_TRIES`` times in a row, or the camera did not come back.
+        """
+        report = self.report
+        stems: set[str] = set()
+        shot_at: float | None = None
+        failures = 0
+        while not self.stopping.is_set():
+            if shot_at is None and len(report.shots) < self.shots_asked:
+                camrecipes.take_photo(cam)
+                shot_at = cam.clock()
+                report.shots.append({"at": round(shot_at - report.started, 3)})
+                cam.say(f"photo {len(report.shots)} of {self.shots_asked} taken")
+            try:
+                landed = _land(watcher, self.folder, report, cam.say)
+            except UnavailableError as error:
+                failures += 1
+                if failures > RECONNECT_TRIES:
+                    raise CameraGone(
+                        f"the link failed {failures} times in a row ({error}): switch the camera off and on"
+                    ) from None
+                report.reconnects += 1
+                report.note(cam.clock(), "reconnect", why=str(error))
+                cam.say(f"the camera left ({error}): waiting for it")
+                self.status = RECONNECTING
+                _reopen(cam, watcher, self.open_link)
+                self.status = CONNECTED
+                continue
+            failures = 0
+            stems |= {Path(p.name).stem for p in landed}
+            if shot_at is not None and landed:
+                report.shots[-1]["latency_s"] = round(cam.clock() - shot_at, 3)
+                report.shots[-1]["files"] = [p.name for p in landed]
+                shot_at = None
+            elif shot_at is not None and cam.clock() - shot_at > SHOT_WAIT:
+                report.shots[-1]["lost"] = True
+                shot_at = None
+            if count is not None and len(stems) >= count:
+                return
+            if (
+                until_shots
+                and len(report.shots) == self.shots_asked
+                and shot_at is None
+            ):
+                return
+            cam.wait(POLL)
 
 
 def run(
@@ -207,7 +419,7 @@ def run(
     wait: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> Report:
-    """Tether until ``shoot`` computer shots have landed, ``count`` photos have landed, or Ctrl-C.
+    """Tether from the command line: ``shoot`` computer shots, or until ``count`` photos, or Ctrl-C (``Tether``).
 
     Args:
         open_link: Opens the camera's link; raises ``StartError`` while no camera answers.
@@ -215,8 +427,7 @@ def run(
         shoot: Photos to take from the computer, one after another (0: none).
         count: Stop after this many photos (by file name without its suffix) have landed.
         only: ``both``, ``jpeg`` or ``raw``.
-        settings: Settings to set over the cable for the run (info id to value); the old values are written back
-            at the end (``camrecipes.settings_for``).
+        settings: Settings to set over the cable for the run.
         say: Gets one line per file and per event.
         wait: Sleeps.
         clock: Seconds.
@@ -225,84 +436,20 @@ def run(
         The ``Report``.
 
     Raises:
-        StartError: the first link could not open, or the camera does not shoot for this computer.
+        StartError: the camera is not there, or does not shoot for this computer.
         CameraGone: the camera did not come back after the link failed.
         SettingNotSet: a setting did not take.
-        KeyboardInterrupt: Ctrl-C; the settings are written back and the link is closed first.
+        KeyboardInterrupt: Ctrl-C.
 
     Example:
         >>> run(open_mtp, Path("~/tether"), shoot=3)
 
     Camera:
-        The rules of ``camrecipes.sync_objects`` and ``take_photo``; POC tether runs 2 and 3 (2026-12-13).
+        As ``Tether.run``.
     """
-    folder.mkdir(parents=True, exist_ok=True)
-    report = Report(started=clock())
-    cam = camrecipes.Cam(open_link(), say=say, wait=wait, clock=clock)
-    watcher = Watcher(cam, report, only)
-    try:
-        camrecipes.start_shooting(cam)
-        with camrecipes.settings_for(cam, settings or {}):
-            report.settings = {str(k): v for k, v in (settings or {}).items()}
-            watcher.start()
-            say(f"tethering into {folder}; the card had {len(watcher.baseline)} files")
-            _loop(cam, watcher, open_link, folder, report, shoot, count)
-    finally:
-        with contextlib.suppress(UnavailableError, OSError):
-            cam.link.close()
-    return report
-
-
-def _loop(
-    cam: camrecipes.Cam,
-    watcher: Watcher,
-    open_link: Callable[[], Transport],
-    folder: Path,
-    report: Report,
-    shoot: int,
-    count: int | None,
-) -> None:
-    """Shoot and land files until the run's end (``run``).
-
-    Raises:
-        CameraGone: the link failed ``RECONNECT_TRIES`` times in a row, or the camera did not come back.
-    """
-    stems: set[str] = set()
-    shot_at: float | None = None
-    failures = 0
-    while True:
-        if shoot and shot_at is None and len(report.shots) < shoot:
-            camrecipes.take_photo(cam)
-            shot_at = cam.clock()
-            report.shots.append({"at": round(shot_at - report.started, 3)})
-            cam.say(f"photo {len(report.shots)} of {shoot} taken")
-        try:
-            landed = _land(watcher, folder, report, cam.say)
-        except UnavailableError as error:
-            failures += 1
-            if failures > RECONNECT_TRIES:
-                raise CameraGone(
-                    f"the link failed {failures} times in a row ({error}): switch the camera off and on"
-                ) from None
-            report.reconnects += 1
-            report.note(cam.clock(), "reconnect", why=str(error))
-            cam.say(f"the camera left ({error}): waiting for it")
-            _reopen(cam, watcher, open_link)
-            continue
-        failures = 0
-        stems |= {Path(p.name).stem for p in landed}
-        if shot_at is not None and landed:
-            report.shots[-1]["latency_s"] = round(cam.clock() - shot_at, 3)
-            report.shots[-1]["files"] = [p.name for p in landed]
-            shot_at = None
-        elif shot_at is not None and cam.clock() - shot_at > SHOT_WAIT:
-            report.shots[-1]["lost"] = True
-            shot_at = None
-        if count is not None and len(stems) >= count:
-            return
-        if shoot and len(report.shots) == shoot and shot_at is None:
-            return
-        cam.wait(POLL)
+    tether = Tether(open_link, folder, only, settings, say, wait, clock)
+    tether.shots_asked = shoot
+    return tether.run(count)
 
 
 def _land(

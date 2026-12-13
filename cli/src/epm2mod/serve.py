@@ -21,6 +21,10 @@ API (JSON):
   steps (``camera_steps``).
 - ``GET /api/zip``: the files of the last finished job, as a zip.
 - ``GET /api/ping``: the page is still open. ``POST /api/quit``: stop the server.
+- ``GET /api/tether``: the tether run (``camtether.Tether.state``), or ``{"status": "idle", "folder": DEFAULT}``.
+  ``POST /api/tether/start`` with ``{"folder": PATH, "only": "both", "jpeg" or "raw"}``: start one, which waits for
+  the camera. ``POST /api/tether/shoot``: one photo from the computer. ``POST /api/tether/stop``: end it.
+  ``POST /api/tether/choose``: the folder picked in the system's dialog (macOS), or 501.
 
 The server stops by itself on ``POST /api/quit`` (the page's Close the installer), or when no page has called it for
 ``IDLE_SECONDS`` and no job runs (the page was closed).
@@ -30,11 +34,14 @@ Every other path is a file of the built app page (``RepoPaths.app``, ``npm run b
 
 from __future__ import annotations
 
+import contextlib
 import hmac
 import io
 import json
 import mimetypes
 import secrets
+import subprocess
+import sys
 import threading
 import time
 import webbrowser
@@ -47,6 +54,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from . import camtether
 from . import cards as card_list
 from .catalogue import Locator
 from .errors import (
@@ -215,6 +223,7 @@ class App:
         job_runner: Callable[..., Outcome] = run_job,
         restore_runner: Callable[..., Outcome] = run_restore,
         films_runner: Callable[..., Outcome] = run_films,
+        open_camera: Callable[[], Any] | None = None,
     ) -> None:
         """Make the app for a locator; the token is new and random. ``static``: the app page, default the locator's."""
         self.paths = paths
@@ -227,12 +236,70 @@ class App:
         self.description = paths.pinned_build()
         self.job: Job | None = None
         self.lock = threading.Lock()
+        #: Opens the camera's link for a tether run; default: the macOS MTP link with the checkout's allow-list.
+        self.open_camera = open_camera or self._open_mtp
+        self.tether: camtether.Tether | None = None
         self.last_seen = time.monotonic()
         self.quit = threading.Event()
 
+    def _open_mtp(self) -> Any:
+        """The camera over MTP (``macptp.open_mtp``), with the project's shell allow-list.
+
+        Raises:
+            StartError: no camera, not macOS, or no helper.
+        """
+        from . import camshell, macptp
+        from .fileio import read_json
+
+        allow = read_json(self.paths.checkout().cam_allow)
+        return macptp.open_mtp(camshell.AllowList.load(allow))
+
+    def tether_state(self) -> dict[str, Any]:
+        """The tether run's state, or idle with the default folder."""
+        if self.tether is None:
+            return {
+                "status": "idle",
+                "folder": str(DEFAULT_TETHER_FOLDER),
+                "only": "both",
+            }
+        return self.tether.state()
+
+    def tether_start(self, body: Any) -> dict[str, Any]:
+        """Start a tether run from the body of ``POST /api/tether/start``.
+
+        Raises:
+            ValueError: a bad body, or a run is going.
+        """
+        if not isinstance(body, dict) or not isinstance(body.get("folder"), str):
+            raise ValueError("give the folder")
+        only = body.get("only", "both")
+        if only not in camtether.KINDS:
+            raise ValueError("only is both, jpeg or raw")
+        folder = Path(body["folder"]).expanduser()
+        if not folder.is_absolute():
+            raise ValueError("the folder needs its full path")
+        with self.lock:
+            if self.tether is not None and self.tether.status in camtether.RUNNING:
+                raise ValueError("tethering runs already: stop it first")
+            self.tether = camtether.Tether(
+                self.open_camera, folder, only, say=lambda _: None
+            )
+            tether = self.tether
+        threading.Thread(target=self._tether_run, args=(tether,), daemon=True).start()
+        return tether.state()
+
+    @staticmethod
+    def _tether_run(tether: camtether.Tether) -> None:
+        """Run ``tether``; its error shows in its state."""
+        with contextlib.suppress(Exception):
+            tether.run(first_wait=None)
+
     def idle(self, now: float, limit: float = IDLE_SECONDS) -> bool:
-        """Return True if no page has called the server for ``limit`` seconds and no job runs."""
+        """Return True if no page has called the server for ``limit`` seconds and no job or tether run runs."""
         running = self.job is not None and not self.job.done
+        running = running or (
+            self.tether is not None and self.tether.status in camtether.RUNNING
+        )
         return not running and now - self.last_seen > limit
 
     def build(self) -> dict[str, Any]:
@@ -414,6 +481,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.OK, app.cards())
         elif path == "/api/ping":
             self._json(HTTPStatus.OK, {"ok": True})
+        elif path == "/api/tether":
+            self._json(HTTPStatus.OK, app.tether_state())
         elif path == "/api/job":
             self._json(HTTPStatus.OK, app.job.state() if app.job else None)
         elif path == "/api/zip":
@@ -433,14 +502,33 @@ class Handler(BaseHTTPRequestHandler):
             self._file(path)
 
     def do_POST(self) -> None:
-        """Answer ``POST /api/make`` and ``POST /api/quit``."""
+        """Answer ``POST /api/make``, the tether calls and ``POST /api/quit``."""
         if self._refused():
             return
-        if urlsplit(self.path).path == "/api/quit":
+        path = urlsplit(self.path).path
+        if path == "/api/quit":
             self.app.quit.set()
             self._json(HTTPStatus.OK, {"ok": True})
             return
-        if urlsplit(self.path).path != "/api/make":
+        tether = self.app.tether
+        if path in ("/api/tether/shoot", "/api/tether/stop"):
+            if tether is None or tether.status not in camtether.RUNNING:
+                self._json(HTTPStatus.CONFLICT, {"error": "tethering is not running"})
+                return
+            if path.endswith("shoot"):
+                tether.shoot()
+            else:
+                tether.stop()
+            self._json(HTTPStatus.OK, tether.state())
+            return
+        if path == "/api/tether/choose":
+            folder = choose_folder()
+            if folder is None:
+                self._json(HTTPStatus.NOT_IMPLEMENTED, {"error": "type the folder"})
+            else:
+                self._json(HTTPStatus.OK, {"folder": folder})
+            return
+        if path not in ("/api/make", "/api/tether/start"):
             self._json(HTTPStatus.NOT_FOUND, {"error": "no such call"})
             return
         if self.headers.get_content_type() != "application/json":
@@ -455,6 +543,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             body = json.loads(self.rfile.read(length))
+            if path == "/api/tether/start":
+                self._json(HTTPStatus.ACCEPTED, self.app.tether_start(body))
+                return
             job = self.app.start(body)
         except (ValueError, Epm2ModError) as error:
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
@@ -471,6 +562,28 @@ class Handler(BaseHTTPRequestHandler):
             return
         kind = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
         self._send(HTTPStatus.OK, target.read_bytes(), kind)
+
+
+#: Where the page suggests the photos go (the photographer points it at the editor's watched folder).
+DEFAULT_TETHER_FOLDER = Path.home() / "Pictures" / "EPM2Mod Tether"
+
+
+def choose_folder(
+    run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> str | None:
+    """Return the folder picked in macOS's folder dialog, "" when cancelled, or None when there is no dialog."""
+    if sys.platform != "darwin":
+        return None
+    answer = run(
+        [
+            "osascript",
+            "-e",
+            'POSIX path of (choose folder with prompt "Where should the photos go?")',
+        ],
+        capture_output=True,
+        text=True,
+    )
+    return answer.stdout.strip().rstrip("/") if answer.returncode == 0 else ""
 
 
 def server(app: App, port: int = 0) -> ThreadingHTTPServer:

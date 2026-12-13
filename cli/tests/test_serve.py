@@ -358,6 +358,64 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 404)
 
 
+class TetherTests(unittest.TestCase):
+    """The page's tether calls, over the made-up camera of fakecam.py."""
+
+    def setUp(self) -> None:
+        from fakecam import FakeCamera
+
+        self.folder = tempfile.TemporaryDirectory()
+        self.camera = FakeCamera({"P1010001.JPG": b"old"})
+        app = serve.App(PATHS, static=Path(self.folder.name), open_camera=self.camera.link)
+        self.server = Running(app)
+
+    def tearDown(self) -> None:
+        if self.server.app.tether:
+            self.server.app.tether.stop()
+        self.server.close()
+        self.folder.cleanup()
+
+    def state(self) -> dict[str, Any]:
+        status, data = self.server.request("GET", "/api/tether")
+        self.assertEqual(status, 200)
+        return dict(json.loads(data))
+
+    def until(self, key: str, value: object) -> None:
+        for _ in range(3000):
+            if self.state()[key] == value:
+                return
+            time.sleep(0.01)
+        raise AssertionError(f"{key} never {value}: {self.state()}")
+
+    def test_start_shoot_and_stop(self) -> None:
+        self.assertEqual(self.state()["status"], "idle")
+        target = Path(self.folder.name) / "Capture"
+        status, _ = self.server.request("POST", "/api/tether/start", {"folder": str(target), "only": "jpeg"})
+        self.assertEqual(status, 202)
+        self.until("status", "connected")
+        status, _ = self.server.request("POST", "/api/tether/start", {"folder": str(target)})
+        self.assertEqual(status, 400)  # one run at a time
+        self.assertFalse(self.server.app.idle(time.monotonic() + 1e6))
+        self.assertEqual(self.server.request("POST", "/api/tether/shoot")[0], 200)
+        self.until("photos", 1)
+        self.assertEqual(sorted(p.name for p in target.iterdir()), ["P1010101.JPG"])
+        self.assertEqual(self.server.request("POST", "/api/tether/stop")[0], 200)
+        self.until("status", "stopped")
+        self.assertEqual(self.server.request("POST", "/api/tether/shoot")[0], 409)
+
+    def test_wrong_starts_are_refused(self) -> None:
+        for body in ({}, {"folder": "relative/path"}, {"folder": "/tmp/x", "only": "tiff"}):
+            with self.subTest(body=body):
+                self.assertEqual(self.server.request("POST", "/api/tether/start", body)[0], 400)
+
+    def test_choose_folder_is_only_on_macos(self) -> None:
+        with mock.patch.object(serve.sys, "platform", "linux"):
+            self.assertEqual(self.server.request("POST", "/api/tether/choose")[0], 501)
+        done = mock.Mock(returncode=0, stdout="/path/to/Session/Capture/\n")
+        with mock.patch.object(serve.sys, "platform", "darwin"):
+            self.assertEqual(serve.choose_folder(lambda *a, **k: done), "/path/to/Session/Capture")
+
+
 class MessageTests(unittest.TestCase):
     def test_common_errors_say_what_to_do(self) -> None:
         from epm2mod.errors import CardError, DownloadError

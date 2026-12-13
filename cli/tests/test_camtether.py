@@ -8,7 +8,11 @@ from __future__ import annotations
 import re
 import sys
 import tempfile
+import threading
+import time
 import unittest
+from collections.abc import Callable
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -252,6 +256,70 @@ class ReportKeys(Base):
         path = self.dir / "run.json"
         camtether.write_report(report, path, camtether.verdict(report, shoot=1))
         self.assertIn('"checks"', path.read_text())
+
+
+class Atomic(Base):
+    def test_a_file_is_written_outside_the_folder_and_moved_in_whole(self) -> None:  # R15
+        folder = self.dir / "Capture"
+        folder.mkdir()
+        seen: list[list[str]] = []
+        real = Path.write_bytes
+
+        def spy(path: Path, data: bytes) -> int:
+            seen.append(sorted(p.name for p in folder.iterdir()))  # what a watcher of the folder sees meanwhile
+            self.assertNotEqual(path.parent, folder)
+            return real(path, data)
+
+        with mock.patch.object(Path, "write_bytes", spy):
+            camtether.save(folder, "P1.JPG", b"a" * 100)
+            camtether.save(folder, "P2.JPG", b"b" * 100)
+        self.assertEqual(seen, [[], ["P1.JPG"]])
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["P1.JPG", "P2.JPG"])
+        self.assertEqual(camtether.incoming(folder).parent, folder.parent)
+
+
+class Session(Base):
+    """The installer page's run: a thread holds the link; shoot, stop and state come from another."""
+
+    def test_wait_for_the_camera_shoot_and_stop(self) -> None:
+        self.camera.unplugged = True  # type: ignore[attr-defined]
+
+        def open_link() -> FakeLink:
+            if self.camera.unplugged:  # type: ignore[attr-defined]
+                raise camlink.StartError("no camera in USB mode MTP")
+            return self.camera.link()
+
+        tether = camtether.Tether(open_link, self.dir, say=lambda _: None, wait=lambda s: time.sleep(0.001))
+        thread = threading.Thread(target=tether.run, kwargs={"first_wait": None})
+        thread.start()
+        self.assertEqual(tether.state()["status"], camtether.WAITING)
+        self.camera.unplugged = False  # type: ignore[attr-defined]
+        self.until(lambda: tether.state()["status"] == camtether.CONNECTED)
+        tether.shoot()
+        self.until(lambda: tether.state()["photos"] == 1)
+        tether.stop()
+        thread.join(5)
+        state = tether.state()
+        self.assertEqual((state["status"], state["files"], state["shots_waiting"]), (camtether.STOPPED, 2, 0))
+        self.assertIn("P1010101", state["last"])
+
+    def test_stop_before_a_camera_comes(self) -> None:
+        def open_link() -> FakeLink:
+            raise camlink.StartError("no camera in USB mode MTP")
+
+        tether = camtether.Tether(open_link, self.dir, say=lambda _: None, wait=lambda s: time.sleep(0.001))
+        thread = threading.Thread(target=tether.run, kwargs={"first_wait": None})
+        thread.start()
+        tether.stop()
+        thread.join(5)
+        self.assertEqual(tether.state()["status"], camtether.STOPPED)
+
+    def until(self, test: Callable[[], bool]) -> None:
+        for _ in range(5000):
+            if test():
+                return
+            time.sleep(0.001)
+        self.fail("timed out")
 
 
 class Layers(unittest.TestCase):
