@@ -57,6 +57,9 @@ files = [
     "../.githooks/writing.py",
     "../.claude/hooks/pr_text.py",
     "../tools/check_pr_text.py",
+    # the camera evidence check, which refuses a pull request
+    "../tools/camera_evidence.py",
+    "tests/test_camera_evidence.py",
 ]
 mypy_path = ["src", "tests", "../tools", "../.githooks"]
 

@@ -1,8 +1,8 @@
 """Tests of the camera scripts: the source form, the compiled file and its stamp, the two guards, the verdict of a
 run (``epm2mod.camscript``, ``epm2mod.scriptlab``) and the command ``epm2mod script``.
 
-The emulator runs of ``script check`` are not unit tests: gen/run.sh makes the destructive screens with them, and
-docs/dev/camera-scripts.md has the check of the committed tests.
+The emulator runs of ``script check`` are not unit tests: docs/dev/camera-scripts.md has the check of the committed
+tests. The keeping of the destructive screens per image is tested here with a stand-in for the emulator runs.
 """
 
 import contextlib
@@ -299,6 +299,59 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(status, 7)
             status, _ = self.run_cli("script", "read", str(log), str(TESTS / "smoke.src"), "--build", "iso-low-4")
             self.assertEqual(status, 7)  # a build without the card runner
+
+
+class HistoryStartTests(unittest.TestCase):
+    """The history start writes the remembered values of the owner's camera before its walk."""
+
+    def test_the_start_script_writes_then_walks(self) -> None:
+        sets = TABLES["lab"]["history_sets"]
+        self.assertIn([527, 1], sets)
+        walk = str(TABLES["lab"]["history"])
+        lab: Any = type("Lab", (), {"form": FORM, "seed": 0, "walk": lambda self, name: str(TABLES["lab"][name]).split()})()
+        text = "test start\npace 0.6\nstep \"the start\"\n"
+        text += "".join(f"  set {i} {v}\n" for i, v in sets) + f"  key {walk}\n"
+        t = S.parse(text, FORM)
+        self.assertEqual([o.kind for o in t.ops if o.kind == "set"], ["set"] * len(sets))
+        self.assertEqual(scriptlab.history_script(lab, "history", sets), S.compile_test(t, 0, FORM)[0])
+
+
+class DestructiveScreenTests(unittest.TestCase):
+    """The destructive screens are made once per image and walks, and a walk that reaches no new screen is refused."""
+
+    def test_made_once_per_image(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            (work / "image.BIN").write_bytes(b"one")
+            (work / "helper.mjs").write_bytes(b"helper")
+            lab: Any = type(
+                "Lab",
+                (),
+                {
+                    "image": work / "image.BIN",
+                    "helper": work / "helper.mjs",
+                    "states": work / "state",
+                    "screens": {"walks": [{"name": "Format", "keys": "MENU", "back": 1}]},
+                },
+            )()
+            made: list[bytes] = []
+
+            def walks(lab: Any, walks: Any, work: Path) -> list[dict[str, str]]:
+                made.append(lab.image.read_bytes())
+                return [{"name": "Format", "hash": "h-" + lab.image.read_bytes().decode()}]
+
+            real = scriptlab.screen_hashes
+            scriptlab.screen_hashes = walks  # type: ignore[assignment]
+            try:
+                first = scriptlab.destructive_screens(lab, work)
+                again = scriptlab.destructive_screens(lab, work)
+                (work / "image.BIN").write_bytes(b"two")
+                other = scriptlab.destructive_screens(lab, work)
+            finally:
+                scriptlab.screen_hashes = real  # type: ignore[assignment]
+            self.assertEqual(first, again)
+            self.assertEqual(made, [b"one", b"two"])
+            self.assertEqual(other, [{"name": "Format", "hash": "h-two"}])
 
 
 if __name__ == "__main__":

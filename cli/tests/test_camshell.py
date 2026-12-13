@@ -386,6 +386,16 @@ class GuardTests(unittest.TestCase):
         arm = (ROOT / "data" / "cam" / "script-arm.txt").read_text("utf-8")
         self.assertIn("send app Set_CameraUserInfo 448 2\nsend app Set_CameraInfo 448 2\n", arm)
 
+    def test_the_arm_script_checks_the_pinned_label(self) -> None:
+        # the label rows in the form the release test's arm files use (tools/release-test/stage.py)
+        sys.path.insert(0, str(ROOT / "tools" / "release-test"))
+        import stage  # type: ignore[import-not-found]
+
+        pinned = json.loads((ROOT / "data" / "pinned-build.json").read_text("utf-8"))["build"]
+        label = json.loads((ROOT / pinned).read_text("utf-8"))["label"]
+        arm = (ROOT / "data" / "cam" / "script-arm.txt").read_text("utf-8")
+        self.assertIn(stage.label_lines(label) + "\n", arm, f"write the label {label} of {pinned} into script-arm.txt")
+
     def test_screen_grab_dumps(self) -> None:
         planes = "file memdump EPM2S1A.BIN be1f4200 2150400"
         usb = camshell.Guard(ALLOW)

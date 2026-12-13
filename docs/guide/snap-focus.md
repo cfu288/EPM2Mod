@@ -32,7 +32,17 @@ Available distances are 1m and 1.5m and 2m and 2.5m and 3.5m and 5m followed by 
 | M.Zuiko 45 mm f/1.8 | 2m | 2.0 m |
 | M.Zuiko 45 mm f/1.8 | 1m | about 0.76 m |
 
-Lenses from other manufacturers are not tested.
+Users also report that snap focus works with the following lenses:
+
+- M.Zuiko 14-42 mm f/3.5-5.6 (first version)
+- M.Zuiko 60 mm f/2.8 Macro
+
+Users report that snap focus fails with these Panasonic Lumix lenses, so other Lumix lenses are likely to fail as well:
+
+- 42.5 mm f/1.7
+- 9 mm f/1.7
+- 14-140 mm f/3.5-5.6
+- 12-35 mm f/2.8
 
 ## Limits
 

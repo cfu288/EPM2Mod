@@ -18,7 +18,7 @@ The firmware component is the **card runner**. Builds from `myset-panel-6` onwar
 | Computer validator | `data/cam/allow.json`, `NEVER` in `cli/src/epm2mod/camshell.py` | Validates every shell command and setting value before staging |
 | On-camera denylist | `data/cam/script-deny.json` compiled into firmware | 23 command prefixes refused by the camera regardless of checksum |
 | Emulator check | `epm2mod script check` (`scriptlab.py`, `emulator/script-replay.mjs`) | Replays the compiled binary in the emulator three times and rejects unsafe scripts |
-| Destructive-screen list | `data/cam/script-screens.json` (`gen/card-runner/screens.py`) | Ten screens one **OK** away from formatting, resetting, overwriting a Myset, pixel mapping, or Firmware screen |
+| Destructive-screen list | `data/cam/script-screens.json` (the walks; `epm2mod script check` makes the frame hashes once per firmware image) | Ten screens one **OK** away from formatting, resetting, overwriting a Myset, pixel mapping, or Firmware screen |
 | Staging | `epm2mod script stage` | Validates, replays in emulator, and writes checksummed `EPM2CMD.BIN` to a card folder |
 | Execution | **Run Custom Script** in Custom Menu J (**Run EPM2CMD.BIN** on `runner-2`) | Runs once per scheduled start when live view opens |
 | Log output | `EPM2LOG.BIN` | Records one `cmd_op` before each operation and flushes to the card during the run |
@@ -323,7 +323,7 @@ Decode logs with `uv run epm2mod log decode /path/to/EPM2LOG.BIN`:
 |---|---|---|
 | `cmd_arm` | `state`, `what` (`1` armed, `2` not armed: already active, `3` not armed: On at initial GUI state, `4` armed via setting 448 in `myset-panel-6` dictionary only) | Runner triggered |
 | `cmd_armrun` | `stored` (`1` cleared), `save` (`0` saved) (`myset-panel-6` dictionary only) | Before `cmd_start` of a USB-scheduled run |
-| `cmd_start` | `size`, `stamp` | Valid `EPM2CMD.BIN` loaded and checksum matched |
+| `cmd_start` | `size`, `stamp` (the build checksum) | Valid `EPM2CMD.BIN` loaded and build checksum matched |
 | `cmd_op` | `op.offset`, `op.code`, `at.state`, `at.row`, `at.tab` | Before each key, set, get, or shell op (not `wait`) |
 | `cmd_val` | `op.offset`, `op.length`, `value` | After `get` or `shell` (missing `cmd_val` means shell line did not return) |
 | `cmd_data` | `text0`, `text4` | 8-byte chunks of shell answer after `cmd_val` |
@@ -350,7 +350,7 @@ To allow a test to reach a screen in `data/cam/script-screens.json`, list its ex
 changes  Reset/Myset, Myset1 (Set, Reset); Myset banks; settings
 ```
 
-When menus change, regenerate hashes with `gen/run.sh` (`gen/card-runner/screens.py`) and inspect each end PNG.
+The check walks to each screen in the emulator once per firmware image and keeps the frame hashes in `build/emu/state`. It refuses a walk that ends on its start screen or on another walk's screen. When menus change, inspect the PNG at each walk's end.
 
 ### Test Mysets and pictures
 
@@ -380,7 +380,7 @@ Builds from `myset-panel-6` onward support scheduling one run over USB via setti
    uv run epm2mod camera run data/cam/script-arm.txt
    ```
 
-   This verifies the build label and `EPM2CMD.BIN` and sets USB mode to Storage and writes `2` to setting 448. Update the label `expect` lines when testing another build.
+   This verifies the build label and `EPM2CMD.BIN` and sets USB mode to Storage and writes `2` to setting 448. For another build, take its label lines from `tools/release-test/stage.py`. A unit test fails when the pin moves and this file still holds the old label.
 3. Unplug the USB cable (the camera powers off) and press **ON/OFF**.
 4. The run starts about 3 seconds after live view opens. The camera resets setting 448 to `1` and saves settings before executing step 1 so the next boot runs normally.
 5. After the end signal (the Firmware screen on `runner-end` and later builds), reconnect over USB and run `uv run epm2mod camera run data/cam/script-after.txt` to verify setting 448 is cleared and `EPM2LOG.BIN` exists.
@@ -421,4 +421,12 @@ uv run python tools/shot2png.py /path/to/folder 1 /path/to/shot-1.png
 - **Variant-specific staging.** Standard and Disable IBIS images have different Shooting Menu 2 layouts. Always stage for the exact variant installed on the camera (otherwise status 9 refuses the script).
 - **Interrupted runs.** If the camera stops responding during a run, remove and reinsert the battery and decode `EPM2LOG.BIN` to see the last logged operation.
 - **Clean up and recovery.** Delete `EPM2CMD.BIN` from the card when finished. To go back from a runner build, flash `runner-2` or stock firmware ([install.md](../user/install.md)).
+- **No touch.** A script presses keys only. Test touch by hand after the run ([release test notes](../../experiments/2026-12-09-release-test/NOTES.md), section 7).
+- **AF Mode needs a mode change.** A `set` of AF Mode (291) takes effect only after the script changes the shooting mode and changes it back. On run 3 of `myset-panel-10` the writes alone left S-AF on ([release-3.src](../../tools/release-test/release-3.src)).
+- **Remembered state.** The camera keeps values that a script did not set, such as the RAW Data Edit cursor (527) and menu help (433). Set each value that a step needs at the start of the script ([release-3.src](../../tools/release-test/release-3.src), [release-1.src](../../tools/release-test/release-1.src)).
+- **Autofocus in dim light.** In a dim room S-AF can refuse the shutter release, and the run takes no picture. Write MF and change the mode before each shot ([release-2.src](../../tools/release-test/release-2.src)).
+- **Debug Log after USB.** After a USB session the camera writes no log until it is switched off and on. Switch the camera off and on before a hand test that needs the log. The taps after the `myset-panel-13` run left no record this way ([record](../release-tests/myset-panel-13.md)).
+- **End signal.** The runner presses the shutter button halfway three times after every run, also after a refusal. A script cannot turn this off ([runner-2 notes](../../experiments/2026-12-08-runner-2/NOTES.md), section 3.1).
+- **Myset writes are real.** A script that saves or resets a Myset overwrites the Myset on the camera. Run 1 of the release test leaves four test Mysets saved ([release test notes](../../experiments/2026-12-09-release-test/NOTES.md), section 9).
+- **Settings outside the script.** The arm scripts set USB Mode (82) to Storage. `host/help-on.txt` sets menu help On. The runner sets Debug Log On. To put back the values from before the test, run `host/restore.txt` at the end ([release test tools](../../tools/release-test/README.md)).
 - **Release guard.** `epm2mod release check` refuses any build with `"developer_tool": true` unless you pass `--developer-tool`.
