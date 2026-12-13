@@ -1,0 +1,217 @@
+// The tether page: each photo the camera takes goes into a folder that the photographer's editor watches.
+import { useCallback, useEffect, useId, useReducer } from 'react'
+import { ArrowPathIcon } from '@heroicons/react/20/solid'
+import { PageFrame } from '@epm2mod/ui'
+import { api, type Keep, type TetherState } from './api'
+import { Choice, primary, secondary, Step } from './parts'
+import { canShoot, canStart, initial, reduce, running } from './tetherFlow'
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+const KEEP: { keep: Keep; title: string }[] = [
+  { keep: 'both', title: 'JPEG and RAW' },
+  { keep: 'jpeg', title: 'JPEG only' },
+  { keep: 'raw', title: 'RAW only' },
+]
+
+/** One line for the run's status. */
+function statusLine(run: TetherState | null): string {
+  switch (run?.status) {
+    case 'waiting':
+      return 'Waiting for the camera.'
+    case 'connected':
+      return 'Connected. Take photos with the camera or with Take a photo.'
+    case 'reconnecting':
+      return 'The camera is disconnected. Plug the cable back in.'
+    case 'stopped':
+      return 'Stopped.'
+    case 'failed':
+      return `Stopped: ${run.error ?? 'the camera stopped answering'}`
+    default:
+      return ''
+  }
+}
+
+const photoCount = (n: number) => (n === 1 ? '1 photo received' : `${String(n)} photos received`)
+const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path
+
+export function TetherPage({ onBack }: { onBack: () => void }) {
+  const [state, dispatch] = useReducer(reduce, initial)
+  const folderId = useId()
+  const fail = useCallback((error: unknown) => {
+    dispatch({ type: 'problem', problem: message(error) })
+  }, [])
+
+  useEffect(() => {
+    api.tether().then((run) => {
+      dispatch({ type: 'loaded', run })
+    }, fail)
+  }, [fail])
+
+  const live = state.phase === 'running' && running(state.run)
+  useEffect(() => {
+    if (!live) return
+    const timer = window.setInterval(() => {
+      api.tether().then((run) => {
+        dispatch({ type: 'polled', run })
+      }, fail)
+    }, 1000)
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [live, fail])
+
+  const start = () => {
+    api.tetherStart(state.folder.trim(), state.keep).then((run) => {
+      dispatch({ type: 'started', run })
+    }, fail)
+  }
+  const choose = () => {
+    api.chooseFolder().then(({ folder }) => {
+      if (folder) dispatch({ type: 'folder', folder })
+    }, fail)
+  }
+  const run = state.run
+
+  return (
+    <PageFrame subtitle="Tethered shooting">
+      <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
+        {state.problem && (
+          <p role="alert" className="border-ink border-l-4 pl-3 text-sm">
+            {state.problem}
+          </p>
+        )}
+        {state.phase === 'setup' ? (
+          <Step
+            title="Tethered shooting"
+            actions={
+              <>
+                <button type="button" onClick={onBack} className={`${secondary} sm:mr-auto`}>
+                  Back to the installer
+                </button>
+                <button type="button" disabled={!canStart(state)} onClick={start} className={primary}>
+                  Start
+                </button>
+              </>
+            }
+          >
+            <p>Each photo you take goes into a folder on this computer, under the name it has on the card.</p>
+            <div className="space-y-2">
+              <label htmlFor={folderId} className="block font-bold">
+                Folder for the photos
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id={folderId}
+                  value={state.folder}
+                  onChange={(event) => {
+                    dispatch({ type: 'folder', folder: event.target.value })
+                  }}
+                  aria-describedby={`${folderId}-hint`}
+                  className="border-ink w-full border bg-white px-2 py-2"
+                />
+                <button type="button" onClick={choose} className="btn shrink-0 justify-center px-4 py-2">
+                  Choose…
+                </button>
+              </div>
+              <div id={`${folderId}-hint`} className="text-ink-soft space-y-1 text-sm">
+                <p>To see each photo in your editor as it arrives, choose the folder it watches:</p>
+                <ul className="list-disc pl-5">
+                  <li>Capture One: the Capture folder of your session, with Camera → Hot Folder Enabled.</li>
+                  <li>Lightroom Classic: an empty folder, set in File → Auto Import → Auto Import Settings.</li>
+                </ul>
+              </div>
+            </div>
+            <fieldset className="space-y-3">
+              <legend className="mb-2 font-bold">Files to keep</legend>
+              {KEEP.map(({ keep, title }) => (
+                <Choice
+                  key={keep}
+                  group="keep"
+                  title={title}
+                  checked={state.keep === keep}
+                  onChoose={() => {
+                    dispatch({ type: 'keep', keep })
+                  }}
+                />
+              ))}
+              <p className="text-ink-soft text-sm">The camera saves what its picture quality setting says.</p>
+            </fieldset>
+            <div className="space-y-1 text-sm">
+              <p className="font-bold">Connect the camera</p>
+              <ol className="list-decimal pl-5">
+                <li>Switch the camera off.</li>
+                <li>Plug it into this computer with its USB cable.</li>
+                <li>Switch the camera on. If it shows a USB screen, choose MTP.</li>
+              </ol>
+            </div>
+          </Step>
+        ) : (
+          <Step
+            title="Tethered shooting"
+            actions={
+              live ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      api.tetherStop().then((next) => {
+                        dispatch({ type: 'polled', run: next })
+                      }, fail)
+                    }}
+                    className={`${secondary} sm:mr-auto`}
+                  >
+                    Stop
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canShoot(state)}
+                    onClick={() => {
+                      api.tetherShoot().then((next) => {
+                        dispatch({ type: 'polled', run: next })
+                      }, fail)
+                    }}
+                    className={primary}
+                  >
+                    Take a photo
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    dispatch({ type: 'again' })
+                  }}
+                  className={primary}
+                >
+                  Start again
+                </button>
+              )
+            }
+          >
+            <p role="status" className="flex items-center gap-x-2">
+              {run?.status === 'waiting' || run?.status === 'reconnecting' ? (
+                <ArrowPathIcon aria-hidden="true" className="size-4 animate-spin" />
+              ) : null}
+              {statusLine(run)}
+            </p>
+            {run?.status === 'waiting' && run.error && <p className="text-ink-soft text-sm">{run.error}</p>}
+            <dl className="space-y-1">
+              <div>
+                <dt className="inline font-bold">Folder: </dt>
+                <dd className="inline break-all">{run?.folder ?? state.folder}</dd>
+              </div>
+              <div>
+                <dt className="sr-only">Photos</dt>
+                <dd>
+                  {photoCount(run?.photos ?? 0)}
+                  {run?.last ? `, the last one ${fileName(run.last)}` : ''}
+                </dd>
+              </div>
+            </dl>
+          </Step>
+        )}
+      </main>
+    </PageFrame>
+  )
+}

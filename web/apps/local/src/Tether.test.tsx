@@ -1,0 +1,125 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import App from './App'
+import type { TetherState } from './api'
+
+/** A fake `epm2mod serve` for the tether calls: the camera connects at the first poll after Start, a shot adds a
+ * photo of two files. */
+function server(options: { choose?: string | null } = {}) {
+  let run: TetherState = { status: 'idle', folder: '/path/to/Pictures/EPM2Mod Tether', only: 'both' }
+  const started: unknown[] = []
+  const reply = (value: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(value), { status }))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((path: string, init?: RequestInit) => {
+      expect(new Headers(init?.headers).get('X-EPM2-Token')).toBe('secret')
+      if (path === '/api/tether') {
+        if (run.status === 'waiting') run = { ...run, status: 'connected', error: null }
+        return reply(run)
+      }
+      if (path === '/api/tether/start') {
+        const body = JSON.parse(init?.body as string) as { folder: string; only: TetherState['only'] }
+        started.push(body)
+        run = {
+          status: 'waiting',
+          folder: body.folder,
+          only: body.only,
+          photos: 0,
+          files: 0,
+          last: null,
+          error: 'no camera in USB mode MTP',
+        }
+        return reply(run, 202)
+      }
+      if (path === '/api/tether/shoot') {
+        const photos = (run.photos ?? 0) + 1
+        run = { ...run, photos, files: photos * 2, last: `${run.folder}/P101000${String(photos)}.ORF` }
+        return reply(run)
+      }
+      if (path === '/api/tether/stop') {
+        run = { ...run, status: 'stopped' }
+        return reply(run)
+      }
+      if (path === '/api/tether/choose')
+        return options.choose == null ? reply({ error: 'type the folder' }, 501) : reply({ folder: options.choose })
+      if (path === '/api/build') return reply({ name: 'b', what: 'w', sha256: null })
+      if (path === '/api/cards') return reply([])
+      return reply({ error: 'no such call' }, 404)
+    }),
+  )
+  return { started }
+}
+
+beforeEach(() => {
+  window.location.hash = '#token=secret&page=tether'
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const folder = () => screen.getByLabelText('Folder for the photos')
+
+describe('the tether page', () => {
+  it('starts with the suggested folder, connects, takes photos and stops', async () => {
+    const { started } = server()
+    const user = userEvent.setup()
+    render(<App />)
+    await waitFor(() => {
+      expect(folder()).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
+    })
+    await user.click(screen.getByRole('radio', { name: 'JPEG only' }))
+    await user.click(screen.getByRole('button', { name: 'Start' }))
+    expect(started).toEqual([{ folder: '/path/to/Pictures/EPM2Mod Tether', only: 'jpeg' }])
+    expect(screen.getByRole('status')).toHaveTextContent('Waiting for the camera.')
+    expect(screen.getByText('no camera in USB mode MTP')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Take a photo' })).toBeDisabled()
+    await waitFor(
+      () => {
+        expect(screen.getByRole('status')).toHaveTextContent('Connected.')
+      },
+      { timeout: 3000 },
+    )
+    await user.click(screen.getByRole('button', { name: 'Take a photo' }))
+    expect(screen.getByText('1 photo received, the last one P1010001.ORF')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Stopped.')
+    await user.click(screen.getByRole('button', { name: 'Start again' }))
+    expect(folder()).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
+    expect(screen.getByRole('radio', { name: 'JPEG only' })).toBeChecked()
+  })
+
+  it('needs a full path, and Choose fills the folder or says to type it', async () => {
+    server({ choose: '/path/to/Session/Capture' })
+    const user = userEvent.setup()
+    render(<App />)
+    await waitFor(() => {
+      expect(folder()).toHaveValue('/path/to/Pictures/EPM2Mod Tether')
+    })
+    await user.clear(folder())
+    await user.type(folder(), 'Capture')
+    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Choose…' }))
+    expect(folder()).toHaveValue('/path/to/Session/Capture')
+    expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled()
+  })
+
+  it('shows why Choose does not work where there is no folder dialog', async () => {
+    server()
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Choose…' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('type the folder')
+  })
+
+  it('goes back to the installer and comes in from its first step', async () => {
+    server()
+    window.location.hash = '#token=secret'
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Shoot tethered' }))
+    expect(await screen.findByLabelText('Folder for the photos')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Back to the installer' }))
+    expect(screen.getByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
+  })
+})

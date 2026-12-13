@@ -55,6 +55,25 @@ export interface Job {
   slots: ArtSlot[]
 }
 
+/** Which files of each photo the tether keeps. */
+export type Keep = 'both' | 'jpeg' | 'raw'
+
+/** A tether run (`camtether.Tether.state`), or idle with the suggested folder. */
+export interface TetherState {
+  status: 'idle' | 'waiting' | 'connected' | 'reconnecting' | 'stopped' | 'failed'
+  folder: string
+  only: Keep
+  /** While waiting: why the camera is not there yet; after a failure: what went wrong. */
+  error?: string | null
+  /** Photos and files received in this run. */
+  photos?: number
+  files?: number
+  /** The path of the last file written. */
+  last?: string | null
+  /** Photos asked for from the computer and not taken yet. */
+  shots_waiting?: number
+}
+
 const token = () => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''
 
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
@@ -83,6 +102,13 @@ export const api = {
     }),
   job: () => json<Job | null>('/api/job'),
   zip: async () => (await call('/api/zip')).blob(),
+  tether: () => json<TetherState>('/api/tether'),
+  tetherStart: (folder: string, only: Keep) =>
+    json<TetherState>('/api/tether/start', { method: 'POST', body: JSON.stringify({ folder, only }) }),
+  tetherShoot: () => json<TetherState>('/api/tether/shoot', { method: 'POST' }),
+  tetherStop: () => json<TetherState>('/api/tether/stop', { method: 'POST' }),
+  /** The folder picked in the system's dialog ('' when cancelled); refused where there is no dialog. */
+  chooseFolder: () => json<{ folder: string }>('/api/tether/choose', { method: 'POST' }),
   ping: () => call('/api/ping'),
   quit: () => call('/api/quit', { method: 'POST' }),
 }

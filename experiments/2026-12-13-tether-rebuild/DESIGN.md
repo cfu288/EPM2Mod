@@ -93,11 +93,39 @@ Measured camera facts the design respects:
 
 ### Where the photographer meets it
 
-From S1: the photographer works in Capture One or Lightroom, and our part is to fill the folder that it watches. The
-surface is `epm2mod camera tether DIR` with DIR the Capture One session's Capture folder or the Lightroom Auto Import
-folder. No window of our own is planned: no source shows Olympus users wanting one, and a viewer would repeat what
-the editor does. Starting the command from the installer page (a Start button and a folder field) is open for the
-owner to decide; it would add a screen to the page's flow reducer, its reducer tests and a UX review round.
+From S1: the photographer works in Capture One or Lightroom, and our part is to fill the folder that it watches.
+Photographers do not use Terminal, so the surface is a screen of the installer app that already ships (the Mac disk
+image, and the release folder started with `start.sh` or `start.ps1` on macOS, Linux and Windows; built from
+`web/apps/local`, served by `epm2mod serve`). The installer's first step links to it ("Shoot tethered"). The screen
+has the folder (typed, or Choose… with the system dialog on macOS) with a hint for Capture One's Capture folder and
+Lightroom's Auto Import folder, the files to keep, the steps to connect the camera, Start, and while it runs the
+connection status, a photo count with the last file, Take a photo and Stop. No viewer: the editor shows the photos.
+The screen's state lives in its own reducer (`tetherFlow.ts`, tests in `tetherFlow.test.ts`), as the installer's
+does. The command `epm2mod camera tether DIR` stays for developers and camera runs.
+
+A file is written in a hidden folder beside the chosen one (`.NAME.incoming`, same volume) and moved in with one
+rename when complete, the usual way to feed a hot folder, so the editor never sees a part of a file (R15).
+
+### How the app reaches the camera, per system
+
+The transport stays behind `camlink.Transport` (a wrap with `request`); only the wrap differs per system. No system
+needs admin rights.
+
+| System | Route | What is known | Label | Smallest probe |
+|---|---|---|---|---|
+| macOS | ImageCaptureCore through `ptp_helper.swift` (stdio, or the per-user agent for ssh) | peek, live, the shell, object reads and objsync over MTP: the POC camera runs | V | none |
+| Windows | Windows Portable Devices with the inbox MTP driver: vendor ops through `IPortableDevice::SendCommand` with `WPD_COMMAND_MTP_EXT_EXECUTE_COMMAND_WITHOUT_DATA_PHASE`, `..._WITH_DATA_TO_READ` (peek, GetPartialObject) and `..._WITH_DATA_TO_WRITE` (the shell line), documented by Microsoft for MTP vendor extensions | the commands exist (V, Microsoft docs); that the driver passes 0x9484 and 0x9487, which GetDeviceInfo does not list, is U; a helper is needed because Python's standard library has no COM (a small C# or C++ program, as the Swift one) | V docs; U camera | a PowerShell script with an inline C# class on any Windows PC with the camera in MTP: open the device, send GetDeviceInfo (0x1001) and peek 0x9484 of 4 bytes at 0xBE4FD096 through `..._WITH_DATA_TO_READ`; pass: 0x2001 and 2 bytes of GUI state |
+| Linux | libusb on the camera's still-image interface, as gphoto2 does. Desktop distributions ship libgphoto2's udev rule, which tags interface class 06/01/01 (PTP) with `ID_GPHOTO2`, and systemd's `70-uaccess.rules` gives the logged-in user the device for `ID_GPHOTO2` (V: line 17 of `70-uaccess.rules` on Ubuntu 24.04; the libgphoto2 rule from the Debian and Arch packaging notes) | whether the E-PM2 in MTP mode shows interface class 06/01/01 is U; gvfs (GNOME) may hold the camera as ImageCaptureCore does on macOS (I, a common gphoto2 report); Python's standard library has no libusb, so the release would carry pyusb and libusb (the `usb` extra) | I | on the desktop runner, camera plugged in MTP: `lsusb -v -d 07b4:012f | grep bInterface`, `udevadm info -q property -n /dev/bus/usb/BUS/DEV | grep -E "ID_GPHOTO2|ID_MEDIA_PLAYER"`, `getfacl /dev/bus/usb/BUS/DEV`; pass: class 6/1/1 and the user in the ACL |
+
+Order: macOS first (proven); Windows and Linux after their probes. CI (`macos-15`, `ubuntu-24.04`, `windows-2025`)
+has no camera, so it can only check that each wrap builds and answers the made-up camera.
+
+### What the shipped app needs
+
+The app's server finds the shell allow-list through the checkout today (`checkout().cam_allow`). For the release
+folder: the release manifest names `cam_allow` and the zip carries `data/cam/allow.json`; on macOS the disk image
+carries the helper built for arm64 and x86_64 and signed with the app (the POC's `release/mac/build-helper.sh` and
+`helper.entitlements` on `feat/camera-api` as the guide), because a user has no swiftc. Not built yet.
 
 ### Host layers
 
@@ -173,6 +201,12 @@ Run all tests with: `uv run python -m unittest discover -s cli/tests` (in the te
 | `test_camlayers.AllowList`, `test_camtether.ReadOnly` | R13 | layer 1 refuses ops outside its lists, peeks outside the range, unknown live parameters and never-send shell lines; the link receives nothing |
 | `test_camtether.ReportKeys` | R14 | the report records every objsync answer, refusal, reconnect, and file |
 | `test_camtether.Atomic` | R15 | while a file is written, the folder holds only `NAME.part`; `NAME` appears in one rename, complete |
+| `test_camtether.Session` | S1, S5 | the app's run waits for the camera, takes a photo on request, stops; stop before a camera comes ends it |
+| `test_serve.TetherTests` | S1, S3 | start, shoot and stop over the page's API with the made-up camera; one run at a time; wrong starts refused; Choose only on macOS |
+| `web/apps/local/src/tetherFlow.test.ts` (`npm test`) | the screen | every move of the tether screen's reducer: the suggested folder, a reload during a run, a full path to start, Take a photo only when connected, Start again keeps the choices |
+| `web/apps/local/src/Tether.test.tsx` | S1, S3 | the screen against a fake server: start, wait, connected, a photo counted, stop, start again; Choose fills the folder or says to type it; back to the installer |
+| `web/apps/local/e2e/tether.spec.ts` (`npm run e2e`) | the screen | every state in a real browser at 1280 and 390 px, with a screenshot each, for the UX review |
+| UX review | the screen | a blind reviewer with the screenshots, a novice persona and tasks, until a round reports no blocker or major |
 | `test_camtether.Layers` | layers | neither `camtether` nor `cli` calls a layer-1 action |
 | `test_camlayers.Helper` | link | framing over the fake helper: hello, peek, shell, events, and a helper failure |
 
