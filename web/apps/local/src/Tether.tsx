@@ -214,7 +214,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
           </Step>
         ) : (
           <Step
-            title="Shooting"
+            title={live ? 'Shooting' : 'Stopped'}
             actions={
               live ? (
                 <>
@@ -246,6 +246,15 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 <>
                   <button type="button" onClick={onBack} className={`${secondary} sm:mr-auto`}>
                     Back to the installer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dispatch({ type: 'settings' })
+                    }}
+                    className={secondary}
+                  >
+                    Change folder or settings
                   </button>
                   <button type="button" onClick={start} className={primary}>
                     Start again in this folder
@@ -309,20 +318,6 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               <div>
                 <dt className="inline font-bold">Keeping: </dt>
                 <dd className="inline">{KEEP.find((k) => k.keep === (run?.only ?? state.keep))?.title}</dd>
-                {!live && (
-                  <>
-                    {' '}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        dispatch({ type: 'settings' })
-                      }}
-                      className="underline"
-                    >
-                      Change folder or settings
-                    </button>
-                  </>
-                )}
               </div>
               {run?.camera_saves && (
                 <div>
