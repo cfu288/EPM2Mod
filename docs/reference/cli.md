@@ -992,6 +992,34 @@ epm2mod camera usb-mode storage
 epm2mod camera usb-mode mtp
 ```
 
+### epm2mod camera webcam
+
+Use the camera as a 1080p webcam over USB mode MTP (no admin rights): a motion JPEG stream for OBS (build usb-tools-6).
+
+```
+epm2mod camera webcam [-h] [--width {1920,1280,640}] [--port PORT] [--seconds SECONDS] [--report FILE] [--stop-file FILE]
+```
+
+- Output: the stream's address, then a timed line per camera action on stderr.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `--width WIDTH` | the width of the frames served, with the camera's aspect (default 1920) | 1920 |
+| `--port PORT` | the local port (default 8484) | 8484 |
+| `--seconds SECONDS` | stop after this many seconds (default: run until Ctrl-C) |  |
+| `--report FILE` | write what the session measured (JSON) |  |
+| `--stop-file FILE` | stop as Ctrl-C does when FILE appears (for a script that started it) |  |
+
+- Exit 6: no camera in USB mode MTP, no agent, a firmware without usb-tools, no live view, no card, a low battery, or PyAV missing.
+
+Examples:
+
+```sh
+epm2mod camera webcam
+epm2mod camera webcam --width 1280 --report REPORT
+```
+
 ### epm2mod script
 
 Check, stage, list and read a camera script: a test that the camera runs from the card (check, stage, show, read).

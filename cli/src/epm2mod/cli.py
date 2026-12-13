@@ -769,6 +769,24 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
+            "camera webcam",
+            DEVELOPERS,
+            "Use the camera as a 1080p webcam over USB mode MTP (no admin rights): a motion JPEG stream for OBS "
+            "(build usb-tools-6).",
+            "the stream's address, then a timed line per camera action on stderr",
+            True,
+            "",
+            (
+                "epm2mod camera webcam",
+                "epm2mod camera webcam --width 1280 --report REPORT",
+            ),
+            {},
+            {
+                6: "no camera in USB mode MTP, no agent, a firmware without usb-tools, no live view, no card, a low "
+                "battery, or PyAV missing"
+            },
+        ),
+        Command(
             "script",
             DEVELOPERS,
             "Check, stage, list and read a camera script: a test that the camera runs from the card (check, "
@@ -1736,6 +1754,62 @@ def _cam_agent(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera webcam`` until Ctrl-C, SIGTERM, SIGHUP, ``--stop-file`` or ``--seconds``."""
+    import threading
+
+    from . import camlink, cammovie, camshell, camwebcam, macptp
+
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    decoder = camwebcam.Decoder(args.width)
+    stop = threading.Event()
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda *_: stop.set())
+    if args.stop_file:
+        flag = Path(args.stop_file)
+
+        def watch() -> None:
+            """Set ``stop`` when the stop file appears."""
+            while not stop.wait(0.5):
+                if flag.exists():
+                    stop.set()
+
+        threading.Thread(target=watch, daemon=True).start()
+    latest, report = camwebcam.Latest(), camwebcam.Report()
+    server = camwebcam.serve(latest, report, args.port)
+
+    def say(text: str) -> None:
+        """A line on stderr."""
+        print(text, file=sys.stderr, flush=True)
+
+    say(
+        f"webcam: OBS Media Source http://127.0.0.1:{args.port}/stream.mjpg, "
+        f"Browser source http://127.0.0.1:{args.port}/"
+    )
+
+    def open_link() -> camlink.Transport:
+        """The camera over MTP; its USB product id goes into the report."""
+        link = macptp.open_mtp(allow)
+        report.product = link.product
+        return link
+
+    try:
+        camwebcam.run(
+            lambda: cammovie.open_recorder(open_link, say),
+            decoder,
+            latest,
+            report,
+            stop,
+            seconds=args.seconds,
+            say=say,
+        )
+    finally:
+        server.shutdown()
+        if args.report:
+            report.save(Path(args.report))
+    return 0
+
+
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
     from . import camshell
@@ -2043,6 +2117,7 @@ HANDLERS: dict[str, Handler] = {
     "camera diff": _cam,
     "camera agent": _cam_agent,
     "camera usb-mode": _cam_usb_mode,
+    "camera webcam": _cam_webcam,
     "script check": _script,
     "script stage": _script,
     "script show": _script,
@@ -2463,6 +2538,31 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             choices=("install", "uninstall", "status"),
             help="install: put the helper in place (the one a release carries, else built with swiftc) and load "
             "the agent; uninstall: unload it; status: whether it answers",
+        )
+    elif command == "camera webcam":
+        parser.add_argument(
+            "--width",
+            type=int,
+            choices=(1920, 1280, 640),
+            default=1920,
+            help="the width of the frames served, with the camera's aspect (default 1920)",
+        )
+        parser.add_argument(
+            "--port", type=int, default=8484, help="the local port (default 8484)"
+        )
+        parser.add_argument(
+            "--seconds",
+            type=float,
+            default=0.0,
+            help="stop after this many seconds (default: run until Ctrl-C)",
+        )
+        parser.add_argument(
+            "--report", metavar="FILE", help="write what the session measured (JSON)"
+        )
+        parser.add_argument(
+            "--stop-file",
+            metavar="FILE",
+            help="stop as Ctrl-C does when FILE appears (for a script that started it)",
         )
     elif command == "camera diff":
         parser.add_argument("a", metavar="A", help="the earlier snapshot")

@@ -173,6 +173,20 @@ session starts the helper itself.
 To switch the camera's USB Mode from the computer, connect it in USB mode MTP and run
 `uv run epm2mod camera usb-mode storage` (or `mtp`, or `auto`). The camera reads the value back; the new mode takes
 effect at the next plug-in. With `mtp` or `storage` the camera shows no selection screen.
+### camera webcam
+
+To use the camera as a webcam, flash the developer build `usb-tools-6`, install the agent (`camera agent`), and run
+`uv sync --extra webcam` once for PyAV. Switch the camera off, plug the cable in, and switch the camera on (choose MTP
+if it asks). Then run:
+
+```bash
+uv run epm2mod camera webcam
+```
+
+In OBS, add a Media Source with the input `http://127.0.0.1:8484/stream.mjpg`, or a Browser source with
+`http://127.0.0.1:8484/`. `--width 1280` or `640` serves smaller frames; `--report FILE` writes what the session
+measured. Ctrl-C ends the session: the recording stops and the camera writes movies to the card again. This command has
+not run on a camera yet; its test plan is `experiments/2026-12-13-webcam-rebuild/DESIGN.md`, section 5.
 
 ### Script format
 
