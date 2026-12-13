@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { choicesOf, lookFile, PRESET, presetSlots, slots } from '@epm2mod/ui'
 import App from './App'
@@ -48,10 +48,14 @@ function cameraSteps(body: MakeBody) {
       ? [{ id: 'copy', text: `Copy DCOLYMP${films ? ' and EPM2LOOK.BIN' : ''} to the top of the SD card.` }]
       : []),
     { id: 'eject', text: 'Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.' },
+    { id: 'insert', text: 'Open the cover on the bottom of the camera and put in a charged battery and the card.' },
     {
       id: 'flash',
-      text: 'Hold OK (middle of the arrow pad) and ON/OFF together until the orange lamp on the front stays lit, then let go.',
+      text: 'Hold OK (center of the arrow pad) and press ON/OFF. Keep holding OK until the orange lamp on the front stays lit, then let go.',
     },
+    { id: 'wait', text: 'Leave the camera alone until the lamp blinks (1 to 2 minutes).' },
+    { id: 'restart', text: 'Turn the camera off and on.' },
+    { id: 'check-firmware', text: 'Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6.' },
     ...(films ? [{ id: 'load-films', text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK.' }] : []),
     { id: 'check-art', text: `Check that MENU → ART shows ${art}` },
   ]
@@ -137,13 +141,14 @@ describe('the local app', () => {
     expect(made).toEqual([{ firmware: 'epm2mod', choices: DEFAULT, card: CARD.path, no_stabilizer: false }])
     expect(await screen.findByRole('heading', { name: 'Install on the camera' })).toBeInTheDocument()
     const steps = screen.getByRole('list', { name: 'Install steps' })
-    expect(steps).toHaveTextContent(
-      'Hold OK (middle of the arrow pad) and ON/OFF together until the orange lamp on the front stays lit, then let go.',
-    )
+    // the flash steps are the slides, in place of their lines of text
+    expect(within(steps).getByRole('region', { name: 'Flash steps' })).toBeInTheDocument()
+    expect(steps).not.toHaveTextContent('Keep holding OK until')
+    expect(steps).toHaveTextContent('Firmware reads Body : 1.6.')
     expect(steps).toHaveTextContent('MENU → SETUP → gears tab → J → Load Looks → Load → OK.')
     expect(steps).toHaveTextContent('Check that MENU → ART shows portra-400 in ART 1.')
     expect(steps).not.toHaveTextContent('Copy')
-    expect(screen.getByText(/repeat step 2/)).toBeInTheDocument()
+    expect(screen.getByText(/starts normally instead/)).toBeInTheDocument()
     expect(screen.queryByText(/derived from/)).toBeNull()
     const close = vi.spyOn(window, 'close').mockImplementation(() => undefined)
     await user.click(screen.getByRole('button', { name: 'Close the installer' }))
@@ -173,7 +178,7 @@ describe('the local app', () => {
     expect(screen.getByText('The film simulations are on the SD card CARD.')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Install steps' })).toHaveTextContent('Load Looks → Load → OK.')
     expect(screen.getByText(/If there is no Load Looks row, install EPM2Mod first./)).toBeInTheDocument()
-    expect(screen.queryByText(/repeat step/)).toBeNull()
+    expect(screen.queryByText(/starts normally instead/)).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Start over' }))
     await next(user)
     await next(user)
@@ -345,6 +350,6 @@ describe('the local app', () => {
     const steps = screen.getByRole('list', { name: 'Install steps' })
     expect(steps).toHaveTextContent('Copy DCOLYMP and EPM2LOOK.BIN to the top of the SD card.')
     expect(steps).toHaveTextContent('MENU → SETUP → gears tab → J → Load Looks → Load → OK.')
-    expect(screen.getByText(/repeat step 3/)).toBeInTheDocument()
+    expect(screen.getByText(/starts normally instead/)).toBeInTheDocument()
   })
 })

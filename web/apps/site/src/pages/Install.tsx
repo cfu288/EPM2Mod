@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDownTrayIcon } from '@heroicons/react/20/solid'
-import { PRESET, REPO } from '@epm2mod/ui'
+import { FlashSteps, PRESET, REPO } from '@epm2mod/ui'
 
 const DOWNLOAD = `${REPO}/releases/latest`
 const UV = 'https://docs.astral.sh/uv/getting-started/installation/'
@@ -45,13 +45,7 @@ function Code({ children }: { children: string }) {
 function Flash({ n, date }: { n: number; date: string }) {
   return (
     <Step n={n} title="Flash">
-      <p>Charge the battery fully. With the camera off, put the card in.</p>
-      <p>
-        Press and hold OK (the center of the arrow pad) and ON/OFF together. Let go when the orange lamp on the front
-        stays lit.
-      </p>
-      <p>Writing takes 1 to 2 minutes. Do not switch the camera off until the lamp blinks.</p>
-      <p>When the lamp blinks, switch the camera off and on again.</p>
+      <FlashSteps />
       <p>Check that MENU → SETUP → Setup Menu (wrench tab) → Firmware reads Body : 1.6 EPM2Mod and {date}.</p>
     </Step>
   )

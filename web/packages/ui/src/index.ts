@@ -2,6 +2,7 @@
 // imports only from here and from '@epm2mod/ui/theme.css'; the lint rules refuse paths into this package's files.
 export { Chevron } from './components/Chevron'
 export { FilmCredit, FilmLicense } from './components/FilmCredit'
+export { FlashSteps } from './components/FlashSteps'
 export { LutCreator } from './components/LutCreator'
 export { MenuEditor } from './components/MenuEditor'
 export { PageFrame, REPO } from './components/PageFrame'

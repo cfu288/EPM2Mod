@@ -100,8 +100,8 @@ def flash_steps(
         ),
         Step(
             "flash",
-            "Hold OK (middle of the arrow pad) and ON/OFF together until the orange lamp on the front stays lit, "
-            "then let go.",
+            "Hold OK (center of the arrow pad) and press ON/OFF. Keep holding OK until the orange lamp on the front "
+            "stays lit, then let go.",
         ),
         Step("wait", "Leave the camera alone until the lamp blinks (1 to 2 minutes)."),
         Step("restart", "Turn the camera off and on."),
