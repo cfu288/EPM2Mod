@@ -732,7 +732,7 @@ COMMANDS: dict[str, Command] = {
             True,
             _DOWNLOAD,
             (
-                "epm2mod lut refit-model output/lut-check/20261213-215400 -o /path/to/camera-model.json",
+                "epm2mod lut refit-model output/lut-check/20261213-215400 -o /path/to/camera-model",
             ),
             {
                 "before": "per color group, the mean color difference of the camera from the model",
