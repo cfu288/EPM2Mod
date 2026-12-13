@@ -46,7 +46,7 @@ const STYLE = `
 @keyframes fs-card{0%{transform:translateY(0);opacity:1}70%{transform:translateY(-22px);opacity:1}100%{transform:translateY(-22px);opacity:0}}
 `
 
-const POWER_LABEL = { point: 'ON/OFF', press: 'Press ON/OFF', twice: 'Press ON/OFF ×2' } as const
+const POWER_LABEL = { point: 'Find ON/OFF', press: 'Press ON/OFF', twice: 'Press ON/OFF ×2' } as const
 
 /** Short rays around the lamp at (x, y): the sign of a blinking lamp. */
 const rays = (x: number, y: number) =>
@@ -127,7 +127,7 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
             </text>
           )}
           <text className={then(ok === 'release')} x="206" y="192" textAnchor="middle">
-            {ok === 'hold' ? 'Hold OK' : 'Let go of OK'}
+            {ok === 'release' ? 'Let go of OK' : power === 'press' ? 'Hold OK until lamp lit' : 'Hold OK'}
           </text>
         </>
       )}
@@ -167,7 +167,7 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
       {!lamp && (
         <>
           <path className="fs-thin" d="M372 58v22" />
-          <text className="fs-label" x="390" y="54" textAnchor="end">
+          <text className="fs-view" x="390" y="54" textAnchor="end">
             Lamp
           </text>
         </>
