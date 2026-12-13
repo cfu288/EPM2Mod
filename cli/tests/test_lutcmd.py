@@ -113,9 +113,16 @@ class Rule(unittest.TestCase):
     def test_a_lower_sum_does_not_win_when_one_lut_gets_worse_beyond_its_noise(self) -> None:
         scores = {
             "base": {"a": self.m(1.0, 1.0, 1.0), "b": self.m(1.0, 1.0, 1.0)},
-            "lower": {"a": self.m(0.5, 0.5, 0.0), "b": self.m(1.0, 1.06, 0.0)},
+            "lower": {"a": self.m(0.5, 0.5, 0.0), "b": self.m(1.0, 1.12, 0.0)},
         }
         self.assertEqual(lutcmd.choose(scores, self.NOISE).winner, "base")
+
+    def test_a_change_too_small_to_see_does_not_block_a_lower_sum(self) -> None:
+        scores = {
+            "base": {"a": self.m(1.0, 1.0, 1.0), "b": self.m(1.0, 1.0, 1.0)},
+            "lower": {"a": self.m(1.08, 1.0, 0.0), "b": self.m(1.0, 1.0, 0.0)},
+        }
+        self.assertEqual(lutcmd.choose(scores, self.NOISE).winner, "lower")
 
     def test_a_configuration_slower_than_the_limit_does_not_win(self) -> None:
         scores = {

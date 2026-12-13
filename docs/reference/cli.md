@@ -857,7 +857,7 @@ epm2mod lut tune [-h] [--luts DIR] [--jobs JOBS] [--dry-run] [--json]
 - `rows`: each configuration
 - `rows[].name`: its name
 - `rows[].passes`: true if it passes the rule
-- `rows[].sum`: its natural, skin, highlights and gray tint, summed over the LUTs
+- `rows[].sum`: its natural, skin, highlights, gray tint, bright warm and a tenth of red clip, summed over the LUTs
 - `rows[].failure`: why it fails, or an empty string
 - `rows[].seconds`: its slowest fit in the website's code path, or null if not timed
 

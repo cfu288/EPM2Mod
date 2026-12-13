@@ -115,3 +115,8 @@ colour-pop-red.cube has no patch in the group: its target keeps few bright warm 
 - `lut tune` with the new objective (desktop, 198 fits): hard 2 has the lowest sum (110.90 against base 114.13) but
   fails the rule: bleach-bypass.cube natural 0.73 to 0.75, over its noise band of 0.02. Base stays the winner (V).
 - The page already says so when it applies: "The camera cannot change colors as strongly as your LUT does."
+- The owner's decision: a natural or skin score may get worse by up to 0.10 ΔE2000 (or its noise band, if larger).
+  The rerun (desktop, 198 fits) picks multi-start (sum 114.05, base 114.13; 41.7 s per fit). velvia-like.cube red clip
+  2.60 % to 0.99 %, bright warm 5.31 to 5.32. Red clip grows on bleach-bypass.cube (0.68 % to 2.58 %),
+  nostalgic_neg.cube (0 % to 1.55 %) and vivid.cube (1.07 % to 1.34 %). hard 2 now fails on bright-desaturating.cube
+  skin 2.15 to 2.30 (V).

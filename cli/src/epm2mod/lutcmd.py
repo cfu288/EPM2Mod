@@ -5,7 +5,7 @@ or linear LUT is refused), fits it with the settings of the settings file, and r
 the scores of the colour groups that the page shows, each against ``REGION_LIMIT``, and the warnings the page shows.
 
 ``tune`` fits every LUT of a corpus with each configuration of ``GRID`` and keeps the winner by ``choose``: no LUT's
-natural or skin score may be worse than the base configuration's by more than that LUT's noise band, and among the
+natural or skin score may be worse than the base configuration's by more than that LUT's noise band or 0.10, and among the
 configurations that pass, the lowest sum of natural, skin, highlights, gray tint, bright warm and red clip wins. It writes the winner into
 the settings file and the evidence table beside it. Needs numpy (the ``looks`` extra).
 """
@@ -44,6 +44,8 @@ TIME_LIMIT = 60.0
 TIMED = ("velvia-like.cube", "dimmed-white.cube", "teal-orange.cube")
 #: The noise band of a score never counts as less than this (ΔE2000).
 NOISE_FLOOR = 0.02
+#: A natural or skin score may always get this much worse (ΔE2000): far below a difference anyone can see.
+GUARD_MIN = 0.10
 #: How far ``noise_band`` moves each LUT value: a quarter of an 8-bit code.
 NOISE_STEP = 0.25 / 255
 
@@ -312,8 +314,8 @@ def choose(
         seconds: the seconds of a configuration's slowest fit in the website's code path.
 
     Returns:
-        The winner: a configuration fails when a LUT's natural or skin score is worse than base by more than its
-        noise band, or when its slowest fit takes over ``TIME_LIMIT``. Of the rest, the lowest sum of ``METRICS``
+        The winner: a configuration fails when a LUT's natural or skin score is worse than base by more than the
+        larger of its noise band and ``GUARD_MIN``, or when its slowest fit takes over ``TIME_LIMIT``. Of the rest, the lowest sum of ``METRICS``
         over all LUTs wins. The configurations that pass the scores are timed in the order of their sums until one
         is fast enough; the others stay untimed.
     """
@@ -323,7 +325,7 @@ def choose(
         failure = ""
         for lut, m in per_lut.items():
             for key in ("natural", "skin"):
-                if m[key] > base[lut][key] + noise[lut][key]:
+                if m[key] > base[lut][key] + max(noise[lut][key], GUARD_MIN):
                     failure = (
                         failure or f"{lut} {key} {base[lut][key]:.2f} to {m[key]:.2f}"
                     )
@@ -488,8 +490,8 @@ def evidence(
         f"The corpus is {corpus}. A configuration passes the rule when two things hold:",
         "",
         "- No LUT's natural or skin score (mean ΔE2000) is worse than the base configuration's by more than that"
-        " LUT's noise band. The noise band is the change after moving every LUT value by up to a quarter of an 8-bit"
-        f" code, and at least {NOISE_FLOOR}.",
+        f" LUT's noise band or {GUARD_MIN:.2f}, whichever is larger. The noise band is the change after moving every"
+        f" LUT value by up to a quarter of an 8-bit code, and at least {NOISE_FLOOR}.",
         f"- Its slowest fit of {', '.join(TIMED[:-1])} and {TIMED[-1]} in the website's code path takes {TIME_LIMIT:.0f} s or less on the"
         " tuning computer.",
         "",
