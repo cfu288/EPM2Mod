@@ -146,10 +146,6 @@ class FakeRecorder:
         """The camera's frame limit (47,850, or 7,158,278 once lifted) minus this recording's frames."""
         return self.limit - self.ram.number
 
-    def keep_tables(self) -> str:
-        """The fake muxer has no tables."""
-        return ""
-
     def battery(self) -> str:
         """A full battery, as the camera read on 2026-12-13."""
         return "level 100 %, vbat16 0x2DF, vbat8 0xB7"

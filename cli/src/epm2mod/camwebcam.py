@@ -85,9 +85,6 @@ class Recorder(Protocol):
     def lift_limit(self) -> bool:
         """Lift the recording's frame limit (usb-tools-9 nolimit); return True if the camera took it."""
 
-    def keep_tables(self) -> str:
-        """Keep the muxer's sample tables from filling; return a line saying what was done, or ""."""
-
     def battery(self) -> str:
         """The battery level and raw voltage in one short line."""
 
@@ -653,8 +650,6 @@ def _stream(
                     line(
                         "limit: not lifted by this firmware; the recording restarts before it"
                     )
-            if lift and left >= LIFTED and (note := recorder.keep_tables()):
-                line(note)
             due = left <= MARGIN_FRAMES
         if ended is None and clock() - powered >= BATTERY_CHECK:
             powered = clock()

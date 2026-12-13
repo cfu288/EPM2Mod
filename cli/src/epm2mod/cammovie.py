@@ -142,49 +142,6 @@ def read_samples(peek: Peek, first: int) -> dict[int, tuple[int, int]] | None:
     return table
 
 
-#: The muxer's track objects: class words, and the sample capacity, chunk capacity, sample count and chunk count at
-#: +396..+408 (the webcam rebuild notes on what ends a recording, section 7; V code, not yet read on the camera).
-TRACK_CLASSES = {0x7F030DBC: "video", 0x7F030F04: "audio"}
-TRACK_TABLE = 396
-
-
-def find_tracks(peek: Peek) -> dict[str, int]:
-    """Return the muxer's video and audio track objects found in the movie heap, by name (uncached addresses).
-
-    A track is a class word at +0 with counts within their capacities at +396..+408.
-
-    Raises:
-        UnavailableError: The link failed.
-
-    Example:
-        >>> find_tracks(link.peek)
-        {'video': 2690744320, 'audio': 2690745344}
-
-    Camera:
-        Not read on the camera yet (the webcam-2 probe reads it); the layout is from the code (the notes on what ends a recording, section 7).
-    """
-    words = struct.unpack("<449I", peek(HEAP, 4 * 449))
-    found: dict[str, int] = {}
-    for k in range(64):
-        first, last = words[1 + 7 * k + 5], words[1 + 7 * k + 6]
-        if not (words[1 + 7 * k] and 0x60000000 <= first < 0x68000000):
-            continue
-        lo, hi = (first + 0x40000000) & ~3, (last + 0x40000004) & ~3
-        for at in range(lo, hi, PEEK_MAX):
-            data = peek(at, min(PEEK_MAX, hi - at))
-            for cls, name in TRACK_CLASSES.items():
-                i = data.find(struct.pack("<I", cls))
-                while i >= 0:
-                    if i % 4 == 0 and i + TRACK_TABLE + 16 <= len(data):
-                        cap, chunks, n, c = struct.unpack_from(
-                            "<4I", data, i + TRACK_TABLE
-                        )
-                        if 0 < cap < 10_000_000 and n <= cap and c <= chunks:
-                            found.setdefault(name, at + i)
-                    i = data.find(struct.pack("<I", cls), i + 4)
-    return found
-
-
 def media_state(peek: Peek) -> int:
     """Return the media state the movie start check reads: 0xF000 card ready, 0x1001 no card.
 
@@ -234,8 +191,6 @@ LIVE_WAIT = 10.0
 #: How long the movie key is held, as a hand does, and the time the camera ignores it after a stop (Mark One on the
 #: E-M5; the restarts of the camera-log usb-tools-5 runseg took 1.50 to 1.53 s with it).
 HOLD, REC_READY = 0.5, 1.5
-#: The muxer's tables are emptied this many video samples before they are full (60 s at 29.97 fps).
-TABLE_MARGIN = 1800
 #: How long the encoder gets to show a new frame after a start press, and to stay still after a stop press (s).
 START_WATCH, STOP_WATCH = 3.0, 1.0
 
@@ -258,9 +213,6 @@ class MovieRecorder:
         self.link = link
         self.cam = cam or Cam(link)
         self.first = 0  # the encoder's samples, once a recording made them
-        self.tracks: dict[str, int] = (
-            {}
-        )  # the muxer's track objects, found once a recording made them
         self.kept = {} if kept is None else kept
 
     # the Recorder protocol
@@ -379,26 +331,6 @@ class MovieRecorder:
             f"nolimit: 0x{answer:04X}, frame limit {_word(self.peek, FRAME_LIMIT)}"
         )
         return answer == 0x2001
-
-    def keep_tables(self) -> str:
-        """Empty the muxer's sample tables (nolimit mode 1) when the video table is within ``TABLE_MARGIN`` of full.
-
-        Returns:
-            A line saying what was done, or "" when nothing was due.
-
-        Raises:
-            UnavailableError: the link failed.
-        """
-        if not self.tracks:
-            self.tracks = find_tracks(self.peek)
-        video = self.tracks.get("video", 0)
-        if not video:
-            return ""
-        cap, _, count, _ = struct.unpack("<4I", self.peek(video + TRACK_TABLE, 16))
-        if count + TABLE_MARGIN < cap:
-            return ""
-        answer = camprim.nolimit(self.link, 1, video, self.tracks.get("audio", 0))
-        return f"tables: emptied at {count} of {cap} samples (0x{answer:04X})"
 
     def battery(self) -> str:
         """The battery level and raw voltage in one short line (``camrecipes.read_battery``).
@@ -583,7 +515,6 @@ class MovieRecorder:
             raise camrecipes.CardBusy(
                 "no movie key", {"media writing": 1}, "wait until the photo is saved"
             )
-        self.tracks = {}  # a new recording makes new track objects
         for attempt in range(2):
             before = self._entries()
             self._press(why if not attempt else f"{why}, again")
