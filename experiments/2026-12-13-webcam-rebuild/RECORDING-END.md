@@ -61,3 +61,97 @@ The lab cannot record (no live view; ENCODER-NO-CARD.md section 5), so it cannot
 | Camera P2, after the fix | Restarts are no longer needed | One run of at least 1800 s with no planned restart, meeting the W4 criterion (no gap over 2.0 s) with zero restarts |
 
 Sources: ENCODER-NO-CARD.md, WRITES-OFF.md, and EMPTY-MOV.md (experiments/2026-12-11-usb-live-view/ on feat/usb-live-view); experiments/2026-11-08-feature-map/sections/04-movie.md; experiments/2026-11-12-hardware/06-bitrate-and-limit.md; gen/usb-tools/usb.s and mkspec.py, data/specs/usb-tools-6.json (rebuild/camera-foundation); camera log docs/camera-log/2026-12-12-usb-tools-5.md (feat/usb-live-view).
+
+## 5. The frame limit, traced from the 1,608 s run (desk research, 2026-12-13)
+
+Camera result (usb-tools-6, writes off, `mov exec 1`): the recording ended itself at 1,608 s, frames 47,880, limit ctx+40 47,850, byte total ctx+440 1.29 x 2^31, cause byte 0xA02ADFF4 = 0, stop word 0xA0730810 = 1. Byte total and timing rule out row H (2^31 bytes passed with no effect, V camera). Nothing below was run in the emulator or on the camera. Labels as above.
+
+### 5.1 Where the limit is set
+
+| Fact | Label |
+|---|---|
+| Only writer of ctx+40: 0x7E6EDE08 (seg 1), store `f8 10 28` at 0x7E6EDF73. The context is reached only through the getter 0x7E6ED536 (no absolute reference to 0x605B1D44 in block 0). A scan of all 42 callers of the getter finds no other store to offset 40 | V (scan of `(40,aN)`, `mov/add 40,aN` forms) |
+| Formula: seconds = min(cap, (8,388,608 - reserve) / rate, free / rate); ctx+40 = seconds x 30; ctx+32 = ctx+36 = (free / rate) x 30 (`max_sample`; ctx+40 is `max_sample_spec`). Units: 512-byte sectors; 8,388,608 sectors = 4 GiB | V |
+| Table by format (setting 0x6671: 3 = MOV, 2 = AVCHD) and resolution (d0), quality (setting 0x8151 = 1 or not). MOV res 6: video 4883 or 4151 sectors/s, audio 375, reserve 832, cap 1740 s; res 3: 3174 or 2442, cap 1740; res 4 (VGA): 977, reserve 2624, cap 7200. AVCHD: audio 47, reserve 400, cap 1740 | V |
+| The run's value: (8,388,608 - 832) / (4883 + 375) = 1595 s, x 30 = 47,850. So the 4 GiB estimate at the table rate set it, not the 1740 s cap (1080, quality 1) | V arithmetic, matches the camera |
+| When it runs: chain 0x7E5B38BC (mode 4) -> 0x7E6ED571 -> 0x7E6EDE08. Called at each start twice: `mov_rec_capture_start` 0x7E6F0009 (via 0x7E5B3795), and record start 0x7E6EE106 -> 0x7E6EEE0C -> 0x7E5B3795, after which 0x7E6EE17A turns a limit of 0 into DISKFULL (cause 3). Not per frame | V |
+| Also reachable from GUI remaining-time paths (0x7E5C69E6, 0x7E681D42, 0x7E6875F5, 0x7E68ABEA, 0x7E68B5AA, 0x7E68B79A all call the 0x7E5B37xx/38xx wrappers). Whether any runs while a movie records | V calls; U during recording |
+
+### 5.2 Where it is compared
+
+0x7E6EE006 (seg 1), called once per frame from 0x7E6EE9BC: if flag 0x605B1FA2 = 1 and count ctx+96 (0x605B1D7C) >= 30 and ctx+40 <= count - 15 (`77 8a 0f f1 08 a1 c5 38` at 0x7E6EE056, unsigned), it stores cause 5, clears the flag and 0x605B1D19, and posts 0x04070026 (RECMOVIE_TIME_LIMIT). The counter is 0x605B1D7C (V). It fires at frame 47,865 = 1597 s at 29.97 fps (V arithmetic). The camera read cause 0 after the stop (U why; the end path may clear it, not traced).
+
+Other readers of ctx+40: 0x7E6EE17A (start: 0 -> DISKFULL) and 0x7E681D87, which returns ctx+40 x 600 / ctx+30 for 0x7E985364 (I: the remaining-time display). No buffer or table is sized from ctx+40 or ctx+32/36 (V within the scan above).
+
+### 5.3 Option (a): RAM write of a larger limit
+
+- **Re-set:** per start (two setter calls), not per frame (V). A GUI remaining-time refresh during recording could also re-set it (U). Write it after each start, once ctx+96 >= 30 (both setter calls are done by then, I), and peek it back every few seconds; re-write if it changed.
+- **Largest safe value: 7,158,278** (floor((2^32 - 1) / 600)). The compare is unsigned, so 0xFFFFFFFF never fires (V), but 0x7E681D87 multiplies by 600 in 32 bits and would wrap above 7,158,278 (V code; I it is only a display). 7,158,278 frames is 66 h, beyond every other cap below. Frame count ctx+96 and the elapsed words are 32-bit and reach no wrap within days (V sizes; ctx+552 units I).
+- **Only with writes off.** With writes on, the same write lets a card file pass the 4 GiB FAT32 size (I: data loss on the card). The host must write it only after `writes_off` is set.
+
+### 5.4 Option (b): firmware patch at the compare, gated on writes off
+
+Site: 0x7E6EE00C-0x7E6EE044 in 0x7E6EE006, segment 1, block-0 offset 0x2CCFEC. These 57 bytes are three level-16 debug prints (ctx+32, ctx+40, ctx+552) and the a3 set-up. Same pattern as usb-tools' writer rewrite (.hookw): reads overlay-B data in place, jumps nowhere outside the function, runs only while a movie records. No free space is used and no spec touches these bytes (V grep of data/specs). hookcheck rule: no new transfer leaves segment 1.
+
+Stock (V): `f806208010fcdc0ae9807eddc933feffa00c9f28f17b778010fcdc1de9807eddb533feffa00cfa0628028010fcdc30e9807edda233feffa00c`
+
+New (26 B, assembled with the project's gas for the encodings; branch offsets by hand, V against stock `c9 47` at 0x7E6EE04D):
+
+```
+7E6EE00C 9f 28              mov 40,a3
+7E6EE00E f1 7b              add a2,a3
+7E6EE010 fc a4 fc b7 0e bf  mov (0xBF0EB7FC),d0   ; writes_off
+7E6EE016 a0 00              cmp 0,d0
+7E6EE018 c8 0c              beq 0x7E6EE024        ; writes on: stock check
+7E6EE01A fc ac 4c 03 6e a0  movhu (0xA06E034C),d0 ; SESSION, the writer's second guard
+7E6EE020 a0 01              cmp 1,d0
+7E6EE022 c8 72              beq 0x7E6EE094        ; writes off and a session: return, no limit
+7E6EE024 ca 21              bra 0x7E6EE045        ; stock flag/count/limit test
+```
+
+0x7E6EE026-0x7E6EE044 (31 B) become unreachable; fill with `cb` (nop) for a clean diff. The session test makes the cap return whenever the writer would write to the card. Rank by the repo's order: no segment 2, 3 or overlay B site exists for the compare (it is in segment 1); an overlay-B variant is option (a) done by `live`, with the re-set problem of 5.3.
+
+### 5.5 What caps a writes-off recording after 1597 s
+
+| Cap | When | Label |
+|---|---|---|
+| ulMaxRecTime 1,800,000 ms (0x607306D4) | 1800 s if enforced; no reader found | V value; U enforced |
+| moov reserve: 832 sectors (425,984 B) at the file front; tables grow 149-173 B/s over a 93 KB fixed part (06-bitrate-and-limit.md) | full at about 1925-2235 s; with writes off nothing is written, RAM table capacity is unknown | I times; U effect |
+| Muxer's 4 GiB of counted bytes (ulLower 0xFFFFFFFF); ctx+440 is 32-bit too | 2^32 bytes at the run's average 13.8 Mb/s (1.29 x 2^31 / 1608 s) = about 2490 s; ctx+440 is read only at the end (0 there cancels the file) | V rate; U muxer check; I ctx+440 harmless |
+| 32-bit durations in timescale units | 2^32 / 90,000 = 13 h at worst | I (timescale not read) |
+| Sensor temperature (row I) and the unexplained 785 s stop of run1000 (rows E, F) | unknown | U |
+
+### 5.6 Ranked by what a mistake costs
+
+| Rank | Option | A mistake costs | Smallest check |
+|---|---|---|---|
+| 1 | (a) RAM write after each start, 7,158,278 | power cycle; card untouched while writes are off | emulator: call 0x7E6EE006 with flag 1, ctx+96 = 47,865, ctx+40 = 47,850 -> cause 5 and post 0x04070026; again with 7,158,278 -> no post. Camera: one writes-off run with the write, peeking ctx+40, ctx+96, ctx+440 and the stop words every 5 s to the stop or 2600 s, to find the next cap and whether ctx+40 is re-set |
+| 2 | (b) segment-1 patch 5.4 | card update; the code runs only while a movie records (I), not at boot or on the update path | the same emulator call on the built image for writes_off 0/1 x SESSION 0/1 (cap only for 1/1), then `emulator/hookcheck.py`, `emulator/boot-test`, `emulator/update-path-test` |
+
+Either option only moves the end to the next cap in 5.5; the camera run under rank 1 names it before a build is made.
+
+## 6. Choice of fix (webcam session, 2026-12-13)
+
+Option (b) of 5.4 writes over three stock debug prints (level 16, 0x7E6EE00C-0x7E6EE044) and has no room for a Debug
+Log event. Both break standing rules: stock debug output stays (the withdrawn usb-tools-8 empty-movie build, EMPTY-MOV.md
+on feat/usb-live-view), and every firmware decision writes a Debug Log event. Segment 1 has no other free space except the
+exp debug areas, which are kept for `exp still info`. So (b) is not built.
+
+Proposed instead, a usb-tools build, overlay B only (late-loaded, never on the update path):
+
+- Replace the unused gather operation 0x9488 (the host stopped using it at usb-tools-3; its code and registration
+  are in overlay B's tail, `gather:` to `ganswer:` in gen/usb-tools/usb.s) with 0x948A `nolimit`. It takes no
+  parameter. While `writes_off` is non-zero and the session word 0xA06E034C is 1, it stores 7,158,278 at 0x605B1D44
+  (ctx+40, 5.3: the largest value that the remaining-time conversion does not wrap) and answers 0x2001. Otherwise it
+  answers 0x2019 and stores nothing, so a normal movie keeps its stock limit. It writes the Debug Log event
+  `usb_nolimit` with the old value, the new value and the answer.
+- The host sends it after each start and resume, once the frame count is 30 or more (both setter calls are done, 5.1),
+  and peeks ctx+40 every few seconds; a changed value is logged and the operation sent again.
+- Proof in minutes, not 27: the lab calls the handler with writes off and on and checks the store and the refusal;
+  the compare 0x7E6EE006 is called with count 47,865 and both limits (cause 5 only with the stock limit). On the
+  camera, one short run reads ctx+40 back as 7,158,278 after a start. That it then records past 1,597 s, and which cap
+  comes next (5.5: the moov reserve at about 1,925-2,235 s, I; the muxer's 4 GiB at about 2,490 s, I), needs one long
+  run. The planned restart by frames stays until that run shows the next cap.
+
+Option (a), the same store through the guarded RAM write from the host, needs no build but waits for the owner's
+decision on RAM writes; it has no firmware log event and no firmware guard on writes off.
