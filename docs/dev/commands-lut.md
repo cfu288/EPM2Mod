@@ -28,3 +28,25 @@ This command fits every test LUT in `web/packages/ui/src/test/luts` across each 
 ```sh
 uv run epm2mod lut tune --luts /path/to/more-luts --jobs 24
 ```
+
+## lut camera-check
+
+The command checks on the camera how the fitter's prediction holds. Before you run it, prepare the camera:
+
+- Connect it on the USB cable in USB Mode MTP.
+- Flash a firmware with Load Looks in Custom Menu J.
+- Make `PB130001.ORF` (the test RAW, from `experiments/2026-11-09-film-portra/testraw`) the card's only picture in `DCIM/100OLYMP`.
+- Set the white balance and the exposure as for the reading in `data/films/lut-model.json` (White Balance Sunny, 5300 K).
+
+```sh
+uv run epm2mod lut camera-check --transport mtp --log docs/camera-log/2026-12-13-lut-check.md
+```
+
+The command writes a look pack of the 12 fitted test LUTs in `data/films/lut-check` to the card over the cable and loads it. It then prints three steps for you, because the cable cannot press the playback button:
+
+1. Pull the USB cable.
+2. On the camera, develop PB130001 with RAW Data Edit and ART BKT, and wait until 13 JPEGs are written.
+3. Switch the camera off, plug the cable in, and switch the camera on.
+
+When the camera is back on the cable, the command reads the 13 new JPEGs and scores each ART slot by color group. It compares the camera with the model, against the limit that `data/films/lut-model-accuracy.json` measured, and the camera with the LUT. A group over its limit fails, and the command names it and exits with status 1. With `--log FILE`, the command adds one `Tested:` line per checked source file to FILE ([camera log](../camera-log/README.md)).
+

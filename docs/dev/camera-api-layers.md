@@ -3047,6 +3047,67 @@ True
 
 Camera: `camprim.MEDIA_WRITING` 0xA02B0D08; camera mflag1 2026-12-12; freezes: teth6 and movx6.
 
+#### `put_look_pack`
+
+```python
+camrecipes.put_look_pack(cam: Cam, data: bytes) -> int
+```
+
+Write a look pack into the card's root over the cable, in place of the one there, once the card is idle.
+
+Use this before `load_looks`; the link must allow the write (`camlink.WRITABLE`).
+
+Arguments:
+
+- `cam`: The recipe context (`Cam`).
+- `data`: The look pack's bytes (`epm2mod look pack`).
+
+Returns: The handle of the new file.
+
+Errors:
+
+- `CardBusy`: The camera was still writing a photo after `CARD_WAIT`; nothing was written.
+- `PermissionError`: The pack is larger than `camlink.WRITABLE` allows; nothing was sent.
+- `UnavailableError`: The link failed or the camera did not answer an operation with 0x2001.
+
+Example:
+
+```python
+>>> put_look_pack(cam, Path("EPM2LOOK.BIN").read_bytes())
+12
+```
+
+Camera: SendObjectInfo, SendObject, DeleteObject (`camlink.put_file`): untested on camera.
+
+#### `load_looks`
+
+```python
+camrecipes.load_looks(cam: Cam) -> bool
+```
+
+Load the card's look pack, as Custom Menu J → Load Looks → Load does, and wait until the camera has it.
+
+Arguments:
+
+- `cam`: The recipe context (`Cam`).
+
+Returns: True once Load Looks reads 1 (loaded); False after `LOAD_WAIT`.
+
+Errors:
+
+- `PermissionError`: The allow-list rejected a line; nothing was sent.
+- `ReplyError`: The camera answered a setting line with text that does not parse, or another value.
+- `UnavailableError`: The link failed or the camera did not respond.
+
+Example:
+
+```python
+>>> load_looks(cam)
+True
+```
+
+Camera: `set 449 0 current` and MENU MENU as in the release tests' regression card script (step LOOK, camera 2026-12-10); over the cable: untested on camera.
+
 ### The recipes' state errors
 
 Each is a `camrecipes.CameraStateError` (a `camlink.StartError`). Its `read` holds the words that the recipe read by peek, and its `todo` says what to do.

@@ -870,6 +870,50 @@ epm2mod lut tune
 epm2mod lut tune --luts /path/to/luts --jobs 24
 ```
 
+### epm2mod lut camera-check
+
+Load the fitted test LUTs on the camera over USB and score its development of the test RAW.
+
+```
+epm2mod lut camera-check [-h] [--transport {auto,mtp,storage}] [--log FILE] [--wait WAIT] [--json]
+```
+
+- Output: each ART slot's color groups: camera against model and against the LUT; the camera-log lines.
+- Needs: a checkout. Network: when original Olympus firmware is not downloaded yet.
+
+| Argument | What | Default |
+|---|---|---|
+| `--transport TRANSPORT` | the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; root on macOS), or auto by the camera's USB mode; default: auto | auto |
+| `--log FILE` | add the camera-log lines (Tested: PATH SHA256 PASS\|FAIL commit) to FILE |  |
+| `--wait WAIT` | how long to wait for the camera to come back on the cable, in seconds; default: 900.0 | 900.0 |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `natural`: the color difference of this run's Natural JPEG from the model's reading
+- `slots`: each ART slot
+- `slots[].art`: its ART entry, 1 to 12
+- `slots[].name`: its name on the camera
+- `slots[].regions`: its color groups
+- `slots[].regions[].id`: the group's id
+- `slots[].regions[].label`: its name on the website
+- `slots[].regions[].n`: how many test colors it holds
+- `slots[].regions[].camera_model`: the mean color difference of the camera from the model
+- `slots[].regions[].limit`: the most that camera_model may be
+- `slots[].regions[].camera_lut`: the mean color difference of the camera from the LUT
+- `slots[].regions[].over`: true if camera_model is over its limit
+- `slots[].failed`: the groups over their limit
+- `passed`: true if no group of any slot is over its limit
+
+- Exit 1: a color group of a slot is over its limit.
+- Exit 6: no camera, the card's newest picture is not the test RAW, or the JPEGs did not come.
+
+Examples:
+
+```sh
+epm2mod lut camera-check --transport mtp --log LOG
+```
+
 ### epm2mod log
 
 Read camera logs and keep their dictionaries (decode, compact).

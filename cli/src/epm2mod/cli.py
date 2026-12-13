@@ -696,6 +696,35 @@ COMMANDS: dict[str, Command] = {
             {1: "no configuration passes the rule: the settings file is unchanged"},
         ),
         Command(
+            "lut camera-check",
+            DEVELOPERS,
+            "Load the fitted test LUTs on the camera over USB and score its development of the test RAW.",
+            "each ART slot's color groups: camera against model and against the LUT; the camera-log lines",
+            True,
+            _DOWNLOAD,
+            ("epm2mod lut camera-check --transport mtp --log LOG",),
+            {
+                "natural": "the color difference of this run's Natural JPEG from the model's reading",
+                "slots": "each ART slot",
+                "slots[].art": "its ART entry, 1 to 12",
+                "slots[].name": "its name on the camera",
+                "slots[].regions": "its color groups",
+                "slots[].regions[].id": "the group's id",
+                "slots[].regions[].label": "its name on the website",
+                "slots[].regions[].n": "how many test colors it holds",
+                "slots[].regions[].camera_model": "the mean color difference of the camera from the model",
+                "slots[].regions[].limit": "the most that camera_model may be",
+                "slots[].regions[].camera_lut": "the mean color difference of the camera from the LUT",
+                "slots[].regions[].over": "true if camera_model is over its limit",
+                "slots[].failed": "the groups over their limit",
+                "passed": "true if no group of any slot is over its limit",
+            },
+            {
+                1: "a color group of a slot is over its limit",
+                6: "no camera, the card's newest picture is not the test RAW, or the JPEGs did not come",
+            },
+        ),
+        Command(
             "repo generate",
             DEVELOPERS,
             "Write the generated parts of the documents and the CLI reference.",
@@ -1353,6 +1382,79 @@ def _lut_convert(args: argparse.Namespace, ctx: Context) -> int:
         for warning in result.warnings:
             print(f"warning: {warning}")
     return DIFFERS if result.warnings else 0
+
+
+#: What the photographer does between writing the look pack and reading the JPEGs (the playback key is never sent).
+LUT_CHECK_STEPS = (
+    "Pull the USB cable.",
+    "On the camera: \u25b6, go to PB130001 (RAW), OK, RAW Data Edit, ART BKT, OK, Yes. Wait until 13 JPEGs are written.",
+    "Switch the camera off, plug the cable in, and switch it on (USB Mode MTP: it connects without asking).",
+)
+
+
+def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod lut camera-check``: load the fitted test LUTs, wait for the development, score it."""
+    import subprocess
+
+    from . import camlink, camrecipes, camshell, lutcheck, testraw
+
+    _, _, model, tables = _lut_inputs(ctx)
+    checkout = ctx.checkout()
+    slots = lutcheck.test_slots(
+        checkout.location("lut_test_luts"), checkout.location("lut_check_fits")
+    )
+    allow = camshell.AllowList.load(read_json(ctx.locator.cam_allow))
+    link = camlink.open_shell(allow, args.transport)
+    try:
+        before = lutcheck.prepare(camrecipes.Cam(link, say=print), lutcheck.pack(slots))
+    finally:
+        link.close()
+    print(f"loaded {len(slots)} fitted test LUTs in ART 1 to {len(slots)}")
+    for number, step in enumerate(LUT_CHECK_STEPS, 1):
+        print(f"  {number}. {step}")
+    deadline = time.monotonic() + args.wait
+    while True:
+        try:
+            link = camlink.open_shell(allow, args.transport)
+            break
+        except UnavailableError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(3)
+    try:
+        jpegs = lutcheck.collect(link, before)
+    finally:
+        link.close()
+    layout = testraw.load_layout(checkout.location("lut_layout"))
+    accuracy = lutcheck.load_accuracy(checkout.location("lut_accuracy"))
+    result = lutcheck.score(jpegs, slots, layout, model, tables, accuracy)
+    commit = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=checkout.root,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    files = [(checkout.relative(p), p) for p in lutcheck.checked_files()]
+    lines = lutcheck.evidence(files, result.passed, f"commit {commit}")
+    if args.log:
+        with Path(args.log).open("a", encoding="utf-8") as log:
+            log.write("\n".join(lines) + "\n")
+    if args.json:
+        _document(args.command_name, result.passed, **result.to_json())
+    else:
+        print(f"Natural against the model's reading: {result.natural:.2f}")
+        for slot in result.slots:
+            verdict = (
+                "passes" if not slot.failed else "fails: " + ", ".join(slot.failed)
+            )
+            print(f"ART {slot.art:2d} {slot.name:16s} {verdict}")
+            for r in slot.regions:
+                mark = "  over" if r.over else ""
+                print(
+                    f"    {r.label:22s} camera-model {r.camera_model:4.2f} (limit {r.limit:4.2f})  camera-LUT {r.camera_lut:4.2f}{mark}"
+                )
+        print("\n".join(lines))
+    return 0 if result.passed else DIFFERS
 
 
 def _lut_tune(args: argparse.Namespace, ctx: Context) -> int:
@@ -2604,6 +2706,7 @@ HANDLERS: dict[str, Handler] = {
     "look pack": _films_pack,
     "lut convert": _lut_convert,
     "lut tune": _lut_tune,
+    "lut camera-check": _lut_camera_check,
     "log decode": _log,
     "log compact": _log_compact,
     "camera run": _cam,
@@ -2882,6 +2985,26 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--out",
             metavar="FILE",
             help="the fit file to write; default: the LUT's name with .npz",
+        )
+        _add_json(parser)
+    elif command == "lut camera-check":
+        parser.add_argument(
+            "--transport",
+            choices=("auto", "mtp", "storage"),
+            default="auto",
+            help="the camera link: mtp (macOS through ImageCaptureCore, no root), storage (the Olympus SCSI wrapper; "
+            "root on macOS), or auto by the camera's USB mode; default: %(default)s",
+        )
+        parser.add_argument(
+            "--log",
+            metavar="FILE",
+            help="add the camera-log lines (Tested: PATH SHA256 PASS|FAIL commit) to FILE",
+        )
+        parser.add_argument(
+            "--wait",
+            type=float,
+            default=900.0,
+            help="how long to wait for the camera to come back on the cable, in seconds; default: %(default)s",
         )
         _add_json(parser)
     elif command == "lut tune":

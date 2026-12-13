@@ -26,6 +26,7 @@ import struct
 import sys
 import threading
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from . import camshell
@@ -61,11 +62,35 @@ STORAGE_PRODUCT, MTP_PRODUCT = 0x012E, 0x012F
 #: GetObjectHandles (storage, format, folder), GetObjectInfo, GetObject (handle), GetPartialObject (handle,
 #: offset, most bytes) and ``OBJSYNC``.
 READ_OPS = {0x1004: 0, 0x1005: 1, 0x1007: 3, 0x1008: 1, 0x1009: 1, 0x101B: 3, 0x9489: 0}
-#: The PTP operations that change the card, and the parameter counts they take: DeleteObject (handle). Kept apart
+#: The PTP operations that change the card, and the parameter counts they take: DeleteObject (handle),
+#: SendObjectInfo (storage, parent folder) with an ObjectInfo dataset, and SendObject with the file's bytes. Kept apart
 #: from ``READ_OPS`` so that a read can never write; ``write`` sends these only. Add an operation here to allow it.
-WRITE_OPS = {0x100B: 1}
+WRITE_OPS = {0x100B: 1, 0x100C: 2, 0x100D: 0}
 #: DeleteObject: removes one object (file) from the card.
 DELETE_OBJECT = 0x100B
+#: SendObjectInfo and SendObject: announce a new file (``WRITABLE``), then send its bytes.
+SEND_OBJECT_INFO, SEND_OBJECT = 0x100C, 0x100D
+#: The parent folder of SendObjectInfo that means the card's root.
+ROOT_FOLDER = 0xFFFFFFFF
+#: The PTP object format of a file that is no picture (Undefined).
+UNDEFINED = 0x3000
+
+
+@dataclass(frozen=True)
+class WriteRule:
+    """A file that SendObjectInfo and SendObject may make: its name in the card's root, and its largest size.
+
+    Attributes:
+        name: the file name, upper case, as the camera lists it.
+        most: the largest size in bytes that SendObject may send.
+    """
+
+    name: str
+    most: int
+
+
+#: Every file a link may write: the look pack in the card's root (a pack of 12 film simulations is 20 KiB).
+WRITABLE: tuple[WriteRule, ...] = (WriteRule("EPM2LOOK.BIN", 0x10000),)
 #: objsync (usb-tools-6): the camera builds its object list again from the card and sends ObjectAdded for each new
 #: object, so a photo taken during the session gets a handle. It reads the card only.
 OBJSYNC = 0x9489
@@ -99,8 +124,9 @@ class Transport(Protocol):
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         """Send one operation of ``READ_OPS``; return the answer code and the data."""
 
-    def write(self, code: int, params: Sequence[int]) -> int:
-        """Send one operation of ``WRITE_OPS``; return the answer code."""
+    def write(self, code: int, params: Sequence[int], data: bytes | None = None) -> int:
+        """Send one operation of ``WRITE_OPS`` (with ``data`` for SendObjectInfo and SendObject); return the answer
+        code."""
 
     def events(self) -> tuple[bytes, list[int]]:
         """Return the PTP events the camera sent since the last call (event containers one after another) and the
@@ -125,6 +151,8 @@ class LiveSession(Session):
     """An ADJ session that sends only OpenSession, CloseSession, peek and live, each with checked parameters."""
 
     OPS: dict[int, tuple[int, ...] | None] = {OPEN: None, CLOSE: None}
+    #: The size of the file that the last SendObjectInfo announced, until its SendObject.
+    pending: int | None = None
 
     def request(
         self,
@@ -152,10 +180,45 @@ class LiveSession(Session):
             limit = OBJECT_MAX if code == 0x1009 else READ_MAX
             return self.wrap.request(code, params, receive=True, limit=limit)
         if code in WRITE_OPS:
-            if len(params) != WRITE_OPS[code] or send is not None:
+            if len(params) != WRITE_OPS[code]:
                 raise PermissionError(f"0x{code:04X} {list(params)} is not allowed")
-            return self.wrap.request(code, params)
+            if code == DELETE_OBJECT:
+                if send is not None:
+                    raise PermissionError(f"0x{code:04X} {list(params)} is not allowed")
+                return self.wrap.request(code, params)
+            return self._send(code, params, send)
         return super().request(code, params, send=send, receive=receive)
+
+    def _send(
+        self, code: int, params: Sequence[int], send: bytes | None
+    ) -> tuple[int, list[int], bytes]:
+        """Send SendObjectInfo or SendObject after checking it against ``WRITABLE``.
+
+        Raises:
+            PermissionError: for a file, folder, size or order that ``WRITABLE`` does not allow (nothing is sent).
+        """
+        if code == SEND_OBJECT_INFO:
+            self.pending = None
+            if params[1] != ROOT_FOLDER or send is None:
+                raise PermissionError(
+                    f"SendObjectInfo {list(params)}: only into the card's root"
+                )
+            name, size, kind, _ = _info(send)
+            rule = next((r for r in WRITABLE if r.name == name), None)
+            if rule is None or kind != UNDEFINED or not 0 < size <= rule.most:
+                raise PermissionError(
+                    f"SendObjectInfo of {name!r} ({size} bytes) is not allowed"
+                )
+            reply = self.wrap.request(code, params, send=send)
+            if reply[0] == OK:
+                self.pending = size
+            return reply
+        pending, self.pending = self.pending, None
+        if send is None or pending is None or len(send) != pending:
+            raise PermissionError(
+                "SendObject only after its SendObjectInfo, with the bytes it announced"
+            )
+        return self.wrap.request(code, params, send=send)
 
 
 def list_has_op(peek: Any, code: int) -> bool:
@@ -252,12 +315,12 @@ class PtpTransport:
             answer, _, data = self.live_session.request(code, params)
         return answer, data
 
-    def write(self, code: int, params: Sequence[int]) -> int:
+    def write(self, code: int, params: Sequence[int], data: bytes | None = None) -> int:
         """Send one operation that changes the card (``WRITE_OPS``)."""
         if code not in WRITE_OPS:
             raise PermissionError(f"0x{code:04X} is not a write operation")
         with self.lock:
-            answer, _, _ = self.live_session.request(code, params)
+            answer, _, _ = self.live_session.request(code, params, send=data)
         return answer
 
     def events(self) -> tuple[bytes, list[int]]:
@@ -487,9 +550,9 @@ class Slot:
         """As the link's."""
         return self._now().read(code, params)
 
-    def write(self, code: int, params: Sequence[int]) -> int:
+    def write(self, code: int, params: Sequence[int], data: bytes | None = None) -> int:
         """As the link's."""
-        return self._now().write(code, params)
+        return self._now().write(code, params, data)
 
     def events(self) -> tuple[bytes, list[int]]:
         """As the link's."""
@@ -504,3 +567,72 @@ class Slot:
         if self.link is not None:
             self.link.close()
             self.link = None
+
+
+def _dataset(name: str, size: int) -> bytes:
+    """An ObjectInfo dataset of a file with no picture in the card's root (the layout ``_info`` reads)."""
+    units = (name + "\0").encode("utf-16-le")
+    head = (
+        struct.pack("<IHHI", 0, UNDEFINED, 0, size)
+        + bytes(26)
+        + struct.pack("<IHII", 0, 0, 0, 0)
+    )
+    return head + bytes([len(units) // 2]) + units + bytes(3)
+
+
+def root_file(link: Transport, name: str) -> int | None:
+    """Return the handle of the file ``name`` in the card's root, or None.
+
+    Raises:
+        UnavailableError: when the camera does not answer a read with 0x2001.
+    """
+    for storage in storages(link):
+        for handle in _words(_ask(link, 0x1007, [storage, 0, ROOT_FOLDER])):
+            found, _, _, _ = _info(_ask(link, 0x1008, [handle]))
+            if found == name:
+                return handle
+    return None
+
+
+def put_file(link: Transport, name: str, data: bytes) -> int:
+    """Write a file into the card's root over PTP, in place of a file of that name.
+
+    Args:
+        link: the camera link.
+        name: the file name, one of ``WRITABLE``.
+        data: the file's bytes.
+
+    Returns:
+        The handle of the new file.
+
+    Raises:
+        PermissionError: when ``WRITABLE`` does not allow the file (nothing is sent).
+        UnavailableError: when the camera does not answer an operation with 0x2001.
+
+    Example:
+        ``put_file(link, "EPM2LOOK.BIN", Path("EPM2LOOK.BIN").read_bytes())``
+
+    Camera: untested on camera.
+    """
+    if not any(r.name == name and 0 < len(data) <= r.most for r in WRITABLE):
+        raise PermissionError(
+            f"{name} ({len(data)} bytes) is not a file a link may write"
+        )
+    old = root_file(link, name)
+    if old is not None:
+        answer = link.write(DELETE_OBJECT, [old])
+        if answer != OK:
+            raise UnavailableError(f"DeleteObject of {name}: response 0x{answer:04X}")
+    storage = storages(link)[0]
+    answer = link.write(
+        SEND_OBJECT_INFO, [storage, ROOT_FOLDER], _dataset(name, len(data))
+    )
+    if answer != OK:
+        raise UnavailableError(f"SendObjectInfo of {name}: response 0x{answer:04X}")
+    answer = link.write(SEND_OBJECT, [], data)
+    if answer != OK:
+        raise UnavailableError(f"SendObject of {name}: response 0x{answer:04X}")
+    handle = root_file(link, name)
+    if handle is None:
+        raise UnavailableError(f"{name} is not on the card after SendObject")
+    return handle

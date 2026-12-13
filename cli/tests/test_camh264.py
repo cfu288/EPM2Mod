@@ -788,7 +788,7 @@ class RecCamera:
     def has_op(self, code: int) -> bool:
         return True
 
-    def write(self, code: int, params: Sequence[int]) -> int:
+    def write(self, code: int, params: Sequence[int], data: bytes | None = None) -> int:
         """A card operation: to ``card_model`` when a test gives one, else not supported."""
         card = getattr(self, "card_model", None)
         return 0x2005 if card is None else int(card.write(code, params))
@@ -1314,7 +1314,7 @@ class DirectTests(unittest.TestCase):
         card = Card()
         cam = RecCamera()
         cam.objects, cam.card_model = card.read, card  # type: ignore[attr-defined]
-        card.write = lambda code, params: 0x200F  # type: ignore[method-assign]
+        card.write = lambda code, params, data=None: 0x200F  # type: ignore[method-assign]
         recorder = cam.recorder(direct=True)
         recorder.writes_off = True
         recorder.start()

@@ -7,8 +7,9 @@ With old, its hello does not say that it answers request 0 (a helper from before
 The camera's memory holds an op list with peek and live, one word at 0xBE421020, and a card with one folder and two
 files. Shell lines (0x902B sub-op 15 with the line as data, then 0x902A sub-op 47) answer "Level : 00000064" for
 `pwr level` and echo the line otherwise. A photo (`ui key skey 257 1`) adds P3.JPG (3000 bytes) as handle 5 and
-an ObjectAdded event for it, and, as the camera does over MTP, leaves GetObjectHandles as it was at the start. Every
-request is logged to stderr as "op params".
+an ObjectAdded event for it, and, as the camera does over MTP, leaves GetObjectHandles as it was at the start.
+SendObjectInfo and SendObject add a file to the card's root, and DeleteObject removes one. Every request is logged to
+stderr as "op params".
 """
 
 from __future__ import annotations
@@ -50,6 +51,8 @@ def main() -> None:
     hello = {"product": 303, "name": "E-PM2"} | ({} if sys.argv[1:2] == ["old"] else {"events": True})
     frame(0x2001, [], json.dumps(hello).encode())
     captured, events = b"", b""
+    sent: tuple[int, int] | None = None  # the handle and size that SendObjectInfo announced
+    last = 5  # the last handle given out: a new object gets the next
     while True:
         head = sys.stdin.buffer.read(4)
         if len(head) < 4:
@@ -82,13 +85,30 @@ def main() -> None:
         elif code == 0x1005:
             frame(0x2001, [], struct.pack("<HHHQQ", 4, 2, 0, 32 << 30, 1 << 30) + bytes(8))
         elif code == 0x1007:  # folder 0: every object; 0xFFFFFFFF: the root only
-            handles = [1] if params[2] == 0xFFFFFFFF else [1, 2, 3, 4]
+            every = [h for h in [1, 2, 3, 4, *range(6, 20)] if h in OBJECTS]
+            handles = [h for h in every if struct.unpack_from("<I", OBJECTS[h], 38)[0] == 0] if params[2] == 0xFFFFFFFF else every
             frame(0x2001, [], struct.pack(f"<{len(handles) + 1}I", len(handles), *handles))
         elif code == 0x1008:
             frame(0x2001, [], OBJECTS[params[0]]) if params[0] in OBJECTS else frame(0x2009, [])
         elif code == 0x101B:
             handle, offset, most = params
             frame(0x2001, [], DATA[handle][offset : offset + min(most, 1024)])
+        elif code == 0x100C:  # SendObjectInfo: the dataset's size and name (offset 8 and 52)
+            size = struct.unpack_from("<I", out, 8)[0]
+            name = out[53 : 53 + 2 * out[52]].decode("utf-16-le").rstrip("\0")
+            last += 1
+            OBJECTS[last], sent = info(0x3000, size, 0, name), (last, size)
+            frame(0x2001, [params[0], 0, last])
+        elif code == 0x100D:
+            if sent is None or len(out) != sent[1]:
+                frame(0x2006, [])  # Parameter not supported: no SendObjectInfo before, or the wrong size
+            else:
+                DATA[sent[0]], sent = out, None
+                frame(0x2001, [])
+        elif code == 0x100B:
+            OBJECTS.pop(params[0], None)
+            DATA.pop(params[0], None)
+            frame(0x2001, [])
         else:
             frame(0x2005, [])
 

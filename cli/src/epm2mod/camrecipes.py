@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Literal, NoReturn
 
-from . import camprim
+from . import camlink, camprim
 from .camlink import OBJSYNC, OK, StartError, Transport, object_handles, object_info
 from .camprim import (
     MOV_ENDED,
@@ -1468,4 +1468,83 @@ def wait_card_idle(cam: Cam, timeout: float = CARD_WAIT) -> bool:
         waited += POLL
     if waited:
         cam.say(f"the card was idle after {waited:.2f} s")
+    return True
+
+
+# --- the LUT camera check: a look pack onto the card, then Load Looks (camera-check)
+
+#: The look pack's file name in the card's root (``camlink.WRITABLE``).
+LOOK_PACK = "EPM2LOOK.BIN"
+#: Load Looks: 0 loads EPM2LOOK.BIN at the next GUI state; it reads 1 once loaded (the allow-list).
+LOAD_LOOKS = camprim.InfoId(449)
+#: How long Load Looks takes at most.
+LOAD_WAIT = 8.0
+
+
+def put_look_pack(cam: Cam, data: bytes) -> int:
+    """Write a look pack into the card's root over the cable, in place of the one there, once the card is idle.
+
+    Use this before ``load_looks``; the link must allow the write (``camlink.WRITABLE``).
+
+    Args:
+        cam: The recipe context (``Cam``).
+        data: The look pack's bytes (``epm2mod look pack``).
+
+    Returns:
+        The handle of the new file.
+
+    Raises:
+        CardBusy: The camera was still writing a photo after ``CARD_WAIT``; nothing was written.
+        PermissionError: The pack is larger than ``camlink.WRITABLE`` allows; nothing was sent.
+        UnavailableError: The link failed or the camera did not answer an operation with 0x2001.
+
+    Example:
+        >>> put_look_pack(cam, Path("EPM2LOOK.BIN").read_bytes())
+        12
+
+    Camera:
+        SendObjectInfo, SendObject, DeleteObject (``camlink.put_file``): untested on camera.
+    """
+    if not wait_card_idle(cam):
+        raise CardBusy(
+            "write the look pack",
+            _words(cam, camprim.MEDIA_WRITING),
+            "wait until the camera has saved the photo, then run the check again",
+        )
+    handle = camlink.put_file(cam.link, LOOK_PACK, data)
+    cam.say(f"wrote {LOOK_PACK} ({len(data)} bytes) as handle {handle}")
+    return handle
+
+
+def load_looks(cam: Cam) -> bool:
+    """Load the card's look pack, as Custom Menu J → Load Looks → Load does, and wait until the camera has it.
+
+    Args:
+        cam: The recipe context (``Cam``).
+
+    Returns:
+        True once Load Looks reads 1 (loaded); False after ``LOAD_WAIT``.
+
+    Raises:
+        PermissionError: The allow-list rejected a line; nothing was sent.
+        ReplyError: The camera answered a setting line with text that does not parse, or another value.
+        UnavailableError: The link failed or the camera did not respond.
+
+    Example:
+        >>> load_looks(cam)
+        True
+
+    Camera:
+        ``set 449 0 current`` and MENU MENU as in the release tests' regression card script (step LOOK,
+        camera 2026-12-10); over the cable: untested on camera.
+    """
+    camprim.set_camera_info(cam.link, LOAD_LOOKS, 0)
+    press_keys(cam, ((Key.MENU, 0), (Key.MENU, 1), (Key.MENU, 0), (Key.MENU, 1)))
+    waited = 0.0
+    while camprim.get_camera_info(cam.link, LOAD_LOOKS) != 1:
+        if waited >= LOAD_WAIT:
+            cam.say(f"Load Looks did not finish in {LOAD_WAIT:.0f} s")
+            return False
+        cam.wait(POLL)
+        waited += POLL
     return True

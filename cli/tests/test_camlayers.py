@@ -86,6 +86,8 @@ def raised(path: Path, below: dict[str, set[str]]) -> dict[str, set[str]]:
                 owner = node.func.value
                 if isinstance(owner, ast.Name) and owner.id == "camprim":
                     errors |= below.get(node.func.attr, set())
+                elif isinstance(owner, ast.Name) and owner.id == "camlink":
+                    errors |= LINK_RAISES  # the card's object operations (``camlink.put_file``)
                 elif node.func.attr in ("shell", "peek", "live", "read", "write") and not (
                     isinstance(owner, ast.Name) and owner.id == "re"
                 ):

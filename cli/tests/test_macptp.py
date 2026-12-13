@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+from collections.abc import Callable
 import sys
 import tempfile
 import time
@@ -76,6 +77,37 @@ class MtpTests(unittest.TestCase):
         link.close()
         self.assertEqual(listing["files"], {"DCIM/100OLYMP/P1.JPG": 5000, "DCIM/100OLYMP/P2.MOV": 0})
         self.assertEqual(listing["free"], 1 << 30)
+
+    def test_the_look_pack_is_written_into_the_root_and_replaces_the_old_one(self) -> None:
+        link, proc = helper()
+        first = camlink.put_file(link, "EPM2LOOK.BIN", b"L" * 100)
+        second = camlink.put_file(link, "EPM2LOOK.BIN", b"K" * 20528)
+        files = camlink.card_files(link)["files"]
+        self.assertEqual(camlink.root_file(link, "EPM2LOOK.BIN"), second)
+        link.close()
+        self.assertNotEqual(first, second)
+        self.assertEqual(files["EPM2LOOK.BIN"], 20528)
+        log = proc.stderr.read().decode() if proc.stderr else ""
+        self.assertIn(f"100b [{first}]", log)
+
+    def test_writes_outside_the_writable_files_send_nothing(self) -> None:
+        link, proc = helper()
+        session = link.live_session
+        refused: list[Callable[[], object]] = [
+            lambda: camlink.put_file(link, "EPM2CMD.BIN", b"x"),  # another name
+            lambda: camlink.put_file(link, "EPM2LOOK.BIN", b"x" * 0x10001),  # too big
+            lambda: link.write(camlink.SEND_OBJECT_INFO, [0x10001, 2], camlink._dataset("EPM2LOOK.BIN", 9)),  # a folder
+            lambda: link.write(camlink.SEND_OBJECT_INFO, [0x10001, camlink.ROOT_FOLDER], camlink._dataset("A.JPG", 9)),
+            lambda: link.write(camlink.SEND_OBJECT, [], b"x"),  # no SendObjectInfo before
+        ]
+        for write in refused:
+            with self.assertRaises(PermissionError):
+                write()
+        self.assertIsNone(session.pending)
+        link.close()
+        log = proc.stderr.read().decode() if proc.stderr else ""
+        self.assertNotIn("100c", log)
+        self.assertNotIn("100d", log)
 
     def test_the_controls_over_mtp(self) -> None:
         link, _ = helper()
