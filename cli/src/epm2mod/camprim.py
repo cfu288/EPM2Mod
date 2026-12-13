@@ -33,6 +33,9 @@ class Key(IntEnum):
 
     SHUTTER_HALF = 256
     SHUTTER_FULL = 257
+    #: The movie key: a press in GUI state 0x5100 or 0x5300 starts or stops a recording (camera 2026-12-11); a press
+    #: on the USB screen froze the camera (camera log 2026-12-11-usb-tools-2 on feat/usb-live-view).
+    MOVIE = 4617
 
 
 def _ok(link: Transport, code: int, params: list[int]) -> bytes:
