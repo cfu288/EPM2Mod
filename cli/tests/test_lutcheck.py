@@ -164,7 +164,7 @@ class CameraCheck(unittest.TestCase):
             before = card.files()
             camera = FakeCamera(card, self.jpegs)
             script = lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM)
-            got = lutcheck.run(card, lambda: camera, lutcheck.pack(self.slots), script, RAW, cam_of=cam_of)
+            got = lutcheck.run(card, lutcheck.DirectShell(lambda: camera, cam_of), lutcheck.pack(self.slots), script, RAW)
             self.assertEqual(card.files(), before)  # the JPEGs, the RAW and the script are gone; the old pack is back
         self.assertEqual(len(got), lutcheck.JPEGS)
         result = lutcheck.score(got, self.slots, LAYOUT, MODEL, TABLES, ACCURACY)
@@ -182,9 +182,64 @@ class CameraCheck(unittest.TestCase):
             camera = FakeCamera(card, self.jpegs, starts=False)
             script = lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM)
             with self.assertRaises(lutcheck.CheckError):
-                lutcheck.run(card, lambda: camera, lutcheck.pack(self.slots), script, RAW, cam_of=cam_of)
+                lutcheck.run(card, lutcheck.DirectShell(lambda: camera, cam_of), lutcheck.pack(self.slots), script, RAW)
             self.assertEqual(card.files(), before)
         self.assertEqual(camera.settings[9], 0)
+
+    def test_on_macos_the_shell_steps_go_through_the_cable_helper(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card = FakeCard(Path(tmp) / "card")
+            before = card.files()
+            requests = Path(tmp) / "usb-live"
+            (requests / "in").mkdir(parents=True)
+            (requests / "out").mkdir()
+            camera = FakeCamera(card, self.jpegs)
+            seen: list[str] = []
+
+            def helper(_: float) -> None:  # serve.sh: run each request with the program's own functions
+                for probe in sorted((requests / "in").glob("*.probe")):
+                    words = probe.read_text().split()
+                    folder = (requests / "in" / f"{probe.stem}.dir").read_text().strip()
+                    seen.append(" ".join([folder, *words]))
+                    probe.unlink()
+                    link = camera
+                    if words[1] == "start":
+                        saved = lutcheck.save_settings(link)
+                        lutcheck.shell_start(link, cam_of(link), saved)
+                        text = "saved " + " ".join(lutcheck.saved_words(saved)) + "\nexit 0\n"
+                    else:
+                        lutcheck.shell_restore(link, cam_of(link), lutcheck.saved_of(words[3:]), True)
+                        text = "exit 0\n"
+                    (requests / "out" / f"{probe.stem}.log").write_text(text)
+
+            shell = lutcheck.RequestShell(
+                requests / "in", requests / "out", "tools/lut_camera_shell.py", "buildtest", helper
+            )
+            script = lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM)
+            got = lutcheck.run(card, shell, lutcheck.pack(self.slots), script, RAW)
+            self.assertEqual(card.files(), before)
+        self.assertEqual(len(got), lutcheck.JPEGS)
+        self.assertEqual(seen[0], "buildtest tools/lut_camera_shell.py start")
+        self.assertTrue(seen[1].startswith("buildtest tools/lut_camera_shell.py restore --reload 9=0:0 111=100:100"))
+        self.assertEqual(camera.settings[9], 0)
+
+    def test_the_camera_card_on_macos_is_found_by_dcim_and_the_camera_disk_not_by_name(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            volumes = Path(tmp)
+            for name in ("Extreme SSD", "UNTITLED", "NO DCIM"):
+                (volumes / name).mkdir()
+            (volumes / "Extreme SSD" / "DCIM").mkdir()
+            (volumes / "UNTITLED" / "DCIM").mkdir()
+            disks = {
+                str(volumes / "Extreme SSD"): {"MediaName": "Extreme SSD", "DeviceNode": "/dev/disk5s1"},
+                str(volumes / "UNTITLED"): {"MediaName": "OLYMPUS Digital Camera Media", "DeviceNode": "/dev/disk7s1"},
+                "/dev/disk7s1": {"MountPoint": str(volumes / "UNTITLED")},
+            }
+            card = lutcheck.DiskutilCard(lambda target: disks.get(target, {}), volumes)
+            self.assertEqual(card._find(), "/dev/disk7s1")
+            disks[str(volumes / "UNTITLED")]["MediaName"] = "Generic SD"
+            with self.assertRaises(lutcheck.CheckError):
+                lutcheck.DiskutilCard(lambda target: disks.get(target, {}), volumes)._find()
 
     def test_the_card_script_compiles_with_its_build_and_stamp(self) -> None:
         data = lutcheck.card_script(SOURCE, "usb-tools-6", 0x1234, FORM)

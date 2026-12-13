@@ -698,7 +698,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "lut camera-check",
             DEVELOPERS,
-            "Develop the test RAW on the camera with the fitted test LUTs over USB Storage on Linux, and score the JPEGs.",
+            "Develop the test RAW on the camera with the fitted test LUTs over USB Storage, and score the JPEGs.",
             "each ART slot's color groups: camera against model and against the LUT; the camera-log lines",
             True,
             _DOWNLOAD,
@@ -723,7 +723,7 @@ COMMANDS: dict[str, Command] = {
             },
             {
                 1: "a color group of a slot is over its limit",
-                6: "no camera in Storage mode, macOS, the card script did not start, or the JPEGs did not all come",
+                6: "no camera in Storage mode, no cable helper on macOS, the card script did not start, or the JPEGs did not all come",
             },
         ),
         Command(
@@ -1407,19 +1407,27 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
         checkout.location("lut_check_script").read_text(), description.name, seed, form
     )
     raw = checkout.location("lut_test_raw").read_bytes()
+    card: lutcheck.Card
+    shell: lutcheck.Shell
     if sys.platform == "darwin":
-        raise UnavailableError(
-            "lut camera-check needs USB mode Storage, which needs root on macOS: run it on Linux"
+        # macOS: Storage needs root, so the owner's cable helper runs the shell steps (a program of this checkout)
+        requests = Path(args.requests).expanduser()
+        card = lutcheck.DiskutilCard()
+        shell = lutcheck.RequestShell(
+            requests / "in",
+            requests / "out",
+            checkout.relative(checkout.location("lut_check_shell")),
+            checkout.root.name,
+            time.sleep,
         )
-    allow = camshell.AllowList.load(read_json(ctx.locator.cam_allow))
-    jpegs = lutcheck.run(
-        lutcheck.UdisksCard(args.device),
-        lambda: camlink.open_shell(allow, "storage"),
-        lutcheck.pack(slots),
-        script,
-        raw,
-        cam_of=lambda link: camrecipes.Cam(link, say=print),
-    )
+    else:
+        allow = camshell.AllowList.load(read_json(ctx.locator.cam_allow))
+        card = lutcheck.UdisksCard(args.device)
+        shell = lutcheck.DirectShell(
+            lambda: camlink.open_shell(allow, "storage"),
+            lambda link: camrecipes.Cam(link, say=print),
+        )
+    jpegs = lutcheck.run(card, shell, lutcheck.pack(slots), script, raw)
     layout = testraw.load_layout(checkout.location("lut_layout"))
     accuracy = lutcheck.load_accuracy(checkout.location("lut_accuracy"))
     result = lutcheck.score(jpegs, slots, layout, model, tables, accuracy)
@@ -2984,6 +2992,18 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         )
         _add_json(parser)
     elif command == "lut camera-check":
+        parser.add_argument(
+            "--transport",
+            choices=("storage",),
+            default="storage",
+            help="the camera link: USB mode Storage (on macOS through the owner's cable helper); default: %(default)s",
+        )
+        parser.add_argument(
+            "--requests",
+            metavar="DIR",
+            default="~/usb-live",
+            help="on macOS: the cable helper's folder, with in and out; default: %(default)s",
+        )
         parser.add_argument(
             "--device",
             metavar="DEV",

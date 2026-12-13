@@ -31,10 +31,10 @@ uv run epm2mod lut tune --luts /path/to/more-luts --jobs 24
 
 ## lut camera-check
 
-The command checks on the camera how the fitter's prediction holds, with no hands on the camera. It runs on Linux, where the camera's card mounts with udisksctl and the camera's shell opens in USB mode Storage without root. On macOS it refuses, because Storage needs root there. Connect the camera on the USB cable in USB Mode Storage, with a build that has the card runner and Load Looks. Name that build with `--build` (and add `--disable-ibis` for its variant), so that the card script carries the right stamp.
+The command checks on the camera how the fitter's prediction holds, with no hands on the camera. It uses USB mode Storage. On Linux the card mounts with udisksctl and the camera's shell opens without root. On macOS the shell needs root, so the command asks the owner's cable helper (`serve.sh`, folder `~/usb-live`) to run `tools/lut_camera_shell.py` from this checkout. The checkout must be a folder of `~/usb-probe`. The command finds the camera's card as the mounted volume that holds DCIM on the camera's disk, never by its name. Connect the camera on the USB cable in USB Mode Storage, with a build that has the card runner and Load Looks. Name that build with `--build` (and add `--disable-ibis` for its variant), so that the card script carries the right stamp.
 
 ```sh
-uv run epm2mod lut camera-check --build NAME --disable-ibis --log LOG
+uv run epm2mod lut camera-check --transport storage --build NAME --disable-ibis --log LOG
 ```
 
 The command:

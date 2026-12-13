@@ -383,6 +383,56 @@ class UdisksCard:
             )
 
 
+class DiskutilCard:
+    """The camera's card on macOS: the mounted volume that holds DCIM and whose disk is the camera's (diskutil's media
+    name holds OLYMPUS); never found by the volume's name."""
+
+    def __init__(
+        self,
+        info: Callable[[str], dict[str, Any]] | None = None,
+        volumes: Path = Path("/Volumes"),
+    ) -> None:
+        """Use ``info`` for diskutil info (a volume or device to its plist) and the folder of mounted volumes."""
+        self.info, self.volumes = info or _diskutil_info, volumes
+        self.device: str | None = None
+
+    def _find(self) -> str:
+        """Return the device node of the camera's card volume."""
+        for volume in sorted(self.volumes.iterdir()):
+            if not (volume / "DCIM").is_dir():
+                continue
+            data = self.info(str(volume))
+            media = f"{data.get('MediaName', '')} {data.get('IORegistryEntryName', '')}".upper()
+            if "OLYMPUS" in media:
+                return str(data["DeviceNode"])
+        raise CheckError(
+            "no card of an OLYMPUS camera is mounted: connect the camera in USB mode Storage"
+        )
+
+    def mount(self) -> Path:
+        """Mount the card (find it first) and return its volume."""
+        self.device = self.device or self._find()
+        subprocess.run(["diskutil", "mount", self.device], capture_output=True)
+        point = self.info(self.device).get("MountPoint")
+        if not point:
+            raise CheckError(f"{self.device} did not mount")
+        return Path(str(point))
+
+    def unmount(self) -> None:
+        """Unmount the card."""
+        if self.device is not None:
+            subprocess.run(["diskutil", "unmount", self.device], capture_output=True)
+
+
+def _diskutil_info(target: str) -> dict[str, Any]:
+    """Return ``diskutil info -plist`` of a volume or device."""
+    import plistlib
+
+    done = subprocess.run(["diskutil", "info", "-plist", target], capture_output=True)
+    data: dict[str, Any] = plistlib.loads(done.stdout) if done.returncode == 0 else {}
+    return data
+
+
 def picture_folder(top: Path) -> Path:
     """Return the card's last picture folder (the highest name in DCIM).
 
@@ -406,22 +456,215 @@ def pictures(top: Path) -> set[Path]:
     return {p for p in (top / "DCIM").glob("*/*") if p.suffix.upper() == ".JPG"}
 
 
+Saved = dict[camprim.InfoId, tuple[int, int]]
+
+
+class StartFailed(CheckError):
+    """The shell's start step failed after it saved the settings: ``saved`` holds them, to write back."""
+
+    def __init__(self, message: str, saved: Saved) -> None:
+        """Keep the message and the saved settings."""
+        super().__init__(message)
+        self.saved = saved
+
+
+def save_settings(link: camlink.Transport) -> Saved:
+    """Return the (current, stored) value of each setting of ``CHANGED``."""
+    return {
+        i: (camprim.get_camera_info(link, i), camprim.get_camera_user_info(link, i))
+        for i in CHANGED
+    }
+
+
+def shell_start(link: camlink.Transport, cam: camrecipes.Cam, saved: Saved) -> None:
+    """Over the camera's shell: set White Balance Sunny, start the card script, and wait until it has developed the RAW.
+
+    Raises:
+        StartFailed: when the card script does not start, or a line fails (with ``saved``).
+    """
+    try:
+        camrecipes.set_setting(cam, WB, SUNNY)
+        if not camrecipes.start_card_script(cam):
+            raise CheckError(
+                f"the card script did not start in {camrecipes.RUNNER_START_WAIT:.0f} s"
+            )
+        cam.wait(DEVELOP_WAIT)
+        camrecipes.wait_card_idle(cam)
+    except (CheckError, PermissionError, UnavailableError) as error:
+        raise StartFailed(str(error), saved) from None
+
+
+def shell_restore(
+    link: camlink.Transport, cam: camrecipes.Cam, saved: Saved, reload: bool
+) -> None:
+    """Over the camera's shell, in a new connection: write back the saved settings, and with ``reload`` ask the camera
+    to load the card's look pack again (Load Looks 0, at its next screen)."""
+    table = {i: (c, s, 0, 0, 0) for i, (c, s) in saved.items()}
+    guard = getattr(link, "guard", None)
+    if guard is not None:
+        camrecipes.restore_settings(cam, table, saved, guard)
+    if reload:
+        camprim.set_camera_info(link, camrecipes.LOAD_LOOKS, 0)
+
+
+def saved_words(saved: Saved) -> list[str]:
+    """Return the saved settings as words ID=CURRENT:STORED (the request server passes only such words)."""
+    return [f"{i}={c}:{s}" for i, (c, s) in saved.items()]
+
+
+def saved_of(words: Sequence[str]) -> Saved:
+    """Return the saved settings of ``saved_words``."""
+    out: Saved = {}
+    for word in words:
+        info, values = word.split("=")
+        current, stored = values.split(":")
+        out[camprim.InfoId(int(info))] = (int(current), int(stored))
+    return out
+
+
+class Shell(Protocol):
+    """How the check reaches the camera's shell in USB mode Storage."""
+
+    def start(self) -> Saved:
+        """Save the settings and run ``shell_start``; return the saved settings.
+
+        Raises:
+            StartFailed: as ``shell_start``.
+        """
+
+    def restore(self, saved: Saved, reload: bool) -> None:
+        """Run ``shell_restore``."""
+
+
+class DirectShell:
+    """The shell through this process's own Storage link (Linux: no root)."""
+
+    def __init__(
+        self,
+        connect: Callable[[], camlink.Transport],
+        cam_of: Callable[[camlink.Transport], camrecipes.Cam] = camrecipes.Cam,
+    ) -> None:
+        """Use ``connect`` to open the link and ``cam_of`` for the recipe context."""
+        self.connect, self.cam_of = connect, cam_of
+
+    def start(self) -> Saved:
+        """Open the link, save the settings and run ``shell_start``.
+
+        Raises:
+            StartFailed: as ``shell_start``.
+        """
+        link = self.connect()
+        try:
+            saved = save_settings(link)
+            shell_start(link, self.cam_of(link), saved)
+            return saved
+        finally:
+            link.close()
+
+    def restore(self, saved: Saved, reload: bool) -> None:
+        """Open a new link and run ``shell_restore``."""
+        link = self.connect()
+        try:
+            shell_restore(link, self.cam_of(link), saved, reload)
+        finally:
+            link.close()
+
+
+class RequestShell:
+    """The shell through the owner's root request server on macOS (the cable helper, which runs a tracked program of
+    the checkout as root): each step is a request file in ``inbox``, answered in ``outbox`` with a log ending in
+    "exit N"."""
+
+    def __init__(
+        self,
+        inbox: Path,
+        outbox: Path,
+        program: str,
+        folder: str,
+        wait: Callable[[float], None],
+        timeout: float = 600.0,
+    ) -> None:
+        """Use the request server's folders, the program (a path in the checkout), and the checkout's folder name."""
+        self.inbox, self.outbox, self.program, self.folder = (
+            inbox,
+            outbox,
+            program,
+            folder,
+        )
+        self.wait, self.timeout = wait, timeout
+
+    def _request(self, name: str, words: Sequence[str]) -> str:
+        """Drop one request and return its log.
+
+        Raises:
+            CheckError: when the request does not end with "exit 0" within ``timeout``.
+        """
+        log = self.outbox / f"{name}.log"
+        log.unlink(missing_ok=True)
+        (self.inbox / f"{name}.dir").write_text(self.folder + "\n")
+        (self.inbox / f"{name}.probe").write_text(
+            " ".join([self.program, *words]) + "\n"
+        )
+        waited = 0.0
+        while waited < self.timeout:
+            text = log.read_text(errors="replace") if log.exists() else ""
+            if "\nexit " in "\n" + text:
+                if not text.rstrip().endswith("exit 0"):
+                    raise CheckError(
+                        f"the request {name} failed: {text.strip().splitlines()[-2:]}"
+                    )
+                return text
+            self.wait(1.0)
+            waited += 1.0
+        raise CheckError(
+            f"the request server did not answer {name} in {self.timeout:.0f} s: is the cable helper running?"
+        )
+
+    def start(self) -> Saved:
+        """Request the program's start step; return the settings it saved.
+
+        Raises:
+            StartFailed: when the step fails after it saved the settings.
+            CheckError: when it fails before.
+        """
+        try:
+            text = self._request("lut-check-start", ["start"])
+        except CheckError as error:
+            saved = self._saved(
+                (self.outbox / "lut-check-start.log").read_text(errors="replace")
+            )
+            if saved:
+                raise StartFailed(str(error), saved) from None
+            raise
+        return self._saved(text)
+
+    @staticmethod
+    def _saved(text: str) -> Saved:
+        """The settings of the program's "saved" line, or none."""
+        line = next(
+            (ln for ln in text.splitlines() if ln.startswith("saved ")), "saved"
+        )
+        return saved_of(line.split()[1:])
+
+    def restore(self, saved: Saved, reload: bool) -> None:
+        """Request the program's restore step."""
+        self._request(
+            "lut-check-restore",
+            ["restore", *(["--reload"] if reload else []), *saved_words(saved)],
+        )
+
+
 def run(
-    card: Card,
-    connect: Callable[[], camlink.Transport],
-    look_pack: bytes,
-    script: bytes,
-    raw: bytes,
-    cam_of: Callable[[camlink.Transport], camrecipes.Cam] = camrecipes.Cam,
+    card: Card, shell: Shell, look_pack: bytes, script: bytes, raw: bytes
 ) -> list[bytes]:
     """Develop the test RAW on the camera with the look pack's film simulations, hands-free, and return the 13 JPEGs.
 
     The camera is in USB mode Storage. With the card mounted, ``run`` copies the test RAW as the last picture of the
-    card's last picture folder, the card script and the look pack. With the card unmounted, it opens the camera's
-    shell (``connect``), sets White Balance Sunny, and starts the card script, which loads the look pack and develops
-    the RAW with RAW Data Edit → ART BKT. With the card mounted again, it reads the 13 new JPEGs, deletes them and
-    every file it copied, and puts back the look pack that was there. Last, over the shell, it writes back each
-    setting of ``CHANGED`` and asks the camera to load the look pack again (Load Looks 0, at its next screen).
+    card's last picture folder, the card script and the look pack. With the card unmounted, the shell sets White
+    Balance Sunny and starts the card script, which loads the look pack and develops the RAW with RAW Data Edit → ART
+    BKT. With the card mounted again, ``run`` reads the 13 new JPEGs, deletes them and every file it copied, and puts
+    back the look pack that was there. Last, the shell writes back each setting of ``CHANGED`` and asks the camera to
+    load the look pack again.
 
     Raises:
         CheckError: when the card has no picture folder, the card script does not start, or the JPEGs do not all come.
@@ -437,27 +680,12 @@ def run(
         path.write_bytes(data)
     card.unmount()
     jpegs: list[bytes] = []
-    saved: dict[camprim.InfoId, tuple[int, int]] = {}
+    saved: Saved = {}
+    failed: StartFailed | None = None
     try:
-        link = connect()
-        try:
-            cam = cam_of(link)
-            saved = {
-                i: (
-                    camprim.get_camera_info(link, i),
-                    camprim.get_camera_user_info(link, i),
-                )
-                for i in CHANGED
-            }
-            camrecipes.set_setting(cam, WB, SUNNY)
-            if not camrecipes.start_card_script(cam):
-                raise CheckError(
-                    f"the card script did not start in {camrecipes.RUNNER_START_WAIT:.0f} s"
-                )
-            cam.wait(DEVELOP_WAIT)
-            camrecipes.wait_card_idle(cam)
-        finally:
-            link.close()
+        saved = shell.start()
+    except StartFailed as error:
+        saved, failed = error.saved, error
     finally:
         top = card.mount()
         new = sorted(pictures(top) - before)
@@ -468,30 +696,12 @@ def run(
             (top / LOOK_PACK).write_bytes(old_pack)
         card.unmount()
         if saved:
-            _restore(connect, cam_of, saved, reload=old_pack is not None)
+            shell.restore(saved, reload=old_pack is not None)
+    if failed is not None:
+        raise CheckError(str(failed))
     if len(jpegs) < JPEGS:
         raise CheckError(f"{len(jpegs)} of {JPEGS} JPEGs came in {DEVELOP_WAIT:.0f} s")
     return jpegs
-
-
-def _restore(
-    connect: Callable[[], camlink.Transport],
-    cam_of: Callable[[camlink.Transport], camrecipes.Cam],
-    saved: Mapping[camprim.InfoId, tuple[int, int]],
-    reload: bool,
-) -> None:
-    """Write back the settings in a new connection, and ask the camera to load the card's look pack again."""
-    link = connect()
-    try:
-        cam = cam_of(link)
-        table = {i: (c, s, 0, 0, 0) for i, (c, s) in saved.items()}
-        guard = getattr(link, "guard", None)
-        if guard is not None:
-            camrecipes.restore_settings(cam, table, saved, guard)
-        if reload:
-            camprim.set_camera_info(link, camrecipes.LOAD_LOOKS, 0)
-    finally:
-        link.close()
 
 
 def evidence(files: Sequence[tuple[str, Path]], passed: bool, note: str) -> list[str]:

@@ -16,6 +16,7 @@
  "lut_check_fits": "data/films/lut-check",
  "lut_check_script": "data/cam/lut-camera-check.src",
  "lut_test_raw": "emulator/testraw/PB130001.ORF",
+ "lut_check_shell": "tools/lut_camera_shell.py",
  "events": "data/logdict/events.json",
  "event_definitions": "data/logdict/definitions.json",
  "cam_allow": "data/cam/allow.json",
