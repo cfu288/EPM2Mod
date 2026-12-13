@@ -202,6 +202,15 @@ class Settings(Base):
         self.assertEqual(check, [(False, "447: saved (0, 0), read back (1, 1)")])
 
 
+class Quality(Base):
+    def test_a_quality_change_on_the_camera_shows_during_the_run(self) -> None:
+        tether = camtether.Tether(self.camera.link, self.dir, say=lambda _: None, wait=self.clock.wait, clock=lambda: self.clock.now)
+        self.clock.at.append((3.0, lambda: self.camera.settings.__setitem__(22, [1, 1])))  # RAW+JPEG set on the camera
+        self.clock.at.append((30.0, tether.stop))
+        tether.run()
+        self.assertEqual(tether.camera_saves, "both")
+
+
 class Freeze(Base):
     def test_no_objsync_unless_two_zero_reads_came_before(self) -> None:  # R10
         self.clock.at += [(2.0, self.camera.shoot), (5.0, self.camera.shoot)]

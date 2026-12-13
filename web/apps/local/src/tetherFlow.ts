@@ -14,6 +14,8 @@ export interface State {
   newSession: boolean
   /** The server does not offer tethering on this system (it runs on macOS only). */
   unavailable: boolean
+  /** The folder before Use another folder, to choose it again. */
+  lastFolder: string
 }
 
 export type Action =
@@ -34,6 +36,7 @@ export const initial: State = {
   problem: null,
   newSession: false,
   unavailable: false,
+  lastFolder: '',
 }
 
 const RUNNING = new Set<TetherState['status']>(['waiting', 'connected', 'reconnecting'])
@@ -74,6 +77,14 @@ export function reduce(state: State, action: Action): State {
       return { ...state, phase: 'setup', run: null, problem: null, newSession: false }
     case 'again':
       // back to setup for the next set: the same files to keep, and a folder to choose again
-      return { ...state, phase: 'setup', folder: '', run: null, problem: null, newSession: true }
+      return {
+        ...state,
+        phase: 'setup',
+        folder: '',
+        lastFolder: state.folder,
+        run: null,
+        problem: null,
+        newSession: true,
+      }
   }
 }

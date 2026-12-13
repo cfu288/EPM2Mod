@@ -191,6 +191,20 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   Choose…
                 </button>
               </div>
+              {state.newSession && state.lastFolder && (
+                <p className="text-sm">
+                  Last folder: <span className="break-all">{state.lastFolder}</span>{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dispatch({ type: 'folder', folder: state.lastFolder })
+                    }}
+                    className="underline"
+                  >
+                    Use it again
+                  </button>
+                </p>
+              )}
               <div id={`${folderId}-hint`} className="text-ink-soft space-y-1 text-sm">
                 <p>To see each photo in your editor as it arrives, choose the folder it watches:</p>
                 <ul className="list-disc pl-5">
@@ -298,8 +312,8 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               <p role="alert">
                 The camera saves {run?.camera_saves === 'raw' ? 'RAW only' : 'JPEG only'}, and you keep{' '}
                 {run?.only === 'raw' ? 'RAW only' : 'JPEG only'}. On the camera, set MENU → Shooting Menu 1 → image
-                quality to {run?.only === 'raw' ? 'RAW' : 'a JPEG option'} or a RAW+JPEG option, then press Stop
-                tethering and Start again in this folder. Or press Stop tethering, then Change settings.
+                quality to {run?.only === 'raw' ? 'RAW' : 'a JPEG option'} or a RAW+JPEG option, ; this page notices the
+                change within about 10 seconds. Or press Stop tethering, then Change settings.
               </p>
             )}
             <dl className="space-y-1">

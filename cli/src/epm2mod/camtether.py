@@ -34,6 +34,8 @@ POLL = 1.0
 SHOT_WAIT = 30.0
 #: The longest time from a shot to its last file written (s): the pass threshold of R6.
 LATENCY_MAX = 10.0
+#: How many polls apart the run reads the camera's image quality again (``camrecipes.picture_quality``).
+QUALITY_EVERY = 10
 #: How many times the start asks for objsync while it answers "not now" (0x2019).
 START_TRIES = 10
 #: How long a reconnect waits for the camera (s), and how many reconnects in a row, with no good poll between
@@ -393,7 +395,13 @@ class Tether:
         stems: set[str] = set()
         shot_at: float | None = None
         failures = 0
+        polls = 0
         while not self.stopping.is_set():
+            polls += 1
+            if polls % QUALITY_EVERY == 0 and shot_at is None:
+                # the photographer may change the image quality on the camera during the run
+                with contextlib.suppress(UnavailableError, PermissionError):
+                    self.camera_saves = camrecipes.picture_quality(cam)
             if shot_at is None and len(report.shots) < self.shots_asked:
                 camrecipes.take_photo(cam)
                 shot_at = cam.clock()
