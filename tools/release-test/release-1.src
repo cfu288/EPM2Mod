@@ -7,6 +7,7 @@
 # Since myset-panel-14 the place shows the list at every stop (myset-list): PNL expects the list where it expected the
 # label, and LIST reads the myset_list records.
 test     release-1
+build    myset-panel-14
 criteria PRE C1 C2 C3 C4 C5 C6 C7 C8 C11 PNL GRB BTN LINES GATE B50 LIST
 changes  Reset/Myset, Reset; Reset/Myset, Myset1 (Set, Reset); Reset/Myset, Myset2 (Set, Reset); Reset/Myset, Myset3 (Set, Reset); Reset/Myset, Myset4 (Set, Reset); Myset banks; settings
 pace     0.6

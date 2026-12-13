@@ -4,6 +4,7 @@
 # S-AF+MF, ISO Auto, Image quality LN, ART BKT Off with ART1, ART2, ART4, ART5, menu help Off, drive Single. Needs the
 # release look pack on the card.
 test     regression-shipped
+build    myset-panel-14
 criteria PRE IBS IV LG LBX SPT LSS PK LOOK ABK
 changes  settings
 pace     0.6

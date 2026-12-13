@@ -6,6 +6,7 @@
 # picture playback shows from the area HIGH_ISO). The mode is read back after each block (43 == START): a runner
 # cannot stop, so a changed mode fails PRE and the flow's final read. host/restore.txt writes 22 and 27 back.
 test     guide-lightbox
+build    myset-panel-14
 criteria PRE GRB
 changes  settings
 pace     0.6

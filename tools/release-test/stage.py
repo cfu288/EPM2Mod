@@ -1,16 +1,17 @@
 """stage.py NAME OUT [--looks EPM2LOOK.BIN]: stage every camera run of the release test for the build NAME (Disable
 IBIS variant) into OUT. Research code.
 
-For each script of RUNS it writes OUT/STEM/EPM2CMD.BIN (by `epm2mod script stage`, so each one passes its emulator
-check first), OUT/lab/RUN (the card files of that check's lab run, which release_check.py compares with the camera's),
+For each script of RUNS it writes OUT/STEM/EPM2CMD.BIN (by `epm2mod script stage` of a copy whose `build` line names
+NAME, so each one passes its emulator check first), OUT/lab/RUN (the card files of that check's lab run, which release_check.py compares with the camera's),
 and OUT/host/ARM.txt: the committed host/ARM.txt with the build's label rows and the staged script's size. It runs each
 arm file through the camera shell's guard (`epm2mod camera run --dry-run`), copies the other host/*.txt files and
-writes OUT/SHA256SUMS. No script or arm file names a build, so a new release build needs no edit here.
+writes OUT/SHA256SUMS. The committed files keep the bytes that ran on the camera (tools/camera_evidence.py), and a
+new release build needs no edit of them.
 
     uv run python tools/release-test/stage.py myset-panel-14 build/release-test --looks EPM2LOOK.BIN
     uv run python tools/release-test/stage.py --selftest
 
-After each run: `tools/release-test/check-run.sh NAME CAMERA OUT/lab N`. Exit status: 0 staged, 1 a step failed,
+After each run: `tools/release-test/check-run.sh NAME CAMERA OUT RUN`. Exit status: 0 staged, 1 a step failed,
 2 wrong arguments.
 """
 
@@ -71,6 +72,13 @@ def arm(text, size, label):
     return "\n".join(lines[:at] + [label_lines(label)] + lines[end:])
 
 
+def for_build(text, name):
+    """Return a script source with its `build` line naming the build `name` (the line does not change the bytes)."""
+    lines = [x for x in text.split("\n") if not x.startswith("build ")]
+    at = next(i for i, x in enumerate(lines) if x.startswith("test "))
+    return "\n".join(lines[: at + 1] + ["build    " + name] + lines[at + 1 :])
+
+
 def lab_folder(output):
     """Return the kept folder of the lab run that `epm2mod script stage` printed, or None."""
     m = re.search(r"^lab run: .* in (\S+)$", output, re.M)
@@ -90,6 +98,8 @@ def selftest():
         assert "expect  1070 [^\\n]*EPM2CMD\\.BIN\n" in out, name
         assert "expect 0020 \\| 31 00 30 00 00 00\n" in out, name
         assert out.count("\n") == text.count("\n"), name
+    src = "# a\ntest     t\nbuild    myset-panel-13\nstep x\n"
+    assert for_build(src, "b-2") == "# a\ntest     t\nbuild    b-2\nstep x\n", for_build(src, "b-2")
     assert lab_folder("history run: 1 in /x\nlab run: 378 records, end 0, in /a/b c\n") is None
     assert lab_folder("lab run: 378 records of operations, end 0, 128 distinct screens, in /a/b\n") == "/a/b"
     print("stage selftest: ok")
@@ -110,9 +120,15 @@ def main(argv):
     with open(os.path.join(ROOT, "data", "builds", name + ".json")) as fh:
         label = json.load(fh)["label"]
     os.makedirs(os.path.join(out, "host"), exist_ok=True)
+    os.makedirs(os.path.join(out, "src"), exist_ok=True)
     for stem, arm_name, lab_name in RUNS:
         card = os.path.join(out, stem)
-        command = ["uv", "run", "epm2mod", "script", "stage", os.path.join(HERE, stem + ".src"), card,
+        source = os.path.join(out, "src", stem + ".src")  # the copy that names NAME, for `script read` too
+        with open(os.path.join(HERE, stem + ".src")) as fh:
+            text = for_build(fh.read(), name)
+        with open(source, "w") as fh:
+            fh.write(text)
+        command = ["uv", "run", "epm2mod", "script", "stage", source, card,
                    "--build", name, "--disable-ibis"] + (["--looks", looks] if looks else [])
         done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
         print(done.stdout, end="")

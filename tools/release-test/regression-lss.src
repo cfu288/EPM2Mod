@@ -3,6 +3,7 @@
 # iso_exposure only after a start, a frame or an ISO change, not at a half press (regression run 1, 2026-12-11), so each
 # case takes a picture and reads its iso_frame record. Ends with Lowest S/S 1/100, AF Mode S-AF+MF, ISO Auto, LN.
 test     regression-lss
+build    myset-panel-14
 criteria PRE LSS
 changes  settings
 pace     0.6

@@ -1,7 +1,7 @@
-# regression test: arm one run of the card's EPM2CMD.BIN (regression-lss, 325 bytes) over the cable. The camera is in
+# regression test on myset-panel-14: arm one run of the card's EPM2CMD.BIN (regression-lss, 325 bytes) over the cable. The camera is in
 # USB mode Storage and the card's disk is not mounted. First the before reads of the invariance checks: the shutter
 # count (sdk api l06, SHUT) and the settings table (app tool getmodeinfo, SETS; it must end with @E, else run again).
-# Then the build label (tools/release-test/stage.py writes the staged build's label rows), the
+# Then the build label (EPM2Mod 2027.01.23, myset-panel-14's; change the three label lines for another build), the
 # script on the card, USB Mode Storage, and the stored arm (setting 448 = 2). After it: pull the cable, press ON/OFF.
 send sdk api l06
 expect API_MAINTENANCE_RELEASE

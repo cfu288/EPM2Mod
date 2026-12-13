@@ -5,6 +5,7 @@
 # Stops 1 and 2: `tools/shot2png.py --video DIR N OUT.png`. It starts in P, A, S or M and ends with Natural, AF Mode
 # S-AF+MF and ISO Auto; host/restore.txt writes back RAW (22), the playback display (27) and setting 1034.
 test     guide-shots
+build    myset-panel-14
 criteria PRE GRB
 changes  settings
 pace     0.6
