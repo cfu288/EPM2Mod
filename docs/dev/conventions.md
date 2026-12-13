@@ -83,7 +83,7 @@ Colons inside a sentence also trigger a warning in PR titles and bodies suggesti
 | `cli/src/epm2mod/` | Production Python package (`uv run epm2mod --help`, [cli.md](../reference/cli.md)). Builds firmware, packs look files, writes SD cards, serves the installer, runs releases, decodes logs. |
 | `tools/oetool.py` | Older container CLI (`unpack`, `pack`, `patch`) used by `gen/` and experiment scripts. Never use it to build camera firmware; use `uv run epm2mod build make`. |
 | `tools/freespace.py`, `tools/fwmap.py`, `tools/disasm.py`, `tools/memmap_svg.py`, `emulator/` | Analysis tools: free-space check, block-0 function database, MN103 disassembly (`build/toolchain/`), memory map diagram, emulator harness. |
-| `tools/ci.sh`, `tools/buildlint.py`, `tools/node.sh`, `tools/check_pr_text.py` | Hard CI check script, advisory build linter (`epm2mod build lint`), pinned Node runner, PR text checker. |
+| `tools/ci.sh`, `tools/buildlint.py`, `tools/node.sh`, `tools/check_pr_text.py`, `tools/camera_evidence.py` | Hard CI check script, advisory build linter (`epm2mod build lint`), pinned Node runner, PR text checker, camera record check ([camera log](../camera-log/README.md)). |
 | `.githooks/doclint.py`, `.githooks/writing.py`, `.claude/hooks/doc_links.py`, `docs/links.json`, `tools/toolchain.py` | Document linter, commit/PR/comment writing rules, cross-file fact link map, MN103 toolchain locator. |
 | `emulator/om-emu` | Git submodule pointing to our om-emu fork (branch `e101`). Emulator changes belong in the fork. `emulator/boot-test` and `emulator/update-path-test` verify firmware start-up. |
 | `data/builds/`, `data/pinned-build.json` | Build descriptions and the pointer to the pinned camera-tested build. |
@@ -193,7 +193,7 @@ GitHub Actions workflows in `.github/workflows/`:
 
 | Workflow | File | Purpose |
 |---|---|---|
-| Firmware checks | `firmware.yml` | Runs `tools/ci.sh python` on pull requests and `main`, or `tools/ci.sh docs` when a change touches only Markdown and images |
+| Firmware checks | `firmware.yml` | Runs `tools/ci.sh python` on pull requests and `main`, or `tools/ci.sh docs` when a change touches only Markdown and images. Its job Check the camera evidence runs `tools/camera_evidence.py` |
 | Menu comparison | `menus.yml` | Runs `tools/menu-check.sh` across 10 sharded crawl jobs plus a comparison job |
 | Website | `site.yml` | Runs `tools/ci.sh web` and deploys GitHub Pages from `main` |
 | Installer | `installer.yml` | Builds and smoke-tests the release zip and macOS `.dmg` on Linux, macOS, and Windows |
