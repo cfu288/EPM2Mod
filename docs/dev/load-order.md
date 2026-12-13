@@ -113,7 +113,7 @@ Free bytes on `film-tables-fix`. **Proven** means a camera-tested build executes
 ### Start-up time
 
 - Stock versus modded camera boot time is not measured directly. In the emulator, the first GUI state (31.3 ms) and live view start (293.2 ms) are identical for stock and `peaking-mf` (**V emulator** in slow-boot notes §3).
-- `T_CTOR` applies stored film simulations in Usr1 after the segment copies. It takes 68 ms on the camera (`seg_loaded` 0.362 s to `film_applied` 0.430–0.433 s) and 17 ms in the emulator (**V log** in `firmware-dive/build.md`). Live view still starts at 1.8–3.7 s (**V log**).
+- `T_CTOR` applies stored film simulations in Usr1 after the segment copies. It takes 68 ms on the camera (`seg_loaded` 0.362 s to `film_applied` 0.430–0.433 s) and 17 ms in the emulator (**V log** in `experiments/2026-11-21-firmware-dive/build.md`). Live view still starts at 1.8–3.7 s (**V log**).
 - `T_ERR` and `T_BOOT` and the heap and `lv_values` and Lowest S/S hooks run a few tens of instructions each (unmeasured on camera). With Debug Log Off, each probe costs about 25 instructions (**I** in `experiments/2026-11-18-log-menu/design.md`).
 - `boot-test` flags shifted timestamps as `TIMES MOVED`. It caught a loader task that delayed start-up by 5.5 ms (fixed by changing priority from 11 to 13; **V emulator** in `experiments/2026-11-17-card-looks/design.md`).
 
