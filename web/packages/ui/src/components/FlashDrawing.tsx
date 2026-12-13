@@ -10,6 +10,7 @@ const STYLE = `
 .fs-key{fill:#fff;stroke:#000;stroke-width:1.5}
 .fs-on .fs-key{fill:#000}
 .fs-release .fs-key{fill:#fff}
+.fs-point{stroke-width:3}
 .fs-label{font:600 17px Helvetica,Arial,sans-serif;fill:#000}
 .fs-view{font:14px Helvetica,Arial,sans-serif;fill:#444}
 .fs-lamp{fill:#fff;stroke:#000;stroke-width:1}
@@ -86,12 +87,22 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
       </text>
       {/* ON/OFF sits on top, nearer the middle than the shutter button */}
       <g className={powerOn}>
-        <rect className="fs-key" x="160" y="33" width="20" height="7" rx="2" />
+        <rect
+          className={power === 'point' ? 'fs-key fs-point' : 'fs-key'}
+          x="160"
+          y="33"
+          width="20"
+          height="7"
+          rx="2"
+        />
       </g>
       {power && (
-        <text className="fs-label" x="170" y="22" textAnchor="middle">
-          {POWER_LABEL[power]}
-        </text>
+        <>
+          <path className="fs-thin" d="M170 25v6" />
+          <text className="fs-label" x="170" y="20" textAnchor="middle">
+            {POWER_LABEL[power]}
+          </text>
+        </>
       )}
       {ok && (
         <>
@@ -133,7 +144,7 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
       </g>
       {lamp && (
         <text className={then(lamp === 'lights')} x="390" y="54" textAnchor="end">
-          {lamp === 'blink' ? 'Lamp blinks' : 'Lamp lit'}
+          {{ blink: 'Lamp blinks', lit: 'Lamp lit', lights: 'Lamp lit' }[lamp]}
         </text>
       )}
       <text className="fs-view" x="270" y="200">

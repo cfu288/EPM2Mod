@@ -58,7 +58,7 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
   {
     id: 'wait',
-    text: 'Leave the camera alone while the lamp stays lit, 1 to 2 minutes.',
+    text: 'Do not touch or turn off the camera while the lamp stays lit, 1 to 2 minutes.',
     alt: 'The lamp on the front stays lit while the camera writes the update.',
     scene: { lamp: 'lit' },
   },

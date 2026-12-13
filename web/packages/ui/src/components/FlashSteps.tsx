@@ -117,19 +117,21 @@ export function FlashSteps() {
           <ChevronRightIcon aria-hidden="true" className="size-5" />
         </button>
       </div>
-      <p className="text-ink-soft text-sm">
-        If the camera starts normally instead, turn it off and go back to{' '}
-        <button
-          type="button"
-          className="hover:text-ink underline"
-          onClick={() => {
-            dispatch({ type: 'go', index: HOLD_OK })
-          }}
-        >
-          step 3, Hold OK
-        </button>
-        .
-      </p>
+      {index >= HOLD_OK + 1 && (
+        <p className="text-ink-soft text-sm">
+          If the screen shows the live picture instead, turn the camera off and{' '}
+          <button
+            type="button"
+            className="hover:text-ink underline"
+            onClick={() => {
+              dispatch({ type: 'go', index: HOLD_OK })
+            }}
+          >
+            go to step 3 (Hold OK)
+          </button>
+          .
+        </p>
+      )}
     </section>
   )
 }
