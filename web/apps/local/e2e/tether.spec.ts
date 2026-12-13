@@ -77,7 +77,7 @@ for (const width of [1280, 390]) {
     await expect(page.getByText('2 photos received (4 files), the last one P1010002')).toBeVisible()
     await shot(page, `${String(width)}-4-received`)
     run.status = 'reconnecting'
-    await expect(page.getByRole('status')).toContainText('Plug the cable back in.')
+    await expect(page.getByRole('status')).toContainText('Plug the cable back in')
     await shot(page, `${String(width)}-5-reconnecting`)
     run.status = 'connected'
     await page.getByRole('button', { name: 'Take a photo' }).click()
@@ -94,7 +94,7 @@ for (const width of [1280, 390]) {
     run.status = 'connected'
     await expect(page.getByRole('status')).toContainText('Connected to the camera.')
     run.status = 'reconnecting'
-    await expect(page.getByRole('status')).toContainText('Plug the cable back in.')
+    await expect(page.getByRole('status')).toContainText('Plug the cable back in')
     run.status = 'failed'
     run.error = 'the camera did not come back within 5 minutes, so tethering stopped'
     await expect(page.getByRole('status')).toContainText('so tethering stopped')
