@@ -40,6 +40,8 @@ export interface WebcamServer {
   status: import('./webcam').Status
   error: string
   fps: number
+  /** Programs reading the stream now, other than the app's own preview. */
+  viewers: number
 }
 
 export interface Job {

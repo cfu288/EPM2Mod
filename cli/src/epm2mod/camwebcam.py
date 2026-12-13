@@ -275,6 +275,8 @@ class Report:
     switch_after: int | None = None
     #: Frames served to each HTTP client, by its address and User-Agent.
     clients: dict[str, int] = field(default_factory=dict)
+    #: The stream's clients connected now, by the same key (the app's own preview asks with ``?preview``).
+    active: dict[str, int] = field(default_factory=dict)
     lines: list[tuple[float, str]] = field(default_factory=list)
     ended: str = ""
 
@@ -370,7 +372,10 @@ def send_mjpeg(
     handler.send_header("Cache-Control", "no-store")
     handler.end_headers()
     who = f"{handler.client_address[0]} {handler.headers.get('User-Agent', '')}".strip()
+    if "preview" in handler.path:
+        who += " (preview)"
     report.clients.setdefault(who, 0)
+    report.active[who] = report.active.get(who, 0) + 1
     number = 0
     try:
         while True:
@@ -386,6 +391,8 @@ def send_mjpeg(
             report.clients[who] += 1
     except (BrokenPipeError, ConnectionResetError):
         pass
+    finally:
+        report.active[who] -= 1
 
 
 def serve(latest: Latest, report: Report, port: int) -> http.server.ThreadingHTTPServer:
@@ -675,6 +682,11 @@ class Controller:
             "error": self.error,
             "width": self.width,
             "fps": round(fps, 1),
+            "viewers": sum(
+                n
+                for who, n in self.report.active.items()
+                if not who.endswith("(preview)")
+            ),
         }
 
     def _said(self, text: str) -> None:

@@ -106,6 +106,8 @@ class Server(unittest.TestCase):
         answer = conn.getresponse()
         self.assertEqual(answer.status, 200)
         self.assertIn(b"image/jpeg", answer.fp.readline() + answer.fp.readline())
+        state = json.loads(self.server.request("GET", "/api/webcam")[1])
+        self.assertEqual(state["viewers"], 1)  # OBS counts; the page's own preview would not
         conn.close()
         self.server.request("POST", "/api/webcam", {"action": "stop"})
         until(lambda: json.loads(self.server.request("GET", "/api/webcam")[1])["status"] == "stopped")

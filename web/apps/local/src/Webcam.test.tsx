@@ -40,7 +40,7 @@ it('starts the webcam from the first screen, shows it live, and stops it', async
   const user = userEvent.setup()
   render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
-  expect(screen.getByRole('status')).toHaveTextContent('Ready')
+  expect(screen.getByRole('status')).toHaveTextContent('Not started')
   await user.click(screen.getByRole('radio', { name: /Small/ }))
   await user.click(screen.getByRole('button', { name: 'Start' }))
   await waitFor(() => {

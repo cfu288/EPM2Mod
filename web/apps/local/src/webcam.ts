@@ -8,19 +8,28 @@ export interface WebcamState {
   error: string
   width: 1920 | 1280 | 640
   fps: number
+  /** Programs reading the picture now, other than this page (OBS). */
+  viewers: number
   /** The address was copied to the clipboard just now. */
   copied: boolean
 }
 
 export type WebcamAction =
-  | { type: 'server'; status: Status; error: string; fps: number }
+  | { type: 'server'; status: Status; error: string; fps: number; viewers?: number }
   | { type: 'width'; width: WebcamState['width'] }
   | { type: 'start' }
   | { type: 'stop' }
   | { type: 'copied'; on: boolean }
   | { type: 'failed'; error: string }
 
-export const initialWebcam: WebcamState = { status: 'idle', error: '', width: 1280, fps: 0, copied: false }
+export const initialWebcam: WebcamState = {
+  status: 'idle',
+  error: '',
+  width: 1280,
+  fps: 0,
+  viewers: 0,
+  copied: false,
+}
 
 /** A session runs or is on its way: Start is replaced by Stop, and the size is fixed. */
 export const running = (s: WebcamState) => ['starting', 'streaming', 'waiting'].includes(s.status)
@@ -30,17 +39,19 @@ export function sentence(s: WebcamState): string {
   switch (s.status) {
     case 'idle':
     case 'stopped':
-      return 'Ready.'
+      return 'Not started.'
     case 'starting':
       return 'Starting the camera. This takes up to 10 seconds.'
     case 'streaming':
-      return 'Live. OBS can show the picture now. Keep this page open during the call.'
+      return s.viewers > 0
+        ? 'Live. OBS is receiving the picture. Keep this page open during the call.'
+        : 'Live, but nothing reads the picture yet: do step 3.'
     case 'waiting':
       return 'The camera is unplugged. Switch it off, plug it in again and switch it on: the picture comes back by itself, in OBS too. If it does not come back within a minute, select Stop, then Start.'
     case 'stopping':
       return 'Stopping.'
     case 'error':
-      return `${plain(s.error)} Then select Start.`
+      return `Problem: ${plain(s.error)} Then select Start.`
     case 'unavailable':
       return 'The webcam works only in the developer version of EPM2Mod for now.'
   }
@@ -61,7 +72,7 @@ export function reduceWebcam(state: WebcamState, action: WebcamAction): WebcamSt
     case 'server':
       // a Start the server has not seen yet stays "starting" until the server says otherwise
       if (state.status === 'starting' && ['idle', 'stopped'].includes(action.status)) return state
-      return { ...state, status: action.status, error: action.error, fps: action.fps }
+      return { ...state, status: action.status, error: action.error, fps: action.fps, viewers: action.viewers ?? 0 }
     case 'width':
       return running(state) ? state : { ...state, width: action.width }
     case 'start':

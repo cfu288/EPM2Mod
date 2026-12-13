@@ -10,7 +10,9 @@ describe('the Webcam screen', () => {
     s = reduceWebcam(s, { type: 'server', status: 'idle', error: '', fps: 0 })
     expect(s.status).toBe('starting') // the server has not seen the start yet
     s = reduceWebcam(s, { type: 'server', status: 'streaming', error: '', fps: 29.9 })
-    expect(sentence(s)).toContain('Live')
+    expect(sentence(s)).toContain('nothing reads the picture yet')
+    s = reduceWebcam(s, { type: 'server', status: 'streaming', error: '', fps: 29.9, viewers: 1 })
+    expect(sentence(s)).toContain('OBS is receiving the picture')
     s = reduceWebcam(s, { type: 'stop' })
     expect(s.status).toBe('stopping')
     s = reduceWebcam(s, { type: 'server', status: 'stopped', error: '', fps: 0 })
@@ -26,7 +28,7 @@ describe('the Webcam screen', () => {
 
   it('shows the error sentence and can start again', () => {
     const s = reduceWebcam(initialWebcam, { type: 'server', status: 'error', error: 'put a card in', fps: 0 })
-    expect(sentence(s)).toBe('Put a card in. Then select Start.')
+    expect(sentence(s)).toBe('Problem: Put a card in. Then select Start.')
     expect(reduceWebcam(s, { type: 'start' }).status).toBe('starting')
   })
 

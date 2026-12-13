@@ -20,7 +20,7 @@ for (const [name, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]
   await page.waitForTimeout(1000)
   await page.screenshot({ path: `${out}/installer-start-unavailable-${name}.png`, fullPage: true })
   await set('idle')
-  await page.goto(`${base}/#token=shots`)
+  await page.reload() // the same address with a new hash would not load the page again
   await page.waitForTimeout(1000)
   await page.screenshot({ path: `${out}/installer-start-${name}.png`, fullPage: true })
   await page.getByRole('button', { name: 'Use the camera as a webcam' }).click()

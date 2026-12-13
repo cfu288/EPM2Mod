@@ -20,7 +20,7 @@ export function Webcam({ onBack }: { onBack: () => void }) {
   const poll = useCallback(() => {
     api.webcam().then(
       (s) => {
-        dispatch({ type: 'server', status: s.status, error: s.error, fps: s.fps })
+        dispatch({ type: 'server', status: s.status, error: s.error, fps: s.fps, viewers: s.viewers })
       },
       (error: unknown) => {
         dispatch({ type: 'failed', error: error instanceof Error ? error.message : String(error) })
@@ -53,7 +53,11 @@ export function Webcam({ onBack }: { onBack: () => void }) {
       </p>
 
       {state.status === 'streaming' && (
-        <img src="/webcam/stream.mjpg" alt="What the camera sees" className="border-ink w-full border bg-black" />
+        <img
+          src="/webcam/stream.mjpg?preview"
+          alt="What the camera sees"
+          className="border-ink w-full border bg-black"
+        />
       )}
 
       {!unavailable && (
@@ -63,7 +67,7 @@ export function Webcam({ onBack }: { onBack: () => void }) {
             how to connect, choose MTP (not Storage).
           </li>
           <li className="space-y-3">
-            <p>Choose a picture size and select Start.</p>
+            <p>{live ? 'The picture size, while it runs:' : 'Choose a picture size and select Start.'}</p>
             <fieldset disabled={live} className="space-y-2">
               <legend className="sr-only">Picture size</legend>
               {SIZES.map((size) => (
@@ -136,8 +140,8 @@ export function Webcam({ onBack }: { onBack: () => void }) {
             </div>
             <p>
               For Zoom or Meet: in OBS select Start Virtual Camera, then choose OBS Virtual Camera as the camera in the
-              call. The first time, OBS may ask you to allow its camera, and the call app may need a restart before OBS
-              Virtual Camera shows in its list.
+              call. The first time, OBS may ask you to allow its camera (on a Mac: System Settings, Privacy & Security),
+              and the call app may need a restart before OBS Virtual Camera shows in its list.
             </p>
           </li>
         </ol>
