@@ -90,18 +90,28 @@ Camera rules enforced by the recipes, with their records and corresponding recip
 
 ## 3. Foundation
 
-This foundation is shared with tethering on `rebuild/camera-foundation` (worktree `.worktrees/camera-foundation`). Each item is landed as one small commit.
+The foundation is shared with tethering on `rebuild/camera-foundation` (worktree `.worktrees/camera-foundation`).
+The tethering session created that worktree first and builds F2 to F6 there
+(`experiments/2026-12-13-tether-rebuild/` on `rebuild/tether`), so this rebuild does not duplicate them. It uses their
+interfaces: `camlink.Transport` (peek, live, shell, read, events, close), `camprim.gui_state`, `media_writing`,
+`live`, `ui_key`, `free_bytes`, `object_handles`, `object_info`, and `camrecipes.Cam`, `CameraStateError`,
+`NotInLiveView`, `CardBusy`, `wait_card_idle`.
 
-| Item | Why it is needed first | Comes from |
+| Item | Why it is needed first | Who |
 |---|---|---|
-| F1 usb-tools-6 firmware: generator, spec, build description, log dictionary, ledger lines, and the free-space tool's overlay rule | Both features depend on this build; `gen/run.sh --check` verifies it | POC, unchanged (working firmware stays) |
-| F2 `camlink`: the `Link` protocol and `Reply` | Every higher layer builds on it; the POC's transport mixed checks into the link | new |
-| F3 `macptp` and `ptp_helper.swift`: the agent link and its installer | The only rootless transport | helper unchanged; Python new |
-| F4 `camprim`: typed primitives for the ops and shell lines both features send | Layer 1 | new, using POC as a guide |
-| F5 `camrecipes`: the state checks and waits from section 2 | Layer 2 | new, using POC as a guide |
-| F6 `cli/tests/fakecam.py` and golden transcripts | Lets tests for layers 1 through 3 mirror real camera records | new |
+| F1 usb-tools-6 firmware (generator, spec, build description, log dictionary) | The camera runs need a build the repository can make and check | open: the tethering note keeps it on `feat/usb-live-view` until a build is pinned |
+| F2 `camlink`, F3 `macptp` and `ptp_helper.swift` | The only no-root transport | tethering session |
+| F4 `camprim`, F5 `camrecipes` | Layers 1 and 2 | tethering session |
+| F6 fake camera, golden transcripts | Tests follow camera records | tethering session (`cli/tests/fakecam.py`); the webcam's encoder fake is `cli/tests/fake_encoder.py` |
+| F7 `camprim.Key.MOVIE = 4617` | The movie key is the only way the webcam starts a recording | webcam, one commit on the foundation |
+| F8 the helper's hello (USB product id) kept on the transport | W2 reads it | request to the foundation |
 
-Left unchanged: `camshell.py` (its Guard and allow list are reused as-is, and its Storage session stays for `camera run`) and `data/cam/allow.json` (the webcam sends `ui key skey 4617/256/257` and `pwr level`, which are already allowed). Layer 1 covers only the shell lines the two features actually send; adding a function for every allow-list entry is deferred (open question 1).
+Webcam-only layers live in their own modules, so the two features do not edit the same file: `cammovie` (layer 1
+words of the encoder and the card, layer 2 `MovieRecorder`) and `camwebcam` (layer 3).
+
+Left unchanged: `camshell.py` (its Guard and allow list are reused; its Storage session stays for `camera run`) and
+`data/cam/allow.json` (the webcam sends `ui key skey 4617/256/257` and `pwr level`, both allowed). Layer 1 covers
+only the lines the two features send (open question 1).
 
 ## 4. Test plan, emulator and fake camera
 
@@ -135,7 +145,7 @@ Results go into one camera-log entry, `docs/camera-log/YYYY-MM-DD-webcam-1.md`, 
 **R1, the long run (W1 to W5, W7 to W9, W14).** Owner: camera off, plug in, switch on. Then the CLI runs:
 
 1. `uv run epm2mod camera agent status` (verifies the agent is running, the camera is detected, and the product ID is 0x012F).
-2. Enable Debug Log (setting 447 = 1, allowed) via `camera webcam --debug-log`.
+2. Debug Log On: a hand step until a command sets setting 447 over MTP (open question 5): Custom Menu J, Debug Log, On.
 3. `uv run epm2mod camera webcam --seconds 1100 --report r1.json`, with `curl -s localhost:8484/stream.mjpg` attached as a second client for 30 s.
 4. `uv run python experiments/2026-12-13-webcam-rebuild/check.py r1.json`.
 
@@ -160,7 +170,10 @@ Pass (W6): `check.py r2.json` finds three new MOV files, from steps 4, 5 and 6, 
 
 ## 6. Build status
 
-See the commit list on `rebuild/camera-foundation` and `rebuild/webcam`. Section 7 is updated after each step.
+Built on `rebuild/webcam` (local): `cammovie.py`, `camwebcam.py`, the `camera webcam` command, the `webcam` extra
+(PyAV), `cli/tests/fake_encoder.py`, `test_cammovie.py`, `test_camwebcam.py`, the golden transcript
+`cli/tests/golden/webcam-transcripts.json`, and the run scripts `check.py` and `r2.py`. The tests pass against the
+foundation's working files (26 tests); the branch is rebased onto the foundation once its commits exist.
 
 ## 7. Open questions
 
@@ -168,3 +181,6 @@ See the commit list on `rebuild/camera-foundation` and `rebuild/webcam`. Section
 2. Empty 0-byte MOV files: each recording start leaves one behind (V, EMPTY-MOV.md), though the MTP listing does not show them during the session (V, results-13 run 4). Fixing this requires a firmware change (EMPTY-MOV.md option 1).
 3. A shipped, signed helper so releases do not require Xcode tools: the POC has `release/mac` scripts, but the hardened-runtime helper has not yet been tested on a camera (U).
 4. Physical shutter press during a button-started stream (W13): not yet measured (U); run R2 will settle it.
+5. Setting Debug Log over MTP from the CLI (setting 447 is allowed; the line over MTP is not yet camera-tested).
+6. The foundation keeps the op checks (peek range, live parameters) in layer 0 (`camlink.LiveSession`); the
+   rebuild spec of `docs/webcam-rebuild-spec` puts all checks in layers 1 and 2. A design decision for the owner.
