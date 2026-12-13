@@ -912,3 +912,87 @@ def load_accuracy(path: Path) -> dict[str, Any]:
     """Return the model's accuracy file (manifest key ``lut_accuracy``)."""
     data: dict[str, Any] = json.loads(path.read_text())
     return data
+
+
+# ---- the loop: the model refitted from the camera's JPEGs ----
+
+#: The model's scalars that ``refit_model`` adjusts: the exposure scale, the saturation per gain step, the chroma clamp.
+REFIT_KEYS = ("K", "satPerGain", "clamp")
+
+
+def save_jpegs(jpegs: Sequence[bytes], folder: Path) -> list[Path]:
+    """Write the JPEGs of one development to ``folder`` as 00.JPG (Natural) to 12.JPG (ART 12); return their paths."""
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = [folder / f"{k:02d}.JPG" for k in range(len(jpegs))]
+    for path, data in zip(paths, jpegs):
+        path.write_bytes(data)
+    return paths
+
+
+def load_jpegs(folder: Path) -> list[bytes]:
+    """Return the JPEGs that ``save_jpegs`` wrote, Natural first."""
+    return [p.read_bytes() for p in sorted(folder.glob("[0-9][0-9].JPG"))]
+
+
+def camera_error(
+    jpegs: Sequence[bytes],
+    slots: Sequence[Slot],
+    layout: testraw.Layout,
+    model: dict[str, Any],
+    tables: dict[str, list[int]],
+) -> dict[str, float]:
+    """Return the mean ΔE2000 of the camera against the model per colour group, over the slots' patches."""
+    kind = model["patches"]["kind"]
+    natural = np.nan_to_num(testraw.read(jpegs[0], layout)[layout.model], nan=0.0)
+    sums: dict[str, float] = {}
+    counts: dict[str, int] = {}
+    for slot in slots:
+        camera = _lab(testraw.read(jpegs[slot.art], layout)[layout.model])
+        target = lutfit.target_lab(slot.cube, natural)
+        de = _de(camera, _lab(predict(slot.fit, model, tables)))
+        for g in lutfit.score(target, kind, de)["groups"]:
+            sums[g["id"]] = sums.get(g["id"], 0.0) + g["mean"] * g["n"]
+            counts[g["id"]] = counts.get(g["id"], 0) + g["n"]
+    return {g: sums[g] / counts[g] for g in sums}
+
+
+def refit_model(
+    jpegs: Sequence[bytes],
+    slots: Sequence[Slot],
+    layout: testraw.Layout,
+    model: dict[str, Any],
+    tables: dict[str, list[int]],
+    rounds: int = 12,
+) -> dict[str, Any]:
+    """Return the model data refitted to one camera development: Natural's patch colours from its Natural JPEG, and
+    ``REFIT_KEYS`` by a fixed coordinate search (each scalar times 1 ± a step that halves each round) that lowers
+    the mean ΔE2000 of the camera against the model over every slot's patches."""
+    natural = testraw.read(jpegs[0], layout)[layout.model]
+    old = np.array(model["patches"]["jpg"], float).reshape(-1, 3)
+    jpg = np.where(np.isfinite(natural), natural, old)
+    out: dict[str, Any] = json.loads(json.dumps(model))
+    out["patches"]["jpg"] = jpg.ravel().tolist()
+
+    def cost(m: dict[str, Any]) -> float:
+        """Return the mean ΔE2000 of the camera against ``m`` over every slot."""
+        total, count = 0.0, 0
+        for slot in slots:
+            camera = _lab(testraw.read(jpegs[slot.art], layout)[layout.model])
+            de = _de(camera, _lab(predict(slot.fit, m, tables)))
+            de = de[np.isfinite(de)]
+            total, count = total + float(de.sum()), count + len(de)
+        return total / max(count, 1)
+
+    best, step = cost(out), 0.1
+    for _ in range(rounds):
+        for key in REFIT_KEYS:
+            for factor in (1 + step, 1 - step):
+                trial = {**out, key: out[key] * factor}
+                c = cost(trial)
+                if c < best:
+                    out, best = trial, c
+        step /= 2
+    out["source"] = (
+        f"{model.get('source', '')}; refitted to a camera development by lut refit-model"
+    )
+    return out

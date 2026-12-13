@@ -448,5 +448,22 @@ class CameraCheck(unittest.TestCase):
         self.assertRegex(lines[0], r"^Tested: cli/src/epm2mod/camlink\.py [0-9a-f]{64} PASS commit abc1234$")
 
 
+class ModelRefit(unittest.TestCase):
+    def test_the_model_refitted_to_a_camera_check_comes_closer_to_the_camera(self) -> None:
+        slots = [slot(1, "velvia-like.cube")]
+        camera = {**MODEL, "satPerGain": MODEL["satPerGain"] * 1.08}
+        natural = jpeg(np.array(MODEL["patches"]["jpg"], float).reshape(-1, 3))
+        shot = [jpeg(lutcheck.predict(s.fit, camera, TABLES)) for s in slots]
+        jpegs = [natural, *shot, *[natural] * (lutcheck.JPEGS - 1 - len(shot))]
+        with tempfile.TemporaryDirectory() as tmp:
+            lutcheck.save_jpegs(jpegs, Path(tmp))
+            jpegs = lutcheck.load_jpegs(Path(tmp))
+        before = lutcheck.camera_error(jpegs, slots, LAYOUT, MODEL, TABLES)
+        refitted = lutcheck.refit_model(jpegs, slots, LAYOUT, MODEL, TABLES, rounds=4)
+        after = lutcheck.camera_error(jpegs, slots, LAYOUT, refitted, TABLES)
+        self.assertLess(after["all"], 0.6 * before["all"], (before, after))  # JPEG rounding leaves about 0.4
+        self.assertAlmostEqual(refitted["satPerGain"] / MODEL["satPerGain"], 1.08, delta=0.03)
+
+
 if __name__ == "__main__":
     unittest.main()

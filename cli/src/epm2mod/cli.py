@@ -636,7 +636,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "lut",
             DEVELOPERS,
-            "Fit a .cube LUT as a film simulation, and choose the fitter's settings (convert, tune).",
+            "Fit a .cube LUT as a film simulation, and choose the fitter's settings (convert, tune, camera-check, refit-model).",
             "nothing by itself: give an action",
             True,
             "",
@@ -702,9 +702,7 @@ COMMANDS: dict[str, Command] = {
             "each ART slot's color groups: camera against model and against the LUT; the camera-log lines",
             True,
             _DOWNLOAD,
-            (
-                "epm2mod lut camera-check --transport mtp --build NAME --disable-ibis --log LOG",
-            ),
+            ("epm2mod lut camera-check --build NAME --disable-ibis --log LOG",),
             {
                 "natural": "the color difference of this run's Natural JPEG from the model's reading",
                 "slots": "each ART slot",
@@ -725,6 +723,21 @@ COMMANDS: dict[str, Command] = {
                 1: "a color group of a slot is over its limit",
                 6: "no camera in Storage mode, no cable helper on macOS, the card script did not start, or the JPEGs did not all come",
             },
+        ),
+        Command(
+            "lut refit-model",
+            DEVELOPERS,
+            "Refit the LUT fitter's camera model to the JPEGs of a camera check, for lut tune --model.",
+            "each color group's camera-to-model difference before and after; the refitted model file",
+            True,
+            _DOWNLOAD,
+            ("epm2mod lut refit-model output/lut-check/20261213-215400 -o refit.json",),
+            {
+                "before": "per color group, the mean color difference of the camera from the model",
+                "after": "the same, with the refitted model",
+                "model": "the model file written",
+            },
+            {7: "the folder does not hold the 13 JPEGs of a camera check"},
         ),
         Command(
             "repo generate",
@@ -1346,14 +1359,18 @@ def _films_pack(args: argparse.Namespace, ctx: Context) -> int:
     return _report_outcome(args, outcome)
 
 
-def _lut_inputs(ctx: Context) -> tuple[Any, Any, dict[str, Any], dict[str, list[int]]]:
-    """Return the LUT modules, the model data and the firmware's tone tables (developers)."""
+def _lut_inputs(
+    ctx: Context, model_file: str | None = None
+) -> tuple[Any, Any, dict[str, Any], dict[str, list[int]]]:
+    """Return the LUT modules, the model data (``model_file``, or the project's) and the firmware's tone tables."""
     checkout = ctx.checkout()
     try:
         from . import lutcmd, lutfit
     except ModuleNotFoundError as error:
         raise _numpy_needed(error) from None
-    model = json.loads(checkout.location("lut_model").read_text())
+    model = json.loads(
+        (Path(model_file) if model_file else checkout.location("lut_model")).read_text()
+    )
     stock = obtain_stock(ctx.locator, ctx.locator.pinned_build().stock_firmware)
     tables = lutfit.firmware_tables(container.parse(stock).blocks[0].payload)
     return lutcmd, lutfit, model, tables
@@ -1447,6 +1464,9 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
         time.sleep,
         say,
     )
+    kept = checkout.output_folder() / "lut-check" / time.strftime("%Y%m%d-%H%M%S")
+    lutcheck.save_jpegs(jpegs, kept)
+    say(f"the JPEGs are in {kept}: lut refit-model reads them")
     layout = testraw.load_layout(checkout.location("lut_layout"))
     accuracy = lutcheck.load_accuracy(checkout.location("lut_accuracy"))
     result = lutcheck.score(jpegs, slots, layout, model, tables, accuracy)
@@ -1480,9 +1500,37 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
     return 0 if result.passed else DIFFERS
 
 
+def _lut_refit_model(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod lut refit-model``: refit the camera model to a camera check's JPEGs."""
+    from . import lutcheck, testraw
+
+    _, _, model, tables = _lut_inputs(ctx)
+    checkout = ctx.checkout()
+    jpegs = lutcheck.load_jpegs(Path(args.jpegs))
+    if len(jpegs) != lutcheck.JPEGS:
+        raise FileError(
+            f"{args.jpegs} holds {len(jpegs)} JPEGs, not the {lutcheck.JPEGS} of a camera check"
+        )
+    slots = lutcheck.test_slots(
+        checkout.location("lut_test_luts"), checkout.location("lut_check_fits")
+    )
+    layout = testraw.load_layout(checkout.location("lut_layout"))
+    before = lutcheck.camera_error(jpegs, slots, layout, model, tables)
+    refitted = lutcheck.refit_model(jpegs, slots, layout, model, tables)
+    after = lutcheck.camera_error(jpegs, slots, layout, refitted, tables)
+    Path(args.out).write_text(json.dumps(refitted))
+    if args.json:
+        _document(args.command_name, True, before=before, after=after, model=args.out)
+    else:
+        for group, value in before.items():
+            print(f"{group:12s} camera-model {value:5.2f} -> {after[group]:5.2f}")
+        print(f"wrote {args.out}: tune against it with lut tune --model {args.out}")
+    return 0
+
+
 def _lut_tune(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod lut tune``: choose the fitter's settings by the fixed rule over the test LUTs."""
-    lutcmd, _, model, tables = _lut_inputs(ctx)
+    lutcmd, _, model, tables = _lut_inputs(ctx, args.model)
     checkout = ctx.checkout()
     folder = checkout.location("lut_test_luts")
     luts = sorted(folder.glob("*.cube"))
@@ -2730,6 +2778,7 @@ HANDLERS: dict[str, Handler] = {
     "lut convert": _lut_convert,
     "lut tune": _lut_tune,
     "lut camera-check": _lut_camera_check,
+    "lut refit-model": _lut_refit_model,
     "log decode": _log,
     "log compact": _log_compact,
     "camera run": _cam,
@@ -3040,7 +3089,22 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         )
         _add_no_stabilizer(parser)
         _add_json(parser)
+    elif command == "lut refit-model":
+        parser.add_argument(
+            "jpegs",
+            metavar="DIR",
+            help="the folder of a camera check's JPEGs (lut camera-check prints it)",
+        )
+        parser.add_argument(
+            "-o", "--out", metavar="FILE", required=True, help="the model file to write"
+        )
+        _add_json(parser)
     elif command == "lut tune":
+        parser.add_argument(
+            "--model",
+            metavar="FILE",
+            help="the camera model to tune against (from lut refit-model); default: the project's model",
+        )
         parser.add_argument(
             "--luts",
             metavar="DIR",

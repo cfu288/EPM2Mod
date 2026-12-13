@@ -46,3 +46,16 @@ The command:
 5. Writes back each setting it changed, also when the card does not come back, and asks the camera to load its look pack again at the next screen.
 
 The command then scores each ART slot by color group. It compares the camera with the model, against the limit that `data/films/lut-model-accuracy.json` measured, and the camera with the LUT. A group over its limit fails, and the command names it and exits with status 1. With `--log LOG`, the command adds one `Tested:` line per checked source file to LOG ([camera log](../camera-log/README.md)).
+
+The command keeps the 13 JPEGs in `output/lut-check/TIME/` and prints the folder.
+
+## lut refit-model
+
+The model predicts the camera. To tune the fitter against the camera, refit the model to a camera check's JPEGs. Then tune against the refitted model.
+
+```sh
+uv run epm2mod lut refit-model output/lut-check/TIME -o /path/to/model.json
+uv run epm2mod lut tune --model /path/to/model.json --luts /path/to/luts --jobs 24
+```
+
+The refit takes the patch colors of Natural from the check's Natural JPEG. It adjusts three numbers of the model: the exposure scale `K`, the saturation per gain step `satPerGain` and the chroma clamp `clamp`. It keeps the values that lower the mean color difference between the camera and the model over the 12 slots. The command prints each color group's difference before and after.

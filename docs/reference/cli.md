@@ -772,7 +772,7 @@ epm2mod look pack LIST --card /path/to/card
 
 ### epm2mod lut
 
-Fit a .cube LUT as a film simulation, and choose the fitter's settings (convert, tune).
+Fit a .cube LUT as a film simulation, and choose the fitter's settings (convert, tune, camera-check, refit-model).
 
 ```
 epm2mod lut [-h] ACTION ...
@@ -838,7 +838,7 @@ epm2mod lut convert Look.cube --json
 Fit every test LUT with each configuration of the fitter and keep the winner by the fixed rule.
 
 ```
-epm2mod lut tune [-h] [--luts DIR] [--jobs JOBS] [--dry-run] [--json]
+epm2mod lut tune [-h] [--model FILE] [--luts DIR] [--jobs JOBS] [--dry-run] [--json]
 ```
 
 - Output: the configurations and their verdicts; the fitter's settings file and its evidence table.
@@ -846,6 +846,7 @@ epm2mod lut tune [-h] [--luts DIR] [--jobs JOBS] [--dry-run] [--json]
 
 | Argument | What | Default |
 |---|---|---|
+| `--model FILE` | the camera model to tune against (from lut refit-model); default: the project's model |  |
 | `--luts DIR` | a folder of more .cube LUTs to fit beside the test LUTs |  |
 | `--jobs JOBS` | fits run side by side; default: one per CPU |  |
 | `--dry-run` | print what would be written and replaced; write nothing |  |
@@ -914,7 +915,38 @@ epm2mod lut camera-check [-h] [--transport {storage}] [--requests DIR] [--device
 Examples:
 
 ```sh
-epm2mod lut camera-check --transport mtp --build NAME --disable-ibis --log LOG
+epm2mod lut camera-check --build NAME --disable-ibis --log LOG
+```
+
+### epm2mod lut refit-model
+
+Refit the LUT fitter's camera model to the JPEGs of a camera check, for lut tune --model.
+
+```
+epm2mod lut refit-model [-h] -o FILE [--json] DIR
+```
+
+- Output: each color group's camera-to-model difference before and after; the refitted model file.
+- Needs: a checkout. Network: when original Olympus firmware is not downloaded yet.
+
+| Argument | What | Default |
+|---|---|---|
+| `DIR` | the folder of a camera check's JPEGs (lut camera-check prints it) |  |
+| `-o, --out FILE` | the model file to write |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `before`: per color group, the mean color difference of the camera from the model
+- `after`: the same, with the refitted model
+- `model`: the model file written
+
+- Exit 7: the folder does not hold the 13 JPEGs of a camera check.
+
+Examples:
+
+```sh
+epm2mod lut refit-model output/lut-check/20261213-215400 -o refit.json
 ```
 
 ### epm2mod log
