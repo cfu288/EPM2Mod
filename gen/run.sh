@@ -47,9 +47,8 @@ uv run python gen/myset/mkspec_log2.py
 uv run python gen/myset/mkspec_modescreen2.py "$work/myset-modescreen-2"
 # then myset-modescreen-3: myset-modescreen-2 less its row in Button Function (the row is in Custom Menu B)
 uv run python gen/myset/mkspec_modescreen3.py
-# then the Myset place of the mode screen, versions 1 and 2: their base is data/builds/iso-low-4.json with artbkt-names
-# and the Myset specs before their own; each writes a log dictionary
-uv run python gen/myset/mkspec_panel.py "$work/myset-panel"
+# then the Myset place of the mode screen, version 2: its base is data/builds/iso-low-4.json with artbkt-names
+# and the Myset specs before its own; it writes a log dictionary
 uv run python gen/myset/mkspec_panel2.py "$work/myset-panel-2"
 # then card-runner (a developer test build: its description says "developer_tool"): its base is
 # data/builds/iso-low-4.json with the specs of EXTRA in mkspec.py (artbkt-names, the Myset specs); it writes

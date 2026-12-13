@@ -11,6 +11,8 @@
  "cam_allow": "data/cam/allow.json",
  "cam_families": "data/cam/family.tsv",
  "cam_sdk_api": "data/cam/sdk-api.tsv",
+ "cam_commands": "data/cam/shell-commands.tsv",
+ "cam_command_status": "data/cam/shell-status.tsv",
  "readme": "README.md",
  "documents": ["README.md", "docs/user/install.md", "docs/guide/film-looks.md", "data/builds/README.md", "docs/dev/camera-shell.md", "docs/reference/camera-api.md"],
  "cli_reference": "docs/reference/cli.md",

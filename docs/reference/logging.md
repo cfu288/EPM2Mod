@@ -4,7 +4,7 @@ This reference explains the binary event log written by the custom firmware to `
 
 Design notes and camera tests are in [experiments/2026-11-15-log/NOTES.md](../../experiments/2026-11-15-log/NOTES.md) and [log-menu design](../../experiments/2026-11-18-log-menu/design.md). For user setup steps, see [Debug log](../user/debug-log.md).
 
-The pinned build includes `data/specs/log-menu-3.json`, which combines the log specs below behind the **Debug Log** switch (Off by default). It was first pinned in `data/builds/log-menu.json`.
+The pinned build includes `data/specs/log-menu-4.json`, which combines the log specs below behind the **Debug Log** switch (Off by default). It was first pinned in `data/builds/log-menu.json`.
 
 ## Components
 
@@ -14,7 +14,7 @@ The pinned build includes `data/specs/log-menu-3.json`, which combines the log s
 | Flashed build dictionaries | `data/logdict/events-BUILDID.json` | Event lists preserved for builds that ran on a camera |
 | Definitions | `data/logdict/definitions.json` | Deduplicated event and table definitions referenced by compact dictionaries |
 | Prototype generator | `experiments/2026-11-15-log/scripts/mkspec_log.py` | Reads the dictionary and writes `log-core.json` and `log-probes.json` |
-| Release log generator | `gen/log-menu/mkspec.py` | Writes `data/specs/log-menu-3.json` using `gen/log-menu/mkspec_log.py` and symbols from `data/specs/card-looks-8.json` |
+| Release log generator | `gen/log-menu/mkspec.py` | Writes `data/specs/log-menu-3.json` and `data/specs/log-menu-4.json` using `gen/log-menu/mkspec_log.py` and symbols from `data/specs/card-looks-8.json` |
 | Log core | `data/specs/log-core.json` | `log_put`, `log_chg`, `log_cnt`, flush task, and core boot/error/GUI events |
 | Probes | `data/specs/log-probes.json` | One hook and trampoline per feature event |
 | Peaking timing probe | `data/specs/log-peaking-time.json` | `pk_stats` (one record per 8 runs of Key Line pass 9), written by `mkspec_log.py --peaking-time`. Writes the build ID of `data/logdict/events.json` into the block header |
@@ -120,7 +120,7 @@ Changing an event `id` or `name` or `level` or `args` changes the build ID. Befo
 
 Compacting moves shared definitions into `data/logdict/definitions.json`. `epm2mod log decode` reads both full and compact dictionaries and matches each block by build ID. Unit tests verify that each filename matches its content's build ID and that patch specs reference a known dictionary.
 
-The pinned build `iso-low-4` writes build ID `3ad11fb97713be8b` (`data/logdict/events-3ad11fb97713be8b.json`). `data/logdict/events.json` has build ID `b51eb85720bb3c66` (`data/specs/snap-focus.json`) and omits the `iso_*` events.
+The pinned build `myset-panel-14` writes build ID `292f62eee74e996a` (`data/logdict/events-292f62eee74e996a.json`). `data/logdict/events.json` has build ID `b51eb85720bb3c66` (`data/specs/snap-focus.json`) and omits the `iso_*` events.
 
 ## Add an event and a probe
 
@@ -140,7 +140,7 @@ The pinned build `iso-low-4` writes build ID `3ad11fb97713be8b` (`data/logdict/e
        jmp %(back_NAME)s
    ```
 
-   Preserve every register and CPU flag. Load arguments with `mov` / `movbu` / `movhu`, or save PSW in `d2` as `T_GUI` does. Add a test case for the new hook in scenario S17 (`scripts/scen_log.py`).
+   Preserve every register and CPU flag. Load arguments with `mov` / `movbu` / `movhu`, or save PSW in `d2` as `T_GUI` does. Add a test case for the new hook in scenario S17 (`experiments/2026-11-15-log/scripts/scen_log.py`).
 
    For per-frame code, use `log_chg` (`a1` = gate) to log only when `arg0` changes. Use `log_cnt` (`a1` = gate) to log a fixed count after another probe budgets the gate. Each gate uses 8 bytes in `PST`.
 4. **Generate, build, and check**:
@@ -152,7 +152,7 @@ The pinned build `iso-low-4` writes build ID `3ad11fb97713be8b` (`data/logdict/e
    python3 emulator/hookcheck.py data/specs/log-core.json data/specs/log-probes.json
    ```
 
-   `gen/log-menu/mkspec.py` writes `data/specs/log-menu-3.json` for the pinned build. The generator rejects unaligned sites and disallowed PC-relative instructions and internal branch targets.
+   `gen/log-menu/mkspec.py` writes `data/specs/log-menu-4.json` for the pinned build. The generator rejects unaligned sites and disallowed PC-relative instructions and internal branch targets.
 5. **Preserve older dictionaries**: If your change alters the build ID and the previous build was flashed, save its dictionary first.
 6. **Add name tables**: Define a table for any enumerated argument so JSON and summary output show readable labels.
 

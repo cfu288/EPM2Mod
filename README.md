@@ -79,6 +79,16 @@ Use `epm2mod` in a terminal to install EPM2Mod and change film simulations witho
 
 To see the options for any command, add `--help` (for example `epm2mod install --help`). The [command-line reference](docs/reference/cli.md) documents every option.
 
+## How EPM2Mod is tested
+
+Every firmware build is first started on a simulated camera on a computer. A build that fails to start there is rejected before anyone can install it on a camera. So is a build that would stop the camera from accepting a firmware update.
+
+Before a final release, the build runs on a real E-PM2. A written test plan specifies what each changed feature must do. The camera runs most of the test on its own from the SD card. The release is rejected until every test passes. The features of earlier releases have their own test plan, which also runs on the camera.
+
+If an update ever goes wrong, a normal firmware update from the SD card restores the camera. That has worked for every faulty test build so far.
+
+See the [testing flow](docs/dev/testing.md) for details.
+
 ## For developers
 
 On Linux or macOS, install uv and git. You also need Node at the version in `.nvmrc` (or install it with [nvm](https://github.com/nvm-sh/nvm)). To build the assembler for the camera processor, `repo init` also requires these tools:

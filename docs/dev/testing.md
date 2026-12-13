@@ -1,0 +1,144 @@
+# Testing flow
+
+This page explains how changes are tested on their way to a final release and why each step exists. Most of these
+steps exist because of the camera. A firmware build that crashes at start-up is the only failure with no known way
+back ([feasibility](feasibility.md#the-emulator)), and testing on the camera takes a person's time. For both reasons,
+the project tests everything it can on a computer first and uses the camera only for what a computer cannot verify.
+
+Every change follows one of three tracks: firmware, the command-line tool, or the website and installer app. All
+three come together at the pull request and the release. Each step below explains what it protects against and what
+decides pass or fail (a program or a person). It also links to the details.
+
+## What keeps the camera safe
+
+These safeguards apply to every build that reaches a camera.
+
+- **No unbootable build is flashed.** `epm2mod build make` runs each candidate in the emulator with `boot-test` and
+  `update-path-test`, and refuses to write a firmware file if either fails. The second test confirms that the camera
+  can still load a firmware update, which is the recovery path from a bad flash
+  ([start-up checks](../../emulator/boot/README.md#start-up-checks)).
+- **Every bad flash has been recoverable.** Five builds failed on the camera, and a normal card update recovered each
+  one ([feasibility](feasibility.md)).
+- **Every flash is logged before and after,** with the stock firmware ready at hand, so the log records the exact
+  bytes that ran on the camera and the outcome ([camera testing rule](conventions.md#camera-testing-rule)).
+- **Only approved commands go over the USB cable.** `epm2mod camera` checks every line against its denylist and
+  allowlist before sending anything ([camera shell safety](camera-shell.md#safety)).
+- **Every camera claim requires a record.** `tools/camera_evidence.py` rejects any tested build, camera script, or
+  test plan that lacks a matching camera record
+  ([records that CI checks](../camera-log/README.md#records-that-ci-checks)).
+
+## Firmware
+
+A firmware change consists of a patch spec in `data/specs/` and a build description in `data/builds/`. Testing moves
+from fast checks on a computer to the one expensive step: running on the camera.
+
+1. **Commit hooks.** These catch formatting and writing issues early, when they are cheap to fix: `doclint.py`, black,
+   mypy, and the commit subject. `epm2mod build lint` only warns. See [Checks](conventions.md#checks).
+2. **Load order.** Code that runs early in start-up must not jump to code the camera loads later, or the camera will
+   crash before it is ready. This has happened twice. Run `emulator/hookcheck.py data/builds/NAME.json` whenever a
+   hook is added or moved; exit status 0 means pass. See [the emulator](feasibility.md#the-emulator).
+3. **Candidate build.** `epm2mod build make NAME --disable-ibis` runs the free-space check, `boot-test`, and
+   `update-path-test`. If any check fails, it writes no file, keeping unbootable builds off the card. See
+   [build make](commands-build.md#build-make).
+4. **Check before a flash.** `epm2mod build check NAME --disable-ibis` runs those same hard checks against the file
+   about to be flashed; exit status 0 means pass. See [build check](commands-build.md#build-check).
+5. **Menu comparison.** Menu changes can accidentally shift or break unrelated rows. The emulator's menu crawl
+   compares every screen against the base build, and `emulator/menucheck.py` fails on any difference not listed in
+   the build's `menu_differs`. Run `tools/menu-check.sh` locally; the Menu comparison workflow runs it for the pinned
+   build. See [Checks](conventions.md#checks).
+6. **Feature tests in the emulator.** Area-specific scenario and lab tests confirm the feature works before involving
+   the camera: `scen_guard.py`, `filmcheck.py`, `artbkt-test`, or `tools/release-test/lab/run.sh`. See
+   [release test files](../../tools/release-test/README.md).
+7. **Camera log before the flash.** A person adds a log entry with the sha256 and the status
+   **Candidate, not flashed.** so the record exists even if the flash fails. See
+   [camera testing rule](conventions.md#camera-testing-rule).
+8. **Camera test.** A person flashes the build. A camera script runs the test automatically on the camera.
+   `epm2mod script read` converts its Debug Log into a `PASS ID` or `FAIL ID` line for each criterion. This removes human
+   judgment from the result. See [script read](../reference/cli.md#epm2mod-script-read).
+9. **Camera log after the flash.** A person updates the same entry with the result. `tools/camera_evidence.py` later
+   rejects any tested build that lacks a passing row. See [camera log](../camera-log/README.md).
+10. **Pin.** `epm2mod build pin NAME --date DATE --sha256 HEX` records the camera test and marks the build as the one
+    to ship. Add `--no-pin` for a test build. See [build pin](commands-build.md#build-pin).
+
+The release test plan for a firmware change is handled during the release process. See [Release](#release).
+
+## Command-line tool
+
+The command-line tool is the Python package in `cli/src/epm2mod/`. Because it writes to the user's SD card and
+communicates with the camera, its tests protect against writing bad files or sending wrong commands.
+
+1. **Unit tests.** Run `uv run python -m unittest discover -s cli/tests`. Missing prerequisites skip their tests
+   locally but fail them in CI, so CI cannot pass by skipping. When the stock firmware is available, the suite also
+   rebuilds every camera-tested build and verifies its recorded sha256, proving the shipped bytes match the tested
+   bytes. See [Tests](conventions.md#tests).
+2. **Fake camera.** As part of the unit tests, `cli/tests/test_camshell.py` exercises the cable commands against a
+   fake camera. This verifies most of the USB code without real hardware.
+3. **Format and types.** black and `mypy --strict` run in both the commit hook and `tools/ci.sh`. See
+   [Checks](conventions.md#checks).
+4. **Generated documents.** `tools/ci.sh` fails if any generated document or spec is out of date, keeping reference
+   pages in sync with the code. Run `epm2mod repo generate` to refresh them. See
+   [repo generate](commands-repo.md#repo-generate).
+5. **Camera runs over the cable.** When a change controls the camera, a person connects it and runs cable scripts with
+   `epm2mod camera run SCRIPT`. Every camera or cable script added or edited by the change needs a
+   `Tested: PATH SHA256 PASS` line so CI can confirm that the exact file ran on the camera. See
+   [camera run](../reference/cli.md#epm2mod-camera-run) and
+   [records that CI checks](../camera-log/README.md#records-that-ci-checks).
+
+## Website and installer app
+
+The website and installer app live in `web/`, and the command-line tool serves the installer app via `epm2mod serve`.
+These checks guard against broken browser pages and an installer that fails to launch on a user's machine.
+
+1. **Checks and builds.** `npm run check` runs prettier and lint and the type check and the vitest unit tests and both
+   builds. It runs locally and in the Website workflow (`tools/ci.sh web`). See
+   [development commands](../../web/README.md#development-commands).
+2. **Browser tests.** `npm run e2e` runs Playwright tests against both apps with stubbed backend calls, while
+   `cli/tests/test_serve.py` tests the real server.
+3. **Screen review.** A person reviews the screens; no automated tool in the repository evaluates the user experience.
+4. **Installer on each system.** On every pull request, the Installer workflow builds the release zip and macOS `.dmg`
+   (version `DATE-dev`) and starts the installer on Linux, macOS, and Windows. See [Releases](conventions.md#releases).
+5. **Signing.** During a release, the Installer workflow signs the `.dmg` and submits it to Apple for notarization
+   using secrets from the `release` environment. See [Releases](conventions.md#releases).
+
+## Pull request and merge
+
+All three tracks meet here. Merging marks work as "finished" on `main`, so it waits for proof that every check
+passed.
+
+1. **Hard checks before the pull request.** `tools/ci.sh` (or `epm2mod repo check`) runs the same checks as CI with no
+   warnings, catching failures locally first. See [repo check](commands-repo.md#repo-check).
+2. **Pull request text.** `tools/check_pr_text.py --title TITLE --body-file FILE` verifies that a reader with no prior
+   context can understand the title and body. The PR title workflow runs this check as well. See
+   [Checks](conventions.md#checks).
+3. **Camera evidence.** `tools/camera_evidence.py` runs both locally and in the Firmware checks workflow. See
+   [records that CI checks](../camera-log/README.md#records-that-ci-checks).
+4. **CI.** Firmware checks, Menu comparison, Website, and Installer all run on the pull request. Changes limited to
+   Markdown and images run only `tools/ci.sh docs`. See [Checks](conventions.md#checks).
+5. **Merge.** A person merges only after every check passes (none failed and none pending) and the work is verified.
+   Any camera feature or camera test plan must have its camera run logged first.
+
+## Release
+
+Releases are triggered manually through `.github/workflows/release.yml`; merging to `main` publishes nothing. These
+steps ensure that what ships to users matches what was tested.
+
+1. **Test plan** (firmware). `epm2mod release plan` creates one row for every firmware change since the last final
+   release and rejects any row without a criterion, ensuring nothing ships untested. See
+   [order of a release](commands-release.md#order-of-a-release).
+2. **Scripts and menus in the emulator** (firmware). `epm2mod script check` runs the release scripts, and
+   `tools/menu-check.sh release NAME` compares every menu screen against the last final release. A passing result is
+   recorded in `docs/release-tests/NAME.json`, which `release check` requires.
+3. **Regression on the camera** (firmware). Features from earlier releases are covered by their own plan
+   [regression-shipped.md](../release-tests/regression-shipped.md) and its camera script.
+4. **Readiness** (firmware and command-line tool). `epm2mod release check --summary TEXT` verifies the camera-tested
+   pinned build, a clean `origin/main`, up-to-date generated documents, and a complete plan. See
+   [release check](commands-release.md#release-check).
+5. **Release candidate** (all three). Running the release workflow with `kind=rc` executes `tools/ci.sh` and
+   `release check` and the installer builds. It also runs `boot-test` and `update-path-test` and a check that only the
+   date label differs from the tested firmware. See [Releases](conventions.md#releases).
+6. **Release test on the camera** (firmware). A person flashes the release candidate (the Disable IBIS variant) and
+   runs the scripts. `epm2mod release record` writes the `PASS` and `FAIL` lines into the plan. See
+   [release record](commands-release.md#release-record).
+7. **Final release** (all three). `epm2mod release check --final --from TAG` rejects any result that is not all PASS.
+   Running the workflow with `kind=final` confirms the firmware is byte-identical to the release candidate, ensuring
+   the final release ships the exact build tested on the camera. See [Releases](conventions.md#releases).
