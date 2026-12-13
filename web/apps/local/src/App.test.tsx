@@ -51,7 +51,7 @@ function cameraSteps(body: MakeBody) {
     { id: 'insert', text: 'Open the cover on the bottom of the camera and put in a charged battery and the card.' },
     {
       id: 'flash',
-      text: 'Hold OK (center of the arrow pad) and press ON/OFF. Keep holding OK until the orange lamp on the front stays lit, then let go.',
+      text: 'Press and hold OK (center of the arrow pad), then press and hold ON/OFF as well. Keep both held until the orange lamp on the front stays lit, then let go.',
     },
     { id: 'wait', text: 'Leave the camera alone until the lamp blinks (1 to 2 minutes).' },
     { id: 'restart', text: 'Turn the camera off and on.' },
@@ -146,7 +146,7 @@ describe('the local app', () => {
     const steps = screen.getByRole('list', { name: 'Install steps' })
     // the flash steps are the slides, in place of their lines of text
     expect(within(steps).getByRole('region', { name: 'Flash steps' })).toBeInTheDocument()
-    expect(steps).not.toHaveTextContent('Keep holding OK until')
+    expect(steps).not.toHaveTextContent('Keep both held until')
     expect(steps).toHaveTextContent('Firmware reads Body : 1.6.')
     expect(steps).toHaveTextContent('MENU → SETUP → gears tab → J → Load Looks → Load → OK.')
     expect(steps).toHaveTextContent('Check that MENU → ART shows portra-400 in ART 1.')

@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 205" role="img" aria-label="The lamp on the front lights and OK is let go."><title>The lamp on the front lights and OK is let go.</title><style>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 205" role="img" aria-label="The lamp on the front lights and both buttons are let go."><title>The lamp on the front lights and both buttons are let go.</title><style>
 .fs-line{fill:none;stroke:#000;stroke-width:1.5;stroke-linejoin:round}
 .fs-thin{fill:none;stroke:#000;stroke-width:1}
 .fs-arrow{fill:none;stroke:#000;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .fs-key{fill:#fff;stroke:#000;stroke-width:1.5}
 .fs-on .fs-key{fill:#000}
-.fs-release .fs-key,.fs-press .fs-key,.fs-twice .fs-key{fill:#fff}
+.fs-release .fs-key,.fs-twice .fs-key{fill:#fff}
 .fs-point{stroke:#2563eb;stroke-width:3}
 .fs-label{font:600 20px Helvetica,Arial,sans-serif;fill:#000}
 .fs-view{font:20px Helvetica,Arial,sans-serif;fill:#333}
@@ -17,7 +17,6 @@
 .fs-first{opacity:0}
 @media (prefers-reduced-motion:no-preference){
 .fs-hold .fs-ring{animation:fs-ring 1.6s ease-out infinite}
-.fs-press .fs-key{animation:fs-tap 1.6s infinite}
 .fs-twice .fs-key{animation:fs-tap2 2.4s infinite}
 .fs-release .fs-key{animation:fs-let 4s infinite}
 .fs-lights .fs-lamp{animation:fs-on 4s infinite}
@@ -31,7 +30,6 @@
 @keyframes fs-first{0%,55%{opacity:1}57%,100%{opacity:0}}
 @keyframes fs-then{0%,55%{opacity:0}57%,100%{opacity:1}}
 @keyframes fs-ring{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.8)}}
-@keyframes fs-tap{0%,40%,80%,100%{fill:#fff}45%,75%{fill:#000}}
 @keyframes fs-tap2{0%,30%,50%,60%,80%,100%{fill:#fff}33%,47%,63%,77%{fill:#000}}
 @keyframes fs-let{0%,57%{fill:#000}60%,100%{fill:#fff}}
 @keyframes fs-on{0%,55%{fill:#fff}57%,100%{fill:#ff8a00}}
@@ -39,4 +37,4 @@
 @keyframes fs-blink{50%{fill:#fff}}
 @keyframes fs-glow-blink{50%{opacity:0}}
 @keyframes fs-card{0%{transform:translateY(0);opacity:1}70%{transform:translateY(-22px);opacity:1}100%{transform:translateY(-22px);opacity:0}}
-</style><rect class="fs-line" x="10" y="40" width="232" height="128" rx="14"></rect><rect class="fs-thin" x="24" y="54" width="138" height="100" rx="3"></rect><path class="fs-line" d="M92 40v-9h44v9"></path><rect class="fs-line" x="192" y="31" width="30" height="9" rx="3"></rect><circle class="fs-thin" cx="226" cy="64" r="5"></circle><circle class="fs-thin" cx="182" cy="88" r="4.5"></circle><circle class="fs-thin" cx="182" cy="146" r="4.5"></circle><circle class="fs-line" cx="206" cy="117" r="22"></circle><g class="fs-on fs-release"><circle class="fs-ring" cx="206" cy="117" r="9"></circle><circle class="fs-key" cx="206" cy="117" r="9"></circle></g><text class="fs-view" x="10" y="18">Back</text><g class=""><rect class="fs-key" x="160" y="33" width="20" height="7" rx="2"></rect></g><path class="fs-thin" d="M206 142v30"></path><text class="fs-label fs-first" x="206" y="192" text-anchor="middle">Hold OK</text><text class="fs-label fs-then" x="206" y="192" text-anchor="middle">Let go of OK</text><rect class="fs-line" x="258" y="72" width="132" height="82" rx="10"></rect><path class="fs-thin" d="M272 76v74"></path><circle class="fs-line" cx="328" cy="115" r="30"></circle><circle class="fs-thin" cx="328" cy="115" r="24"></circle><rect class="fs-line" x="276" y="64" width="20" height="8" rx="3"></rect><g class=""><rect class="fs-key" x="302" y="66" width="13" height="6" rx="2"></rect></g><g class="fs-lit fs-lights"><circle class="fs-glow" cx="372" cy="88" r="10"></circle><circle class="fs-lamp" cx="372" cy="88" r="5"></circle></g><text class="fs-label fs-then" x="390" y="54" text-anchor="end">Lamp lit</text><text class="fs-view" x="390" y="18" text-anchor="end">Front</text></svg>
+</style><rect class="fs-line" x="10" y="40" width="232" height="128" rx="14"></rect><rect class="fs-thin" x="24" y="54" width="138" height="100" rx="3"></rect><path class="fs-line" d="M92 40v-9h44v9"></path><rect class="fs-line" x="192" y="31" width="30" height="9" rx="3"></rect><circle class="fs-thin" cx="226" cy="64" r="5"></circle><circle class="fs-thin" cx="182" cy="88" r="4.5"></circle><circle class="fs-thin" cx="182" cy="146" r="4.5"></circle><circle class="fs-line" cx="206" cy="117" r="22"></circle><g class="fs-on fs-release"><circle class="fs-ring" cx="206" cy="117" r="9"></circle><circle class="fs-key" cx="206" cy="117" r="9"></circle></g><text class="fs-view" x="10" y="18">Back</text><g class="fs-on fs-release"><rect class="fs-ring" x="160" y="33" width="20" height="7" rx="2"></rect><rect class="fs-key" x="160" y="33" width="20" height="7" rx="2"></rect></g><path class="fs-thin" d="M170 25v6"></path><text class="fs-label fs-first" x="170" y="15" text-anchor="middle">Hold ON/OFF too</text><text class="fs-label fs-then" x="170" y="15" text-anchor="middle">Let go of ON/OFF</text><path class="fs-thin" d="M206 142v30"></path><text class="fs-label fs-first" x="206" y="192" text-anchor="middle">Hold OK</text><text class="fs-label fs-then" x="206" y="192" text-anchor="middle">Let go of OK</text><rect class="fs-line" x="258" y="72" width="132" height="82" rx="10"></rect><path class="fs-thin" d="M272 76v74"></path><circle class="fs-line" cx="328" cy="115" r="30"></circle><circle class="fs-thin" cx="328" cy="115" r="24"></circle><rect class="fs-line" x="276" y="64" width="20" height="8" rx="3"></rect><g class="fs-on fs-release"><rect class="fs-key" x="302" y="66" width="13" height="6" rx="2"></rect></g><g class="fs-lit fs-lights"><circle class="fs-glow" cx="372" cy="88" r="10"></circle><circle class="fs-lamp" cx="372" cy="88" r="5"></circle></g><text class="fs-label fs-then" x="390" y="54" text-anchor="end">Lamp lit</text><text class="fs-view" x="390" y="18" text-anchor="end">Front</text></svg>

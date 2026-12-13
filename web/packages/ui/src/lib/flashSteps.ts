@@ -9,8 +9,8 @@ export interface FlashScene {
   card?: boolean
   /** OK: held down, or held until the lamp lights and then let go. */
   ok?: 'hold' | 'release'
-  /** ON/OFF: pointed at, pressed, or pressed twice. */
-  power?: 'point' | 'press' | 'twice'
+  /** ON/OFF: pointed at, held down with OK, let go with OK, or pressed twice. */
+  power?: 'point' | 'hold' | 'release' | 'twice'
   /** MENU, to find after the update. */
   menu?: boolean
   /** Nothing is pressed: the user waits. */
@@ -38,7 +38,7 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
   {
     id: 'off',
-    text: 'Make sure the camera is off: if the screen is on, press ON/OFF.',
+    text: 'Make sure the camera is off: if the screen is on, press ON/OFF on the top.',
     alt: 'The ON/OFF button on top of the camera.',
     scene: { power: 'point' },
   },
@@ -50,15 +50,15 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
   {
     id: 'power-on',
-    text: 'Keep holding OK, press ON/OFF, and hold OK until the orange lamp on the front stays lit.',
-    alt: 'OK stays held down while ON/OFF on top is pressed.',
-    scene: { ok: 'hold', power: 'press' },
+    text: 'Keep holding OK, then press and hold ON/OFF as well. Keep both held until the orange lamp on the front stays lit.',
+    alt: 'OK and ON/OFF are both held down.',
+    scene: { ok: 'hold', power: 'hold' },
   },
   {
     id: 'let-go',
-    text: 'When the orange lamp on the front of the camera stays lit, let go of OK.',
-    alt: 'The lamp on the front lights and OK is let go.',
-    scene: { ok: 'release', lamp: 'lights' },
+    text: 'When the orange lamp on the front of the camera stays lit, let go of both buttons.',
+    alt: 'The lamp on the front lights and both buttons are let go.',
+    scene: { ok: 'release', power: 'release', lamp: 'lights' },
   },
   {
     id: 'wait',

@@ -3,14 +3,14 @@ import type { FlashStep } from '../lib/flashSteps'
 // Our own outline of the E-PM2, back and front side by side; button and lamp places from the camera manual's
 // "Names of parts". The style is inside the SVG so the same markup plays as a file in Markdown (flashSvgs.test.tsx).
 // Without animation (prefers-reduced-motion) every state is drawn at rest with the same meaning: a held button is
-// filled, a press has an arrow, the lamp is lit, a blinking lamp has rays, and the labels say the rest.
+// filled, a quick press has an arrow, the lamp is lit, a blinking lamp has rays, and the labels say the rest.
 const STYLE = `
 .fs-line{fill:none;stroke:#000;stroke-width:1.5;stroke-linejoin:round}
 .fs-thin{fill:none;stroke:#000;stroke-width:1}
 .fs-arrow{fill:none;stroke:#000;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .fs-key{fill:#fff;stroke:#000;stroke-width:1.5}
 .fs-on .fs-key{fill:#000}
-.fs-release .fs-key,.fs-press .fs-key,.fs-twice .fs-key{fill:#fff}
+.fs-release .fs-key,.fs-twice .fs-key{fill:#fff}
 .fs-point{stroke:#2563eb;stroke-width:3}
 .fs-label{font:600 20px Helvetica,Arial,sans-serif;fill:#000}
 .fs-view{font:20px Helvetica,Arial,sans-serif;fill:#333}
@@ -23,7 +23,6 @@ const STYLE = `
 .fs-first{opacity:0}
 @media (prefers-reduced-motion:no-preference){
 .fs-hold .fs-ring{animation:fs-ring 1.6s ease-out infinite}
-.fs-press .fs-key{animation:fs-tap 1.6s infinite}
 .fs-twice .fs-key{animation:fs-tap2 2.4s infinite}
 .fs-release .fs-key{animation:fs-let 4s infinite}
 .fs-lights .fs-lamp{animation:fs-on 4s infinite}
@@ -37,7 +36,6 @@ const STYLE = `
 @keyframes fs-first{0%,55%{opacity:1}57%,100%{opacity:0}}
 @keyframes fs-then{0%,55%{opacity:0}57%,100%{opacity:1}}
 @keyframes fs-ring{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.8)}}
-@keyframes fs-tap{0%,40%,80%,100%{fill:#fff}45%,75%{fill:#000}}
 @keyframes fs-tap2{0%,30%,50%,60%,80%,100%{fill:#fff}33%,47%,63%,77%{fill:#000}}
 @keyframes fs-let{0%,57%{fill:#000}60%,100%{fill:#fff}}
 @keyframes fs-on{0%,55%{fill:#fff}57%,100%{fill:#ff8a00}}
@@ -47,7 +45,12 @@ const STYLE = `
 @keyframes fs-card{0%{transform:translateY(0);opacity:1}70%{transform:translateY(-22px);opacity:1}100%{transform:translateY(-22px);opacity:0}}
 `
 
-const POWER_LABEL = { point: 'Find ON/OFF', press: 'Press ON/OFF', twice: 'ON/OFF: off, then on' } as const
+const POWER_LABEL = {
+  point: 'Find ON/OFF',
+  hold: 'Hold ON/OFF too',
+  release: 'Let go of ON/OFF',
+  twice: 'ON/OFF: off, then on',
+} as const
 
 /** Short rays around the lamp at (x, y): the sign of a blinking lamp. */
 const rays = (x: number, y: number) =>
@@ -96,6 +99,7 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
       </text>
       {/* ON/OFF sits on top, nearer the middle than the shutter button */}
       <g className={powerOn}>
+        <rect className="fs-ring" x="160" y="33" width="20" height="7" rx="2" />
         <rect
           className={power === 'point' ? 'fs-key fs-point' : 'fs-key'}
           x="160"
@@ -113,16 +117,22 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
       {power && (
         <>
           <path
-            className={power === 'point' ? 'fs-thin' : 'fs-arrow'}
+            className={power === 'twice' ? 'fs-arrow' : 'fs-thin'}
             d={
               {
                 point: 'M170 25v6',
-                press: 'M170 22v10m-6-6l6 6l6-6',
+                hold: 'M170 25v6',
+                release: 'M170 25v6',
                 twice: 'M156 22v10m-6-6l6 6l6-6M184 22v10m-6-6l6 6l6-6',
               }[power]
             }
           />
-          <text className="fs-label" x="170" y="15" textAnchor="middle">
+          {power === 'release' && (
+            <text className="fs-label fs-first" x="170" y="15" textAnchor="middle">
+              {POWER_LABEL.hold}
+            </text>
+          )}
+          <text className={then(power === 'release')} x="170" y="15" textAnchor="middle">
             {POWER_LABEL[power]}
           </text>
         </>
@@ -136,7 +146,7 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
             </text>
           )}
           <text className={then(ok === 'release')} x="206" y="192" textAnchor="middle">
-            {ok === 'release' ? 'Let go of OK' : power === 'press' ? 'Hold OK until lamp lit' : 'Hold OK'}
+            {ok === 'release' ? 'Let go of OK' : 'Hold OK'}
           </text>
         </>
       )}

@@ -43,7 +43,7 @@ async function fakeServer(page: Page) {
               id: 'insert',
               text: 'Open the cover on the bottom of the camera and put in a charged battery and the card.',
             },
-            { id: 'flash', text: 'Hold OK (center of the arrow pad) and press ON/OFF.' },
+            { id: 'flash', text: 'Press and hold OK (center of the arrow pad), then press and hold ON/OFF as well.' },
             { id: 'wait', text: 'Leave the camera alone until the lamp blinks (1 to 2 minutes).' },
             { id: 'restart', text: 'Turn the camera off and on.' },
             {
