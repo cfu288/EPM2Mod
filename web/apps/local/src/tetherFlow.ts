@@ -10,6 +10,8 @@ export interface State {
   /** The server's last answer about the run. */
   run: TetherState | null
   problem: string | null
+  /** Setup after Start a new session: the folder field is focused with its text selected, so typing replaces it. */
+  newSession: boolean
 }
 
 export type Action =
@@ -21,7 +23,7 @@ export type Action =
   | { type: 'problem'; problem: string | null }
   | { type: 'again' }
 
-export const initial: State = { phase: 'setup', folder: '', keep: 'both', run: null, problem: null }
+export const initial: State = { phase: 'setup', folder: '', keep: 'both', run: null, problem: null, newSession: false }
 
 const RUNNING = new Set<TetherState['status']>(['waiting', 'connected', 'reconnecting'])
 
@@ -46,13 +48,13 @@ export function reduce(state: State, action: Action): State {
     case 'keep':
       return { ...state, keep: action.keep }
     case 'started':
-      return { ...state, phase: 'running', run: action.run, problem: null }
+      return { ...state, phase: 'running', run: action.run, problem: null, newSession: false }
     case 'polled':
       return state.phase === 'running' ? { ...state, run: action.run } : state
     case 'problem':
       return { ...state, problem: action.problem }
     case 'again':
       // back to setup with the same folder and files, for the next set
-      return { ...state, phase: 'setup', run: null, problem: null }
+      return { ...state, phase: 'setup', run: null, problem: null, newSession: true }
   }
 }

@@ -44,7 +44,13 @@ describe('the tether page flow', () => {
     let state = reduce({ ...initial, folder: '/f', keep: 'jpeg' }, { type: 'started', run: run('connected') })
     state = reduce(state, { type: 'polled', run: run('stopped', { photos: 3 }) })
     state = reduce(state, { type: 'again' })
-    expect([state.phase, state.folder, state.keep, state.run]).toEqual(['setup', '/f', 'jpeg', null])
+    expect([state.phase, state.folder, state.keep, state.run, state.newSession]).toEqual([
+      'setup',
+      '/f',
+      'jpeg',
+      null,
+      true,
+    ])
     expect(reduce(state, { type: 'polled', run: run('connected') })).toBe(state)
   })
 

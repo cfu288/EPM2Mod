@@ -1,5 +1,5 @@
 // The tether page: each photo the camera takes goes into a folder that the photographer's editor watches.
-import { useCallback, useEffect, useId, useReducer } from 'react'
+import { useCallback, useEffect, useId, useReducer, useRef } from 'react'
 import { ArrowPathIcon } from '@heroicons/react/20/solid'
 import { PageFrame } from '@epm2mod/ui'
 import { api, type Keep, type TetherState } from './api'
@@ -51,6 +51,11 @@ const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path
 export function TetherPage({ onBack }: { onBack: () => void }) {
   const [state, dispatch] = useReducer(reduce, initial)
   const folderId = useId()
+  const folderRef = useRef<HTMLInputElement>(null)
+  // after Start a new session, typing replaces the last folder
+  useEffect(() => {
+    if (state.phase === 'setup' && state.newSession) folderRef.current?.select()
+  }, [state.phase, state.newSession])
   const fail = useCallback((error: unknown) => {
     dispatch({ type: 'problem', problem: message(error) })
   }, [])
@@ -108,7 +113,10 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               </>
             }
           >
-            <p>Each photo you take goes into a folder on this computer, under the name it has on the card.</p>
+            <p>
+              Each photo you take goes into a folder on this computer, under the name it has on the card. A file of that
+              name already there is kept, and the new one gets -2 added to its name.
+            </p>
             <div className="space-y-2">
               <label htmlFor={folderId} className="block font-bold">
                 Folder for the photos
@@ -121,6 +129,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                     dispatch({ type: 'folder', folder: event.target.value })
                   }}
                   aria-describedby={`${folderId}-hint`}
+                  ref={folderRef}
                   className="border-ink w-full border bg-white px-2 py-2"
                 />
                 <button type="button" onClick={choose} className="btn shrink-0 justify-center px-4 py-2">
@@ -130,7 +139,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               <div id={`${folderId}-hint`} className="text-ink-soft space-y-1 text-sm">
                 <p>To see each photo in your editor as it arrives, choose the folder it watches:</p>
                 <ul className="list-disc pl-5">
-                  <li>Capture One: the Capture folder of your session, with Camera → Hot Folder Enabled.</li>
+                  <li>Capture One: the Capture folder of your session.</li>
                   <li>Lightroom Classic: an empty folder, set in File → Auto Import → Auto Import Settings.</li>
                 </ul>
               </div>
@@ -214,7 +223,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
           >
             <p role="status" className="flex items-center gap-x-2">
               {run?.status === 'waiting' || run?.status === 'reconnecting' ? (
-                <ArrowPathIcon aria-hidden="true" className="size-4 animate-spin" />
+                <ArrowPathIcon aria-hidden="true" className="size-4 shrink-0 animate-spin" />
               ) : null}
               {statusLine(run)}
             </p>

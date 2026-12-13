@@ -88,6 +88,8 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: 'Start a new session' }).click()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 12/Capture')
     await shot(page, `${String(width)}-7-new-session`)
+    await page.keyboard.type('/path/to/Studio/Session 13/Capture')
+    await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 13/Capture')
     await page.getByRole('button', { name: 'Start' }).click()
     run.status = 'failed'
     run.error = 'the camera did not come back within 5 minutes, so tethering stopped'
