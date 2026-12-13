@@ -150,6 +150,9 @@ RAW_AND_JPEG = {QUALITY: 1, RAW_WITH_JPEG: 1}
 #: Monitor brightness, -7 to +7 (user info 31; lab 2026-12-13, the Setup Menu's monitor adjustment). Unattended runs
 #: set it to its lowest with ``settings_for`` to save battery, and the user's value comes back at the end.
 MONITOR_BRIGHTNESS = 31
+#: Rec View, the picture shown after each shot (user info 19, tenths of a second; 0 Off, 255 Auto; lab 2026-12-13,
+#: the Setup Menu's Rec View). A webcam session sets it Off so a photo goes back to live view at once.
+REC_VIEW, REC_VIEW_OFF = 19, 0
 DIM_MONITOR = {MONITOR_BRIGHTNESS: -7}
 
 

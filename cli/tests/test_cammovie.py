@@ -105,6 +105,16 @@ class Card(unittest.TestCase):
         rec.finish()
         self.assertEqual(link.settings[447], 0)
 
+    def test_rec_view_off_then_back(self) -> None:
+        """Rec View is Off while the session runs, so a photo goes back to live view at once; the user's value
+        (0.5 s) after it, read back in both stores."""
+        link, rec, said = camera()
+        rec.start()
+        self.assertEqual(link.settings[19], 0)
+        rec.finish()
+        self.assertEqual(link.settings[19], 5)
+        self.assertTrue(any("Rec View written back to 5" in line for line in said))
+
     def test_screen_dark_then_back(self) -> None:
         """The backlight is off and the brightness -7 during the session; both back after it."""
         link, rec, said = camera()

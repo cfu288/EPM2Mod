@@ -1426,6 +1426,10 @@
   "257": "shutter full"
  },
  "settings": {
+  "19": {
+   "name": "Rec View (Setup Menu; tenths of a second: 0 Off, 3 is 0.3 s, 5 is 0.5 s, 20 is 2 s, 255 Auto). V lab 2026-12-13 on webcam-2 (Disable IBIS): two steps up in its picker from 0.5 s to 2 s, then OK, changed user info 19 from 5 to 20 and no other of the 800 user values read; 19 = 0 set by cable showed Off in the menu row, Auto read 255 (experiments/2026-12-13-webcam-rebuild/lab/recview/RESULTS.txt); Off during a webcam session lets the camera go back to live view at once after a photo",
+   "values": [0, 3, 5, 20, 255]
+  },
   "31": {
    "name": "Monitor brightness (Setup Menu, the monitor adjustment dialog, its brightness column; -7 to +7, 0 by default). V lab 2026-12-13 on webcam-2 (Disable IBIS): one step down in the dialog, then OK, changed user info 31 from 0 to -1 and no other of the 736 user values (experiments/2026-12-11-usb-live-view/BACKLIGHT.md); a lower value dims the backlight to save battery during unattended USB runs",
    "values": [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]

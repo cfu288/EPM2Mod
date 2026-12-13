@@ -1,0 +1,11 @@
+Rec View is user info 19 (lab, 2026-12-13, webcam-2 Disable IBIS, emulator boot lab, menus in Japanese: 撮影確認 is Rec View).
+Tool: experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs through emulator/emu-run; the key steps below, one screenshot per changed screen.
+Path: MENU, RIGHT x4 (the top menu's Menu item), OK, LEFT, DOWN x3 (the Setup tab), RIGHT, DOWN x3 (Rec View), RIGHT (its picker).
+
+1. Menu change, then a diff of user values 0-799 read with app Get_CameraUserInfo before and after:
+   the picker from 0.5 s, UP twice to 2 s, OK (menu-2s.png). Only 19 changed: 5 -> 20. Current value 20 as well.
+   The row read 0.5 s with 19 = 5 before (setup-menu-0.5s.png). The values are tenths of a second.
+2. The picker from 2 s, DOWN three times: Auto (menu-auto.png); 19 read 255 in both stores.
+3. By cable: app Set_CameraUserInfo 19 0 and app Set_CameraInfo 19 0, both read back 0; the Setup Menu row
+   then showed Off (cable-0-off.png). In the picker, one UP from Off gave 19 = 3 (0.3 s).
+   Then Set 19 5 in both stores: the row showed 0.5 s.

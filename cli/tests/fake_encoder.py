@@ -246,7 +246,7 @@ class FakeLink:
         self.start_latency = 0.0
         allow = json.loads((ROOT / "data" / "cam" / "allow.json").read_text())
         self.guard = camshell.Guard(camshell.AllowList.load(allow))
-        self.settings = {447: 0, 31: 0}  # Debug Log Off, monitor brightness 0
+        self.settings = {447: 0, 31: 0, 19: 5}  # Debug Log Off, monitor brightness 0, Rec View 0.5 s
         self.backlight = 1
         #: A photo's save: the card reads busy this long after the full press (s; camera run T3, 2026-12-13: 2.96 s
         #: from the end key's release to card idle and live view, less 0.27 s to live view, less 0.75 s of shutter

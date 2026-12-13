@@ -307,6 +307,7 @@ class MovieRecorder:
             )
         self._debug_log_on()
         self._screen_off()
+        self._rec_view_off()
         self.delete_empty_movies()
         self._wait_state(RECORD_STATES, LIVE_WAIT)
         self._press_start("start")
@@ -504,6 +505,7 @@ class MovieRecorder:
         if self.running():
             self._press("stop (end of the session)")
             self.cam.wait(STOP_WATCH)
+        self._rec_view_back()
         self._screen_back()
         self._debug_log_back()
         skipped = max(0, write_switch(self.peek) - 1)
@@ -592,6 +594,34 @@ class MovieRecorder:
                 self.cam, camrecipes.DEBUG_LOG, self.kept["debug log"]
             )
             self._say(f"Debug Log written back to {self.kept['debug log']}")
+
+    def _rec_view_off(self) -> None:
+        """Set Rec View Off for the session, the user's value kept: after a photo the camera then goes back to live
+        view at once, not after showing the picture, and the stream starts the next recording sooner.
+
+        Raises:
+            camrecipes.SettingNotSet: the camera read back another value.
+            UnavailableError: the link failed.
+        """
+        if "rec view" not in self.kept:
+            self.kept["rec view"] = camprim.get_setting(
+                self.link, camrecipes.REC_VIEW, stored=True
+            )
+        camrecipes.write_setting(self.cam, camrecipes.REC_VIEW, camrecipes.REC_VIEW_OFF)
+        self._say(f"Rec View Off for the session (it was {self.kept['rec view']})")
+
+    def _rec_view_back(self) -> None:
+        """Write the user's Rec View value back (at the end of the session).
+
+        Raises:
+            camrecipes.SettingNotSet: the camera read back another value.
+            UnavailableError: the link failed.
+        """
+        if "rec view" in self.kept:
+            camrecipes.write_setting(
+                self.cam, camrecipes.REC_VIEW, self.kept["rec view"]
+            )
+            self._say(f"Rec View written back to {self.kept['rec view']}")
 
     def _screen_off(self) -> None:
         """Dim the monitor (setting 31 to -7, the user's value kept) and switch its backlight off for the session: the

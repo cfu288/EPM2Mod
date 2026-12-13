@@ -321,6 +321,7 @@ Menu paths are taken from the guides in `docs/guide/` or the firmware's menu tab
 | 10 | Image quality, Still Picture (Shooting Menu 1) | 1 = LN, 4 = RAW | u8, 1 | 3 | lab |
 | 16 | Unknown; changes with the shooting mode | 0 in P, 1 in S and M; only column 1 changes | u8, 0 | 3 (4 when info 109 = 2) | lab (2026-12-11) |
 | 18 | Unknown | Resetting Myset1 sets its Myset bank value to the default | u8, 1 | 3 | camera (the Reset effect); meaning unknown |
+| 19 | Rec View (Setup Menu) | tenths of a second: 0 = Off, 3 = 0.3 s, 5 = 0.5 s, 20 = 2 s, 255 = Auto | u8, unknown | unknown | lab (2026-12-13, a picker change changed only this value; 0 by cable showed Off) |
 | 22 | RAW with the JPEG | 0 = Off (LN), 1 = On (LN+RAW) | u8, 0 | 3 | camera (guide-shots run 1), lab |
 | 31 | Monitor brightness (Setup Menu, monitor adjustment) | -7 to +7, 0 = the default | s8, 0 | unknown | lab (2026-12-13, one step in the dialog changed only this value) |
 | 24 | Shooting mode in use | Same as 43 | u8, 0 | none | lab (2026-12-11) |
