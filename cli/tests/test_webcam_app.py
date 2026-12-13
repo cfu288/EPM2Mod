@@ -127,6 +127,15 @@ class Server(unittest.TestCase):
 class NoWebcam(unittest.TestCase):
     """A folder that cannot drive a camera says so."""
 
+    def test_macos_only(self) -> None:
+        """Another system gets no webcam this round; macOS with a checkout does."""
+        from unittest import mock
+
+        with mock.patch.object(serve.sys, "platform", "linux"):
+            self.assertIsNone(serve.make_webcam(RepoPaths(ROOT)))
+        with mock.patch.object(serve.sys, "platform", "darwin"):
+            self.assertIsNotNone(serve.make_webcam(RepoPaths(ROOT)))
+
     def test_unavailable(self) -> None:
         """status unavailable."""
         with tempfile.TemporaryDirectory() as folder:

@@ -19,8 +19,8 @@ Camo, Mark One for the E-M5).
 
 | Story | I expect | Checks (1.2) | Met by this design? |
 |---|---|---|---|
-| S1 | I plug my camera into my computer (Mac, Windows or Linux) and pick it as my camera in OBS, Zoom or Meet, like any webcam. | W7, W15 | **Partly.** OBS: yes, as a Media or Browser source. Zoom and Meet list only camera devices: they see the camera only through OBS's Virtual Camera, or through our own camera device (a CoreMediaIO camera extension, as Mark One ships for the E-M5). Neither is built. |
-| S2 | It starts with one click from the EPM2Mod app I already installed (the installer app: the Mac disk image, and the Windows and Linux release), without a password or a terminal. | W1, W16, W17 | **Not yet.** Today it is a command, and the helper is built with the Xcode tools. The app (web/apps/local) gets a Webcam screen, and a release has to ship the helper already built. |
+| S1 | I plug my camera into my Mac and pick it as my camera in OBS, Zoom or Meet, like any webcam. | W7, W15 | **Partly.** OBS: yes, as a Media or Browser source. Zoom and Meet list only camera devices: they see the camera only through OBS's Virtual Camera, or through our own camera device (a CoreMediaIO camera extension, as Mark One ships for the E-M5). Neither is built. |
+| S2 | It starts with one click from the EPM2Mod app I already installed (the installer app: the Mac disk image), without a password or a terminal. | W1, W16, W17 | **Not yet.** Today it is a command, and the helper is built with the Xcode tools. The app (web/apps/local) gets a Webcam screen, and a release has to ship the helper already built. |
 | S3 | The picture is sharp, smooth and in sync with my voice. | W3, W9, W18 | Sharp and smooth: yes (1080p, 29.9 fps measured). Sync: the computer's own delay is measured; the delay from the lens to the screen is not. |
 | S4 | It keeps going for a whole meeting. | W4, W19 | 1,000 s measured. An hour needs mains power: the camera does not charge over USB, so a meeting needs a mains adapter (a dummy battery). |
 | S5 | If the cable is knocked out, I plug it back in and the picture comes back by itself. | W10 | Yes, designed; R2 measures it. The camera switches off when the cable comes out, so the user switches it on again. |
@@ -101,7 +101,16 @@ camera, so the app needs no agent; the agent stays for ssh and scripts.
   `a0b0b963`).
 - The command `epm2mod camera webcam` stays for developers and the camera runs.
 
-### Per operating system
+### Zoom and Meet on macOS (story S1): the options, not built yet
+
+| Option | What it needs | Admin rights |
+|---|---|---|
+| OBS Virtual Camera, fed by our stream as an OBS Media Source | The user installs OBS (free) and selects Start Virtual Camera; macOS asks once to allow OBS's camera extension (I) | No sudo for our part. Whether macOS's approval of OBS's extension asks for an admin password: U |
+| Our own CoreMediaIO camera extension, so the app itself is a camera Zoom and Meet list | A camera extension inside the signed, notarized app (Developer ID, the system-extension entitlement, as Mark One ships for the E-M5); activated with an `OSSystemExtensionRequest`; the user allows it once in System Settings (I) | No sudo. Whether the approval asks for an admin password: U; the smallest probe is Apple's camera-extension template signed with the owner's Developer ID |
+
+### Per operating system (Windows and Linux: notes for later)
+
+Scope this round (owner, 2026-12-13): macOS only. The app offers the Webcam screen only on macOS (`serve.make_webcam`); Windows and Linux are built, tested and packaged later. The table stays as the notes for that work.
 
 The transport stays behind `camlink.Transport` (peek, live, shell, read, events, close): one link class per system,
 nothing above it changes.

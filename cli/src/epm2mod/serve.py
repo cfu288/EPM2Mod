@@ -39,6 +39,7 @@ import io
 import json
 import mimetypes
 import secrets
+import sys
 import threading
 import time
 import webbrowser
@@ -549,10 +550,13 @@ def page_url(app: App, httpd: ThreadingHTTPServer) -> str:
 
 
 def make_webcam(paths: Locator) -> camwebcam.Controller | None:
-    """The app's webcam over USB mode MTP, or None outside a checkout (a release folder has no camera allow-list yet)."""
+    """The app's webcam over USB mode MTP on macOS; None on another system, or outside a checkout (a release folder
+    has no camera allow-list yet)."""
     from . import cammovie, camshell, macptp
     from .fileio import read_json
 
+    if sys.platform != "darwin":
+        return None  # this round the webcam is built and tested for macOS only (owner, 2026-12-13)
     try:
         allow = camshell.AllowList.load(read_json(paths.checkout().cam_allow))
     except Epm2ModError:
