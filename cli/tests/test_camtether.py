@@ -360,6 +360,66 @@ class Session(Base):
         self.fail("timed out")
 
 
+class FakeStream:
+    """A made-up webcam stream: it owns the link; a photo ends the recording, and the stream is quiet until it
+    restarts ``pause`` s later (the POC's photo pause was 3.8 s with tether, camera 2026-12-13)."""
+
+    def __init__(self, camera: FakeCamera, clock: Clock, pause: float = 3.8) -> None:
+        self.camera, self.clock, self.pause = camera, clock, pause
+        self.current: FakeLink | None = camera.link()
+        self.until = 0.0
+        self.photos = 0
+        self.while_quiet: list[tuple[object, ...]] = []  # link calls made while quiet
+
+        stream = self
+        original = self.current
+
+        class Watched:
+            def __getattr__(self, name: str) -> object:
+                attr = getattr(original, name)
+                if not callable(attr):
+                    return attr
+
+                def call(*args: object) -> object:
+                    if stream.quiet():
+                        stream.while_quiet.append((name, *args))
+                    return attr(*args)
+
+                return call
+
+        self.watched = Watched()
+
+    def link(self) -> object:
+        return self.watched if self.current is not None else None
+
+    def quiet(self) -> bool:
+        return self.clock.now < self.until
+
+    def photo(self) -> None:
+        self.photos += 1
+        self.until = self.clock.now + self.pause
+        self.camera.shoot()
+
+
+class WithWebcam(Base):
+    def test_two_photos_from_the_computer_during_the_stream(self) -> None:  # R11, T3
+        stream = FakeStream(self.camera, self.clock)
+        tether = camtether.Tether(
+            lambda: (_ for _ in ()).throw(AssertionError("a stream run opens no link")),  # type: ignore[arg-type]
+            self.dir, say=lambda _: None, wait=self.clock.wait, clock=lambda: self.clock.now, stream=stream,  # type: ignore[arg-type]
+        )
+        tether.shots_asked = 2
+        report = tether.run()
+        self.assertEqual(stream.photos, 2)
+        self.assertEqual(len(self.written()), 4)  # both photos, JPEG and ORF
+        self.assertEqual(stream.while_quiet, [])  # nothing sent during a pause
+        self.assertTrue(all(ok for _, ok, _ in camtether.verdict(report, shoot=2)))
+        link = stream.current
+        assert link is not None
+        self.assertFalse(link.closed)  # the stream's link stays open
+        self.assertNotIn(("live", 1), link.log)  # the stream started shooting, not the tether
+
+
 class Layers(unittest.TestCase):
     def test_features_call_no_layer_1_action(self) -> None:
         src = Path(camtether.__file__).read_text() + Path(cli.__file__).read_text()

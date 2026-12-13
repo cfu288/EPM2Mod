@@ -20,7 +20,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from . import camprim, camrecipes
 from .camlink import BUILD, NOT_SUPPORTED, OK, StartError, Transport
@@ -229,6 +229,21 @@ WAITING, CONNECTED, RECONNECTING, STOPPED, FAILED = (
 RUNNING = (WAITING, CONNECTED, RECONNECTING)
 
 
+class Stream(Protocol):
+    """A running webcam stream that tethering rides along with: it owns the link and the recording."""
+
+    def link(self) -> Transport | None:
+        """The stream's link now; None while the stream reconnects."""
+
+    def quiet(self) -> bool:
+        """True while the stream restarts its recording, and from a photo's press until its frames come again:
+        tethering sends nothing then (R11; a tether read during the restart made the pause 1.3 s longer, POC run 3).
+        """
+
+    def photo(self) -> None:
+        """Take a photo the stream's way: it ends the recording, the camera saves the photo, the stream resumes."""
+
+
 class Tether:
     """One tether run: ``run`` holds the link in one thread; ``shoot``, ``stop`` and ``state`` may come from others
     (the installer page's server)."""
@@ -242,9 +257,16 @@ class Tether:
         say: Callable[[str], None] = print,
         wait: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        stream: Stream | None = None,
     ) -> None:
         """Tether into ``folder``; ``settings`` (info id to value) are set over the cable for the run and written
-        back at its end (``camrecipes.settings_for``)."""
+        back at its end (``camrecipes.settings_for``). With ``stream``, the run rides along with a webcam stream:
+        it uses the stream's link (``open_link`` is not used), takes photos through it, keeps quiet while it says so,
+        and neither starts shooting, sets settings nor closes the link."""
+        self.stream = stream
+        if stream is not None:
+            open_link = self._stream_link
+            settings = {}
         self.open_link, self.folder, self.only = open_link, folder, only
         self.settings = dict(settings or {})
         self.say, self.wait, self.clock = say, wait, clock
@@ -338,10 +360,12 @@ class Tether:
         )
         if cam.link is None:
             return  # stopped before a camera came
-        watcher = Watcher(cam, self.report, self.only)
+        quiet = self.stream.quiet if self.stream is not None else (lambda: False)
+        watcher = Watcher(cam, self.report, self.only, quiet)
         restored: list[camrecipes.Restore] = []
         try:
-            camrecipes.start_shooting(cam)
+            if self.stream is None:
+                camrecipes.start_shooting(cam)
             with camrecipes.settings_for(cam, self.settings) as restored:
                 self.report.settings = {str(k): v for k, v in self.settings.items()}
                 with contextlib.suppress(UnavailableError, PermissionError):
@@ -355,8 +379,21 @@ class Tether:
         finally:
             # settings_for fills the list when its block ends, the error case too
             self.report.settings_restored = [asdict(r) | {"ok": r.ok} for r in restored]
-            with contextlib.suppress(UnavailableError, OSError):
-                cam.link.close()
+            if self.stream is None:  # a stream's link is the stream's to close
+                with contextlib.suppress(UnavailableError, OSError):
+                    cam.link.close()
+
+    def _stream_link(self) -> Transport:
+        """The stream's link.
+
+        Raises:
+            StartError: the stream has no link now (it reconnects).
+        """
+        assert self.stream is not None
+        link = self.stream.link()
+        if link is None:
+            raise StartError("the webcam stream has no camera now")
+        return link
 
     def _first_link(self, first_wait: float | None) -> Any:
         """The first link, waiting for the camera up to ``first_wait`` (None: until ``stop``); None when stopped.
@@ -403,7 +440,10 @@ class Tether:
                 with contextlib.suppress(UnavailableError, PermissionError):
                     self.camera_saves = camrecipes.picture_quality(cam)
             if shot_at is None and len(report.shots) < self.shots_asked:
-                camrecipes.take_photo(cam)
+                if self.stream is not None:
+                    self.stream.photo()
+                else:
+                    camrecipes.take_photo(cam)
                 shot_at = cam.clock()
                 report.shots.append({"at": round(shot_at - report.started, 3)})
                 cam.say(f"photo {len(report.shots)} of {self.shots_asked} taken")
@@ -419,7 +459,7 @@ class Tether:
                 report.note(cam.clock(), "reconnect", why=str(error))
                 cam.say(f"the camera left ({error}): waiting for it")
                 self.status, self.lost_at = RECONNECTING, cam.clock()
-                _reopen(cam, watcher, self.open_link)
+                _reopen(cam, watcher, self.open_link, own=self.stream is None)
                 self.status = CONNECTED
                 continue
             failures = 0
@@ -530,20 +570,25 @@ def _land(
 
 
 def _reopen(
-    cam: camrecipes.Cam, watcher: Watcher, open_link: Callable[[], Transport]
+    cam: camrecipes.Cam,
+    watcher: Watcher,
+    open_link: Callable[[], Transport],
+    own: bool = True,
 ) -> None:
     """Close the old link, then open one again until the camera answers, and start shooting on it.
 
     Raises:
         CameraGone: no camera answered within ``RECONNECT_WAIT``.
     """
-    with contextlib.suppress(UnavailableError, OSError):
-        cam.link.close()
+    if own:  # a stream's link is the stream's to close and to start
+        with contextlib.suppress(UnavailableError, OSError):
+            cam.link.close()
     start = cam.clock()
     while True:
         try:
             cam.link = open_link()
-            camrecipes.start_shooting(cam)
+            if own:
+                camrecipes.start_shooting(cam)
             watcher.start(cam.link)
             return
         except (StartError, UnavailableError) as error:
