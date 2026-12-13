@@ -143,6 +143,32 @@ class Card(unittest.TestCase):
         self.assertIn("mode at the end: in use 76 (movie)", modes[2])
         self.assertIn("3 at the first start", modes[2])
 
+    def test_a_killed_session_is_restored_at_the_next_start(self) -> None:
+        """A session that never reached its end leaves its journal; the next start writes the user's values back
+        first, with a line each, and its own end removes the journal."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as folder:
+            journal = Path(folder) / "camera-restore.json"
+            link, rec, _ = camera()
+            rec.journal = journal
+            rec.start()  # then the app is killed: no finish
+            self.assertEqual((link.settings[447], link.settings[31], link.settings[19]), (1, -7, 0))
+            self.assertEqual(json.loads(journal.read_text()), {"debug log": 0, "brightness": 0, "rec view": 5})
+            said: list[str] = []
+            again = M.MovieRecorder(
+                link,
+                camrecipes.Cam(link, say=said.append, wait=link.clock.wait, clock=link.clock),
+            )
+            again.journal = journal
+            again.start()
+            restored = [line for line in said if "] restore: " in line]
+            self.assertEqual(len(restored), 3)
+            self.assertIn("rec view back to 5", restored[2])
+            again.finish()
+            self.assertEqual((link.settings[447], link.settings[31], link.settings[19]), (0, 0, 5))
+            self.assertFalse(journal.exists())
+
     def test_rec_view_off_then_back(self) -> None:
         """Rec View is Off while the session runs, so a photo goes back to live view at once; the user's value
         (0.5 s) after it, read back in both stores."""

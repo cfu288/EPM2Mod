@@ -923,6 +923,10 @@ class Controller:
             "status": self.status,
             "error": self.error,
             "problem": self.problem,
+            # the card's free bytes before and after the session, and the movie writes it skipped (card writes off)
+            "free_before": self.report.free_before,
+            "free_after": self.report.free_after,
+            "skipped": self.report.skipped,
             "width": self.width,
             "fps": round(fps, 1),
             "address": (

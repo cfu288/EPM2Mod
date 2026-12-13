@@ -41,24 +41,48 @@ done
 SEEN=$(api "http://127.0.0.1:$PORT/api/webcam")
 [ "$STATUS" = streaming ]; check "the webcam streams (A1.2): $SEEN" $?
 
-STREAM=$(mktemp)
-curl -s --max-time "$RUN" "http://127.0.0.1:8484/stream.mjpg" > "$STREAM"
-PARTS=$(grep -ac 'Content-Type: image/jpeg' "$STREAM")
-[ "${PARTS:-0}" -ge $((RUN * 25)) ]; check "OBS's address served $PARTS pictures in $RUN s, at least 25 a second (A1.3)" $?
-# the size of the stream's pictures, from the frame header (SOF0) of its last JPEG
-SIZE=$(STREAM="$STREAM" UV_CACHE_DIR="$DEST/.uv/cache" UV_PYTHON_INSTALL_DIR="$DEST/.uv/python" "$DEST/.uv/bin/uv" run --no-project --python 3.12 python -c '
-import os, struct
-data = open(os.environ["STREAM"], "rb").read()
-jpeg = data[data.rfind(b"\xff\xd8", 0, data.rfind(b"\xff\xd8")):]
-at = jpeg.find(b"\xff\xc0")
-height, width = struct.unpack(">HH", jpeg[at + 5 : at + 9]) if at >= 0 else (0, 0)
-print(f"{width}x{height}")
+# OBS's address, read for RUN s as OBS reads it: each picture's arrival time and the size of the last one
+PY="$DEST/.uv/bin/uv run --no-project --python 3.12 python"
+READ=$(RUN="$RUN" UV_CACHE_DIR="$DEST/.uv/cache" UV_PYTHON_INSTALL_DIR="$DEST/.uv/python" $PY -c '
+import os, struct, time, urllib.request
+run, times, size = float(os.environ["RUN"]), [], (0, 0)
+with urllib.request.urlopen("http://127.0.0.1:8484/stream.mjpg", timeout=30) as answer:
+    end = time.monotonic() + run
+    while time.monotonic() < end:
+        head = answer.readline()
+        if not head:
+            break
+        if head.lower().startswith(b"content-length:"):
+            length = int(head.split(b":")[1])
+            answer.readline()
+            jpeg = answer.read(length)
+            times.append(time.monotonic())
+            at = jpeg.find(b"\xff\xc0")
+            if at >= 0:
+                size = struct.unpack(">HH", jpeg[at + 5 : at + 9])[::-1]
+span = times[-1] - times[0] if len(times) > 1 else 0.0
+gap = max((b - a for a, b in zip(times, times[1:])), default=0.0)
+print(len(times), round(span, 1), round((len(times) - 1) / span, 2) if span else 0, round(gap, 3), f"{size[0]}x{size[1]}")
 ' 2>/dev/null)
+set -- $READ
+PARTS=${1:-0} SPAN=${2:-0} RATE=${3:-0} GAP=${4:-9} SIZE=${5:-none}
+[ "$PARTS" -ge $((RUN * 29)) ]; check "OBS's address served $PARTS pictures in $SPAN s, $RATE a second, at least 29.5 (A1.3)" $?
+awk "BEGIN { exit !($RATE >= 29.5) }"; check "the rate is at least 29.5 pictures a second: $RATE (A1.3)" $?
+awk "BEGIN { exit !($GAP <= 0.5) }"; check "the longest gap between two pictures is at most 0.5 s: $GAP s (A1.8)" $?
 [ "$SIZE" = 1920x1080 ]; check "the pictures are 1920 x 1080: $SIZE (A1.6)" $?
 SEEN=$(api "http://127.0.0.1:$PORT/api/webcam")
 FPS=$(echo "$SEEN" | sed -n 's/.*"fps": *\([0-9.]*\).*/\1/p')
-[ "${FPS%%.*}" -ge 25 ] 2>/dev/null; check "the app's status says ${FPS:-?} pictures a second, at least 25 (A1.7): $SEEN" $?
-rm -f "$STREAM"
+[ "${FPS%%.*}" -ge 25 ] 2>/dev/null; check "the app's status says ${FPS:-?} pictures a second, at least 25 (A1.7)" $?
+
+# Stop first, so the app reads the card's free space after the session, then close it
+api -X POST -d '{"action": "stop"}' "http://127.0.0.1:$PORT/api/webcam" >/dev/null
+for _ in $(seq 60); do [ "$(state)" = stopped ] && break; sleep 1; done
+SEEN=$(api "http://127.0.0.1:$PORT/api/webcam")
+BEFORE=$(echo "$SEEN" | sed -n 's/.*"free_before": *\([0-9]*\).*/\1/p')
+AFTER=$(echo "$SEEN" | sed -n 's/.*"free_after": *\([0-9]*\).*/\1/p')
+SKIPPED=$(echo "$SEEN" | sed -n 's/.*"skipped": *\([0-9]*\).*/\1/p')
+[ -n "$BEFORE" ] && [ "$BEFORE" = "$AFTER" ] && [ "${SKIPPED:-0}" -gt 0 ]
+check "the card's free space is the same before and after: $BEFORE -> $AFTER bytes, $SKIPPED movie writes skipped (A1.9)" $?
 
 api -X POST "http://127.0.0.1:$PORT/api/quit" >/dev/null
 for _ in $(seq 60); do kill -0 "$APP" 2>/dev/null || break; sleep 1; done

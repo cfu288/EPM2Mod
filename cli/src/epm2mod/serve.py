@@ -712,6 +712,7 @@ def make_webcam(paths: Locator) -> camwebcam.Controller | None:
             lambda line: print(f"webcam: {line}", file=sys.stderr, flush=True),
             kept,
             firmware,
+            macptp.JOURNAL,
         ),
         webcam_decoder,
     )

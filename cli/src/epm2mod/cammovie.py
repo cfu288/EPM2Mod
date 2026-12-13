@@ -10,9 +10,11 @@ the usb-live-view experiment notes (section 10 and the camera results of 2026-12
 
 from __future__ import annotations
 
+import json
 import re
 import struct
 from dataclasses import dataclass, field
+from pathlib import Path
 from collections.abc import Callable, Mapping, Sequence
 from typing import Literal
 
@@ -272,6 +274,9 @@ class MovieRecorder:
         self.kept = {} if kept is None else kept
         #: The firmware the session takes (``check_firmware``).
         self.firmware = Firmware()
+        #: Where the user's values wait while a session runs (``JOURNAL_SETTINGS``), so the next start writes them
+        #: back after a session that ended without its restore (a killed app, a pulled cable); None: no file.
+        self.journal: Path | None = None
 
     # the Recorder protocol
 
@@ -312,9 +317,11 @@ class MovieRecorder:
                 "charge the battery, then start again",
             )
         self._mode("after live 0x101")
+        self._restore_journal()
         self._debug_log_on()
         self._screen_off()
         self._rec_view_off()
+        self._save_journal()
         self.delete_empty_movies()
         self._wait_state(RECORD_STATES, LIVE_WAIT)
         self._press_start("start")
@@ -517,6 +524,10 @@ class MovieRecorder:
         self._rec_view_back()
         self._screen_back()
         self._debug_log_back()
+        if self.journal is not None:
+            self.journal.unlink(
+                missing_ok=True
+            )  # everything is back: nothing for the next start to restore
         skipped = max(0, write_switch(self.peek) - 1)
         camprim.live(self.link, END_SESSION)
         after = write_switch(self.peek)
@@ -603,6 +614,43 @@ class MovieRecorder:
                 self.cam, camrecipes.DEBUG_LOG, self.kept["debug log"]
             )
             self._say(f"Debug Log written back to {self.kept['debug log']}")
+
+    def _save_journal(self) -> None:
+        """Write the user's values (``kept``) to ``journal`` before the session runs with its own."""
+        if self.journal is None:
+            return
+        values = {
+            name: self.kept[name] for name in JOURNAL_SETTINGS if name in self.kept
+        }
+        self.journal.parent.mkdir(parents=True, exist_ok=True)
+        self.journal.write_text(json.dumps(values) + "\n")
+
+    def _restore_journal(self) -> None:
+        """Write back the values a session left in ``journal`` when it ended without its restore; one line each.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        if self.journal is None or not self.journal.is_file():
+            return
+        try:
+            left = json.loads(self.journal.read_text())
+        except (OSError, ValueError):
+            left = {}
+        for name, value in left.items():
+            info = JOURNAL_SETTINGS.get(name)
+            if info is None or not isinstance(value, int):
+                continue
+            try:
+                camrecipes.write_setting(self.cam, info, value)
+                self._say(
+                    f"restore: {name} back to {value}, which a session that did not end left"
+                )
+            except (camrecipes.SettingNotSet, PermissionError) as error:
+                self._say(
+                    f"restore: {name} not written back to {value} ({error}): set it on the camera's menu"
+                )
+        self.journal.unlink(missing_ok=True)
 
     def _mode(self, when: str) -> None:
         """Log the shooting mode in use (setting 24, both stores) and the P/A/S/M mode (43); the first read is kept.
@@ -782,6 +830,12 @@ def _level(value: int) -> Literal[0, 1]:
     return 0 if value == 0 else 1
 
 
+#: The settings a session changes and writes back, by their name in ``kept``.
+JOURNAL_SETTINGS = {
+    "debug log": camrecipes.DEBUG_LOG,
+    "brightness": camrecipes.MONITOR_BRIGHTNESS,
+    "rec view": camrecipes.REC_VIEW,
+}
 #: The shooting mode in use (setting 24) and the P/A/S/M mode (43); 24's values for the top menu's items (lab
 #: 2026-12-13, webcam-2: each item chosen with MENU and OK, then 24 read in both stores).
 MODE_IN_USE, SHOOTING_MODE = 24, 43
@@ -870,6 +924,7 @@ def open_recorder(
     say: Callable[[str], None],
     kept: dict[str, int] | None = None,
     firmware: Firmware | None = None,
+    journal: Path | None = None,
 ) -> MovieRecorder:
     """Open the camera and return its recorder; nothing is sent beyond the link's own start. Pass the same ``kept``
     to every session of one run.
@@ -884,6 +939,7 @@ def open_recorder(
     recorder = MovieRecorder(link, Cam(link, say=say), kept)
     if firmware is not None:
         recorder.firmware = firmware
+    recorder.journal = journal
     return recorder
 
 

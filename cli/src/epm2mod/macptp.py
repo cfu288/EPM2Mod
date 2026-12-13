@@ -40,6 +40,8 @@ from .errors import UnavailableError
 LABEL = "org.epm2mod.ptp-agent"
 HOME = Path.home() / "Library" / "Application Support" / "EPM2Mod"
 SOCKET = HOME / "ptp-agent.sock"
+#: The camera's settings that a webcam session changed, while it runs (``cammovie.MovieRecorder.journal``).
+JOURNAL = HOME / "camera-restore.json"
 #: The compiled helper: one fixed name, so the permission macOS attaches to it holds across sessions.
 HELPER = HOME / "ptp_helper"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"

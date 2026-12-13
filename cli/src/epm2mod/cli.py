@@ -1914,7 +1914,9 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
         riding.start()
     try:
         camwebcam.run(
-            lambda: cammovie.open_recorder(open_link, say, kept),
+            lambda: cammovie.open_recorder(
+                open_link, say, kept, journal=macptp.JOURNAL
+            ),
             decoder,
             latest,
             report,
