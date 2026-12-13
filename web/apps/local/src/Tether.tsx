@@ -206,7 +206,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 />
               ))}
               <p className="text-ink-soft text-sm">
-                Only these file types are copied to the folder. The camera's picture quality setting decides which files
+                Only these file types are copied to the folder. The camera's Image quality setting decides which files
                 it makes.
               </p>
             </fieldset>
