@@ -82,5 +82,16 @@ class DeleteObject(unittest.TestCase):
         self.assertEqual(link.sent, [(0x100B, [0x51])])
 
 
+class NoLimit(unittest.TestCase):
+    """nolimit goes out as one operation with no parameter."""
+
+    def test_sends_no_parameter(self) -> None:
+        """0x948A with none."""
+        link = Link()
+        self.assertEqual(camprim.nolimit(link), 0x2001)  # type: ignore[arg-type]
+        self.assertEqual(link.sent, [(0x948A, [])])
+        self.assertFalse(camprim.allowed_op(0x948A, [1]))
+
+
 if __name__ == "__main__":
     unittest.main()

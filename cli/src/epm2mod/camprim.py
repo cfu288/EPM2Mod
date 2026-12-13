@@ -82,6 +82,8 @@ class Key(IntEnum):
 #: DeleteObject (stock PTP): removes one file from the card. The only operation that changes the card; layer 2
 #: sends it only for an empty movie file (``camrecipes``), as the POC did on the camera 2026-12-13 (50 deleted).
 DELETE_OBJECT = 0x100B
+#: usb-tools-8's nolimit: lifts the recorder's frame limit while the card writes are off and our session is open.
+NOLIMIT = 0x948A
 
 
 def allowed_op(code: int, params: Sequence[int]) -> bool:
@@ -94,6 +96,8 @@ def allowed_op(code: int, params: Sequence[int]) -> bool:
         return len(params) == 1 and params[0] in LIVE_PARAMETERS
     if code == DELETE_OBJECT:
         return len(params) == 1
+    if code == NOLIMIT:
+        return len(params) == 0
     return code in READ_OPS and len(params) == READ_OPS[code]
 
 
@@ -470,6 +474,29 @@ def read_object(link: Transport, handle: int, size: int) -> bytes:
             break
         out += data
     return bytes(out)
+
+
+def nolimit(link: Transport) -> int:
+    """Lift the recorder's frame limit (0x948A, usb-tools-8); return the camera's answer.
+
+    Args:
+        link: The open camera link; live must hold our session with the card writes off.
+
+    Returns:
+        0x2001: the limit is now 7,158,278 frames; 0x2019: nothing stored (card writes on, or no session); 0x2005: a
+        firmware without the operation.
+
+    Raises:
+        UnavailableError: the link failed.
+
+    Example:
+        >>> hex(nolimit(link))
+        '0x2001'
+
+    Camera:
+        Not run on a camera yet. The firmware writes usb_nolimit (the limit before, the answer).
+    """
+    return _read(link, NOLIMIT, [])[0]
 
 
 def delete_object(link: Transport, handle: int) -> int:
