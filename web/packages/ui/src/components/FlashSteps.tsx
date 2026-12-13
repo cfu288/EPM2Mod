@@ -5,6 +5,8 @@ import { FlashDrawing } from './FlashDrawing'
 
 /** The step to start again from when the camera starts normally. */
 const HOLD_OK = FLASH_STEPS.findIndex((s) => s.id === 'hold-ok')
+/** The steps after ON/OFF and before the lamp blinks, where a missed start shows. */
+const MISSED = new Set(['power-on', 'let-go', 'wait'])
 const SWIPE = 40 // px of a horizontal drag that turns the step
 
 const arrow =
@@ -36,6 +38,7 @@ export function FlashSteps() {
   const step = FLASH_STEPS[index] ?? FLASH_STEPS[0]
   if (!step) return null
   const last = FLASH_STEPS.length - 1
+  const missed = MISSED.has(step.id)
 
   const onPointerUp = (event: PointerEvent) => {
     if (start.current === null) return
@@ -66,7 +69,7 @@ export function FlashSteps() {
           <div className="mx-auto max-w-md">
             <FlashDrawing step={step} />
           </div>
-          <figcaption className="mt-2 min-h-12">
+          <figcaption className="mt-2 min-h-18">
             <span className="mr-2 text-sm font-bold">
               {index + 1}/{last + 1}
             </span>
@@ -117,9 +120,9 @@ export function FlashSteps() {
           <ChevronRightIcon aria-hidden="true" className="size-5" />
         </button>
       </div>
-      {/* the note keeps its place on the first slides, so the page does not move when it shows */}
-      <p className={`text-ink-soft text-sm ${index > HOLD_OK ? '' : 'invisible'}`} aria-hidden={index <= HOLD_OK}>
-        If the screen comes on instead of the lamp, turn the camera off and{' '}
+      {/* the note keeps its place on the other slides, so the page does not move when it shows */}
+      <p className={`text-ink-soft text-sm ${missed ? '' : 'invisible'}`} aria-hidden={!missed}>
+        If the screen comes on and the lamp stays off, press ON/OFF to turn the camera off and{' '}
         <button
           type="button"
           className="hover:text-ink underline"

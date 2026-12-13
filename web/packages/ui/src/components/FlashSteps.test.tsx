@@ -46,6 +46,9 @@ describe('FlashSteps', () => {
     expect(caption()).toContain(FLASH_STEPS[last - 1]?.text)
     await user.keyboard('{ArrowRight}')
     expect(drawing()).toHaveAccessibleName(FLASH_STEPS[last]?.alt)
+    // the way back after a missed start is offered from ON/OFF until the lamp blinks
+    expect(screen.queryByRole('button', { name: 'go back to slide 3/7 (Hold OK)' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: /^Slide 4:/ }))
     await user.click(screen.getByRole('button', { name: 'go back to slide 3/7 (Hold OK)' }))
     expect(caption()).toContain(FLASH_STEPS[2]?.text)
   })
