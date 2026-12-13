@@ -34,8 +34,8 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
   {
     id: 'off',
-    text: 'Make sure the camera is off.',
-    alt: 'The ON/OFF button on top of the camera, with the camera off.',
+    text: 'Make sure the camera is off: if the screen is on, press ON/OFF.',
+    alt: 'The ON/OFF button on top of the camera.',
     scene: { power: 'point' },
   },
   {
@@ -64,7 +64,7 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
   {
     id: 'done',
-    text: 'When the lamp blinks, press ON/OFF to turn the camera off, then on again.',
+    text: 'When the lamp blinks, press ON/OFF to turn the camera off and on again, then go on below.',
     alt: 'The lamp on the front blinks and ON/OFF is pressed twice.',
     scene: { lamp: 'blink', power: 'twice' },
   },

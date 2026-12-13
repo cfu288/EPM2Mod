@@ -9,8 +9,7 @@ const STYLE = `
 .fs-thin{fill:none;stroke:#000;stroke-width:1}
 .fs-key{fill:#fff;stroke:#000;stroke-width:1.5}
 .fs-on .fs-key{fill:#000}
-.fs-release .fs-key,.fs-point .fs-key{fill:#fff}
-.fs-point .fs-key{stroke-width:3}
+.fs-release .fs-key{fill:#fff}
 .fs-label{font:600 17px Helvetica,Arial,sans-serif;fill:#000}
 .fs-view{font:14px Helvetica,Arial,sans-serif;fill:#444}
 .fs-lamp{fill:#fff;stroke:#000;stroke-width:1}
@@ -46,7 +45,7 @@ const STYLE = `
 @keyframes fs-card{0%{transform:translateY(0);opacity:1}70%{transform:translateY(-22px);opacity:1}100%{transform:translateY(-22px);opacity:0}}
 `
 
-const POWER_LABEL = { point: 'ON/OFF (camera off)', press: 'Press ON/OFF', twice: 'Press ON/OFF twice' } as const
+const POWER_LABEL = { point: 'ON/OFF', press: 'Press ON/OFF', twice: 'Press ON/OFF twice' } as const
 
 /** Short rays around the lamp at (x, y): the sign of a blinking lamp. */
 const rays = (x: number, y: number) =>
@@ -62,7 +61,7 @@ const rays = (x: number, y: number) =>
 export function FlashDrawing({ step }: { step: FlashStep }) {
   const { card, ok, power, lamp } = step.scene
   const okOn = ok === undefined ? '' : `fs-on fs-${ok}`
-  const powerOn = power === undefined ? '' : `fs-on fs-${power}`
+  const powerOn = power === undefined || power === 'point' ? '' : `fs-on fs-${power}`
   const lampOn = lamp === undefined ? '' : `fs-lit fs-${lamp}`
   const then = (on: boolean) => (on ? 'fs-label fs-then' : 'fs-label')
   return (

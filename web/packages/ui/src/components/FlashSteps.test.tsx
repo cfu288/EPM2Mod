@@ -44,6 +44,8 @@ describe('FlashSteps', () => {
     expect(caption()).toContain(FLASH_STEPS[last - 1]?.text)
     await user.keyboard('{ArrowRight}')
     expect(drawing()).toHaveAccessibleName(FLASH_STEPS[last]?.alt)
+    await user.click(screen.getByRole('button', { name: 'step 3, Hold OK' }))
+    expect(caption()).toContain(FLASH_STEPS[2]?.text)
   })
 
   it('moves with a swipe and ignores a short drag', () => {

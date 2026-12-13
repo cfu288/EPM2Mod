@@ -161,6 +161,7 @@ for (const width of [1280, 390]) {
       // the carousel ends inside the right edge of a phone
       const box = await carousel.boundingBox()
       expect((box?.x ?? 0) + (box?.width ?? Infinity)).toBeLessThanOrEqual(width)
+      await page.mouse.move(0, 0)
       await page.screenshot({ path: `test-results/flash-steps/${String(width)}-${String(i + 1)}.png`, fullPage: true })
     }
     await page.keyboard.press('ArrowLeft')

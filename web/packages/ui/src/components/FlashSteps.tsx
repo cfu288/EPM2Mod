@@ -3,6 +3,8 @@ import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/20/solid'
 import { FLASH_STEPS, flashStep } from '../lib/flashSteps'
 import { FlashDrawing } from './FlashDrawing'
 
+/** The step to start again from when the camera starts normally. */
+const HOLD_OK = FLASH_STEPS.findIndex((s) => s.id === 'hold-ok')
 const SWIPE = 40 // px of a horizontal drag that turns the step
 
 const arrow =
@@ -65,7 +67,7 @@ export function FlashSteps() {
             <FlashDrawing step={step} />
           </div>
           <figcaption className="mt-2 min-h-12">
-            <span className="text-ink-soft mr-2 text-sm">
+            <span className="mr-2 text-sm font-bold">
               {index + 1}/{last + 1}
             </span>
             {step.text}
@@ -116,7 +118,17 @@ export function FlashSteps() {
         </button>
       </div>
       <p className="text-ink-soft text-sm">
-        If the camera starts normally instead, turn it off and start again from step 3.
+        If the camera starts normally instead, turn it off and go back to{' '}
+        <button
+          type="button"
+          className="hover:text-ink underline"
+          onClick={() => {
+            dispatch({ type: 'go', index: HOLD_OK })
+          }}
+        >
+          step 3, Hold OK
+        </button>
+        .
       </p>
     </section>
   )
