@@ -48,7 +48,7 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
   {
     id: 'power-on',
-    text: 'Keep holding OK and press ON/OFF, then watch for the orange lamp on the front.',
+    text: 'Keep holding OK, press ON/OFF, and hold OK until the orange lamp on the front stays lit.',
     alt: 'OK stays held down while ON/OFF on top is pressed.',
     scene: { ok: 'hold', power: 'press' },
   },
