@@ -23,7 +23,7 @@ uv run epm2mod build list
 
 ```text
 ...
-runner-2 (pinned): The twelve Olympus art filters unchanged; ... [tested 2026-12-08, 37 specs]
+myset-panel-14 (pinned): The twelve Olympus art filters unchanged; ... [tested 2026-12-11, 46 specs]
 ...
 ```
 
