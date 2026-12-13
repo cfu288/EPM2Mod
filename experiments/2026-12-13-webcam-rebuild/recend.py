@@ -16,7 +16,7 @@ import sys
 import time
 from pathlib import Path
 
-from epm2mod import cammovie, camprim, camshell, macptp
+from epm2mod import cammovie, camprim, camrecipes, camshell, macptp
 
 ROOT = Path(__file__).resolve().parents[2]
 WORDS = {
@@ -50,8 +50,8 @@ def words(table):
 
 
 def battery():
-    """The battery level in %, from `pwr level` ("Level : 00000064" is 100 %)."""
-    return int(camprim.pwr_level(link).split(":")[-1].strip(), 16)
+    """The battery: level in % and the raw voltage vbat16 (``camrecipes.read_battery``)."""
+    return camrecipes.read_battery(recorder.cam)
 
 
 def log(kind, **fields):
@@ -65,17 +65,18 @@ def log(kind, **fields):
 began = time.monotonic()
 try:
     recorder.start()
-    level = battery()
-    log("started", battery=level)
-    if level < BATTERY_MIN:
-        print(f"battery {level} %, below {BATTERY_MIN} %: charge it, then run the probe again", flush=True)
+    b = battery()
+    log("started", battery=b.level, vbat16=b.vbat16)
+    if b.level < BATTERY_MIN:
+        print(f"battery {b.level} %, below {BATTERY_MIN} %: charge it, then run the probe again", flush=True)
         sys.exit(2)
     stopped_reads = 0
     while time.monotonic() - began < limit:
         time.sleep(5.0)
         row = words(WORDS)
         row["gui_state"] = camprim.gui_state(link)
-        row["battery"] = battery()
+        b = battery()
+        row["battery"], row["vbat16"] = b.level, b.vbat16
         running = recorder.running()
         log("poll", running=running, **row)
         stopped_reads = 0 if running else stopped_reads + 1
