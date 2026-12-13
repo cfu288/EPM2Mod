@@ -342,8 +342,9 @@ class MovieRecorder:
         self._press("start (planned restart)")
 
     def photo(self) -> bool:
-        """Take a photo during the stream: end the recording, press the shutter fully in live view, wait for the
-        card, and go back to live view. The run then starts the next recording, as after a planned restart.
+        """Take a photo during the stream: press the shutter fully while the recording runs (the photo ends the
+        recording), wait for the card, and go back to live view. The run then starts the next recording, as after a
+        planned restart.
 
         Returns:
             True when the photo was taken; False when the camera did not take it or stayed on its shot screen
@@ -353,13 +354,12 @@ class MovieRecorder:
             UnavailableError: the link failed.
 
         Camera:
-            Story S7: shutter presses during movie-key recordings caused no hang (results-13); the end press first,
-            as a photo ends the recording itself. The card wait: ``camrecipes.wait_card_idle`` (camera 2026-12-12).
-            Photos save with card writes off, which skips only the movie writer (POC runs 1-3, camera 2026-12-13).
+            Story S7: shutter presses during movie-key recordings caused no hang (results-13) and paused the POC
+            stream 3.23 s and 3.61 s (POC run 1, camera 2026-12-13). An end press first made the pause 4.51 s and
+            4.40 s (T3, 2026-12-13): its 0.5 s hold and the wait for live view after it. Photos save with card writes
+            off, which skips only the movie writer (POC runs 1-3).
         """
-        self._press("stop (photo)")
         try:
-            self._wait_state(RECORD_STATES, LIVE_WAIT)
             camrecipes.take_photo(self.cam)
             self._back_to_live()
         except camrecipes.CameraStateError as error:

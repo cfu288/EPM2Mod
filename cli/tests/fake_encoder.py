@@ -130,8 +130,8 @@ class FakeRecorder:
         #: The link a tether run uses (``camwebcam.Session``), and what the shutter does.
         self.link: Any = None
         self.shutter: Callable[[], object] = lambda: None
-        #: The camera's photo save: the card is busy this long after the shutter press (s).
-        self.save_time = 1.5
+        #: The camera's photo save: card idle and live view this long after the shutter levels (s; T3 2026-12-13).
+        self.save_time = 1.94
 
     def peek(self, address: int, length: int) -> bytes:
         """The fake's RAM."""
@@ -149,13 +149,14 @@ class FakeRecorder:
         self.ended_at = self.clock()
 
     def photo(self) -> bool:
-        """The end press, live view back after ``ready_after``, the shutter, the card idle after ``save_time``."""
-        self.end_recording()
-        while not self.ready():
-            self.clock.wait(0.05)
+        """The shutter in the recording, which ends it; the four shutter levels 0.25 s apart, then the card idle
+        and live view after ``save_time`` (camera run T3, 2026-12-13)."""
         self.calls.append("photo")
         self.shutter()
-        self.clock.wait(self.save_time)
+        self.clock.wait(0.25)
+        self.ram.recording = False
+        self.clock.wait(0.5 + self.save_time)
+        self.ended_at = self.clock() - self.ready_after  # live view is back
         return True
 
     def frames_left(self) -> int:
@@ -247,6 +248,10 @@ class FakeLink:
         self.guard = camshell.Guard(camshell.AllowList.load(allow))
         self.settings = {447: 0, 31: 0}  # Debug Log Off, monitor brightness 0
         self.backlight = 1
+        #: A photo's save: the card reads busy this long after the full press (s; camera run T3, 2026-12-13: 2.96 s
+        #: from the end key's release to card idle and live view, less 0.27 s to live view, less 0.75 s of shutter
+        #: levels, gives 1.94 s after the last level, 2.44 s after the full press).
+        self.save_time, self.saved_at = 2.44, 0.0
         #: The card: handle -> (name, size). Two empty movies of earlier sessions and one real movie.
         self.card = {1: ("PC120001.MOV", 0), 2: ("PC120002.MOV", 21282424), 3: ("PC120003.MOV", 0)}
 
@@ -254,7 +259,7 @@ class FakeLink:
         """The words above, else the encoder's RAM."""
         words = {
             self.GUI: self.gui,
-            self.WRITING: 0,
+            self.WRITING: int(self.clock() < self.saved_at),
             self.OVERRIDE: 0xFFFF,
             self.MEDIA: self.media,
             self.SWITCH: self.switch + self.ram.total if self.switch else 0,
@@ -288,7 +293,9 @@ class FakeLink:
         if words[0] == "app" and words[1].startswith(("Get_Camera", "Set_Camera")):
             return f"value:{self.settings.get(int(words[2]), 0)}"
         if line == "ui key skey 257 0" and self.gui in (0x5100, 0x5300):
-            self.gui = 0x5302  # the shot screen after a full press
+            # the photo ends a recording; the card is busy while the camera saves it
+            self.ram.recording = False
+            self.saved_at = self.clock() + self.save_time
         if line == "ui key skey 4617 0":
             if self.ignore_presses:
                 self.ignore_presses -= 1

@@ -22,7 +22,8 @@ class Tethered(unittest.TestCase):
     """``Session``: a tether run on the stream's link (story S7, tether R11, camera run T3)."""
 
     def test_two_photos_during_the_stream(self) -> None:
-        """Both photos land, the tether sends nothing while the stream is quiet, and the stream comes back."""
+        """Both photos land, the tether sends nothing while the stream is quiet, and the stream comes back within
+        ``PHOTO_PAUSE_MAX`` on the timeline camera run T3 measured, less its end press."""
         ram, calls = FakeRam(), list[str]()
         clock = Clock(ram)
         camera = FakeCamera()
@@ -49,6 +50,8 @@ class Tethered(unittest.TestCase):
             """The fake recorder; its shutter is the fake camera's."""
             recorder = FakeRecorder(ram, clock, calls)
             recorder.link, recorder.shutter = Watched(), camera.shoot
+            # T3 2026-12-13: the start key's 0.5 s hold, then the first frame 0.37 s after its release
+            recorder.start_latency = 0.87
             return recorder
 
         with tempfile.TemporaryDirectory() as folder:
@@ -85,7 +88,7 @@ class Tethered(unittest.TestCase):
         self.assertEqual([taken for _, _, taken in report.photos], [True, True])
         for asked, back, _ in report.photos:
             assert back is not None
-            self.assertLess(back - asked, 4.0)  # T3: each pause at most 4 s
+            self.assertLess(back - asked, W.PHOTO_PAUSE_MAX)
         self.assertEqual(report.restarts, [])  # a photo's restart is not a planned restart (W4)
         last_back = report.photos[-1][1]
         assert last_back is not None

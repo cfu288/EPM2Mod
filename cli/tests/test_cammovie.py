@@ -233,19 +233,23 @@ class Live(unittest.TestCase):
         self.assertTrue(rec.running())
 
     def test_photo(self) -> None:
-        """A photo: the end press, the shutter in live view, the shot screen left; no recording until the run's
-        start press (story S7)."""
+        """A photo: the shutter during the recording and no end press; the card's save waited out, live view, and
+        no recording until the run's start press; on T3's timeline the camera is ready 2.7 s after the call
+        (story S7)."""
         link, rec, _ = camera()
         rec.start()
+        began = link.clock()
         self.assertTrue(rec.photo())
+        took = link.clock() - began
         keys = [line for _, line in link.log if line.startswith("ui key")]
+        self.assertEqual(keys.count("ui key skey 4617 0"), 1)  # the start of rec.start only
         self.assertIn("ui key skey 257 0", keys)
-        self.assertEqual(link.gui, 0x5300)
         self.assertFalse(rec.running())
         self.assertTrue(rec.ready())
+        self.assertLess(took, 0.75 + 1.94 + 0.2)  # the shutter levels, the save, the polls
 
     def test_photo_not_in_live_view(self) -> None:
-        """No live view after the end press: no shutter key, False."""
+        """Not in live view: no shutter key, False."""
         link, rec, _ = camera()
         rec.start()
         link.gui = 0x6003

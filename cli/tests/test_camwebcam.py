@@ -312,6 +312,32 @@ class Http(unittest.TestCase):
         self.assertGreaterEqual(counts["parts"], 3)
         self.assertEqual(counts["errors"], 0)
 
+    def test_read_stream_waits_for_a_slow_start(self) -> None:
+        """A first frame later than the read timeout was the 180 s run's one viewer error (2026-12-13: the first
+        frame came 6.07 s after the start, the timeout was 5 s); the reader names the error's kind."""
+        latest, report = W.Latest(), W.Report()
+        server = W.serve(latest, report, 0)
+        self.addCleanup(server.shutdown)
+        stop, counts = threading.Event(), dict[str, int]()
+        with mock.patch.object(W, "READ_TIMEOUT", 0.2):
+            reader = threading.Thread(
+                target=W.read_stream,
+                args=(f"http://127.0.0.1:{server.server_address[1]}/stream.mjpg", stop, counts),
+                daemon=True,
+            )
+            reader.start()
+            time.sleep(0.4)  # the first frame after the timeout
+            for _ in range(30):
+                time.sleep(0.05)
+                latest.put(b"\xff\xd8frame\xff\xd9")
+            stop.set()
+            latest.put(b"\xff\xd8")
+            reader.join(5)
+        self.assertEqual(counts["errors"], 1)
+        self.assertEqual(counts["error TimeoutError"], 1)
+        self.assertGreater(counts["parts"], 0)  # it reconnected
+        self.assertGreater(W.READ_TIMEOUT, 6.07)
+
     def test_page(self) -> None:
         """``/`` is a page with the stream only, on black."""
         server = W.serve(W.Latest(), W.Report(), 0)

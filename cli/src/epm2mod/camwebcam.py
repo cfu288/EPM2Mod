@@ -57,6 +57,8 @@ SEGMENT = 0.0
 RESTART_GIVE_UP = 8.0
 #: The longest picture pause for a photo during the stream (s): tether camera run T3; the POC's was 3.8 s.
 PHOTO_PAUSE_MAX = 4.0
+#: The built-in viewer's read timeout (s): longer than a session's start, 6.07 s on the camera (2026-12-13).
+READ_TIMEOUT = 30.0
 #: No frame for this long: ask the recorder whether the camera ended the recording (a shutter press does).
 STALL = 0.5
 #: Seconds between tries to open the camera again after it left USB.
@@ -937,7 +939,8 @@ def read_stream(url: str, stop: threading.Event, counts: dict[str, int]) -> None
     counts.setdefault("errors", 0)
     while not stop.is_set():
         try:
-            with urllib.request.urlopen(url, timeout=5) as answer:
+            # longer than a session's start (6.07 s on the camera): the first part comes only then
+            with urllib.request.urlopen(url, timeout=READ_TIMEOUT) as answer:
                 while not stop.is_set():
                     head = answer.readline()
                     if not head:
@@ -947,6 +950,9 @@ def read_stream(url: str, stop: threading.Event, counts: dict[str, int]) -> None
                         answer.readline()
                         answer.read(length)
                         counts["parts"] += 1
-        except OSError:
+        except OSError as error:
+            # the kind too: the 180 s run of 2026-12-13 logged one error and nothing else
             counts["errors"] += 1
+            kind = f"error {type(error).__name__}"
+            counts[kind] = counts.get(kind, 0) + 1
             stop.wait(1.0)
