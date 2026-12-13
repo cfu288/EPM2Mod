@@ -1,0 +1,182 @@
+"""A made-up E-PM2 over MTP for the camera-layer tests: a ``camlink.Transport`` that follows the camera records.
+
+Each behaviour cites its record; behaviour no record shows is not modelled.
+
+- The MTP object list holds the files of the session's start; a file written later shows only after objsync or a
+  reconnect (camera log 2026-12-12-usb-tools-5, D1).
+- A photo: after the full press is released, the media-writing flag reads 1 for ``writing_reads`` reads, then the
+  JPEG and the ORF are on the card and the free bytes drop (camera mflag1 2026-12-12; the read count is made up).
+- objsync while the flag reads 1 freezes the camera: every later call raises (camera log 2026-12-12-usb-tools-6).
+  objsync adds each new file under the next handle and queues an ObjectAdded event (MTP-OBJECTS.md, V lab).
+- The GUI state is 0x5300 while shooting for the computer (camera MTP runs 2026-12-12).
+
+``log`` is the transcript: one tuple per call, for the tests' order rules.
+"""
+
+from __future__ import annotations
+
+import struct
+from collections.abc import Sequence
+
+from epm2mod import camlink, camprim
+from epm2mod.errors import UnavailableError
+
+STORAGE = 0x10001
+
+
+def ptp_string(text: str) -> bytes:
+    """A PTP string: a count of UTF-16 units with the final 0, then the units."""
+    units = (text + "\0").encode("utf-16-le")
+    return bytes([len(units) // 2]) + units
+
+
+def object_info(name: str, size: int, folder: bool = False) -> bytes:
+    """An ObjectInfo dataset with the fields the layers read."""
+    fmt = 0x3001 if folder else 0x3801
+    head = struct.pack("<IHHI", STORAGE, fmt, 0, size) + bytes(26)
+    return head + struct.pack("<IHII", 0, 0, 0, 0) + ptp_string(name)
+
+
+class Frozen(UnavailableError):
+    """The made-up camera froze (objsync during a save)."""
+
+
+class FakeCamera:
+    """The made-up camera and its card; ``link()`` gives a new connection, as a replug does."""
+
+    def __init__(self, files: dict[str, bytes] | None = None, writing_reads: int = 3) -> None:
+        """Start with ``files`` on the card; a photo's flag reads 1 ``writing_reads`` times."""
+        self.card: dict[str, bytes] = dict(files or {})
+        self.writing_reads = writing_reads
+        self.gui = 0x5300
+        self.free = 1 << 30
+        self.number = 100
+        self.frozen = False
+        self.pending: list[str] = []  # files of a photo being saved
+        self.writing_left = 0
+        self.connected: FakeLink | None = None
+        self.short_reads: set[str] = set()  # files whose GetPartialObject stops early
+
+    def link(self) -> FakeLink:
+        """A new connection: OpenSession builds the list from the card."""
+        self.connected = FakeLink(self)
+        return self.connected
+
+    def unplug(self) -> None:
+        """Pull the cable: the open link fails from now on."""
+        if self.connected is not None:
+            self.connected.gone = True
+        self.connected = None
+
+    def shoot(self) -> list[str]:
+        """A press of the camera's own shutter button: the save starts."""
+        self.number += 1
+        names = [f"P101{self.number:04d}.JPG", f"P101{self.number:04d}.ORF"]
+        self.pending += names
+        self.writing_left = self.writing_reads
+        return names
+
+    def tick_flag(self) -> int:
+        """One read of the media-writing flag; the save ends after its reads."""
+        if self.writing_left:
+            self.writing_left -= 1
+            return 1
+        for name in self.pending:
+            data = (name.encode() * 4000)[: 3000 + 7 * len(self.card)]
+            self.card[name] = data
+            self.free -= len(data)
+        self.pending = []
+        return 0
+
+
+class FakeLink:
+    """One connection to ``FakeCamera``: a ``camlink.Transport``."""
+
+    def __init__(self, camera: FakeCamera) -> None:
+        """Open the session: the object list holds the card as it is now."""
+        self.camera, self.gone, self.closed = camera, False, False
+        self.handles: dict[int, str] = {}
+        self.queued = b""
+        self.log: list[tuple[object, ...]] = []
+        self.lived: list[int] = []
+        for name in sorted(camera.card):
+            self.handles[len(self.handles) + 1] = name
+
+    def _alive(self) -> None:
+        """Raise when the cable is out or the camera froze."""
+        if self.gone or self.camera.frozen:
+            raise UnavailableError("the MTP helper stopped: is the camera still connected?")
+
+    def peek(self, address: int, length: int) -> bytes:
+        """The two words the layers read."""
+        self._alive()
+        if not camlink.peek_allowed(address, length):
+            raise PermissionError(hex(address))
+        if address == camprim.MEDIA_WRITING:
+            value = self.camera.tick_flag()
+            self.log.append(("flag", value))
+            return struct.pack("<I", value)
+        if address == camprim.GUI_STATE:
+            self.log.append(("gui", self.camera.gui))
+            return struct.pack("<H", self.camera.gui)
+        return bytes(length)
+
+    def live(self, parameter: int) -> int:
+        """Accept every listed parameter."""
+        self._alive()
+        self.log.append(("live", parameter))
+        self.lived.append(parameter)
+        return camlink.OK
+
+    def shell(self, line: str) -> str:
+        """The shutter keys: the full release takes a photo."""
+        self._alive()
+        self.log.append(("shell", line))
+        if line == "ui key skey 257 1":
+            self.camera.shoot()
+        return ""
+
+    def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
+        """The read ops of ``camlink.READ_OPS``."""
+        self._alive()
+        if code not in camlink.READ_OPS or len(params) != camlink.READ_OPS[code]:
+            raise PermissionError(hex(code))
+        self.log.append(("read", code, *params))
+        if code == camlink.OBJSYNC:
+            if self.camera.writing_left:
+                self.camera.frozen = True
+                raise Frozen("objsync during a save: the camera froze")
+            listed = set(self.handles.values())
+            for name in sorted(self.camera.card):
+                if name not in listed:
+                    handle = max(self.handles, default=0) + 1
+                    self.handles[handle] = name
+                    self.queued += struct.pack("<IHHII", 16, 4, camprim.OBJECT_ADDED, 0xFFFFFFFF, handle)
+            return camlink.OK, b""
+        if code == 0x1004:
+            return camlink.OK, struct.pack("<II", 1, STORAGE)
+        if code == 0x1005:
+            return camlink.OK, struct.pack("<HHHQQ", 4, 2, 0, 32 << 30, self.camera.free) + bytes(8)
+        if code == 0x1007:
+            handles = sorted(self.handles)
+            return camlink.OK, struct.pack(f"<{len(handles) + 1}I", len(handles), *handles)
+        name = self.handles.get(params[0])
+        if name is None or name not in self.camera.card:
+            return 0x2009, b""
+        data = self.camera.card[name]
+        if code == 0x1008:
+            return camlink.OK, object_info(name, len(data))
+        offset, most = params[1], params[2]
+        if name in self.camera.short_reads and offset:
+            return camlink.OK, b""
+        return camlink.OK, data[offset : offset + min(most, 1024)]
+
+    def events(self) -> bytes:
+        """The queued ObjectAdded events."""
+        self._alive()
+        out, self.queued = self.queued, b""
+        return out
+
+    def close(self) -> None:
+        """End the session."""
+        self.closed = True
