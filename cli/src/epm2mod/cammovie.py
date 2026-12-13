@@ -135,9 +135,11 @@ def read_samples(peek: Peek, first: int) -> dict[int, tuple[int, int]] | None:
             return None
         number, start = struct.unpack_from("<II", raw, at + 0x50)
         count, flying = struct.unpack_from("<II", raw, at + 0x64)
-        if number and 0x40000000 <= start < 0x80000000:
+        if 0x40000000 <= start < 0x80000000:
             start += 0x40000000  # the uncached view, as peek reads it
-        if number and 0xA0000000 <= start < 0xC0000000:
+        if (
+            0xA0000000 <= start < 0xC0000000
+        ):  # number 0 is a frame too: the numbers wrap at 65,536
             table[number] = (start, count - 1 if flying == 1 and count else 0)
     return table
 

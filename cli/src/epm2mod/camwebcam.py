@@ -33,6 +33,9 @@ Peek = Callable[[int, int], bytes]
 
 #: The access unit delimiter that starts every frame of this encoder.
 AUD = b"\x00\x00\x00\x01\x09"
+#: The encoder's frame numbers count modulo this (camera long3 2026-12-13: 65,533 was followed by 12; the reader took
+#: that for a new recording and lost 0.5 s).
+FRAME_WRAP = 65536
 #: Seconds between polls: 3 frames a poll at 30 fps.
 PACE = 0.1
 #: The camera ends a recording at its frame limit (47,850 frames, about 26.6 min; camera recend2 2026-12-13: count
@@ -161,6 +164,9 @@ class FrameReader:
             raise UnavailableError("the encoder's samples moved")
         seen = self.clock()
         table = {n: v for n, v in table.items() if (n, v[0]) not in self.stale}
+        if self.last:
+            # the encoder numbers frames modulo 65,536 (camera long3 2026-12-13: 65,533 then 12): count on from last
+            table = {self._unwrap(n): v for n, v in table.items()}
         if not table:
             return []
         if self.last > VIDEO_SAMPLES and min(table) < self.last - VIDEO_SAMPLES:
@@ -206,6 +212,15 @@ class FrameReader:
         if self.last > VIDEO_SAMPLES:
             self.stale = set()  # the encoder has used every sample since
         return frames
+
+    def _unwrap(self, n: int) -> int:
+        """The frame number ``n`` (modulo ``FRAME_WRAP``) that lies nearest the last frame given out."""
+        full = self.last - self.last % FRAME_WRAP + n
+        if full < self.last - FRAME_WRAP // 2:
+            full += FRAME_WRAP
+        elif full > self.last + FRAME_WRAP // 2:
+            full -= FRAME_WRAP
+        return full
 
     def _read(self, start: int, length: int) -> bytes:
         """Read ``length`` bytes from ``start`` in pieces peek takes (even address and length)."""

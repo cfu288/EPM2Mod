@@ -95,6 +95,22 @@ class Reader(unittest.TestCase):
         clock.wait(0.3)
         self.assertEqual([f.number for f in reader.poll()][:1], [1])
 
+    def test_numbers_wrap_at_65536(self) -> None:
+        """The encoder's frame numbers wrap at 65,536: the reader goes on with no frame lost (camera long3)."""
+        ram = FakeRam()
+        clock = Clock(ram)
+        ram.record(0.0)
+        ram.number = 65500  # about 1 s before the wrap
+        clock.wait(0.2)
+        reader = W.FrameReader(ram.peek, cammovie.find_samples(ram.peek), clock)
+        numbers: list[int] = []
+        for _ in range(40):  # 4 s, across the wrap
+            numbers += [f.number for f in reader.poll()]
+            clock.wait(0.1)
+        self.assertGreater(numbers[-1], 65536)
+        self.assertEqual(numbers, list(range(numbers[0], numbers[-1] + 1)))
+        self.assertEqual(reader.missed, 0)
+
     def test_no_recording(self) -> None:
         """No samples in the heap: a refusal that names the cause."""
         ram = FakeRam()

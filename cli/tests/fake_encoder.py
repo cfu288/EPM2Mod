@@ -76,7 +76,7 @@ class FakeRam:
             k = (self.number - 1) % W.VIDEO_SAMPLES
             samples = self.mem[SAMPLES_CACHED + 0x40000000]
             struct.pack_into(
-                "<II", samples, k * W.SAMPLE_SIZE + 0x50, self.number, RING - 0x40000000 + self.at
+                "<II", samples, k * W.SAMPLE_SIZE + 0x50, self.number % 65536, RING - 0x40000000 + self.at
             )
             self.at += FRAME
             self.due += 1001 / 30000
