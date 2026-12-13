@@ -2,7 +2,7 @@
 // Node cannot load the package's TypeScript directly, so bundle this file first:
 //
 //   cd web && npx rolldown scripts/lut_fit.mjs --format esm --platform node -o OUT.mjs
-//   node OUT.mjs fit FILE.cube [--fast] > fit.json         fit a LUT (readLut: an F-Log2C LUT is converted); prints the fit, its record and score as JSON
+//   node OUT.mjs fit FILE.cube [--fast] [--settings JSON] > fit.json         fit a LUT (readLut: an F-Log2C LUT is converted); prints the fit, its record and score as JSON
 //   node OUT.mjs convert FILE.cube > sRGB.cube             the LUT as the fit reads it (readLut)
 //   node OUT.mjs score PATCHES.json > score.json           score per-patch ΔE ({"lab": [...], "kind": [...], "de": [...]})
 //   node OUT.mjs render STAGES.json > rgb.json             the model's JPEG colour of raw values
@@ -56,6 +56,7 @@ if (command === 'score') {
   const t0 = performance.now()
   const fit = fitLut(makeModel(data(), firmware()), data(), (r, g, b) => applyCube(cube, r, g, b), {
     fast: flags.includes('--fast'),
+    settings: flags.includes('--settings') ? JSON.parse(flags[flags.indexOf('--settings') + 1]) : undefined,
     onProgress: (stage, nfev, cost) =>
       process.stderr.write(`  ${stage}: ${nfev} evaluations, cost ${cost.toFixed(1)}\n`),
   })
@@ -80,6 +81,6 @@ if (command === 'score') {
     }) + '\n',
   )
 } else {
-  process.stderr.write('usage: fit FILE.cube [--fast] | convert FILE.cube | score PATCHES.json\n')
+  process.stderr.write('usage: fit FILE.cube [--fast] [--settings JSON] | convert FILE.cube | score PATCHES.json\n')
   process.exit(2)
 }

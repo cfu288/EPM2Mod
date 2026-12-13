@@ -107,6 +107,26 @@ class Rule(unittest.TestCase):
         }
         self.assertEqual(lutcmd.choose(scores, self.NOISE).winner, "base")
 
+    def test_a_configuration_slower_than_the_limit_does_not_win(self) -> None:
+        scores = {
+            "base": {"a": self.m(1.0, 1.0, 1.0), "b": self.m(1.0, 1.0, 1.0)},
+            "better": {"a": self.m(1.0, 1.0, 0.5), "b": self.m(1.0, 1.0, 0.5)},
+        }
+        times = {"better": 61.0, "base": 59.0}
+        choice = lutcmd.choose(scores, self.NOISE, times.__getitem__)
+        self.assertEqual(choice.winner, "base")
+        self.assertEqual(choice.rows[1][1:], (False, 6.0, "61 s per fit, over 60 s", 61.0))
+        self.assertIsNone(lutcmd.choose(scores, self.NOISE, lambda _: 90.0).winner)
+
+    def test_only_configurations_that_pass_the_scores_are_timed(self) -> None:
+        scores = {
+            "base": {"a": self.m(1.0, 1.0, 1.0), "b": self.m(1.0, 1.0, 1.0)},
+            "worse": {"a": self.m(1.5, 1.0, 0.0), "b": self.m(1.0, 1.0, 0.0)},
+        }
+        timed: list[str] = []
+        lutcmd.choose(scores, self.NOISE, lambda name: timed.append(name) or 1.0)
+        self.assertEqual(timed, ["base"])
+
     def test_the_jitter_is_the_same_for_a_seed(self) -> None:
         cube = lutfit.parse_cube((LUTS / "velvia-like.cube").read_text())
         a, b = lutcmd.jitter(cube, 1), lutcmd.jitter(cube, 1)

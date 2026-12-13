@@ -4,6 +4,7 @@ import type { CustomLook } from '../lib/customLooks'
 import { nameProblem, NAME_BYTES } from '../lib/lookfile'
 import { FIT_STEPS, fitInWorker, type FitDone } from '../lib/lut'
 import { accuracy, HIGHLIGHT_MISS, lessMeasured } from '../lib/lut/accuracy'
+import { fitTime } from '../lib/lut/settings'
 import {
   applyCube,
   cubeAdvice,
@@ -452,7 +453,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
       {step !== null && (
         <div className="max-w-2xl">
           <p>
-            Fitting your film simulation. This takes about a minute on a fast computer and longer on older hardware.
+            Fitting your film simulation. This takes about {fitTime()} on a fast computer and longer on older hardware.
           </p>
           <progress className="accent-ink mt-2 w-full" max={FIT_STEPS} value={step} aria-label="Fit progress" />
         </div>

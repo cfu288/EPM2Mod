@@ -683,10 +683,15 @@ COMMANDS: dict[str, Command] = {
             _DOWNLOAD,
             ("epm2mod lut tune", "epm2mod lut tune --luts /path/to/luts --jobs 24"),
             {
-                "winner": "the winning configuration",
-                "settings": "its settings, written to data/films/lut-fit-settings.json",
-                "rows": "each configuration: name, passes, summed score, first failure",
+                "winner": "the winning configuration, or null if none passes",
+                "rows": "each configuration",
+                "rows[].name": "its name",
+                "rows[].passes": "true if it passes the rule",
+                "rows[].sum": "its natural, skin, highlights and gray tint, summed over the LUTs",
+                "rows[].failure": "why it fails, or an empty string",
+                "rows[].seconds": "its slowest fit in the website's code path, or null if not timed",
             },
+            {1: "no configuration passes the rule: the settings file is unchanged"},
         ),
         Command(
             "repo generate",
@@ -1263,29 +1268,48 @@ def _lut_tune(args: argparse.Namespace, ctx: Context) -> int:
         extra = sorted(Path(args.luts).glob("*.cube"))
         luts += extra
         corpus += f" and {len(extra)} more"
-    choice, scores, noise = lutcmd.tune(luts, model, tables, args.jobs, log=print)
-    settings = lutcmd.settings_of(choice.winner)
+    timed = [luts[0].parent / name for name in lutcmd.TIMED]
+    choice, scores, noise = lutcmd.tune(
+        luts,
+        model,
+        tables,
+        args.jobs,
+        log=print,
+        seconds=lambda settings: lutcmd.time_fits(root, model, tables, settings, timed),
+    )
+    rows = [
+        {"name": n, "passes": ok, "sum": total, "failure": fail, "seconds": t}
+        for n, ok, total, fail, t in choice.rows
+    ]
     if not args.dry_run:
         films = root / "data" / "films"
-        lutcmd.write_settings(films / "lut-fit-settings.json", settings)
         (films / "lut-fit-tuning.md").write_text(
             lutcmd.evidence(choice, scores, noise, corpus)
         )
+        if choice.winner is not None:
+            took = next(r["seconds"] for r in rows if r["name"] == choice.winner)
+            lutcmd.write_settings(
+                films / "lut-fit-settings.json", lutcmd.settings_of(choice.winner), took
+            )
     if args.json:
         _document(
             args.command_name,
-            True,
+            choice.winner is not None,
             winner=choice.winner,
-            settings=settings,
-            rows=choice.rows,
+            rows=rows,
         )
     else:
-        for name, passes, total, failure in choice.rows:
+        for row in rows:
+            took = "" if row["seconds"] is None else f"{row['seconds']:.1f} s"
             print(
-                f"{name:36s} {'passes' if passes else 'fails '} {total:8.2f} {failure}"
+                f"{row['name']:36s} {'passes' if row['passes'] else 'fails '} {row['sum']:8.2f} {took:>8s} {row['failure']}"
             )
-        print(f"winner: {choice.winner}")
-    return 0
+        print(
+            f"winner: {choice.winner}"
+            if choice.winner
+            else "no configuration passes: the settings file is unchanged"
+        )
+    return 0 if choice.winner else DIFFERS
 
 
 def _films_set(args: argparse.Namespace, ctx: Context) -> int:

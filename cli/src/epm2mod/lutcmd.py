@@ -13,6 +13,9 @@ the settings file and the evidence table beside it. Needs numpy (the ``looks`` e
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import tempfile
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
@@ -35,6 +38,10 @@ CANNOT_REACH = (
     "camera's own colors."
 )
 REFUSED = "{name} is not made for finished pictures. It expects linear or log input, so the result would be wrong."
+#: The most seconds one fit may take in the website's code path (web/scripts/lut_fit.mjs) on the tuning computer.
+TIME_LIMIT = 60.0
+#: The test LUTs that ``time_fits`` times; the slowest counts.
+TIMED = ("velvia-like.cube", "dimmed-white.cube", "teal-orange.cube")
 #: The noise band of a score never counts as less than this (ΔE2000).
 NOISE_FLOOR = 0.02
 #: How far ``noise_band`` moves each LUT value: a quarter of an 8-bit code.
@@ -270,29 +277,35 @@ class Choice:
     """What ``choose`` decided.
 
     Attributes:
-        winner: the name of the winning configuration.
-        rows: per configuration: its name, whether it passes, its summed score, and its first failure ("" if none).
+        winner: the name of the winning configuration, or None if none passes.
+        rows: per configuration: its name, whether it passes, its summed score, its first failure ("" if none),
+            and the seconds of its slowest timed fit (None if it was not timed).
     """
 
-    winner: str
-    rows: tuple[tuple[str, bool, float, str], ...]
+    winner: str | None
+    rows: tuple[tuple[str, bool, float, str, float | None], ...]
 
 
 def choose(
-    scores: dict[str, dict[str, dict[str, float]]], noise: dict[str, dict[str, float]]
+    scores: dict[str, dict[str, dict[str, float]]],
+    noise: dict[str, dict[str, float]],
+    seconds: Callable[[str], float] = lambda _: 0.0,
 ) -> Choice:
     """Choose the configuration by the fixed rule.
 
     Args:
         scores: per configuration name, per LUT, the ``METRICS``; it holds "base".
         noise: per LUT, the noise band of "natural" and "skin".
+        seconds: the seconds of a configuration's slowest fit in the website's code path.
 
     Returns:
-        The winner: among the configurations where no LUT's natural or skin score is worse than base by more than
-        its noise band, the lowest sum of ``METRICS`` over all LUTs. Base always passes.
+        The winner: a configuration fails when a LUT's natural or skin score is worse than base by more than its
+        noise band, or when its slowest fit takes over ``TIME_LIMIT``. Of the rest, the lowest sum of ``METRICS``
+        over all LUTs wins. The configurations that pass the scores are timed in the order of their sums until one
+        is fast enough; the others stay untimed.
     """
     base = scores["base"]
-    rows: list[tuple[str, bool, float, str]] = []
+    rows: list[list[Any]] = []
     for name, per_lut in scores.items():
         failure = ""
         for lut, m in per_lut.items():
@@ -302,10 +315,76 @@ def choose(
                         failure or f"{lut} {key} {base[lut][key]:.2f} to {m[key]:.2f}"
                     )
         total = sum(m[key] for m in per_lut.values() for key in METRICS)
-        rows.append((name, not failure, total, failure))
-    passing = [r for r in rows if r[1]]
-    winner = min(passing, key=lambda r: (r[2], r[0]))[0]
-    return Choice(winner, tuple(rows))
+        rows.append([name, not failure, total, failure, None])
+    winner = None
+    for row in sorted((r for r in rows if r[1]), key=lambda r: (r[2], r[0])):
+        row[4] = seconds(row[0])
+        if row[4] > TIME_LIMIT:
+            row[1], row[3] = False, f"{row[4]:.0f} s per fit, over {TIME_LIMIT:.0f} s"
+            continue
+        winner = row[0]
+        break
+    return Choice(winner, tuple((r[0], r[1], r[2], r[3], r[4]) for r in rows))
+
+
+def time_fits(
+    root: Path,
+    model: dict[str, Any],
+    tables: dict[str, list[int]],
+    settings: dict[str, Any],
+    luts: Sequence[Path],
+) -> float:
+    """Return the seconds of the slowest fit of the LUTs in the website's code path (web/scripts/lut_fit.mjs).
+
+    Raises:
+        subprocess.CalledProcessError: if Node, the web packages or a fit fail.
+    """
+    node = [str(root / "tools" / "node.sh")]
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        bundle = str(folder / "lut_fit.mjs")
+        subprocess.run(
+            [
+                *node,
+                "npx",
+                "rolldown",
+                "scripts/lut_fit.mjs",
+                "--format",
+                "esm",
+                "--platform",
+                "node",
+                "-o",
+                bundle,
+            ],
+            cwd=root / "web",
+            check=True,
+            capture_output=True,
+        )
+        for path, content in (
+            ("data/films/lut-model.json", json.dumps(model)),
+            ("web/apps/site/public/lut/firmware-tables.json", json.dumps(tables)),
+        ):
+            (folder / path).parent.mkdir(parents=True, exist_ok=True)
+            (folder / path).write_text(content)
+        slowest = 0.0
+        for lut in luts:
+            done = subprocess.run(
+                [
+                    *node,
+                    "node",
+                    bundle,
+                    "fit",
+                    str(lut),
+                    "--settings",
+                    json.dumps(settings),
+                ],
+                env={**os.environ, "EPM2_ROOT": str(folder)},
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            slowest = max(slowest, float(json.loads(done.stdout)["seconds"]))
+        return slowest
 
 
 def tune(
@@ -315,8 +394,11 @@ def tune(
     jobs: int | None = None,
     grid: Sequence[tuple[str, dict[str, Any]]] = GRID,
     log: Callable[[str], None] = lambda _: None,
+    seconds: Callable[[dict[str, Any]], float] = lambda _: 0.0,
 ) -> tuple[Choice, dict[str, dict[str, dict[str, float]]], dict[str, dict[str, float]]]:
     """Fit every LUT with every configuration of the grid, and the base once more with a jitter for the noise bands.
+
+    The fits run side by side; ``seconds`` times a configuration's settings afterwards, alone on the computer.
 
     Returns:
         The choice, the scores (per configuration, per LUT) and the noise bands (per LUT).
@@ -338,7 +420,15 @@ def tune(
         }
         for lut in scores["base"]
     }
-    return choose(scores, noise), scores, noise
+    full = dict(grid)
+
+    def timed(name: str) -> float:
+        """Time one configuration and log it."""
+        took = seconds({**OFF, **full[name]})
+        log(f"{name}: {took:.1f} s per fit")
+        return took
+
+    return choose(scores, noise, timed), scores, noise
 
 
 def settings_of(
@@ -348,10 +438,13 @@ def settings_of(
     return {**OFF, **dict(grid)[name]}
 
 
-def write_settings(path: Path, settings: dict[str, Any]) -> None:
-    """Write the settings into the settings file, keeping its description."""
+def write_settings(path: Path, settings: dict[str, Any], seconds: float) -> None:
+    """Write the settings and the winner's measured seconds per fit into the settings file, keeping its description."""
     about = json.loads(path.read_text()).get("about", "") if path.exists() else ""
-    path.write_text(json.dumps({"about": about, **settings}, indent=2) + "\n")
+    path.write_text(
+        json.dumps({"about": about, **settings, "seconds": round(seconds)}, indent=2)
+        + "\n"
+    )
 
 
 def evidence(
@@ -368,18 +461,22 @@ def evidence(
         "",
         f"Corpus: {corpus}. Rule: a configuration passes when no LUT's natural or skin score (mean ΔE2000) is worse"
         " than the base configuration's by more than that LUT's noise band (the change after moving every LUT value"
-        f" by up to a quarter of an 8-bit code, at least {NOISE_FLOOR}). Among those that pass, the lowest sum of"
-        " natural, skin, highlights and gray tint over all LUTs wins.",
+        f" by up to a quarter of an 8-bit code, at least {NOISE_FLOOR}), and its slowest fit of {', '.join(TIMED)}"
+        f" in the website's code path takes {TIME_LIMIT:.0f} s or less on the tuning computer. Among those that pass,"
+        " the lowest sum of natural, skin, highlights and gray tint over all LUTs wins. Configurations are timed in"
+        " the order of their sums until one is fast enough.",
         "",
         f"Winner: **{choice.winner}**.",
         "",
-        "| Configuration | Passes | Sum | First failure |",
-        "|---|---|---|---|",
+        "| Configuration | Passes | Sum | Seconds per fit | First failure |",
+        "|---|---|---|---|---|",
     ]
     lines += [
-        f"| {n} | {'yes' if ok else 'no'} | {total:.2f} | {fail} |"
-        for n, ok, total, fail in choice.rows
+        f"| {n} | {'yes' if ok else 'no'} | {total:.2f} | {'' if t is None else f'{t:.1f}'} | {fail} |"
+        for n, ok, total, fail, t in choice.rows
     ]
+    if choice.winner is None:
+        return "\n".join(lines) + "\n"
     lines += [
         "",
         "Per LUT, base → winner (natural, skin, highlights, gray tint), and the noise band of natural and skin:",

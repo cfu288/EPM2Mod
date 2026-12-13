@@ -853,9 +853,15 @@ epm2mod lut tune [-h] [--luts DIR] [--jobs JOBS] [--dry-run] [--json]
 
 `--json` keys beside the keys of every document:
 
-- `winner`: the winning configuration
-- `settings`: its settings, written to data/films/lut-fit-settings.json
-- `rows`: each configuration: name, passes, summed score, first failure
+- `winner`: the winning configuration, or null if none passes
+- `rows`: each configuration
+- `rows[].name`: its name
+- `rows[].passes`: true if it passes the rule
+- `rows[].sum`: its natural, skin, highlights and gray tint, summed over the LUTs
+- `rows[].failure`: why it fails, or an empty string
+- `rows[].seconds`: its slowest fit in the website's code path, or null if not timed
+
+- Exit 1: no configuration passes the rule: the settings file is unchanged.
 
 Examples:
 

@@ -1217,7 +1217,7 @@ def load_settings(path: Path) -> dict[str, Any]:
         ValueError: if the file lacks a setting or has one that the fitter does not know.
     """
     data = json.loads(path.read_text())
-    settings = {k: v for k, v in data.items() if k != "about"}
+    settings = {k: v for k, v in data.items() if k not in ("about", "seconds")}
     if set(settings) != set(SETTING_KEYS):
         raise ValueError(f"{path}: the settings are {sorted(SETTING_KEYS)}")
     return settings
