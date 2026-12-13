@@ -1,7 +1,7 @@
 """Layers 1 and 2 of the camera API for the movie recording that feeds the USB webcam.
 
 Layer 1, at the top: the encoder's memory words, read with peek only (``find_samples``, ``read_samples``,
-``newest_frame``, ``media_state``, ``write_switch``). Layer 2, below: ``MovieRecorder``, which checks the camera's
+``media_state``, ``write_switch``). Layer 2, below: ``MovieRecorder``, which checks the camera's
 state before each action and waits for each result, and raises a ``camrecipes.CameraStateError`` subclass with the
 words it read when the camera cannot do what was asked. Each rule names its camera record. The records are on
 feat/usb-live-view and feat/camera-api: the camera log of usb-tools-2 to usb-tools-6 and
@@ -131,20 +131,6 @@ def read_samples(peek: Peek, first: int) -> dict[int, tuple[int, int]] | None:
         if number and 0xA0000000 <= start < 0xC0000000:
             table[number] = (start, count - 1 if flying == 1 and count else 0)
     return table
-
-
-def newest_frame(peek: Peek, first: int) -> int:
-    """Return the highest frame number in the samples at ``first`` (0 when they hold none or moved).
-
-    Example:
-        >>> newest_frame(link.peek, first)
-        1207
-
-    Camera:
-        As ``read_samples``.
-    """
-    table = read_samples(peek, first)
-    return max(table, default=0) if table else 0
 
 
 def media_state(peek: Peek) -> int:
@@ -278,11 +264,9 @@ class MovieRecorder:
         Raises:
             UnavailableError: the link failed.
         """
-        if not self.first:
-            return False
-        before = newest_frame(self.peek, self.first)
+        before = self._entries()
         self.cam.wait(camrecipes.POLL * 4)
-        return newest_frame(self.peek, self.first) != before
+        return bool(self._entries() - before)
 
     def resume(self) -> None:
         """Start recording again after the camera ended it: back to live view first, then the movie key.
@@ -406,8 +390,8 @@ class MovieRecorder:
             self._say(f"Debug Log written back to {self.kept['debug log']}")
 
     def _say(self, text: str) -> None:
-        """One timed line."""
-        self.cam.say(text)
+        """One line with the clock's time, so a run log shows how long each step took."""
+        self.cam.say(f"[{self.cam.clock():.2f}] {text}")
 
     def _wait_state(self, states: tuple[int, ...], wait_for: float) -> None:
         """Wait until the GUI state is one of ``states``.
@@ -444,11 +428,11 @@ class MovieRecorder:
                 "no movie key", {"media writing": 1}, "wait until the photo is saved"
             )
         for attempt in range(2):
-            before = self._newest()
+            before = self._entries()
             self._press(why if not attempt else f"{why}, again")
             end = self.cam.clock() + START_WATCH
             while self.cam.clock() < end:
-                if self._newest() not in (0, before):
+                if self._entries() - before:
                     return
                 self.cam.wait(camrecipes.POLL * 2)
             self.cam.wait(REC_READY)
@@ -456,17 +440,23 @@ class MovieRecorder:
             "the camera did not start recording: switch it off and on, then start again"
         )
 
-    def _newest(self) -> int:
-        """The newest frame number, finding the samples first when a recording made them."""
+    def _entries(self) -> set[tuple[int, int]]:
+        """The samples' (frame number, start) pairs now, finding the samples once a recording made them.
+
+        A new frame is a pair that was not there before. The highest number is no sign: a new recording numbers
+        from 1 while the samples it has not reached keep the old recording's numbers for 2 s (camera R1 2026-12-13:
+        waiting for the highest number to change made a planned restart take 5.28 s).
+        """
         if not self.first:
             try:
                 self.first = find_samples(self.peek)
             except UnavailableError:
-                return 0
-        newest = newest_frame(self.peek, self.first)
-        if not newest:  # the samples moved
+                return set()
+        table = read_samples(self.peek, self.first)
+        if table is None:  # the samples moved
             self.first = 0
-        return newest
+            return set()
+        return {(n, v[0]) for n, v in table.items()}
 
     def _press(self, why: str) -> None:
         """Press and release the movie key."""

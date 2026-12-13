@@ -185,6 +185,8 @@ class FakeLink:
         self.gui, self.media, self.switch, self.battery = 0x6003, 0xF000, 0, 100
         self.log: list[tuple[str, str]] = []
         self.ignore_presses = 0  # movie presses the camera ignores (just after a stop)
+        #: Seconds from a start press to the encoder's first frame (I: the camera's is not measured alone).
+        self.start_latency = 0.0
         allow = json.loads((ROOT / "data" / "cam" / "allow.json").read_text())
         self.guard = camshell.Guard(camshell.AllowList.load(allow))
         self.settings = {447: 0}  # Debug Log Off
@@ -232,7 +234,7 @@ class FakeLink:
                 if self.ram.recording:
                     self.ram.recording = False
                 else:
-                    self.ram.record(self.clock())
+                    self.ram.record(self.clock() + self.start_latency)
         return ""
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
