@@ -419,7 +419,7 @@ class MovieRecorder:
         """
         if (media := media_state(self.peek)) != MEDIA_READY:
             raise CardNotReady(
-                "no recording",
+                "no card the camera can use",
                 {"media state": media},
                 "switch the camera off, put in a card with free space, and switch it on: the camera needs a card to stream, though the webcam saves nothing to it",
             )

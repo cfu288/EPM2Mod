@@ -63,8 +63,9 @@ export function Webcam({ onBack }: { onBack: () => void }) {
       {!unavailable && (
         <ol className="list-decimal space-y-4 pl-5">
           <li>
-            Switch the camera off, plug it into this computer with its USB cable, and switch it on. If the camera asks
-            how to connect, choose MTP (not Storage).
+            {live
+              ? 'The camera is plugged in.'
+              : 'Switch the camera off, plug it into this computer with its USB cable, and switch it on. If the camera asks how to connect, choose MTP (not Storage).'}
           </li>
           <li className="space-y-3">
             <p>{live ? 'The picture size, while it runs:' : 'Choose a picture size and select Start.'}</p>
@@ -141,8 +142,8 @@ export function Webcam({ onBack }: { onBack: () => void }) {
             </div>
             <p>
               For Zoom or Meet: in OBS select Start Virtual Camera, then choose OBS Virtual Camera as the camera in the
-              call. The first time, OBS may ask you to allow its camera (on a Mac: System Settings, Privacy & Security),
-              and the call app may need a restart before OBS Virtual Camera shows in its list.
+              call. The first time, OBS may ask you to allow its virtual camera: follow the steps OBS shows. The call
+              app may need a restart before OBS Virtual Camera shows in its list.
             </p>
           </li>
         </ol>
