@@ -1,5 +1,5 @@
 // The tether page: each photo the camera takes goes into a folder that the photographer's editor watches.
-import { useCallback, useEffect, useId, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useId, useReducer } from 'react'
 import { ArrowPathIcon, CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/react/20/solid'
 import { PageFrame } from '@epm2mod/ui'
 import { api, type Keep, type TetherState } from './api'
@@ -93,11 +93,6 @@ function ConnectSteps() {
 export function TetherPage({ onBack }: { onBack: () => void }) {
   const [state, dispatch] = useReducer(reduce, initial)
   const folderId = useId()
-  const folderRef = useRef<HTMLInputElement>(null)
-  // after Use another folder, the empty folder field has the focus
-  useEffect(() => {
-    if (state.phase === 'setup' && state.newSession) folderRef.current?.focus()
-  }, [state.phase, state.newSession])
   const fail = useCallback((error: unknown) => {
     dispatch({ type: 'problem', problem: message(error) })
   }, [])
@@ -134,7 +129,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
   const run = state.run
 
   return (
-    <PageFrame subtitle="Installer">
+    <PageFrame subtitle="Tethered shooting">
       <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
         {state.problem && (
           <p role="alert" className="border-ink border-l-4 pl-3 text-sm">
@@ -154,7 +149,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
           </Step>
         ) : state.phase === 'setup' ? (
           <Step
-            title="Tethered shooting"
+            title="Where should the photos go?"
             actions={
               <>
                 <button type="button" onClick={onBack} className={`${secondary} sm:mr-auto`}>
@@ -179,32 +174,16 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 <input
                   id={folderId}
                   value={state.folder}
-                  onChange={(event) => {
-                    dispatch({ type: 'folder', folder: event.target.value })
-                  }}
+                  readOnly
+                  onClick={choose}
                   aria-describedby={`${folderId}-hint`}
-                  ref={folderRef}
-                  placeholder="Choose the folder your editor watches"
-                  className="border-ink w-full border bg-white px-2 py-2"
+                  placeholder="No folder chosen"
+                  className="border-ink w-full cursor-pointer border bg-white px-2 py-2"
                 />
                 <button type="button" onClick={choose} className="btn shrink-0 justify-center px-4 py-2">
                   Choose…
                 </button>
               </div>
-              {state.newSession && state.lastFolder && (
-                <p className="text-sm">
-                  Last folder: <span className="break-all">{state.lastFolder}</span>{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      dispatch({ type: 'folder', folder: state.lastFolder })
-                    }}
-                    className="underline"
-                  >
-                    Use it again
-                  </button>
-                </p>
-              )}
               <div id={`${folderId}-hint`} className="text-ink-soft space-y-1 text-sm">
                 <p>To see each photo in your editor as it arrives, choose the folder it watches:</p>
                 <ul className="list-disc pl-5">
@@ -235,7 +214,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
           </Step>
         ) : (
           <Step
-            title="Tethered shooting"
+            title="Shooting"
             actions={
               live ? (
                 <>
@@ -310,7 +289,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 The camera saves {run?.camera_saves === 'raw' ? 'RAW only' : 'JPEG only'}, and you keep{' '}
                 {run?.only === 'raw' ? 'RAW only' : 'JPEG only'}. On the camera, set MENU → Shooting Menu 1 → Image
                 quality to {run?.only === 'raw' ? 'RAW' : 'a JPEG option'} or a RAW+JPEG option. This page notices the
-                change within about 10 seconds. Or press Stop tethering, then Change settings.
+                change within about 10 seconds. Or press Stop tethering, then Change folder or settings.
               </p>
             )}
             <dl className="space-y-1">
@@ -326,20 +305,6 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 >
                   Open the folder
                 </button>
-                {!live && (
-                  <>
-                    {' · '}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        dispatch({ type: 'again' })
-                      }}
-                      className="underline"
-                    >
-                      Use another folder
-                    </button>
-                  </>
-                )}
               </div>
               <div>
                 <dt className="inline font-bold">Keeping: </dt>
@@ -354,7 +319,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                       }}
                       className="underline"
                     >
-                      Change settings
+                      Change folder or settings
                     </button>
                   </>
                 )}

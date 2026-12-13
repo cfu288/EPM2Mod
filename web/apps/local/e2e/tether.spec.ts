@@ -14,6 +14,7 @@ async function fakeServer(page: Page) {
     last: null as string | null,
     error: null as string | null,
   }
+  let chosen = 0
   await page.route('/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/build') return route.fulfill({ json: { name: 'b', what: 'w', sha256: null } })
@@ -45,7 +46,10 @@ async function fakeServer(page: Page) {
       return route.fulfill({ json: run })
     }
     if (path === '/api/tether/open') return route.fulfill({ json: { ok: true } })
-    if (path === '/api/tether/choose') return route.fulfill({ json: { folder: '/path/to/Studio/Session 12/Capture' } })
+    if (path === '/api/tether/choose') {
+      chosen += 1
+      return route.fulfill({ json: { folder: `/path/to/Studio/Session ${String(11 + chosen)}/Capture` } })
+    }
     return route.fulfill({ status: 404, json: { error: 'no such call' } })
   })
   return run
@@ -98,10 +102,10 @@ for (const width of [1280, 390]) {
     )
     await expect(page.getByText("The JPEG files stay on the camera's card: you chose RAW only.")).toBeVisible()
     await shot(page, `${String(width)}-6-stopped`)
-    await page.getByRole('button', { name: 'Use another folder' }).click()
-    await expect(page.getByLabel('Folder for the photos')).toHaveValue('')
+    await page.getByRole('button', { name: 'Change folder or settings' }).click()
+    await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 12/Capture')
     await shot(page, `${String(width)}-7-new-session`)
-    await page.keyboard.type('/path/to/Studio/Session 13/Capture')
+    await page.getByRole('button', { name: 'Choose…' }).click()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 13/Capture')
     await page.getByRole('button', { name: 'Start' }).click()
     run.status = 'connected'
@@ -118,7 +122,7 @@ for (const width of [1280, 390]) {
     await expect(page.getByRole('alert')).toContainText('you keep RAW only')
     await shot(page, `${String(width)}-9-nothing-kept`)
     await page.getByRole('button', { name: 'Stop tethering' }).click()
-    await page.getByRole('button', { name: 'Change settings' }).click()
+    await page.getByRole('button', { name: 'Change folder or settings' }).click()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 13/Capture')
   })
 }

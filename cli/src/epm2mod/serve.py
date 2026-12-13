@@ -536,7 +536,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/tether/choose":
             folder = choose_folder()
             if folder is None:
-                self._json(HTTPStatus.NOT_IMPLEMENTED, {"error": "type the folder"})
+                self._json(
+                    HTTPStatus.NOT_IMPLEMENTED,
+                    {"error": "the folder dialog is on macOS only"},
+                )
             else:
                 self._json(HTTPStatus.OK, {"folder": folder})
             return

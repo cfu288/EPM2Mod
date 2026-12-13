@@ -10,12 +10,8 @@ export interface State {
   /** The server's last answer about the run. */
   run: TetherState | null
   problem: string | null
-  /** Setup after Use another folder: the folder field is empty and focused. */
-  newSession: boolean
   /** The server does not offer tethering on this system (it runs on macOS only). */
   unavailable: boolean
-  /** The folder before Use another folder, to choose it again. */
-  lastFolder: string
 }
 
 export type Action =
@@ -25,7 +21,6 @@ export type Action =
   | { type: 'started'; run: TetherState }
   | { type: 'polled'; run: TetherState }
   | { type: 'problem'; problem: string | null }
-  | { type: 'again' }
   | { type: 'settings' }
 
 export const initial: State = {
@@ -34,9 +29,7 @@ export const initial: State = {
   keep: 'both',
   run: null,
   problem: null,
-  newSession: false,
   unavailable: false,
-  lastFolder: '',
 }
 
 const RUNNING = new Set<TetherState['status']>(['waiting', 'connected', 'reconnecting'])
@@ -67,24 +60,13 @@ export function reduce(state: State, action: Action): State {
     case 'keep':
       return { ...state, keep: action.keep }
     case 'started':
-      return { ...state, phase: 'running', run: action.run, problem: null, newSession: false }
+      return { ...state, phase: 'running', run: action.run, problem: null }
     case 'polled':
       return state.phase === 'running' ? { ...state, run: action.run } : state
     case 'problem':
       return { ...state, problem: action.problem }
     case 'settings':
-      // back to setup with the same folder and files to keep, to change one of them
-      return { ...state, phase: 'setup', run: null, problem: null, newSession: false }
-    case 'again':
-      // back to setup for the next set: the same files to keep, and a folder to choose again
-      return {
-        ...state,
-        phase: 'setup',
-        folder: '',
-        lastFolder: state.folder,
-        run: null,
-        problem: null,
-        newSession: true,
-      }
+      // back to setup with the same folder and files to keep, to change either
+      return { ...state, phase: 'setup', run: null, problem: null }
   }
 }

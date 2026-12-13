@@ -45,31 +45,10 @@ describe('the tether page flow', () => {
     expect(running(state.run)).toBe(true)
   })
 
-  it('goes back to setup for the next set with the same files to keep and no folder, and a late poll does not reopen the run', () => {
-    let state = reduce({ ...initial, folder: '/f', keep: 'jpeg' }, { type: 'started', run: run('connected') })
-    state = reduce(state, { type: 'polled', run: run('stopped', { photos: 3 }) })
-    state = reduce(state, { type: 'again' })
-    expect([state.phase, state.folder, state.keep, state.run, state.newSession]).toEqual([
-      'setup',
-      '',
-      'jpeg',
-      null,
-      true,
-    ])
-    expect(reduce(state, { type: 'polled', run: run('connected') })).toBe(state)
-  })
-
   it('goes back to setup with the same folder to change the settings', () => {
     let state = reduce({ ...initial, folder: '/f', keep: 'raw' }, { type: 'started', run: run('stopped') })
     state = reduce(state, { type: 'settings' })
     expect([state.phase, state.folder, state.keep]).toEqual(['setup', '/f', 'raw'])
-  })
-
-  it('keeps the last folder to choose it again after Use another folder', () => {
-    let state = reduce({ ...initial, folder: '/f' }, { type: 'started', run: run('stopped') })
-    state = reduce(state, { type: 'again' })
-    expect([state.folder, state.lastFolder]).toEqual(['', '/f'])
-    expect(reduce(state, { type: 'folder', folder: state.lastFolder }).folder).toBe('/f')
   })
 
   it('clears a problem when the folder changes', () => {

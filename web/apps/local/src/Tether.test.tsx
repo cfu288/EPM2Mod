@@ -42,7 +42,9 @@ function server(options: { choose?: string | null; saves?: TetherState['only']; 
         return reply(run)
       }
       if (path === '/api/tether/choose')
-        return options.choose == null ? reply({ error: 'type the folder' }, 501) : reply({ folder: options.choose })
+        return options.choose == null
+          ? reply({ error: 'the folder dialog is on macOS only' }, 501)
+          : reply({ folder: options.choose })
       if (path === '/api/build') return reply({ name: 'b', what: 'w', sha256: null })
       if (path === '/api/cards') return reply([])
       return reply({ error: 'no such call' }, 404)
@@ -63,12 +65,12 @@ const folder = () => screen.getByLabelText('Folder for the photos')
 
 describe('the tether page', () => {
   it('starts with no folder, connects, takes photos and stops', async () => {
-    const { started } = server()
+    const { started } = server({ choose: '/path/to/Session/Capture' })
     const user = userEvent.setup()
     render(<App />)
     await screen.findByLabelText('Folder for the photos')
     expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled()
-    await user.type(await screen.findByLabelText('Folder for the photos'), '/path/to/Session/Capture')
+    await user.click(await screen.findByRole('button', { name: 'Choose…' }))
     await user.click(screen.getByRole('radio', { name: 'JPEG only' }))
     await user.click(screen.getByRole('button', { name: 'Start' }))
     expect(started).toEqual([{ folder: '/path/to/Session/Capture', only: 'jpeg' }])
@@ -87,17 +89,17 @@ describe('the tether page', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Stopped. The photos received are in the folder. You can unplug the camera.',
     )
-    await user.click(screen.getByRole('button', { name: 'Use another folder' }))
-    expect(folder()).toHaveValue('')
-    expect(folder()).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Change folder or settings' }))
+    expect(folder()).toHaveValue('/path/to/Session/Capture')
+    expect(folder()).toHaveAttribute('readonly')
     expect(screen.getByRole('radio', { name: 'JPEG only' })).toBeChecked()
   })
 
   it('warns when the camera saves only a type that Files to keep leaves out', async () => {
-    server({ saves: 'jpeg' })
+    server({ saves: 'jpeg', choose: '/path/to/Session/Capture' })
     const user = userEvent.setup()
     render(<App />)
-    await user.type(await screen.findByLabelText('Folder for the photos'), '/path/to/Session/Capture')
+    await user.click(await screen.findByRole('button', { name: 'Choose…' }))
     await user.click(screen.getByRole('radio', { name: 'RAW only' }))
     await user.click(screen.getByRole('button', { name: 'Start' }))
     expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
@@ -107,12 +109,11 @@ describe('the tether page', () => {
     expect(screen.getByRole('button', { name: 'Take a photo' })).toBeDisabled()
   })
 
-  it('needs a full path, and Choose fills the folder or says to type it', async () => {
+  it('waits for a folder, which Choose fills', async () => {
     server({ choose: '/path/to/Session/Capture' })
     const user = userEvent.setup()
     render(<App />)
-    await user.type(await screen.findByLabelText('Folder for the photos'), 'Capture')
-    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Start' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Choose…' }))
     expect(folder()).toHaveValue('/path/to/Session/Capture')
     expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled()
@@ -123,7 +124,7 @@ describe('the tether page', () => {
     const user = userEvent.setup()
     render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Choose…' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('type the folder')
+    expect(await screen.findByRole('alert')).toHaveTextContent('the folder dialog is on macOS only')
   })
 
   it('is offered on macOS only', async () => {
