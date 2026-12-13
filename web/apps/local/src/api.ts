@@ -60,6 +60,8 @@ export type Keep = 'both' | 'jpeg' | 'raw'
 
 /** A tether run (`camtether.Tether.state`), or idle with the suggested folder. */
 export interface TetherState {
+  /** False where tethering is not offered (it runs on macOS only); only an idle state carries it. */
+  available?: boolean
   status: 'idle' | 'waiting' | 'connected' | 'reconnecting' | 'stopped' | 'failed'
   folder: string
   only: Keep

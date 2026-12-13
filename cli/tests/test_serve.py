@@ -368,6 +368,9 @@ class TetherTests(unittest.TestCase):
         self.camera = FakeCamera({"P1010001.JPG": b"old"})
         app = serve.App(PATHS, static=Path(self.folder.name), open_camera=self.camera.link)
         self.server = Running(app)
+        available = mock.patch.object(serve, "TETHER_AVAILABLE", True)
+        available.start()
+        self.addCleanup(available.stop)
 
     def tearDown(self) -> None:
         if self.server.app.tether:
@@ -404,7 +407,13 @@ class TetherTests(unittest.TestCase):
         self.assertEqual(self.server.request("POST", "/api/tether/shoot")[0], 409)
         with mock.patch.object(serve.subprocess, "Popen") as popen:
             self.assertEqual(self.server.request("POST", "/api/tether/open")[0], 200)
-        self.assertEqual(popen.call_args.args[0][-1], str(target))
+        self.assertEqual(popen.call_args.args[0], ["open", str(target)])
+
+    def test_only_on_macos(self) -> None:
+        with mock.patch.object(serve, "TETHER_AVAILABLE", False):
+            self.assertFalse(self.state()["available"])
+            status, data = self.server.request("POST", "/api/tether/start", {"folder": "/tmp/x"})
+        self.assertEqual((status, json.loads(data)["error"]), (400, "tethering works on macOS only"))
 
     def test_wrong_starts_are_refused(self) -> None:
         for body in ({}, {"folder": "relative/path"}, {"folder": "/tmp/x", "only": "tiff"}):

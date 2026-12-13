@@ -6,6 +6,7 @@ type Status = 'idle' | 'waiting' | 'connected' | 'reconnecting' | 'stopped' | 'f
 async function fakeServer(page: Page) {
   const run = {
     status: 'idle' as Status,
+    available: true,
     folder: '',
     only: 'both',
     photos: 0,
@@ -81,7 +82,7 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: 'Take a photo' }).click()
     await expect(page.getByText('2 photos received, the last one P1010002')).toBeVisible()
     Object.assign(run, { skipped: 2, last_skipped: 'P1010002.JPG' })
-    await expect(page.getByText('2 files skipped, the last one P1010002.JPG', { exact: false })).toBeVisible()
+    await expect(page.getByText('2 files left on the card, the last one P1010002.JPG', { exact: false })).toBeVisible()
     await shot(page, `${String(width)}-4-received`)
     run.status = 'reconnecting'
     Object.assign(run, { wait_left: 252 })
@@ -98,7 +99,7 @@ for (const width of [1280, 390]) {
     await expect(page.getByText('the last one P1010003.JPG', { exact: false })).toBeVisible()
     await shot(page, `${String(width)}-6-stopped`)
     await page.getByRole('button', { name: 'Use another folder' }).click()
-    await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 12/Capture')
+    await expect(page.getByLabel('Folder for the photos')).toHaveValue('')
     await shot(page, `${String(width)}-7-new-session`)
     await page.keyboard.type('/path/to/Studio/Session 13/Capture')
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 13/Capture')

@@ -19,6 +19,11 @@ describe('the tether page flow', () => {
     expect(typed.folder).toBe('/x')
   })
 
+  it('knows when the system does not offer tethering', () => {
+    expect(reduce(initial, { type: 'loaded', run: run('idle', { available: false }) }).unavailable).toBe(true)
+    expect(reduce(initial, { type: 'loaded', run: run('idle', { available: true }) }).unavailable).toBe(false)
+  })
+
   it('comes back to a run that is still going after a reload', () => {
     const state = reduce(initial, { type: 'loaded', run: run('connected', { only: 'raw' }) })
     expect([state.phase, state.keep, state.folder]).toEqual(['running', 'raw', '/path/to/Capture'])
@@ -40,13 +45,13 @@ describe('the tether page flow', () => {
     expect(running(state.run)).toBe(true)
   })
 
-  it('goes back to setup for the next set with the same choices, and a late poll does not reopen the run', () => {
+  it('goes back to setup for the next set with the same files to keep and no folder, and a late poll does not reopen the run', () => {
     let state = reduce({ ...initial, folder: '/f', keep: 'jpeg' }, { type: 'started', run: run('connected') })
     state = reduce(state, { type: 'polled', run: run('stopped', { photos: 3 }) })
     state = reduce(state, { type: 'again' })
     expect([state.phase, state.folder, state.keep, state.run, state.newSession]).toEqual([
       'setup',
-      '/f',
+      '',
       'jpeg',
       null,
       true,

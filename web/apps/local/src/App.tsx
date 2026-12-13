@@ -105,7 +105,8 @@ function StartStep(props: {
   onCard: (card: string) => void
   onNext: () => void
   ready: boolean
-  onTether: () => void
+  /** Open the tether screen; undefined where tethering is not offered (it runs on macOS only). */
+  onTether?: () => void
 }) {
   return (
     <Step
@@ -174,12 +175,14 @@ function StartStep(props: {
           }}
         />
       </div>
-      <p className="text-sm">
-        <button type="button" onClick={props.onTether} className="underline">
-          Shoot tethered
-        </button>
-        : each photo you take lands on this computer. It needs the EPM2Mod USB developer build on the camera.
-      </p>
+      {props.onTether && (
+        <p className="text-sm">
+          <button type="button" onClick={props.onTether} className="underline">
+            Shoot tethered
+          </button>
+          : each photo you take lands on this computer. It needs the EPM2Mod USB developer build on the camera.
+        </p>
+      )}
     </Step>
   )
 }
@@ -529,6 +532,19 @@ function Installer({ onTether }: { onTether: () => void }) {
     )
   }, [])
 
+  // tethering is offered where the server says so (macOS); a server without it answers an error
+  const [tether, setTether] = useState(false)
+  useEffect(() => {
+    api.tether().then(
+      (run) => {
+        setTether(run.available !== false)
+      },
+      () => {
+        setTether(false)
+      },
+    )
+  }, [])
+
   useEffect(() => {
     api.build().then(setBuild, (error: unknown) => {
       dispatch({ type: 'problem', problem: message(error) })
@@ -625,7 +641,7 @@ function Installer({ onTether }: { onTether: () => void }) {
               go('firmware')
             }}
             ready={build !== null && startReady(state)}
-            onTether={onTether}
+            onTether={tether ? onTether : undefined}
           />
         )}
         {step === 'firmware' && (

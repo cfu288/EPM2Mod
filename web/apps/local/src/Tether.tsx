@@ -93,9 +93,9 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
   const [state, dispatch] = useReducer(reduce, initial)
   const folderId = useId()
   const folderRef = useRef<HTMLInputElement>(null)
-  // after Start a new session, typing replaces the last folder
+  // after Use another folder, the empty folder field has the focus
   useEffect(() => {
-    if (state.phase === 'setup' && state.newSession) folderRef.current?.select()
+    if (state.phase === 'setup' && state.newSession) folderRef.current?.focus()
   }, [state.phase, state.newSession])
   const fail = useCallback((error: unknown) => {
     dispatch({ type: 'problem', problem: message(error) })
@@ -140,7 +140,18 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
             {state.problem}
           </p>
         )}
-        {state.phase === 'setup' ? (
+        {state.run === null && state.unavailable ? (
+          <Step
+            title="Tethered shooting"
+            actions={
+              <button type="button" onClick={onBack} className={secondary}>
+                Back to the installer
+              </button>
+            }
+          >
+            <p>Tethered shooting works on macOS only.</p>
+          </Step>
+        ) : state.phase === 'setup' ? (
           <Step
             title="Tethered shooting"
             actions={
@@ -148,6 +159,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 <button type="button" onClick={onBack} className={`${secondary} sm:mr-auto`}>
                   Back to the installer
                 </button>
+                {!canStart(state) && <p className="text-ink-soft self-center text-sm">Choose a folder to start.</p>}
                 <button type="button" disabled={!canStart(state)} onClick={start} className={primary}>
                   Start
                 </button>
@@ -330,9 +342,9 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               {(run?.skipped ?? 0) > 0 && run?.last_skipped && (
                 <div>
                   <dt className="sr-only">Not kept</dt>
-                  <dd>
-                    {count(run.skipped ?? 0, 'file', 'files')} skipped, the last one {run.last_skipped} (Files to keep:{' '}
-                    {KEEP.find((k) => k.keep === run.only)?.title ?? ''}). They stay on the camera&apos;s card.
+                  <dd className="text-ink-soft">
+                    {count(run.skipped ?? 0, 'file', 'files')} left on the card, the last one {run.last_skipped} (you
+                    keep {KEEP.find((k) => k.keep === run.only)?.title ?? ''})
                   </dd>
                 </div>
               )}

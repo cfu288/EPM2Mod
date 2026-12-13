@@ -256,9 +256,10 @@ class App:
         return macptp.open_mtp(camshell.AllowList.load(allow))
 
     def tether_state(self) -> dict[str, Any]:
-        """The tether run's state, or idle with no folder."""
+        """The tether run's state, or idle with no folder; ``available`` is False where tethering is not offered."""
         if self.tether is None:
             return {
+                "available": TETHER_AVAILABLE,
                 "status": "idle",
                 "folder": "",
                 "only": "both",
@@ -271,6 +272,8 @@ class App:
         Raises:
             ValueError: a bad body, or a run is going.
         """
+        if not TETHER_AVAILABLE:
+            raise ValueError("tethering works on macOS only")
         if not isinstance(body, dict) or not isinstance(body.get("folder"), str):
             raise ValueError("give the folder")
         only = body.get("only", "both")
@@ -573,13 +576,15 @@ class Handler(BaseHTTPRequestHandler):
         self._send(HTTPStatus.OK, target.read_bytes(), kind)
 
 
+#: Tethering is offered on macOS only (the ImageCaptureCore helper); Windows and Linux are notes for later.
+TETHER_AVAILABLE = sys.platform == "darwin"
+
+
 def open_folder(folder: Path) -> bool:
-    """Show ``folder`` in the system's file manager (Finder, Explorer, the desktop's); return False when it is not
-    there."""
+    """Show ``folder`` in Finder; return False when it is not there."""
     if not folder.is_dir():
         return False
-    tool = {"darwin": ["open"], "win32": ["explorer"]}.get(sys.platform, ["xdg-open"])
-    subprocess.Popen([*tool, str(folder)])
+    subprocess.Popen(["open", str(folder)])
     return True
 
 

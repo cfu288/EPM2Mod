@@ -5,8 +5,8 @@ import type { TetherState } from './api'
 
 /** A fake `epm2mod serve` for the tether calls: the camera connects at the first poll after Start, a shot adds a
  * photo of two files. */
-function server(options: { choose?: string | null; saves?: TetherState['only'] } = {}) {
-  let run: TetherState = { status: 'idle', folder: '', only: 'both' }
+function server(options: { choose?: string | null; saves?: TetherState['only']; available?: boolean } = {}) {
+  let run: TetherState = { status: 'idle', folder: '', only: 'both', available: options.available ?? true }
   const started: unknown[] = []
   const reply = (value: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(value), { status }))
   vi.stubGlobal(
@@ -88,7 +88,8 @@ describe('the tether page', () => {
       'Stopped. The photos received are in the folder. You can unplug the camera.',
     )
     await user.click(screen.getByRole('button', { name: 'Use another folder' }))
-    expect(folder()).toHaveValue('/path/to/Session/Capture')
+    expect(folder()).toHaveValue('')
+    expect(folder()).toHaveFocus()
     expect(screen.getByRole('radio', { name: 'JPEG only' })).toBeChecked()
   })
 
@@ -125,6 +126,20 @@ describe('the tether page', () => {
     render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Choose…' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('type the folder')
+  })
+
+  it('is offered on macOS only', async () => {
+    server({ available: false })
+    render(<App />)
+    expect(await screen.findByText('Tethered shooting works on macOS only.')).toBeInTheDocument()
+  })
+
+  it('hides the link where tethering is not offered', async () => {
+    server({ available: false })
+    window.location.hash = '#token=secret'
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Shoot tethered' })).not.toBeInTheDocument()
   })
 
   it('goes back to the installer and comes in from its first step', async () => {
