@@ -4,8 +4,9 @@ Each behaviour cites its record; behaviour no record shows is not modelled.
 
 - The MTP object list holds the files of the session's start; a file written later shows only after objsync or a
   reconnect (camera log 2026-12-12-usb-tools-5, D1).
-- A photo: after the full press is released, the media-writing flag reads 1 for ``writing_reads`` reads, then the
-  JPEG and the ORF are on the card and the free bytes drop (camera mflag1 2026-12-12; the read count is made up).
+- A photo: after the full press is released, the save takes ``writing_reads`` link calls, while the media-writing
+  flag reads 1; then the JPEG and the ORF are on the card and the free bytes drop (camera mflag1 2026-12-12; the
+  call count is made up).
 - objsync while the flag reads 1 freezes the camera: every later call raises (camera log 2026-12-12-usb-tools-6).
   objsync adds each new file under the next handle and queues an ObjectAdded event (MTP-OBJECTS.md, V lab).
 - The GUI state is 0x5300 while shooting for the computer (camera MTP runs 2026-12-12).
@@ -76,17 +77,18 @@ class FakeCamera:
         self.writing_left = self.writing_reads
         return names
 
-    def tick_flag(self) -> int:
-        """One read of the media-writing flag; the save ends after its reads."""
+    def step(self) -> None:
+        """One link call's time: the save goes on, and ends after its calls."""
+        if not self.writing_left:
+            return
+        self.writing_left -= 1
         if self.writing_left:
-            self.writing_left -= 1
-            return 1
+            return
         for name in self.pending:
             data = (name.encode() * 4000)[: 3000 + 7 * len(self.card)]
             self.card[name] = data
             self.free -= len(data)
         self.pending = []
-        return 0
 
 
 class FakeLink:
@@ -103,9 +105,10 @@ class FakeLink:
             self.handles[len(self.handles) + 1] = name
 
     def _alive(self) -> None:
-        """Raise when the cable is out or the camera froze."""
+        """Raise when the cable is out or the camera froze; else let the save go on."""
         if self.gone or self.camera.frozen:
             raise UnavailableError("the MTP helper stopped: is the camera still connected?")
+        self.camera.step()
 
     def peek(self, address: int, length: int) -> bytes:
         """The two words the layers read."""
@@ -113,7 +116,7 @@ class FakeLink:
         if not camlink.peek_allowed(address, length):
             raise PermissionError(hex(address))
         if address == camprim.MEDIA_WRITING:
-            value = self.camera.tick_flag()
+            value = int(self.camera.writing_left > 0)
             self.log.append(("flag", value))
             return struct.pack("<I", value)
         if address == camprim.GUI_STATE:

@@ -146,7 +146,7 @@ class Recipes(unittest.TestCase):
         camera.shoot()
         self.assertTrue(camrecipes.wait_card_idle(cam))
         flags = [e[1] for e in cam.link.log if e[0] == "flag"]  # type: ignore[attr-defined]
-        self.assertEqual(flags, [1, 1, 1, 0, 0])
+        self.assertEqual(flags, [1, 1, 0, 0])
 
     def test_idle_times_out(self) -> None:
         camera = FakeCamera(writing_reads=10_000)
