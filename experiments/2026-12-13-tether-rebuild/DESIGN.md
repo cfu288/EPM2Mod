@@ -1,0 +1,177 @@
+# Tethering rebuild: design (2026-12-13)
+
+Tethering copies every photo the camera takes during a USB session into a folder on the computer under its camera file name, whether the shutter was triggered on the camera or from the computer. This note describes the design for the rebuild from `origin/main`. The proof of concept (closed PRs #104 and #105; branches `feat/usb-live-view` and `feat/camera-api`) serves as a reference only. Another session is rebuilding the webcam stream in parallel; both share the camera layers on branch `rebuild/camera-foundation`.
+
+Labels: **V** verified (a camera run, a lab run, or the firmware bytes, cited), **I** inferred, **U** unknown.
+"POC results" refers to `experiments/2026-12-11-usb-live-view/results/camera-2026-12-13.txt` on `feat/camera-api`.
+"MTP-OBJECTS" refers to `experiments/2026-12-11-usb-live-view/MTP-OBJECTS.md` on the same branch.
+
+## 1. Requirements
+
+### What a photographer expects
+
+Based on Capture One and Lightroom tethered capture, as well as `gphoto2 --capture-tethered` and `gphoto2 --capture-image-and-download`:
+
+- Trigger the shutter using either the camera's own shutter button or the computer.
+- Save each photo soon after capture into a chosen folder, keeping the camera's file name.
+- Choose which file formats to keep: JPEG, RAW, or both.
+- Never duplicate a photo, never download photos taken before the session, and never lose a photo if the cable is unplugged and plugged back in.
+- Work standalone or while the camera streams as a webcam.
+- Require no admin rights: Capture One and Lightroom run as a normal user and talk to the camera through the platform's camera framework (ImageCaptureCore on macOS). As the owner put it: "if it breaks our tool it breaks professional tools like capture one" (2026-12-12), and "sudo [is] a breaking blocker, useless if needed" (2026-12-11).
+
+### What the owner said (session transcript)
+
+- "tethering and live USB control would be very cool" (2026-12-10).
+- "the goal was webcam first not tethering" (2026-12-12): tethering must not degrade or burden the webcam.
+- The 2026-12-12 goal: "a webcam and tethering feature people can use with no sudo ... in MTP mode".
+- "MTP is only accessible when the camera is off" (2026-12-12): the camera displays its USB screen only if the cable is connected while the camera is turned off. The required sequence is: turn the camera off, plug in the cable, and turn it on.
+- Fix the root issue rather than adding a workaround (2026-12-12 goal note).
+
+### Requirements and their checks
+
+Each check produces a programmatic verdict. "Fake" refers to the simulated camera used in unit tests (`cli/tests/fake_ptp_helper.py` and an in-process fake link). "Camera" refers to a run in section 6.
+
+| # | Requirement | Measured value | Pass threshold | Where checked |
+|---|---|---|---|---|
+| R1 | Photos taken with the camera's shutter button land in the folder | new photos in DIR per shutter press, from the run report | each press produces its files (JPEG and ORF with RAW+JPEG set) | fake; camera T2 |
+| R2 | Photos taken from the computer land in the folder (`--shoot N`) | files per computer-triggered shot | N photos, each with all of its files | fake; camera T1 |
+| R3 | Camera file names are preserved; an existing file with different contents is never overwritten | file names in DIR compared against GetObjectInfo names | matching names; a name clash gets `-2`, `-3` | fake |
+| R4 | Complete files | bytes written compared against the object's size | equal for every file; the `.part` file is renamed only when complete | fake; camera T1, T2 |
+| R5 | JPEG, RAW, or both (`--only jpeg`, `--only raw`) | file types written | only the chosen type | fake |
+| R6 | Latency | time from shutter press (computer shot) to the last file of the photo being written | at most 10 s per photo | camera T1 (the report's `latency_s`) |
+| R7 | No photos from before the session | files in DIR whose name was already on the card at the start | 0 | fake; camera T1, T2 |
+| R8 | No duplicates | files in DIR with equal name and size, or `-2` copies with identical bytes | 0 | fake; camera T2 (after the reconnect) |
+| R9 | Nothing lost on reconnect: a photo taken while the cable was out, or during reconnect, lands afterward | photos on the card that are new since the start and missing from DIR when the command ends | 0 | fake; camera T2 |
+| R10 | Never freeze the camera: objsync is sent only after the media-writing flag 0xA02B0D08 reads 0 twice in a row | the link transcript | no objsync unless the last two flag reads are both 0 | fake (transcript rule); camera T1, T2 (no freeze) |
+| R11 | Works during the webcam stream; no tether traffic while the stream restarts after a photo | link calls while the stream's `flowing` event is clear | 0 calls | fake; camera T3 (blocked on the webcam rebuild) |
+| R12 | No admin rights on the user path | `sudo` in the command, its help, or its guide | none | unit test over the command registry and the guide |
+| R13 | Read-only card access: tethering sends no operation that writes to the card | ops sent, checked against `camlink.READ_OPS` plus the shell's shutter lines | only those | fake (transcript rule); `LiveSession` refuses anything else |
+| R14 | Logs | the run report (JSON) and, on the camera with Debug Log On, `usb_objsync` events | every objsync answer, every refusal, and every file with its time, size, and how it was found | fake (report keys); camera T1 (decode EPM2LOG.BIN) |
+
+The R6 threshold comes from the POC's photo pause during a stream (3.8 s, POC results run 3 and the webcam spec), plus one poll and reading about 15 MB at 28.6 MB/s (peek rate, `macptp.py` docstring on `feat/camera-api`, V camera 2026-12-11), totaling about 5 s (I). The brief's "6-9 s per photo" figure does not appear in any results file found (U); T1 measures it.
+
+## 2. Architecture
+
+### Firmware
+
+| Need | Build | Label |
+|---|---|---|
+| Our PTP session over MTP and PC shooting: 0x9487 live (1, 2, 3, 0x101, 0x102, 0x200) | usb-tools-5 and later | V camera 2026-12-12 (camera log `2026-12-12-usb-tools-5.md` on `feat/usb-live-view`) |
+| Peek 0x9484 (the media-writing flag and GUI state) | usb-tools-1 and later | V camera |
+| The shell over MTP (shutter keys `ui key skey 256/257`) while live holds our session | usb-tools-5 and later | V camera |
+| 0x9489 objsync: adds new files on the card to the MTP object list and sends ObjectAdded for each | usb-tools-6 | V camera: POC results runs 2 and 3 (2 of 2 photos, no older ones) |
+| objsync refuses (0x2019) while the flag is 1, checked at its start, before, and after the scan | usb-tools-7 | V lab (`MEDIA=1 objlab.mjs`); not flashed |
+| Debug Log event `usb_objsync` (3845): answer, objects added, count | usb-tools-6 and -7 | V lab |
+
+Measured camera facts the design respects:
+
+- The MTP object list contains only the files present at OpenSession; a new photo appears only after objsync or a reconnect (V: camera log `2026-12-12-usb-tools-5.md`, D1; MTP-OBJECTS section 1).
+- The camera does not write objects over MTP: SendObjectInfo answered 0x2005 (V: POC results run 6).
+- Sending objsync while a photo was being saved froze the camera until a battery pull (V: camera log `2026-12-12-usb-tools-6.md`). The flag 0xA02B0D08 read 1 from +0.014 s to +1.255 s after a full shutter press (V: camera mflag1, 2026-12-12). Two consecutive reads of 0, 50 ms apart, mark the end of a save (the debounce length is I).
+- A stale object list at startup caused the POC to download 4 old photos; running objsync before the first check fixed this (V: runs 2, 3).
+- Tether reads during the stream restart after a photo extended the pause by 1.3 s and 0.9 s (V: run 3 compared to run 1); keeping tether quiet until the first frame kept pauses to 3.77 s and 3.76 s (V per the webcam spec, section 4).
+
+**Firmware decision.** Tethering needs no new firmware. The host works on both usb-tools-6 (currently flashed) and usb-tools-7. A race condition remains on usb-tools-6 (I): a manual shutter press can start a save between the host's two 0 reads and the objsync call. usb-tools-7 closes most of this window in firmware, which is the root fix. Flashing it is run T0, offered only with the owner's agreement (one change: the guard; it is not camera-tested).
+
+### Host layers
+
+| Layer | Module | Holds | Branch |
+|---|---|---|---|
+| 0, link | `camlink` (`Transport`, `LiveSession`, `PtpTransport`), `macptp` + `ptp_helper.swift` | The rootless MTP link via ImageCaptureCore; the op check: peek range, live parameters, read-only ops, objsync | foundation |
+| 1, primitives | `camprim` | One typed function per operation or memory word: `peek_word`, `media_writing`, `gui_state`, `live`, `objsync`, `storage_ids`, `free_bytes`, `object_handles`, `object_info`, `read_object`, `ui_key`, `events` | foundation |
+| 2, recipes | `camrecipes` | `Cam`, `CameraStateError` with `CardBusy` and `NotInLiveView`; `wait_card_idle`, `take_photo` (foundation); `sync_objects` (tether) | both |
+| 3, feature | `camtether`, `cli` | `Watcher` (detects new photos), `Tether` (writes them), `pull` (fetches from a server that owns the link), `camera tether DIR` | tether |
+
+Layer 1 enforces only the allow-list and the op check; it never reads camera state. Layer 2 reads whatever state it needs and raises a `CameraStateError` subclass containing the words read and what to do. Layer 3 goes through layer 2 for every action (shutter, objsync). A unit test fails if `camtether` or the CLI calls a layer-1 action (`ui_key`, `objsync`) directly.
+
+### How the tether finds a photo
+
+1. Startup: run `sync_objects` (wait for card idle, then objsync), then record the baseline—every (name, size) pair already on the card. Nothing in the baseline is ever downloaded (R7).
+2. Polling (every 1 s): if the card's free bytes changed or an ObjectAdded event arrived, run `sync_objects` again (on 0x2019, retry on the next poll). Then read every unseen handle with GetObjectInfo. Any photo file (`.JPG`, `.ORF`) whose (name, size) is neither in the baseline nor already written is treated as new.
+3. Fetch: read with GetPartialObject in 1 MiB chunks into `NAME.part`, and rename it once the written size matches (R4). If a file of the same name already exists with different bytes, keep the existing file and give the new one a `-2` suffix (R3).
+4. Reconnect (when the link raises `UnavailableError`): wait for the camera, reopen the link, and restart from step 1's sync while keeping the baseline and the written set. Any photo shot while unplugged is detected as new and lands (R9); any photo already written is skipped (R8).
+
+### With the webcam stream
+
+Only one process can hold the camera link at a time. When the webcam's `camera live` runs, it owns the link and mounts the tether's watcher; `camera tether DIR --from URL` then pulls from it over HTTP. The webcam server exposes this contract:
+
+- `GET /api/photos?after=N`: JSON `{"photos": [{"number", "name", "size", "found"}...]}` (`Watcher.listing`).
+- `GET /api/photos/N`: the file's bytes, with header `X-File-Name` (`Watcher.fetch`).
+- `POST /api/photo`: triggers one photo from the computer through the webcam's own photo recipe (which pauses and restarts the stream).
+
+`Watcher(quiet=...)` accepts the webcam's "stream restarting" test: while it is true, polling sends nothing (R11).
+
+### Logs
+
+- The run report, `--report FILE` (JSON): start and end times, firmware answers for each objsync, each refusal (`CardBusy`, 0x2019), each reconnect, and per file: name, size, how it was found (`event` or `list`), shot time (for computer shots), and written time.
+- On the camera with Debug Log On: `usb_objsync` (answer, added, count) and `usb_live_start` from the firmware (V lab).
+
+## 3. Foundation work (branch `rebuild/camera-foundation`)
+
+`origin/main` currently has only the Storage-mode shell (`camshell`: SCSI-wrapped PTP, the guard, and the allow-list), which needs root on macOS. Before building tethering:
+
+| # | Work | Why | Shared with the webcam |
+|---|---|---|---|
+| F1 | `camlink`: `Transport`, `LiveSession` (peek range, live parameters, read ops), `PtpTransport` | One checked link shared by every feature | yes |
+| F2 | `macptp` + `ptp_helper.swift` + the per-user agent; `camera agent install/status/uninstall` | Rootless MTP access (R12) | yes |
+| F3 | `camprim`: typed primitives for the ops and words in section 2 | Layer 1 | yes |
+| F4 | `camrecipes`: `Cam`, `CameraStateError`, `CardBusy`, `NotInLiveView`, `wait_card_idle`, `take_photo` | Layer 2 rules needed by both features | yes |
+| F5 | The fake helper for tests | Fake-camera testing without a Mac | yes |
+
+Left out (not needed for tethering; the webcam adds what it needs): the Storage-mode link for live (which requires root on macOS), gather 0x9488, DeleteObject, the movie recipes, settings recipes, and `camera live`. The usb-tools specs and the generator remain on `feat/usb-live-view` until a build is pinned (working firmware stays as flashed).
+
+## 4. What comes over from the POC, and what does not
+
+Carried over as a guide, rewritten or trimmed: the helper frame format and `ptp_helper.swift` (camera-tested, kept as is), `HelperWrap`, the op check, the dataset parsers, `wait_card_idle`, and the watcher's new-photo detection.
+
+Not carried over: the `item` and `next` signals (`item`: ImageCaptureCore's catalog, never needed in runs 2 and 3, U; `next`: a guess at handles above the highest seen), the `Slot` class, `card_files`, the direct-recording checks (webcam only), camh264, camlive, and camh264's recorder. `wait_card_idle` no longer skips the debounce when the flag was never observed at 1: the brief's rule is two 0 reads, every time.
+
+## 5. Test plan (a): fake camera and emulator
+
+Run all tests with: `uv run python -m unittest discover -s cli/tests` (in the tether worktree). Each row is one test and passes when its assertion holds.
+
+| Test | Requirement or rule | Pass criterion |
+|---|---|---|
+| `test_camtether.HandPress` | R1 | one shutter press on the fake adds JPG+ORF; both land in DIR |
+| `test_camtether.Shoot` | R2, R6 | `--shoot 2` on the fake produces 2 photos, and the report includes `latency_s` per photo |
+| `test_camtether.NameClash` | R3 | an existing file with the same name and different bytes stays untouched; the new one gets `-2` |
+| `test_camtether.ShortRead` | R4 | an object returning fewer bytes than expected leaves no file and no `.part` |
+| `test_camtether.Only` | R5 | `only="raw"` writes only `.ORF` |
+| `test_camtether.Baseline` | R7 | photos already on the card at startup, and a stale list, are never written |
+| `test_camtether.Reconnect` | R8, R9 | the link drops; a photo shot while disconnected lands once, with nothing written twice |
+| `test_camrecipes.IdleBeforeObjsync` | R10 | in the transcript, every objsync follows two 0 reads of 0xA02B0D08; a flag stuck at 1 raises `CardBusy` and sends no objsync |
+| `test_camrecipes.PhotoNeedsLiveView` | camera rule (GUI 0x5000-0x5FFF) | `take_photo` outside live view raises `NotInLiveView` and sends no key |
+| `test_camtether.Quiet` | R11 | while `quiet()` is true, polling makes 0 link calls |
+| `test_camtether.Pull` | R11 | `pull` against a local HTTP server over a `Watcher` writes the same files |
+| `test_camtether.NoSudo` | R12 | no `sudo` in the tether or agent commands' examples and help |
+| `test_camlink.*` | R13 | `LiveSession` refuses ops outside its lists, peeks outside the range, and unknown live parameters |
+| `test_camtether.ReportKeys` | R14 | the report records every objsync answer, refusal, reconnect, and file |
+| `test_camlayers` | layers | neither `camtether` nor `cli` calls a layer-1 action |
+| `test_macptp.*` | link | framing over the fake helper: hello, peek, shell, events, and a helper failure |
+
+The emulator has no USB host (MTP-OBJECTS section 5), so it cannot run the host code; the firmware lab checks for objsync are already recorded (`objlab.mjs`, V lab). Since no new firmware is offered, hookcheck, boot-test, and update-path-test have nothing new to check; T0 (usb-tools-7) has already passed them (camera log `2026-12-12-usb-tools-7.md`).
+
+## 6. Test plan (b): camera runs
+
+Each run executes a single command on the computer; the owner performs only the listed physical steps. Firmware: usb-tools-6 Disable IBIS, as flashed. Before each run: USB Mode is set to MTP (setting 82 = 4, V: POC results run 5), the card has room for 10 photos, and Picture quality is set to RAW+JPEG (one JPEG and one ORF per photo).
+
+Owner steps before each run: turn the camera off, plug the USB cable into the camera and the Mac, and turn the camera on. The Mac then recognizes the camera as MTP with no selection screen.
+
+| Run | Command on the Mac (from the checkout, the agent loaded) | Owner's hands during it | Measured | Pass | Settles |
+|---|---|---|---|---|---|
+| T1 | `uv run epm2mod camera tether ~/tether/T1 --shoot 3 --report ~/tether/T1.json` | none | photos and files in DIR; `latency_s` per photo; objsync answers; old photos | 3 photos, 6 files, each size equal to GetObjectInfo's; every `latency_s` at most 10; 0 old photos; camera still responds at the end (exit 0) | R2, R4, R6, R7, R10, R13, R14 |
+| T2 | `uv run epm2mod camera tether ~/tether/T2 --count 3 --report ~/tether/T2.json` | 1. press the shutter button once; 2. wait 15 s; 3. unplug the USB cable; 4. press the shutter button once; 5. turn the camera off, plug the cable back in, and turn the camera on; 6. press the shutter button once | photos in DIR; reconnects; duplicates | 3 photos, 6 files, 1 reconnect in the report, 0 duplicates, 0 old photos, exit 0 | R1, R8, R9, R10 |
+| T3 | (blocked on the webcam rebuild) `camera live` running, then `uv run epm2mod camera tether ~/tether/T3 --from http://127.0.0.1:8484 --shoot 2 --report ~/tether/T3.json` | none | same as T1, plus the stream's photo pauses | 2 photos; each pause at most 4 s (webcam spec A6) | R11 |
+| T0 (optional, needs the owner's agreement) | flash usb-tools-7, then T2 | as T2 | as T2 | as T2 | firmware guard |
+
+Pass verdicts are produced programmatically: the command prints `PASS` or `FAIL` for each threshold from its report (`camtether.verdict`), and exits with code 1 on any FAIL. After each run, record the result in a camera-log entry with a `Tested:` line following the camera-log README on `ci/camera-evidence`: the run's report path, its sha256, PASS or FAIL, and the commit.
+
+## 7. Open questions
+
+| Question | Smallest probe |
+|---|---|
+| Does ImageCaptureCore pass ObjectAdded to the helper? (the POC runs found photos via list or event; which one is not in the results file) | T1's report: the `found` field of each file |
+| Latency per photo without a stream | T1 |
+| The race on usb-tools-6 between the host's idle reads and objsync | T0, or count freezes over T1 and T2 (0 expected) |
+| Rootless tethering on Linux or Windows | Not built: macOS only (the PTP-NO-ROOT research on `feat/usb-live-view` outlines the routes) |
+| Is a photo's ORF complete when the flag reads 0? | T1: compare sizes against GetObjectInfo after a later objsync |
