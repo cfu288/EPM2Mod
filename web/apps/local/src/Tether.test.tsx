@@ -72,11 +72,7 @@ describe('the tether page', () => {
     await user.click(screen.getByRole('button', { name: 'Start' }))
     expect(started).toEqual([{ folder: '/path/to/Pictures/EPM2Mod Tether', only: 'jpeg' }])
     expect(screen.getByRole('status')).toHaveTextContent('Waiting for the camera.')
-    expect(
-      screen.getByText(
-        'Plug in the camera. If it shows a USB screen, choose MTP. (Details: no camera in USB mode MTP)',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByText('no camera in USB mode MTP', { exact: false })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Take a photo' })).toBeDisabled()
     await waitFor(
       () => {

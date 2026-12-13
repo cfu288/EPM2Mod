@@ -20,9 +20,9 @@ function statusLine(run: TetherState | null): string {
     case 'waiting':
       return 'Waiting for the camera.'
     case 'connected':
-      return 'Connected to the camera. Take photos with it, or with Take a photo.'
+      return "Connected to the camera. Take photos with the camera's shutter button or with Take a photo."
     case 'reconnecting':
-      return 'The camera is disconnected. Plug the cable back in. If the camera shows a USB screen, choose MTP.'
+      return 'The camera is disconnected. Plug the cable back in; if the camera shows a USB screen, choose MTP. It waits up to 5 minutes, and the photos so far are in the folder.'
     case 'stopped':
       return 'Stopped. The photos received are in the folder.'
     case 'failed':
@@ -201,9 +201,12 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                     onClick={() => {
                       dispatch({ type: 'again' })
                     }}
-                    className={primary}
+                    className={secondary}
                   >
                     Start a new session
+                  </button>
+                  <button type="button" onClick={start} className={primary}>
+                    Continue in this folder
                   </button>
                 </>
               )
@@ -216,9 +219,10 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               {statusLine(run)}
             </p>
             {run?.status === 'waiting' && run.error && (
-              <p className="text-ink-soft text-sm">
-                Plug in the camera. If it shows a USB screen, choose MTP. (Details: {run.error})
-              </p>
+              <details className="text-ink-soft text-sm">
+                <summary className="cursor-pointer">Why it is still waiting</summary>
+                {run.error}
+              </details>
             )}
             <dl className="space-y-1">
               <div>
