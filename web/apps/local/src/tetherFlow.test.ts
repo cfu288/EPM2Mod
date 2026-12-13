@@ -59,6 +59,12 @@ describe('the tether page flow', () => {
     expect(reduce(state, { type: 'polled', run: run('connected') })).toBe(state)
   })
 
+  it('goes back to setup with the same folder to change the settings', () => {
+    let state = reduce({ ...initial, folder: '/f', keep: 'raw' }, { type: 'started', run: run('stopped') })
+    state = reduce(state, { type: 'settings' })
+    expect([state.phase, state.folder, state.keep]).toEqual(['setup', '/f', 'raw'])
+  })
+
   it('clears a problem when the folder changes', () => {
     const state = reduce({ ...initial, problem: 'the folder needs its full path' }, { type: 'folder', folder: '/f' })
     expect(state.problem).toBeNull()

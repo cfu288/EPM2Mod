@@ -72,8 +72,8 @@ function StatusIcon({ run }: { run: TetherState | null }) {
 const nothingKept = (run: TetherState | null) =>
   run?.camera_saves != null && run.camera_saves !== 'both' && run.only !== 'both' && run.camera_saves !== run.only
 
-/** Seconds as M:SS. */
-const clock = (seconds: number) => `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, '0')}`
+/** Seconds as minutes and seconds. */
+const clock = (seconds: number) => `${String(Math.floor(seconds / 60))} min ${String(seconds % 60)} s`
 
 /** How to connect the camera: on the setup screen, and while the page waits for the camera. */
 function ConnectSteps() {
@@ -256,6 +256,15 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                   <button
                     type="button"
                     onClick={() => {
+                      dispatch({ type: 'settings' })
+                    }}
+                    className={secondary}
+                  >
+                    Change settings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
                       dispatch({ type: 'again' })
                     }}
                     className={secondary}
@@ -278,7 +287,8 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 <ol className="list-decimal pl-5">
                   <li>
                     Plug the cable back in
-                    {run.wait_left != null ? ` within ${clock(run.wait_left)}` : ''}. Tethering carries on by itself.
+                    {run.wait_left != null ? ` within ${clock(run.wait_left)}` : ''}. Tethering carries on by itself;
+                    after that time it stops.
                   </li>
                   <li>If the camera shows a USB screen, choose MTP.</li>
                 </ol>
@@ -302,7 +312,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               <p role="alert" className="border-l-4 border-amber-600 pl-3 font-bold text-amber-800">
                 Nothing will reach the folder: the camera saves {run?.camera_saves === 'raw' ? 'RAW only' : 'JPEG only'}{' '}
                 and Files to keep is {run?.only === 'raw' ? 'RAW only' : 'JPEG only'}. Change the camera&apos;s picture
-                quality, or stop and change Files to keep.
+                quality, or press Stop, then Change settings.
               </p>
             )}
             {run?.status === 'waiting' && (

@@ -24,6 +24,7 @@ export type Action =
   | { type: 'polled'; run: TetherState }
   | { type: 'problem'; problem: string | null }
   | { type: 'again' }
+  | { type: 'settings' }
 
 export const initial: State = {
   phase: 'setup',
@@ -68,6 +69,9 @@ export function reduce(state: State, action: Action): State {
       return state.phase === 'running' ? { ...state, run: action.run } : state
     case 'problem':
       return { ...state, problem: action.problem }
+    case 'settings':
+      // back to setup with the same folder and files to keep, to change one of them
+      return { ...state, phase: 'setup', run: null, problem: null, newSession: false }
     case 'again':
       // back to setup for the next set: the same files to keep, and a folder to choose again
       return { ...state, phase: 'setup', folder: '', run: null, problem: null, newSession: true }

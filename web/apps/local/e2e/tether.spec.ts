@@ -86,7 +86,7 @@ for (const width of [1280, 390]) {
     await shot(page, `${String(width)}-4-received`)
     run.status = 'reconnecting'
     Object.assign(run, { wait_left: 252 })
-    await expect(page.getByText('within 4:12', { exact: false })).toBeVisible()
+    await expect(page.getByText('within 4 min 12 s', { exact: false })).toBeVisible()
     await shot(page, `${String(width)}-5-reconnecting`)
     run.status = 'connected'
     await page.getByRole('button', { name: 'Take a photo' }).click()
@@ -117,5 +117,8 @@ for (const width of [1280, 390]) {
     Object.assign(run, { status: 'connected', error: null, camera_saves: 'jpeg' })
     await expect(page.getByText('Nothing will reach the folder', { exact: false })).toBeVisible()
     await shot(page, `${String(width)}-9-nothing-kept`)
+    await page.getByRole('button', { name: 'Stop' }).click()
+    await page.getByRole('button', { name: 'Change settings' }).click()
+    await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 13/Capture')
   })
 }
