@@ -357,16 +357,23 @@ vgate:
         add     396,d1
         ret     [],12
 
-# agate: from the audio track's add-sample at 0x7EEB117D, `call agate,[],8` in place of its
-# `mov 404,a1; add a0,a1; mov a1,(8,sp)`: a0 = trk. Does those three steps after wrapfull.
+# agate: from the audio track's add-sample at 0x7EEB117D, `jmp agate` and two nops in place of its
+# `mov 404,a1; add a0,a1; mov a1,(8,sp)`: a0 = trk. A jump, not a call: the audio add-sample keeps its sample record at
+# its own (0,sp) and leaves through `retf` (mdr), and a `call` there wrote over both (boot lab, webcam-3 first build).
+# It moves sp down for its own call of wrapfull, puts add-sample's return address back in mdr, does the three steps
+# and jumps back to 0x7EEB1184.
 agate:
+        add     -8,sp
         mov     a0,(4,sp)
         call    wrapfull,[],4
         mov     (4,sp),a0
+        add     8,sp
+        mov     (44,sp),d0                      # add-sample's own return address
+        mov     d0,mdr
         mov     404,a1
         add     a0,a1
-        mov     a1,(16,sp)                      # the caller's (8,sp)
-        ret     [],8
+        mov     a1,(8,sp)
+        jmp     A_BACK
 
 # wrapfull: a0 = a track. While `writes_off` is not 0 and a PTP session is open, and the next sample would not fit
 # (count + 1 > capacity, or chunks + 1 > chunk capacity), sets both counts to 0, so the table is filled again from its
@@ -405,7 +412,9 @@ wrapfull:
         nop
 
         .section .hookt,"ax"                    # the audio track's add-sample, 0x7EEB117D: 7 bytes
-        call    agate,[],8
+        jmp     agate
+        nop
+        nop
 
         .section .hookd,"ax"                    # TPC_OFF, 0x7F089442: 7 bytes
         call    tpcoff,[],8

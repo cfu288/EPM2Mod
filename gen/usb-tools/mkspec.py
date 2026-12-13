@@ -93,7 +93,9 @@ TARGETS = {"REGISTER": 0x7F08E975, "PTP_SEND": 0x7F08EAF5, "PC_CALLBACK": 0x7ECE
            "EVPOST": 0x7E880F0C, "QUEUE_IS_WRAPPER": 0x7F089321, "ADJ_BACK": 0x7F08CDB4, "ADJ_NOTE": 0x7F08D214,
            # objsync: what OpenSession 0x7F09368A calls in plain mode, CloseSession's database close, the event sender
            "DB_CLOSE": 0x7F08FA37, "DRIVE": 0x7E67F822, "STORAGE_ID": 0x7F09347F, "FILTER_SET": 0x7F08A7D2,
-           "DB_OPEN": 0x7F08FA0B, "FILTER": 0x7F08A7E3, "EVENT": 0x7F08ECAF, "INSERT": 0x7F09165C}
+           "DB_OPEN": 0x7F08FA0B, "FILTER": 0x7F08A7E3, "EVENT": 0x7F08ECAF, "INSERT": 0x7F09165C,
+           # the audio add-sample's next instruction after its capacity test set-up (agate jumps back there)
+           "A_BACK": 0x7EEB1184}
 FLUSH = (0x7EBF2BE4, 0x7EBF2DF8)
 EVENTS = [
     {"id": 3840, "name": "usb_tools_reg", "level": "info",
@@ -251,11 +253,12 @@ def main():
           "sample and chunk counts to 0 in the muxer's own call, and write usb_table_wrap" % len(seg2c))
     for name, site, old, gate in ((".hookv", SITE_V, OLD_V, "vgate"), (".hookt", SITE_T, OLD_T, "agate")):
         hook = section(name)
-        assert len(hook) == len(old) // 2 and hook[0] == 0xDD and struct.unpack("<i", hook[1:5])[0] + site == syms[gate]
-        o.add(site, hook, "the muxer's %s track add-sample (segment 3): its capacity test set-up -> `call %s,[],%d`%s, "
-              "which runs wrapfull first and then the same steps" % ("video" if gate == "vgate" else "audio", gate,
-                                                                    12 if gate == "vgate" else 8,
-                                                                    " and a nop" if len(hook) == 8 else ""))
+        assert len(hook) == len(old) // 2 and hook[0] == (0xDD if gate == "vgate" else 0xDC)
+        assert struct.unpack("<i", hook[1:5])[0] + site == syms[gate]
+        o.add(site, hook, "the muxer's %s track add-sample (segment 3): its capacity test set-up -> %s, "
+              "which runs wrapfull first and then the same steps" % ("video" if gate == "vgate" else "audio",
+                                                                    "`call vgate,[],12` and a nop" if gate == "vgate"
+                                                                    else "`jmp agate` and two nops"))
     hook = section(".hookd")
     assert len(hook) == len(OLD_D) // 2 and hook[0] == 0xDD and struct.unpack("<i", hook[1:5])[0] + SITE_D == syms["tpcoff"]
     o.add(SITE_D, hook, "TPC_OFF 0x7F089442, the USB task's disconnect command: `mov a0,a2; mov 0x7F0D3822,a0` -> "

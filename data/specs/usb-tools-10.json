@@ -81,10 +81,10 @@
    "type": "bytes",
    "block": 0,
    "offset": "0x59A460",
-   "expect": "b4bf7e4b044708dd7749b4ff000cf823104b043d21104708dd6649b4ff000c580c3ffa9314018001fa9118015810fad31401a000c90b3efad21c018016ca34a001c9253efad21c01801698dd1061feffc0103cf1d3fac32c018015f1ecddfe60feffc010ca27a002c9143efad21c01801798dde960feffc0",
-   "new": "430447085c20cd270000045d085c0470592040fac18c01df000c4304cd110000045c04259401f1714710df0008fca4fcb70ebfa000c840fcac4c036ea0a001c936fa00940140fa048c01a4c50efa00980140fa049001a4c71efa04940100fa109401fa109801f1d0f1e4812c070fdd43e0b0ff0000df0004",
+   "expect": "b4bf7e4b044708dd7749b4ff000cf823104b043d21104708dd6649b4ff000c580c3ffa9314018001fa9118015810fad31401a000c90b3efad21c018016ca34a001c9253efad21c01801698dd1061feffc0103cf1d3fac32c018015f1ecddfe60feffc010ca27a002c9143efad21c01801798dde960feffc0100cca11fcdc5d0fc07edd24",
+   "new": "430447085c20cd330000045d085c0470592040fac18c01df000cf8fef84304cd1a0000045c04f8fe08582cf2f2259401f1714708dcd05c4f00fca4fcb70ebfa000c840fcac4c036ea0a001c936fa00940140fa048c01a4c50efa00980140fa049001a4c71efa04940100fa109401fa109801f1d0f1e4812c070fdd37e0b0ff0000df0004",
    "_addr": "0x7E9BB480",
-   "_note": "vgate, agate and wrapfull: 120 B in a free run of the `sdk api` handlers that the card runner's spec reclaimed (segment 2); while the card writes are off and a session is open they set a full muxer table's sample and chunk counts to 0 in the muxer's own call, and write usb_table_wrap"
+   "_note": "vgate, agate and wrapfull: 132 B in a free run of the `sdk api` handlers that the card runner's spec reclaimed (segment 2); while the card writes are off and a session is open they set a full muxer table's sample and chunk counts to 0 in the muxer's own call, and write usb_table_wrap"
   },
   {
    "type": "bytes",
@@ -100,9 +100,9 @@
    "block": 0,
    "offset": "0xA9015D",
    "expect": "259401f1714708",
-   "new": "dd1da3b0ff0008",
+   "new": "dc1da3b0ffcbcb",
    "_addr": "0x7EEB117D",
-   "_note": "the muxer's audio track add-sample (segment 3): its capacity test set-up -> `call agate,[],8`, which runs wrapfull first and then the same steps"
+   "_note": "the muxer's audio track add-sample (segment 3): its capacity test set-up -> `jmp agate` and two nops, which runs wrapfull first and then the same steps"
   },
   {
    "type": "bytes",
