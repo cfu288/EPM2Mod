@@ -79,6 +79,8 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: 'Take a photo' }).click()
     await page.getByRole('button', { name: 'Take a photo' }).click()
     await expect(page.getByText('2 photos received, the last one P1010002')).toBeVisible()
+    Object.assign(run, { skipped: 2, last_skipped: 'P1010002.JPG' })
+    await expect(page.getByText('JPEG files are not kept', { exact: false })).toBeVisible()
     await shot(page, `${String(width)}-4-received`)
     run.status = 'reconnecting'
     Object.assign(run, { wait_left: 252 })
@@ -87,12 +89,12 @@ for (const width of [1280, 390]) {
     run.status = 'connected'
     await page.getByRole('button', { name: 'Take a photo' }).click()
     await expect(page.getByText('3 photos received, the last one P1010003')).toBeVisible()
-    Object.assign(run, { skipped: 1, last_skipped: 'P1010003.JPG' })
+    Object.assign(run, { skipped: 3, last_skipped: 'P1010003.JPG' })
     await page.getByRole('button', { name: 'Stop' }).click()
     await expect(page.getByRole('status')).toHaveText(
       'Stopped. The photos received are in the folder. You can unplug the camera.',
     )
-    await expect(page.getByText('P1010003.JPG not kept: JPEG is off in Files to keep.')).toBeVisible()
+    await expect(page.getByText('the last one P1010003.JPG', { exact: false })).toBeVisible()
     await shot(page, `${String(width)}-6-stopped`)
     await page.getByRole('button', { name: 'Use another folder' }).click()
     await expect(page.getByLabel('Folder for the photos')).toHaveValue('/path/to/Studio/Session 12/Capture')
@@ -108,7 +110,7 @@ for (const width of [1280, 390]) {
     run.error = 'the camera did not come back within 5 minutes, so tethering stopped'
     await expect(page.getByRole('status')).toContainText('so tethering stopped')
     await shot(page, `${String(width)}-8-failed`)
-    await page.getByRole('button', { name: 'Continue in this folder' }).click()
+    await page.getByRole('button', { name: 'Start again in this folder' }).click()
     await expect(page.getByRole('status')).toHaveText('Waiting for the camera.')
   })
 }

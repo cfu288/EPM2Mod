@@ -246,7 +246,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                     Use another folder
                   </button>
                   <button type="button" onClick={start} className={primary}>
-                    Continue in this folder
+                    Start again in this folder
                   </button>
                 </>
               )
@@ -271,7 +271,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
             {run?.status === 'failed' && (
               <ol className="list-decimal pl-5">
                 <li>Plug the camera in. If it shows a USB screen, choose MTP.</li>
-                <li>Press Continue in this folder.</li>
+                <li>Press Start again in this folder.</li>
               </ol>
             )}
             {run?.status === 'waiting' && run.error && (
@@ -281,7 +281,7 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
               </details>
             )}
             {run?.status === 'waiting' && <ConnectSteps />}
-            {live && !canShoot(state) && (
+            {run?.status === 'waiting' && (
               <p className="text-ink-soft text-sm">Take a photo works once the camera is connected.</p>
             )}
             <dl className="space-y-1">
@@ -299,6 +299,10 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 </button>
               </div>
               <div>
+                <dt className="inline font-bold">Keeping: </dt>
+                <dd className="inline">{KEEP.find((k) => k.keep === (run?.only ?? state.keep))?.title}</dd>
+              </div>
+              <div>
                 <dt className="sr-only">Photos</dt>
                 <dd>
                   {received(run)}
@@ -309,11 +313,9 @@ export function TetherPage({ onBack }: { onBack: () => void }) {
                 <div>
                   <dt className="sr-only">Not kept</dt>
                   <dd>
-                    {run.last_skipped}
-                    {(run.skipped ?? 0) > 1
-                      ? ` and ${count((run.skipped ?? 0) - 1, 'other file', 'other files')}`
-                      : ''}{' '}
-                    not kept: {/\.ORF$/i.test(run.last_skipped) ? 'RAW' : 'JPEG'} is off in Files to keep.
+                    {/\.ORF$/i.test(run.last_skipped) ? 'RAW' : 'JPEG'} files are not kept (
+                    {count(run.skipped ?? 0, 'file', 'files')} so far, the last one {run.last_skipped}): Files to keep
+                    is {KEEP.find((k) => k.keep === run.only)?.title ?? ''}.
                   </dd>
                 </div>
               )}
