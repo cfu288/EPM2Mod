@@ -154,6 +154,20 @@ uv run epm2mod camera diff /path/to/before.json /path/to/after.json
 
 A snapshot runs seven commands (`pwr vbat` and `pwr level` and `pwr tmp` and `sdk api l06` and `lens confdata lens` and `lens confdata adapter` and `app tool getmodeinfo`). If `getmodeinfo` is truncated (missing `@E`), no file is written and exit status is 6.
 
+### camera agent
+
+To reach the camera in USB mode MTP on macOS from ssh or another program, install the per-user agent once from a
+Terminal of the Mac's login session:
+
+```bash
+uv run epm2mod camera agent install
+```
+
+It puts the camera helper in your own folders (`~/Library/Application Support/EPM2Mod/`) and loads it as a launch
+agent of your login session. No admin rights are needed. `uv run epm2mod camera agent status` says whether it answers;
+`uv run epm2mod camera agent uninstall` removes it. Without the agent, a command run from a Terminal of the login
+session starts the helper itself.
+
 ### Script format
 
 Write one step per line. Blank lines are ignored and lines starting with `#` are copied into the transcript:

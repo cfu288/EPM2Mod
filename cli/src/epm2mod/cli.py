@@ -741,6 +741,21 @@ COMMANDS: dict[str, Command] = {
             {1: "the snapshots differ"},
         ),
         Command(
+            "camera agent",
+            DEVELOPERS,
+            "Install, remove or check the per-user macOS agent that gives the camera commands the camera in USB "
+            "mode MTP from any session (no admin rights).",
+            "what was done, or whether the agent answers",
+            False,
+            "",
+            ("epm2mod camera agent install", "epm2mod camera agent status"),
+            {},
+            {
+                6: "not macOS, no helper that macOS starts and no swiftc (the Xcode command line tools), or "
+                "launchctl refused"
+            },
+        ),
+        Command(
             "script",
             DEVELOPERS,
             "Check, stage, list and read a camera script: a test that the camera runs from the card (check, "
@@ -1672,6 +1687,20 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+def _cam_agent(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera agent``."""
+    from . import macptp
+
+    if args.what == "install":
+        lines = macptp.agent_install()
+    elif args.what == "uninstall":
+        lines = macptp.agent_uninstall()
+    else:
+        lines = [macptp.agent_status()]
+    print("\n".join(lines))
+    return 0
+
+
 def _cam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera run``, ``camera snapshot`` or ``camera diff`` (developers)."""
     from . import camshell
@@ -1977,6 +2006,7 @@ HANDLERS: dict[str, Handler] = {
     "camera run": _cam,
     "camera snapshot": _cam,
     "camera diff": _cam,
+    "camera agent": _cam_agent,
     "script check": _script,
     "script stage": _script,
     "script show": _script,
@@ -2383,6 +2413,13 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--dry-run",
             action="store_true",
             help="print the lines it would send; send and write nothing",
+        )
+    elif command == "camera agent":
+        parser.add_argument(
+            "what",
+            choices=("install", "uninstall", "status"),
+            help="install: put the helper in place (the one a release carries, else built with swiftc) and load "
+            "the agent; uninstall: unload it; status: whether it answers",
         )
     elif command == "camera diff":
         parser.add_argument("a", metavar="A", help="the earlier snapshot")

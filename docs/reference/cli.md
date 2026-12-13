@@ -944,6 +944,30 @@ Examples:
 epm2mod camera diff BEFORE AFTER
 ```
 
+### epm2mod camera agent
+
+Install, remove or check the per-user macOS agent that gives the camera commands the camera in USB mode MTP from any session (no admin rights).
+
+```
+epm2mod camera agent [-h] {install,uninstall,status}
+```
+
+- Output: what was done, or whether the agent answers.
+- Needs: no checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `what` | install: put the helper in place (the one a release carries, else built with swiftc) and load the agent; uninstall: unload it; status: whether it answers |  |
+
+- Exit 6: not macOS, no helper that macOS starts and no swiftc (the Xcode command line tools), or launchctl refused.
+
+Examples:
+
+```sh
+epm2mod camera agent install
+epm2mod camera agent status
+```
+
 ### epm2mod script
 
 Check, stage, list and read a camera script: a test that the camera runs from the card (check, stage, show, read).
