@@ -37,7 +37,7 @@ from .stock import read_stock
 #: The file names on the card and in the lab.
 SCRIPT_FILE, LOG_FILE = "EPM2CMD.BIN", "EPM2LOG.BIN"
 #: The events of the runner that the emulator helper watches.
-WATCHED = ("cmd_start", "cmd_op", "cmd_end", "gui_state")
+WATCHED = ("cmd_start", "cmd_op", "cmd_end", "gui_state", "cmd_shown")
 
 
 @dataclass(frozen=True)
@@ -163,7 +163,14 @@ def open_lab(
     image.parent.mkdir(parents=True, exist_ok=True)
     image.write_bytes(applied.image)
     runner = runner_spec(paths, description)
-    dictionary = paths.events.with_name(f"events-{runner.get('_build_id')}.json")
+    # the build's dictionary: the last spec with a build id (specs after the runner may add events, as cmd_shown)
+    build_id = runner.get("_build_id")
+    for spec in reversed(description.specs):
+        raw = read_json(paths.spec_file(spec))
+        if "_build_id" in raw:
+            build_id = raw["_build_id"]
+            break
+    dictionary = paths.events.with_name(f"events-{build_id}.json")
     events = expand(read_json(dictionary), read_json(paths.event_definitions))
     return Lab(
         base=description.name,
@@ -250,7 +257,7 @@ def start(
         "out": str(out / "shots"),
         "cardout": str(out / "cardout"),
         "log_put": int(lab.settings["log_put"], 16),
-        "ids": {k: lab.event_ids[k] for k in WATCHED},
+        "ids": {k: lab.event_ids[k] for k in WATCHED if k in lab.event_ids},
         "run": int(lab.settings["run_byte"], 16),
         "arm": keys,
         "setd0": [[int(a, 16), v] for a, v in lab.settings["setd0"]],
@@ -343,6 +350,10 @@ def judge(record: Mapping[str, Any], lab: Lab, allowed: set[str]) -> list[str]:
         )
     elif record.get("run_byte"):
         bad.append("the flush and the end signal did not end after the run")
+    elif "cmd_shown" in lab.event_ids and not record.get("shown"):
+        bad.append(
+            "the run did not open the Firmware screen after cmd_end (no cmd_shown)"
+        )
     restart = record.get("restart")
     if restart is not None and (restart["stop"] or not restart["live_view"]):
         bad.append(f"the camera does not start again after the run: {restart}")
