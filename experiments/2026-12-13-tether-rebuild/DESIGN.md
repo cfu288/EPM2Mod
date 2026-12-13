@@ -46,9 +46,9 @@ Each check produces a programmatic verdict. "Fake" refers to the simulated camer
 | R11 | Works during the webcam stream; no tether traffic while the stream restarts after a photo | link calls while the stream's `flowing` event is clear | 0 calls | fake; camera T3 (blocked on the webcam rebuild) |
 | R12 | No admin rights on the user path | `sudo` in the command, its help, or its guide | none | unit test over the command registry and the guide |
 | R13 | Read-only card access: tethering sends no operation that writes to the card | ops sent, checked against `camlink.READ_OPS` plus the shell's shutter lines | only those | fake (transcript rule); `camprim` refuses anything else before it reaches the link |
-| R14 | Logs | the run report (JSON) and, on the camera with Debug Log On, `usb_objsync` events | every objsync answer, every refusal, and every file with its time, size, and how it was found | fake (report keys); camera T1 (the report); the Debug Log part waits for a settings primitive over MTP (section 7) |
+| R14 | Logs | the run report (JSON) and, on the camera with Debug Log On, `usb_objsync` events | every objsync answer, every refusal, and every file with its time, size, and how it was found | fake (report keys); camera T1 (the report); with `--debug-log`, the `usb_objsync` events on the card (section 7) |
 
-The R6 threshold comes from the POC's photo pause during a stream (3.8 s, POC results run 3 and the webcam spec), plus one poll and reading about 15 MB at 28.6 MB/s (peek rate, `macptp.py` docstring on `feat/camera-api`, V camera 2026-12-11), totaling about 5 s (I). The brief's "6-9 s per photo" figure does not appear in any results file found (U); T1 measures it.
+The R6 threshold comes from the POC's photo pause during a stream (3.8 s, POC results run 3 and the webcam spec), plus one poll and reading about 15 MB at 28.6 MB/s (peek rate, `macptp.py` docstring on `feat/camera-api`, V camera 2026-12-11), totaling about 5 s (I). The POC measured 6 to 9 s per photo during a stream: its tether log on the owner's Mac (`~/usb-live/tether2/tether.log`, run 2 of the POC results) has shots at 19:34:38 and 19:35:09 and their files written 19:34:44-46 and 19:35:16-18 (V POC camera run, as the coordinator read it). T1 decides R6.
 
 ## 2. Architecture
 
@@ -89,7 +89,7 @@ Layer 1 checks only the allow-list and the never-send list before anything reach
 1. Startup: run `sync_objects` (wait for card idle, then objsync), then record the baseline—every (name, size) pair already on the card. Nothing in the baseline is ever downloaded (R7).
 2. Polling (every 1 s): if the card's free bytes changed or an ObjectAdded event arrived, run `sync_objects` again (on 0x2019, retry on the next poll). Then read every unseen handle with GetObjectInfo. Any photo file (`.JPG`, `.ORF`) whose (name, size) is neither in the baseline nor already written is treated as new.
 3. Fetch: read with GetPartialObject in 1 MiB chunks into `NAME.part`, and rename it once the written size matches (R4). If a file of the same name already exists with different bytes, keep the existing file and give the new one a `-2` suffix (R3).
-4. Reconnect (when the link raises `UnavailableError`): wait for the camera, reopen the link, and restart from step 1's sync while keeping the baseline and the written set. Any photo shot while unplugged is detected as new and lands (R9); any photo already written is skipped (R8).
+4. Reconnect, bounded: at most 5 failures in a row with no good poll between, and at most 300 s waiting for the camera; then `CameraGone` ends the run with exit status 6 (when the link raises `UnavailableError`): wait for the camera, reopen the link, and restart from step 1's sync while keeping the baseline and the written set. Any photo shot while unplugged is detected as new and lands (R9); any photo already written is skipped (R8).
 
 ### With the webcam stream
 
@@ -153,14 +153,14 @@ The emulator has no USB host (MTP-OBJECTS section 5), so it cannot run the host 
 
 ## 6. Test plan (b): camera runs
 
-Each run executes a single command on the computer; the owner performs only the listed physical steps. Firmware: usb-tools-6 Disable IBIS, as flashed. The owner's hands set nothing. The camera keeps USB Mode MTP from the POC runs (setting 82 = 4, set over the cable, V: POC results run 5). The run counts photos, not files: with RAW+JPEG each photo has a JPEG and an ORF, with JPEG only one, and the report lists which came.
+Each run executes a single command on the computer; the owner performs only the listed physical steps. Firmware: usb-tools-6 Disable IBIS, as flashed. The owner's hands set nothing. The camera keeps USB Mode MTP from the POC runs (setting 82 = 4, set over the cable, V: POC results run 5). `--raw-jpeg` and `--debug-log` set RAW+JPEG (settings 10 = 1, 22 = 1) and Debug Log On (447 = 1) over the cable for the run, read them back, and write the old values back at the end (`camrecipes.settings_for`). The report lists them.
 
 Owner steps before each run: turn the camera off, plug the USB cable into the camera and the Mac, and turn the camera on. The Mac then recognizes the camera as MTP with no selection screen.
 
 | Run | Command on the Mac (from the checkout, the agent loaded) | Owner's hands during it | Measured | Pass | Settles |
 |---|---|---|---|---|---|
-| T1 | `uv run epm2mod camera tether ~/tether/T1 --shoot 3 --report ~/tether/T1.json` | none | photos and files in DIR; `latency_s` per photo; objsync answers; old photos | 3 photos, each with all its files, each size equal to GetObjectInfo's; every `latency_s` at most 10; 0 old photos; camera still responds at the end (exit 0) | R2, R4, R6, R7, R10, R13, R14 |
-| T2 | `uv run epm2mod camera tether ~/tether/T2 --count 3 --report ~/tether/T2.json` | 1. press the shutter button once; 2. wait 15 s; 3. unplug the USB cable; 4. press the shutter button once; 5. turn the camera off, plug the cable back in, and turn the camera on; 6. press the shutter button once | photos in DIR; reconnects; duplicates | 3 photos, each with all its files, 1 reconnect in the report, 0 duplicates, 0 old photos, exit 0 | R1, R8, R9, R10 |
+| T1 | `uv run epm2mod camera tether ~/tether/T1 --shoot 3 --raw-jpeg --debug-log --report ~/tether/T1.json` | none | photos and files in DIR; `latency_s` per photo; objsync answers; old photos | 3 photos, each with all its files, each size equal to GetObjectInfo's; every `latency_s` at most 10; 0 old photos; camera still responds at the end (exit 0) | R2, R4, R6, R7, R10, R13, R14 |
+| T2 | `uv run epm2mod camera tether ~/tether/T2 --count 3 --raw-jpeg --debug-log --report ~/tether/T2.json` | 1. press the shutter button once; 2. wait 15 s; 3. unplug the USB cable; 4. press the shutter button once; 5. turn the camera off, plug the cable back in, and turn the camera on; 6. press the shutter button once | photos in DIR; reconnects; duplicates | 3 photos, each with all its files, 1 reconnect in the report, 0 duplicates, 0 old photos, exit 0 | R1, R8, R9, R10 |
 | T3 | (blocked on the webcam rebuild) `camera live` running, then `uv run epm2mod camera tether ~/tether/T3 --from http://127.0.0.1:8484 --shoot 2 --report ~/tether/T3.json` | none | same as T1, plus the stream's photo pauses | 2 photos; each pause at most 4 s (webcam spec A6) | R11 |
 | T0 (optional, needs the owner's agreement) | flash usb-tools-7, then T2 | as T2 | as T2 | as T2 | firmware guard |
 
@@ -174,5 +174,5 @@ Pass verdicts are produced programmatically: the command prints `PASS` or `FAIL`
 | Latency per photo without a stream | T1 |
 | The race on usb-tools-6 between the host's idle reads and objsync | T0, or count freezes over T1 and T2 (0 expected) |
 | Rootless tethering on Linux or Windows | Not built: macOS only (the PTP-NO-ROOT research on `feat/usb-live-view` outlines the routes) |
-| Debug Log On and RAW+JPEG set over MTP: the rebuild has no settings primitive over MTP yet (the shell's `app Set_CameraInfo` is allowed; 22 = 1 and 447 values need their lab records) | Add `camrecipes.set_setting` with a read-back, then set both before T1 over the cable |
+| Is EPM2LOG.BIN written when the run writes Debug Log back to Off at its end? (log-pc-off writes the log at the next start, I) | Run T1 once with the old value On, or read the card after T1 |
 | Is a photo's ORF complete when the flag reads 0? | T1: compare sizes against GetObjectInfo after a later objsync |
