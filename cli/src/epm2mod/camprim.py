@@ -2457,7 +2457,7 @@ def backlight(link: Transport, on: Literal[0, 1]) -> str:
 
     Camera:
         V lab 2026-12-13 (answers API_SUCCESS; the lab has no backlight). That the light goes off: unknown, camera
-        probe in experiments/2026-12-11-usb-live-view/BACKLIGHT.md.
+        probe in the usb-live-view experiment notes.
     """
     return shell(link, f"sdk api A11 {on}")
 
