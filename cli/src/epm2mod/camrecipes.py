@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 
 from . import camprim
-from .camlink import StartError, Transport
+from .camlink import OK, OPEN_ONLY, StartError, Transport
 from .camprim import Key
 from .camshell import deferred_signals
 from .errors import UnavailableError
@@ -230,3 +230,26 @@ def settings_for(cam: Cam, values: Mapping[int, int]) -> Iterator[None]:
                 cam.say(
                     f"setting {info} not written back to {stored} ({error}): set it on the camera's menu"
                 )
+
+
+def open_session(cam: Cam) -> None:
+    """Open our session without shooting (live 3), so the shell answers over MTP while the camera stays as it is.
+
+    Args:
+        cam: The recipe context.
+
+    Raises:
+        StartError: the camera did not answer 0x2001 (a firmware before usb-tools-6).
+        UnavailableError: the link failed.
+
+    Example:
+        >>> open_session(cam)
+
+    Camera:
+        live 3, usb-tools-6 (lab: live_on set, no status 50, the write switch as it was).
+    """
+    answer = camprim.live(cam.link, OPEN_ONLY)
+    if answer != OK:
+        raise StartError(
+            f"live 3 answered 0x{answer:04X}, so the camera's shell stays closed over MTP: flash usb-tools-6"
+        )

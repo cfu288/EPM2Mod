@@ -1706,13 +1706,13 @@ USB_MODES = {"mtp": 4, "storage": 0, "auto": 255}
 
 def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera usb-mode``: open our session without shooting, write setting 82, read it back."""
-    from . import camlink, camprim, camrecipes, camshell, macptp
+    from . import camrecipes, camshell, macptp
 
     allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
     link = macptp.open_mtp(allow)
     try:
-        camprim.live(link, camlink.OPEN_ONLY)
         cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
+        camrecipes.open_session(cam)
         camrecipes.write_setting(cam, 82, USB_MODES[args.mode])
     finally:
         link.close()
