@@ -10,7 +10,7 @@ const STYLE = `
 .fs-key{fill:#fff;stroke:#000;stroke-width:1.5}
 .fs-on .fs-key{fill:#000}
 .fs-release .fs-key{fill:#fff}
-.fs-point{stroke-width:3}
+.fs-point{stroke:#2563eb;stroke-width:3}
 .fs-label{font:600 20px Helvetica,Arial,sans-serif;fill:#000}
 .fs-view{font:18px Helvetica,Arial,sans-serif;fill:#444}
 .fs-lamp{fill:#fff;stroke:#000;stroke-width:1}
@@ -97,7 +97,7 @@ export function FlashDrawing({ step }: { step: FlashStep }) {
         />
       </g>
       {handsOff && (
-        <text className="fs-label" x="170" y="20" textAnchor="middle">
+        <text className="fs-label" x="200" y="192" textAnchor="middle">
           Hands off
         </text>
       )}
