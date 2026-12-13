@@ -1082,7 +1082,16 @@ value:1
 
 | Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|---|
+| `sdk api A11 <bit>` | SETTING | `bit` (0 or 1): 0 backlight off, 1 backlight on | The stock SDK switch for the monitor's backlight; the camera keeps the backlight on for a whole USB session | Switch the backlight off at the start of an unattended USB session to save battery, and back on (1) at its end | the method's name and its result code | the setting's value; a setting can lead to a card file (lab: Debug Log 1, then MENU, wrote EPM2LOG.BIN) | V lab 2026-12-13: `sdk api A11 0` and `A11 1`, twice each, answered CameraCommon::ctrlLcdBacklight, 0 / API_SUCCESS and gave the prompt back on webcam-2 (Disable IBIS); the lab has no backlight, so that the light goes off is unknown until a camera run (experiments/2026-12-11-usb-live-view/BACKLIGHT.md) |
 | `sdk api <query>` | READ | `query` (name): one of `sdk_queries` (the table below); `arguments` (decimal, optional): only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none | The SDK test wrappers: each calls one method of the camera's API objects and prints the result | Read state through the camera's API; see the table of queries | the method's name, its result code, the values it returns | none | V lab (NOTES 2) |
+
+`sdk api A11 <bit>`, lab 2026-12-13:
+
+```text
+> sdk api A11 0
+CameraCommon::ctrlLcdBacklight, 0
+API_SUCCESS
+```
 
 `sdk api <query>`, camera 2026-12-07:
 

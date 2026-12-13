@@ -2437,6 +2437,35 @@ def mcon_if_camera_get2(link: Transport) -> str:
     return shell(link, "mcon if camera_get2")
 
 
+@primitive_of("sdk api A11 <bit>", (0,))
+def backlight(link: Transport, on: Literal[0, 1]) -> str:
+    """Switch the monitor's backlight off or on (``sdk api A11 <bit>``, CameraCommon::ctrlLcdBacklight).
+
+    Use: Switch it off at the start of an unattended USB session to save battery, and on again at its end
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+        on: 0 off, 1 on.
+
+    Returns:
+        The console text: the method's name and its result code
+
+    Raises:
+        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        > sdk api A11 0
+        CameraCommon::ctrlLcdBacklight, 0
+        API_SUCCESS
+
+    Camera:
+        V lab 2026-12-13 (answers API_SUCCESS; the lab has no backlight). That the light goes off: unknown, camera
+        probe in experiments/2026-12-11-usb-live-view/BACKLIGHT.md.
+    """
+    return shell(link, f"sdk api A11 {on}")
+
+
 @primitive_of("sdk api <query>", ("l01",))
 def sdk_api(link: Transport, query: str) -> str:
     """The SDK test wrappers: each calls one method of the camera's API objects and prints the result (``sdk api

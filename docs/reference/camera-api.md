@@ -204,6 +204,7 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
+| `sdk api A11 <bit>` | SETTING | `bit`: 0 or 1, 0 backlight off, 1 backlight on | `CameraCommon::ctrlLcdBacklight, 0` (text): the method called; `result` (API_SUCCESS or API_ERROR_*): the method's result code | The stock SDK switch for the monitor's backlight; the camera keeps the backlight on for a whole USB session |
 | `sdk api <query>` | READ | `query`: name, one of `sdk_queries` (the table below); `arguments`: decimal, optional, only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none | `Class::method` (text): the API method the query called, for example `Maintenance::getApiVersion`; `result` (API_SUCCESS, API_ERROR_*, or a decimal or hex code): the method's result code; `NAME value lines` (text and hex or decimal): the values the method returns; `sdk api l06` gives API_MAINTENANCE_* counters in hex (RELEASE is the shutter count) | The SDK test wrappers: each calls one method of the camera's API objects and prints the result |
 <!-- END GENERATED: cam-api -->
 ### The settings table

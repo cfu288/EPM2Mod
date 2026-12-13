@@ -1305,6 +1305,28 @@
    "example_source": "camera 2026-12-07"
   },
   {
+   "line": "sdk api A11 <bit>",
+   "class": "SETTING",
+   "what": "switches the monitor's backlight off (0) or on (1) through CameraCommon::ctrlLcdBacklight (handler 0x7E9A1E21, method 0x7E99DBA9), which calls api_disp_Disp_Set_Brightness_Ext with 15 (off) or 16 (on) (0x7E96ED58); the stock camera turns the backlight off the same way while e-Portrait processes (setTftBackLightOffForEPortrait 0x7EA6F9A3 uses 15, the On one 16)",
+   "evidence": "V lab 2026-12-13: `sdk api A11 0` and `A11 1`, twice each, answered CameraCommon::ctrlLcdBacklight, 0 / API_SUCCESS and gave the prompt back on webcam-2 (Disable IBIS); the lab has no backlight, so that the light goes off is unknown until a camera run (experiments/2026-12-11-usb-live-view/BACKLIGHT.md)",
+   "args": [
+    {
+     "name": "bit",
+     "type": "0 or 1",
+     "range": "0 backlight off, 1 backlight on"
+    }
+   ],
+   "why": "The stock SDK switch for the monitor's backlight; the camera keeps the backlight on for a whole USB session",
+   "use": "Switch the backlight off at the start of an unattended USB session to save battery, and back on (1) at its end",
+   "output": "the method's name and its result code",
+   "returns": [
+    {"field": "CameraCommon::ctrlLcdBacklight, 0", "type": "text", "meaning": "the method called"},
+    {"field": "result", "type": "API_SUCCESS or API_ERROR_*", "meaning": "the method's result code"}
+   ],
+   "example": "> sdk api A11 0\nCameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS",
+   "example_source": "lab 2026-12-13"
+  },
+  {
    "line": "sdk api <query>",
    "class": "READ",
    "what": "the 636 SDK API wrappers; classes in sdk-api.tsv",
