@@ -36,6 +36,9 @@ HEAP = 0xA02C02A0
 #: only at 0xF000; 0x1001 is no card (boot lab; 0xF000 on the camera 2026-12-11).
 MEDIA_OVERRIDE, MEDIA_STATE = 0xA02B1FA4, 0xA02B1FA0
 MEDIA_READY = 0xF000
+#: MOV_TASK's state number and its state function, words (4) and (0) of its context: 2 ready, 5 starting,
+#: 6 recording, 10 ended (camera 2026-12-12, movx3 and movx5 on feat/usb-live-view).
+MOV_STATE, MOV_FUNCTION = 0xA05B03D0, 0xA05B03CC
 #: usb-tools' card-write switch: 0 off, else 1 + the movie writes skipped (the card-write notes, camera-log usb-tools-5).
 WRITE_SWITCH = 0xBF0EB7FC
 
@@ -280,6 +283,20 @@ class MovieRecorder:
         before = self._entries()
         self.cam.wait(camrecipes.POLL * 4)
         return bool(self._entries() - before)
+
+    def trace(self) -> str:
+        """The GUI state, MOV_TASK's state and state function, and the media-writing flag, in one short line.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        state = _word(self.peek, MOV_STATE)
+        function = _word(self.peek, MOV_FUNCTION)
+        writing = _word(self.peek, camprim.MEDIA_WRITING)
+        return (
+            f"GUI 0x{camprim.gui_state(self.link):04X}, MOV_TASK {state} at 0x{function:08X}, "
+            f"card writing {writing}"
+        )
 
     def resume(self) -> None:
         """Start recording again after the camera ended it: back to live view first, then the movie key.

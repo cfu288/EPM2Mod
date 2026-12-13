@@ -15,7 +15,7 @@ from epm2mod import cammovie
 from epm2mod import camwebcam as W
 from epm2mod.errors import UnavailableError
 
-from fake_encoder import Clock, FakeRam, FakeRecorder, StubDecoder
+from fake_encoder import SAMPLES_CACHED, Clock, FakeRam, FakeRecorder, StubDecoder
 
 
 def session(
@@ -127,6 +127,38 @@ class Stream(unittest.TestCase):
         numbers = [r[0] for r in report.frames]
         after = [b for a, b in zip(numbers, numbers[1:]) if b < a]
         self.assertEqual(after, [1, 1])  # each new recording is served from its first frame
+
+    def test_restart_survives_freed_samples(self) -> None:
+        """Between two recordings the camera frees the samples: the run waits for the new ones, and logs each
+        camera step, instead of treating the camera as gone (camera R1c, 2026-12-13)."""
+        saved: dict[str, bytes] = {}
+        ram_of: list[FakeRam] = []
+        end, start = FakeRecorder.end_recording, FakeRecorder.start_recording
+
+        def freeing_end(self: FakeRecorder) -> None:
+            """The end press, and the samples gone."""
+            end(self)
+            region = self.ram.mem[SAMPLES_CACHED + 0x40000000]
+            saved["samples"] = bytes(region)
+            region[:] = bytes(len(region))
+            ram_of.append(self.ram)
+
+        def restoring_start(self: FakeRecorder) -> None:
+            """The start press, and new samples."""
+            self.ram.mem[SAMPLES_CACHED + 0x40000000][:] = saved["samples"]
+            start(self)
+
+        with (
+            mock.patch.object(W, "SEGMENT", 6.0),
+            mock.patch.object(FakeRecorder, "end_recording", freeing_end),
+            mock.patch.object(FakeRecorder, "start_recording", restoring_start),
+        ):
+            report, calls = session(12.0)
+        said = [text for _, text in report.lines]
+        self.assertFalse(any(text.startswith("camera left") for text in said))
+        self.assertEqual(len(report.restarts), 1)
+        self.assertTrue(any(text.startswith("restart step:") for text in said))
+        self.assertEqual(calls.count("start"), 1)  # no reconnect
 
     def test_end(self) -> None:
         """The session ends with ``finish`` then ``close``; the skip count is in the report (W8)."""

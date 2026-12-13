@@ -144,6 +144,10 @@ class FakeRecorder:
         """The camera records."""
         return self.ram.recording
 
+    def trace(self) -> str:
+        """Recording or not."""
+        return f"recording {self.ram.recording}"
+
     def resume(self) -> None:
         """Start again after the camera ended the recording."""
         self.calls.append("resume")

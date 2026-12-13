@@ -66,6 +66,9 @@ class Recorder(Protocol):
     def running(self) -> bool:
         """Return True while the camera records."""
 
+    def trace(self) -> str:
+        """The camera's state in one short line, read with peeks only (logged at each change during a restart)."""
+
     def resume(self) -> None:
         """Start recording again after the camera ended it (a photo, its own limit)."""
 
@@ -592,6 +595,7 @@ def _stream(
     ended: float | None = None
     pressed = False
     before = 0  # the last frame number of the recording being ended
+    seen = ""  # the last camera state logged during a restart
     while not stop.is_set() and not (seconds and clock() - began >= seconds):
         if ended is None and clock() - segment >= SEGMENT:
             # the reader keeps polling through the restart: the samples hold only 2 s, and a restart that blocked
@@ -614,12 +618,22 @@ def _stream(
             recorder.resume()
             line("resume: the camera ended the recording; recording again")
             segment = last = clock()
+        if ended is not None and (now := recorder.trace()) != seen:
+            seen = now
+            line(f"restart step: {now}")
         try:
             frames = reader.poll()
         except UnavailableError as error:
             if "moved" not in str(error):
                 raise
-            reader = _follow(recorder.peek, reader, clock)
+            try:
+                reader = _follow(recorder.peek, reader, clock)
+            except UnavailableError as lost:
+                # between two recordings the camera frees the samples and makes new ones: during a restart that
+                # is a step, not a lost camera (camera R1c 2026-12-13: "0 video samples" ended the session)
+                if ended is None or "does not record" not in str(lost):
+                    raise
+                wait(PACE)
             continue
         for frame in frames:
             units.put(frame)
