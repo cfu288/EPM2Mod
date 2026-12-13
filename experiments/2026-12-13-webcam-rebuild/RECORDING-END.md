@@ -223,3 +223,93 @@ where count is near ctx+96 (I that the heap lies in a few 2 MiB reads; U where).
 2. Rank 1 `nolimit` reset, overlay B, with P-T2 preset mode in the same build: it fixes T and tests it in minutes.
 3. Rank 2 seg-3 wrap, only if the host scan proves unreliable.
 4. B, F, D: no fix is designed until P-B shows a stop. D is after 13 h.
+
+## 8. Why a counter write does not last (desk research and boot lab, 2026-12-13)
+
+Question: the webcam-2 camera run wrote trk+404/+408 through the uncached view 0xA07DBF80, and the muxer went on
+counting from its old value (section 7.3 rank 1). Is there a second counter, or is it the data cache? Labels as above.
+
+### 8.1 Every writer of trk+404 and trk+408 (V, bytes)
+
+The class words are referenced only at 0x7EEADE32 / 0x7EEADEC1 (video) and 0x7EEB0E37 / 0x7EEB0EBB (audio), in
+the constructor and destructor. In the two track classes, +404 and +408 have three writers each:
+
+| Writer | Video | Audio | Value stored |
+|---|---|---|---|
+| Constructor | 0x7EEADE6E / 0x7EEADE72 | 0x7EEB0E73 / 0x7EEB0E77 | 0 |
+| Init (slot 1) | 0x7EEADFB3 / 0x7EEADFB7 | 0x7EEB0F70 / 0x7EEB0F74 | 0 |
+| Add-sample | 0x7EEAE52B-0x7EEAE52F (+404), 0x7EEAE553-0x7EEAE557 (+408, only when the sample starts a chunk, rec+4 != 0) | 0x7EEB11AE-0x7EEB11B6, 0x7EEB11D6-0x7EEB11DF | `mov (a0),d1; inc d1; mov d1,(a0)` on the same address that the capacity test read |
+
+Add-sample increments the field in place. It copies nothing into +404 or +408. The values derived from the count
+(trk+120, +208, +252 = count x trk+48, the sample duration) are written from +404, not back into it. So **there is
+no second counter in the add path** (V). Other functions in segment 3 that store at offset 404/408
+(0x7EEA7B6D, 0x7EEA7FB9, 0x7EEB39EE, 0x7EEB4A22, 0x7EEBA83C) belong to other objects: they are not in either class
+table (V) and no path from them to a track was found (I). A block copy over the whole track is not excluded (U), but
+it does not fit the readings: both camera readings equal the old count plus the frames since (555 = about 100 + 450;
+872 = about 570 + 300), as if the write never happened.
+
+### 8.2 The cache explanation (I, strong)
+
+- **Two CPUs.** The PTP tasks that run the 0x948A handler are on CPU 0 (PC_PTP 0x0028, PTPCOM 0x006C; V,
+  tasks.tsv). The AV library's element tasks 0x1011-0x101B (entry 0x7EE8FBB1, segment 3) are on CPU 1 (V). That the
+  muxer's add-sample runs in one of them is I (strong): the muxer is an element of that library's pipeline.
+- **The muxer works through the cached view.** Add-sample turns the sample buffer pointer into the uncached alias
+  itself (0x7EEAE322: `and 0x1FFFFFFF; add 0xA0000000`) before it reads the buffer. Code that does this for shared
+  buffers uses the cached view for its own objects, so the muxer reads and writes the track at 0x607DBF80 (I).
+- **Write-back data cache, global operations only.** 0x8070 is the cache control register (bits 0/1 enable, 4/5
+  invalidate; V code, I meaning). 0x7E45DA9D turns the data cache off, waits for bit 8, reads 2 x 512 words from
+  0x28A00000 and 0x28A80000, then invalidates and turns it on again. A routine that empties the lines before it
+  invalidates them is a write-back flush; a write-through cache needs only the invalidate (I). There is no
+  address-range register (section 7's sources; review-1-memory 3). Earlier notes reached the same reading
+  (iso-low NOTES 13.17, I there too).
+- **What happens to our store.** CPU 1 writes +404 every frame, so the line holding +396..+411 stays dirty in CPU 1's
+  cache. Our store through 0xA07DBF80 goes to DRAM. CPU 1 keeps reading its own line, increments its own value, and
+  when the line is evicted it writes the whole line back over our word. Nothing in the hardware makes CPU 0's store
+  visible to CPU 1's cache (I: the firmware uses uncached aliases for every word the two CPUs share, for example the
+  MOOV DFS block at 0xA0751E74). The same mechanism explains why the host's peeks of +404 read the DRAM copy, which
+  can lag the real count.
+
+A store through the cached view 0x607DBF80 from CPU 0 does not help: it goes to CPU 0's cache, and a flush on CPU 0
+only puts it in DRAM, where CPU 1's write-back overwrites it the same way (I).
+
+### 8.3 How a reset can last
+
+| Option | How | Label |
+|---|---|---|
+| A | **Do the reset on CPU 1, inside add-sample (section 7.3 rank 2).** The gate in a segment-2 free piece runs in the muxer's own call, with the muxer's own pointer a0 = trk, so its stores go to the same cache line the muxer uses. It needs no flush. It reads its switches (writes_off 0xBF0EB7FC, SESSION 0xA06E034C) and any host request word through uncached aliases, as it already does. The simplest form needs no host step: when `count + 1 > capacity` and both switches are on, store 0 in +404 and +408 and go on | I (design); V that the site's 8 B are plain instructions |
+| B | Overlay-B `nolimit` mode 1 (CPU 0) as built in webcam-2 | refuted by the camera run (V) and by 8.2 (I). Drop it, or keep it only as the host's request flag for A |
+| C | A flush from CPU 0. The firmware's own routine is 0x7E506058 (interrupts off 0x7E44B36F, whole-cache write-back and invalidate 0x7E45DA9D, interrupts back 0x7E44B390). It acts on the calling CPU's cache only, so it cannot remove CPU 1's dirty line (I) | not a fix |
+| D | Ask CPU 1 to flush through an inter-CPU call | U: no such kernel call found |
+
+There is no authoritative counter elsewhere to write (V, 8.1): the counter is +404/+408 itself, and the copy that
+wins is the one in CPU 1's cache.
+
+### 8.4 Boot lab: the add path keeps a written count (V, emulator)
+
+`lab/addlab.mjs` (sha256 before the import paths were made relative:
+`fc1fa1bf1c0517cee3fe589c58956c816865aabc52ea468f634df6028e320a34`) boots stock, then
+calls the video track's slot 7, 0x7EEAE2BA (the `calls` entry of 0x7EEAE2C0), on a forged track: capacity 1000/100,
+sample duration +48 = 3003, chunk/size/sync tables at +1004/+1048/+1068, and a sample record (+4 new chunk 1, +12 sync
+1, +16 NAL list with one start-code entry, +20 size 1234). 0x7EEC6817, which sets bit 4 of the per-CPU register
+0x98100010 / 0x98100410 (meaning U), stalls the lab, so it is stood in. Run with
+`OM_EMU_DIR=/path/to/epm2-tools/emulator/om-emu emulator/emu-run firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN lab/addlab.mjs`.
+Result, exit 0:
+
+| Check | Result |
+|---|---|
+| 500/40, one add | 501/41, size table entry 1234 |
+| reset to 0/0 through 0xA0F00000, one add | 1/1 |
+| second add | 2/2 |
+| 1000/100 of 1000/100 | returns 0xAB010003, counts unchanged |
+
+What the lab proves: add-sample takes the count from +404/+408 at each call, so a written value lasts in the code's
+logic (V). What it cannot prove: the emulator maps the 0x6 and 0xA aliases to one memory and models no data cache
+(om-emu `emu/ARCHITECTURE.md`, "the `0x6` / `0xA` DRAM aliases correct by construction"), and it runs the call on
+one CPU. So it cannot show or rule out the cache effect of 8.2.
+
+### 8.5 Smallest camera probes that settle 8.2 (host only, no build)
+
+1. Find the writer object (section 7.1, writer+300 and +304) and read the pointers it holds: 0x607DBF80 means the
+   muxer uses the cached view (settles the I of 8.2, second point).
+2. During a recording, peek trk+404 every 100 ms for 10 s. A count that holds and then jumps by many frames at once
+   is a write-back cache on the muxer's side; a count that rises by one per frame is not (settles the cache I).
