@@ -1,0 +1,185 @@
+{
+ "name": "myset-cycle",
+ "description": "Myset Cycle, a new Fn Function entry (GitHub issue 99, experiments/2026-12-14-myset-cycle/NOTES.md): each press of Fn set to it goes to the next saved Myset (Myset1-4 whose settings 1004-1007 are 1; unsaved ones are skipped), and the press after the last saved Myset goes back to the shooting mode from before (myset-button-2's PREV), from P, A, S or M; LATCH's SET switches, as for Myset1-4. Myset1's start checks run first. The entry is the Fn Function list's record after Myset4 (code 2255; the list moves to a string pool of segment 1), in the mode controller's list of setting 47 and in the rule map of the ART entries, shown by a value record on Button Function and run by slot 26 of the Fn dispatcher; myset-button-2's FIX counts a button set to it as holding every Myset. Label 'Myset Cycle' (text 1487) and help (text 1489) in the film loader's text table, which this spec moves with two rows more. 187 B of code in a string pool of segment 1 (from 0x7E79978F); the Debug Log writes myset_cycle (2834); the build id f31e889bee0e65c7 of data/logdict/events-f31e889bee0e65c7.json in the log's block header. Needs the specs of data/builds/myset-panel-14.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "f31e889bee0e65c7",
+ "_symbols": {
+  "CYC": "0x7E79978F",
+  "FIXG": "0x7E799839",
+  "LOGC": "0x7E79981E"
+ },
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x37876F",
+   "expect": "696e666f2d3e66696c655f696e666f2e6c6f7765725f6c656e67746820256420696e666f2d3e66696c655f696e666f2e666c672030782530387800286929203a20696e666f2d3e6163636573735f68696e745b695d2e706f73202564206f6666736574202564004849542028256429004d495353204849542e00696e666f2d3e63757272656e745f636c7328256429206f66667365742825642920696e666f2d3e63757272656e745f636c735f7363745f6f66667365742825642900636861696e5f6f7065726174696f6e5f727728256429205f656e7472792825642f256429205f6f66667365742825642f256429206e6565645f7363742825642900646f736661742d3e6c6173745f636c7320256420646f736661742d3e7478645f6c656e2025642063757272656e745f636c735f7363745f6f666673657420256400636c75737465725f617070656e645f68656c70657220617070656e645f636c73282564292073697a6528256429200066696c655f696e666f5f6974656d2d3e66696c655f696e666f2e666c672030782530387800636c75737465725f617070656e645f68656c706572203078253038780073746172745f636c732825642920656e645f636c7328256429002825642920617070656e645f636c73282564290040402073746172745f636c732825642920656e645f63",
+   "new": "a001c805cc88008cddd8e75300c00ca001c87b4e04082cd708ddd77e5300c0148506a000c863dd283b20000004f004f82544f0f18328f7a003c7118e2af18828ffa003c707088505ca3faa04c6202cec03e8dd4160eeff0004a001c80548caec2a108501af10c4178502ca13088504af10c416dd0d8745000004828503cd12000004dc43914500cd08000004dff01888f8c008f21173f8c018f2112c120b9001dddff40300f014df0004dd3ca15300a018fac8cf08c9038cdf00040000da050000c411e47ed8050000dc11e47ed9050000683e037fe1050000003f037fe2050000103f037fdc0500009c3f037fdf050000a83f037fe0050000c446e57ed6050000d03f037fe50500005047e57ee8050000e847e57ecf050000b498797ed1050000cc98797e4d00790073006500740020004300790063006c006500000050007200650073007300200066006f007200200074006800650020006e0065007800740020007300610076006500640020004d0079007300650074002e000d000a0041006600740065007200200074006800650020006c0061007300740020006f006e0065002c00200061002000700072006500730073000d000a00720065007400750072006e007300200074006f00200079006f007500720020006d006f006400650020006200650066006f00720065002e000000",
+   "_addr": "0x7E79978F",
+   "_note": "CYC, LOGC, FIXG (187 B of code), then the film loader's text table (13 rows: card-looks-10's 11 and 1487 'Myset Cycle', 1489 its help) and the two texts; in a string pool of segment 1 that nothing reads, after myset-list's code (free 0x7E79978F-0x7E799A10, 142 B left)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1F2D",
+   "expect": "dd280a0e00a018",
+   "new": "ddec68baff0004",
+   "_addr": "0x7EBF2F4D",
+   "_note": "FIXA (myset-button-2): `call 0x7ECD3975,[d2,a2],24` (the GUI's setting getter) -> `call FIXG,[],4`: a button set to Myset Cycle holds every Myset"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA3296D",
+   "expect": "d03c817e",
+   "new": "4c98797e",
+   "_addr": "0x7EE5398D",
+   "_note": "the film loader's NAMES: `mov 0x7E813CD0,a0` (its text table) -> 0x7E79984C"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xA32972",
+   "expect": "0b",
+   "new": "0d",
+   "_addr": "0x7EE53992",
+   "_note": "the film loader's NAMES: `mov 11,d3` (the table's rows) -> 13"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x3B89EC",
+   "expect": "5f7466745f64756d6d795f446973706c61795f416e696d6174696f6e5f4765745f496e6465785f506f736974696f6e006170695f7466745f64756d6d795f5365745f446973706c61795f4272696768746e6573735f4b656c76696e006170695f7466745f64756d6d795f5365745f446973706c61795f5466745f4272696768746e6573735f4b656c76696e006170695f7466745f64756d6d795f5365745f446973706c61795f4576665f4272696768746e6573735f4b656c76696e006170695f7466745f64756d6d795f5365745f486967686c696768745f536861646f775f44617461006170695f7466745f64756d6d795f446973706c61795f416e696d6174696f6e5f4765745f496e6465785f506f736974696f6e32006170695f7466745f64756d6d795f4765745f566964656f5f547970655f446973706c6179006170695f7466745f64756d6d795f447261775f4368617261637465725f4f53445f457874656e64006170695f7466745f64756d",
+   "new": "4f040102880600000000d006c60800007604010289060000000000002c0000007d0401020500000000002e006a0000004205010256050000000080075500000073040102070000000000300055080000750401020300000000000000580000007e040102040000000000000016000000500401026501000000003200d7080000510401026601000000003300d8080000590401026701000000003400d90800005a0401026801000000003500da080000d1050102cf05000000000000cf0800003405010269010000000036001e0100008104010287060000000000001a3b0000af0701026c01000000004a03ce080000230501026a010000000038001c3b0000e90601024a050000000000006d020000220501026b0100000000390022000000470501024e04000000004000db080000d3060102d206000000000000dd01000078010102990000000000000006000000790101021901000000004903090000006d0501025b05000000000000d0070000",
+   "_addr": "0x7E7D9A0C",
+   "_note": "menu list 3 (setting 47, Fn Function), moved from 0x7F00538C with 23 records: {help 1489, 513, label 1487 'Myset Cycle', 0, 0, icon 0, code 2255, 0} at index 11, right after Myset4; in a string pool of segment 1 that nothing reads (free 0x7E7D9A0C-0x7E7D9C55)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBE4E04",
+   "expect": "160000008c53007f",
+   "new": "170000000c9a7d7e",
+   "_addr": "0x7F005E24",
+   "_note": "menu list 3 (Fn Function): 22 records at 0x7F00538C -> 23 at 0x7E7D9A0C"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x45FFBC",
+   "expect": "ffff",
+   "new": "cf08",
+   "_addr": "0x7E880FDC",
+   "_note": "the mode controller's code list of setting 47 (0x7E880FB0): 2255 after its 22 codes"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x429A54",
+   "expect": "2c000200",
+   "new": "2e000200",
+   "_addr": "0x7E84AA74",
+   "_note": "mode controller record of setting 47: 44 bytes -> 46"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x3FAF8C",
+   "expect": "2109d007",
+   "new": "cf08cf08",
+   "_addr": "0x7E81BFAC",
+   "_note": "setting 47's rule map 0x7E81BF54 (rules 13-24, Picture Mode = an ART entry), pair 22: {2337 -> 2000} -> {2255 -> 2255}: Myset Cycle is selectable in an ART entry as Myset1-4 are; 2337, in no Fn list, is hidden there as before (a value missing from a map is hidden)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xBCF580",
+   "expect": "2f000000f1000000010000002d000000",
+   "new": "2f000000cf08000002000000cf050000",
+   "_addr": "0x7EFF05A0",
+   "_note": "value display table 0x7EFF0460: the record {47, 241, icon 45}, which no Fn Function value reaches, -> {47, 2255, text, 1487 'Myset Cycle'}"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0xAB4304",
+   "expect": "00000000e87bcd7e",
+   "new": "ba0800008f97797e",
+   "_addr": "0x7EED5324",
+   "_note": "Fn dispatcher table 0x7EED5254, slot 26: empty -> {2234, CYC 0x7E79978F}"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "29",
+   "new": "f3",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 29 -> f3 (data/logdict/events-f31e889bee0e65c7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "2f",
+   "new": "1e",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 2f -> 1e (data/logdict/events-f31e889bee0e65c7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "62",
+   "new": "88",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 62 -> 88 (data/logdict/events-f31e889bee0e65c7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "ee",
+   "new": "9b",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 ee -> 9b (data/logdict/events-f31e889bee0e65c7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "e7",
+   "new": "ee",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 e7 -> ee (data/logdict/events-f31e889bee0e65c7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "4e",
+   "new": "0e",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 4e -> 0e (data/logdict/events-f31e889bee0e65c7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "99",
+   "new": "65",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 99 -> 65 (data/logdict/events-f31e889bee0e65c7.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "6a",
+   "new": "c7",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 6a -> c7 (data/logdict/events-f31e889bee0e65c7.json)"
+  }
+ ]
+}

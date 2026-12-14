@@ -1,0 +1,12 @@
+A1. Fn Function set by the picker (4 x ▲ from Live Guide)    expected: 47=2255                      got: 47=2255 
+A8. no Myset saved: press                                      expected: cyc=0x4 dial 1               got: cyc=0x2e000004 dial 1 
+A3/A4/A5. P 0.0; press x4                                      expected: 1 2=0 43=3; 53 170 4; 54 0 5; 56 0 6; 1 0 3 got: dial 1 2=0 43=3 cyc=0x2e001001 dial 53 2=170 43=4 cyc=0x2e001102 dial 54 2=0 43=5 cyc=0x2e001302 dial 56 2=0 43=6 cyc=0x2e000903 dial 1 2=0 43=3 
+A6. hold Fn 2 s: one step                                      expected: one cyc=0x1001.., dial 53    got: cyc=0x2e001001 dial 53 
+A7. power off in Myset2, start; press; press                   expected: 54; 56; 1 2=0 43=3           got: dial 54 cyc=0x2e001302 dial 56 cyc=0x2e000903 dial 1 2=0 43=3 
+A9. Myset2 by Fn x2, MENU OK                                   expected: 54, 1 2=0 43=3               got: cyc=0x2e001001 cyc=0x2e001102 dial 54 dial 1 2=0 43=3 
+A10. row On: mode screen Myset2 (▼), OK; press Fn            expected: 54; cyc=0x..1302 56          got: dial 54 cyc=0x2e001302 dial 56 
+A11a. in Myset1 by Fn: menus, playback, back                   expected: 53 53 53                     got: cyc=0x2e001001 dial 53 dial 53 dial 53 
+A11b. in Myset2 by Fn: Fn Function -> Myset1 (4 x ▲)         expected: 54, then 1                   got: cyc=0x2e001001 cyc=0x2e001102 dial 54 dial 1 
+A12. Fn = Myset1 (shipped): press, press                       expected: 47=2263; 53; 1               got: 47=2263 dial 53 dial 1 
+A13. iAUTO: press                                              expected: cyc=0x5 dial 49              got: dial 49 cyc=0x2e000005 dial 49 
+exit 0

@@ -1,0 +1,43 @@
+# Myset Cycle, run 2 (experiments/2026-12-14-myset-cycle/NOTES.md, A7), for the build myset-cycle on the Disable IBIS
+# variant. It runs after myset-cycle.src and a power cycle (the arm's replug): the camera starts in Myset2. It ends in
+# the start mode of run 1 with Fn Function Myset1. Its expectations need the state run 1 leaves: they carry `camera`
+# (the lab runs of A7 are in scripts/cycle-lab.sh).
+test     myset-cycle-2
+build    myset-cycle
+criteria A7
+changes  settings
+pace     0.6
+
+step "A7: the start after the power cycle is in Myset2, Fn Function is Myset Cycle"
+  expect get 47 == 2255 [A7] camera
+  expect state == 0x5100 [A7]
+  get 43 as M2
+
+step "A7: press: Myset4"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_cycle mode.dial == 54 cycle.outcome == next cycle.target == 19 [A7] camera
+  expect event myset_mode mode.dial == 56 [A7] camera
+  expect get 2 == 170 [A7] camera
+  expect get 85 == 31 [A7] camera
+
+step "A7: press: back to the mode from before run 1's cycle, with its values"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_cycle cycle.outcome == back [A7] camera
+  expect event myset_mode mode.last == 56 [A7] camera
+  expect get 111 == 2 [A7] camera
+  expect get 2 == 0 [A7] camera
+  expect get 9 == 0 [A7] camera
+  expect get 85 == 17 [A7] camera
+  get 43 as BACK
+  expect value BACK != M2 [A7] camera
+
+step "The end: Fn Function Myset1"
+  set 47 2263
+  expect get 47 == 2263
+  expect state == 0x5100

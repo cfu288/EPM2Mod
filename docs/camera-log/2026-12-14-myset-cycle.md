@@ -1,0 +1,5 @@
+# 2026-12-14: data/builds/myset-cycle.json, the Fn Function entry Myset Cycle (GitHub issue 99)
+
+| Date (UTC) | Build | sha256 | Result |
+|---|---|---|---|
+| 2026-12-14 | `data/builds/myset-cycle.json`, label 2027.02.20: myset-panel-14 with `myset-cycle` last. Fn Function gets the entry Myset Cycle after Myset4: each press of Fn goes to the next saved Myset (unsaved ones are skipped), and the press after the last one goes back to the shooting mode and settings from before. Myset1 to Myset4 are unchanged. Emulator: hookcheck 0 new transfers, boot-test and update-path-test PASS (both variants); the screenshot comparison against myset-panel-14 differs only on the Fn Function picker from the new entry on; `scripts/cycle-lab.sh` every line as expected; `script check` of `myset-cycle.src` PASS (`experiments/2026-12-14-myset-cycle/NOTES.md` section 8). To see on the camera: NOTES.md section 5 | Disable IBIS `23316b32670dfec06640ed00b879f8cfb1583f2632829953874a46381217d0b3`; standard `6e5512cac8df46377f7d6969de4a6d16a7c106a4e98a30fbb5136f5c486f0d69` | **Candidate, not flashed.** |

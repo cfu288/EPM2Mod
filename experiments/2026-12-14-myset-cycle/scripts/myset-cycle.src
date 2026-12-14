@@ -1,0 +1,219 @@
+# Myset Cycle, run 1 (experiments/2026-12-14-myset-cycle/NOTES.md sections 2 and 5), for the build myset-cycle on the
+# Disable IBIS variant (check and stage with --disable-ibis --build myset-cycle). It overwrites Myset1, Myset2 and
+# Myset4 and resets Myset3. It starts in any of P, A, S, M (START): Myset1 gets the mode one ▼ after it on the mode
+# screen, Myset2 two, Myset4 three. It ends in Myset2 with Fn Function Myset Cycle and Mysets for iAUTO Off, for run 2
+# (myset-cycle-2.src) after a power cycle.
+test     myset-cycle
+build    myset-cycle
+criteria PRE A1 A2 A3 A4 A5 A6 A9 A10 A11 A12
+changes  Reset/Myset, Reset; Reset/Myset, Myset1 (Set, Reset); Reset/Myset, Myset2 (Set, Reset); Reset/Myset, Myset3 (Set, Reset); Reset/Myset, Myset4 (Set, Reset); Myset banks; settings
+pace     0.6
+
+step "The start: leave a Myset if one is on; START is the shooting mode; Fn Function Myset1; Mysets for iAUTO Off"
+  key MENU OK
+  wait 1.5
+  get 43 as START
+  set 47 2263
+  set 442 0
+  expect state == 0x5100 [PRE]
+
+step "Myset1 (one ▼ on the mode screen): ART1, +0.7, WB Sunny, AF target 31"
+  key MENU DOWN OK
+  wait 1.5
+  set 363 1
+  set 111 100
+  set 2 170
+  set 9 1
+  set 85 31
+  key MENU RIGHT OK RIGHT DOWN OK DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 53 [A4]
+  get 43 as M1
+
+step "Myset2 (two ▼): Natural, 0.0, WB Sunny, AF target 17"
+  key MENU DOWN OK
+  wait 1.5
+  set 363 0
+  set 111 2
+  set 2 0
+  set 9 1
+  set 85 17
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 54 [A4]
+  get 43 as M2
+
+step "Myset4 (three ▼): Natural, +0.7, WB Auto, AF target 31"
+  key MENU DOWN OK
+  wait 1.5
+  set 2 170
+  set 9 0
+  set 85 31
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN DOWN RIGHT OK MENU MENU
+  expect event myset_save saved.myset == 56 [A4]
+  get 43 as M4
+
+step "Myset3: Reset, so that it holds no settings"
+  key MENU RIGHT OK RIGHT DOWN OK DOWN DOWN DOWN RIGHT DOWN OK MENU MENU
+  expect get 1006 == 0 [A3]
+  expect get 1004 == 1 [A3]
+  expect get 1005 == 1 [A3]
+  expect get 1007 == 1 [A3]
+
+step "Back to START (four ▼) with the values that the cycle must bring back"
+  key MENU DOWN OK
+  wait 1.5
+  set 363 0
+  set 111 2
+  set 2 0
+  set 9 0
+  set 85 17
+  expect get 43 == START [A5]
+  get 458 as PK
+  get 653 as LS
+  get 593 as SP
+  get 451 as PD
+  expect value M1 != START [A4]
+  expect value M2 != M1 [A4]
+  expect value M4 != M2 [A4]
+
+step "A1: Fn Function to Myset Cycle, five ▲ from Preset MF; a screen dump of the picker"
+  set 47 621
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT RIGHT UP UP UP UP UP
+  shell file cd /
+  expect ret == 0
+  shell file memdump EPM2S1A.BIN be1f4200 2150400
+  expect ret == 0 [A1]
+  shell file memdump EPM2S1B.BIN 605afaf4 1184
+  expect ret == 0 [A1]
+  key OK MENU MENU MENU
+  expect get 47 == 2255 [A1]
+  expect state == 0x5100 [A1]
+
+step "A3, A4: press 1 goes to Myset1 with its own values"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_cycle cycle.outcome == into cycle.target == 16 count == 1 [A3]
+  expect event myset_mode mode.dial == 53 [A3]
+  expect get 43 == M1 [A4]
+  expect get 111 == 100 [A4]
+  expect get 2 == 170 [A4]
+  expect get 9 == 1 [A4]
+  expect get 85 == 31 [A4]
+
+step "A3, A4: press 2 goes to Myset2"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_cycle cycle.outcome == next cycle.target == 17 count == 1 [A3]
+  expect event myset_mode mode.dial == 54 [A3]
+  expect get 43 == M2 [A4]
+  expect get 111 == 2 [A4]
+  expect get 2 == 0 [A4]
+  expect get 9 == 1 [A4]
+  expect get 85 == 17 [A4]
+
+step "A3, A4: press 3 skips Myset3 and goes to Myset4"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_cycle cycle.outcome == next cycle.target == 19 count == 1 [A3]
+  expect event myset_mode mode.dial == 56 [A3]
+  expect get 43 == M4 [A4]
+  expect get 2 == 170 [A4]
+  expect get 9 == 0 [A4]
+  expect get 85 == 31 [A4]
+
+step "A3, A5: press 4 goes back to START with the values from before"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_cycle cycle.outcome == back count == 1 [A3]
+  expect event myset_mode mode.last == 56 [A3]
+  expect get 43 == START [A5]
+  expect get 111 == 2 [A5]
+  expect get 2 == 0 [A5]
+  expect get 9 == 0 [A5]
+  expect get 85 == 17 [A5]
+  expect get 458 == PK [A5]
+  expect get 653 == LS [A5]
+  expect get 593 == SP [A5]
+  expect get 451 == PD [A5]
+
+step "A6: Fn held 2 s steps once, to Myset1"
+  shell ui key skey 11 0
+  wait 2
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_cycle cycle.outcome == into count == 1 [A6]
+  expect event myset_mode mode.dial == 53 [A6]
+
+step "A11: menus and playback in a Myset of the cycle do not leave it"
+  key MENU MENU
+  wait 1.5
+  expect event myset_check count == 0 [A11]
+  expect get 43 == M1 [A11]
+
+step "A9: MENU, OK leaves Myset1: START and the values from before"
+  key MENU OK
+  wait 1.5
+  expect event myset_mode mode.last == 53 [A9]
+  expect get 43 == START [A9]
+  expect get 2 == 0 [A9]
+  expect get 85 == 17 [A9]
+
+step "A10: Mysets for iAUTO On; the place of iAUTO, ▼, OK loads Myset2; Fn goes to Myset4"
+  set 442 1
+  key MENU RIGHT RIGHT RIGHT DOWN OK
+  wait 1.5
+  expect event myset_mode mode.dial == 54 [A10]
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_cycle cycle.outcome == next cycle.target == 19 [A10]
+  expect event myset_mode mode.dial == 56 [A10]
+  set 442 0
+
+step "A11: Fn Function to Myset1 (four ▲ from Myset Cycle) in Myset4: the check leaves it at the return to live view"
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT RIGHT UP UP UP UP OK MENU MENU MENU
+  wait 1.5
+  expect get 47 == 2263 [A11]
+  expect event myset_check [A11]
+  expect get 43 == START [A11]
+
+step "A12: Fn = Myset1, the shipped entry: press on, press off"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_press press.myset == 1 press.outcome == on [A12]
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_press press.myset == 1 press.outcome == off [A12]
+  expect get 43 == START [A12]
+
+step "A2: Picture Mode ART1 (a film simulation's entry): Fn Function to Myset Cycle, four ▼ from Myset1"
+  set 363 1
+  set 111 100
+  key MENU RIGHT OK DOWN DOWN DOWN RIGHT DOWN RIGHT RIGHT RIGHT DOWN DOWN DOWN DOWN OK MENU MENU MENU
+  expect get 47 == 2255 [A2]
+  set 363 0
+  set 111 2
+
+step "The end for run 2: two presses, Myset2 is on"
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  shell ui key skey 11 0
+  wait 0.3
+  shell ui key skey 11 1
+  wait 1.5
+  expect event myset_mode mode.dial == 54
+  expect state == 0x5100

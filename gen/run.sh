@@ -79,6 +79,9 @@ uv run python gen/myset/mkspec_label.py "$work/myset-label"
 # cursor place, marks the Myset that is on, and a touch on a row picks it from any cursor place; it writes its log
 # dictionary and data/builds/myset-panel-14.json
 uv run python gen/myset/mkspec_list.py "$work/myset-list"
+# then myset-cycle: its base is data/builds/myset-panel-14.json; the Fn Function entry Myset Cycle steps through the
+# saved Mysets; it writes its log dictionary and data/builds/myset-cycle.json
+uv run python gen/myset/mkspec_cycle.py "$work/myset-cycle"
 # then the first and last cable steps of a release flow, from the settings that the release test may change
 uv run python tools/release-test/mkflow.py
 if [ "${1:-}" = "--check" ]; then
