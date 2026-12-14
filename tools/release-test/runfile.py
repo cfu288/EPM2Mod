@@ -1,0 +1,209 @@
+"""The raw file of one camera run, and the checks that decide it from the file's measurements alone. Research code.
+
+A run tool (live/webcam.py, live/movie.py, live/app.sh) writes one JSON file per run (``SCHEMA``):
+
+- ``kind`` (webcam, app or movie), ``plan`` (its key in expected.json "live"), ``build_sha256`` (the firmware the
+  owner flashed), ``setup`` (mac, port: direct or dock, cable), ``ended`` ("clean", or why the session ended);
+- ``reads``: the camera read at the start and at the end (phase), each with its time ``at`` (s), shutter count,
+  settings table, battery, temperature (raw body thermistor, sensor reading and level, the firmware's state SAFE,
+  WARNING or LOCK, the sensor's warn and lock thresholds), card files (name: size), free bytes, build label and the
+  decoded Debug Log events;
+- ``samples``: one row a minute during the run (temperature, battery, frame rate and longest gap of that minute), the
+  rows `tools/webcam-report/graph.py` draws;
+- ``usb``: the attach and detach events of the camera that the Mac's USB registry showed during the run;
+- ``live_view_s``, and the raw measurements of the run's own result: ``stream`` (each served frame's time, the
+  frame size) or ``movie`` (size, seconds recorded, bytes read back, the first 16 bytes, the offset of "moov");
+- ``sha256``: the sha256 of the file's JSON without this field (``seal``), so an edited file fails SEAL.
+
+The checks recompute every verdict from these values; a run tool's own PASS lines are never read.
+
+    uv run python tools/release-test/release_check.py --live RUN.json SHA256
+
+SEAL   the file is sealed, its schema is SCHEMA, it holds a start and an end read, and its build_sha256 is SHA256
+SHUT   the shutter count rose by expected.json's "shutter" from the start read to the end read
+SETS   every settings id that differs from the start read to the end read is in "settings"
+CARD   no card file was deleted, and every file added or changed matches a pattern of "card"
+LOG    the sessions new in the end read's Debug Log number "log" "sessions", and their firmware errors are the stock
+       DMA codes or in "log" "errors"
+WEAR   the USB attach events, the shutter rise and the build label changes (a flash) are within "budget"
+HEAT   every read has a temperature, no read or sample has the state LOCK, the session ended clean, and a run over
+       10 minutes has a sample at least every 90 s from start to end
+RATE, GAP, SPAN, SIZE (stream): served frames a second, the longest gap between two, the time from the first to the
+       last, and the frame size, against "stream"
+MOVIE  (movie): at least 1 MB a second, every byte read back, "ftyp" at bytes 4 to 8, a "moov" box
+"""
+
+import fnmatch
+import hashlib
+import json
+
+SCHEMA = "epm2-run/1"
+STOCK_ERRORS = {"0x19000C02", "0x19000C03"}  # DMA copy with cached addresses: stock, every start
+MOVIE_BYTES_PER_S = 1_000_000  # a 1080p movie is about 2.5 MB/s (cammovie.MOVIE_BYTES_PER_S)
+SAMPLE_EVERY = 90.0  # a minute's sample, with 30 s for a slow read
+LONG_RUN = 600.0  # runs longer than this record and graph their temperature trend
+
+
+def digest(doc):
+    """The sha256 of a run file's JSON without its ``sha256`` field."""
+    body = {k: v for k, v in doc.items() if k != "sha256"}
+    return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def seal(doc):
+    """Return ``doc`` with its ``sha256``."""
+    return dict(doc, sha256=digest(doc))
+
+
+def phase(doc, name):
+    """The read of ``name`` (start or end), or None."""
+    return next((r for r in doc.get("reads", []) if r.get("phase") == name), None)
+
+
+def changed_files(a, b):
+    """(deleted, added or changed) card file names from read ``a`` to read ``b``."""
+    before, after = a.get("card", {}), b.get("card", {})
+    return sorted(set(before) - set(after)), sorted(n for n in after if before.get(n) != after[n])
+
+
+def changed_settings(a, b):
+    """The settings ids whose values differ from read ``a`` to read ``b``."""
+    x, y = a.get("settings", {}), b.get("settings", {})
+    return sorted((i for i in set(x) | set(y) if x.get(i) != y.get(i)), key=int)
+
+
+def new_sessions(a, b):
+    """{session: its events} of the Debug Log sessions in read ``b`` that read ``a`` does not hold."""
+    old = {e.get("session") for e in a.get("log", [])}
+    out = {}
+    for e in b.get("log", []):
+        if "session" in e and e["session"] not in old:
+            out.setdefault(e["session"], []).append(e)
+    return out
+
+
+def wear(doc):
+    """The measured wear of a run: USB attaches, shutter rise, flashes (build label changes between reads)."""
+    reads = doc.get("reads", [])
+    labels = [r.get("label") for r in reads]
+    return {
+        "connects": sum(1 for e in doc.get("usb", []) if e.get("event") == "attach"),
+        "shutter": reads[-1]["shutter"] - reads[0]["shutter"] if len(reads) > 1 else 0,
+        "flashes": sum(1 for a, b in zip(labels, labels[1:]) if a != b),
+    }
+
+
+def check(doc, want, sha256):
+    """Decide a run file: [(criterion, reason or '')]. ``want`` is its entry of expected.json "live"."""
+    if doc.get("schema") != SCHEMA or doc.get("sha256") != digest(doc):
+        return [("SEAL", "the file is not a sealed %s run file (edited after the run, or another format)" % SCHEMA)]
+    start, end = phase(doc, "start"), phase(doc, "end")
+    why = []
+    if start is None or end is None:
+        why.append("no start or no end read")
+    if doc.get("build_sha256") != sha256:
+        why.append("build_sha256 %s, expected %s" % (doc.get("build_sha256"), sha256))
+    if why:
+        return [("SEAL", "; ".join(why))]
+    out = [("SEAL", "")]
+
+    rise = end["shutter"] - start["shutter"]
+    out.append(("SHUT", "" if rise == want["shutter"] else "the shutter count rose by %d (%d to %d), expected %d" % (
+        rise, start["shutter"], end["shutter"], want["shutter"])))
+
+    extra = [i for i in changed_settings(start, end) if int(i) not in want["settings"]]
+    out.append(("SETS", "changed and not declared: %s" % ", ".join(
+        "%s (%s -> %s)" % (i, start["settings"].get(i), end["settings"].get(i)) for i in extra) if extra else ""))
+
+    gone, touched = changed_files(start, end)
+    other = [n for n in touched if not any(fnmatch.fnmatch(n, p) for p in want["card"])]
+    out.append(("CARD", "; ".join(filter(None, [
+        "deleted: %s" % gone if gone else "", "written and not declared: %s" % other if other else ""]))))
+
+    sessions = new_sessions(start, end)
+    errors = sorted({e.get("args", {}).get("code") for evs in sessions.values() for e in evs
+                     if e.get("event") == "fw_error"} - STOCK_ERRORS - set(want["log"]["errors"]))
+    out.append(("LOG", "; ".join(filter(None, [
+        "%d new Debug Log sessions, expected %d" % (len(sessions), want["log"]["sessions"])
+        if len(sessions) != want["log"]["sessions"] else "",
+        "firmware errors not declared: %s" % errors if errors else ""]))))
+
+    used, budget = wear(doc), want["budget"]
+    over = ["%s %d over the budget of %d" % (k, used[k], budget[k]) for k in ("connects", "shutter", "flashes")
+            if used[k] > budget[k]]
+    out.append(("WEAR", "; ".join(over)))
+
+    out.append(("HEAT", heat(doc, start, end)))
+    if "stream" in want:
+        out += stream(doc.get("stream", {}), want["stream"])
+    if "movie" in want:
+        out.append(("MOVIE", movie(doc.get("movie", {}))))
+    return out
+
+
+def heat(doc, start, end):
+    """HEAT: the reason, or ''."""
+    reads = doc.get("reads", [])
+    why = []
+    if any(not r.get("temperature") for r in reads):
+        why.append("a read has no temperature")
+    states = [r.get("temperature", {}).get("state") for r in reads] + [s.get("state") for s in doc.get("samples", [])]
+    if "LOCK" in states:
+        why.append("the camera reached LOCK (its heat shutdown)")
+    if doc.get("ended") != "clean":
+        why.append("the session did not end clean: %s" % doc.get("ended"))
+    length = end["at"] - start["at"]
+    if length > LONG_RUN:
+        times = [start["at"]] + sorted(s["at"] for s in doc.get("samples", [])) + [end["at"]]
+        gap = max(b - a for a, b in zip(times, times[1:]))
+        if gap > SAMPLE_EVERY:
+            why.append("a %.0f s run has %.0f s without a temperature sample (at most %.0f s)" % (length, gap, SAMPLE_EVERY))
+    return "; ".join(why)
+
+
+def stream(raw, want):
+    """RATE, GAP, SPAN and SIZE of a stream from its served frame times."""
+    served = raw.get("served", [])
+    span = served[-1] - served[0] if len(served) > 1 else 0.0
+    fps = (len(served) - 1) / span if span else 0.0
+    gap = max((b - a for a, b in zip(served, served[1:])), default=0.0)
+    size = [raw.get("width"), raw.get("height")]
+    return [
+        ("RATE", "" if fps >= want["fps_min"] else "%.2f frames a second, at least %s" % (fps, want["fps_min"])),
+        ("GAP", "" if served and gap <= want["gap_max"] else "longest gap %.3f s, at most %s" % (gap, want["gap_max"])),
+        ("SPAN", "" if span >= want["seconds"] else "%.0f s streamed, at least %s" % (span, want["seconds"])),
+        ("SIZE", "" if size == want["size"] else "frames %s, expected %s" % (size, want["size"])),
+    ]
+
+
+def movie(raw):
+    """MOVIE: the reason, or ''."""
+    size, seconds = raw.get("size", 0), raw.get("seconds", 0)
+    rate = size / seconds if seconds else 0.0
+    return "; ".join(filter(None, [
+        "" if rate >= MOVIE_BYTES_PER_S else "%d B in %.1f s = %.2f MB/s, at least 1" % (size, seconds, rate / 1e6),
+        "" if raw.get("read") == size else "%s of %d B read back" % (raw.get("read"), size),
+        "" if raw.get("head", "")[8:16] == b"ftyp".hex() else "no ftyp at bytes 4 to 8: %s" % raw.get("head"),
+        "" if raw.get("moov", -1) >= 0 else "no moov box",
+    ]))
+
+
+def summary(doc):
+    """The run's side effects as lines, for the report next to its verdicts."""
+    out = ["setup: %s" % doc.get("setup"), "ended: %s" % doc.get("ended")]
+    for r in doc.get("reads", []):
+        t, b = r.get("temperature", {}), r.get("battery", {})
+        out.append("%s at %.0f s: temperature %s (body 0x%X, sensor 0x%X), battery %s %% (vbat16 0x%X), shutter %d, "
+                   "free %s B, label %s" % (r.get("phase"), r.get("at", 0), t.get("state"), t.get("body", 0),
+                                           t.get("sensor", 0), b.get("level"), b.get("vbat16", 0), r.get("shutter", 0),
+                                           r.get("free"), r.get("label")))
+    start, end = phase(doc, "start"), phase(doc, "end")
+    if start and end:
+        out.append("settings changed: %s" % (changed_settings(start, end) or "none"))
+        gone, touched = changed_files(start, end)
+        out.append("card: deleted %s, added or changed %s" % (gone or "none", touched or "none"))
+        if end["at"] - start["at"] > LONG_RUN:
+            out.append("trend graph: uv run tools/webcam-report/graph.py RUN.json OUT.png")
+    out.append("wear: %s, live view %.1f min, %d samples" % (
+        wear(doc), doc.get("live_view_s", 0) / 60, len(doc.get("samples", []))))
+    return out

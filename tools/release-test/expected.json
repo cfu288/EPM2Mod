@@ -326,5 +326,103 @@
    681,
    1034
   ]
+ },
+ "live": {
+  "about": "The USB-live runs of live/ (runfile.py, release_check.py --live). shutter: the rise of the shutter count. settings: the ids that may differ from the start read to the end read; a webcam session writes back every setting it changes (Rec View, brightness, Debug Log), so none may differ. card: the file names (fnmatch patterns) that may be new or changed; a webcam session deletes the empty movie of each recording, and EPM2LOG.BIN changes when Debug Log is On; the movie run leaves its movie (P*.MOV). log: the Debug Log sessions that may begin during the run (none: the camera does not restart) and the firmware error codes allowed besides the stock DMA codes. budget: the most USB attaches, shutter rise and flashes the run may cost; the camera is plugged in before the start read, so a run costs no attach. stream: the least frames a second, the longest gap between two served frames (s), the least time from the first served frame to the last (s: the run length less 30 s of start, as the 180 s run of the webcam rebuild) and the frame size. webcam-1h runs during development (two muxer table resets), webcam-4h once when the build is pinned. app runs 60 s from the shipped disk image. The movie run records 20 s with the card writes on. The values of shutter for the movie run and of settings for every run are inferred until a camera run reads them.",
+  "webcam-1h": {
+   "settings": [],
+   "log": {
+    "sessions": 0,
+    "errors": []
+   },
+   "budget": {
+    "connects": 0,
+    "shutter": 0,
+    "flashes": 0
+   },
+   "shutter": 0,
+   "card": [
+    "EPM2LOG.BIN"
+   ],
+   "stream": {
+    "fps_min": 29.5,
+    "gap_max": 0.5,
+    "seconds": 3570,
+    "size": [
+     1920,
+     1080
+    ]
+   }
+  },
+  "webcam-4h": {
+   "settings": [],
+   "log": {
+    "sessions": 0,
+    "errors": []
+   },
+   "budget": {
+    "connects": 0,
+    "shutter": 0,
+    "flashes": 0
+   },
+   "shutter": 0,
+   "card": [
+    "EPM2LOG.BIN"
+   ],
+   "stream": {
+    "fps_min": 29.5,
+    "gap_max": 0.5,
+    "seconds": 14370,
+    "size": [
+     1920,
+     1080
+    ]
+   }
+  },
+  "app": {
+   "settings": [],
+   "log": {
+    "sessions": 0,
+    "errors": []
+   },
+   "budget": {
+    "connects": 0,
+    "shutter": 0,
+    "flashes": 0
+   },
+   "shutter": 0,
+   "card": [
+    "EPM2LOG.BIN"
+   ],
+   "stream": {
+    "fps_min": 29.5,
+    "gap_max": 0.5,
+    "seconds": 58,
+    "size": [
+     1920,
+     1080
+    ]
+   }
+  },
+  "movie": {
+   "settings": [],
+   "log": {
+    "sessions": 0,
+    "errors": []
+   },
+   "budget": {
+    "connects": 0,
+    "shutter": 0,
+    "flashes": 0
+   },
+   "shutter": 0,
+   "card": [
+    "EPM2LOG.BIN",
+    "P*.MOV"
+   ],
+   "movie": {
+    "seconds": 20
+   }
+  }
  }
 }

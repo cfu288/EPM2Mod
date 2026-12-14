@@ -117,6 +117,46 @@ passed.
 5. **Merge.** A person merges only after every check passes (none failed and none pending) and the work is verified.
    Any camera feature or camera test plan must have its camera run logged first.
 
+## Camera runs
+
+Every camera run—whether a card script or a cabled session—adds wear to the camera and takes a person's time. These rules ensure each run justifies its cost and produces data a program can evaluate automatically.
+
+Before a run, its plan states:
+
+- **Requirements as first-person user stories,** such as "I stream the camera into OBS for an hour". Each story has criteria that a program evaluates from the run's data.
+- **Benefit versus wear.** Each run explains what it proves and what it costs the camera:
+  - USB replugs: the micro-USB connector is rated for 10,000 cycles.
+  - Shutter presses: the E-PM2's shutter life is not published.
+  - Flashes, and minutes of live view and heat.
+
+  It also states whether a shorter run would prove the same thing. If one would, run that instead.
+- **Run length.** A long run lasts 1 hour during development (two resets of the muxer's tables) and 4 hours once when the build is pinned.
+- **Budget.** The run's entry in `tools/release-test/expected.json` ("live") declares what the run may change and cost:
+  - the shutter count increase;
+  - the settings and card files the run may change;
+  - the Debug Log sessions and error codes;
+  - the maximum number of USB attaches, shutter presses, and flashes.
+
+During the run, the run tool records both its results and its side effects in a single raw run file. It reads them at the start, once a minute during long runs, and at the end:
+
+- temperature: the raw body thermistor and the image sensor's reading;
+- the camera's temperature state (SAFE, WARNING or LOCK);
+- battery level and voltage;
+- shutter count;
+- USB attach and detach events;
+- flashes;
+- card free space and changed files;
+- settings;
+- minutes of live view;
+- the Mac;
+- the port (direct or through a dock) and the cable.
+
+It also saves raw result measurements, such as each frame's time or the movie's bytes. The file holds the build's sha256, and a hash seals it. The run tools are in [tools/release-test/live/](../../tools/release-test/README.md#usb-live-runs).
+
+After the run, `release_check.py --live RUN.json SHA256` recomputes every verdict from the run file and never reads the PASS lines of the run tool. It prints the side effects alongside the verdicts. For runs longer than 10 minutes, it also gives the command that plots a trend graph from the same samples. The graph shows temperature, battery, and frame rate (`tools/webcam-report/graph.py`, which is included with the webcam work). When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
+
+Runs of a card script check `SHUT`, `SETS`, `CARD`, and `LOG` from the arm and after transcripts (`release_check.py CAMERA LAB`). They do not record temperature, battery, or USB events yet, because the arm and after cable scripts do not read them. A changed cable script needs a camera run to record its `Tested:` line.
+
 ## Release
 
 Releases are triggered manually through `.github/workflows/release.yml`; merging to `main` publishes nothing. These

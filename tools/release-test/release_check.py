@@ -32,6 +32,8 @@ the run wrote 3 JPEGs after its ORF (RAW Data Edit, ART BKT: the current Picture
 ImageDescriptions hold "Portra 400" and "Velvia" once each. SHUT, SETS, CARD and LOG as above, with expected.json
 "regression". Its JPEGs numbered before the ORF are the LSS shots.
 --lss RUN: SHUT, SETS, CARD and LOG of a run of regression-lss.src, with expected.json "lss".
+--live RUN.json SHA256: the checks of a USB-live run file (webcam, app or movie run of live/), against its plan in
+expected.json "live" (runfile.py lists them), then the run's side effects.
 --shots RUN: SHUT, SETS, CARD and LOG of a run of guide-shots.src (the screen copies for the guides), with
 expected.json "shots".
 PMF is not checked here: the emulator has no lens, so its live view reads "PreMF: no lens" where the camera shows
@@ -694,6 +696,23 @@ def report(verdicts):
     return 1 if any(why for _, why in verdicts) else 0
 
 
+def live(path, sha256):
+    """The checks of a USB-live run file (runfile.py), against its plan's entry of expected.json "live"; then its side
+    effects. Return 1 when one fails."""
+    import runfile
+
+    with open(path) as fh:
+        doc = json.load(fh)
+    with open(EXPECTED) as fh:
+        want = json.load(fh)["live"].get(doc.get("plan"))
+    if want is None:
+        return report([("SEAL", "expected.json \"live\" has no plan %r" % doc.get("plan"))])
+    failed = report(runfile.check(doc, want, sha256))
+    for line in runfile.summary(doc):
+        print("  " + line)
+    return failed
+
+
 def main(argv):
     """Print one verdict per criterion; return 1 when one fails."""
     if argv == ["--selftest"]:
@@ -714,6 +733,8 @@ def main(argv):
             want = json.load(fh)
         key = argv[0][2:]
         return report(regression(argv[1], argv[2] if len(argv) == 3 else None, want, key))
+    if len(argv) == 3 and argv[0] == "--live":
+        return live(argv[1], argv[2])
     if len(argv) == 2 and argv[0] == "--usb":
         return report([("USB", usb(argv[1]))])
     global RUNS
