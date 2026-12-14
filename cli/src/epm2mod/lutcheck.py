@@ -752,18 +752,6 @@ def wait_state(
         cam.wait(camrecipes.POLL)
 
 
-def in_playback(cam: camrecipes.Cam, state: int, step: str) -> None:
-    """Stop unless ``state`` is playback's.
-
-    Raises:
-        CheckError: the camera left playback.
-    """
-    if state != PLAYBACK_STATE:
-        raise CheckError(
-            f"develop: after {step} the camera shows GUI state 0x{state:04X}, not playback (0x{PLAYBACK_STATE:04X})"
-        )
-
-
 def wait_writes(cam: camrecipes.Cam, count: int, timeout: float) -> int:
     """Count the camera's card writes (rises of the media-writing flag, peeks only) until ``count`` came, or none came
     for 20 s after the first, or ``timeout``; return how many came. The card is idle at the return when it came.
@@ -815,14 +803,27 @@ def new_jpegs(cam: camrecipes.Cam, before: set[int]) -> list[tuple[str, bytes]]:
     return out
 
 
-def leave_playback(cam: camrecipes.Cam, what: str) -> int:
-    """Leave playback for shooting with a half press of the shutter button, as the camera's manual and the release
-    tests' hand steps do; if live view does not come in ``LEAVE_WAIT`` s, press playback as the card runner did (held
-    0.3 s); return the live view state. Each try is logged.
+def hold_playback(cam: camrecipes.Cam) -> None:
+    """Press the playback key held 0.3 s, as the card runner did."""
+    camprim.ui_key_playback(cam.link, 0)
+    cam.wait(0.3)
+    camprim.ui_key_playback(cam.link, 1)
 
-    Camera: a second playback press over the cable, held ``KEY_HOLD`` s, left the camera in playback (0x3000 after
-    10 s, run 2 over the cable, 2026-12-14). The half press over the cable in playback: not run yet. In the emulator
-    neither the half press nor a second playback press matches the camera, so the lab does not decide it.
+
+def leave_to_live(
+    cam: camrecipes.Cam,
+    what: str,
+    other: Callable[[camrecipes.Cam], object],
+    other_name: str,
+) -> int:
+    """Go back to shooting with a half press of the shutter button, as the camera's manual and the release tests'
+    hand steps do from playback and from the menu; if live view does not come in ``LEAVE_WAIT`` s, try ``other``;
+    return the live view state. Each try is logged.
+
+    Camera: the half press left playback over the cable (run 3, 2026-12-14). A second playback press left the camera
+    in playback (run 2), and a second MENU left it in the menu (0x5701, run 3): inside the menu MENU goes back a
+    level. The half press in the menu over the cable: not run yet (the release test's hand step 5 leaves the menu
+    with it). The emulator does not decide it: its half press leaves neither screen.
 
     Raises:
         CheckError: the camera did not come back to live view.
@@ -833,33 +834,148 @@ def leave_playback(cam: camrecipes.Cam, what: str) -> int:
         cam.say(f"{what}: the half press gave live view")
         return state
     except CheckError as error:
-        cam.say(f"{error}; trying the playback key held 0.3 s")
-    camprim.ui_key_playback(cam.link, 0)
-    cam.wait(0.3)
-    camprim.ui_key_playback(cam.link, 1)
-    state = wait_state(cam, LIVE_STATES, f"{what} (half press, then playback key)")
-    cam.say(f"{what}: the playback key held 0.3 s gave live view")
+        cam.say(f"{error}; trying {other_name}")
+    other(cam)
+    state = wait_state(cam, LIVE_STATES, f"{what} (half press, then {other_name})")
+    cam.say(f"{what}: {other_name} gave live view")
     return state
 
 
-def probe_playback(cam: camrecipes.Cam) -> None:
-    """Open playback and leave it once before anything is set: the playback key over the cable opened playback
-    (0x3000) in run 2 (2026-12-14), and the way back is the half press.
+def leave_playback(cam: camrecipes.Cam, what: str) -> int:
+    """Leave playback for shooting (``leave_to_live``; else the playback key held 0.3 s)."""
+    return leave_to_live(cam, what, hold_playback, "the playback key held 0.3 s")
+
+
+def leave_menu(cam: camrecipes.Cam, what: str) -> int:
+    """Leave the menu for shooting (``leave_to_live``; else MENU, as the release test's card script did)."""
+    return leave_to_live(cam, what, lambda c: press(c, camprim.Key.MENU), "MENU")
+
+
+#: The menu's tab and row bytes (cached 0x602BE48C and 0x602BE490, the card runner's CUR_TAB and CUR_ROW), read
+#: through the uncached view that peek takes.
+MENU_TAB, MENU_ROW = 0xA02BE48C, 0xA02BE490
+#: RAW Data Edit's cursor (setting 527: 0 the first row; remembered by the camera).
+RAW_CURSOR = 527
+#: The half press of the shutter button, as a step's key.
+HALF = "HALF"
+
+
+@dataclass(frozen=True)
+class Step:
+    """One key of the navigation, as the card script that developed the test RAW on the camera presses it
+    (data/cam/lut-camera-check.src of feat/lut-camera-check, camera 2026-12-13; regression-shipped steps LOOK and ABK,
+    camera 2026-12-10): the key, how long it is held, the script's wait after it, and the GUI states it must give
+    (None: any)."""
+
+    name: str
+    key: camprim.Key | str
+    hold: float
+    pause: float
+    want: Container[int] | None
+
+
+_K = camprim.Key
+#: Into the menu: with Load Looks 0 the new GUI state loads the card's pack (the script: key MENU MENU, wait 8).
+OPEN_MENU = (Step("MENU: the menu", _K.MENU, KEY_HOLD, 0.6, {MENU_STATE}),)
+#: From live view to ART BKT's confirmation (the script's step DEV, pace 0.6 between keys).
+TO_ART_BKT = (
+    Step("playback key", PLAYBACK, 0.3, 3.0, {PLAYBACK_STATE}),
+    Step("INFO 1", _K.INFO, KEY_HOLD, 1.0, {PLAYBACK_STATE}),
+    Step("INFO 2", _K.INFO, KEY_HOLD, 1.0, {PLAYBACK_STATE}),
+    Step("INFO 3", _K.INFO, KEY_HOLD, 1.0, {PLAYBACK_STATE}),
+    Step("OK: the RAW menu", _K.OK, KEY_HOLD, 0.8, {PLAYBACK_STATE}),
+    Step("OK: RAW Data Edit's list", _K.OK, KEY_HOLD, 1.5, {PLAYBACK_STATE}),
+    Step("DOWN 1", _K.DOWN, KEY_HOLD, 0.6, {PLAYBACK_STATE}),
+    Step("DOWN 2", _K.DOWN, KEY_HOLD, 0.6, {PLAYBACK_STATE}),
+    Step("DOWN 3: ART BKT", _K.DOWN, KEY_HOLD, 0.8, {PLAYBACK_STATE}),
+    Step("OK: ART BKT", _K.OK, KEY_HOLD, 1.5, {PLAYBACK_STATE}),
+)
+#: Yes: the development starts.
+YES = (Step("OK: Yes", _K.OK, KEY_HOLD, 0.0, {PLAYBACK_STATE}),)
+#: Reset / No after the development: No (the script's step END: key DOWN OK, wait 2).
+NO_RESET = (
+    Step("DOWN: No", _K.DOWN, KEY_HOLD, 0.6, {PLAYBACK_STATE}),
+    Step("OK: No (do not reset)", _K.OK, KEY_HOLD, 2.0, {PLAYBACK_STATE}),
+)
+
+
+def screen(cam: camrecipes.Cam) -> str:
+    """Return the GUI state, the menu's tab and row, and RAW Data Edit's cursor, as one logged word list."""
+    link = cam.link
+    state = camprim.gui_state(link)
+    tab, row = camprim.peek(link, MENU_TAB, 1)[0], camprim.peek(link, MENU_ROW, 1)[0]
+    cursor = camprim.get_setting(link, RAW_CURSOR, stored=False)
+    return f"GUI 0x{state:04X} menu tab {tab} row {row} RAW cursor {cursor}"
+
+
+def navigate(
+    cam: camrecipes.Cam, steps: Sequence[Step], what: str, log: bool = True
+) -> None:
+    """Press each step's key, wait its pause, wait for its GUI states, and log the screen after it (unless not
+    ``log``: the reads would take the time the first card write needs to be seen).
 
     Raises:
-        CheckError: the camera did not show playback (0x3000), or did not come back to live view.
+        CheckError: a step did not give its GUI state (nothing more is pressed).
     """
-    press(cam, PLAYBACK)
-    state = wait_state(cam, {PLAYBACK_STATE}, "probe: playback key")
-    cam.say(f"probe: playback key gave GUI state 0x{state:04X}")
-    state = leave_playback(cam, "probe: half press to leave playback")
-    cam.say(f"probe: back in live view, GUI state 0x{state:04X}")
+    for step in steps:
+        for level in (0, 1):
+            if level:
+                cam.wait(step.hold)
+            if step.key == PLAYBACK:
+                camprim.ui_key_playback(cam.link, level)
+            elif isinstance(step.key, camprim.Key):
+                camprim.ui_key(cam.link, step.key, level)
+        if step.pause:
+            cam.wait(step.pause)
+        if step.want is not None:
+            wait_state(cam, step.want, f"{what}: {step.name}")
+        if log:
+            cam.say(f"{what}: {step.name} → {screen(cam)}")
+
+
+def start_session(cam: camrecipes.Cam) -> set[int]:
+    """Open our session, list the camera's objects, start the cable-in shooting session (live 0x101) and wait for live
+    view; return the object handles.
+
+    Raises:
+        StartError: the camera does not shoot for this computer.
+        CheckError: no live view.
+    """
+    camrecipes.open_session(cam)
+    before = camprim.object_handles(cam.link)
+    answer = camprim.live(cam.link, 1 | camlink.WRITES_OFF)
+    if answer != camlink.OK:
+        raise camlink.StartError(
+            f"live 0x101 answered 0x{answer:04X}, so the keys do not reach the camera's screen: flash {camlink.BUILD}"
+        )
+    wait_state(cam, LIVE_STATES, "live view")
+    cam.say(f"session: live view, {screen(cam)}")
+    return before
+
+
+def walk(cam: camrecipes.Cam) -> list[bytes]:
+    """The dry walk: every screen the development passes, with no development and no setting written. Open and leave
+    the menu, then go from playback to ART BKT's confirmation and leave playback; log the screen after every key.
+
+    Raises:
+        CheckError: a screen was not as expected (the walk then leaves playback or the menu if it can).
+    """
+    start_session(cam)
+    navigate(cam, OPEN_MENU, "walk")
+    leave_menu(cam, "walk: leave the menu")
+    cam.say(f"walk: back in live view, {screen(cam)}")
+    try:
+        navigate(cam, TO_ART_BKT, "walk")
+    finally:
+        leave_playback(cam, "walk: leave playback without Yes")
+        cam.say(f"walk: back in live view, {screen(cam)}")
+    return []
 
 
 def develop(cam: camrecipes.Cam) -> list[bytes]:
     """In the cable-in shooting session over MTP: load the card's look pack and develop the test RAW with RAW Data Edit
-    → ART BKT, as the release test's ART BKT step presses it, then read the new JPEGs. Every setting of ``DEVELOP`` is
-    set for the run and written back after it.
+    → ART BKT with the card script's keys (``Step``), then read the new JPEGs. Every setting of ``DEVELOP`` is set for
+    the run and written back after it.
 
     Raises:
         CheckError: a screen, the look pack's load or the development is not as expected, or the JPEGs do not all
@@ -868,23 +984,12 @@ def develop(cam: camrecipes.Cam) -> list[bytes]:
         UnavailableError: the link failed.
     """
     link = cam.link
-    camrecipes.open_session(cam)
-    before = camprim.object_handles(link)
-    answer = camprim.live(link, 1 | camlink.WRITES_OFF)
-    if answer != camlink.OK:
-        raise camlink.StartError(
-            f"live 0x101 answered 0x{answer:04X}, so the keys do not reach the camera's screen: flash {camlink.BUILD}"
-        )
-    state = wait_state(cam, LIVE_STATES, "live view")
-    cam.say(f"develop: live view, GUI state 0x{state:04X}")
-    probe_playback(cam)
+    before = start_session(cam)
     with camrecipes.settings_for(cam, DEVELOP) as restored:
         cam.say(f"develop: {len(DEVELOP)} settings set for the run")
         camprim.set_setting(link, LOAD_LOOKS, 0, stored=False)
-        press(cam, camprim.Key.MENU)
-        wait_state(cam, {MENU_STATE}, "Load Looks: MENU")
-        press(cam, camprim.Key.MENU)
-        wait_state(cam, LIVE_STATES, "Load Looks: MENU again")
+        navigate(cam, OPEN_MENU, "develop")
+        leave_menu(cam, "develop: leave the menu")
         start = cam.clock()
         while camprim.get_setting(link, LOAD_LOOKS, stored=False) != 1:
             if cam.clock() - start >= LOAD_WAIT:
@@ -892,30 +997,16 @@ def develop(cam: camrecipes.Cam) -> list[bytes]:
                     f"Load Looks still reads 0 after {LOAD_WAIT:.0f} s: the look pack did not load"
                 )
             cam.wait(0.5)
-        cam.say(f"develop: look pack loaded in {cam.clock() - start:.1f} s")
-        press(cam, PLAYBACK)
-        wait_state(cam, {PLAYBACK_STATE}, "playback")
-        for step, key, pause in (
-            ("INFO 1", camprim.Key.INFO, INFO_PAUSE),
-            ("INFO 2", camprim.Key.INFO, INFO_PAUSE),
-            ("INFO 3", camprim.Key.INFO, INFO_PAUSE),
-            ("OK: the RAW menu", camprim.Key.OK, LIST_PAUSE),
-            ("OK: RAW Data Edit", camprim.Key.OK, MENU_PAUSE),
-            ("DOWN 1", camprim.Key.DOWN, LIST_PAUSE),
-            ("DOWN 2", camprim.Key.DOWN, LIST_PAUSE),
-            ("DOWN 3: ART BKT", camprim.Key.DOWN, LIST_PAUSE),
-            ("OK: ART BKT", camprim.Key.OK, DIALOG_PAUSE),
-        ):
-            in_playback(cam, press(cam, key, pause), step)
-        in_playback(cam, press(cam, camprim.Key.OK), "OK: Yes")
-        writes = wait_writes(cam, JPEGS, DEVELOP_WAIT)
-        cam.say(f"develop: {writes} card writes")
-        in_playback(cam, press(cam, camprim.Key.DOWN, LIST_PAUSE), "DOWN: No")
-        in_playback(
-            cam, press(cam, camprim.Key.OK, DIALOG_PAUSE), "OK: No (do not reset)"
-        )
-        state = leave_playback(cam, "half press to leave playback after the develop")
-        cam.say(f"develop: back in live view, GUI state 0x{state:04X}")
+        cam.say(f"develop: look pack loaded, {screen(cam)}")
+        try:
+            navigate(cam, TO_ART_BKT, "develop")
+            navigate(cam, YES, "develop", log=False)
+            writes = wait_writes(cam, JPEGS, DEVELOP_WAIT)
+            cam.say(f"develop: {writes} card writes, {screen(cam)}")
+            navigate(cam, NO_RESET, "develop")
+        finally:
+            leave_playback(cam, "develop: leave playback")
+            cam.say(f"develop: back in live view, {screen(cam)}")
         jpegs = new_jpegs(cam, before)
     failed = [r for r in restored if not r.ok]
     if failed:
@@ -988,12 +1079,13 @@ def run(
     card: Card,
     storage: Storage,
     connect: Connect,
-    look_pack: bytes,
+    look_pack: bytes | None,
     raw: bytes,
     backup: Path,
     say: Callable[[str], None] = print,
     wait: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
+    session: Callable[[camrecipes.Cam], list[bytes]] = develop,
 ) -> list[bytes]:
     """Develop the test RAW on the camera with the look pack's film simulations, with no hands, and return the 13
     JPEGs.
@@ -1003,7 +1095,8 @@ def run(
     (``camrecipes.usb_switch``), develops there (``develop``), and switches back to Storage. With the card mounted
     again it deletes the new JPEGs and the files it copied, and puts back the files from ``backup``. Last, the Storage
     shell writes USB Mode back and asks the camera to load the owner's look pack again. The card and the settings are
-    put back also when a step fails or Ctrl-C stops the run.
+    put back also when a step fails or Ctrl-C stops the run. With ``session`` ``walk`` and no look pack it is the dry
+    walk: only the test RAW is copied, and it returns no JPEG.
 
     Raises:
         CheckError: the camera is not in Storage, or a step failed (the message names it; when the card did not come
@@ -1024,9 +1117,12 @@ def run(
     say(f"the card's {', '.join(kept) or 'no look pack'} kept in {backup}")
     before = {p.relative_to(top) for p in pictures(top)}
     folders = {p.name for p in (top / "DCIM").iterdir() if p.is_dir()}
-    copied = [p.relative_to(top) for p in (folder / CHECK_RAW, top / LOOK_PACK)]
-    for path, data in zip(copied, (raw, look_pack)):
-        (top / path).write_bytes(data)
+    files = [(folder / CHECK_RAW, raw)]
+    if look_pack is not None:
+        files.append((top / LOOK_PACK, look_pack))
+    copied = [path.relative_to(top) for path, _ in files]
+    for path, data in files:
+        path.write_bytes(data)
     card.unmount()
     jpegs: list[bytes] = []
     failed: BaseException | None = None
@@ -1040,7 +1136,7 @@ def run(
             clock,
         )
         try:
-            jpegs = develop(cam)
+            jpegs = session(cam)
         except STEP_ERRORS as error:
             failed = error
             say(f"stopped: {error or 'Ctrl-C'}; putting the card and the settings back")
@@ -1071,7 +1167,7 @@ def run(
         + (f", {', '.join(kept)} restored" if kept else "")
     )
     if usb is not None:
-        storage.finish(usb, reload=bool(kept))
+        storage.finish(usb, reload=bool(kept) and look_pack is not None)
     if isinstance(failed, KeyboardInterrupt):
         raise failed
     if failed is not None:

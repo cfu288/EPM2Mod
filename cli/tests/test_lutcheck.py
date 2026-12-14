@@ -74,8 +74,8 @@ def small_model() -> dict:
 class LutCamera(fakecam.FakeCamera):
     """The made-up camera with a card folder, the menu, playback and RAW Data Edit → ART BKT by keys.
 
-    - MENU from live view (0x5100) gives the menu (0x5701), MENU again live view; with Load Looks 0 the camera then
-      loads the pack and writes 1 (V lab, webcam-5).
+    - MENU from live view (0x5100) gives the menu (0x5701), and with Load Looks 0 the camera loads the pack and writes
+      1 (V lab, webcam-5). MENU in the menu stays there (camera run 3, 2026-12-14); a half press leaves it.
     - The playback key from live view gives playback (0x3000) on every playback screen (V lab, V camera run 2); a second
       press stays there (camera run 2, 2026-12-14); a half press of the shutter goes back to live view.
     - In playback, INFO 3 times, OK, OK, DOWN 3 times, OK, OK starts ART BKT: 13 JPEGs, one save at a time, each
@@ -95,7 +95,7 @@ class LutCamera(fakecam.FakeCamera):
         self.queue: list[tuple[str, bytes]] = []
         self.gap = 0
         self.loaded = False
-        self.half_leaves, self.play_leaves = True, False
+        self.half_leaves, self.play_leaves, self.menu_leaves = True, False, False
 
     def restart(self) -> None:
         super().restart()
@@ -109,21 +109,21 @@ class LutCamera(fakecam.FakeCamera):
     def key(self, code: int) -> None:
         """A key's release."""
         live = 0x5000 <= self.gui < 0x5700
-        if code == camprim.Key.MENU:
+        if code == camprim.Key.MENU:  # inside the menu MENU goes back a level: it stays in the menu (camera run 3)
             if live:
-                self.gui = 0x5701
-            elif self.gui == 0x5701:
-                self.gui = 0x5100
+                self.gui = 0x5701  # a new GUI state: with Load Looks 0 the camera loads the pack
                 if self.settings[lutcheck.LOAD_LOOKS][1] == 0 and (self.top / "EPM2LOOK.BIN").exists():
                     self.settings[lutcheck.LOAD_LOOKS] = [1, 1]
                     self.loaded = True
+            elif self.gui == 0x5701 and self.menu_leaves:
+                self.gui = 0x5100
         elif code == 135:  # playback: a second press stays in playback (camera run 2, 2026-12-14) unless play_leaves
             if live:
                 self.gui, self.keys = self.playback, []
             elif self.gui == 0x3000 and self.play_leaves:
                 self.gui = 0x5100
-        elif code == camprim.Key.SHUTTER_HALF:  # a half press leaves playback for shooting, unless not half_leaves
-            if self.gui == 0x3000 and self.half_leaves:
+        elif code == camprim.Key.SHUTTER_HALF:  # a half press leaves playback and the menu, unless not half_leaves
+            if self.gui in (0x3000, 0x5701) and self.half_leaves:
                 self.gui = 0x5100
         elif self.gui == 0x3000:
             self.keys.append(code)
@@ -221,7 +221,12 @@ class CameraCheck(unittest.TestCase):
         cls.jpegs = [cls.natural, *(jpeg(p) for p in cls.predicted), *filler]
 
     def check(
-        self, card: FakeCard, camera: LutCamera, backup: Path, storage: lutcheck.Storage | None = None
+        self,
+        card: FakeCard,
+        camera: LutCamera,
+        backup: Path,
+        storage: lutcheck.Storage | None = None,
+        walk: bool = False,
     ) -> tuple[list[bytes], list[str]]:
         """Run the check over the made-up cable; return the JPEGs and what the check said."""
         said: list[str] = []
@@ -234,12 +239,13 @@ class CameraCheck(unittest.TestCase):
             card,
             storage or lutcheck.DirectStorage(camera.open, cam_of),
             camera.open,
-            lutcheck.pack(self.slots),
+            None if walk else lutcheck.pack(self.slots),
             RAW,
             backup,
             said.append,
             clock.wait,
             clock,
+            lutcheck.walk if walk else lutcheck.develop,
         )
         return got, said
 
@@ -262,7 +268,7 @@ class CameraCheck(unittest.TestCase):
         self.assertEqual(camera.usb, "storage")  # it ends in the USB mode it started in
         settings[449] = [0, 0]  # the owner's pack loads again at the camera's next screen
         self.assertEqual(camera.settings, settings)
-        self.assertIn("probe: playback key gave GUI state 0x3000", said)
+        self.assertTrue(any(line.startswith("develop: playback key → GUI 0x3000") for line in said), said)
         self.assertIn("develop: card write 13 at", " ".join(said))
 
     def test_image_quality_medium_is_set_to_ln_for_the_develop_and_back_after(self) -> None:
@@ -281,25 +287,37 @@ class CameraCheck(unittest.TestCase):
         self.assertEqual(seen[-1], 1)  # LN at the develop's keys
         self.assertEqual(camera.settings[10], [2, 2])  # the camera's own value back
 
-    def test_a_playback_key_that_does_not_open_playback_stops_at_the_probe_and_cleans_up(self) -> None:
+    def test_the_dry_walk_passes_every_screen_with_no_development_and_no_setting_written(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            before, settings = card.files(), {k: list(v) for k, v in camera.settings.items()}
+            got, said = self.check(card, camera, Path(tmp) / "backup", walk=True)
+            self.assertEqual(card.files(), before)
+        self.assertEqual(got, [])
+        self.assertEqual(camera.settings, settings)  # USB Mode back; Load Looks and every develop setting untouched
+        self.assertFalse(camera.loaded)
+        steps = [line.split(" → ")[0] for line in said if line.startswith("walk: ") and " → GUI " in line]
+        self.assertEqual(steps, ["walk: " + step.name for step in (*lutcheck.OPEN_MENU, *lutcheck.TO_ART_BKT)])
+        self.assertIn("walk: leave playback without Yes: the half press gave live view", said)
+
+    def test_a_dry_walk_whose_playback_key_does_not_open_playback_stops_and_cleans_up(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             card, camera = self.setup(tmp, playback=0x5100)
             before, settings = card.files(), {k: list(v) for k, v in camera.settings.items()}
             with self.assertRaises(lutcheck.CheckError) as caught:
-                self.check(card, camera, Path(tmp) / "backup")
+                self.check(card, camera, Path(tmp) / "backup", walk=True)
             self.assertEqual(card.files(), before)
-        self.assertIn("probe: playback key", str(caught.exception))
-        self.assertEqual(camera.usb, "storage")
-        settings[449] = [0, 0]
-        self.assertEqual(camera.settings, settings)  # nothing was set: the probe runs first
+        self.assertIn("walk: playback key", str(caught.exception))
+        self.assertEqual((camera.usb, camera.settings), ("storage", settings))
 
     def test_when_the_half_press_does_not_leave_playback_the_playback_key_held_longer_is_tried(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             card, camera = self.setup(tmp)
-            camera.half_leaves, camera.play_leaves = False, True
+            camera.half_leaves, camera.play_leaves, camera.menu_leaves = False, True, True
             got, said = self.check(card, camera, Path(tmp) / "backup")
         self.assertEqual(len(got), lutcheck.JPEGS)
-        self.assertIn("probe: half press to leave playback: the playback key held 0.3 s gave live view", said)
+        self.assertIn("develop: leave playback: the playback key held 0.3 s gave live view", said)
+        self.assertIn("develop: leave the menu: MENU gave live view", said)
 
     def test_a_develop_that_writes_no_jpeg_stops_the_check_and_cleans_up(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -382,7 +400,7 @@ class CameraCheck(unittest.TestCase):
 
         seen: list[tuple[str, str]] = []
 
-        def run(card, storage, connect, look_pack, raw, backup, say):  # type: ignore[no-untyped-def]
+        def run(card, storage, connect, look_pack, raw, backup, say, session):  # type: ignore[no-untyped-def]
             seen.append((type(card).__name__, type(storage).__name__))
             self.assertEqual(lookfile_count(look_pack), len(self.slots))
             return list(self.jpegs)
@@ -409,7 +427,7 @@ class CameraCheck(unittest.TestCase):
         # lut-check over the cable runs 1 and 2 (2026-12-14) stopped with exit 6 and wrote no --log line
         from epm2mod import cli
 
-        def run(*_: object) -> list[bytes]:
+        def run(*_: object, **__: object) -> list[bytes]:
             raise lutcheck.CheckError("probe: half press to leave playback: the camera shows GUI state 0x3000")
 
         with tempfile.TemporaryDirectory() as tmp:

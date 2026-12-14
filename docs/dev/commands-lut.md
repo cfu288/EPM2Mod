@@ -43,12 +43,18 @@ The command checks on the camera how well the fitter's prediction holds. It need
 uv run epm2mod lut camera-check --log LOG
 ```
 
+To see every screen of a run first, run the dry walk. It copies only the test RAW and changes no setting. It opens and leaves the menu, goes from playback to ART BKT's confirmation, and leaves playback without Yes. It logs the GUI state, the menu's tab and row, and RAW Data Edit's cursor after every key:
+
+```sh
+uv run epm2mod lut camera-check --walk
+```
+
 The command:
 
 1. Copies the test RAW to the card as the last picture of its last picture folder, and a look pack of the 12 fitted test LUTs in `data/films/lut-check`. It first copies the card's own EPM2LOOK.BIN to a backup folder under the output folder.
 2. Switches the camera to MTP with the cable left in (`epm2mod camera usb-switch`).
-3. Opens the cable-in shooting session. It presses the playback key, then the shutter button halfway to go back to shooting. It stops unless playback (GUI state 0x3000) and then live view come. When the half press does not leave playback, it presses the playback key again, held 0.3 s.
-4. Sets the settings the development uses (`lutcheck.DEVELOP`). Among them are Image quality LN and White Balance Sunny. It loads the look pack (Load Looks, MENU, MENU), then presses playback, INFO three times, OK, OK, DOWN three times (ART BKT), OK and Yes. It counts the 13 card writes, presses No, leaves playback the same way, reads the 13 new JPEGs over MTP, and writes the settings back.
+3. Opens the cable-in shooting session and waits for live view.
+4. Sets the settings the development uses (`lutcheck.DEVELOP`). Among them are Image quality LN and White Balance Sunny. It then presses the keys of the card script that developed the test RAW on the camera, with its waits (`lutcheck.Step`). MENU opens the menu, and the camera loads the look pack. A half press of the shutter button leaves the menu. In playback it presses INFO three times, OK, OK, DOWN three times (ART BKT), OK and Yes. It counts the 13 card writes and presses No. A half press leaves playback. When a half press does not leave a screen in 3 s, it presses MENU or the playback key once more. It logs the GUI state and the cursors after every key. Last, it reads the 13 new JPEGs over MTP and writes the settings back.
 5. Switches the camera back to Storage. It deletes the new JPEGs and the files it copied. It puts back the card's EPM2LOOK.BIN. It writes USB Mode back and asks the camera to load its look pack again at the next screen.
 
 A failed step or Ctrl-C still runs step 5. The command then scores each ART slot by color group. It compares the camera with the model, against the limit that `data/films/lut-model-accuracy.json` measured, and the camera with the LUT. A group over its limit fails, and the command names it and exits with status 1. With `--log LOG`, the command adds one `Tested:` line per checked source file to LOG ([camera log](../camera-log/README.md)). It keeps the 13 JPEGs in `output/lut-check/TIME/`. `--score output/lut-check/TIME` scores them again without the camera.
