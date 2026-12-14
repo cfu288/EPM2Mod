@@ -96,3 +96,29 @@ Inferred: in playback with the cable in, OK leaves to the USB screen. This may b
 "trying to print". The camera and card were put back: the card listing is the same, there is no MISC/ folder, and
 EPM2LOOK.BIN matches the backup. The camera is back in MTP, and 82/447/31/19 read 4/1/-7/0. The real run was not
 started. Wear: 1 restart, no shutter press. Raw output: `out/camera-walk-2.log` (not in git).
+
+## Dry walk 3 and run 4 (2026-12-14, 06:45-06:50 UTC, checkout 02a2ff41, build webcam-5)
+
+The camera was flashed back to webcam-5 Disable IBIS (label 2027.02.07) over USB before these runs.
+
+**Dry walk 3: PASS.** It took the menu path to RAW Data Edit: MENU, RIGHT to SETUP, OK, DOWN twice to tab 2 (the
+Playback Menu), RIGHT, then DOWN twice to row 2 (Edit). After that it pressed OK on Edit, Sel. Image, the RAW
+menu and RAW Data Edit's list, DOWN twice, and OK on ART BKT (Yes / No). Every step gave GUI 0x5701, and a half
+press went back to 0x5100. The walk ended with "every screen as expected; the camera and the card are as they
+were". The RAW cursor read 1 through both DOWN presses and 0 only after OK, so it may not follow the list (U).
+
+**Run 4: exit 6 at the Natural check.**
+- The same path ran with DOWN three times to ART BKT, then OK. The camera developed for 3 min (01:46:27 to
+  01:49:27 on the Mac clock). The run then chose No (do not reset) and pressed a half press back to live view.
+- 13 JPEGs (PC140001 to PC140013) were read back, then deleted from the card. The JPEGs are kept on the Mac in
+  `build/lut-check/20261214-014555/`.
+- The run logged "develop: 0 card writes" although 13 JPEGs landed, so the write count reads wrong.
+- Exit 6: "the Natural JPEG differs from the model's reading by 19.23 (most 1.0): set the white balance and the
+  exposure as for the reading". `--score` on the kept JPEGs (host only) stops at the same gate, so there are no
+  per-group numbers.
+- `--log` was not written in this run.
+
+Clean-up worked. The 21 settings were written back, and the log says "card put back: 13 new JPEGs and the copied
+files deleted, EPM2LOOK.BIN restored". The card listing is the same as before, and there is no MISC/ folder. The
+camera is back in MTP, and 82/447/31/19 read 4/1/-7/0. Wear: 2 restarts, no shutter press, 13 JPEG writes. Raw
+output: `out/camera-walk-3.log`, `out/camera-mtp-run-4.log` (not in git).
