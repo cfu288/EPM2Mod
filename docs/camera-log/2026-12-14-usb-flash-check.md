@@ -1,0 +1,5 @@
+# 2026-12-14: the first USB firmware check over the cable (no flash, build webcam-5)
+
+| Date (UTC) | Build | sha256 | Result |
+|---|---|---|---|
+| 2026-12-14 | No flash. Build webcam-5 (Disable IBIS), mains power, cable in, USB mode Storage through the cable helper. `experiments/2026-12-14-usb-flash-check/scripts/flashcheck.py check` at ceb373ff: uploads the running image with 0x911C, 0x9125 and 683 × 0x9119, then 0x9121 FirmwareCheck and polls 0x9122; 0x9123 and 0x9117 refused in code. Then a restart, `flashcheck.py read`, back to MTP and one tethered photo | Disable IBIS `23080b8e33491050ddfe3473fd36b8a866d3a970d3b3e92cabe3f2bc03ef6399` | PASS. The camera's check passed at 30.6 s (0x9122 = 2, 0xA06E02EE = 1). Label and block 0 unchanged in RAM; after the restart no new page differs; settings unchanged. One photo landed over MTP. `camera tether --shoot 1` refused twice because it shot during the 1 s GUI state 0x0002 after `live 1`; with a wait for live view it passed (experiments/2026-12-14-usb-flash-check/results/camera-run-1.md). |

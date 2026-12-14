@@ -1,0 +1,20 @@
+# fcreboot.txt 2026-12-13 23:46:04
+# Restart in USB mode Storage, so the next read sees block 0 as loaded from the flash: setting 82 = 0 in both values,
+# read back, saved (the restart skips the power-off save), then the restart.
+> app Set_CameraUserInfo 82 0
+value:0
+> app Set_CameraInfo 82 0
+value:0
+> app Get_CameraUserInfo 82
+value:0
+  expect /value:0\b/: ok
+> app Get_CameraInfo 82
+value:0
+  expect /value:0\b/: ok
+> prm psave 8
+MS. [prm]: status=0000
+  expect /status=0000/: ok
+> file reboot
+# the USB transfer failed ([Errno 5] Input/Output Error): pull the USB cable and switch the camera off and on
+epm2mod: the USB transfer failed ([Errno 5] Input/Output Error): pull the USB cable and switch the camera off and on
+exit 6
