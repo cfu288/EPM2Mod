@@ -194,8 +194,9 @@ class Guard:
     """Decide whether a shell line may be sent, and follow what the lines sent so far changed.
 
     It keeps the shell's folder (``file cd``), the number of memdumps, and the setting values that this camera
-    answered to ``app Get_CameraInfo`` or ``app Get_CameraUserInfo``, which a later Set of the same store may
-    restore. This state is per run: two runs in one camera boot can each write a memdump.
+    answered to ``app Get_CameraInfo``, ``app Get_CameraUserInfo`` or ``app tool getmodeinfo`` (columns 1 and 2),
+    which a later Set of the same store may restore. This state is per run: two runs in one camera boot can each
+    write a memdump.
     """
 
     def __init__(self, allow: AllowList, card_script: bool = False) -> None:
@@ -267,6 +268,11 @@ class Guard:
             self.grabs.add(grab[1])
         elif line.startswith("file memdump "):
             self.dumps += 1
+        # the table of every id's current and stored value, read from this camera
+        if line == "app tool getmodeinfo":
+            for row in re.finditer(r"^@D(\d+),(-?\d+),(-?\d+)", answer, re.M):
+                self.seen.setdefault(("", int(row[1])), set()).add(int(row[2]))
+                self.seen.setdefault(("User", int(row[1])), set()).add(int(row[3]))
         read = re.fullmatch(r"(?:app|mcon) Get_Camera(User)?Info (\d+)", line)
         value = re.search(r"value:(-?\d+)", answer)
         if read and value:

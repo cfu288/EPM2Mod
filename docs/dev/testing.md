@@ -187,7 +187,7 @@ From `cli/`:
 
 - `uv run pytest` runs `unit` and `component` (CI runs both on every pull request).
 - `uv run pytest tests/integration` runs the emulator level (CI runs it on firmware pull requests).
-- `uv run pytest tests/e2e --build NAME` runs the camera level, defaulting to the pinned build. The `e2e` level never runs in CI.
+- `uv run pytest tests/e2e` runs the camera level on the build the camera reports (`--build NAME` names it when two build descriptions share its label; an unknown label stops the run). The `e2e` level never runs in CI.
 - `--env fake|emulator|camera` overrides the environment fixture that the level picks. The defaults are `fake` for `component`, `emulator` for `integration` and `camera` for `e2e`.
 - `-m "not slow"` leaves out the long runs; `-m slow` selects them.
 - `--checks-json FILE` and `--junitxml` write each check's result and side effects.

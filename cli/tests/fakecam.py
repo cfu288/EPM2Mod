@@ -11,6 +11,7 @@ Each behaviour cites its record; behaviour no record shows is not modelled.
   objsync adds each new file under the next handle and queues an ObjectAdded event (MTP-OBJECTS.md, V lab).
 - The GUI state is 0x5300 while shooting for the computer (camera MTP runs 2026-12-12).
 - Settings answer ``value:N`` to their Get and Set lines (camera-1 2026-12-07); ``stuck`` ids keep their value.
+  ``app tool getmodeinfo`` lists them as ``@D<id>,<current>,<stored>,<bank>,<bank>,0`` (camera-shell.md).
 - ``prm psave 8`` saves the stored values to flash; ``file reboot`` restarts without the power-off save: the link
   drops, the stored values come back from flash and the USB class follows setting 82 (camera runs 1 and 2 of
   2026-12-14, experiments/2026-12-14-usb-reboot).
@@ -77,6 +78,8 @@ class FakeCamera:
         #: (stored, current) per info id; the camera's own menu values
         self.settings: dict[int, list[int]] = {10: [4, 4], 22: [0, 0], 447: [0, 0]}
         self.stuck: set[int] = set()
+        #: the flash bank copies (columns 3 and 4 of getmodeinfo) where they differ from the stored value
+        self.banks: dict[int, tuple[int, int]] = {}
         self.sensor = 0x200  # the image sensor's raw temperature (lower is hotter)
         #: the stored values in flash, which a restart reads
         self.flash = {k: v[0] for k, v in self.settings.items()}
@@ -219,6 +222,12 @@ class FakeLink:
         if line == "file reboot" and self.camera.restarts:
             self.camera.restart()
             raise UnavailableError("the USB transfer failed ([Errno 5] Input/Output Error)")
+        if line == "app tool getmodeinfo":  # @D<id>,<current>,<stored>,<bank copies>,0 (docs/dev/camera-shell.md)
+            rows = "".join(
+                f"@D{i},{v[1]},{v[0]},{','.join(map(str, self.camera.banks.get(i, (v[0], v[0]))))},0\n"
+                for i, v in sorted(self.camera.settings.items())
+            )
+            return f"@S\n{rows}@E\n"
         words = line.split()
         if words[:1] == ["app"] and words[1].startswith(("Get_Camera", "Set_Camera")):
             column = 0 if "User" in words[1] else 1

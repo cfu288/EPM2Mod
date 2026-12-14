@@ -38,6 +38,42 @@ RELEASE_FILMS = {
 }
 
 
+BUILDS = ROOT / "data" / "builds"
+
+
+def build_of_label(label: str | None) -> tuple[str, str]:
+    """(the build description whose label the camera reports, '') or ('', why there is none or more than one)."""
+    names = sorted(
+        f.stem
+        for f in BUILDS.glob("*.json")
+        if label and json.loads(f.read_text()).get("label") == label
+    )
+    if len(names) == 1:
+        return names[0], ""
+    if not names:
+        return (
+            "",
+            f"the camera runs {label or 'no EPM2Mod build'}, which no build description in data/builds has",
+        )
+    return (
+        "",
+        f"the camera runs {label}, the label of {', '.join(names)}: name the one it runs with --build",
+    )
+
+
+def build_check(build: str, label: str | None) -> str:
+    """'' when the camera's label ``label`` is the one of build description ``build``, else why not."""
+    path = BUILDS / f"{build}.json"
+    if not path.is_file():
+        return f"no build description data/builds/{build}.json"
+    want = json.loads(path.read_text()).get("label")
+    return (
+        ""
+        if label == want
+        else f"the camera runs {label or 'no EPM2Mod build'}, not {build} ({want})"
+    )
+
+
 #: Where the camera checks save each run's raw records (verdicts are recomputed from them).
 REPORTS = ROOT / "build" / "test-reports" / "e2e"
 #: What each release run may change (shutter, settings, pictures), by its key in expected.json.
@@ -96,6 +132,14 @@ class Env:
     def mark(self, event: str) -> None:
         """A snapshot at an event (a photo, a step, a reconnect, a temperature state change), for the report."""
         self.marks.append({"t": time.time(), "event": event, **self.snapshot()})
+
+    def table(self) -> dict[int, str]:
+        """The settings table now (``settings_table``), where the environment has one."""
+        return {}
+
+    def restore(self, before: dict[int, str]) -> list[str]:
+        """Write back every setting that differs from ``before`` (``restore_table``); one line per setting."""
+        return []
 
     def close(self) -> None:
         """End the environment's link."""
@@ -242,9 +286,6 @@ class CameraEnv(Env):
         from epm2mod import camlink, camshell, cammovie
 
         super().__init__(build)
-        description = json.loads(
-            (ROOT / "data" / "builds" / f"{build}.json").read_text()
-        )
         self.allow = camshell.AllowList.load(
             json.loads((ROOT / "data" / "cam" / "allow.json").read_text())
         )
@@ -263,23 +304,25 @@ class CameraEnv(Env):
                 returncode=2,
             )
         self.cam = camrecipes.Cam(self.link, say=lambda _: None)
-        label = (
-            description.get("label")
-            if link
-            else cammovie.firmware_label(self.link.peek)
+        if link and build:  # the self-check's fake camera runs the build it is given
+            label = json.loads((BUILDS / f"{build}.json").read_text()).get("label")
+        else:
+            label = cammovie.firmware_label(self.link.peek)
+        found, why = (
+            (build, build_check(build, label)) if build else build_of_label(label)
         )
-        if label != description.get("label"):
+        if why:
             self.link.close()
-            pytest.exit(
-                f"camera: the camera runs {label or 'no EPM2Mod build'}, not {build} ({description.get('label')})",
-                returncode=2,
-            )
+            pytest.exit(f"camera: {why}", returncode=2)
+        self.build = found
         self.setup_read = local_setup()
         self.started = time.monotonic()
         self.connects = 1
         self.found = self.mode  # the USB mode the session gives back at its end
         self.switch("mtp")
         camrecipes.start_shooting(self.cam)
+        #: the settings table at the session's start: close() writes every difference back (SIGINT included)
+        self.start_table = self.table()
         self.scratch = Path(tempfile.mkdtemp(prefix="epm2-camera-"))
         self.results: dict[str, ScriptResult] = {}
         #: the settings table before and after each script (SETS)
@@ -373,6 +416,29 @@ class CameraEnv(Env):
         """The whole settings table (``app tool getmodeinfo``)."""
         return camprim.app_tool_getmodeinfo(self.link)
 
+    def table(self) -> dict[int, str]:
+        """The settings table now; empty while the link is released or in a mode without a shell."""
+        with self.lock:
+            return settings_table(self.settings()) if self.link is not None else {}
+
+    def restore(self, before: dict[int, str]) -> list[str]:
+        """Write back every setting that differs from ``before``, a table read from this camera; one line each."""
+        if not before or self.link is None:
+            return []
+        with self.lock:
+            return restore_table(self.link, before)
+
+    def restore_from(self, record: Path) -> None:
+        """Make ``close`` write back the table before the run of a saved record (``REPORTS/NAME.json``): its values
+        were read from this camera, so the guard may write them back."""
+        table = {
+            int(k): v
+            for k, v in json.loads(record.read_text())["before"]["table"].items()
+        }
+        rows = "".join(f"@D{i},{v}\n" for i, v in sorted(table.items()))
+        self.link.guard.learn("app tool getmodeinfo", f"@S\n{rows}@E\n")
+        self.start_table = table
+
     def run_script(self, name: str) -> ScriptResult:
         """Run tools/release-test/NAME.src over the cable with the Debug Log On; one verdict per criterion."""
         from epm2mod import camrun, camscript, paths, scriptlab
@@ -420,8 +486,11 @@ class CameraEnv(Env):
                 for i, (stored, current) in saved.items():
                     camprim.set_setting(self.link, i, stored, True)
                     camprim.set_setting(self.link, i, current, False)
+                after_table = settings_table(self.settings())
+                # every other setting the run changed (by keys and menus) goes back too: SETS still sees after_table
+                restored = restore_table(self.link, before["table"])
             camrecipes.sync_objects(self.cam)  # type: ignore[arg-type]  # the run's photos join the list
-            after = {"table": settings_table(self.settings()), **self.snapshot()}
+            after = {"table": after_table, **self.snapshot()}
             photos = self.photos(
                 name, sorted(camprim.object_handles(self.link) - handles)
             )
@@ -437,6 +506,7 @@ class CameraEnv(Env):
                 "before": before,
                 "after": after,
                 "photos": photos,
+                "restored": restored,
             }
             path = REPORTS / f"{name}.json"
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -514,9 +584,19 @@ class CameraEnv(Env):
         return out
 
     def close(self) -> None:
-        """End our session and the link, and give the camera back in the USB mode it was found in."""
+        """Write back the session's start table (``restore.txt`` in REPORTS lists what was done), end our session and
+        the link, and give the camera back in the USB mode it was found in."""
         if self.link is None:
             return
+        if self.mode == "mtp":
+            lines = self.restore(self.start_table)
+            REPORTS.mkdir(parents=True, exist_ok=True)
+            (REPORTS / "restore.txt").write_text("".join(f"{x}\n" for x in lines))
+            print(
+                "camera settings at the end: "
+                + ("\n  ".join(["", *lines]) if lines else "as at the start"),
+                file=sys.__stderr__,
+            )
         if self.found != self.mode:
             self.switch(self.found)  # the restart ends our session
             if self.link is not None:
@@ -647,6 +727,57 @@ def settings_table(answer: str) -> dict[int, str]:
         int(m[1]): m[2]
         for m in re.finditer(r"^@D(\d+),(-?\d+(?:,-?\d+)*)\s*$", answer, re.M)
     }
+
+
+#: Settings that the suite does not write back, and what to do on the camera instead. 43, the shooting mode, follows
+#: the mode screen, not a Set (run_script leaves it out too). 1000-1007 are not in the allow-list; they are the Myset
+#: banks' state (inferred: experiments/2026-12-07-sdk-api/NOTES.md lists 1000-1003 as the bank state, and stress-1's
+#: Reset of Myset1 to Myset4 set all eight from 1 to 0 on the camera, e2e run 1 2026-12-14).
+BY_HAND = {
+    43: "set the shooting mode again on the camera",
+    **{
+        i: "save the Mysets again: MENU > SETUP > Shooting Menu 1 > Reset/Myset > Myset1 to Myset4 > RIGHT > Set > OK"
+        for i in range(1000, 1008)
+    },
+}
+
+
+def restore_table(link: Any, before: dict[int, str]) -> list[str]:
+    """Write back each current and stored value (columns 1 and 2) that differs from ``before``, an ``app tool
+    getmodeinfo`` table read from this camera, stored value first as the cable runner's ``set``; then read the table
+    again. One line per setting that differed: restored, its flash copies only (columns 3 and 4, which no cable line
+    writes), or to restore by hand and how. ``[]`` when nothing differed.
+    """
+    now = settings_table(camprim.app_tool_getmodeinfo(link))
+    differ = sorted(i for i in before if i in now and before[i] != now[i])
+    why: dict[int, str] = {}
+    for i in differ:
+        want, have = before[i].split(","), now[i].split(",")
+        for column, stored in ((1, True), (0, False)):
+            if want[column] == have[column] or i in why:
+                continue
+            if i in BY_HAND:
+                why[i] = BY_HAND[i]
+                continue
+            try:
+                camprim.set_setting(link, i, int(want[column]), stored)
+            except PermissionError as error:
+                why[i] = f"set it on the camera ({error})"
+    after = settings_table(camprim.app_tool_getmodeinfo(link)) if differ else now
+    lines = []
+    for i in differ:
+        was = f"{now[i]} -> {before[i]}"
+        if after.get(i) == before[i]:
+            lines.append(f"{i}: restored ({was})")
+        elif after.get(i, "").split(",")[:2] == before[i].split(",")[:2]:
+            lines.append(
+                f"{i}: restored; its flash copies differ, which no cable line writes ({after.get(i)}, was {before[i]})"
+            )
+        else:
+            lines.append(
+                f"{i}: restore by hand: {why.get(i, 'the write did not hold')} ({after.get(i)}, was {before[i]})"
+            )
+    return lines
 
 
 @dataclass

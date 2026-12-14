@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import html
 import json
+import signal
+from pathlib import Path
 from collections.abc import Callable, Generator
 from typing import Any
 
@@ -103,6 +105,23 @@ def _invariance() -> tuple[bool, str]:
         changed[k] for k in ("SHUT", "SETS", "LOG")
     )
     return ok, f"unchanged {same}, changed {changed}"
+
+
+def _restore() -> tuple[bool, str]:
+    """A setting that keys changed (no Get read its old value) is written back from the table read before, and one
+    that no cable line writes is named to restore by hand."""
+    from fakecam import FakeCamera
+
+    from epm2mod import camprim
+
+    camera = FakeCamera()
+    camera.settings.update({25: [0, 0], 1000: [0, 1]})
+    link = camera.link()
+    before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
+    camera.settings.update({25: [1, 1], 1000: [0, 0]})
+    lines = envs.restore_table(link, before)
+    ok = camera.settings[25] == [0, 0] and "by hand" in lines[-1]
+    return ok, "; ".join(lines)
 
 
 def _budget() -> tuple[bool, str]:
@@ -242,6 +261,7 @@ CRITERIA: dict[str, Callable[[], tuple[bool, str]]] = {
     "side-effect fields": _fields,
     "verdicts recomputed from saved records": _recompute,
     "invariance SHUT SETS CARD LOG": _invariance,
+    "settings written back after each check, run and session": _restore,
     "wear budgets with a benefit line": _budget,
     "soak stop rule and heat guard": _stop_rule,
     "report: junitxml, html with tables and graphs": _report,
@@ -263,12 +283,37 @@ def selfcheck() -> list[tuple[str, bool, str]]:
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    """--selfcheck-only."""
+    """--selfcheck-only and --restore-from."""
     parser.addoption(
         "--selfcheck-only",
         action="store_true",
         help="print the e2e self-check and stop",
     )
+    parser.addoption(
+        "--restore-from",
+        default="",
+        metavar="RECORD",
+        help="write back the settings table before the run of a saved record (build/test-reports/e2e/NAME.json), "
+        "print what was done, and stop",
+    )
+
+
+def _interrupt(signum: int, _frame: object) -> None:
+    """Stop the session as Ctrl-C does: pytest then tears the fixtures down, and the camera's settings go back."""
+    raise KeyboardInterrupt(signal.Signals(signum).name)
+
+
+def stop_on_signals() -> None:
+    """Make SIGINT and SIGTERM stop the session, whatever started it: a shell that starts a command in the background
+    starts it with SIGINT ignored, and Python then never raises KeyboardInterrupt (e2e run 1, 2026-12-14).
+    """
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, _interrupt)
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Stop on SIGINT and SIGTERM (``stop_on_signals``)."""
+    stop_on_signals()
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
@@ -279,6 +324,16 @@ def pytest_sessionstart(session: pytest.Session) -> None:
         f"  {'PASS' if ok else 'FAIL'}  {name}: {detail}" for name, ok, detail in rows
     ]
     camera = config.getoption("env") in ("", "camera")
+    if config.getoption("restore_from"):
+        camera_env = envs.CameraEnv(config.getoption("build"))
+        camera_env.restore_from(Path(config.getoption("restore_from")))
+        camera_env.close()
+        lines = (envs.REPORTS / "restore.txt").read_text().splitlines()
+        left = [x for x in lines if "by hand" in x]
+        pytest.exit(
+            "restore:\n  " + ("\n  ".join(lines) or "nothing differed"),
+            returncode=1 if left else 0,
+        )
     if config.getoption("selfcheck_only") or (
         camera and not all(ok for _, ok, _ in rows)
     ):

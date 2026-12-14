@@ -48,7 +48,9 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--env", default="", choices=["", *sorted(ENVS)], help="default: by level"
     )
     group.addoption(
-        "--build", default="", help="the build under test; default: the pinned build"
+        "--build",
+        default="",
+        help="the build under test; default: on the camera the build it reports, elsewhere the pinned build",
     )
     group.addoption(
         "--checks-json",
@@ -99,9 +101,12 @@ def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
     )
     name = config.getoption("env") or DEFAULT.get(level, "fake")
     if name not in _envs:
-        _envs[name] = ENVS[name](config.getoption("build") or _pinned())
+        # the camera's default is the build it reports (envs.build_of_label); the others' is the pinned build
+        build = config.getoption("build") or ("" if name == "camera" else _pinned())
+        _envs[name] = ENVS[name](build)
     made = _envs[name]
     record: dict[str, Any] = {"env": name, "before": made.snapshot(), "samples": []}
+    table = made.table()  # every setting the check changed is written back after it
     first_mark = len(made.marks)
     stop = threading.Event()
     period = (
@@ -114,9 +119,12 @@ def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
 
     thread = threading.Thread(target=sample, daemon=True)
     thread.start()
-    yield made
-    stop.set()
-    thread.join()
+    try:
+        yield made
+    finally:
+        stop.set()
+        thread.join()
+        record["restored"] = made.restore(table)
     record["samples"] = sorted(
         record["samples"] + made.marks[first_mark:], key=lambda s: s["t"]
     )
