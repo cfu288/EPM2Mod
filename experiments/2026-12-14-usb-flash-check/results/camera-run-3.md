@@ -10,4 +10,13 @@ This time the cable stayed in.
 
 ![The E-PM2's update screen during the USB write](../../../docs/images/usb-flash/update-screen-2026-12-14.jpg)
 
-Result: pending (the label read after the update finishes and the owner switches the camera off and on).
+When the write finished, the camera showed its result screen, "OK":
+
+![The E-PM2's result screen after the USB write](../../../docs/images/usb-flash/result-ok-2026-12-14.jpg)
+
+The owner switched the camera off and on with the cable in. Over the cable helper, a memory read of the build label
+(`file memdump EPM2MEM.BIN 7ebb2ffa 82`) then read "EPM2Mod 2027.02.07": webcam-5's label, where the camera ran
+webcam-6 (2027.02.09) before the run.
+
+Result: PASS. The camera's firmware was replaced over USB, with no card and no button hold. The only hands step
+was the power switch at the result screen.
