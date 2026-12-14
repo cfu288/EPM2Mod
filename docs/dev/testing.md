@@ -17,7 +17,7 @@ These safeguards apply to every build that reaches a camera.
   `update-path-test`, and refuses to write a firmware file if either fails. The second test confirms that the camera
   can still load a firmware update, which is the recovery path from a bad flash
   ([start-up checks](../../emulator/boot/README.md#start-up-checks)).
-- **Every bad flash has been recoverable.** Five builds failed on the camera, and a normal card update recovered each
+- **Every bad flash has been recoverable.** Five builds failed on the camera. A normal card update recovered each
   one ([feasibility](feasibility.md)).
 - **Every flash is logged before and after,** with the stock firmware ready at hand, so the log records the exact
   bytes that ran on the camera and the outcome ([camera testing rule](conventions.md#camera-testing-rule)).
@@ -75,8 +75,8 @@ communicates with the camera, its tests protect against writing bad files or sen
    fake camera. This verifies most of the USB code without real hardware.
 3. **Format and types.** black and `mypy --strict` run in both the commit hook and `tools/ci.sh`. See
    [Checks](conventions.md#checks).
-4. **Generated documents.** `tools/ci.sh` fails if any generated document or spec is out of date, keeping reference
-   pages in sync with the code. Run `epm2mod repo generate` to refresh them. See
+4. **Generated documents.** `tools/ci.sh` fails if any generated document or spec is out of date. This keeps the
+   reference pages in sync with the code. Run `epm2mod repo generate` to refresh them. See
    [repo generate](commands-repo.md#repo-generate).
 5. **Camera runs over the cable.** When a change controls the camera, a person connects it and runs cable scripts with
    `epm2mod camera run SCRIPT`. Every camera or cable script added or edited by the change needs a
@@ -116,6 +116,75 @@ passed.
    Markdown and images run only `tools/ci.sh docs`. See [Checks](conventions.md#checks).
 5. **Merge.** A person merges only after every check passes (none failed and none pending) and the work is verified.
    Any camera feature or camera test plan must have its camera run logged first.
+
+## Camera runs
+
+Every camera run—whether a card script or a cabled session—adds wear to the camera and takes a person's time. These rules ensure each run justifies its cost and produces data a program can evaluate automatically.
+
+Before a run, its plan states:
+
+- **Requirements as first-person user stories,** such as "I use the camera as a webcam for an hour". Each story has criteria that a program evaluates from the run's data.
+- **Benefit versus wear.** Each run explains what it proves and what it costs the camera:
+  - USB replugs: the micro-USB connector is rated for 10,000 cycles.
+  - Shutter presses: the E-PM2's shutter life is not published.
+  - Flashes, and minutes of live view and heat.
+
+  It also states whether a shorter run would prove the same thing. If one would, run that instead.
+- **Run length.** A long run lasts 1 hour during development (two resets of the muxer's tables) and 4 hours once when the build is pinned.
+- **Budget.** The run's entry in `tools/release-test/expected.json` ("live") declares what the run may change and cost:
+  - the shutter count increase;
+  - the settings and card files the run may change;
+  - the Debug Log sessions and error codes;
+  - the maximum number of USB attaches, shutter presses, and flashes.
+
+During a run, the test records both its results and its side effects in a single raw run file. By default, it takes a snapshot of them every 60 s. It also takes a snapshot at each key moment of the run:
+
+- the start and the end;
+- a muxer table reset;
+- a photo;
+- a restart or reconnect;
+- a temperature state change;
+- the midpoint;
+- just before a stop rule ends the run.
+
+Because heat, battery, and heap change most under load, snapshots are taken where the load is. A plan declares its heavy phases. The test takes a snapshot at the start and end of each one and every 30 s while it lasts:
+
+- focus peaking;
+- an ART BKT or RAW Data Edit develop, with a snapshot before it and after each develop;
+- a long movie recording, interval shooting, the Level Gauge, or the webcam stream itself.
+
+Each snapshot is tagged with its trigger, and any snapshot taken during a heavy phase is also tagged with the phase's name. The default interval, triggers, and phases are defined in `tools/release-test/expected.json` "live" "snapshots", and each plan can override them. A card-script run follows the same rule. Its Debug Log events mark its heavy phases: `pk_stats` for focus peaking, `iso_frame_tone` for a develop and the interval events.
+
+The start and end snapshots hold every item below. The snapshots between them hold the temperature and the battery, and for a stream its frame rate:
+
+- temperature: the raw body thermistor and the image sensor's reading;
+- the camera's temperature state (SAFE, WARNING or LOCK);
+- battery level and voltage;
+- shutter count;
+- USB attach and detach events;
+- flashes;
+- card free space and changed files;
+- settings;
+- minutes of live view;
+- the computer;
+- the port (direct or through a dock) and the cable.
+
+It also saves raw result measurements, such as each frame's time or the movie's bytes. The file holds the build's sha256, and a hash seals it. The camera runs live in `cli/tests/e2e`.
+
+After the run, the test suite decides it from the saved run file. The suite is one pytest suite in `cli/tests`, at the standard levels:
+
+- unit: one function, no camera;
+- component: one part with test doubles, such as the fake camera or a single hook in the emulator lab;
+- integration: the whole firmware in the emulator, or the app with the command-line tool and the packaging;
+- e2e: the real camera. The long e2e runs (the 1-hour and 4-hour webcam runs) carry pytest's `slow` marker. The stress tests are one file of e2e tests.
+
+A check that only hands can do skips with the reason "needs the rig". CI's lint step runs the document and writing linters.
+
+The environments are fixtures. CI runs the unit and component levels on every pull request and the integration level on firmware pull requests. The e2e level runs only when asked for, never in CI. The folders of the levels come with the webcam work.
+
+The suite's helpers check the invariance and the wear budget of every run. A run file of a run over USB adds the assert helpers in `cli/src/epm2mod/runchecks.py`, which a test at any level imports. They check the seal, the heat, the snapshots and the stream or movie. Every helper recomputes its verdict from saved data and never reads the PASS lines that a run prints. For a run longer than 10 minutes, `tools/webcam-report/graph.py` draws the trend graph of temperature, battery and frame rate from the same samples. That tool comes with the webcam work. When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
+
+Runs of a card script check `SHUT`, `SETS`, `CARD`, and `LOG` from the arm and after transcripts (`release_check.py CAMERA LAB`). They do not record temperature, battery, or USB events yet, because the arm and after cable scripts do not read them. A changed cable script needs a camera run to record its `Tested:` line.
 
 ## Release
 

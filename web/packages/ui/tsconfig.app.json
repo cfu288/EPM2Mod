@@ -1,5 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo" },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/components/flashSvgs.test.tsx"]
 }

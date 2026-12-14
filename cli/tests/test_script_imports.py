@@ -9,6 +9,7 @@ that a file of that name is in the script's folder or a folder the scripts put o
 """
 
 import ast
+import re
 import subprocess
 import sys
 import unittest
@@ -28,6 +29,12 @@ PATH = [
 ]
 #: The import names of the workspace's dependencies (pyproject.toml).
 DEPENDENCIES = {"numpy", "scipy", "numba", "PIL", "rawpy", "matplotlib", "pyflakes", "cv2", "spektrafilm"}
+
+
+def inline_dependencies(source: str) -> set[str]:
+    """Return the packages a script declares in its inline metadata (``# /// script``), which ``uv run`` installs."""
+    block = re.search(r"^# /// script\n(.*?)^# ///$", source, re.M | re.S)
+    return set(re.findall(r'"([A-Za-z0-9_.-]+)', block.group(1))) if block else set()
 
 
 def imports(source: str) -> set[str]:
@@ -78,8 +85,9 @@ class ScriptImportTests(unittest.TestCase):
         for script in scripts:
             path = ROOT / script
             folders = [path.parent, *PATH]
-            for name in imports(path.read_text(encoding="utf-8")):
-                if name in sys.stdlib_module_names or name in DEPENDENCIES:
+            source = path.read_text(encoding="utf-8")
+            for name in imports(source):
+                if name in sys.stdlib_module_names or name in DEPENDENCIES | inline_dependencies(source):
                     continue
                 if not any((f / f"{name}.py").is_file() or (f / name / "__init__.py").is_file() for f in folders):
                     missing.append(f"{script}: import {name}")

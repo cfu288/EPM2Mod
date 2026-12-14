@@ -1,4 +1,4 @@
-"""emulator/hookcheck.py checks the built bytes of a build. Needs Olympus's firmware and the MN103 objdump."""
+"""emulator/hookcheck.py checks the built bytes of a build. Needs Olympus's firmware, the MN103 objdump and the firmware map."""
 
 import json
 import sys
@@ -18,6 +18,11 @@ NEEDS = [ROOT / "firmware" / "stock" / "E-PM2" / BUILD["stock"], Path(hookcheck.
 @support.needs(NEEDS[0].exists(), support.STOCK_NEEDED)
 @support.needs(NEEDS[1].exists(), support.OBJDUMP_NEEDED)
 class BuiltBytes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        # Without build/map, tools/freespace.py's operands check is UNKNOWN and late_entered() accepts no run
+        support.firmware_map()
+
     def test_a_jump_that_a_later_spec_writes_into_an_earlier_specs_code_fails(self) -> None:
         # GitHub issue #6: peaking-mf wrote `jmp T_MF` (segment 2) over the start of T_R, kernel-range code of
         # custom-menu-rows-4. The check decoded the first spec's bytes there and reported nothing.

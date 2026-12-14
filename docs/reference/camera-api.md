@@ -376,7 +376,7 @@ Menu paths are taken from the guides in `docs/guide/` or the firmware's menu tab
 | 442 | Mysets for iAUTO: MENU → SETUP → Custom Menu → B. Button/Dial → Mysets for iAUTO | 0 = Off, 1 = On | u8, 1 | none | camera, lab |
 | 447 | Debug Log (Custom Menu J) | 0 = Off, 1 = On | u8, 0 | none | camera, lab |
 | 448 | Run Custom Script: MENU → SETUP → Custom Menu → J. Utility → Run Custom Script | 0 arms a run at the next live view; 1 = Off; 2 is the stored arm written over USB (runs once at the next live view, then the camera writes 1) | u8, 0 | none | camera (arm scripts), lab |
-| 449 | Load Looks: MENU → SETUP → Custom Menu → J → Load Looks | 0 loads EPM2LOOK.BIN at the next GUI state; 1 after the load | u8, 0 | none | camera, lab |
+| 449 | Load Looks: MENU → SETUP → Custom Menu → J. Utility → Load Looks | 0 loads EPM2LOOK.BIN at the next GUI state; 1 after the load | u8, 0 | none | camera, lab |
 | 451 | Preset MF distance: MENU → SETUP → Custom Menu → A. AF/MF → Preset MF distance | 0 = 2m, 1 = 2.5m, 6 = 1m | u8, 1 | 3 (myset-coverage) | lab |
 | 458 | Peaking: MENU → SETUP → Custom Menu → A. AF/MF → Peaking | 1 = Off, 2 = Red, 3 = White | u8, 1 | 3 (myset-coverage) | camera, lab |
 | 469 | ART BKT entry Watercolor (ART12) | 0 = Off, 1 = On | u8, 0 | 3 | lab |

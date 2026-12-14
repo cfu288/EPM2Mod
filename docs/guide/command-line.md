@@ -30,12 +30,12 @@ uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=v
 5/5 on the card: /path/to/card  (written, flushed and read back)
 On the camera:
   1. Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.
-  2. Open the cover on the bottom of the camera and put in a charged battery and the card.
-  3. Hold OK (middle of the arrow pad) and ON/OFF together until the orange lamp on the front stays lit, then let go.
-  4. Leave the camera alone until the lamp blinks (1 to 2 minutes).
-  5. Turn the camera off and on.
-  6. Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6  EPM2Mod 2027.01.23.
-  7. MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded. If there is no gears tab, set wrench tab → Menu Display → Custom Menu to On.
+  2. Open the cover on the bottom of the camera, insert a charged battery and the SD card, and close the cover.
+  3. Press and hold OK (the center of the arrow pad). While holding OK, press and hold ON/OFF too. Keep holding both until the orange light on the front stays lit, then let go of both.
+  4. Wait 1 to 2 minutes until the light blinks. Do not touch or turn off the camera while the light is lit.
+  5. Press ON/OFF to turn the camera off, then press it again to turn it back on.
+  6. Find the MENU button at the lower left of the arrow pad. Go to MENU → SETUP → wrench tab → Firmware and check that it reads Body : 1.6  EPM2Mod 2027.01.23.
+  7. If you do not see a gears tab in MENU → SETUP, turn it on first: wrench tab → Menu Display → Custom Menu → On. Then go to MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded.
   8. Check that MENU → ART shows Portra 400 in ART 1.
 wrote /path/to/card/DCOLYMP/E1019999.BIN (firmware, sha256 1ea258a6...)
 wrote /path/to/card/EPM2LOOK.BIN (films, sha256 02e4a8c2...)
@@ -83,7 +83,7 @@ uv run epm2mod films set --card /path/to/card --film ART3=tri-x
 On the camera:
   1. Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.
   2. Put the card in the camera and switch it on.
-  3. MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded. ...
+  3. If you do not see a gears tab in MENU → SETUP, turn it on first: wrench tab → Menu Display → Custom Menu → On. Then go to MENU → SETUP → gears tab → J → Load Looks → Load → OK. ...
   4. Check that MENU → ART shows Tri-X in ART 3.
 replaced /path/to/card/EPM2LOOK.BIN (films, sha256 c81806a2...)
   ART3  Tri-X
@@ -103,7 +103,7 @@ uv run epm2mod restore --card /path/to/card
 The command downloads the firmware from OM Digital Solutions and checks its checksum. Then it prints the camera steps. The final step resets the camera to factory defaults (including your personal settings):
 
 ```text
-  Reset the settings that EPM2Mod added: MENU → SETUP → camera 1 tab → Reset/Myset → set Reset to Full → OK → Yes → OK. This also resets your own settings.
+  Note that this also resets your own settings. To reset the settings that EPM2Mod added, go to MENU → SETUP → camera 1 tab → Reset/Myset → set Reset to Full → OK → Yes → OK.
 ```
 
 Write down any settings you want to keep before you start.

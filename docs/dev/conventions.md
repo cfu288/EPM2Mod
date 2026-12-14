@@ -82,7 +82,7 @@ Colons inside a sentence also trigger a warning in PR titles and bodies suggesti
 |---|---|
 | `cli/src/epm2mod/` | Production Python package (`uv run epm2mod --help`, [cli.md](../reference/cli.md)). Builds firmware, packs look files, writes SD cards, serves the installer, runs releases, decodes logs. |
 | `tools/oetool.py` | Older container CLI (`unpack`, `pack`, `patch`) used by `gen/` and experiment scripts. Never use it to build camera firmware; use `uv run epm2mod build make`. |
-| `tools/freespace.py`, `tools/fwmap.py`, `tools/disasm.py`, `tools/memmap_svg.py`, `emulator/` | Analysis tools: free-space check, block-0 function database, MN103 disassembly (`build/toolchain/`), memory map diagram, emulator harness. |
+| `tools/freespace.py`, `tools/fwmap.py`, `tools/disasm.py`, `emulator/` | Analysis tools: free-space check, block-0 function database, MN103 disassembly (`build/toolchain/`), emulator harness. |
 | `tools/ci.sh`, `tools/buildlint.py`, `tools/node.sh`, `tools/check_pr_text.py`, `tools/camera_evidence.py` | Hard CI check script, advisory build linter (`epm2mod build lint`), pinned Node runner, PR text checker, camera record check ([camera log](../camera-log/README.md)). |
 | `.githooks/doclint.py`, `.githooks/writing.py`, `.claude/hooks/doc_links.py`, `docs/links.json`, `tools/toolchain.py` | Document linter, commit/PR/comment writing rules, cross-file fact link map, MN103 toolchain locator. |
 | `emulator/om-emu` | Git submodule pointing to our om-emu fork (branch `e101`). Emulator changes belong in the fork. `emulator/boot-test` and `emulator/update-path-test` verify firmware start-up. |
@@ -127,7 +127,7 @@ The manifest is a flat JSON object mapping keys to paths relative to the manifes
 
 - **`cli/src/epm2mod/` is production code.** Format with black (line length 88) and type-check with `mypy --strict`. Every module and class and function requires a docstring (checked by tests) and unit test coverage. The pre-commit hook runs black and mypy on staged production files. It also blocks machine-specific paths and runs `.githooks/doclint.py` on staged Markdown files and prettier on staged `web/` files. `.githooks/commit-msg` checks the subject and warns on the body and removes AI attribution lines. Always run `git add` first and commit without file arguments so black reformats are staged properly.
 - **`experiments/` is research code.** It may import `epm2mod` but production code and build descriptions never import or reference `experiments/`. Promote proven specs to `data/specs/` and code to `cli/` or `tools/` or `gen/`.
-- **`tools/`** holds standalone analysis and CI scripts (`freespace.py` and `fwmap.py` and `disasm.py` and `memmap_svg.py` and `toolchain.py` and `oetool.py`). The emulator harness lives in `emulator/`.
+- **`tools/`** holds standalone analysis and CI scripts (`freespace.py` and `fwmap.py` and `disasm.py` and `toolchain.py` and `oetool.py`). The emulator harness lives in `emulator/`.
 - **Generated files.** Never hand-edit blocks between `GENERATED` markers or [cli.md](../reference/cli.md). Run `uv run epm2mod repo generate` to update them. Run `uv run python web/scripts/export_films.py` to update `data/films/film-records.json`. Tests fail if any generated file is stale.
 - **Single uv environment.** `uv sync` creates `.venv` with the package and `dev` tools. Run `uv sync --group research` when running experiment scripts.
 

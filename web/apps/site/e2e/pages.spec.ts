@@ -13,6 +13,20 @@ test('every page loads from its own URL', async ({ page }) => {
   }
 })
 
+test('the Install page shows the flash steps one at a time, with screenshots for review', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('./install')
+    const carousel = page.getByRole('region', { name: 'Flash steps' })
+    await carousel.getByRole('button', { name: 'Next slide' }).click()
+    await expect(carousel.getByRole('img')).toHaveAccessibleName(/ON\/OFF on the top/)
+    await page.mouse.move(0, 0)
+    await page.mouse.wheel(0, -10000)
+    await page.screenshot({ path: `test-results/flash-steps/install-${String(width)}.png`, fullPage: true })
+  }
+})
+
 test('the film carousel shows a loaded photo and follows the arrow keys', async ({ page }) => {
   await page.goto('./films')
   const carousel = page.getByRole('region', { name: 'Film simulation comparison' })

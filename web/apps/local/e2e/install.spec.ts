@@ -31,8 +31,35 @@ async function fakeServer(page: Page) {
             ...(body?.card == null
               ? [{ id: 'copy', text: 'Copy DCOLYMP and EPM2LOOK.BIN to the top of the SD card.' }]
               : []),
-            { id: 'flash', text: 'Hold OK (middle of the arrow pad) and ON/OFF together.' },
-            { id: 'load-films', text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK.' },
+            ...(body?.card == null
+              ? []
+              : [
+                  {
+                    id: 'eject',
+                    text: 'Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.',
+                  },
+                ]),
+            {
+              id: 'insert',
+              text: 'Open the cover on the bottom of the camera, insert a charged battery and the SD card, and close the cover.',
+            },
+            {
+              id: 'flash',
+              text: 'Press and hold OK (the center of the arrow pad). While holding OK, press and hold ON/OFF too.',
+            },
+            {
+              id: 'wait',
+              text: 'Wait 1 to 2 minutes until the light blinks. Do not touch or turn off the camera while the light is lit.',
+            },
+            { id: 'restart', text: 'Press ON/OFF to turn the camera off, then press it again to turn it back on.' },
+            {
+              id: 'check-firmware',
+              text: 'Find the MENU button at the lower left of the arrow pad. Go to MENU → SETUP → wrench tab → Firmware and check that it reads Body : 1.6  EPM2Mod 2026.12.30.',
+            },
+            {
+              id: 'load-films',
+              text: 'If you do not see a gears tab in MENU → SETUP, turn it on first: wrench tab → Menu Display → Custom Menu → On. Then go to MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded.',
+            },
           ]
         : [],
       // as Outcome.slots of cli/src/epm2mod/pipeline.py makes them
@@ -119,3 +146,34 @@ test('makes the zip of EPM2Mod for a broken image stabilizer', async ({ page }) 
   expect(made[0]?.no_stabilizer).toBe(true)
   expect(made[0]?.card).toBeNull()
 })
+
+// Each flash step at a desktop and a phone width, for review: test-results/flash-steps/WIDTH-N.png. The drawings are
+// at rest (reduced motion), the state a screenshot can show.
+for (const width of [1280, 390]) {
+  test(`shows the flash steps one at a time at ${String(width)} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await fakeServer(page)
+    await page.goto('/#token=t0k3n')
+    await page.getByRole('button', { name: 'Next' }).click()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await page.getByRole('button', { name: 'Use the default film simulations' }).click()
+    const carousel = page.getByRole('region', { name: 'Flash steps' })
+    await expect(carousel).toBeVisible()
+    const dots = carousel.getByRole('button', { name: /^Slide \d+:/ })
+    const count = await dots.count()
+    expect(count).toBe(5)
+    for (let i = 0; i < count; i++) {
+      await dots.nth(i).click()
+      await expect(dots.nth(i)).toHaveAttribute('aria-current', 'step')
+      await expect(carousel.getByRole('img')).toBeVisible()
+      // the carousel ends inside the right edge of a phone
+      const box = await carousel.boundingBox()
+      expect((box?.x ?? 0) + (box?.width ?? Infinity)).toBeLessThanOrEqual(width)
+      await page.mouse.move(0, 0)
+      await page.screenshot({ path: `test-results/flash-steps/${String(width)}-${String(i + 1)}.png`, fullPage: true })
+    }
+    await page.keyboard.press('ArrowLeft')
+    await expect(dots.nth(count - 2)).toHaveAttribute('aria-current', 'step')
+  })
+}

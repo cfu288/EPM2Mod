@@ -54,6 +54,15 @@ ln -s /Applications "$WORK/dmg/Applications"
 mkdir -p "$OUT"
 DMG="$OUT/EPM2Mod-$VERSION.dmg"
 hdiutil create -quiet -volname "EPM2Mod $VERSION" -srcfolder "$WORK/dmg" -format UDZO -ov "$DMG"
+# hdiutil can return while its diskimages-helper still has the image open: an attach then fails with "Resource
+# temporarily unavailable" (CI 2026-12-13 and 12-14). Wait until no process has it open.
+i=0
+while lsof "$DMG" >/dev/null 2>&1; do
+  [ "$i" -lt 60 ] || { echo "$DMG: still open after 60 s" >&2; lsof "$DMG" >&2; exit 1; }
+  [ "$i" -gt 0 ] || { echo "waiting for these to close $DMG:"; lsof "$DMG"; }
+  i=$((i + 1))
+  sleep 1
+done
 [ "$IDENTITY" = - ] || codesign --force --timestamp --sign "$IDENTITY" "$DMG"
 
 if [ -n "$PROFILE" ]; then

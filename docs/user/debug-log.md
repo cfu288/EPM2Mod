@@ -4,7 +4,7 @@ Debug Log records camera events to a file on your SD card.
 
 ## Setup
 
-1. Go to **MENU → SETUP → Custom Menu → J**.
+1. Go to **MENU → SETUP → Custom Menu → J. Utility**.
 2. Press **DOWN** past **Load Looks** to **Debug Log**.
 3. Select **On** and press **OK**.
 

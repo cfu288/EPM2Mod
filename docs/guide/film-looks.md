@@ -17,7 +17,7 @@ You can build `EPM2LOOK.BIN` in three ways:
 ## Usage
 
 1. Put `EPM2LOOK.BIN` in the top folder of your SD card using one of the options above.
-2. Go to **MENU → SETUP → Custom Menu → J → Load Looks → Load** and press **OK**. The row reads **Loading** and then **Loaded**.
+2. Go to **MENU → SETUP → Custom Menu → J. Utility → Load Looks → Load** and press **OK**. The row reads **Loading** and then **Loaded**.
 
    <img src="../images/ui/load-looks-list.png" width="320" alt="Load Looks with Off and Load">
    <img src="../images/ui/load-looks-loaded.png" width="320" alt="Load Looks reads Loaded">
