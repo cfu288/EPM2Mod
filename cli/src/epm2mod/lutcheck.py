@@ -66,6 +66,8 @@ LOAD_WAIT = 15.0
 #: The GUI states the sequence passes: 0x5701 the menu (V lab, webcam-5); 0x3000 playback, on every playback screen
 #: and RAW Data Edit's dialogs alike (V lab, webcam-5 in the emulator's ART BKT harness with GUI=1, 2026-12-14).
 MENU_STATE, PLAYBACK_STATE = 0x5701, 0x3000
+#: The USB screen: the PC sub-app's MTP state, where the camera is when our session does not shoot (usb-tools spec).
+PC_STATE = 0x6005
 #: Live view's GUI states, without the menu's 0x57xx (``camrecipes.LIVE_VIEW_STATES`` holds them all).
 LIVE_STATES = range(0x5000, 0x5700)
 #: The longest wait for one screen change (s), and for the half press to leave playback before the other way is tried.
@@ -810,6 +812,25 @@ def hold_playback(cam: camrecipes.Cam) -> None:
     camprim.ui_key_playback(cam.link, 1)
 
 
+def reopen(cam: camrecipes.Cam, what: str) -> int:
+    """From the USB screen (``PC_STATE``, our session's shooting ended): start the cable-in shooting session again
+    (live 0x101) and wait for live view; return its state.
+
+    Raises:
+        CheckError: live did not answer done, or no live view came.
+    """
+    answer = camprim.live(cam.link, 1 | camlink.WRITES_OFF)
+    if answer != camlink.OK:
+        raise CheckError(
+            f"{what}: live 0x101 answered 0x{answer:04X} on the USB screen"
+        )
+    state = wait_state(cam, LIVE_STATES, f"{what}: live 0x101 again")
+    cam.say(
+        f"{what}: the USB screen came; live 0x101 again gave live view 0x{state:04X}"
+    )
+    return state
+
+
 def leave_to_live(
     cam: camrecipes.Cam,
     what: str,
@@ -817,28 +838,29 @@ def leave_to_live(
     other_name: str,
 ) -> int:
     """Go back to shooting with a half press of the shutter button, as the camera's manual and the release tests'
-    hand steps do from playback and from the menu; if live view does not come in ``LEAVE_WAIT`` s, try ``other``;
-    return the live view state. Each try is logged.
+    hand steps do from playback and from the menu; if neither live view nor the USB screen comes in ``LEAVE_WAIT`` s,
+    try ``other``. When the USB screen comes, start the shooting session again (``reopen``). Return the live view
+    state. Each try is logged.
 
-    Camera: the half press left playback over the cable (run 3, 2026-12-14). A second playback press left the camera
-    in playback (run 2), and a second MENU left it in the menu (0x5701, run 3): inside the menu MENU goes back a
-    level. The half press in the menu over the cable: not run yet (the release test's hand step 5 leaves the menu
-    with it). The emulator does not decide it: its half press leaves neither screen.
+    Camera: the half press left the menu (dry walk 1, 2026-12-14) and playback right after the playback key (run 3);
+    after three INFO presses and an OK in playback the camera showed the USB screen 0x6005 (dry walk 1), the PC
+    sub-app's MTP state (usb-tools spec), from which live 1 starts shooting again (the camera operator, 2026-12-14).
+    A second playback press left the camera in playback (run 2), and a second MENU in the menu (run 3).
 
     Raises:
         CheckError: the camera did not come back to live view.
     """
+    out = {*LIVE_STATES, PC_STATE}
     press(cam, camprim.Key.SHUTTER_HALF)
     try:
-        state = wait_state(cam, LIVE_STATES, f"{what} (half press)", LEAVE_WAIT)
-        cam.say(f"{what}: the half press gave live view")
-        return state
+        state = wait_state(cam, out, f"{what} (half press)", LEAVE_WAIT)
+        cam.say(f"{what}: the half press gave 0x{state:04X}")
     except CheckError as error:
         cam.say(f"{error}; trying {other_name}")
-    other(cam)
-    state = wait_state(cam, LIVE_STATES, f"{what} (half press, then {other_name})")
-    cam.say(f"{what}: {other_name} gave live view")
-    return state
+        other(cam)
+        state = wait_state(cam, out, f"{what} (half press, then {other_name})")
+        cam.say(f"{what}: {other_name} gave 0x{state:04X}")
+    return reopen(cam, what) if state == PC_STATE else state
 
 
 def leave_playback(cam: camrecipes.Cam, what: str) -> int:
@@ -925,12 +947,33 @@ def navigate(
                 camprim.ui_key_playback(cam.link, level)
             elif isinstance(step.key, camprim.Key):
                 camprim.ui_key(cam.link, step.key, level)
-        if step.pause:
+        if log:
+            watch(cam, step.pause, f"{what}: {step.name}")
+        elif step.pause:
             cam.wait(step.pause)
         if step.want is not None:
-            wait_state(cam, step.want, f"{what}: {step.name}")
+            try:
+                wait_state(cam, step.want, f"{what}: {step.name}")
+            except CheckError:
+                cam.say(
+                    f"{what}: {step.name} → {screen(cam)} (not the expected screen)"
+                )
+                raise
         if log:
             cam.say(f"{what}: {step.name} → {screen(cam)}")
+
+
+def watch(cam: camrecipes.Cam, seconds: float, what: str) -> None:
+    """Wait ``seconds``, reading the GUI state every ``camrecipes.POLL`` s, and log each change with its time."""
+    start, last = cam.clock(), camprim.gui_state(cam.link)
+    while cam.clock() - start < seconds:
+        cam.wait(camrecipes.POLL)
+        state = camprim.gui_state(cam.link)
+        if state != last:
+            cam.say(
+                f"{what}: GUI 0x{last:04X} → 0x{state:04X} at {cam.clock() - start:.2f} s"
+            )
+            last = state
 
 
 def start_session(cam: camrecipes.Cam) -> set[int]:
@@ -966,10 +1009,22 @@ def walk(cam: camrecipes.Cam) -> list[bytes]:
     cam.say(f"walk: back in live view, {screen(cam)}")
     try:
         navigate(cam, TO_ART_BKT, "walk")
-    finally:
-        leave_playback(cam, "walk: leave playback without Yes")
-        cam.say(f"walk: back in live view, {screen(cam)}")
+    except BaseException:
+        back_out(cam, "walk: leave playback without Yes")
+        raise
+    leave_playback(cam, "walk: leave playback without Yes")
+    cam.say(f"walk: back in live view, {screen(cam)}")
     return []
+
+
+def back_out(cam: camrecipes.Cam, what: str) -> None:
+    """After a failed step: try to go back to live view, and log, not raise, when that fails too, so that the step's
+    own error is the one reported."""
+    try:
+        leave_playback(cam, what)
+        cam.say(f"{what}: back in live view, {screen(cam)}")
+    except (CheckError, UnavailableError, PermissionError) as error:
+        cam.say(f"{what}: {error}")
 
 
 def develop(cam: camrecipes.Cam) -> list[bytes]:
@@ -1004,9 +1059,11 @@ def develop(cam: camrecipes.Cam) -> list[bytes]:
             writes = wait_writes(cam, JPEGS, DEVELOP_WAIT)
             cam.say(f"develop: {writes} card writes, {screen(cam)}")
             navigate(cam, NO_RESET, "develop")
-        finally:
-            leave_playback(cam, "develop: leave playback")
-            cam.say(f"develop: back in live view, {screen(cam)}")
+        except BaseException:
+            back_out(cam, "develop: leave playback")
+            raise
+        leave_playback(cam, "develop: leave playback")
+        cam.say(f"develop: back in live view, {screen(cam)}")
         jpegs = new_jpegs(cam, before)
     failed = [r for r in restored if not r.ok]
     if failed:
