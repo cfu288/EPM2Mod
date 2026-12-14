@@ -31,6 +31,10 @@ KNOWN = {
         "webcam-6",
         "2027.02.09",
     ),
+    "25f802444e727541c20789f5e6c6520852a7a563a34d9d490b1f6f9dc5873800": (
+        "webcam-7",
+        "2027.02.11",
+    ),
 }
 FLAG = "--i-flash-a-known-build"
 #: 0x9123 and 0x9117 are registered with the same handler 0x7F092453 (builder A 0x7F0898C1-0x7F0898E0). 0x9123 is the
