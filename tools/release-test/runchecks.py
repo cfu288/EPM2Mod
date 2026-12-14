@@ -1,6 +1,10 @@
-"""The raw file of one camera run, and the checks that decide it from the file's measurements alone. Research code.
+# /// script
+# dependencies = ["pytest"]
+# ///
+"""The checks of one saved camera run, as assert helpers and pytest fixtures for the test suite. Research code.
 
-A run tool (live_webcam.py, live_movie.py, live_app.sh) writes one JSON file per run (``SCHEMA``):
+The checks decide a run from its saved run file alone, on any target of the suite (fake, emulator or camera). A run
+tool (live_webcam.py, live_movie.py, live_app.sh) or a target writes one JSON file per run (``SCHEMA``):
 
 - ``kind`` (webcam, app or movie), ``plan`` (its key in expected.json "live"), ``build_sha256`` (the firmware the
   owner flashed), ``setup`` (mac, port: direct or dock, cable), ``ended`` ("clean", or why the session ended);
@@ -19,9 +23,15 @@ A run tool (live_webcam.py, live_movie.py, live_app.sh) writes one JSON file per
   frame size) or ``movie`` (size, seconds recorded, bytes read back, the first 16 bytes, the offset of "moov");
 - ``sha256``: the sha256 of the file's JSON without this field (``seal``), so an edited file fails SEAL.
 
-The checks recompute every verdict from these values; a run tool's own PASS lines are never read.
+The checks recompute every verdict from these values; a run tool's own PASS lines are never read. In a test:
 
-    uv run python tools/release-test/release_check.py --live RUN.json SHA256
+    import runchecks
+    runchecks.assert_run(doc, plan, sha256)          # every check; AssertionError lists each failure
+    runchecks.assert_check("HEAT", doc, plan, sha256)  # one check
+
+With pytest, ``--run-file RUN.json --build-sha256 HEX`` gives the fixtures ``run_doc``, ``run_plan`` (its entry of
+expected.json "live") and ``build_sha256`` (conftest.py imports them; another suite imports them the same way), and
+test_run_file.py asserts each check.
 
 SEAL   the file is sealed, its schema is SCHEMA, it holds a start and an end read, and its build_sha256 is SHA256
 SHUT   the shutter count rose by expected.json's "shutter" from the start read to the end read
@@ -43,6 +53,9 @@ MOVIE  (movie): at least 1 MB a second, every byte read back, "ftyp" at bytes 4 
 import fnmatch
 import hashlib
 import json
+from pathlib import Path
+
+EXPECTED = Path(__file__).resolve().parent / "expected.json"
 
 SCHEMA = "epm2-run/1"
 STOCK_ERRORS = {"0x19000C02", "0x19000C03"}  # DMA copy with cached addresses: stock, every start
@@ -237,3 +250,64 @@ def summary(doc):
     out.append("wear: %s, live view %.1f min, %d samples" % (
         wear(doc), doc.get("live_view_s", 0) / 60, len(doc.get("samples", []))))
     return out
+
+
+def plan_of(doc, expected=EXPECTED):
+    """The entry of expected.json "live" that the run file names (``plan``)."""
+    plans = json.loads(Path(expected).read_text())["live"]
+    if doc.get("plan") not in plans:
+        raise AssertionError("expected.json \"live\" has no plan %r" % doc.get("plan"))
+    return plans[doc["plan"]]
+
+
+def assert_check(cid, doc, plan, sha256):
+    """Assert that the check ``cid`` passes; its reason is the message. A check the plan does not ask for passes."""
+    why = dict(check(doc, plan, sha256)).get(cid, "")
+    assert not why, "%s: %s" % (cid, why)
+
+
+def assert_run(doc, plan, sha256):
+    """Assert that every check passes; the message lists each failure and the run's side effects."""
+    failed = [(cid, why) for cid, why in check(doc, plan, sha256) if why]
+    assert not failed, "\n".join(["%s: %s" % f for f in failed] + summary(doc))
+
+
+# the pytest fixtures: a conftest.py imports them; the module stays importable without pytest
+def pytest_addoption(parser):
+    """--run-file and --build-sha256."""
+    parser.addoption("--run-file", help="the saved run file to check")
+    parser.addoption("--build-sha256", help="the sha256 of the firmware the run used")
+
+
+def _fixtures():
+    """Define the fixtures when pytest is there."""
+    import pytest
+
+    @pytest.fixture
+    def run_doc(request):
+        """The run file of --run-file."""
+        path = request.config.getoption("--run-file")
+        if not path:
+            pytest.fail("give --run-file RUN.json")
+        return json.loads(Path(path).read_text())
+
+    @pytest.fixture
+    def run_plan(run_doc):
+        """The run's plan: its entry of expected.json "live"."""
+        return plan_of(run_doc)
+
+    @pytest.fixture
+    def build_sha256(request):
+        """The firmware's sha256 of --build-sha256."""
+        sha = request.config.getoption("--build-sha256")
+        if not sha:
+            pytest.fail("give --build-sha256 HEX")
+        return sha
+
+    return run_doc, run_plan, build_sha256
+
+
+try:
+    run_doc, run_plan, build_sha256 = _fixtures()
+except ImportError:  # imported by a run tool or unittest, with no pytest
+    pass

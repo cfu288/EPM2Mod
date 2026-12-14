@@ -1,6 +1,6 @@
-"""Tests of the run file checks of the release test (tools/release-test/runfile.py): each failure mode fails its check.
+"""Tests of the saved-run checks (tools/release-test/runchecks.py) on the fake target: each failure mode fails its check.
 
-    uv run python -m unittest discover -s cli/tests -p test_runfile.py
+    uv run python -m unittest discover -s cli/tests -p test_runchecks.py
 """
 
 from __future__ import annotations
@@ -13,10 +13,10 @@ from pathlib import Path
 from typing import Any
 
 TOOLS = Path(__file__).resolve().parents[2] / "tools" / "release-test"
-_SPEC = importlib.util.spec_from_file_location("runfile", TOOLS / "runfile.py")
+_SPEC = importlib.util.spec_from_file_location("runchecks", TOOLS / "runchecks.py")
 assert _SPEC is not None and _SPEC.loader is not None
-runfile: Any = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(runfile)
+runchecks: Any = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(runchecks)
 
 SHA = "ab" * 32
 PLANS = json.loads((TOOLS / "expected.json").read_text())["live"]
@@ -49,7 +49,7 @@ def webcam(seconds: float = 3600.0) -> dict[str, Any]:
     """A clean webcam-1h run: 30 frames a second from 10 s to the end, a sample a minute."""
     served = [10 + i / 30 for i in range(int((seconds - 10) * 30))]
     return {
-        "schema": runfile.SCHEMA,
+        "schema": runchecks.SCHEMA,
         "kind": "webcam",
         "plan": "webcam-1h",
         "build_sha256": SHA,
@@ -68,7 +68,7 @@ def movie() -> dict[str, Any]:
     end = read("end", 30.0)
     end["card"] = dict(end["card"], **{"P1010002.MOV": 50_000_000})
     return {
-        "schema": runfile.SCHEMA,
+        "schema": runchecks.SCHEMA,
         "kind": "movie",
         "plan": "movie",
         "build_sha256": SHA,
@@ -91,8 +91,8 @@ def movie() -> dict[str, Any]:
 def failed(doc: dict[str, Any], plan: str = "webcam-1h", sealed: bool = True) -> set[str]:
     """The criteria that fail for ``doc``, sealed unless told otherwise."""
     if sealed:
-        doc = runfile.seal(doc)
-    return {cid for cid, why in runfile.check(doc, PLANS[plan], SHA) if why}
+        doc = runchecks.seal(doc)
+    return {cid for cid, why in runchecks.check(doc, PLANS[plan], SHA) if why}
 
 
 class CleanRunTests(unittest.TestCase):
@@ -116,7 +116,7 @@ class FailureTests(unittest.TestCase):
     """Each failure mode fails its check, and only its own where the others cannot see it."""
 
     def test_seal_edited_after_the_run(self) -> None:
-        doc = runfile.seal(webcam())
+        doc = runchecks.seal(webcam())
         doc["stream"]["width"] = 1280
         self.assertEqual(failed(doc, sealed=False), {"SEAL"})
 
@@ -169,7 +169,7 @@ class FailureTests(unittest.TestCase):
             {"session": 2, "event": "fw_error", "args": {"code": "0x12345678"}}
         ]
         plan = dict(PLANS["webcam-1h"], log={"sessions": 1, "errors": []})
-        why = dict(runfile.check(runfile.seal(doc), plan, SHA))
+        why = dict(runchecks.check(runchecks.seal(doc), plan, SHA))
         self.assertIn("0x12345678", why["LOG"])
 
     def test_log_stock_error_passes(self) -> None:
@@ -178,7 +178,7 @@ class FailureTests(unittest.TestCase):
             {"session": 2, "event": "fw_error", "args": {"code": "0x19000C02"}}
         ]
         plan = dict(PLANS["webcam-1h"], log={"sessions": 1, "errors": []})
-        self.assertEqual(dict(runfile.check(runfile.seal(doc), plan, SHA))["LOG"], "")
+        self.assertEqual(dict(runchecks.check(runchecks.seal(doc), plan, SHA))["LOG"], "")
 
     def test_wear_usb_replug(self) -> None:
         doc = webcam()
@@ -194,7 +194,7 @@ class FailureTests(unittest.TestCase):
         doc = webcam()
         doc["reads"][1]["shutter"] += 2
         plan = dict(PLANS["webcam-1h"], shutter=2)
-        why = dict(runfile.check(runfile.seal(doc), plan, SHA))
+        why = dict(runchecks.check(runchecks.seal(doc), plan, SHA))
         self.assertEqual((why["SHUT"], bool(why["WEAR"])), ("", True))
 
     def test_heat_lock_in_a_sample(self) -> None:
@@ -305,10 +305,25 @@ class FailureTests(unittest.TestCase):
             with self.subTest(field=field):
                 self.assertEqual(failed(doc, "movie"), {"MOVIE"})
 
+    def test_assert_helpers(self) -> None:
+        doc = runchecks.seal(webcam())
+        plan = runchecks.plan_of(doc)
+        runchecks.assert_run(doc, plan, SHA)
+        runchecks.assert_check("HEAT", doc, plan, SHA)
+        doc = webcam()
+        doc["ended"] = "the camera left USB"
+        doc = runchecks.seal(doc)
+        with self.assertRaisesRegex(AssertionError, "HEAT: the session did not end clean"):
+            runchecks.assert_check("HEAT", doc, plan, SHA)
+        with self.assertRaisesRegex(AssertionError, "(?s)HEAT.*setup:"):
+            runchecks.assert_run(doc, plan, SHA)
+        with self.assertRaisesRegex(AssertionError, "no plan"):
+            runchecks.plan_of(dict(doc, plan="nonesuch"))
+
     def test_summary_shows_side_effects(self) -> None:
         doc = webcam()
         doc["reads"][1]["card"]["EPM2LOG.BIN"] = 8192
-        text = "\n".join(runfile.summary(doc))
+        text = "\n".join(runchecks.summary(doc))
         self.assertIn("added or changed ['EPM2LOG.BIN']", text)
         self.assertIn("trend graph", text)
         self.assertIn("'connects': 0", text)

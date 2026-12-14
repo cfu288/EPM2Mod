@@ -171,7 +171,13 @@ The start and end snapshots hold every item below. The snapshots between them ho
 
 It also saves raw result measurements, such as each frame's time or the movie's bytes. The file holds the build's sha256, and a hash seals it. The run tools are in [tools/release-test/](../../tools/release-test/README.md#usb-live-runs).
 
-After the run, `release_check.py --live RUN.json SHA256` recomputes every verdict from the run file and never reads the PASS lines of the run tool. It prints the side effects alongside the verdicts. For runs longer than 10 minutes, it also gives the command that plots a trend graph from the same samples. The graph shows temperature, battery, and frame rate (`tools/webcam-report/graph.py`, which is included with the webcam work). When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
+After the run, the test suite decides it from the saved run file. It is one pytest suite for every kind of test, and each run chooses its target:
+
+- the fake camera: the default, and the one CI uses;
+- the emulator;
+- the real camera over the cable: only when asked, never in CI.
+
+The emulator and camera targets come with the webcam work. The checks are the assert helpers of `tools/release-test/runchecks.py`, which work on the saved run of any target. They recompute every verdict from the run file and never read the PASS lines of the run tool. `tools/release-test/test_run_file.py` applies them to one run file and prints the side effects alongside the verdicts. For runs longer than 10 minutes, it also gives the command that plots a trend graph from the same samples. The graph shows temperature, battery, and frame rate (`tools/webcam-report/graph.py`, which is included with the webcam work). When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
 
 Runs of a card script check `SHUT`, `SETS`, `CARD`, and `LOG` from the arm and after transcripts (`release_check.py CAMERA LAB`). They do not record temperature, battery, or USB events yet, because the arm and after cable scripts do not read them. A changed cable script needs a camera run to record its `Tested:` line.
 
