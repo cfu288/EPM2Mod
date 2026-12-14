@@ -127,7 +127,7 @@ class Card(unittest.TestCase):
                 builds[doc["label"]] = path.stem
         self.assertEqual(builds, M.WEBCAM_LABELS)
         self.assertEqual(M.WEBCAM_LABELS[M.WEBCAM_LABEL], M.WEBCAM_BUILD)
-        # the date the page names is the newest webcam build's, webcam-5 (2027.02.07) since 2026-12-14
+        # the date the page names is the newest webcam build's, webcam-6 (2027.02.09) since 2026-12-14
         self.assertEqual(M.WEBCAM_LABEL, max(builds))
         self.assertEqual(M.Firmware().need, max(builds))
         self.assertTrue(M.webcam_build(["data/specs/usb-tools-10.json"]))
