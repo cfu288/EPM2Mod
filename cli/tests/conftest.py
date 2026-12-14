@@ -35,6 +35,8 @@ from envs import DEFAULT, ENVS, Env  # noqa: E402
 LEVELS = ("unit", "component", "integration", "e2e")
 #: Seconds between two side-effect snapshots while a check runs.
 SAMPLE_S = 60.0
+#: Seconds between two snapshots in the heavy phases: every camera check (the stream, peaking, ART BKT develops).
+HEAVY_S = 30.0
 RESULTS = pytest.StashKey[list[dict[str, Any]]]()
 MAIN = pytest.StashKey[pytest.TestReport]()
 
@@ -100,8 +102,11 @@ def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
         _envs[name] = ENVS[name](config.getoption("build") or _pinned())
     made = _envs[name]
     record: dict[str, Any] = {"env": name, "before": made.snapshot(), "samples": []}
+    first_mark = len(made.marks)
     stop = threading.Event()
-    period = SAMPLE_S / 4 if request.node.get_closest_marker("slow") else SAMPLE_S
+    period = (
+        HEAVY_S if name == "camera" else SAMPLE_S
+    )  # the camera checks drive it hard throughout
 
     def sample() -> None:
         while not stop.wait(period):
@@ -112,6 +117,9 @@ def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
     yield made
     stop.set()
     thread.join()
+    record["samples"] = sorted(
+        record["samples"] + made.marks[first_mark:], key=lambda s: s["t"]
+    )
     record["after"] = made.snapshot()
     record["changed"] = sorted(
         k for k in record["after"] if record["after"][k] != record["before"].get(k)
@@ -159,7 +167,7 @@ def pytest_runtest_makereport(
         reason = str(main.longrepr[2])
     result = {
         "id": item.name.removeprefix("test_").upper(),
-        "scenario": doc[0] if doc else "",
+        "scenario": str(props.get("scenario", doc[0] if doc else "")),
         "outcome": main.outcome,
         "measured": [v for k, v in item.user_properties if k == "measured"],
         "reason": reason,

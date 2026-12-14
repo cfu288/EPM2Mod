@@ -97,6 +97,19 @@ class Lab:
         return str(self.settings[name]).split()
 
 
+def build_events(paths: RepoPaths, description: BuildDescription) -> Any:
+    """Return the expanded event dictionary of a build: that of its last spec with a build id (specs after the card
+    runner may add events, as cmd_shown)."""
+    build_id = runner_spec(paths, description).get("_build_id")
+    for spec in reversed(description.specs):
+        raw = read_json(paths.spec_file(spec))
+        if "_build_id" in raw:
+            build_id = raw["_build_id"]
+            break
+    dictionary = paths.events.with_name(f"events-{build_id}.json")
+    return expand(read_json(dictionary), read_json(paths.event_definitions))
+
+
 def runner_spec(paths: RepoPaths, description: BuildDescription) -> dict[str, Any]:
     """Return the build's last spec that has a card runner stamp; specs after it (text fixes) leave the runner as is.
 
@@ -163,16 +176,7 @@ def open_lab(
     image = paths.output / f"{description.name}{variant}.BIN"
     image.parent.mkdir(parents=True, exist_ok=True)
     image.write_bytes(applied.image)
-    runner = runner_spec(paths, description)
-    # the build's dictionary: the last spec with a build id (specs after the runner may add events, as cmd_shown)
-    build_id = runner.get("_build_id")
-    for spec in reversed(description.specs):
-        raw = read_json(paths.spec_file(spec))
-        if "_build_id" in raw:
-            build_id = raw["_build_id"]
-            break
-    dictionary = paths.events.with_name(f"events-{build_id}.json")
-    events = expand(read_json(dictionary), read_json(paths.event_definitions))
+    events = build_events(paths, description)
     return Lab(
         base=description.name,
         variant=variant,

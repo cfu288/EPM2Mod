@@ -85,6 +85,8 @@ class FakeCamera:
         self.restarts = True
         #: how many connection attempts fail after a restart, as the camera starts again
         self.down = 0
+        #: RAM that peek reads, by start address (the Debug Log's rings: camrun.RINGS); other RAM reads 0
+        self.memory: dict[int, bytes] = {}
 
     def link(self) -> FakeLink:
         """A new connection: OpenSession builds the list from the card."""
@@ -176,6 +178,9 @@ class FakeLink:
             self.camera.starting = max(0, self.camera.starting - 1)
             self.log.append(("gui", gui))
             return struct.pack("<H", gui)
+        for start, data in self.camera.memory.items():
+            if start <= address and address + length <= start + len(data):
+                return data[address - start : address - start + length]
         return bytes(length)
 
     def live(self, parameter: int) -> int:
@@ -198,6 +203,13 @@ class FakeLink:
             "per ccdtemp get-prm": "state   : 00000000\ntemp    : 00000200\nth lock : 000000B0\nth warn : 000000C5\nth attn1: 000000DE",
             "per ccdtemp all-st": f"state     : 00000000\ntemp      : {self.camera.sensor:08X}\nexec_flag : 00000000",
             "sdk api A27": "CameraCommon::getTemperatureState, 1\nCAMERA_TEMP_SAFE",
+            # the battery, the heap and the counters, in the camera's answer forms (camera 2026-12-13, lab 2026-12-14,
+            # docs/dev/camera-shell.md); the shutter count is the photos taken
+            "pwr level": "Level : 00000064\n",
+            "pwr vbat": "vbat16 : 000002DF\nvbat8  : 000000B7\n",
+            "sc heapshow": "small_bm[00]  : 0xffffffc6 0x00000000\nlarge_bm[00]  : 0x0000000f\nmiddle_bm[00] : 0x00000001 0x80000000\n",
+            "sdk api l06": f"API_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE   0x{self.camera.number - 100:08X}\n"
+            "API_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_STROBE    0x00000000\nAPI_SUCCESS",
         }
         if line in temperatures:
             return temperatures[line]

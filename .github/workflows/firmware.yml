@@ -95,7 +95,7 @@ jobs:
         run: tools/ci.sh ${{ needs.scope.outputs.part == 'python' && 'firmware' || 'docs' }}
   release-test:
     # tools/ci.sh release-test: the release test's emulator checks of the pinned build, which took about half of the
-    # firmware check's time when they ran in it. Each job runs the lab checks or a part of the scripts.
+    # firmware check's time when they ran in it. One job runs the lab checks, the other the camera scripts.
     name: Check the release test in the emulator
     needs: scope
     if: needs.scope.outputs.part == 'python'
@@ -104,7 +104,7 @@ jobs:
     strategy:
       fail-fast: false # A part that fails does not stop the others, so one run shows every failed script.
       matrix:
-        part: [lab, 1/3, 2/3, 3/3]
+        part: [lab, scripts]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

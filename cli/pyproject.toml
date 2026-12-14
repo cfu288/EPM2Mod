@@ -32,7 +32,7 @@ line-length = 88
 target-version = ["py310"]
 # black formats the package, support.py, the conftest files, the e2e checks and test_package.py. The other test files keep their own line length.
 # Run it as CI and the commit hook do: uv run --directory cli black .
-force-exclude = '^/tests/(?!support\.py$|integration/test_package\.py$|conftest\.py$|envs\.py$|checks\.py$|component/test_cable_fake\.py$|e2e/)'
+force-exclude = '^/tests/(?!support\.py$|integration/test_package\.py$|conftest\.py$|envs\.py$|checks\.py$|component/test_cable_fake\.py$|integration/test_firmware_gate\.py$|integration/test_emulator_scripts\.py$|e2e/)'
 
 [tool.mypy]
 python_version = "3.10"
@@ -44,7 +44,10 @@ files = [
     "tests/envs.py",
     "tests/checks.py",
     "tests/component/test_cable_fake.py",
-    "tests/e2e",
+    "tests/integration/test_firmware_gate.py",
+    "tests/integration/test_emulator_scripts.py",
+    "tests/e2e/test_cable.py",
+    "tests/e2e/test_camera_scripts.py",
     "tests/integration/test_package.py",
     "tests/component/test_eventlog.py",
     "tests/component/test_gen_raw_edit_art_bkt.py",

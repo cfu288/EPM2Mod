@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tools/ci.sh [python|web|docs]: the hard checks, the same in CI and locally; `uv run epm2mod repo check [python|web]` runs
 # it. Run it before a pull request. CI splits the python part into `firmware` (python without the release test's
-# emulator checks) and `release-test [lab|I/N]` (those checks: lab/run.sh, or part I of N of check-scripts.sh), so
+# emulator checks) and `release-test [lab|scripts]` (those checks in cli/tests/integration: the lab cases, or the camera scripts' criteria), so
 # they run in jobs side by side.
 #
 # Needs jq and a clone that is set up: uv run epm2mod repo init.
@@ -15,8 +15,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 part=${1:-all}
 shard=${2:-}
 case "$part $shard" in
-  "all "|"python "|"web "|"docs "|"firmware "|"release-test "|"release-test lab"|release-test\ [1-9]*/[1-9]*) ;;
-  *) echo "usage: tools/ci.sh [python|web|docs|firmware|release-test [lab|I/N]]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;;
+  "all "|"python "|"web "|"docs "|"firmware "|"release-test "|"release-test lab"|"release-test scripts") ;;
+  *) echo "usage: tools/ci.sh [python|web|docs|firmware|release-test [lab|scripts]]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;;
 esac
 export UV_LOCKED=1  # an out-of-date uv.lock is an error here, as in CI
 export CI=1  # the unit tests then fail where they would skip (cli/tests/support.py, needs)
@@ -57,18 +57,20 @@ if [ "$part" != docs ]; then
   quiet uv run epm2mod repo init --check
 fi
 
-# the release test's emulator checks of the pinned build; each one makes the images it needs itself
+# The release test's emulator checks of the pinned build, in the pytest suite: the lab's touch and list cases, and
+# every criterion of the camera scripts. Each one makes the images it needs itself.
 release_test() {
-  local pinned
-  pinned=$(uv run epm2mod build list --json | jq -r .pinned)
-  case $shard in */*) ;; *)  # a part I/N runs only its scripts
-    step "the release test's emulator checks of $pinned (tools/release-test/lab/run.sh: touch and label, by its specs)"
-    quiet tools/release-test/lab/run.sh "$pinned" ;;
-  esac
+  local gate=tests/integration/test_firmware_gate.py scripts=tests/integration/test_emulator_scripts.py
+  mkdir -p build/test-reports
+  if [ "$shard" != scripts ]; then
+    step "the release test's lab checks in the emulator ($gate)"
+    quiet uv run --directory cli pytest -q -p no:cacheprovider -m "not slow" \
+      --junitxml=../build/test-reports/release-lab.xml "$gate"
+  fi
   if [ "$shard" != lab ]; then
-    step "the release test scripts in the emulator, each on the build it names (tools/release-test/check-scripts.sh $shard)"
-    # shellcheck disable=SC2086
-    quiet tools/release-test/check-scripts.sh $shard
+    step "every criterion of the camera scripts in the emulator ($scripts)"
+    quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --dist loadgroup \
+      --junitxml=../build/test-reports/release-scripts.xml "$scripts"
   fi
 }
 if [ "$part" = release-test ]; then
@@ -168,7 +170,8 @@ step "each of the builds" $builds: "make, free-space check, load-order check, st
 mkdir -p build/test-reports
 tier() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --junitxml="../build/test-reports/$1.xml" "${@:2}"; }
 bg tier unit-component tests/unit tests/component
-bg tier integration tests/integration
+bg tier integration tests/integration --ignore=tests/integration/test_firmware_gate.py \
+  --ignore=tests/integration/test_emulator_scripts.py  # the release-test part runs these two
 bg all_builds
 join
 # after the builds: run.sh makes the Disable IBIS image again, and a make writes the card folder build/DCOLYMP

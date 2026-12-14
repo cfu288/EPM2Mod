@@ -4,8 +4,12 @@ a thin test at each level that can run it calls it, and its docstring is the che
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
+
+import pytest
 
 from envs import Env
 
@@ -45,3 +49,47 @@ def unsaved(env: Env, measure: Measure) -> None:
     env.need(
         "script"
     )  # stress-1.src's UNSAVED: script check (emulator, step 2), the cable runner (camera, step 3)
+
+
+SCENARIOS: dict[str, dict[str, str]] = {
+    k: v
+    for k, v in json.loads(
+        (Path(__file__).with_name("scenarios.json")).read_text()
+    ).items()
+    if k != "about"
+}
+#: (script, criterion) of every camera script's criterion, the scripts of SCENARIOS (the guide screenshot scripts
+#: are not tests).
+#: What every camera run must not change, and its wear: checked from the run's saved snapshots (envs.invariance,
+#: envs.budget), on the camera only.
+RUN_CHECKS = {
+    "SHUT": "The shutter count rises by exactly the pictures the script takes.",
+    "SETS": "No setting changes that the script does not declare.",
+    "CARD": "The card gets only the pictures and files the script makes.",
+    "LOG": "The Debug Log of the run has no firmware error and no gap.",
+    "WEAR": "The run keeps to its wear budget (shutter, flashes, replugs, live-view minutes).",
+}
+for _ids in SCENARIOS.values():
+    _ids.update(RUN_CHECKS)
+CRITERIA = [(script, cid) for script, ids in SCENARIOS.items() for cid in ids]
+
+
+def criterion(env: Env, measure: Measure, script: str, cid: str) -> None:
+    """One criterion of a camera script: the emulator runs the script from its three starts, the camera over the
+    cable; the criterion's expectations pass."""
+    env.need("script")
+    if cid in RUN_CHECKS and env.name != "camera":
+        pytest.skip(
+            f"{env.name}: {cid} is measured on the camera (the run's counters and card)"
+        )
+    result = env.run_script(script)  # type: ignore[attr-defined]
+    if cid in result.verdicts:
+        measure(cid, result.verdicts[cid], "PASS")
+        return
+    if cid in result.camera_only:
+        pytest.skip(
+            f"{env.name}: {cid}'s expectations are left to the camera (the lab has no picture pipeline)"
+        )
+    measure(
+        f"{script} in the {env.name}", "PASS" if result.passed else "REFUSED", "PASS"
+    )

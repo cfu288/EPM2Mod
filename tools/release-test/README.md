@@ -15,7 +15,7 @@ These scripts run the automated camera acceptance test for a release build. The 
 | `usb-probe.sh`, `host/debug-log-on.txt` | macOS USB card-safety test: enables Debug Log over USB, copies a 43 MB file, waits while you unplug and move the card to a reader, and verifies volume integrity (`USB`) |
 | `console_check.py`, `console_run.mjs`, `console-lines.txt` | `CON`: `uv run python tools/release-test/console_check.py NAME` boots stock and Disable IBIS images 131 times each in the emulator to compare all 1,546 console commands plus the shot sequence (run on a many-core machine) |
 | `check-run.sh` | Every check of one run: `script read` and the run's `release_check.py` checks |
-| `check-scripts.sh` | Runs `epm2mod script check` on every release script with the release look pack (`tools/ci.sh` runs it) |
+| `cli/tests/integration/test_emulator_scripts.py` | Runs `epm2mod script check` on every release and stress script with the release look pack, one test for each criterion (`tools/ci.sh release-test scripts` runs it) |
 | `lab/run.sh NAME` | Runs emulator tests (`touch.sh`, `label.sh`, `list.sh`, `touch-probe.mjs`) on the Disable IBIS variant: each touch case, the label after entering and leaving a Myset (`label.sh`, up to `myset-panel-13`), the list at every cursor position with active mark and off-cursor touch (`list.sh`, from `myset-panel-14`), and Myset banks after load and leave (`tools/ci.sh` runs it on the pinned build) |
 
 After each camera run, before you arm the next one, run `tools/release-test/check-run.sh NAME CAMERA OUT RUN`. It reads the run's log against its script and runs that run's host checks, so a fault costs one run.

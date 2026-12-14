@@ -36,7 +36,7 @@ emulator has no picture pipeline, autofocus or playback.
 
 ## Emulator check
 
-`epm2mod script check` runs the script from three starts (`tools/release-test/check-scripts.sh`). Every criterion
+`epm2mod script check` runs the script from three starts (`cli/tests/integration/test_emulator_scripts.py`). Every criterion
 passes there. The check lists the expectations marked camera as left to the camera.
 
 ## Commands
