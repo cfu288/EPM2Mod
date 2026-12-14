@@ -37,7 +37,7 @@ recipes are in [camera-shell.md](camera-shell.md#recipes) and are not repeated h
 | `read_build_label` | [Check that a flash took](camera-shell.md#check-that-a-flash-took) |
 | `read_lens` | [Read the lens identity](camera-shell.md#read-the-lens-identity) |
 | `dump_memory` | [Dump a memory range](camera-shell.md#dump-a-memory-range) |
-| `wait_card_idle` | [Check that the card is not busy](camera-shell.md#check-that-the-card-is-not-busy) |
+| `wait_card_idle` | [Check that the card is idle](camera-shell.md#check-that-the-card-is-idle) |
 
 ## Before a cable recipe
 
@@ -48,7 +48,7 @@ recipes are in [camera-shell.md](camera-shell.md#recipes) and are not repeated h
    `/path/to/script.log`. To see the lines without sending them, add `--dry-run`.
 
 On macOS the command needs root, as [Set up](camera-shell.md#set-up) shows. Exit status 0 means every step passed. The
-other exit statuses are in [The script format](camera-shell.md#the-script-format).
+other exit statuses are in [Script format](camera-shell.md#script-format).
 
 ## Cable recipes
 
@@ -200,7 +200,7 @@ script `tools/release-test/host/before-flow.txt` and the restore script `host/re
 Write back the settings that `save_settings` kept. This is also the way to reset the camera after a test: the tools never send Olympus's settings reset.
 
 `recall NAME` reads the value that a `save` of an earlier run kept. `{NAME}` puts it into a line
-([The script format](camera-shell.md#the-script-format)).
+([Script format](camera-shell.md#script-format)).
 
 ```text
 recall u6
@@ -334,7 +334,7 @@ The first two keys leave a Myset if one is on and come back to live view. Then *
 | | |
 |---|---|
 | Success | `expect state == 0x5701` passes on the mode screen. A menu page has the same state |
-| Limits | Custom Menu shows only when **Menu Display** in the Setup Menu has it On. To find a route, look at its screens in the emulator check ([Find a route through the menus](camera-scripts.md#find-a-route-through-the-menus)) |
+| Limits | Custom Menu shows only when **Menu Display** in the Setup Menu has it On. To find a route, look at its screens in the emulator check ([Find a menu route](camera-scripts.md#find-a-menu-route)) |
 | Proof | Camera: `release-1` to `release-3` on `myset-panel-14` and `myset-panel-10` |
 
 ### take_picture
@@ -427,5 +427,5 @@ Run a camera script on the camera with no hands on its keys. Then read its verdi
 | | |
 |---|---|
 | Success | `script check` and `script stage` print PASS. The arm script ends with `exit 0`. `script read` prints `the run ended with status 0` and PASS for each criterion, and exits with 0 |
-| Limits | The stored arm needs `myset-panel-6` or a later build. On an older build, arm with the menu row ([Run it on the camera](camera-scripts.md#5-run-it-on-the-camera)). A script is staged for one build and one variant: the other variant's camera ends the run with status 9. A script sets its own start: Image quality, menu help, drive and every other setting its steps need. The emulator check leaves the expectations marked `camera` to the camera. `EPM2CMD.BIN` holds at most 2,048 B |
+| Limits | The stored arm needs `myset-panel-6` or a later build. On an older build, arm with the menu row ([Run on the camera](camera-scripts.md#5-run-on-the-camera)). A script is staged for one build and one variant: the other variant's camera ends the run with status 9. A script sets its own start: Image quality, menu help, drive and every other setting its steps need. The emulator check leaves the expectations marked `camera` to the camera. `EPM2CMD.BIN` holds at most 2,048 B |
 | Proof | Camera: run 1 of the `myset-panel-14` release test ([record](../release-tests/myset-panel-14.md)) |
