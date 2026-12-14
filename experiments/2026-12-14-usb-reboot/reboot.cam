@@ -1,0 +1,17 @@
+# Probe: does `file reboot` restart the camera with the USB cable in, and does it come back in the USB Mode that
+# setting 82 holds? Camera in USB mode Storage, card idle, no recording, the card's disk not mounted (NOTES.md).
+send app Get_CameraInfo 82
+expect value:0\b
+send app Get_CameraInfo 447
+# Debug Log On, so a restart shows as a new session in EPM2LOG.BIN
+send app Set_CameraUserInfo 447 1
+send app Set_CameraInfo 447 1
+# USB Mode MTP, both values, read back
+send app Set_CameraUserInfo 82 4
+send app Set_CameraInfo 82 4
+send app Get_CameraUserInfo 82
+expect value:4\b
+send app Get_CameraInfo 82
+expect value:4\b
+# the restart: no prompt comes back, so this run ends with "did not answer"
+send file reboot

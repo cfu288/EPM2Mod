@@ -2159,6 +2159,33 @@ def file_cd(link: Transport) -> str:
     return shell(link, "file cd /")
 
 
+@primitive_of("file reboot", ())
+def file_reboot(link: Transport) -> str:
+    """Restarts the camera with the cable in, through the firmware's own restart (``file reboot``).
+
+    Use: Developer only: the probe experiments/2026-12-14-usb-reboot/reboot.cam, with the card idle
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+
+    Returns:
+        The console text, if the camera answers before it restarts.
+
+    Raises:
+        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        UnavailableError: the camera did not answer: expected, it left USB to restart.
+
+    Example:
+        > file reboot
+        reboot ... (the camera leaves USB)
+
+    Camera:
+        V code, V lab 2026-12-08 (stock: 0x7E5C206E, wdt_set_time(1), no prompt); camera: not run (class
+        POWER).
+    """
+    return shell(link, "file reboot")
+
+
 @primitive_of("file ls -l", ())
 def file_ls_l(link: Transport) -> str:
     """Lists the shell's folder through the camera's file system (``file ls -l``).

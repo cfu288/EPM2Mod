@@ -968,6 +968,19 @@
    "example_source": "camera 2026-12-07"
   },
   {
+   "line": "file reboot",
+   "class": "POWER",
+   "what": "the firmware's own restart: 0x7E5C206E prints `reboot ... `, sets the watchdog to 1 s (0x7E46C20C(1), wdt_set_time 0x7E425F44) and spins, so the watchdog task (kick every 3 s) misses the next kick",
+   "evidence": "V code, V lab 2026-12-08 (stock: reached 0x7E5C206E and wdt_set_time(1), no prompt; the lab has no watchdog) (build/hands-free/PLAN.md section A); camera: not run. Whether the watchdog resets the chip with the cable in, or its NMI handler 0x7E463CD9 spins (a hang), is unknown",
+   "args": [],
+   "why": "Restarts the camera with the cable in: it starts again in the USB Mode that setting 82 holds, a class change with no replug",
+   "use": "Developer only: the probe experiments/2026-12-14-usb-reboot/reboot.cam, with the card idle and no recording",
+   "output": "`reboot ... `, then no prompt: the camera leaves USB",
+   "returns": [],
+   "example": "> file reboot\nreboot ... (the camera leaves USB)",
+   "example_source": "lab 2026-12-08"
+  },
+  {
    "line": "file ls -l",
    "class": "READ",
    "what": "lists the folder (name, cluster, size, date): the card file count and the last file name",

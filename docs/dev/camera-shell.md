@@ -923,6 +923,7 @@ middle_bm[00] : 0xe7e1fffd 0xf823e11e 0xffffffff 0xffffffff
 |---|---|---|---|---|---|---|---|
 | `file pwd` | READ | none | Prints the shell's working folder | Check the folder before `file memdump` | the device and folder, for example `sd:` | none | V lab |
 | `file cd /` | SHELL | none | Changes the shell's working folder | Before `file memdump`, which writes into this folder | the new folder | RAM only: a shell or debug state | V lab; V camera 2026-12-07 (camera-2); only `/` ran, and memdump writes into this folder |
+| `file reboot` | POWER | none | Restarts the camera with the cable in: it starts again in the USB Mode that setting 82 holds, a class change with no replug | Developer only: the probe experiments/2026-12-14-usb-reboot/reboot.cam, with the card idle and no recording | `reboot ... `, then no prompt: the camera leaves USB | restarts the camera; settings changed since the last save may be lost (camera: not run) | V code, V lab 2026-12-08 (stock: reached 0x7E5C206E and wdt_set_time(1), no prompt; the lab has no watchdog) (build/hands-free/PLAN.md section A); camera: not run. Whether the watchdog resets the chip with the cable in, or its NMI handler 0x7E463CD9 spins (a hang), is unknown |
 | `file ls -l` | READ | none | Lists the shell's folder through the camera's file system | Read the card's files and the newest file name; find EPM2MEM.BIN's cluster after a memdump | one row per entry (attributes, cluster, size, date, name), then `status = 0x0000` | none | V lab |
 | `file dbginfo` | READ | none | Prints the file system's queues, memory blocks and the SD controller's registers | Check whether the card is busy (`fileclbk`: `no job`) | blocks `fileclbk`, `filemem_*`, `logsec_sem`, `sdphy` (about 1.7 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 1,773 B of console text, card writes 0 |
 | `file rawread <lba>` | READ | `lba` (decimal): a sector number of the card, up to 10 digits; past the card's end the lab answered a status code and wrote nothing | Prints one 512-byte card sector in hex | Read a card sector without the computer, for example sector 0 | `status =`, then 32 rows of 16 bytes in hex and as characters | none | V lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0 |
@@ -950,6 +951,13 @@ sd:
 ```text
 > file cd /
 sd: /
+```
+
+`file reboot`, lab 2026-12-08:
+
+```text
+> file reboot
+reboot ... (the camera leaves USB)
 ```
 
 `file ls -l`, camera 2026-12-07:
