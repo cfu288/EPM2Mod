@@ -47,7 +47,8 @@ function Flash({ n, date }: { n: number; date: string }) {
     <Step n={n} title="Update the camera">
       <FlashSteps />
       <p>
-        {FIND_MENU.text} Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6 EPM2Mod and {date}.
+        {FIND_MENU.text} Go to MENU → SETUP → wrench tab → Firmware and check that it reads Body : 1.6 EPM2Mod and{' '}
+        {date}.
       </p>
       <div className="max-w-xs">
         <FlashDrawing step={FIND_MENU} />

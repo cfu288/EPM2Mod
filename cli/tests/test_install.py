@@ -481,7 +481,7 @@ class FilmsAndRestoreTests(CardCase):
         self.assertIn("reset-settings", [item.id for item in outcome.steps])
         self.assertEqual((self.card / FIRMWARE).read_bytes(), TINY)
         self.assertEqual(steps, [1, 2])
-        self.assertIn("Firmware reads Body : 1.6.", outcome.steps[-3].text)
+        self.assertIn("Firmware and check that it reads Body : 1.6.", outcome.steps[-3].text)
         self.assertNotIn("load-films", [step.id for step in outcome.steps])
         out = self.folder / "o"
         out.mkdir()
@@ -859,8 +859,8 @@ class CameraStepsTests(unittest.TestCase):
         check = next(step.text for step in steps if step.id == "check-firmware")
         self.assertEqual(
             check,
-            "Find MENU at the lower left of the arrow pad. "
-            "Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6.",
+            "Find the MENU button at the lower left of the arrow pad. "
+            "Go to MENU → SETUP → wrench tab → Firmware and check that it reads Body : 1.6.",
         )
 
     def test_the_art_check_names_the_first_film_by_slot(self) -> None:
