@@ -828,6 +828,10 @@ def new_jpegs(cam: camrecipes.Cam, before: set[int]) -> list[tuple[str, bytes]]:
         raise CheckError(
             f"objsync answered 0x{answer:04X}: the new JPEGs are not listed"
         )
+    cam.wait(0.5)  # the events come on the interrupt endpoint after the answer
+    cam.say(
+        f"develop: objsync done; {len(camprim.added_handles(cam.link))} ObjectAdded events heard"
+    )
     found = []
     for handle in camprim.object_handles(cam.link) - before:
         info = camprim.object_info(cam.link, handle)
@@ -1397,8 +1401,15 @@ def save_jpegs(jpegs: Sequence[bytes], folder: Path) -> list[Path]:
 
 
 def load_jpegs(folder: Path) -> list[bytes]:
-    """Return the JPEGs that ``save_jpegs`` wrote, Natural first."""
-    return [p.read_bytes() for p in sorted(folder.glob("[0-9][0-9].JPG"))]
+    """Return the JPEGs in ``folder`` by name, Natural first: those that ``save_jpegs`` wrote, or the camera's own 13
+    (P..0001.JPG to P..0013.JPG, copied from the card), whose names sort in the order they were saved.
+    """
+    # shortcut: the camera's file numbers wrap after 9999, so a develop across the wrap sorts wrong; rename then
+    return [
+        p.read_bytes()
+        for p in sorted(folder.iterdir())
+        if p.suffix.lower() in (".jpg", ".jpeg")
+    ]
 
 
 def camera_error(

@@ -193,6 +193,40 @@ class Bulk(unittest.TestCase):
             wrap.request(camshell.OPEN, [1])
 
 
+class Events(unittest.TestCase):
+    """``camshell.EventDrain`` reads the event endpoint while the link is open."""
+
+    def test_the_drain_keeps_the_events_and_stops_at_close(self) -> None:
+        added = struct.pack("<IHHII", 16, 4, 0x4002, 0xFFFFFFFF, 7)
+        reads = iter([added, TimeoutError(), added])
+        stopped = []
+
+        def read(size: int, timeout: int) -> bytes:
+            item = next(reads, None)
+            if item is None:
+                stopped.append(size)
+                raise TimeoutError()
+            if isinstance(item, Exception):
+                raise item
+            return item
+
+        inn = mock.Mock()
+        inn.read.side_effect = read
+        drain = camshell.EventDrain(inn, wait_ms=5)
+        for _ in range(400):
+            if stopped:
+                break
+            drain.done.wait(0.005)
+        wrap = camshell.BulkWrap(Endpoint(), Endpoint(), drain)
+        self.assertEqual(camlink.parse_events(wrap.events()), [(0x4002, [7])] * 2)
+        self.assertEqual(wrap.events(), b"")
+        drain.close()
+        self.assertFalse(drain.thread.is_alive())
+
+    def test_a_link_without_a_drain_hears_nothing(self) -> None:
+        self.assertEqual(camshell.BulkWrap(Endpoint(), Endpoint()).events(), b"")
+
+
 class Command(unittest.TestCase):
     """``epm2mod camera usb-switch`` on the made-up camera."""
 
