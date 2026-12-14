@@ -111,7 +111,7 @@ fi
 app_page() { cd web; quiet ../tools/node.sh npm ci --ignore-scripts; quiet ../tools/node.sh npm run build:app; }
 format_and_types() { quiet uv run --directory cli black --check .; quiet uv run --directory cli mypy; }
 # the lint step: the doc and writing checks of cli/tests/lint, beside black and mypy
-lint() { quiet uv run --directory cli pytest -q -p no:cacheprovider tests/lint; }
+lint() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto tests/lint; }
 # The pin moves together with requires-python in cli/pyproject.toml.
 # uv warns when UV_LOCKED is set with --no-project, so the variable is removed for this step only.
 oldest_python() {
@@ -164,10 +164,11 @@ step "unit, component and integration tests (cli/tests; they also run pyflakes o
 # shellcheck disable=SC2086
 step "each of the builds" $builds: "make, free-space check, load-order check, start in the emulator;" \
   "the same for its variant for a broken image stabilizer"
-# one process for each test file: together they run the unit, component and integration levels of cli/tests
-for file in cli/tests/{unit,component,integration}/test*.py; do
-  bg quiet uv run --directory cli pytest -q -p no:cacheprovider "${file#cli/}"
-done
+# For each tier, run one pytest with pytest-xdist, so each tier writes one report.
+mkdir -p build/test-reports
+tier() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --junitxml="../build/test-reports/$1.xml" "${@:2}"; }
+bg tier unit-component tests/unit tests/component
+bg tier integration tests/integration
 bg all_builds
 join
 # after the builds: run.sh makes the Disable IBIS image again, and a make writes the card folder build/DCOLYMP

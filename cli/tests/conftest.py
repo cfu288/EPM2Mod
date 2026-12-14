@@ -55,8 +55,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
 
 
+_CONFIG: pytest.Config | None = None
+
+
 def pytest_configure(config: pytest.Config) -> None:
     """The store of check results."""
+    global _CONFIG
+    _CONFIG = config
     config.stash[RESULTS] = []
 
 
@@ -152,20 +157,25 @@ def pytest_runtest_makereport(
         reason = str(main.longrepr.reprcrash.message)  # type: ignore[union-attr]
     elif main.skipped and isinstance(main.longrepr, tuple):
         reason = str(main.longrepr[2])
-    item.config.stash[RESULTS].append(
-        {
-            "id": item.name.removeprefix("test_").upper(),
-            "scenario": doc[0] if doc else "",
-            "outcome": main.outcome,
-            "measured": [v for k, v in item.user_properties if k == "measured"],
-            "reason": reason,
-            "side_effects": (
-                json.loads(str(props["side_effects"]))
-                if "side_effects" in props
-                else None
-            ),
-        }
-    )
+    result = {
+        "id": item.name.removeprefix("test_").upper(),
+        "scenario": doc[0] if doc else "",
+        "outcome": main.outcome,
+        "measured": [v for k, v in item.user_properties if k == "measured"],
+        "reason": reason,
+        "side_effects": (
+            json.loads(str(props["side_effects"])) if "side_effects" in props else None
+        ),
+    }
+    # in the report, so the result reaches the controlling process when pytest-xdist runs the checks
+    report.user_properties.append(("check", json.dumps(result, default=str)))
+
+
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    """Keep each check's result, in the process that writes the report."""
+    for key, value in report.user_properties:
+        if key == "check" and _CONFIG is not None:
+            _CONFIG.stash[RESULTS].append(json.loads(str(value)))
 
 
 def pytest_terminal_summary(terminalreporter: Any, config: pytest.Config) -> None:
