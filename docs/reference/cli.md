@@ -770,6 +770,183 @@ Examples:
 epm2mod look pack LIST --card /path/to/card
 ```
 
+### epm2mod lut
+
+Fit a .cube LUT as a film simulation, and choose the fitter's settings (convert, tune, camera-check, refit-model).
+
+```
+epm2mod lut [-h] ACTION ...
+```
+
+- Output: nothing by itself: give an action.
+- Needs: a checkout. Network: never.
+- Guide: [commands-lut.md](../dev/commands-lut.md).
+
+Examples:
+
+```sh
+epm2mod lut --help
+```
+
+### epm2mod lut convert
+
+Fit a .cube LUT as a film simulation, as the website does, and score it.
+
+```
+epm2mod lut convert [-h] [-o FILE] [--json] LUT
+```
+
+- Output: the fit file, the score of each color group against its limit, and the warnings the website shows.
+- Needs: a checkout. Network: when original Olympus firmware is not downloaded yet.
+
+| Argument | What | Default |
+|---|---|---|
+| `LUT` | a .cube LUT file |  |
+| `-o, --out FILE` | the fit file to write; default: the LUT's name with .npz |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `name`: the LUT's file name
+- `converted`: the log curve the LUT was converted from (F-Log2C or F-Log2), or null
+- `grade`: close, approximate or poor, from the natural colors
+- `regions`: the color groups that the website shows
+- `regions[].id`: the group's id
+- `regions[].label`: its name on the website
+- `regions[].n`: how many test colors it holds
+- `regions[].mean`: the mean color difference (ΔE2000) between the camera and the LUT
+- `regions[].p95`: the 95th percentile of the same
+- `regions[].over`: true if the mean reaches 3, where colors look noticeably different
+- `highlight_shift`: how much lighter the camera makes the LUT's near-white grays (L*)
+- `at_limit`: true if the LUT asks for more saturation than the camera gives
+- `warnings`: the website's notes for this fit, then one line per group over its limit
+- `seconds`: how long the fit took
+- `fit_file`: the fit file written
+
+- Exit 1: a color group is over its limit or the website would show a note.
+- Exit 7: the file is not a .cube LUT, or it expects linear or log input.
+
+Examples:
+
+```sh
+epm2mod lut convert Look.cube
+epm2mod lut convert Look.cube --json
+```
+
+### epm2mod lut tune
+
+Fit every test LUT with each configuration of the fitter and keep the winner by the fixed rule.
+
+```
+epm2mod lut tune [-h] [--model FILE] [--luts DIR] [--jobs JOBS] [--dry-run] [--json]
+```
+
+- Output: the configurations and their verdicts; the fitter's settings file and its evidence table.
+- Needs: a checkout. Network: when original Olympus firmware is not downloaded yet.
+
+| Argument | What | Default |
+|---|---|---|
+| `--model FILE` | the camera model to tune against (from lut refit-model); default: the project's model |  |
+| `--luts DIR` | a folder of more .cube LUTs to fit beside the test LUTs |  |
+| `--jobs JOBS` | fits run side by side; default: one per CPU |  |
+| `--dry-run` | print what would be written and replaced; write nothing |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `winner`: the winning configuration, or null if none passes
+- `rows`: each configuration
+- `rows[].name`: its name
+- `rows[].passes`: true if it passes the rule
+- `rows[].sum`: its natural, skin, highlights, gray tint, bright warm and a tenth of red clip, summed over the LUTs
+- `rows[].failure`: why it fails, or an empty string
+- `rows[].seconds`: its slowest fit in the website's code path, or null if not timed
+
+- Exit 1: no configuration passes the rule: the settings file is unchanged.
+
+Examples:
+
+```sh
+epm2mod lut tune
+epm2mod lut tune --luts /path/to/luts --jobs 24
+```
+
+### epm2mod lut camera-check
+
+Develop the test RAW on the camera with the fitted test LUTs over the USB cable, with no hands, and score the JPEGs.
+
+```
+epm2mod lut camera-check [-h] [--requests DIR] [--device DEV] [--log FILE] [--score DIR] [--json]
+```
+
+- Output: each ART slot's color groups: camera against model and against the LUT; the camera-log lines.
+- Needs: a checkout. Network: when original Olympus firmware is not downloaded yet.
+
+| Argument | What | Default |
+|---|---|---|
+| `--requests DIR` | on macOS: the cable helper's folder, with in and out; default: ~/usb-live | ~/usb-live |
+| `--device DEV` | on Linux: the camera card's partition, for example /dev/sdb1; default: the FAT partition of the OLYMPUS disk |  |
+| `--log FILE` | add the camera-log lines (Tested: PATH SHA256 PASS\|FAIL commit) to FILE |  |
+| `--score DIR` | score the JPEGs of an earlier check (the folder it printed) instead of running the camera |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `natural`: the color difference of this run's Natural JPEG from the model's reading
+- `slots`: each ART slot
+- `slots[].art`: its ART entry, 1 to 12
+- `slots[].name`: its name on the camera
+- `slots[].regions`: its color groups
+- `slots[].regions[].id`: the group's id
+- `slots[].regions[].label`: its name on the website
+- `slots[].regions[].n`: how many test colors it holds
+- `slots[].regions[].camera_model`: the mean color difference of the camera from the model
+- `slots[].regions[].limit`: the most that camera_model may be
+- `slots[].regions[].camera_lut`: the mean color difference of the camera from the LUT
+- `slots[].regions[].over`: true if camera_model is over its limit
+- `slots[].failed`: the groups over their limit
+- `passed`: true if no group of any slot is over its limit
+
+- Exit 1: a color group of a slot is over its limit.
+- Exit 6: no camera in Storage mode, no cable helper on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come.
+
+Examples:
+
+```sh
+epm2mod lut camera-check --log LOG
+```
+
+### epm2mod lut refit-model
+
+Refit the LUT fitter's camera model to the JPEGs of a camera check, for lut tune --model.
+
+```
+epm2mod lut refit-model [-h] -o FILE [--json] DIR
+```
+
+- Output: each color group's camera-to-model difference before and after; the refitted model file.
+- Needs: a checkout. Network: when original Olympus firmware is not downloaded yet.
+
+| Argument | What | Default |
+|---|---|---|
+| `DIR` | the folder of a camera check's JPEGs (lut camera-check prints it) |  |
+| `-o, --out FILE` | the model file to write |  |
+| `--json` | print one JSON document (schema 2) on stdout |  |
+
+`--json` keys beside the keys of every document:
+
+- `before`: per color group, the mean color difference of the camera from the model
+- `after`: the same, with the refitted model
+- `model`: the model file written
+
+- Exit 7: the folder does not hold the 13 JPEGs of a camera check.
+
+Examples:
+
+```sh
+epm2mod lut refit-model output/lut-check/20261213-215400 -o /path/to/camera-model
+```
+
 ### epm2mod log
 
 Read camera logs and keep their dictionaries (decode, compact).

@@ -716,6 +716,28 @@
    "example_source": "lab 2026-12-07"
   },
   {
+   "line": "ui key skey 135 <bit>",
+   "class": "KEY",
+   "what": "presses (0) or releases (1) the playback key in UI_IN, as a hand press does: the camera opens playback on the card's last picture (GUI state 0x3000)",
+   "evidence": "V camera 2026-12-10: the card runner sent ui key skey 135 0 and 1 and the camera opened playback and developed the RAW with RAW Data Edit (tools/release-test/regression-shipped.src step ABK, release-test run 3); V camera 2026-12-13: the same lines in the lut-check card script developed the test RAW. The deny-list entry it was in rests on a lab-only fault: playback faulted the emulator's shell (docs/dev/camera-shell.md). Over the cable, in the cable-in shooting session (live 0x101): not run yet; lut camera-check probes it first. GUI state 0x3000 on every playback screen: V lab (webcam-5, emulator/boot/artbkt.mjs with GUI=1, 2026-12-14)",
+   "args": [
+    {
+     "name": "bit",
+     "type": "0 or 1",
+     "range": "0 pressed, 1 released"
+    }
+   ],
+   "why": "Opens playback, the way to RAW Data Edit, for the over-the-cable LUT check",
+   "use": "Send 0 then 1. Not in the emulator: playback faults its shell",
+   "output": "`event =` the key's event word, `state =` the level",
+   "returns": [
+    {"field": "event =", "type": "8 hex digits", "meaning": "the key code posted"},
+    {"field": "state =", "type": "8 hex digits", "meaning": "the level written: 0 pressed, 1 released"}
+   ],
+   "example": "> ui key skey 135 0",
+   "example_source": "camera 2026-12-10"
+  },
+  {
    "line": "ui key okey",
    "class": "READ",
    "what": "prints key matrix state",

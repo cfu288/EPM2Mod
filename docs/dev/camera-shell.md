@@ -85,7 +85,7 @@ The computer denylist is generated from `NEVER`:
 | `^:` | a bare colon switches the console to the S_SHELL pass-through, outside the guarded shell |
 | `^(bas\|shell\|pwr off\|pwr standby)\b` | bas stores BASIC programs in flash; shell enters the memory monitor and does not give the prompt back; pwr off and pwr standby stop the camera |
 | `^mcon if (standard_reset\|full_reset\|save_\|clear_)` | resets all settings, or writes or clears a Myset bank |
-| `^(app key (zu\|q)\|ui key skey (10\|135) [01]\|app evstat 20[01]00(0a\|87))\Z` | playback (key 135) faulted the lab, so the next line got no prompt; magnify (key 10) after playback stopped the lab's shell |
+| `^(app key (zu\|q)\|ui key skey 10 [01]\|app evstat 20[01]00(0a\|87))\Z` | playback through app key q or evstat faulted the lab, so the next line got no prompt; magnify (key 10) after playback stopped the lab's shell (the playback key's own two lines, ui key skey 135 0 and 1, are an allow-list entry with their camera record) |
 <!-- END GENERATED: cam-never -->
 
 ### Adding a command
@@ -813,6 +813,7 @@ through_state 00000000
 | Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|---|
 | `ui key skey <skey> <bit>` | KEY | `skey` (decimal): a key code of `keys` (4 OK ... 137 MENU, 256 shutter half, 257 shutter full); not magnify (10) or playback (135); `bit` (0 or 1): 0 pressed, 1 released | Sets a key's level inside the key task UI_IN, which then posts the event as for a hand press | The most hand-like key route. Send 0 then 1 for a press and release. Over USB Storage keys did not reach the screen (camera-1) | `event =` the key's event word, `state =` the level | what the hand key does: the menus may change settings or write a card file (lab) | V lab 2026-12-07: every key of `keys`, pressed (0) and released (1), reached 0x7E880F0C with its event word and gave the prompt back (results/uses/ui_key_skey_press_release.json) |
+| `ui key skey 135 <bit>` | KEY | `bit` (0 or 1): 0 pressed, 1 released | Opens playback, the way to RAW Data Edit, for the over-the-cable LUT check | Send 0 then 1. Not in the emulator: playback faults its shell | `event =` the key's event word, `state =` the level | what the hand key does: the menus may change settings or write a card file (lab) | V camera 2026-12-10: the card runner sent ui key skey 135 0 and 1 and the camera opened playback and developed the RAW with RAW Data Edit (tools/release-test/regression-shipped.src step ABK, release-test run 3); V camera 2026-12-13: the same lines in the lut-check card script developed the test RAW. The deny-list entry it was in rests on a lab-only fault: playback faulted the emulator's shell (docs/dev/camera-shell.md). Over the cable, in the cable-in shooting session (live 0x101): not run yet; lut camera-check probes it first. GUI state 0x3000 on every playback screen: V lab (webcam-5, emulator/boot/artbkt.mjs with GUI=1, 2026-12-14) |
 | `ui key okey` | READ | none | Prints the key matrix state | Read the raw key and switch levels | the event state of a few switches, then the matrix registers in hex | none | V lab |
 | `ui key pwr_fact` | READ | none | Prints why the camera powered on | unknown | `key_poweron_factor =` and the factor in hex | none | V lab |
 
@@ -822,6 +823,12 @@ through_state 00000000
 > ui key skey 4613 0
 event = 00001205
 state = 00000000
+```
+
+`ui key skey 135 <bit>`, camera 2026-12-10:
+
+```text
+> ui key skey 135 0
 ```
 
 `ui key okey`, lab 2026-12-07:

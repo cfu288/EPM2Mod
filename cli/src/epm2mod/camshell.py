@@ -77,8 +77,9 @@ NEVER = {
     r"^(bas|shell|pwr off|pwr standby)\b": "bas stores BASIC programs in flash; shell enters the memory monitor "
     "and does not give the prompt back; pwr off and pwr standby stop the camera",
     r"^mcon if (standard_reset|full_reset|save_|clear_)": "resets all settings, or writes or clears a Myset bank",
-    r"^(app key (zu|q)|ui key skey (10|135) [01]|app evstat 20[01]00(0a|87))\Z": "playback (key 135) faulted the "
-    "lab, so the next line got no prompt; magnify (key 10) after playback stopped the lab's shell",
+    r"^(app key (zu|q)|ui key skey 10 [01]|app evstat 20[01]00(0a|87))\Z": "playback through app key q or evstat "
+    "faulted the lab, so the next line got no prompt; magnify (key 10) after playback stopped the lab's shell (the "
+    "playback key's own two lines, ui key skey 135 0 and 1, are an allow-list entry with their camera record)",
 }
 #: When the camera stops answering (pyusb raises an OSError on a timeout or a lost device), do this.
 HUNG = "the camera did not answer within 5 s: pull the USB cable and switch the camera off and on"

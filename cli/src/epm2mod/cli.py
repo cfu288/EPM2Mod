@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NoReturn
 
-from . import __version__, camera_steps, catalogue, readme
+from . import __version__, camera_steps, catalogue, container, readme
 from .builds import (
     NO_STABILIZER,
     BuildDescription,
@@ -93,7 +93,7 @@ from .pipeline import (
     set_films,
 )
 from .spec import apply_specs, load_spec
-from .stock import STOCK_FIRMWARE, fetch, read_stock, stock_path
+from .stock import STOCK_FIRMWARE, fetch, obtain_stock, read_stock, stock_path
 
 #: The version of the ``--json`` documents. A removed or renamed key, or a changed type, raises it; an added key
 #: does not, and readers ignore keys they do not know.
@@ -631,6 +631,114 @@ COMMANDS: dict[str, Command] = {
             ("epm2mod look pack LIST --card /path/to/card",),
             _FILMS_SET_JSON,
             _SET_EXITS,
+        ),
+        Command(
+            "lut",
+            DEVELOPERS,
+            "Fit a .cube LUT as a film simulation, and choose the fitter's settings (convert, tune, camera-check, refit-model).",
+            "nothing by itself: give an action",
+            True,
+            "",
+            ("epm2mod lut --help",),
+            guide="lut_guide",
+        ),
+        Command(
+            "lut convert",
+            DEVELOPERS,
+            "Fit a .cube LUT as a film simulation, as the website does, and score it.",
+            "the fit file, the score of each color group against its limit, and the warnings the website shows",
+            True,
+            _DOWNLOAD,
+            (
+                "epm2mod lut convert Look.cube",
+                "epm2mod lut convert Look.cube --json",
+            ),
+            {
+                "name": "the LUT's file name",
+                "converted": "the log curve the LUT was converted from (F-Log2C or F-Log2), or null",
+                "grade": "close, approximate or poor, from the natural colors",
+                "regions": "the color groups that the website shows",
+                "regions[].id": "the group's id",
+                "regions[].label": "its name on the website",
+                "regions[].n": "how many test colors it holds",
+                "regions[].mean": "the mean color difference (ΔE2000) between the camera and the LUT",
+                "regions[].p95": "the 95th percentile of the same",
+                "regions[].over": "true if the mean reaches 3, where colors look noticeably different",
+                "highlight_shift": "how much lighter the camera makes the LUT's near-white grays (L*)",
+                "at_limit": "true if the LUT asks for more saturation than the camera gives",
+                "warnings": "the website's notes for this fit, then one line per group over its limit",
+                "seconds": "how long the fit took",
+                "fit_file": "the fit file written",
+            },
+            {
+                1: "a color group is over its limit or the website would show a note",
+                7: "the file is not a .cube LUT, or it expects linear or log input",
+            },
+        ),
+        Command(
+            "lut tune",
+            DEVELOPERS,
+            "Fit every test LUT with each configuration of the fitter and keep the winner by the fixed rule.",
+            "the configurations and their verdicts; the fitter's settings file and its evidence table",
+            True,
+            _DOWNLOAD,
+            ("epm2mod lut tune", "epm2mod lut tune --luts /path/to/luts --jobs 24"),
+            {
+                "winner": "the winning configuration, or null if none passes",
+                "rows": "each configuration",
+                "rows[].name": "its name",
+                "rows[].passes": "true if it passes the rule",
+                "rows[].sum": "its natural, skin, highlights, gray tint, bright warm and a tenth of red clip, summed over the LUTs",
+                "rows[].failure": "why it fails, or an empty string",
+                "rows[].seconds": "its slowest fit in the website's code path, or null if not timed",
+            },
+            {1: "no configuration passes the rule: the settings file is unchanged"},
+        ),
+        Command(
+            "lut camera-check",
+            DEVELOPERS,
+            "Develop the test RAW on the camera with the fitted test LUTs over the USB cable, with no hands, and score the JPEGs.",
+            "each ART slot's color groups: camera against model and against the LUT; the camera-log lines",
+            True,
+            _DOWNLOAD,
+            ("epm2mod lut camera-check --log LOG",),
+            {
+                "natural": "the color difference of this run's Natural JPEG from the model's reading",
+                "slots": "each ART slot",
+                "slots[].art": "its ART entry, 1 to 12",
+                "slots[].name": "its name on the camera",
+                "slots[].regions": "its color groups",
+                "slots[].regions[].id": "the group's id",
+                "slots[].regions[].label": "its name on the website",
+                "slots[].regions[].n": "how many test colors it holds",
+                "slots[].regions[].camera_model": "the mean color difference of the camera from the model",
+                "slots[].regions[].limit": "the most that camera_model may be",
+                "slots[].regions[].camera_lut": "the mean color difference of the camera from the LUT",
+                "slots[].regions[].over": "true if camera_model is over its limit",
+                "slots[].failed": "the groups over their limit",
+                "passed": "true if no group of any slot is over its limit",
+            },
+            {
+                1: "a color group of a slot is over its limit",
+                6: "no camera in Storage mode, no cable helper on macOS, a screen or the switch between Storage and MTP was not as expected, or the JPEGs did not all come",
+            },
+        ),
+        Command(
+            "lut refit-model",
+            DEVELOPERS,
+            "Refit the LUT fitter's camera model to the JPEGs of a camera check, for lut tune --model.",
+            "each color group's camera-to-model difference before and after; the refitted model file",
+            True,
+            _DOWNLOAD,
+            (
+                "epm2mod lut refit-model output/lut-check/20261213-215400 -o /path/to/camera-model",
+            ),
+            {
+                "before": "per color group, the mean color difference of the camera from the model",
+                "after": "the same, with the refitted model",
+                "model": "the model file written",
+            },
+            {7: "the folder does not hold the 13 JPEGs of a camera check"},
         ),
         Command(
             "repo generate",
@@ -1260,6 +1368,250 @@ def _films_pack(args: argparse.Namespace, ctx: Context) -> int:
         looks=looks,
     )
     return _report_outcome(args, outcome)
+
+
+def _lut_inputs(
+    ctx: Context, model_file: str | None = None
+) -> tuple[Any, Any, dict[str, Any], dict[str, list[int]]]:
+    """Return the LUT modules, the model data (``model_file``, or the project's) and the firmware's tone tables."""
+    checkout = ctx.checkout()
+    try:
+        from . import lutcmd, lutfit
+    except ModuleNotFoundError as error:
+        raise _numpy_needed(error) from None
+    model = json.loads(
+        (Path(model_file) if model_file else checkout.location("lut_model")).read_text()
+    )
+    stock = obtain_stock(ctx.locator, ctx.locator.pinned_build().stock_firmware)
+    tables = lutfit.firmware_tables(container.parse(stock).blocks[0].payload)
+    return lutcmd, lutfit, model, tables
+
+
+def _lut_convert(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod lut convert``: fit a LUT as the website does and score it."""
+    lutcmd, lutfit, model, tables = _lut_inputs(ctx)
+    settings = lutfit.load_settings(ctx.checkout().location("lut_settings"))
+    lut = Path(args.lut)
+    out = Path(args.out) if args.out else Path(lut.with_suffix(".npz").name)
+    result = lutcmd.convert(lut, model, tables, settings, out)
+    if args.json:
+        _document(args.command_name, True, **result.to_json())
+    else:
+        if result.converted:
+            print(
+                f"{result.name} is made for {result.converted} footage: converted for sRGB pictures"
+            )
+        print(
+            f"{result.name}: {result.grade} ({result.seconds:.0f} s), fit file {result.fit_file}"
+        )
+        for region in result.regions:
+            mark = "  over the limit" if region.over else ""
+            print(
+                f"  {region.label:22s} {region.mean:5.1f} average, {region.p95:5.1f} worst 5%{mark}"
+            )
+        for warning in result.warnings:
+            print(f"warning: {warning}")
+    return DIFFERS if result.warnings else 0
+
+
+def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod lut camera-check``: develop the test RAW on the camera with the fitted test LUTs over the cable,
+    with no hands, and score the JPEGs."""
+    import time
+
+    from . import camlink, camrecipes, camshell, lutcheck
+
+    _, _, model, tables = _lut_inputs(ctx)
+    checkout = ctx.checkout()
+    slots = lutcheck.test_slots(
+        checkout.location("lut_test_luts"), checkout.location("lut_check_fits")
+    )
+    if args.score:
+        jpegs = lutcheck.load_jpegs(Path(args.score))
+        if len(jpegs) != lutcheck.JPEGS:
+            raise FileError(
+                f"{args.score} holds {len(jpegs)} JPEGs, not the {lutcheck.JPEGS} of a camera check"
+            )
+        return _lut_report(args, ctx, jpegs, slots, model, tables)
+    raw = checkout.location("lut_test_raw").read_bytes()
+    allow = camshell.AllowList.load(read_json(checkout.cam_allow))
+
+    def say(text: str) -> None:  # stderr, so that --json stays one object
+        print(text, file=sys.stderr, flush=True)
+
+    def connect(mode: str) -> camlink.Transport | None:
+        return camlink.connect(allow, mode)
+
+    card: lutcheck.Card
+    storage: lutcheck.Storage
+    if sys.platform == "darwin":
+        # macOS: the Storage shell needs root, so the owner's cable helper runs those steps (a program of this checkout)
+        requests = Path(args.requests).expanduser()
+        card = lutcheck.DiskutilCard()
+        storage = lutcheck.RequestStorage(
+            requests / "in",
+            requests / "out",
+            checkout.relative(checkout.location("lut_check_shell")),
+            checkout.root.name,
+            time.sleep,
+        )
+    else:
+        card = lutcheck.UdisksCard(args.device)
+        storage = lutcheck.DirectStorage(
+            connect, lambda link: camrecipes.Cam(link, say=say)
+        )
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    jpegs = lutcheck.run(
+        card,
+        storage,
+        connect,
+        lutcheck.pack(slots),
+        raw,
+        checkout.output_folder() / "lut-check-backup" / stamp,
+        say,
+    )
+    kept = checkout.output_folder() / "lut-check" / stamp
+    lutcheck.save_jpegs(jpegs, kept)
+    say(
+        f"the JPEGs are in {kept}: lut camera-check --score and lut refit-model read them"
+    )
+    return _lut_report(args, ctx, jpegs, slots, model, tables)
+
+
+def _lut_report(
+    args: argparse.Namespace,
+    ctx: Context,
+    jpegs: Sequence[bytes],
+    slots: Sequence[Any],
+    model: dict[str, Any],
+    tables: dict[str, list[int]],
+) -> int:
+    """Score a camera check's JPEGs and print the result and the camera-log lines."""
+    from . import lutcheck, testraw
+
+    checkout = ctx.checkout()
+    layout = testraw.load_layout(checkout.location("lut_layout"))
+    accuracy = lutcheck.load_accuracy(checkout.location("lut_accuracy"))
+    result = lutcheck.score(jpegs, slots, layout, model, tables, accuracy)
+    commit = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=checkout.root,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    files = [(checkout.relative(p), p) for p in lutcheck.checked_files()]
+    lines = lutcheck.evidence(files, result.passed, f"commit {commit}")
+    if args.log:
+        with Path(args.log).open("a", encoding="utf-8") as log:
+            log.write("\n".join(lines) + "\n")
+    if args.json:
+        _document(args.command_name, result.passed, **result.to_json())
+    else:
+        print(f"Natural against the model's reading: {result.natural:.2f}")
+        for slot in result.slots:
+            verdict = (
+                "passes" if not slot.failed else "fails: " + ", ".join(slot.failed)
+            )
+            print(f"ART {slot.art:2d} {slot.name:16s} {verdict}")
+            for r in slot.regions:
+                mark = "  over" if r.over else ""
+                print(
+                    f"    {r.label:22s} camera-model {r.camera_model:4.2f} (limit {r.limit:4.2f})"
+                    f"  camera-LUT {r.camera_lut:4.2f}{mark}"
+                )
+        print("\n".join(lines))
+    return 0 if result.passed else DIFFERS
+
+
+def _lut_refit_model(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod lut refit-model``: refit the camera model to a camera check's JPEGs."""
+    from . import lutcheck, testraw
+
+    _, _, model, tables = _lut_inputs(ctx)
+    checkout = ctx.checkout()
+    jpegs = lutcheck.load_jpegs(Path(args.jpegs))
+    if len(jpegs) != lutcheck.JPEGS:
+        raise FileError(
+            f"{args.jpegs} holds {len(jpegs)} JPEGs, not the {lutcheck.JPEGS} of a camera check"
+        )
+    slots = lutcheck.test_slots(
+        checkout.location("lut_test_luts"), checkout.location("lut_check_fits")
+    )
+    layout = testraw.load_layout(checkout.location("lut_layout"))
+    before = lutcheck.camera_error(jpegs, slots, layout, model, tables)
+    refitted = lutcheck.refit_model(jpegs, slots, layout, model, tables)
+    after = lutcheck.camera_error(jpegs, slots, layout, refitted, tables)
+    Path(args.out).write_text(json.dumps(refitted))
+    if args.json:
+        _document(args.command_name, True, before=before, after=after, model=args.out)
+    else:
+        for group, value in before.items():
+            print(f"{group:12s} camera-model {value:5.2f} -> {after[group]:5.2f}")
+        print(f"wrote {args.out}: tune against it with lut tune --model {args.out}")
+    return 0
+
+
+def _lut_tune(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod lut tune``: choose the fitter's settings by the fixed rule over the test LUTs."""
+    lutcmd, _, model, tables = _lut_inputs(ctx, args.model)
+    checkout = ctx.checkout()
+    folder = checkout.location("lut_test_luts")
+    luts = sorted(folder.glob("*.cube"))
+    corpus = f"the {len(luts)} test LUTs of {checkout.relative(folder)}"
+    if args.luts:
+        extra = sorted(Path(args.luts).glob("*.cube"))
+        luts += extra
+        corpus += f" and {len(extra)} more"
+    timed = [luts[0].parent / name for name in lutcmd.TIMED]
+    choice, scores, noise = lutcmd.tune(
+        luts,
+        model,
+        tables,
+        args.jobs,
+        log=print,
+        seconds=lambda settings: lutcmd.time_fits(
+            checkout.location("node_tool"),
+            checkout.location("lut_fit_script"),
+            model,
+            tables,
+            settings,
+            timed,
+        ),
+    )
+    rows = [
+        {"name": n, "passes": ok, "sum": total, "failure": fail, "seconds": t}
+        for n, ok, total, fail, t in choice.rows
+    ]
+    if not args.dry_run:
+        checkout.location("lut_tuning").write_text(
+            lutcmd.evidence(choice, scores, noise, corpus)
+        )
+        if choice.winner is not None:
+            took = next(r["seconds"] for r in rows if r["name"] == choice.winner)
+            lutcmd.write_settings(
+                checkout.location("lut_settings"),
+                lutcmd.settings_of(choice.winner),
+                took,
+            )
+    if args.json:
+        _document(
+            args.command_name,
+            choice.winner is not None,
+            winner=choice.winner,
+            rows=rows,
+        )
+    else:
+        for row in rows:
+            took = "" if row["seconds"] is None else f"{row['seconds']:.1f} s"
+            print(
+                f"{row['name']:36s} {'passes' if row['passes'] else 'fails '} {row['sum']:8.2f} {took:>8s} {row['failure']}"
+            )
+        print(
+            f"winner: {choice.winner}"
+            if choice.winner
+            else "no configuration passes: the settings file is unchanged"
+        )
+    return 0 if choice.winner else DIFFERS
 
 
 def _films_set(args: argparse.Namespace, ctx: Context) -> int:
@@ -2328,6 +2680,10 @@ HANDLERS: dict[str, Handler] = {
     "repo check": _repo_check,
     "repo fetch-stock": _fetch_stock,
     "look pack": _films_pack,
+    "lut convert": _lut_convert,
+    "lut tune": _lut_tune,
+    "lut camera-check": _lut_camera_check,
+    "lut refit-model": _lut_refit_model,
     "log decode": _log,
     "log compact": _log_compact,
     "camera run": _cam,
@@ -2352,7 +2708,7 @@ HANDLERS: dict[str, Handler] = {
 #: The first word of each command, in the order ``--help`` and the reference show them.
 TOP = (
     *("cards", "install", "films", "restore", "inspect", "serve"),
-    *("build", "repo", "look", "log", "camera", "script", "release"),
+    *("build", "repo", "look", "lut", "log", "camera", "script", "release"),
 )
 _ORDER = list(HANDLERS)
 # a namespace before its actions, the actions in the order of HANDLERS; ``films set`` after ``films``
@@ -2599,6 +2955,64 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         _add_destination(parser)
         _add_dry_run(parser)
         _add_eject(parser)
+        _add_json(parser)
+    elif command == "lut convert":
+        parser.add_argument("lut", metavar="LUT", help="a .cube LUT file")
+        parser.add_argument(
+            "-o",
+            "--out",
+            metavar="FILE",
+            help="the fit file to write; default: the LUT's name with .npz",
+        )
+        _add_json(parser)
+    elif command == "lut camera-check":
+        parser.add_argument(
+            "--requests",
+            metavar="DIR",
+            default="~/usb-live",
+            help="on macOS: the cable helper's folder, with in and out; default: %(default)s",
+        )
+        parser.add_argument(
+            "--device",
+            metavar="DEV",
+            help="on Linux: the camera card's partition, for example /dev/sdb1; default: the FAT partition of the OLYMPUS disk",
+        )
+        parser.add_argument(
+            "--log",
+            metavar="FILE",
+            help="add the camera-log lines (Tested: PATH SHA256 PASS|FAIL commit) to FILE",
+        )
+        parser.add_argument(
+            "--score",
+            metavar="DIR",
+            help="score the JPEGs of an earlier check (the folder it printed) instead of running the camera",
+        )
+        _add_json(parser)
+    elif command == "lut refit-model":
+        parser.add_argument(
+            "jpegs",
+            metavar="DIR",
+            help="the folder of a camera check's JPEGs (lut camera-check prints it)",
+        )
+        parser.add_argument(
+            "-o", "--out", metavar="FILE", required=True, help="the model file to write"
+        )
+        _add_json(parser)
+    elif command == "lut tune":
+        parser.add_argument(
+            "--model",
+            metavar="FILE",
+            help="the camera model to tune against (from lut refit-model); default: the project's model",
+        )
+        parser.add_argument(
+            "--luts",
+            metavar="DIR",
+            help="a folder of more .cube LUTs to fit beside the test LUTs",
+        )
+        parser.add_argument(
+            "--jobs", type=int, help="fits run side by side; default: one per CPU"
+        )
+        _add_dry_run(parser)
         _add_json(parser)
     elif command == "build make":
         parser.add_argument("build", metavar="NAME", help="the name of a build")

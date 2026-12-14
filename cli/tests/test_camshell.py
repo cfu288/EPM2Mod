@@ -119,8 +119,6 @@ REFUSED_LINES = [
     "file cd DCIM",
     "file cd ..",
     "app key q",
-    "ui key skey 135 0",
-    "ui key skey 135 1",
     "app evstat 2000087",
     "app evstat 2010087",
 ]
@@ -283,6 +281,15 @@ class GuardTests(unittest.TestCase):
         for line in ["sdk api M09 1", "sdk api M12", "sdk api A06 1 1", "sdk api F20 2", "sdk api B22 0", "app Get_CameraInfo 1034",
                      "app Get_CameraInfo 0", "mcon Get_CameraInfo 447"]:
             self.assertIsNone(guard.check(line), line)
+
+    def test_only_the_two_exact_playback_lines_pass(self) -> None:
+        # the card runner pressed playback on the camera (2026-12-10); the other playback routes faulted the lab
+        guard = camshell.Guard(ALLOW)
+        for line in ["ui key skey 135 0", "ui key skey 135 1"]:
+            self.assertIsNone(guard.check(line), line)
+        for line in ["ui key skey 135 2", "ui key skey 135 0 ", "ui key skey 1350 0", "ui key skey 135", "app key q",
+                     "app evstat 2000087", "app evstat 2010087", "ui key skey 10 0"]:
+            self.assertIsNotNone(guard.check(line), line)
 
     def test_magnify_is_never_sent(self) -> None:
         # Playback may be open from an earlier run in the same camera boot, so magnify is refused always.

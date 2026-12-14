@@ -127,6 +127,7 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
 | `ui key skey <skey> <bit>` | KEY | `skey`: decimal, a key code of `keys` (4 OK ... 137 MENU, 256 shutter half, 257 shutter full); not magnify (10) or playback (135); `bit`: 0 or 1, 0 pressed, 1 released | `event =` (8 hex digits): the key code posted (for example 00001205 INFO); `state =` (8 hex digits): the level written: 0 pressed, 1 released | Sets a key's level inside the key task UI_IN, which then posts the event as for a hand press |
+| `ui key skey 135 <bit>` | KEY | `bit`: 0 or 1, 0 pressed, 1 released | `event =` (8 hex digits): the key code posted; `state =` (8 hex digits): the level written: 0 pressed, 1 released | Opens playback, the way to RAW Data Edit, for the over-the-cable LUT check |
 | `ui key okey` | READ | none | `ui_key NAME event` (On, Off or ???): the state of a switch (LpSw, Powr, MdDi, MdaC ...); `key_matrix_*` (8 hex digits): raw key matrix registers | Prints the key matrix state |
 | `ui key pwr_fact` | READ | none | `key_poweron_factor =` (8 hex digits): what switched the camera on; values unknown (0x0C seen over USB) | Prints why the camera powered on |
 
