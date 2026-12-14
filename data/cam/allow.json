@@ -1688,6 +1688,18 @@
    "name": "setting 681: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
    "values": []
   },
+  "262": {
+   "name": "setting 262: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
+   "values": []
+  },
+  "295": {
+   "name": "setting 295: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
+   "values": []
+  },
+  "694": {
+   "name": "setting 694: written only back to the value a camera run read from this camera (the e2e suite, cli/tests/envs.py)",
+   "values": []
+  },
   "2": {
    "name": "Exposure compensation (1/256 EV: 170 is +0.7)",
    "values": [

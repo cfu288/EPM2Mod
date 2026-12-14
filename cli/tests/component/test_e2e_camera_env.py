@@ -38,6 +38,17 @@ def test_a_setting_changed_by_keys_goes_back() -> None:
     assert lines == ["25: restored (1,1,1,1,0 -> 0,0,0,0,0)", "1034: restored (2,0,0,0,0 -> 0,0,0,0,0)"]
 
 
+def test_the_live_view_keys_of_run_2_go_back_by_cable() -> None:
+    """e2e run 2, release-3: keys in live view changed 262, 295 (10 to 45) and 694 (1 to 2), and the allow-list refused
+    their write back. They go back to the values read from this camera."""
+    camera = camera_with(s262=(10, 10), s295=(10, 10), s694=(1, 1))
+    link = camera.link()
+    before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
+    camera.settings.update({262: [45, 45], 295: [45, 45], 694: [2, 2]})
+    lines = envs.restore_table(link, before)
+    assert all(": restored (" in line for line in lines) and len(lines) == 3
+
+
 def test_mysets_reset_by_a_run_are_saved_again_by_keys() -> None:
     """Run 1 and run 2: stress-1 reset Myset1 to Myset4 (1000 to 1007 from 1 to 0), which no Set line writes. The
     restore saves each again in Reset/Myset by keys, with Mysets for iAUTO Off for the saves and back On after."""
