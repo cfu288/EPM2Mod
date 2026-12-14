@@ -20,6 +20,8 @@ import unittest
 import zipfile
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import support  # noqa: E402
@@ -38,6 +40,10 @@ LAUNCHERS = {"start.sh", "Start (Mac).command", "start.ps1"}
 PATHS = RepoPaths(ROOT)
 HAVE_APP = (ROOT / "cli" / "src" / "epm2mod" / "app" / "index.html").is_file()
 HAVE_STOCK = stock.stock_path(PATHS, stock.EPM2_V16).is_file()
+
+# one worker for the module: mac_helper writes and deletes one helper file in the package folder, so two workers
+# raced on it (BuildError "ptp_helper: cannot be read", CI run 49310790670)
+pytestmark = pytest.mark.xdist_group("release-helper")
 
 #: A release of the day of the pinned build's label: the zip holds the camera-tested build as it is.
 VERSION = f"{pinned_description(PATHS).label}-rc.1"
