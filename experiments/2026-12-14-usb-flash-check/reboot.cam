@@ -1,4 +1,11 @@
-# Restart in USB mode Storage (setting 82 is 0 and saved), so the next read sees block 0 as loaded from the flash.
+# Restart in USB mode Storage, so the next read sees block 0 as loaded from the flash: setting 82 = 0 in both values,
+# read back, saved (the restart skips the power-off save), then the restart.
+send app Set_CameraUserInfo 82 0
+send app Set_CameraInfo 82 0
+send app Get_CameraUserInfo 82
+expect value:0\b
 send app Get_CameraInfo 82
 expect value:0\b
+send prm psave 8
+expect status=0000
 send file reboot
