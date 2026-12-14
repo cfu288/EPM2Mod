@@ -60,6 +60,10 @@ def object_info(name: str, size: int, folder: bool = False) -> bytes:
     return head + struct.pack("<IHII", 0, 0, 0, 0) + ptp_string(name)
 
 
+#: The letter of each key of ``ui key skey`` in FakeCamera.keys.
+KEY_LETTERS = {137: "M", 4: "O", 5: "U", 6: "D", 7: "L", 8: "R"}
+
+
 class Frozen(UnavailableError):
     """The made-up camera froze (objsync during a save)."""
 
@@ -100,6 +104,16 @@ class FakeCamera:
         self.down = 0
         #: RAM that peek reads, by start address (the Debug Log's rings: camrun.RINGS); other RAM reads 0
         self.memory: dict[int, bytes] = {}
+        self.keys = ""  # the keys released so far, one letter each (KEY_LETTERS)
+
+    def reset_myset(self) -> None:
+        """The Reset/Myset path of envs.myset_keys, just ended, in P, A, S or M with Mysets for iAUTO Off: a Set
+        sets Myset n's two flags 999 + n and 1003 + n to 1 (current value), a Reset to 0 (lab 2026-12-14)."""
+        path = re.search(r"MRORDO(D{1,4})R(D?)OMM$", self.keys)
+        if path and self.settings.get(43, [0, 0])[1] in (3, 4, 5, 6) and self.settings.get(442, [0, 0]) == [0, 0]:
+            n, value = len(path[1]), int(not path[2])
+            self.settings[999 + n], self.settings[1003 + n] = [0, value], [0, value]
+            self.keys = ""
 
     def link(self) -> FakeLink:
         """A new connection: OpenSession builds the list from the card."""
@@ -228,6 +242,11 @@ class FakeLink:
                 if self.camera.gui != 0x5701
                 else (self.camera.under_menu, 0)
             )
+        elif line == "ui key skey 4 1" and self.camera.gui == 0x5701:  # OK picks a mode screen entry
+            self.camera.gui, self.camera.under_menu = self.camera.under_menu, 0
+        if line.startswith("ui key skey ") and line.endswith(" 1"):
+            self.camera.keys += KEY_LETTERS.get(int(line.split()[3]), "?")
+            self.camera.reset_myset()
         temperatures = {  # the camera's temperatures, cool, at the lab's thresholds (lab 2026-12-12)
             "pwr tmp": "tmp : 000001E0",
             "per ccdtemp get-prm": "state   : 00000000\ntemp    : 00000200\nth lock : 000000B0\nth warn : 000000C5\nth attn1: 000000DE",

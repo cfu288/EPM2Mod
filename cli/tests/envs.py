@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -772,15 +772,16 @@ def settings_table(answer: str) -> dict[int, str]:
     }
 
 
-#: The Myset banks' state, not in the allow-list (inferred: experiments/2026-12-07-sdk-api/NOTES.md lists 1000-1003
-#: as the bank state, and stress-1's Reset of Myset1 to Myset4 set all eight from 1 to 0 on the camera, e2e run 1
-#: 2026-12-14).
+#: The Myset "Set" flags: 1000-1003 for banks 1-4 and 1004-1007 for banks 5-8, Myset n is 999 + n and 1003 + n; one
+#: save in Reset/Myset sets both to 1, a Reset sets both to 0 (V firmware 0x7E700E89, tag 0x8981:
+#: experiments/2026-12-04-myset-latch/FEASIBILITY.md 4.1; V lab 2026-12-14 on webcam-7). Not in the allow-list's
+#: settings: restore_table sets them by the menu save, which also fills the bank.
 BANK_STATE = range(1000, 1008)
 #: The ``changes`` entry of a script that saves or resets Mysets: BANK_STATE may change (SETS). e2e run 2 (2026-12-14):
 #: release-1 saved Myset4 on a camera whose Mysets stress-1 had reset, and 1003 and 1007 went from 0 to 1.
 MYSET_BANKS = "Myset banks"
-#: Settings that the suite does not write back, and what to do on the camera instead. 43, the shooting mode, follows
-#: the mode screen, not a Set (run_script leaves it out too); BANK_STATE has no cable line.
+#: Settings that the suite does not write back by a Set, and what to do on the camera when restore_table could not.
+#: 43, the shooting mode, follows the mode screen (run_script leaves it out too); BANK_STATE goes back by keys.
 BY_HAND = {
     43: "set the shooting mode again on the camera",
     **{
@@ -788,13 +789,88 @@ BY_HAND = {
         for i in BANK_STATE
     },
 }
+#: The shooting modes (setting 43) whose mode screen has SETUP one RIGHT away: P, A, S and M.
+PASM = (3, 4, 5, 6)
+#: The wait after each key of a Myset path, s (lab 2026-12-14: 0.7 s saved every time; the scripts' pace is 0.6 s).
+MYSET_PACE = 0.7
 
 
-def restore_table(link: Any, before: dict[int, str]) -> list[str]:
+def myset_keys(n: int, save: bool) -> list[camprim.Key]:
+    """The keys from still live view to save (Set) or reset Myset ``n`` and back: MENU, SETUP, Shooting Menu 1, its
+    second row Reset/Myset, Myset n, RIGHT, Set or Reset, MENU twice. Needs P, A, S or M, Mysets for iAUTO Off and a
+    card in (release-1 and stress-1 on the camera; lab 2026-12-14 on webcam-7: with no card Reset/Myset is the first
+    row)."""
+    k = camprim.Key
+    pick = [k.OK] if save else [k.DOWN, k.OK]
+    return [
+        k.MENU,
+        k.RIGHT,
+        k.OK,
+        k.RIGHT,
+        k.DOWN,
+        k.OK,
+        *[k.DOWN] * n,
+        k.RIGHT,
+        *pick,
+        k.MENU,
+        k.MENU,
+    ]
+
+
+def restore_mysets(
+    link: Any,
+    before: dict[int, str],
+    now: dict[int, str],
+    wait: Callable[[float], None] = time.sleep,
+) -> str:
+    """Save or reset each Myset whose flags (BANK_STATE) differ from ``before`` by the Reset/Myset keys, so the flags
+    read as before; '' when the keys were sent, else why not. ``wait`` sleeps (seconds) after each key. A save stores
+    the camera's settings at that moment, which restore_table has written back: a Myset's own settings from before
+    are in no table and no cable line reads them.
+    """
+    from epm2mod import camrun
+
+    numbers = [
+        n
+        for n in range(1, 5)
+        if any(before.get(i) != now.get(i) for i in (999 + n, 1003 + n))
+    ]
+    if not numbers:
+        return ""
+
+    def press(keys: list[camprim.Key]) -> None:
+        for key in keys:
+            camprim.ui_key(link, key, 0)
+            wait(camrun.HOLD)
+            camprim.ui_key(link, key, 1)
+            wait(MYSET_PACE)
+
+    if camrun.to_live_view(link, wait, MYSET_PACE)[0] != camrun.STILL_LIVE_VIEW:
+        return "no still live view for the Reset/Myset keys"
+    # MENU, OK leaves a Myset if one is on, as the scripts' start does
+    press([camprim.Key.MENU, camprim.Key.OK])
+    mode = camprim.get_setting(link, 43, stored=False)
+    if mode not in PASM:
+        return f"the shooting mode is {mode}, not P, A, S or M, so the Reset/Myset keys were not sent"
+    iauto = [camprim.get_setting(link, 442, stored) for stored in (True, False)]
+    # Mysets for iAUTO Off: the stock mode screen, as for the scripts' saves
+    for stored in (True, False):
+        camprim.set_setting(link, 442, 0, stored)
+    for n in numbers:
+        press(myset_keys(n, before.get(999 + n, "").split(",")[0] == "1"))
+    for stored, value in zip((True, False), iauto):
+        camprim.set_setting(link, 442, value, stored)
+    return ""
+
+
+def restore_table(
+    link: Any, before: dict[int, str], wait: Callable[[float], None] = time.sleep
+) -> list[str]:
     """Write back each current and stored value (columns 1 and 2) that differs from ``before``, an ``app tool
     getmodeinfo`` table read from this camera, stored value first as the cable runner's ``set``; then read the table
-    again. One line per setting that differed: restored, its flash copies only (columns 3 and 4, which no cable line
-    writes), or to restore by hand and how. ``[]`` when nothing differed.
+    again. The Myset flags (BANK_STATE) go back by the Reset/Myset keys after the other settings (restore_mysets). One
+    line per setting that differed: restored, its flash copies only (columns 3 and 4, which no cable line writes), or
+    to restore by hand and how. ``[]`` when nothing differed.
     """
     now = settings_table(camprim.app_tool_getmodeinfo(link))
     differ = sorted(i for i in before if i in now and before[i] != now[i])
@@ -811,11 +887,19 @@ def restore_table(link: Any, before: dict[int, str]) -> list[str]:
                 camprim.set_setting(link, i, int(want[column]), stored)
             except PermissionError as error:
                 why[i] = f"set it on the camera ({error})"
+    refused = restore_mysets(link, before, now, wait)
+    for i in BANK_STATE:
+        if i in why and refused:
+            why[i] += f" ({refused})"
     after = settings_table(camprim.app_tool_getmodeinfo(link)) if differ else now
     lines = []
     for i in differ:
         was = f"{now[i]} -> {before[i]}"
-        if after.get(i) == before[i]:
+        if i in BANK_STATE and after.get(i) == before[i]:
+            lines.append(
+                f"{i}: restored by the Reset/Myset keys; a Myset saved there holds the settings written back ({was})"
+            )
+        elif after.get(i) == before[i]:
             lines.append(f"{i}: restored ({was})")
         elif after.get(i, "").split(",")[:2] == before[i].split(",")[:2]:
             lines.append(

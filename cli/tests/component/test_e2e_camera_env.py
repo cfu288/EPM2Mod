@@ -38,15 +38,46 @@ def test_a_setting_changed_by_keys_goes_back() -> None:
     assert lines == ["25: restored (1,1,1,1,0 -> 0,0,0,0,0)", "1034: restored (2,0,0,0,0 -> 0,0,0,0,0)"]
 
 
-def test_a_setting_no_cable_line_writes_is_named_with_its_menu_path() -> None:
-    """Run 1: 1000 to 1007 (the Myset banks' state) cannot be written over the cable: the line says how by hand."""
-    camera = camera_with(s1000=(0, 1))
+def test_mysets_reset_by_a_run_are_saved_again_by_keys() -> None:
+    """Run 1 and run 2: stress-1 reset Myset1 to Myset4 (1000 to 1007 from 1 to 0), which no Set line writes. The
+    restore saves each again in Reset/Myset by keys, with Mysets for iAUTO Off for the saves and back On after."""
+    camera = camera_with(s43=(3, 3), s442=(1, 1), **{f"s{i}": (0, 1) for i in range(1000, 1008)})
+    camera.gui = 0x5100
+    link = camera.link()
+    before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
+    for i in range(1000, 1008):
+        camera.settings[i] = [0, 0]
+    lines = envs.restore_table(link, before, lambda _: None)
+    assert all(camera.settings[i] == [0, 1] for i in range(1000, 1008)) and camera.settings[442] == [1, 1]
+    assert len(lines) == 8 and all("restored by the Reset/Myset keys" in x for x in lines)
+    assert not any(x[1].startswith("app Set_CameraInfo 100") for x in link.log if x[0] == "shell")
+
+
+def test_a_myset_saved_by_a_run_is_reset_by_keys() -> None:
+    """Run 2: release-1 saved Myset4 (1003 and 1007 from 0 to 1) on a camera whose Mysets were reset: Reset again."""
+    camera = camera_with(s43=(3, 3), s442=(0, 0), s1003=(0, 0), s1007=(0, 0))
+    camera.gui = 0x5100
+    link = camera.link()
+    before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
+    camera.settings[1003], camera.settings[1007] = [0, 1], [0, 1]
+    lines = envs.restore_table(link, before, lambda _: None)
+    assert camera.settings[1003] == camera.settings[1007] == [0, 0]
+    assert lines[0].startswith("1003: restored by the Reset/Myset keys")
+
+
+def test_mysets_outside_p_a_s_m_are_named_with_their_menu_path() -> None:
+    """In a mode whose mode screen has SETUP elsewhere (here iAUTO, 49) no Myset key is sent: the line says how by
+    hand and why."""
+    camera = camera_with(s43=(49, 49), s1000=(0, 1))
+    camera.gui = 0x5100
     link = camera.link()
     before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
     camera.settings[1000] = [0, 0]
-    (line,) = envs.restore_table(link, before)
+    (line,) = envs.restore_table(link, before, lambda _: None)
     assert line.startswith("1000: restore by hand: save the Mysets again: MENU > SETUP > Shooting Menu 1 > Reset/Myset")
-    assert not any(x[1].startswith("app Set_CameraInfo 1000") for x in link.log if x[0] == "shell")
+    assert "not P, A, S or M" in line
+    keys = [x[1] for x in link.log if x[0] == "shell" and x[1].startswith("ui key skey")]
+    assert keys == ["ui key skey 137 0", "ui key skey 137 1", "ui key skey 4 0", "ui key skey 4 1"]
 
 
 def test_flash_copies_alone_are_reported_not_written() -> None:
@@ -191,11 +222,12 @@ def test_a_script_that_declares_myset_banks_may_change_their_state(
         return out
 
     monkeypatch.setattr(camrun, "run", saving)
+    monkeypatch.setattr(envs, "MYSET_PACE", 0)  # the restore resets Myset4 again by keys
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     monkeypatch.setattr(envs, "SCRIPTS", scripts)
     for changes, verdict in (("changes  Myset banks\n", "PASS"), ("", "FAIL: changed and not declared: 1003")):
-        camera = camera_with(s1003=(0, 0))
+        camera = camera_with(s43=(3, 3), s442=(0, 0), s1003=(0, 0))
         camera.gui = 0x5100
         (scripts / "save.src").write_text(f'test save\ncriteria A\n{changes}step "s"\n  wait 0.1\n  expect state == 0x5100 [A]\n')
         result = _env(camera, tmp_path, monkeypatch).run_script("save")

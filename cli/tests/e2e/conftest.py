@@ -117,19 +117,26 @@ def _invariance() -> tuple[bool, str]:
 
 
 def _restore() -> tuple[bool, str]:
-    """A setting that keys changed (no Get read its old value) is written back from the table read before, and one
-    that no cable line writes is named to restore by hand."""
+    """A setting that keys changed (no Get read its old value) is written back from the table read before, and a
+    Myset that a run reset is saved again by the Reset/Myset keys."""
     from fakecam import FakeCamera
 
     from epm2mod import camprim
 
     camera = FakeCamera()
-    camera.settings.update({25: [0, 0], 1000: [0, 1]})
+    camera.gui = 0x5100
+    camera.settings.update(
+        {25: [0, 0], 43: [3, 3], 442: [0, 0], 1000: [0, 1], 1004: [0, 1]}
+    )
     link = camera.link()
     before = envs.settings_table(camprim.app_tool_getmodeinfo(link))
-    camera.settings.update({25: [1, 1], 1000: [0, 0]})
-    lines = envs.restore_table(link, before)
-    ok = camera.settings[25] == [0, 0] and "by hand" in lines[-1]
+    camera.settings.update({25: [1, 1], 1000: [0, 0], 1004: [0, 0]})
+    lines = envs.restore_table(link, before, lambda _: None)
+    ok = (
+        camera.settings[25] == [0, 0]
+        and camera.settings[1000] == [0, 1]
+        and "by hand" not in "".join(lines)
+    )
     return ok, "; ".join(lines)
 
 
