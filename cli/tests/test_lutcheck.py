@@ -106,7 +106,7 @@ class LutCamera(fakecam.FakeCamera):
       link calls. The media-writing flag stays 0 (lut-check run 4, camera 2026-12-14; emulator, webcam-5). The run
       state (lutcheck.RUN_STATE) reads ACT 1 from the OK on ART BKT, K counts the saves and ACT goes 0 after the last
       (emulator, webcam-7); without ``state_seen`` it reads 0 all through, as runs 5 and 9 read it. Every screen is 0x5701 (V lab, webcam-5, 2026-12-14).
-      It develops only with the look pack loaded, the test RAW on the card and Image quality LN (10 = 1).
+      It develops only with the look pack loaded, the test RAW on the card and Image quality LF (10 = 2).
     """
 
     def __init__(self, folder: Path, jpegs: Sequence[bytes]) -> None:
@@ -114,7 +114,8 @@ class LutCamera(fakecam.FakeCamera):
         self.top, self.jpegs = folder, list(jpegs)
         self.gui = 0x5100
         ids = [*lutcheck.DEVELOP, 82, 449, 22, 447]
-        start = {9: 0, 10: 2, 2: 170, 384: 2, 385: 1, 111: 100, 363: 1, 406: 1, 527: 1, 82: 0, 449: 1}
+        # the owner's camera before run 9: Image quality MN (10 = 5), Gradation Auto (159, 681 = 1), Noise Filter Standard
+        start = {9: 0, 10: 5, 159: 1, 681: 1, 2: 170, 384: 2, 385: 1, 111: 100, 363: 1, 406: 1, 527: 1, 82: 0, 449: 1}
         self.settings = {i: [start.get(i, 0)] * 2 for i in ids}
         self.flash = {k: v[0] for k, v in self.settings.items()}
         self.keys: list[int] = []
@@ -189,7 +190,7 @@ class LutCamera(fakecam.FakeCamera):
                 self.act, self.saves = 1, 0
         elif level == "yesno" and code == k.OK and self.cursor == 0:
             self.level, self.cursor = "reset", 0
-            if self.loaded and self.settings[10][1] == 1:
+            if self.loaded and self.settings[10][1] == 2:
                 wb = self.settings[9][1]
                 jpegs = self.jpegs if wb == 0 else [restamp(data, wb) for data in self.jpegs]
                 self.queue = [(f"PC14{n:04d}.JPG", data) for n, data in enumerate(jpegs, 2)]
@@ -373,21 +374,25 @@ class CameraCheck(unittest.TestCase):
         settings[449] = [0, 0]
         self.assertEqual((camera.usb, camera.settings), ("storage", settings))
 
-    def test_image_quality_medium_is_set_to_ln_for_the_develop_and_back_after(self) -> None:
-        # lut-check run 3, camera 2026-12-13: at Image quality Medium the develop gave 2560 × 1920 JPEGs
+    def test_the_develop_has_the_readings_quality_gradation_and_noise_filter_and_the_owners_come_back(self) -> None:
+        # lut-check run 3: at Image quality Medium the develop gave 2560 × 1920 JPEGs; run 9: at Gradation Auto the
+        # Natural JPEG was 4.34 off the reading; the reading's JPEG is LF, Gradation Normal, Noise Filter Off
+        ids = (10, 159, 681, 105, 314, 143)
         with tempfile.TemporaryDirectory() as tmp:
             card, camera = self.setup(tmp)
-            seen: list[int] = []
+            owner = {i: list(camera.settings[i]) for i in ids}
+            seen: list[dict[int, int]] = []
             key = camera.key
 
             def watch(code: int) -> None:
-                seen.append(camera.settings[10][1])
+                seen.append({i: camera.settings[i][1] for i in ids})
                 key(code)
 
             camera.key = watch  # type: ignore[method-assign]
             self.check(card, camera, Path(tmp) / "backup")
-        self.assertEqual(seen[-1], 1)  # LN at the develop's keys
-        self.assertEqual(camera.settings[10], [2, 2])  # the camera's own value back
+        self.assertEqual(seen[-1], {10: 2, 159: 0, 681: 0, 105: 0, 314: 0, 143: -2})  # at the develop's keys
+        self.assertEqual({i: camera.settings[i] for i in ids}, owner)  # the camera's own values back
+        self.assertEqual(owner[10], [5, 5])  # MN, the owner's value: the allow-list lets it be written back
 
     def test_the_dry_walk_passes_every_screen_with_no_development_and_no_setting_written(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -429,7 +434,7 @@ class CameraCheck(unittest.TestCase):
                 self.check(card, camera, Path(tmp) / "backup")
             self.assertEqual(card.files(), before)
         self.assertIn("stopped after 0 of 13 saves", str(caught.exception))
-        self.assertEqual((camera.usb, camera.settings[10]), ("storage", [2, 2]))
+        self.assertEqual((camera.usb, camera.settings[10]), ("storage", [5, 5]))
 
     def test_a_run_that_stops_early_presses_no_key_on_its_screen(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -464,7 +469,7 @@ class CameraCheck(unittest.TestCase):
             with self.assertRaises(KeyboardInterrupt):
                 self.check(card, camera, Path(tmp) / "backup")
             self.assertEqual(card.files(), before)
-        self.assertEqual((camera.usb, camera.settings[10], camera.settings[111]), ("storage", [2, 2], [100, 100]))
+        self.assertEqual((camera.usb, camera.settings[10], camera.settings[111]), ("storage", [5, 5], [100, 100]))
 
     def test_a_camera_not_in_storage_is_refused_before_anything_is_written(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

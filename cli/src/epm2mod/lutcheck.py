@@ -40,15 +40,25 @@ JPEGS = 13
 #: run and written back after it:
 #:
 #: - as the model data's reading had them: White Balance Auto (9 = 0: the reading's JPEG has EXIF WhiteBalance Auto;
-#:   9 = 1 developed at 3000 K Tungsten, dE 19 off the reading, lut-check run 4, camera 2026-12-14), Image quality LN
-#:   (10 = 1: the develop takes the set size, and Medium gave 2560 × 1920 JPEGs, lut-check run 3, camera 2026-12-13),
-#:   exposure compensation ±0 (2), Highlight and Shadow 0 (384, 385; that these change the develop is inferred);
+#:   9 = 1 developed at 3000 K Tungsten, dE 19 off the reading, lut-check run 4, camera 2026-12-14), Image quality LF
+#:   (10 = 2: the reading's JPEG has CompressionFactor 4, LN gives 8; the develop takes the set size, and Medium gave
+#:   2560 × 1920 JPEGs, lut-check run 3, camera 2026-12-13), Gradation Normal (159 and 681 = 0, 105 and 314 = 0: the
+#:   reading's JPEG has Gradation "Normal; User-Selected"; Auto gave "Auto-Override" and shadows 20 codes brighter,
+#:   dE 4.34 off the reading, lut-check run 9, camera 2026-12-14), Noise Filter Off (143 = -2: the reading's JPEG
+#:   has NoiseFilter Off), exposure compensation ±0 (2), Highlight and Shadow 0 (384, 385; that these change the
+#:   develop is inferred). The ids and values of 10, 105, 143, 159, 314 and 681 are from a lab menu diff, and each
+#:   gave its EXIF in a lab develop (webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md);
 #: - as the release test's ART BKT step set them (the regression-shipped release test, camera 2026-12-10):
 #:   Natural (111 = 2, 363 = 0), ART BKT Off (406 = 0) with its 12 rows On (414 to 424, 469), RAW Data Edit's
 #:   cursor on its first row (527 = 0).
 DEVELOP: dict[int, int] = {
     9: 0,
-    10: 1,
+    10: 2,
+    159: 0,
+    681: 0,
+    105: 0,
+    314: 0,
+    143: -2,
     2: 0,
     384: 0,
     385: 0,

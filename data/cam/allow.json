@@ -1638,8 +1638,10 @@
    "values": []
   },
   "159": {
-   "name": "setting 159: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
-   "values": []
+   "name": "Gradation Auto (1 Auto, 0 Normal, High Key or Low Key; the menu writes 681 with it: lab menu diff, webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md); also written back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": [
+    0
+   ]
   },
   "318": {
    "name": "setting 318: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
@@ -1666,8 +1668,10 @@
    "values": []
   },
   "681": {
-   "name": "setting 681: written only back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
-   "values": []
+   "name": "Gradation Auto, the second store (as 159; the menu writes it with 159: lab menu diff, webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md); also written back to the value a release flow read from this camera (tools/release-test/host/restore.txt)",
+   "values": [
+    0
+   ]
   },
   "2": {
    "name": "Exposure compensation (1/256 EV: 170 is +0.7)",
@@ -1728,10 +1732,30 @@
    ]
   },
   "10": {
-   "name": "Image quality (1 LN, 4 RAW: Shooting Menu 1's picker wrote 4 in the lab, release-test NOTES)",
+   "name": "Image quality, Still Picture (0 SN, 1 LN, 2 LF, 4 RAW, 5 MN: Shooting Menu 1's picker wrote each in the lab, release-test NOTES and lab menu diff, webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md; the owner's camera held 5)",
    "values": [
     1,
-    4
+    2,
+    4,
+    5
+   ]
+  },
+  "105": {
+   "name": "Gradation's key (0 Normal, 1 High Key, -1 Low Key; the menu writes 314 with it: lab menu diff, webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md)",
+   "values": [
+    0
+   ]
+  },
+  "143": {
+   "name": "Noise Filter, Custom Menu E (-2 Off, -1 Low, 0 Standard, 1 High: lab menu diff, webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md)",
+   "values": [
+    -2
+   ]
+  },
+  "314": {
+   "name": "Gradation's key, the second store (as 105: lab menu diff, webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md)",
+   "values": [
+    0
    ]
   },
   "28": {
