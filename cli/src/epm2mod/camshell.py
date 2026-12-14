@@ -66,8 +66,8 @@ NEVER = {
     "test, k01 and k02 store or erase a BASIC script in flash, l09 clears the damage record, l10 and l11 update "
     "the firmware, A01 never gives the shell back, A02 powers off, the q group drives tasks, timers and raw "
     "memory copies",
-    r"^prm (setval|setstr|set_def|clear|psave|pload|erase|fmem)": "writes, clears, erases or reloads the "
-    "parameter stores; some of them are kept in flash",
+    r"^prm (setval|setstr|set_def|clear|psave(?! 8\Z)|pload|erase|fmem)": "writes, clears, erases or reloads the "
+    "parameter stores; some of them are kept in flash (only `prm psave 8`, the power-off save of the MODE bank, is allowed)",
     r"^flash": "reads and writes the flash memory that holds the firmware and the stored settings",
     r"^:": "a bare colon switches the console to the S_SHELL pass-through, outside the guarded shell",
     r"^(bas|shell|pwr off|pwr standby)\b": "bas stores BASIC programs in flash; shell enters the memory monitor "

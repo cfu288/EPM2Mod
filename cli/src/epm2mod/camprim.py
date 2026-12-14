@@ -2159,6 +2159,32 @@ def file_cd(link: Transport) -> str:
     return shell(link, "file cd /")
 
 
+@primitive_of("prm psave 8", ())
+def prm_psave_mode(link: Transport) -> str:
+    """Saves the MODE settings bank to flash now, as the power-off save does (``prm psave 8``).
+
+    Use: Developer only: before `file reboot`, so that USB Mode (setting 82) survives the restart
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+
+    Returns:
+        The console text: `[prm]: status=0000` when the bank was saved
+
+    Raises:
+        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        > prm psave 8
+        MS. [prm]: status=0000
+
+    Camera:
+        V lab 2026-12-14 (82 = 4 kept by a boot from flash alone only with it); camera: not run (class FLASH).
+    """
+    return shell(link, "prm psave 8")
+
+
 @primitive_of("file reboot", ())
 def file_reboot(link: Transport) -> str:
     """Restarts the camera with the cable in, through the firmware's own restart (``file reboot``).

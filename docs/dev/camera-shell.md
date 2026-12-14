@@ -80,7 +80,7 @@ The computer denylist is generated from `NEVER`:
 | `^file memdump(?! EPM2MEM\.BIN [0-9a-f]{8} \d{1,4}\Z)(?! EPM2S[1-9][A-I]\.BIN [0-9a-f]{8} \d{3,7}\Z)` | memdump writes a card file and replaces a file of the same name; only the forms of the allow-list are sent |
 | `^(rec (write\|dump)\|play (yc\|load))\b` | rec writes memory or image data to card files; play decodes or loads a picture into raw memory addresses |
 | `^sdk api (F07\|F10\|N10\|O14\|B12\|B13\|B19\|B20\|G01\|J05\|i0[12]\|j01\|k0[12]\|l09\|l1[01]\|A0[12]\|q)` | F07 formats the card, F10, N10 and O14 erase pictures, B12 and B13 reset the settings, B19 and B20 overwrite a Myset, G01 runs pixel mapping, J05 calibrates the level, i01 and i02 run a self adjustment, j01 starts the life test, k01 and k02 store or erase a BASIC script in flash, l09 clears the damage record, l10 and l11 update the firmware, A01 never gives the shell back, A02 powers off, the q group drives tasks, timers and raw memory copies |
-| `^prm (setval\|setstr\|set_def\|clear\|psave\|pload\|erase\|fmem)` | writes, clears, erases or reloads the parameter stores; some of them are kept in flash |
+| `^prm (setval\|setstr\|set_def\|clear\|psave(?! 8\Z)\|pload\|erase\|fmem)` | writes, clears, erases or reloads the parameter stores; some of them are kept in flash (only `prm psave 8`, the power-off save of the MODE bank, is allowed) |
 | `^flash` | reads and writes the flash memory that holds the firmware and the stored settings |
 | `^:` | a bare colon switches the console to the S_SHELL pass-through, outside the guarded shell |
 | `^(bas\|shell\|pwr off\|pwr standby)\b` | bas stores BASIC programs in flash; shell enters the memory monitor and does not give the prompt back; pwr off and pwr standby stop the camera |
@@ -547,6 +547,7 @@ value:1
 | `prm getstr_def <num>` | READ | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag's default string | unknown | `DS = [` the string `]` | none | V lab |
 | `prm getdevice <num>` | READ | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads which store holds a prm tag (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE) | Find out whether a tag is kept over power-off before relying on it | `device =` and the store's number | none | V lab |
 | `prm chkload` | READ | none | Prints the load state of each prm store | unknown | one short line per store | none | V lab |
+| `prm psave 8` | FLASH | none | Keeps a setting written over the cable through a restart that skips the power-off save (`file reboot`) | Developer only: before `file reboot` in experiments/2026-12-14-usb-reboot/reboot.cam | `[prm]: status=0000` | the settings bank in flash, as the power-off save writes it | V lab 2026-12-14 (webcam-5 Disable IBIS, experiments/2026-12-14-usb-reboot/savelab.mjs): after 82 = 4 in both stores, a second boot from flash alone (no power-off save) read 255 without it and 4 with it; it answered `[prm]: status=0000` and wrote 0x400C0000 n=0x10000; camera: not run |
 
 `prm getval <num>`, lab 2026-12-07:
 
@@ -592,6 +593,13 @@ FlD
 ElR
 BlD
 MlR
+```
+
+`prm psave 8`, lab 2026-12-14:
+
+```text
+> prm psave 8
+MS. [prm]: status=0000
 ```
 
 ### take

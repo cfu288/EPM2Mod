@@ -165,6 +165,17 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 |---|---|---|---|---|
 | `file pwd` | READ | none | `device and folder` (text): for example `sd:` | Prints the shell's working folder |
 | `file cd /` | SHELL | none | `device and folder` (text): the new folder, `sd: /` | Changes the shell's working folder |
+
+### prm
+
+| Command | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|
+| `prm psave 8` | FLASH | none | `status` (hex): 0000 when the bank was saved | Keeps a setting written over the cable through a restart that skips the power-off save (`file reboot`) |
+
+### file
+
+| Command | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|
 | `file reboot` | POWER | none | nothing (an empty answer) | Restarts the camera with the cable in: it starts again in the USB Mode that setting 82 holds, a class change with no replug |
 | `file ls -l` | READ | none | `attr` (hex byte): FAT attributes: 0x10 folder, 0x20 file, 0x02 hidden; `cluster` (decimal): first cluster (for `file rawread -c`); `size` (decimal, bytes): file size (folders show the cluster size); `YYYY/MM/DD HH:MM:SS` (date and time): the modification time; `name` (text): the entry name, `/` after a folder; `status =` (4 hex digits): 0x0000 when the listing worked | Lists the shell's folder through the camera's file system |
 | `file dbginfo` | READ | none | `==== name ==== blocks` (text): the file system's callback job, memory pools, sector semaphore and SD interface state; field meanings mostly unknown | Prints the file system's queues, memory blocks and the SD controller's registers |

@@ -13,5 +13,8 @@ send app Get_CameraUserInfo 82
 expect value:4\b
 send app Get_CameraInfo 82
 expect value:4\b
+# save the MODE bank (setting 82) to flash: the restart skips the power-off save (camera run 1)
+send prm psave 8
+expect status=0000
 # the restart: no prompt comes back, so this run ends with "did not answer"
 send file reboot
