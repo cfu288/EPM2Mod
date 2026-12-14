@@ -32,7 +32,7 @@ and the base is 0x...020) whose bytes are mostly NUL-terminated printable string
 small integers and addresses (pointer tables, vtables), are "data" pages.
 Calls decoded inside data pages are discarded.
 """
-import argparse, bisect, collections, contextlib, os, re, subprocess, sys
+import argparse, bisect, collections, contextlib, hashlib, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -313,18 +313,33 @@ def stage_ptrs(data, base, strings, starts, code_pages):
 #: Every file that `build` writes. The last one is written last.
 FILES = ("linear.txt", "functions.txt", "calls.tsv", "strrefs.tsv", "functions.tsv", "fnidx.tsv", "ptrs.tsv",
          "starts.tsv", "tasks.tsv")
+#: Written after FILES: the sha256 of what the map is made from. A map of another firmware, base or tool is stale.
+STAMP = "inputs.sha256"
+
+
+def inputs():
+    """The sha256 of the map's inputs: the firmware path, the base, and this tool and tools/disasm.py.
+    shortcut: the objdump is not in it; the checkout pins its source commit, so add it when that pin changes often."""
+    h = hashlib.sha256(f"{FW}\n{BASE:#x}\n".encode())
+    for tool in (__file__, disasm.__file__):
+        with open(tool, "rb") as f:
+            h.update(f.read())
+    return h.hexdigest()
 
 
 def cmd_check(a):
-    """Exit status 0 when every file of the database is there and not empty."""
+    """Exit status 0 when every file of the database is there and not empty, and the map is of the current inputs."""
     missing = [name for name in FILES if not os.path.isfile(os.path.join(OUT, name)) or not os.path.getsize(os.path.join(OUT, name))]
     if missing:
         sys.exit("the firmware map in %s is not complete (missing: %s): run tools/fwmap.py build" % (OUT, ", ".join(missing)))
+    stamp = os.path.join(OUT, STAMP)
+    if not os.path.isfile(stamp) or open(stamp).read().strip() != inputs():
+        sys.exit("the firmware map in %s is stale (made from another firmware or tool): run tools/fwmap.py build" % OUT)
 
 
 def cmd_build(a):
     os.makedirs(OUT, exist_ok=True)
-    for name in FILES:  # every file is written again: a file of an earlier build is not reused, and a build
+    for name in FILES + (STAMP,):  # every file is written again: a file of an earlier build is not reused, and a build
         if os.path.exists(os.path.join(OUT, name)):  # that stops half-way leaves no mark
             os.remove(os.path.join(OUT, name))
     base = BASE
@@ -356,6 +371,8 @@ def cmd_build(a):
     print(f"functions {n}, call edges {c}, string refs {r} -> {OUT}")
     with open(os.path.join(OUT, "tasks.tsv"), "w") as f, contextlib.redirect_stdout(f):
         cmd_tasks(a)  # the task table, which the scenario runs of emulator/liveview.py read
+    with open(os.path.join(OUT, STAMP), "w") as f:
+        f.write(inputs() + "\n")
 
 
 def load_tsv(name):

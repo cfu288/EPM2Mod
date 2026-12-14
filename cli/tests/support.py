@@ -26,7 +26,6 @@ from epm2mod.paths import MANIFEST  # noqa: E402
 STOCK_NEEDED = "needs Olympus's firmware (uv run epm2mod repo fetch-stock)"
 APP_NEEDED = "needs the built app page (cd web && npm ci && npm run build:app)"
 OBJDUMP_NEEDED = "needs the MN103 objdump (uv run epm2mod repo init)"
-MAP_NEEDED = "needs the firmware map, build/map (uv run epm2mod repo init)"
 
 
 def needs(present: object, what: str) -> Callable[[type], type]:
@@ -48,6 +47,31 @@ def needs(present: object, what: str) -> Callable[[type], type]:
         return type(cls.__name__, (unittest.TestCase,), {"test_input": test_input})
 
     return fail
+
+
+def firmware_map() -> None:
+    """Make build/map with tools/fwmap.py, the step of ``uv run epm2mod repo init``, when it is absent or stale.
+
+    Needs Olympus's firmware and the MN103 objdump.
+
+    Raises:
+        AssertionError: if the map tool fails; the text holds its output.
+    """
+    tool = ROOT / "tools" / "fwmap.py"
+    if (
+        subprocess.run(
+            [sys.executable, tool, "check"], cwd=ROOT, capture_output=True
+        ).returncode
+        == 0
+    ):
+        return
+    made = subprocess.run(
+        [sys.executable, tool, "build"], cwd=ROOT, capture_output=True, text=True
+    )
+    if made.returncode != 0:
+        raise AssertionError(
+            f"tools/fwmap.py build failed, so the firmware map is missing:\n{made.stdout}{made.stderr}"
+        )
 
 
 def changed_data() -> set[str] | None:
