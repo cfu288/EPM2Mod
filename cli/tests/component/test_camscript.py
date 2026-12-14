@@ -356,3 +356,21 @@ class DestructiveScreenTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WalkLines(unittest.TestCase):
+    """A ``walk`` line: the cable runner's menu path, after ``camera-only``, left out of the card file."""
+
+    def test_a_walk_comes_after_camera_only_and_names_a_known_path(self) -> None:
+        with self.assertRaisesRegex(S.SourceError, "after `camera-only`"):
+            parsed('step "s"\n  walk raw-data-edit\n')
+        with self.assertRaisesRegex(S.SourceError, "walk takes raw-data-edit"):
+            parsed('step "a"\n  wait 1\nstep "s"\n  camera-only "menu"\n  walk elsewhere\n')
+
+    def test_a_script_with_a_walk_is_not_staged(self) -> None:
+        t = parsed('step "a"\n  get 447\nstep "s"\n  camera-only "menu"\n  walk raw-data-edit\n  get 447\n')
+        data, _ = S.compile_test(t, 1, FORM)
+        plain, _ = S.compile_test(parsed('step "a"\n  get 447\nstep "s"\n  get 447\n'), 1, FORM)
+        self.assertEqual(data[S.HEADER :], plain[S.HEADER :])  # the walk has no bytes
+        with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(Exception, "the cable runner's"):
+            scriptlab.stage(scriptlab.Checked(t, data, [], []), Path(folder))

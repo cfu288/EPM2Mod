@@ -1,6 +1,7 @@
 # release-3.src, the third release test script (experiments/2026-12-09-release-test/NOTES.md), run after release-2 on
 # the same flash: playback. One RAW at ISO LOW in Natural; in playback the information displays (ISOP: the
-# iso_playback event; three screen dumps for the record) and RAW Data Edit with Custom1 set to ART6, Nostalgic Neg.
+# iso_playback event; three screen dumps for the record) and RAW Data Edit with Custom1 set to ART6, Nostalgic Neg.,
+# opened by the Playback Menu's Edit (`walk raw-data-edit`: OK in playback opens the USB screen with the cable in)
 # (RAW: the developed JPEG's ImageDescription, host side, and the iso_frame_tone record of a RAW development). From
 # the `camera-only` line on, the emulator check does not replay: the playback key faults the emulator. The keys of
 # that part are the ones the playback harness emulator/boot/artbkt.mjs ran on myset-panel-6 (NOTES section 5); the
@@ -96,13 +97,14 @@ step "INFO three times, stops 2 and 3: the three presses pass every display once
   key INFO
   wait 2
 
-step "RAW: the RAW Data Edit cursor on its first row (setting 527 is remembered: at 1, one down reached Custom2), then OK, RAW Data Edit, Custom1 (one down), its column, OK, Yes; the development"
+step "RAW: leave playback, then by the Playback Menu (Edit, Sel. Image: the RAW just taken) to RAW Data Edit's list, as OK in playback opens the USB screen with the cable in (e2e run 2); Custom1 (one down; setting 527 is remembered: at 1, one down reached Custom2), its column, OK, Yes; the development"
   set 527 0
   expect get 527 == 0 [RAW]
-  key OK
-  wait 0.8
-  key OK
-  wait 1.5
+  shell ui key skey 135 0
+  wait 0.3
+  shell ui key skey 135 1
+  wait 2
+  walk raw-data-edit
   key DOWN RIGHT
   wait 0.8
   key OK
@@ -112,13 +114,13 @@ step "RAW: the RAW Data Edit cursor on its first row (setting 527 is remembered:
   expect event iso_frame_tone flags.from_raw == 1 [RAW]
   expect event film_stage art == 92 [RAW] camera
 
-step "RAW: No (do not reset), back to playback, then live view"
+step "RAW: No (do not reset), then a half press back to live view (it left the menu in the LUT check's walks)"
   key DOWN OK
   wait 2
-  shell ui key skey 135 0
+  down HALF
   wait 0.3
-  shell ui key skey 135 1
-  wait 3
+  up HALF
+  wait 2
   expect state == 0x5100 [RAW]
 
 step "The end: Image quality LN, AF Mode S-AF+MF (the writes, made effective by a mode change there and back), then ISO Auto"

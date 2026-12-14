@@ -181,6 +181,41 @@ def test_the_usb_screen_from_playback_ends_the_run() -> None:
     assert camera.gui == camrun.STILL_LIVE_VIEW
 
 
+def camera_part(body: str) -> camscript.Test:
+    """A parsed script whose one step is camera-only, with ``body`` as its lines."""
+    return camscript.parse('test t\ncriteria A\nstep "s"\n  camera-only "the menu path"\n' + body, FORM)
+
+
+def test_a_walk_reaches_raw_data_edit_by_the_playback_menu() -> None:
+    """OK in playback opens the USB screen with the cable in (LUT check dry walk 2, e2e run 2). The walk goes from live
+    view by MENU, SETUP, the Playback Menu's Edit and Sel. Image to RAW Data Edit's list, from any remembered tab and
+    row, and every screen on the way is the menu's."""
+    from epm2mod import camrecipes
+
+    assert set(camrecipes.WALKS) == set(camscript.WALKS)
+    for tab, row in ((0, 3), (2, 4), (1, 255)):
+        camera = still()
+        camera.tab, camera.row = tab, row
+        link = camera.link()
+        test = camera_part("  walk raw-data-edit\n  expect state == 0x5701 [A]\n")
+        run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
+        assert run.status == 0, notes.stopped
+        assert camscript.verdicts(test, run)[1] == {"A": camscript.PASS}
+        assert (camera.tab, camera.row) == (2, 2)
+        assert any("OK: RAW Data Edit's list" in x for x in notes.lines)
+        assert 0x6005 not in [x[1] for x in link.log if x[0] == "gui"]
+
+
+def test_a_walk_that_meets_another_screen_ends_the_run() -> None:
+    """A menu path whose screen is not the menu's (here: the camera stays in live view) presses no further key."""
+    camera = still()
+    camera.menu_key = lambda code: None  # type: ignore[method-assign]
+    link = camera.link()
+    run, notes = camrun.run(link, camera_part("  walk raw-data-edit\n  key OK\n  expect state == 0x5100 [A]\n"), FORM, WORDS, wait=lambda _: None)
+    assert run.status == camrun.REFUSED and "the menu path stopped" in notes.stopped
+    assert [x[1] for x in link.log if x[0] == "shell" and "skey 4 " in x[1]] == []
+
+
 def test_a_set_writes_the_current_value_then_the_stored_one() -> None:
     """The card runner's set: 0x7E67F882 (current), then 0x7E67FC78 (stored); the cable runner wrote them the other
     way round in run 1."""
@@ -209,3 +244,18 @@ def test_a_screen_grab_is_read_back_by_peek() -> None:
     assert notes.grabs == {"EPM2S6A.BIN": a, "EPM2S6B.BIN": b, "EPM2S1E.BIN": e}
     link.read(0x9489, [])  # objsync: the root's grab files stay out of the MTP list, as on the camera
     assert not {"EPM2S6A.BIN", "EPM2S6B.BIN"} & set(link.handles.values())
+
+
+def test_release_3_takes_the_menu_path_to_raw_data_edit() -> None:
+    """e2e run 2: release-3's OK in playback opened the USB screen. Its RAW step now leaves playback and takes the
+    walk; on the fake camera the run ends with status 0 and no key goes to the USB screen."""
+    t = camscript.parse((ROOT.root / "tools" / "release-test" / "release-3.src").read_text(), FORM)
+    camera = still()
+    camera.settings.update({i: [0, 0] for i in (6, 25, 27, 111, 291, 363, 406, 509, 511, 527, 672, 677)})
+    camera.settings[43] = [3, 3]  # P
+    link = camera.link()
+    run, notes = camrun.run(link, t, FORM, WORDS, wait=lambda _: None)
+    assert run.status == 0, notes.stopped
+    assert any("OK: RAW Data Edit's list" in x for x in notes.lines)
+    walk = next(i for i, o in enumerate(t.ops) if o.kind == "walk")
+    assert all(run.results[i].state != 0x6005 for i in range(walk, len(t.ops)))

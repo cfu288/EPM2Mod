@@ -226,6 +226,7 @@ The [camera API reference](../reference/camera-api.md) gives each step's argumen
 | `require ID == VALUE [IDS]` | Precondition `get` and `expect` before the first step |
 | `step "TITLE"` | Starts a step (its first operation must leave a log record, not `wait`) |
 | `camera-only "REASON"` | Marks the start of camera-only steps skipped by emulator replay (allowed once; required before playback key presses) |
+| `walk NAME` | Cable runner only, after `camera-only`: take a menu path. `raw-data-edit` goes from live view by the Playback Menu (Edit, Sel. Image) to RAW Data Edit's list of the card's last picture, because OK in playback opens the USB screen while the cable is in. The card file has no walk, so `script stage` refuses a script with one |
 | `key K ...` | Press and release each key (`OK`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `MENU`, `INFO`, `FN`) |
 | `down K`, `up K` | Shutter half-press (`HALF`) or full-press (`FULL`) press or release |
 | `wait SECONDS` | Wait 0 to 60 s (millisecond resolution) |

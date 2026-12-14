@@ -712,3 +712,106 @@ def usb_switch(
         )
     cam.say(f"usb-switch: USB Mode reads {got} on the new connection")
     return link
+
+
+# ---- the menu path to RAW Data Edit
+
+
+#: The menu sub-app's GUI state, on every screen of the menu path to RAW Data Edit (V lab, webcam-5, 2026-12-14).
+MENU_STATE = 0x5701
+#: The menu's tab and row bytes (cached 0x602BE48C and 0x602BE490, the card runner's CUR_TAB and CUR_ROW), read
+#: through the uncached view that peek takes.
+MENU_TAB, MENU_ROW = 0xA02BE48C, 0xA02BE490
+#: The row byte while the cursor is on the menu's tab column.
+TAB_COLUMN = 255
+#: The Playback Menu's tab (0 Shooting Menu 1, 1 Shooting Menu 2, 2 Playback Menu) and its row Edit (0 slideshow,
+#: 1 rotate, 2 Edit): V lab, webcam-5, 2026-12-14 (screens and the cursor bytes after each key).
+PLAYBACK_TAB, EDIT_ROW = 2, 2
+#: The most arrow presses to reach a tab or a row.
+MOST_MOVES = 8
+#: How long a menu key is held, and the longest wait for the menu's screen after it (s).
+MENU_HOLD, MENU_WAIT = 0.1, 10.0
+
+
+class WalkError(CameraStateError):
+    """A screen, a tab or a row of a menu path was not as expected: no further key was pressed."""
+
+
+def menu_key(cam: Cam, key: Key, pause: float, what: str) -> None:
+    """Press ``key`` as a hand does, wait ``pause`` s, then wait for the menu's screen (``MENU_STATE``).
+
+    Raises:
+        WalkError: the menu's screen did not come within ``MENU_WAIT`` s.
+    """
+    camprim.ui_key(cam.link, key, 0)
+    cam.wait(MENU_HOLD)
+    camprim.ui_key(cam.link, key, 1)
+    cam.wait(pause)
+    start = cam.clock()
+    while (state := camprim.gui_state(cam.link)) != MENU_STATE:
+        if cam.clock() - start >= MENU_WAIT:
+            raise WalkError(
+                f"{what}: no menu screen",
+                {"GUI state": state},
+                "leave with a half press",
+            )
+        cam.wait(POLL)
+    cam.say(f"{what} → GUI state 0x{state:04X}")
+
+
+def menu_cursor(cam: Cam) -> tuple[int, int]:
+    """Return the menu's tab and row (the card runner's cursor bytes)."""
+    return (
+        camprim.peek(cam.link, MENU_TAB, 1)[0],
+        camprim.peek(cam.link, MENU_ROW, 1)[0],
+    )
+
+
+def to_raw_data_edit(cam: Cam) -> None:
+    """From live view, go by the manual's menu path (MENU, SETUP, Playback Menu, Edit, Sel. Image) to RAW Data Edit's
+    list of the card's last picture. The arrows go by the cursor bytes, so the menu's remembered places do not matter.
+
+    With the cable in, OK in playback opens the USB screen 0x6005 (LUT check dry walk 2 and e2e run 2, 2026-12-14);
+    every screen of the menu path is the menu's 0x5701 (V lab, webcam-5).
+
+    Raises:
+        WalkError: a screen, a tab or a row was not as expected.
+    """
+    menu_key(cam, Key.MENU, 0.6, "MENU: the top menu")
+    menu_key(cam, Key.RIGHT, 0.6, "RIGHT: SETUP")
+    menu_key(cam, Key.OK, 1.0, "OK: the full menu")
+    tab, row = menu_cursor(cam)
+    if row != TAB_COLUMN:
+        menu_key(cam, Key.LEFT, 0.6, "LEFT: the tab column")
+        tab, row = menu_cursor(cam)
+    for _ in range(MOST_MOVES):
+        if (tab, row) == (PLAYBACK_TAB, TAB_COLUMN):
+            break
+        menu_key(cam, Key.DOWN, 0.6, f"DOWN: tab {tab} to the next")
+        tab, row = menu_cursor(cam)
+    if (tab, row) != (PLAYBACK_TAB, TAB_COLUMN):
+        raise WalkError(
+            "the Playback Menu's tab not reached",
+            {"tab": tab, "row": row},
+            "leave with a half press",
+        )
+    menu_key(cam, Key.RIGHT, 0.6, "RIGHT: the Playback Menu's rows")
+    tab, row = menu_cursor(cam)
+    for _ in range(MOST_MOVES):
+        if row == EDIT_ROW:
+            break
+        key = Key.DOWN if row < EDIT_ROW else Key.UP
+        menu_key(cam, key, 0.6, f"{key.name}: row {row} to Edit")
+        tab, row = menu_cursor(cam)
+    if (tab, row) != (PLAYBACK_TAB, EDIT_ROW):
+        raise WalkError(
+            "Edit not reached", {"tab": tab, "row": row}, "leave with a half press"
+        )
+    menu_key(cam, Key.OK, 1.0, "OK: Edit (Sel. Image, Image Overlay)")
+    menu_key(cam, Key.OK, 1.5, "OK: Sel. Image (the card's last picture)")
+    menu_key(cam, Key.OK, 1.5, "OK: the RAW menu (RAW Data Edit, JPEG Edit)")
+    menu_key(cam, Key.OK, 1.5, "OK: RAW Data Edit's list")
+
+
+#: The menu paths a camera script may take by name (camscript's ``walk`` line).
+WALKS: dict[str, Callable[[Cam], None]] = {"raw-data-edit": to_raw_data_edit}

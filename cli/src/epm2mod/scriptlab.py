@@ -578,6 +578,11 @@ def stage(checked: Checked, card: Path) -> list[str]:
     """
     if checked.refusals:
         raise Epm2ModError("the script did not pass its check: nothing is staged")
+    walks = [o.line for o in checked.test.ops if o.kind == "walk"]
+    if walks:
+        raise Epm2ModError(
+            f"line {walks[0]}: a walk is the cable runner's, the card runner has none: nothing is staged"
+        )
     card.mkdir(parents=True, exist_ok=True)
     (card / SCRIPT_FILE).write_bytes(checked.data)
     lines = []

@@ -316,7 +316,7 @@ Each check lists the criteria it proves in `[IDS]`. `OP` is `==`, `!=`, `>=`, or
 | `expect event NAME [FIELD OP VALUE ...] [count OP N]` | An event from the Debug Log dictionary and its fields | Events from the step | Enough events match (`count` defaults to at least 1) |
 | `require ID == VALUE` | Info id and number | A `get` run before the first step | The values are equal |
 
-Header lines produce no operation: `test`, `build`, `criteria`, `changes`, `step`, and `camera-only`. See [camera-scripts.md](../dev/camera-scripts.md#source-statements).
+Header lines produce no operation: `test`, `build`, `criteria`, `changes`, `step`, and `camera-only`. A `walk` line has no bytes in the card file: only the cable runner takes it. See [camera-scripts.md](../dev/camera-scripts.md#source-statements).
 
 ## Settings
 

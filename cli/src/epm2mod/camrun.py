@@ -25,7 +25,8 @@ the cable it left the camera in playback (lut camera-check run 2, 2026-12-14), t
 back (2026-12-14): the runner does that after any operation that lands there. When the operation started on
 another screen than still live view and was not that half press (e2e run 2: OK in playback), the script's screen is
 gone: the run ends there with ``REFUSED``, so its next keys do not change settings in live view. Any line that the
-allow-list refuses ends the run with ``REFUSED`` and the line.
+allow-list refuses ends the run with ``REFUSED`` and the line. A ``walk`` line takes its menu path (``camrecipes.WALKS``): RAW Data Edit
+by the Playback Menu, as OK in playback opens the USB screen; a screen that is not the menu's ends the run too.
 ``expect ret`` comes from the status a ``file`` line prints, and has no value for other lines (NO RECORD).
 """
 
@@ -38,7 +39,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import camprim
+from . import camprim, camrecipes
 from .camlink import PEEK_MAX, Transport
 from .camscript import Format, Result, Run, Test
 from .eventlog import Dictionary, decode
@@ -241,6 +242,8 @@ def run(
                     camprim.set_setting(link, info, value, stored=True)
             elif op.kind == "get":
                 result.value = camprim.get_setting(link, op.args[0], stored=False)
+            elif op.kind == "walk":
+                camrecipes.WALKS[op.args[0]](_walk_cam(link, wait, notes, i))
             elif (
                 op.kind == "shell"
                 and PLAYBACK.fullmatch(op.args[0])
@@ -265,10 +268,13 @@ def run(
                     notes.grabs[grab[1]] = read_ram(
                         link, int(grab[2], 16), int(grab[3])
                     )
-        except PermissionError as error:
-            notes.stopped = (
-                f"line {op.line}: the camera shell's allow-list refused it ({error})"
+        except (PermissionError, camrecipes.WalkError) as error:
+            why = (
+                "the camera shell's allow-list refused it"
+                if isinstance(error, PermissionError)
+                else "the menu path stopped"
             )
+            notes.stopped = f"line {op.line}: {why} ({error})"
             notes.stopped_op = i
             out.status = REFUSED
             out.events[step] += rings.poll()
@@ -304,6 +310,27 @@ def run(
             f"{rings.lost} Debug Log records were overwritten before a read"
         )
     return out, notes
+
+
+def _walk_cam(
+    link: Transport, wait: Callable[[float], None], notes: Transcript, i: int
+) -> camrecipes.Cam:
+    """The recipes' ``Cam`` for a walk of operation ``i``: its lines go to the transcript, and its clock counts the
+    run's waits, so a test's fake wait also times the walk (the link's own time is not counted).
+    """
+    waited = [0.0]
+
+    def pause(seconds: float) -> None:
+        """Wait, and count it."""
+        wait(seconds)
+        waited[0] += seconds
+
+    return camrecipes.Cam(
+        link,
+        say=lambda text: notes.lines.append(f"{i} {text}"),
+        wait=pause,
+        clock=lambda: waited[0],
+    )
 
 
 def _end(

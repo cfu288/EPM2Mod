@@ -30,7 +30,7 @@ import struct
 from collections.abc import Sequence
 from pathlib import Path
 
-from epm2mod import camlink, camprim, camshell
+from epm2mod import camlink, camprim, camrecipes, camshell
 from epm2mod.errors import UnavailableError
 
 STORAGE = 0x10001
@@ -105,6 +105,10 @@ class FakeCamera:
         #: RAM that peek reads, by start address (the Debug Log's rings: camrun.RINGS); other RAM reads 0
         self.memory: dict[int, bytes] = {}
         self.keys = ""  # the keys released so far, one letter each (KEY_LETTERS)
+        #: the menu (0x5701): 0 the top menu (its entry: 0 the shooting modes, 1 SETUP), 1 the full menu, 2 to 5 Edit,
+        #: Sel. Image, the RAW menu and RAW Data Edit's list (V lab, webcam-5, 2026-12-14); the full menu's
+        #: remembered tab and row (camrecipes.MENU_TAB and MENU_ROW; row 255 the tab column)
+        self.menu_depth, self.menu_entry, self.tab, self.row = 0, 0, 0, 3
 
     def reset_myset(self) -> None:
         """The Reset/Myset path of envs.myset_keys, just ended, in P, A, S or M with Mysets for iAUTO Off: a Set
@@ -114,6 +118,42 @@ class FakeCamera:
             n, value = len(path[1]), int(not path[2])
             self.settings[999 + n], self.settings[1003 + n] = [0, value], [0, value]
             self.keys = ""
+
+    def menu_key(self, code: int) -> None:
+        """A key released in live view or the menu: MENU opens the top menu and closes it (camera 2026-12-14,
+        camrun); there OK picks a shooting mode, or, after RIGHT to SETUP, opens the full menu. In the full menu the
+        arrows move the tab and row bytes, and OK on the Playback Menu's Edit goes on to RAW Data Edit's list. A half
+        press leaves the menu."""
+        menu = self.gui == 0x5701
+        if code == 137:
+            if not menu:
+                self.gui, self.under_menu, self.menu_depth, self.menu_entry = 0x5701, self.gui, 0, 0
+            elif self.menu_depth:
+                self.menu_depth = 0
+            else:
+                self.gui, self.under_menu = self.under_menu, 0
+        elif menu and code == 256:
+            self.gui, self.under_menu, self.menu_depth = self.under_menu, 0, 0
+        elif menu and self.menu_depth == 0:
+            if code in (7, 8):
+                self.menu_entry = int(code == 8)
+            elif code == 4 and self.menu_entry:
+                self.menu_depth = 1
+            elif code == 4:
+                self.gui, self.under_menu = self.under_menu, 0
+        elif menu and self.menu_depth == 1:
+            if code == 7:
+                self.row = 255
+            elif code == 8 and self.row == 255:
+                self.row = 0
+            elif code in (5, 6) and self.row == 255:
+                self.tab = (self.tab + (1 if code == 6 else -1)) % 3
+            elif code in (5, 6):
+                self.row = max(0, min(4, self.row + (1 if code == 6 else -1)))
+            elif code == 4 and (self.tab, self.row) == (2, 2):
+                self.menu_depth = 2
+        elif menu and code == 4:
+            self.menu_depth += 1
 
     def link(self) -> FakeLink:
         """A new connection: OpenSession builds the list from the card."""
@@ -201,6 +241,8 @@ class FakeLink:
             value = int(self.camera.writing_left > 0)
             self.log.append(("flag", value))
             return struct.pack("<I", value)
+        if address in (camrecipes.MENU_TAB, camrecipes.MENU_ROW):
+            return bytes([self.camera.tab if address == camrecipes.MENU_TAB else self.camera.row])
         if address == camprim.GUI_STATE:
             gui = 0x0002 if self.camera.starting else self.camera.gui
             self.camera.starting = max(0, self.camera.starting - 1)
@@ -238,14 +280,8 @@ class FakeLink:
             self.camera.gui = 0x6005 if self.camera.info else self.camera.under_menu
         elif line == "ui key skey 4 1" and self.camera.gui == 0x3000:  # OK there (e2e run 2, release-3)
             self.camera.gui = 0x6005
-        if line == "ui key skey 137 1":  # MENU opens the mode screen and closes it (camera 2026-12-14, camrun)
-            self.camera.gui, self.camera.under_menu = (
-                (0x5701, self.camera.gui)
-                if self.camera.gui != 0x5701
-                else (self.camera.under_menu, 0)
-            )
-        elif line == "ui key skey 4 1" and self.camera.gui == 0x5701:  # OK picks a mode screen entry
-            self.camera.gui, self.camera.under_menu = self.camera.under_menu, 0
+        if line.startswith("ui key skey ") and line.endswith(" 1"):
+            self.camera.menu_key(int(line.split()[3]))
         if line.startswith("ui key skey ") and line.endswith(" 1"):
             self.camera.keys += KEY_LETTERS.get(int(line.split()[3]), "?")
             self.camera.reset_myset()
