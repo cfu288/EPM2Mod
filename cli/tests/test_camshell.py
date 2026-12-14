@@ -345,6 +345,13 @@ class GuardTests(unittest.TestCase):
         guard = camshell.Guard(camshell.AllowList.load(data))
         self.assertEqual(guard.check("flash addr"), "on the never-send list")
 
+    def test_only_the_mode_bank_save_is_allowed(self) -> None:
+        """`prm psave 8` passes; every other psave form stays on the never-send list."""
+        guard = camshell.Guard(ALLOW)
+        self.assertIsNone(guard.check("prm psave 8"))
+        for line in ("prm psave", "prm psave 9", "prm psave 8 1", "prm psave 31"):
+            self.assertEqual(guard.check(line), "on the never-send list", line)
+
     def test_a_value_read_from_the_camera_may_be_set_back(self) -> None:
         guard = camshell.Guard(ALLOW)
         self.assertIsNotNone(guard.check("app Set_CameraInfo 6 1280"))

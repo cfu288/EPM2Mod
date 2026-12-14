@@ -262,6 +262,7 @@ CAM_EFFECTS = {
     "EPM2LOG.BIN)",
     "KEY": "what the hand key does: the menus may change settings or write a card file (lab)",
     "CARD": "one card file",
+    "FLASH": "the settings bank in flash, as the power-off save writes it",
     "POWER": "restarts the camera; settings changed since the last save may be lost (camera: not run)",
 }
 #: The fields that every entry of the allow-list's ``lines`` has, beside ``line``.

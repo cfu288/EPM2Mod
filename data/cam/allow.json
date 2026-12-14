@@ -868,6 +868,21 @@
    "example_source": "camera 2026-12-07"
   },
   {
+   "line": "prm psave 8",
+   "class": "FLASH",
+   "what": "saves the MODE bank (bit 3 of `psave`), which holds the user settings such as USB Mode (setting 82, prm 0x8951, `prm getdevice` 7 = MODE), from RAM 0x60404674 to flash 0x400C0000 (64 KiB, erase then write), as the power-off save does",
+   "evidence": "V lab 2026-12-14 (webcam-5 Disable IBIS, experiments/2026-12-14-usb-reboot/savelab.mjs): after 82 = 4 in both stores, a second boot from flash alone (no power-off save) read 255 without it and 4 with it; it answered `[prm]: status=0000` and wrote 0x400C0000 n=0x10000; camera: not run",
+   "args": [],
+   "why": "Keeps a setting written over the cable through a restart that skips the power-off save (`file reboot`)",
+   "use": "Developer only: before `file reboot` in experiments/2026-12-14-usb-reboot/reboot.cam",
+   "output": "`[prm]: status=0000`",
+   "returns": [
+    {"field": "status", "type": "hex", "meaning": "0000 when the bank was saved"}
+   ],
+   "example": "> prm psave 8\nMS. [prm]: status=0000",
+   "example_source": "lab 2026-12-14"
+  },
+  {
    "line": "file reboot",
    "class": "POWER",
    "what": "the firmware's own restart: 0x7E5C206E prints `reboot ... `, sets the watchdog to 1 s (0x7E46C20C(1), wdt_set_time 0x7E425F44) and spins, so the watchdog task (kick every 3 s) misses the next kick",
