@@ -858,7 +858,9 @@ class CameraStepsTests(unittest.TestCase):
         )
         check = next(step.text for step in steps if step.id == "check-firmware")
         self.assertEqual(
-            check, "Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6."
+            check,
+            "Find MENU at the lower left of the arrow pad. "
+            "Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6.",
         )
 
     def test_the_art_check_names_the_first_film_by_slot(self) -> None:

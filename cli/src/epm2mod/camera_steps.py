@@ -100,13 +100,14 @@ def flash_steps(
         ),
         Step(
             "flash",
-            "Hold OK (middle of the arrow pad) and ON/OFF together until the orange lamp on the front stays lit, "
-            "then let go.",
+            "Press and hold OK (center of the arrow pad), then press and hold ON/OFF as well. Keep both held "
+            "until the orange lamp on the front stays lit, then let go.",
         ),
         Step("wait", "Leave the camera alone until the lamp blinks (1 to 2 minutes)."),
         Step("restart", "Turn the camera off and on."),
         Step(
             "check-firmware",
+            "Find MENU at the lower left of the arrow pad. "
             f"Check that MENU → SETUP → wrench tab → Firmware reads {firmware}.",
         ),
     ]

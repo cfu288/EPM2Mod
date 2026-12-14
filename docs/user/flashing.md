@@ -11,14 +11,27 @@ The owner tested this procedure on an E-PM2 with both stock and modified firmwar
    - To write directly to an SD card and check the copy, run `uv run epm2mod install --card DIR --build NAME`. Replace `DIR` with the card's top folder. Add `--allow-untested` for a build that is not camera-tested yet.
    - To write an extra copy, add `-o FILE` to `build make`. All flags are in the [command-line reference](../reference/cli.md).
 3. Copy the BIN file to the card as **`DCOLYMP/E1019999.BIN`**. Make sure it is the only file in `DCOLYMP`. Compare the sha256 checksum on the card against the build output.
-4. With the camera off and the card inserted, hold **OK** and **ON/OFF** together. When the orange front lamp (the AF illuminator) lights steadily, release both buttons.
-5. Watch the lamp to track progress:
-   - **Solid orange for 1 to 2 minutes.** The camera is writing firmware. **Do not touch the camera.**
-   - **Blinking orange.** The update is finished. The lamp keeps blinking until you turn the camera off.
-6. Turn the camera off and back on normally. Go to **MENU → SETUP → Setup Menu (wrench tab) → Firmware** and check the version. An EPM2Mod build reads `Body : 1.6  EPM2Mod YYYY.MM.DD`.
-7. To recover from a bad flash, flash the stock BIN file the same way.
 
-If the camera boots straight to live view at step 4, it did not recognize the file and wrote nothing. You can try the fallback name `E1011600.BIN`. However, the camera may ignore it as an equal version.
+## Flash
+
+<!-- BEGIN flash-steps: made from web/packages/ui/src/lib/flashSteps.ts by npm run flash-docs -->
+| Step | |
+|---|---|
+| 1. Open the cover on the bottom of the camera and put in a charged battery and the SD card. | <img src="../images/flashing/01-card.svg" width="320" alt="The battery and card cover on the bottom of the camera."> |
+| 2. If the screen is on, press ON/OFF to turn the camera off. | <img src="../images/flashing/02-off.svg" width="320" alt="ON/OFF on the top of the camera is pressed."> |
+| 3. Press and hold OK, the center of the arrow pad. Then press and hold ON/OFF too. Keep both held until the orange lamp on the front stays lit, then let go of both. | <img src="../images/flashing/03-hold.svg" width="320" alt="OK is held, then ON/OFF too, the lamp on the front lights, and both are let go."> |
+| 4. Do not touch or turn off the camera: the lamp blinks after 1 to 2 minutes. | <img src="../images/flashing/04-wait.svg" width="320" alt="The lamp on the front stays lit while the camera writes the update."> |
+| 5. When the lamp blinks, the update is done: press ON/OFF to turn the camera off and on again, then go on below the steps. | <img src="../images/flashing/05-done.svg" width="320" alt="The lamp on the front blinks and ON/OFF is pressed twice."> |
+
+Camera drawings: Olympus PEN E-PM2 instruction manual, pages 8 and 9.
+<!-- END flash-steps -->
+
+## Check
+
+1. Go to **MENU → SETUP → Setup Menu (wrench tab) → Firmware** and check the version. An EPM2Mod build reads `Body : 1.6  EPM2Mod YYYY.MM.DD`.
+2. To recover from a bad flash, flash the stock BIN file the same way.
+
+If the camera starts normally at step 3 of Flash, it did not recognize the file and wrote nothing. You can try the fallback name `E1011600.BIN`. However, the camera may ignore it as an equal version.
 
 **Never** put an E-PL5 file (`E100…`) on the card. The E-PM2 updater searches for `E100????BIN` and accepts the E-PL5 model ID `0x1000` for main packages (verified in code, see [firmware-map.md](../reference/firmware-map.md)). Check that header bytes 2 and 3 read `10 10` before every flash.
 

@@ -31,10 +31,10 @@ uv run epm2mod install --card /path/to/card --film ART1=portra-400 --film ART2=v
 On the camera:
   1. Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.
   2. Open the cover on the bottom of the camera and put in a charged battery and the card.
-  3. Hold OK (middle of the arrow pad) and ON/OFF together until the orange lamp on the front stays lit, then let go.
+  3. Press and hold OK (center of the arrow pad), then press and hold ON/OFF as well. Keep both held until the orange lamp on the front stays lit, then let go.
   4. Leave the camera alone until the lamp blinks (1 to 2 minutes).
   5. Turn the camera off and on.
-  6. Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6  EPM2Mod 2027.01.23.
+  6. Find MENU at the lower left of the arrow pad. Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6  EPM2Mod 2027.01.23.
   7. MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded. If there is no gears tab, set wrench tab → Menu Display → Custom Menu to On.
   8. Check that MENU → ART shows Portra 400 in ART 1.
 wrote /path/to/card/DCOLYMP/E1019999.BIN (firmware, sha256 1ea258a6...)

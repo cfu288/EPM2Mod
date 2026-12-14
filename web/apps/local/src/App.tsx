@@ -4,6 +4,9 @@ import {
   choicesOf,
   filmById,
   FilmCredit,
+  FIND_MENU,
+  FlashDrawing,
+  FlashSteps,
   MenuEditor,
   PageFrame,
   PRESET,
@@ -52,6 +55,16 @@ function stages(job: Job | null, firmware: Firmware) {
     { label: 'Check the result', step: 4 },
     { label: write, step: 5 },
   ]
+}
+
+/** The camera steps that the flash steps (FlashSteps) show, one at a time with drawings. */
+const FLASH_IDS = new Set(['insert', 'flash', 'wait', 'restart'])
+
+/** The camera steps as the list shows them: the flash steps of a firmware install become one item, the slides. */
+function listed(steps: Job['camera_steps']): ({ id: string; text: string } | 'flash')[] {
+  if (!steps.some((step) => step.id === 'flash')) return steps
+  const first = steps.findIndex((step) => FLASH_IDS.has(step.id))
+  return [...steps.slice(0, first), 'flash', ...steps.slice(first).filter((step) => !FLASH_IDS.has(step.id))]
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -484,7 +497,6 @@ function BuildStep(props: {
 /** The steps on the camera come from the server (`epm2mod serve`), the same as the command line prints. */
 function InstallStep(props: {
   job: Job
-  cardName: string
   noStabilizer: boolean
   onZip: () => void
   onRestart: () => void
@@ -502,7 +514,7 @@ function InstallStep(props: {
           ? 'The film simulations are'
           : 'The Olympus art filters are',
       }[job.firmware]
-  const flash = job.camera_steps.findIndex((step) => step.id === 'flash') + 1
+  const steps = listed(job.camera_steps)
   return (
     <Step
       title={films ? 'Load on the camera' : 'Install on the camera'}
@@ -522,7 +534,7 @@ function InstallStep(props: {
           ? props.noStabilizer
             ? `The zip with ${NO_STABILIZER} is ready.`
             : 'The zip is ready.'
-          : `${what} on the SD card${props.cardName ? ` ${props.cardName}` : ''}.`}
+          : `${what} on the SD card.`}
       </p>
       {zip && (
         <button type="button" onClick={props.onZip} className={`${primary} w-full`}>
@@ -531,15 +543,27 @@ function InstallStep(props: {
         </button>
       )}
       <ol aria-label="Install steps" className="list-decimal space-y-2 pl-5">
-        {job.camera_steps.map((step) => (
-          <li key={step.id}>{step.text}</li>
-        ))}
+        {steps.map((step) =>
+          step === 'flash' ? (
+            <li key="flash" className="space-y-2">
+              <p>Update the camera&apos;s firmware:</p>
+              <FlashSteps />
+            </li>
+          ) : step.id === 'check-firmware' ? (
+            <li key={step.id} className="space-y-2">
+              <p>{step.text}</p>
+              <div className="max-w-xs">
+                <FlashDrawing step={FIND_MENU} />
+              </div>
+            </li>
+          ) : (
+            <li key={step.id}>{step.text}</li>
+          ),
+        )}
       </ol>
       {job.slots.length > 0 && <ArtMenu title="The ART menu after Load Looks" slots={job.slots} />}
       <p className="text-ink-soft text-sm">
-        {films
-          ? 'If there is no Load Looks row, install EPM2Mod first.'
-          : `If the camera starts normally, turn it off and repeat step ${String(flash)}.`}{' '}
+        {films && 'If there is no Load Looks row, install EPM2Mod first. '}
         <a className="hover:text-ink underline" href={HELP}>
           Install guide
         </a>
@@ -724,7 +748,6 @@ export default function App() {
           <InstallStep
             job={job}
             noStabilizer={noStabilizer(state)}
-            cardName={cards.find((c) => c.path === job.card && c.name !== '')?.name ?? ''}
             onZip={downloadZip}
             onFinish={() => {
               api.quit().then(() => {

@@ -13,7 +13,8 @@
     "./test/setup": "./src/test/setup.ts"
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "flash-docs": "FLASH_DOCS=write vitest run flashSvgs"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",
