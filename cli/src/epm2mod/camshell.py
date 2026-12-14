@@ -64,15 +64,16 @@ NEVER = {
     "test, k01 and k02 store or erase a BASIC script in flash, l09 clears the damage record, l10 and l11 update "
     "the firmware, A01 never gives the shell back, A02 powers off, the q group drives tasks, timers and raw "
     "memory copies",
-    r"^prm (setval|setstr|set_def|clear|psave|pload|erase|fmem)": "writes, clears, erases or reloads the "
-    "parameter stores; some of them are kept in flash",
+    r"^prm (setval|setstr|set_def|clear|psave(?! 8\Z)|pload|erase|fmem)": "writes, clears, erases or reloads the "
+    "parameter stores; some of them are kept in flash (only `prm psave 8`, the power-off save of the MODE bank, is allowed)",
     r"^flash": "reads and writes the flash memory that holds the firmware and the stored settings",
     r"^:": "a bare colon switches the console to the S_SHELL pass-through, outside the guarded shell",
     r"^(bas|shell|pwr off|pwr standby)\b": "bas stores BASIC programs in flash; shell enters the memory monitor "
     "and does not give the prompt back; pwr off and pwr standby stop the camera",
     r"^mcon if (standard_reset|full_reset|save_|clear_)": "resets all settings, or writes or clears a Myset bank",
-    r"^(app key (zu|q)|ui key skey (10|135) [01]|app evstat 20[01]00(0a|87))\Z": "playback (key 135) faulted the "
-    "lab, so the next line got no prompt; magnify (key 10) after playback stopped the lab's shell",
+    r"^(app key (zu|q)|ui key skey 10 [01]|app evstat 20[01]00(0a|87))\Z": "playback through app key q or evstat "
+    "faulted the lab, so the next line got no prompt; magnify (key 10) after playback stopped the lab's shell (the "
+    "playback key's own two lines, ui key skey 135 0 and 1, are an allow-list entry with their camera record)",
 }
 #: When the camera stops answering (pyusb raises an OSError on a timeout or a lost device), do this.
 HUNG = "the camera did not answer within 5 s: pull the USB cable and switch the camera off and on"
