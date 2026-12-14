@@ -49,7 +49,8 @@ To evaluate a run, use `uv run --with pillow --with numpy --with rawpy python to
 | `CARD` | A card file was deleted, or a file not declared in the plan was added or changed |
 | `LOG` | The Debug Log has a different number of new sessions than planned, or contains a firmware error that is neither a stock code nor declared |
 | `WEAR` | The USB attaches, shutter count increase, or flashes exceed the plan's budget |
-| `HEAT` | A read is missing its temperature, a read or sample shows LOCK, the session did not end cleanly, or a run over 10 minutes went more than 90 s without a sample |
+| `HEAT` | A read is missing its temperature, a read or sample shows LOCK, or the session did not end cleanly |
+| `SNAP` | A snapshot has a trigger the plan does not declare, or snapshots are further apart than the plan's interval plus 30 s. In a heavy phase, the phase is not declared, a snapshot lacks the phase's name, or snapshots are further apart than the phase's interval plus 30 s |
 | `RATE`, `GAP`, `SPAN`, `SIZE` | The served frames are slower than the plan's rate, have a longer gap, cover less time, or have a different size |
 | `MOVIE` | The movie has less than 1 MB per second, was not read back in full, lacks `ftyp` at bytes 4 to 8, or lacks a `moov` box |
 

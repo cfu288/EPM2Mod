@@ -137,7 +137,25 @@ Before a run, its plan states:
   - the Debug Log sessions and error codes;
   - the maximum number of USB attaches, shutter presses, and flashes.
 
-During the run, the run tool records both its results and its side effects in a single raw run file. It reads them at the start, once a minute during long runs, and at the end:
+During a run, the run tool records both its results and its side effects in a single raw run file. By default, it takes a snapshot of them every 60 s. It also takes a snapshot at each key moment of the run:
+
+- the start and the end;
+- a muxer table reset;
+- a photo;
+- a restart or reconnect;
+- a temperature state change;
+- the midpoint;
+- just before a stop rule ends the run.
+
+Because heat, battery, and heap change most under load, snapshots are taken where the load is. A plan declares its heavy phases. The run tool takes a snapshot at the start and end of each one and every 30 s while it lasts:
+
+- focus peaking;
+- an ART BKT or RAW Data Edit develop, with a snapshot before it and after each develop;
+- a long movie recording, interval shooting, the Level Gauge, or the webcam stream itself.
+
+Each snapshot is tagged with its trigger, and any snapshot taken during a heavy phase is also tagged with the phase's name. The default interval, triggers, and phases are defined in `tools/release-test/expected.json` "live" "snapshots", and each plan can override them. A card-script run follows the same rule. Its Debug Log events mark its heavy phases: `pk_stats` for focus peaking, `iso_frame_tone` for a develop and the interval events.
+
+The start and end snapshots hold every item below. The snapshots between them hold the temperature and the battery, and for a stream its frame rate:
 
 - temperature: the raw body thermistor and the image sensor's reading;
 - the camera's temperature state (SAFE, WARNING or LOCK);

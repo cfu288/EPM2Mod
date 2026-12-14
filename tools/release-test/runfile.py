@@ -8,8 +8,12 @@ A run tool (live_webcam.py, live_movie.py, live_app.sh) writes one JSON file per
   settings table, battery, temperature (raw body thermistor, sensor reading and level, the firmware's state SAFE,
   WARNING or LOCK, the sensor's warn and lock thresholds), card files (name: size), free bytes, build label and the
   decoded Debug Log events;
-- ``samples``: one row a minute during the run (temperature, battery, frame rate and longest gap of that minute), the
-  rows `tools/webcam-report/graph.py` draws;
+- ``samples``: the snapshots during the run (temperature, battery, frame rate and longest gap since the last), each
+  with its ``trigger``: "interval" (every expected.json "live" "snapshots" "every" s, 60 by default) or the event
+  that took it (table_reset, photo, restart, reconnect, temperature_state, midpoint, stop_rule, phase_start,
+  phase_end), and ``phase``, the heavy phase it falls in, if any; the rows `tools/webcam-report/graph.py` draws;
+- ``phases``: the heavy phases of the run as the run tool measured them (name, from, to: s), such as focus peaking,
+  an ART BKT or RAW Data Edit develop, or the webcam stream;
 - ``usb``: the attach and detach events of the camera that the Mac's USB registry showed during the run;
 - ``live_view_s``, and the raw measurements of the run's own result: ``stream`` (each served frame's time, the
   frame size) or ``movie`` (size, seconds recorded, bytes read back, the first 16 bytes, the offset of "moov");
@@ -26,8 +30,11 @@ CARD   no card file was deleted, and every file added or changed matches a patte
 LOG    the sessions new in the end read's Debug Log number "log" "sessions", and their firmware errors are the stock
        DMA codes or in "log" "errors"
 WEAR   the USB attach events, the shutter rise and the build label changes (a flash) are within "budget"
-HEAT   every read has a temperature, no read or sample has the state LOCK, the session ended clean, and a run over
-       10 minutes has a sample at least every 90 s from start to end
+HEAT   every read has a temperature, no read or sample has the state LOCK, and the session ended clean
+SNAP   every sample has a trigger of the plan's "snapshots" "triggers" (or "interval"); from the start read to the
+       end read no two snapshots are more than "every" + 30 s apart; every heavy phase is one the plan's "snapshots"
+       "phases" declares, each sample inside it carries its name, and inside it no two snapshots (or its start or end
+       and a snapshot) are more than the phase's "every" + 30 s apart
 RATE, GAP, SPAN, SIZE (stream): served frames a second, the longest gap between two, the time from the first to the
        last, and the frame size, against "stream"
 MOVIE  (movie): at least 1 MB a second, every byte read back, "ftyp" at bytes 4 to 8, a "moov" box
@@ -40,8 +47,8 @@ import json
 SCHEMA = "epm2-run/1"
 STOCK_ERRORS = {"0x19000C02", "0x19000C03"}  # DMA copy with cached addresses: stock, every start
 MOVIE_BYTES_PER_S = 1_000_000  # a 1080p movie is about 2.5 MB/s (cammovie.MOVIE_BYTES_PER_S)
-SAMPLE_EVERY = 90.0  # a minute's sample, with 30 s for a slow read
-LONG_RUN = 600.0  # runs longer than this record and graph their temperature trend
+SLACK = 30.0  # a snapshot may come this much later than its interval: a slow read
+LONG_RUN = 600.0  # runs longer than this get the trend graph
 
 
 def digest(doc):
@@ -133,7 +140,8 @@ def check(doc, want, sha256):
             if used[k] > budget[k]]
     out.append(("WEAR", "; ".join(over)))
 
-    out.append(("HEAT", heat(doc, start, end)))
+    out.append(("HEAT", heat(doc)))
+    out.append(("SNAP", snap(doc, start, end, want["snapshots"])))
     if "stream" in want:
         out += stream(doc.get("stream", {}), want["stream"])
     if "movie" in want:
@@ -141,7 +149,7 @@ def check(doc, want, sha256):
     return out
 
 
-def heat(doc, start, end):
+def heat(doc):
     """HEAT: the reason, or ''."""
     reads = doc.get("reads", [])
     why = []
@@ -152,12 +160,34 @@ def heat(doc, start, end):
         why.append("the camera reached LOCK (its heat shutdown)")
     if doc.get("ended") != "clean":
         why.append("the session did not end clean: %s" % doc.get("ended"))
-    length = end["at"] - start["at"]
-    if length > LONG_RUN:
-        times = [start["at"]] + sorted(s["at"] for s in doc.get("samples", [])) + [end["at"]]
+    return "; ".join(why)
+
+
+def snap(doc, start, end, plan):
+    """SNAP: the reason, or ''. ``plan`` is the "snapshots" of expected.json "live": every (s) and triggers."""
+    samples = doc.get("samples", [])
+    why = []
+    bad = sorted({str(s.get("trigger")) for s in samples} - {"interval"} - set(plan["triggers"]))
+    if bad:
+        why.append("snapshots with a trigger the plan does not declare: %s" % bad)
+    times = [start["at"]] + sorted(s["at"] for s in samples) + [end["at"]]
+    gap = max(b - a for a, b in zip(times, times[1:]))
+    if gap > plan["every"] + SLACK:
+        why.append("%.0f s without a snapshot (at most %.0f s)" % (gap, plan["every"] + SLACK))
+    for p in doc.get("phases", []):
+        name, first, last = p["name"], p["from"], p["to"]
+        if name not in plan["phases"]:
+            why.append("heavy phase %r is not declared in the plan" % name)
+            continue
+        inside = sorted(s["at"] for s in samples if first <= s["at"] <= last)
+        untagged = [s["at"] for s in samples if first <= s["at"] <= last and s.get("phase") != name]
+        if untagged:
+            why.append("snapshots in phase %r without its name, at %s s" % (name, untagged[:3]))
+        every = plan["phases"][name]["every"] + SLACK
+        times = [first] + inside + [last]
         gap = max(b - a for a, b in zip(times, times[1:]))
-        if gap > SAMPLE_EVERY:
-            why.append("a %.0f s run has %.0f s without a temperature sample (at most %.0f s)" % (length, gap, SAMPLE_EVERY))
+        if gap > every:
+            why.append("phase %r: %.0f s without a snapshot (at most %.0f s)" % (name, gap, every))
     return "; ".join(why)
 
 

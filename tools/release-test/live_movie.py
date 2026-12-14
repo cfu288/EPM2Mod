@@ -36,7 +36,7 @@ def movies(link):
     return found
 
 
-raw, ended, took, shooting = {}, "clean", 0.0, None
+raw, ended, took, shooting, phases = {}, "clean", 0.0, None, []
 link = macptp.open_mtp(sides.ALLOW)
 try:
     rec = cammovie.MovieRecorder(link, camrecipes.Cam(link, say=lambda t: print(t, flush=True)))
@@ -49,6 +49,7 @@ try:
     time.sleep(seconds)
     rec._press("stop (a normal movie)")
     took = time.monotonic() - pressed
+    phases = [{"name": "movie", "from": round(pressed - began, 1), "to": round(pressed - began + took, 1)}]
     camrecipes.wait_card_idle(rec.cam, 30.0)
     time.sleep(3.0)  # the camera closes the file after the stop
     print(f"objsync: 0x{camprim.objsync(link):04X}", flush=True)
@@ -69,4 +70,4 @@ finally:
 watch.stop.set()
 end = sides.read_now("end", time.monotonic() - began)
 sides.write(out, kind="movie", plan="movie", build_sha256=opts["--sha256"], setup=sides.setup(opts["--port"], opts["--cable"]),
-            ended=ended, reads=[start, end], samples=[], usb=watch.events, live_view_s=round(live_view, 1), movie=raw)
+            ended=ended, reads=[start, end], samples=[], usb=watch.events, live_view_s=round(live_view, 1), movie=raw, phases=phases)

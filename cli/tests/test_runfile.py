@@ -56,7 +56,7 @@ def webcam(seconds: float = 3600.0) -> dict[str, Any]:
         "setup": {"mac": "Mac", "port": "direct", "cable": "stock"},
         "ended": "clean",
         "reads": [read("start", 0.0), read("end", seconds)],
-        "samples": [dict(temperature(), at=60.0 * m) for m in range(1, int(seconds // 60) + 1)],
+        "samples": [dict(temperature(), at=60.0 * m, trigger="interval") for m in range(1, int(seconds // 60) + 1)],
         "usb": [],
         "live_view_s": seconds,
         "stream": {"served": served, "width": 1920, "height": 1080},
@@ -222,10 +222,55 @@ class FailureTests(unittest.TestCase):
         doc["reads"][0]["temperature"] = {}
         self.assertEqual(failed(doc), {"HEAT"})
 
-    def test_heat_samples_missing_in_a_long_run(self) -> None:
+    def test_snap_snapshots_missing(self) -> None:
         doc = webcam()
-        doc["samples"] = doc["samples"][:10] + doc["samples"][20:]
-        self.assertEqual(failed(doc), {"HEAT"})
+        doc["samples"] = doc["samples"][:10] + doc["samples"][12:]
+        self.assertEqual(failed(doc), {"SNAP"})
+
+    def test_snap_trigger_not_declared(self) -> None:
+        doc = webcam()
+        doc["samples"][5]["trigger"] = "whenever"
+        self.assertEqual(failed(doc), {"SNAP"})
+
+    def test_snap_event_trigger_passes(self) -> None:
+        doc = webcam()
+        doc["samples"].append(dict(temperature(), at=1234.5, trigger="table_reset"))
+        self.assertEqual(failed(doc), set())
+
+    def test_snap_heavy_phase_dense_passes(self) -> None:
+        doc = self.phase_run()
+        self.assertEqual(failed(doc), set())
+
+    def test_snap_heavy_phase_not_declared(self) -> None:
+        doc = self.phase_run()
+        doc["phases"][0]["name"] = "peaking"
+        for row in doc["samples"]:
+            if row.get("phase"):
+                row["phase"] = "peaking"
+        self.assertEqual(failed(doc), {"SNAP"})
+
+    def test_snap_heavy_phase_untagged(self) -> None:
+        doc = self.phase_run()
+        del next(r for r in doc["samples"] if r.get("phase"))["phase"]
+        self.assertEqual(failed(doc), {"SNAP"})
+
+    def test_snap_heavy_phase_sparse(self) -> None:
+        doc = self.phase_run()
+        doc["samples"] = [r for r in doc["samples"] if not 640 < r["at"] < 720]  # 80 s without a snapshot
+        self.assertEqual(failed(doc), {"SNAP"})
+
+    @staticmethod
+    def phase_run() -> dict[str, Any]:
+        """A webcam run whose stream is a heavy phase from 600 s to 1200 s, with a snapshot every 30 s in it."""
+        doc = webcam()
+        doc["phases"] = [{"name": "stream", "from": 600.0, "to": 1200.0}]
+        for row in doc["samples"]:
+            if 600 <= row["at"] <= 1200:
+                row["phase"] = "stream"
+        doc["samples"] += [
+            dict(temperature(), at=630.0 + 60 * i, trigger="interval", phase="stream") for i in range(10)
+        ]
+        return doc
 
     def test_rate_slow_stream(self) -> None:
         doc = webcam()
