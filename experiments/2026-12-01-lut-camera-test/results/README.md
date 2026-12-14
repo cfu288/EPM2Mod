@@ -263,3 +263,21 @@ The cause is the Pin Hole entry, not the fit or the model (verified):
 
 So every film simulation in the Pin Hole entry gets a green-yellow tint on the camera. The fix is in the firmware:
 set Pin Hole's white balance pairs to 1.0 when the entry has a film, as for Pale&Light Color.
+
+## Run 11 (2026-12-14, 15:02-15:04 UTC, checkout ed207dba, build webcam-7)
+
+`epm2mod lut camera-check --log ~/lut11.log`, exit 1. This run tests the event-endpoint read on the Linux MTP link,
+and it passed: the shell answered all the way through.
+
+- ACT 1, K 0. Saves 1 to 13 took 34.1 s, the run stopped after 13 saves, and DOWN: No and OK: No followed. The half
+  press after them gave GUI 0x5000 (run 10: 0x5100), and the run went on.
+- "develop: objsync done; 14 ObjectAdded events heard" (13 JPEGs and one more event), then 13 JPEGs read
+  (PC140001-13.JPG, 6.0-6.5 MB) in 9.6 s.
+- The 26 settings were written back with no "not written back" line, the camera switched back to Storage in 2.9 s,
+  and the card was put back: DCIM/101OLYMP 24 files, 102OLYMP empty, no 103OLYMP, EPM2LOOK.BIN fa7d950a...a199.
+- Natural against the model's reading: 0.00. ART 1 to 5 and 7 to 12 pass every group (camera-model 0.35 to 0.90).
+  ART 6 fails all 11 groups (camera-model 2.49 to 5.94), as predicted from run 10. No other slot is over its limit.
+- After the run, `app Get_CameraUserInfo 10` answered `value:5` over the cable. EXIF WB_RBLevels of the ART 6 JPEG
+  (the 7th) reads 506 424 256 256; the JPEGs before and after it read 520 470.
+
+Raw output: `.local/lut-runs/run11.out`; JPEGs in `.local/lut-runs/run11-jpegs/` with SHA256SUMS (not in git).
