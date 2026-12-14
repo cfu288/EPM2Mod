@@ -59,7 +59,8 @@ console.log('image', process.argv[2], 'sha256', sha, 'size', img.length);
 console.log('boot', JSON.stringify(r));
 
 function op(code, params = [], payload = null) {
-  if (WRITES.has(code) || !(code in H)) throw new Error(`refused: op 0x${code.toString(16)} is not a read-only check op`);
+  if (code === 0x9123 && process.env.LABWRITE) H[code] = 0x7F092453;  // lab only: the update op, into the lab's flash view
+  else if (WRITES.has(code) || !(code in H)) throw new Error(`refused: op 0x${code.toString(16)} is not a read-only check op`);
   const disp = (H[code] - PAD) | 0;
   e.wr(PAD, Uint8Array.from([0xFC, 0xFF, disp & 255, (disp >> 8) & 255, (disp >> 16) & 255, (disp >>> 24) & 255, 0xCB]));
   for (let a = REQ; a < REQ + 0x200; a += 4) e.w32(a, 0);
@@ -100,6 +101,7 @@ if (!control) {
   console.log('check results:', JSON.stringify(replies));
   console.log('FIRMUP_SRV posts:', JSON.stringify(posts));
   show('0x9120 after the check', op(0x9120));
+  if (process.env.LABWRITE) { show('0x9123 (lab)', op(0x9123)); for (let i = 0; i < 20; i++) { run(5000); const st = op(0x9122); console.log(`lab ${(e.labMs() - t0).toFixed(0)} ms: 0x9122 ${hex(st.params[0])} state ${e.r32(0xA06E0300)} flash ops ${e.flashLog.length - flashBefore}`); } }
 }
 r = run(Math.max(0, t0 + SPAN - e.labMs()));
 console.log('run after the sequence:', JSON.stringify(r), 'lab ms', (e.labMs() - t0).toFixed(0));

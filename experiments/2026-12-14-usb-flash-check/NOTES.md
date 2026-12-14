@@ -44,3 +44,24 @@ with peek and does not rely on 0x9122 alone.
 The probe is in `scripts/flashcheck.py`. Its `CheckLink` sends only 0x911C, 0x9125, 0x9119, 0x9121, 0x9122, and peek 0x9484, enforcing their parameter counts and data phases. It blocks 0x9123, 0x9117, and every other op before anything reaches the cable, and a self-test verifies this on every start. `check` refuses to send if the file's sha256 or the camera's build label does not match the expected values. It polls for up to 180 s and stops when 0xA06E02EE becomes 1, when 0x9122 stops returning 1, or when the state leaves 1. It reads the TPC variables with peek because the state stays 1 in the lab run (section 2).
 
 Pass criteria: 0xA06E02EE = 1 after the check; the label and the list of block-0 pages that differ from the image match before the check, after it, and after a restart (restarting reloads block 0 from flash); the settings snapshot is unchanged; and one photo succeeds with `epm2mod camera tether --shoot 1` after switching back to MTP.
+
+## 4. The write (scripts/flashwrite.py), 2026-12-14
+
+Asked by the owner through the coordinator: write webcam-5 (label 2027.02.07) over USB on a camera that runs webcam-6
+(2027.02.09), so that the label shows the write.
+
+- **0x9123 or 0x9117.** Builder A registers both with one handler, 0x7F092453 (a2 = 0x7F092453 for `mov 0x9123,d0` at
+  0x7F0898C7 and `mov 0x9117,d0` at 0x7F0898D6) (V code). The script sends 0x9123, the op of the PEN-F host
+  (oly_fw_analysis USB_UPDATE.md).
+- **What 0x9123 does (V code).** It needs only 0xA06E02EC (upload complete), not 0xA06E02EE (check passed). It sets
+  setting 40977 = 1, reads it back, and posts app event 0x06000001. The type 4 post to FIRMUP_SRV (0x7F091DF0) comes
+  after that event (I: through the application). The script sends 0x9123 only after 0xA06E02EE = 1 in the same
+  session.
+- **Guards.** The image's sha256 is webcam-5 or webcam-6 Disable IBIS (both passed hookcheck, boot-test and
+  update-path-test, camera log 2026-12-14). The camera's label is one of theirs. `pwr get_src` is not 0x200 (the
+  value on battery, camera 2026-12-07; the value on mains: U). `WriteLink` lets 0x9123 through once, after the check;
+  0x9117 and a second 0x9123 are refused.
+- **Log.** Every step is appended to results/NAME.jsonl as it happens: label, power, the check, 0x9123's answer, and
+  each change of 0x9122 and of the update variables until the camera stops answering.
+
+LAB_WRITE
