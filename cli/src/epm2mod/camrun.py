@@ -13,11 +13,12 @@ and closed it (camera 2026-12-14, webcam-5).
 
 What the cable runner cannot do as the card runner does: a ``set`` or ``shell`` line that the camera shell's
 allow-list refuses (``data/cam/allow.json``) ends the run with ``REFUSED`` and the line; ``expect ret`` has no value
-(the shell's return code is the card runner's), so its criterion has NO RECORD.
+comes from the status a ``file`` line prints, and has no value for other lines (NO RECORD).
 """
 
 from __future__ import annotations
 
+import re
 import struct
 import time
 from collections.abc import Callable
@@ -150,6 +151,10 @@ def run(
                 result.value = camprim.get_setting(link, op.args[0], stored=False)
             elif op.kind == "shell":
                 result.answer = camprim.shell(link, op.args[0])
+                # the card runner's return value of a line; over the cable, the status a `file` line prints
+                # (inferred: `file memdump` answers "status = 0x0000" when it wrote the dump)
+                status = re.search(r"status = 0x([0-9A-Fa-f]+)", result.answer)
+                result.ret = int(status.group(1), 16) if status else None
         except PermissionError as error:
             notes.stopped = (
                 f"line {op.line}: the camera shell's allow-list refused it ({error})"

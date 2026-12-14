@@ -17,7 +17,9 @@
   "LINES": "Focus peaking shows its lines in MF live view.",
   "GATE": "The Debug Log does not fill with the same entry while the peaking lines show.",
   "B50": "Each ART BKT picture records the name of its film simulation.",
-  "LIST": "The mode screen marks the Myset that is on."
+  "LIST": "The mode screen marks the Myset that is on.",
+  "HLP": "The help box of Mysets for iAUTO shows its sentence, as in the emulator.",
+  "STK": "The Button Function screen with Fn on Myset1 looks as in the emulator."
  },
  "release-2": {
   "PRE": "The script starts from live view in P, A, S or M.",

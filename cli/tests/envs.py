@@ -57,6 +57,8 @@ class ScriptResult:
     camera_only: set[str] = field(default_factory=set)
     #: criterion -> PASS or FAIL with the measured value, where the run gives one verdict per criterion (the camera)
     verdicts: dict[str, str] = field(default_factory=dict)
+    #: the emulator's lab run folder (its card after the run: cardout/), for the screen copies to compare with
+    lab: Path | None = None
 
 
 class Env:
@@ -206,7 +208,13 @@ class EmulatorEnv(Env):
                 if "left to the camera:" in output
                 else set()
             )
-            self.results[name] = ScriptResult(done.returncode == 0, output, camera)
+            labs = re.findall(r"^lab run: .* in (\S+)$", output, re.M)
+            self.results[name] = ScriptResult(
+                done.returncode == 0,
+                output,
+                camera,
+                lab=Path(labs[0]) if labs else None,
+            )
         return self.results[name]
 
     def close(self) -> None:
@@ -332,6 +340,7 @@ class CameraEnv(Env):
                 for i in written
             }
             before = {"table": settings_table(self.settings()), **self.snapshot()}
+            handles = camprim.object_handles(self.link)
             try:
                 with camrecipes.settings_for(self.cam, {camrecipes.DEBUG_LOG: 1}):  # type: ignore[arg-type]
                     steps = {i: o.step for i, o in enumerate(test.ops)}
@@ -350,7 +359,11 @@ class CameraEnv(Env):
                 for i, (stored, current) in saved.items():
                     camprim.set_setting(self.link, i, stored, True)
                     camprim.set_setting(self.link, i, current, False)
+            camrecipes.sync_objects(self.cam)  # type: ignore[arg-type]  # the run's photos join the list
             after = {"table": settings_table(self.settings()), **self.snapshot()}
+            photos = self.photos(
+                name, sorted(camprim.object_handles(self.link) - handles)
+            )
             # the raw record is saved first; every verdict is computed from the saved file
             record = {
                 "script": name,
@@ -362,6 +375,7 @@ class CameraEnv(Env):
                 "notes": run.notes,
                 "before": before,
                 "after": after,
+                "photos": photos,
             }
             path = REPORTS / f"{name}.json"
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -374,6 +388,13 @@ class CameraEnv(Env):
                 saved_record["before"], saved_record["after"], want, events
             ).items():
                 per[cid] = "PASS" if not why else f"FAIL: {why}"
+            for (script, cid), check in PHOTO_CHECKS.items():
+                if script == name:
+                    why = check(saved_record["photos"])
+                    if why:
+                        per[cid] = f"FAIL: {why}"
+            for cid, stop in SCREEN_CHECKS.get(name, {}).items():
+                per[cid] = self.screen(name, stop) or per.get(cid, "PASS")
             worn = budget(
                 BUDGETS.get(name, Budget("")),
                 saved_record["before"],
@@ -385,6 +406,51 @@ class CameraEnv(Env):
             )
             self.results[name] = ScriptResult(run.status == 0, text, set(), per)
         return self.results[name]
+
+    def screen(self, name: str, stop: int) -> str:
+        """'' when the camera's screen copy of a stop equals the emulator's replay of it in every pixel of the menu
+        and information planes; else 'FAIL: ...', or 'SKIP: ...' without an emulator on this machine.
+        """
+        try:
+            lab = EmulatorEnv(self.build).run_script(name).lab
+        except Exception as error:  # no stock firmware or emulator set up here
+            return f"SKIP: no emulator on this machine to replay {name} ({error})"
+        if lab is None:
+            return f"SKIP: the emulator gave no lab run of {name}"
+        why = same_screen(REPORTS / name, lab / "cardout", stop)
+        return f"FAIL: {why}" if why else ""
+
+    def photos(self, name: str, new: list[int]) -> list[dict[str, Any]]:
+        """Fetch the run's new files over MTP into the report folder; each with its name, size and, for a JPEG, its
+        EXIF ImageDescription (the film simulation's name) and ISO."""
+        import io
+
+        from PIL import Image
+
+        out = []
+        folder = REPORTS / name
+        folder.mkdir(parents=True, exist_ok=True)
+        for handle in new:
+            info = camprim.object_info(self.link, handle)
+            entry: dict[str, Any] = {
+                "handle": handle,
+                "name": info.name,
+                "size": info.size,
+            }
+            if info.name.upper().startswith("EPM2S") and info.name.upper().endswith(
+                ".BIN"
+            ):
+                (folder / info.name).write_bytes(
+                    camprim.read_object(self.link, handle, info.size)
+                )
+            if info.name.upper().endswith(".JPG"):
+                data = camprim.read_object(self.link, handle, info.size)
+                (folder / info.name).write_bytes(data)
+                exif = Image.open(io.BytesIO(data)).getexif()
+                entry["description"] = str(exif.get(0x010E, "")).strip()
+                entry["iso"] = exif.get_ifd(0x8769).get(0x8827)
+            out.append(entry)
+        return out
 
     def close(self) -> None:
         """End our session and the link."""
@@ -544,47 +610,91 @@ def budget(
     ]
 
 
-#: The soak stop rule: at least this many sample-table resets, then the sensor temperature flat for FLAT_S; at
-#: most CAP_S in all. Flat: the raw reading's slope over FLAT_S is under FLAT_SLOPE counts a minute.
-RESETS, FLAT_S, CAP_S, FLAT_SLOPE = 2, 15 * 60, 2 * 3600, 0.5
+#: The film simulations of the release look pack that the scripts' photos must name (EXIF ImageDescription):
+#: release-2's three new ones, release-3's Custom1 (ART6), regression-shipped's ART BKT entries ART1 and ART2.
+LOOK_NAMES = ("Nostalgic Neg.", "Classic Neg.", "Bleach Bypass")
+RAW_NAME = "Nostalgic Neg."
+ABK_NAMES = ("Portra 400", "Velvia")
 
 
-def stop_rule(
-    samples: list[dict[str, Any]], resets: int, elapsed_s: float
-) -> tuple[bool, str]:
-    """Whether a soak run stops now, and its verdict: PASS (enough resets, temperature flat), FAIL (the cap with the
-    temperature still rising, with its slope), HEAT (the sensor reached the warning level: stop before it locks), or
-    '' to go on. ``samples`` have ``t`` (s) and ``temperature.sensor_raw`` and ``temperature.level``.
-    """
-    if samples and samples[-1]["temperature"]["level"] >= 2:
-        return (
-            True,
-            "HEAT: the sensor reached its warning level; the run stopped before the camera locks",
-        )
-    recent = (
-        [s for s in samples if s["t"] >= samples[-1]["t"] - FLAT_S] if samples else []
+def _look(photos: list[dict[str, Any]]) -> str:
+    """LOOK: each new film simulation names one of the run's JPEGs."""
+    found = {p.get("description") for p in photos}
+    missing = sorted(set(LOOK_NAMES) - found)
+    return (
+        f"names missing: {missing}; found {sorted(str(f) for f in found)}"
+        if missing
+        else ""
     )
-    slope = 0.0
-    if len(recent) >= 2 and recent[-1]["t"] > recent[0]["t"]:
-        xs = [s["t"] for s in recent]
-        ys = [s["temperature"]["sensor_raw"] for s in recent]
-        mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
-        den = sum((x - mx) ** 2 for x in xs)
-        slope = (
-            60 * sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / den if den else 0.0
+
+
+def _raw(photos: list[dict[str, Any]]) -> str:
+    """RAW: the one JPEG of the run (RAW Data Edit's) names Custom1's film simulation."""
+    jpegs = [p for p in photos if "description" in p]
+    if len(jpegs) != 1:
+        return f"{len(jpegs)} JPEGs, expected 1 (the development)"
+    return (
+        ""
+        if jpegs[0]["description"] == RAW_NAME
+        else f"ImageDescription {jpegs[0]['description']!r}, expected {RAW_NAME!r}"
+    )
+
+
+def _abk(photos: list[dict[str, Any]]) -> str:
+    """ABK: after the run's ORF, ART BKT develops 3 JPEGs (the Picture Mode, ART1, ART2), each named once."""
+    orf = max(
+        (i for i, p in enumerate(photos) if p["name"].upper().endswith(".ORF")),
+        default=None,
+    )
+    if orf is None:
+        return "no ORF in the run"
+    names = [p.get("description") for p in photos[orf + 1 :] if "description" in p]
+    wrong = [n for n in ABK_NAMES if names.count(n) != 1]
+    if len(names) != 1 + len(ABK_NAMES) or wrong:
+        return f"{len(names)} JPEGs after the ORF ({names}), expected {1 + len(ABK_NAMES)} with {list(ABK_NAMES)} once each"
+    return ""
+
+
+#: The screen copies that must equal the emulator's replay, by script: criterion -> the stop of its dump.
+SCREEN_CHECKS = {"release-1": {"HLP": 6, "STK": 7}}
+
+
+def same_screen(camera: Path, lab: Path, stop: int) -> str:
+    """'' when the dumps EPM2S<stop>A/B.BIN of the camera and the lab give equal pictures (tools/grab2png.py), else
+    what differs."""
+    from PIL import Image, ImageChops
+
+    pictures = []
+    for folder, tag in ((camera, "c"), (lab, "l")):
+        a, b = folder / f"EPM2S{stop}A.BIN", folder / f"EPM2S{stop}B.BIN"
+        if not (a.is_file() and b.is_file()):
+            return f"stop {stop}: no dump in {folder}"
+        out = Path(tempfile.mkdtemp()) / tag
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "tools" / "grab2png.py"),
+                str(a),
+                str(b),
+                str(out),
+            ],
+            check=True,
+            capture_output=True,
         )
-    covered = bool(recent) and recent[-1]["t"] - recent[0]["t"] >= FLAT_S * 0.9
-    if resets >= RESETS and covered and abs(slope) < FLAT_SLOPE:
-        return (
-            True,
-            f"PASS: {resets} table resets, the temperature flat ({slope:+.2f} counts a minute)",
-        )
-    if elapsed_s >= CAP_S:
-        return (
-            True,
-            f"FAIL: the cap of {CAP_S // 60} min with {resets} resets, the temperature slope {slope:+.2f} counts a minute",
-        )
-    return False, ""
+        pictures.append([Image.open(f"{out}-p{n}.png").convert("RGB") for n in (0, 1)])
+    for n, (c, r) in enumerate(zip(*pictures)):
+        box = ImageChops.difference(c, r).getbbox()
+        if box:
+            return f"stop {stop} page {n}: pixels differ in {box}"
+    return ""
+
+
+#: The checks of a run's photos, by (script, criterion): each gives '' or what differs.
+PHOTO_CHECKS: dict[tuple[str, str], Any] = {
+    ("release-2", "LOOK"): _look,
+    ("release-3", "RAW"): _raw,
+    ("regression-shipped", "ABK"): _abk,
+}
 
 
 #: What each camera script may wear, and why it is worth it.

@@ -84,6 +84,8 @@ def criterion(env: Env, measure: Measure, script: str, cid: str) -> None:
         )
     result = env.run_script(script)  # type: ignore[attr-defined]
     if cid in result.verdicts:
+        if result.verdicts[cid].startswith("SKIP:"):
+            pytest.skip(f"{env.name}: {result.verdicts[cid][6:]}")
         measure(cid, result.verdicts[cid], "PASS")
         return
     if cid in result.camera_only:

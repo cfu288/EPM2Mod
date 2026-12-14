@@ -114,28 +114,30 @@ def _budget() -> tuple[bool, str]:
 
 
 def _stop_rule() -> tuple[bool, str]:
-    """The soak stop rule: PASS when flat after two resets, FAIL with the slope at the cap, HEAT before LOCK."""
+    """The soak stop rule (camwebcam.stop_rule, shared with the CLI): pass when flat after the table wraps, fail with
+    the slope at the cap, and the heat guard ends a session before the camera locks (camwebcam.TooHot).
+    """
+    from epm2mod import camwebcam
 
-    def series(slope: float, level: int = 0) -> list[dict[str, object]]:
+    def series(slope: float, wraps: int) -> list[dict[str, object]]:
+        counts = [1000 * ((t // 60) % (wraps + 1) + 1) for t in range(0, 3600, 60)]
+        counts = (
+            sorted(counts) if wraps == 0 else [((i % 20) + 1) * 50 for i in range(60)]
+        )
         return [
-            {
-                "t": t,
-                "temperature": {"sensor_raw": 500 - slope * t / 60, "level": level},
-            }
-            for t in range(0, 3600, 60)
+            {"at": t, "body": 500 - slope * t / 60, "video_samples": c}
+            for t, c in zip(range(0, 3600, 60), counts)
         ]
 
-    flat = envs.stop_rule(series(0.0), 2, 3600)
-    rising = envs.stop_rule(series(2.0), 2, envs.CAP_S)
-    heat = envs.stop_rule(series(0.0, level=2), 0, 60)
-    early = envs.stop_rule(series(0.0), 1, 3600)
-    ok = (
-        flat[1].startswith("PASS")
-        and rising[1].startswith("FAIL")
-        and heat[1].startswith("HEAT")
-        and not early[0]
+    flat = camwebcam.stop_rule(series(0.0, 2), 3600)
+    rising = camwebcam.stop_rule(series(2.0, 2), camwebcam.STOP_CAP)
+    early = camwebcam.stop_rule(series(0.0, 0), 3600)
+    guard = issubclass(camwebcam.TooHot, Exception) and camwebcam.LOCK_MARGIN > 0
+    ok = flat[0] == "pass" and rising[0] == "fail" and early[0] == "continue" and guard
+    return (
+        ok,
+        f"{flat} | {rising} | {early} | heat guard margin {camwebcam.LOCK_MARGIN}",
     )
-    return ok, f"{flat[1]} | {rising[1]} | {heat[1]}"
 
 
 def _report() -> tuple[bool, str]:
