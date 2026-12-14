@@ -335,7 +335,7 @@ Menu paths are taken from the guides in `docs/guide/` or the firmware's menu tab
 | 4 | Shutter speed (S and M modes) | Tv in 1/256 EV: 256 per stop, 512 = 1/4 s, 2048 = 1/250 s, 3072 = 1/4000 s | s16, 2304 | 3 | lab (release-4 check) |
 | 6 | ISO | 0 = Auto; 1536 = ISO 200, increasing by 85 or 86 per 1/3 stop up to 3328 | s16, 0 | 3 (4 when info 109 = 2) | camera (camera-1), lab |
 | 9 | White balance | 0 = Auto; 1 = 3000 K (Tungsten): a RAW Data Edit JPEG developed at 1 has EXIF WhiteBalance Manual, LightSource Tungsten and WB_RBLevels 330 808 | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab; camera for 1 (lut-check run 4, 2026-12-14) |
-| 10 | Image quality, Still Picture (Shooting Menu 1) | 1 = LN, 4 = RAW | u8, 1 | 3 | lab |
+| 10 | Image quality, Still Picture (Shooting Menu 1) | 0 = SN, 1 = LN, 2 = LF, 4 = RAW, 5 = MN; with 22 = 1 each JPEG size adds RAW. A RAW Data Edit JPEG at 2 has CompressionFactor 4, at 1 it has 8 | u8, 1 | 3 | lab; lab (menu diff and develop, webcam-5, 2026-12-14) for 0, 2 and 5 |
 | 16 | Unknown; changes with the shooting mode | 0 in P, 1 in S and M; only column 1 changes | u8, 0 | 3 (4 when info 109 = 2) | lab (2026-12-11) |
 | 18 | Unknown | Resetting Myset1 sets its Myset bank value to the default | u8, 1 | 3 | camera (the Reset effect); meaning unknown |
 | 19 | Rec View (Setup Menu) | tenths of a second: 0 = Off, 3 = 0.3 s, 5 = 0.5 s, 20 = 2 s, 255 = Auto | u8, unknown | unknown | lab (2026-12-13, a picker change changed only this value; 0 by cable showed Off) |
@@ -357,14 +357,17 @@ Menu paths are taken from the guides in `docs/guide/` or the firmware's menu tab
 | 80 | Unknown; read by the focus packet builder | Firmware list: 0, 1. A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 82 | USB Mode | 0 = Storage (mounts as a disk immediately), 255 = Auto (camera prompts) | u8, 255 | none | camera (arm scripts) |
 | 85 | AF target position | Position code; 17 and 31 are values written by key presses | u16, 0 | 3 (4 when info 109 = 2) | lab |
+| 105 | Gradation's key: MENU → Shooting Menu 1 → Picture Mode → Natural → ▶ → Gradation | 0 = Normal, 1 = High Key, -1 = Low Key; the menu writes 314 with it | unknown | unknown | lab (menu diff and develop, webcam-5, 2026-12-14) |
 | 108 | Unknown; follows the shooting mode | Same as 43 | u8, 0 | none | lab (2026-12-11) |
 | 111 | Picture Mode | 2 = Natural, 100 = ART1, 101 = ART2, 105 = ART6 | u8, 0 | 3 (4 when info 109 = 1 or 2) | camera (release-2), lab |
-| 159 | One of the camera's ART settings | 0 while an ART Myset is loaded or after Load Looks and ART BKT On; 1 otherwise | u8, 0 | 3 | camera (probe-159b) |
+| 143 | Noise Filter: MENU → SETUP → Custom Menu → E. Exp/Metering/ISO → Noise Filter | -2 = Off, -1 = Low, 0 = Standard, 1 = High (the EXIF NoiseFilter value) | unknown | unknown | lab (menu diff and develop, webcam-5, 2026-12-14) |
+| 159 | Gradation Auto: MENU → Shooting Menu 1 → Picture Mode → Natural → ▶ → Gradation | 1 = Auto, 0 = Normal, High Key or Low Key (key in 105); the menu writes 681 with it. A RAW Data Edit JPEG at 1 has EXIF Gradation "Normal; Auto-Override", at 0 "Normal; User-Selected". 0 while an ART Myset is loaded or after Load Looks and ART BKT On | u8, 0 | 3 | lab (menu diff and develop, webcam-5, 2026-12-14); camera (probe-159b; Auto-Override in lut-check run 9) |
 | 257 | Light Box: MENU → SETUP → Custom Menu → D → ▶/Info Settings → ▶ Info → Light Box | 0 = Off, 1 = On | u8, 0 | 3 | camera, lab |
 | 262 | Unknown; changed with 295 by keys in live view | 10 before, 45 after RAW Data Edit's keys landed in live view; columns 1 and 2 only | unknown | unknown | camera (e2e run 2, release-3); meaning unknown |
 | 273 | Level Gauge: MENU → SETUP → Custom Menu → D → ▶/Info Settings → LV-Info → Level Gauge | 0 = Off, 1 = On | u8, 0 | 3 | camera, lab |
 | 291 | AF Mode, Still Picture (Custom Menu A) | 0 = S-AF, 1 = MF | u8, 0 | 3 (4 when info 109 = 2) | camera, lab |
 | 295 | Live Control's cursor (inferred: a Live Control ISO change writes it) | 10 before, 45 after RAW Data Edit's keys landed in live view; columns 1 and 2 only | unknown | unknown | lab (sdk-api), camera (e2e run 2, release-3) |
+| 314 | Gradation's key, second store | Same as 105 | unknown | unknown | lab (menu diff and develop, webcam-5, 2026-12-14) |
 | 318 | Unknown | Firmware list: 0, 2, 1. A Myset save writes column 4 | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 337 | Last place touched on the mode screen (low half) | 0 after Reset/Myset; 4, then 42 after touching the iAUTO position | u32, 0 | none | camera (myset-panel-12, 13) |
 | 363 | Picture Mode's ART companion | Menu writes 1 with ART1 and 0 with ART2; meaning unknown | u8, 0 | none | lab |
@@ -397,7 +400,7 @@ Menu paths are taken from the guides in `docs/guide/` or the firmware's menu tab
 | 665 | Unknown | unknown | u8, 0 | 3 (4 when info 109 = 2) | unknown |
 | 672 | AF Mode S-AF+MF | 1 with AF Mode S-AF means S-AF+MF | u8, 0 | 3 (4 when info 109 = 2) | camera, lab |
 | 677 | AF Mode C-AF+TR | 1 with AF Mode C-AF means C-AF+TR | u8, 0 | 3 (4 when info 109 = 2) | lab |
-| 681 | One of the camera's ART settings (third element of tag 0x6BF1) | Goes to 0 with 159 | u8, 0 | 3 (4 in the ART and scene lists) | camera (probe-159b) |
+| 681 | Gradation Auto, second store (third element of tag 0x6BF1) | Same as 159; the menu writes it with 159 | u8, 0 | 3 (4 in the ART and scene lists) | camera (probe-159b) |
 | 694 | Unknown; changed by keys in live view | 1 before, 2 after RAW Data Edit's keys landed in live view; columns 1 to 3 | unknown | unknown | camera (e2e run 2, release-3); meaning unknown |
 | 1034 | Unknown; changed by playback's INFO key | 0 to 3 across the INFO presses in guide-shots run 1; only column 1 changes | u16, 0 | none | unknown |
 

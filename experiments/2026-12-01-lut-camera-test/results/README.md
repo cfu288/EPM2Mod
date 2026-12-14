@@ -184,3 +184,40 @@ about 5.3, and teal-orange at 2.8.
 
 Setting 10 read 5 before run 9. The allow-list knows 1 (LN) and 4 (RAW) only. The reading's JPEG has
 CompressionFactor 4, and LN JPEGs have 8, so 5 may be LF (inferred).
+
+## The develop settings that differ from the reading (lab, 2026-12-14)
+
+The EXIF of run 9's Natural JPEG (PC140001) and of the reading's JPEG (A_natural.JPG) differ in three develop
+fields. Everything else that a develop setting writes is the same: Picture Mode Natural, Contrast, Sharpness and
+Saturation 0, ToneLevel 0, Noise Reduction none, Shading Compensation Off, sRGB, 4608 × 3456, white balance and exposure.
+The other differences are the owner's name and serial numbers, the preview image and the face-detect fields.
+
+| EXIF field | Reading | Run 9 | Setting |
+|---|---|---|---|
+| Gradation | Normal; User-Selected (0 -1 1 0) | Normal; Auto-Override (0 -1 1 1) | 159 and 681: 1 = Auto, 0 = not Auto |
+| NoiseFilter | Off (-2) | Standard (0) | 143: -2 Off, -1 Low, 0 Standard, 1 High |
+| CompressionFactor | 4 (LF) | 8 (LN) | 10: 2 = LF, 1 = LN |
+
+Method: in the emulator (webcam-5, P mode), `app tool getmodeinfo` before and after one menu change, with a screenshot
+of each screen (`experiments/2026-12-07-sdk-api/scripts/sdkrun.mjs`).
+
+- Shooting Menu 1 → Picture Mode → Natural → ▶ → Gradation. Normal to High Key wrote 105 and 314 = 1, Low Key wrote
+  them -1. Auto wrote 105 and 314 = 0 with 159 and 681 = 1. Normal wrote 159 and 681 = 0. So 159 is Gradation Auto
+  and 105 is the key. Setting 159 also goes to 0 while an ART Myset is loaded (probe-159b): ART modes have no
+  Gradation.
+- Custom Menu → E → Noise Filter: only 143 changed.
+- Shooting Menu 1 → Image Quality → Still Picture: 10 = 1 LN, 5 MN, 0 SN, 2 LF, 4 RAW. The +RAW entries write the
+  same values with 22 = 1. So the owner's 5 is MN (Medium Normal), which matches run 3's 2560 × 1920 JPEGs. It is not
+  LF, as the run 9 section guessed.
+
+A lab develop confirms each value's EXIF: `emulator/artbkt-test` with the lab's P state gives "Normal;
+User-Selected", NoiseFilter Standard and CompressionFactor 8. With Gradation Auto, Noise Filter Off and LF set by the
+menus first, it gives "Normal; Auto-Override", NoiseFilter Off and CompressionFactor 4. The lab's pictures are empty,
+so the tone is not measured there.
+
+`lutcheck.DEVELOP` now sets 10 = 2, 159 = 681 = 0, 105 = 314 = 0 and 143 = -2 for the develop, and writes the owner's
+values back after it, as it does for the other settings. The allow-list lists 2 and 5 for setting 10, so the owner's
+MN can be written back on any link.
+
+Gradation Auto computes its curve from each picture, so the effect of the new settings on the Natural gate cannot be
+scored offline. Run 10 measures it.
