@@ -632,7 +632,8 @@ def usb_switch(
     Camera:
         Camera run 2, 2026-12-14 (webcam-5, Storage to MTP): 82 = 4 in both stores, ``prm psave 8`` answered
         status=0000, ``file reboot`` ended the transfer with Errno 5, and the camera came back as 0x012F after
-        6 s. Run 1, without the save: back as Storage with 82 = 0. MTP to Storage: not run.
+        6 s. Run 1, without the save: back as Storage with 82 = 0. Run 3: 10 alternations, ending in MTP; MTP
+        to Storage back after 2.2-2.3 s, Storage to MTP read over MTP after 5.0-6.6 s; only setting 82 changed.
     """
     value, _ = USB_CLASSES[mode]
     if now == mode:
