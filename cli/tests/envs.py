@@ -529,7 +529,6 @@ class CameraEnv(Env):
                     "lines": notes.lines,
                     "stopped": notes.stopped,
                     "stopped_op": notes.stopped_op,
-                    "card_only": notes.card_only,
                 },
             }
             path = REPORTS / f"{name}.json"
@@ -537,11 +536,8 @@ class CameraEnv(Env):
             path.write_text(json.dumps(record, indent=1, default=str))
             saved_record = json.loads(path.read_text())
             per = recompute(saved_record, saved_record["source"])
-            left = card_only(saved_record)
             for cid in per:
-                if cid in left:
-                    per[cid] = f"SKIP: {left[cid]}"
-                elif per[cid] == "NO RECORD" and saved_record["cable"]["stopped"]:
+                if per[cid] == "NO RECORD" and saved_record["cable"]["stopped"]:
                     per[cid] = (
                         f"NO RECORD: the run stopped, {saved_record['cable']['stopped']}"
                     )
@@ -726,27 +722,6 @@ def recompute(record: dict[str, Any], source: str) -> dict[str, str]:
     from epm2mod import camscript
 
     return dict(camscript.verdicts(*_saved_run(record, source))[1])
-
-
-def card_only(record: dict[str, Any]) -> dict[str, str]:
-    """The criteria of a saved run that only the card runner can prove, and why: every expectation of theirs with no
-    record follows the line where the run stopped at the playback key, and none fails.
-    """
-    from epm2mod import camscript
-
-    cable = record.get("cable") or {}
-    stop = cable.get("stopped_op") if cable.get("card_only") else None
-    test, run = _saved_run(record, record["source"])
-    rows, _ = camscript.verdicts(test, run)
-    out = {}
-    for c in test.criteria:
-        mine = [(e, v) for e, v, _ in rows if c in e.criteria]
-        missing = [e for e, v in mine if v == camscript.NONE]
-        if not missing or any(v == camscript.FAIL for _, v in mine):
-            continue
-        if stop is not None and all(e.op >= stop for e in missing):
-            out[c] = str(cable["card_only"])
-    return out
 
 
 def invariance(

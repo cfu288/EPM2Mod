@@ -134,17 +134,14 @@ def test_a_screen_grab_is_written_over_mtp_in_each_run() -> None:
     assert len(camera.card["EPM2S6A.BIN"]) == 2150400
 
 
-def test_the_playback_key_stops_the_run_as_card_only_back_in_live_view() -> None:
-    """e2e run 1: release-3 stopped at the playback key. The stop names the line, says the rest is the card runner's,
-    and the camera is back in still live view."""
-    camera = still()
-    link = camera.link()
-    test = source("  key MENU\n  shell ui key skey 135 0\n  expect get 447 == 0 [A]\n")
+def test_the_playback_key_goes_over_the_cable_and_the_run_goes_on() -> None:
+    """e2e run 1 stopped at the playback key; the allow-list now has its entry (camera 2026-12-14), so the cable
+    runner sends it as the card runner does and runs the lines after it."""
+    link = still().link()
+    test = source("  shell ui key skey 135 0\n  shell ui key skey 135 1\n  expect get 447 == 0 [A]\n")
     run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
-    assert run.status == camrun.REFUSED and notes.stopped_op == 1
-    assert notes.card_only == camrun.CARD_ONLY
-    assert notes.lines[-1] == "end: 1 MENU presses, state 0x5100"
-    assert not any("135" in str(x) for x in link.log)
+    assert run.status == 0 and notes.stopped == ""
+    assert [x[1] for x in link.log if x[0] == "shell" and "135" in x[1]] == ["ui key skey 135 0", "ui key skey 135 1"]
 
 
 def test_a_set_writes_the_current_value_then_the_stored_one() -> None:

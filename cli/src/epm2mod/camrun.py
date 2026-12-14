@@ -15,9 +15,8 @@ under way (0x51xx other than 0x5100) and presses MENU on any other screen. A ``s
 stored one, as the card runner does (0x7E67F882, then 0x7E67FC78).
 
 A screen grab (``file memdump EPM2S...``) is written over MTP as on the card (the guard allows it on an MTP link);
-the suite reads the files back over MTP. What the cable runner cannot do as the card runner does: the playback key
-(``ui key skey 135``) is never sent over the cable, so the run stops there with the reason in
-``Transcript.card_only``. Any other line that the allow-list refuses ends the run with ``REFUSED`` and the line.
+the suite reads the files back over MTP. The playback key (``ui key skey 135``) goes over the cable as on the card.
+A line that the allow-list refuses ends the run with ``REFUSED`` and the line.
 ``expect ret`` comes from the status a ``file`` line prints, and has no value for other lines (NO RECORD).
 """
 
@@ -56,13 +55,8 @@ MENU_PRESSES = 8
 STILL_LIVE_VIEW = 0x5100
 #: How often ``to_live_view`` reads the GUI state while a shot is under way, seconds.
 POLL = 0.5
-#: A screen grab's line (the suite reads its files back), and the line only a card script can send: playback.
+#: A screen grab's line (the suite reads its files back).
 GRAB = re.compile(r"file memdump EPM2S[1-9][A-I]\.BIN \S+ \d+")
-PLAYBACK = re.compile(r"ui key skey 135 [01]")
-CARD_ONLY = (
-    "the playback key (ui key skey 135) is never sent over the cable (camshell.NEVER: it faulted the lab's shell), "
-    "so the rest of the script is left to the card runner"
-)
 
 
 class Rings:
@@ -111,8 +105,6 @@ class Transcript:
     stopped: str = ""
     #: the operation the run stopped at, when it stopped early
     stopped_op: int | None = None
-    #: why the run stopped at a line only a card script can send ('' otherwise)
-    card_only: str = ""
 
 
 def to_live_view(
@@ -217,8 +209,6 @@ def run(
                 status = re.search(r"status = 0x([0-9A-Fa-f]+)", result.answer)
                 result.ret = int(status.group(1), 16) if status else None
         except PermissionError as error:
-            if op.kind == "shell" and PLAYBACK.fullmatch(op.args[0]):
-                notes.card_only = CARD_ONLY
             notes.stopped = (
                 f"line {op.line}: the camera shell's allow-list refused it ({error})"
             )
