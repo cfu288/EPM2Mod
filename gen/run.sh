@@ -79,17 +79,19 @@ uv run python gen/myset/mkspec_label.py "$work/myset-label"
 # cursor place, marks the Myset that is on, and a touch on a row picks it from any cursor place; it writes its log
 # dictionary and data/builds/myset-panel-14.json
 uv run python gen/myset/mkspec_list.py "$work/myset-list"
-# then the USB live view tools (usb-tools-11) on data/builds/myset-panel-14.json: the PTP operations 0x9484 peek, 0x9487 live and 0x948A
+# then the USB live view tools (usb-tools-12) on data/builds/myset-panel-14.json: the PTP operations 0x9484 peek, 0x9487 live and 0x948A
 # nolimit in overlay B's 0xFF tail, the card-write switch and 0x9489 objsync in segment 2, the muxer gates in a string pool of
-# segment 1; it writes usb-tools-11, its log dictionary and its build (usb-tools-10 stays as committed: webcam-3 and webcam-5)
+# segment 1; it writes usb-tools-12, its log dictionary and its build (usb-tools-10 and -11 stay as committed: webcam-3, -5, -6)
 uv run python gen/usb-tools/mkspec.py "$work/usb-tools"
 # then the card runner's end on usb-tools-10: card-runner-end-4 and the build webcam-3, which the webcam's camera runs use
 uv run python gen/card-runner/mkspec_end.py "$work/runner-end-4" card-runner-end-4 usb-tools-10 webcam-3 2027.02.06
 # then webcam-5: the same end on usb-tools-10 under its own name and label, the build the webcam's camera runs take now
 # that the sample table ends a writes-off recording at 1,800 s (camera 2026-12-13, the 4 h run; webcam-3 is the lab record)
 uv run python gen/card-runner/mkspec_end.py "$work/runner-end-5" card-runner-end-4 usb-tools-10 webcam-5 2027.02.07
-# then webcam-6: the same end on usb-tools-11 (the muxer gates out of the `sdk api` handler p32), the build to pin
+# then webcam-6: the same end on usb-tools-11 (the muxer gates out of the `sdk api` handler p32)
 uv run python gen/card-runner/mkspec_end.py "$work/runner-end-6" card-runner-end-5 usb-tools-11 webcam-6 2027.02.09
+# then webcam-7: the same end on usb-tools-12 (wrapfull leaves a table of capacity 0 alone), the build to pin
+uv run python gen/card-runner/mkspec_end.py "$work/runner-end-7" card-runner-end-6 usb-tools-12 webcam-7 2027.02.11
 # then the first and last cable steps of a release flow, from the settings that the release test may change
 uv run python tools/release-test/mkflow.py
 if [ "${1:-}" = "--check" ]; then

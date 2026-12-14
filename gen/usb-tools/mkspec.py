@@ -48,6 +48,8 @@ table in the muxer's own call, under the same guard (RECORDING-END.md sections 7
 usb-tools-11 replaces usb-tools-10: the same code, with the gates moved out of the `sdk api` handler p32, which
 console-restore had made live again (the console check failed on webcam-5: p32 and p33 lost their prompt), into a run
 of console-restore's string pool in segment 1 that no spec uses (tools/freespace.py checks live handlers now).
+usb-tools-12 replaces usb-tools-11: wrapfull returns at once when the track's capacity is 0 (a table the muxer has not
+set up, as its track constructor 0x7EEADE66 leaves it): no reset and no usb_table_wrap, so the add is refused as stock.
 """
 
 import copy
@@ -66,7 +68,7 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-11", "myset-panel-14", "usb-tools-11", "2027.02.08"
+NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-12", "myset-panel-14", "usb-tools-12", "2027.02.10"
 NOTES = "experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md, MTP-OBJECTS.md"
 SEG2, SEG2_END = 0x7EBF2280, 0x7EBF2512             # 658 B of the `sdk` name list that no spec of the base changes
 SEG2B, SEG2B_END = 0x7ECB0FED, 0x7ECB1000           # 19 B of segment 2's 0xFF tail that no spec of the base uses

@@ -884,6 +884,8 @@ WEBCAM_LABELS = {
     "2027.02.07": "webcam-5",
     "2027.02.08": "usb-tools-11",
     "2027.02.09": "webcam-6",
+    "2027.02.10": "usb-tools-12",
+    "2027.02.11": "webcam-7",
 }
 #: The firmware a camera needs for the webcam when the installer's own build has none: the newest webcam build (labels
 #: are build dates), so the date the page names follows each new webcam build.

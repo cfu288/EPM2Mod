@@ -375,7 +375,8 @@ agate:
         mov     a1,(8,sp)
         jmp     A_BACK
 
-# wrapfull: a0 = a track. While `writes_off` is not 0 and a PTP session is open, and the next sample would not fit
+# wrapfull: a0 = a track. While `writes_off` is not 0, a PTP session is open and the capacity is not 0 (usb-tools-12),
+# and the next sample would not fit
 # (count + 1 > capacity, or chunks + 1 > chunk capacity), sets both counts to 0, so the table is filled again from its
 # start (nothing reaches the card, so what it held does not matter), and writes usb_table_wrap: the track, the sample
 # count before. d0, d1, a0 and a1 are not kept (log_put may change a1).
@@ -386,9 +387,11 @@ wrapfull:
         movhu   (SESSION),d0
         cmp     1,d0
         bne     9f
+        mov     (396,a0),d1
+        cmp     0,d1
+        beq     9f                              # capacity 0: a table not set up (track constructor 0x7EEADE66)
         mov     (404,a0),d0
         inc     d0
-        mov     (396,a0),d1
         cmp     d1,d0
         bhi     1f
         mov     (408,a0),d0

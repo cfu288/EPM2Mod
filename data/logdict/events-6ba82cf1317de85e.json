@@ -8,7 +8,7 @@
   "warn",
   "error"
  ],
- "note": "The dictionary of data/builds/webcam-6.json: the events of data/logdict/events-c7ff62bc91433d37.json (data/specs/usb-tools-11.json), cmd_end's text without the half presses and cmd_shown of data/specs/card-runner-end-5.json. Written by gen/card-runner/mkspec_end.py.",
+ "note": "The dictionary of data/builds/webcam-7.json: the events of data/logdict/events-c7ff62bc91433d37.json (data/specs/usb-tools-12.json), cmd_end's text without the half presses and cmd_shown of data/specs/card-runner-end-6.json. Written by gen/card-runner/mkspec_end.py.",
  "tables": {
   "bank_status": "bank_status-0adbad04",
   "card_status": "card_status-e0d07863",
@@ -109,18 +109,18 @@
   "cmd_op-358cf653",
   "cmd_val-ef65940a",
   "cmd_data-f7e72c6f",
-  "cmd_end-a893b9f3",
+  "cmd_end-3c8eadbf",
   "cmd_armrun-e7a51220",
   "myset_touch-6913b23b",
   "myset_label-33f92a9b",
   "myset_list-ae1f1f57",
-  "usb_tools_reg-964f25ad",
-  "usb_peek_refused-a301b304",
-  "usb_live_start-2c289e32",
-  "usb_nolimit-622f1509",
-  "usb_session_close-3f286d28",
-  "usb_objsync-27a54e0f",
-  "usb_table_wrap-85187474",
-  "cmd_shown-0e7ba823"
+  "usb_tools_reg-26961d1a",
+  "usb_peek_refused-480d2e55",
+  "usb_live_start-2d4cf29c",
+  "usb_nolimit-084aa61a",
+  "usb_session_close-45cc17fc",
+  "usb_objsync-36f272f7",
+  "usb_table_wrap-1d293775",
+  "cmd_shown-bd50cd61"
  ]
 }
