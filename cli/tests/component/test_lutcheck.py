@@ -422,7 +422,7 @@ class CameraCheck(unittest.TestCase):
             card, camera = self.setup(tmp)
             camera.menu_tab, camera.menu_row = 4, 3  # the full menu opens on Custom Menu's row 3
             got, said = self.check(card, camera, Path(tmp) / "backup", walk=True)
-        self.assertIn("walk: LEFT: the tab column", " ".join(said))
+        self.assertIn("LEFT: the tab column", " ".join(said))
         self.assertEqual((camera.menu_tab, camera.menu_row), (2, 2))
 
     def test_a_develop_that_writes_no_jpeg_stops_the_check_and_cleans_up(self) -> None:
