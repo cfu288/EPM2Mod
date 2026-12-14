@@ -241,3 +241,25 @@ scored offline. Run 10 measures it.
   against the model's reading offline.
 
 Raw output: `.local/lut-runs/run10.out` (not in git).
+
+## Run 10 scored offline (2026-12-14)
+
+`epm2mod lut camera-check --score .local/lut-runs/run10-jpegs` (the camera's own names), exit 1. Natural against the
+model's reading is 0.00. ART 1 to 5 and 7 to 12 pass every group. ART 6 (dimmed-white_F-Log2C) fails all 11 groups:
+camera against model is 4.2 to 5.9.
+
+The cause is the Pin Hole entry, not the fit or the model (verified):
+
+- The fits of ART 1 (dimmed-white) and ART 6 are almost the same (gain 267 and 271, the same tone curve to 1 code).
+  The camera's ART 1 matches its model at 0.62, and the camera's ART 6 matches no slot's model better than 4.6.
+- The error has no L* part (dL* -0.05 everywhere) and no vignette (the same at the center and the corners). It is an
+  offset: a* -3.3, b* +4.8, the same on the gray patches.
+- EXIF WB_RBLevels: 520 470 on the Natural JPEG and ART 1 to 5 and 7 to 12, and 506 424 on ART 6. That is the white
+  balance pair of picture mode 105 (Pin Hole), which experiments/2026-11-09-film-portra/NOTES.md (section 37) measured
+  at 506 / 424. `gen/stock-films/structure.py` sets the pairs of Pale&Light Color to 1.0 when it has a film, and not
+  the pairs of Pin Hole.
+- With R × 506/520 and B × 424/470 on the model's patches, ART 6's camera against model is 0.64, and every group
+  passes (the largest is 0.67 against its limit of 1.44).
+
+So every film simulation in the Pin Hole entry gets a green-yellow tint on the camera. The fix is in the firmware:
+set Pin Hole's white balance pairs to 1.0 when the entry has a film, as for Pale&Light Color.
