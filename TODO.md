@@ -13,6 +13,7 @@ Open work. When an item is done, move its result to the camera log or the README
 - **Wake the camera on a timer with the cable unplugged.** Probe: send `per rtc setalrm_s 30` (probe B in `experiments/2026-12-11-usb-live-view/HANDS-FREE.md` on branch `feat/usb-live-view`).
 - **Write files to the card over MTP without root.** Currently, MTP SendObjectInfo returns 0x2005 (not supported). Next: add a USB operation to the firmware that writes a file to the card.
 - **Show the webcam picture in OBS.** Next: verify via OBS's websocket that OBS displays the camera's picture.
+- **Flash firmware over USB with no card and no button hold.** The stock update ops (SELF-FLASH.md); the read-only check passed on the camera on 2026-12-14 (exp/usb-flash-check); next, the write ops 0x9123/0x9117 with the owner's go.
 - **Highlight-weighted metering.** Probe: find where the metering modes compute the exposure (spot metering at the AF
   point shows the path), and whether a highlight-weighted calculation fits there.
 - **Crop modes with framelines.** Probe: find the crop and aspect path, and draw framelines with the live-view overlay

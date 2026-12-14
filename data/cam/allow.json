@@ -468,6 +468,21 @@
    "example_source": "lab 2026-12-07"
   },
   {
+   "line": "prm psave 8",
+   "class": "FLASH",
+   "what": "saves the MODE bank (bit 3 of `psave`), which holds the user settings such as USB Mode (setting 82, prm 0x8951, `prm getdevice` 7 = MODE), from RAM 0x60404674 to flash 0x400C0000 (64 KiB, erase then write), as the power-off save does",
+   "evidence": "V lab 2026-12-14 (webcam-5 Disable IBIS, experiments/2026-12-14-usb-reboot/savelab.mjs): after 82 = 4 in both stores, a second boot from flash alone (no power-off save) read 255 without it and 4 with it; it answered `[prm]: status=0000` and wrote 0x400C0000 n=0x10000; V camera 2026-12-14: the usb-reboot probe runs and the usb-switch 10-of-10 test (experiments/2026-12-14-usb-reboot/results/camera-run-2.md and camera-run-3.md, on feat/usb-switch and exp/usb-reboot-probe)",
+   "args": [],
+   "why": "Keeps a setting written over the cable through a restart that skips the power-off save (`file reboot`)",
+   "use": "Developer only: before `file reboot` in experiments/2026-12-14-usb-reboot/reboot.cam",
+   "output": "`[prm]: status=0000`",
+   "returns": [
+    {"field": "status", "type": "hex", "meaning": "0000 when the bank was saved"}
+   ],
+   "example": "> prm psave 8\nMS. [prm]: status=0000",
+   "example_source": "lab 2026-12-14"
+  },
+  {
    "line": "take dbginfo",
    "class": "READ",
    "what": "prints the take sequence state: state, history, takerdy, takepic, recview, live bulb",
@@ -716,6 +731,47 @@
    "example_source": "lab 2026-12-07"
   },
   {
+   "line": "ui key skey 135 <bit>",
+   "class": "KEY",
+   "what": "presses (0) or releases (1) the playback key in UI_IN, as a hand press does: the camera opens playback on the card's last picture (GUI state 0x3000)",
+   "evidence": "V camera 2026-12-10: the card runner sent ui key skey 135 0 and 1 and the camera opened playback and developed the RAW with RAW Data Edit (tools/release-test/regression-shipped.src step ABK, release-test run 3); V camera 2026-12-13: the same lines in the lut-check card script developed the test RAW. The deny-list entry it was in rests on a lab-only fault: playback faulted the emulator's shell (docs/dev/camera-shell.md). V camera 2026-12-14 over the cable, in the cable-in shooting session: it opened playback, GUI 0x3000 (lut camera-check run 2, experiments/2026-12-01-lut-camera-test/results/README.md). GUI state 0x3000 on every playback screen: V lab (webcam-5, emulator/boot/artbkt.mjs with GUI=1, 2026-12-14)",
+   "args": [
+    {
+     "name": "bit",
+     "type": "0 or 1",
+     "range": "0 pressed, 1 released"
+    }
+   ],
+   "why": "Opens playback, the way to RAW Data Edit, for the over-the-cable LUT check",
+   "use": "Send 0 then 1. Not in the emulator: playback faults its shell",
+   "output": "`event =` the key's event word, `state =` the level",
+   "returns": [
+    {"field": "event =", "type": "8 hex digits", "meaning": "the key code posted"},
+    {"field": "state =", "type": "8 hex digits", "meaning": "the level written: 0 pressed, 1 released"}
+   ],
+   "example": "> ui key skey 135 0",
+   "example_source": "camera 2026-12-10"
+  },
+  {
+   "line": "ui key skey 256 <bit>",
+   "class": "KEY",
+   "what": "presses (0) or releases (1) the shutter button halfway in UI_IN, as a hand press does: in playback the camera goes back to live view (GUI state 0x5100)",
+   "evidence": "V camera 2026-12-14 over the cable: lut camera-check sent ui key skey 256 0 and 1 in playback and the camera went back to live view, GUI 0x5100 (lut camera-check run 3 at c2d430a4, experiments/2026-12-01-lut-camera-test/results/README.md). The line also passes as ui key skey <skey> <bit>",
+   "args": [
+    {
+     "name": "bit",
+     "type": "0 or 1",
+     "range": "0 pressed, 1 released"
+    }
+   ],
+   "why": "Leaves playback for live view, the way the camera's manual does it, in the over-the-cable LUT check",
+   "use": "Send 0 then 1",
+   "output": "nothing (an empty answer, as for the other shutter key lines)",
+   "returns": [],
+   "example": "> ui key skey 256 0",
+   "example_source": "camera 2026-12-14"
+  },
+  {
    "line": "ui key okey",
    "class": "READ",
    "what": "prints key matrix state",
@@ -793,106 +849,6 @@
    "example_source": "camera 2026-12-07"
   },
   {
-  "line": "per ccdtemp get-prm",
-  "class": "READ",
-  "what": "image-sensor temperature and thresholds",
-  "evidence": "V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md)",
-  "args": [],
-  "why": "Prints the image-sensor temperature state, its last raw reading and this body's three thresholds",
-  "use": "Read once before a long live-view test: the raw value at which the camera warns and shuts down",
-  "output": "`state`, `temp`, `th lock`, `th warn`, `th attn1` in hex",
-  "returns": [
-   {
-    "field": "state   :",
-    "type": "8 hex digits",
-    "meaning": "0 safe, 1 attention, 2 warning, 3 lock (the firmware's level)"
-   },
-   {
-    "field": "temp    :",
-    "type": "8 hex digits",
-    "meaning": "last raw sensor-temperature reading; lower is hotter"
-   },
-   {
-    "field": "th lock :",
-    "type": "8 hex digits",
-    "meaning": "raw value at or below which the level is 3"
-   },
-   {
-    "field": "th warn :",
-    "type": "8 hex digits",
-    "meaning": "raw value at or below which the level is 2"
-   },
-   {
-    "field": "th attn1:",
-    "type": "8 hex digits",
-    "meaning": "raw value at or below which the level is 1"
-   }
-  ],
-  "example": "> per ccdtemp get-prm\nstate   : 00000000\ntemp    : 00000200\nth lock : 000000B0\nth warn : 000000C5\nth attn1: 000000DE",
-  "example_source": "lab 2026-12-12"
- },
-  {
-  "line": "per ccdtemp all-st",
-  "class": "READ",
-  "what": "image-sensor temperature state machine",
-  "evidence": "V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md)",
-  "args": [],
-  "why": "Prints the image-sensor temperature state machine: level, last raw reading, flags and events",
-  "use": "Sample the sensor temperature during a long live-view test",
-  "output": "`state`, `temp`, `exec_flag`, `now_event`, `prev_event`, `return` in hex",
-  "returns": [
-   {
-    "field": "state     :",
-    "type": "8 hex digits",
-    "meaning": "0 safe, 1 attention, 2 warning, 3 lock (the firmware's level)"
-   },
-   {
-    "field": "temp      :",
-    "type": "8 hex digits",
-    "meaning": "last raw sensor-temperature reading; lower is hotter"
-   },
-   {
-    "field": "exec_flag :",
-    "type": "8 hex digits",
-    "meaning": "unknown"
-   },
-   {
-    "field": "now_event :",
-    "type": "8 hex digits",
-    "meaning": "unknown"
-   },
-   {
-    "field": "prev_event:",
-    "type": "8 hex digits",
-    "meaning": "unknown"
-   },
-   {
-    "field": "return    :",
-    "type": "8 hex digits",
-    "meaning": "unknown"
-   }
-  ],
-  "example": "> per ccdtemp all-st\nstate     : 00000000\ntemp      : 00000200\nexec_flag : 00000000\nnow_event : 00000001\nprev_event: 00000000\nreturn    : 00000000",
-  "example_source": "lab 2026-12-12"
- },
-  {
-   "line": "sc heapshow",
-   "class": "READ",
-   "what": "the system heap's allocation bitmaps",
-   "evidence": "V lab 2026-12-14 on stock 1.6 and webcam-5 (Disable IBIS), in the boot lab after a fresh boot: prompt back in 60 ms, 1,830 B of console text; RAM 0xA0000000-0xA7FFFFFF differs from an idle control only where a read line such as pwr level changes it and in the shell task's stack 0xA047500C-0xA0475188; the flash state and the GUI state are unchanged (experiments/2026-12-13-webcam-rebuild/lab/dbglab.mjs). Of the debug monitor's lines, cam dbgmon sw 1 changed 4,701 RAM words and cam dbgmon off a state word (0xA054C900 from 0x10000 to 0), so they are not allowed; cam dbgmon print printed only its header",
-   "args": [],
-   "why": "Prints the heap's three allocation bitmaps (small, middle and large blocks)",
-   "use": "Sample the heap during a long session: the count of set bits in each bitmap, and the longest run of clear bits",
-   "output": "`small_bm[NN]`, `large_bm[NN]` and `middle_bm[NN]` rows of four 32-bit words in hex",
-   "returns": [
-    {"field": "small_bm[NN]  :", "type": "four 0x words", "meaning": "the small-block bitmap from word NN; whether a set bit is a used or a free block is unknown"},
-    {"field": "large_bm[NN]  :", "type": "0x words", "meaning": "the large-block bitmap"},
-    {"field": "middle_bm[NN] :", "type": "four 0x words", "meaning": "the middle-block bitmap"}
-   ],
-   "example": "> sc heapshow\nsmall_bm[00]  : 0xffffffc6 0xffffffff 0xffffffff 0xffffffff\nlarge_bm[00]  : 0x2205360f 0x00000085\nmiddle_bm[00] : 0xe7e1fffd 0xf823e11e 0xffffffff 0xffffffff",
-   "example_source": "lab 2026-12-14"
-  },
-  {
    "line": "pwr pbhtmp",
    "class": "READ",
    "what": "battery holder temperature",
@@ -938,6 +894,106 @@
    "example_source": "camera 2026-12-07"
   },
   {
+  "line": "per ccdtemp get-prm",
+  "class": "READ",
+  "what": "image-sensor temperature and thresholds",
+  "evidence": "V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md); camera: not yet read",
+  "args": [],
+  "why": "Prints the image-sensor temperature state, its last raw reading and this body's three thresholds",
+  "use": "Read once before a long live-view test: the raw value at which the camera warns and shuts down",
+  "output": "`state`, `temp`, `th lock`, `th warn`, `th attn1` in hex",
+  "returns": [
+   {
+    "field": "state   :",
+    "type": "8 hex digits",
+    "meaning": "0 safe, 1 attention, 2 warning, 3 lock (the firmware's level)"
+   },
+   {
+    "field": "temp    :",
+    "type": "8 hex digits",
+    "meaning": "last raw sensor-temperature reading; lower is hotter"
+   },
+   {
+    "field": "th lock :",
+    "type": "8 hex digits",
+    "meaning": "raw value at or below which the level is 3"
+   },
+   {
+    "field": "th warn :",
+    "type": "8 hex digits",
+    "meaning": "raw value at or below which the level is 2"
+   },
+   {
+    "field": "th attn1:",
+    "type": "8 hex digits",
+    "meaning": "raw value at or below which the level is 1"
+   }
+  ],
+  "example": "> per ccdtemp get-prm\nstate   : 00000000\ntemp    : 00000200\nth lock : 000000B0\nth warn : 000000C5\nth attn1: 000000DE",
+  "example_source": "lab 2026-12-12"
+ },
+  {
+  "line": "per ccdtemp all-st",
+  "class": "READ",
+  "what": "image-sensor temperature state machine",
+  "evidence": "V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md); camera: not yet read",
+  "args": [],
+  "why": "Prints the image-sensor temperature state machine: level, last raw reading, flags and events",
+  "use": "Sample the sensor temperature during a long live-view test",
+  "output": "`state`, `temp`, `exec_flag`, `now_event`, `prev_event`, `return` in hex",
+  "returns": [
+   {
+    "field": "state     :",
+    "type": "8 hex digits",
+    "meaning": "0 safe, 1 attention, 2 warning, 3 lock (the firmware's level)"
+   },
+   {
+    "field": "temp      :",
+    "type": "8 hex digits",
+    "meaning": "last raw sensor-temperature reading; lower is hotter"
+   },
+   {
+    "field": "exec_flag :",
+    "type": "8 hex digits",
+    "meaning": "unknown"
+   },
+   {
+    "field": "now_event :",
+    "type": "8 hex digits",
+    "meaning": "unknown"
+   },
+   {
+    "field": "prev_event:",
+    "type": "8 hex digits",
+    "meaning": "unknown"
+   },
+   {
+    "field": "return    :",
+    "type": "8 hex digits",
+    "meaning": "unknown"
+   }
+  ],
+  "example": "> per ccdtemp all-st\nstate     : 00000000\ntemp      : 00000200\nexec_flag : 00000000\nnow_event : 00000001\nprev_event: 00000000\nreturn    : 00000000",
+  "example_source": "lab 2026-12-12"
+ },
+  {
+   "line": "sc heapshow",
+   "class": "READ",
+   "what": "the system heap's allocation bitmaps",
+   "evidence": "V lab 2026-12-14 on stock 1.6 and webcam-5 (Disable IBIS), in the boot lab after a fresh boot: prompt back in 60 ms, 1,830 B of console text; RAM 0xA0000000-0xA7FFFFFF differs from an idle control only where a read line such as pwr level changes it and in the shell task's stack 0xA047500C-0xA0475188; the flash state and the GUI state are unchanged (experiments/2026-12-13-webcam-rebuild/lab/dbglab.mjs). Of the debug monitor's lines, cam dbgmon sw 1 changed 4,701 RAM words and cam dbgmon off a state word (0xA054C900 from 0x10000 to 0), so they are not allowed; cam dbgmon print printed only its header; camera: not yet read",
+   "args": [],
+   "why": "Prints the heap's three allocation bitmaps (small, middle and large blocks)",
+   "use": "Sample the heap during a long session: the count of set bits in each bitmap, and the longest run of clear bits",
+   "output": "`small_bm[NN]`, `large_bm[NN]` and `middle_bm[NN]` rows of four 32-bit words in hex",
+   "returns": [
+    {"field": "small_bm[NN]  :", "type": "four 0x words", "meaning": "the small-block bitmap from word NN; whether a set bit is a used or a free block is unknown"},
+    {"field": "large_bm[NN]  :", "type": "0x words", "meaning": "the large-block bitmap"},
+    {"field": "middle_bm[NN] :", "type": "four 0x words", "meaning": "the middle-block bitmap"}
+   ],
+   "example": "> sc heapshow\nsmall_bm[00]  : 0xffffffc6 0xffffffff 0xffffffff 0xffffffff\nlarge_bm[00]  : 0x2205360f 0x00000085\nmiddle_bm[00] : 0xe7e1fffd 0xf823e11e 0xffffffff 0xffffffff",
+   "example_source": "lab 2026-12-14"
+  },
+  {
    "line": "file pwd",
    "class": "READ",
    "what": "prints the shell working folder",
@@ -966,6 +1022,19 @@
    ],
    "example": "> file cd /\nsd: /",
    "example_source": "camera 2026-12-07"
+  },
+  {
+   "line": "file reboot",
+   "class": "POWER",
+   "what": "the firmware's own restart: 0x7E5C206E prints `reboot ... `, sets the watchdog to 1 s (0x7E46C20C(1), wdt_set_time 0x7E425F44) and spins, so the watchdog task (kick every 3 s) misses the next kick",
+   "evidence": "V code, V lab 2026-12-08 (stock: reached 0x7E5C206E and wdt_set_time(1), no prompt; the lab has no watchdog) (build/hands-free/PLAN.md section A); V camera 2026-12-14: the usb-reboot probe runs and the usb-switch 10-of-10 test: the camera restarted with the cable in and came back in the USB Mode saved (experiments/2026-12-14-usb-reboot/results/camera-run-2.md and camera-run-3.md, on feat/usb-switch and exp/usb-reboot-probe)",
+   "args": [],
+   "why": "Restarts the camera with the cable in: it starts again in the USB Mode that setting 82 holds, a class change with no replug",
+   "use": "Developer only: the probe experiments/2026-12-14-usb-reboot/reboot.cam, with the card idle and no recording",
+   "output": "`reboot ... `, then no prompt: the camera leaves USB",
+   "returns": [],
+   "example": "> file reboot\nreboot ... (the camera leaves USB)",
+   "example_source": "lab 2026-12-08"
   },
   {
    "line": "file ls -l",

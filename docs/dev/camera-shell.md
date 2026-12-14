@@ -80,12 +80,12 @@ The computer denylist is generated from `NEVER`:
 | `^file memdump(?! EPM2MEM\.BIN [0-9a-f]{8} \d{1,4}\Z)(?! EPM2S[1-9][A-I]\.BIN [0-9a-f]{8} \d{3,7}\Z)` | memdump writes a card file and replaces a file of the same name; only the forms of the allow-list are sent |
 | `^(rec (write\|dump)\|play (yc\|load))\b` | rec writes memory or image data to card files; play decodes or loads a picture into raw memory addresses |
 | `^sdk api (F07\|F10\|N10\|O14\|B12\|B13\|B19\|B20\|G01\|J05\|i0[12]\|j01\|k0[12]\|l09\|l1[01]\|A0[12]\|q)` | F07 formats the card, F10, N10 and O14 erase pictures, B12 and B13 reset the settings, B19 and B20 overwrite a Myset, G01 runs pixel mapping, J05 calibrates the level, i01 and i02 run a self adjustment, j01 starts the life test, k01 and k02 store or erase a BASIC script in flash, l09 clears the damage record, l10 and l11 update the firmware, A01 never gives the shell back, A02 powers off, the q group drives tasks, timers and raw memory copies |
-| `^prm (setval\|setstr\|set_def\|clear\|psave\|pload\|erase\|fmem)` | writes, clears, erases or reloads the parameter stores; some of them are kept in flash |
+| `^prm (setval\|setstr\|set_def\|clear\|psave(?! 8\Z)\|pload\|erase\|fmem)` | writes, clears, erases or reloads the parameter stores; some of them are kept in flash (only `prm psave 8`, the power-off save of the MODE bank, is allowed) |
 | `^flash` | reads and writes the flash memory that holds the firmware and the stored settings |
 | `^:` | a bare colon switches the console to the S_SHELL pass-through, outside the guarded shell |
 | `^(bas\|shell\|pwr off\|pwr standby)\b` | bas stores BASIC programs in flash; shell enters the memory monitor and does not give the prompt back; pwr off and pwr standby stop the camera |
 | `^mcon if (standard_reset\|full_reset\|save_\|clear_)` | resets all settings, or writes or clears a Myset bank |
-| `^(app key (zu\|q)\|ui key skey (10\|135) [01]\|app evstat 20[01]00(0a\|87))\Z` | playback (key 135) faulted the lab, so the next line got no prompt; magnify (key 10) after playback stopped the lab's shell |
+| `^(app key (zu\|q)\|ui key skey 10 [01]\|app evstat 20[01]00(0a\|87))\Z` | playback through app key q or evstat faulted the lab, so the next line got no prompt; magnify (key 10) after playback stopped the lab's shell (the playback key's own two lines, ui key skey 135 0 and 1, are an allow-list entry with their camera record) |
 <!-- END GENERATED: cam-never -->
 
 ### Adding a command
@@ -547,6 +547,7 @@ value:1
 | `prm getstr_def <num>` | READ | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads a prm tag's default string | unknown | `DS = [` the string `]` | none | V lab |
 | `prm getdevice <num>` | READ | `tag` (hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval)): 3505 or 0x0db1, the two tags that ran in the lab | Reads which store holds a prm tag (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE) | Find out whether a tag is kept over power-off before relying on it | `device =` and the store's number | none | V lab |
 | `prm chkload` | READ | none | Prints the load state of each prm store | unknown | one short line per store | none | V lab |
+| `prm psave 8` | FLASH | none | Keeps a setting written over the cable through a restart that skips the power-off save (`file reboot`) | Developer only: before `file reboot` in experiments/2026-12-14-usb-reboot/reboot.cam | `[prm]: status=0000` | the settings bank in flash, as the power-off save writes it | V lab 2026-12-14 (webcam-5 Disable IBIS, experiments/2026-12-14-usb-reboot/savelab.mjs): after 82 = 4 in both stores, a second boot from flash alone (no power-off save) read 255 without it and 4 with it; it answered `[prm]: status=0000` and wrote 0x400C0000 n=0x10000; V camera 2026-12-14: the usb-reboot probe runs and the usb-switch 10-of-10 test (experiments/2026-12-14-usb-reboot/results/camera-run-2.md and camera-run-3.md, on feat/usb-switch and exp/usb-reboot-probe) |
 
 `prm getval <num>`, lab 2026-12-07:
 
@@ -592,6 +593,13 @@ FlD
 ElR
 BlD
 MlR
+```
+
+`prm psave 8`, lab 2026-12-14:
+
+```text
+> prm psave 8
+MS. [prm]: status=0000
 ```
 
 ### take
@@ -787,6 +795,8 @@ through_state 00000000
 | Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|---|
 | `ui key skey <skey> <bit>` | KEY | `skey` (decimal): a key code of `keys` (4 OK ... 137 MENU, 256 shutter half, 257 shutter full); not magnify (10) or playback (135); `bit` (0 or 1): 0 pressed, 1 released | Sets a key's level inside the key task UI_IN, which then posts the event as for a hand press | The most hand-like key route. Send 0 then 1 for a press and release. Over USB Storage keys did not reach the screen (camera-1) | `event =` the key's event word, `state =` the level | what the hand key does: the menus may change settings or write a card file (lab) | V lab 2026-12-07: every key of `keys`, pressed (0) and released (1), reached 0x7E880F0C with its event word and gave the prompt back (results/uses/ui_key_skey_press_release.json) |
+| `ui key skey 135 <bit>` | KEY | `bit` (0 or 1): 0 pressed, 1 released | Opens playback, the way to RAW Data Edit, for the over-the-cable LUT check | Send 0 then 1. Not in the emulator: playback faults its shell | `event =` the key's event word, `state =` the level | what the hand key does: the menus may change settings or write a card file (lab) | V camera 2026-12-10: the card runner sent ui key skey 135 0 and 1 and the camera opened playback and developed the RAW with RAW Data Edit (tools/release-test/regression-shipped.src step ABK, release-test run 3); V camera 2026-12-13: the same lines in the lut-check card script developed the test RAW. The deny-list entry it was in rests on a lab-only fault: playback faulted the emulator's shell (docs/dev/camera-shell.md). V camera 2026-12-14 over the cable, in the cable-in shooting session: it opened playback, GUI 0x3000 (lut camera-check run 2, experiments/2026-12-01-lut-camera-test/results/README.md). GUI state 0x3000 on every playback screen: V lab (webcam-5, emulator/boot/artbkt.mjs with GUI=1, 2026-12-14) |
+| `ui key skey 256 <bit>` | KEY | `bit` (0 or 1): 0 pressed, 1 released | Leaves playback for live view, the way the camera's manual does it, in the over-the-cable LUT check | Send 0 then 1 | nothing (an empty answer, as for the other shutter key lines) | what the hand key does: the menus may change settings or write a card file (lab) | V camera 2026-12-14 over the cable: lut camera-check sent ui key skey 256 0 and 1 in playback and the camera went back to live view, GUI 0x5100 (lut camera-check run 3 at c2d430a4, experiments/2026-12-01-lut-camera-test/results/README.md). The line also passes as ui key skey &lt;skey&gt; &lt;bit&gt; |
 | `ui key okey` | READ | none | Prints the key matrix state | Read the raw key and switch levels | the event state of a few switches, then the matrix registers in hex | none | V lab |
 | `ui key pwr_fact` | READ | none | Prints why the camera powered on | unknown | `key_poweron_factor =` and the factor in hex | none | V lab |
 
@@ -796,6 +806,18 @@ through_state 00000000
 > ui key skey 4613 0
 event = 00001205
 state = 00000000
+```
+
+`ui key skey 135 <bit>`, camera 2026-12-10:
+
+```text
+> ui key skey 135 0
+```
+
+`ui key skey 256 <bit>`, camera 2026-12-14:
+
+```text
+> ui key skey 256 0
 ```
 
 `ui key okey`, lab 2026-12-07:
@@ -876,8 +898,8 @@ Level : 00000064
 
 | Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|---|
-| `per ccdtemp get-prm` | READ | none | Prints the image-sensor temperature state, its last raw reading and this body's three thresholds | Read once before a long live-view test: the raw value at which the camera warns and shuts down | `state`, `temp`, `th lock`, `th warn`, `th attn1` in hex | none | V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md) |
-| `per ccdtemp all-st` | READ | none | Prints the image-sensor temperature state machine: level, last raw reading, flags and events | Sample the sensor temperature during a long live-view test | `state`, `temp`, `exec_flag`, `now_event`, `prev_event`, `return` in hex | none | V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md) |
+| `per ccdtemp get-prm` | READ | none | Prints the image-sensor temperature state, its last raw reading and this body's three thresholds | Read once before a long live-view test: the raw value at which the camera warns and shuts down | `state`, `temp`, `th lock`, `th warn`, `th attn1` in hex | none | V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md); camera: not yet read |
+| `per ccdtemp all-st` | READ | none | Prints the image-sensor temperature state machine: level, last raw reading, flags and events | Sample the sensor temperature during a long live-view test | `state`, `temp`, `exec_flag`, `now_event`, `prev_event`, `return` in hex | none | V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md); camera: not yet read |
 
 `per ccdtemp get-prm`, lab 2026-12-12:
 
@@ -906,7 +928,7 @@ return    : 00000000
 
 | Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|---|
-| `sc heapshow` | READ | none | Prints the heap's three allocation bitmaps (small, middle and large blocks) | Sample the heap during a long session: the count of set bits in each bitmap, and the longest run of clear bits | `small_bm[NN]`, `large_bm[NN]` and `middle_bm[NN]` rows of four 32-bit words in hex | none | V lab 2026-12-14 on stock 1.6 and webcam-5 (Disable IBIS), in the boot lab after a fresh boot: prompt back in 60 ms, 1,830 B of console text; RAM 0xA0000000-0xA7FFFFFF differs from an idle control only where a read line such as pwr level changes it and in the shell task's stack 0xA047500C-0xA0475188; the flash state and the GUI state are unchanged (experiments/2026-12-13-webcam-rebuild/lab/dbglab.mjs). Of the debug monitor's lines, cam dbgmon sw 1 changed 4,701 RAM words and cam dbgmon off a state word (0xA054C900 from 0x10000 to 0), so they are not allowed; cam dbgmon print printed only its header |
+| `sc heapshow` | READ | none | Prints the heap's three allocation bitmaps (small, middle and large blocks) | Sample the heap during a long session: the count of set bits in each bitmap, and the longest run of clear bits | `small_bm[NN]`, `large_bm[NN]` and `middle_bm[NN]` rows of four 32-bit words in hex | none | V lab 2026-12-14 on stock 1.6 and webcam-5 (Disable IBIS), in the boot lab after a fresh boot: prompt back in 60 ms, 1,830 B of console text; RAM 0xA0000000-0xA7FFFFFF differs from an idle control only where a read line such as pwr level changes it and in the shell task's stack 0xA047500C-0xA0475188; the flash state and the GUI state are unchanged (experiments/2026-12-13-webcam-rebuild/lab/dbglab.mjs). Of the debug monitor's lines, cam dbgmon sw 1 changed 4,701 RAM words and cam dbgmon off a state word (0xA054C900 from 0x10000 to 0), so they are not allowed; cam dbgmon print printed only its header; camera: not yet read |
 
 `sc heapshow`, lab 2026-12-14:
 
@@ -923,6 +945,7 @@ middle_bm[00] : 0xe7e1fffd 0xf823e11e 0xffffffff 0xffffffff
 |---|---|---|---|---|---|---|---|
 | `file pwd` | READ | none | Prints the shell's working folder | Check the folder before `file memdump` | the device and folder, for example `sd:` | none | V lab |
 | `file cd /` | SHELL | none | Changes the shell's working folder | Before `file memdump`, which writes into this folder | the new folder | RAM only: a shell or debug state | V lab; V camera 2026-12-07 (camera-2); only `/` ran, and memdump writes into this folder |
+| `file reboot` | POWER | none | Restarts the camera with the cable in: it starts again in the USB Mode that setting 82 holds, a class change with no replug | Developer only: the probe experiments/2026-12-14-usb-reboot/reboot.cam, with the card idle and no recording | `reboot ... `, then no prompt: the camera leaves USB | restarts the camera; settings changed since the last save may be lost | V code, V lab 2026-12-08 (stock: reached 0x7E5C206E and wdt_set_time(1), no prompt; the lab has no watchdog) (build/hands-free/PLAN.md section A); V camera 2026-12-14: the usb-reboot probe runs and the usb-switch 10-of-10 test: the camera restarted with the cable in and came back in the USB Mode saved (experiments/2026-12-14-usb-reboot/results/camera-run-2.md and camera-run-3.md, on feat/usb-switch and exp/usb-reboot-probe) |
 | `file ls -l` | READ | none | Lists the shell's folder through the camera's file system | Read the card's files and the newest file name; find EPM2MEM.BIN's cluster after a memdump | one row per entry (attributes, cluster, size, date, name), then `status = 0x0000` | none | V lab |
 | `file dbginfo` | READ | none | Prints the file system's queues, memory blocks and the SD controller's registers | Check whether the card is busy (`fileclbk`: `no job`) | blocks `fileclbk`, `filemem_*`, `logsec_sem`, `sdphy` (about 1.7 KiB) | none | V lab; V lab 2026-12-07 s10 (fresh boot): 1,773 B of console text, card writes 0 |
 | `file rawread <lba>` | READ | `lba` (decimal): a sector number of the card, up to 10 digits; past the card's end the lab answered a status code and wrote nothing | Prints one 512-byte card sector in hex | Read a card sector without the computer, for example sector 0 | `status =`, then 32 rows of 16 bytes in hex and as characters | none | V lab 2026-12-07 s10: LBA 0 (the MBR) and -c 2 0, -c 3334 0; card writes 0 |
@@ -950,6 +973,13 @@ sd:
 ```text
 > file cd /
 sd: /
+```
+
+`file reboot`, lab 2026-12-08:
+
+```text
+> file reboot
+reboot ... (the camera leaves USB)
 ```
 
 `file ls -l`, camera 2026-12-07:
