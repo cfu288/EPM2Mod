@@ -355,9 +355,7 @@ class InstallTests(CardCase):
         written = (self.card / FIRMWARE).read_bytes()
         self.assertEqual(written, expected)
         self.assertNotEqual(written, self.repo.films_image)
-        self.assertIn(
-            "this is the build that was tested on 2026-11-14", "\n".join(lines)
-        )
+        self.assertIn("this is the build that was tested on 2026-11-14", "\n".join(lines))
         self.assertIn(f"sha256 {sha256_bytes(expected)}", "\n".join(lines))
         assert outcome.build is not None
         self.assertEqual(outcome.build.name, "films-no-stabilizer")
@@ -580,9 +578,7 @@ class CommandTests(CardCase):
         self.assertEqual(len(out.splitlines()), 13)
 
     def test_olympus_filters_writes_a_look_pack_with_no_film(self) -> None:
-        document = self.json_of(
-            "install", "--card", str(self.card), "--olympus-filters"
-        )
+        document = self.json_of("install", "--card", str(self.card), "--olympus-filters")
         self.assertEqual(self.card_files(), [FIRMWARE, "EPM2LOOK.BIN"])
         self.assertEqual(lookfile.unpack((self.card / "EPM2LOOK.BIN").read_bytes()), [])
         self.assertEqual(document["films"], [])
@@ -590,13 +586,7 @@ class CommandTests(CardCase):
         self.assertIn("load-films", [step["id"] for step in document["camera_steps"]])
         with self.assertRaises(SystemExit) as raised:  # not with --film
             self.run_cli(
-                "films",
-                "set",
-                "--card",
-                str(self.card),
-                "--olympus-filters",
-                "--film",
-                "ART1=velvia",
+                "films", "set", "--card", str(self.card), "--olympus-filters", "--film", "ART1=velvia"
             )
         self.assertEqual(raised.exception.code, 2)
 
@@ -631,13 +621,7 @@ class CommandTests(CardCase):
         for argv in (
             ("restore", "-o", str(self.card / "E1019999.BIN")),
             ("films", "set", "--film", "ART1=velvia", "-o", str(self.card / "F.BIN")),
-            (
-                "build",
-                "make",
-                "films",
-                "-o",
-                str(self.card / "DCOLYMP" / "E1019999.BIN"),
-            ),
+            ("build", "make", "films", "-o", str(self.card / "DCOLYMP" / "E1019999.BIN")),
         ):
             with self.subTest(argv=argv):
                 status, out, err = self.run_cli(*argv)
@@ -773,28 +757,16 @@ class CommandTests(CardCase):
             ("restore", "-o", str(out / "E.BIN")),
             ("build", "make", "films"),
             ("build", "make", "films", "-o", str(out / "M.BIN")),
+            ("build", "pin", "new", "--date", "2026-11-10", "--sha256", self.repo.sha256),
             (
-                "build",
-                "pin",
-                "new",
-                "--date",
-                "2026-11-10",
-                "--sha256",
-                self.repo.sha256,
-            ),
-            (
-                "build",
-                "apply",
+                "build", "apply",
                 str(self.repo.paths.resolve("data/specs/a.json")),
                 "--from",
                 str(self.repo.paths.stock_file(TINY_STOCK)),
                 "-o",
                 str(out / "A.BIN"),
             ),
-            (
-                "repo",
-                "fetch-stock",
-            ),
+            ("repo", "fetch-stock",),
         ):
             with self.subTest(argv=argv):
                 status, _, err = self.run_cli(*argv, "--dry-run")
@@ -893,9 +865,7 @@ class CameraStepsTests(unittest.TestCase):
         films = records.load(RepoPaths(ROOT))
         looks = records.looks_of_choices(films, ["ART9=velvia", "ART3=c200"])
         self.assertEqual(catalogue.art_check(looks), "C200 in ART 3.")
-        self.assertEqual(
-            catalogue.art_check([]), "the Olympus art filters, such as Pop Art."
-        )
+        self.assertEqual(catalogue.art_check([]), "the Olympus art filters, such as Pop Art.")
 
 
 def flatten(value: Any, prefix: str = "") -> Iterator[str]:
@@ -1113,25 +1083,13 @@ class NoCheckoutTests(unittest.TestCase):
     def test_developer_commands_need_a_checkout(self) -> None:
         for argv in (
             ("build", "make", "x"),
-            (
-                "build",
-                "list",
-            ),
-            (
-                "repo",
-                "generate",
-            ),
+            ("build", "list",),
+            ("repo", "generate",),
             ("look", "pack", "x.json", "-o", "y"),
-            (
-                "repo",
-                "fetch-stock",
-            ),
+            ("repo", "fetch-stock",),
             ("log", "decode", "x"),
             ("release", "package", "--release-version", "2026.11.19"),
-            (
-                "release",
-                "check",
-            ),
+            ("release", "check",),
             ("build", "pin", "x", "--date", "2026-11-10", "--sha256", "0" * 64),
             ("build", "apply", "x.json", "--from", "x", "-o", "y"),
         ):

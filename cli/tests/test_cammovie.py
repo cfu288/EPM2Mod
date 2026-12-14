@@ -49,9 +49,7 @@ class Session(unittest.TestCase):
         sent = [list(row) for row in link.log]
         if os.environ.get("EPM2MOD_GOLDEN") == "write":
             GOLDEN.parent.mkdir(exist_ok=True)
-            GOLDEN.write_text(
-                json.dumps({"start, restart, finish": sent}, indent=1) + "\n"
-            )
+            GOLDEN.write_text(json.dumps({"start, restart, finish": sent}, indent=1) + "\n")
         self.assertEqual(sent, json.loads(GOLDEN.read_text())["start, restart, finish"])
 
     def test_lines(self) -> None:
@@ -98,12 +96,8 @@ class Card(unittest.TestCase):
         deleted = [name for kind, name in link.log if kind == "delete"]
         self.assertEqual(deleted, ["PC120001.MOV", "PC120003.MOV"])
         self.assertEqual([n for n, _ in link.card.values()], ["PC120002.MOV"])
-        first_key = next(
-            i for i, (_, l) in enumerate(link.log) if l.startswith("ui key skey 4617")
-        )
-        self.assertLess(
-            max(i for i, (k, _) in enumerate(link.log) if k == "delete"), first_key
-        )
+        first_key = next(i for i, (_, l) in enumerate(link.log) if l.startswith("ui key skey 4617"))
+        self.assertLess(max(i for i, (k, _) in enumerate(link.log) if k == "delete"), first_key)
 
     def test_debug_log_on_then_back(self) -> None:
         """Debug Log is On while the session runs and the user's value (Off) after it."""
@@ -115,18 +109,13 @@ class Card(unittest.TestCase):
 
     def test_wrong_firmware(self) -> None:
         """Another build or Olympus's firmware: no live session; the sentence names the build to flash."""
-        for label, named in (
-            ("2027.01.23", "EPM2Mod 2027.01.23"),
-            ("\x00" * 10, "Olympus's firmware"),
-        ):
+        for label, named in (("2027.01.23", "EPM2Mod 2027.01.23"), ("\x00" * 10, "Olympus's firmware")):
             link, rec, _ = camera()
             link.label = label
             with self.assertRaises(M.WrongFirmware) as raised:
                 rec.start()
             self.assertIn(named, str(raised.exception))
-            self.assertIn(
-                "EPM2Mod 2027.02.04", str(raised.exception)
-            )  # the date, not a build name (X5)
+            self.assertIn("EPM2Mod 2027.02.04", str(raised.exception))  # the date, not a build name (X5)
             self.assertFalse(any(kind == "live" for kind, _ in link.log))
 
     def test_webcam_labels_match_the_builds(self) -> None:
@@ -139,11 +128,7 @@ class Card(unittest.TestCase):
         self.assertEqual(builds, M.WEBCAM_LABELS)
         self.assertEqual(M.WEBCAM_LABELS[M.WEBCAM_LABEL], M.WEBCAM_BUILD)
         self.assertTrue(M.webcam_build(["data/specs/usb-tools-10.json"]))
-        self.assertFalse(
-            M.webcam_build(
-                ["data/specs/usb-tools-8.json", "data/specs/log-menu-4.json"]
-            )
-        )
+        self.assertFalse(M.webcam_build(["data/specs/usb-tools-8.json", "data/specs/log-menu-4.json"]))
 
     def test_mode_logged_at_each_step(self) -> None:
         """The shooting mode in use is logged after live, once recording, and at the end, with the first value kept
@@ -168,19 +153,12 @@ class Card(unittest.TestCase):
             link, rec, _ = camera()
             rec.journal = journal
             rec.start()  # then the app is killed: no finish
-            self.assertEqual(
-                (link.settings[447], link.settings[31], link.settings[19]), (1, -7, 0)
-            )
-            self.assertEqual(
-                json.loads(journal.read_text()),
-                {"debug log": 0, "brightness": 0, "rec view": 5},
-            )
+            self.assertEqual((link.settings[447], link.settings[31], link.settings[19]), (1, -7, 0))
+            self.assertEqual(json.loads(journal.read_text()), {"debug log": 0, "brightness": 0, "rec view": 5})
             said: list[str] = []
             again = M.MovieRecorder(
                 link,
-                camrecipes.Cam(
-                    link, say=said.append, wait=link.clock.wait, clock=link.clock
-                ),
+                camrecipes.Cam(link, say=said.append, wait=link.clock.wait, clock=link.clock),
             )
             again.journal = journal
             again.start()
@@ -188,9 +166,7 @@ class Card(unittest.TestCase):
             self.assertEqual(len(restored), 3)
             self.assertIn("rec view back to 5", restored[2])
             again.finish()
-            self.assertEqual(
-                (link.settings[447], link.settings[31], link.settings[19]), (0, 0, 5)
-            )
+            self.assertEqual((link.settings[447], link.settings[31], link.settings[19]), (0, 0, 5))
             self.assertFalse(journal.exists())
 
     def test_the_site_names_the_firmware_the_webcam_needs(self) -> None:
@@ -206,30 +182,14 @@ class Card(unittest.TestCase):
         link.battery = 5
         with self.assertRaises(M.LowBattery) as low:
             rec.start()
-        self.assertIn(
-            "take the battery out, charge it in the camera's charger",
-            str(low.exception),
-        )
+        self.assertIn("take the battery out, charge it in the camera's charger", str(low.exception))
         link, rec, _ = camera()
         link.media = 0x1001
         with self.assertRaises(M.CardNotReady) as card:
             rec.start()
-        texts = [
-            str(low.exception),
-            str(card.exception),
-            M.Firmware().fix,
-            M.Firmware(need="2026.12.20", installer=True).fix,
-        ]
+        texts = [str(low.exception), str(card.exception), M.Firmware().fix, M.Firmware(need="2026.12.20", installer=True).fix]
         for text in texts:
-            for word in (
-                "webcam-2",
-                "flash",
-                "step 1",
-                "start again",
-                "helper",
-                "ImageCaptureCore",
-                "port",
-            ):
+            for word in ("webcam-2", "flash", "step 1", "start again", "helper", "ImageCaptureCore", "port"):
                 self.assertNotIn(word, text)
         self.assertIn("with this installer", texts[3])
 
@@ -279,9 +239,7 @@ class Ready(unittest.TestCase):
         link.gui = 0x5302
         with self.assertRaises(camrecipes.NotInLiveView):
             rec.start_recording()
-        self.assertFalse(
-            any(line.startswith("ui key skey 4617") for _, line in link.log)
-        )
+        self.assertFalse(any(line.startswith("ui key skey 4617") for _, line in link.log))
 
 
 class Muxer(unittest.TestCase):
@@ -294,9 +252,7 @@ class Muxer(unittest.TestCase):
         line = rec.muxer()
         self.assertIn("video not found", line)
         self.assertIn("writes skipped", line)
-        self.assertFalse(
-            any(kind == "shell" and "muxer" in text for kind, text in link.log)
-        )
+        self.assertFalse(any(kind == "shell" and "muxer" in text for kind, text in link.log))
 
 
 class MovieCheck(unittest.TestCase):
@@ -311,22 +267,13 @@ class MovieCheck(unittest.TestCase):
     def test_good(self) -> None:
         """50 MB in 20 s with both boxes passes."""
         mov = self.mov(50_000_000)
-        self.assertEqual(
-            [v[0] for v in M.movie_verdicts(len(mov), 20.0, mov) if not v[1]], []
-        )
+        self.assertEqual([v[0] for v in M.movie_verdicts(len(mov), 20.0, mov) if not v[1]], [])
 
     def test_bad(self) -> None:
         """A 0-byte movie fails size and the boxes; a short read fails the read-back."""
-        self.assertEqual(
-            {v[0] for v in M.movie_verdicts(0, 20.0, b"") if not v[1]},
-            {"size", "ftyp", "moov"},
-        )
+        self.assertEqual({v[0] for v in M.movie_verdicts(0, 20.0, b"") if not v[1]}, {"size", "ftyp", "moov"})
         mov = self.mov(30_000_000)
-        failed = {
-            v[0]
-            for v in M.movie_verdicts(len(mov), 20.0, mov[: len(mov) // 2])
-            if not v[1]
-        }
+        failed = {v[0] for v in M.movie_verdicts(len(mov), 20.0, mov[: len(mov) // 2]) if not v[1]}
         self.assertIn("read back", failed)
 
 
@@ -393,15 +340,11 @@ class Live(unittest.TestCase):
         self.assertTrue(rec.photo())
         took = link.clock() - began
         keys = [line for _, line in link.log if line.startswith("ui key")]
-        self.assertEqual(
-            keys.count("ui key skey 4617 0"), 1
-        )  # the start of rec.start only
+        self.assertEqual(keys.count("ui key skey 4617 0"), 1)  # the start of rec.start only
         self.assertIn("ui key skey 257 0", keys)
         self.assertFalse(rec.running())
         self.assertTrue(rec.ready())
-        self.assertLess(
-            took, 0.75 + 1.94 + 0.2
-        )  # the shutter levels, the save, the polls
+        self.assertLess(took, 0.75 + 1.94 + 0.2)  # the shutter levels, the save, the polls
 
     def test_photo_not_in_live_view(self) -> None:
         """Not in live view: no shutter key, False."""

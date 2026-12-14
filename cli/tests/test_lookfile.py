@@ -403,6 +403,5 @@ class RealFirmwareLookTests(unittest.TestCase):
                         lookpack.camera_table(curve, default), built.tobytes()
                     )
 
-
 if __name__ == "__main__":
     unittest.main()

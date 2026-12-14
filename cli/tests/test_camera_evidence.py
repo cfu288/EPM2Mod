@@ -28,12 +28,7 @@ class Repo:
         """Create the empty record folders."""
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        for folder in (
-            "docs/camera-log",
-            "docs/release-tests",
-            "data/builds",
-            "data/specs",
-        ):
+        for folder in ("docs/camera-log", "docs/release-tests", "data/builds", "data/specs"):
             (self.root / folder).mkdir(parents=True)
 
     def write(self, path: str, content: str | bytes) -> str:
@@ -48,10 +43,7 @@ class Repo:
 
     def build(self, name: str, **fields: object) -> str:
         """Write a build description with the given fields."""
-        return self.write(
-            f"data/builds/{name}.json",
-            json.dumps({"specs": ["data/specs/s.json"], **fields}),
-        )
+        return self.write(f"data/builds/{name}.json", json.dumps({"specs": ["data/specs/s.json"], **fields}))
 
 
 class BuildRule(unittest.TestCase):
@@ -73,43 +65,24 @@ class BuildRule(unittest.TestCase):
     def test_a_tested_build_with_a_passing_row_passes(self) -> None:
         """OK, Pass and Works results count, in bold or not, and a shortened sha256 counts."""
         build = self.repo.build("x", camera_tested="2026-12-10", sha256=SHA)
-        for result in (
-            "**OK.** Owner: works",
-            "Pass, pinned 2026-12-11",
-            "**Works on the camera**",
-        ):
-            self.repo.write(
-                "docs/camera-log/2026-12-10-x.md", ROW.format(sha=SHA, result=result)
-            )
+        for result in ("**OK.** Owner: works", "Pass, pinned 2026-12-11", "**Works on the camera**"):
+            self.repo.write("docs/camera-log/2026-12-10-x.md", ROW.format(sha=SHA, result=result))
             self.assertEqual(self.check([build]), [], result)
-        self.repo.write(
-            "docs/camera-log/2026-12-10-x.md",
-            ROW.format(sha=f"{SHA[:8]}…{SHA[-8:]}", result="**OK.**"),
-        )
+        self.repo.write("docs/camera-log/2026-12-10-x.md", ROW.format(sha=f"{SHA[:8]}…{SHA[-8:]}", result="**OK.**"))
         self.assertEqual(self.check([build]), [])
 
     def test_a_tested_build_without_a_pass_fails(self) -> None:
         """No row, a candidate row, a failed row and a partial result all fail."""
         build = self.repo.build("x", camera_tested="2026-12-10", sha256=SHA)
         self.assertEqual(len(self.check([build])), 1)
-        for result in (
-            "**Candidate, not flashed.**",
-            "**Failed**",
-            "**Works in part**",
-        ):
-            self.repo.write(
-                "docs/camera-log/2026-12-10-x.md", ROW.format(sha=SHA, result=result)
-            )
+        for result in ("**Candidate, not flashed.**", "**Failed**", "**Works in part**"):
+            self.repo.write("docs/camera-log/2026-12-10-x.md", ROW.format(sha=SHA, result=result))
             self.assertEqual(len(self.check([build])), 1, result)
 
     def test_the_disable_ibis_sha256_needs_its_own_row(self) -> None:
         """A recorded Disable IBIS sha256 needs a passing row too."""
-        build = self.repo.build(
-            "x", camera_tested="2026-12-10", sha256=SHA, no_stabilizer={"sha256": IBIS}
-        )
-        self.repo.write(
-            "docs/camera-log/2026-12-10-x.md", ROW.format(sha=SHA, result="Pass")
-        )
+        build = self.repo.build("x", camera_tested="2026-12-10", sha256=SHA, no_stabilizer={"sha256": IBIS})
+        self.repo.write("docs/camera-log/2026-12-10-x.md", ROW.format(sha=SHA, result="Pass"))
         self.assertIn(IBIS, self.check([build])[0])
 
     def test_a_changed_spec_checks_the_tested_builds_that_use_it(self) -> None:
@@ -117,9 +90,7 @@ class BuildRule(unittest.TestCase):
         self.repo.build("x", camera_tested="2026-12-10", sha256=SHA)
         self.assertEqual(len(self.check(["data/specs/s.json"])), 1)
         self.assertEqual(self.check(["data/specs/other.json"]), [])
-        self.repo.write(
-            "data/pinned-build.json", json.dumps({"build": "data/builds/x.json"})
-        )
+        self.repo.write("data/pinned-build.json", json.dumps({"build": "data/builds/x.json"}))
         self.assertEqual(len(self.check(["data/pinned-build.json"])), 1)
 
 
@@ -138,23 +109,15 @@ class CameraFileRule(unittest.TestCase):
 
     def test_an_untested_script_fails(self) -> None:
         """A new camera script, cable script and test plan fail with no record."""
-        cable = self.repo.write(
-            "tools/release-test/host/arm-stress-1.txt", "set 82 0\n"
-        )
+        cable = self.repo.write("tools/release-test/host/arm-stress-1.txt", "set 82 0\n")
         plan = self.repo.write("docs/release-tests/stress.md", "# Plan\n")
         self.assertEqual(len(self.check([self.script, cable, plan])), 3)
 
     def test_a_tested_line_with_the_file_sha256_passes(self) -> None:
         """A Tested line in a camera log entry or a test record passes, plain or as a list item with code spans."""
         for folder, line in (
-            (
-                "docs/camera-log/2026-12-12-x.md",
-                f"Tested: {self.script} {SCRIPT_SHA} PASS\n",
-            ),
-            (
-                "docs/release-tests/x.md",
-                f"- Tested: `{self.script}` `{SCRIPT_SHA}` PASS, run 1\n",
-            ),
+            ("docs/camera-log/2026-12-12-x.md", f"Tested: {self.script} {SCRIPT_SHA} PASS\n"),
+            ("docs/release-tests/x.md", f"- Tested: `{self.script}` `{SCRIPT_SHA}` PASS, run 1\n"),
         ):
             path = self.repo.write(folder, line)
             self.assertEqual(self.check([self.script]), [], line)
@@ -162,24 +125,15 @@ class CameraFileRule(unittest.TestCase):
 
     def test_a_changed_script_or_a_failed_run_fails(self) -> None:
         """The record names the old content, or the run failed."""
-        self.repo.write(
-            "docs/camera-log/2026-12-12-x.md",
-            f"Tested: {self.script} {SCRIPT_SHA} FAIL\n",
-        )
+        self.repo.write("docs/camera-log/2026-12-12-x.md", f"Tested: {self.script} {SCRIPT_SHA} FAIL\n")
         self.assertEqual(len(self.check([self.script])), 1)
-        self.repo.write(
-            "docs/camera-log/2026-12-12-x.md",
-            f"Tested: {self.script} {SCRIPT_SHA} PASS\n",
-        )
+        self.repo.write("docs/camera-log/2026-12-12-x.md", f"Tested: {self.script} {SCRIPT_SHA} PASS\n")
         self.repo.write(self.script, SCRIPT + b"wait 1\n")
         self.assertEqual(len(self.check([self.script])), 1)
 
     def test_host_side_files_are_not_camera_files(self) -> None:
         """Checkers and expected values run on the computer, so they need no record."""
-        changed = [
-            self.repo.write("tools/release-test/stress-expected.json", "{}"),
-            "tools/release-test/README.md",
-        ]
+        changed = [self.repo.write("tools/release-test/stress-expected.json", "{}"), "tools/release-test/README.md"]
         self.assertEqual(self.check(changed), [])
 
 
@@ -190,9 +144,7 @@ class ClaimRule(unittest.TestCase):
         """Make a repository with one release test record and one camera log entry."""
         self.repo = Repo()
         self.addCleanup(self.repo.tmp.cleanup)
-        self.repo.write(
-            "docs/release-tests/myset-panel-14.md", "| C2 | saved |\n| ROWS | rows |\n"
-        )
+        self.repo.write("docs/release-tests/myset-panel-14.md", "| C2 | saved |\n| ROWS | rows |\n")
         self.repo.write("docs/camera-log/2026-12-09-iso-low-5a.md", "| M | series |\n")
 
     def check(self, line: str, doc: str = "docs/dev/recipes.md") -> list[str]:
@@ -201,46 +153,23 @@ class ClaimRule(unittest.TestCase):
 
     def test_a_claim_that_names_a_record_passes(self) -> None:
         """A build name in backticks or a link to a record passes."""
-        self.assertEqual(
-            self.check(
-                "| Proof | Camera: criteria C2 and ROWS of the `myset-panel-14` release test |"
-            ),
-            [],
-        )
-        self.assertEqual(
-            self.check("| Proof | Camera: `iso-low-5a` on 2026-12-09 |"), []
-        )
-        self.assertEqual(
-            self.check(
-                "| Proof | Camera: run 1 ([record](../release-tests/myset-panel-14.md)) |"
-            ),
-            [],
-        )
+        self.assertEqual(self.check("| Proof | Camera: criteria C2 and ROWS of the `myset-panel-14` release test |"), [])
+        self.assertEqual(self.check("| Proof | Camera: `iso-low-5a` on 2026-12-09 |"), [])
+        self.assertEqual(self.check("| Proof | Camera: run 1 ([record](../release-tests/myset-panel-14.md)) |"), [])
 
     def test_a_claim_without_a_record_fails(self) -> None:
         """No record, a record that does not exist, or a criterion the record lacks fail."""
         self.assertEqual(len(self.check("| Proof | Camera: every release run |")), 1)
         self.assertEqual(len(self.check("Proof: camera, 2026-12-11.")), 1)
         self.assertEqual(len(self.check("| Proof | Camera: `stress-1` run |")), 1)
-        problems = self.check(
-            "| Proof | Camera: criteria C2, FN and MOV of the `myset-panel-14` release test |"
-        )
+        problems = self.check("| Proof | Camera: criteria C2, FN and MOV of the `myset-panel-14` release test |")
         self.assertEqual([p.split(" is ")[0][-3:] for p in problems], [" FN", "MOV"])
 
     def test_other_lines_and_records_are_not_claims(self) -> None:
         """Emulator proofs and lines in records or experiments are not read."""
-        self.assertEqual(
-            self.check("| Proof | Emulator: `stress-1` (not yet camera-tested) |"), []
-        )
-        self.assertEqual(
-            self.check("| Proof | Camera: every run |", "experiments/x/NOTES.md"), []
-        )
-        self.assertEqual(
-            self.check(
-                "| Proof | Camera: every run |", "docs/camera-log/2026-12-12-x.md"
-            ),
-            [],
-        )
+        self.assertEqual(self.check("| Proof | Emulator: `stress-1` (not yet camera-tested) |"), [])
+        self.assertEqual(self.check("| Proof | Camera: every run |", "experiments/x/NOTES.md"), [])
+        self.assertEqual(self.check("| Proof | Camera: every run |", "docs/camera-log/2026-12-12-x.md"), [])
 
 
 class CommandLine(unittest.TestCase):
@@ -252,20 +181,11 @@ class CommandLine(unittest.TestCase):
         self.addCleanup(repo.tmp.cleanup)
 
         def git(*args: str) -> None:
-            subprocess.run(
-                ["git", "-C", str(repo.root), *args], check=True, capture_output=True
-            )
+            subprocess.run(["git", "-C", str(repo.root), *args], check=True, capture_output=True)
 
         def run() -> int:
-            command = [
-                sys.executable,
-                str(ROOT / "tools" / "camera_evidence.py"),
-                "--base",
-                "base",
-            ]
-            return subprocess.run(
-                command, cwd=repo.root, capture_output=True
-            ).returncode
+            command = [sys.executable, str(ROOT / "tools" / "camera_evidence.py"), "--base", "base"]
+            return subprocess.run(command, cwd=repo.root, capture_output=True).returncode
 
         git("init", "-q", "-b", "main")
         git("config", "user.email", "test@example.com")
@@ -280,10 +200,7 @@ class CommandLine(unittest.TestCase):
         git("add", ".")
         git("commit", "-q", "-m", "add")
         self.assertEqual(run(), 1)
-        repo.write(
-            "docs/camera-log/2026-12-12-stress.md",
-            f"Tested: {script} {SCRIPT_SHA} PASS\n",
-        )
+        repo.write("docs/camera-log/2026-12-12-stress.md", f"Tested: {script} {SCRIPT_SHA} PASS\n")
         git("add", ".")
         git("commit", "-q", "-m", "record")
         self.assertEqual(run(), 0)

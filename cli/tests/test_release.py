@@ -56,23 +56,15 @@ class StampTests(unittest.TestCase):
         cls.tested_image = pipeline.build_image(cls.tested, specs, data)[0].image
 
     def test_the_stamped_build_differs_only_in_the_date_and_the_checksum(self) -> None:
-        self.assertEqual(
-            (self.stamped.label, self.stamped.name), ("2031.02.03", self.tested.name)
-        )
+        self.assertEqual((self.stamped.label, self.stamped.name), ("2031.02.03", self.tested.name))
         self.assertNotEqual(self.stamped.sha256, self.tested.sha256)
         self.assertEqual(self.stamped.sha256, sha256_bytes(self.image))
         self.assertEqual(len(self.image), len(self.tested_image))
-        differ = [
-            i for i in range(len(self.image)) if self.image[i] != self.tested_image[i]
-        ]
+        differ = [i for i in range(len(self.image)) if self.image[i] != self.tested_image[i]]
         # the scrambled rows of the date's 20 bytes, and the 4 bytes of the block's checksum
         self.assertLessEqual(len(differ), 24)
-        self.assertIn(
-            "2031.02.03".encode("utf-16-le"), parse(self.image).blocks[0].payload
-        )
-        self.assertNotIn(
-            self.tested.label.encode("utf-16-le"), parse(self.image).blocks[0].payload
-        )
+        self.assertIn("2031.02.03".encode("utf-16-le"), parse(self.image).blocks[0].payload)
+        self.assertNotIn(self.tested.label.encode("utf-16-le"), parse(self.image).blocks[0].payload)
 
     def test_one_more_changed_byte_is_refused(self) -> None:
         release.check_only_the_label_differs(PATHS, self.tested_image, self.image)
@@ -81,10 +73,7 @@ class StampTests(unittest.TestCase):
             container = parse(self.image)
             payload = bytearray(container.blocks[block].payload)
             payload[offset] ^= 1
-            payloads = [
-                bytes(payload) if i == block else b.payload
-                for i, b in enumerate(container.blocks)
-            ]
+            payloads = [bytes(payload) if i == block else b.payload for i, b in enumerate(container.blocks)]
             bad = serialize(container.with_payloads(payloads))
             with self.subTest(offset=offset), self.assertRaises(BuildError):
                 release.check_only_the_label_differs(PATHS, self.tested_image, bad)
@@ -95,43 +84,23 @@ class StampTests(unittest.TestCase):
         with self.assertRaises(BuildError):
             release.check_only_the_label_differs(PATHS, self.tested_image, flipped)
         # the checksum word itself must be the right one
-        end = (
-            first.offset
-            + len(first.header)
-            + len(first.payload)
-            + len(first.trailer)
-            - 1
-        )
+        end = first.offset + len(first.header) + len(first.payload) + len(first.trailer) - 1
         wrong = self.image[:end] + bytes([self.image[end] ^ 1]) + self.image[end + 1 :]
         with self.assertRaises(BuildError):
             release.check_only_the_label_differs(PATHS, self.tested_image, wrong)
         other = parse(self.image)
-        payloads = [
-            b.payload if i == block else bytes([b.payload[0] ^ 1]) + b.payload[1:]
-            for i, b in enumerate(other.blocks)
-        ]
+        payloads = [b.payload if i == block else bytes([b.payload[0] ^ 1]) + b.payload[1:] for i, b in enumerate(other.blocks)]
         with self.assertRaises(BuildError):
-            release.check_only_the_label_differs(
-                PATHS, self.tested_image, serialize(other.with_payloads(payloads))
-            )
+            release.check_only_the_label_differs(PATHS, self.tested_image, serialize(other.with_payloads(payloads)))
 
     def test_the_release_of_another_day_installs_the_stamped_build(self) -> None:
         files = dict(release.data_files(PATHS, "2031.02.03-rc.1"))
-        build = json.loads(
-            files[PATHS.relative(builds.description_path(PATHS, self.tested.name))]
-        )
-        self.assertEqual(
-            (build["label"], build["sha256"]), ("2031.02.03", self.stamped.sha256)
-        )
+        build = json.loads(files[PATHS.relative(builds.description_path(PATHS, self.tested.name))])
+        self.assertEqual((build["label"], build["sha256"]), ("2031.02.03", self.stamped.sha256))
         manifest = json.loads(files[MANIFEST])
-        self.assertEqual(
-            manifest[release.TESTED_KEY],
-            {"sha256": self.tested.sha256, "label": self.tested.label},
-        )
+        self.assertEqual(manifest[release.TESTED_KEY], {"sha256": self.tested.sha256, "label": self.tested.label})
         self.assertEqual(release.release_description(PATHS, VERSION), self.tested)
-        self.assertEqual(
-            release.release_description(PATHS, "2031.02.03-dev"), self.tested
-        )
+        self.assertEqual(release.release_description(PATHS, "2031.02.03-dev"), self.tested)
 
 
 @contextlib.contextmanager
@@ -171,7 +140,9 @@ class ZipTests(unittest.TestCase):
         self.helper = mac_helper()
         self.helper.__enter__()
         self.addCleanup(self.helper.__exit__, None, None, None)
-        self.zip = release.make_release(PATHS, Path(self.folder.name), VERSION)
+        self.zip = release.make_release(
+            PATHS, Path(self.folder.name), VERSION
+        )
         self.top = f"EPM2Mod-{VERSION}/"
 
     def tearDown(self) -> None:
@@ -201,7 +172,11 @@ class ZipTests(unittest.TestCase):
         with zipfile.ZipFile(self.zip) as archive:
             for info in archive.infolist():
                 mode = (info.external_attr >> 16) & 0o777
-                want = 0o755 if info.filename[len(self.top) :] in LAUNCHERS else 0o644
+                want = (
+                    0o755
+                    if info.filename[len(self.top) :] in LAUNCHERS
+                    else 0o644
+                )
                 self.assertEqual(mode, want, info.filename)
             batch = archive.read(self.top + "Start (Windows).bat")
         self.assertIn(b"\r\n", batch)
@@ -214,16 +189,7 @@ class ZipTests(unittest.TestCase):
         self.assertEqual(manifest[RELEASE_KEY], VERSION)
         self.assertEqual(
             set(manifest) - {RELEASE_KEY},
-            {
-                "pinned",
-                "builds",
-                "specs",
-                "label_spec",
-                "film_records",
-                "cam_allow",
-                "cache",
-                "app",
-            },
+            {"pinned", "builds", "specs", "label_spec", "film_records", "cam_allow", "cache", "app"},
         )
         for key in ("pinned", "film_records", "label_spec", "cam_allow"):
             self.assertIn(manifest[key], inside, key)
@@ -281,11 +247,7 @@ class NamedBuildTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.paths = RepoPaths(write_manifest(Path(folder.name)))
-        for path in (
-            self.paths.film_records,
-            self.paths.cam_allow,
-            self.paths.specs / "a.json",
-        ):
+        for path in (self.paths.film_records, self.paths.cam_allow, self.paths.specs / "a.json"):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("{}")
         self.probe = builds.BuildDescription(
@@ -336,12 +298,7 @@ class FromTheZipTests(unittest.TestCase):
             card = Path(folder) / "card"
             (card / "DCIM").mkdir(parents=True)
             env = dict(os.environ)
-            env.update(
-                {
-                    "PYTHONPATH": str(top / "cli" / "src"),
-                    cards.TEST_CARDS_ENV: str(card),
-                }
-            )
+            env.update({"PYTHONPATH": str(top / "cli" / "src"), cards.TEST_CARDS_ENV: str(card)})
 
             def run(*argv: str) -> subprocess.CompletedProcess[str]:
                 return subprocess.run(
@@ -415,9 +372,7 @@ class WebcamFromTheZipTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(
-            done.stdout.strip(), "error True no Olympus camera in USB mode MTP"
-        )
+        self.assertEqual(done.stdout.strip(), "error True no Olympus camera in USB mode MTP")
 
     def test_the_shipped_pyav_is_pinned_and_installed_with_its_hashes(self) -> None:
         requirements = self.top / "cli" / "src" / "epm2mod" / "webcam-requirements.txt"
@@ -425,9 +380,7 @@ class WebcamFromTheZipTests(unittest.TestCase):
         self.assertIn("av==19.1.0 \\", lines)
         self.assertGreater(sum("--hash=sha256:" in line for line in lines), 1)
         start = (self.top / "start.sh").read_text()
-        self.assertIn(
-            'export EPM2MOD_UV="$PWD/$UV" EPM2MOD_PYAV="$PWD/.uv/pyav"', start
-        )
+        self.assertIn('export EPM2MOD_UV="$PWD/$UV" EPM2MOD_PYAV="$PWD/.uv/pyav"', start)
         # without PyAV, the app installs exactly these wheels into the folder, then decodes
         from unittest import mock
 
@@ -435,12 +388,11 @@ class WebcamFromTheZipTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as pyav:
             env = {"EPM2MOD_UV": "/path/to/uv", "EPM2MOD_PYAV": pyav}
-            with (
-                mock.patch.dict(os.environ, env),
-                mock.patch("importlib.import_module", side_effect=ImportError),
-                mock.patch.object(serve.subprocess, "run") as run,
-                mock.patch.object(serve.camwebcam, "Decoder") as decoder,
-            ):
+            with mock.patch.dict(os.environ, env), mock.patch(
+                "importlib.import_module", side_effect=ImportError
+            ), mock.patch.object(serve.subprocess, "run") as run, mock.patch.object(
+                serve.camwebcam, "Decoder"
+            ) as decoder:
                 run.return_value = subprocess.CompletedProcess([], 0, "", "")
                 serve.webcam_decoder(1280)
             command = run.call_args.args[0]
