@@ -79,3 +79,20 @@ run 3, the half press had given live view. The menu row read 255 and the cursor 
 The camera was put back. The card listing is the same as before, there is no MISC/ folder, and EPM2LOOK.BIN matches
 the backup. The camera is back in MTP, and settings 82, 447, 31 and 19 read 4/1/-7/0. The real run was not started.
 Wear: 1 restart, no shutter press. Raw output: `out/camera-walk-1.log` (not in git).
+
+## Dry walk 2 (2026-12-14, 06:13-06:14 UTC, checkout 90ba9f11)
+
+The steps up to INFO 3 gave the same screens as walk 1: live view 0x5100, MENU 0x5701, a half press back to
+0x5100, the playback key 0x3000, and INFO 1 to 3 in 0x3000. Tab 0, row 255 and RAW cursor 1 on every screen.
+
+- The first 0x6005 came at "OK: the RAW menu". The OK press in playback, which should open the RAW Data Edit
+  menu, took the camera to the USB screen 0x6005 instead. The log has no times for its lines; the whole walk ran
+  from 06:13:23 to 06:14:02 UTC.
+- A half press stayed in 0x6005. `live 0x101` gave live view 0x5100 again.
+- Exit 6 at "OK: the RAW menu: the camera shows GUI state 0x6005 after 10 s".
+- The RAW cursor read 1 on every screen, and the RAW Data Edit list never opened.
+
+Inferred: in playback with the cable in, OK leaves to the USB screen. This may be what the owner saw as the camera
+"trying to print". The camera and card were put back: the card listing is the same, there is no MISC/ folder, and
+EPM2LOOK.BIN matches the backup. The camera is back in MTP, and 82/447/31/19 read 4/1/-7/0. The real run was not
+started. Wear: 1 restart, no shutter press. Raw output: `out/camera-walk-2.log` (not in git).
