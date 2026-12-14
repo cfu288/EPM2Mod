@@ -878,7 +878,13 @@ def _stream(
         if ended is None and clock() - powered >= interval:
             snap(opening if opening else "interval", phase)
             powered, opening = clock(), ""
-        if seconds and not midpoint and clock() - began >= seconds / 2:
+        # never during a photo or restart: the camera saves and restarts with the link to itself; it comes after
+        if (
+            ended is None
+            and seconds
+            and not midpoint
+            and clock() - began >= seconds / 2
+        ):
             midpoint = True
             snap("midpoint", phase)
         if due:

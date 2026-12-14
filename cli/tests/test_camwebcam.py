@@ -10,6 +10,9 @@ import inspect
 import threading
 import time
 import unittest
+from typing import Any, TypeVar
+
+T = TypeVar("T")
 from unittest import mock
 
 from epm2mod import cammovie
@@ -605,6 +608,50 @@ class Snapshot(unittest.TestCase):
         self.assertIn("wrap", events)
         self.assertIn("photo", events)
         self.assertEqual([s["phase"] for s in report.samples if s["event"] == "photo"], ["photo"])
+
+    def test_no_side_effect_read_from_the_shutter_to_the_first_new_frame(self) -> None:
+        # the run starts at 0 on the fake clock, so the report's times are the clock's. The photo lands on the run's midpoint and a heavy-phase timer tick: neither may read the camera in the
+        # pause, so the camera's save and restart get the link to themselves; its snapshot follows the first frame
+        ram, reads = FakeRam(), list[float]()
+        clock = Clock(ram)
+        session, report = W.Session(), W.Report()
+
+        class Logged(FakeRecorder):
+            def _read(self, value: T) -> T:
+                reads.append(self.clock())
+                return value
+
+            def battery(self) -> str:
+                return self._read(super().battery())
+
+            def muxer(self) -> str:
+                return self._read(super().muxer())
+
+            def temperature(self) -> Any:
+                return self._read(super().temperature())
+
+            def heap(self) -> dict[str, int]:
+                return self._read(super().heap())
+
+            def frames_left(self) -> int:
+                return self._read(super().frames_left())
+
+            def lift_limit(self) -> bool:
+                return self._read(super().lift_limit())
+
+        def wait(s: float) -> None:
+            clock.wait(s)
+            if 49.9 <= clock() < 50.0:
+                session.photo()
+
+        W.run(lambda: Logged(ram, clock, list[str]()), StubDecoder(), W.Latest(), report, threading.Event(),
+              seconds=100.0, say=lambda _: None, clock=clock, wait=wait, session=session)
+        (asked, back, taken), = report.photos
+        self.assertTrue(taken)
+        assert back is not None
+        inside = [t for t in reads if asked < t < back]
+        self.assertEqual(inside, [])
+        self.assertIn("midpoint", [s["event"] for s in report.samples])
 
     def test_a_plan_overrides_the_default(self) -> None:
         ram, calls = FakeRam(), list[str]()
