@@ -101,9 +101,10 @@ class LutCamera(fakecam.FakeCamera):
       writes 1 (V lab, webcam-5). MENU in the menu stays there (camera run 3, 2026-12-14); a half press leaves it.
     - RIGHT, OK opens the full menu at its remembered tab and row (cursor bytes; row 255 the tab column); Playback Menu
       (tab 2) → Edit (row 2) → OK, Sel. Image → OK, the RAW menu → OK, RAW Data Edit's list at setting 527's row →
-      ART BKT (row 3) → OK starts the run (ACT 1), Yes: 13 JPEGs with the EXIF white balance of setting 9 (``WB_EXIF``),
-      one save every few link calls; K counts the saves, and ACT goes 0 after the last. The media-writing flag stays 0
-      (lut-check run 4, camera 2026-12-14; emulator, webcam-5). Every screen is 0x5701 (V lab, webcam-5, 2026-12-14).
+      ART BKT (row 3) → OK, Yes: 13 JPEGs with the EXIF white balance of setting 9 (``WB_EXIF``), one save every few
+      link calls. The media-writing flag stays 0 (lut-check run 4, camera 2026-12-14; emulator, webcam-5). The run
+      state (lutcheck.RUN_STATE) reads 0 all through, as the camera's peek and the emulator's memory read it (run 5);
+      with ``state_seen`` it reads ACT 1 from the OK on ART BKT and K counts the saves, as the patch's code sees them. Every screen is 0x5701 (V lab, webcam-5, 2026-12-14).
       It develops only with the look pack loaded, the test RAW on the card and Image quality LN (10 = 1).
     """
 
@@ -123,7 +124,7 @@ class LutCamera(fakecam.FakeCamera):
         #: the menu: its level, the cursor bytes (tab, row; 255 the tab column) and a list's cursor
         self.level, self.right, self.menu_tab, self.menu_row, self.cursor = "", False, 0, 255, 0
         #: the ART BKT run's ACT and K (lutcheck.RUN_STATE)
-        self.act, self.saves = 0, 0
+        self.act, self.saves, self.state_seen = 0, 0, False
 
     def restart(self) -> None:
         super().restart()
@@ -223,7 +224,8 @@ class LutLink(fakecam.FakeLink):
         camera = self.camera
         if address == lutcheck.RUN_STATE and camlink.peek_allowed(address, length):
             self._alive()
-            return bytes([camera.act, 2, camera.saves, 0])  # type: ignore[attr-defined]
+            seen = camera.state_seen  # type: ignore[attr-defined]
+            return bytes([camera.act, 2, camera.saves, 0] if seen else 4)  # type: ignore[attr-defined]
         if address in (lutcheck.MENU_TAB, lutcheck.MENU_ROW):
             self._alive()
             return bytes([camera.menu_tab if address == lutcheck.MENU_TAB else camera.menu_row])  # type: ignore[attr-defined]
@@ -352,8 +354,18 @@ class CameraCheck(unittest.TestCase):
         settings[449] = [0, 0]  # the owner's pack loads again at the camera's next screen
         self.assertEqual(camera.settings, settings)
         self.assertTrue(any(line.startswith("develop: OK: ART BKT (Yes / No) → GUI 0x5701") for line in said), said)
-        self.assertIn("develop: save 13 done at", " ".join(said))
-        self.assertIn("develop: 13 saves", " ".join(said))
+        # the camera's peek read the run state 0 at Yes / No (lut-check run 5, 2026-12-14): the check goes on
+        self.assertIn("develop: the ART BKT run reads ACT 0, K 0", said)
+        self.assertIn("develop: 13 new JPEGs on the card", said)
+
+    def test_a_run_state_that_reads_its_end_ends_the_wait_before_the_timeout(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            camera.state_seen = True
+            got, said = self.check(card, camera, Path(tmp) / "backup")
+        self.assertTrue(got == self.jpegs)
+        self.assertTrue(any(line.startswith("develop: ART BKT run ACT 0, K 13 at") for line in said), said)
+        self.assertIn("develop: 13 new JPEGs on the card", said)
 
     def test_image_quality_medium_is_set_to_ln_for_the_develop_and_back_after(self) -> None:
         # lut-check run 3, camera 2026-12-13: at Image quality Medium the develop gave 2560 × 1920 JPEGs
