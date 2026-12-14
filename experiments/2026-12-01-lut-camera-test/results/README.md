@@ -250,8 +250,8 @@ camera against model is 4.2 to 5.9.
 
 The cause is the Pin Hole entry, not the fit or the model (verified):
 
-- The fits of ART 1 (dimmed-white) and ART 6 are almost the same (gain 267 and 271, the same tone curve to 1 code).
-  The camera's ART 1 matches its model at 0.62, and the camera's ART 6 matches no slot's model better than 4.6.
+- The fits of ART 1 (dimmed-white) and ART 6 are close (gain 267 and 271, tone curve tops 949 and 948), and the
+  camera's ART 6 is 1.24 from ART 1's model. The camera's ART 1 matches its model at 0.62, and the camera's ART 6 matches no slot's model better than 4.6.
 - The error has no L* part (dL* -0.05 everywhere) and no vignette (the same at the center and the corners). It is an
   offset: a* -3.3, b* +4.8, the same on the gray patches.
 - EXIF WB_RBLevels: 520 470 on the Natural JPEG and ART 1 to 5 and 7 to 12, and 506 424 on ART 6. That is the white
