@@ -122,3 +122,23 @@ Clean-up worked. The 21 settings were written back, and the log says "card put b
 files deleted, EPM2LOOK.BIN restored". The card listing is the same as before, and there is no MISC/ folder. The
 camera is back in MTP, and 82/447/31/19 read 4/1/-7/0. Wear: 2 restarts, no shutter press, 13 JPEG writes. Raw
 output: `out/camera-walk-3.log`, `out/camera-mtp-run-4.log` (not in git).
+
+## Run 4 analysed offline (2026-12-14)
+
+The Natural JPEG of run 4 is 19.23 ΔE2000 from the model's reading because it was developed at 3000 K (Tungsten).
+The reading came from a JPEG at White Balance Auto. Evidence:
+
+- EXIF of run 4's Natural JPEG: WhiteBalance Manual, LightSource Tungsten, WB_RBLevels 330 808. The reading's JPEG
+  (experiments/2026-11-09-film-portra/shots/measured/A_natural.JPG): WhiteBalance Auto, WB_RBLevels 520 470. The test
+  RAW records 5300 K (528 460). So setting 9 = 1, which `lutcheck.DEVELOP` set as "Sunny", is 3000 K (V camera).
+- Per patch, the camera against the reading: mean R × 0.70, G × 1.13, B × 1.44; Δb* −25.8, ΔL* +4.7. A channel ratio,
+  not one shift for all channels and not scatter: G correlates 0.991 with the reading, and 9 of 6,591 patches were
+  not read, so the patch positions are right.
+- Picture Mode Natural, exposure compensation 0 and the RAW (PB130001, 4608 × 3456) are the same as in the reading's
+  JPEG. Two other differences remain, and their effect is unknown: Noise Filter (Standard in run 4, Off in the
+  reading) and the JPEG compression (LN in run 4, LF in the reading).
+
+The write count of 0 has its own cause: RAW Data Edit's saves never raise the media-writing flag. Run 4 counted 0
+rises in 180 s while 13 JPEGs were saved, and in the emulator (webcam-5, artbkt-test) the flag read 0 at every
+100 ms sample through three saves. `--log` was not written because the score's stop was outside the code that
+writes the FAIL lines.
