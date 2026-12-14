@@ -104,8 +104,8 @@ class LutCamera(fakecam.FakeCamera):
       (tab 2) → Edit (row 2) → OK, Sel. Image → OK, the RAW menu → OK, RAW Data Edit's list at setting 527's row →
       ART BKT (row 3) → OK, Yes: 13 JPEGs with the EXIF white balance of setting 9 (``WB_EXIF``), one save every few
       link calls. The media-writing flag stays 0 (lut-check run 4, camera 2026-12-14; emulator, webcam-5). The run
-      state (lutcheck.RUN_STATE) reads 0 all through, as the camera's peek and the emulator's memory read it (run 5);
-      with ``state_seen`` it reads ACT 1 from the OK on ART BKT and K counts the saves, as the patch's code sees them. Every screen is 0x5701 (V lab, webcam-5, 2026-12-14).
+      state (lutcheck.RUN_STATE) reads ACT 1 from the OK on ART BKT, K counts the saves and ACT goes 0 after the last
+      (emulator, webcam-7); without ``state_seen`` it reads 0 all through, as runs 5 and 9 read it. Every screen is 0x5701 (V lab, webcam-5, 2026-12-14).
       It develops only with the look pack loaded, the test RAW on the card and Image quality LN (10 = 1).
     """
 
@@ -125,7 +125,7 @@ class LutCamera(fakecam.FakeCamera):
         #: the menu: its level, the cursor bytes (tab, row; 255 the tab column) and a list's cursor
         self.level, self.right, self.menu_tab, self.menu_row, self.cursor = "", False, 0, 255, 0
         #: the ART BKT run's ACT and K (lutcheck.RUN_STATE)
-        self.act, self.saves, self.state_seen = 0, 0, False
+        self.act, self.saves, self.state_seen = 0, 0, True
 
     def restart(self) -> None:
         super().restart()
@@ -355,18 +355,23 @@ class CameraCheck(unittest.TestCase):
         settings[449] = [0, 0]  # the owner's pack loads again at the camera's next screen
         self.assertEqual(camera.settings, settings)
         self.assertTrue(any(line.startswith("develop: OK: ART BKT (Yes / No) → GUI 0x5701") for line in said), said)
-        # the camera's peek read the run state 0 at Yes / No (lut-check run 5, 2026-12-14): the check goes on
-        self.assertIn("develop: the ART BKT run reads ACT 0, K 0", said)
+        self.assertIn("develop: the ART BKT run reads ACT 1, K 0", said)
+        self.assertIn("develop: save 13 done at", " ".join(said))
         self.assertIn("develop: 13 new JPEGs on the card", said)
 
-    def test_a_run_state_that_reads_its_end_ends_the_wait_before_the_timeout(self) -> None:
+    def test_a_run_state_of_0_at_yes_no_stops_before_yes_and_puts_everything_back(self) -> None:
+        # lut-check runs 5 and 9 (2026-12-14) read ACT 0 at Yes / No; run 9 then pressed on blind and the shell died
         with tempfile.TemporaryDirectory() as tmp:
             card, camera = self.setup(tmp)
-            camera.state_seen = True
-            got, said = self.check(card, camera, Path(tmp) / "backup")
-        self.assertTrue(got == self.jpegs)
-        self.assertTrue(any(line.startswith("develop: ART BKT run ACT 0, K 13 at") for line in said), said)
-        self.assertIn("develop: 13 new JPEGs on the card", said)
+            camera.state_seen = False
+            before, settings = card.files(), {k: list(v) for k, v in camera.settings.items()}
+            with self.assertRaises(lutcheck.CheckError) as caught:
+                self.check(card, camera, Path(tmp) / "backup")
+            self.assertEqual(card.files(), before)
+        self.assertIn("did not start an ART BKT run", str(caught.exception))
+        self.assertEqual(camera.queue, [])  # Yes was not pressed: nothing developed
+        settings[449] = [0, 0]
+        self.assertEqual((camera.usb, camera.settings), ("storage", settings))
 
     def test_image_quality_medium_is_set_to_ln_for_the_develop_and_back_after(self) -> None:
         # lut-check run 3, camera 2026-12-13: at Image quality Medium the develop gave 2560 × 1920 JPEGs
@@ -423,8 +428,26 @@ class CameraCheck(unittest.TestCase):
             with self.assertRaises(lutcheck.CheckError) as caught:
                 self.check(card, camera, Path(tmp) / "backup")
             self.assertEqual(card.files(), before)
-        self.assertIn("0 of 13 JPEGs", str(caught.exception))
+        self.assertIn("stopped after 0 of 13 saves", str(caught.exception))
         self.assertEqual((camera.usb, camera.settings[10]), ("storage", [2, 2]))
+
+    def test_a_run_that_stops_early_presses_no_key_on_its_screen(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            camera.jpegs = camera.jpegs[:5]  # the run stops after frame 5 (a full card, ...)
+            keys: list[int] = []
+            key = camera.key
+
+            def watch(code: int) -> None:
+                keys.append(code)
+                key(code)
+
+            camera.key = watch  # type: ignore[method-assign]
+            with self.assertRaises(lutcheck.CheckError) as caught:
+                self.check(card, camera, Path(tmp) / "backup")
+        self.assertIn("stopped after 5 of 13 saves", str(caught.exception))
+        yes = len(keys) - 1 - keys[::-1].index(camprim.Key.OK)  # the last OK is Yes
+        self.assertNotIn(camprim.Key.DOWN, keys[yes + 1 :])  # no DOWN: No after the stop
 
     def test_ctrl_c_during_the_develop_puts_the_camera_and_card_back(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -553,8 +576,11 @@ class CameraCheck(unittest.TestCase):
         self.assertIn("FAIL", lines[0])
         self.assertIn("WhiteBalance 1 (the reading's 0), LightSource 3 (the reading's 0)", lines[0])
 
-    def test_the_run_state_is_the_art_bkt_specs_act_ph_and_k(self) -> None:
-        symbols = json.loads((ROOT / "data" / "specs" / "raw-edit-art-bkt.json").read_text())["_symbols"]
+    def test_the_run_state_is_the_built_art_bkt_specs_act_ph_and_k(self) -> None:
+        # runs 5 and 9 peeked the older spec's ACT (0x7EBB2CC8), which webcam-5 and webcam-7 do not build
+        specs = json.loads((ROOT / "data" / "builds" / "webcam-5.json").read_text())["specs"]
+        (spec,) = [s for s in specs if "raw-edit-art-bkt" in s]
+        symbols = json.loads((ROOT / spec).read_text())["_symbols"]
         uncached = [int(symbols[n], 16) + 0x40000000 for n in ("ACT", "PH", "K")]
         self.assertEqual(uncached, [lutcheck.RUN_STATE + i for i in range(3)])
 
