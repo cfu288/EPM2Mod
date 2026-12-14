@@ -153,3 +153,34 @@ ACT, PH and K as 0 at every step, in both views (0x7EBB2CC8 and 0xBEBB2CC8). Thi
 during the saves and at the end. The patch's own code reads ACT 1 from SETUP to STOP and K from 0 to 3 at the same
 time. So the check logs ACT and K but does not rely on them. It waits up to 3 minutes and counts the new JPEGs.
 Why an outside read does not see the patch's writes is unknown.
+
+## Run 9 analysed offline, and a correction (2026-12-14)
+
+**Correction to the run 5 section.** The run state was read at the wrong address. webcam-5 and webcam-7 build
+data/specs/raw-edit-art-bkt-3.json, where ACT, PH and K are at 0x7EBB2CF4. The older spec put them at 0x7EBB2CC8,
+and runs 5 and 9 read that address. In the emulator (webcam-7 Disable IBIS), the right address reads the same in both
+views:
+
+| When | ACT, PH, K |
+|---|---|
+| Yes / No, after the OK on ART BKT | 1, 2, 0 |
+| During the run | ACT 1, with K counting the saves (1, 2, 3) |
+| After the stop | 0, 1, 3 |
+
+So the check can gate and count on these bytes.
+
+**Run 9's JPEGs** (102OLYMP/PC140001 to PC140013, kept in `.local/lut-runs/run9-jpegs/`) are a full development.
+The EXIF white balance matches the reading. `--score` stops at the Natural gate: 4.34 ΔE2000 (limit 1.0).
+
+- The channel ratio is 1.10 for R, G and B. Δa* and Δb* are 0, so the white balance is right.
+- The error is a tone curve: patches that are 16 to 63 in the reading are 20 codes brighter, and patches over 240 are
+  0.4 brighter.
+- EXIF Gradation is "Normal; Auto-Override" in runs 4 and 9, and "Normal; User-Selected" in the reading's JPEG. The
+  inferred cause is Gradation Auto on the camera. Its setting id is unknown.
+
+Scored with the Natural gate off, for information only: camera against model is about 4.5 in every group of every
+slot, over every limit. Camera against LUT is 0.8 to 1.9 in most slots. Two slots differ: dimmed-white_F-Log2C at
+about 5.3, and teal-orange at 2.8.
+
+Setting 10 read 5 before run 9. The allow-list knows 1 (LN) and 4 (RAW) only. The reading's JPEG has
+CompressionFactor 4, and LN JPEGs have 8, so 5 may be LF (inferred).
