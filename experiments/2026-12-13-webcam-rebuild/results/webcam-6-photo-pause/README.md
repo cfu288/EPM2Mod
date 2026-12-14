@@ -1,9 +1,9 @@
 # The photo pause on webcam-6, step by step (2026-12-14, 05:1x UTC)
 
-Build webcam-6 Disable IBIS (label 2027.02.07 → 2027.02.09 flashed the same day), checkout ee38493b. Run:
+Build webcam-6 Disable IBIS (label 2027.02.09), checkout ee38493b. Run:
 `wcsteps.py --seconds 90 --tether DIR --shoot 3 --report FILE` (`camera webcam` with each photo step timed; STEP
-lines in `webcam-3-photos.log`). Seconds; T3 is the first photo of 2026-12-13 (DESIGN.md section 9, webcam-5's
-predecessor at 47493d75).
+lines in `webcam-3-photos.log`). Seconds; T3 is the first photo of 2026-12-13 (DESIGN.md section 9, run at
+47493d75).
 
 | Step | Photo 1 | Photo 2 | Photo 3 | T3 |
 |---|---|---|---|---|
