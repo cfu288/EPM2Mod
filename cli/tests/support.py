@@ -58,15 +58,12 @@ def firmware_map() -> None:
         AssertionError: if the map tool fails; the text holds its output.
     """
     tool = ROOT / "tools" / "fwmap.py"
-    if (
-        subprocess.run(
-            [sys.executable, tool, "check"], cwd=ROOT, capture_output=True
-        ).returncode
-        == 0
-    ):
-        return
+    # --if-stale: one build at a time; a test that waited for another's build finds the map fresh
     made = subprocess.run(
-        [sys.executable, tool, "build"], cwd=ROOT, capture_output=True, text=True
+        [sys.executable, tool, "build", "--if-stale"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
     )
     if made.returncode != 0:
         raise AssertionError(

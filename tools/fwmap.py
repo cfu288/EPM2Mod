@@ -337,11 +337,47 @@ def cmd_check(a):
         sys.exit("the firmware map in %s is stale (made from another firmware or tool): run tools/fwmap.py build" % OUT)
 
 
+def map_fresh():
+    """True when every file of the map is there and it is of the current inputs (``cmd_check`` without the exit)."""
+    try:
+        cmd_check(None)
+    except SystemExit:
+        return False
+    return True
+
+
 def cmd_build(a):
-    os.makedirs(OUT, exist_ok=True)
-    for name in FILES + (STAMP,):  # every file is written again: a file of an earlier build is not reused, and a build
-        if os.path.exists(os.path.join(OUT, name)):  # that stops half-way leaves no mark
-            os.remove(os.path.join(OUT, name))
+    """Build the map, safe for builders and readers at the same time: one build at a time (a lock on OUT.lock; a
+    builder that waited finds the map fresh with --if-stale and stops), and the files are made in a folder of their
+    own, then each takes its name in OUT by an atomic rename, the stamp last. A reader sees a whole old file or a whole
+    new one, never an empty or a missing one (parallel tests did: an empty linear.txt, a removed ptrs.tsv)."""
+    global OUT
+    import fcntl, shutil, tempfile
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with open(OUT + ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if getattr(a, "if_stale", False) and map_fresh():
+            print(f"the firmware map in {OUT} is fresh")
+            return
+        final, OUT = OUT, tempfile.mkdtemp(prefix="map.part-", dir=os.path.dirname(OUT))
+        try:
+            build_into()
+            os.makedirs(final, exist_ok=True)
+            if os.path.exists(os.path.join(final, STAMP)):  # the old stamp goes first: a mix of old and new is stale
+                os.remove(os.path.join(final, STAMP))
+            for name in sorted(os.listdir(OUT), key=lambda n: n == STAMP):
+                target = os.path.join(final, name)
+                if os.path.isdir(target) and not os.path.islink(target):
+                    shutil.rmtree(target)
+                os.replace(os.path.join(OUT, name), target)
+        finally:
+            shutil.rmtree(OUT, ignore_errors=True)
+            OUT = final
+
+
+def build_into():
+    """Write every file of the map into OUT."""
+    a = None
     base = BASE
     path, data = block()
     strings, data_pages = string_index(data)
@@ -516,7 +552,8 @@ def main():
     ap.add_argument("--base", default=hex(disasm.BASE), help="runtime base of block 0")
     ap.add_argument("--out", default=OUT, help="database directory")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("build")
+    sub.add_parser("build").add_argument(
+        "--if-stale", action="store_true", help="build only when `check` fails (after waiting for another build)")
     sub.add_parser("check")
     sub.add_parser("tasks")
     p = sub.add_parser("fn")
