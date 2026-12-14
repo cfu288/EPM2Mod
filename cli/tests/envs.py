@@ -5,13 +5,16 @@ and an environment without it skips the check with its reason, so one check runs
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import shutil
 import sys
 import subprocess
 import tempfile
+import threading
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -38,7 +41,9 @@ RELEASE_FILMS = {
 #: Where the camera checks save each run's raw records (verdicts are recomputed from them).
 REPORTS = ROOT / "build" / "test-reports" / "e2e"
 #: What each release run may change (shutter, settings, pictures), by its key in expected.json.
-EXPECTED: dict[str, Any] = json.loads((SCRIPTS / "expected.json").read_text())
+EXPECTED: dict[str, Any] = json.loads(
+    (Path(__file__).parent / "e2e" / "expected.json").read_text()
+)
 RUN_KEYS = {
     "release-1": "run1",
     "release-2": "run2",
@@ -223,8 +228,10 @@ class EmulatorEnv(Env):
 
 
 class CameraEnv(Env):
-    """The E-PM2 over the cable in USB mode MTP (macOS, the per-user agent): the cable runner, with our session
-    shooting from the computer (live 1) so the camera shows still live view, keys and the shell answer.
+    """The E-PM2 over the cable, on the machine it is plugged into: the cable runner, with our session in USB mode MTP
+    shooting from the computer (live 1) so the camera shows still live view, keys and the shell answer. The camera is
+    found in either USB mode (``camlink.connect_any``); a check that needs the other mode switches to it with the cable
+    left in (``switch``, ``camrecipes.usb_switch``).
     """
 
     name = "camera"
@@ -232,28 +239,27 @@ class CameraEnv(Env):
 
     def __init__(self, build: str, link: Any = None) -> None:
         """Open the link (or use ``link``: the self-check's fake camera), start our session, refuse another build."""
-        from epm2mod import camshell, cammovie, macptp
+        from epm2mod import camlink, camshell, cammovie
 
         super().__init__(build)
         description = json.loads(
             (ROOT / "data" / "builds" / f"{build}.json").read_text()
         )
-        allow = camshell.AllowList.load(
+        self.allow = camshell.AllowList.load(
             json.loads((ROOT / "data" / "cam" / "allow.json").read_text())
         )
+        self.lock = threading.Lock()
+        self.switches = 0
+        self.link: Any
         try:
-            if link is None and sys.platform != "darwin":
-                # shortcut: the MTP link exists for macOS only (the per-user helper); Linux needs a PTP-over-USB
-                # transport in the CLI before the camera checks can run there
-                raise UnavailableError(
-                    f"no MTP link on {sys.platform} yet (macOS only)"
-                )
-            self.link = link or macptp.open_mtp(allow)
+            self.mode, self.link = (
+                ("mtp", link) if link else camlink.connect_any(self.allow)
+            )
         except (
             Exception
-        ) as error:  # no camera, no agent, not macOS: every camera check says why
+        ) as error:  # no camera, no agent, no USB backend: every camera check says why
             pytest.exit(
-                f"camera: no camera link ({error}); plug the camera in, USB mode MTP",
+                f"camera: no camera link ({error}); plug the camera in",
                 returncode=2,
             )
         self.cam = camrecipes.Cam(self.link, say=lambda _: None)
@@ -268,19 +274,73 @@ class CameraEnv(Env):
                 f"camera: the camera runs {label or 'no EPM2Mod build'}, not {build} ({description.get('label')})",
                 returncode=2,
             )
-        camrecipes.start_shooting(self.cam)
         self.setup_read = local_setup()
         self.started = time.monotonic()
         self.connects = 1
+        self.found = self.mode  # the USB mode the session gives back at its end
+        self.switch("mtp")
+        camrecipes.start_shooting(self.cam)
         self.scratch = Path(tempfile.mkdtemp(prefix="epm2-camera-"))
         self.results: dict[str, ScriptResult] = {}
         #: the settings table before and after each script (SETS)
         self.tables: dict[str, tuple[str, str]] = {}
 
+    def opener(self, mode: str) -> Any:
+        """A new link in USB mode ``mode`` (``camlink.connect``)."""
+        from epm2mod import camlink
+
+        return camlink.connect(self.allow, mode)
+
+    def switch(self, mode: str) -> None:
+        """Switch the camera to USB mode ``mode`` with the cable left in; nothing when it is in that mode.
+
+        Over MTP our session is open again after the switch; in Storage the link is None where this computer has no
+        shell there (macOS without root), and the checks that need the cable skip.
+        """
+        if mode == self.mode:
+            return
+        self.mark(f"usb switch to {mode}")
+        with self.lock:
+            link = camrecipes.usb_switch(
+                self.cam, self.mode, mode, self.opener  # type: ignore[arg-type]
+            )
+            self.mode, self.link, self.switches = mode, link, self.switches + 1
+            self.cam = camrecipes.Cam(link, say=lambda _: None) if link else None
+        self.mark(f"usb in {mode}")
+
+    @contextlib.contextmanager
+    def released(self) -> Iterator[None]:
+        """Close our link while a check runs the shipped CLI or app, which opens its own; open it again after.
+
+        The side-effect snapshots pause meanwhile: the CLI's and the app's own reports hold the samples.
+        """
+        from epm2mod import camprim
+
+        self.mark("link released")
+        with self.lock:
+            with contextlib.suppress(Exception):  # the link may be gone already
+                camprim.live(self.link, 0x200)
+            self.link.close()
+            self.link = None
+        try:
+            yield
+        finally:
+            with self.lock:
+                self.link = self.opener("mtp")
+                self.cam = camrecipes.Cam(self.link, say=lambda _: None)
+                camrecipes.start_shooting(self.cam)
+            self.mark("link back")
+
     def snapshot(self) -> dict[str, Any]:
         """Temperature (raw, sensor level, state), battery, heap, shutter count, card free space, GUI state, live-view
-        minutes and USB connects (the settings table: before and after a script, ``settings``).
+        minutes and USB connects (the settings table: before and after a script, ``settings``). Empty while the link
+        is released or in a mode without a shell.
         """
+        with self.lock:
+            return self._snapshot() if self.link is not None else {}
+
+    def _snapshot(self) -> dict[str, Any]:
+        """The snapshot, on the open link."""
         t = camrecipes.read_temperature(self.cam)  # type: ignore[arg-type]
         b = camrecipes.read_battery(self.cam)  # type: ignore[arg-type]
         counters = dict(
@@ -305,6 +365,7 @@ class CameraEnv(Env):
             "card_files": len(camprim.object_handles(self.link)),
             "live_view_min": round((time.monotonic() - self.started) / 60, 2),
             "usb_connects": self.connects,
+            "usb_switches": self.switches,
             "setup": self.setup_read,
         }
 
@@ -453,7 +514,14 @@ class CameraEnv(Env):
         return out
 
     def close(self) -> None:
-        """End our session and the link."""
+        """End our session and the link, and give the camera back in the USB mode it was found in."""
+        if self.link is None:
+            return
+        if self.found != self.mode:
+            self.switch(self.found)  # the restart ends our session
+            if self.link is not None:
+                self.link.close()
+            return
         try:
             camprim.live(self.link, 0x200)
         finally:
@@ -530,7 +598,7 @@ def invariance(
     """SHUT, SETS, CARD and LOG of one run: '' for each that holds, else what differs.
 
     ``before`` and ``after`` hold the snapshots and the settings tables (``table``: {id: values}); ``want`` is the
-    run's entry of tools/release-test/expected.json (shutter, settings, pictures); ``events`` the run's log records.
+    run's entry of cli/tests/e2e/expected.json (shutter, settings, pictures); ``events`` the run's log records.
     """
     out = {}
     rise = (after["shutter"] or 0) - (before["shutter"] or 0)

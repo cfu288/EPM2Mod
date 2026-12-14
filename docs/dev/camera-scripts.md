@@ -380,7 +380,7 @@ Builds from `myset-panel-6` onward support scheduling one run over USB via setti
    uv run epm2mod camera run data/cam/script-arm.txt
    ```
 
-   This verifies the build label and `EPM2CMD.BIN` and sets USB mode to Storage and writes `2` to setting 448. For another build, take its label lines from `tools/release-test/stage.py`. A unit test fails when the pin moves and this file still holds the old label.
+   This verifies the build label and `EPM2CMD.BIN` and sets USB mode to Storage and writes `2` to setting 448. For another build, replace its label rows with the build's label. A unit test fails when the pin moves and this file still holds the old label.
 3. Unplug the USB cable (the camera powers off) and press **ON/OFF**.
 4. The run starts about 3 seconds after live view opens. The camera resets setting 448 to `1` and saves settings before executing step 1 so the next boot runs normally.
 5. After the end signal (the Firmware screen on `runner-end` and later builds), reconnect over USB and run `uv run epm2mod camera run data/cam/script-after.txt` to verify setting 448 is cleared and `EPM2LOG.BIN` exists.
@@ -428,5 +428,5 @@ uv run python tools/shot2png.py /path/to/folder 1 /path/to/shot-1.png
 - **Debug Log after USB.** After a USB session the camera writes no log until it is switched off and on. Switch the camera off and on before a hand test that needs the log. The taps after the `myset-panel-13` run left no record this way ([record](../release-tests/myset-panel-13.md)).
 - **End signal.** The runner presses the shutter button halfway three times after every run, also after a refusal. A script cannot turn this off ([runner-2 notes](../../experiments/2026-12-08-runner-2/NOTES.md), section 3.1).
 - **Myset writes are real.** A script that saves or resets a Myset overwrites the Myset on the camera. Run 1 of the release test leaves four test Mysets saved ([release test notes](../../experiments/2026-12-09-release-test/NOTES.md), section 9).
-- **Settings outside the script.** The arm scripts set USB Mode (82) to Storage. `host/help-on.txt` sets menu help On. The runner sets Debug Log On. To put back the values from before the test, run `host/restore.txt` at the end ([release test tools](../../tools/release-test/README.md)).
+- **Settings outside the script.** The arm scripts set USB Mode (82) to Storage. The runner sets Debug Log On. Over the cable, the e2e suite writes back each setting that a script writes ([release test tools](../../tools/release-test/README.md)).
 - **Release guard.** `epm2mod release check` refuses any build with `"developer_tool": true` unless you pass `--developer-tool`.

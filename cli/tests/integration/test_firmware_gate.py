@@ -42,29 +42,6 @@ def test_starts_and_updates(env: Env, measure: Measure) -> None:
     measure("build check exit status", status, 0)
 
 
-def test_touch_and_list(env: Env, measure: Measure) -> None:
-    """A touch on a Myset row of the mode screen loads that Myset, and the list marks the Myset that is on."""
-    status, out = _tool(env, "bash", "tools/release-test/lab/run.sh", env.build)
-    if "nothing to check" in out:
-        pytest.skip(f"{env.build} has no myset-touch")
-    measure(
-        "lab cases that failed",
-        [x for x in out.splitlines() if x.startswith("FAIL")],
-        [],
-    )
-
-
-@pytest.mark.slow
-def test_console_as_stock(env: Env, measure: Measure) -> None:
-    """Every console and sdk api command answers as on the stock camera."""
-    status, out = _tool(env, "python", "tools/release-test/console_check.py", env.build)
-    measure(
-        "console check",
-        "PASS" if status == 0 else out.strip().splitlines()[-4:],
-        "PASS",
-    )
-
-
 @pytest.mark.slow
 def test_menus_as_base(env: Env, measure: Measure) -> None:
     """Every menu screen equals the base build's, apart from the screens the build declares."""

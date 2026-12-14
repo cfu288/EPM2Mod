@@ -47,7 +47,7 @@ from fast checks on a computer to the one expensive step: running on the camera.
    the build's `menu_differs`. Run `tools/menu-check.sh` locally; the Menu comparison workflow runs it for the pinned
    build. See [Checks](conventions.md#checks).
 6. **Feature tests in the emulator.** Area-specific scenario and lab tests confirm the feature works before involving
-   the camera: `scen_guard.py`, `filmcheck.py`, `artbkt-test`, or `tools/release-test/lab/run.sh`. See
+   the camera: `scen_guard.py`, `filmcheck.py`, `artbkt-test` or the tests in `cli/tests/integration`. See
    [release test files](../../tools/release-test/README.md).
 7. **Camera log before the flash.** A person adds a log entry with the sha256 and the status
    **Candidate, not flashed.** so the record exists even if the flash fails. See

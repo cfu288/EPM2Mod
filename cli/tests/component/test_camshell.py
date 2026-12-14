@@ -402,21 +402,24 @@ class GuardTests(unittest.TestCase):
         for name in ("script-arm.txt", "script-after.txt"):
             steps = camshell.parse_script((ROOT / "data" / "cam" / name).read_text("utf-8"))
             self.assertEqual(camshell.refusals(steps, ALLOW), [], name)
-        for path in sorted((ROOT / "tools" / "release-test" / "host").glob("*.txt")):
-            steps = camshell.parse_script(path.read_text("utf-8"))
-            self.assertEqual(camshell.refusals(steps, ALLOW), [], path.name)
         arm = (ROOT / "data" / "cam" / "script-arm.txt").read_text("utf-8")
         self.assertIn("send app Set_CameraUserInfo 448 2\nsend app Set_CameraInfo 448 2\n", arm)
 
     def test_the_arm_script_checks_the_pinned_label(self) -> None:
-        # the label rows in the form the release test's arm files use (tools/release-test/stage.py)
-        sys.path.insert(0, str(ROOT / "tools" / "release-test"))
-        import stage  # type: ignore[import-not-found]
+        # the memdump holds "EPM2Mod " then the label in UTF-16LE and a 0 character; row 0000 (EPM2Mod) is fixed
+        def label_lines(label: str) -> str:
+            data = label.encode("utf-16-le") + b"\0\0"
+            lines = []
+            for at in range(0, len(data), 16):
+                row = ["%02x" % b for b in data[at : at + 16]]
+                text = " ".join(row[:8]) + ("  " + " ".join(row[8:]) if len(row) > 8 else "")
+                lines.append("expect %04x \\| %s" % (at + 16, text))
+            return "\n".join(lines)
 
         pinned = json.loads((ROOT / "data" / "pinned-build.json").read_text("utf-8"))["build"]
         label = json.loads((ROOT / pinned).read_text("utf-8"))["label"]
         arm = (ROOT / "data" / "cam" / "script-arm.txt").read_text("utf-8")
-        self.assertIn(stage.label_lines(label) + "\n", arm, f"write the label {label} of {pinned} into script-arm.txt")
+        self.assertIn(label_lines(label) + "\n", arm, f"write the label {label} of {pinned} into script-arm.txt")
 
     def test_screen_grab_dumps(self) -> None:
         planes = "file memdump EPM2S1A.BIN be1f4200 2150400"

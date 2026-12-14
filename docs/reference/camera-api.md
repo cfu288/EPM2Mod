@@ -243,7 +243,7 @@ Which bank an id belongs to depends on the shooting mode. In P mode, it also dep
 Two consequences for testing:
 
 - After a mode change, column 3 of id 43 holds the mode the camera left. In the lab, 43 read `3,3,5,3,0` after switching S → P. Restoring columns 1 and 2 does not undo this.
-- Power-off writes column 3 or 4 again from the stored value for every id in the current mode's bank list. Read the table after a power cycle to see what the camera keeps ([final-read.txt](../../tools/release-test/host/final-read.txt)).
+- Power-off writes column 3 or 4 again from the stored value for every id in the current mode's bank list. Read the table after a power cycle to see what the camera keeps.
 
 ### camera snapshot and camera diff
 

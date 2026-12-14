@@ -186,14 +186,14 @@ send app Get_CameraInfo 6
 save c6 value:(-?\d+)
 ```
 
-Run `uv run python tools/release-test/mkflow.py` for the settings that a release test changes. It writes the save
-script `tools/release-test/host/before-flow.txt` and the restore script `host/restore.txt`.
+The e2e suite saves the settings that a camera script writes before the script runs and writes them back after it
+(`CameraEnv.run_script` in `cli/tests/envs.py`).
 
 | | |
 |---|---|
 | Success | The snapshot is written with exit status 0. `camera diff` prints one line per changed value and exits with 1 when the snapshots differ. Each `save` prints a line such as `save u6 = 0` |
 | Limits | A snapshot whose table comes back without its last row `@E` is not written (exit status 6). Run it again. `save` keeps its values in `~/.local/state/epm2mod/camera-saved`, and a later save of the same name replaces them. To keep two sets apart, give each run `--state FILE` |
-| Proof | Camera. The snapshot ran on 2026-12-07. `before-flow.txt` ran before the release flows of `myset-panel-13` and `myset-panel-14` |
+| Proof | Camera. The snapshot ran on 2026-12-07. The save ran before the release flows of `myset-panel-13` and `myset-panel-14` |
 
 ### restore_settings
 
@@ -211,22 +211,26 @@ send app Get_CameraUserInfo 6
 expect value:{u6}\b
 ```
 
-After a release flow, run `tools/release-test/host/restore.txt`. Then
-`uv run --with pillow --with numpy python tools/release-test/release_check.py --flow FOLDER --run 1` compares the
-settings tables of the two transcripts in FOLDER (FLOW).
+After a camera script runs over the cable, the e2e suite compares the settings table from before the run with the
+one after it (SETS in `cli/tests/envs.py`).
 
 | | |
 |---|---|
 | Success | Every `expect` passes and the exit status is 0 |
 | Limits | Only the ids under `settings` in `allow.json` can be written. Run the restore in a connection of its own, not in the one that ran `save_settings`. On 2026-12-11 a restore sent straight after the save's reads in the same connection stopped with exit status 6: the SCSI status of command 0xC0 carried a stale tag. Then pull the cable, switch the camera off and on and run the restore again |
-| Proof | Camera: FLOW passed after `restore.txt` on `myset-panel-13` and `myset-panel-14` |
+| Proof | Camera: FLOW passed after the restore on `myset-panel-13` and `myset-panel-14` |
 
 ### enable_debug_log
 
 Switch the Debug Log On without the menu.
 
-```sh
-uv run epm2mod camera run tools/release-test/host/debug-log-on.txt
+Save these lines as `/path/to/debug-log-on.txt` and run `uv run epm2mod camera run /path/to/debug-log-on.txt`:
+
+```text
+send app Set_CameraUserInfo 447 1
+send app Set_CameraInfo 447 1
+send app Get_CameraUserInfo 447
+expect value:1\b
 ```
 
 The file writes setting 447 to 1 as `set_setting` does. Then pull the cable and switch the camera off and on.
@@ -408,16 +412,13 @@ Run a camera script on the camera with no hands on its keys. Then read its verdi
    ```
 
 3. Copy `EPM2CMD.BIN` to the card's root and delete an old `EPM2LOG.BIN` there. Eject the card's disk.
-4. Copy [tools/release-test/host/arm-1.txt](../../tools/release-test/host/arm-1.txt) to `/path/to/arm.txt`. In the
-   line `expect  2047 ...`, put the staged size. For another build, replace the lines `expect 0010` and `expect 0020`
-   with the build's label rows: `label_lines` in [tools/release-test/stage.py](../../tools/release-test/stage.py)
-   writes them. For a release test run, `stage.py` writes the whole arm file.
-5. Arm the run with `uv run epm2mod camera run /path/to/arm.txt`. The script also checks the shooting mode. Setting 43
-   must read 3 to 6 (P to M).
+4. Copy [data/cam/script-arm.txt](../../data/cam/script-arm.txt) to `/path/to/arm.txt`. For a build other than the
+   pinned one, replace its label rows with the build's label.
+5. Choose P, A, S or M on the top menu. Then arm the run with `uv run epm2mod camera run /path/to/arm.txt`.
 6. Pull the cable. The camera switches off. Press **ON/OFF**. The run starts about 3 s after live view shows.
 7. Wait for the end of the run. On `runner-end` and later builds, the camera opens the Firmware screen (in P, A, S or
    M). On earlier builds, it focuses three times in a row. The log's `cmd_end` record is the end of the run.
-8. Connect the camera in **Storage** and run `uv run epm2mod camera run tools/release-test/host/after.txt`. Then copy
+8. Connect the camera in **Storage** and run `uv run epm2mod camera run data/cam/script-after.txt`. Then copy
    `EPM2LOG.BIN` from the card.
 9. Read the verdicts.
 

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # tools/ci.sh [python|web|docs]: the hard checks, the same in CI and locally; `uv run epm2mod repo check [python|web]` runs
-# it. Run it before a pull request. CI splits the python part into `firmware` (python without the release test's
-# emulator checks) and `release-test [lab|scripts]` (those checks in cli/tests/integration: the lab cases, or the camera scripts' criteria), so
-# they run in jobs side by side.
+# it. Run it before a pull request. CI runs the python part as `firmware`: python without the release test's emulator
+# checks (LAB below), which the Firmware checks workflow runs with pytest in jobs side by side.
 #
 # Needs jq and a clone that is set up: uv run epm2mod repo init.
 # A check that cannot run is a failure, not a skip. The python part makes and checks the pinned build, the one that
@@ -13,10 +12,9 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 part=${1:-all}
-shard=${2:-}
-case "$part $shard" in
-  "all "|"python "|"web "|"docs "|"firmware "|"release-test "|"release-test lab"|"release-test scripts") ;;
-  *) echo "usage: tools/ci.sh [python|web|docs|firmware|release-test [lab|scripts]]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;;
+case "$part " in
+  "all "|"python "|"web "|"docs "|"firmware ") ;;
+  *) echo "usage: tools/ci.sh [python|web|docs|firmware]; before a flash: uv run epm2mod build check NAME" >&2; exit 2 ;;
 esac
 export UV_LOCKED=1  # an out-of-date uv.lock is an error here, as in CI
 export CI=1  # the unit tests then fail where they would skip (cli/tests/support.py, needs)
@@ -57,27 +55,6 @@ if [ "$part" != docs ]; then
   quiet uv run epm2mod repo init --check
 fi
 
-# The release test's emulator checks of the pinned build, in the pytest suite: the lab's touch and list cases, and
-# every criterion of the camera scripts. Each one makes the images it needs itself.
-release_test() {
-  local gate=tests/integration/test_firmware_gate.py scripts=tests/integration/test_emulator_scripts.py
-  mkdir -p build/test-reports
-  if [ "$shard" != scripts ]; then
-    step "the release test's lab checks in the emulator ($gate)"
-    quiet uv run --directory cli pytest -q -p no:cacheprovider -m "not slow" \
-      --junitxml=../build/test-reports/release-lab.xml "$gate"
-  fi
-  if [ "$shard" != lab ]; then
-    step "every criterion of the camera scripts in the emulator ($scripts)"
-    quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --dist loadgroup \
-      --junitxml=../build/test-reports/release-scripts.xml "$scripts"
-  fi
-}
-if [ "$part" = release-test ]; then
-  release_test
-  echo; echo "tools/ci.sh: every check of the release test part ${shard:-all} passed"
-  exit 0
-fi
 
 if [ -z "${CI_BASE:-}" ]; then
   git fetch --quiet origin main || { echo "tools/ci.sh: origin's main cannot be fetched, so the base commit is not known. Set CI_BASE to the commit your work starts from" >&2; exit 1; }
@@ -170,12 +147,13 @@ step "each of the builds" $builds: "make, free-space check, load-order check, st
 mkdir -p build/test-reports
 tier() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --junitxml="../build/test-reports/$1.xml" "${@:2}"; }
 bg tier unit-component tests/unit tests/component
-bg tier integration tests/integration --ignore=tests/integration/test_firmware_gate.py \
-  --ignore=tests/integration/test_emulator_scripts.py  # the release-test part runs these two
+# The release test's emulator checks of the pinned build: they make its Disable IBIS image, and a make writes the
+# card folder build/DCOLYMP, so they run after the builds.
+LAB=(tests/integration/test_firmware_gate.py tests/integration/test_myset_lab.py tests/integration/test_emulator_scripts.py)
+bg tier integration -m "not slow" tests/integration "${LAB[@]/#/--ignore=}"
 bg all_builds
 join
-# after the builds: run.sh makes the Disable IBIS image again, and a make writes the card folder build/DCOLYMP
-[ "$part" = firmware ] || release_test
+[ "$part" = firmware ] || { step "the release test's emulator checks (${LAB[*]})"; tier release-lab -m "not slow" --dist loadgroup "${LAB[@]}"; }
 echo
 # shellcheck disable=SC2086
 echo "tools/ci.sh: every check passed. Builds made and checked:" $builds
