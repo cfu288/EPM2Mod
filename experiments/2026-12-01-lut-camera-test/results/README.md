@@ -142,3 +142,14 @@ The write count of 0 has its own cause: RAW Data Edit's saves never raise the me
 rises in 180 s while 13 JPEGs were saved, and in the emulator (webcam-5, artbkt-test) the flag read 0 at every
 100 ms sample through three saves. `--log` was not written because the score's stop was outside the code that
 writes the FAIL lines.
+
+## Run 5 and the ART BKT run state (2026-12-14)
+
+Run 5 (commit 80c838c6, webcam-5) stopped before developing: "the ART BKT run is not on at its Yes / No (ACT 0 at
+0xBEBB2CC8)", exit 6. The settings and the card were put back.
+
+The emulator (webcam-5, artbkt-test's path with a read after each step) shows the same. The emulator's memory reads
+ACT, PH and K as 0 at every step, in both views (0x7EBB2CC8 and 0xBEBB2CC8). This holds at Yes / No, after Yes,
+during the saves and at the end. The patch's own code reads ACT 1 from SETUP to STOP and K from 0 to 3 at the same
+time. So the check logs ACT and K but does not rely on them. It waits up to 3 minutes and counts the new JPEGs.
+Why an outside read does not see the patch's writes is unknown.

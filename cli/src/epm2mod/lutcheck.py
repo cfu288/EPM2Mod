@@ -77,9 +77,11 @@ STATE_WAIT, LEAVE_WAIT = 10.0, 3.0
 #: The longest wait for the 13 JPEGs of one development: about 2.5 s each (lut-check run 3, camera 2026-12-13).
 DEVELOP_WAIT = 180.0
 #: The ART BKT run's state bytes ACT, PH, K (data/specs/raw-edit-art-bkt.json, ``_symbols``) in peek's uncached view
-#: (+0x40000000, as ``camprim.GUI_STATE``): ACT is 1 from the OK on ART BKT until the run stops, and K counts the
-#: run's finished saves (13 at the end of a run of 13 frames). RAW Data Edit's saves leave the media-writing flag 0
-#: (lut-check run 4, camera 2026-12-14: 0 rises in 180 s while 13 JPEGs saved; and the emulator, webcam-5).
+#: (+0x40000000, as ``camprim.GUI_STATE``). The patch's code reads ACT 1 from the OK on ART BKT until the run stops,
+#: and K counts the finished saves. From outside the CPU they read 0: the camera's peek read ACT 0 at Yes / No
+#: (lut-check run 5, 2026-12-14), and the emulator's memory read 0, 0, 0 at every step of a run while the patch's code
+#: read ACT 1 and K 0 to 3 (webcam-5). So they are logged, not relied on. RAW Data Edit's saves leave the
+#: media-writing flag 0 (lut-check run 4, camera 2026-12-14: 0 rises in 180 s while 13 JPEGs saved; and the emulator).
 RUN_STATE = 0xBEBB2CC8
 #: The time between a key's press and its release (s).
 KEY_HOLD = 0.1
@@ -778,25 +780,23 @@ def wait_state(
 
 
 def wait_saves(cam: camrecipes.Cam, timeout: float) -> int:
-    """Wait until the ART BKT run stops (``RUN_STATE``'s ACT reads 0), logging each finished save; return how many
-    saves finished (K). The card is idle at the return when it came. ``to_art_bkt`` saw ACT 1.
-
-    Raises:
-        CheckError: the run is still on after ``timeout`` s.
-    """
-    start, act, seen, saves = cam.clock(), 1, 0, 0
-    while act and cam.clock() - start < timeout:
-        cam.wait(camrecipes.POLL)
+    """Wait for the ART BKT run's saves: until ``RUN_STATE`` reads ACT 0 with K at ``JPEGS``, or ``timeout``, logging
+    each change of ACT and K; return the last K. The host may read 0 for both all through the run (see
+    ``RUN_STATE``); then the wait is ``timeout``, and the new JPEGs on the card are the count. The card is idle at the
+    return when it came."""
+    start, last = cam.clock(), (-1, -1)
+    while cam.clock() - start < timeout:
         act, _, saves = camprim.peek(cam.link, RUN_STATE, 4)[:3]
-        if saves != seen:
-            seen = saves
-            cam.say(f"develop: save {saves} done at {cam.clock() - start:.1f} s")
-    if act:
-        raise CheckError(
-            f"develop: the ART BKT run is still on after {timeout:.0f} s ({saves} saves)"
-        )
+        if (act, saves) != last:
+            last = (act, saves)
+            cam.say(
+                f"develop: ART BKT run ACT {act}, K {saves} at {cam.clock() - start:.1f} s"
+            )
+        if not act and saves >= JPEGS:
+            break
+        cam.wait(camrecipes.POLL)
     camrecipes.wait_card_idle(cam)
-    return int(saves)
+    return last[1]
 
 
 def new_jpegs(cam: camrecipes.Cam, before: set[int]) -> list[tuple[str, bytes]]:
@@ -1007,13 +1007,9 @@ def to_art_bkt(cam: camrecipes.Cam, what: str) -> None:
         )
     navigate(cam, (key_step("OK: ART BKT (Yes / No)", k.OK, 1.5),), what)
     act, _, saves = camprim.peek(cam.link, RUN_STATE, 4)[:3]
-    cam.say(f"{what}: the ART BKT run reads ACT {act}, K {saves}")
-    if (
-        act != 1
-    ):  # the OK on ART BKT starts the run (SETUP); without ACT 1 the saves cannot be counted
-        raise CheckError(
-            f"{what}: the ART BKT run is not on at its Yes / No (ACT {act} at 0x{RUN_STATE:08X})"
-        )
+    cam.say(
+        f"{what}: the ART BKT run reads ACT {act}, K {saves}"
+    )  # evidence only, see RUN_STATE
 
 
 #: Yes: the development starts.
@@ -1158,7 +1154,7 @@ def develop(cam: camrecipes.Cam) -> list[bytes]:
             to_art_bkt(cam, "develop")
             navigate(cam, YES, "develop", log=False)
             saves = wait_saves(cam, DEVELOP_WAIT)
-            cam.say(f"develop: {saves} saves, {screen(cam)}")
+            cam.say(f"develop: the run's wait is over (K {saves}), {screen(cam)}")
             navigate(cam, NO_RESET, "develop")
         except BaseException:
             back_out(cam, "develop: leave the menu")
@@ -1166,6 +1162,7 @@ def develop(cam: camrecipes.Cam) -> list[bytes]:
         leave_menu(cam, "develop: leave the menu")
         cam.say(f"develop: back in live view, {screen(cam)}")
         jpegs = new_jpegs(cam, before)
+        cam.say(f"develop: {len(jpegs)} new JPEGs on the card")
     failed = [r for r in restored if not r.ok]
     if failed:
         raise CheckError(
@@ -1174,7 +1171,7 @@ def develop(cam: camrecipes.Cam) -> list[bytes]:
         )
     if len(jpegs) < JPEGS:
         raise CheckError(
-            f"{len(jpegs)} of {JPEGS} JPEGs are new on the card ({saves} saves)"
+            f"{len(jpegs)} of {JPEGS} JPEGs are new on the card (K read {saves})"
         )
     return [data for _, data in jpegs[:JPEGS]]
 
