@@ -7,8 +7,7 @@ export interface LmOptions {
   hi: ArrayLike<number>
   /** The most residual evaluations, as least_squares' max_nfev (the Jacobian's are not counted). */
   maxNfev: number
-  /** The robust loss's scale: one for every residual, or one per residual (Infinity: plain least squares). */
-  fScale: number | Float64Array
+  fScale: number
   /**
    * Columns of the Jacobian that only need the last part of the residual function: when given, the Jacobian calls
    * `fun(x, out, cheap)` with `cheap` true for these columns, and the function may reuse work from its last full call.
@@ -26,17 +25,11 @@ export interface LmResult {
 const EPS = Math.sqrt(2.220446049250313e-16)
 // web/scripts/fit_lut_lm.py is this algorithm in Python, with the same arithmetic in the same order: keep them in step
 
-function robust(raw: Float64Array, out: Float64Array, scale: number | Float64Array): number {
+function robust(raw: Float64Array, out: Float64Array, fs: number): number {
   // soft_l1: rho(z) = 2 (sqrt(1 + z) - 1), z = (r / fs)^2; out = sign(r) fs sqrt(rho), so 0.5 |out|^2 is scipy's cost
   let cost = 0
   for (let i = 0; i < raw.length; i++) {
     const r = raw[i] ?? 0
-    const fs = typeof scale === 'number' ? scale : (scale[i] ?? 0)
-    if (fs === Infinity) {
-      out[i] = r
-      cost += r * r
-      continue
-    }
     const q = r / fs
     const z = q * q
     const v = Math.sign(r) * fs * Math.sqrt(2 * (Math.sqrt(1 + z) - 1))

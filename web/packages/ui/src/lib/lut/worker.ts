@@ -80,8 +80,6 @@ self.onmessage = (event: MessageEvent<FitRequest>) => {
       grid: changeGrid(model.patches.jpg, fit.predicted),
       spread: spreadOf(fit.G),
       shadowShift: shadowShift(fit.predicted),
-      highlightShift: fit.highlightShift,
-      atLimit: fit.atLimit,
       swatches: swatchesOf(cube, fit.predicted),
     })
   } catch (error) {
