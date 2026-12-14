@@ -48,6 +48,7 @@ files = [
     "tests/integration/test_emulator_scripts.py",
     "tests/integration/test_myset_lab.py",
     "tests/integration/test_console.py",
+    "tests/e2e/test_webcam.py",
     "tests/e2e/test_cable.py",
     "tests/e2e/test_camera_scripts.py",
     "tests/integration/test_package.py",
