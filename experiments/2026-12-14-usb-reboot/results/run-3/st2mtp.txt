@@ -1,0 +1,18 @@
+# usb-switch test: read 82, 447, 31, 19 in Storage, then switch to MTP (the usb-switch steps).
+send app Get_CameraInfo 82
+send app Get_CameraUserInfo 82
+send app Get_CameraInfo 447
+send app Get_CameraUserInfo 447
+send app Get_CameraInfo 31
+send app Get_CameraUserInfo 31
+send app Get_CameraInfo 19
+send app Get_CameraUserInfo 19
+send app Set_CameraUserInfo 82 4
+send app Set_CameraInfo 82 4
+send app Get_CameraUserInfo 82
+expect value:4\b
+send app Get_CameraInfo 82
+expect value:4\b
+send prm psave 8
+expect status=0000
+send file reboot
