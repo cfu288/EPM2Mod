@@ -4,7 +4,7 @@
 
 Refuses, before any op that writes, unless: IMAGE's sha256 is a build in ``KNOWN`` (each one passed the emulator's
 boot-test and update-path-test, camera log 2026-12-14); the camera runs a build in ``KNOWN`` (its label); the camera
-is not on battery (``pwr get_src`` is not 0x200, the battery value of camera 2026-12-07); and in this same session
+is on mains or on a battery at 80 % or more (``pwr get_src`` 0x200 is the battery value of camera 2026-12-07, which a dummy battery on mains also reports); and in this same session
 the upload and 0x9121 passed (0xA06E02EE = 1). Then it sends 0x9123 once and logs 0x9122 and the update variables
 every second until the camera stops answering (the update ends on its result screen, which waits for the power
 switch). Every step is appended to results/NAME.jsonl as it happens. See ../NOTES.md section 4.
@@ -37,6 +37,7 @@ FLAG = "--i-flash-a-known-build"
 #: op the PEN-F host sends (oly_fw_analysis USB_UPDATE.md).
 UPDATE = 0x9123
 BATTERY_SRC = 0x200
+MIN_LEVEL = 80  # pwr level percent; a dummy battery on mains also reports the battery source
 
 
 class WriteLink(flashcheck.CheckLink):
@@ -94,8 +95,11 @@ def main(argv: list[str]) -> int:
         if lab not in {v[1] for v in KNOWN.values()}:
             note("refused", why=f"the camera runs no known build (label {lab!r})")
             return 2
-        if src == BATTERY_SRC:
-            note("refused", why="the camera is on battery")
+        lv = re.search(r"Level\s*:\s*([0-9A-Fa-f]+)", level_text)
+        level = int(lv[1], 16) if lv else 0
+        # On battery, the write needs at least 80 % (pwr level, hex): a write that loses power is the risk.
+        if src == BATTERY_SRC and level < MIN_LEVEL:
+            note("refused", why=f"the camera is on battery at {level} % (needs {MIN_LEVEL} % or mains)")
             return 2
         result = flashcheck.check(link, image)
         note(
