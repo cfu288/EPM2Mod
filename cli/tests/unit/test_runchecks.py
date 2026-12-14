@@ -1,6 +1,6 @@
 """Tests of the saved-run checks (epm2mod.runchecks) on saved runs that the test makes: each failure mode fails its check.
 
-    uv run python -m unittest discover -s cli/tests -p test_runchecks.py
+    uv run pytest tests/unit/test_runchecks.py   # in cli/
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from typing import Any
 
 from epm2mod import runchecks
 
-EXPECTED = Path(__file__).resolve().parents[2] / "tools" / "release-test" / "expected.json"
+EXPECTED = Path(__file__).resolve().parents[1] / "e2e" / "expected.json"
 
 SHA = "ab" * 32
 PLANS = json.loads(EXPECTED.read_text())["live"]

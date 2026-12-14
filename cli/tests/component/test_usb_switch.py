@@ -10,14 +10,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fakecam import ALLOW, FakeCamera  # noqa: E402
 
 from epm2mod import camlink, camrecipes, camshell, cli  # noqa: E402
 from epm2mod.errors import UnavailableError  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def context(camera: FakeCamera, mode: str) -> tuple[camrecipes.Cam, list[str], list[float]]:

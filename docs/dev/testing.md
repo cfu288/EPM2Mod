@@ -130,8 +130,8 @@ Before a run, its plan states:
   - Flashes, and minutes of live view and heat.
 
   It also states whether a shorter run would prove the same thing. If one would, run that instead.
-- **Run length.** A long run lasts 1 hour during development (two resets of the muxer's tables) and 4 hours once when the build is pinned.
-- **Budget.** The run's entry in `tools/release-test/expected.json` ("live") declares what the run may change and cost:
+- **Run length.** The plan states the run's stop rule. For the webcam soak, the stop rule (`camwebcam.stop_rule`) passes after at least 2 video table wraps (muxer table resets) and the body thermistor flat over the last 15 minutes; it fails at the 2-hour cap.
+- **Budget.** The run's entry in `cli/tests/e2e/expected.json` ("live") declares what the run may change and cost:
   - the shutter count increase;
   - the settings and card files the run may change;
   - the Debug Log sessions and error codes;
@@ -153,7 +153,7 @@ Because heat, battery, and heap change most under load, snapshots are taken wher
 - an ART BKT or RAW Data Edit develop, with a snapshot before it and after each develop;
 - a long movie recording, interval shooting, the Level Gauge, or the webcam stream itself.
 
-Each snapshot is tagged with its trigger, and any snapshot taken during a heavy phase is also tagged with the phase's name. The default interval, triggers, and phases are defined in `tools/release-test/expected.json` "live" "snapshots", and each plan can override them. A card-script run follows the same rule. Its Debug Log events mark its heavy phases: `pk_stats` for focus peaking, `iso_frame_tone` for a develop and the interval events.
+Each snapshot is tagged with its trigger, and any snapshot taken during a heavy phase is also tagged with the phase's name. The default interval, triggers, and phases are defined in `cli/tests/e2e/expected.json` "live" "snapshots", and each plan can override them. A card-script run follows the same rule. Its Debug Log events mark its heavy phases: `pk_stats` for focus peaking, `iso_frame_tone` for a develop and the interval events.
 
 The start and end snapshots hold every item below. The snapshots between them hold the temperature and the battery, and for a stream its frame rate:
 
@@ -169,22 +169,34 @@ The start and end snapshots hold every item below. The snapshots between them ho
 - the computer;
 - the port (direct or through a dock) and the cable.
 
-It also saves raw result measurements, such as each frame's time or the movie's bytes. The file holds the build's sha256, and a hash seals it. The camera runs live in `cli/tests/e2e`.
+It also saves raw result measurements, such as each frame's time or the movie's bytes. The file holds the build's sha256, and a hash seals it. The suite saves each run's raw record in `build/test-reports/e2e/` and computes every verdict from it. The camera runs live in `cli/tests/e2e`.
 
-After the run, the test suite decides it from the saved run file. The suite is one pytest suite in `cli/tests`, at the standard levels:
+After the run, the test suite decides it from the saved run file. The suite is one pytest suite in `cli/tests`, split into five level folders:
 
-- unit: one function, no camera;
-- component: one part with test doubles, such as the fake camera or a single hook in the emulator lab;
-- integration: the whole firmware in the emulator, or the app with the command-line tool and the packaging;
-- e2e: the real camera. The long e2e runs (the 1-hour and 4-hour webcam runs) carry pytest's `slow` marker. The stress tests are one file of e2e tests.
+- `unit`: one function, no camera.
+- `component`: one part with test doubles, such as the fake camera or a single hook in the emulator lab.
+- `integration`: the whole firmware in the emulator, or the app with the command-line tool and the packaging.
+- `e2e`: the real camera, in these files:
+  - `test_webcam.py`: a normal 20 s movie, the restore after a killed webcam session, and the long webcam soak. The soak (`test_soak`, marked `slow`) streams until `camwebcam.stop_rule` decides.
+  - `test_cable.py`: the cable checks.
+  - `test_rig.py`: the rig checks. They skip with the reason "needs the rig".
+  - `test_camera_scripts.py`: the camera scripts.
+- `lint`: the document and writing checks that CI's lint step runs.
 
-A check that only hands can do skips with the reason "needs the rig". CI's lint step runs the document and writing linters.
+From `cli/`:
 
-The environments are fixtures. CI runs the unit and component levels on every pull request and the integration level on firmware pull requests. The e2e level runs only when asked for, never in CI. The folders of the levels come with the webcam work.
+- `uv run pytest` runs `unit` and `component` (CI runs both on every pull request).
+- `uv run pytest tests/integration` runs the emulator level (CI runs it on firmware pull requests).
+- `uv run pytest tests/e2e --build NAME` runs the camera level, defaulting to the pinned build. The `e2e` level never runs in CI.
+- `--env fake|emulator|camera` overrides the environment fixture that the level picks. The defaults are `fake` for `component`, `emulator` for `integration` and `camera` for `e2e`.
+- `-m "not slow"` leaves out the long runs; `-m slow` selects them.
+- `--checks-json FILE` and `--junitxml` write each check's result and side effects.
 
-The suite's helpers check the invariance and the wear budget of every run. A run file of a run over USB adds the assert helpers in `cli/src/epm2mod/runchecks.py`, which a test at any level imports. They check the seal, the heat, the snapshots and the stream or movie. Every helper recomputes its verdict from saved data and never reads the PASS lines that a run prints. For a run longer than 10 minutes, `tools/webcam-report/graph.py` draws the trend graph of temperature, battery and frame rate from the same samples. That tool comes with the webcam work. When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
+Each criterion of the camera scripts in `tools/release-test` (`cli/tests/scenarios.json`) is a pytest check, including the stress scripts `stress-1.src` and `stress-2.src`. In the emulator, run `uv run pytest tests/integration/test_emulator_scripts.py -n auto --dist loadgroup`. On the camera over the cable, `cli/tests/e2e/test_camera_scripts.py` runs them.
 
-Runs of a card script check `SHUT`, `SETS`, `CARD`, and `LOG` from the arm and after transcripts (`release_check.py CAMERA LAB`). They do not record temperature, battery, or USB events yet, because the arm and after cable scripts do not read them. A changed cable script needs a camera run to record its `Tested:` line.
+The suite's helpers check the invariance and the wear budget of every run. A run file of a run over USB adds the assert helpers in `cli/src/epm2mod/runchecks.py`, which a test at any level imports. They check the seal, the heat, the snapshots and the stream or movie. Every helper recomputes its verdict from saved data and never reads the PASS lines that a run prints. For a run longer than 10 minutes, `tools/webcam-report/graph.py` draws the trend graph of temperature, battery and frame rate from the same samples. When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
+
+Card script runs over the cable check `SHUT`, `SETS`, `CARD`, and `LOG` from snapshots taken before and after each script (`cli/tests/envs.py`, invariance). The camera snapshots hold temperature (raw, sensor level, state), battery, heap, shutter count, card free space, GUI state, and live view. A changed cable script needs a camera run to record its `Tested:` line.
 
 ## Release
 
