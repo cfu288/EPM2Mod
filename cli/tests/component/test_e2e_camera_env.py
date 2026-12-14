@@ -151,3 +151,52 @@ def test_a_run_must_read_back_both_parts_of_each_compared_grab() -> None:
     assert envs.grabs_saved({"photos": [a, b]}, 6) == ""
     assert envs.grabs_saved({"photos": [a]}, 6) == "EPM2S6B.BIN not read back"
     assert "has 10 bytes" in envs.grabs_saved({"photos": [a, {**b, "size": 10}]}, 6)
+
+
+def test_a_run_saves_its_grabs_and_lists_the_root_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """e2e run 2: HLP failed with "EPM2S6A.BIN not read back" and the card list had no EPM2LOOK.BIN, as no root file
+    is in the MTP list. The record holds each grab read by peek, with its sha256, and the root's files by
+    ``file ls -l``."""
+    camera = FakeCamera({"EPM2LOOK.BIN": b"pack", "P1010001.JPG": b"x"})
+    camera.gui = 0x5100
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "grab.src").write_text(
+        'test grab\ncriteria A\nstep "s"\n  shell file cd /\n'
+        "  shell file memdump EPM2S6A.BIN be1f4200 2150400\n  expect ret == 0 [A]\n"
+        "  shell file memdump EPM2S6B.BIN 605afaf4 1184\n  expect ret == 0 [A]\n"
+    )
+    monkeypatch.setattr(envs, "SCRIPTS", scripts)
+    env = _env(camera, tmp_path, monkeypatch)
+    env.run_script("grab")
+    record = json.loads((tmp_path / "grab.json").read_text())
+    assert "EPM2LOOK.BIN" in record["before"]["card"]
+    assert envs.grabs_saved(record, 6) == ""
+    assert (tmp_path / "grab" / "EPM2S6B.BIN").read_bytes() == bytes(1184)
+
+
+def test_a_script_that_declares_myset_banks_may_change_their_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """e2e run 2: release-1 (changes: Myset banks) saved Myset4 on a camera whose Mysets were reset, and SETS failed
+    on 1003 and 1007 (0 to 1). A script that declares Myset banks may change 1000-1007; one that does not may not."""
+    from epm2mod import camrun
+
+    real = camrun.run
+
+    def saving(*args: object, **kwargs: object) -> object:
+        """The run, then the Myset save it would make on the camera."""
+        out = real(*args, **kwargs)  # type: ignore[arg-type]
+        camera.settings[1003] = [1, 1]
+        return out
+
+    monkeypatch.setattr(camrun, "run", saving)
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    monkeypatch.setattr(envs, "SCRIPTS", scripts)
+    for changes, verdict in (("changes  Myset banks\n", "PASS"), ("", "FAIL: changed and not declared: 1003")):
+        camera = camera_with(s1003=(0, 0))
+        camera.gui = 0x5100
+        (scripts / "save.src").write_text(f'test save\ncriteria A\n{changes}step "s"\n  wait 0.1\n  expect state == 0x5100 [A]\n')
+        result = _env(camera, tmp_path, monkeypatch).run_script("save")
+        assert result.verdicts["SETS"].startswith(verdict)

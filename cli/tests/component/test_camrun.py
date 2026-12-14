@@ -171,3 +171,24 @@ def test_a_set_writes_the_current_value_then_the_stored_one() -> None:
     camrun.run(link, source("  set 447 1\n  expect get 447 == 1 [A]\n"), FORM, WORDS, wait=lambda _: None)
     sent = [x[1] for x in link.log if x[0] == "shell" and "Set_Camera" in x[1]]
     assert sent == ["app Set_CameraInfo 447 1", "app Set_CameraUserInfo 447 1"]
+
+
+def test_a_screen_grab_is_read_back_by_peek() -> None:
+    """e2e run 2: HLP and STK said "EPM2S6A/7A.BIN not read back": the grabs were on the card (the free bytes dropped)
+    but the MTP list holds no root file, even after objsync. The runner reads each grab's range by peek: an uncached
+    address as it is, a cached one (part B) at its uncached view, a part over peek's 2 MiB (part E) in pieces."""
+    camera = still()
+    a, b, e = bytes(range(256)) * 8400, b"\x07" * 1184, bytes([1, 2, 3]) * 1048576
+    camera.memory = {0xBE1F4200: a, 0xA05AFAF4: b, 0xBD73E000: e}
+    link = camera.link()
+    test = source(
+        "  shell file cd /\n"
+        "  shell file memdump EPM2S6A.BIN be1f4200 2150400\n  expect ret == 0 [A]\n"
+        "  shell file memdump EPM2S6B.BIN 605afaf4 1184\n  expect ret == 0 [A]\n"
+        "  shell file memdump EPM2S1E.BIN bd73e000 3145728\n  expect ret == 0 [A]\n"
+    )
+    run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
+    assert run.status == 0, notes.stopped
+    assert notes.grabs == {"EPM2S6A.BIN": a, "EPM2S6B.BIN": b, "EPM2S1E.BIN": e}
+    link.read(0x9489, [])  # objsync: the root's grab files stay out of the MTP list, as on the camera
+    assert not {"EPM2S6A.BIN", "EPM2S6B.BIN"} & set(link.handles.values())

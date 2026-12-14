@@ -3,7 +3,9 @@
 Each behaviour cites its record; behaviour no record shows is not modelled.
 
 - The MTP object list holds the files of the session's start; a file written later shows only after objsync or a
-  reconnect (camera log 2026-12-12-usb-tools-5, D1).
+  reconnect (camera log 2026-12-12-usb-tools-5, D1). It never holds a file of the card's root (``ROOT_FILE``): e2e
+  camera run 2 (2026-12-14) wrote the screen grabs there, objsync listed none of them, and EPM2LOOK.BIN was never
+  listed; ``file ls -l`` lists them.
 - A photo: after the full press is released, the save takes ``writing_reads`` link calls, while the media-writing
   flag reads 1; then the JPEG and the ORF are on the card and the free bytes drop (camera mflag1 2026-12-12; the
   call count is made up).
@@ -39,6 +41,10 @@ ALLOW = camshell.AllowList.load(
         )
     )
 )
+
+
+#: The card's root files of the fake: the ones the MTP list leaves out.
+ROOT_FILE = re.compile(r"EPM2\w*\.BIN")
 
 
 def ptp_string(text: str) -> bytes:
@@ -161,7 +167,8 @@ class FakeLink:
         self.log: list[tuple[object, ...]] = []
         self.lived: list[int] = []
         for name in sorted(camera.card):
-            self.handles[len(self.handles) + 1] = name
+            if not ROOT_FILE.fullmatch(name):
+                self.handles[len(self.handles) + 1] = name
 
     def _alive(self) -> None:
         """Raise when the cable is out or the camera froze; else let the save go on."""
@@ -246,6 +253,13 @@ class FakeLink:
         if dump:  # the file goes to the card (camera-shell.md: status 0x0000 and the length asked for)
             self.camera.card[dump[1]] = bytes(int(dump[2]))
             return "status = 0x0000"
+        if line == "file ls -l":  # the root's files (allow.json's example form)
+            rows = "".join(
+                f"0x20        6 {len(v):8d} 2026/12/ 7  7:40:46  {k}\n"
+                for k, v in sorted(self.camera.card.items())
+                if ROOT_FILE.fullmatch(k)
+            )
+            return f"attr cluster  size     YYYY/MM/DD HH:MM:SS  name\n0x10        9   262144 2026/11/12  5:59:48  DCIM/\n{rows}status = 0x0000"
         if line == "app tool getmodeinfo":  # @D<id>,<current>,<stored>,<bank copies>,0 (docs/dev/camera-shell.md)
             rows = "".join(
                 f"@D{i},{v[1]},{v[0]},{','.join(map(str, self.camera.banks.get(i, (v[0], v[0]))))},0\n"
@@ -273,7 +287,7 @@ class FakeLink:
                 raise Frozen("objsync during a save: the camera froze")
             listed = set(self.handles.values())
             for name in sorted(self.camera.card):
-                if name not in listed:
+                if name not in listed and not ROOT_FILE.fullmatch(name):
                     handle = max(self.handles, default=0) + 1
                     self.handles[handle] = name
                     self.queued += struct.pack(

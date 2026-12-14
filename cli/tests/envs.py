@@ -470,7 +470,8 @@ class CameraEnv(Env):
             before = {"table": settings_table(self.settings()), **self.snapshot()}
             handles = camprim.object_handles(self.link)
             before["card"] = sorted(
-                camprim.object_info(self.link, h).name for h in handles
+                [camprim.object_info(self.link, h).name for h in handles]
+                + root_files(self.link)
             )
             try:
                 with camrecipes.settings_for(self.cam, {camrecipes.DEBUG_LOG: 1}):  # type: ignore[arg-type]
@@ -495,24 +496,20 @@ class CameraEnv(Env):
                 restored = restore_table(self.link, before["table"])
             camrecipes.sync_objects(self.cam)  # type: ignore[arg-type]  # the run's photos join the list
             after = {"table": after_table, **self.snapshot()}
-            # a screen grab may replace a file of an earlier run under its old handle: fetch the run's grabs by name
-            grabs = {
-                o.args[0].split()[2]
-                for o in test.ops
-                if o.kind == "shell" and camrun.GRAB.fullmatch(o.args[0])
-            }
-            now = camprim.object_handles(self.link)
             photos = self.photos(
-                name,
-                sorted(
-                    (now - handles)
-                    | {
-                        h
-                        for h in now & handles
-                        if camprim.object_info(self.link, h).name in grabs
-                    }
-                ),
+                name, sorted(camprim.object_handles(self.link) - handles)
             )
+            # the grabs are in the card's root, which the MTP list never holds: the runner read them by peek
+            for file, data in notes.grabs.items():
+                (REPORTS / name / file).write_bytes(data)
+                photos.append(
+                    {
+                        "name": file,
+                        "size": len(data),
+                        "sha256": hashlib.sha256(data).hexdigest(),
+                        "read": "peek",
+                    }
+                )
             # the raw record is saved first; every verdict is computed from the saved file
             record = {
                 "script": name,
@@ -545,6 +542,10 @@ class CameraEnv(Env):
                     )
             events = [e for step in saved_record["events"].values() for e in step]
             want = EXPECTED.get(RUN_KEYS.get(name, ""), {})
+            if (
+                MYSET_BANKS in test.changes
+            ):  # its Myset saves and resets change the banks' state
+                want = {**want, "settings": [*want.get("settings", []), *BANK_STATE]}
             for cid, why in invariance(
                 saved_record["before"], saved_record["after"], want, events
             ).items():
@@ -599,12 +600,6 @@ class CameraEnv(Env):
                 "name": info.name,
                 "size": info.size,
             }
-            if info.name.upper().startswith("EPM2S") and info.name.upper().endswith(
-                ".BIN"
-            ):
-                data = camprim.read_object(self.link, handle, info.size)
-                (folder / info.name).write_bytes(data)
-                entry["sha256"] = hashlib.sha256(data).hexdigest()
             if info.name.upper().endswith(".JPG"):
                 data = camprim.read_object(self.link, handle, info.size)
                 (folder / info.name).write_bytes(data)
@@ -759,6 +754,16 @@ def invariance(
     return out
 
 
+def root_files(link: Any) -> list[str]:
+    """The files of the card's root (``file ls -l``), which the camera's MTP list never holds (e2e camera run 2,
+    2026-12-14: EPM2LOOK.BIN, which Load Looks applied, and the run's screen grabs were not in it).
+    """
+    camprim.shell(link, "file cd /")
+    return re.findall(
+        r"^0x[0-9A-Fa-f]{2}\s.*\s([^\s/]+)\s*$", camprim.file_ls_l(link), re.M
+    )
+
+
 def settings_table(answer: str) -> dict[int, str]:
     """{info id: values} of an ``app tool getmodeinfo`` answer (``@D<id>,<current>,<stored>,...``)."""
     return {
@@ -767,15 +772,20 @@ def settings_table(answer: str) -> dict[int, str]:
     }
 
 
+#: The Myset banks' state, not in the allow-list (inferred: experiments/2026-12-07-sdk-api/NOTES.md lists 1000-1003
+#: as the bank state, and stress-1's Reset of Myset1 to Myset4 set all eight from 1 to 0 on the camera, e2e run 1
+#: 2026-12-14).
+BANK_STATE = range(1000, 1008)
+#: The ``changes`` entry of a script that saves or resets Mysets: BANK_STATE may change (SETS). e2e run 2 (2026-12-14):
+#: release-1 saved Myset4 on a camera whose Mysets stress-1 had reset, and 1003 and 1007 went from 0 to 1.
+MYSET_BANKS = "Myset banks"
 #: Settings that the suite does not write back, and what to do on the camera instead. 43, the shooting mode, follows
-#: the mode screen, not a Set (run_script leaves it out too). 1000-1007 are not in the allow-list; they are the Myset
-#: banks' state (inferred: experiments/2026-12-07-sdk-api/NOTES.md lists 1000-1003 as the bank state, and stress-1's
-#: Reset of Myset1 to Myset4 set all eight from 1 to 0 on the camera, e2e run 1 2026-12-14).
+#: the mode screen, not a Set (run_script leaves it out too); BANK_STATE has no cable line.
 BY_HAND = {
     43: "set the shooting mode again on the camera",
     **{
         i: "save the Mysets again: MENU > SETUP > Shooting Menu 1 > Reset/Myset > Myset1 to Myset4 > RIGHT > Set > OK"
-        for i in range(1000, 1008)
+        for i in BANK_STATE
     },
 }
 

@@ -15,10 +15,12 @@ under way (0x51xx other than 0x5100), leaves playback (0x3000) with a half press
 ``live 1`` on the USB screen (0x6005), and presses MENU on any other screen. A ``set`` writes the current value, then the
 stored one, as the card runner does (0x7E67F882, then 0x7E67FC78).
 
-A screen grab (``file memdump EPM2S...``) is written over MTP as on the card (the guard allows it on an MTP link);
-the suite reads the files back over MTP. The playback key (``ui key skey 135``) opens playback over the cable as on
-the card; pressed in playback, where over the cable it left the camera in playback (lut camera-check run 2,
-2026-12-14), the runner leaves with a half press instead, the camera manual's way, which went back to live view
+A screen grab (``file memdump EPM2S...``) is written over MTP as on the card (the guard allows it on an MTP link).
+The camera's MTP object list holds no file of the card's root, not even after objsync (e2e camera run 2, 2026-12-14:
+the free bytes dropped by the grabs' size, the list kept its 29 objects, and EPM2LOOK.BIN, which Load Looks applied,
+was never in it), so the runner reads each grab's range with peek after its memdump (``Transcript.grabs``).
+The playback key (``ui key skey 135``) opens playback over the cable as on the card; pressed in playback, where over
+the cable it left the camera in playback (lut camera-check run 2, 2026-12-14), the runner leaves with a half press instead, the camera manual's way, which went back to live view
 (run 3). When a half press after INFO in playback dropped our session to the USB screen (0x6005), ``live 1`` gave it
 back (2026-12-14): the runner does that after any operation that lands there. Any line that the allow-list refuses
 ends the run with ``REFUSED`` and the line.
@@ -35,7 +37,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import camprim
-from .camlink import Transport
+from .camlink import PEEK_MAX, Transport
 from .camscript import Format, Result, Run, Test
 from .eventlog import Dictionary, decode
 
@@ -61,7 +63,7 @@ STILL_LIVE_VIEW = 0x5100
 #: How often ``to_live_view`` reads the GUI state while a shot is under way, seconds.
 POLL = 0.5
 #: A screen grab's line (the suite reads its files back), and the playback key's.
-GRAB = re.compile(r"file memdump EPM2S[1-9][A-I]\.BIN \S+ \d+")
+GRAB = re.compile(r"file memdump (EPM2S[1-9][A-I]\.BIN) ([0-9a-f]{8}) (\d+)")
 PLAYBACK = re.compile(r"ui key skey 135 [01]")
 #: Playback's GUI state on every playback screen (lab, webcam-5; camera 2026-12-14 over the cable), and the USB
 #: screen, where our session has dropped (camera 2026-12-14, after INFO in playback and a half press).
@@ -114,6 +116,23 @@ class Transcript:
     stopped: str = ""
     #: the operation the run stopped at, when it stopped early
     stopped_op: int | None = None
+    #: each screen grab's bytes by file name, read with peek after its memdump wrote the file
+    grabs: dict[str, bytes] = field(default_factory=dict)
+
+
+def read_ram(link: Transport, address: int, length: int) -> bytes:
+    """The ``length`` bytes from ``address`` that ``file memdump`` writes, by peek in pieces of ``camlink.PEEK_MAX``.
+
+    An address in the cached view (0x40000000-0x7FFFFFFF) is read at its uncached view, 0x40000000 higher, as the
+    muxer's tables are (cammovie). shortcut: a line still in the data cache reads its older RAM copy; compare with the
+    card file (Storage mode) if a cached part differs from the emulator's.
+    """
+    if 0x40000000 <= address < 0x80000000:
+        address += 0x40000000
+    return b"".join(
+        camprim.peek(link, a, min(PEEK_MAX, address + length - a))
+        for a in range(address, address + length, PEEK_MAX)
+    )
 
 
 def to_live_view(
@@ -239,6 +258,11 @@ def run(
                 # (inferred: `file memdump` answers "status = 0x0000" when it wrote the dump)
                 status = re.search(r"status = 0x([0-9A-Fa-f]+)", result.answer)
                 result.ret = int(status.group(1), 16) if status else None
+                grab = GRAB.fullmatch(op.args[0])
+                if grab and result.ret == 0:
+                    notes.grabs[grab[1]] = read_ram(
+                        link, int(grab[2], 16), int(grab[3])
+                    )
         except PermissionError as error:
             notes.stopped = (
                 f"line {op.line}: the camera shell's allow-list refused it ({error})"
