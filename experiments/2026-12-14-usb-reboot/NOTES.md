@@ -52,7 +52,7 @@ If no real restart occurs, the next step is the vendor op from HANDS-FREE.md pro
   the power-off save (V camera).
 - The save: setting 82 is prm tag 0x8951 in the MODE bank (`prm getdevice 8951` = 7). `prm psave 8` (bit 3, the
   MODE bank) erases and writes that bank to flash 0x400C0000 (V lab). In a second lab boot from flash alone, 82
-  read 255 without the save and 4 with it (results/lab-psave-2026-12-14.txt, savelab.mjs) (V lab). `prm psave 8`
+  read 255 without the save and 4 with it (`out/lab-psave-2026-12-14.txt`, not in git; savelab.mjs) (V lab). `prm psave 8`
   is now on the allow-list, and every other `psave` form is still never sent.
 - reboot.cam now sends `prm psave 8` before `file reboot`. Next probe: the same three steps. It passes if watch.sh
   shows `none`, then `012f`, within 20 s.

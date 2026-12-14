@@ -84,7 +84,7 @@ fi
 base=$(git merge-base "$CI_BASE" HEAD) || { echo "tools/ci.sh: the base $CI_BASE is not a commit of this clone" >&2; exit 1; }
 
 step "experiments/ gets only scripts and notes (experiments/README.md: outputs go in out/)"
-added=$(git diff --name-only --no-renames --diff-filter=A "$base" HEAD -- experiments | grep -vE '\.(md|py|sh|mjs|js|s|html|gitignore)$' || true)
+added=$(git diff --name-only --no-renames --diff-filter=A "$base" HEAD -- experiments | grep -vE '\.(md|py|sh|mjs|js|s|cam|html|gitignore)$' || true)
 [ -z "$added" ] || { echo "$added"; exit 1; }
 
 step "the writing rules on the documents this change adds or edits (.githooks/doclint.py, as the pre-commit hook runs it)"
