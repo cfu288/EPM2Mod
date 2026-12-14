@@ -77,7 +77,7 @@ USB_MODE = camrecipes.USB_MODE
 LOAD_WAIT = 15.0
 #: The menu's GUI state, on every screen of the menu path to RAW Data Edit (V lab, webcam-5, 2026-12-14; V camera for
 #: the top menu, dry walk 1).
-MENU_STATE = 0x5701
+MENU_STATE = camrecipes.MENU_STATE
 #: The USB screen: the PC sub-app's MTP state, where the camera is when our session does not shoot (usb-tools spec).
 PC_STATE = 0x6005
 #: Live view's GUI states, without the menu's 0x57xx (``camrecipes.LIVE_VIEW_STATES`` holds them all).
@@ -903,9 +903,8 @@ def leave_menu(cam: camrecipes.Cam, what: str) -> int:
     return leave_to_live(cam, what, lambda c: press(c, camprim.Key.MENU), "MENU")
 
 
-#: The menu's tab and row bytes (cached 0x602BE48C and 0x602BE490, the card runner's CUR_TAB and CUR_ROW), read
-#: through the uncached view that peek takes.
-MENU_TAB, MENU_ROW = 0xA02BE48C, 0xA02BE490
+#: The menu's tab and row bytes, as the shared menu path reads them.
+MENU_TAB, MENU_ROW = camrecipes.MENU_TAB, camrecipes.MENU_ROW
 #: RAW Data Edit's cursor (setting 527: 0 the first row; remembered by the camera).
 RAW_CURSOR = 527
 #: The half press of the shutter button, as a step's key.
@@ -928,14 +927,8 @@ class Step:
 _K = camprim.Key
 #: Into the menu: with Load Looks 0 the new GUI state loads the card's pack (the script: key MENU MENU, wait 8).
 OPEN_MENU = (Step("MENU: the menu", _K.MENU, KEY_HOLD, 0.6, {MENU_STATE}),)
-#: The menu's tab of the Playback Menu (0 Shooting Menu 1, 1 Shooting Menu 2, 2 Playback Menu) and its row Edit
-#: (0 slideshow, 1 rotate, 2 Edit), and RAW Data Edit's row ART BKT (Current, Custom1, Custom2, ART BKT, No): V lab,
-#: webcam-5, 2026-12-14 (screens and the cursor bytes after each key).
-PLAYBACK_TAB, EDIT_ROW, ART_BKT_ROW = 2, 2, 3
-#: The cursor byte's row on the menu's tab column.
-TAB_COLUMN = 255
-#: The most arrow presses to reach a tab or a row.
-MOST_MOVES = 8
+#: RAW Data Edit's row ART BKT (Current, Custom1, Custom2, ART BKT, No): V lab, webcam-5, 2026-12-14.
+ART_BKT_ROW = 3
 
 
 def key_step(name: str, key: camprim.Key, pause: float) -> Step:
@@ -943,74 +936,18 @@ def key_step(name: str, key: camprim.Key, pause: float) -> Step:
     return Step(name, key, KEY_HOLD, pause, {MENU_STATE})
 
 
-def menu_cursor(cam: camrecipes.Cam) -> tuple[int, int]:
-    """Return the menu's tab and row (the card runner's cursor bytes)."""
-    link = cam.link
-    return camprim.peek(link, MENU_TAB, 1)[0], camprim.peek(link, MENU_ROW, 1)[0]
-
-
 def to_art_bkt(cam: camrecipes.Cam, what: str) -> None:
-    """From live view, by the menu path of the manual (Playback Menu → Edit → Sel. Image → RAW Data Edit → ART BKT),
-    to ART BKT's Yes / No: OK in playback with the cable in went to the USB screen (dry walk 2, 2026-12-14), the menu
-    path stays in the menu sub-app (0x5701) on every screen (V lab, webcam-5). The arrows go by the cursor bytes and
-    RAW Data Edit's cursor (setting 527), so the menu's remembered places do not matter.
+    """From live view, by the manual's menu path to RAW Data Edit (``camrecipes.to_raw_data_edit``), then to ART BKT's
+    Yes / No. The arrows go by RAW Data Edit's cursor (setting 527), so its remembered row does not matter.
 
     Raises:
         CheckError: a screen, a tab or a row was not as expected.
     """
     k = camprim.Key
-    navigate(
-        cam, (Step("MENU: the top menu", k.MENU, KEY_HOLD, 0.6, {MENU_STATE}),), what
-    )
-    navigate(
-        cam,
-        (
-            key_step("RIGHT: SETUP", k.RIGHT, 0.6),
-            key_step("OK: the full menu", k.OK, 1.0),
-        ),
-        what,
-    )
-    tab, row = menu_cursor(cam)
-    if row != TAB_COLUMN:
-        navigate(cam, (key_step("LEFT: the tab column", k.LEFT, 0.6),), what)
-        tab, row = menu_cursor(cam)
-        if row != TAB_COLUMN:
-            raise CheckError(
-                f"{what}: the menu's cursor is on row {row}, not on the tab column"
-            )
-    for _ in range(MOST_MOVES):
-        if tab == PLAYBACK_TAB:
-            break
-        navigate(cam, (key_step(f"DOWN: tab {tab} to the next", k.DOWN, 0.6),), what)
-        tab, row = menu_cursor(cam)
-    if tab != PLAYBACK_TAB:
-        raise CheckError(
-            f"{what}: the menu's tab is {tab}, not the Playback Menu ({PLAYBACK_TAB})"
-        )
-    navigate(cam, (key_step("RIGHT: the Playback Menu's rows", k.RIGHT, 0.6),), what)
-    tab, row = menu_cursor(cam)
-    for _ in range(MOST_MOVES):
-        if row == EDIT_ROW:
-            break
-        key = k.DOWN if row < EDIT_ROW else k.UP
-        navigate(cam, (key_step(f"{key.name}: row {row} to Edit", key, 0.6),), what)
-        tab, row = menu_cursor(cam)
-    if (tab, row) != (PLAYBACK_TAB, EDIT_ROW):
-        raise CheckError(
-            f"{what}: the menu's cursor is on tab {tab} row {row}, not on Edit"
-        )
-    navigate(
-        cam,
-        (
-            key_step("OK: Edit (Sel. Image, Image Overlay)", k.OK, 1.0),
-            key_step(
-                "OK: Sel. Image (the card's last picture, the test RAW)", k.OK, 1.5
-            ),
-            key_step("OK: the RAW menu (RAW Data Edit, JPEG Edit)", k.OK, 1.5),
-            key_step("OK: RAW Data Edit's list", k.OK, 1.5),
-        ),
-        what,
-    )
+    try:
+        camrecipes.to_raw_data_edit(cam)
+    except camrecipes.WalkError as error:
+        raise CheckError(f"{what}: {error}") from None
     cursor = camprim.get_setting(cam.link, RAW_CURSOR, stored=False)
     if not 0 <= cursor <= 4:
         raise CheckError(f"{what}: RAW Data Edit's cursor reads {cursor}")
