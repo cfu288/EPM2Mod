@@ -1,0 +1,66 @@
+webcam: OBS Media Source http://127.0.0.1:8484/stream.mjpg, Browser source http://127.0.0.1:8484/
+[1002808.09] live 0x101: our session, shooting with the cable in, card writes off
+[1002808.15] mode after live 0x101: in use 3 (P), stored 3, P/A/S/M 3; 3 at the first start
+[1002808.20] Debug Log On for the session (it was 1)
+[1002808.27] screen: brightness -7 (was -7), backlight off: CameraCommon::ctrlLcdBacklight, 0 / API_SUCCESS
+[1002808.33] Rec View Off for the session (it was 0)
+[1002808.74] card: 2 empty movie files deleted (PC130203.MOV, PC130205.MOV); every other file kept
+[1002809.42] key 4617 (start): event = 00001209
+state = 00000000 / event = 00001209
+state = 00000001
+[1002811.95] mode recording: in use 3 (P), stored 3, P/A/S/M 3; 3 at the first start
+    4.15 start: recording, card writes off
+    4.45 battery: level 100 %, vbat16 0x355, vbat8 0xD5
+    4.45 muxer: video 73/53947 samples, 5/3597 chunks, audio 51/45000 samples, 4/3750 chunks, writes skipped 4
+    4.55 temperature: body 0x1F6 (26.0 C, inferred), sensor 0x1C5 level 0 (warn 0xC5, lock 0xB0), state SAFE
+    4.79 heap: small_bits 3200, small_set 1355, small_longest_clear 1788, large_bits 64, large_set 19, large_longest_clear 24, middle_bits 512, middle_set 219, middle_longest_clear 26
+tethering into /tmp/wc6shot; the card had 3 files
+photo 1 of 1 taken
+[1002815.00] key 4617 (leave the shot screen): event = 00001209
+state = 00000000 / event = 00001209
+state = 00000001
+[1002817.26] photo: taken, card idle, live view
+    9.46 photo: taken; recording again
+[1002817.88] key 4617 (start (planned restart)): event = 00001209
+state = 00000000 / event = 00001209
+state = 00000001
+   10.08 restart step: GUI 0x5301, MOV_TASK 2 at 0x7E6C48D0, card writing 0
+   10.42 restart step: GUI 0x5301, MOV_TASK 5 at 0x7E6C4F30, card writing 0
+   10.58 restart step: GUI 0x5302, MOV_TASK 5 at 0x7E6C506C, card writing 0
+   10.72 restart step: GUI 0x5302, MOV_TASK 6 at 0x7E6C506C, card writing 0
+   10.77 photo: streaming again after 5.07 s
+   10.85 battery: level 100 %, vbat16 0x355, vbat8 0xD5
+   10.85 muxer: video 8/53947 samples, 1/3597 chunks, audio 0/45000 samples, 0/3750 chunks, writes skipped 10
+   10.92 temperature: body 0x1F8 (25.8 C, inferred), sensor 0x1BE level 0 (warn 0xC5, lock 0xB0), state SAFE
+   11.14 heap: small_bits 3200, small_set 1339, small_longest_clear 1788, large_bits 64, large_set 19, large_longest_clear 24, middle_bits 512, middle_set 219, middle_longest_clear 28
+/tmp/wc6shot/PC130003.ORF (14570418 bytes, found by list)
+/tmp/wc6shot/PC130003.JPG (1078592 bytes, found by list)
+[1002824.13] nolimit: 0x2001, frame limit 7158278
+   16.32 limit: lifted (was 47676 frames from the end)
+   30.10 battery: level 100 %, vbat16 0x355, vbat8 0xD5
+   30.10 muxer: video 585/53947 samples, 39/3597 chunks, audio 488/45000 samples, 39/3750 chunks, writes skipped 50
+   30.19 temperature: body 0x1F8 (25.8 C, inferred), sensor 0x1B2 level 0 (warn 0xC5, lock 0xB0), state SAFE
+   30.42 heap: small_bits 3200, small_set 1339, small_longest_clear 1788, large_bits 64, large_set 19, large_longest_clear 24, middle_bits 512, middle_set 219, middle_longest_clear 28
+   34.93 battery: level 100 %, vbat16 0x359, vbat8 0xD6
+   34.93 muxer: video 730/53947 samples, 49/3597 chunks, audio 601/45000 samples, 48/3750 chunks, writes skipped 60
+   35.04 temperature: body 0x1FD (25.3 C, inferred), sensor 0x1B2 level 0 (warn 0xC5, lock 0xB0), state SAFE
+   35.27 heap: small_bits 3200, small_set 1339, small_longest_clear 1788, large_bits 64, large_set 19, large_longest_clear 24, middle_bits 512, middle_set 219, middle_longest_clear 28
+   60.17 temperature: body 0x1FB (25.5 C, inferred), sensor 0x1AB level 0 (warn 0xC5, lock 0xB0), state SAFE
+   60.39 heap: small_bits 3200, small_set 1339, small_longest_clear 1788, large_bits 64, large_set 19, large_longest_clear 24, middle_bits 512, middle_set 219, middle_longest_clear 28
+[1002869.00] key 4617 (stop (end of the session)): event = 00001209
+state = 00000000 / event = 00001209
+state = 00000001
+[1002870.08] mode at the end: in use 3 (P), stored 3, P/A/S/M 3; 3 at the first start
+[1002870.16] Rec View written back to 0
+[1002870.29] screen: backlight on (confirmed), brightness back to -7
+[1002870.37] Debug Log written back to 1
+[1002870.51] live 0x200: session ended, 116 movie writes skipped, switch word 0
+   62.72 end: recording stopped, 116 movie writes skipped
+2 files written
+PASS complete files: 2 files
+PASS no duplicates: PC130003.JPG, PC130003.ORF
+PASS no photo from before: 3 at start
+PASS all shots landed: [8.383]
+PASS latency at most 10 s: [8.383]
+FAIL W13: 1 photos, stream back after 5.07 s
+exit 1
