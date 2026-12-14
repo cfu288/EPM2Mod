@@ -27,7 +27,11 @@ from epm2mod.errors import UnavailableError
 
 STORAGE = 0x10001
 ALLOW = camshell.AllowList.load(
-    json.loads((Path(__file__).resolve().parents[2] / "data" / "cam" / "allow.json").read_text("utf-8"))
+    json.loads(
+        (Path(__file__).resolve().parents[2] / "data" / "cam" / "allow.json").read_text(
+            "utf-8"
+        )
+    )
 )
 
 
@@ -51,7 +55,9 @@ class Frozen(UnavailableError):
 class FakeCamera:
     """The made-up camera and its card; ``link()`` gives a new connection, as a replug does."""
 
-    def __init__(self, files: dict[str, bytes] | None = None, writing_reads: int = 3) -> None:
+    def __init__(
+        self, files: dict[str, bytes] | None = None, writing_reads: int = 3
+    ) -> None:
         """Start with ``files`` on the card; a photo's flag reads 1 ``writing_reads`` times."""
         self.card: dict[str, bytes] = dict(files or {})
         self.writing_reads = writing_reads
@@ -66,6 +72,7 @@ class FakeCamera:
         #: (stored, current) per info id; the camera's own menu values
         self.settings: dict[int, list[int]] = {10: [4, 4], 22: [0, 0], 447: [0, 0]}
         self.stuck: set[int] = set()
+        self.sensor = 0x200  # the image sensor's raw temperature (lower is hotter)
 
     def link(self) -> FakeLink:
         """A new connection: OpenSession builds the list from the card."""
@@ -117,7 +124,9 @@ class FakeLink:
     def _alive(self) -> None:
         """Raise when the cable is out or the camera froze; else let the save go on."""
         if self.gone or self.camera.frozen:
-            raise UnavailableError("the MTP helper stopped: is the camera still connected?")
+            raise UnavailableError(
+                "the MTP helper stopped: is the camera still connected?"
+            )
         self.camera.step()
 
     def peek(self, address: int, length: int) -> bytes:
@@ -147,6 +156,14 @@ class FakeLink:
         self.log.append(("shell", line))
         if line == "ui key skey 257 1":
             self.camera.shoot()
+        temperatures = {  # the camera's temperatures, cool, at the lab's thresholds (lab 2026-12-12)
+            "pwr tmp": "tmp : 000001E0",
+            "per ccdtemp get-prm": "state   : 00000000\ntemp    : 00000200\nth lock : 000000B0\nth warn : 000000C5\nth attn1: 000000DE",
+            "per ccdtemp all-st": f"state     : 00000000\ntemp      : {self.camera.sensor:08X}\nexec_flag : 00000000",
+            "sdk api A27": "CameraCommon::getTemperatureState, 1\nCAMERA_TEMP_SAFE",
+        }
+        if line in temperatures:
+            return temperatures[line]
         words = line.split()
         if words[:1] == ["app"] and words[1].startswith(("Get_Camera", "Set_Camera")):
             column = 0 if "User" in words[1] else 1
@@ -171,15 +188,21 @@ class FakeLink:
                 if name not in listed:
                     handle = max(self.handles, default=0) + 1
                     self.handles[handle] = name
-                    self.queued += struct.pack("<IHHII", 16, 4, camprim.OBJECT_ADDED, 0xFFFFFFFF, handle)
+                    self.queued += struct.pack(
+                        "<IHHII", 16, 4, camprim.OBJECT_ADDED, 0xFFFFFFFF, handle
+                    )
             return camlink.OK, b""
         if code == 0x1004:
             return camlink.OK, struct.pack("<II", 1, STORAGE)
         if code == 0x1005:
-            return camlink.OK, struct.pack("<HHHQQ", 4, 2, 0, 32 << 30, self.camera.free) + bytes(8)
+            return camlink.OK, struct.pack(
+                "<HHHQQ", 4, 2, 0, 32 << 30, self.camera.free
+            ) + bytes(8)
         if code == 0x1007:
             handles = sorted(self.handles)
-            return camlink.OK, struct.pack(f"<{len(handles) + 1}I", len(handles), *handles)
+            return camlink.OK, struct.pack(
+                f"<{len(handles) + 1}I", len(handles), *handles
+            )
         name = self.handles.get(params[0], "")
         if name not in self.camera.card:
             return 0x2009, b""

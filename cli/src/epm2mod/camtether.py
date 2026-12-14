@@ -36,6 +36,8 @@ SHOT_WAIT = 30.0
 LATENCY_MAX = 10.0
 #: How many polls apart the run reads the camera's image quality again (``camrecipes.picture_quality``).
 QUALITY_EVERY = 10
+#: How often a run notes the camera's temperatures (s), and how close to the lock threshold (raw counts) it ends first.
+TEMPERATURE_EVERY, TEMPERATURE_LOCK_MARGIN = 60.0, 7
 #: How many times the start asks for objsync while it answers "not now" (0x2019).
 START_TRIES = 10
 #: How long a reconnect waits for the camera (s), and how many reconnects in a row, with no good poll between
@@ -273,6 +275,9 @@ class Tether:
         self.report = Report(started=clock())
         self.status = WAITING
         self.error: str | None = None
+        #: The camera's heat warning came on during the run; the image sensor's thresholds, once read.
+        self.warning = False
+        self.thresholds: tuple[int, int, int] | None = None
         self.shots_asked = 0
         #: Which files the camera saves for a photo (``camrecipes.picture_quality``), once connected.
         self.camera_saves: str | None = None
@@ -297,6 +302,7 @@ class Tether:
             "folder": str(self.folder),
             "only": self.only,
             "error": self.error,
+            "warning": self.warning,
             "photos": len(stems),
             "files": len(self.report.files),
             "camera_saves": self.camera_saves,
@@ -395,6 +401,39 @@ class Tether:
             raise StartError("the webcam stream has no camera now")
         return link
 
+    def _temperature(self, cam: camrecipes.Cam) -> bool:
+        """Note the camera's temperatures; return True when the run must end before the camera's heat shutdown
+        (then ``error`` says why). A WARNING sets ``warning``; the run goes on."""
+        try:
+            reading = camrecipes.read_temperature(cam, self.thresholds)
+        except (UnavailableError, PermissionError):
+            return False  # the next poll's own reads report a lost link
+        self.thresholds = (reading.lock, reading.warn, reading.attention)
+        self.report.note(
+            cam.clock() - self.report.started,
+            "temperature",
+            body=reading.body,
+            body_celsius=reading.body_celsius,
+            sensor=reading.sensor,
+            level=reading.level,
+            state=reading.state,
+            warn=reading.warn,
+            lock=reading.lock,
+        )
+        cam.say(f"temperature: {reading.line()}")
+        if (
+            reading.state == "LOCK"
+            or reading.sensor <= reading.lock + TEMPERATURE_LOCK_MARGIN
+        ):
+            self.error = (
+                "the camera became too hot, so tethering stopped before the camera would switch itself off: let it "
+                "cool for 30 minutes out of the sun, then start again"
+            )
+            return True
+        if reading.state == "WARNING" or reading.level >= 2:
+            self.warning = True
+        return False
+
     def _first_link(self, first_wait: float | None) -> Any:
         """The first link, waiting for the camera up to ``first_wait`` (None: until ``stop``); None when stopped.
 
@@ -433,8 +472,18 @@ class Tether:
         shot_at: float | None = None
         failures = 0
         polls = 0
+        sampled = -TEMPERATURE_EVERY  # the first poll samples the temperature
         while not self.stopping.is_set():
             polls += 1
+            if (
+                self.stream is None
+                and shot_at is None
+                and cam.clock() - sampled >= TEMPERATURE_EVERY
+            ):
+                # a webcam stream samples it itself; here once a minute, and never during a photo's save
+                sampled = cam.clock()
+                if self._temperature(cam):
+                    break
             if polls % QUALITY_EVERY == 0 and shot_at is None:
                 # the photographer may change the image quality on the camera during the run
                 with contextlib.suppress(UnavailableError, PermissionError):

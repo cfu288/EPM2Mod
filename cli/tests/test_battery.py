@@ -10,7 +10,10 @@ from support import ROOT
 from epm2mod import camprim, camrecipes, camshell
 
 DATA = json.loads((ROOT / "data" / "cam" / "allow.json").read_text())
-ANSWERS = {"pwr level": "Level : 00000064\n", "pwr vbat": "vbat16 : 000002DF\nvbat8  : 000000B7\n"}
+ANSWERS = {
+    "pwr level": "Level : 00000064\n",
+    "pwr vbat": "vbat16 : 000002DF\nvbat8  : 000000B7\n",
+}
 
 
 class Link:
@@ -32,7 +35,9 @@ class Battery(unittest.TestCase):
     def test_camera_answer(self) -> None:
         """Level 0x64, vbat16 0x2DF, vbat8 0xB7."""
         cam = camrecipes.Cam(Link(ANSWERS))  # type: ignore[arg-type]
-        self.assertEqual(camrecipes.read_battery(cam), camrecipes.Battery(100, 0x2DF, 0xB7))
+        self.assertEqual(
+            camrecipes.read_battery(cam), camrecipes.Battery(100, 0x2DF, 0xB7)
+        )
 
     def test_missing_field(self) -> None:
         """An answer without vbat16 is a ReplyError."""

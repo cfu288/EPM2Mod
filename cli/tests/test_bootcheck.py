@@ -31,12 +31,19 @@ class CompareReports(unittest.TestCase):
 
     def test_wall_time_instruction_counts_and_idle_counts_are_left_out(self) -> None:
         self.assertEqual(self.differences("wall ms 2897", "wall ms 5000"), [])
-        self.assertEqual(self.differences("insns cpu0 30661113 cpu1 2764094", "insns cpu0 30661683 cpu1 2762235"), [])
+        self.assertEqual(
+            self.differences(
+                "insns cpu0 30661113 cpu1 2764094", "insns cpu0 30661683 cpu1 2762235"
+            ),
+            [],
+        )
         self.assertEqual(self.differences("idle x9105", "idle x9111"), [])
 
     def test_a_time_stamp_may_move_by_the_tolerance_only(self) -> None:
         self.assertEqual(self.differences("; 37.6 0x2a001001", "; 37.7 0x2a001001"), [])
-        self.assertEqual(len(self.differences("; 37.6 0x2a001001", "; 38.6 0x2a001001")), 1)
+        self.assertEqual(
+            len(self.differences("; 37.6 0x2a001001", "; 38.6 0x2a001001")), 1
+        )
 
     def test_everything_else_must_be_equal(self) -> None:
         for old, new in [
@@ -44,7 +51,10 @@ class CompareReports(unittest.TestCase):
             ("lab ms 2000.1", "lab ms 1999.0"),
             ("  CPU0!", "  CPU0?"),
             ('"WAI":122', '"WAI":121'),
-            ("0x2a001001 from 7e579dcc(fn 7e579dbf) args 0x8ff00004 0x7e5075f9 ;", "0x2a001002 from 7e579dcc(fn 7e579dbf) args 0x8ff00004 0x7e5075f9 ;"),
+            (
+                "0x2a001001 from 7e579dcc(fn 7e579dbf) args 0x8ff00004 0x7e5075f9 ;",
+                "0x2a001002 from 7e579dcc(fn 7e579dbf) args 0x8ff00004 0x7e5075f9 ;",
+            ),
             ("entries: 2 36.1", "entries: 3 36.1"),
             ("S-GIOIN x3180", "S-GIOIN x3181"),
             ("gio-timer-set x3216", "gio-timer-set x3217"),
@@ -56,7 +66,9 @@ class CompareReports(unittest.TestCase):
                 self.assertEqual(len(self.differences(old, new)), 1)
 
     def test_a_missing_line_fails(self) -> None:
-        self.assertTrue(bootcheck.compare_reports(REPORT, REPORT.replace("  CPU0!\n", "")))
+        self.assertTrue(
+            bootcheck.compare_reports(REPORT, REPORT.replace("  CPU0!\n", ""))
+        )
 
 
 class DeclaredDifferences(unittest.TestCase):

@@ -21,7 +21,11 @@ OWNER_GUIDE = ROOT / "docs" / "guide" / "command-line.md"
 def headings(path: Path) -> list[str]:
     """Return the headings of a Markdown file, without their marks and backticks."""
     text = path.read_text(encoding="utf-8")
-    return [line.lstrip("#").replace("`", "").strip() for line in text.splitlines() if re.match(r"#{1,6} ", line)]
+    return [
+        line.lstrip("#").replace("`", "").strip()
+        for line in text.splitlines()
+        if re.match(r"#{1,6} ", line)
+    ]
 
 
 class CommandsDocumentedTests(unittest.TestCase):
@@ -44,7 +48,10 @@ class CommandsDocumentedTests(unittest.TestCase):
                 continue  # a namespace: its guide is the tutorial, its actions are the sections
             with self.subTest(command=name):
                 self.assertTrue(
-                    any(re.search(rf"(^|\s){re.escape(name)}(\s|$)", heading) for heading in headings(guide)),
+                    any(
+                        re.search(rf"(^|\s){re.escape(name)}(\s|$)", heading)
+                        for heading in headings(guide)
+                    ),
                     f"{PATHS.relative(guide)} has no heading with '{name}'",
                 )
 

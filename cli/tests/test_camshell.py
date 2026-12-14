@@ -28,7 +28,9 @@ from support import ROOT  # noqa: E402
 from epm2mod import camshell, cli, readme  # noqa: E402
 from epm2mod.errors import Epm2ModError, UnavailableError  # noqa: E402
 
-DATA: dict[str, Any] = json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8"))
+DATA: dict[str, Any] = json.loads(
+    (ROOT / "data" / "cam" / "allow.json").read_text("utf-8")
+)
 ALLOW = camshell.AllowList.load(DATA)
 
 # The camera's answer to `sdk api l06` (camera-1, 2026-12-07).
@@ -173,10 +175,22 @@ class FramingTests(unittest.TestCase):
     def test_the_read_back(self) -> None:
         text = b"value:0\n\0"
         head = struct.pack("<IHHI", 12 + len(text), 2, 0x902A, 0)
-        size = head + struct.pack("<I", 12 + len(text))  # 0xC4: the data phase's length at offset 12
+        size = head + struct.pack(
+            "<I", 12 + len(text)
+        )  # 0xC4: the data phase's length at offset 12
         response = struct.pack("<IHHI", 12, 3, 0x2001, 0)
         tag = 0x42424242
-        inn = Ep([csw(tag), size, csw(tag + 1), head + text, csw(tag + 2), response, csw(tag + 3)])
+        inn = Ep(
+            [
+                csw(tag),
+                size,
+                csw(tag + 1),
+                head + text,
+                csw(tag + 2),
+                response,
+                csw(tag + 3),
+            ]
+        )
         code, _, data = camshell.Wrap(Ep(), inn).request(0x902A, [47], receive=True)
         self.assertEqual((code, data), (0x2001, text))
 
@@ -218,7 +232,9 @@ class FramingTests(unittest.TestCase):
         tag = 0x42424242
         inn = Ep([csw(tag), csw(tag + 1), b"\x10\x00", csw(tag + 2)])
         with self.assertRaises(UnavailableError) as caught:
-            camshell.Session(camshell.Wrap(Ep(), inn)).request(0x902B, [15, 1], send=b"help")
+            camshell.Session(camshell.Wrap(Ep(), inn)).request(
+                0x902B, [15, 1], send=b"help"
+            )
         self.assertIn("switch the camera off and on", str(caught.exception))
 
     def test_a_line_with_an_error_is_read_back(self) -> None:
@@ -229,7 +245,15 @@ class FramingTests(unittest.TestCase):
         size = head + struct.pack("<I", 12 + len(text))
         ok = struct.pack("<IHHI", 12, 3, 0x2001, 1)
         reads = [csw(tag), csw(tag + 1), error, csw(tag + 2)]
-        reads += [csw(tag + 3), size, csw(tag + 4), head + text, csw(tag + 5), ok, csw(tag + 6)]
+        reads += [
+            csw(tag + 3),
+            size,
+            csw(tag + 4),
+            head + text,
+            csw(tag + 5),
+            ok,
+            csw(tag + 6),
+        ]
         inn = Ep(reads)
         with self.assertRaises(UnavailableError) as caught:
             camshell.Session(camshell.Wrap(Ep(), inn)).run("x")
@@ -252,7 +276,9 @@ class FramingTests(unittest.TestCase):
 
 
 class ResetTests(unittest.TestCase):
-    def test_the_class_reset_and_both_clears_are_sent_even_when_the_camera_stalls(self) -> None:
+    def test_the_class_reset_and_both_clears_are_sent_even_when_the_camera_stalls(
+        self,
+    ) -> None:
         calls: list[tuple[Any, ...]] = []
 
         class Dev:
@@ -264,7 +290,9 @@ class ResetTests(unittest.TestCase):
                 calls.append(("clear", endpoint))
 
         camshell.reset_bulk(Dev(), 0, ["out", "in"])
-        self.assertEqual(calls, [("ctrl", 0x21, 0xFF, 0, 0, None), ("clear", "out"), ("clear", "in")])
+        self.assertEqual(
+            calls, [("ctrl", 0x21, 0xFF, 0, 0, None), ("clear", "out"), ("clear", "in")]
+        )
 
 
 class GuardTests(unittest.TestCase):
@@ -280,14 +308,28 @@ class GuardTests(unittest.TestCase):
 
     def test_the_lab_arguments_of_the_queries(self) -> None:
         guard = camshell.Guard(ALLOW)
-        for line in ["sdk api M09 1", "sdk api M12", "sdk api A06 1 1", "sdk api F20 2", "sdk api B22 0", "app Get_CameraInfo 1034",
-                     "app Get_CameraInfo 0", "mcon Get_CameraInfo 447"]:
+        for line in [
+            "sdk api M09 1",
+            "sdk api M12",
+            "sdk api A06 1 1",
+            "sdk api F20 2",
+            "sdk api B22 0",
+            "app Get_CameraInfo 1034",
+            "app Get_CameraInfo 0",
+            "mcon Get_CameraInfo 447",
+        ]:
             self.assertIsNone(guard.check(line), line)
 
     def test_magnify_is_never_sent(self) -> None:
         # Playback may be open from an earlier run in the same camera boot, so magnify is refused always.
         guard = camshell.Guard(ALLOW)
-        for line in ["app key zu", "ui key skey 10 0", "ui key skey 10 1", "app evstat 200000a", "app evstat 201000a"]:
+        for line in [
+            "app key zu",
+            "ui key skey 10 0",
+            "ui key skey 10 1",
+            "app evstat 200000a",
+            "app evstat 201000a",
+        ]:
             self.assertEqual(guard.check(line), "on the never-send list", line)
         self.assertIsNone(guard.check("app key m"))
 
@@ -296,26 +338,45 @@ class GuardTests(unittest.TestCase):
         ids = set(DATA["info_ids"])
         self.assertEqual(len(ids), 736)
         missing = next(i for i in range(1035) if i not in ids)
-        for line in ["app Get_CameraInfo", "app Get_CameraUserInfo", "mcon Get_CameraInfo"]:
+        for line in [
+            "app Get_CameraInfo",
+            "app Get_CameraUserInfo",
+            "mcon Get_CameraInfo",
+        ]:
             self.assertIsNone(guard.check(f"{line} 1034"), line)
             self.assertIsNotNone(guard.check(f"{line} {missing}"), line)
 
     def test_the_lab_values_of_prm_rawread_and_memdump(self) -> None:
         guard = camshell.Guard(ALLOW)
-        for line in ["prm getval 3505", "prm getdevice 0x0db1", "file rawread -c 3333 7"]:
+        for line in [
+            "prm getval 3505",
+            "prm getdevice 0x0db1",
+            "file rawread -c 3333 7",
+        ]:
             self.assertIsNone(guard.check(line), line)
-        for line in ["prm getval 3506", "prm getval 0x0db2", "prm getstr 0x0DB1", "file rawread -c 3333 8"]:
+        for line in [
+            "prm getval 3506",
+            "prm getval 0x0db2",
+            "prm getstr 0x0DB1",
+            "file rawread -c 3333 8",
+        ]:
             self.assertIsNotNone(guard.check(line), line)
         guard.learn("file cd /")
         for size in [16, 82, 256, 512, 1024, 4096]:
-            self.assertIsNone(guard.check(f"file memdump EPM2MEM.BIN 7e47b368 {size}"), size)
+            self.assertIsNone(
+                guard.check(f"file memdump EPM2MEM.BIN 7e47b368 {size}"), size
+            )
         for size in [17, 100, 4000]:
-            self.assertIsNotNone(guard.check(f"file memdump EPM2MEM.BIN 7e47b368 {size}"), size)
+            self.assertIsNotNone(
+                guard.check(f"file memdump EPM2MEM.BIN 7e47b368 {size}"), size
+            )
 
     def test_a_failed_cd_leaves_the_folder_unknown(self) -> None:
         guard = camshell.Guard(ALLOW)
         guard.learn("file cd /", "status = 0x1301\n")
-        self.assertIn("file cd /", guard.check("file memdump EPM2MEM.BIN 7e47b368 256") or "")
+        self.assertIn(
+            "file cd /", guard.check("file memdump EPM2MEM.BIN 7e47b368 256") or ""
+        )
         guard.learn("file cd /", "sd: /\n")
         self.assertIsNone(guard.check("file memdump EPM2MEM.BIN 7e47b368 256"))
 
@@ -327,14 +388,20 @@ class GuardTests(unittest.TestCase):
 
     def test_a_large_value_read_from_the_camera_may_be_set_back(self) -> None:
         guard = camshell.Guard(ALLOW)
-        guard.learn("app Get_CameraUserInfo 6", "value:3670010\n")  # setting 337 held this on the camera
+        guard.learn(
+            "app Get_CameraUserInfo 6", "value:3670010\n"
+        )  # setting 337 held this on the camera
         self.assertIsNone(guard.check("app Set_CameraUserInfo 6 3670010"))
         self.assertIsNotNone(guard.check("app Set_CameraUserInfo 6 3670011"))
-        self.assertIsNotNone(guard.check("app Set_CameraUserInfo 6 12345678901"))  # more than a u32 has digits
+        self.assertIsNotNone(
+            guard.check("app Set_CameraUserInfo 6 12345678901")
+        )  # more than a u32 has digits
 
     def test_a_negative_value_read_from_the_camera_may_be_set_back(self) -> None:
         guard = camshell.Guard(ALLOW)
-        guard.learn("app Get_CameraUserInfo 2", "value:-85\n")  # the camera reported @D2,-85
+        guard.learn(
+            "app Get_CameraUserInfo 2", "value:-85\n"
+        )  # the camera reported @D2,-85
         self.assertIsNone(guard.check("app Set_CameraUserInfo 2 -85"))
         self.assertIsNotNone(guard.check("app Set_CameraUserInfo 2 -86"))
         self.assertIsNotNone(guard.check("app Set_CameraUserInfo 2 -0"))
@@ -378,23 +445,33 @@ class GuardTests(unittest.TestCase):
     def test_the_arm_scripts_pass_the_guard(self) -> None:
         # the stored arm of the card runner (docs/dev/camera-scripts.md): the lines `epm2mod camera run` sends
         for name in ("script-arm.txt", "script-after.txt"):
-            steps = camshell.parse_script((ROOT / "data" / "cam" / name).read_text("utf-8"))
+            steps = camshell.parse_script(
+                (ROOT / "data" / "cam" / name).read_text("utf-8")
+            )
             self.assertEqual(camshell.refusals(steps, ALLOW), [], name)
         for path in sorted((ROOT / "tools" / "release-test" / "host").glob("*.txt")):
             steps = camshell.parse_script(path.read_text("utf-8"))
             self.assertEqual(camshell.refusals(steps, ALLOW), [], path.name)
         arm = (ROOT / "data" / "cam" / "script-arm.txt").read_text("utf-8")
-        self.assertIn("send app Set_CameraUserInfo 448 2\nsend app Set_CameraInfo 448 2\n", arm)
+        self.assertIn(
+            "send app Set_CameraUserInfo 448 2\nsend app Set_CameraInfo 448 2\n", arm
+        )
 
     def test_the_arm_script_checks_the_pinned_label(self) -> None:
         # the label rows in the form the release test's arm files use (tools/release-test/stage.py)
         sys.path.insert(0, str(ROOT / "tools" / "release-test"))
         import stage  # type: ignore[import-not-found]
 
-        pinned = json.loads((ROOT / "data" / "pinned-build.json").read_text("utf-8"))["build"]
+        pinned = json.loads((ROOT / "data" / "pinned-build.json").read_text("utf-8"))[
+            "build"
+        ]
         label = json.loads((ROOT / pinned).read_text("utf-8"))["label"]
         arm = (ROOT / "data" / "cam" / "script-arm.txt").read_text("utf-8")
-        self.assertIn(stage.label_lines(label) + "\n", arm, f"write the label {label} of {pinned} into script-arm.txt")
+        self.assertIn(
+            stage.label_lines(label) + "\n",
+            arm,
+            f"write the label {label} of {pinned} into script-arm.txt",
+        )
 
     def test_screen_grab_dumps(self) -> None:
         planes = "file memdump EPM2S1A.BIN be1f4200 2150400"
@@ -441,7 +518,9 @@ class DataTests(unittest.TestCase):
         source = r"(camera|lab) \d{4}-\d{2}-\d{2}|unknown"
         for entry in DATA["lines"]:
             with self.subTest(entry["line"]):
-                self.assertEqual([key for key in readme.CAM_FIELDS if key not in entry], [])
+                self.assertEqual(
+                    [key for key in readme.CAM_FIELDS if key not in entry], []
+                )
                 self.assertIn(entry["class"], readme.CAM_EFFECTS)
                 for arg in entry["args"]:
                     self.assertEqual(sorted(arg), ["name", "range", "type"])
@@ -542,24 +621,43 @@ class ScriptTests(unittest.TestCase):
         )
         said: list[str] = []
         status = camshell.run_script(
-            steps, camshell.Guard(ALLOW), lambda line: CAMERA_L06, said.append, sleep=lambda s: None
+            steps,
+            camshell.Guard(ALLOW),
+            lambda line: CAMERA_L06,
+            said.append,
+            sleep=lambda s: None,
         )
         self.assertEqual(status, camshell.PASSED, said)
 
     def test_a_name_in_a_save_regex_is_filled(self) -> None:
         steps = camshell.parse_script("send help\nsave a (\\w)\nsave b {a}(\\d)\n")
         said: list[str] = []
-        status = camshell.run_script(steps, camshell.Guard(ALLOW), lambda line: "x x7", said.append)
+        status = camshell.run_script(
+            steps, camshell.Guard(ALLOW), lambda line: "x x7", said.append
+        )
         self.assertEqual(status, camshell.PASSED, said)
         self.assertIn("  save b = 7", said)
 
     def test_a_recall_reads_the_value_an_earlier_run_saved(self) -> None:
         store: dict[str, dict[str, str]] = {}
-        arm = camshell.parse_script("send app Get_CameraInfo 82\nsave usb value:(\\d+)\n")
+        arm = camshell.parse_script(
+            "send app Get_CameraInfo 82\nsave usb value:(\\d+)\n"
+        )
         said: list[str] = []
-        status = camshell.run_script(arm, camshell.Guard(ALLOW), lambda line: "value:255", said.append, store=store)
+        status = camshell.run_script(
+            arm,
+            camshell.Guard(ALLOW),
+            lambda line: "value:255",
+            said.append,
+            store=store,
+        )
         self.assertEqual(
-            (status, store), (camshell.PASSED, {"usb": {"value": "255", "read": "app Get_CameraInfo 82"}}), said
+            (status, store),
+            (
+                camshell.PASSED,
+                {"usb": {"value": "255", "read": "app Get_CameraInfo 82"}},
+            ),
+            said,
         )
         # 7 is no value of the allow-list for setting 82: only the recall, a value read from this camera, allows it
         store["usb"]["value"] = "7"
@@ -570,11 +668,17 @@ class ScriptTests(unittest.TestCase):
             sent.append(line)
             return "ok"
 
-        status = camshell.run_script(after, camshell.Guard(ALLOW), shell, said.append, store=store)
-        self.assertEqual((status, sent), (camshell.PASSED, ["app Set_CameraInfo 82 7"]), said)
+        status = camshell.run_script(
+            after, camshell.Guard(ALLOW), shell, said.append, store=store
+        )
+        self.assertEqual(
+            (status, sent), (camshell.PASSED, ["app Set_CameraInfo 82 7"]), said
+        )
         self.assertIsNotNone(camshell.Guard(ALLOW).check("app Set_CameraInfo 82 7"))
         self.assertEqual(
-            camshell.run_script(after, camshell.Guard(ALLOW), lambda line: "ok", said.append, store={}),
+            camshell.run_script(
+                after, camshell.Guard(ALLOW), lambda line: "ok", said.append, store={}
+            ),
             camshell.FAILED,
         )
 
@@ -592,10 +696,18 @@ class ScriptTests(unittest.TestCase):
         def hang(line: str) -> str:
             raise UnavailableError(camshell.HUNG)
 
-        for text, line in [("send help", "help"), ("until 5 /OLY_FALSE/ sdk api F20 2", "sdk api F20 2")]:
+        for text, line in [
+            ("send help", "help"),
+            ("until 5 /OLY_FALSE/ sdk api F20 2", "sdk api F20 2"),
+        ]:
             said: list[str] = []
             with self.assertRaises(UnavailableError):
-                camshell.run_script(camshell.parse_script(text), camshell.Guard(ALLOW), hang, said.append)
+                camshell.run_script(
+                    camshell.parse_script(text),
+                    camshell.Guard(ALLOW),
+                    hang,
+                    said.append,
+                )
             self.assertEqual(said[-1], f"> {line}")
 
     def test_refusals_before_the_run(self) -> None:
@@ -605,12 +717,16 @@ class ScriptTests(unittest.TestCase):
             "send help\nsave x (\\w+)\nsend file format {x}",
         ]:
             with self.subTest(text):
-                self.assertNotEqual(camshell.refusals(camshell.parse_script(text), ALLOW), [])
+                self.assertNotEqual(
+                    camshell.refusals(camshell.parse_script(text), ALLOW), []
+                )
 
     def test_refusals_fill_names_from_the_store(self) -> None:
         steps = camshell.parse_script("recall u2\nsend app Set_CameraUserInfo 2 {u2}\n")
         read = "app Get_CameraUserInfo 2"
-        self.assertEqual(camshell.refusals(steps, ALLOW, {"u2": {"value": "-85", "read": read}}), [])
+        self.assertEqual(
+            camshell.refusals(steps, ALLOW, {"u2": {"value": "-85", "read": read}}), []
+        )
         # A value read for another setting may not be written to this one.
         wrong = {"u2": {"value": "-85", "read": "app Get_CameraUserInfo 4"}}
         problems = camshell.refusals(steps, ALLOW, wrong)
@@ -642,7 +758,15 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(len(doc["settings"]), 5)
         self.assertEqual(doc["counters"]["RELEASE"], 13214)
         self.assertEqual(doc["counters"]["BLUR"], 0x2EAB)
-        self.assertEqual(doc["battery"], {"vbat16": "00000200", "vbat8": "00000080", "Level": "00000064", "tmp": "00000200"})
+        self.assertEqual(
+            doc["battery"],
+            {
+                "vbat16": "00000200",
+                "vbat8": "00000080",
+                "Level": "00000064",
+                "tmp": "00000200",
+            },
+        )
         self.assertEqual(doc["lens"]["firm_version"], "0")
         self.assertEqual(doc["lens"]["serial_number"], "")
         self.assertNotIn("lens data lens 255", doc["answers"])
@@ -657,12 +781,17 @@ class SnapshotTests(unittest.TestCase):
     def test_diff(self) -> None:
         a = camshell.take_snapshot(LAB.__getitem__, ALLOW)
         after = dict(LAB)
-        after["app tool getmodeinfo"] = LAB["app tool getmodeinfo"].replace("@D6,0,0", "@D6,1536,1536")
+        after["app tool getmodeinfo"] = LAB["app tool getmodeinfo"].replace(
+            "@D6,0,0", "@D6,1536,1536"
+        )
         after["sdk api l06"] = CAMERA_L06.replace("0x0000339E", "0x0000339F")
         b = camshell.take_snapshot(after.__getitem__, ALLOW)
         self.assertEqual(
             camshell.diff(a, b, ALLOW.names),
-            ["setting 6 (ISO): 0,0,0,0,0 -> 1536,1536,0,0,0", "counters.RELEASE: 13214 -> 13215"],
+            [
+                "setting 6 (ISO): 0,0,0,0,0 -> 1536,1536,0,0,0",
+                "counters.RELEASE: 13214 -> 13215",
+            ],
         )
         self.assertEqual(camshell.diff(a, a, ALLOW.names), [])
 
@@ -677,10 +806,14 @@ class CommandTests(unittest.TestCase):
     def test_run_dry_run_and_refusal(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             good = Path(tmp, "good.txt")
-            good.write_text("send file cd /\nsend file memdump EPM2MEM.BIN 7e47b368 256\n")
+            good.write_text(
+                "send file cd /\nsend file memdump EPM2MEM.BIN 7e47b368 256\n"
+            )
             status, text = self.run_cli("camera", "run", str(good), "--dry-run")
             self.assertEqual(status, 0, text)
-            self.assertIn("line 2: would send 'file memdump EPM2MEM.BIN 7e47b368 256'", text)
+            self.assertIn(
+                "line 2: would send 'file memdump EPM2MEM.BIN 7e47b368 256'", text
+            )
             bad = Path(tmp, "bad.txt")
             bad.write_text("send help\nsend sdk api F07\n")
             status, text = self.run_cli("camera", "run", str(bad), "--dry-run")
@@ -727,7 +860,9 @@ class CommandTests(unittest.TestCase):
                     seen.append(log.read_text())
                     return "x"
 
-            with mock.patch.object(camshell, "open_camera", lambda: (Camera(), lambda: None)):
+            with mock.patch.object(
+                camshell, "open_camera", lambda: (Camera(), lambda: None)
+            ):
                 status, text = self.run_cli("camera", "run", str(script))
         self.assertEqual(status, 0, text)
         self.assertTrue(seen[0].endswith("# first\n> help\n"), seen)
@@ -735,7 +870,9 @@ class CommandTests(unittest.TestCase):
     def test_a_rerun_keeps_the_values_saved_first(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             script, state = Path(tmp, "s.txt"), Path(tmp, "saved")
-            script.write_text("send app Get_CameraInfo 2\nsave c2 value:(-?\\d+)\nexpect never\n")
+            script.write_text(
+                "send app Get_CameraInfo 2\nsave c2 value:(-?\\d+)\nexpect never\n"
+            )
             first = {"c2": {"value": "-85", "read": "app Get_CameraInfo 2"}}
             state.write_text(json.dumps(first))
 
@@ -743,18 +880,28 @@ class CommandTests(unittest.TestCase):
                 def run(self, line: str) -> str:
                     return "value:0"
 
-            with mock.patch.object(camshell, "open_camera", lambda: (Camera(), lambda: None)):
-                status, text = self.run_cli("camera", "run", str(script), "--state", str(state))
+            with mock.patch.object(
+                camshell, "open_camera", lambda: (Camera(), lambda: None)
+            ):
+                status, text = self.run_cli(
+                    "camera", "run", str(script), "--state", str(state)
+                )
             self.assertEqual(status, 1, text)
             self.assertEqual(json.loads(state.read_text())["c2"]["value"], "0")
-            self.assertEqual(json.loads(state.with_suffix(".prev" + state.suffix).read_text()), first)
+            self.assertEqual(
+                json.loads(state.with_suffix(".prev" + state.suffix).read_text()), first
+            )
 
     def test_the_dry_run_fills_names_from_the_store(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             script, state = Path(tmp, "s.txt"), Path(tmp, "saved")
             script.write_text("recall u2\nsend app Set_CameraUserInfo 2 {u2}\n")
-            state.write_text(json.dumps({"u2": {"value": "-85", "read": "app Get_CameraUserInfo 4"}}))
-            status, text = self.run_cli("camera", "run", str(script), "--state", str(state), "--dry-run")
+            state.write_text(
+                json.dumps({"u2": {"value": "-85", "read": "app Get_CameraUserInfo 4"}})
+            )
+            status, text = self.run_cli(
+                "camera", "run", str(script), "--state", str(state), "--dry-run"
+            )
         self.assertEqual(status, 7, text)
         self.assertIn("line 2 'app Set_CameraUserInfo 2 -85'", text)
 
@@ -762,17 +909,22 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp, "s.txt")
             script.write_text("send help\nsend echo {nope}\n")
-            with mock.patch.object(camshell, "open_camera", side_effect=AssertionError("opened")):
+            with mock.patch.object(
+                camshell, "open_camera", side_effect=AssertionError("opened")
+            ):
                 for extra in ([], ["--dry-run"]):
                     status, text = self.run_cli("camera", "run", str(script), *extra)
                     self.assertEqual(status, 7, text)
                     self.assertIn("{nope}", text)
 
     def test_snapshot_dry_run_runs_the_guard(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
-            camshell, "SNAPSHOT_LINES", ("pwr vbat", "sdk api F07")
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(camshell, "SNAPSHOT_LINES", ("pwr vbat", "sdk api F07")),
         ):
-            status, text = self.run_cli("camera", "snapshot", str(Path(tmp, "a.json")), "--dry-run")
+            status, text = self.run_cli(
+                "camera", "snapshot", str(Path(tmp, "a.json")), "--dry-run"
+            )
         self.assertEqual(status, 7, text)
         self.assertIn("never-send", text)
 
@@ -786,29 +938,38 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp, "s.txt")
             script.write_text("send help\n")
-            with mock.patch.object(camshell, "open_camera", side_effect=AssertionError("opened")):
-                status, text = self.run_cli("camera", "run", str(script), "--out", str(script))
+            with mock.patch.object(
+                camshell, "open_camera", side_effect=AssertionError("opened")
+            ):
+                status, text = self.run_cli(
+                    "camera", "run", str(script), "--out", str(script)
+                )
             self.assertEqual(script.read_text(), "send help\n")
         self.assertNotEqual(status, 0, text)
 
     def test_a_refusal_during_the_run_says_so(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp, "s.txt")
-            script.write_text("send app Get_CameraInfo 447\nsave v value:(\\d+)\nsend app Set_CameraInfo 6 {v}\n")
+            script.write_text(
+                "send app Get_CameraInfo 447\nsave v value:(\\d+)\nsend app Set_CameraInfo 6 {v}\n"
+            )
 
             class Camera:
                 def run(self, line: str) -> str:
                     return "value:5"  # 5 is no ISO value: the Set is refused after the Get was sent
 
-            with mock.patch.object(camshell, "open_camera", lambda: (Camera(), lambda: None)):
+            with mock.patch.object(
+                camshell, "open_camera", lambda: (Camera(), lambda: None)
+            ):
                 status, text = self.run_cli("camera", "run", str(script))
         self.assertEqual(status, 7, text)
         self.assertIn("refused during the run; the lines before it were sent", text)
 
     def test_a_snapshot_timeout_does_not_mention_a_script(self) -> None:
         session = camshell.Session(camshell.Wrap(Ep(), Silent()))
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
-            camshell, "open_camera", lambda: (session, lambda: None)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(camshell, "open_camera", lambda: (session, lambda: None)),
         ):
             status, text = self.run_cli("camera", "snapshot", str(Path(tmp, "a.json")))
         self.assertEqual(status, 6, text)
@@ -850,8 +1011,9 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(self.run_cli("camera", "diff", str(pa), str(pa))[0], 0)
 
     def test_no_usb_backend(self) -> None:
-        with mock.patch.dict(sys.modules, {"usb": None, "usb.core": None}), mock.patch.object(
-            sys, "platform", "linux"
+        with (
+            mock.patch.dict(sys.modules, {"usb": None, "usb.core": None}),
+            mock.patch.object(sys, "platform", "linux"),
         ):
             with self.assertRaises(UnavailableError) as caught:
                 camshell.open_camera()
@@ -865,12 +1027,20 @@ class CommandTests(unittest.TestCase):
         core.find.return_value = dev
         usb = mock.Mock(core=core, util=util)
         package = mock.Mock()
-        return {"usb": usb, "usb.core": core, "usb.util": util, "libusb_package": package}, util
+        return {
+            "usb": usb,
+            "usb.core": core,
+            "usb.util": util,
+            "libusb_package": package,
+        }, util
 
     def fake_camera(self) -> mock.Mock:
         """Return a camera whose disk driver is active, with one bulk OUT and one IN endpoint."""
         intf = mock.MagicMock(bInterfaceNumber=0)
-        intf.__iter__.return_value = [mock.Mock(bEndpointAddress=0x01), mock.Mock(bEndpointAddress=0x81)]
+        intf.__iter__.return_value = [
+            mock.Mock(bEndpointAddress=0x01),
+            mock.Mock(bEndpointAddress=0x81),
+        ]
         dev = mock.Mock()
         dev.get_active_configuration.return_value = {(0, 0): intf}
         dev.is_kernel_driver_active.return_value = True
@@ -880,7 +1050,10 @@ class CommandTests(unittest.TestCase):
         dev = self.fake_camera()
         dev.detach_kernel_driver.side_effect = OSError("[Errno 13] Access denied")
         modules, util = self.fake_usb(dev)
-        with mock.patch.dict(sys.modules, modules), mock.patch.object(sys, "platform", "linux"):
+        with (
+            mock.patch.dict(sys.modules, modules),
+            mock.patch.object(sys, "platform", "linux"),
+        ):
             with self.assertRaises(UnavailableError) as caught:
                 camshell.open_camera()
         self.assertIn("eject the card's disk", str(caught.exception))
@@ -892,9 +1065,11 @@ class CommandTests(unittest.TestCase):
         modules, util = self.fake_usb(dev)
         wrap = mock.Mock()
         wrap.return_value.request.side_effect = UnavailableError(camshell.HUNG)
-        with mock.patch.dict(sys.modules, modules), mock.patch.object(
-            sys, "platform", "linux"
-        ), mock.patch.object(camshell, "Wrap", wrap):
+        with (
+            mock.patch.dict(sys.modules, modules),
+            mock.patch.object(sys, "platform", "linux"),
+            mock.patch.object(camshell, "Wrap", wrap),
+        ):
             with self.assertRaises(UnavailableError):
                 camshell.open_camera()
         util.release_interface.assert_called_once_with(dev, 0)
@@ -905,9 +1080,11 @@ class CommandTests(unittest.TestCase):
         modules, util = self.fake_usb(dev)
         wrap = mock.Mock()
         wrap.return_value.request.return_value = (0xA000, [], b"")
-        with mock.patch.dict(sys.modules, modules), mock.patch.object(
-            sys, "platform", "linux"
-        ), mock.patch.object(camshell, "Wrap", wrap):
+        with (
+            mock.patch.dict(sys.modules, modules),
+            mock.patch.object(sys, "platform", "linux"),
+            mock.patch.object(camshell, "Wrap", wrap),
+        ):
             with self.assertRaises(UnavailableError) as caught:
                 camshell.open_camera()
         self.assertIn("eject", str(caught.exception))
@@ -917,18 +1094,25 @@ class CommandTests(unittest.TestCase):
             script, log = Path(tmp, "s.txt"), Path(tmp, "s.log")
             script.write_text("send help\n")
             log.write_text("the last run\n")
-            with mock.patch.object(camshell, "open_camera", side_effect=UnavailableError("no camera 07b4:012e")):
+            with mock.patch.object(
+                camshell,
+                "open_camera",
+                side_effect=UnavailableError("no camera 07b4:012e"),
+            ):
                 status, text = self.run_cli("camera", "run", str(script))
             self.assertEqual(log.read_text(), "the last run\n")
         self.assertEqual(status, 6, text)
 
     def test_not_root_on_macos(self) -> None:
-        with mock.patch.object(sys, "platform", "darwin"), mock.patch.object(
-            os, "geteuid", lambda: 501, create=True
+        with (
+            mock.patch.object(sys, "platform", "darwin"),
+            mock.patch.object(os, "geteuid", lambda: 501, create=True),
         ):
             with self.assertRaises(UnavailableError) as caught:
                 camshell.open_camera()
-        self.assertIn("sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync", str(caught.exception))
+        self.assertIn(
+            "sudo env PYTHONDONTWRITEBYTECODE=1 uv run --no-sync", str(caught.exception)
+        )
         self.assertIn("uv sync --extra usb", str(caught.exception))
 
 

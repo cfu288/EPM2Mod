@@ -137,6 +137,18 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 | `pwr vbat` | READ | none | `vbat16` (8 hex digits): battery voltage, raw 16-bit ADC reading, not volts; `vbat8` (8 hex digits): the same as an 8-bit reading | Prints the battery voltage as raw ADC values |
 | `pwr vac` | READ | none | `vac :` (8 hex digits): raw ADC reading of the supply; not volts | Prints the AC (external power) voltage as a raw ADC value |
 | `pwr tmp` | READ | none | `tmp :` (8 hex digits): raw temperature ADC reading; unit unknown | Prints the temperature sensor's raw ADC value |
+
+### per
+
+| Command | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|
+| `per ccdtemp get-prm` | READ | none | `state   :` (8 hex digits): 0 safe, 1 attention, 2 warning, 3 lock (the firmware's level); `temp    :` (8 hex digits): last raw sensor-temperature reading; lower is hotter; `th lock :` (8 hex digits): raw value at or below which the level is 3; `th warn :` (8 hex digits): raw value at or below which the level is 2; `th attn1:` (8 hex digits): raw value at or below which the level is 1 | Prints the image-sensor temperature state, its last raw reading and this body's three thresholds |
+| `per ccdtemp all-st` | READ | none | `state     :` (8 hex digits): 0 safe, 1 attention, 2 warning, 3 lock (the firmware's level); `temp      :` (8 hex digits): last raw sensor-temperature reading; lower is hotter; `exec_flag :` (8 hex digits): unknown; `now_event :` (8 hex digits): unknown; `prev_event:` (8 hex digits): unknown; `return    :` (8 hex digits): unknown | Prints the image-sensor temperature state machine: level, last raw reading, flags and events |
+
+### pwr
+
+| Command | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|
 | `pwr pbhtmp` | READ | none | `no tmp` (text): this body has no grip temperature sensor | Prints the battery holder temperature |
 | `pwr get_src` | READ | none | `src :` (8 hex digits): the power source: 0x200 battery (camera), 0x100 in the lab | Prints the power source |
 | `pwr level` | READ | none | `Level :` (8 hex digits): battery level in percent, 0x64 = 100 | Prints the battery level |

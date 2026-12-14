@@ -1,6 +1,6 @@
 """A tether run during a webcam stream (``camwebcam.Session`` with ``camtether.Tether``), on the fake cameras.
 
-    uv run python -m unittest discover -s cli/tests
+uv run python -m unittest discover -s cli/tests
 """
 
 from __future__ import annotations
@@ -56,16 +56,22 @@ class Tethered(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder:
             tether = camtether.Tether(
-                lambda: (_ for _ in ()).throw(AssertionError("a stream run opens no link")),
+                lambda: (_ for _ in ()).throw(
+                    AssertionError("a stream run opens no link")
+                ),
                 Path(folder),
                 say=lambda _: None,
-                wait=lambda _: time.sleep(0.002),  # the stream's thread moves the fake time on
+                wait=lambda _: time.sleep(
+                    0.002
+                ),  # the stream's thread moves the fake time on
                 clock=clock,
                 stream=session,
             )
             tether.shots_asked = 2
             results: list[camtether.Report] = []
-            thread = threading.Thread(target=lambda: results.append(tether.run(first_wait=None)))
+            thread = threading.Thread(
+                target=lambda: results.append(tether.run(first_wait=None))
+            )
             thread.start()
             W.run(
                 open_recorder,
@@ -89,7 +95,9 @@ class Tethered(unittest.TestCase):
         for asked, back, _ in report.photos:
             assert back is not None
             self.assertLess(back - asked, W.PHOTO_PAUSE_MAX)
-        self.assertEqual(report.restarts, [])  # a photo's restart is not a planned restart (W4)
+        self.assertEqual(
+            report.restarts, []
+        )  # a photo's restart is not a planned restart (W4)
         last_back = report.photos[-1][1]
         assert last_back is not None
         self.assertGreater(max(r[2] for r in report.frames), last_back + 5.0)

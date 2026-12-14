@@ -1,6 +1,6 @@
 #!/bin/sh
 # Camera run A1: the webcam from the shipped Mac app (the disk image CI makes), with no hands.
-#   appcheck.sh DMG [SECONDS]
+#   appcheck.sh DMG [SECONDS [REPORT]]
 # Before: the camera has a webcam build, is plugged in (camera off, cable in, camera on) in USB mode MTP.
 # It starts the app from the disk image as EPM2Mod.app does (launch.sh, serve on port 8899), starts the webcam through
 # the app's own API, reads the OBS stream for SECONDS (default 60), closes the app as Close the installer does, and
@@ -9,6 +9,7 @@
 set -u
 DMG=$1
 RUN=${2:-60}
+REPORT=${3:-$HOME/usb-live/a1-report.json}
 PORT=8899
 MNT=$(mktemp -d)
 DEST="$HOME/Library/Application Support/EPM2Mod"
@@ -83,6 +84,10 @@ AFTER=$(echo "$SEEN" | sed -n 's/.*"free_after": *\([0-9]*\).*/\1/p')
 SKIPPED=$(echo "$SEEN" | sed -n 's/.*"skipped": *\([0-9]*\).*/\1/p')
 [ -n "$BEFORE" ] && [ "$BEFORE" = "$AFTER" ] && [ "${SKIPPED:-0}" -gt 0 ]
 check "the card's free space is the same before and after: $BEFORE -> $AFTER bytes, $SKIPPED movie writes skipped (A1.9)" $?
+# the session's report, with a temperature sample a minute (draw it with tools/webcam-report/graph.py)
+api "http://127.0.0.1:$PORT/api/webcam/report" > "$REPORT"
+SAMPLES=$(grep -o '"body_celsius"' "$REPORT" | wc -l | tr -d ' ')
+[ "$SAMPLES" -ge $((RUN / 60)) ]; check "the report has $SAMPLES temperature samples, one a minute and at the end: $REPORT (A1.10)" $?
 
 api -X POST "http://127.0.0.1:$PORT/api/quit" >/dev/null
 for _ in $(seq 60); do kill -0 "$APP" 2>/dev/null || break; sleep 1; done
@@ -90,5 +95,5 @@ for _ in $(seq 60); do kill -0 "$APP" 2>/dev/null || break; sleep 1; done
 for line in "Rec View written back" "brightness back" "Debug Log written back" "session ended"; do
   grep -q "webcam: .*$line" "$LOG"; check "the log says: $line (A1.5)" $?
 done
-grep 'webcam: ' "$LOG" | grep -E 'mode |Rec View|brightness|Debug Log|session' | tail -n 12
+grep 'webcam: ' "$LOG" | grep -E 'mode |Rec View|brightness|Debug Log|session|restore' | tail -n 12
 exit $FAILED

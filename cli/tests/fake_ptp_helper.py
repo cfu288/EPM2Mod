@@ -18,8 +18,16 @@ import struct
 import sys
 
 LIST_ROOT, ROOT, NODE1, NODE2 = 0xA06DFC74, 0xA06DECD8, 0x606E0000, 0x606E0020
-WORDS = {0xBE421020: 0x12345678, LIST_ROOT: ROOT, ROOT + 12: NODE1, NODE1 + 0x40000000: 0x9484, NODE1 + 0x4000000C: NODE2,
-         NODE2 + 0x40000000: 0x9487, NODE2 + 0x4000000C: 0, 0xBE421020: 0x12345678}
+WORDS = {
+    0xBE421020: 0x12345678,
+    LIST_ROOT: ROOT,
+    ROOT + 12: NODE1,
+    NODE1 + 0x40000000: 0x9484,
+    NODE1 + 0x4000000C: NODE2,
+    NODE2 + 0x40000000: 0x9487,
+    NODE2 + 0x4000000C: 0,
+    0xBE421020: 0x12345678,
+}
 
 
 def ptp_string(text: str) -> bytes:
@@ -28,12 +36,20 @@ def ptp_string(text: str) -> bytes:
 
 
 def info(fmt: int, size: int, parent: int, name: str) -> bytes:
-    head = struct.pack("<IHHI", 0x10001, fmt, 0, size) + bytes(26) + struct.pack("<IHII", parent, 0, 0, 0)
+    head = (
+        struct.pack("<IHHI", 0x10001, fmt, 0, size)
+        + bytes(26)
+        + struct.pack("<IHII", parent, 0, 0, 0)
+    )
     return head + ptp_string(name)
 
 
-OBJECTS = {1: info(0x3001, 0, 0, "DCIM"), 2: info(0x3001, 0, 1, "100OLYMP"), 3: info(0x3801, 5000, 2, "P1.JPG"),
-           4: info(0x300D, 0, 2, "P2.MOV")}
+OBJECTS = {
+    1: info(0x3001, 0, 0, "DCIM"),
+    2: info(0x3001, 0, 1, "100OLYMP"),
+    3: info(0x3801, 5000, 2, "P1.JPG"),
+    4: info(0x300D, 0, 2, "P2.MOV"),
+}
 DATA = {3: bytes(range(256)) * 19 + bytes(136)}
 
 
@@ -47,7 +63,9 @@ def main() -> None:
     if sys.argv[1:2] == ["fail"]:
         frame(0, [], sys.argv[2].encode())
         return
-    hello = {"product": 303, "name": "E-PM2"} | ({} if sys.argv[1:2] == ["old"] else {"events": True})
+    hello = {"product": 303, "name": "E-PM2"} | (
+        {} if sys.argv[1:2] == ["old"] else {"events": True}
+    )
     frame(0x2001, [], json.dumps(hello).encode())
     captured, events = b"", b""
     while True:
@@ -60,32 +78,51 @@ def main() -> None:
         out = body[4 + 4 * n :]
         print(f"{code:04x} {params}", file=sys.stderr, flush=True)
         if code == 0:  # the helper's own: what it heard
-            frame(0x2001, [], json.dumps({"events": events.hex(), "items": []}).encode())
+            frame(
+                0x2001, [], json.dumps({"events": events.hex(), "items": []}).encode()
+            )
             events = b""
         elif code == 0x9484:
             address, length = params
-            data = struct.pack("<I", WORDS.get(address, 0)).ljust(length, b"\0")[:length] if length <= 4 else bytes(length)
+            data = (
+                struct.pack("<I", WORDS.get(address, 0)).ljust(length, b"\0")[:length]
+                if length <= 4
+                else bytes(length)
+            )
             frame(0x2001, [], data)
         elif code == 0x9487:
             frame(0x2001 if params[0] in (1, 2, 3, 257, 258, 512) else 0x201D, [])
         elif code == 0x902B:
             line = out.decode()
             if line == "ui key skey 257 1":
-                OBJECTS[5], DATA[5] = info(0x3801, 3000, 2, "P3.JPG"), b"\xff\xd8" + bytes(2996) + b"\xff\xd9"
+                OBJECTS[5], DATA[5] = (
+                    info(0x3801, 3000, 2, "P3.JPG"),
+                    b"\xff\xd8" + bytes(2996) + b"\xff\xd9",
+                )
                 events += struct.pack("<IHHII", 16, 4, 0x4002, 0xFFFFFFFF, 5)
-            captured = (b"Level : 00000064\n" if line == "pwr level" else out + b"\n") + b"\0"
+            captured = (
+                b"Level : 00000064\n" if line == "pwr level" else out + b"\n"
+            ) + b"\0"
             frame(0x2001, [0])
         elif code == 0x902A:
             frame(0x2001, [], captured)
         elif code == 0x1004:
             frame(0x2001, [], struct.pack("<II", 1, 0x10001))
         elif code == 0x1005:
-            frame(0x2001, [], struct.pack("<HHHQQ", 4, 2, 0, 32 << 30, 1 << 30) + bytes(8))
+            frame(
+                0x2001, [], struct.pack("<HHHQQ", 4, 2, 0, 32 << 30, 1 << 30) + bytes(8)
+            )
         elif code == 0x1007:  # folder 0: every object; 0xFFFFFFFF: the root only
             handles = [1] if params[2] == 0xFFFFFFFF else [1, 2, 3, 4]
-            frame(0x2001, [], struct.pack(f"<{len(handles) + 1}I", len(handles), *handles))
+            frame(
+                0x2001, [], struct.pack(f"<{len(handles) + 1}I", len(handles), *handles)
+            )
         elif code == 0x1008:
-            frame(0x2001, [], OBJECTS[params[0]]) if params[0] in OBJECTS else frame(0x2009, [])
+            (
+                frame(0x2001, [], OBJECTS[params[0]])
+                if params[0] in OBJECTS
+                else frame(0x2009, [])
+            )
         elif code == 0x101B:
             handle, offset, most = params
             frame(0x2001, [], DATA[handle][offset : offset + min(most, 1024)])

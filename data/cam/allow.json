@@ -793,6 +793,89 @@
    "example_source": "camera 2026-12-07"
   },
   {
+  "line": "per ccdtemp get-prm",
+  "class": "READ",
+  "what": "image-sensor temperature and thresholds",
+  "evidence": "V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md)",
+  "args": [],
+  "why": "Prints the image-sensor temperature state, its last raw reading and this body's three thresholds",
+  "use": "Read once before a long live-view test: the raw value at which the camera warns and shuts down",
+  "output": "`state`, `temp`, `th lock`, `th warn`, `th attn1` in hex",
+  "returns": [
+   {
+    "field": "state   :",
+    "type": "8 hex digits",
+    "meaning": "0 safe, 1 attention, 2 warning, 3 lock (the firmware's level)"
+   },
+   {
+    "field": "temp    :",
+    "type": "8 hex digits",
+    "meaning": "last raw sensor-temperature reading; lower is hotter"
+   },
+   {
+    "field": "th lock :",
+    "type": "8 hex digits",
+    "meaning": "raw value at or below which the level is 3"
+   },
+   {
+    "field": "th warn :",
+    "type": "8 hex digits",
+    "meaning": "raw value at or below which the level is 2"
+   },
+   {
+    "field": "th attn1:",
+    "type": "8 hex digits",
+    "meaning": "raw value at or below which the level is 1"
+   }
+  ],
+  "example": "> per ccdtemp get-prm\nstate   : 00000000\ntemp    : 00000200\nth lock : 000000B0\nth warn : 000000C5\nth attn1: 000000DE",
+  "example_source": "lab 2026-12-12"
+ },
+  {
+  "line": "per ccdtemp all-st",
+  "class": "READ",
+  "what": "image-sensor temperature state machine",
+  "evidence": "V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md)",
+  "args": [],
+  "why": "Prints the image-sensor temperature state machine: level, last raw reading, flags and events",
+  "use": "Sample the sensor temperature during a long live-view test",
+  "output": "`state`, `temp`, `exec_flag`, `now_event`, `prev_event`, `return` in hex",
+  "returns": [
+   {
+    "field": "state     :",
+    "type": "8 hex digits",
+    "meaning": "0 safe, 1 attention, 2 warning, 3 lock (the firmware's level)"
+   },
+   {
+    "field": "temp      :",
+    "type": "8 hex digits",
+    "meaning": "last raw sensor-temperature reading; lower is hotter"
+   },
+   {
+    "field": "exec_flag :",
+    "type": "8 hex digits",
+    "meaning": "unknown"
+   },
+   {
+    "field": "now_event :",
+    "type": "8 hex digits",
+    "meaning": "unknown"
+   },
+   {
+    "field": "prev_event:",
+    "type": "8 hex digits",
+    "meaning": "unknown"
+   },
+   {
+    "field": "return    :",
+    "type": "8 hex digits",
+    "meaning": "unknown"
+   }
+  ],
+  "example": "> per ccdtemp all-st\nstate     : 00000000\ntemp      : 00000200\nexec_flag : 00000000\nnow_event : 00000001\nprev_event: 00000000\nreturn    : 00000000",
+  "example_source": "lab 2026-12-12"
+ },
+  {
    "line": "pwr pbhtmp",
    "class": "READ",
    "what": "battery holder temperature",

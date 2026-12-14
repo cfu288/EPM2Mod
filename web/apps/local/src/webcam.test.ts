@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detail, initialWebcam, plain, reduceWebcam, running, sentence, type WebcamState } from './webcam'
+import { alarming, detail, initialWebcam, plain, reduceWebcam, running, sentence, type WebcamState } from './webcam'
 
 const at = (patch: Partial<WebcamState>): WebcamState => ({ ...initialWebcam, ...patch })
 
@@ -68,5 +68,16 @@ describe('the end-to-end criteria (DESIGN.md section 13)', () => {
     expect(plain("no camera: plug it in (ImageCaptureCore sees cameras only in the user's login session)")).toBe(
       'No camera: plug it in.',
     )
+  })
+  it('the heat warning is shown while the stream goes on', () => {
+    const s = reduceWebcam(at({ status: 'streaming' }), {
+      type: 'server',
+      status: 'streaming',
+      error: '',
+      fps: 30,
+      warning: true,
+    })
+    expect(alarming(s)).toBe(true)
+    expect(detail(s)).toContain('heat warning is on. The webcam keeps running')
   })
 })

@@ -28,6 +28,7 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
           address: s.address,
           problem: s.problem,
           firmware: s.firmware,
+          warning: s.warning,
         })
       },
       (error: unknown) => {

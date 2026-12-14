@@ -22,6 +22,7 @@ from . import camprim, camrecipes
 from .camlink import END_SESSION, PEEK_MAX, REPLUG, WRITES_OFF, StartError, Transport
 from .camprim import Key
 from .camrecipes import Cam, CameraStateError
+from .camrecipes import Temperature as Temperature  # the reading layer 3 logs
 from .camshell import deferred_signals
 from .errors import UnavailableError
 
@@ -274,6 +275,8 @@ class MovieRecorder:
         self.kept = {} if kept is None else kept
         #: The firmware the session takes (``check_firmware``).
         self.firmware = Firmware()
+        #: The image sensor's (lock, warn, attention) thresholds, once read.
+        self.thresholds: tuple[int, int, int] | None = None
         #: Where the user's values wait while a session runs (``JOURNAL_SETTINGS``), so the next start writes them
         #: back after a session that ended without its restore (a killed app, a pulled cable); None: no file.
         self.journal: Path | None = None
@@ -464,6 +467,16 @@ class MovieRecorder:
         """
         b = camrecipes.read_battery(self.cam)
         return f"level {b.level} %, vbat16 0x{b.vbat16:X}, vbat8 0x{b.vbat8:X}"
+
+    def temperature(self) -> camrecipes.Temperature:
+        """The camera's temperatures (``camrecipes.read_temperature``); the sensor's thresholds are read once.
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        reading = camrecipes.read_temperature(self.cam, self.thresholds)
+        self.thresholds = (reading.lock, reading.warn, reading.attention)
+        return reading
 
     def trace(self) -> str:
         """The GUI state, MOV_TASK's state and state function, and the media-writing flag, in one short line.

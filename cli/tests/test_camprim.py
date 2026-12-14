@@ -38,7 +38,9 @@ class Coverage(unittest.TestCase):
 
     def test_every_entry_has_a_primitive(self) -> None:
         """The registry's lines equal the allow-list's lines."""
-        cable = [e["line"] for e in DATA["lines"] if "EPM2S<grab>" not in e["line"]]  # grabs: card scripts only
+        cable = [
+            e["line"] for e in DATA["lines"] if "EPM2S<grab>" not in e["line"]
+        ]  # grabs: card scripts only
         self.assertEqual(sorted(camprim.LINES), sorted(cable))
 
     def test_each_sends_its_line(self) -> None:
@@ -48,7 +50,9 @@ class Coverage(unittest.TestCase):
             with self.subTest(entry=entry):
                 link = Link()
                 if entry.startswith("file memdump"):
-                    camprim.file_cd(link)  # the guard's order rule: a dump goes into the card's root
+                    camprim.file_cd(
+                        link
+                    )  # the guard's order rule: a dump goes into the card's root
                     link.sent.clear()
                 fn(link, *sample)
                 self.assertEqual(len(link.sent), 1)

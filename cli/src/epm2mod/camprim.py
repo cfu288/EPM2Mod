@@ -1933,6 +1933,71 @@ def pwr_tmp(link: Transport) -> str:
     return shell(link, "pwr tmp")
 
 
+@primitive_of("per ccdtemp get-prm", ())
+def per_ccdtemp_get_prm(link: Transport) -> str:
+    """Prints the image-sensor temperature state, its last raw reading and this body's three thresholds (``per
+    ccdtemp get-prm``).
+
+    Use: Read once before a long live-view test: the raw value at which the camera warns and shuts down
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+
+    Returns:
+        The console text: `state`, `temp`, `th lock`, `th warn`, `th attn1` in hex
+
+    Raises:
+        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        > per ccdtemp get-prm
+        state   : 00000000
+        temp    : 00000200
+        th lock : 000000B0
+        th warn : 000000C5
+        th attn1: 000000DE
+
+    Camera:
+        V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (class READ; example from lab
+        2026-12-12).
+    """
+    return shell(link, "per ccdtemp get-prm")
+
+
+@primitive_of("per ccdtemp all-st", ())
+def per_ccdtemp_all_st(link: Transport) -> str:
+    """Prints the image-sensor temperature state machine: level, last raw reading, flags and events (``per ccdtemp
+    all-st``).
+
+    Use: Sample the sensor temperature during a long live-view test
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+
+    Returns:
+        The console text: `state`, `temp`, `exec_flag`, `now_event`, `prev_event`, `return` in hex
+
+    Raises:
+        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        > per ccdtemp all-st
+        state     : 00000000
+        temp      : 00000200
+        exec_flag : 00000000
+        now_event : 00000001
+        prev_event: 00000000
+        return    : 00000000
+
+    Camera:
+        V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (class READ; example from lab
+        2026-12-12).
+    """
+    return shell(link, "per ccdtemp all-st")
+
+
 @primitive_of("pwr pbhtmp", ())
 def pwr_pbhtmp(link: Transport) -> str:
     """Prints the battery holder temperature (``pwr pbhtmp``).

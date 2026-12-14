@@ -15,15 +15,21 @@ class KeptBytesTest(unittest.TestCase):
     def test_a_covered_stock_byte_is_kept(self) -> None:
         kept: dict[tuple[int, int], str] = {}
         # spec a covers bytes 0-1 and changes byte 1 only: byte 0 is stock and kept
-        _check_kept_bytes(kept, "a", 0, BytesOp(0, 0, bytes([1, 2]), bytes([1, 9])), STOCK)
+        _check_kept_bytes(
+            kept, "a", 0, BytesOp(0, 0, bytes([1, 2]), bytes([1, 9])), STOCK
+        )
         with self.assertRaisesRegex(SpecError, "a byte that a covers and keeps"):
-            _check_kept_bytes(kept, "b", 0, BytesOp(0, 0, bytes([1]), bytes([7])), STOCK)
+            _check_kept_bytes(
+                kept, "b", 0, BytesOp(0, 0, bytes([1]), bytes([7])), STOCK
+            )
 
     def test_a_covered_byte_that_a_spec_changed_is_not_kept(self) -> None:
         kept: dict[tuple[int, int], str] = {}
         # spec a writes byte 2; spec b covers it unchanged; spec c may change it back (its expect protects it)
         _check_kept_bytes(kept, "a", 0, BytesOp(0, 2, bytes([3]), bytes([8])), STOCK)
-        _check_kept_bytes(kept, "b", 0, BytesOp(0, 1, bytes([2, 8]), bytes([5, 8])), STOCK)
+        _check_kept_bytes(
+            kept, "b", 0, BytesOp(0, 1, bytes([2, 8]), bytes([5, 8])), STOCK
+        )
         _check_kept_bytes(kept, "c", 0, BytesOp(0, 2, bytes([8]), bytes([3])), STOCK)
 
     def test_an_op_outside_the_firmware_is_a_spec_error(self) -> None:
@@ -33,7 +39,10 @@ class KeptBytesTest(unittest.TestCase):
         struct.pack_into("<I", header, 12, len(payload))
         block = Block(0, bytes(header), bytes(header[:28]) + bytes(4), payload, False)
         image = serialize(Container((block,), b""))
-        for op in (BytesOp(0, 31, bytes([31, 0]), bytes([31, 0])), BytesOp(3, 0, b"\0", b"\0")):
+        for op in (
+            BytesOp(0, 31, bytes([31, 0]), bytes([31, 0])),
+            BytesOp(3, 0, b"\0", b"\0"),
+        ):
             spec = PatchSpec("a", "", "", sha256_bytes(image), (op,))
             with self.subTest(op=op), self.assertRaisesRegex(SpecError, "a op 0: "):
                 apply_specs(image, [spec])

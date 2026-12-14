@@ -18,6 +18,7 @@ from support import ROOT
 
 from epm2mod import cammovie as W
 from epm2mod import camshell
+from epm2mod.camrecipes import Temperature
 from epm2mod.camwebcam import AUD
 from epm2mod.errors import UnavailableError
 
@@ -77,7 +78,11 @@ class FakeRam:
             k = (self.number - 1) % W.VIDEO_SAMPLES
             samples = self.mem[SAMPLES_CACHED + 0x40000000]
             struct.pack_into(
-                "<II", samples, k * W.SAMPLE_SIZE + 0x50, self.number % 65536, RING - 0x40000000 + self.at
+                "<II",
+                samples,
+                k * W.SAMPLE_SIZE + 0x50,
+                self.number % 65536,
+                RING - 0x40000000 + self.at,
             )
             self.at += FRAME
             self.due += 1001 / 30000
@@ -127,6 +132,8 @@ class FakeRecorder:
         #: press.
         self.ready_after, self.start_latency, self.ended_at = 0.77, 0.47, 0.0
         self.limit = 47850
+        #: The image sensor's raw readings, one a minute (lower is hotter); 0x200 is cool.
+        self.sensor = [0x200]
         #: The link a tether run uses (``camwebcam.Session``), and what the shutter does.
         self.link: Any = None
         self.shutter: Callable[[], object] = lambda: None
@@ -167,6 +174,16 @@ class FakeRecorder:
         """The muxer line, as the camera's would read early in a recording."""
         return "video 64/53947 samples, 5/3597 chunks, audio 51/45000 samples, 4/3750 chunks, writes skipped 0"
 
+    def temperature(self) -> Temperature:
+        """The camera's temperatures: ``sensor`` (a list consumed one reading a call, the last kept) at this body's
+        lab thresholds."""
+        value = self.sensor[0] if len(self.sensor) == 1 else self.sensor.pop(0)
+        level = (
+            3 if value <= 0xB0 else 2 if value <= 0xC5 else 1 if value <= 0xDE else 0
+        )
+        state = {3: "LOCK", 2: "WARNING"}.get(level, "SAFE")
+        return Temperature(0x1E0, value, level, state, 0xB0, 0xC5, 0xDE)
+
     def battery(self) -> str:
         """A full battery, as the camera read on 2026-12-13."""
         return "level 100 %, vbat16 0x2DF, vbat8 0xB7"
@@ -181,7 +198,9 @@ class FakeRecorder:
 
     def ready(self) -> bool:
         """Ready for a start press 0.77 s after the end press, as the camera was (R1d 2026-12-13)."""
-        return not self.ram.recording and self.clock() - self.ended_at >= self.ready_after
+        return (
+            not self.ram.recording and self.clock() - self.ended_at >= self.ready_after
+        )
 
     def start_recording(self) -> None:
         """The start press: the encoder starts after ``start_latency``."""
@@ -233,7 +252,13 @@ class FakeLink:
     count per frame). ``log`` is the transcript.
     """
 
-    GUI, WRITING, OVERRIDE, MEDIA, SWITCH = 0xBE4FD096, 0xA02B0D08, 0xA02B1FA4, 0xA02B1FA0, 0xBF0EB7FC
+    GUI, WRITING, OVERRIDE, MEDIA, SWITCH = (
+        0xBE4FD096,
+        0xA02B0D08,
+        0xA02B1FA4,
+        0xA02B1FA0,
+        0xBF0EB7FC,
+    )
 
     def __init__(self, ram: FakeRam, clock: Clock) -> None:
         """A camera on its USB screen (GUI 0x6003), card ready, battery 100 %."""
@@ -255,7 +280,11 @@ class FakeLink:
         #: levels, gives 1.94 s after the last level, 2.44 s after the full press).
         self.save_time, self.saved_at = 2.44, 0.0
         #: The card: handle -> (name, size). Two empty movies of earlier sessions and one real movie.
-        self.card = {1: ("PC120001.MOV", 0), 2: ("PC120002.MOV", 21282424), 3: ("PC120003.MOV", 0)}
+        self.card = {
+            1: ("PC120001.MOV", 0),
+            2: ("PC120002.MOV", 21282424),
+            3: ("PC120003.MOV", 0),
+        }
 
     def peek(self, address: int, length: int) -> bytes:
         """The words above, the build label, else the encoder's RAM."""
@@ -292,7 +321,10 @@ class FakeLink:
         if line == "pwr level":
             return f"Level : {self.battery:08X}"
         words = line.split()
-        if words[:2] == ["app", "Set_CameraUserInfo"] or words[:2] == ["app", "Set_CameraInfo"]:
+        if words[:2] == ["app", "Set_CameraUserInfo"] or words[:2] == [
+            "app",
+            "Set_CameraInfo",
+        ]:
             self.settings[int(words[2])] = int(words[3])
         if words[0] == "app" and words[1].startswith(("Get_Camera", "Set_Camera")):
             return f"value:{self.settings.get(int(words[2]), 0)}"
@@ -320,7 +352,9 @@ class FakeLink:
         if code == 0x1005:
             return 0x2001, bytes(14) + struct.pack("<Q", 1 << 30)
         if code == 0x1007:
-            return 0x2001, struct.pack(f"<I{len(self.card)}I", len(self.card), *self.card)
+            return 0x2001, struct.pack(
+                f"<I{len(self.card)}I", len(self.card), *self.card
+            )
         if code == 0x1008:
             name, size = self.card[params[0]]
             units = (name + "\0").encode("utf-16-le")

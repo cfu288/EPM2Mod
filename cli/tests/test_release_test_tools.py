@@ -1,6 +1,6 @@
 """Tests of the release test's host tools (tools/release-test/stage.py), by their self-tests.
 
-    uv run python -m unittest discover -s cli/tests -p test_release_test_tools.py
+uv run python -m unittest discover -s cli/tests -p test_release_test_tools.py
 """
 
 import subprocess

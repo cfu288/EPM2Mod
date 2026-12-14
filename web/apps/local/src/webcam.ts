@@ -10,6 +10,8 @@ export interface WebcamState {
   fps: number
   /** Programs reading the picture now, other than this page (OBS). */
   viewers: number
+  /** The camera's heat warning is on; the session goes on. */
+  warning: boolean
   /** OBS has read the picture in this visit to the page: its setup is done. */
   obsSeen: boolean
   /** The firmware date the webcam needs, and whether this installer writes it. */
@@ -30,6 +32,7 @@ export type WebcamAction =
       address?: string
       problem?: string
       firmware?: WebcamState['firmware']
+      warning?: boolean
     }
   | { type: 'width'; width: WebcamState['width'] }
   | { type: 'start' }
@@ -45,6 +48,7 @@ export const initialWebcam: WebcamState = {
   address: 'http://127.0.0.1:8484',
   problem: '',
   obsSeen: false,
+  warning: false,
   firmware: { need: '', installer: false },
 }
 
@@ -85,13 +89,15 @@ export function plain(error: string): string {
 /** A second line under the state, for the states that need one. */
 export function detail(s: WebcamState): string {
   if (s.status === 'waiting') return 'If it does not come back within a minute, select Stop, then Start.'
+  if (s.status === 'streaming' && s.warning)
+    return "The camera's heat warning is on. The webcam keeps running. If the camera gets hotter, EPM2Mod stops the webcam before the camera switches itself off. A cooler room or a shaded place helps."
   if (s.status === 'streaming')
     return "The camera's screen stays dark while the webcam runs; Stop turns it back on. A press of the camera's shutter button takes a photo, and the picture pauses for about 4 seconds. When you are done, select Stop, then unplug the camera and close this tab. If you close this tab first, the webcam keeps running for OBS: open EPM2Mod again and select Stop."
   return ''
 }
 
 /** States the page marks as a problem to act on. */
-export const alarming = (s: WebcamState) => s.status === 'waiting' || s.status === 'error'
+export const alarming = (s: WebcamState) => s.status === 'waiting' || s.status === 'error' || s.warning
 
 export function reduceWebcam(state: WebcamState, action: WebcamAction): WebcamState {
   switch (action.type) {
@@ -108,6 +114,7 @@ export function reduceWebcam(state: WebcamState, action: WebcamAction): WebcamSt
         problem: action.problem ?? '',
         firmware: action.firmware ?? state.firmware,
         obsSeen: state.obsSeen || (action.viewers ?? 0) > 0,
+        warning: action.warning ?? false,
       }
     case 'width':
       return running(state) ? state : { ...state, width: action.width }

@@ -13,10 +13,12 @@ https://github.com/superhighfives/mark-one); no Mark One code is copied here.
 
 from __future__ import annotations
 
+import contextlib
 import fractions
 import http.server
 import json
 import queue
+import re
 import statistics
 import threading
 import time
@@ -30,6 +32,7 @@ from .cammovie import (
     VIDEO_CAPACITY,
     VIDEO_SAMPLES,
     Firmware,
+    Temperature,
     WrongFirmware,
     find_samples,
     read_samples,
@@ -105,6 +108,9 @@ class Recorder(Protocol):
 
     def lift_limit(self) -> bool:
         """Lift the recording's frame limit (usb-tools-9 nolimit); return True if the camera took it."""
+
+    def temperature(self) -> Temperature:
+        """The camera's temperatures (layer 2 reads them)."""
 
     def battery(self) -> str:
         """The battery level and raw voltage in one short line."""
@@ -347,6 +353,10 @@ class Report:
     active: dict[str, int] = field(default_factory=dict)
     lines: list[tuple[float, str]] = field(default_factory=list)
     ended: str = ""
+    #: One row a minute, at the start and at the end: time, temperatures, the firmware's state, battery, rate, gap.
+    samples: list[dict[str, Any]] = field(default_factory=list)
+    #: The camera's heat warning came on during the session.
+    warning: bool = False
     #: One row per photo during the stream: asked, frames back (None: the stream did not come back), taken.
     photos: list[tuple[float, float | None, bool]] = field(default_factory=list)
 
@@ -658,7 +668,9 @@ def run(
                 recorder.start()
                 if session is not None:
                     session.recorder = recorder
-                line("start: recording, card writes off")
+                line(
+                    "start: recording, card writes off"
+                )  # _stream samples the temperature at once
                 if down:
                     report.reconnects.append((down, clock() - began))
                     line("reconnect: streaming again")
@@ -677,6 +689,8 @@ def run(
                     segment,
                     session,
                 )
+                with contextlib.suppress(TooHot):  # the session ends now anyway
+                    sample(recorder, report, recorder.battery(), line, clock() - began)
                 skipped, report.switch_after = recorder.finish()
                 report.skipped += skipped
                 report.free_after = recorder.free_bytes()
@@ -695,7 +709,9 @@ def run(
                     line(
                         f"end: settings not written back now ({late}); the next start restores them"
                     )
-                if first:
+                if isinstance(error, TooHot):
+                    report.ended = "too hot"
+                if first or isinstance(error, TooHot):
                     raise
                 down = clock() - began
                 line(f"camera left: {error}; waiting for it")
@@ -774,8 +790,10 @@ def _stream(
             due = left <= MARGIN_FRAMES
         if ended is None and clock() - powered >= BATTERY_CHECK:
             powered = clock()
-            line(f"battery: {recorder.battery()}")
+            battery = recorder.battery()
+            line(f"battery: {battery}")
             line(f"muxer: {recorder.muxer()}")
+            sample(recorder, report, battery, line, clock() - began)
         if due:
             # the reader keeps polling through the restart: the samples hold only 2 s, and a restart that blocked
             # the reader for 5 s lost the new recording's first second (camera R1b 2026-12-13, frames 1-28)
@@ -840,6 +858,65 @@ def _stream(
         if session is not None:
             session.restarting = ended is not None
         wait(PACE)
+
+
+#: The image sensor's reading this close to its lock threshold (raw counts; the warn-to-lock span is 0x15 on this body,
+#: about 5 C by the inferred model) ends the session before the camera switches itself off.
+LOCK_MARGIN = 7
+
+
+class TooHot(StartError):
+    """The camera is about to switch itself off from heat: the session ends first, with its restores."""
+
+
+def sample(
+    recorder: Recorder,
+    report: Report,
+    battery: str,
+    line: Callable[[str], None],
+    at: float,
+) -> None:
+    """One temperature sample next to the battery: logged, kept in ``report.samples`` with the last minute's frame
+    rate and longest gap, and judged: WARNING is shown, a sensor near its lock threshold ends the session.
+
+    Raises:
+        TooHot: the sensor is within ``LOCK_MARGIN`` of the lock threshold, or the firmware says LOCK.
+        UnavailableError: the link failed.
+    """
+    reading = recorder.temperature()
+    line(f"temperature: {reading.line()}")
+    seen = [r[1] for r in report.frames if r[1] >= at - BATTERY_CHECK]
+    gaps = [b - a for a, b in zip(seen, seen[1:])]
+    vbat = re.search(r"vbat16 0x([0-9A-F]+)", battery)
+    report.samples.append(
+        {
+            "at": round(at, 1),
+            "body": reading.body,
+            "body_celsius": reading.body_celsius,
+            "sensor": reading.sensor,
+            "level": reading.level,
+            "state": reading.state,
+            "warn": reading.warn,
+            "lock": reading.lock,
+            "vbat16": int(vbat.group(1), 16) if vbat else None,
+            "fps": (
+                round((len(seen) - 1) / (seen[-1] - seen[0]), 2)
+                if len(seen) > 1 and seen[-1] > seen[0]
+                else 0.0
+            ),
+            "gap": round(max(gaps, default=0.0), 3),
+        }
+    )
+    if reading.state == "LOCK" or reading.sensor <= reading.lock + LOCK_MARGIN:
+        line(
+            "temperature: the sensor is near the camera's heat shutdown; ending the session first"
+        )
+        raise TooHot(
+            "the camera became too hot, so the webcam stopped before the camera would switch itself off: let it "
+            "cool for 30 minutes out of the sun, then select Start"
+        )
+    if reading.state == "WARNING" or reading.level >= 2:
+        report.warning = True
 
 
 def _follow(peek: Peek, old: FrameReader, clock: Callable[[], float]) -> FrameReader:
@@ -943,6 +1020,9 @@ class Controller:
             },
             "error": self.error,
             "problem": self.problem,
+            # the camera's heat warning is on (the session goes on); the last temperature sample
+            "warning": self.report.warning,
+            "temperature": self.report.samples[-1] if self.report.samples else None,
             # the card's free bytes before and after the session, and the movie writes it skipped (card writes off)
             "free_before": self.report.free_before,
             "free_after": self.report.free_after,
@@ -988,6 +1068,8 @@ class Controller:
             self.status, self.error = "error", str(error)
             if isinstance(error, WrongFirmware):
                 self.problem = "firmware"
+            elif isinstance(error, TooHot):
+                self.problem = "heat"
 
 
 def read_stream(url: str, stop: threading.Event, counts: dict[str, int]) -> None:

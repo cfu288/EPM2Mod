@@ -15,7 +15,14 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-FOLDERS = ("tools/", "emulator/", "gen/", "web/scripts/", ".github/scripts/", ".githooks/")
+FOLDERS = (
+    "tools/",
+    "emulator/",
+    "gen/",
+    "web/scripts/",
+    ".github/scripts/",
+    ".githooks/",
+)
 #: The folders the scripts put on sys.path.
 PATH = [
     ROOT / "tools",
@@ -27,7 +34,17 @@ PATH = [
     ROOT / ".githooks",
 ]
 #: The import names of the workspace's dependencies (pyproject.toml).
-DEPENDENCIES = {"numpy", "scipy", "numba", "PIL", "rawpy", "matplotlib", "pyflakes", "cv2", "spektrafilm"}
+DEPENDENCIES = {
+    "numpy",
+    "scipy",
+    "numba",
+    "PIL",
+    "rawpy",
+    "matplotlib",
+    "pyflakes",
+    "cv2",
+    "spektrafilm",
+}
 
 
 def imports(source: str) -> set[str]:
@@ -42,21 +59,32 @@ def imports(source: str) -> set[str]:
 
 
 #: pyflakes messages about tidiness. The scripts are research code: only what can stop a run fails the test.
-TIDINESS = ("imported but unused", "assigned to but never used", "redefinition of unused")
+TIDINESS = (
+    "imported but unused",
+    "assigned to but never used",
+    "redefinition of unused",
+)
 
 
 def script_files() -> list[str]:
     """Return the Python scripts of FOLDERS that git holds: *.py, and the files without a suffix that start with a
     python line."""
     listed = subprocess.run(
-        ["git", "ls-files", "--", *FOLDERS], cwd=ROOT, capture_output=True, text=True, check=True
+        ["git", "ls-files", "--", *FOLDERS],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.split()
     found = []
     for name in listed:
         path = ROOT / name
         if name.startswith("emulator/om-emu") or not path.is_file():
             continue
-        if name.endswith(".py") or (not path.suffix and path.read_bytes()[:40].startswith(b"#!/usr/bin/env python")):
+        if name.endswith(".py") or (
+            not path.suffix
+            and path.read_bytes()[:40].startswith(b"#!/usr/bin/env python")
+        ):
             found.append(name)
     return found
 
@@ -64,14 +92,22 @@ def script_files() -> list[str]:
 class ScriptImportTests(unittest.TestCase):
     def test_pyflakes_finds_no_error(self) -> None:
         done = subprocess.run(
-            [sys.executable, "-m", "pyflakes", *script_files()], cwd=ROOT, capture_output=True, text=True, check=False
+            [sys.executable, "-m", "pyflakes", *script_files()],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         self.assertNotIn("No module named pyflakes", done.stderr, "run: uv sync")
         lines = (done.stdout + done.stderr).splitlines()
-        self.assertEqual([line for line in lines if not any(kind in line for kind in TIDINESS)], [])
+        self.assertEqual(
+            [line for line in lines if not any(kind in line for kind in TIDINESS)], []
+        )
 
     def test_every_local_import_has_a_file(self) -> None:
-        scripts = script_files()  # also boot-test, update-path-test, emu-run, mkstate: scripts without a suffix
+        scripts = (
+            script_files()
+        )  # also boot-test, update-path-test, emu-run, mkstate: scripts without a suffix
         self.assertIn("emulator/boot-test", scripts)
         self.assertTrue(scripts)
         missing = []
@@ -81,7 +117,10 @@ class ScriptImportTests(unittest.TestCase):
             for name in imports(path.read_text(encoding="utf-8")):
                 if name in sys.stdlib_module_names or name in DEPENDENCIES:
                     continue
-                if not any((f / f"{name}.py").is_file() or (f / name / "__init__.py").is_file() for f in folders):
+                if not any(
+                    (f / f"{name}.py").is_file() or (f / name / "__init__.py").is_file()
+                    for f in folders
+                ):
                     missing.append(f"{script}: import {name}")
         self.assertEqual(missing, [])
 

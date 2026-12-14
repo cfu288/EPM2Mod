@@ -27,10 +27,14 @@ import fit_lut_lm  # noqa: E402
 
 #: The largest relative difference of a tone-curve point or a cost between the two fits.
 TOLERANCE = 1e-9
-TABLES = {"base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)], "identity": [4 * i for i in range(256)]}
+TABLES = {
+    "base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)],
+    "identity": [4 * i for i in range(256)],
+}
 #: A LUT that darkens the middle grays and takes some red out of them.
 CUBE = "LUT_1D_SIZE 33\n" + "".join(
-    f"{(i / 32) ** 1.3:.6f} {(i / 32) ** 1.15:.6f} {(i / 32) ** 1.15:.6f}\n" for i in range(33)
+    f"{(i / 32) ** 1.3:.6f} {(i / 32) ** 1.15:.6f} {(i / 32) ** 1.15:.6f}\n"
+    for i in range(33)
 )
 
 
@@ -70,7 +74,10 @@ def typescript_fit(data: dict, folder: Path) -> dict:
     return json.loads(done.stdout)
 
 
-@support.needs((WEB / "node_modules" / ".bin" / "rolldown").exists(), "needs the web packages (cd web && npm ci)")
+@support.needs(
+    (WEB / "node_modules" / ".bin" / "rolldown").exists(),
+    "needs the web packages (cd web && npm ci)",
+)
 class LutFitParity(unittest.TestCase):
     def test_the_two_fitters_give_the_same_fit(self) -> None:
         data = model_data()
@@ -84,7 +91,9 @@ class LutFitParity(unittest.TestCase):
             for x, y in zip(a, b):
                 worst = max(worst, abs(x - y) / max(1.0, abs(y)))
         for key in py["costs"]:
-            worst = max(worst, abs(ts["costs"][key] - py["costs"][key]) / py["costs"][key])
+            worst = max(
+                worst, abs(ts["costs"][key] - py["costs"][key]) / py["costs"][key]
+            )
         self.assertLessEqual(worst, TOLERANCE)
 
 

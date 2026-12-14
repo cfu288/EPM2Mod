@@ -38,10 +38,21 @@ def controller(missing: bool = False) -> tuple[W.Controller, FakeRam]:
     def open_recorder() -> FakeRecorder:
         """The camera, or none."""
         if missing or ram.unplugged:
-            raise UnavailableError("no Olympus camera in USB mode MTP: switch it off, plug the cable in, switch it on")
+            raise UnavailableError(
+                "no Olympus camera in USB mode MTP: switch it off, plug the cable in, switch it on"
+            )
         return FakeRecorder(ram, clock, calls)
 
-    return W.Controller(open_recorder, lambda width: StubDecoder(), clock=clock, wait=clock.wait, port=0), ram
+    return (
+        W.Controller(
+            open_recorder,
+            lambda width: StubDecoder(),
+            clock=clock,
+            wait=clock.wait,
+            port=0,
+        ),
+        ram,
+    )
 
 
 class Controller(unittest.TestCase):
@@ -52,7 +63,10 @@ class Controller(unittest.TestCase):
         webcam, _ = controller()
         self.assertEqual(webcam.state()["status"], "idle")
         webcam.start(1280)
-        until(lambda: webcam.state()["status"] == "streaming" and webcam.state()["fps"] > 0)
+        until(
+            lambda: webcam.state()["status"] == "streaming"
+            and webcam.state()["fps"] > 0
+        )
         webcam.stop()
         self.assertEqual(webcam.state()["status"], "stopped")
 
@@ -104,7 +118,10 @@ class Controller(unittest.TestCase):
             webcam.port = taken.getsockname()[1]
             webcam.start()
             self.assertEqual(webcam.state()["status"], "error")
-            self.assertIn("another program already uses the webcam's address", webcam.state()["error"])
+            self.assertIn(
+                "another program already uses the webcam's address",
+                webcam.state()["error"],
+            )
             self.assertNotIn("port", webcam.state()["error"])  # X24
             self.assertIsNone(webcam.thread)
 
@@ -113,7 +130,9 @@ class Controller(unittest.TestCase):
         from epm2mod import cammovie
 
         def wrong() -> FakeRecorder:
-            raise cammovie.WrongFirmware("this camera runs Olympus's firmware, which has no webcam: install it")
+            raise cammovie.WrongFirmware(
+                "this camera runs Olympus's firmware, which has no webcam: install it"
+            )
 
         webcam = W.Controller(wrong, lambda width: StubDecoder(), port=0)
         webcam.start()
@@ -137,7 +156,14 @@ class Server(unittest.TestCase):
         static = Path(self.folder.name)
         (static / "index.html").write_text("<!doctype html>")
         self.webcam, _ = controller()
-        self.server = Running(serve.App(RepoPaths(ROOT), static=static, list_cards=lambda: [], webcam=self.webcam))
+        self.server = Running(
+            serve.App(
+                RepoPaths(ROOT),
+                static=static,
+                list_cards=lambda: [],
+                webcam=self.webcam,
+            )
+        )
 
     def tearDown(self) -> None:
         """Stop the webcam and the server."""
@@ -147,24 +173,60 @@ class Server(unittest.TestCase):
 
     def test_start_then_stream_then_stop(self) -> None:
         """Start, a JPEG part from the stream (no token, as OBS), stop."""
-        status, _ = self.server.request("POST", "/api/webcam", {"action": "start", "width": 640})
+        status, _ = self.server.request(
+            "POST", "/api/webcam", {"action": "start", "width": 640}
+        )
         self.assertEqual(status, 202)
-        until(lambda: json.loads(self.server.request("GET", "/api/webcam")[1])["status"] == "streaming")
+        until(
+            lambda: json.loads(self.server.request("GET", "/api/webcam")[1])["status"]
+            == "streaming"
+        )
         conn = http.client.HTTPConnection("127.0.0.1", self.server.port, timeout=5)
-        conn.request("GET", "/webcam/stream.mjpg", headers={"Host": f"127.0.0.1:{self.server.port}"})
+        conn.request(
+            "GET",
+            "/webcam/stream.mjpg",
+            headers={"Host": f"127.0.0.1:{self.server.port}"},
+        )
         answer = conn.getresponse()
         self.assertEqual(answer.status, 200)
         self.assertIn(b"image/jpeg", answer.fp.readline() + answer.fp.readline())
         state = json.loads(self.server.request("GET", "/api/webcam")[1])
-        self.assertEqual(state["viewers"], 1)  # OBS counts; the page's own preview would not
+        self.assertEqual(
+            state["viewers"], 1
+        )  # OBS counts; the page's own preview would not
         conn.close()
         self.server.request("POST", "/api/webcam", {"action": "stop"})
-        until(lambda: json.loads(self.server.request("GET", "/api/webcam")[1])["status"] == "stopped")
+        until(
+            lambda: json.loads(self.server.request("GET", "/api/webcam")[1])["status"]
+            == "stopped"
+        )
+
+    def test_the_report_has_the_temperature_samples(self) -> None:
+        """``/api/webcam/report`` gives the session's report, with its samples, to a caller with the token."""
+        self.server.request("POST", "/api/webcam", {"action": "start"})
+        until(
+            lambda: self.webcam.status == "streaming"
+            and bool(self.webcam.report.samples)
+        )
+        status, body = self.server.request("GET", "/api/webcam/report")
+        self.assertEqual(status, 200)
+        report = json.loads(body)
+        self.assertEqual(report["samples"][0]["state"], "SAFE")
+        self.assertEqual(
+            self.server.request("GET", "/api/webcam/report", token=False)[0], 403
+        )
 
     def test_needs_the_token_and_an_action(self) -> None:
         """No token: 403; no action: 400."""
-        self.assertEqual(self.server.request("POST", "/api/webcam", {"action": "start"}, token=False)[0], 403)
-        self.assertEqual(self.server.request("POST", "/api/webcam", {"action": "dance"})[0], 400)
+        self.assertEqual(
+            self.server.request(
+                "POST", "/api/webcam", {"action": "start"}, token=False
+            )[0],
+            403,
+        )
+        self.assertEqual(
+            self.server.request("POST", "/api/webcam", {"action": "dance"})[0], 400
+        )
 
     def test_streaming_is_never_idle(self) -> None:
         """The app does not close itself while the webcam streams."""
@@ -192,8 +254,15 @@ class Close(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "index.html").write_text("<!doctype html>")
             paths = mock.Mock(app=Path(folder))
-            with mock.patch.object(serve, "make_webcam", return_value=webcam), mock.patch.object(
-                serve, "App", side_effect=lambda paths, webcam: app(RepoPaths(ROOT), static=Path(folder), webcam=webcam)
+            with (
+                mock.patch.object(serve, "make_webcam", return_value=webcam),
+                mock.patch.object(
+                    serve,
+                    "App",
+                    side_effect=lambda paths, webcam: app(
+                        RepoPaths(ROOT), static=Path(folder), webcam=webcam
+                    ),
+                ),
             ):
                 quiet = io.StringIO()
 
@@ -221,12 +290,18 @@ class Firmware(unittest.TestCase):
         from epm2mod import cammovie
 
         paths = RepoPaths(ROOT)
-        webcam = replace(paths.build("webcam-2"), label="2026.12.20")  # a release stamps its own date
+        webcam = replace(
+            paths.build("webcam-2"), label="2026.12.20"
+        )  # a release stamps its own date
         firmware = serve.webcam_firmware(webcam)
         self.assertEqual(firmware.labels["2026.12.20"], "webcam-2")
         self.assertTrue(firmware.installer)
-        self.assertEqual(firmware.need, "2026.12.20")  # the name comes from the shipped build (X5)
-        self.assertIn("write EPM2Mod 2026.12.20 to the card with this installer", firmware.fix)
+        self.assertEqual(
+            firmware.need, "2026.12.20"
+        )  # the name comes from the shipped build (X5)
+        self.assertIn(
+            "write EPM2Mod 2026.12.20 to the card with this installer", firmware.fix
+        )
         other = serve.webcam_firmware(paths.pinned_build())
         if not cammovie.webcam_build(paths.pinned_build().specs):
             self.assertEqual(other, cammovie.Firmware())
@@ -241,7 +316,9 @@ class Signals(unittest.TestCase):
         from unittest import mock
 
         handled: list[int] = []
-        windows = SimpleNamespace(SIGTERM=15, signal=lambda number, handler: handled.append(number))
+        windows = SimpleNamespace(
+            SIGTERM=15, signal=lambda number, handler: handled.append(number)
+        )
         app = mock.Mock()
         with mock.patch.object(serve, "signal", windows):
             serve.stop_on_signals(app)
@@ -263,9 +340,14 @@ class NoWebcam(unittest.TestCase):
     def test_unavailable(self) -> None:
         """status unavailable."""
         with tempfile.TemporaryDirectory() as folder:
-            server = Running(serve.App(RepoPaths(ROOT), static=Path(folder), list_cards=lambda: []))
+            server = Running(
+                serve.App(RepoPaths(ROOT), static=Path(folder), list_cards=lambda: [])
+            )
             try:
-                self.assertEqual(json.loads(server.request("GET", "/api/webcam")[1])["status"], "unavailable")
+                self.assertEqual(
+                    json.loads(server.request("GET", "/api/webcam")[1])["status"],
+                    "unavailable",
+                )
             finally:
                 server.close()
 

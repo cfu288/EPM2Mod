@@ -964,11 +964,15 @@ class CommandTests(unittest.TestCase):
 
     def test_log_compact_keeps_a_compact_file_and_refuses_the_current_one(self) -> None:
         kept = sorted((ROOT / "data" / "logdict").glob("events-*.json"))[0]
-        status, out, err = self.run_cli("--project", str(ROOT), "log", "compact", str(kept), "--dry-run")
+        status, out, err = self.run_cli(
+            "--project", str(ROOT), "log", "compact", str(kept), "--dry-run"
+        )
         self.assertEqual(status, 0, err)
         self.assertIn(f"would write {kept}", out)
         current = str(ROOT / "data" / "logdict" / "events.json")
-        self.assertEqual(self.run_cli("--project", str(ROOT), "log", "compact", current)[0], 7)
+        self.assertEqual(
+            self.run_cli("--project", str(ROOT), "log", "compact", current)[0], 7
+        )
 
     def test_log_compact_writes_nothing_when_a_file_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -980,16 +984,27 @@ class CommandTests(unittest.TestCase):
             kept.write_text(json.dumps(RAW), encoding="utf-8")
             before = kept.read_bytes()
             status, _, err = self.run_cli(
-                "--project", str(root), "log", "compact", str(kept), str(words / "none.json")
+                "--project",
+                str(root),
+                "log",
+                "compact",
+                str(kept),
+                str(words / "none.json"),
             )
             self.assertEqual(status, 7, err)
             self.assertEqual(kept.read_bytes(), before)
             self.assertFalse((words / "definitions.json").exists())
-            status, _, err = self.run_cli("--project", str(root), "log", "compact", str(kept))
+            status, _, err = self.run_cli(
+                "--project", str(root), "log", "compact", str(kept)
+            )
             self.assertEqual(status, 0, err)
-            definitions = json.loads((words / "definitions.json").read_text(encoding="utf-8"))
+            definitions = json.loads(
+                (words / "definitions.json").read_text(encoding="utf-8")
+            )
             small = json.loads(kept.read_text(encoding="utf-8"))
-            self.assertEqual(eventlog.expand(small, definitions), eventlog.expand(RAW, {}))
+            self.assertEqual(
+                eventlog.expand(small, definitions), eventlog.expand(RAW, {})
+            )
 
     def test_log_prints_one_json_document(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -1002,11 +1017,15 @@ class CommandTests(unittest.TestCase):
             )
             self.assertEqual((status, err), (0, ""))
             document = json.loads(out)
-            self.assertEqual((document["command"], document["ok"]), ("log decode", True))
+            self.assertEqual(
+                (document["command"], document["ok"]), ("log decode", True)
+            )
             got = document["events"]
             self.assertEqual([line["event"] for line in got], ["boot", "tick"])
             log.write_bytes(b"not a log")
-            status, out, err = self.run_cli("log", "decode", str(log), "--dict", str(words))
+            status, out, err = self.run_cli(
+                "log", "decode", str(log), "--dict", str(words)
+            )
             self.assertEqual((status, out), (7, ""))
             self.assertIn("no log block found", err)
             status, out, err = self.run_cli(
@@ -1020,7 +1039,9 @@ class CommandTests(unittest.TestCase):
             words.write_text(json.dumps(RAW), encoding="utf-8")
             log = Path(folder, "EPM2LOG.BIN")
             log.write_bytes(block(0, [record(1, 0, 100), record(3, 1, 200)]))
-            status, out, err = self.run_cli("log", "decode", str(log), "--dict", str(words))
+            status, out, err = self.run_cli(
+                "log", "decode", str(log), "--dict", str(words)
+            )
             self.assertEqual((status, err), (0, ""))
             self.assertEqual(out.splitlines()[0][:22], "2 records, 1 session, ")
             self.assertIn("events: boot 1, tick 1", out.splitlines())
@@ -1094,10 +1115,7 @@ class CommandTests(unittest.TestCase):
             (ROOT / "data" / "specs" / f"{spec_name}.json").read_text(encoding="utf-8")
         )
         path = ROOT / "data" / "logdict" / f"events-{spec['_build_id']}.json"
-        ids = {
-            event["name"]: event["id"]
-            for event in kept_dictionary(path)["events"]
-        }
+        ids = {event["name"]: event["id"] for event in kept_dictionary(path)["events"]}
         with tempfile.TemporaryDirectory() as folder:
             log = Path(folder, "EPM2LOG.BIN")
             log.write_bytes(
@@ -1183,7 +1201,14 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(got[1]["args"]["change"]["new"], "0x0500")
 
     def test_log_reads_every_feature_of_the_combined_build(self) -> None:
-        names = ["iso_playback", "bkt_name", "myset_mode", "myset_screen", "cmd_arm", "cmd_end"]
+        names = [
+            "iso_playback",
+            "bkt_name",
+            "myset_mode",
+            "myset_screen",
+            "cmd_arm",
+            "cmd_end",
+        ]
         got = self._decode_spec_log(
             "card-runner",
             lambda ids: [record(ids[n], i, 10 + i, 1, 2) for i, n in enumerate(names)],
@@ -1237,9 +1262,7 @@ class CommandTests(unittest.TestCase):
         )
         self.assertEqual(got[4]["names"]["press.key"], "Fn")
         self.assertEqual(got[4]["names"]["press.after"], "Myset1")
-        self.assertEqual(
-            got[5]["args"]["press"]["outcome"], "refused_never_saved"
-        )
+        self.assertEqual(got[5]["args"]["press"]["outcome"], "refused_never_saved")
         self.assertEqual(got[5]["args"]["press"]["myset"], 2)
         self.assertEqual(got[6]["names"]["loaded.myset"], "Myset1")
         self.assertEqual(got[7]["names"]["saved.myset"], "Myset2")

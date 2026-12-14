@@ -21,7 +21,9 @@ from fake_encoder import SAMPLES_CACHED, Clock, FakeRam, FakeRecorder, StubDecod
 
 
 def session(
-    seconds: float, unplug: tuple[float, float] | None = None, segment: float = W.SEGMENT
+    seconds: float,
+    unplug: tuple[float, float] | None = None,
+    segment: float = W.SEGMENT,
 ) -> tuple[W.Report, list[str]]:
     """Run a webcam session on the fake camera for ``seconds`` fake s; ``unplug``: (from, to) with no camera."""
     ram, calls = FakeRam(), list[str]()
@@ -135,7 +137,8 @@ class Stream(unittest.TestCase):
 
     def test_restart_gap(self) -> None:
         """A planned restart keeps reading through it: the gap is the camera's own, from frame 1 of the new
-        recording (W4). The camera R1b lost 1 s of frames while a blocking restart stopped the reader."""
+        recording (W4). The camera R1b lost 1 s of frames while a blocking restart stopped the reader.
+        """
         report, calls = session(20.0, segment=6.0)
         self.assertEqual(calls.count("end"), 2)
         self.assertEqual(len(report.restarts), 2)
@@ -147,21 +150,29 @@ class Stream(unittest.TestCase):
         self.assertLessEqual(gap, 0.77 + 0.47 + 2 * W.PACE + 0.01)
         numbers = [r[0] for r in report.frames]
         after = [b for a, b in zip(numbers, numbers[1:]) if b < a]
-        self.assertEqual(after, [1, 1])  # each new recording is served from its first frame
+        self.assertEqual(
+            after, [1, 1]
+        )  # each new recording is served from its first frame
 
     def test_no_restart_once_lifted(self) -> None:
         """With usb-tools-8 the run lifts the limit after the start and never restarts (W4: any length)."""
-        with mock.patch.object(W, "MARGIN_FRAMES", 47850 - 300):  # would be due after 300 frames
+        with mock.patch.object(
+            W, "MARGIN_FRAMES", 47850 - 300
+        ):  # would be due after 300 frames
             report, calls = session(30.0)
         self.assertIn("lift", calls)
         self.assertEqual(calls.count("end"), 0)
         self.assertEqual(report.restarts, [])
-        self.assertTrue(any(text.startswith("limit: lifted") for _, text in report.lines))
+        self.assertTrue(
+            any(text.startswith("limit: lifted") for _, text in report.lines)
+        )
 
     def test_restart_by_frames(self) -> None:
         """A firmware without nolimit: the restart comes MARGIN_FRAMES before the camera's frame limit."""
         with (
-            mock.patch.object(W, "MARGIN_FRAMES", 47850 - 300),  # due after 300 frames, about 10 s
+            mock.patch.object(
+                W, "MARGIN_FRAMES", 47850 - 300
+            ),  # due after 300 frames, about 10 s
             mock.patch.object(FakeRecorder, "refuse_lift", True),
         ):
             report, calls = session(16.0)
@@ -173,7 +184,14 @@ class Stream(unittest.TestCase):
         report, _ = session(130.0)
         lines = [(t, text) for t, text in report.lines if text.startswith("battery:")]
         self.assertEqual(len(lines), 3)  # at the start, 60 s and 120 s
-        self.assertTrue(all("level 100 %" in text and "vbat16 0x2DF" in text and "vbat8 0xB7" in text for _, text in lines))
+        self.assertTrue(
+            all(
+                "level 100 %" in text
+                and "vbat16 0x2DF" in text
+                and "vbat8 0xB7" in text
+                for _, text in lines
+            )
+        )
         muxer = [text for _, text in report.lines if text.startswith("muxer:")]
         self.assertEqual(len(muxer), 3)
         self.assertIn("video 64/53947 samples", muxer[0])
@@ -258,7 +276,8 @@ class Stream(unittest.TestCase):
 
     def test_an_error_in_the_session_still_restores(self) -> None:
         """The recording does not start again after the camera ended it (the 4 h run, 2026-12-13): the session ends
-        with finish, so the camera's settings come back, before the run waits for the camera."""
+        with finish, so the camera's settings come back, before the run waits for the camera.
+        """
         ram, calls = FakeRam(), list[str]()
         clock = Clock(ram)
 
@@ -273,10 +292,85 @@ class Stream(unittest.TestCase):
                 ram.recording = False  # the camera ends the recording
 
         report = W.Report()
-        W.run(lambda: Stuck(ram, clock, calls), StubDecoder(), W.Latest(), report, threading.Event(),
-              seconds=6.0, say=lambda _: None, clock=clock, wait=wait)
+        W.run(
+            lambda: Stuck(ram, clock, calls),
+            StubDecoder(),
+            W.Latest(),
+            report,
+            threading.Event(),
+            seconds=6.0,
+            say=lambda _: None,
+            clock=clock,
+            wait=wait,
+        )
         self.assertEqual(calls[calls.index("resume") + 1], "finish")
-        self.assertTrue(any("settings written back" in text for _, text in report.lines))
+        self.assertTrue(
+            any("settings written back" in text for _, text in report.lines)
+        )
+
+    def heat(
+        self, readings: list[int], seconds: float = 200.0
+    ) -> tuple[W.Report, list[str], BaseException | None]:
+        """A session whose image sensor reads ``readings``, one a minute (and one at the start)."""
+        ram, calls = FakeRam(), list[str]()
+        clock = Clock(ram)
+
+        def open_recorder() -> FakeRecorder:
+            recorder = FakeRecorder(ram, clock, calls)
+            recorder.sensor = list(readings)
+            return recorder
+
+        report = W.Report()
+        try:
+            W.run(
+                open_recorder,
+                StubDecoder(),
+                W.Latest(),
+                report,
+                threading.Event(),
+                seconds=seconds,
+                say=lambda _: None,
+                clock=clock,
+                wait=clock.wait,
+            )
+        except UnavailableError as error:
+            return report, calls, error
+        return report, calls, None
+
+    def test_temperature_is_sampled_at_start_each_minute_and_at_the_end(self) -> None:
+        report, _, error = self.heat([0x200])
+        self.assertIsNone(error)
+        self.assertEqual(len(report.samples), 1 + 3 + 1)  # start, minutes 1 to 3, end
+        first = report.samples[0]
+        self.assertEqual(
+            (first["sensor"], first["state"], first["warn"], first["lock"]),
+            (0x200, "SAFE", 0xC5, 0xB0),
+        )
+        self.assertIn("vbat16", first)
+        self.assertGreater(report.samples[2]["fps"], 29)
+        self.assertLessEqual(
+            report.samples[2]["gap"], W.PACE + 0.01
+        )  # the fake reader polls every PACE s
+        self.assertFalse(report.warning)
+        self.assertTrue(
+            any(text.startswith("temperature: body 0x1E0") for _, text in report.lines)
+        )
+
+    def test_a_warning_is_shown_and_the_session_goes_on(self) -> None:
+        report, calls, error = self.heat([0x200, 0xC0])
+        self.assertIsNone(error)
+        self.assertTrue(report.warning)
+        self.assertEqual(report.ended, "stopped")
+        self.assertEqual(calls.count("finish"), 1)
+
+    def test_near_lock_the_session_ends_cleanly_first(self) -> None:
+        report, calls, error = self.heat([0x200, 0xC0, 0xB0 + W.LOCK_MARGIN])
+        self.assertIsInstance(error, W.TooHot)
+        self.assertEqual(report.ended, "too hot")
+        self.assertEqual(
+            calls[-2:], ["finish", "close"]
+        )  # every restore, then the link given back
+        self.assertIn("let it cool", str(error))
 
     def test_first_start_fails(self) -> None:
         """A camera that is not there at the start: the error goes to the caller (W11, exit 6 in the CLI)."""
@@ -292,7 +386,9 @@ class Stream(unittest.TestCase):
         """Every start, restart, reconnect and end is a timed line (W14)."""
         report, _ = session(16.0, unplug=(10.0, 12.0), segment=4.0)
         said = {text.split(":")[0] for _, text in report.lines}
-        self.assertLessEqual({"start", "restart", "reconnect", "end", "camera left"}, said)
+        self.assertLessEqual(
+            {"start", "restart", "reconnect", "end", "camera left"}, said
+        )
 
 
 class Http(unittest.TestCase):
@@ -303,7 +399,9 @@ class Http(unittest.TestCase):
         latest, report = W.Latest(), W.Report()
         server = W.serve(latest, report, 0)
         self.addCleanup(server.shutdown)
-        conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn = http.client.HTTPConnection(
+            "127.0.0.1", server.server_address[1], timeout=5
+        )
         conn.request("GET", "/stream.mjpg", headers={"User-Agent": "OBS"})
         answer = conn.getresponse()
         self.assertIn("multipart/x-mixed-replace", answer.getheader("Content-Type", ""))
@@ -322,11 +420,17 @@ class Http(unittest.TestCase):
         stop, counts = threading.Event(), dict[str, int]()
         reader = threading.Thread(
             target=W.read_stream,
-            args=(f"http://127.0.0.1:{server.server_address[1]}/stream.mjpg", stop, counts),
+            args=(
+                f"http://127.0.0.1:{server.server_address[1]}/stream.mjpg",
+                stop,
+                counts,
+            ),
             daemon=True,
         )
         reader.start()
-        end = time.monotonic() + 10  # a slow machine connects late: put frames until three are read
+        end = (
+            time.monotonic() + 10
+        )  # a slow machine connects late: put frames until three are read
         while counts.get("parts", 0) < 3 and time.monotonic() < end:
             time.sleep(0.05)
             latest.put(b"\xff\xd8frame\xff\xd9")
@@ -338,7 +442,8 @@ class Http(unittest.TestCase):
 
     def test_read_stream_waits_for_a_slow_start(self) -> None:
         """A first frame later than the read timeout was the 180 s run's one viewer error (2026-12-13: the first
-        frame came 6.07 s after the start, the timeout was 5 s); the reader names the error's kind."""
+        frame came 6.07 s after the start, the timeout was 5 s); the reader names the error's kind.
+        """
         latest, report = W.Latest(), W.Report()
         server = W.serve(latest, report, 0)
         self.addCleanup(server.shutdown)
@@ -346,7 +451,11 @@ class Http(unittest.TestCase):
         with mock.patch.object(W, "READ_TIMEOUT", 0.2):
             reader = threading.Thread(
                 target=W.read_stream,
-                args=(f"http://127.0.0.1:{server.server_address[1]}/stream.mjpg", stop, counts),
+                args=(
+                    f"http://127.0.0.1:{server.server_address[1]}/stream.mjpg",
+                    stop,
+                    counts,
+                ),
                 daemon=True,
             )
             reader.start()
@@ -366,7 +475,9 @@ class Http(unittest.TestCase):
         """``/`` is a page with the stream only, on black."""
         server = W.serve(W.Latest(), W.Report(), 0)
         self.addCleanup(server.shutdown)
-        conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn = http.client.HTTPConnection(
+            "127.0.0.1", server.server_address[1], timeout=5
+        )
         conn.request("GET", "/")
         self.assertIn(b"/stream.mjpg", conn.getresponse().read())
         conn.close()

@@ -8,6 +8,8 @@ and uses ``Cam.wait`` and ``Cam.clock``, so a test runs it without real time.
 from __future__ import annotations
 
 import contextlib
+import math
+import re
 import time
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
@@ -345,6 +347,94 @@ def read_battery(cam: Cam) -> Battery:
         return Battery(fields["level"], fields["vbat16"], fields["vbat8"])
     except KeyError as missing:
         raise camprim.ReplyError(f"no {missing} in the battery answers") from None
+
+
+@dataclass(frozen=True)
+class Temperature:
+    """The camera's temperatures: the body thermistor (``pwr tmp``), the image sensor's raw reading and level with
+    this body's thresholds (``per ccdtemp``), and the firmware's state (``sdk api A27``). Raw readings fall as the
+    camera warms (an NTC); the sensor's level is 3 (the camera switches off) at or below ``lock``, 2 at or below ``warn``.
+    """
+
+    body: int
+    sensor: int
+    level: int
+    state: str
+    lock: int
+    warn: int
+    attention: int
+
+    @property
+    def body_celsius(self) -> float:
+        """The body thermistor in degrees, by a model that is inferred (a 10 kOhm NTC, B 3435, under a 10 kOhm
+        pull-up, 10-bit ADC) until one reading at a known room temperature checks it."""
+        adc = min(max(self.body, 1), 1022)
+        resistance = 10_000 * adc / (1024 - adc)
+        return round(
+            1 / (1 / 298.15 + math.log(resistance / 10_000) / 3435) - 273.15, 1
+        )
+
+    def line(self) -> str:
+        """One short log line."""
+        return (
+            f"body 0x{self.body:X} ({self.body_celsius} C, inferred), sensor 0x{self.sensor:X} level {self.level} "
+            f"(warn 0x{self.warn:X}, lock 0x{self.lock:X}), state {self.state}"
+        )
+
+
+def _hex_fields(text: str) -> dict[str, int]:
+    """The ``name : 0000ABCD`` lines of an answer, by their name in lower case."""
+    fields = {}
+    for line in text.splitlines():
+        name, _, value = line.partition(":")
+        if re.fullmatch(r"\s*[0-9A-Fa-f]{1,8}\s*", value):
+            fields[name.strip().lower()] = int(value, 16)
+    return fields
+
+
+def read_temperature(
+    cam: Cam, thresholds: tuple[int, int, int] | None = None
+) -> Temperature:
+    """Read the body thermistor, the image sensor and the firmware's temperature state.
+
+    Args:
+        cam: The recipe context; over MTP, live must hold our session.
+        thresholds: (lock, warn, attention) read earlier; None reads them (``per ccdtemp get-prm``).
+
+    Raises:
+        ReplyError: an answer lacks its field.
+        UnavailableError: the link failed.
+
+    Example:
+        >>> read_temperature(cam).line()
+        'body 0x200 (25.0 C, inferred), sensor 0x200 level 0 (warn 0xC5, lock 0xB0), state SAFE'
+
+    Camera:
+        ``pwr tmp`` camera 2026-12-07; ``per ccdtemp`` lab 2026-12-12; ``sdk api A27`` camera 2026-12-07
+        (CAMERA_TEMP_SAFE). The thresholds' degrees are inferred (the camera-temperature notes
+        on exp/camera-temp).
+    """
+    if thresholds is None:
+        prm = _hex_fields(camprim.per_ccdtemp_get_prm(cam.link))
+        try:
+            thresholds = (prm["th lock"], prm["th warn"], prm["th attn1"])
+        except KeyError as missing:
+            raise camprim.ReplyError(
+                f"no {missing} in the sensor's thresholds"
+            ) from None
+    body = _hex_fields(camprim.pwr_tmp(cam.link))
+    sensor = _hex_fields(camprim.per_ccdtemp_all_st(cam.link))
+    found = re.search(r"CAMERA_TEMP_(\w+)", camprim.sdk_api(cam.link, "A27"))
+    try:
+        return Temperature(
+            body["tmp"],
+            sensor["temp"],
+            sensor["state"],
+            found.group(1) if found else "UNKNOWN",
+            *thresholds,
+        )
+    except KeyError as missing:
+        raise camprim.ReplyError(f"no {missing} in the temperature answers") from None
 
 
 def start_shooting(cam: Cam) -> None:

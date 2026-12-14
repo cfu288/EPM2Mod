@@ -203,7 +203,9 @@ class ServerTests(unittest.TestCase):
             [step["id"] for step in state["camera_steps"]][-2:],
             ["load-films", "check-art"],
         )
-        self.assertEqual(len(state["slots"]), 12)  # the fake job's look pack has no film
+        self.assertEqual(
+            len(state["slots"]), 12
+        )  # the fake job's look pack has no film
         self.assertEqual(
             state["slots"][5], {"art": 6, "entry": "Pin Hole", "film": None}
         )
@@ -366,7 +368,9 @@ class TetherTests(unittest.TestCase):
 
         self.folder = tempfile.TemporaryDirectory()
         self.camera = FakeCamera({"P1010001.JPG": b"old"})
-        app = serve.App(PATHS, static=Path(self.folder.name), open_camera=self.camera.link)
+        app = serve.App(
+            PATHS, static=Path(self.folder.name), open_camera=self.camera.link
+        )
         self.server = Running(app)
         available = mock.patch.object(serve, "TETHER_AVAILABLE", True)
         available.start()
@@ -393,10 +397,14 @@ class TetherTests(unittest.TestCase):
     def test_start_shoot_and_stop(self) -> None:
         self.assertEqual(self.state()["status"], "idle")
         target = Path(self.folder.name) / "Capture"
-        status, _ = self.server.request("POST", "/api/tether/start", {"folder": str(target), "only": "jpeg"})
+        status, _ = self.server.request(
+            "POST", "/api/tether/start", {"folder": str(target), "only": "jpeg"}
+        )
         self.assertEqual(status, 202)
         self.until("status", "connected")
-        status, _ = self.server.request("POST", "/api/tether/start", {"folder": str(target)})
+        status, _ = self.server.request(
+            "POST", "/api/tether/start", {"folder": str(target)}
+        )
         self.assertEqual(status, 400)  # one run at a time
         self.assertFalse(self.server.app.idle(time.monotonic() + 1e6))
         self.assertEqual(self.server.request("POST", "/api/tether/shoot")[0], 200)
@@ -412,20 +420,32 @@ class TetherTests(unittest.TestCase):
     def test_only_on_macos(self) -> None:
         with mock.patch.object(serve, "TETHER_AVAILABLE", False):
             self.assertFalse(self.state()["available"])
-            status, data = self.server.request("POST", "/api/tether/start", {"folder": "/tmp/x"})
-        self.assertEqual((status, json.loads(data)["error"]), (400, "tethering works on macOS only"))
+            status, data = self.server.request(
+                "POST", "/api/tether/start", {"folder": "/tmp/x"}
+            )
+        self.assertEqual(
+            (status, json.loads(data)["error"]), (400, "tethering works on macOS only")
+        )
 
     def test_wrong_starts_are_refused(self) -> None:
-        for body in ({}, {"folder": "relative/path"}, {"folder": "/tmp/x", "only": "tiff"}):
+        for body in (
+            {},
+            {"folder": "relative/path"},
+            {"folder": "/tmp/x", "only": "tiff"},
+        ):
             with self.subTest(body=body):
-                self.assertEqual(self.server.request("POST", "/api/tether/start", body)[0], 400)
+                self.assertEqual(
+                    self.server.request("POST", "/api/tether/start", body)[0], 400
+                )
 
     def test_choose_folder_is_only_on_macos(self) -> None:
         with mock.patch.object(serve.sys, "platform", "linux"):
             self.assertEqual(self.server.request("POST", "/api/tether/choose")[0], 501)
         done = mock.Mock(returncode=0, stdout="/path/to/Session/Capture/\n")
         with mock.patch.object(serve.sys, "platform", "darwin"):
-            self.assertEqual(serve.choose_folder(lambda *a, **k: done), "/path/to/Session/Capture")
+            self.assertEqual(
+                serve.choose_folder(lambda *a, **k: done), "/path/to/Session/Capture"
+            )
 
 
 class MessageTests(unittest.TestCase):

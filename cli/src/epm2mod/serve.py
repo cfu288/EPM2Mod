@@ -23,6 +23,7 @@ API (JSON):
 - ``GET /api/ping``: the page is still open. ``POST /api/quit``: stop the server.
 - ``GET /api/webcam``: the webcam's state (``camwebcam.Controller.state``; status ``unavailable`` when this folder
   cannot drive a camera). ``POST /api/webcam`` with ``{"action": "start", "width": 1920}`` or ``{"action": "stop"}``.
+- ``GET /api/webcam/report``: the session's report (``camwebcam.Report``), for a test run's record.
 - ``GET /webcam/stream.mjpg``: the webcam's motion JPEG stream, for the page and for OBS (no token: OBS sends none;
   the Host must still be this server).
 - ``GET /api/tether``: the tether run (``camtether.Tether.state``), or ``{"status": "idle", "folder": ""}``.
@@ -511,6 +512,9 @@ class Handler(BaseHTTPRequestHandler):
                 )
             else:
                 self._json(HTTPStatus.OK, app.webcam.state())
+        elif path == "/api/webcam/report" and app.webcam is not None:
+            # the session's report as ``camera webcam --report`` writes it: frames, lines, samples (camera run A1)
+            self._json(HTTPStatus.OK, app.webcam.report.__dict__)
         elif path == "/webcam/stream.mjpg" and app.webcam is not None:
             camwebcam.send_mjpeg(self, app.webcam.latest, app.webcam.report)
         elif path == "/api/tether":

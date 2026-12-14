@@ -1,6 +1,6 @@
 """Tests of the converters of a camera script's screen dumps (tools/grab2png.py, tools/shot2png.py), on made-up input.
 
-    uv run python -m unittest discover -s cli/tests
+uv run python -m unittest discover -s cli/tests
 """
 
 import struct
@@ -18,14 +18,20 @@ import grab2png as G  # noqa: E402
 class ScreenshotToolTests(unittest.TestCase):
     def test_shot2png_selftest(self) -> None:
         run = subprocess.run(
-            [sys.executable, str(ROOT / "tools" / "shot2png.py"), "--selftest"], capture_output=True, text=True
+            [sys.executable, str(ROOT / "tools" / "shot2png.py"), "--selftest"],
+            capture_output=True,
+            text=True,
         )
-        self.assertEqual((run.returncode, run.stdout.strip()), (0, "selftest: pass"), run.stderr)
+        self.assertEqual(
+            (run.returncode, run.stdout.strip()), (0, "selftest: pass"), run.stderr
+        )
 
     def test_planes_over_the_picture(self) -> None:
         # page 0: one opaque white pixel of the 8-bit plane at (2, 1), one frame-plane pixel at (4, 0); the rest clear
         planes = bytearray(2 * G.P8 + 4 * G.P4)
-        planes[2 * G.P8 + 2 * G.P4 :] = b"\x77" * (2 * G.P4)  # the frame plane: index 7, transparent
+        planes[2 * G.P8 + 2 * G.P4 :] = b"\x77" * (
+            2 * G.P4
+        )  # the frame plane: index 7, transparent
         planes[896 + 2] = 1
         planes[2 * G.P8 + 2 * G.P4 + 2] = 0x73  # x = 4: index 3
         pal8 = G.colors([0, 15 << 24 | 128 << 16 | 128 << 8 | 255] + [0] * 126)

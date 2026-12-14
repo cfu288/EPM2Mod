@@ -48,6 +48,8 @@ export interface WebcamServer {
   problem: string
   /** The firmware date the webcam needs, and whether this installer writes it. */
   firmware: { need: string; installer: boolean }
+  /** The camera's heat warning is on. */
+  warning: boolean
 }
 
 export interface Job {
