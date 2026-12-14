@@ -19,3 +19,22 @@ Not tested yet: key 135 in the cable session, playback = GUI 0x3000, the pauses 
 count during ART BKT. Wear: no restart, no shutter press, no replug.
 
 Raw output: `out/camera-mtp-run-1.log` and `out/camera-mtp-run-1-to-mtp.log` (not in git).
+
+## Run 2 (2026-12-14, 05:40 UTC, checkout 9fad9aa1)
+
+Same camera and setup as run 1, after the e2e suite run (camera in MTP, switched to Storage with `camera usb-switch
+storage`). The first start ran before macOS had mounted the card and stopped at once: "the camera's card is not on
+this computer". Nothing had changed. After the mount, the run went as follows:
+
+- The look pack was kept in the backup. Live view showed GUI 0x5100. The first key 135 (PLAYBACK) gave GUI 0x0002,
+  then "probe: playback key gave GUI state 0x3000". This is the first camera proof that key 135 works in the cable
+  session and that 0x3000 is playback.
+- Exit 6 at "probe: playback key again: the camera shows GUI state 0x3000 after 10 s". A second key 135 does not
+  leave playback.
+- Clean-up worked. The camera went back to Storage, and the log says "card put back: 0 new JPEGs and the copied
+  files deleted, EPM2LOOK.BIN restored". On the card, EPM2LOOK.BIN matches the backup (`fa7d950a…`) and there is
+  no LUTC file.
+- `--log ~/usb-live/lutcheck-camera.log` was not written, as in run 1.
+
+Not reached: RAW Data Edit, ART BKT, "card write 13". No group numbers. Wear: 1 restart, no shutter press. Raw
+output: `out/camera-mtp-run-2.log` (not in git).
