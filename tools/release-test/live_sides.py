@@ -1,4 +1,4 @@
-"""The side-effect reads of a USB-live run, and its run file (runchecks.py). macOS, USB mode MTP. Research code.
+"""The side-effect reads of a USB-live run, and its run file (epm2mod.runchecks). macOS, USB mode MTP. Research code.
 
 Needs the camera modules of the webcam work (camprim, camrecipes, camwebcam, macptp); run from a checkout that has
 them. The run tools (live_webcam.py, live_movie.py, live_app.sh) import it; app.sh calls it as a program:
@@ -24,9 +24,8 @@ import time
 from pathlib import Path
 
 from epm2mod import camprim, camrecipes, camshell, camwebcam, macptp
+from epm2mod import runchecks
 from epm2mod.camlink import END_SESSION
-
-import runchecks
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -50,7 +49,7 @@ def debug_log(link, handles):
 
 
 def read(link, phase, at):
-    """One camera read of every side effect (runchecks.py ``reads``)."""
+    """One camera read of every side effect (epm2mod.runchecks ``reads``)."""
     camprim.live(link, 3)  # our session only: nothing starts shooting
     try:
         snap = camshell.take_snapshot(lambda line: camprim.shell(link, line), ALLOW)

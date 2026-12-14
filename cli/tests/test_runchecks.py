@@ -1,25 +1,21 @@
-"""Tests of the saved-run checks (tools/release-test/runchecks.py) on the fake target: each failure mode fails its check.
+"""Tests of the saved-run checks (epm2mod.runchecks) on saved runs that the test makes: each failure mode fails its check.
 
     uv run python -m unittest discover -s cli/tests -p test_runchecks.py
 """
 
 from __future__ import annotations
 
-import copy
-import importlib.util
 import json
 import unittest
 from pathlib import Path
 from typing import Any
 
-TOOLS = Path(__file__).resolve().parents[2] / "tools" / "release-test"
-_SPEC = importlib.util.spec_from_file_location("runchecks", TOOLS / "runchecks.py")
-assert _SPEC is not None and _SPEC.loader is not None
-runchecks: Any = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(runchecks)
+from epm2mod import runchecks
+
+EXPECTED = Path(__file__).resolve().parents[2] / "tools" / "release-test" / "expected.json"
 
 SHA = "ab" * 32
-PLANS = json.loads((TOOLS / "expected.json").read_text())["live"]
+PLANS = json.loads(EXPECTED.read_text())["live"]
 
 
 def temperature(state: str = "SAFE") -> dict[str, Any]:
@@ -307,7 +303,7 @@ class FailureTests(unittest.TestCase):
 
     def test_assert_helpers(self) -> None:
         doc = runchecks.seal(webcam())
-        plan = runchecks.plan_of(doc)
+        plan = runchecks.plan_of(doc, EXPECTED)
         runchecks.assert_run(doc, plan, SHA)
         runchecks.assert_check("HEAT", doc, plan, SHA)
         doc = webcam()
@@ -318,7 +314,7 @@ class FailureTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "(?s)HEAT.*setup:"):
             runchecks.assert_run(doc, plan, SHA)
         with self.assertRaisesRegex(AssertionError, "no plan"):
-            runchecks.plan_of(dict(doc, plan="nonesuch"))
+            runchecks.plan_of(dict(doc, plan="nonesuch"), EXPECTED)
 
     def test_summary_shows_side_effects(self) -> None:
         doc = webcam()

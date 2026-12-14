@@ -37,9 +37,8 @@ A run over USB keeps the camera connected over USB for the duration of the run. 
 | `live_app.sh DMG OUT.json SHA256 PORT CABLE [SECONDS]` | Runs the webcam from the shipped disk image through the app's own API, read the same way OBS reads it (plan `app`, 60 s) |
 | `live_movie.py OUT.json [SECONDS] --sha256 HEX --port direct\|dock --cable TEXT` | Records a normal movie with card writes enabled and reads it back in full (plan `movie`, 20 s) |
 | `live_sides.py` | Handles the start and end reads made by every run tool, the USB attach log, and the run file |
-| `runchecks.py`, `conftest.py`, `test_run_file.py` | The checks of a saved run file as assert helpers and pytest fixtures, and the pytest cases that apply them |
 
-To evaluate a run, use `uv run --with pytest pytest -s tools/release-test/test_run_file.py --run-file OUT.json --build-sha256 SHA256`. It checks the run file against its plan under "live" in `expected.json` and prints the side effects. A test of the test suite imports the same helpers (`runchecks.assert_run`, `runchecks.assert_check`) for the saved run of any target:
+To evaluate a run, use `uv run --with pytest pytest -s cli/tests/e2e/test_run_file.py --run-file OUT.json --build-sha256 SHA256`. It checks the run file against its plan under "live" in `expected.json` and prints the side effects. The checks are the assert helpers of `cli/src/epm2mod/runchecks.py`, and the fixtures that load a saved run are in `cli/tests/conftest.py`. A test at any level of the suite imports them:
 
 | Check | Fails when |
 |---|---|
