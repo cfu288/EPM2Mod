@@ -68,8 +68,8 @@ LOAD_WAIT = 15.0
 MENU_STATE, PLAYBACK_STATE = 0x5701, 0x3000
 #: Live view's GUI states, without the menu's 0x57xx (``camrecipes.LIVE_VIEW_STATES`` holds them all).
 LIVE_STATES = range(0x5000, 0x5700)
-#: The longest wait for one screen change (s).
-STATE_WAIT = 10.0
+#: The longest wait for one screen change (s), and for the half press to leave playback before the other way is tried.
+STATE_WAIT, LEAVE_WAIT = 10.0, 3.0
 #: The pause after each key inside playback, where the GUI state does not change: the release test's waits, which
 #: developed the RAW on the camera (regression-shipped.src step ABK, camera 2026-12-10).
 INFO_PAUSE, MENU_PAUSE, LIST_PAUSE, DIALOG_PAUSE = 1.0, 1.5, 0.8, 1.5
@@ -815,9 +815,36 @@ def new_jpegs(cam: camrecipes.Cam, before: set[int]) -> list[tuple[str, bytes]]:
     return out
 
 
+def leave_playback(cam: camrecipes.Cam, what: str) -> int:
+    """Leave playback for shooting with a half press of the shutter button, as the camera's manual and the release
+    tests' hand steps do; if live view does not come in ``LEAVE_WAIT`` s, press playback as the card runner did (held
+    0.3 s); return the live view state. Each try is logged.
+
+    Camera: a second playback press over the cable, held ``KEY_HOLD`` s, left the camera in playback (0x3000 after
+    10 s, run 2 over the cable, 2026-12-14). The half press over the cable in playback: not run yet. In the emulator
+    neither the half press nor a second playback press matches the camera, so the lab does not decide it.
+
+    Raises:
+        CheckError: the camera did not come back to live view.
+    """
+    press(cam, camprim.Key.SHUTTER_HALF)
+    try:
+        state = wait_state(cam, LIVE_STATES, f"{what} (half press)", LEAVE_WAIT)
+        cam.say(f"{what}: the half press gave live view")
+        return state
+    except CheckError as error:
+        cam.say(f"{error}; trying the playback key held 0.3 s")
+    camprim.ui_key_playback(cam.link, 0)
+    cam.wait(0.3)
+    camprim.ui_key_playback(cam.link, 1)
+    state = wait_state(cam, LIVE_STATES, f"{what} (half press, then playback key)")
+    cam.say(f"{what}: the playback key held 0.3 s gave live view")
+    return state
+
+
 def probe_playback(cam: camrecipes.Cam) -> None:
-    """Press playback and back once before anything is set: the playback key has not run in the cable-in shooting
-    session (live 0x101) yet, only from the card runner (camera 2026-12-10).
+    """Open playback and leave it once before anything is set: the playback key over the cable opened playback
+    (0x3000) in run 2 (2026-12-14), and the way back is the half press.
 
     Raises:
         CheckError: the camera did not show playback (0x3000), or did not come back to live view.
@@ -825,8 +852,7 @@ def probe_playback(cam: camrecipes.Cam) -> None:
     press(cam, PLAYBACK)
     state = wait_state(cam, {PLAYBACK_STATE}, "probe: playback key")
     cam.say(f"probe: playback key gave GUI state 0x{state:04X}")
-    press(cam, PLAYBACK)
-    state = wait_state(cam, LIVE_STATES, "probe: playback key again")
+    state = leave_playback(cam, "probe: half press to leave playback")
     cam.say(f"probe: back in live view, GUI state 0x{state:04X}")
 
 
@@ -888,8 +914,8 @@ def develop(cam: camrecipes.Cam) -> list[bytes]:
         in_playback(
             cam, press(cam, camprim.Key.OK, DIALOG_PAUSE), "OK: No (do not reset)"
         )
-        press(cam, PLAYBACK)
-        wait_state(cam, LIVE_STATES, "live view after playback")
+        state = leave_playback(cam, "half press to leave playback after the develop")
+        cam.say(f"develop: back in live view, GUI state 0x{state:04X}")
         jpegs = new_jpegs(cam, before)
     failed = [r for r in restored if not r.ok]
     if failed:
@@ -997,6 +1023,7 @@ def run(
         (backup / name).write_bytes((top / name).read_bytes())
     say(f"the card's {', '.join(kept) or 'no look pack'} kept in {backup}")
     before = {p.relative_to(top) for p in pictures(top)}
+    folders = {p.name for p in (top / "DCIM").iterdir() if p.is_dir()}
     copied = [p.relative_to(top) for p in (folder / CHECK_RAW, top / LOOK_PACK)]
     for path, data in zip(copied, (raw, look_pack)):
         (top / path).write_bytes(data)
@@ -1032,6 +1059,10 @@ def run(
     new = sorted(p for p in pictures(back) if p.relative_to(back) not in before)
     for path in [*new, *(back / p for p in copied)]:
         path.unlink(missing_ok=True)
+    for extra in (back / "DCIM").iterdir():
+        # the develop after LUTC9999 opens a new picture folder (101OLYMP in the lab, webcam-5): remove it when empty
+        if extra.is_dir() and extra.name not in folders and not any(extra.iterdir()):
+            extra.rmdir()
     for name in kept:
         (back / name).write_bytes((backup / name).read_bytes())
     card.unmount()

@@ -76,7 +76,8 @@ class LutCamera(fakecam.FakeCamera):
 
     - MENU from live view (0x5100) gives the menu (0x5701), MENU again live view; with Load Looks 0 the camera then
       loads the pack and writes 1 (V lab, webcam-5).
-    - The playback key from live view gives playback (0x3000) on every playback screen; again, live view (V lab).
+    - The playback key from live view gives playback (0x3000) on every playback screen (V lab, V camera run 2); a second
+      press stays there (camera run 2, 2026-12-14); a half press of the shutter goes back to live view.
     - In playback, INFO 3 times, OK, OK, DOWN 3 times, OK, OK starts ART BKT: 13 JPEGs, one save at a time, each
       ``writing_reads`` link calls with the media-writing flag 1 (the camera record of a photo's save). It develops
       only with the look pack loaded, the test RAW on the card and Image quality LN (10 = 1); otherwise nothing.
@@ -94,6 +95,7 @@ class LutCamera(fakecam.FakeCamera):
         self.queue: list[tuple[str, bytes]] = []
         self.gap = 0
         self.loaded = False
+        self.half_leaves, self.play_leaves = True, False
 
     def restart(self) -> None:
         super().restart()
@@ -115,8 +117,14 @@ class LutCamera(fakecam.FakeCamera):
                 if self.settings[lutcheck.LOAD_LOOKS][1] == 0 and (self.top / "EPM2LOOK.BIN").exists():
                     self.settings[lutcheck.LOAD_LOOKS] = [1, 1]
                     self.loaded = True
-        elif code == 135:  # playback
-            self.gui, self.keys = (self.playback if live else 0x5100), []
+        elif code == 135:  # playback: a second press stays in playback (camera run 2, 2026-12-14) unless play_leaves
+            if live:
+                self.gui, self.keys = self.playback, []
+            elif self.gui == 0x3000 and self.play_leaves:
+                self.gui = 0x5100
+        elif code == camprim.Key.SHUTTER_HALF:  # a half press leaves playback for shooting, unless not half_leaves
+            if self.gui == 0x3000 and self.half_leaves:
+                self.gui = 0x5100
         elif self.gui == 0x3000:
             self.keys.append(code)
             k = camprim.Key
@@ -136,7 +144,9 @@ class LutCamera(fakecam.FakeCamera):
         self.writing_left = self.writing_reads
         self.pending = []
         self.card[name] = data
-        (self.top / "DCIM" / "100OLYMP" / name).write_bytes(data)
+        folder = self.top / "DCIM" / "101OLYMP"  # after LUTC9999 the camera opens a new folder (lab, webcam-5)
+        folder.mkdir(exist_ok=True)
+        (folder / name).write_bytes(data)
         self.gap = 3
 
 
@@ -176,7 +186,8 @@ class FakeCard:
         self.mounted = False
 
     def files(self) -> dict[str, bytes]:
-        return {p.relative_to(self.top).as_posix(): p.read_bytes() for p in self.top.rglob("*") if p.is_file()}
+        """Every file and folder of the card (a folder as b"<folder>")."""
+        return {p.relative_to(self.top).as_posix(): p.read_bytes() if p.is_file() else b"<folder>" for p in self.top.rglob("*")}
 
 
 def lookfile_count(data: bytes) -> int:
@@ -282,6 +293,14 @@ class CameraCheck(unittest.TestCase):
         settings[449] = [0, 0]
         self.assertEqual(camera.settings, settings)  # nothing was set: the probe runs first
 
+    def test_when_the_half_press_does_not_leave_playback_the_playback_key_held_longer_is_tried(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            camera.half_leaves, camera.play_leaves = False, True
+            got, said = self.check(card, camera, Path(tmp) / "backup")
+        self.assertEqual(len(got), lutcheck.JPEGS)
+        self.assertIn("probe: half press to leave playback: the playback key held 0.3 s gave live view", said)
+
     def test_a_develop_that_writes_no_jpeg_stops_the_check_and_cleans_up(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             card, camera = self.setup(tmp)
@@ -385,6 +404,23 @@ class CameraCheck(unittest.TestCase):
                 self.assertEqual(cli.main(["--project", str(ROOT), "lut", "camera-check", "--score", kept]), 0, err.getvalue())
             shutil.rmtree(kept)
         self.assertEqual(seen, [("UdisksCard", "DirectStorage"), ("DiskutilCard", "RequestStorage")])
+
+    def test_a_run_that_stops_still_writes_its_log_lines(self) -> None:
+        # lut-check over the cable runs 1 and 2 (2026-12-14) stopped with exit 6 and wrote no --log line
+        from epm2mod import cli
+
+        def run(*_: object) -> list[bytes]:
+            raise lutcheck.CheckError("probe: half press to leave playback: the camera shows GUI state 0x3000")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "camera.log"
+            with mock.patch.object(lutcheck, "run", run), mock.patch.object(cli, "_lut_inputs", return_value=(None, None, MODEL, TABLES)), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):  # fmt: skip
+                status = cli.main(["--project", str(ROOT), "lut", "camera-check", "--log", str(log)])
+            lines = log.read_text().splitlines()
+        self.assertEqual(status, 6)
+        self.assertEqual(len(lines), len(lutcheck.CHECKED_MODULES))
+        self.assertRegex(lines[0], r"^Tested: cli/src/epm2mod/camlink\.py [0-9a-f]{64} FAIL commit \w+: stopped: probe: half press")
 
     def test_the_camera_card_on_macos_is_found_by_dcim_and_the_camera_disk_not_by_name(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
