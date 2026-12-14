@@ -95,7 +95,7 @@ class LutCamera(fakecam.FakeCamera):
         self.queue: list[tuple[str, bytes]] = []
         self.gap = 0
         self.loaded = False
-        self.half_leaves, self.play_leaves, self.menu_leaves = True, False, False
+        self.half_leaves, self.play_leaves, self.menu_leaves, self.ok_drops = True, False, False, False
 
     def restart(self) -> None:
         super().restart()
@@ -126,6 +126,9 @@ class LutCamera(fakecam.FakeCamera):
             if self.gui in (0x3000, 0x5701) and self.half_leaves:
                 self.gui = 0x5100
         elif self.gui == 0x3000:
+            if code == camprim.Key.OK and self.ok_drops:  # dry walk 1's reading: OK in playback gave the USB screen
+                self.gui = 0x6005
+                return
             self.keys.append(code)
             k = camprim.Key
             if self.keys == [k.INFO] * 3 + [k.OK, k.OK, k.DOWN, k.DOWN, k.DOWN, k.OK, k.OK]:
@@ -151,7 +154,14 @@ class LutCamera(fakecam.FakeCamera):
 
 
 class LutLink(fakecam.FakeLink):
-    """A link that also hands the other keys' releases to the camera."""
+    """A link that also hands the other keys' releases to the camera; live 1 on the USB screen starts shooting again
+    (the camera operator, 2026-12-14)."""
+
+    def live(self, parameter: int) -> int:
+        answer = super().live(parameter)
+        if parameter & 0xFF == 1 and self.camera.gui == 0x6005:  # type: ignore[attr-defined]
+            self.camera.gui = 0x5100  # type: ignore[attr-defined]
+        return answer
 
     def shell(self, line: str) -> str:
         words = line.split()
@@ -298,7 +308,19 @@ class CameraCheck(unittest.TestCase):
         self.assertFalse(camera.loaded)
         steps = [line.split(" → ")[0] for line in said if line.startswith("walk: ") and " → GUI " in line]
         self.assertEqual(steps, ["walk: " + step.name for step in (*lutcheck.OPEN_MENU, *lutcheck.TO_ART_BKT)])
-        self.assertIn("walk: leave playback without Yes: the half press gave live view", said)
+        self.assertIn("walk: leave playback without Yes: the half press gave 0x5100", said)
+
+    def test_a_step_that_gives_the_usb_screen_is_named_and_the_session_shoots_again(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            camera.ok_drops = True
+            before = card.files()
+            with self.assertRaises(lutcheck.CheckError) as caught:
+                self.check(card, camera, Path(tmp) / "backup", walk=True)
+            self.assertEqual(card.files(), before)
+        self.assertIn("walk: OK: the RAW menu", str(caught.exception))  # the step's own error, not the back-out's
+        self.assertIn("0x6005", str(caught.exception))
+        self.assertEqual(camera.usb, "storage")
 
     def test_a_dry_walk_whose_playback_key_does_not_open_playback_stops_and_cleans_up(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -316,8 +338,8 @@ class CameraCheck(unittest.TestCase):
             camera.half_leaves, camera.play_leaves, camera.menu_leaves = False, True, True
             got, said = self.check(card, camera, Path(tmp) / "backup")
         self.assertEqual(len(got), lutcheck.JPEGS)
-        self.assertIn("develop: leave playback: the playback key held 0.3 s gave live view", said)
-        self.assertIn("develop: leave the menu: MENU gave live view", said)
+        self.assertIn("develop: leave playback: the playback key held 0.3 s gave 0x5100", said)
+        self.assertIn("develop: leave the menu: MENU gave 0x5100", said)
 
     def test_a_develop_that_writes_no_jpeg_stops_the_check_and_cleans_up(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
