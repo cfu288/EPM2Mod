@@ -12,14 +12,14 @@ from typing import Any
 
 #: The menu path that resets the camera's settings, for the steps after Olympus's original firmware is installed.
 RESET = (
-    "Reset the settings that EPM2Mod added: MENU → SETUP → camera 1 tab → Reset/Myset → set Reset to Full → OK → Yes → OK. "
-    "This also resets your own settings."
+    "Note that this also resets your own settings. To reset the settings that EPM2Mod added, go to "
+    "MENU → SETUP → camera 1 tab → Reset/Myset → set Reset to Full → OK → Yes → OK."
 )
 
 #: The menu path that loads the film file into the camera.
 LOAD_LOOKS = (
-    "MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded. "
-    "If there is no gears tab, set wrench tab → Menu Display → Custom Menu to On."
+    "If you do not see a gears tab in MENU → SETUP, turn it on first: wrench tab → Menu Display → Custom Menu → On. "
+    "Then go to MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded."
 )
 
 
@@ -96,19 +96,25 @@ def flash_steps(
     steps = _start(copy, ejected) + [
         Step(
             "insert",
-            "Open the cover on the bottom of the camera and put in a charged battery and the card.",
+            "Open the cover on the bottom of the camera, insert a charged battery and the SD card, and close the cover.",
         ),
         Step(
             "flash",
-            "Press and hold OK (center of the arrow pad), then press and hold ON/OFF as well. Keep both held "
-            "until the orange lamp on the front stays lit, then let go.",
+            "Press and hold OK (the center of the arrow pad). While holding OK, press and hold ON/OFF too. "
+            "Keep holding both until the orange light on the front stays lit, then let go of both.",
         ),
-        Step("wait", "Leave the camera alone until the lamp blinks (1 to 2 minutes)."),
-        Step("restart", "Turn the camera off and on."),
+        Step(
+            "wait",
+            "Wait 1 to 2 minutes until the light blinks. Do not touch or turn off the camera while the light is lit.",
+        ),
+        Step(
+            "restart",
+            "Press ON/OFF to turn the camera off, then press it again to turn it back on.",
+        ),
         Step(
             "check-firmware",
-            "Find MENU at the lower left of the arrow pad. "
-            f"Check that MENU → SETUP → wrench tab → Firmware reads {firmware}.",
+            "Find the MENU button at the lower left of the arrow pad. "
+            f"Go to MENU → SETUP → wrench tab → Firmware and check that it reads {firmware}.",
         ),
     ]
     if reset:

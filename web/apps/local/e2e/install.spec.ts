@@ -41,18 +41,24 @@ async function fakeServer(page: Page) {
                 ]),
             {
               id: 'insert',
-              text: 'Open the cover on the bottom of the camera and put in a charged battery and the card.',
+              text: 'Open the cover on the bottom of the camera, insert a charged battery and the SD card, and close the cover.',
             },
-            { id: 'flash', text: 'Press and hold OK (center of the arrow pad), then press and hold ON/OFF as well.' },
-            { id: 'wait', text: 'Leave the camera alone until the lamp blinks (1 to 2 minutes).' },
-            { id: 'restart', text: 'Turn the camera off and on.' },
+            {
+              id: 'flash',
+              text: 'Press and hold OK (the center of the arrow pad). While holding OK, press and hold ON/OFF too.',
+            },
+            {
+              id: 'wait',
+              text: 'Wait 1 to 2 minutes until the light blinks. Do not touch or turn off the camera while the light is lit.',
+            },
+            { id: 'restart', text: 'Press ON/OFF to turn the camera off, then press it again to turn it back on.' },
             {
               id: 'check-firmware',
-              text: 'Find MENU at the lower left of the arrow pad. Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6  EPM2Mod 2026.12.30.',
+              text: 'Find the MENU button at the lower left of the arrow pad. Go to MENU → SETUP → wrench tab → Firmware and check that it reads Body : 1.6  EPM2Mod 2026.12.30.',
             },
             {
               id: 'load-films',
-              text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded. If there is no gears tab, set wrench tab → Menu Display → Custom Menu to On.',
+              text: 'If you do not see a gears tab in MENU → SETUP, turn it on first: wrench tab → Menu Display → Custom Menu → On. Then go to MENU → SETUP → gears tab → J → Load Looks → Load → OK. The row reads Loaded.',
             },
           ]
         : [],

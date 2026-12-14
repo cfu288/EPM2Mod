@@ -48,16 +48,22 @@ function cameraSteps(body: MakeBody) {
       ? [{ id: 'copy', text: `Copy DCOLYMP${films ? ' and EPM2LOOK.BIN' : ''} to the top of the SD card.` }]
       : []),
     { id: 'eject', text: 'Eject the card (Mac: ⏏ in Finder. Windows: right-click → Eject) and take it out.' },
-    { id: 'insert', text: 'Open the cover on the bottom of the camera and put in a charged battery and the card.' },
+    {
+      id: 'insert',
+      text: 'Open the cover on the bottom of the camera, insert a charged battery and the SD card, and close the cover.',
+    },
     {
       id: 'flash',
-      text: 'Press and hold OK (center of the arrow pad), then press and hold ON/OFF as well. Keep both held until the orange lamp on the front stays lit, then let go.',
+      text: 'Press and hold OK (the center of the arrow pad). While holding OK, press and hold ON/OFF too. Keep holding both until the orange light on the front stays lit, then let go of both.',
     },
-    { id: 'wait', text: 'Leave the camera alone until the lamp blinks (1 to 2 minutes).' },
-    { id: 'restart', text: 'Turn the camera off and on.' },
+    {
+      id: 'wait',
+      text: 'Wait 1 to 2 minutes until the light blinks. Do not touch or turn off the camera while the light is lit.',
+    },
+    { id: 'restart', text: 'Press ON/OFF to turn the camera off, then press it again to turn it back on.' },
     {
       id: 'check-firmware',
-      text: 'Find MENU at the lower left of the arrow pad. Check that MENU → SETUP → wrench tab → Firmware reads Body : 1.6.',
+      text: 'Find the MENU button at the lower left of the arrow pad. Go to MENU → SETUP → wrench tab → Firmware and check that it reads Body : 1.6.',
     },
     ...(films ? [{ id: 'load-films', text: 'MENU → SETUP → gears tab → J → Load Looks → Load → OK.' }] : []),
     { id: 'check-art', text: `Check that MENU → ART shows ${art}` },
@@ -147,7 +153,7 @@ describe('the local app', () => {
     // the flash steps are the slides, in place of their lines of text
     expect(within(steps).getByRole('region', { name: 'Flash steps' })).toBeInTheDocument()
     expect(steps).not.toHaveTextContent('Keep both held until')
-    expect(steps).toHaveTextContent('Firmware reads Body : 1.6.')
+    expect(steps).toHaveTextContent('Firmware and check that it reads Body : 1.6.')
     expect(steps).toHaveTextContent('MENU → SETUP → gears tab → J → Load Looks → Load → OK.')
     expect(steps).toHaveTextContent('Check that MENU → ART shows portra-400 in ART 1.')
     expect(steps).not.toHaveTextContent('Copy')

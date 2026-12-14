@@ -32,7 +32,7 @@ export interface FlashStep {
 export const FLASH_STEPS: readonly FlashStep[] = [
   {
     id: 'card',
-    text: 'Open the cover on the bottom of the camera and put in a charged battery and the SD card.',
+    text: 'Open the cover on the bottom of the camera, insert a charged battery and the SD card, and close the cover.',
     alt: 'The battery and card cover on the bottom of the camera.',
     scene: { card: true },
   },
@@ -44,19 +44,19 @@ export const FLASH_STEPS: readonly FlashStep[] = [
   },
   {
     id: 'hold',
-    text: 'Press and hold OK, the center of the arrow pad. Then press and hold ON/OFF too. Keep both held until the orange lamp on the front stays lit, then let go of both.',
+    text: 'Press and hold OK (the center of the arrow pad). While holding OK, press and hold ON/OFF too. Keep holding both until the orange light on the front stays lit, then let go of both.',
     alt: 'OK is held, then ON/OFF too, the lamp on the front lights, and both are let go.',
     scene: { hold: true },
   },
   {
     id: 'wait',
-    text: 'Do not touch or turn off the camera: the lamp blinks after 1 to 2 minutes.',
+    text: 'Wait 1 to 2 minutes until the light blinks. Do not touch or turn off the camera while the light is lit.',
     alt: 'The lamp on the front stays lit while the camera writes the update.',
     scene: { lamp: 'lit', handsOff: true },
   },
   {
     id: 'done',
-    text: 'When the lamp blinks, the update is done: press ON/OFF to turn the camera off and on again, then go on below the slides.',
+    text: 'When the light blinks, the update is complete. Press ON/OFF to turn the camera off, then press it again to turn it back on. Continue below the slides.',
     alt: 'The lamp on the front blinks and ON/OFF is pressed twice.',
     scene: { lamp: 'blink', power: 'twice' },
   },
@@ -68,7 +68,7 @@ export const FLASH_CREDIT = 'Camera drawings: Olympus PEN E-PM2 instruction manu
 /** Where MENU is, for the check after the update (not a flash step). */
 export const FIND_MENU: FlashStep = {
   id: 'menu',
-  text: 'Find MENU at the lower left of the arrow pad.',
+  text: 'Find the MENU button at the lower left of the arrow pad.',
   alt: 'The MENU button at the lower left of the arrow pad, on the back of the camera.',
   scene: { menu: true },
 }
