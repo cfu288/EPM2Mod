@@ -348,7 +348,7 @@ Menu paths are taken from the guides in `docs/guide/` or the firmware's menu tab
 | 2 | Exposure compensation | 1/256 EV: 0 is ±0, 170 is +0.7 | s16, 0 | 3 (4 when info 109 = 2) | camera, lab (runner-2) |
 | 4 | Shutter speed (S and M modes) | Tv in 1/256 EV: 256 per stop, 512 = 1/4 s, 2048 = 1/250 s, 3072 = 1/4000 s | s16, 2304 | 3 | lab (release-4 check) |
 | 6 | ISO | 0 = Auto; 1536 = ISO 200, increasing by 85 or 86 per 1/3 stop up to 3328 | s16, 0 | 3 (4 when info 109 = 2) | camera (camera-1), lab |
-| 9 | White balance | 0 = Auto; 1 is a value written by the runner-2 script (corresponding entry unknown) | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab |
+| 9 | White balance | 0 = Auto; 1 = 3000 K (Tungsten): a RAW Data Edit JPEG developed at 1 has EXIF WhiteBalance Manual, LightSource Tungsten and WB_RBLevels 330 808 | u8, 0 | 3 (4 when info 109 = 1 or 2) | lab; camera for 1 (lut-check run 4, 2026-12-14) |
 | 10 | Image quality, Still Picture (Shooting Menu 1) | 1 = LN, 4 = RAW | u8, 1 | 3 | lab |
 | 16 | Unknown; changes with the shooting mode | 0 in P, 1 in S and M; only column 1 changes | u8, 0 | 3 (4 when info 109 = 2) | lab (2026-12-11) |
 | 18 | Unknown | Resetting Myset1 sets its Myset bank value to the default | u8, 1 | 3 | camera (the Reset effect); meaning unknown |

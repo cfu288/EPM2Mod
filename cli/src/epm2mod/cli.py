@@ -1535,7 +1535,13 @@ def _lut_report(
     checkout = ctx.checkout()
     layout = testraw.load_layout(checkout.location("lut_layout"))
     accuracy = lutcheck.load_accuracy(checkout.location("lut_accuracy"))
-    result = lutcheck.score(jpegs, slots, layout, model, tables, accuracy)
+    try:
+        result = lutcheck.score(jpegs, slots, layout, model, tables, accuracy)
+    except (
+        Epm2ModError
+    ) as error:  # a JPEG that cannot be scored (lut-check run 4 wrote no --log line)
+        _lut_log(args, ctx, False, f"stopped: {error}")
+        raise
     lines = _lut_log(args, ctx, result.passed, "")
     if args.json:
         _document(args.command_name, result.passed, **result.to_json())

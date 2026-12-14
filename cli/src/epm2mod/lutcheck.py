@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import io
 import json
 import subprocess
 import time
@@ -38,14 +39,15 @@ JPEGS = 13
 #: The settings that RAW Data Edit → Current develops with (it uses the current settings, manual p. 65), set for the
 #: run and written back after it:
 #:
-#: - as the model data's reading had them: White Balance Sunny (9 = 1, the reading's 5300 K), Image quality LN
+#: - as the model data's reading had them: White Balance Auto (9 = 0: the reading's JPEG has EXIF WhiteBalance Auto;
+#:   9 = 1 developed at 3000 K Tungsten, dE 19 off the reading, lut-check run 4, camera 2026-12-14), Image quality LN
 #:   (10 = 1: the develop takes the set size, and Medium gave 2560 × 1920 JPEGs, lut-check run 3, camera 2026-12-13),
 #:   exposure compensation ±0 (2), Highlight and Shadow 0 (384, 385; that these change the develop is inferred);
 #: - as the release test's ART BKT step set them (the regression-shipped release test, camera 2026-12-10):
 #:   Natural (111 = 2, 363 = 0), ART BKT Off (406 = 0) with its 12 rows On (414 to 424, 469), RAW Data Edit's
 #:   cursor on its first row (527 = 0).
 DEVELOP: dict[int, int] = {
-    9: 1,
+    9: 0,
     10: 1,
     2: 0,
     384: 0,
@@ -74,12 +76,24 @@ LIVE_STATES = range(0x5000, 0x5700)
 STATE_WAIT, LEAVE_WAIT = 10.0, 3.0
 #: The longest wait for the 13 JPEGs of one development: about 2.5 s each (lut-check run 3, camera 2026-12-13).
 DEVELOP_WAIT = 180.0
+#: The ART BKT run's state bytes ACT, PH, K (data/specs/raw-edit-art-bkt.json, ``_symbols``) in peek's uncached view
+#: (+0x40000000, as ``camprim.GUI_STATE``): ACT is 1 from the OK on ART BKT until the run stops, and K counts the
+#: run's finished saves (13 at the end of a run of 13 frames). RAW Data Edit's saves leave the media-writing flag 0
+#: (lut-check run 4, camera 2026-12-14: 0 rises in 180 s while 13 JPEGs saved; and the emulator, webcam-5).
+RUN_STATE = 0xBEBB2CC8
 #: The time between a key's press and its release (s).
 KEY_HOLD = 0.1
 #: How long the card may take to mount once the camera is back.
 MOUNT_WAIT = 60.0
 #: The most mean ΔE2000 between this run's Natural JPEG and the reading of the model data.
 NATURAL_LIMIT = 1.0
+#: The EXIF of the JPEG the model data's reading was made from (experiments/2026-11-09-film-portra, A_natural.JPG): the
+#: Exif IFD's WhiteBalance 0 (Auto), LightSource 0 (unknown) and ExposureBiasValue 0, by tag.
+READING_EXIF = {
+    "WhiteBalance": (0xA403, 0),
+    "LightSource": (0x9208, 0),
+    "ExposureBiasValue": (0x9204, 0.0),
+}
 #: The modules whose camera behaviour a pass shows (the evidence lines of the camera log's README).
 CHECKED_MODULES = ("camlink", "camrecipes", "lutcheck", "lutfit", "testraw")
 
@@ -237,6 +251,20 @@ def _limits(accuracy: dict[str, Any]) -> dict[str, float]:
     }
 
 
+def exif_off_reading(jpeg: bytes) -> str:
+    """Return the EXIF develop settings of a JPEG that differ from the model data's reading ("" if none), as
+    "NAME VALUE (the reading's VALUE)" joined by commas."""
+    from PIL import Image
+
+    with Image.open(io.BytesIO(jpeg)) as image:
+        exif = image.getexif().get_ifd(0x8769)
+    return ", ".join(
+        f"{name} {exif.get(tag)} (the reading's {want})"
+        for name, (tag, want) in READING_EXIF.items()
+        if exif.get(tag) != want
+    )
+
+
 def score(
     jpegs: Sequence[bytes],
     slots: Sequence[Slot],
@@ -252,6 +280,12 @@ def score(
         testraw.NotTestRaw: when a JPEG is not the test RAW's.
     """
     kind = model["patches"]["kind"]
+    off = exif_off_reading(jpegs[0])
+    if off:
+        raise CheckError(
+            f"the Natural JPEG was developed with {off}: set those as for the model's reading, then run the "
+            "check again"
+        )
     natural = testraw.read(jpegs[0], layout)[layout.model]
     reference = np.array(model["patches"]["jpg"], float).reshape(-1, 3)
     shift = _de(_lab(natural), _lab(reference))
@@ -743,23 +777,26 @@ def wait_state(
         cam.wait(camrecipes.POLL)
 
 
-def wait_writes(cam: camrecipes.Cam, count: int, timeout: float) -> int:
-    """Count the camera's card writes (rises of the media-writing flag, peeks only) until ``count`` came, or none came
-    for 20 s after the first, or ``timeout``; return how many came. The card is idle at the return when it came.
+def wait_saves(cam: camrecipes.Cam, timeout: float) -> int:
+    """Wait until the ART BKT run stops (``RUN_STATE``'s ACT reads 0), logging each finished save; return how many
+    saves finished (K). The card is idle at the return when it came. ``to_art_bkt`` saw ACT 1.
+
+    Raises:
+        CheckError: the run is still on after ``timeout`` s.
     """
-    start = cam.clock()
-    seen, writing, last = 0, False, start
-    while seen < count and cam.clock() - start < timeout:
-        now = camprim.media_writing(cam.link)
-        if now and not writing:
-            seen, last = seen + 1, cam.clock()
-            cam.say(f"develop: card write {seen} at {cam.clock() - start:.1f} s")
-        writing = now
-        if seen and not writing and cam.clock() - last >= 20.0:
-            break
+    start, act, seen, saves = cam.clock(), 1, 0, 0
+    while act and cam.clock() - start < timeout:
         cam.wait(camrecipes.POLL)
+        act, _, saves = camprim.peek(cam.link, RUN_STATE, 4)[:3]
+        if saves != seen:
+            seen = saves
+            cam.say(f"develop: save {saves} done at {cam.clock() - start:.1f} s")
+    if act:
+        raise CheckError(
+            f"develop: the ART BKT run is still on after {timeout:.0f} s ({saves} saves)"
+        )
     camrecipes.wait_card_idle(cam)
-    return seen
+    return int(saves)
 
 
 def new_jpegs(cam: camrecipes.Cam, before: set[int]) -> list[tuple[str, bytes]]:
@@ -969,6 +1006,14 @@ def to_art_bkt(cam: camrecipes.Cam, what: str) -> None:
             what,
         )
     navigate(cam, (key_step("OK: ART BKT (Yes / No)", k.OK, 1.5),), what)
+    act, _, saves = camprim.peek(cam.link, RUN_STATE, 4)[:3]
+    cam.say(f"{what}: the ART BKT run reads ACT {act}, K {saves}")
+    if (
+        act != 1
+    ):  # the OK on ART BKT starts the run (SETUP); without ACT 1 the saves cannot be counted
+        raise CheckError(
+            f"{what}: the ART BKT run is not on at its Yes / No (ACT {act} at 0x{RUN_STATE:08X})"
+        )
 
 
 #: Yes: the development starts.
@@ -1112,8 +1157,8 @@ def develop(cam: camrecipes.Cam) -> list[bytes]:
         try:
             to_art_bkt(cam, "develop")
             navigate(cam, YES, "develop", log=False)
-            writes = wait_writes(cam, JPEGS, DEVELOP_WAIT)
-            cam.say(f"develop: {writes} card writes, {screen(cam)}")
+            saves = wait_saves(cam, DEVELOP_WAIT)
+            cam.say(f"develop: {saves} saves, {screen(cam)}")
             navigate(cam, NO_RESET, "develop")
         except BaseException:
             back_out(cam, "develop: leave the menu")
@@ -1129,7 +1174,7 @@ def develop(cam: camrecipes.Cam) -> list[bytes]:
         )
     if len(jpegs) < JPEGS:
         raise CheckError(
-            f"{len(jpegs)} of {JPEGS} JPEGs are new on the card ({writes} card writes)"
+            f"{len(jpegs)} of {JPEGS} JPEGs are new on the card ({saves} saves)"
         )
     return [data for _, data in jpegs[:JPEGS]]
 

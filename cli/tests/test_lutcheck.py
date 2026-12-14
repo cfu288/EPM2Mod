@@ -40,15 +40,38 @@ LUTS = ROOT / "web" / "packages" / "ui" / "src" / "test" / "luts"
 RAW = b"ORF" * 1000  # the test RAW's bytes do not matter to the fake camera
 
 
-def jpeg(colours: np.ndarray) -> bytes:
-    """Return a Large JPEG of the test RAW whose model patches have the given colours (no lens bend)."""
+#: The EXIF white balance (WhiteBalance, LightSource) that the camera writes for setting 9: 0 Auto as the model data's
+#: reading, 1 Manual, Tungsten (lut-check run 4, camera 2026-12-14).
+WB_EXIF = {0: (0, 0), 1: (1, 3)}
+
+
+def jpeg(colours: np.ndarray, wb: int = 0) -> bytes:
+    """Return a Large JPEG of the test RAW whose model patches have the given colours (no lens bend), with the EXIF
+    the camera writes at White Balance ``wb`` (setting 9)."""
     all_colours = np.full((len(LAYOUT.pos), 3), 128.0)
     all_colours[LAYOUT.model] = colours
     grid = np.zeros((LAYOUT.rows, LAYOUT.cols, 3))
     grid[LAYOUT.pos[:, 0], LAYOUT.pos[:, 1]] = all_colours
     out = io.BytesIO()
     image = np.kron(grid, np.ones((LAYOUT.patch, LAYOUT.patch, 1))).round().astype(np.uint8)
-    Image.fromarray(image).save(out, "JPEG", quality=95)
+    Image.fromarray(image).save(out, "JPEG", quality=95, exif=wb_exif(wb))
+    return out.getvalue()
+
+
+def wb_exif(wb: int) -> Image.Exif:
+    """Return the EXIF the camera writes at White Balance ``wb`` (setting 9), exposure compensation ±0."""
+    exif = Image.Exif()
+    ifd = exif.get_ifd(0x8769)
+    ifd[0xA403], ifd[0x9208] = WB_EXIF[wb]
+    ifd[0x9204] = 0.0
+    return exif
+
+
+def restamp(data: bytes, wb: int) -> bytes:
+    """Return the JPEG ``data`` saved again with the EXIF of White Balance ``wb``."""
+    out = io.BytesIO()
+    with Image.open(io.BytesIO(data)) as image:
+        image.save(out, "JPEG", quality=95, exif=wb_exif(wb))
     return out.getvalue()
 
 
@@ -78,9 +101,10 @@ class LutCamera(fakecam.FakeCamera):
       writes 1 (V lab, webcam-5). MENU in the menu stays there (camera run 3, 2026-12-14); a half press leaves it.
     - RIGHT, OK opens the full menu at its remembered tab and row (cursor bytes; row 255 the tab column); Playback Menu
       (tab 2) → Edit (row 2) → OK, Sel. Image → OK, the RAW menu → OK, RAW Data Edit's list at setting 527's row →
-      ART BKT (row 3) → OK, Yes: 13 JPEGs, one save at a time, each ``writing_reads`` link calls with the media-writing
-      flag 1. Every screen is 0x5701 (V lab, webcam-5, 2026-12-14). It develops only with the look pack loaded, the
-      test RAW on the card and Image quality LN (10 = 1).
+      ART BKT (row 3) → OK starts the run (ACT 1), Yes: 13 JPEGs with the EXIF white balance of setting 9 (``WB_EXIF``),
+      one save every few link calls; K counts the saves, and ACT goes 0 after the last. The media-writing flag stays 0
+      (lut-check run 4, camera 2026-12-14; emulator, webcam-5). Every screen is 0x5701 (V lab, webcam-5, 2026-12-14).
+      It develops only with the look pack loaded, the test RAW on the card and Image quality LN (10 = 1).
     """
 
     def __init__(self, folder: Path, jpegs: Sequence[bytes]) -> None:
@@ -98,6 +122,8 @@ class LutCamera(fakecam.FakeCamera):
         self.half_leaves, self.menu_leaves = True, False
         #: the menu: its level, the cursor bytes (tab, row; 255 the tab column) and a list's cursor
         self.level, self.right, self.menu_tab, self.menu_row, self.cursor = "", False, 0, 255, 0
+        #: the ART BKT run's ACT and K (lutcheck.RUN_STATE)
+        self.act, self.saves = 0, 0
 
     def restart(self) -> None:
         super().restart()
@@ -158,10 +184,14 @@ class LutCamera(fakecam.FakeCamera):
                 self.cursor = max(0, min(4, self.cursor + (1 if code == k.DOWN else -1)))
             elif code == k.OK and self.cursor == 3:
                 self.level, self.cursor = "yesno", 0
+                self.act, self.saves = 1, 0
         elif level == "yesno" and code == k.OK and self.cursor == 0:
             self.level, self.cursor = "reset", 0
             if self.loaded and self.settings[10][1] == 1:
-                self.queue = [(f"PC14{n:04d}.JPG", data) for n, data in enumerate(self.jpegs, 2)]
+                wb = self.settings[9][1]
+                jpegs = self.jpegs if wb == 0 else [restamp(data, wb) for data in self.jpegs]
+                self.queue = [(f"PC14{n:04d}.JPG", data) for n, data in enumerate(jpegs, 2)]
+                self.act = int(bool(self.queue))
         elif level == "reset":
             if code == k.DOWN:
                 self.cursor = 1
@@ -176,9 +206,9 @@ class LutCamera(fakecam.FakeCamera):
             self.gap -= 1
             return
         name, data = self.queue.pop(0)
-        self.writing_left = self.writing_reads
-        self.pending = []
         self.card[name] = data
+        self.saves += 1
+        self.act = int(bool(self.queue))
         folder = self.top / "DCIM" / "101OLYMP"  # after LUTC9999 the camera opens a new folder (lab, webcam-5)
         folder.mkdir(exist_ok=True)
         (folder / name).write_bytes(data)
@@ -191,6 +221,9 @@ class LutLink(fakecam.FakeLink):
 
     def peek(self, address: int, length: int) -> bytes:
         camera = self.camera
+        if address == lutcheck.RUN_STATE and camlink.peek_allowed(address, length):
+            self._alive()
+            return bytes([camera.act, 2, camera.saves, 0])  # type: ignore[attr-defined]
         if address in (lutcheck.MENU_TAB, lutcheck.MENU_ROW):
             self._alive()
             return bytes([camera.menu_tab if address == lutcheck.MENU_TAB else camera.menu_row])  # type: ignore[attr-defined]
@@ -306,19 +339,21 @@ class CameraCheck(unittest.TestCase):
         return card, camera
 
     def test_the_check_develops_over_the_cable_with_no_hands_and_leaves_camera_and_card_as_they_were(self) -> None:
+        # the develop's White Balance is the reading's Auto: at 1 (Tungsten) the Natural JPEG was dE 19 off, lut-check run 4
         with tempfile.TemporaryDirectory() as tmp:
             card, camera = self.setup(tmp)
             before, settings = card.files(), {k: list(v) for k, v in camera.settings.items()}
             got, said = self.check(card, camera, Path(tmp) / "backup")
             self.assertEqual(card.files(), before)  # the JPEGs and the RAW are gone; the owner's pack is back
-        self.assertEqual(got, self.jpegs)
         result = lutcheck.score(got, self.slots, LAYOUT, MODEL, TABLES, ACCURACY)
         self.assertTrue(result.passed, result)
+        self.assertTrue(got == self.jpegs)  # not assertEqual: a diff of the JPEGs' bytes takes minutes
         self.assertEqual(camera.usb, "storage")  # it ends in the USB mode it started in
         settings[449] = [0, 0]  # the owner's pack loads again at the camera's next screen
         self.assertEqual(camera.settings, settings)
         self.assertTrue(any(line.startswith("develop: OK: ART BKT (Yes / No) → GUI 0x5701") for line in said), said)
-        self.assertIn("develop: card write 13 at", " ".join(said))
+        self.assertIn("develop: save 13 done at", " ".join(said))
+        self.assertIn("develop: 13 saves", " ".join(said))
 
     def test_image_quality_medium_is_set_to_ln_for_the_develop_and_back_after(self) -> None:
         # lut-check run 3, camera 2026-12-13: at Image quality Medium the develop gave 2560 × 1920 JPEGs
@@ -487,6 +522,28 @@ class CameraCheck(unittest.TestCase):
         self.assertEqual(status, 6)
         self.assertEqual(len(lines), len(lutcheck.CHECKED_MODULES))
         self.assertRegex(lines[0], r"^Tested: cli/src/epm2mod/camlink\.py [0-9a-f]{64} FAIL commit \w+: stopped: walk: OK: Edit")
+
+    def test_jpegs_that_stop_the_score_still_write_their_log_lines(self) -> None:
+        # lut-check run 4 (2026-12-14) stopped at the Natural check after the develop and wrote no --log line
+        from epm2mod import cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            kept, log = Path(tmp) / "kept", Path(tmp) / "camera.log"
+            lutcheck.save_jpegs([restamp(self.jpegs[0], 1), *self.jpegs[1:]], kept)
+            with mock.patch.object(cli, "_lut_inputs", return_value=(None, None, MODEL, TABLES)), \
+                    mock.patch.object(lutcheck, "test_slots", return_value=self.slots), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):  # fmt: skip
+                status = cli.main(["--project", str(ROOT), "lut", "camera-check", "--score", str(kept), "--log", str(log)])
+            lines = log.read_text().splitlines()
+        self.assertEqual(status, 6)
+        self.assertEqual(len(lines), len(lutcheck.CHECKED_MODULES))
+        self.assertIn("FAIL", lines[0])
+        self.assertIn("WhiteBalance 1 (the reading's 0), LightSource 3 (the reading's 0)", lines[0])
+
+    def test_the_run_state_is_the_art_bkt_specs_act_ph_and_k(self) -> None:
+        symbols = json.loads((ROOT / "data" / "specs" / "raw-edit-art-bkt.json").read_text())["_symbols"]
+        uncached = [int(symbols[n], 16) + 0x40000000 for n in ("ACT", "PH", "K")]
+        self.assertEqual(uncached, [lutcheck.RUN_STATE + i for i in range(3)])
 
     def test_the_camera_card_on_macos_is_found_by_dcim_and_the_camera_disk_not_by_name(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
