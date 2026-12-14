@@ -13,6 +13,7 @@ import importlib.util
 import io
 import json
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -624,3 +625,32 @@ class ModelRefit(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UdisksCardFindTest(unittest.TestCase):
+    """The card finder asks lsblk for the tree (partitions as the disk's children), as the camera's disk is listed."""
+
+    def test_find_asks_for_the_tree_and_returns_the_camera_partition(self) -> None:
+        tree = {
+            "blockdevices": [
+                {"name": "nvme0n1", "path": "/dev/nvme0n1", "fstype": None, "vendor": None, "model": "WD"},
+                {
+                    "name": "sda",
+                    "path": "/dev/sda",
+                    "fstype": None,
+                    "vendor": "OLYMPUS ",
+                    "model": "E-PM2",
+                    "children": [{"name": "sda1", "path": "/dev/sda1", "fstype": "exfat"}],
+                },
+            ]
+        }
+        seen: list[list[str]] = []
+
+        def run(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+            seen.append(args)
+            return subprocess.CompletedProcess(args, 0, stdout=json.dumps(tree))
+
+        with mock.patch("subprocess.run", run):
+            self.assertEqual(lutcheck.UdisksCard()._find(), "/dev/sda1")
+        self.assertIn("--tree", seen[0])
+        self.assertIn("NAME", seen[0][seen[0].index("-o") + 1].split(","))
