@@ -1468,15 +1468,22 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
             card,
             storage,
             connect,
-            lutcheck.pack(slots),
+            None if args.walk else lutcheck.pack(slots),
             raw,
             checkout.output_folder() / "lut-check-backup" / stamp,
             say,
+            session=lutcheck.walk if args.walk else lutcheck.develop,
         )
     except (Epm2ModError, KeyboardInterrupt) as error:
-        # a run that stops is a camera result too: its log lines say FAIL and why
-        _lut_log(args, ctx, False, f"stopped: {error or 'Ctrl-C'}")
+        # a run that stops is a camera result too: its log lines say FAIL and why (the walk checks no fit)
+        if not args.walk:
+            _lut_log(args, ctx, False, f"stopped: {error or 'Ctrl-C'}")
         raise
+    if args.walk:
+        print(
+            "walk: every screen as expected; the camera and the card are as they were"
+        )
+        return 0
     kept = checkout.output_folder() / "lut-check" / stamp
     lutcheck.save_jpegs(jpegs, kept)
     say(
@@ -3009,6 +3016,12 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--log",
             metavar="FILE",
             help="add the camera-log lines (Tested: PATH SHA256 PASS|FAIL commit) to FILE",
+        )
+        parser.add_argument(
+            "--walk",
+            action="store_true",
+            help="the dry walk: every screen of the development, with no development and no setting changed, the "
+            "GUI state and cursors logged after each key",
         )
         parser.add_argument(
             "--score",

@@ -876,7 +876,7 @@ epm2mod lut tune --luts /path/to/luts --jobs 24
 Develop the test RAW on the camera with the fitted test LUTs over the USB cable, with no hands, and score the JPEGs.
 
 ```
-epm2mod lut camera-check [-h] [--requests DIR] [--device DEV] [--log FILE] [--score DIR] [--json]
+epm2mod lut camera-check [-h] [--requests DIR] [--device DEV] [--log FILE] [--walk] [--score DIR] [--json]
 ```
 
 - Output: each ART slot's color groups: camera against model and against the LUT; the camera-log lines.
@@ -887,6 +887,7 @@ epm2mod lut camera-check [-h] [--requests DIR] [--device DEV] [--log FILE] [--sc
 | `--requests DIR` | on macOS: the cable helper's folder, with in and out; default: ~/usb-live | ~/usb-live |
 | `--device DEV` | on Linux: the camera card's partition, for example /dev/sdb1; default: the FAT partition of the OLYMPUS disk |  |
 | `--log FILE` | add the camera-log lines (Tested: PATH SHA256 PASS\|FAIL commit) to FILE |  |
+| `--walk` | the dry walk: every screen of the development, with no development and no setting changed, the GUI state and cursors logged after each key |  |
 | `--score DIR` | score the JPEGs of an earlier check (the folder it printed) instead of running the camera |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
 
