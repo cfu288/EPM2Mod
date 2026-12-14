@@ -243,8 +243,9 @@ steps ensure that what ships to users matches what was tested.
    [regression-shipped.md](../release-tests/regression-shipped.md) and its camera script.
 4. **Readiness** (firmware and command-line tool). `epm2mod release check --summary TEXT` verifies the camera-tested
    pinned build, a clean `origin/main`, up-to-date generated documents, and a complete plan. For the pinned build, it
-   refuses a build with no passing sealed camera run record (see [Camera runs](#camera-runs)); a release of a named
-   build (`--build`) and a final release (which promotes a tested rc) do not check it. See
+   refuses a build with no passing sealed camera run record (see [Camera runs](#camera-runs)). A final release
+   (`--final`) needs the same record of the build or of its rc's firmware. It needs no new camera run. A release of a
+   named build (`--build`) does not check it. See
    [release check](commands-release.md#release-check).
 5. **Release candidate** (all three). Running the release workflow with `kind=rc` executes `tools/ci.sh` and
    `release check` and the installer builds. It also runs `boot-test` and `update-path-test` and a check that only the

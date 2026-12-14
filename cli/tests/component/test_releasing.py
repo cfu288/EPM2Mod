@@ -284,6 +284,20 @@ class PromoteTests(FakedRepository):
         self.assertNotIn("Changes", release.notes)
         self.assertTrue(release.notes.endswith("\n**Install**\n"))
 
+    def test_a_final_release_needs_the_sealed_record_of_its_rc_build(self) -> None:
+        runs = self.paths.location("camera_runs")
+        for path in runs.glob("*.json"):
+            path.unlink()
+        release, problems = self.promote()
+        self.assertIsNone(release)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("no record in camera-runs/ of a camera run of probe", problems[0])
+        write_camera_run(runs, "probe", "ef" * 32)  # another firmware: does not count
+        self.assertIsNone(self.promote()[0])
+        write_camera_run(runs, "probe", RC_SHA, name="rc")  # the rc's own firmware counts, as the build's does
+        release, problems = self.promote()
+        self.assertEqual(problems, [])
+
     def test_a_final_release_needs_a_passed_camera_run_on_the_rc_firmware(self) -> None:
         self.result = ["the criterion ISO: FAIL"]
         release, problems = self.promote()

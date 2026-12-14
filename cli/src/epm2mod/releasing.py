@@ -242,15 +242,6 @@ def plan(
     if chosen.label is None:
         problems.append(f"{which} {chosen.name} has no label")
         return None, problems
-    if (
-        rc is None and build is None
-    ):  # a release of the pinned build needs its sealed camera run record
-        shas = [chosen.sha256]
-        if chosen.no_stabilizer is not None and chosen.no_stabilizer.sha256:
-            shas.append(chosen.no_stabilizer.sha256)
-        problems += camruns.release_problems(
-            paths.location("camera_runs"), chosen.name, shas
-        )
     if _git(paths, "status", "--porcelain", "--untracked-files=no"):
         problems.append("the working tree has changes: commit or stash them")
     _git(paths, "fetch", "--quiet", "--tags", "origin")
@@ -261,6 +252,15 @@ def plan(
             day, rc_sha256 = promoted(paths, rc, tags)
         except BuildError as error:
             return None, problems + [str(error)]
+    # A release of the pinned build needs the sealed record of its camera run. A final release promotes an rc that
+    # this gated: it needs the same record, of the build or of the rc's firmware, and no new camera run.
+    if build is None:
+        shas = [str(chosen.sha256)] + ([rc_sha256] if rc_sha256 else [])
+        if chosen.no_stabilizer is not None and chosen.no_stabilizer.sha256:
+            shas.append(chosen.no_stabilizer.sha256)
+        problems += camruns.release_problems(
+            paths.location("camera_runs"), chosen.name, shas
+        )
     commit = _git(paths, "rev-parse", "HEAD")
     if rc is None and commit != _git(paths, "rev-parse", "origin/main"):
         problems.append("HEAD is not origin/main: push, or check out main")
