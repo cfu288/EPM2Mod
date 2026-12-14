@@ -860,6 +860,7 @@ WEBCAM_LABELS = {
     "2027.02.04": "webcam-2",
     "2027.02.05": "usb-tools-10",
     "2027.02.06": "webcam-3",
+    "2027.02.07": "webcam-5",
 }
 #: The build to flash for the webcam (camera long run 2026-12-13: 2,402 s with no restart).
 WEBCAM_BUILD, WEBCAM_LABEL = "webcam-2", "2027.02.04"

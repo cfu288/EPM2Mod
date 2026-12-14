@@ -447,3 +447,38 @@ at a shutter press.
 Unknowns: whether Photos or Image Capture opening on plug-in blocks the session, and the sentence the user then sees
 (smallest probe: Image Capture set to open Photos, plug in, Start, read `GET /api/webcam`); what a dead battery shows
 (a session run to an empty battery, reading the status line).
+
+## 14. A webcam of any length: the muxer's sample table (2026-12-14)
+
+The 4 h run of 2026-12-13 (the Mac app, webcam-2) ended at 1,799 s after the recording started: the camera ended the
+recording (the run saw the shot screen and pressed the movie key), and the next start press did not start a new one.
+1,799 s is the video sample table's capacity of 53,947 samples at 29.97 fps (RECORDING-END.md row T). The 2,402 s run of
+2026-12-13 passed that point, but its host still wrote the table counts from 1,752 s on (`tables: emptied at 52155 of
+53947 samples`, five times); the host's later code no longer did. So section 8's conclusion, that the table does not end
+a writes-off recording, does not hold: the logs leave open whether those writes or something else let that run go on (I).
+Either way the table fills while nothing is written, and that is what to change.
+
+The fix is webcam-5: usb-tools-10's gates (section 7, webcam-3's code under a new name and label). In each track's
+add-sample (video 0x7EEAE2D8, audio 0x7EEB117D) a gate runs before the capacity test, in the muxer's own call. While the
+card writes are off and a session is open, a full table gets its sample and chunk counts set to 0, so it fills again
+from its start, and usb_table_wrap is written. With the card writes on, the gates send nothing and add-sample answers as
+stock: the code differs (each add-sample calls the gate), the answers, counts and memory do not (lab).
+
+| Check | Result |
+|---|---|
+| Boot lab, video, table shrunk to 1,000 samples, 2,500 adds, card writes off and a session (`lab/longlab.mjs`) | V: every add taken, the count never passes 1,000, two wraps logged |
+| The same with the card writes on | V: the 1,001st add refused with 0xAB010003, as on webcam-2 and on Olympus's firmware |
+| Video gate keeps a1 (add-sample's sample record), audio gate keeps the caller's (0,sp) and mdr (`gatelab.mjs`, `audiolab.mjs`) | V lab |
+| Audio add-sample past the gate | U: the emulator stops at the `udf` at 0x7EEB11EA |
+| What the muxer does with tables that start again mid-recording (chunk offsets, its flush) | U: nothing reaches the card with the writes off; the camera run settles it |
+| A normal movie (card writes on) | U on the camera; V lab as above |
+
+Camera test plan, one flash of webcam-5 (Disable IBIS), plug-in order as section 5:
+
+1. Restore journal first: start the app once (`appcheck.sh DMG 60`). Pass: the start log has three `restore:` lines for
+   the values in camera-restore.json, and the file is gone after the clean end.
+2. A run past the table: `appcheck.sh DMG 2400`. Pass: A1.1-A1.9 pass, the Debug Log has usb_table_wrap events near
+   1,800 s, and the stream has no gap over 0.5 s around them.
+3. The 4 h run: `appcheck.sh DMG 14400` into `~/usb-live/a1-4h.log`. Pass: as 2, with wraps every 1,800 s.
+4. A normal movie: `moviecheck.py` (card writes on, 20 s). Pass: the MOV on the card is complete (movie verdicts).
+5. Restores: after 2 and 3 the log shows Rec View, brightness and Debug Log written back and the session ended.

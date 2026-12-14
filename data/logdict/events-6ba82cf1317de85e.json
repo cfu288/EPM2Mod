@@ -8,7 +8,7 @@
   "warn",
   "error"
  ],
- "note": "The dictionary of data/builds/webcam-3.json: the events of data/logdict/events-c7ff62bc91433d37.json (data/specs/usb-tools-10.json), cmd_end's text without the half presses and cmd_shown of data/specs/card-runner-end-4.json. Written by gen/card-runner/mkspec_end.py.",
+ "note": "The dictionary of data/builds/webcam-5.json: the events of data/logdict/events-c7ff62bc91433d37.json (data/specs/usb-tools-10.json), cmd_end's text without the half presses and cmd_shown of data/specs/card-runner-end-4.json. Written by gen/card-runner/mkspec_end.py.",
  "tables": {
   "bank_status": "bank_status-0adbad04",
   "card_status": "card_status-e0d07863",

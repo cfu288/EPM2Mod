@@ -84,6 +84,9 @@ uv run python gen/myset/mkspec_list.py "$work/myset-list"
 uv run python gen/usb-tools/mkspec.py "$work/usb-tools"
 # then the card runner's end on usb-tools-10: card-runner-end-4 and the build webcam-3, which the webcam's camera runs use
 uv run python gen/card-runner/mkspec_end.py "$work/runner-end-4" card-runner-end-4 usb-tools-10 webcam-3 2027.02.06
+# then webcam-5: the same end on usb-tools-10 under its own name and label, the build the webcam's camera runs take now
+# that the sample table ends a writes-off recording at 1,800 s (camera 2026-12-13, the 4 h run; webcam-3 is the lab record)
+uv run python gen/card-runner/mkspec_end.py "$work/runner-end-5" card-runner-end-4 usb-tools-10 webcam-5 2027.02.07
 # then the first and last cable steps of a release flow, from the settings that the release test may change
 uv run python tools/release-test/mkflow.py
 if [ "${1:-}" = "--check" ]; then
