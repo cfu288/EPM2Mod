@@ -694,9 +694,12 @@ class SnapshotTests(unittest.TestCase):
 
 class CommandTests(unittest.TestCase):
     def run_cli(self, *argv: str) -> tuple[int, str]:
+        # a home of its own: `camera run` keeps its saved values in ~/.local/state, which parallel tests (and the
+        # user's real runs) would otherwise share; two writers there made this test fail now and then
         out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            status = cli.main(["--project", str(ROOT), *argv])
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home}):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                status = cli.main(["--project", str(ROOT), *argv])
         return status, out.getvalue() + err.getvalue()
 
     def test_run_dry_run_and_refusal(self) -> None:
