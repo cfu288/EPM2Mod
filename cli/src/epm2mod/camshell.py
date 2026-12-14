@@ -199,14 +199,15 @@ class Guard:
     write a memdump.
     """
 
-    def __init__(self, allow: AllowList, card_script: bool = False) -> None:
+    def __init__(self, allow: AllowList, may_grab: bool = False) -> None:
         """Start a run: folder unknown, no memdump, no values read.
 
-        ``card_script`` is True when the lines are those of a card runner script: only there a screen grab may be
-        written (over the USB cable the screen is black and the computer may have the card mounted).
+        ``may_grab`` is True where a screen grab may be written: a card runner script, and a link in USB mode MTP,
+        where the camera keeps its card and shows its own screens (the menu opened over the cable, camera 2026-12-14).
+        Not in USB mode Storage: there the screen shows the USB screen and the computer may have the card mounted.
         """
         self.allow = allow
-        self.card_script = card_script
+        self.may_grab = may_grab
         self.seen: dict[tuple[str, int], set[int]] = {}
         self.folder: str | None = None
         self.dumps = 0
@@ -237,8 +238,8 @@ class Guard:
             if self.folder != "/":
                 return "memdump writes into the shell's folder: send `file cd /` first"
             if name != DUMP_FILE:
-                if not self.card_script:
-                    return "a screen grab is written by a card runner script only, not over the USB cable"
+                if not self.may_grab:
+                    return "a screen grab is written by a card runner script or over MTP only, not in USB mode Storage"
                 return f"{name} is written once per run" if name in self.grabs else None
             if self.dumps:
                 return "one memdump per run"
@@ -249,6 +250,11 @@ class Guard:
             ):
                 return f"memdump outside 0x{low:X}-0x{high:X} or longer than {self.allow.dump_max} bytes"
         return None
+
+    def new_run(self) -> None:
+        """Start the next run on the same link: its memdump and screen grabs are counted afresh."""
+        self.dumps = 0
+        self.grabs = set()
 
     def learn_template(self, template: str) -> None:
         """Note a line with ``{NAME}`` that the pre-check cannot fill: assume the worst it may do."""

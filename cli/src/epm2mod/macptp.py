@@ -386,7 +386,9 @@ def over(
     except BaseException:
         close()
         raise
-    link = PtpTransport(wrap, camshell.Guard(allow), close, wrap.events)
+    link = PtpTransport(
+        wrap, camshell.Guard(allow, may_grab=True), close, wrap.events
+    )  # MTP only
     link.product = int(info.get("product", 0))
     return link
 

@@ -217,7 +217,7 @@ PLAYBACK = ("ui key skey 135 0", "ui key skey 135 1")
 
 def static_check(t: Test, lab: Lab) -> list[str]:
     """Return why the guard of the camera shell or the camera's deny-list refuses an operation of the test."""
-    guard, bad = camshell.Guard(lab.guard, card_script=True), []
+    guard, bad = camshell.Guard(lab.guard, may_grab=True), []
     for i, o in enumerate(t.ops):
         for line in camscript.shell_lines(o, lab.form):
             why = guard.check(line)

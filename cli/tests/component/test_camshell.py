@@ -425,8 +425,8 @@ class GuardTests(unittest.TestCase):
         planes = "file memdump EPM2S1A.BIN be1f4200 2150400"
         usb = camshell.Guard(ALLOW)
         usb.learn("file cd /")
-        self.assertIn("card runner script only", usb.check(planes) or "")
-        guard = camshell.Guard(ALLOW, card_script=True)
+        self.assertIn("not in USB mode Storage", usb.check(planes) or "")
+        guard = camshell.Guard(ALLOW, may_grab=True)
         self.assertIn("file cd /", guard.check(planes) or "")
         guard.learn("file cd /")
         parts = [

@@ -160,23 +160,11 @@ def _record(body: str) -> dict[str, object]:
                 "status": run.status,
                 "events": run.events,
                 "notes": run.notes,
-                "cable": {"stopped": notes.stopped, "stopped_op": notes.stopped_op, "skipped": notes.skipped,
-                          "card_only": notes.card_only},
+                "cable": {"stopped": notes.stopped, "stopped_op": notes.stopped_op, "card_only": notes.card_only},
             },
             default=str,
         )
     )
-
-
-def test_criteria_of_a_skipped_grab_are_left_to_the_card_runner() -> None:
-    """Run 1's GRB criteria had NO RECORD and failed; a grab's criterion is now a SKIP with the reason, and a
-    criterion proved by the lines after the grab is judged as usual."""
-    record = _record(
-        "  shell file cd /\n  shell file memdump EPM2S6A.BIN be1f4200 2150400\n  expect ret == 0 [A]\n"
-        "  set 447 1\n  expect get 447 == 1 [B]\n"
-    )
-    assert envs.card_only(record) == {"A": envs.GRAB_SKIP}
-    assert envs.recompute(record, str(record["source"]))["B"] == "PASS"
 
 
 def test_criteria_after_the_playback_key_are_left_to_the_card_runner_and_a_fail_stays() -> None:

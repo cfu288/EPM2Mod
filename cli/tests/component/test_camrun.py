@@ -118,18 +118,20 @@ def test_no_still_live_view_ends_the_run_with_the_card_runners_status_5() -> Non
     assert sum(x == ("shell", "ui key skey 137 1") for x in link.log) == camrun.MENU_PRESSES
 
 
-def test_a_screen_grab_is_skipped_and_the_run_goes_on() -> None:
-    """e2e run 1: release-1 stopped at its first screen grab, so 30 criteria had NO RECORD. The grab is skipped (only a
-    card script writes one) and the next operation runs."""
+def test_a_screen_grab_is_written_over_mtp_in_each_run() -> None:
+    """e2e run 1: release-1 stopped at its first screen grab, so 30 criteria had NO RECORD. Over MTP the grab is sent
+    as the card runner sends it, its file is on the card and its status proves GRB; the next run on the same link may
+    write the same grab file again, as each card run does."""
     camera = still()
     link = camera.link()
     test = source(
-        "  shell file cd /\n  shell file memdump EPM2S6A.BIN be1f4200 2150400\n  set 447 1\n  expect get 447 == 1 [A]\n"
+        "  shell file cd /\n  shell file memdump EPM2S6A.BIN be1f4200 2150400\n  expect ret == 0 [A]\n"
     )
-    run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
-    assert run.status == 0 and notes.skipped == [1]
-    assert camscript.verdicts(test, run)[1] == {"A": camscript.PASS}
-    assert not any("memdump" in str(x) for x in link.log)
+    for _ in range(2):
+        run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
+        assert run.status == 0, notes.stopped
+        assert camscript.verdicts(test, run)[1] == {"A": camscript.PASS}
+    assert len(camera.card["EPM2S6A.BIN"]) == 2150400
 
 
 def test_the_playback_key_stops_the_run_as_card_only_back_in_live_view() -> None:

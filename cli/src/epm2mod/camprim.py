@@ -632,7 +632,7 @@ def set_setting(link: Transport, info: int, value: int, stored: bool) -> int:
 
 
 # --- one primitive per allow-list line (the allow-list `lines`); `ui key skey` is ``ui_key`` above. The
-# screen-grab lines (`file memdump EPM2S<grab>...`) have none: the guard lets only card runner scripts send them.
+# screen-grab lines (`file memdump EPM2S<grab>...`) have none: card scripts send them (the cable runner over MTP).
 
 
 @primitive_of("app evstat <keyword>", (33559045,))

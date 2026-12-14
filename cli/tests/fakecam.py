@@ -23,6 +23,7 @@ Each behaviour cites its record; behaviour no record shows is not modelled.
 from __future__ import annotations
 
 import json
+import re
 import struct
 from collections.abc import Sequence
 from pathlib import Path
@@ -153,7 +154,7 @@ class FakeLink:
     def __init__(self, camera: FakeCamera) -> None:
         """Open the session: the object list holds the card as it is now."""
         self.camera, self.gone, self.closed = camera, False, False
-        self.guard = camshell.Guard(ALLOW)
+        self.guard = camshell.Guard(ALLOW, may_grab=True)  # an MTP link
         self.handles: dict[int, str] = {}
         self.queued = b""
         self.log: list[tuple[object, ...]] = []
@@ -230,6 +231,10 @@ class FakeLink:
         if line == "file reboot" and self.camera.restarts:
             self.camera.restart()
             raise UnavailableError("the USB transfer failed ([Errno 5] Input/Output Error)")
+        dump = re.fullmatch(r"file memdump (\S+) [0-9a-f]{8} (\d+)", line)
+        if dump:  # the file goes to the card (camera-shell.md: status 0x0000 and the length asked for)
+            self.camera.card[dump[1]] = bytes(int(dump[2]))
+            return "status = 0x0000"
         if line == "app tool getmodeinfo":  # @D<id>,<current>,<stored>,<bank copies>,0 (docs/dev/camera-shell.md)
             rows = "".join(
                 f"@D{i},{v[1]},{v[0]},{','.join(map(str, self.camera.banks.get(i, (v[0], v[0]))))},0\n"

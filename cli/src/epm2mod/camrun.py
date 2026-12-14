@@ -14,12 +14,11 @@ The card runner's own conditions are kept: it starts only in still live view (GU
 under way (0x51xx other than 0x5100) and presses MENU on any other screen. A ``set`` writes the current value, then the
 stored one, as the card runner does (0x7E67F882, then 0x7E67FC78).
 
-What the cable runner cannot do as the card runner does: a screen grab (``file memdump EPM2S...``) is written by a
-card script only, so the runner skips the line and goes on (its ``expect ret`` has NO RECORD, listed in
-``Transcript.skipped``); the playback key (``ui key skey 135``) is never sent over the cable, so the run stops there
-with the reason in ``Transcript.card_only``. Any other line that the allow-list refuses ends the run with
-``REFUSED`` and the line. ``expect ret`` comes from the status a ``file`` line prints, and has no value for other
-lines (NO RECORD).
+A screen grab (``file memdump EPM2S...``) is written over MTP as on the card (the guard allows it on an MTP link);
+the suite reads the files back over MTP. What the cable runner cannot do as the card runner does: the playback key
+(``ui key skey 135``) is never sent over the cable, so the run stops there with the reason in
+``Transcript.card_only``. Any other line that the allow-list refuses ends the run with ``REFUSED`` and the line.
+``expect ret`` comes from the status a ``file`` line prints, and has no value for other lines (NO RECORD).
 """
 
 from __future__ import annotations
@@ -57,7 +56,7 @@ MENU_PRESSES = 8
 STILL_LIVE_VIEW = 0x5100
 #: How often ``to_live_view`` reads the GUI state while a shot is under way, seconds.
 POLL = 0.5
-#: The lines that only a card script can send, and why: the runner skips a screen grab and stops at playback.
+#: A screen grab's line (the suite reads its files back), and the line only a card script can send: playback.
 GRAB = re.compile(r"file memdump EPM2S[1-9][A-I]\.BIN \S+ \d+")
 PLAYBACK = re.compile(r"ui key skey 135 [01]")
 CARD_ONLY = (
@@ -112,8 +111,6 @@ class Transcript:
     stopped: str = ""
     #: the operation the run stopped at, when it stopped early
     stopped_op: int | None = None
-    #: the operations skipped as card-script-only (screen grabs)
-    skipped: list[int] = field(default_factory=list)
     #: why the run stopped at a line only a card script can send ('' otherwise)
     card_only: str = ""
 
@@ -176,6 +173,7 @@ def run(
     out, notes = Run(), Transcript()
     rings = Rings(link, words)
     pace = PACE
+    link.guard.new_run()  # each script's screen grabs and memdump, as each card run's
     state, presses = to_live_view(link, wait, pace)
     notes.lines.append(f"start: {presses} MENU presses, state 0x{state:04x}")
     if state != STILL_LIVE_VIEW:
@@ -219,11 +217,6 @@ def run(
                 status = re.search(r"status = 0x([0-9A-Fa-f]+)", result.answer)
                 result.ret = int(status.group(1), 16) if status else None
         except PermissionError as error:
-            if op.kind == "shell" and GRAB.fullmatch(op.args[0]):
-                notes.skipped.append(i)
-                notes.lines.append(f"{i} shell {op.args[0]} skipped: {error}")
-                out.events[step] += rings.poll()
-                continue
             if op.kind == "shell" and PLAYBACK.fullmatch(op.args[0]):
                 notes.card_only = CARD_ONLY
             notes.stopped = (

@@ -494,8 +494,23 @@ class CameraEnv(Env):
                 restored = restore_table(self.link, before["table"])
             camrecipes.sync_objects(self.cam)  # type: ignore[arg-type]  # the run's photos join the list
             after = {"table": after_table, **self.snapshot()}
+            # a screen grab may replace a file of an earlier run under its old handle: fetch the run's grabs by name
+            grabs = {
+                o.args[0].split()[2]
+                for o in test.ops
+                if o.kind == "shell" and camrun.GRAB.fullmatch(o.args[0])
+            }
+            now = camprim.object_handles(self.link)
             photos = self.photos(
-                name, sorted(camprim.object_handles(self.link) - handles)
+                name,
+                sorted(
+                    (now - handles)
+                    | {
+                        h
+                        for h in now & handles
+                        if camprim.object_info(self.link, h).name in grabs
+                    }
+                ),
             )
             # the raw record is saved first; every verdict is computed from the saved file
             record = {
@@ -514,7 +529,6 @@ class CameraEnv(Env):
                     "lines": notes.lines,
                     "stopped": notes.stopped,
                     "stopped_op": notes.stopped_op,
-                    "skipped": notes.skipped,
                     "card_only": notes.card_only,
                 },
             }
@@ -552,11 +566,7 @@ class CameraEnv(Env):
                         "changes: the card runner's run prepares the card"
                     )
             for cid, stop in SCREEN_CHECKS.get(name, {}).items():
-                per[cid] = (
-                    "SKIP: " + GRAB_SKIP
-                    if saved_record["cable"]["skipped"]
-                    else self.screen(name, stop) or per.get(cid, "PASS")
-                )
+                per[cid] = self.screen(name, stop) or per.get(cid, "PASS")
             worn = budget(
                 BUDGETS.get(name, Budget("")),
                 saved_record["before"],
@@ -579,7 +589,12 @@ class CameraEnv(Env):
             return f"SKIP: no emulator on this machine to replay {name} ({error})"
         if lab is None:
             return f"SKIP: the emulator gave no lab run of {name}"
-        why = same_screen(REPORTS / name, lab / "cardout", stop)
+        try:
+            why = same_screen(REPORTS / name, lab / "cardout", stop)
+        except (
+            subprocess.CalledProcessError
+        ) as error:  # a grab file of the wrong length, as a stale MTP object
+            why = f"stop {stop}: tools/grab2png.py refused the dump ({error.stderr.decode(errors='replace')[-200:]})"
         return f"FAIL: {why}" if why else ""
 
     def photos(self, name: str, new: list[int]) -> list[dict[str, Any]]:
@@ -592,6 +607,10 @@ class CameraEnv(Env):
         out = []
         folder = REPORTS / name
         folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.glob(
+            "EPM2S*.BIN"
+        ):  # an earlier session's grabs must not stand in for this run's
+            old.unlink()
         for handle in new:
             info = camprim.object_info(self.link, handle)
             entry: dict[str, Any] = {
@@ -706,17 +725,13 @@ def recompute(record: dict[str, Any], source: str) -> dict[str, str]:
     return dict(camscript.verdicts(*_saved_run(record, source))[1])
 
 
-GRAB_SKIP = "only a card script writes a screen grab, so its criteria are left to the card runner"
-
-
 def card_only(record: dict[str, Any]) -> dict[str, str]:
     """The criteria of a saved run that only the card runner can prove, and why: every expectation of theirs with no
-    record follows a skipped screen grab or the line where the run stopped at the playback key, and none fails.
+    record follows the line where the run stopped at the playback key, and none fails.
     """
     from epm2mod import camscript
 
     cable = record.get("cable") or {}
-    skipped = set(cable.get("skipped", []))
     stop = cable.get("stopped_op") if cable.get("card_only") else None
     test, run = _saved_run(record, record["source"])
     rows, _ = camscript.verdicts(test, run)
@@ -726,9 +741,7 @@ def card_only(record: dict[str, Any]) -> dict[str, str]:
         missing = [e for e, v in mine if v == camscript.NONE]
         if not missing or any(v == camscript.FAIL for _, v in mine):
             continue
-        if all(e.op in skipped for e in missing):
-            out[c] = GRAB_SKIP
-        elif stop is not None and all(e.op in skipped or e.op >= stop for e in missing):
+        if stop is not None and all(e.op >= stop for e in missing):
             out[c] = str(cable["card_only"])
     return out
 

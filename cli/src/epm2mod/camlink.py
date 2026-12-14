@@ -215,7 +215,9 @@ def connect(allow: camshell.AllowList, mode: str) -> PtpTransport | None:
                 return None
             raise UnavailableError("no camera 07b4:012e on USB")
     session, close = camshell.open_camera(mtp=mode == "mtp")
-    link = PtpTransport(session.wrap, camshell.Guard(allow), close)
+    link = PtpTransport(
+        session.wrap, camshell.Guard(allow, may_grab=mode == "mtp"), close
+    )
     link.product = CLASSES[mode]
     return link
 
