@@ -119,8 +119,6 @@ REFUSED_LINES = [
     "file cd DCIM",
     "file cd ..",
     "app key q",
-    "ui key skey 135 0",
-    "ui key skey 135 1",
     "app evstat 2000087",
     "app evstat 2010087",
 ]
@@ -284,6 +282,23 @@ class GuardTests(unittest.TestCase):
                      "app Get_CameraInfo 0", "mcon Get_CameraInfo 447"]:
             self.assertIsNone(guard.check(line), line)
 
+    def test_only_the_two_exact_playback_lines_pass(self) -> None:
+        # the camera opened playback with these lines (2026-12-10, 2026-12-14); the other playback routes faulted the lab
+        guard = camshell.Guard(ALLOW)
+        for line in ["ui key skey 135 0", "ui key skey 135 1"]:
+            self.assertIsNone(guard.check(line), line)
+        for line in ["ui key skey 135 2", "ui key skey 135 0 ", "ui key skey 1350 0", "ui key skey 135", "app key q",
+                     "app evstat 2000087", "app evstat 2010087", "ui key skey 10 0"]:
+            self.assertIsNotNone(guard.check(line), line)
+
+    def test_only_the_two_exact_half_press_lines_pass(self) -> None:
+        # lut camera-check sent these lines in playback and the camera went back to live view (2026-12-14)
+        guard = camshell.Guard(ALLOW)
+        for line in ["ui key skey 256 0", "ui key skey 256 1"]:
+            self.assertIsNone(guard.check(line), line)
+        for line in ["ui key skey 256 2", "ui key skey 256 0 ", "ui key skey 2560 0", "ui key skey 256"]:
+            self.assertIsNotNone(guard.check(line), line)
+
     def test_magnify_is_never_sent(self) -> None:
         # Playback may be open from an earlier run in the same camera boot, so magnify is refused always.
         guard = camshell.Guard(ALLOW)
@@ -344,6 +359,13 @@ class GuardTests(unittest.TestCase):
         data["lines"].append({"line": "flash addr", "class": "READ"})
         guard = camshell.Guard(camshell.AllowList.load(data))
         self.assertEqual(guard.check("flash addr"), "on the never-send list")
+
+    def test_only_the_mode_bank_save_is_allowed(self) -> None:
+        """`prm psave 8` passes; every other psave form stays on the never-send list."""
+        guard = camshell.Guard(ALLOW)
+        self.assertIsNone(guard.check("prm psave 8"))
+        for line in ("prm psave", "prm psave 9", "prm psave 8 1", "prm psave 31"):
+            self.assertEqual(guard.check(line), "on the never-send list", line)
 
     def test_a_value_read_from_the_camera_may_be_set_back(self) -> None:
         guard = camshell.Guard(ALLOW)

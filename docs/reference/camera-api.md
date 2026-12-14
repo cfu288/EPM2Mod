@@ -77,6 +77,7 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 | `prm getstr_def <num>` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `DS = [...]` (text): the tag's default as a string | Reads a prm tag's default string |
 | `prm getdevice <num>` | READ | `tag`: hex digits, with or without 0x (3505 is tag 0x3505, not 0x0DB1; V lab for getval), 3505 or 0x0db1, the two tags that ran in the lab | `device =` (decimal): the store that holds the tag (ROM, CPRAM, BKRAM, FLASH, EEROM, MODE; which number is which is unknown) | Reads which store holds a prm tag (CSV, CPRAM, BKRAM, FLASH, EEROM, MODE) |
 | `prm chkload` | READ | none | `one line per store` (text): a code per store (FlD, ElR, BlD, MlR on the camera); meaning unknown | Prints the load state of each prm store |
+| `prm psave 8` | FLASH | none | `status` (hex): 0000 when the bank was saved | Keeps a setting written over the cable through a restart that skips the power-off save (`file reboot`) |
 
 ### take
 
@@ -127,6 +128,8 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
 | `ui key skey <skey> <bit>` | KEY | `skey`: decimal, a key code of `keys` (4 OK ... 137 MENU, 256 shutter half, 257 shutter full); not magnify (10) or playback (135); `bit`: 0 or 1, 0 pressed, 1 released | `event =` (8 hex digits): the key code posted (for example 00001205 INFO); `state =` (8 hex digits): the level written: 0 pressed, 1 released | Sets a key's level inside the key task UI_IN, which then posts the event as for a hand press |
+| `ui key skey 135 <bit>` | KEY | `bit`: 0 or 1, 0 pressed, 1 released | `event =` (8 hex digits): the key code posted; `state =` (8 hex digits): the level written: 0 pressed, 1 released | Opens playback, the way to RAW Data Edit, for the over-the-cable LUT check |
+| `ui key skey 256 <bit>` | KEY | `bit`: 0 or 1, 0 pressed, 1 released | nothing (an empty answer) | Leaves playback for live view, the way the camera's manual does it, in the over-the-cable LUT check |
 | `ui key okey` | READ | none | `ui_key NAME event` (On, Off or ???): the state of a switch (LpSw, Powr, MdDi, MdaC ...); `key_matrix_*` (8 hex digits): raw key matrix registers | Prints the key matrix state |
 | `ui key pwr_fact` | READ | none | `key_poweron_factor =` (8 hex digits): what switched the camera on; values unknown (0x0C seen over USB) | Prints why the camera powered on |
 
@@ -141,12 +144,26 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 | `pwr get_src` | READ | none | `src :` (8 hex digits): the power source: 0x200 battery (camera), 0x100 in the lab | Prints the power source |
 | `pwr level` | READ | none | `Level :` (8 hex digits): battery level in percent, 0x64 = 100 | Prints the battery level |
 
+### per
+
+| Command | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|
+| `per ccdtemp get-prm` | READ | none | `state   :` (8 hex digits): 0 safe, 1 attention, 2 warning, 3 lock (the firmware's level); `temp    :` (8 hex digits): last raw sensor-temperature reading; lower is hotter; `th lock :` (8 hex digits): raw value at or below which the level is 3; `th warn :` (8 hex digits): raw value at or below which the level is 2; `th attn1:` (8 hex digits): raw value at or below which the level is 1 | Prints the image-sensor temperature state, its last raw reading and this body's three thresholds |
+| `per ccdtemp all-st` | READ | none | `state     :` (8 hex digits): 0 safe, 1 attention, 2 warning, 3 lock (the firmware's level); `temp      :` (8 hex digits): last raw sensor-temperature reading; lower is hotter; `exec_flag :` (8 hex digits): unknown; `now_event :` (8 hex digits): unknown; `prev_event:` (8 hex digits): unknown; `return    :` (8 hex digits): unknown | Prints the image-sensor temperature state machine: level, last raw reading, flags and events |
+
+### sc
+
+| Command | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|
+| `sc heapshow` | READ | none | `small_bm[NN]  :` (four 0x words): the small-block bitmap from word NN; whether a set bit is a used or a free block is unknown; `large_bm[NN]  :` (0x words): the large-block bitmap; `middle_bm[NN] :` (four 0x words): the middle-block bitmap | Prints the heap's three allocation bitmaps (small, middle and large blocks) |
+
 ### file
 
 | Command | Class | Arguments | Returns | What it does |
 |---|---|---|---|---|
 | `file pwd` | READ | none | `device and folder` (text): for example `sd:` | Prints the shell's working folder |
 | `file cd /` | SHELL | none | `device and folder` (text): the new folder, `sd: /` | Changes the shell's working folder |
+| `file reboot` | POWER | none | nothing (an empty answer) | Restarts the camera with the cable in: it starts again in the USB Mode that setting 82 holds, a class change with no replug |
 | `file ls -l` | READ | none | `attr` (hex byte): FAT attributes: 0x10 folder, 0x20 file, 0x02 hidden; `cluster` (decimal): first cluster (for `file rawread -c`); `size` (decimal, bytes): file size (folders show the cluster size); `YYYY/MM/DD HH:MM:SS` (date and time): the modification time; `name` (text): the entry name, `/` after a folder; `status =` (4 hex digits): 0x0000 when the listing worked | Lists the shell's folder through the camera's file system |
 | `file dbginfo` | READ | none | `==== name ==== blocks` (text): the file system's callback job, memory pools, sector semaphore and SD interface state; field meanings mostly unknown | Prints the file system's queues, memory blocks and the SD controller's registers |
 | `file rawread <lba>` | READ | `lba`: decimal, a sector number of the card, up to 10 digits; past the card's end the lab answered a status code and wrote nothing | `status =` (4 hex digits): 0x0000 when the sector was read; `32 rows` (offset, 16 hex bytes, characters): the first 512 bytes of the sector | Prints one 512-byte card sector in hex |

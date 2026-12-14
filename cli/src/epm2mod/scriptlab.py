@@ -199,8 +199,8 @@ ARM_WRITES = ("app Set_CameraInfo 448 ", "app Set_CameraUserInfo 448 ")
 GRAB_FILE = re.compile("/" + camshell.GRAB_FILE)
 
 
-#: The playback key, which faults the emulator, so the guard refuses it. A source may press it only after its
-#: ``camera-only`` line, which the emulator check does not replay; the camera's deny-list still applies.
+#: The playback key, which faults the emulator. A source may press it only after its ``camera-only`` line, which the
+#: emulator check does not replay; the camera's deny-list still applies.
 PLAYBACK = ("ui key skey 135 0", "ui key skey 135 1")
 
 
@@ -210,13 +210,13 @@ def static_check(t: Test, lab: Lab) -> list[str]:
     for i, o in enumerate(t.ops):
         for line in camscript.shell_lines(o, lab.form):
             why = guard.check(line)
-            if (
-                why
-                and line in PLAYBACK
-                and t.camera_from is not None
-                and i >= t.camera_from
-            ):
-                why = None
+            if line in PLAYBACK:
+                camera_part = t.camera_from is not None and i >= t.camera_from
+                why = (
+                    None
+                    if camera_part
+                    else "the playback key faults the emulator: press it only after a camera-only line"
+                )
             if why is None and any(line.startswith(p) for p in lab.deny):
                 why = "on the camera's deny-list"
             if why is None and line.startswith(ARM_WRITES):
