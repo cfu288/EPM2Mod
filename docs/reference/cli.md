@@ -888,7 +888,7 @@ epm2mod lut camera-check [-h] [--requests DIR] [--device DEV] [--log FILE] [--wa
 | `--device DEV` | on Linux: the camera card's partition, for example /dev/sdb1; default: the FAT partition of the OLYMPUS disk |  |
 | `--log FILE` | add the camera-log lines (Tested: PATH SHA256 PASS\|FAIL commit) to FILE |  |
 | `--walk` | the dry walk: every screen of the development, with no development and no setting changed, the GUI state and cursors logged after each key |  |
-| `--score DIR` | score the JPEGs of an earlier check (the folder it printed) instead of running the camera |  |
+| `--score DIR` | score the JPEGs of an earlier check (the folder it printed, or the camera's 13 JPEGs of a develop) instead of running the camera |  |
 | `--json` | print one JSON document (schema 2) on stdout |  |
 
 `--json` keys beside the keys of every document:

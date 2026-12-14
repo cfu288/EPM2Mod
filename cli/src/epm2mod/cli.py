@@ -3037,7 +3037,8 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         parser.add_argument(
             "--score",
             metavar="DIR",
-            help="score the JPEGs of an earlier check (the folder it printed) instead of running the camera",
+            help="score the JPEGs of an earlier check (the folder it printed, or the camera's 13 JPEGs of a develop) "
+            "instead of running the camera",
         )
         _add_json(parser)
     elif command == "lut refit-model":

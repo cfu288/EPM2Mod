@@ -637,6 +637,22 @@ class CameraCheck(unittest.TestCase):
         self.assertRegex(lines[0], r"^Tested: cli/src/epm2mod/camlink\.py [0-9a-f]{64} PASS commit abc1234$")
 
 
+class LoadJpegs(unittest.TestCase):
+    def test_the_camera_s_own_names_load_in_the_order_they_were_saved(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for k in (13, 1, 10, 2):
+                (folder / f"PC14{k:04d}.JPG").write_bytes(bytes([k]))
+            (folder / "SHA256SUMS").write_text("")
+            self.assertEqual(lutcheck.load_jpegs(folder), [b"\x01", b"\x02", b"\x0a", b"\x0d"])
+
+    def test_the_names_save_jpegs_writes_load_natural_first(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            data = [bytes([k]) for k in range(lutcheck.JPEGS)]
+            lutcheck.save_jpegs(data, Path(tmp))
+            self.assertEqual(lutcheck.load_jpegs(Path(tmp)), data)
+
+
 class ModelRefit(unittest.TestCase):
     def test_the_model_refitted_to_a_camera_check_comes_closer_to_the_camera(self) -> None:
         slots = [slot(1, "velvia-like.cube")]
