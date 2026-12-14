@@ -12,7 +12,7 @@ shooting from the computer (live 1) the camera read 0x5100, and MENU over ``ui k
 and closed it (camera 2026-12-14, webcam-5).
 
 What the cable runner cannot do as the card runner does: a ``set`` or ``shell`` line that the camera shell's
-allow-list refuses (``data/cam/allow.json``) ends the run with ``REFUSED`` and the line; ``expect ret`` has no value
+allow-list refuses ends the run with ``REFUSED`` and the line; ``expect ret`` has no value
 comes from the status a ``file`` line prints, and has no value for other lines (NO RECORD).
 """
 
@@ -31,7 +31,7 @@ from .camscript import Format, Result, Run, Test
 from .eventlog import Dictionary, decode
 
 #: The Debug Log's two RAM rings, one per processor: a 32-byte header (+0 "EPL1", +4 the records written since the
-#: ring started), then 512 records of 16 bytes (gen/log-menu/mkspec_log.py, RING0 and RING1, uncached view).
+#: ring started), then 512 records of 16 bytes (the log menu's spec generator, RING0 and RING1, uncached view).
 RINGS = (0xBE4F9000, 0xBE4FB020)
 RING_RECORDS = 512
 RING_MAGIC = b"EPL1"

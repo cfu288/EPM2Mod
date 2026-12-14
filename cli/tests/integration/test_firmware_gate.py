@@ -53,6 +53,9 @@ def test_menus_as_base(env: Env, measure: Measure) -> None:
         pytest.skip(f"{env.build} names no base build in menu_differs")
     crawl = "build/emu/out/crawl/p-nocard-full"
     builds = [f"data/builds/{b}.json" for b in (base, env.build)]
+    for b in (base, env.build):  # the crawl reads each build's standard image
+        status, out = _tool(env, "epm2mod", "build", "make", b)
+        assert status == 0, out[-2000:]
     status, out = _tool(
         env, "zsh", "emulator/boot/crawl-all.sh", "p-nocard-full", *builds, timeout=7200
     )
