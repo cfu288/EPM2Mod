@@ -11,6 +11,9 @@ Each behaviour cites its record; behaviour no record shows is not modelled.
   objsync adds each new file under the next handle and queues an ObjectAdded event (MTP-OBJECTS.md, V lab).
 - The GUI state is 0x5300 while shooting for the computer (camera MTP runs 2026-12-12).
 - Settings answer ``value:N`` to their Get and Set lines (camera-1 2026-12-07); ``stuck`` ids keep their value.
+- ``prm psave 8`` saves the stored values to flash; ``file reboot`` restarts without the power-off save: the link
+  drops, the stored values come back from flash and the USB class follows setting 82 (camera runs 1 and 2 of
+  2026-12-14, experiments/2026-12-14-usb-reboot).
 
 ``log`` is the transcript: one tuple per call, for the tests' order rules.
 """
@@ -73,11 +76,39 @@ class FakeCamera:
         self.settings: dict[int, list[int]] = {10: [4, 4], 22: [0, 0], 447: [0, 0]}
         self.stuck: set[int] = set()
         self.sensor = 0x200  # the image sensor's raw temperature (lower is hotter)
+        #: the stored values in flash, which a restart reads
+        self.flash = {k: v[0] for k, v in self.settings.items()}
+        self.usb = "storage"
+        self.psave_answer = "MS. [prm]: status=0000"
+        self.restarts = True
+        #: how many connection attempts fail after a restart, as the camera starts again
+        self.down = 0
 
     def link(self) -> FakeLink:
         """A new connection: OpenSession builds the list from the card."""
         self.connected = FakeLink(self)
         return self.connected
+
+    def restart(self) -> None:
+        """A restart with the cable in: no power-off save; the class of the stored USB Mode."""
+        self.unplug()
+        for info, value in self.flash.items():
+            self.settings[info] = [value, value]
+        self.usb = "mtp" if self.flash.get(82) == 4 else "storage"
+        self.down = max(self.down, 3)
+
+    def open(self, mode: str) -> FakeLink:
+        """A connection in USB class ``mode``, as ``camlink.connect`` makes one.
+
+        Raises:
+            UnavailableError: the camera is starting, or is in the other class.
+        """
+        if self.down:
+            self.down -= 1
+            raise UnavailableError("no camera 07b4:012f")
+        if mode != self.usb:
+            raise UnavailableError(f"no camera in USB mode {mode}")
+        return self.link()
 
     def unplug(self) -> None:
         """Pull the cable: the open link fails from now on."""
@@ -164,6 +195,12 @@ class FakeLink:
         }
         if line in temperatures:
             return temperatures[line]
+        if line == "prm psave 8":
+            self.camera.flash = {k: v[0] for k, v in self.camera.settings.items()}
+            return self.camera.psave_answer
+        if line == "file reboot" and self.camera.restarts:
+            self.camera.restart()
+            raise UnavailableError("the USB transfer failed ([Errno 5] Input/Output Error)")
         words = line.split()
         if words[:1] == ["app"] and words[1].startswith(("Get_Camera", "Set_Camera")):
             column = 0 if "User" in words[1] else 1

@@ -239,12 +239,16 @@ def _hello(wrap: HelperWrap) -> dict[str, Any]:
 NO_CAMERA = "no Olympus camera in USB mode MTP"
 
 
-def camera_on_usb() -> bool:
-    """Return True when macOS lists an E-PM2 in USB mode MTP (USB product 0x012F, 303) on the bus (``ioreg``)."""
+def camera_on_usb(product: int = camshell.MTP_PID) -> bool:
+    """Return True when macOS lists an E-PM2 with USB ``product`` on the bus (``ioreg``): 0x012F (303) is MTP,
+    0x012E (302) Storage."""
     listing = subprocess.run(
         ["ioreg", "-p", "IOUSB", "-l", "-w0"], capture_output=True, text=True
     ).stdout
-    return '"USB Product Name" = "E-PM2"' in listing and '"idProduct" = 303' in listing
+    return (
+        '"USB Product Name" = "E-PM2"' in listing
+        and f'"idProduct" = {product}' in listing
+    )
 
 
 def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:

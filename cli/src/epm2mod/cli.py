@@ -755,6 +755,21 @@ COMMANDS: dict[str, Command] = {
             },
         ),
         Command(
+            "camera usb-switch",
+            DEVELOPERS,
+            "Switch the camera between USB mode Storage and MTP with the cable left in: it saves USB Mode and "
+            "restarts, then reconnects.",
+            "one line: the new mode, and USB Mode as the camera read it back",
+            True,
+            "",
+            ("epm2mod camera usb-switch mtp", "epm2mod camera usb-switch storage"),
+            {},
+            {
+                6: "no camera in either mode, a firmware without usb-tools, the save failed, or the camera did not "
+                "come back in the new mode within 20 s"
+            },
+        ),
+        Command(
             "camera battery",
             DEVELOPERS,
             "Read the camera's battery over USB mode MTP: the level in % and the raw voltage (vbat16, vbat8).",
@@ -1785,8 +1800,35 @@ def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
     finally:
         link.close()
     print(
-        f"USB Mode {args.mode} ({USB_MODES[args.mode]}): takes effect at the next plug-in"
+        f"USB Mode {args.mode} ({USB_MODES[args.mode]}): takes effect at the next plug-in; "
+        f"epm2mod camera usb-switch switches now, with the cable left in"
     )
+    return 0
+
+
+def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera usb-switch``: write USB Mode, save it, restart the camera and reconnect."""
+    from . import camlink, camrecipes, camshell
+
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    now, link = camlink.connect_any(allow)
+    cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
+    try:
+        if now == "mtp":
+            camrecipes.open_session(cam)
+        new = camrecipes.usb_switch(
+            cam, now, args.mode, lambda mode: camlink.connect(allow, mode)
+        )
+    except BaseException:
+        with contextlib.suppress(UnavailableError, OSError):
+            link.close()
+        raise
+    value = camrecipes.USB_CLASSES[args.mode][0]
+    if new is None:
+        print(f"USB mode {args.mode}: the camera is on USB as {args.mode}")
+        return 0
+    new.close()
+    print(f"USB mode {args.mode}: USB Mode reads {value}")
     return 0
 
 
@@ -2294,6 +2336,7 @@ HANDLERS: dict[str, Handler] = {
     "camera tether": _cam_tether,
     "camera agent": _cam_agent,
     "camera usb-mode": _cam_usb_mode,
+    "camera usb-switch": _cam_usb_switch,
     "camera battery": _cam_battery,
     "camera webcam": _cam_webcam,
     "camera commands": _cam_commands,
@@ -2710,6 +2753,12 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             choices=tuple(USB_MODES),
             help="mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: "
             "the camera asks",
+        )
+    elif command == "camera usb-switch":
+        parser.add_argument(
+            "mode",
+            choices=("storage", "mtp"),
+            help="storage: the card as a disk; mtp: MTP, which macOS reaches without admin rights",
         )
     elif command == "camera tether":
         parser.add_argument(
