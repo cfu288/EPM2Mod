@@ -1,0 +1,4 @@
+# Restart in USB mode Storage (setting 82 is 0 and saved), so the next read sees block 0 as loaded from the flash.
+send app Get_CameraInfo 82
+expect value:0\b
+send file reboot

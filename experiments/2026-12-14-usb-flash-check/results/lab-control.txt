@@ -1,0 +1,10 @@
+$ emulator/emu-run build/webcam-5-no-stabilizer.BIN $PWD/experiments/2026-12-14-usb-flash-check/fwcheck.mjs build/webcam-5-no-stabilizer.BIN   (CONTROL=1, 2026-12-14, fwcheck.mjs of this commit)
+image build/webcam-5-no-stabilizer.BIN sha256 23080b8e33491050ddfe3473fd36b8a866d3a970d3b3e92cabe3f2bc03ef6399 size 43319360
+boot {"why":"labtime","pc":2118424173}
+upload buffer 0x608f3200-0x63243240: 0 of 662 pages non-zero after boot
+run after the sequence: {"why":"labtime","pc":2118424173} lab ms 180000
+flash writes/erases (S-FLASHWRITE/S-FLASHERASE) after the first op: 0; 0x7E44F197 calls: 0 (before: [{"ms":14.6,"dst":"0xbffea000","size":"0x10000","from":"0x7e45217e"},{"ms":15.6,"dst":"0xbffda000","size":"0x10000","from":"0x7e45217e"}])
+RAM pages changed outside the upload buffer (control): 47
+PAGES 0x60000000 0x60010000 0x60030000 0x60040000 0x60050000 0x600c0000 0x600f0000 0x60150000 0x601a0000 0x60210000 0x60220000 0x60230000 0x60240000 0x60250000 0x60260000 0x602a0000 0x602b0000 0x60410000 0x60460000 0x60470000 0x60480000 0x60490000 0x604f0000 0x60540000 0x60590000 0x605a0000 0x605b0000 0x605e0000 0x605f0000 0x60610000 0x60650000 0x60660000 0x60680000 0x60690000 0x606a0000 0x60750000 0x60770000 0x7e200000 0x7e210000 0x7e220000 0x7e230000 0x7e240000 0x7e280000 0x7e290000 0x7e2a0000 0x7e2b0000 0x7e2c0000
+console after the first op:
+exit 0

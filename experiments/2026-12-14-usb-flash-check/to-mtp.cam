@@ -1,0 +1,10 @@
+# Back to USB mode MTP without a replug: setting 82 = 4 in both values, read back, saved, then the restart.
+send app Set_CameraUserInfo 82 4
+send app Set_CameraInfo 82 4
+send app Get_CameraUserInfo 82
+expect value:4\b
+send app Get_CameraInfo 82
+expect value:4\b
+send prm psave 8
+expect status=0000
+send file reboot
