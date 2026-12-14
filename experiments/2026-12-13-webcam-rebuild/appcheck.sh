@@ -1,6 +1,8 @@
 #!/bin/sh
 # Camera run A1: the webcam from the shipped Mac app (the disk image CI makes), with no hands.
-#   appcheck.sh DMG [SECONDS [REPORT]]
+#   appcheck.sh DMG [SECONDS|rule [REPORT]]
+# SECONDS: a fixed run. rule: the pin-time run, which stops by camwebcam.stop_rule (at least 2 table wraps and the
+# body thermistor flat for 15 min, read from the app's report each minute) or FAILs at its 2 h cap.
 # Before: the camera has a webcam build, is plugged in (camera off, cable in, camera on) in USB mode MTP.
 # It starts the app from the disk image as EPM2Mod.app does (launch.sh, serve on port 8899), starts the webcam through
 # the app's own API, reads the OBS stream for SECONDS (default 60), closes the app as Close the installer does, and
@@ -9,6 +11,8 @@
 set -u
 DMG=$1
 RUN=${2:-60}
+RULE=
+[ "$RUN" = rule ] && { RULE=1; RUN=7200; }
 REPORT=${3:-$HOME/usb-live/a1-report.json}
 PORT=8899
 MNT=$(mktemp -d)
@@ -43,13 +47,32 @@ SEEN=$(api "http://127.0.0.1:$PORT/api/webcam")
 [ "$STATUS" = streaming ]; check "the webcam streams (A1.2): $SEEN" $?
 
 # OBS's address, read for RUN s as OBS reads it: each picture's arrival time and the size of the last one
-READ=$(RUN="$RUN" UV_CACHE_DIR="$DEST/.uv/cache" UV_PYTHON_INSTALL_DIR="$DEST/.uv/python" \
+VERDICT="$REPORT.verdict"
+rm -f "$VERDICT"
+READ=$(RUN="$RUN" RULE="$RULE" TOKEN="$TOKEN" PORT="$PORT" VERDICT="$VERDICT" PYTHONPATH="$DEST/cli/src" \
+  UV_CACHE_DIR="$DEST/.uv/cache" UV_PYTHON_INSTALL_DIR="$DEST/.uv/python" \
   "$DEST/.uv/bin/uv" run --no-project --python 3.12 python -c '
-import os, struct, time, urllib.request
+import json, os, struct, time, urllib.request
 run, times, size = float(os.environ["RUN"]), [], (0, 0)
+def judged(elapsed):
+    """The stop rule on the report of the app, once a minute in a rule run; False to go on."""
+    from epm2mod import camwebcam
+    ask = urllib.request.Request("http://127.0.0.1:%s/api/webcam/report" % os.environ["PORT"],
+                                 headers={"X-EPM2-Token": os.environ["TOKEN"]})
+    with urllib.request.urlopen(ask, timeout=30) as got:
+        verdict, why = camwebcam.stop_rule(json.load(got)["samples"], elapsed)
+    if verdict == "continue":
+        return False
+    open(os.environ["VERDICT"], "w").write(f"{verdict} {why}\n")
+    return True
 with urllib.request.urlopen("http://127.0.0.1:8484/stream.mjpg", timeout=30) as answer:
-    end = time.monotonic() + run
+    began = time.monotonic()
+    end, checked = began + run, began
     while time.monotonic() < end:
+        if os.environ["RULE"] and time.monotonic() - checked >= 60:
+            checked = time.monotonic()
+            if judged(checked - began):
+                break
         head = answer.readline()
         if not head:
             break
@@ -85,9 +108,25 @@ SKIPPED=$(echo "$SEEN" | sed -n 's/.*"skipped": *\([0-9]*\).*/\1/p')
 [ -n "$BEFORE" ] && [ "$BEFORE" = "$AFTER" ] && [ "${SKIPPED:-0}" -gt 0 ]
 check "the card's free space is the same before and after: $BEFORE -> $AFTER bytes, $SKIPPED movie writes skipped (A1.9)" $?
 # the session's report, with a temperature sample a minute (draw it with tools/webcam-report/graph.py)
-api "http://127.0.0.1:$PORT/api/webcam/report" > "$REPORT"
+api "http://127.0.0.1:$PORT/api/webcam/report" > "$REPORT.app"
+# the setup beside the report: the Mac, and whether the camera is on a port of the Mac or behind a hub
+MAC="$(sw_vers -productName) $(sw_vers -productVersion) $(sysctl -n hw.model) $(uname -m)"
+CHAIN=$(ioreg -p IOUSB -w0 | sed -n '1,/E-PM2@/p' | grep -E '^[ |]*\+-o' | tail -n 3 | sed 's/^[ |]*+-o //; s/  <.*//' | paste -sd '>' -)
+SETUP="$MAC" CHAIN="$CHAIN" VERDICTFILE="$VERDICT" PYTHONPATH="$DEST/cli/src" UV_CACHE_DIR="$DEST/.uv/cache" \
+  UV_PYTHON_INSTALL_DIR="$DEST/.uv/python" "$DEST/.uv/bin/uv" run --no-project --python 3.12 python -c '
+import json, os, sys
+r = json.load(open(sys.argv[1]))
+r["setup"] = {"mac": os.environ["SETUP"], "usb": os.environ["CHAIN"], "app": sys.argv[3]}
+v = os.environ["VERDICTFILE"]
+r["stop_rule"] = open(v).read().strip() if os.path.exists(v) else None
+json.dump(r, open(sys.argv[2], "w"), indent=1)
+' "$REPORT.app" "$REPORT" "$DMG" && rm -f "$REPORT.app"
 SAMPLES=$(grep -o '"body_celsius"' "$REPORT" | wc -l | tr -d ' ')
 [ "$SAMPLES" -ge $((RUN / 60)) ]; check "the report has $SAMPLES temperature samples, one a minute and at the end: $REPORT (A1.10)" $?
+if [ -n "$RULE" ]; then
+  RULED=$(cat "$VERDICT" 2>/dev/null || echo "none: the stream ended first")
+  case "$RULED" in pass*) true ;; *) false ;; esac; check "the stop rule: $RULED (A1.11)" $?
+fi
 
 api -X POST "http://127.0.0.1:$PORT/api/quit" >/dev/null
 for _ in $(seq 60); do kill -0 "$APP" 2>/dev/null || break; sleep 1; done

@@ -180,10 +180,13 @@ class Stream(unittest.TestCase):
         self.assertTrue(9.0 <= report.restarts[0] <= 13.0)
 
     def test_battery_every_minute(self) -> None:
-        """One battery line per BATTERY_CHECK s, with the level, vbat16 and vbat8."""
+        """One battery and one muxer line a snapshot, with the level, vbat16 and vbat8."""
         report, _ = session(130.0)
         lines = [(t, text) for t, text in report.lines if text.startswith("battery:")]
-        self.assertEqual(len(lines), 3)  # at the start, 60 s and 120 s
+        # one battery line a snapshot: the stream is a heavy phase, every 30 s, and the midpoint (the end has none)
+        snapshots = [x for x in report.samples if x["event"] != "end"]
+        self.assertEqual(len(lines), len(snapshots))
+        self.assertGreaterEqual(len(lines), 5)
         self.assertTrue(
             all(
                 "level 100 %" in text
@@ -193,10 +196,12 @@ class Stream(unittest.TestCase):
             )
         )
         muxer = [text for _, text in report.lines if text.startswith("muxer:")]
-        self.assertEqual(len(muxer), 3)
-        self.assertIn("video 64/53947 samples", muxer[0])
-        times = [t for t, _ in lines]
-        self.assertTrue(all(59.0 <= b - a <= 61.0 for a, b in zip(times, times[1:])))
+        self.assertEqual(len(muxer), len(snapshots))
+        self.assertRegex(muxer[-1], r"video \d+/53947 samples")  # the recording's count
+        # the timer's snapshots come every heavy_every s (the midpoint snapshot falls between two of them)
+        times = [x["at"] for x in report.samples if x["event"] == "interval"]
+        step = W.SNAPSHOTS.heavy_every
+        self.assertTrue(all(step - 1 <= b - a <= step + 1 for a, b in zip(times, times[1:])))
 
     def test_restart_survives_freed_samples(self) -> None:
         """Between two recordings the camera frees the samples: the run waits for the new ones, and logs each
@@ -340,7 +345,13 @@ class Stream(unittest.TestCase):
     def test_temperature_is_sampled_at_start_each_minute_and_at_the_end(self) -> None:
         report, _, error = self.heat([0x200])
         self.assertIsNone(error)
-        self.assertEqual(len(report.samples), 1 + 3 + 1)  # start, minutes 1 to 3, end
+        # the stream is a heavy phase: start, every 30 s, the midpoint, the end
+        events = [s["event"] for s in report.samples]
+        self.assertEqual(events[0], "start")
+        self.assertEqual(events[-1], "end")
+        self.assertIn("midpoint", events)
+        self.assertEqual(events.count("interval"), 6)  # 30, 60 ... 180 s
+        self.assertEqual({s["phase"] for s in report.samples}, {"stream"})
         first = report.samples[0]
         self.assertEqual(
             (first["sensor"], first["state"], first["warn"], first["lock"]),
@@ -568,6 +579,78 @@ class NoAdmin(unittest.TestCase):
     def test_no_sudo(self) -> None:
         """No string of the module names sudo."""
         self.assertNotIn("sudo", inspect.getsource(W))
+
+
+class Snapshot(unittest.TestCase):
+    """A table wrap and a photo each produce a snapshot with its event; the default is one place a plan overrides."""
+
+    def test_a_wrap_and_a_photo_each_snapshot(self) -> None:
+        ram, calls = FakeRam(), list[str]()
+        clock = Clock(ram)
+        session, report = W.Session(), W.Report()
+
+        def open_recorder() -> FakeRecorder:
+            recorder = FakeRecorder(ram, clock, calls)
+            recorder.table = 1500  # wraps after 50 s of frames
+            return recorder
+
+        def wait(s: float) -> None:
+            clock.wait(s)
+            if 70.0 <= clock() < 70.1:
+                session.photo()
+
+        W.run(open_recorder, StubDecoder(), W.Latest(), report, threading.Event(), seconds=100.0,
+              say=lambda _: None, clock=clock, wait=wait, session=session)
+        events = [s["event"] for s in report.samples]
+        self.assertIn("wrap", events)
+        self.assertIn("photo", events)
+        self.assertEqual([s["phase"] for s in report.samples if s["event"] == "photo"], ["photo"])
+
+    def test_a_plan_overrides_the_default(self) -> None:
+        ram, calls = FakeRam(), list[str]()
+        clock = Clock(ram)
+        report = W.Report()
+        plan = W.Snapshots(every=60.0, heavy_every=10.0, events=("start", "end"), features=("focus peaking",))
+        W.run(lambda: FakeRecorder(ram, clock, calls), StubDecoder(), W.Latest(), report, threading.Event(),
+              seconds=60.0, say=lambda _: None, clock=clock, wait=clock.wait, snapshots=plan)
+        events = [s["event"] for s in report.samples]
+        self.assertEqual(events.count("interval"), 5)  # 10 ... 50 s
+        self.assertNotIn("midpoint", events)
+        self.assertEqual(report.samples[0]["features"], ["focus peaking"])
+
+
+class StopRule(unittest.TestCase):
+    """The pin-time run's stop rule: two table wraps and a flat thermistor, or a FAIL at the 2 h cap."""
+
+    @staticmethod
+    def samples(minutes: int, body: object, wrap_every: int = 30) -> list[dict[str, object]]:
+        """One sample a minute; the video count wraps every ``wrap_every`` minutes; ``body(m)`` is the raw thermistor."""
+        return [
+            {"at": 60.0 * m, "body": body(m), "video_samples": (m % wrap_every) * 1798 + 10}  # type: ignore[operator]
+            for m in range(minutes + 1)
+        ]
+
+    def test_flat_after_two_wraps_passes(self) -> None:
+        warm = lambda m: 0x200 - min(m, 40)  # warms for 40 min, then flat  # noqa: E731
+        verdict, why = W.stop_rule(self.samples(61, warm), 61 * 60)
+        self.assertEqual(verdict, "pass")
+        self.assertIn("2 table wraps", why)
+
+    def test_flat_but_one_wrap_goes_on(self) -> None:
+        verdict, _ = W.stop_rule(self.samples(45, lambda m: 0x1E0), 45 * 60)
+        self.assertEqual(verdict, "continue")
+
+    def test_still_warming_goes_on_then_fails_at_the_cap(self) -> None:
+        rising = lambda m: 0x200 - m // 3  # one count every 3 minutes  # noqa: E731
+        self.assertEqual(W.stop_rule(self.samples(90, rising), 90 * 60)[0], "continue")
+        verdict, why = W.stop_rule(self.samples(120, rising), W.STOP_CAP)
+        self.assertEqual(verdict, "fail")
+        self.assertIn("-0.33", why)  # the slope in counts a minute
+        self.assertIn("cap", why)
+
+    def test_the_flat_test_needs_fifteen_minutes(self) -> None:
+        self.assertIsNone(W.raw_slope(self.samples(10, lambda m: 0x1E0)))
+        self.assertEqual(W.raw_slope(self.samples(20, lambda m: 0x1E0)), 0.0)
 
 
 class Boundary(unittest.TestCase):

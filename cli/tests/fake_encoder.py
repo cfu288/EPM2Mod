@@ -132,6 +132,8 @@ class FakeRecorder:
         #: press.
         self.ready_after, self.start_latency, self.ended_at = 0.77, 0.47, 0.0
         self.limit = 47850
+        #: The muxer's video table capacity (53,947 on the camera); a test shrinks it to see a wrap.
+        self.table = 53947
         #: The image sensor's raw readings, one a minute (lower is hotter); 0x200 is cool.
         self.sensor = [0x200]
         #: The link a tether run uses (``camwebcam.Session``), and what the shutter does.
@@ -171,8 +173,12 @@ class FakeRecorder:
         return self.limit - self.ram.number
 
     def muxer(self) -> str:
-        """The muxer line, as the camera's would read early in a recording."""
-        return "video 64/53947 samples, 5/3597 chunks, audio 51/45000 samples, 4/3750 chunks, writes skipped 0"
+        """The muxer line: the video count is the recording's frames, wrapped at ``table`` (webcam-5's gates)."""
+        video = self.ram.number % self.table
+        return (
+            f"video {video}/{self.table} samples, 5/3597 chunks, audio 51/45000 samples, 4/3750 chunks, "
+            "writes skipped 0"
+        )
 
     def temperature(self) -> Temperature:
         """The camera's temperatures: ``sensor`` (a list consumed one reading a call, the last kept) at this body's

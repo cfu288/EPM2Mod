@@ -48,6 +48,12 @@ def series(report: dict[str, Any]) -> dict[str, Any]:
         "fps": [r["fps"] for r in rows],
         "gap": [r["gap"] for r in rows],
         "warning": any(r["state"] in ("WARNING", "LOCK") for r in rows),
+        # the snapshots an event triggered (a table wrap, a photo, a restart, a reconnect, a state change, ...)
+        "events": [
+            (r["at"] / 60, celsius(r["sensor"]), r["event"])
+            for r in rows
+            if r.get("event", "interval") != "interval"
+        ],
         # the share of each heap pool's bitmap that is set (sc heapshow), when the report has it
         "heap": {
             pool: [
@@ -151,6 +157,26 @@ def draw(report: dict[str, Any], out: Path) -> None:
                 textcoords="offset points",
                 color=MUTED,
                 fontsize=8,
+            )
+    if s["events"]:
+        heat.scatter(
+            [m for m, _, _ in s["events"]],
+            [v for _, v, _ in s["events"]],
+            s=36,
+            color=INK,
+            zorder=3,
+            label="event snapshot",
+        )
+        for minute, value, name in s["events"]:
+            heat.annotate(
+                name,
+                (minute, value),
+                xytext=(0, 6),
+                textcoords="offset points",
+                ha="center",
+                fontsize=7,
+                color=MUTED,
+                rotation=90,
             )
     heat.set_ylabel("°C")
     heat.legend(loc="lower right", frameon=False)

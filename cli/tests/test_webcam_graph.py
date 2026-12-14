@@ -78,6 +78,12 @@ class Numbers(unittest.TestCase):
         self.assertAlmostEqual(heap["middle"][0], 100 * 216 / 512)
         self.assertGreater(heap["small"][-1], heap["small"][0])  # a trend shows
 
+    def test_event_snapshots_are_marked(self) -> None:
+        r = report()
+        r["samples"][31]["event"] = "wrap"
+        r["samples"][62]["event"] = "photo"
+        self.assertEqual([e[2] for e in graph.series(r)["events"]], ["wrap", "photo"])
+
     def test_no_samples(self) -> None:
         self.assertEqual(
             graph.summary({"samples": []}), "no temperature samples in this report"

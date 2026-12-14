@@ -58,6 +58,37 @@ LIFTED = 1_000_000
 #: How often the run logs the battery (s). The level stays at 100 for most of a charge (camera recend2 2026-12-13), so
 #: the raw vbat16 is logged with it, to learn the discharge curve that a low-battery stop needs.
 BATTERY_CHECK = 60.0
+
+
+@dataclass(frozen=True)
+class Snapshots:
+    """When a run snapshots its side effects (``sample``): every ``every`` s, every ``heavy_every`` s during a heavy
+    phase, and at each event of ``events``. Each snapshot carries the event that triggered it (``interval`` for the
+    timer), the phase and the features the plan turned on. A run's plan overrides this default (``run``).
+    """
+
+    every: float = 60.0
+    heavy_every: float = 30.0
+    #: The phases snapshotted densely: the stream itself, and a photo taken during it.
+    heavy: tuple[str, ...] = ("stream", "photo")
+    events: tuple[str, ...] = (
+        "start",
+        "end",
+        "wrap",
+        "photo",
+        "restart",
+        "reconnect",
+        "state",
+        "midpoint",
+    )
+    #: Features the plan turned on (focus peaking, Level Gauge): tagged on each snapshot.
+    features: tuple[str, ...] = ()
+
+
+#: The default every run takes.
+SNAPSHOTS = Snapshots()
+
+
 #: W4: the longest gap between two served frames of a run with no restart (0.29 s in the camera runs of 2026-12-13,
 #: outside the restarts).
 GAP_MAX = 0.5
@@ -496,11 +527,12 @@ def send_mjpeg(
                 + jpeg
                 + b"\r\n"
             )
-            report.clients[who] += 1
+            report.clients[who] = report.clients.get(who, 0) + 1
     except (BrokenPipeError, ConnectionResetError):
         pass
     finally:
-        report.active[who] -= 1
+        # a new session's report.reset() may have emptied the counts while this client streamed
+        report.active[who] = report.active.get(who, 1) - 1
 
 
 def serve(latest: Latest, report: Report, port: int) -> http.server.ThreadingHTTPServer:
@@ -597,6 +629,7 @@ def run(
     wait: Callable[[float], None] = time.sleep,
     segment: float = SEGMENT,
     session: Session | None = None,
+    snapshots: Snapshots = SNAPSHOTS,
 ) -> None:
     """Stream until ``stop`` is set or ``seconds`` passed (0: no limit); write what happened into ``report``.
 
@@ -614,6 +647,7 @@ def run(
         say: Where the timed lines go (stderr).
         clock, wait: Time, for tests.
         session: Gets the running recorder, for a tether run alongside (``Session``).
+        snapshots: When the side effects are snapshotted (``SNAPSHOTS`` unless the run's plan says otherwise).
 
     Raises:
         StartError: The first start failed: one sentence with the cause and the fix.
@@ -674,9 +708,11 @@ def run(
                 line(
                     "start: recording, card writes off"
                 )  # _stream samples the temperature at once
+                opening = "start"
                 if down:
                     report.reconnects.append((down, clock() - began))
                     line("reconnect: streaming again")
+                    opening = "reconnect"
                 first, down = False, 0.0
                 _stream(
                     recorder,
@@ -691,9 +727,21 @@ def run(
                     wait,
                     segment,
                     session,
+                    snapshots,
+                    opening,
                 )
                 with contextlib.suppress(TooHot):  # the session ends now anyway
-                    sample(recorder, report, recorder.battery(), line, clock() - began)
+                    sample(
+                        recorder,
+                        report,
+                        recorder.battery(),
+                        line,
+                        clock() - began,
+                        recorder.muxer(),
+                        "end",
+                        "stream",
+                        snapshots.features,
+                    )
                 skipped, report.switch_after = recorder.finish()
                 report.skipped += skipped
                 report.free_after = recorder.free_bytes()
@@ -743,6 +791,8 @@ def _stream(
     wait: Callable[[float], None],
     every: float = SEGMENT,
     session: Session | None = None,
+    snapshots: Snapshots = SNAPSHOTS,
+    opening: str = "start",
 ) -> None:
     """Follow one recording session until ``stop`` or ``seconds``; restart and resume the recording as needed."""
     first = find_samples(recorder.peek)
@@ -759,7 +809,33 @@ def _stream(
     seen = ""  # the last camera state logged during a restart
     checked = clock()  # when the frame count was last read
     lift = True  # False once the camera refused nolimit
-    powered = clock() - BATTERY_CHECK  # when the battery was last logged
+    powered = (
+        clock() - snapshots.every
+    )  # when the side effects were last snapshotted: the first poll does it
+    counted: int | None = (
+        None  # the video sample count at the last frame check (a drop is a table wrap)
+    )
+    midpoint = False  # the run's midpoint snapshot is taken
+
+    def snap(event: str, phase: str) -> None:
+        """One side-effect snapshot, when ``snapshots`` asks for its event (the timer's always)."""
+        if event != "interval" and event not in snapshots.events:
+            return
+        battery, muxer = recorder.battery(), recorder.muxer()
+        line(f"battery: {battery}")
+        line(f"muxer: {muxer}")
+        sample(
+            recorder,
+            report,
+            battery,
+            line,
+            clock() - began,
+            muxer,
+            event,
+            phase,
+            snapshots.features,
+        )
+
     photo: tuple[float, bool] | None = (
         None  # a photo's restart in progress: when it was asked, taken
     )
@@ -780,6 +856,10 @@ def _stream(
         elif ended is None and clock() - checked >= FRAMES_CHECK:
             checked = clock()
             left = recorder.frames_left()
+            count = _count(recorder.muxer(), "video")
+            if counted is not None and count is not None and count < counted:
+                snap("wrap", "stream")  # the muxer's table started again (webcam-5)
+            counted = count
             if left < LIFTED and reader.last >= 30 and lift:
                 # the camera sets the limit at each start, from the frame count 30 on it stays (camera code 0x7E6EDE08)
                 if recorder.lift_limit():
@@ -791,12 +871,16 @@ def _stream(
                         "limit: not lifted by this firmware; the recording restarts before it"
                     )
             due = left <= MARGIN_FRAMES
-        if ended is None and clock() - powered >= BATTERY_CHECK:
-            powered = clock()
-            battery = recorder.battery()
-            line(f"battery: {battery}")
-            line(f"muxer: {recorder.muxer()}")
-            sample(recorder, report, battery, line, clock() - began)
+        phase = "photo" if photo is not None else "stream"
+        interval = (
+            snapshots.heavy_every if phase in snapshots.heavy else snapshots.every
+        )
+        if ended is None and clock() - powered >= interval:
+            snap(opening if opening else "interval", phase)
+            powered, opening = clock(), ""
+        if seconds and not midpoint and clock() - began >= seconds / 2:
+            midpoint = True
+            snap("midpoint", phase)
         if due:
             # the reader keeps polling through the restart: the samples hold only 2 s, and a restart that blocked
             # the reader for 5 s lost the new recording's first second (camera R1b 2026-12-13, frames 1-28)
@@ -853,9 +937,11 @@ def _stream(
                     report.photos.append((photo[0] - began, clock() - began, photo[1]))
                     line(f"photo: streaming again after {clock() - photo[0]:.2f} s")
                     photo = None
+                    snap("photo", "photo")
                 else:
                     report.restarts.append(clock() - began)
                     line("restart: planned, before the camera's own end")
+                    snap("restart", "stream")
                 ended, segment = None, clock()
         report.missed = reader.missed
         if session is not None:
@@ -868,6 +954,62 @@ def _stream(
 LOCK_MARGIN = 7
 
 
+def _count(muxer: str, track: str) -> int | None:
+    """A track's sample count from the muxer's line (``video 64/53947 samples``), or None."""
+    found = re.search(rf"{track} (\d+)/\d+ samples", muxer)
+    return int(found.group(1)) if found else None
+
+
+#: The pin-time run's stop rule: at least ``STOP_WRAPS`` video table wraps, and the body thermistor flat over the last
+#: ``FLAT_MINUTES`` (the least-squares slope of its raw counts under ``FLAT_SLOPE`` counts a minute: one count per ten
+#: minutes); ``STOP_CAP`` s at most.
+STOP_WRAPS, FLAT_MINUTES, FLAT_SLOPE, STOP_CAP = 2, 15, 0.1, 7200.0
+
+
+def wraps(samples: list[dict[str, Any]]) -> int:
+    """How often the video sample count fell from one sample to the next: the table wrapped (webcam-5)."""
+    counts: list[int] = [
+        s["video_samples"] for s in samples if s.get("video_samples") is not None
+    ]
+    return len([1 for a, b in zip(counts, counts[1:]) if b < a])
+
+
+def raw_slope(
+    samples: list[dict[str, Any]], minutes: float = FLAT_MINUTES
+) -> float | None:
+    """The least-squares slope of the raw body thermistor over the last ``minutes``, in counts a minute; None with
+    fewer than 3 samples there or a span under ``minutes``."""
+    if not samples:
+        return None
+    end = samples[-1]["at"]
+    rows = [(s["at"] / 60, s["body"]) for s in samples if s["at"] >= end - 60 * minutes]
+    if len(rows) < 3 or rows[-1][0] - rows[0][0] < minutes - 1:
+        return None
+    mean_t = sum(t for t, _ in rows) / len(rows)
+    mean_v = sum(v for _, v in rows) / len(rows)
+    spread = sum((t - mean_t) ** 2 for t, _ in rows)
+    return (
+        sum((t - mean_t) * (v - mean_v) for t, v in rows) / spread if spread else None
+    )
+
+
+def stop_rule(samples: list[dict[str, Any]], elapsed: float) -> tuple[str, str]:
+    """Decide the pin-time run: ("continue", why), ("pass", why) or ("fail", why), from the samples alone.
+
+    Pass: at least ``STOP_WRAPS`` table wraps and the thermistor flat (``raw_slope`` under ``FLAT_SLOPE`` in size).
+    Fail: ``STOP_CAP`` reached first; the reason names the wraps and the slope.
+    """
+    count, slope = wraps(samples), raw_slope(samples)
+    shown = "unknown" if slope is None else f"{slope:+.3f} counts a minute"
+    why = f"{count} table wraps, thermistor slope over the last {FLAT_MINUTES} min {shown}"
+    flat = slope is not None and abs(slope) < FLAT_SLOPE
+    if count >= STOP_WRAPS and flat:
+        return "pass", why
+    if elapsed >= STOP_CAP:
+        return "fail", why + f" at the {STOP_CAP:.0f} s cap"
+    return "continue", why
+
+
 class TooHot(StartError):
     """The camera is about to switch itself off from heat: the session ends first, with its restores."""
 
@@ -878,8 +1020,12 @@ def sample(
     battery: str,
     line: Callable[[str], None],
     at: float,
+    muxer: str = "",
+    event: str = "interval",
+    phase: str = "stream",
+    features: tuple[str, ...] = (),
 ) -> None:
-    """One temperature sample next to the battery: logged, kept in ``report.samples`` with the last minute's frame
+    """One temperature sample next to the battery and the muxer's table counts: logged, kept in ``report.samples`` with the last minute's frame
     rate and longest gap, and judged: WARNING is shown, a sensor near its lock threshold ends the session.
 
     Raises:
@@ -890,7 +1036,9 @@ def sample(
     line(f"temperature: {reading.line()}")
     heap = recorder.heap()
     line("heap: " + ", ".join(f"{k} {v}" for k, v in heap.items()))
-    seen = [r[1] for r in report.frames if r[1] >= at - BATTERY_CHECK]
+    # the window since the last snapshot (a minute, half a minute in a heavy phase, or less at an event)
+    since = report.samples[-1]["at"] if report.samples else at - BATTERY_CHECK
+    seen = [r[1] for r in report.frames if r[1] >= since]
     gaps = [b - a for a, b in zip(seen, seen[1:])]
     vbat = re.search(r"vbat16 0x([0-9A-F]+)", battery)
     report.samples.append(
@@ -911,6 +1059,14 @@ def sample(
             ),
             "gap": round(max(gaps, default=0.0), 3),
             "heap": heap,
+            # the muxer's video and audio sample counts (a drop is a table wrap, webcam-5) and the reconnects so far
+            "video_samples": _count(muxer, "video"),
+            "audio_samples": _count(muxer, "audio"),
+            "reconnects": len(report.reconnects),
+            # what triggered this snapshot, the phase, the features the plan turned on
+            "event": event,
+            "phase": phase,
+            "features": list(features),
         }
     )
     if reading.state == "LOCK" or reading.sensor <= reading.lock + LOCK_MARGIN:
@@ -923,6 +1079,10 @@ def sample(
         )
     if reading.state == "WARNING" or reading.level >= 2:
         report.warning = True
+    if len(report.samples) > 1 and report.samples[-2]["state"] != reading.state:
+        report.samples[-1]["event"] = (
+            "state" if event == "interval" else f"{event}, state"
+        )
 
 
 def _follow(peek: Peek, old: FrameReader, clock: Callable[[], float]) -> FrameReader:
