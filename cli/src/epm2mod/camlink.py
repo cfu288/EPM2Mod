@@ -188,6 +188,11 @@ class PtpTransport:
 CLASSES = {"storage": camshell.PID, "mtp": camshell.MTP_PID}
 
 
+def storage_shell() -> bool:
+    """Return whether this computer can open a shell in USB mode Storage: macOS needs root (pyusb), others not."""
+    return sys.platform != "darwin" or os.geteuid() == 0
+
+
 def connect(allow: camshell.AllowList, mode: str) -> PtpTransport | None:
     """Open the camera in USB mode ``mode`` (``storage`` or ``mtp``) on this computer.
 
@@ -205,7 +210,7 @@ def connect(allow: camshell.AllowList, mode: str) -> PtpTransport | None:
 
         if mode == "mtp":
             return macptp.open_mtp(allow)
-        if os.geteuid() != 0:
+        if not storage_shell():
             if macptp.camera_on_usb(camshell.PID):
                 return None
             raise UnavailableError("no camera 07b4:012e on USB")

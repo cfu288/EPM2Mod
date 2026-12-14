@@ -1038,7 +1038,7 @@ epm2mod camera usb-switch [-h] {storage,mtp}
 |---|---|---|
 | `mode` | storage: the card as a disk; mtp: MTP, which macOS reaches without admin rights |  |
 
-- Exit 6: no camera in either mode, a firmware without usb-tools, the save failed, or the camera did not come back in the new mode within 20 s.
+- Exit 6: no camera in either mode, a firmware without usb-tools, the save failed, the camera did not come back in the new mode within 20 s, or (storage) this computer has no shell in USB mode Storage.
 
 Examples:
 

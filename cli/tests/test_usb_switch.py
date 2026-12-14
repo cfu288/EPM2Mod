@@ -219,6 +219,16 @@ class Command(unittest.TestCase):
         self.assertIn("usb-switch: back as mtp", text)
         self.assertEqual(camera.usb, "mtp")
 
+    def test_storage_without_a_shell_there_refuses_and_stays_in_mtp(self) -> None:
+        camera = FakeCamera()
+        camera.usb, camera.settings[82], camera.flash[82] = "mtp", [4, 4], 4
+        with mock.patch.object(sys, "platform", "darwin"), mock.patch("os.geteuid", lambda: 501, create=True):
+            status, text = self.run_cli(camera, "camera", "usb-switch", "storage")
+        self.assertEqual(status, 6, text)
+        self.assertIn("not switched: this computer has no shell in USB mode Storage", text)
+        self.assertEqual(camera.usb, "mtp")
+        self.assertEqual(camera.settings[82], [4, 4])
+
     def test_a_failure_exits_6(self) -> None:
         camera = FakeCamera()
         camera.restarts = False

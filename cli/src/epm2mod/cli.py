@@ -765,8 +765,8 @@ COMMANDS: dict[str, Command] = {
             ("epm2mod camera usb-switch mtp", "epm2mod camera usb-switch storage"),
             {},
             {
-                6: "no camera in either mode, a firmware without usb-tools, the save failed, or the camera did not "
-                "come back in the new mode within 20 s"
+                6: "no camera in either mode, a firmware without usb-tools, the save failed, the camera did not "
+                "come back in the new mode within 20 s, or (storage) this computer has no shell in USB mode Storage"
             },
         ),
         Command(
@@ -1812,6 +1812,13 @@ def _cam_usb_switch(args: argparse.Namespace, ctx: Context) -> int:
 
     allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
     now, link = camlink.connect_any(allow)
+    if args.mode == "storage" and now != "storage" and not camlink.storage_shell():
+        link.close()
+        # Without a shell in Storage, usb-switch mtp cannot switch back: the camera would wait for a replug.
+        raise camrecipes.SwitchFailed(
+            "not switched: this computer has no shell in USB mode Storage, so it could not switch the camera "
+            "back to MTP; on macOS run the command as root"
+        )
     cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
     try:
         if now == "mtp":
