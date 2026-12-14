@@ -584,13 +584,16 @@ class CameraEnv(Env):
         and information planes; else 'FAIL: ...', or 'SKIP: ...' without an emulator on this machine.
         """
         try:
-            lab = EmulatorEnv(self.build).run_script(name).lab
+            replay = EmulatorEnv(self.build).run_script(name)
         except Exception as error:  # no stock firmware or emulator set up here
             return f"SKIP: no emulator on this machine to replay {name} ({error})"
-        if lab is None:
-            return f"SKIP: the emulator gave no lab run of {name}"
+        if (
+            replay.lab is None
+        ):  # the check's last lines say why (no stock firmware, a refused line)
+            tail = " | ".join(replay.output.strip().splitlines()[-3:])
+            return f"SKIP: the emulator gave no lab run of {name}: {tail}"
         try:
-            why = same_screen(REPORTS / name, lab / "cardout", stop)
+            why = same_screen(REPORTS / name, replay.lab / "cardout", stop)
         except (
             subprocess.CalledProcessError
         ) as error:  # a grab file of the wrong length, as a stale MTP object
