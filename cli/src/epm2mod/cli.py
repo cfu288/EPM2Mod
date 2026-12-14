@@ -1463,21 +1463,50 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
             connect, lambda link: camrecipes.Cam(link, say=say)
         )
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    jpegs = lutcheck.run(
-        card,
-        storage,
-        connect,
-        lutcheck.pack(slots),
-        raw,
-        checkout.output_folder() / "lut-check-backup" / stamp,
-        say,
-    )
+    try:
+        jpegs = lutcheck.run(
+            card,
+            storage,
+            connect,
+            lutcheck.pack(slots),
+            raw,
+            checkout.output_folder() / "lut-check-backup" / stamp,
+            say,
+        )
+    except (Epm2ModError, KeyboardInterrupt) as error:
+        # a run that stops is a camera result too: its log lines say FAIL and why
+        _lut_log(args, ctx, False, f"stopped: {error or 'Ctrl-C'}")
+        raise
     kept = checkout.output_folder() / "lut-check" / stamp
     lutcheck.save_jpegs(jpegs, kept)
     say(
         f"the JPEGs are in {kept}: lut camera-check --score and lut refit-model read them"
     )
     return _lut_report(args, ctx, jpegs, slots, model, tables)
+
+
+def _lut_log(
+    args: argparse.Namespace, ctx: Context, passed: bool, why: str
+) -> list[str]:
+    """Return the camera-log lines of a check (PASS or FAIL, the commit, and why it stopped), and add them to
+    ``--log`` when it is given (a ``~`` in its path is the home folder)."""
+    from . import lutcheck
+
+    checkout = ctx.checkout()
+    commit = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=checkout.root,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    files = [(checkout.relative(p), p) for p in lutcheck.checked_files()]
+    lines = lutcheck.evidence(
+        files, passed, f"commit {commit}" + (f": {why}" if why else "")
+    )
+    if args.log:
+        with Path(args.log).expanduser().open("a", encoding="utf-8") as log:
+            log.write("\n".join(lines) + "\n")
+    return lines
 
 
 def _lut_report(
@@ -1495,17 +1524,7 @@ def _lut_report(
     layout = testraw.load_layout(checkout.location("lut_layout"))
     accuracy = lutcheck.load_accuracy(checkout.location("lut_accuracy"))
     result = lutcheck.score(jpegs, slots, layout, model, tables, accuracy)
-    commit = subprocess.run(
-        ["git", "rev-parse", "--short", "HEAD"],
-        cwd=checkout.root,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-    files = [(checkout.relative(p), p) for p in lutcheck.checked_files()]
-    lines = lutcheck.evidence(files, result.passed, f"commit {commit}")
-    if args.log:
-        with Path(args.log).open("a", encoding="utf-8") as log:
-            log.write("\n".join(lines) + "\n")
+    lines = _lut_log(args, ctx, result.passed, "")
     if args.json:
         _document(args.command_name, result.passed, **result.to_json())
     else:
