@@ -39,6 +39,8 @@ SAMPLE_S = 60.0
 HEAVY_S = 30.0
 RESULTS = pytest.StashKey[list[dict[str, Any]]]()
 MAIN = pytest.StashKey[pytest.TestReport]()
+#: The build under test, as the session's environment resolved it.
+BUILD = pytest.StashKey[str]()
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -116,6 +118,9 @@ def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
         # the camera's default is the build it reports (envs.build_of_label); the others' is the pinned build
         build = config.getoption("build") or ("" if name == "camera" else _pinned())
         _envs[name] = ENVS[name](build)
+        config.stash[BUILD] = _envs[
+            name
+        ].build  # the camera's own when --build is not given
     made = _envs[name]
     record: dict[str, Any] = {"env": name, "before": made.snapshot(), "samples": []}
     table = made.table()  # every setting the check changed is written back after it
@@ -238,7 +243,7 @@ def pytest_terminal_summary(terminalreporter: Any, config: pytest.Config) -> Non
     if config.getoption("record"):
         path = write_record(
             config.getoption("record"),
-            config.getoption("build") or _pinned(),
+            config.stash.get(BUILD, "") or config.getoption("build") or _pinned(),
             config.getoption("sha256"),
             results,
         )
