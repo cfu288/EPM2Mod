@@ -883,8 +883,10 @@ WEBCAM_LABELS = {
     "2027.02.06": "webcam-3",
     "2027.02.07": "webcam-5",
 }
-#: The build to flash for the webcam (camera long run 2026-12-13: 2,402 s with no restart).
-WEBCAM_BUILD, WEBCAM_LABEL = "webcam-2", "2027.02.04"
+#: The firmware a camera needs for the webcam when the installer's own build has none: the newest webcam build (labels
+#: are build dates), so the date the page names follows each new webcam build.
+WEBCAM_LABEL = max(WEBCAM_LABELS)
+WEBCAM_BUILD = WEBCAM_LABELS[WEBCAM_LABEL]
 
 
 def webcam_build(specs: Sequence[str]) -> bool:

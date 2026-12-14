@@ -115,7 +115,7 @@ class Card(unittest.TestCase):
             with self.assertRaises(M.WrongFirmware) as raised:
                 rec.start()
             self.assertIn(named, str(raised.exception))
-            self.assertIn("EPM2Mod 2027.02.04", str(raised.exception))  # the date, not a build name (X5)
+            self.assertIn(f"EPM2Mod {M.WEBCAM_LABEL}", str(raised.exception))  # the date, not a build name (X5)
             self.assertFalse(any(kind == "live" for kind, _ in link.log))
 
     def test_webcam_labels_match_the_builds(self) -> None:
@@ -127,6 +127,9 @@ class Card(unittest.TestCase):
                 builds[doc["label"]] = path.stem
         self.assertEqual(builds, M.WEBCAM_LABELS)
         self.assertEqual(M.WEBCAM_LABELS[M.WEBCAM_LABEL], M.WEBCAM_BUILD)
+        # the date the page names is the newest webcam build's, webcam-5 (2027.02.07) since 2026-12-14
+        self.assertEqual(M.WEBCAM_LABEL, max(builds))
+        self.assertEqual(M.Firmware().need, max(builds))
         self.assertTrue(M.webcam_build(["data/specs/usb-tools-10.json"]))
         self.assertFalse(M.webcam_build(["data/specs/usb-tools-8.json", "data/specs/log-menu-4.json"]))
 
