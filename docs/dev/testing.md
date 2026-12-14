@@ -176,7 +176,9 @@ After the run, the test suite decides it from the saved run file. The suite is o
 - unit: one function, no camera;
 - component: one part with test doubles, such as the fake camera or a single hook in the emulator lab;
 - integration: the whole firmware in the emulator, or the app with the command-line tool and the packaging;
-- e2e: the real camera, with the sub-markers soak and stress.
+- e2e: the real camera. The long e2e runs (the 1-hour and 4-hour webcam runs) carry pytest's `slow` marker. The stress tests are one file of e2e tests.
+
+A check that only hands can do skips with the reason "needs the rig". CI's lint step runs the document and writing linters.
 
 The environments are fixtures. CI runs the unit and component levels on every pull request and the integration level on firmware pull requests. The e2e level runs only when asked for, never in CI. The folders of the levels come with the webcam work.
 
