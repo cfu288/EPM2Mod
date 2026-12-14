@@ -64,8 +64,10 @@ def _recompute() -> tuple[bool, str]:
     from epm2mod import camrun, camscript
 
     text = 'test t\ncriteria A\nstep "s"\n  set 447 1\n  expect get 447 == 1 [A]\n'
+    camera = FakeCamera()
+    camera.gui = camrun.STILL_LIVE_VIEW
     run, _ = camrun.run(
-        FakeCamera().link(),
+        camera.link(),
         source(text.split('step "s"\n')[1]),
         FORM,
         WORDS,
@@ -101,10 +103,17 @@ def _invariance() -> tuple[bool, str]:
         {"shutter": 1},
         [{"event": "fw_error", "args": {"code": "0x12345678"}}],
     )
-    ok = all(v == "" for v in same.values()) and all(
-        changed[k] for k in ("SHUT", "SETS", "LOG")
+    # as saved and read back (JSON: the table's keys become strings), a declared change is not reported (run 1)
+    saved = json.loads(json.dumps({**before, "table": {1: "1,1"}}))
+    declared = envs.invariance(
+        json.loads(json.dumps(before)), saved, {"settings": [1]}, []
     )
-    return ok, f"unchanged {same}, changed {changed}"
+    ok = (
+        all(v == "" for v in same.values())
+        and all(changed[k] for k in ("SHUT", "SETS", "LOG"))
+        and declared["SETS"] == ""
+    )
+    return ok, f"unchanged {same}, changed {changed}, declared {declared['SETS']!r}"
 
 
 def _restore() -> tuple[bool, str]:

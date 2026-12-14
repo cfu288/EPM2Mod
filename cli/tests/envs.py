@@ -468,6 +468,9 @@ class CameraEnv(Env):
             }
             before = {"table": settings_table(self.settings()), **self.snapshot()}
             handles = camprim.object_handles(self.link)
+            before["card"] = sorted(
+                camprim.object_info(self.link, h).name for h in handles
+            )
             try:
                 with camrecipes.settings_for(self.cam, {camrecipes.DEBUG_LOG: 1}):  # type: ignore[arg-type]
                     steps = {i: o.step for i, o in enumerate(test.ops)}
@@ -507,12 +510,27 @@ class CameraEnv(Env):
                 "after": after,
                 "photos": photos,
                 "restored": restored,
+                "cable": {
+                    "lines": notes.lines,
+                    "stopped": notes.stopped,
+                    "stopped_op": notes.stopped_op,
+                    "skipped": notes.skipped,
+                    "card_only": notes.card_only,
+                },
             }
             path = REPORTS / f"{name}.json"
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(record, indent=1, default=str))
             saved_record = json.loads(path.read_text())
             per = recompute(saved_record, saved_record["source"])
+            left = card_only(saved_record)
+            for cid in per:
+                if cid in left:
+                    per[cid] = f"SKIP: {left[cid]}"
+                elif per[cid] == "NO RECORD" and saved_record["cable"]["stopped"]:
+                    per[cid] = (
+                        f"NO RECORD: the run stopped, {saved_record['cable']['stopped']}"
+                    )
             events = [e for step in saved_record["events"].values() for e in step]
             want = EXPECTED.get(RUN_KEYS.get(name, ""), {})
             for cid, why in invariance(
@@ -520,12 +538,25 @@ class CameraEnv(Env):
             ).items():
                 per[cid] = "PASS" if not why else f"FAIL: {why}"
             for (script, cid), check in PHOTO_CHECKS.items():
-                if script == name:
+                if script == name and not per[cid].startswith("SKIP"):
                     why = check(saved_record["photos"])
                     if why:
                         per[cid] = f"FAIL: {why}"
+            for (script, cid), (file, present) in CARD_NEEDS.items():
+                if (
+                    script == name
+                    and (file in saved_record["before"]["card"]) != present
+                ):
+                    per[cid] = (
+                        f"SKIP: the run needs {file} {'on' if present else 'off'} the card, which no cable line "
+                        "changes: the card runner's run prepares the card"
+                    )
             for cid, stop in SCREEN_CHECKS.get(name, {}).items():
-                per[cid] = self.screen(name, stop) or per.get(cid, "PASS")
+                per[cid] = (
+                    "SKIP: " + GRAB_SKIP
+                    if saved_record["cable"]["skipped"]
+                    else self.screen(name, stop) or per.get(cid, "PASS")
+                )
             worn = budget(
                 BUDGETS.get(name, Budget("")),
                 saved_record["before"],
@@ -651,14 +682,12 @@ def local_setup() -> dict[str, Any]:
     return setup
 
 
-def recompute(record: dict[str, Any], source: str) -> dict[str, str]:
-    """The verdict per criterion, from a saved run record (``Run`` as JSON) and its script source: the verdicts of a
-    camera run come only from what was saved."""
+def _saved_run(record: dict[str, Any], source: str) -> tuple[Any, Any]:
+    """The parsed script and the ``Run`` of a saved run record (``Run`` as JSON)."""
     from epm2mod import camscript, paths
 
     repo = paths.RepoPaths(ROOT)
     form = camscript.Format.load(json.loads(repo.location("script_tables").read_text()))
-    test = camscript.parse(source, form)
     run = camscript.Run(
         results={int(k): camscript.Result(**v) for k, v in record["results"].items()},
         end_state=record["end_state"],
@@ -666,7 +695,42 @@ def recompute(record: dict[str, Any], source: str) -> dict[str, str]:
         events={int(k): v for k, v in record["events"].items()},
         notes=record["notes"],
     )
-    return dict(camscript.verdicts(test, run)[1])
+    return camscript.parse(source, form), run
+
+
+def recompute(record: dict[str, Any], source: str) -> dict[str, str]:
+    """The verdict per criterion, from a saved run record (``Run`` as JSON) and its script source: the verdicts of a
+    camera run come only from what was saved."""
+    from epm2mod import camscript
+
+    return dict(camscript.verdicts(*_saved_run(record, source))[1])
+
+
+GRAB_SKIP = "only a card script writes a screen grab, so its criteria are left to the card runner"
+
+
+def card_only(record: dict[str, Any]) -> dict[str, str]:
+    """The criteria of a saved run that only the card runner can prove, and why: every expectation of theirs with no
+    record follows a skipped screen grab or the line where the run stopped at the playback key, and none fails.
+    """
+    from epm2mod import camscript
+
+    cable = record.get("cable") or {}
+    skipped = set(cable.get("skipped", []))
+    stop = cable.get("stopped_op") if cable.get("card_only") else None
+    test, run = _saved_run(record, record["source"])
+    rows, _ = camscript.verdicts(test, run)
+    out = {}
+    for c in test.criteria:
+        mine = [(e, v) for e, v, _ in rows if c in e.criteria]
+        missing = [e for e, v in mine if v == camscript.NONE]
+        if not missing or any(v == camscript.FAIL for _, v in mine):
+            continue
+        if all(e.op in skipped for e in missing):
+            out[c] = GRAB_SKIP
+        elif stop is not None and all(e.op in skipped or e.op >= stop for e in missing):
+            out[c] = str(cable["card_only"])
+    return out
 
 
 def invariance(
@@ -691,7 +755,8 @@ def invariance(
         for i in set(before["table"]) | set(after["table"])
         if before["table"].get(i) != after["table"].get(i)
     )
-    extra = [i for i in changed if i not in set(want.get("settings", []))]
+    # a saved record's table has string keys (JSON), the declared ids are numbers
+    extra = [i for i in changed if int(i) not in set(want.get("settings", []))]
     out["SETS"] = (
         ""
         if not extra
@@ -888,6 +953,9 @@ def same_screen(camera: Path, lab: Path, stop: int) -> str:
     return ""
 
 
+#: The card files a criterion needs on the card (True) or off it (False), by (script, criterion): stress-2's MISSING
+#: loads looks with no EPM2LOOK.BIN; in e2e run 1 the card held the release look pack, and Load Looks applied it.
+CARD_NEEDS = {("stress-2", "MISSING"): ("EPM2LOOK.BIN", False)}
 #: The checks of a run's photos, by (script, criterion): each gives '' or what differs.
 PHOTO_CHECKS: dict[tuple[str, str], Any] = {
     ("release-2", "LOOK"): _look,

@@ -9,7 +9,8 @@ Each behaviour cites its record; behaviour no record shows is not modelled.
   call count is made up).
 - objsync while the flag reads 1 freezes the camera: every later call raises (camera log 2026-12-12-usb-tools-6).
   objsync adds each new file under the next handle and queues an ObjectAdded event (MTP-OBJECTS.md, V lab).
-- The GUI state is 0x5300 while shooting for the computer (camera MTP runs 2026-12-12).
+- The GUI state is 0x5300 while shooting for the computer (camera MTP runs 2026-12-12); webcam-6 read 0x5100 there
+  (camera 2026-12-14), which the cable runner's tests set. MENU opens the mode screen (0x5701) and closes it.
 - Settings answer ``value:N`` to their Get and Set lines (camera-1 2026-12-07); ``stuck`` ids keep their value.
   ``app tool getmodeinfo`` lists them as ``@D<id>,<current>,<stored>,<bank>,<bank>,0`` (camera-shell.md).
 - ``prm psave 8`` saves the stored values to flash; ``file reboot`` restarts without the power-off save: the link
@@ -66,6 +67,7 @@ class FakeCamera:
         self.card: dict[str, bytes] = dict(files or {})
         self.writing_reads = writing_reads
         self.gui = 0x5300
+        self.under_menu = 0  # the screen MENU closes back to
         self.start_reads = 0  # GUI reads of 0x0002 after live 1, as the camera before live view
         self.starting = 0
         self.free = 1 << 30
@@ -201,6 +203,12 @@ class FakeLink:
         self.log.append(("shell", line))
         if line == "ui key skey 257 1":
             self.camera.shoot()
+        if line == "ui key skey 137 1":  # MENU opens the mode screen and closes it (camera 2026-12-14, camrun)
+            self.camera.gui, self.camera.under_menu = (
+                (0x5701, self.camera.gui)
+                if self.camera.gui != 0x5701
+                else (self.camera.under_menu, 0)
+            )
         temperatures = {  # the camera's temperatures, cool, at the lab's thresholds (lab 2026-12-12)
             "pwr tmp": "tmp : 000001E0",
             "per ccdtemp get-prm": "state   : 00000000\ntemp    : 00000200\nth lock : 000000B0\nth warn : 000000C5\nth attn1: 000000DE",

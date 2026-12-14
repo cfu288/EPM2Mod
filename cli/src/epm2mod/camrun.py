@@ -7,13 +7,19 @@ by ``ui key skey``, settings by ``app Set_Camera(User)Info``, reads by ``app Get
 peek. It reads the Debug Log from the camera's RAM rings after each operation, so the ``expect event`` lines see the
 same records as on the card. ``camscript.verdicts`` then gives the verdict per criterion.
 
-The precondition of a card script, still live view (GUI state 0x5100), holds with the cable in: in our session with
-shooting from the computer (live 1) the camera read 0x5100, and MENU over ``ui key skey`` opened the menu (0x5701)
-and closed it (camera 2026-12-14, webcam-5).
+The card runner's own conditions are kept: it starts only in still live view (GUI state 0x51xx, waiting at most
+120 s: ``LIVE_WAIT``, status 5 otherwise), and it ends by pressing MENU until still live view (at most
+``MENU_PRESSES``; gen/card-runner/runner.s and end.s). Over the cable a run may start where an earlier one stopped, so
+``to_live_view`` does both before the first operation and after the last (or after a stop): it waits while a shot is
+under way (0x51xx other than 0x5100) and presses MENU on any other screen. A ``set`` writes the current value, then the
+stored one, as the card runner does (0x7E67F882, then 0x7E67FC78).
 
-What the cable runner cannot do as the card runner does: a ``set`` or ``shell`` line that the camera shell's
-allow-list refuses ends the run with ``REFUSED`` and the line; ``expect ret`` has no value
-comes from the status a ``file`` line prints, and has no value for other lines (NO RECORD).
+What the cable runner cannot do as the card runner does: a screen grab (``file memdump EPM2S...``) is written by a
+card script only, so the runner skips the line and goes on (its ``expect ret`` has NO RECORD, listed in
+``Transcript.skipped``); the playback key (``ui key skey 135``) is never sent over the cable, so the run stops there
+with the reason in ``Transcript.card_only``. Any other line that the allow-list refuses ends the run with
+``REFUSED`` and the line. ``expect ret`` comes from the status a ``file`` line prints, and has no value for other
+lines (NO RECORD).
 """
 
 from __future__ import annotations
@@ -42,6 +48,22 @@ HOLD = 0.1
 #: The status of a run that the cable runner stopped: a refused line or a lost link (the card runner's 0 is a run
 #: that ended).
 REFUSED = 1
+#: The card runner's status when still live view did not show within ``LIVE_WAIT`` s.
+NO_LIVE_VIEW = 5
+#: The card runner's longest wait for still live view at the start (runner.s: 1200 times 100 ms).
+LIVE_WAIT = 120.0
+#: The most MENU presses back to still live view (end.s), and still live view itself.
+MENU_PRESSES = 8
+STILL_LIVE_VIEW = 0x5100
+#: How often ``to_live_view`` reads the GUI state while a shot is under way, seconds.
+POLL = 0.5
+#: The lines that only a card script can send, and why: the runner skips a screen grab and stops at playback.
+GRAB = re.compile(r"file memdump EPM2S[1-9][A-I]\.BIN \S+ \d+")
+PLAYBACK = re.compile(r"ui key skey 135 [01]")
+CARD_ONLY = (
+    "the playback key (ui key skey 135) is never sent over the cable (camshell.NEVER: it faulted the lab's shell), "
+    "so the rest of the script is left to the card runner"
+)
 
 
 class Rings:
@@ -88,6 +110,41 @@ class Transcript:
 
     lines: list[str] = field(default_factory=list)
     stopped: str = ""
+    #: the operation the run stopped at, when it stopped early
+    stopped_op: int | None = None
+    #: the operations skipped as card-script-only (screen grabs)
+    skipped: list[int] = field(default_factory=list)
+    #: why the run stopped at a line only a card script can send ('' otherwise)
+    card_only: str = ""
+
+
+def to_live_view(
+    link: Transport, wait: Callable[[float], None], pace: float
+) -> tuple[int, int]:
+    """Bring the camera to still live view (0x5100) as the card runner's start and end do: wait while a shot is under
+    way (0x51xx), press MENU from any other screen (at most ``MENU_PRESSES``), for at most ``LIVE_WAIT`` s of waits.
+
+    Returns:
+        The GUI state at the end and the MENU presses sent.
+    """
+    waited, presses = 0.0, 0
+    while (state := camprim.gui_state(link)) != STILL_LIVE_VIEW and waited < LIVE_WAIT:
+        if state >> 8 != STILL_LIVE_VIEW >> 8 and presses < MENU_PRESSES:
+            _press(link, camprim.Key.MENU, wait)
+            presses += 1
+            wait(pace)
+            waited += pace + HOLD
+        else:
+            wait(POLL)
+            waited += POLL
+    return state, presses
+
+
+def _press(link: Transport, key: camprim.Key, wait: Callable[[float], None]) -> None:
+    """One press and release of ``key``."""
+    camprim.ui_key(link, key, 0)
+    wait(HOLD)
+    camprim.ui_key(link, key, 1)
 
 
 def run(
@@ -119,6 +176,15 @@ def run(
     out, notes = Run(), Transcript()
     rings = Rings(link, words)
     pace = PACE
+    state, presses = to_live_view(link, wait, pace)
+    notes.lines.append(f"start: {presses} MENU presses, state 0x{state:04x}")
+    if state != STILL_LIVE_VIEW:
+        notes.stopped = (
+            f"no still live view (0x5100) within {LIVE_WAIT:g} s: state 0x{state:04x}"
+        )
+        notes.stopped_op = 0
+        out.status = NO_LIVE_VIEW
+        return out, notes
     step = -1
     for i, op in enumerate(test.ops):
         if op.step != step:
@@ -133,10 +199,7 @@ def run(
             elif op.kind == "wait":
                 wait(op.args[0] / 1000)
             elif op.kind == "key":
-                key = camprim.Key(op.args[0])
-                camprim.ui_key(link, key, 0)
-                wait(HOLD)
-                camprim.ui_key(link, key, 1)
+                _press(link, camprim.Key(op.args[0]), wait)
                 wait(pace)
             elif op.kind in ("down", "up"):
                 camprim.ui_key(
@@ -144,9 +207,9 @@ def run(
                 )
             elif op.kind in ("set", "setc"):
                 info, value = op.args
+                camprim.set_setting(link, info, value, stored=False)
                 if op.kind == "set":
                     camprim.set_setting(link, info, value, stored=True)
-                camprim.set_setting(link, info, value, stored=False)
             elif op.kind == "get":
                 result.value = camprim.get_setting(link, op.args[0], stored=False)
             elif op.kind == "shell":
@@ -156,11 +219,20 @@ def run(
                 status = re.search(r"status = 0x([0-9A-Fa-f]+)", result.answer)
                 result.ret = int(status.group(1), 16) if status else None
         except PermissionError as error:
+            if op.kind == "shell" and GRAB.fullmatch(op.args[0]):
+                notes.skipped.append(i)
+                notes.lines.append(f"{i} shell {op.args[0]} skipped: {error}")
+                out.events[step] += rings.poll()
+                continue
+            if op.kind == "shell" and PLAYBACK.fullmatch(op.args[0]):
+                notes.card_only = CARD_ONLY
             notes.stopped = (
                 f"line {op.line}: the camera shell's allow-list refused it ({error})"
             )
+            notes.stopped_op = i
             out.status = REFUSED
             out.events[step] += rings.poll()
+            _end(link, wait, pace, notes)
             return out, notes
         what = (
             names.get(op.args[0], op.args[0])
@@ -171,8 +243,17 @@ def run(
         out.events[step] += rings.poll()
     out.end_state = camprim.gui_state(link)
     out.status = 0
+    _end(link, wait, pace, notes)
     if rings.lost:
         out.notes.append(
             f"{rings.lost} Debug Log records were overwritten before a read"
         )
     return out, notes
+
+
+def _end(
+    link: Transport, wait: Callable[[float], None], pace: float, notes: Transcript
+) -> None:
+    """Back to still live view after the run, as the card runner's end does; the transcript says how."""
+    state, presses = to_live_view(link, wait, pace)
+    notes.lines.append(f"end: {presses} MENU presses, state 0x{state:04x}")

@@ -27,6 +27,13 @@ def ring(records: list[tuple[int, int, int]]) -> bytes:
     return (head + body).ljust(32 + camrun.RING_RECORDS * 16, b"\0")
 
 
+def still() -> FakeCamera:
+    """The fake camera in still live view, as webcam-6 read in our session (camera 2026-12-14)."""
+    camera = FakeCamera()
+    camera.gui = camrun.STILL_LIVE_VIEW
+    return camera
+
+
 def source(body: str) -> camscript.Test:
     """A parsed script with ``body`` as its one step."""
     return camscript.parse('test t\ncriteria A\nstep "s"\n' + body, FORM)
@@ -34,7 +41,7 @@ def source(body: str) -> camscript.Test:
 
 def test_keys_settings_and_gets_reach_the_camera() -> None:
     """A key, a set and a get go to the camera as the shell lines a hand and a menu would cause."""
-    camera = FakeCamera()
+    camera = still()
     link = camera.link()
     test = source("  key MENU\n  set 447 1\n  expect get 447 == 1 [A]\n")
     run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
@@ -48,7 +55,7 @@ def test_keys_settings_and_gets_reach_the_camera() -> None:
 
 def test_a_refused_value_stops_the_run() -> None:
     """A set of a value the allow-list does not list sends nothing and ends the run with REFUSED."""
-    link = FakeCamera().link()
+    link = still().link()
     test = source("  set 447 7\n  expect get 447 == 7 [A]\n")
     run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
     assert run.status == camrun.REFUSED and "allow-list refused" in notes.stopped
@@ -57,7 +64,7 @@ def test_a_refused_value_stops_the_run() -> None:
 
 def test_log_records_of_a_step_reach_its_expect() -> None:
     """A record the firmware writes during a step is matched by that step's ``expect event``."""
-    camera = FakeCamera()
+    camera = still()
     eid = next(i for i, e in WORDS.events.items() if e.name == "myset_press")
     camera.memory[camrun.RINGS[0]] = ring([])
     link = camera.link()
@@ -78,7 +85,7 @@ def test_log_records_of_a_step_reach_its_expect() -> None:
 
 def test_records_overwritten_between_reads_are_counted() -> None:
     """A ring that wrapped past the last read reports how many records it lost."""
-    camera = FakeCamera()
+    camera = still()
     camera.memory[camrun.RINGS[0]] = ring([])
     link = camera.link()
     rings = camrun.Rings(link, WORDS)
@@ -86,3 +93,62 @@ def test_records_overwritten_between_reads_are_counted() -> None:
     camera.memory[camrun.RINGS[0]] = head + ring([])[8:]
     rings.poll()
     assert rings.lost == 10
+
+
+def test_a_run_left_in_a_menu_starts_from_still_live_view() -> None:
+    """e2e run 1: release-1 stopped on the mode screen (0x5701) and release-2's PRE failed there. The runner presses
+    MENU back to still live view first, as the card runner's end does, so PRE sees 0x5100."""
+    camera = still()
+    camera.gui, camera.under_menu = 0x5701, 0x5100
+    test = camscript.parse(
+        'test t\ncriteria PRE\nstep "s"\n  get 447\n  expect state == 0x5100 [PRE]\n', FORM
+    )
+    run, notes = camrun.run(camera.link(), test, FORM, WORDS, wait=lambda _: None)
+    assert notes.lines[0] == "start: 1 MENU presses, state 0x5100"
+    assert camscript.verdicts(test, run)[1] == {"PRE": camscript.PASS}
+
+
+def test_no_still_live_view_ends_the_run_with_the_card_runners_status_5() -> None:
+    """A camera that never shows still live view runs no operation: status 5, as the card runner after 120 s."""
+    camera = FakeCamera()  # 0x5300: MENU opens and closes the mode screen, never 0x5100
+    link = camera.link()
+    run, notes = camrun.run(link, source("  key OK\n  expect state == 0x5100 [A]\n"), FORM, WORDS, wait=lambda _: None)
+    assert run.status == camrun.NO_LIVE_VIEW and run.results == {}
+    assert "no still live view" in notes.stopped
+    assert sum(x == ("shell", "ui key skey 137 1") for x in link.log) == camrun.MENU_PRESSES
+
+
+def test_a_screen_grab_is_skipped_and_the_run_goes_on() -> None:
+    """e2e run 1: release-1 stopped at its first screen grab, so 30 criteria had NO RECORD. The grab is skipped (only a
+    card script writes one) and the next operation runs."""
+    camera = still()
+    link = camera.link()
+    test = source(
+        "  shell file cd /\n  shell file memdump EPM2S6A.BIN be1f4200 2150400\n  set 447 1\n  expect get 447 == 1 [A]\n"
+    )
+    run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
+    assert run.status == 0 and notes.skipped == [1]
+    assert camscript.verdicts(test, run)[1] == {"A": camscript.PASS}
+    assert not any("memdump" in str(x) for x in link.log)
+
+
+def test_the_playback_key_stops_the_run_as_card_only_back_in_live_view() -> None:
+    """e2e run 1: release-3 stopped at the playback key. The stop names the line, says the rest is the card runner's,
+    and the camera is back in still live view."""
+    camera = still()
+    link = camera.link()
+    test = source("  key MENU\n  shell ui key skey 135 0\n  expect get 447 == 0 [A]\n")
+    run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
+    assert run.status == camrun.REFUSED and notes.stopped_op == 1
+    assert notes.card_only == camrun.CARD_ONLY
+    assert notes.lines[-1] == "end: 1 MENU presses, state 0x5100"
+    assert not any("135" in str(x) for x in link.log)
+
+
+def test_a_set_writes_the_current_value_then_the_stored_one() -> None:
+    """The card runner's set: 0x7E67F882 (current), then 0x7E67FC78 (stored); the cable runner wrote them the other
+    way round in run 1."""
+    link = still().link()
+    camrun.run(link, source("  set 447 1\n  expect get 447 == 1 [A]\n"), FORM, WORDS, wait=lambda _: None)
+    sent = [x[1] for x in link.log if x[0] == "shell" and "Set_Camera" in x[1]]
+    assert sent == ["app Set_CameraInfo 447 1", "app Set_CameraUserInfo 447 1"]

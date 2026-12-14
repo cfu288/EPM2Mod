@@ -141,3 +141,50 @@ def test_sigint_stops_a_session_started_with_sigint_ignored() -> None:
     finally:
         for sig, handler in old.items():
             signal.signal(sig, handler)
+
+
+def _record(body: str) -> dict[str, object]:
+    """The saved record of a cable run of a one-step script ``body`` on the fake camera in still live view."""
+    from component.test_camrun import FORM, WORDS, still
+
+    from epm2mod import camrun, camscript
+
+    text = 'test t\ncriteria A B\nstep "s"\n' + body
+    run, notes = camrun.run(still().link(), camscript.parse(text, FORM), FORM, WORDS, wait=lambda _: None)
+    return json.loads(
+        json.dumps(
+            {
+                "source": text,
+                "results": {i: vars(r) for i, r in run.results.items()},
+                "end_state": run.end_state,
+                "status": run.status,
+                "events": run.events,
+                "notes": run.notes,
+                "cable": {"stopped": notes.stopped, "stopped_op": notes.stopped_op, "skipped": notes.skipped,
+                          "card_only": notes.card_only},
+            },
+            default=str,
+        )
+    )
+
+
+def test_criteria_of_a_skipped_grab_are_left_to_the_card_runner() -> None:
+    """Run 1's GRB criteria had NO RECORD and failed; a grab's criterion is now a SKIP with the reason, and a
+    criterion proved by the lines after the grab is judged as usual."""
+    record = _record(
+        "  shell file cd /\n  shell file memdump EPM2S6A.BIN be1f4200 2150400\n  expect ret == 0 [A]\n"
+        "  set 447 1\n  expect get 447 == 1 [B]\n"
+    )
+    assert envs.card_only(record) == {"A": envs.GRAB_SKIP}
+    assert envs.recompute(record, str(record["source"]))["B"] == "PASS"
+
+
+def test_criteria_after_the_playback_key_are_left_to_the_card_runner_and_a_fail_stays() -> None:
+    """Run 1's release-3 RAW and END had NO RECORD after the playback key. They are SKIP with the reason; a criterion
+    that failed before the stop still fails."""
+    record = _record(
+        "  get 447\n  expect get 447 == 1 [B]\n  shell ui key skey 135 0\n  expect get 447 == 0 [A B]\n"
+    )
+    from epm2mod import camrun
+
+    assert envs.card_only(record) == {"A": camrun.CARD_ONLY}
