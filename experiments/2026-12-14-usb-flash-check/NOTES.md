@@ -64,4 +64,11 @@ Asked by the owner through the coordinator: write webcam-5 (label 2027.02.07) ov
 - **Log.** Every step is appended to results/NAME.jsonl as it happens: label, power, the check, 0x9123's answer, and
   each change of 0x9122 and of the update variables until the camera stops answering.
 
-LAB_WRITE
+**Lab (V lab, `LABWRITE=1 fwcheck.mjs`, webcam-6 booted, webcam-5 sent).** The check passes; 0x9123 answers 0x2001,
+then no type 4 post and no flash write in 100 s: the lab application does not start the update.
+
+**Camera run 2 (results/camera-run-2.md).** 0x9123 answered 0x2001 and the camera left USB 1.0 s later, on its update
+screen: the write starts on the camera with no card and no button hold (V camera). The owner pulled the cable during
+the write; the camera started again and is restored by a card update.
+
+**Next step.** One complete USB write, left to finish: then the power switch, then the label read (it must change).
