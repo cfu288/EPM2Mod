@@ -84,6 +84,18 @@ class Shoot(Base):
         self.assertTrue(all(s["latency_s"] <= camtether.LATENCY_MAX for s in report.shots))
         self.assertTrue(all(ok for _, ok, _ in camtether.verdict(report, shoot=2)))
 
+    def test_a_shot_waits_for_live_view_after_live_1(self) -> None:
+        self.camera.start_reads = 20  # about 1 s of GUI 0x0002 at the 0.05 s poll (camera 2026-12-14)
+        report = tether(self.camera, self.dir, self.clock, shoot=1)
+        self.assertEqual(len(report.shots), 1)
+        gui = [entry[1] for entry in self.camera.connected.log if entry[0] == "gui"]  # type: ignore[union-attr]
+        self.assertEqual(gui[:21], [0x0002] * 20 + [0x5300])
+
+    def test_no_live_view_after_live_1_is_a_clear_error(self) -> None:
+        self.camera.start_reads = 10_000
+        with self.assertRaisesRegex(camrecipes.NotInLiveView, r"no live view after 10 s \(GUI state 0x2\)"):
+            tether(self.camera, self.dir, self.clock, shoot=1)
+
     def test_a_shot_outside_live_view_sends_no_key(self) -> None:
         self.camera.gui = 0x6003
         with self.assertRaises(camrecipes.NotInLiveView):

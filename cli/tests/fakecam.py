@@ -62,6 +62,8 @@ class FakeCamera:
         self.card: dict[str, bytes] = dict(files or {})
         self.writing_reads = writing_reads
         self.gui = 0x5300
+        self.start_reads = 0  # GUI reads of 0x0002 after live 1, as the camera before live view
+        self.starting = 0
         self.free = 1 << 30
         self.number = 100
         self.frozen = False
@@ -139,8 +141,10 @@ class FakeLink:
             self.log.append(("flag", value))
             return struct.pack("<I", value)
         if address == camprim.GUI_STATE:
-            self.log.append(("gui", self.camera.gui))
-            return struct.pack("<H", self.camera.gui)
+            gui = 0x0002 if self.camera.starting else self.camera.gui
+            self.camera.starting = max(0, self.camera.starting - 1)
+            self.log.append(("gui", gui))
+            return struct.pack("<H", gui)
         return bytes(length)
 
     def live(self, parameter: int) -> int:
@@ -148,6 +152,8 @@ class FakeLink:
         self._alive()
         self.log.append(("live", parameter))
         self.lived.append(parameter)
+        if parameter & 1:
+            self.camera.starting = self.camera.start_reads
         return camlink.OK
 
     def shell(self, line: str) -> str:

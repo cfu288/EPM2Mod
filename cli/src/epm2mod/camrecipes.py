@@ -63,6 +63,9 @@ CLEAR_READS = 2
 #: The longest wait for an idle card (s): a photo's save took 4 to 8 s (GUI state 0x5302, camera MTP runs
 #: 2026-12-12).
 CARD_WAIT = 15.0
+#: The longest wait for live view after live 1 (s): the GUI sat in state 0x0002 for about 1 s before 0x5300, and a
+#: photo sent then was refused (camera 2026-12-14, ``camera tether --shoot 1``).
+LIVE_WAIT = 10.0
 #: The time between the key levels of a photo (s), as in the photos during ``camera live`` (camera 2026-12-12).
 KEY_GAP = 0.25
 #: A photo: half press, full press, full release, half release.
@@ -485,8 +488,11 @@ def start_shooting(cam: Cam) -> None:
     Args:
         cam: The recipe context.
 
+    Returns once the GUI shows live view (``LIVE_VIEW_STATES``), so a photo sent next is taken.
+
     Raises:
         StartError: the camera did not answer 0x2001 (a firmware before usb-tools-5, or no PC object).
+        NotInLiveView: no live view within ``LIVE_WAIT`` s.
         UnavailableError: the link failed.
 
     Example:
@@ -494,13 +500,24 @@ def start_shooting(cam: Cam) -> None:
 
     Camera:
         live 1 over MTP, usb-tools-5 and later: the camera shows live view (GUI 0x5300) and its shutter button
-        takes photos (camera 2026-12-12; camera log 2026-12-12-usb-tools-6 on feat/usb-live-view).
+        takes photos (camera 2026-12-12; camera log 2026-12-12-usb-tools-6 on feat/usb-live-view). Before live view
+        the GUI sat in 0x0002 for about 1 s (camera 2026-12-14).
     """
     answer = camprim.live(cam.link, 1)
     if answer != OK:
         raise StartError(
             f"live answered 0x{answer:04X}, so the camera does not shoot for this computer: flash {BUILD}"
         )
+    start = cam.clock()
+    while (state := camprim.gui_state(cam.link)) not in LIVE_VIEW_STATES:
+        if cam.clock() - start >= LIVE_WAIT:
+            raise NotInLiveView(
+                f"live 1: no live view after {LIVE_WAIT:g} s",
+                {"GUI state": state},
+                "close the menu or the playback screen on the camera, then plug the camera in again",
+            )
+        cam.wait(POLL)
+    cam.say(f"live 1: live view (GUI 0x{state:04X}) after {cam.clock() - start:.2f} s")
 
 
 def sync_objects(cam: Cam, timeout: float = CARD_WAIT) -> int:
