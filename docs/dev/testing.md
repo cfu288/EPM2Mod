@@ -58,7 +58,8 @@ from fast checks on a computer to the one expensive step: running on the camera.
 9. **Camera log after the flash.** A person updates the same entry with the result. `tools/camera_evidence.py` later
    rejects any tested build that lacks a passing row. See [camera log](../camera-log/README.md).
 10. **Pin.** `epm2mod build pin NAME --date DATE --sha256 HEX` records the camera test and marks the build as the one
-    to ship. Add `--no-pin` for a test build. See [build pin](commands-build.md#build-pin).
+    to ship. Without `--no-pin`, it refuses a build with no passing sealed camera run record (see
+    [Camera runs](#camera-runs)). Add `--no-pin` for a test build. See [build pin](commands-build.md#build-pin).
 
 The release test plan for a firmware change is handled during the release process. See [Release](#release).
 
@@ -198,6 +199,30 @@ The suite's helpers check the invariance and the wear budget of every run. A run
 
 Card script runs over the cable check `SHUT`, `SETS`, `CARD`, and `LOG` from snapshots taken before and after each script (`cli/tests/envs.py`, invariance). The camera snapshots hold temperature (raw, sensor level, state), battery, heap, shutter count, card free space, GUI state, and live view. A changed cable script needs a camera run to record its `Tested:` line.
 
+Running the e2e suite on the camera with `--record NAME` (from `cli/`: `uv run pytest tests/e2e --build NAME --record NAME`) writes one sealed camera run record to `docs/camera-runs/YYYY-MM-DD-NAME.json`, which is committed. `--sha256 HEX` gives the sha256 of the flashed file, as the camera log names it. Without `--sha256`, the record takes the build's sha256 and its Disable IBIS sha256; a candidate build with no sha256 yet needs `--sha256`. A record is required for the runs before a release (the release test plan's e2e pass, stress, regression, and the soak) on the build to pin or release. Development runs write one only when `--record` is passed.
+
+The sealed record holds:
+
+- the build name, label, and sha256;
+- the setup (the computer, and the camera's USB bus and port);
+- for each check, its id, scenario, outcome, verdict and reason;
+- for each check, its measures, each with its field, the measured value and the expected value;
+- the side effects of each check: its before and after snapshots, its changed keys and its samples;
+- in each sample, only the time, event, temperature, battery, heap, shutter count, USB connects and live-view minutes;
+- the session's first and last snapshot;
+- the wear used and the budget that the checks' scripts declare (`cli/tests/envs.py` `BUDGETS`), each for the shutter, flashes, replugs and live-view minutes;
+- a seal: the sha256 of the record without the seal (`runchecks.digest`).
+
+Raw frame lists stay in `build/test-reports/e2e/`, not in the record.
+
+`epm2mod.camruns` checks three things in a record:
+
+- the seal. An edited record fails it.
+- each verdict, recomputed from the stored measures. A check passes when every measure equals its expected value and it has no reason. Otherwise it fails, and a skipped check stays skipped.
+- the wear, recomputed from the first and last snapshot. It must stay within the budget.
+
+A passing record must name the build and one of its sha256, have run on the camera, pass the `epm2mod.camruns` checks, and have no failed check. In CI, `tools/camera_evidence.py` (rule 4) checks every record that a change adds or edits, and a change of `data/pinned-build.json` needs a passing record of the build it pins.
+
 ## Release
 
 Releases are triggered manually through `.github/workflows/release.yml`; merging to `main` publishes nothing. These
@@ -212,7 +237,9 @@ steps ensure that what ships to users matches what was tested.
 3. **Regression on the camera** (firmware). Features from earlier releases are covered by their own plan
    [regression-shipped.md](../release-tests/regression-shipped.md) and its camera script.
 4. **Readiness** (firmware and command-line tool). `epm2mod release check --summary TEXT` verifies the camera-tested
-   pinned build, a clean `origin/main`, up-to-date generated documents, and a complete plan. See
+   pinned build, a clean `origin/main`, up-to-date generated documents, and a complete plan. For the pinned build, it
+   refuses a build with no passing sealed camera run record (see [Camera runs](#camera-runs)); a release of a named
+   build (`--build`) and a final release (which promotes a tested rc) do not check it. See
    [release check](commands-release.md#release-check).
 5. **Release candidate** (all three). Running the release workflow with `kind=rc` executes `tools/ci.sh` and
    `release check` and the installer builds. It also runs `boot-test` and `update-path-test` and a check that only the

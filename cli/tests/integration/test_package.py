@@ -33,7 +33,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import support  # noqa: E402
-from support import ROOT, make_container, write_manifest  # noqa: E402
+from support import ROOT, make_container, write_camera_run, write_manifest  # noqa: E402
 
 import epm2mod  # noqa: E402
 import epm2mod.looks  # noqa: E402
@@ -1343,6 +1343,12 @@ class MakeTests(RepoCase):
 
 
 class RecordTestTests(RepoCase):
+    def setUp(self) -> None:
+        super().setUp()
+        write_camera_run(
+            self.repo.paths.location("camera_runs"), "new", self.repo.sha256
+        )
+
     def record(
         self, description: builds.BuildDescription, sha: str, date: str
     ) -> builds.BuildDescription:
@@ -1588,6 +1594,15 @@ class CommandLineTests(RepoCase):
         status, text = self.run_cli(*argv, "0" * 64)
         self.assertEqual(status, 5, text)
         self.assertEqual(builds.pinned_description(self.repo.paths).name, "good")
+        status, text = self.run_cli(
+            *argv, self.repo.sha256
+        )  # no record of its camera run yet
+        self.assertEqual(status, 7, text)
+        self.assertIn("no record in camera-runs/ of a camera run of new", text)
+        self.assertEqual(builds.pinned_description(self.repo.paths).name, "good")
+        write_camera_run(
+            self.repo.paths.location("camera_runs"), "new", self.repo.sha256
+        )
         status, text = self.run_cli(*argv, self.repo.sha256, "--dry-run")
         self.assertEqual(status, 0, text)
         self.assertEqual(builds.pinned_description(self.repo.paths).name, "good")

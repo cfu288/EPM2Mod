@@ -18,7 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from support import ROOT, write_manifest  # noqa: E402
+from support import ROOT, write_camera_run, write_manifest  # noqa: E402
 
 from epm2mod import builds, cli, readme, releasing, stock, testplan  # noqa: E402
 from epm2mod.errors import BuildError  # noqa: E402
@@ -63,6 +63,7 @@ class FakedRepository(unittest.TestCase):
                 name, f"The {name} build", ("data/specs/a.json", label_spec), sha, date,
                 label="2026.11.20", stock=stock.EPM2_V16.file_name,
             ))  # fmt: skip
+        write_camera_run(self.paths.location("camera_runs"), "probe", "ab" * 32)
         self.answers = {
             "status": "", "fetch": "", "rev-parse": "c0ffee", "describe": "v2026.11.20-rc.5",
             "tag": "v2026.11.20-rc.5 v2026.11.20-probe.9 v2026.11.25-probe.1", "log": "feat: a probe\nchore: x",
@@ -122,10 +123,23 @@ class PlanTests(FakedRepository):
         self.assertIn("- a probe\n", release.notes)
         self.assertTrue(release.notes.endswith("\n**Install**\n"))  # release/NOTES.md comes last
 
+    def test_the_pinned_build_needs_a_record_of_its_camera_run(self) -> None:
+        self.checked = []
+        self.paths.pinned.write_text('{"build": "data/builds/probe.json"}', encoding="utf-8")
+        for path in self.paths.location("camera_runs").glob("*.json"):
+            path.unlink()
+        release, problems = releasing.plan(self.paths, day="2026.11.25")
+        self.assertIsNone(release)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("no record in camera-runs/ of a camera run of probe", problems[0])
+        release, problems = releasing.plan(self.paths, build="probe", day="2026.11.25")  # a named build needs none
+        self.assertEqual(problems, [])
+
     def test_a_build_with_a_developer_tool_is_refused_without_its_option(self) -> None:
         self.checked = []
         tool = dataclasses.replace(self.paths.build("probe"), name="tool", developer_tool=True)
         builds.save_description(self.paths, tool)
+        write_camera_run(self.paths.location("camera_runs"), "tool", "ab" * 32)
         for build in (None, "tool"):  # as the pinned build, and named
             self.paths.pinned.write_text('{"build": "data/builds/tool.json"}', encoding="utf-8")
             release, problems = releasing.plan(self.paths, build=build, day="2026.11.25")

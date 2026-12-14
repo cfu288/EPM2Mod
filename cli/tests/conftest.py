@@ -53,6 +53,18 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help="the build under test; default: on the camera the build it reports, elsewhere the pinned build",
     )
     group.addoption(
+        "--record",
+        default="",
+        metavar="NAME",
+        help="write the sealed record docs/camera-runs/YYYY-MM-DD-NAME.json (a release or pin run needs one)",
+    )
+    group.addoption(
+        "--sha256",
+        default="",
+        metavar="HEX",
+        help="with --record: the sha256 of the flashed file, as the camera log names it (default: the build's own)",
+    )
+    group.addoption(
         "--checks-json",
         default="",
         help="write each check's result and side effects to this file",
@@ -145,6 +157,15 @@ def measure(request: pytest.FixtureRequest) -> Callable[[str, Any, Any], None]:
         request.node.user_properties.append(
             ("measured", f"{field}={measured!r} (expected {expected!r})")
         )
+        request.node.user_properties.append(
+            (
+                "measure",
+                json.dumps(
+                    {"field": field, "measured": measured, "expected": expected},
+                    default=str,
+                ),
+            )
+        )
         assert (
             measured == expected
         ), f"{field}: measured {measured!r}, expected {expected!r}"
@@ -178,6 +199,15 @@ def pytest_runtest_makereport(
         "scenario": str(props.get("scenario", doc[0] if doc else "")),
         "outcome": main.outcome,
         "measured": [v for k, v in item.user_properties if k == "measured"],
+        "measures": [
+            json.loads(str(v)) for k, v in item.user_properties if k == "measure"
+        ],
+        # whose wear budget the check spends (envs.BUDGETS): its camera script, else the test's name
+        "unit": str(
+            getattr(getattr(item, "callspec", None), "params", {}).get(
+                "script", getattr(item, "originalname", item.name)
+            )
+        ).removeprefix("test_"),
         "reason": reason,
         "side_effects": (
             json.loads(str(props["side_effects"])) if "side_effects" in props else None
@@ -205,7 +235,63 @@ def pytest_terminal_summary(terminalreporter: Any, config: pytest.Config) -> Non
         terminalreporter.line(
             f"{r['id']:<16} {r['scenario']:<62} {r['outcome'].upper():<7} {what}"
         )
+    if config.getoption("record"):
+        path = write_record(
+            config.getoption("record"),
+            config.getoption("build") or _pinned(),
+            config.getoption("sha256"),
+            results,
+        )
+        terminalreporter.line(f"record: {path}")
     if config.getoption("checks_json"):
         Path(config.getoption("checks_json")).write_text(
             json.dumps(results, indent=1, default=str)
         )
+
+
+def write_record(
+    name: str,
+    build: str,
+    sha256: str,
+    results: list[dict[str, Any]],
+    root: Path = HERE.parents[1],
+) -> Path:
+    """Write the sealed record of the session's checks (epm2mod.camruns) into ``root`` and return its path."""
+    import datetime
+
+    from envs import BUDGETS, Budget
+
+    from epm2mod import camruns
+
+    description = json.loads((root / "data" / "builds" / f"{build}.json").read_text())
+    shas = (
+        [sha256]
+        if sha256
+        else [
+            description.get("sha256"),
+            description.get("no_stabilizer", {}).get("sha256"),
+        ]
+    )
+    if not any(shas):
+        raise pytest.UsageError(
+            f"--record: {build} has no sha256 yet: give the flashed file's with --sha256"
+        )
+    budget: dict[str, float] = {k: 0 for k in camruns.COUNTERS}
+    for unit in sorted({r["unit"] for r in results}):
+        declared = BUDGETS.get(unit, Budget(""))
+        for k in camruns.COUNTERS:
+            budget[k] += getattr(declared, k)
+    day = datetime.date.today().isoformat()
+    doc = camruns.make(
+        name,
+        day,
+        build,
+        description.get("label", ""),
+        [s for s in shas if s],
+        results,
+        budget,
+    )
+    path = root / "docs" / "camera-runs" / f"{day}-{name}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc, indent=1, default=str) + "\n")
+    return path

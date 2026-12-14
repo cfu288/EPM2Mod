@@ -172,6 +172,39 @@ class ClaimRule(unittest.TestCase):
         self.assertEqual(self.check("| Proof | Camera: every run |", "docs/camera-log/2026-12-12-x.md"), [])
 
 
+class RunRule(unittest.TestCase):
+    """Rule 4: a changed camera run record holds, and a changed pin has a passing record of its build."""
+
+    def setUp(self) -> None:
+        """Make an empty repository."""
+        self.repo = Repo()
+        self.addCleanup(self.repo.tmp.cleanup)
+        self.runs = self.repo.root / ce.RUNS
+
+    def test_a_record_that_holds_passes_and_a_tampered_one_fails(self) -> None:
+        from support import write_camera_run
+
+        path = write_camera_run(self.runs, "x", SHA)
+        name = path.relative_to(self.repo.root).as_posix()
+        self.assertEqual(ce.check_runs(self.repo.root, [name]), [])
+        doc = json.loads(path.read_text())
+        doc["checks"][0]["measures"][0]["measured"] = 3
+        path.write_text(json.dumps(doc))
+        self.assertEqual(
+            ce.check_runs(self.repo.root, [name]), [f"{name}: the seal does not match: the record was edited after the run"]
+        )
+
+    def test_a_pin_needs_a_record_of_its_build(self) -> None:
+        from support import write_camera_run
+
+        self.repo.build("x", sha256=SHA, camera_tested="2026-11-10")
+        pin = self.repo.write("data/pinned-build.json", '{"build": "data/builds/x.json"}')
+        (why,) = ce.check_runs(self.repo.root, [pin])
+        self.assertIn("data/builds/x.json: no record in camera-runs/ of a camera run of x", why)
+        write_camera_run(self.runs, "x", SHA)
+        self.assertEqual(ce.check_runs(self.repo.root, [pin]), [])
+
+
 class CommandLine(unittest.TestCase):
     """The script reads the change from git, against the merge base."""
 

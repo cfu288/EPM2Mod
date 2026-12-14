@@ -129,3 +129,49 @@ def make_container(payloads: list[bytes], tail: bytes = b"TAIL") -> bytes:
         trailer = bytes(header[:28]) + bytes(4)
         blocks.append(container.Block(0, bytes(header), trailer, payload, False))
     return container.serialize(container.Container(tuple(blocks), tail))
+
+
+def camera_check(
+    cid: str = "SHUT", measured: Any = 0, expected: Any = 0
+) -> dict[str, Any]:
+    """One check result as the suite keeps it (conftest.py), run on the camera with one measure."""
+    snap = {
+        "shutter": 10,
+        "usb_connects": 1,
+        "live_view_min": 0.0,
+        "setup": {"os": "test"},
+    }
+    return {
+        "id": cid,
+        "scenario": "the shutter count holds",
+        "outcome": "passed" if measured == expected else "failed",
+        "reason": "",
+        "unit": "release-1",
+        "measures": [{"field": "shutter", "measured": measured, "expected": expected}],
+        "side_effects": {
+            "env": "camera",
+            "before": snap,
+            "after": dict(snap, live_view_min=2.0),
+            "changed": ["live_view_min"],
+            "samples": [{"t": 1.0, "temperature": {"state": "SAFE"}, "card_files": 3}],
+        },
+    }
+
+
+def write_camera_run(folder: Path, build: str, sha256: str, name: str = "pin") -> Path:
+    """Write into ``folder`` (the camera runs folder) a passing record of a camera run of ``build``; return it."""
+    from epm2mod import camruns
+
+    budget: dict[str, float] = {
+        "shutter": 1,
+        "flashes": 0,
+        "replugs": 0,
+        "live_view_min": 8,
+    }
+    doc = camruns.make(
+        name, "2026-11-10", build, "2026.11.10", [sha256], [camera_check()], budget
+    )
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"2026-11-10-{name}-{build}.json"
+    path.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
+    return path

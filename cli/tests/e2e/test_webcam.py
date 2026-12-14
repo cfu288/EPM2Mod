@@ -128,10 +128,7 @@ def test_soak(env: Env, measure: Measure) -> None:
     failed = [v for v in camwebcam.verdicts(saved["report"]) if not v[1]]
     measure("webcam requirements that failed", failed, [])
     worn = envs.budget(
-        envs.Budget(
-            "proves the webcam runs past the table wraps until the heat is flat",
-            live_view_min=125,
-        ),
+        envs.BUDGETS["soak"],
         before,
         env.snapshot(),
     )

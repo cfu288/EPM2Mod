@@ -924,6 +924,10 @@ BUDGETS = {
         shutter=0,
         live_view_min=5,
     ),
+    "soak": Budget(
+        "proves the webcam runs past the table wraps until the heat is flat",
+        live_view_min=125,
+    ),
     "stress-2": Budget(
         "proves Preset MF's mode guards and Load Looks without a look pack",
         shutter=0,

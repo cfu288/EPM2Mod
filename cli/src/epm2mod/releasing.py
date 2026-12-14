@@ -32,7 +32,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import readme, testplan
+from . import camruns, readme, testplan
 from .builds import pinned_description
 from .errors import BuildError, Epm2ModError
 from .fileio import read_text, write_bytes
@@ -242,6 +242,15 @@ def plan(
     if chosen.label is None:
         problems.append(f"{which} {chosen.name} has no label")
         return None, problems
+    if (
+        rc is None and build is None
+    ):  # a release of the pinned build needs its sealed camera run record
+        shas = [chosen.sha256]
+        if chosen.no_stabilizer is not None and chosen.no_stabilizer.sha256:
+            shas.append(chosen.no_stabilizer.sha256)
+        problems += camruns.release_problems(
+            paths.location("camera_runs"), chosen.name, shas
+        )
     if _git(paths, "status", "--porcelain", "--untracked-files=no"):
         problems.append("the working tree has changes: commit or stash them")
     _git(paths, "fetch", "--quiet", "--tags", "origin")
