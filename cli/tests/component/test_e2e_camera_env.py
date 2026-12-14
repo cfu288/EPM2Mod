@@ -232,3 +232,16 @@ def test_a_script_that_declares_myset_banks_may_change_their_state(
         (scripts / "save.src").write_text(f'test save\ncriteria A\n{changes}step "s"\n  wait 0.1\n  expect state == 0x5100 [A]\n')
         result = _env(camera, tmp_path, monkeypatch).run_script("save")
         assert result.verdicts["SETS"].startswith(verdict)
+
+
+def test_sets_and_log_judge_what_a_run_changes() -> None:
+    """e2e run 2: SETS failed on 21 ids whose flash copy (column 3) alone changed, and LOG on 0x2300023E, the hot-shoe
+    poll's error at each shot over USB. A change of a current or stored value still fails SETS, another error LOG."""
+    before = {"shutter": 0, "card_files": 0, "table": {10: "5,5,1,1,0", 694: "1,1,1,1,0"}}
+    after = {**before, "table": {10: "5,5,5,1,0", 694: "2,2,2,1,0"}}
+    stock = [{"event": "fw_error", "args": {"code": "0x2300023E"}}]
+    got = envs.invariance(before, after, {}, stock)
+    assert got["SETS"] == "changed and not declared: 694 (1,1,1,1,0 -> 2,2,2,1,0)"
+    assert got["LOG"] == ""
+    other = envs.invariance(before, before, {}, [{"event": "fw_error", "args": {"code": "0x25000A24"}}])
+    assert other["SETS"] == "" and other["LOG"] == "firmware errors: ['0x25000A24']"

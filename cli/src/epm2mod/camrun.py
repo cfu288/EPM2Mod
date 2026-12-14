@@ -22,8 +22,10 @@ was never in it), so the runner reads each grab's range with peek after its memd
 The playback key (``ui key skey 135``) opens playback over the cable as on the card; pressed in playback, where over
 the cable it left the camera in playback (lut camera-check run 2, 2026-12-14), the runner leaves with a half press instead, the camera manual's way, which went back to live view
 (run 3). When a half press after INFO in playback dropped our session to the USB screen (0x6005), ``live 1`` gave it
-back (2026-12-14): the runner does that after any operation that lands there. Any line that the allow-list refuses
-ends the run with ``REFUSED`` and the line.
+back (2026-12-14): the runner does that after any operation that lands there. When the operation started on
+another screen than still live view and was not that half press (e2e run 2: OK in playback), the script's screen is
+gone: the run ends there with ``REFUSED``, so its next keys do not change settings in live view. Any line that the
+allow-list refuses ends the run with ``REFUSED`` and the line.
 ``expect ret`` comes from the status a ``file`` line prints, and has no value for other lines (NO RECORD).
 """
 
@@ -50,8 +52,8 @@ RING_MAGIC = b"EPL1"
 PACE = 0.3
 #: The time a key is held down, seconds (the recipes' KEY_GAP is the same order).
 HOLD = 0.1
-#: The status of a run that the cable runner stopped: a refused line or a lost link (the card runner's 0 is a run
-#: that ended).
+#: The status of a run that the cable runner stopped: a refused line, a lost link or a lost screen (the card runner's
+#: 0 is a run that ended).
 REFUSED = 1
 #: The card runner's status when still live view did not show within ``LIVE_WAIT`` s.
 NO_LIVE_VIEW = 5
@@ -284,6 +286,15 @@ def run(
             camprim.live(link, 1)
             state, _ = to_live_view(link, wait, pace)
             notes.lines.append(f"{i} the USB screen: live 1, state 0x{state:04x}")
+            if (result.state or 0) >> 8 != STILL_LIVE_VIEW >> 8 and not leaving:
+                # the script's screen is gone and its next keys would land in live view (e2e run 2, release-3: OK in
+                # playback dropped the session, and RAW Data Edit's keys changed settings 262, 295 and 694 there)
+                notes.stopped = f"line {op.line}: the session dropped to the USB screen from state 0x{result.state or 0:04x}"
+                notes.stopped_op = i
+                out.status = REFUSED
+                out.events[step] += rings.poll()
+                _end(link, wait, pace, notes)
+                return out, notes
         out.events[step] += rings.poll()
     out.end_state = camprim.gui_state(link)
     out.status = 0

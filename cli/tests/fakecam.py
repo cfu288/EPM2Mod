@@ -236,6 +236,8 @@ class FakeLink:
             self.camera.info = True
         elif line == "ui key skey 256 1" and self.camera.gui == 0x3000:
             self.camera.gui = 0x6005 if self.camera.info else self.camera.under_menu
+        elif line == "ui key skey 4 1" and self.camera.gui == 0x3000:  # OK there (e2e run 2, release-3)
+            self.camera.gui = 0x6005
         if line == "ui key skey 137 1":  # MENU opens the mode screen and closes it (camera 2026-12-14, camrun)
             self.camera.gui, self.camera.under_menu = (
                 (0x5701, self.camera.gui)

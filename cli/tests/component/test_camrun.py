@@ -164,6 +164,23 @@ def test_the_usb_screen_after_info_in_playback_gets_live_1() -> None:
     assert 1 in link.lived and any("the USB screen: live 1" in x for x in notes.lines)
 
 
+def test_the_usb_screen_from_playback_ends_the_run() -> None:
+    """e2e run 2, release-3: OK in playback dropped the session to the USB screen; after live 1 the script's RAW Data
+    Edit keys landed in live view and changed settings. The runner gives the session back and ends the run there."""
+    camera = still()
+    link = camera.link()
+    test = source(
+        "  shell ui key skey 135 0\n  shell ui key skey 135 1\n  key OK\n  key DOWN\n  key OK\n"
+        "  expect state == 0x5100 [A]\n"
+    )
+    run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
+    assert run.status == camrun.REFUSED and notes.stopped_op == 2
+    assert "dropped to the USB screen from state 0x3000" in notes.stopped
+    sent = [x[1] for x in link.log if x[0] == "shell" and "skey" in x[1]]
+    assert "ui key skey 6 1" not in sent and sent.count("ui key skey 4 1") == 1  # no DOWN, no second OK
+    assert camera.gui == camrun.STILL_LIVE_VIEW
+
+
 def test_a_set_writes_the_current_value_then_the_stored_one() -> None:
     """The card runner's set: 0x7E67F882 (current), then 0x7E67FC78 (stored); the cable runner wrote them the other
     way round in run 1."""

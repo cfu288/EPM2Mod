@@ -265,6 +265,20 @@ class HeapReading(unittest.TestCase):
         self.assertEqual((got["large_set"], got["large_longest_clear"]), (4, 28))
         self.assertEqual((got["middle_set"], got["middle_longest_clear"]), (2, 62))
 
+    def test_an_answer_mixed_with_console_output_is_read_again(self) -> None:
+        """e2e run 2: the accelerometer's check printed "ACC:I2C" into a bitmap line; that answer is refused and the
+        next read counts."""
+        from unittest import mock
+
+        clean = "small_bm[00]  : 0xffffffc6 0x00000000\nUSR> "
+        mixed = "small_bm[00]  : 0x00000000ACC:I2C NG? LIFE:\n 0x00000000\nUSR> "
+        with self.assertRaises(camprim.ReplyError):
+            camrecipes.heap_counts(mixed)
+        answers = iter([mixed, clean])
+        with mock.patch.object(camprim, "sc_heapshow", lambda link: next(answers)):
+            got = camrecipes.read_heap(camrecipes.Cam(object()))  # type: ignore[arg-type]
+        self.assertEqual(got["small_set"], 28)
+
 
 class Recipes(unittest.TestCase):
     """The layer 2 rules."""

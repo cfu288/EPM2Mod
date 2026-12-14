@@ -646,8 +646,11 @@ DEFAULT = {"component": "fake", "integration": "emulator", "e2e": "camera"}
 # ---- what a camera run is judged by, beside each script's own criteria
 
 
-#: The two firmware errors every start of a stock camera logs (DMA copies with a cached address: release test).
-STOCK_ERRORS = {0x19000C02, 0x19000C03}
+#: Firmware errors that stock code logs on a working camera: the two every start logs (DMA copies with a cached
+#: address: release test), and 0x2300023E at each shot over USB: STB_EXTERNAL's hot shoe poll 0x7E5DD174 (caller
+#: 0x7E5DD25B, arg 0x0C) logs it when the flash module's state u16 0x6054AC64 is 0 (stopped), which the shot's
+#: RESTART makes it read (firmware; e2e runs 004b and 2, 2026-12-14, nothing on the hot shoe).
+STOCK_ERRORS = {0x19000C02, 0x19000C03, 0x2300023E}
 
 
 def local_setup() -> dict[str, Any]:
@@ -718,10 +721,13 @@ def invariance(
     out["SHUT"] = (
         "" if rise == shots else f"the shutter count rose by {rise}, expected {shots}"
     )
+    # the current and stored values (columns 1 and 2) only: the flash copies (3 and 4) follow them when the camera
+    # saves (inferred: each took the stored value), which no script line does (e2e run 2: 21 ids in column 3 alone)
     changed = sorted(
         i
         for i in set(before["table"]) | set(after["table"])
-        if before["table"].get(i) != after["table"].get(i)
+        if (before["table"].get(i) or "").split(",")[:2]
+        != (after["table"].get(i) or "").split(",")[:2]
     )
     # a saved record's table has string keys (JSON), the declared ids are numbers
     extra = [i for i in changed if int(i) not in set(want.get("settings", []))]

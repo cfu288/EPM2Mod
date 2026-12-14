@@ -440,17 +440,28 @@ def read_temperature(
         raise camprim.ReplyError(f"no {missing} in the temperature answers") from None
 
 
+#: The reads of ``sc heapshow`` before ``read_heap`` gives up on answers mixed with the firmware's console output.
+HEAP_READS = 3
+
+
 def heap_counts(text: str) -> dict[str, int]:
     """The numbers of ``sc heapshow``'s three bitmaps: for each pool its bits, its set bits and its longest run of
     clear bits. Whether a set bit marks a used or a free block is unknown (U); the counts show a trend either way.
+
+    Raises:
+        ReplyError: a bitmap line holds more than hex words: the firmware's own console output (e2e run 2: "ACC:I2C",
+            the accelerometer's check) was printed into the answer, so the line's words are not all there.
     """
     pools: dict[str, list[int]] = {}
     for line in text.splitlines():
         found = re.match(r"\s*(small|middle|large)_bm\[\d+\]\s*:\s*(.*)", line)
         if found:
-            pools.setdefault(found.group(1), []).extend(
-                int(w, 16) for w in found.group(2).split()
-            )
+            words = found.group(2).split()
+            if not all(re.fullmatch(r"0x[0-9A-Fa-f]{8}", w) for w in words):
+                raise camprim.ReplyError(
+                    f"other output inside a heap bitmap line: {line!r}"
+                )
+            pools.setdefault(found.group(1), []).extend(int(w, 16) for w in words)
     counts = {}
     for name, words in pools.items():
         bits = "".join(f"{w:032b}"[::-1] for w in words)
@@ -466,7 +477,7 @@ def read_heap(cam: Cam) -> dict[str, int]:
     """Read the system heap's bitmaps as numbers (``heap_counts`` of ``sc heapshow``).
 
     Raises:
-        ReplyError: the answer has no bitmap.
+        ReplyError: the answer has no bitmap, or each of ``HEAP_READS`` answers was mixed with other output.
         UnavailableError: the link failed.
 
     Example:
@@ -476,7 +487,13 @@ def read_heap(cam: Cam) -> dict[str, int]:
     Camera:
         Lab 2026-12-14 (stock 1.6 and webcam-5): a read line.
     """
-    counts = heap_counts(camprim.sc_heapshow(cam.link))
+    for attempt in range(HEAP_READS):
+        try:
+            counts = heap_counts(camprim.sc_heapshow(cam.link))
+            break
+        except camprim.ReplyError:
+            if attempt == HEAP_READS - 1:
+                raise
     if not counts:
         raise camprim.ReplyError("no heap bitmap in the answer of sc heapshow")
     return counts
