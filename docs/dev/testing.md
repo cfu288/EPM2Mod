@@ -67,11 +67,11 @@ The release test plan for a firmware change is handled during the release proces
 The command-line tool is the Python package in `cli/src/epm2mod/`. Because it writes to the user's SD card and
 communicates with the camera, its tests protect against writing bad files or sending wrong commands.
 
-1. **Unit tests.** Run `uv run python -m unittest discover -s cli/tests`. Missing prerequisites skip their tests
+1. **Unit and component tests.** Run `uv run pytest` in `cli/` ([test levels](conventions.md#tests)). Missing prerequisites skip their tests
    locally but fail them in CI, so CI cannot pass by skipping. When the stock firmware is available, the suite also
    rebuilds every camera-tested build and verifies its recorded sha256, proving the shipped bytes match the tested
    bytes. See [Tests](conventions.md#tests).
-2. **Fake camera.** As part of the unit tests, `cli/tests/test_camshell.py` exercises the cable commands against a
+2. **Fake camera.** As part of the component tests, `cli/tests/component/test_camshell.py` exercises the cable commands against a
    fake camera. This verifies most of the USB code without real hardware.
 3. **Format and types.** black and `mypy --strict` run in both the commit hook and `tools/ci.sh`. See
    [Checks](conventions.md#checks).
@@ -93,7 +93,7 @@ These checks guard against broken browser pages and an installer that fails to l
    builds. It runs locally and in the Website workflow (`tools/ci.sh web`). See
    [development commands](../../web/README.md#development-commands).
 2. **Browser tests.** `npm run e2e` runs Playwright tests against both apps with stubbed backend calls, while
-   `cli/tests/test_serve.py` tests the real server.
+   `cli/tests/integration/test_serve.py` tests the real server.
 3. **Screen review.** A person reviews the screens; no automated tool in the repository evaluates the user experience.
 4. **Installer on each system.** On every pull request, the Installer workflow builds the release zip and macOS `.dmg`
    (version `DATE-dev`) and starts the installer on Linux, macOS, and Windows. See [Releases](conventions.md#releases).

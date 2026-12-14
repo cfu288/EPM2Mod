@@ -1,0 +1,185 @@
+"""The suite's shared set-up. cli/tests holds the helpers every level imports (support.py, fakecam.py, envs.py, the
+fakes, golden/), so it is on the import path of every test.
+
+Levels are folders, each with its marker: unit, component, integration, e2e (and tests/lint, the doc and writing
+checks that CI's lint step runs). Each test is marked with its folder's level. The environment of a check (the fake
+camera, the emulator, the camera) is the ``env`` fixture, chosen by ``--env`` or else by the level (envs.DEFAULT).
+
+A check's docstring's first line is its scenario. It measures with ``measure(field, measured, expected)``, which
+asserts and keeps both values; ``side_effects`` snapshots the environment before, every SAMPLE_S seconds during
+(more often under ``slow``), and after each test that uses ``env``. Both go into the test's report entry
+(``--junitxml`` properties and ``--checks-json FILE``), and the terminal shows one line per check.
+
+    uv run pytest                                            # unit and component
+    uv run pytest tests/e2e --build webcam-5 --html r.html   # the E-PM2 over the cable
+    uv run pytest tests/e2e --collect-only -q                # list the checks; -k ID runs one
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import threading
+import time
+from collections.abc import Callable, Generator, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+from envs import DEFAULT, ENVS, Env  # noqa: E402
+
+LEVELS = ("unit", "component", "integration", "e2e")
+#: Seconds between two side-effect snapshots while a check runs.
+SAMPLE_S = 60.0
+RESULTS = pytest.StashKey[list[dict[str, Any]]]()
+MAIN = pytest.StashKey[pytest.TestReport]()
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    """--env, --build and --checks-json."""
+    group = parser.getgroup("checks")
+    group.addoption(
+        "--env", default="", choices=["", *sorted(ENVS)], help="default: by level"
+    )
+    group.addoption(
+        "--build", default="", help="the build under test; default: the pinned build"
+    )
+    group.addoption(
+        "--checks-json",
+        default="",
+        help="write each check's result and side effects to this file",
+    )
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """The store of check results."""
+    config.stash[RESULTS] = []
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Mark each test with the level of its folder."""
+    for item in items:
+        parts = Path(str(item.fspath)).resolve().relative_to(HERE).parts
+        if parts[0] in LEVELS:
+            item.add_marker(parts[0])
+
+
+def _pinned() -> str:
+    """The pinned build's name."""
+    pin = json.loads((HERE.parents[1] / "data" / "pinned-build.json").read_text())
+    return Path(pin["build"]).stem
+
+
+@pytest.fixture(scope="session")
+def _envs(pytestconfig: pytest.Config) -> Iterator[dict[str, Env]]:
+    """The open environments of this session, by name."""
+    made: dict[str, Env] = {}
+    yield made
+    for e in made.values():
+        e.close()
+
+
+@pytest.fixture
+def env(request: pytest.FixtureRequest, _envs: dict[str, Env]) -> Iterator[Env]:
+    """The environment of this check, with its side effects recorded."""
+    config = request.config
+    level = next(
+        (m.name for m in request.node.iter_markers() if m.name in LEVELS), "component"
+    )
+    name = config.getoption("env") or DEFAULT.get(level, "fake")
+    if name not in _envs:
+        _envs[name] = ENVS[name](config.getoption("build") or _pinned())
+    made = _envs[name]
+    record: dict[str, Any] = {"env": name, "before": made.snapshot(), "samples": []}
+    stop = threading.Event()
+    period = SAMPLE_S / 4 if request.node.get_closest_marker("slow") else SAMPLE_S
+
+    def sample() -> None:
+        while not stop.wait(period):
+            record["samples"].append({"t": time.time(), **made.snapshot()})
+
+    thread = threading.Thread(target=sample, daemon=True)
+    thread.start()
+    yield made
+    stop.set()
+    thread.join()
+    record["after"] = made.snapshot()
+    record["changed"] = sorted(
+        k for k in record["after"] if record["after"][k] != record["before"].get(k)
+    )
+    request.node.user_properties.append(
+        ("side_effects", json.dumps(record, default=str))
+    )
+
+
+@pytest.fixture
+def measure(request: pytest.FixtureRequest) -> Callable[[str, Any, Any], None]:
+    """``measure(field, measured, expected)``: assert they are equal and keep both for the report."""
+
+    def check(field: str, measured: Any, expected: Any) -> None:
+        request.node.user_properties.append(
+            ("measured", f"{field}={measured!r} (expected {expected!r})")
+        )
+        assert (
+            measured == expected
+        ), f"{field}: measured {measured!r}, expected {expected!r}"
+
+    return check
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item, call: pytest.CallInfo[None]
+) -> Generator[None, Any, None]:
+    """At each check's teardown (after its side effects): keep its id, scenario, outcome and measured values."""
+    outcome = yield
+    report: pytest.TestReport = outcome.get_result()
+    if report.when != "teardown":
+        if report.when == "call" or report.outcome != "passed":
+            item.stash[MAIN] = report
+        return
+    props = dict(item.user_properties)
+    if "side_effects" not in props and "measured" not in props:
+        return  # not a check: an ordinary test
+    main = item.stash.get(MAIN, report)
+    doc = (getattr(item, "obj", None).__doc__ or "").strip().splitlines()
+    reason = ""
+    if main.failed and hasattr(main.longrepr, "reprcrash"):
+        reason = str(main.longrepr.reprcrash.message)  # type: ignore[union-attr]
+    elif main.skipped and isinstance(main.longrepr, tuple):
+        reason = str(main.longrepr[2])
+    item.config.stash[RESULTS].append(
+        {
+            "id": item.name.removeprefix("test_").upper(),
+            "scenario": doc[0] if doc else "",
+            "outcome": main.outcome,
+            "measured": [v for k, v in item.user_properties if k == "measured"],
+            "reason": reason,
+            "side_effects": (
+                json.loads(str(props["side_effects"]))
+                if "side_effects" in props
+                else None
+            ),
+        }
+    )
+
+
+def pytest_terminal_summary(terminalreporter: Any, config: pytest.Config) -> None:
+    """One line per check, then the JSON file when asked."""
+    results = config.stash[RESULTS]
+    if not results:
+        return
+    terminalreporter.section("checks")
+    for r in results:
+        what = "; ".join(r["measured"]) or r["reason"]
+        terminalreporter.line(
+            f"{r['id']:<16} {r['scenario']:<62} {r['outcome'].upper():<7} {what}"
+        )
+    if config.getoption("checks_json"):
+        Path(config.getoption("checks_json")).write_text(
+            json.dumps(results, indent=1, default=str)
+        )

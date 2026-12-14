@@ -1,0 +1,354 @@
+"""Tests of the camera layers 0 to 2 (camlink, macptp, camprim, camrecipes) against made-up cameras.
+
+    uv run --directory cli pytest tests/component/test_camlayers.py
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from fakecam import FakeCamera  # noqa: E402
+from support import ROOT  # noqa: E402
+
+from epm2mod import camlink, camprim, camrecipes, camshell, macptp  # noqa: E402
+from epm2mod.errors import UnavailableError  # noqa: E402
+
+ALLOW = camshell.AllowList.load(json.loads((ROOT / "data" / "cam" / "allow.json").read_text("utf-8")))
+FAKE = str(Path(__file__).parents[1] / "fake_ptp_helper.py")
+
+
+def helper(*argv: str) -> tuple[camlink.PtpTransport, subprocess.Popen[bytes]]:
+    """A transport over the stand-in helper process."""
+    proc = subprocess.Popen(
+        [sys.executable, FAKE, *argv], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    )
+    assert proc.stdin is not None and proc.stdout is not None
+    stdin = proc.stdin
+
+    def close() -> None:
+        stdin.close()
+        proc.wait(10)
+
+    return macptp.over(proc.stdout, stdin, close, ALLOW), proc
+
+
+class Sent:
+    """A link that records each call and answers 0x2001 (every call reaches it: it checks nothing)."""
+
+    def __init__(self) -> None:
+        self.sent: list[object] = []
+        self.guard = camshell.Guard(ALLOW)
+
+    def peek(self, address: int, length: int) -> bytes:
+        self.sent.append(("peek", address))
+        return bytes(length)
+
+    def live(self, parameter: int) -> int:
+        self.sent.append(("live", parameter))
+        return camlink.OK
+
+    def shell(self, line: str) -> str:
+        self.sent.append(("shell", line))
+        return ""
+
+    def read(self, code: int, params: object) -> tuple[int, bytes]:
+        self.sent.append(("read", code))
+        return camlink.OK, b""
+
+    def events(self) -> bytes:
+        return b""
+
+    def close(self) -> None:
+        pass
+
+
+class AllowList(unittest.TestCase):
+    """Layer 1 sends only what the allow-list allows (R13 of the tether design); layer 0 checks nothing."""
+
+    def test_refusals_send_nothing(self) -> None:
+        link = Sent()
+        for call in [
+            lambda: camprim.peek(link, 0x7E421020, 4),  # cached view
+            lambda: camprim.peek(link, 0xA0000001, 4),  # odd
+            lambda: camprim.peek(link, 0xA0000000, camlink.PEEK_MAX + 2),
+            lambda: camprim.live(link, 7),
+            lambda: camprim.shell(link, "pwr off"),  # the never-send list
+            lambda: camprim.shell(link, "sdk api F07"),  # formats the card
+        ]:
+            with self.assertRaises(PermissionError):
+                call()
+        self.assertEqual(link.sent, [])
+
+    def test_only_listed_ops(self) -> None:
+        for code, params in [(0x100B, []), (0x100C, []), (0x1007, [1, 0])]:  # Delete without a handle, SendObjectInfo, short
+            self.assertFalse(camprim.allowed_op(code, params))
+        self.assertTrue(camprim.allowed_op(camlink.OBJSYNC, []))
+        self.assertTrue(camprim.allowed_op(0x101B, [3, 0, camprim.CHUNK]))
+
+    def test_allowed_calls_pass(self) -> None:
+        link = Sent()
+        camprim.objsync(link)
+        camprim.ui_key(link, camprim.Key.SHUTTER_HALF, 0)
+        self.assertEqual(link.sent, [("read", camlink.OBJSYNC), ("shell", "ui key skey 256 0")])
+
+    def test_events_parse(self) -> None:
+        raw = bytes.fromhex("1000000004000240ffffffff05000000") + b"\x01"  # one event (transaction id, handle 5), a stray byte
+        self.assertEqual(camlink.parse_events(raw), [(0x4002, [5])])
+
+
+class Helper(unittest.TestCase):
+    """The macOS link's frames, over the stand-in helper."""
+
+    def test_peek_live_shell_and_events(self) -> None:
+        link, proc = helper()
+        self.assertEqual(camprim.peek_u16(link, 0xBE421020), 0x5678)
+        self.assertEqual(camprim.live(link, 1), camlink.OK)
+        self.assertIn("Level : 00000064", camprim.shell(link, "pwr level"))
+        camprim.ui_key(link, camprim.Key.SHUTTER_FULL, 1)  # the stand-in adds P3.JPG and an ObjectAdded
+        self.assertEqual(camprim.added_handles(link), [5])
+        self.assertEqual(camprim.object_info(link, 5), camprim.ObjectInfo("P3.JPG", 3000, False))
+        link.close()
+        sent = proc.stderr.read().decode() if proc.stderr else ""
+        self.assertNotIn("pwr off", sent)
+        self.assertIn("9487 [512]", sent)  # close ended our session
+
+    def test_product_and_one_session_end(self) -> None:
+        link, proc = helper()
+        self.assertEqual(link.product, 303)
+        camprim.live(link, 1)
+        camprim.live(link, camlink.END_SESSION)
+        link.close()  # the session already ended: close sends no second end
+        sent = proc.stderr.read().decode() if proc.stderr else ""
+        self.assertEqual(sent.count("9487 [512]"), 1)
+
+    def test_a_helper_without_events(self) -> None:
+        link, _ = helper("old")
+        self.assertEqual(link.events(), b"")
+        link.close()
+
+    def test_failure_sentence(self) -> None:
+        with self.assertRaises(camlink.StartError) as caught:
+            helper("fail", "no Olympus camera in USB mode MTP: connect it")
+        self.assertIn("USB mode MTP", str(caught.exception))
+
+    def test_a_helper_that_stops(self) -> None:
+        link, proc = helper()
+        proc.kill()
+        proc.wait()
+        with self.assertRaises(UnavailableError):
+            camprim.gui_state(link)
+
+
+class ShippedHelper(unittest.TestCase):
+    """A release carries the helper built on macOS, so a user's Mac needs no swiftc."""
+
+    def test_the_shipped_helper_is_copied_not_compiled(self) -> None:
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as folder:
+            home, shipped = Path(folder) / "home", Path(folder) / "ptp_helper"
+            shipped.write_bytes(b"helper")
+            with mock.patch.multiple(macptp, HOME=home, HELPER=home / "ptp_helper", SHIPPED=shipped), \
+                    mock.patch.object(macptp, "blocked", return_value=False), \
+                    mock.patch.object(macptp, "_compile", side_effect=AssertionError("compiled")):
+                self.assertEqual(macptp.helper_binary(rebuild=True).read_bytes(), b"helper")
+
+def cam_for(camera: FakeCamera) -> tuple[camrecipes.Cam, list[float]]:
+    """A recipe context with a made-up clock that each wait moves."""
+    now = [0.0]
+
+    def wait(s: float) -> None:
+        now[0] += s
+
+    return camrecipes.Cam(camera.link(), say=lambda _: None, wait=wait, clock=lambda: now[0]), now
+
+
+class WedgedAgent(unittest.TestCase):
+    """An agent that sees no camera while macOS lists the E-PM2 is restarted once (camera run A1, 2026-12-13)."""
+
+    def run_open(self, on_usb: bool) -> tuple[list[object], object]:
+        import tempfile
+        from unittest import mock
+
+        tries: list[object] = []
+        good = object()
+
+        def open_once(allow: object, sock: Path) -> object:
+            tries.append(sock)
+            if len(tries) == 1:
+                raise camlink.StartError(macptp.NO_CAMERA + ": connect it, switch it on and choose MTP")
+            return good
+
+        with tempfile.TemporaryDirectory() as folder:
+            sock = Path(folder) / "ptp-agent.sock"
+            sock.touch()
+            with mock.patch.object(macptp, "_open_mtp", open_once), mock.patch.object(
+                macptp, "camera_on_usb", return_value=on_usb
+            ), mock.patch.object(macptp.subprocess, "run") as run, mock.patch.object(macptp.time, "sleep"):
+                try:
+                    got: object = macptp.open_mtp(ALLOW, sock)
+                except camlink.StartError as error:
+                    got = error
+        return [call.args[0] for call in run.call_args_list], got if len(tries) == 2 else (tries, got)
+
+    def test_restarts_the_agent_once(self) -> None:
+        commands, got = self.run_open(on_usb=True)
+        self.assertEqual(commands[0][:3], ["launchctl", "kickstart", "-k"])
+        self.assertTrue(commands[0][3].endswith("/" + macptp.LABEL))
+        self.assertNotIsInstance(got, Exception)
+
+    def test_no_camera_on_the_bus_is_no_camera(self) -> None:
+        commands, (tries, got) = self.run_open(on_usb=False)  # type: ignore[misc]
+        self.assertEqual(commands, [])
+        self.assertIsInstance(got, camlink.StartError)
+
+
+class Sentences(unittest.TestCase):
+    """The user's sentences of the camera link (the end-to-end criteria, DESIGN.md section 13)."""
+
+    def opened(self, helper_says: str) -> str:
+        from unittest import mock
+
+        def fails(allow: object, sock: Path) -> object:
+            raise camlink.StartError(helper_says)
+
+        with mock.patch.object(macptp, "_open_mtp", fails), mock.patch.object(macptp, "camera_on_usb", return_value=False):
+            with self.assertRaises(camlink.StartError) as raised:
+                macptp.open_mtp(ALLOW, Path("/nonexistent"))
+        return str(raised.exception)
+
+    def test_x6_x17_x18_no_camera_names_the_plug_in_order(self) -> None:
+        text = self.opened(macptp.NO_CAMERA + ": connect it (ImageCaptureCore sees cameras only in the user's login session)")
+        order = ["unplug the cable", "switch the camera off", "straight into this Mac (not into a hub or dock)",
+                 "switch the camera on", "USB screen press up or down to MTP", "press OK"]
+        self.assertEqual([w for w in order if w in text], order)
+        self.assertLess(text.index("unplug"), text.index("switch the camera on"))
+        self.assertNotIn("ImageCaptureCore", text)
+
+    def test_x19_a_failed_session_names_the_apps_to_quit(self) -> None:
+        text = self.opened("the camera's session: The operation couldn't be completed.")
+        self.assertIn("quit Photos and Image Capture", text)
+        self.assertNotIn("couldn't be completed", text)
+
+
+class TemperatureReading(unittest.TestCase):
+    """``camrecipes.read_temperature`` parses the three answers as the lab and the camera print them."""
+
+    def test_parse(self) -> None:
+        from unittest import mock
+
+        answers = {
+            "per ccdtemp get-prm": "state   : 00000000\ntemp    : 00000200\nth lock : 000000B0\nth warn : 000000C5\nth attn1: 000000DE",
+            "pwr tmp": "tmp : 000001E0",
+            "per ccdtemp all-st": "state     : 00000002\ntemp      : 000000C0\nexec_flag : 00000000\nnow_event : 00000001",
+            "sdk api A27": "CameraCommon::getTemperatureState, 1\nCAMERA_TEMP_WARNING",
+        }
+        with mock.patch.object(camprim, "shell", lambda link, line: answers[line]):
+            got = camrecipes.read_temperature(camrecipes.Cam(object()))  # type: ignore[arg-type]
+        self.assertEqual((got.body, got.sensor, got.level, got.state), (0x1E0, 0xC0, 2, "WARNING"))
+        self.assertEqual((got.lock, got.warn, got.attention), (0xB0, 0xC5, 0xDE))
+        self.assertAlmostEqual(camrecipes.Temperature(0x200, 0, 0, "SAFE", 0, 0, 0).body_celsius, 25.0, delta=0.1)
+
+
+class HeapReading(unittest.TestCase):
+    def test_counts(self) -> None:
+        text = "sc heapshow\nsmall_bm[00]  : 0xffffffc6 0x00000000\nlarge_bm[00]  : 0x0000000f\nmiddle_bm[00] : 0x00000001 0x80000000\nUSR> "
+        got = camrecipes.heap_counts(text)
+        self.assertEqual((got["small_bits"], got["small_set"], got["small_longest_clear"]), (64, 28, 32))
+        self.assertEqual((got["large_set"], got["large_longest_clear"]), (4, 28))
+        self.assertEqual((got["middle_set"], got["middle_longest_clear"]), (2, 62))
+
+
+class Recipes(unittest.TestCase):
+    """The layer 2 rules."""
+
+    def test_idle_needs_two_zero_reads(self) -> None:
+        camera = FakeCamera(writing_reads=3)
+        cam, _ = cam_for(camera)
+        camera.shoot()
+        self.assertTrue(camrecipes.wait_card_idle(cam))
+        flags = [e[1] for e in cam.link.log if e[0] == "flag"]  # type: ignore[attr-defined]
+        self.assertEqual(flags, [1, 1, 0, 0])
+
+    def test_idle_times_out(self) -> None:
+        camera = FakeCamera(writing_reads=10_000)
+        cam, now = cam_for(camera)
+        camera.shoot()
+        self.assertFalse(camrecipes.wait_card_idle(cam, timeout=1.0))
+        self.assertGreaterEqual(now[0], 1.0)
+
+    def test_photo_needs_live_view(self) -> None:
+        camera = FakeCamera()
+        camera.gui = 0x6003  # the USB screen
+        cam, _ = cam_for(camera)
+        with self.assertRaises(camrecipes.NotInLiveView):
+            camrecipes.take_photo(cam)
+        self.assertFalse([e for e in cam.link.log if e[0] == "shell"])  # type: ignore[attr-defined]
+
+    def test_photo_sends_the_four_levels(self) -> None:
+        camera = FakeCamera()
+        cam, _ = cam_for(camera)
+        camrecipes.take_photo(cam)
+        lines = [e[1] for e in cam.link.log if e[0] == "shell"]  # type: ignore[attr-defined]
+        self.assertEqual(lines, ["ui key skey 256 0", "ui key skey 257 0", "ui key skey 257 1", "ui key skey 256 1"])
+        self.assertEqual(len(camera.pending), 2)
+
+
+class Settings(unittest.TestCase):
+    """The settings recipe: set for a block, read back, write the old values back."""
+
+    def test_set_and_restore(self) -> None:
+        camera = FakeCamera()
+        cam, _ = cam_for(camera)
+        with camrecipes.settings_for(cam, {**camrecipes.RAW_AND_JPEG, camrecipes.DEBUG_LOG: 1}) as restored:
+            self.assertEqual(camera.settings, {10: [1, 1], 22: [1, 1], 447: [1, 1]})
+        self.assertEqual(camera.settings, {10: [4, 4], 22: [0, 0], 447: [0, 0]})
+        self.assertEqual([(r.info, r.saved, r.ok) for r in restored], [(447, (0, 0), True), (22, (0, 0), True), (10, (4, 4), True)])
+
+    def test_a_restore_after_a_reconnect_writes_a_value_the_lab_never_saw(self) -> None:
+        camera = FakeCamera()
+        camera.settings[10] = [5, 5]  # the owner's camera at T2; 5 is not in the allow-list's values for 10
+        cam, _ = cam_for(camera)
+        with camrecipes.settings_for(cam, {camrecipes.QUALITY: 1}) as restored:
+            cam.link = camera.link()  # the cable came out and back: a new link with a new guard
+        self.assertEqual([(r.info, r.ok, r.error) for r in restored], [(10, True, None)])
+        self.assertEqual(camera.settings[10], [5, 5])
+
+    def test_a_restore_that_does_not_stay_is_recorded(self) -> None:
+        camera = FakeCamera()
+        cam, _ = cam_for(camera)
+        with camrecipes.settings_for(cam, {camrecipes.DEBUG_LOG: 1}) as restored:
+            camera.stuck.add(447)  # the camera keeps 1
+        self.assertEqual((restored[0].read_back, restored[0].ok), ((1, 1), False))
+
+    def test_restore_after_a_failure(self) -> None:
+        camera = FakeCamera()
+        cam, _ = cam_for(camera)
+        with self.assertRaises(RuntimeError), camrecipes.settings_for(cam, {camrecipes.DEBUG_LOG: 1}):
+            raise RuntimeError("the block failed")
+        self.assertEqual(camera.settings[447], [0, 0])
+
+    def test_a_value_that_does_not_stay(self) -> None:
+        camera = FakeCamera()
+        camera.stuck.add(447)
+        cam, _ = cam_for(camera)
+        with self.assertRaises(camrecipes.SettingNotSet), camrecipes.settings_for(cam, {camrecipes.DEBUG_LOG: 1}):
+            pass
+
+    def test_an_unlisted_value_sends_nothing(self) -> None:
+        camera = FakeCamera()
+        cam, _ = cam_for(camera)
+        with self.assertRaises(PermissionError):
+            camrecipes.write_setting(cam, camrecipes.DEBUG_LOG, 7)
+        self.assertFalse([e for e in cam.link.log if e[0] == "shell" and "Set" in str(e[1])])  # type: ignore[attr-defined]
+
+
+if __name__ == "__main__":
+    unittest.main()

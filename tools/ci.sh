@@ -103,13 +103,15 @@ reads=$(git grep -noE "[\"']?experiments/[A-Za-z0-9_./*-]+" -- cli gen tools emu
 if [ "$part" = docs ]; then
   step "generated documents, and the links of every document"
   quiet uv run epm2mod repo generate --check
-  quiet uv run python -m unittest cli.tests.test_doc_links
+  quiet uv run --directory cli pytest -q -p no:cacheprovider tests/lint/test_doc_links.py
   exit 0
 fi
 
 # always: git ignores the page, so one that an earlier run built can be stale
 app_page() { cd web; quiet ../tools/node.sh npm ci --ignore-scripts; quiet ../tools/node.sh npm run build:app; }
 format_and_types() { quiet uv run --directory cli black --check .; quiet uv run --directory cli mypy; }
+# the lint step: the doc and writing checks of cli/tests/lint, beside black and mypy
+lint() { quiet uv run --directory cli pytest -q -p no:cacheprovider tests/lint; }
 # The pin moves together with requires-python in cli/pyproject.toml.
 # uv warns when UV_LOCKED is set with --no-project, so the variable is removed for this step only.
 oldest_python() {
@@ -118,10 +120,10 @@ oldest_python() {
 }
 generated() { quiet uv run epm2mod repo generate --check; quiet gen/run.sh --check; quiet uv run python tools/freespace.py live; }
 step "the installer page, built from this tree (the release tests read it)"
-step "black, mypy (the files that cli/pyproject.toml names)"
+step "black, mypy (the files that cli/pyproject.toml names), the doc and writing checks (cli/tests/lint)"
 step "the package compiles under Python 3.10, the oldest that cli/pyproject.toml allows"
 step "generated documents and generated specs; no build writes into a live `sdk api` handler (tools/freespace.py live)"
-bg app_page; bg format_and_types; bg oldest_python; bg generated
+bg app_page; bg format_and_types; bg lint; bg oldest_python; bg generated
 join  # before the next steps: the generators write every spec again, and the tests and the builds read the specs
 
 # only the build that ships, so the time does not grow with the number of candidates
@@ -158,12 +160,14 @@ if [ -f "docs/release-tests/$pinned.md" ]; then
   step "the release test plan of $pinned covers every firmware change since the last release"
   bg quiet uv run epm2mod release plan "$pinned" --check
 fi
-step "unit tests (they also run pyflakes on the scripts, and hold the feature lists)"
+step "unit, component and integration tests (cli/tests; they also run pyflakes on the scripts, and hold the feature lists)"
 # shellcheck disable=SC2086
 step "each of the builds" $builds: "make, free-space check, load-order check, start in the emulator;" \
   "the same for its variant for a broken image stabilizer"
-# one process for each test file: together they run what `python -m unittest discover -s cli/tests` runs
-for file in cli/tests/test*.py; do bg quiet uv run python -m unittest discover -s cli/tests -p "$(basename "$file")"; done
+# one process for each test file: together they run the unit, component and integration levels of cli/tests
+for file in cli/tests/{unit,component,integration}/test*.py; do
+  bg quiet uv run --directory cli pytest -q -p no:cacheprovider "${file#cli/}"
+done
 bg all_builds
 join
 # after the builds: run.sh makes the Disable IBIS image again, and a make writes the card folder build/DCOLYMP

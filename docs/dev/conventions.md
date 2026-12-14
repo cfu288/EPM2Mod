@@ -138,7 +138,7 @@ The manifest is a flat JSON object mapping keys to paths relative to the manifes
 1. **Create a build description.** Copy the pinned build description to `data/builds/NAME.json` and update `what` and `specs`. Omit `sha256` and `camera_tested`.
 2. **Build and check.** Run `uv run epm2mod build make NAME`. For an untested candidate, it runs `tools/freespace.py check` (which requires `build/map/` from `uv run epm2mod repo init`) followed by `emulator/boot-test` and `emulator/update-path-test`. If any check fails or cannot run, no image is written (exit status 6 if prerequisites are missing). Tested builds skip the map and emulator and verify the recorded sha256 only. If a build introduces code into a statically checked area where no camera-tested build has run yet, add `"first_code": true` to its description and note the new area in the camera log.
 3. **Log and flash.** Record the candidate sha256 in the [camera log](../camera-log/README.md). Write it to the SD card with `uv run epm2mod install --card DIR --build NAME --allow-untested` and flash it.
-4. **If the camera test passes.** Run the full test suite (`uv run python -m unittest discover -s cli/tests`) before pinning. Then run `uv run epm2mod build pin NAME --date YYYY-MM-DD --sha256 HEX`. It rebuilds in memory and verifies the sha256 matches and updates `data/pinned-build.json`. Then:
+4. **If the camera test passes.** Run the unit, component and integration tests (`uv run --directory cli pytest tests/unit tests/component tests/integration`) before pinning. Then run `uv run epm2mod build pin NAME --date YYYY-MM-DD --sha256 HEX`. It rebuilds in memory and verifies the sha256 matches and updates `data/pinned-build.json`. Then:
    - Run `uv run epm2mod repo generate` to refresh generated documents.
    - Update the feature table in `README.md` and write or update the feature guide in `docs/guide/` with emulator screenshots and limits.
    - Update the camera log and commit.
@@ -209,12 +209,26 @@ Production tools and CI checks never import or read files under `experiments/`. 
 
 ## Tests
 
-Run the Python unit test suite with `uv run python -m unittest discover -s cli/tests`. Coverage depends on available local artifacts:
+The Python tests are one pytest suite in `cli/tests`, with a folder and a marker for each level:
+
+| Level | Folder | What it tests | When CI runs it |
+|---|---|---|---|
+| Lint | `tests/lint` | The documents' links, the command list, the writing rules | Every pull request, beside black and mypy |
+| Unit | `tests/unit` | One function, no I/O | Every pull request |
+| Component | `tests/component` | One subsystem, with its dependencies replaced by the fake camera or by files | Every pull request |
+| Integration | `tests/integration` | Subsystems together: the firmware image in the emulator, the stock firmware, the app server with the fake camera | Pull requests that touch Python or firmware |
+| E2e | `tests/e2e` | The shipped CLI and app against the real camera over the cable | Never: run it with the camera plugged in |
+
+`uv run pytest` in `cli/` runs the unit and component tests. Give a folder to run another level, for example
+`uv run pytest tests/integration`. Long camera runs are marked `slow`: `-m "not slow"` leaves them out. The
+environment of a check (the fake camera, the emulator or the camera) is the fixture `env`. Each level has a default
+one, and `--env` overrides it. `--build NAME` names the build under test (default: the pinned build). Coverage
+depends on available local artifacts:
 
 | Prerequisite | What tests verify |
 |---|---|
 | Repository only | Synthetic firmware container, patch specs, build pipeline, card I/O, mocked downloads, CLI commands, generated docs currency, film spec digests |
-| `numpy` (installed by `uv run`) | Look packs generated from fit files match committed `film-records.json` (`cli/tests/test_lookfile.py`) |
+| `numpy` (installed by `uv run`) | Look packs generated from fit files match committed `film-records.json` (`cli/tests/component/test_lookfile.py`) |
 | Stock firmware (`uv run epm2mod repo fetch-stock`) | Every camera-tested build reproduces its recorded sha256; stock file round-trips byte-identically |
 | Built installer app (`cd web && npm ci && npm run build:app`) | Release zip bundles the installer app and installs from it |
 
