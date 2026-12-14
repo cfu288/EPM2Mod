@@ -23,7 +23,7 @@ Records (camera runs are stored on the owner's Mac under `~/usb-live/`):
 | w180, movie, t3 | `morning/`: `w180.log` (180 s CLI run, W2-W14 PASS), `movie.log` (normal 20 s movie over the cable, PASS), `t3.log` (photos taken during the stream, 4.51 s and 4.40 s, FAIL at the time) |
 | t3c | `t3c.log`: two tethered photos taken during the stream at 47493d75; pauses of 4.26 s and 4.46 s, PASS (W13 limit: 5 s) |
 | ext | `ext-capture.log`: #127 probe app, `capture-check 60` while the camera streamed; "EPM2Mod E-PM2" listed, 1,764 frames at 1920 x 1080 and 30.41 fps, gap 0.226 s, median delay 15.6 ms |
-| w5 | `w5/`: webcam-5 2,400 s CLI run followed by `moviecheck.py`, started at 20:48 Mac time on 2026-12-13; still running when this note was written (244 s logged) |
+| w5 | `w5/`: webcam-5 (label EPM2Mod 2027.02.07 read from the camera's memory) 2,400 s CLI run, then `moviecheck.py`, 2026-12-13: 2,402 s, 71,809 frames, 29.97 fps, longest gap 0.349 s, 0 restarts, the sample table reset after 1,800 s, card free space unchanged (5,647 movie writes skipped), every setting restored; the normal movie 20.6 s, 40,148,130 B, read back in full, ftyp and moov found |
 | log-wc2, log-wc5 | `docs/camera-log/2026-12-13-webcam-2.md`, `2026-12-14-webcam-5.md` |
 | T1, T2 | tether DESIGN.md section 6, camera results |
 | walk | DESIGN.md §13.4: X walkthrough on #127's screen at `968113ff` (e2e screenshots with real server sentences) |
@@ -123,11 +123,11 @@ Records (camera runs are stored on the owner's Mac under `~/usb-live/`):
 
 | Id | Criterion | Sources | Status | Evidence |
 |---|---|---|---|---|
-| SH7.1 | No unrequested stops or restarts at any length | W4, S4 | FAIL on webcam-2; NOT TESTED on webcam-5 | a1-4h ended at 1,799 s (the video sample table, §14). The 2,402 s run (log-wc2) passed only while an old host wrote the table counts |
+| SH7.1 | No unrequested stops or restarts at any length | W4, S4 | FAIL on webcam-2; PASS-camera on webcam-5 to 2,402 s | w5: past the table's 1,800 s with 0 restarts. a1-4h on webcam-2 ended at 1,799 s (§14). Longer runs: the e2e soak test |
 | SH7.2 | 3,600 s on mains power meeting SH4.7 and SH4.8 | W19 | FAIL on webcam-2; NOT TESTED on webcam-5 | a1-4h; no mains (dummy battery) run on record |
-| SH7.3 | webcam-5 step 2: 2,400 s A1 run from the disk image, `usb_table_wrap` near 1,800 s, with no gap over 0.5 s there | §14.2 | NOT TESTED | w5 runs the CLI (`camera webcam --seconds 2400`), not `appcheck.sh DMG 2400`, and does not read the Debug Log |
-| SH7.4 | webcam-5 step 3: 14,400 s A1 run, wrapping every 1,800 s | §14.3, WEB | NOT TESTED | |
-| SH7.5 | webcam-5 step 4: a normal movie recorded with card writes on is complete | §14.4 | NOT TESTED on webcam-5; PASS-camera on webcam-2 | movie (37,381,247 B, moov found); w5 runs `moviecheck.py` after its stream |
+| SH7.3 | webcam-5 step 2: 2,400 s run past the table, with no gap over 0.5 s there | §14.2 | PASS-camera (CLI); NOT TESTED from the disk image | w5: the table reset after 1,800 s, longest gap 0.349 s. The disk-image run moves to the e2e soak test |
+| SH7.4 | webcam-5 step 3: the long run, wrapping every 1,800 s, stopped by the stop rule (SH7.12) | §14.3, WEB | NOT TESTED | the e2e suite's soak test (`test/webcam-5-regression`) |
+| SH7.5 | webcam-5 step 4: a normal movie recorded with card writes on is complete | §14.4 | PASS-camera on webcam-5 and webcam-2 | w5: 20.6 s, 40,148,130 B, read back, ftyp and moov found |
 | SH7.6 | The page notes that the camera does not charge over USB, so a long call needs a full battery or mains power | X12 | NOT TESTED | Fixed, not re-walked. The page mentions only "a full battery", not mains power |
 | SH7.7 | Temperature logged: each session logs the body thermistor (`pwr tmp`), the image sensor's reading and level (`per ccdtemp all-st`, with this body's thresholds from `get-prm`) and the firmware's state (`sdk api A27`) at the start, once a minute next to the battery line, and at the end, and the report holds each sample with the battery, the frame rate and the longest gap of the minute | owner 2026-12-14 | PASS-fake; NOT TESTED on the camera | `test_camwebcam.Stream.test_temperature_is_sampled_at_start_each_minute_and_at_the_end`, `test_camlayers.TemperatureReading`; A1.10 checks it on the camera |
 | SH7.8 | Warning shown: when the camera's heat warning comes on (A27 WARNING or sensor level 2), the page says so in plain words and the session keeps running | owner 2026-12-14 | PASS-fake | `test_a_warning_is_shown_and_the_session_goes_on`, `webcam.test.ts` (heat warning) |
@@ -162,7 +162,7 @@ Records (camera runs are stored on the owner's Mac under `~/usb-live/`):
 | SH9.3 | The page explains how to close EPM2Mod and what happens if the tab closes while streaming | X15 | NOT TESTED | Fixed, not re-walked |
 | SH9.4 | The page states when it is safe to unplug and confirms that settings return | X16 | NOT TESTED | Fixed, not re-walked: the stopped sentence |
 | SH9.5 | Rec View, brightness, and Debug Log are written back and the session ends | A1.5, W8, S10 | PASS-camera after Stop; FAIL after an error | a1-1200 (all four lines); a1-4h (none; the run ended in error). The fix `eba987eb` has not been run on a camera |
-| SH9.6 | After a killed session (app quit or power loss), the next start restores the saved settings (camera-restore.json) | §14.1 | FAIL | a1-journal: the camera did not answer within 15 s; no `restore:` line |
+| SH9.6 | After a killed session (app quit or power loss), the next start restores the saved settings (camera-restore.json) | §14.1 | PASS-camera from the CLI; FAIL from the app | the CLI start restored three settings from camera-restore.json and removed it; a1-journal (the app relaunched) did not reach the camera: "did not answer within 15 s" |
 | SH9.7 | A normal movie records cleanly afterward—after ending via Stop, pulling the cable, or pulling the battery | W6 | NOT TESTED | run R2 steps 4-6 have not been run |
 | SH9.8 | No empty movie file is left on the card after a session | W20 | FAIL | each start deletes the file left by the previous session: w5 ("1 empty movie files deleted (PC130202.MOV)"), t3 (PC120177.MOV). A card read on a computer after a session still holds a 0-byte MOV |
 | SH9.9 | A tether run's settings return after a reconnect | T2 | PASS-fake | fixed in 402ec000, fake test; T2 on the camera failed before the fix |
