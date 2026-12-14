@@ -38,3 +38,21 @@ this computer". Nothing had changed. After the mount, the run went as follows:
 
 Not reached: RAW Data Edit, ART BKT, "card write 13". No group numbers. Wear: 1 restart, no shutter press. Raw
 output: `out/camera-mtp-run-2.log` (not in git).
+
+## Run 3 (2026-12-14, 05:47 UTC, checkout c2d430a4)
+
+Same setup. Before the run, the camera was switched to Storage with `camera usb-switch storage` and the card was
+listed (49 files). Then the run went as follows:
+
+- Key 135 gave GUI 0x3000 (playback). The half press left playback: "the half press gave live view", then GUI
+  0x5100. The half press is the playback exit that works.
+- 21 settings were set for the run.
+- Exit 6 at "Load Looks: MENU again: the camera shows GUI state 0x5701 after 10 s". The first MENU press opened the
+  menu (0x5701), and the second one did not close it.
+- Clean-up worked. All 21 settings were written back, and the log says "card put back". EPM2LOOK.BIN matches the
+  backup (`fa7d950a…`), and the card listing is the same as before the run (DCIM/101OLYMP kept). The camera was
+  switched back to MTP. Settings 82, 447, 31 and 19 read 4/1/-7/0.
+- `--log` was written, with 5 `Tested:` lines, each FAIL with the stop reason.
+
+Not reached: "card write 13", RAW Data Edit, ART BKT. No group numbers. Wear: 1 restart, no shutter press. Raw
+output: `out/camera-mtp-run-3.log` and `out/camera-mtp-run-3-tested.log` (not in git).
