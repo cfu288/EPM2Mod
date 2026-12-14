@@ -26,6 +26,9 @@ from envs import ROOT, SCRIPTS, Env
 sys.path.insert(0, str(ROOT / "emulator"))
 import emuenv  # type: ignore[import-not-found]  # noqa: E402
 
+#: The whole module on the lab's one worker: it uses the lab's shared files (conftest.ungrouped).
+pytestmark = pytest.mark.xdist_group("emulator")
+
 RUNNER = SCRIPTS / "console_run.mjs"
 CHUNK = 12
 SHOT = [
@@ -144,7 +147,6 @@ def test_compare_masks_numbers_and_names_the_line() -> None:
 
 
 @pytest.mark.slow
-@pytest.mark.xdist_group("emulator")
 def test_console_as_stock(env: Env, measure: Measure) -> None:
     """Every console and sdk api command answers as on the stock camera."""
     env.need("script")

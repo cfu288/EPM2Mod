@@ -118,8 +118,8 @@ def pytest_collection_modifyitems(
     bad = ungrouped(items)
     if bad:
         raise pytest.UsageError(
-            'these tests use the boot lab\'s shared files and need @pytest.mark.xdist_group("emulator"): '
-            + ", ".join(bad[:5])
+            "these tests are in a module that uses the boot lab's shared files: give the module "
+            'pytestmark = pytest.mark.xdist_group("emulator"): ' + ", ".join(bad[:5])
         )
 
 
