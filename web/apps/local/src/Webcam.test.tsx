@@ -142,3 +142,46 @@ it("X5: a camera without the webcam firmware gets a button to this installer's f
   await user.click(await screen.findByRole('button', { name: 'Write the webcam firmware to the card' }))
   expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
 })
+
+it('switches the camera for calls on through the approval, and opens System Settings', async () => {
+  const sent: unknown[] = []
+  let device = 'off'
+  const reply = (value: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(value), { status }))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((path: string, init?: RequestInit) => {
+      if (path === '/api/build') return reply({ name: 'b', what: 'w', sha256: null })
+      if (path === '/api/cards') return reply([])
+      if (path === '/api/job') return reply(null)
+      if (path === '/api/webcam') return reply({ status: 'idle', error: '', fps: 0, address: 'http://127.0.0.1:8484' })
+      if (path === '/api/camera-device') {
+        if (init?.method === 'POST') {
+          const body = JSON.parse(init.body as string) as { action: string }
+          sent.push(body)
+          if (body.action === 'on') device = 'waiting'
+          if (body.action === 'off') device = 'off'
+          return reply({ status: device, error: '', macos: 15 }, 202)
+        }
+        return reply({ status: device, error: '', macos: 15 })
+      }
+      return Promise.resolve(new Response('{"error":"no such call"}', { status: 404 }))
+    }),
+  )
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
+  const toggle = await screen.findByRole('switch', { name: 'Use in Zoom, Meet and FaceTime' })
+  expect(toggle).not.toBeChecked()
+  expect(screen.queryByText(/Start Virtual Camera/)).toBeNull() // the OBS way to Zoom is not needed
+  await user.click(toggle)
+  expect(await screen.findByText('Allow the camera on your Mac:')).toBeVisible()
+  expect(screen.getByText(/Scroll down to Camera Extensions/)).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Open System Settings' }))
+  device = 'on'
+  expect(await screen.findByText('On. If a call app is open, make it see the camera:')).toBeVisible()
+  await user.click(screen.getByRole('switch', { name: 'Use in Zoom, Meet and FaceTime' }))
+  await waitFor(() => {
+    expect(screen.getByRole('switch', { name: 'Use in Zoom, Meet and FaceTime' })).not.toBeChecked()
+  })
+  expect(sent).toEqual([{ action: 'on' }, { action: 'settings' }, { action: 'off' }])
+})

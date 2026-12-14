@@ -16,13 +16,27 @@ async function fakeServer(page: Page) {
     width: 1280,
     fps: 0,
     viewers: 0,
+    calls: 0,
     address: 'http://127.0.0.1:8484',
     problem: '',
     firmware: { need: '2026.12.20', installer: true },
   }
   const sent: unknown[] = []
+  // null: an app without the camera for calls (404), as on Linux or from a checkout
+  const device: { value: { status: string; error: string; macos: number } | null } = { value: null }
   await page.route('/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname
+    if (path === '/api/camera-device') {
+      if (device.value === null) return route.fulfill({ status: 404, json: { error: 'no such call' } })
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON() as { action: string }
+        sent.push(body)
+        if (body.action === 'on') device.value.status = 'turning-on'
+        if (body.action === 'off') device.value.status = 'turning-off'
+        return route.fulfill({ status: 202, json: device.value })
+      }
+      return route.fulfill({ json: device.value })
+    }
     if (path === '/api/build') return route.fulfill({ json: { name: 'b', what: 'w', sha256: null } })
     if (path === '/api/cards') return route.fulfill({ json: [] })
     if (path === '/api/job') return route.fulfill({ json: null })
@@ -39,7 +53,7 @@ async function fakeServer(page: Page) {
     return route.fulfill({ status: 404, json: { error: 'no such call' } })
   })
   await page.route('/webcam/stream.mjpg*', (route) => route.fulfill({ contentType: 'image/jpeg', body: JPEG }))
-  return { cam, sent }
+  return { cam, sent, device }
 }
 
 /** A screenshot once the buttons' colour transitions are over, with the mouse off every button. */
@@ -115,5 +129,81 @@ for (const width of [1280, 390]) {
       { action: 'start', width: 1920 },
       { action: 'stop', width: 1920 },
     ])
+  })
+}
+
+for (const width of [1280, 390]) {
+  test(`every state of the camera for Zoom, Meet and FaceTime at ${String(width)} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const { cam, sent, device } = await fakeServer(page)
+    device.value = { status: 'move', error: '', macos: 15 }
+    await page.goto('/#token=t0k3n')
+    await page.getByRole('button', { name: 'Use the camera as a webcam' }).click()
+    const toggle = page.getByRole('switch', { name: 'Use in Zoom, Meet and FaceTime' })
+    await expect(page.getByText(/Drag the EPM2Mod icon onto the Applications/)).toBeVisible()
+    await expect(toggle).toHaveCount(0)
+    await expect(page.getByRole('status')).toHaveText('Not started. Do step 1 first.')
+    await shot(page, `${String(width)}-c1-move`)
+    device.value = { status: 'off', error: '', macos: 15 }
+    await expect(toggle).toBeEnabled()
+    await expect(page.getByText(/Start Virtual Camera/)).toHaveCount(0)
+    await shot(page, `${String(width)}-c2-off`)
+    await toggle.click()
+    await expect(page.getByText('Turning on.')).toBeVisible()
+    device.value.status = 'waiting'
+    await expect(page.getByRole('button', { name: 'Open System Settings' })).toBeVisible()
+    await expect(page.getByText(/Scroll down to Camera Extensions/)).toBeVisible()
+    await shot(page, `${String(width)}-c3-waiting-macos15`)
+    device.value.macos = 14
+    await expect(page.getByText(/System software from application EPM2Mod was blocked/)).toBeVisible()
+    await shot(page, `${String(width)}-c4-waiting-macos14`)
+    await page.getByRole('button', { name: 'Open System Settings' }).click()
+    device.value = { status: 'on', error: '', macos: 15 }
+    await expect(page.getByText('On. If a call app is open, make it see the camera:')).toBeVisible()
+    await shot(page, `${String(width)}-c5-on`)
+    Object.assign(cam, { status: 'streaming', fps: 29.9 })
+    await expect(page.getByRole('status')).toHaveText('Live. In your call, choose EPM2Mod E-PM2 as the camera:')
+    await shot(page, `${String(width)}-c6-live-no-call`)
+    Object.assign(cam, { calls: 1 })
+    await expect(page.getByRole('status')).toHaveText(
+      'Live. Your call is receiving the picture. When you are done, select Stop.',
+    )
+    await shot(page, `${String(width)}-c7-live-call`)
+    Object.assign(cam, { status: 'idle', fps: 0, calls: 0 })
+    device.value = {
+      status: 'error',
+      error: 'failed: The operation couldn’t be completed. (OSSystemExtensionError 8)',
+      macos: 15,
+    }
+    await expect(page.getByText(/^Problem: Your Mac did not accept/)).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Download EPM2Mod again' })).toHaveAttribute(
+      'href',
+      'https://github.com/cfu288/EPM2Mod/releases/latest',
+    )
+    await shot(page, `${String(width)}-c8-error`)
+    device.value = { status: 'on', error: '', macos: 15 }
+    await expect(toggle).toBeChecked()
+    await toggle.click()
+    await expect(page.getByText('Turning off.')).toBeVisible()
+    device.value.status = 'off'
+    await expect(toggle).not.toBeChecked()
+    await expect(page.getByText(/To use the camera in Zoom, Meet or FaceTime again, check this box/)).toBeVisible()
+    await expect(page.getByRole('status')).toHaveText(
+      'EPM2Mod E-PM2 is removed. If Zoom is open, select Zoom > Quit Zoom (FaceTime: FaceTime > Quit FaceTime; Meet: reload its tab) so the camera leaves its list.',
+    )
+    await shot(page, `${String(width)}-c9-removed`)
+    device.value = { status: 'move', error: '', macos: 15 }
+    await page.getByRole('button', { name: 'Close EPM2Mod' }).click()
+    await expect(page.getByRole('heading', { name: 'EPM2Mod is closed' })).toBeVisible()
+    await expect(page.getByText(/Open Finder, select Applications, and open EPM2Mod/)).toBeVisible()
+    await shot(page, `${String(width)}-c10-closed`)
+    device.value = { status: 'error', error: 'failed: x (OSSystemExtensionError 8)', macos: 15 }
+    await page.reload()
+    await page.getByRole('button', { name: 'Use the camera as a webcam' }).click()
+    await expect(page.getByText(/^Problem: Your Mac did not accept/)).toBeVisible()
+    await page.getByRole('button', { name: 'Close EPM2Mod' }).click()
+    await expect(page.getByText(/If your Mac asks, select Replace/).first()).toBeVisible()
+    await shot(page, `${String(width)}-c11-closed-after-problem`)
+    expect(sent).toEqual([{ action: 'on' }, { action: 'settings' }, { action: 'off' }])
   })
 }

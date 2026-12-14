@@ -207,17 +207,38 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: release/mac/keychain.sh create "$RUNNER_TEMP/sign.keychain-db"
+      # macOS starts the camera for Zoom, Meet and FaceTime only with the Developer ID profiles of the app and of its
+      # camera extension (make-dmg.sh refuses to sign without them).
+      - name: Write the provisioning profiles
+        if: inputs.sign
+        env:
+          APP_PROFILE: ${{ secrets.MAC_APP_PROFILE }}
+          EXT_PROFILE: ${{ secrets.MAC_CAMERA_EXT_PROFILE }}
+        run: |
+          [ -n "$APP_PROFILE" ] && [ -n "$EXT_PROFILE" ] || {
+            echo "::error::the release environment needs MAC_APP_PROFILE and MAC_CAMERA_EXT_PROFILE (base64 Developer ID profiles)"
+            exit 1
+          }
+          printf %s "$APP_PROFILE" | base64 --decode > "$RUNNER_TEMP/app.provisionprofile"
+          printf %s "$EXT_PROFILE" | base64 --decode > "$RUNNER_TEMP/ext.provisionprofile"
       # make-dmg.sh copies the zip's files into the app and signs it. It runs none of them.
       - name: Make the disk image
         timeout-minutes: 45 # Apple's service once hung for 6 hours (2026-11-25). It normally takes a few minutes.
         env:
           EPM2MOD_SIGN_IDENTITY: ${{ inputs.sign && 'Developer ID Application' || '' }}
           EPM2MOD_NOTARY_PROFILE: ${{ inputs.sign && 'epm2mod' || '' }}
+          EPM2MOD_TEAM_ID: ${{ inputs.sign && secrets.APPLE_TEAM_ID || '' }}
+          EPM2MOD_APP_PROFILE: ${{ inputs.sign && format('{0}/app.provisionprofile', runner.temp) || '' }}
+          EPM2MOD_EXT_PROFILE: ${{ inputs.sign && format('{0}/ext.provisionprofile', runner.temp) || '' }}
         run: release/mac/make-dmg.sh "zip/$NAME.zip" dist
       # The keychain is deleted before anything from the zip runs.
       - name: Delete the signing keychain
         if: always() && inputs.sign
         run: release/mac/keychain.sh delete "$RUNNER_TEMP/sign.keychain-db"
+      - name: Check the app's camera for Zoom, Meet and FaceTime
+        env:
+          SIGNED: ${{ inputs.sign && '--signed' || '' }}
+        run: /usr/bin/python3 release/mac/check-dmg.py dist/*.dmg $SIGNED
       - name: Start the app from the disk image
         run: |
           hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" dist/*.dmg

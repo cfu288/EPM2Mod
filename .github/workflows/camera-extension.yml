@@ -1,0 +1,45 @@
+# This workflow compiles EPM2Mod.app's program and its camera extension (release/mac/camera-extension), the camera
+# "EPM2Mod E-PM2" for Zoom, Meet, FaceTime and OBS, and checks its stream reader against a stream in the webcam's
+# format, with no camera. installer.yml puts them into the disk image, and signs it for a release.
+name: Camera extension
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'release/mac/camera-extension/**'
+      - 'cli/src/epm2mod/camwebcam.py'
+      - '.github/workflows/camera-extension.yml'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: camera-extension-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and check the camera extension
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile the app's program, the camera extension and the checks
+        run: release/mac/camera-extension/build.sh "$RUNNER_TEMP/out"
+      # The reader starts before the stream, as the extension does before `epm2mod camera webcam`: it must connect
+      # within 2 s of the stream's start command, then keep up with 30 fps of 1920 x 1080 JPEGs.
+      - name: Check the stream reader against a stream in the webcam's format
+        run: |
+          out="$RUNNER_TEMP/out"
+          "$out/reader-check" make-jpeg "$RUNNER_TEMP/frame.jpg" 1920 1080
+          ls -l "$RUNNER_TEMP/frame.jpg"
+          /usr/bin/python3 -c pass  # the first start of Apple's Python is slow; keep it out of the measured time
+          ( sleep 3 && /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frame.jpg" 30 ) &
+          "$out/reader-check" read 20 5
+          wait
