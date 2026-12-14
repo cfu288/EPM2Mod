@@ -41,7 +41,7 @@ JPEGS = 13
 #: - as the model data's reading had them: White Balance Sunny (9 = 1, the reading's 5300 K), Image quality LN
 #:   (10 = 1: the develop takes the set size, and Medium gave 2560 × 1920 JPEGs, lut-check run 3, camera 2026-12-13),
 #:   exposure compensation ±0 (2), Highlight and Shadow 0 (384, 385; that these change the develop is inferred);
-#: - as the release test's ART BKT step set them (tools/release-test/regression-shipped.src, camera 2026-12-10):
+#: - as the release test's ART BKT step set them (the regression-shipped release test, camera 2026-12-10):
 #:   Natural (111 = 2, 363 = 0), ART BKT Off (406 = 0) with its 12 rows On (414 to 424, 469), RAW Data Edit's
 #:   cursor on its first row (527 = 0).
 DEVELOP: dict[int, int] = {
@@ -64,7 +64,7 @@ USB_MODE = camrecipes.USB_MODE
 #: The longest wait for the look pack to load after MENU, MENU (the release test waited 8 s, camera 2026-12-10).
 LOAD_WAIT = 15.0
 #: The GUI states the sequence passes: 0x5701 the menu (V lab, webcam-5); 0x3000 playback, on every playback screen
-#: and RAW Data Edit's dialogs alike (V lab, webcam-5 in emulator/boot/artbkt.mjs with GUI=1, 2026-12-14).
+#: and RAW Data Edit's dialogs alike (V lab, webcam-5 in the emulator's ART BKT harness with GUI=1, 2026-12-14).
 MENU_STATE, PLAYBACK_STATE = 0x5701, 0x3000
 #: Live view's GUI states, without the menu's 0x57xx (``camrecipes.LIVE_VIEW_STATES`` holds them all).
 LIVE_STATES = range(0x5000, 0x5700)

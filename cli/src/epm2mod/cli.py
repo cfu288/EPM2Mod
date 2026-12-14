@@ -1436,10 +1436,12 @@ def _lut_camera_check(args: argparse.Namespace, ctx: Context) -> int:
     raw = checkout.location("lut_test_raw").read_bytes()
     allow = camshell.AllowList.load(read_json(checkout.cam_allow))
 
-    def say(text: str) -> None:  # stderr, so that --json stays one object
+    def say(text: str) -> None:
+        """Print a step on stderr, so that --json stays one object."""
         print(text, file=sys.stderr, flush=True)
 
     def connect(mode: str) -> camlink.Transport | None:
+        """Open a camera link in a USB class (the allow-list of this checkout)."""
         return camlink.connect(allow, mode)
 
     card: lutcheck.Card
