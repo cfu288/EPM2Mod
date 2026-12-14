@@ -333,7 +333,7 @@ writes_off:                                     # 0: off; n >= 1: on, n - 1 movi
         .equ    live_on_u, live_on + 0x40000000
         .equ    writes_off_u, writes_off + 0x40000000   # the uncached view: the USB task and the movie task share it
 
-        .section .seg2c,"ax"                    # segment 2, 0x7E9BB480: a free run of the reclaimed `sdk api` handlers
+        .section .seg2c,"ax"                    # segment 1, 0x7E799790: a run of console-restore's string pool (mkspec.py SEG2C)
 # The muxer's sample tables (usb-tools-10). Each track's add-sample (video 0x7EEAE2C0, audio 0x7EEB1166, segment 3)
 # refuses a sample once its sample count +404 + 1 passes the capacity +396 or its chunk count +408 + 1 passes +400
 # (sized from ulMaxRecTime, 1,800 s), and the recording ends. The tables are filled in RAM even while the card writes

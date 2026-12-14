@@ -45,6 +45,9 @@ RECORDING-END.md on rebuild/webcam).
 usb-tools-10 replaces usb-tools-9 (whose nolimit modes 1 and 2 wrote the muxer's counts from the wrong CPU, camera
 2026-12-13): nolimit takes mode 0 only, and two segment-3 hooks call gates in segment 2 that wrap a full muxer sample
 table in the muxer's own call, under the same guard (RECORDING-END.md sections 7 and 8).
+usb-tools-11 replaces usb-tools-10: the same code, with the gates moved out of the `sdk api` handler p32, which
+console-restore had made live again (the console check failed on webcam-5: p32 and p33 lost their prompt), into a run
+of console-restore's string pool in segment 1 that no spec uses (tools/freespace.py checks live handlers now).
 """
 
 import copy
@@ -63,7 +66,7 @@ import mkspec_log as L  # noqa: E402  (gen/log-menu)
 from mkspec import BASE, Ops, image, spec  # noqa: E402  (gen/lss-menu)
 from epm2mod.eventlog import expand  # noqa: E402
 
-NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-10", "myset-panel-14", "usb-tools-10", "2027.02.05"
+NAME, BASE_BUILD, BUILD, LABEL = "usb-tools-11", "myset-panel-14", "usb-tools-11", "2027.02.08"
 NOTES = "experiments/2026-12-11-usb-live-view/NOTES.md, ENCODER-NO-CARD.md, MTP-OBJECTS.md"
 SEG2, SEG2_END = 0x7EBF2280, 0x7EBF2512             # 658 B of the `sdk` name list that no spec of the base changes
 SEG2B, SEG2B_END = 0x7ECB0FED, 0x7ECB1000           # 19 B of segment 2's 0xFF tail that no spec of the base uses
@@ -75,11 +78,12 @@ SITE_B, OLD_B = 0x7F089941, "2c0110" "8501" "9501"   # 0x1001 registration: mov 
 SITE_C, OLD_C = 0x7F0937D1, "00" "fc834c036ea0"     # CloseSession: clr d0; movhu d0,(0xA06E034C)
 SITE_D, OLD_D = 0x7F089442, "92" "fcdc22380d7f"     # TPC_OFF: mov a0,a2; mov 0x7F0D3822,a0
 # the muxer's capacity tests (segment 3): video `mov (a0),d0; mov (20,sp),d1; inc d0; add 396,d1`, audio
-# `mov 404,a1; add a0,a1; mov a1,(8,sp)`; and the gates' place: a free run of the `sdk api` handlers reclaimed for the
-# card runner (tools/space-ledger/candidates.tsv, experiments/2026-12-07-card-runner/NOTES.md section 3)
+# `mov 404,a1; add a0,a1; mov a1,(8,sp)`; and the gates' place: a run of console-restore's string pool
+# 0x7E79944E-0x7E79A16B in segment 1 (tools/space-ledger/candidates.tsv, exp-restore 2026-12-09) that no spec of the
+# base uses (tools/freespace.py area 0x7E799790: free 0x7E79978F-0x7E799A10)
 SITE_V, OLD_V = 0x7EEAE2D8, "70591440fac18c01"
 SITE_T, OLD_T = 0x7EEB117D, "259401f1714708"
-SEG2C, SEG2C_END = 0x7E9BB480, 0x7E9BB6BA
+SEG2C, SEG2C_END = 0x7E799790, 0x7E799A10
 VARS = 0x7F0EB7F4                                   # live_on, saved_a1, writes_off (camlink.WRITES_OFF_WORD: the third)
 SITE_E, OLD_E = 0x7F08CDAF, "cd72c50004"            # the ADJ gate: call 0x7F089321,[],4
 # the PC sub-app's state table 0x7EEDAD70 {state, list, count}: 0x6005's list (3 entries) becomes 0x6004's (8), which
@@ -248,8 +252,8 @@ def main():
     seg2c = section(".seg2c")
     assert SEG2C + len(seg2c) <= SEG2C_END, "the gates do not fit: %d B" % len(seg2c)
     assert o.get(SEG2C, SEG2C_END - SEG2C) == stock[SEG2C - BASE:SEG2C_END - BASE], "the gates' area is in use"
-    o.add(SEG2C, seg2c, "vgate, agate and wrapfull: %d B in a free run of the `sdk api` handlers that the card runner's "
-          "spec reclaimed (segment 2); while the card writes are off and a session is open they set a full muxer table's "
+    o.add(SEG2C, seg2c, "vgate, agate and wrapfull: %d B in a run of console-restore's string pool in segment 1 that "
+          "no spec uses; while the card writes are off and a session is open they set a full muxer table's "
           "sample and chunk counts to 0 in the muxer's own call, and write usb_table_wrap" % len(seg2c))
     for name, site, old, gate in ((".hookv", SITE_V, OLD_V, "vgate"), (".hookt", SITE_T, OLD_T, "agate")):
         hook = section(name)

@@ -1,0 +1,99 @@
+{
+ "name": "card-runner-end-5",
+ "description": "The card runner's end (gen/card-runner/end.s): after cmd_end and its flush, a run ends on the Firmware screen in place of three half presses of the shutter button, so the end shows on the screen and nothing focuses. R_END jumps to ENDW, which presses MENU until still-shooting live view (at most 8 times) and, in P, A, S or M (setting 43), sets the menu's cursor bytes to tab 0, row 0 and walks MENU RIGHT OK UP RIGHT DOWN DOWN DOWN DOWN DOWN RIGHT; it writes cmd_shown (3335) and flushes again. 197 B in the string pool 0x7E813170-0x7E813ED0 of segment 1. The build id 6ba82cf1317de85e of data/logdict/events-6ba82cf1317de85e.json in the log's block header. Needs the specs of data/builds/usb-tools-11.json before it.",
+ "base": "firmware/stock/E-PM2/OLY_E_101_1600_0000_0000.BIN",
+ "base_sha256": "34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300",
+ "_build_id": "6ba82cf1317de85e",
+ "ops": [
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x3F2DA0",
+   "expect": "5f6d796d6f64653a2063616d657261696e666f206c6f636b696e67006d636f6e5f69665f636c6561725f6d796d6f64653a2063616d657261696e666f206c6f636b696e67006d636f6e5f69665f6c6f61645f637573746f6d3a2063616d657261696e666f206c6f636b696e67006d636f6e5f69665f736176655f637573746f6d3a2063616d657261696e666f206c6f636b696e67006d636f6e5f69665f636c6561725f637573746f6d3a2063616d657261696e666f206c6f636b696e67006d636f6e5f6966",
+   "new": "0cfcac96d04fbef8c408a051c811af08c8412c8900cd7800f0204ccae6802bdd43bae6ff000428fda003c7068f09ca2300fc828ce42b60fc8290e42b60fcde793e817ef042a000c80acd4400f02049caf4fcac96d04fbef1e08d2c070ddd1457cbff0000ddcef9fffff020dd03f5ffff0000fca881714fbea000c809dd4c26cfff000400fc8295d04fbedff03082fccc00000002e804dda9d006008008fccc00000102e804dd9ad0060080082cbc02dd9657c3ff8008dff020890804050806060606060800",
+   "_addr": "0x7E813DC0",
+   "_note": "ENDW, KP and WALK: the runner's end, 197 B in console-restore's pool of segment 1 that nothing reads (0x7E813170-0x7E813ED0): MENU until live view (at most 8), the menu cursor bytes 0x602BE48C and 0x602BE490 to 0 and, in P, A, S or M, the walk MENU RIGHT OK UP RIGHT DOWN DOWN DOWN DOWN DOWN RIGHT at 700 ms a key, cmd_shown, a second flush, then RUNNER's end (capture block, RUN, ret)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x3F26FC",
+   "expect": "8f038a30fcddbb38817e8510cd6b000004fc8a10714fbefcdc00714fbedd7e05cfff20482ce803ddc25ec3ff800848aa32c9d32bffc9cdfca881714fbea000c809dd2b2dcfff000400fc8295d04fbedff030",
+   "new": "dca4060000cbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcb",
+   "_addr": "0x7E81371C",
+   "_note": "R_END of the card runner (moved by console-restore): the three half presses of the shutter button (`ui key skey 256`) and RUNNER's end -> `jmp ENDW` and nops"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEA",
+   "expect": "c7",
+   "new": "6b",
+   "_addr": "0x7EBF2D0A",
+   "_note": "flush task, block header: build id byte 0 c7 -> 6b (data/logdict/events-6ba82cf1317de85e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEB",
+   "expect": "ff",
+   "new": "a8",
+   "_addr": "0x7EBF2D0B",
+   "_note": "flush task, block header: build id byte 1 ff -> a8 (data/logdict/events-6ba82cf1317de85e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CEC",
+   "expect": "62",
+   "new": "2c",
+   "_addr": "0x7EBF2D0C",
+   "_note": "flush task, block header: build id byte 2 62 -> 2c (data/logdict/events-6ba82cf1317de85e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CED",
+   "expect": "bc",
+   "new": "f1",
+   "_addr": "0x7EBF2D0D",
+   "_note": "flush task, block header: build id byte 3 bc -> f1 (data/logdict/events-6ba82cf1317de85e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF3",
+   "expect": "91",
+   "new": "31",
+   "_addr": "0x7EBF2D13",
+   "_note": "flush task, block header: build id byte 4 91 -> 31 (data/logdict/events-6ba82cf1317de85e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF4",
+   "expect": "43",
+   "new": "7d",
+   "_addr": "0x7EBF2D14",
+   "_note": "flush task, block header: build id byte 5 43 -> 7d (data/logdict/events-6ba82cf1317de85e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF5",
+   "expect": "3d",
+   "new": "e8",
+   "_addr": "0x7EBF2D15",
+   "_note": "flush task, block header: build id byte 6 3d -> e8 (data/logdict/events-6ba82cf1317de85e.json)"
+  },
+  {
+   "type": "bytes",
+   "block": 0,
+   "offset": "0x7D1CF6",
+   "expect": "37",
+   "new": "5e",
+   "_addr": "0x7EBF2D16",
+   "_note": "flush task, block header: build id byte 7 37 -> 5e (data/logdict/events-6ba82cf1317de85e.json)"
+  }
+ ]
+}

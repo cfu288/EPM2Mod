@@ -1,0 +1,6 @@
+# Build descriptions that the live-handler check (tools/freespace.py live) reports but does not fail: builds made before
+# the check, kept as the record of what was built. A new build is never listed here.
+# Columns (tab-separated): build description, why.
+data/builds/usb-tools-10.json	usb-tools-10 writes its muxer gates into `sdk api` p32 (console check failed on webcam-5, 2026-12-14); usb-tools-11 moves them
+data/builds/webcam-3.json	on usb-tools-10 (see above); a lab record
+data/builds/webcam-5.json	on usb-tools-10 (see above); flashed 2026-12-13, its console check failed; webcam-6 replaces it
