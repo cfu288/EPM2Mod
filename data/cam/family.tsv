@@ -155,6 +155,7 @@ pwr	vac		AC voltage	no	READ	V lab	pwr vac
 pwr	tmp		temperature ADC	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 32 B of console text, card writes 0	pwr tmp
 per	ccdtemp get-prm		image-sensor temperature state and this body's thresholds	no	READ	V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md)	per ccdtemp get-prm
 per	ccdtemp all-st		image-sensor temperature state machine	no	READ	V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md)	per ccdtemp all-st
+sc	heapshow		the system heap's allocation bitmaps	no	READ	V lab 2026-12-14 on stock 1.6 and webcam-5: RAM differs from an idle control only as a read line's does and in the shell task's stack (experiments/2026-12-13-webcam-rebuild/lab/dbglab.mjs)	sc heapshow
 pwr	pbhtmp		battery holder temperature	no	READ	V lab	pwr pbhtmp
 pwr	get_src		power source	no	READ	V lab	pwr get_src
 pwr	level		battery level	no	READ	V lab; V lab 2026-12-07 s10 (fresh boot): 36 B of console text, card writes 0	pwr level

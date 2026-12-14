@@ -257,6 +257,15 @@ class TemperatureReading(unittest.TestCase):
         self.assertAlmostEqual(camrecipes.Temperature(0x200, 0, 0, "SAFE", 0, 0, 0).body_celsius, 25.0, delta=0.1)
 
 
+class HeapReading(unittest.TestCase):
+    def test_counts(self) -> None:
+        text = "sc heapshow\nsmall_bm[00]  : 0xffffffc6 0x00000000\nlarge_bm[00]  : 0x0000000f\nmiddle_bm[00] : 0x00000001 0x80000000\nUSR> "
+        got = camrecipes.heap_counts(text)
+        self.assertEqual((got["small_bits"], got["small_set"], got["small_longest_clear"]), (64, 28, 32))
+        self.assertEqual((got["large_set"], got["large_longest_clear"]), (4, 28))
+        self.assertEqual((got["middle_set"], got["middle_longest_clear"]), (2, 62))
+
+
 class Recipes(unittest.TestCase):
     """The layer 2 rules."""
 

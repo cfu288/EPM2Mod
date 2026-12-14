@@ -112,6 +112,9 @@ class Recorder(Protocol):
     def temperature(self) -> Temperature:
         """The camera's temperatures (layer 2 reads them)."""
 
+    def heap(self) -> dict[str, int]:
+        """The system heap's bitmaps as numbers: each pool's bits, set bits and longest run of clear bits."""
+
     def battery(self) -> str:
         """The battery level and raw voltage in one short line."""
 
@@ -885,6 +888,8 @@ def sample(
     """
     reading = recorder.temperature()
     line(f"temperature: {reading.line()}")
+    heap = recorder.heap()
+    line("heap: " + ", ".join(f"{k} {v}" for k, v in heap.items()))
     seen = [r[1] for r in report.frames if r[1] >= at - BATTERY_CHECK]
     gaps = [b - a for a, b in zip(seen, seen[1:])]
     vbat = re.search(r"vbat16 0x([0-9A-F]+)", battery)
@@ -905,6 +910,7 @@ def sample(
                 else 0.0
             ),
             "gap": round(max(gaps, default=0.0), 3),
+            "heap": heap,
         }
     )
     if reading.state == "LOCK" or reading.sensor <= reading.lock + LOCK_MARGIN:

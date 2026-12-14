@@ -437,6 +437,48 @@ def read_temperature(
         raise camprim.ReplyError(f"no {missing} in the temperature answers") from None
 
 
+def heap_counts(text: str) -> dict[str, int]:
+    """The numbers of ``sc heapshow``'s three bitmaps: for each pool its bits, its set bits and its longest run of
+    clear bits. Whether a set bit marks a used or a free block is unknown (U); the counts show a trend either way.
+    """
+    pools: dict[str, list[int]] = {}
+    for line in text.splitlines():
+        found = re.match(r"\s*(small|middle|large)_bm\[\d+\]\s*:\s*(.*)", line)
+        if found:
+            pools.setdefault(found.group(1), []).extend(
+                int(w, 16) for w in found.group(2).split()
+            )
+    counts = {}
+    for name, words in pools.items():
+        bits = "".join(f"{w:032b}"[::-1] for w in words)
+        counts[f"{name}_bits"] = len(bits)
+        counts[f"{name}_set"] = bits.count("1")
+        counts[f"{name}_longest_clear"] = max(
+            (len(run) for run in bits.split("1")), default=0
+        )
+    return counts
+
+
+def read_heap(cam: Cam) -> dict[str, int]:
+    """Read the system heap's bitmaps as numbers (``heap_counts`` of ``sc heapshow``).
+
+    Raises:
+        ReplyError: the answer has no bitmap.
+        UnavailableError: the link failed.
+
+    Example:
+        >>> read_heap(cam)["middle_set"]
+        216
+
+    Camera:
+        Lab 2026-12-14 (stock 1.6 and webcam-5): a read line.
+    """
+    counts = heap_counts(camprim.sc_heapshow(cam.link))
+    if not counts:
+        raise camprim.ReplyError("no heap bitmap in the answer of sc heapshow")
+    return counts
+
+
 def start_shooting(cam: Cam) -> None:
     """Open our session and switch the camera to shooting with the cable in (live 1).
 

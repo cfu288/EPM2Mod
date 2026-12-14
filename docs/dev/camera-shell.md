@@ -902,6 +902,21 @@ prev_event: 00000000
 return    : 00000000
 ```
 
+### sc
+
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `sc heapshow` | READ | none | Prints the heap's three allocation bitmaps (small, middle and large blocks) | Sample the heap during a long session: the count of set bits in each bitmap, and the longest run of clear bits | `small_bm[NN]`, `large_bm[NN]` and `middle_bm[NN]` rows of four 32-bit words in hex | none | V lab 2026-12-14 on stock 1.6 and webcam-5 (Disable IBIS), in the boot lab after a fresh boot: prompt back in 60 ms, 1,830 B of console text; RAM 0xA0000000-0xA7FFFFFF differs from an idle control only where a read line such as pwr level changes it and in the shell task's stack 0xA047500C-0xA0475188; the flash state and the GUI state are unchanged (experiments/2026-12-13-webcam-rebuild/lab/dbglab.mjs). Of the debug monitor's lines, cam dbgmon sw 1 changed 4,701 RAM words and cam dbgmon off a state word (0xA054C900 from 0x10000 to 0), so they are not allowed; cam dbgmon print printed only its header |
+
+`sc heapshow`, lab 2026-12-14:
+
+```text
+> sc heapshow
+small_bm[00]  : 0xffffffc6 0xffffffff 0xffffffff 0xffffffff
+large_bm[00]  : 0x2205360f 0x00000085
+middle_bm[00] : 0xe7e1fffd 0xf823e11e 0xffffffff 0xffffffff
+```
+
 ### file
 
 | Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |

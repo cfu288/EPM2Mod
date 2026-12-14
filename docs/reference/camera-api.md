@@ -145,6 +145,12 @@ The command tables come from the `args`, `returns`, and `why` fields of [data/ca
 | `per ccdtemp get-prm` | READ | none | `state   :` (8 hex digits): 0 safe, 1 attention, 2 warning, 3 lock (the firmware's level); `temp    :` (8 hex digits): last raw sensor-temperature reading; lower is hotter; `th lock :` (8 hex digits): raw value at or below which the level is 3; `th warn :` (8 hex digits): raw value at or below which the level is 2; `th attn1:` (8 hex digits): raw value at or below which the level is 1 | Prints the image-sensor temperature state, its last raw reading and this body's three thresholds |
 | `per ccdtemp all-st` | READ | none | `state     :` (8 hex digits): 0 safe, 1 attention, 2 warning, 3 lock (the firmware's level); `temp      :` (8 hex digits): last raw sensor-temperature reading; lower is hotter; `exec_flag :` (8 hex digits): unknown; `now_event :` (8 hex digits): unknown; `prev_event:` (8 hex digits): unknown; `return    :` (8 hex digits): unknown | Prints the image-sensor temperature state machine: level, last raw reading, flags and events |
 
+### sc
+
+| Command | Class | Arguments | Returns | What it does |
+|---|---|---|---|---|
+| `sc heapshow` | READ | none | `small_bm[NN]  :` (four 0x words): the small-block bitmap from word NN; whether a set bit is a used or a free block is unknown; `large_bm[NN]  :` (0x words): the large-block bitmap; `middle_bm[NN] :` (four 0x words): the middle-block bitmap | Prints the heap's three allocation bitmaps (small, middle and large blocks) |
+
 ### pwr
 
 | Command | Class | Arguments | Returns | What it does |

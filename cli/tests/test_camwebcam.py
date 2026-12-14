@@ -355,6 +355,8 @@ class Stream(unittest.TestCase):
         self.assertTrue(
             any(text.startswith("temperature: body 0x1E0") for _, text in report.lines)
         )
+        self.assertEqual(first["heap"]["middle_set"], 216)  # the heap's numbers next to the temperatures
+        self.assertTrue(any(text.startswith("heap: small_bits 3200") for _, text in report.lines))
 
     def test_a_warning_is_shown_and_the_session_goes_on(self) -> None:
         report, calls, error = self.heat([0x200, 0xC0])

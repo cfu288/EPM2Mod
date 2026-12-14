@@ -1998,6 +1998,35 @@ def per_ccdtemp_all_st(link: Transport) -> str:
     return shell(link, "per ccdtemp all-st")
 
 
+@primitive_of("sc heapshow", ())
+def sc_heapshow(link: Transport) -> str:
+    """Prints the system heap's three allocation bitmaps: small, middle and large blocks (``sc heapshow``).
+
+    Use: Sample the heap during a long session: the count of set bits in each bitmap, and the longest run of clear bits
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+
+    Returns:
+        The console text: `small_bm[NN]`, `large_bm[NN]` and `middle_bm[NN]` rows of 32-bit words in hex
+
+    Raises:
+        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        > sc heapshow
+        small_bm[00]  : 0xffffffc6 0xffffffff 0xffffffff 0xffffffff
+        large_bm[00]  : 0x2205360f 0x00000085
+        middle_bm[00] : 0xe7e1fffd 0xf823e11e 0xffffffff 0xffffffff
+
+    Camera:
+        V lab 2026-12-14 on stock 1.6 and webcam-5: RAM differs from an idle control only as a read line's does and in
+        the shell task's stack (class READ; example from lab 2026-12-14).
+    """
+    return shell(link, "sc heapshow")
+
+
 @primitive_of("pwr pbhtmp", ())
 def pwr_pbhtmp(link: Transport) -> str:
     """Prints the battery holder temperature (``pwr pbhtmp``).

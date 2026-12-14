@@ -9,7 +9,7 @@
 REPORT.json is ``camwebcam.Report.save`` (``epm2mod camera webcam --report``, or the app's report that camera run A1
 saves): its ``samples`` are one row a minute. The PNG has four panels on one time axis: the temperatures in degrees
 with the image sensor's warning and lock thresholds as lines, the battery's raw voltage, the frame rate and the longest
-gap of each minute. Degrees come from the camera-temperature notes' NTC model, inferred until one reading at a known
+gap of each minute; a fifth, the share of each heap pool's bitmap that is set, when the samples hold the heap. Degrees come from the camera-temperature notes' NTC model, inferred until one reading at a known
 room temperature checks it; the label says so. The same report gives the same PNG.
 """
 
@@ -48,6 +48,14 @@ def series(report: dict[str, Any]) -> dict[str, Any]:
         "fps": [r["fps"] for r in rows],
         "gap": [r["gap"] for r in rows],
         "warning": any(r["state"] in ("WARNING", "LOCK") for r in rows),
+        # the share of each heap pool's bitmap that is set (sc heapshow), when the report has it
+        "heap": {
+            pool: [
+                100 * r["heap"][f"{pool}_set"] / r["heap"][f"{pool}_bits"] for r in rows
+            ]
+            for pool in ("small", "middle", "large")
+            if rows and all("heap" in r and r["heap"].get(f"{pool}_bits") for r in rows)
+        },
     }
 
 
@@ -101,14 +109,15 @@ def draw(report: dict[str, Any], out: Path) -> None:
         }
     )
     s = series(report)
+    panels = 5 if s["heap"] else 4
     fig, axes = plt.subplots(
-        4,
+        panels,
         1,
-        figsize=(9, 9),
+        figsize=(9, 9 + 2 * (panels - 4)),
         sharex=True,
-        gridspec_kw={"height_ratios": [3, 1.3, 1.3, 1.3]},
+        gridspec_kw={"height_ratios": [3] + [1.3] * (panels - 1)},
     )
-    heat, battery, rate, gap = axes
+    heat, battery, rate, gap = axes[:4]
     fig.suptitle(QUESTION, x=0.01, ha="left", fontsize=12, fontweight="bold")
     fig.text(
         0.01,
@@ -152,7 +161,13 @@ def draw(report: dict[str, Any], out: Path) -> None:
     gap.plot(s["minutes"], s["gap"], color=BODY, lw=2)
     gap.axhline(0.5, color=MUTED, lw=1, ls="--")
     gap.set_ylabel("longest gap\nin the minute (s)")
-    gap.set_xlabel("minutes since the start")
+    if s["heap"]:
+        heap = axes[4]
+        for (pool, values), colour in zip(s["heap"].items(), (BODY, SENSOR, "#00b894")):
+            heap.plot(s["minutes"], values, color=colour, lw=2, label=f"{pool} blocks")
+        heap.set_ylabel("heap bitmap set\n(% of each pool)")
+        heap.legend(loc="lower right", frameon=False)
+    axes[-1].set_xlabel("minutes since the start")
     for ax in axes:
         ax.grid(True, color="#e6e6e6", lw=0.8)
         ax.spines[["top", "right"]].set_visible(False)

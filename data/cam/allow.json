@@ -876,6 +876,23 @@
   "example_source": "lab 2026-12-12"
  },
   {
+   "line": "sc heapshow",
+   "class": "READ",
+   "what": "the system heap's allocation bitmaps",
+   "evidence": "V lab 2026-12-14 on stock 1.6 and webcam-5 (Disable IBIS), in the boot lab after a fresh boot: prompt back in 60 ms, 1,830 B of console text; RAM 0xA0000000-0xA7FFFFFF differs from an idle control only where a read line such as pwr level changes it and in the shell task's stack 0xA047500C-0xA0475188; the flash state and the GUI state are unchanged (experiments/2026-12-13-webcam-rebuild/lab/dbglab.mjs). Of the debug monitor's lines, cam dbgmon sw 1 changed 4,701 RAM words and cam dbgmon off a state word (0xA054C900 from 0x10000 to 0), so they are not allowed; cam dbgmon print printed only its header",
+   "args": [],
+   "why": "Prints the heap's three allocation bitmaps (small, middle and large blocks)",
+   "use": "Sample the heap during a long session: the count of set bits in each bitmap, and the longest run of clear bits",
+   "output": "`small_bm[NN]`, `large_bm[NN]` and `middle_bm[NN]` rows of four 32-bit words in hex",
+   "returns": [
+    {"field": "small_bm[NN]  :", "type": "four 0x words", "meaning": "the small-block bitmap from word NN; whether a set bit is a used or a free block is unknown"},
+    {"field": "large_bm[NN]  :", "type": "0x words", "meaning": "the large-block bitmap"},
+    {"field": "middle_bm[NN] :", "type": "four 0x words", "meaning": "the middle-block bitmap"}
+   ],
+   "example": "> sc heapshow\nsmall_bm[00]  : 0xffffffc6 0xffffffff 0xffffffff 0xffffffff\nlarge_bm[00]  : 0x2205360f 0x00000085\nmiddle_bm[00] : 0xe7e1fffd 0xf823e11e 0xffffffff 0xffffffff",
+   "example_source": "lab 2026-12-14"
+  },
+  {
    "line": "pwr pbhtmp",
    "class": "READ",
    "what": "battery holder temperature",

@@ -37,6 +37,14 @@ def report(minutes: int = 240, warm_to: int = 120) -> dict:
                 "vbat16": 0x340 - m // 4,
                 "fps": 29.97,
                 "gap": 0.05,
+                "heap": {
+                    "small_bits": 3200,
+                    "small_set": 1332 + m,
+                    "middle_bits": 512,
+                    "middle_set": 216,
+                    "large_bits": 64,
+                    "large_set": 15,
+                },
             }
         )
     return {"samples": rows}
@@ -63,6 +71,12 @@ class Numbers(unittest.TestCase):
         self.assertIn(
             "the heat warning came on", graph.summary(report(warm_to=0x200 - 0xA0))
         )
+
+    def test_the_heap_as_a_share_of_each_pool(self) -> None:
+        heap = graph.series(report())["heap"]
+        self.assertEqual(sorted(heap), ["large", "middle", "small"])
+        self.assertAlmostEqual(heap["middle"][0], 100 * 216 / 512)
+        self.assertGreater(heap["small"][-1], heap["small"][0])  # a trend shows
 
     def test_no_samples(self) -> None:
         self.assertEqual(

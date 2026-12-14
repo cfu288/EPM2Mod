@@ -184,6 +184,12 @@ class FakeRecorder:
         state = {3: "LOCK", 2: "WARNING"}.get(level, "SAFE")
         return Temperature(0x1E0, value, level, state, 0xB0, 0xC5, 0xDE)
 
+    def heap(self) -> dict[str, int]:
+        """The heap's numbers, as the lab's sc heapshow gives them for webcam-5."""
+        return {"small_bits": 3200, "small_set": 1332, "small_longest_clear": 1740,
+                "large_bits": 64, "large_set": 15, "large_longest_clear": 24,
+                "middle_bits": 512, "middle_set": 216, "middle_longest_clear": 22}
+
     def battery(self) -> str:
         """A full battery, as the camera read on 2026-12-13."""
         return "level 100 %, vbat16 0x2DF, vbat8 0xB7"

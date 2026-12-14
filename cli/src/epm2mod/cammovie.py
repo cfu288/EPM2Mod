@@ -468,6 +468,14 @@ class MovieRecorder:
         b = camrecipes.read_battery(self.cam)
         return f"level {b.level} %, vbat16 0x{b.vbat16:X}, vbat8 0x{b.vbat8:X}"
 
+    def heap(self) -> dict[str, int]:
+        """The system heap's bitmaps as numbers (``camrecipes.read_heap``).
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        return camrecipes.read_heap(self.cam)
+
     def temperature(self) -> camrecipes.Temperature:
         """The camera's temperatures (``camrecipes.read_temperature``); the sensor's thresholds are read once.
 
