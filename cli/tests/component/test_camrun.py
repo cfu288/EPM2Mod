@@ -134,14 +134,34 @@ def test_a_screen_grab_is_written_over_mtp_in_each_run() -> None:
     assert len(camera.card["EPM2S6A.BIN"]) == 2150400
 
 
-def test_the_playback_key_goes_over_the_cable_and_the_run_goes_on() -> None:
-    """e2e run 1 stopped at the playback key; the allow-list now has its entry (camera 2026-12-14), so the cable
-    runner sends it as the card runner does and runs the lines after it."""
-    link = still().link()
-    test = source("  shell ui key skey 135 0\n  shell ui key skey 135 1\n  expect get 447 == 0 [A]\n")
+def test_playback_opens_and_a_half_press_leaves_it() -> None:
+    """e2e run 1 stopped at the playback key. Over the cable it opens playback (0x3000); the script's second playback
+    press, which left the camera in playback over the cable, is sent as a half press, which gave live view."""
+    camera = still()
+    link = camera.link()
+    test = source(
+        "  shell ui key skey 135 0\n  shell ui key skey 135 1\n  get 447\n  expect state == 0x3000 [A]\n"
+        "  shell ui key skey 135 0\n  wait 0.3\n  shell ui key skey 135 1\n  get 447\n  expect state == 0x5100 [A]\n"
+    )
     run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
-    assert run.status == 0 and notes.stopped == ""
-    assert [x[1] for x in link.log if x[0] == "shell" and "135" in x[1]] == ["ui key skey 135 0", "ui key skey 135 1"]
+    assert run.status == 0, notes.stopped
+    assert camscript.verdicts(test, run)[1] == {"A": camscript.PASS}
+    sent = [x[1] for x in link.log if x[0] == "shell" and "skey" in x[1]]
+    assert sent == ["ui key skey 135 0", "ui key skey 135 1", "ui key skey 256 0", "ui key skey 256 1"]
+
+
+def test_the_usb_screen_after_info_in_playback_gets_live_1() -> None:
+    """Camera 2026-12-14: after INFO in playback the half press dropped our session to the USB screen (0x6005); live 1
+    gave it back. The runner sends live 1 there and goes on in still live view."""
+    camera = still()
+    link = camera.link()
+    test = source(
+        "  shell ui key skey 135 0\n  shell ui key skey 135 1\n  key INFO\n"
+        "  shell ui key skey 135 0\n  shell ui key skey 135 1\n  get 447\n  expect state == 0x5100 [A]\n"
+    )
+    run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
+    assert camscript.verdicts(test, run)[1] == {"A": camscript.PASS}
+    assert 1 in link.lived and any("the USB screen: live 1" in x for x in notes.lines)
 
 
 def test_a_set_writes_the_current_value_then_the_stored_one() -> None:

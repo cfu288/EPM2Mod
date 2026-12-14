@@ -11,12 +11,17 @@ The card runner's own conditions are kept: it starts only in still live view (GU
 120 s: ``LIVE_WAIT``, status 5 otherwise), and it ends by pressing MENU until still live view (at most
 ``MENU_PRESSES``; gen/card-runner/runner.s and end.s). Over the cable a run may start where an earlier one stopped, so
 ``to_live_view`` does both before the first operation and after the last (or after a stop): it waits while a shot is
-under way (0x51xx other than 0x5100) and presses MENU on any other screen. A ``set`` writes the current value, then the
+under way (0x51xx other than 0x5100), leaves playback (0x3000) with a half press, gives our session back with
+``live 1`` on the USB screen (0x6005), and presses MENU on any other screen. A ``set`` writes the current value, then the
 stored one, as the card runner does (0x7E67F882, then 0x7E67FC78).
 
 A screen grab (``file memdump EPM2S...``) is written over MTP as on the card (the guard allows it on an MTP link);
-the suite reads the files back over MTP. The playback key (``ui key skey 135``) goes over the cable as on the card.
-A line that the allow-list refuses ends the run with ``REFUSED`` and the line.
+the suite reads the files back over MTP. The playback key (``ui key skey 135``) opens playback over the cable as on
+the card; pressed in playback, where over the cable it left the camera in playback (lut camera-check run 2,
+2026-12-14), the runner leaves with a half press instead, the camera manual's way, which went back to live view
+(run 3). When a half press after INFO in playback dropped our session to the USB screen (0x6005), ``live 1`` gave it
+back (2026-12-14): the runner does that after any operation that lands there. Any line that the allow-list refuses
+ends the run with ``REFUSED`` and the line.
 ``expect ret`` comes from the status a ``file`` line prints, and has no value for other lines (NO RECORD).
 """
 
@@ -55,8 +60,12 @@ MENU_PRESSES = 8
 STILL_LIVE_VIEW = 0x5100
 #: How often ``to_live_view`` reads the GUI state while a shot is under way, seconds.
 POLL = 0.5
-#: A screen grab's line (the suite reads its files back).
+#: A screen grab's line (the suite reads its files back), and the playback key's.
 GRAB = re.compile(r"file memdump EPM2S[1-9][A-I]\.BIN \S+ \d+")
+PLAYBACK = re.compile(r"ui key skey 135 [01]")
+#: Playback's GUI state on every playback screen (lab, webcam-5; camera 2026-12-14 over the cable), and the USB
+#: screen, where our session has dropped (camera 2026-12-14, after INFO in playback and a half press).
+PLAYBACK_STATE, USB_SCREEN = 0x3000, 0x6005
 
 
 class Rings:
@@ -111,14 +120,23 @@ def to_live_view(
     link: Transport, wait: Callable[[float], None], pace: float
 ) -> tuple[int, int]:
     """Bring the camera to still live view (0x5100) as the card runner's start and end do: wait while a shot is under
-    way (0x51xx), press MENU from any other screen (at most ``MENU_PRESSES``), for at most ``LIVE_WAIT`` s of waits.
+    way (0x51xx), leave playback with a half press, give our session back on the USB screen (``live 1``), press MENU
+    from any other screen (at most ``MENU_PRESSES``), for at most ``LIVE_WAIT`` s of waits.
 
     Returns:
         The GUI state at the end and the MENU presses sent.
     """
     waited, presses = 0.0, 0
     while (state := camprim.gui_state(link)) != STILL_LIVE_VIEW and waited < LIVE_WAIT:
-        if state >> 8 != STILL_LIVE_VIEW >> 8 and presses < MENU_PRESSES:
+        if state == PLAYBACK_STATE:
+            _press(link, camprim.Key.SHUTTER_HALF, wait)
+            wait(pace)
+            waited += pace + HOLD
+        elif state == USB_SCREEN:
+            camprim.live(link, 1)
+            wait(POLL)
+            waited += POLL
+        elif state >> 8 != STILL_LIVE_VIEW >> 8 and presses < MENU_PRESSES:
             _press(link, camprim.Key.MENU, wait)
             presses += 1
             wait(pace)
@@ -175,7 +193,7 @@ def run(
         notes.stopped_op = 0
         out.status = NO_LIVE_VIEW
         return out, notes
-    step = -1
+    step, leaving = -1, False
     for i, op in enumerate(test.ops):
         if op.step != step:
             step = op.step
@@ -202,6 +220,19 @@ def run(
                     camprim.set_setting(link, info, value, stored=True)
             elif op.kind == "get":
                 result.value = camprim.get_setting(link, op.args[0], stored=False)
+            elif (
+                op.kind == "shell"
+                and PLAYBACK.fullmatch(op.args[0])
+                and (leaving or result.state == PLAYBACK_STATE)
+            ):
+                # a playback press in playback: the half press leaves instead; its release line sends nothing
+                if op.args[0].endswith(" 0"):
+                    _press(link, camprim.Key.SHUTTER_HALF, wait)
+                    leaving = True
+                    result.answer = "sent as a half press: playback key in playback"
+                else:
+                    leaving = False
+                    result.answer = "not sent: the half press left playback"
             elif op.kind == "shell":
                 result.answer = camprim.shell(link, op.args[0])
                 # the card runner's return value of a line; over the cable, the status a `file` line prints
@@ -223,6 +254,12 @@ def run(
             else op.args
         )
         notes.lines.append(f"{i} {op.kind} {what} state 0x{result.state:04x}")
+        if (
+            camprim.gui_state(link) == USB_SCREEN
+        ):  # our session dropped: give it back, as live 1 did on the camera
+            camprim.live(link, 1)
+            state, _ = to_live_view(link, wait, pace)
+            notes.lines.append(f"{i} the USB screen: live 1, state 0x{state:04x}")
         out.events[step] += rings.poll()
     out.end_state = camprim.gui_state(link)
     out.status = 0

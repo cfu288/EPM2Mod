@@ -6,6 +6,7 @@ and an environment without it skips the check with its reason, so one check runs
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import re
 import shutil
@@ -515,6 +516,7 @@ class CameraEnv(Env):
             # the raw record is saved first; every verdict is computed from the saved file
             record = {
                 "script": name,
+                "build": self.build,
                 "source": source,
                 "results": {i: vars(r) for i, r in run.results.items()},
                 "end_state": run.end_state,
@@ -548,7 +550,7 @@ class CameraEnv(Env):
             ).items():
                 per[cid] = "PASS" if not why else f"FAIL: {why}"
             for (script, cid), check in PHOTO_CHECKS.items():
-                if script == name and not per[cid].startswith("SKIP"):
+                if script == name:
                     why = check(saved_record["photos"])
                     if why:
                         per[cid] = f"FAIL: {why}"
@@ -562,7 +564,8 @@ class CameraEnv(Env):
                         "changes: the card runner's run prepares the card"
                     )
             for cid, stop in SCREEN_CHECKS.get(name, {}).items():
-                per[cid] = self.screen(name, stop) or per.get(cid, "PASS")
+                why = grabs_saved(saved_record, stop)
+                per[cid] = f"FAIL: {why}" if why else per.get(cid, "PASS")
             worn = budget(
                 BUDGETS.get(name, Budget("")),
                 saved_record["before"],
@@ -574,27 +577,6 @@ class CameraEnv(Env):
             )
             self.results[name] = ScriptResult(run.status == 0, text, set(), per)
         return self.results[name]
-
-    def screen(self, name: str, stop: int) -> str:
-        """'' when the camera's screen copy of a stop equals the emulator's replay of it in every pixel of the menu
-        and information planes; else 'FAIL: ...', or 'SKIP: ...' without an emulator on this machine.
-        """
-        try:
-            replay = EmulatorEnv(self.build).run_script(name)
-        except Exception as error:  # no stock firmware or emulator set up here
-            return f"SKIP: no emulator on this machine to replay {name} ({error})"
-        if (
-            replay.lab is None
-        ):  # the check's last lines say why (no stock firmware, a refused line)
-            tail = " | ".join(replay.output.strip().splitlines()[-3:])
-            return f"SKIP: the emulator gave no lab run of {name}: {tail}"
-        try:
-            why = same_screen(REPORTS / name, replay.lab / "cardout", stop)
-        except (
-            subprocess.CalledProcessError
-        ) as error:  # a grab file of the wrong length, as a stale MTP object
-            why = f"stop {stop}: tools/grab2png.py refused the dump ({error.stderr.decode(errors='replace')[-200:]})"
-        return f"FAIL: {why}" if why else ""
 
     def photos(self, name: str, new: list[int]) -> list[dict[str, Any]]:
         """Fetch the run's new files over MTP into the report folder; each with its name, size and, for a JPEG, its
@@ -620,9 +602,9 @@ class CameraEnv(Env):
             if info.name.upper().startswith("EPM2S") and info.name.upper().endswith(
                 ".BIN"
             ):
-                (folder / info.name).write_bytes(
-                    camprim.read_object(self.link, handle, info.size)
-                )
+                data = camprim.read_object(self.link, handle, info.size)
+                (folder / info.name).write_bytes(data)
+                entry["sha256"] = hashlib.sha256(data).hexdigest()
             if info.name.upper().endswith(".JPG"):
                 data = camprim.read_object(self.link, handle, info.size)
                 (folder / info.name).write_bytes(data)
@@ -910,8 +892,27 @@ def _abk(photos: list[dict[str, Any]]) -> str:
     return ""
 
 
-#: The screen copies that must equal the emulator's replay, by script: criterion -> the stop of its dump.
+#: The screen copies that must equal the emulator's replay, by script: criterion -> the stop of its dump. The camera
+#: run checks that it saved them (``grabs_saved``); tests/integration/test_screen_copies.py compares them with the
+#: replay on any machine with the emulator, from the saved files and record.
 SCREEN_CHECKS = {"release-1": {"HLP": 6, "STK": 7}}
+#: The lengths of a screen grab's parts A and B (data/cam/allow.json).
+GRAB_LENGTHS = {"A": 2150400, "B": 1184}
+
+
+def grabs_saved(record: dict[str, Any], stop: int) -> str:
+    """'' when the run saved parts A and B of grab ``stop`` with their lengths and sha256, else what is missing."""
+    got = {p["name"]: p for p in record.get("photos", [])}
+    out = []
+    for part, length in GRAB_LENGTHS.items():
+        entry = got.get(f"EPM2S{stop}{part}.BIN")
+        if entry is None or "sha256" not in entry:
+            out.append(f"EPM2S{stop}{part}.BIN not read back")
+        elif entry["size"] != length:
+            out.append(
+                f"EPM2S{stop}{part}.BIN has {entry['size']} bytes, expected {length}"
+            )
+    return "; ".join(out)
 
 
 def same_screen(camera: Path, lab: Path, stop: int) -> str:

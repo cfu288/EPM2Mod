@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+import envs
 from envs import Env
 
 from epm2mod import camprim, camrecipes
@@ -86,6 +87,9 @@ def criterion(env: Env, measure: Measure, script: str, cid: str) -> None:
     if cid in result.verdicts:
         if result.verdicts[cid].startswith("SKIP:"):
             pytest.skip(f"{env.name}: {result.verdicts[cid][6:]}")
+        if env.name == "camera" and cid in envs.SCREEN_CHECKS.get(script, {}):
+            pending = "pending: tests/integration/test_screen_copies.py, where the emulator is"
+            measure("comparison with the emulator", pending, pending)
         measure(cid, result.verdicts[cid], "PASS")
         return
     if cid in result.camera_only:

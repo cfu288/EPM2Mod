@@ -141,3 +141,13 @@ def test_sigint_stops_a_session_started_with_sigint_ignored() -> None:
     finally:
         for sig, handler in old.items():
             signal.signal(sig, handler)
+
+
+def test_a_run_must_read_back_both_parts_of_each_compared_grab() -> None:
+    """HLP and STK on the camera: the grab files are read back with their lengths and sha256 (the comparison with the
+    emulator is the step after, tests/integration/test_screen_copies.py)."""
+    a = {"name": "EPM2S6A.BIN", "size": 2150400, "sha256": "x"}
+    b = {"name": "EPM2S6B.BIN", "size": 1184, "sha256": "y"}
+    assert envs.grabs_saved({"photos": [a, b]}, 6) == ""
+    assert envs.grabs_saved({"photos": [a]}, 6) == "EPM2S6B.BIN not read back"
+    assert "has 10 bytes" in envs.grabs_saved({"photos": [a, {**b, "size": 10}]}, 6)

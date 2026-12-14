@@ -68,7 +68,8 @@ class FakeCamera:
         self.card: dict[str, bytes] = dict(files or {})
         self.writing_reads = writing_reads
         self.gui = 0x5300
-        self.under_menu = 0  # the screen MENU closes back to
+        self.under_menu = 0  # the screen MENU (or a half press in playback) goes back to
+        self.info = False  # INFO was pressed in playback
         self.start_reads = 0  # GUI reads of 0x0002 after live 1, as the camera before live view
         self.starting = 0
         self.free = 1 << 30
@@ -196,6 +197,8 @@ class FakeLink:
         self.lived.append(parameter)
         if parameter & 1:
             self.camera.starting = self.camera.start_reads
+            if self.camera.gui == 0x6005:  # live 1 gave the session back from the USB screen (camera 2026-12-14)
+                self.camera.gui = self.camera.under_menu or 0x5100
         return camlink.OK
 
     def shell(self, line: str) -> str:
@@ -204,6 +207,14 @@ class FakeLink:
         self.log.append(("shell", line))
         if line == "ui key skey 257 1":
             self.camera.shoot()
+        # playback (0x3000): the playback key opens it and, pressed there, leaves it open; a half press leaves it for
+        # live view, or for the USB screen 0x6005 after INFO there (camera 2026-12-14, lut camera-check runs 2 and 3)
+        if line == "ui key skey 135 1" and self.camera.gui != 0x3000:
+            self.camera.gui, self.camera.under_menu, self.camera.info = 0x3000, self.camera.gui, False
+        elif line == "ui key skey 4613 1" and self.camera.gui == 0x3000:
+            self.camera.info = True
+        elif line == "ui key skey 256 1" and self.camera.gui == 0x3000:
+            self.camera.gui = 0x6005 if self.camera.info else self.camera.under_menu
         if line == "ui key skey 137 1":  # MENU opens the mode screen and closes it (camera 2026-12-14, camrun)
             self.camera.gui, self.camera.under_menu = (
                 (0x5701, self.camera.gui)
