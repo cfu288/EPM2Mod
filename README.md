@@ -83,9 +83,9 @@ To see the options for any command, add `--help` (for example `epm2mod install -
 
 We want every firmware release to be reasonably safe to flash on your camera. There are no guarantees, but this is how we test each release:
 
-1. We start every build on a simulated camera on a computer first. If it fails to start, or would stop the camera from accepting a firmware update, it is rejected before anyone can install it.
-2. Before a final release, the build runs on a real E-PM2. A written test plan says what each changed feature must do. The camera runs most of the test on its own from the SD card. The release is rejected until every test passes.
-3. Features from earlier releases have their own test plan that also runs on the camera, so older features are checked too.
+1. We start every build in an emulator first: a program that runs the camera's real firmware on a computer. If it fails to start, or would stop the camera from accepting a firmware update, it is rejected before anyone can install it.
+2. Before a final release, we run automated testing on a real E-PM2: tests run by software instead of by hand. It follows a test plan, a written list of what each changed feature must do. The camera runs most of the test on its own from the SD card. Our tools check every result, not a person. The release is rejected until every test passes.
+3. We also run regression testing: re-checking earlier features with every release. Features from earlier releases have their own test plan that runs on the camera too.
 4. If an update ever goes wrong, a normal firmware update from the SD card restores the camera. That has worked for every faulty test build so far.
 
 See the [testing flow](docs/dev/testing.md) for details.
