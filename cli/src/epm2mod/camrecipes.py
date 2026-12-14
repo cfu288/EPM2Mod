@@ -580,3 +580,117 @@ def picture_quality(cam: Cam) -> str:
     return (
         "raw" if camprim.get_setting(cam.link, QUALITY, stored=False) == 4 else "jpeg"
     )
+
+
+#: USB Mode (setting 82): its value and the USB product id the camera connects with, per class (camera
+#: 2026-12-13: 82 = 4 connected as 0x012F; 0 as 0x012E).
+USB_MODE = 82
+USB_CLASSES = {"storage": (0, 0x012E), "mtp": (4, 0x012F)}
+#: The longest wait for the camera to come back after ``file reboot`` (s): it came back after 6 s and 8 s (camera
+#: runs 1 and 2, 2026-12-14, experiments/2026-12-14-usb-reboot).
+SWITCH_WAIT = 20.0
+#: How often the switch tries to open the new connection (s).
+SWITCH_POLL = 0.5
+
+
+class SwitchFailed(StartError):
+    """The USB class switch stopped; the message says at which step and what to do."""
+
+
+def usb_switch(
+    cam: Cam,
+    now: str,
+    mode: str,
+    opener: Callable[[str], Transport | None],
+    timeout: float = SWITCH_WAIT,
+) -> Transport | None:
+    """Switch the camera's USB class with the cable left in: write USB Mode, save it, restart, reconnect.
+
+    Args:
+        cam: The recipe context, on the open link in class ``now``; over MTP, live must hold our session.
+        now: The class of ``cam.link``: ``storage`` or ``mtp``.
+        mode: The class to switch to: ``storage`` or ``mtp``.
+        opener: Opens a link in a class (``camlink.connect``), or raises UnavailableError while the camera is not
+            there; None means the camera is there but this computer has no shell in that class.
+        timeout: The longest wait for the camera to come back, in seconds.
+
+    Returns:
+        The new link, in class ``mode``, with setting 82 read back on it; None when ``opener`` gave None (the
+        class is confirmed by the USB product id alone). ``cam.link`` is closed. When ``now`` is ``mode`` it is
+        ``cam.link`` and nothing is sent.
+
+    Raises:
+        SettingNotSet: setting 82 did not read back the new value before the restart.
+        CardBusy: over MTP the camera kept writing to the card; nothing was written.
+        SwitchFailed: the save did not answer status=0000, the camera did not restart, did not come back in time,
+            or came back with another USB Mode.
+        UnavailableError: the link failed before the restart.
+
+    Example:
+        >>> link = usb_switch(cam, "storage", "mtp", opener)
+
+    Camera:
+        Camera run 2, 2026-12-14 (webcam-5, Storage to MTP): 82 = 4 in both stores, ``prm psave 8`` answered
+        status=0000, ``file reboot`` ended the transfer with Errno 5, and the camera came back as 0x012F after
+        6 s. Run 1, without the save: back as Storage with 82 = 0. MTP to Storage: not run.
+    """
+    value, _ = USB_CLASSES[mode]
+    if now == mode:
+        cam.say(f"usb-switch: already {mode}")
+        return cam.link
+    if now == "mtp" and not wait_card_idle(cam):
+        raise CardBusy(
+            "the camera is still writing to the card",
+            {"media writing": 1},
+            "wait until the photo is saved, then run again",
+        )
+    write_setting(cam, USB_MODE, value)
+    cam.say(f"usb-switch: USB Mode {value} written and read back in both stores")
+    answer = camprim.prm_psave_mode(cam.link)
+    if "status=0000" not in answer:
+        raise SwitchFailed(
+            f"prm psave 8 answered {answer.strip()!r}, so the camera would restart in {now}: USB Mode {value} "
+            f"takes effect at the next plug-in"
+        )
+    cam.say("usb-switch: settings saved (prm psave 8)")
+    try:
+        camprim.file_reboot(cam.link)
+    except UnavailableError:
+        pass  # expected: the camera leaves USB as it restarts
+    else:
+        raise SwitchFailed(
+            f"the camera answered file reboot and did not restart: unplug the cable and plug it in again, and "
+            f"it connects as {mode}"
+        )
+    with contextlib.suppress(UnavailableError, OSError):
+        cam.link.close()
+    cam.say("usb-switch: restarting")
+    start = cam.clock()
+    while True:
+        cam.wait(SWITCH_POLL)
+        try:
+            link = opener(mode)
+            break
+        except UnavailableError as error:
+            if cam.clock() - start >= timeout:
+                raise SwitchFailed(
+                    f"the camera did not come back as {mode} within {timeout:.0f} s ({error}): if its screen "
+                    f"is dark, unplug the cable and plug it in again; it connects as {mode}"
+                ) from None
+    cam.say(f"usb-switch: back as {mode} after {cam.clock() - start:.1f} s")
+    if link is None:
+        cam.say(
+            "usb-switch: USB Mode not read back: this computer has no shell in USB mode Storage without root"
+        )
+        return None
+    fresh = Cam(link, cam.say, cam.wait, cam.clock)
+    if mode == "mtp":
+        open_session(fresh)
+    got = camprim.get_setting(link, USB_MODE, stored=True)
+    if got != value:
+        link.close()
+        raise SwitchFailed(
+            f"the camera came back as {mode} but USB Mode reads {got}, not {value}: run again"
+        )
+    cam.say(f"usb-switch: USB Mode reads {got} on the new connection")
+    return link

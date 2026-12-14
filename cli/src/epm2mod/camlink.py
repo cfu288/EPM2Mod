@@ -16,7 +16,9 @@ https://github.com/superhighfives/mark-one); no Mark One code is copied here.
 from __future__ import annotations
 
 import contextlib
+import os
 import struct
+import sys
 import threading
 from collections.abc import Callable, Sequence
 from typing import Protocol
@@ -180,6 +182,56 @@ class PtpTransport:
                         self.wrap.request(LIVE, [END_SESSION])
             finally:
                 self.closer()
+
+
+#: The USB classes a link opens in, and the camera's USB product id in each.
+CLASSES = {"storage": camshell.PID, "mtp": camshell.MTP_PID}
+
+
+def connect(allow: camshell.AllowList, mode: str) -> PtpTransport | None:
+    """Open the camera in USB mode ``mode`` (``storage`` or ``mtp``) on this computer.
+
+    MTP on macOS goes through the ImageCaptureCore helper (``macptp.open_mtp``, no root); every other link takes the
+    USB interface with pyusb (Storage on macOS needs root).
+
+    Returns:
+        The link; or None on macOS without root when the camera is on USB as Storage: there it has no shell.
+
+    Raises:
+        UnavailableError: no camera in that mode, or the link did not open (its message says what to do).
+    """
+    if sys.platform == "darwin":
+        from . import macptp
+
+        if mode == "mtp":
+            return macptp.open_mtp(allow)
+        if os.geteuid() != 0:
+            if macptp.camera_on_usb(camshell.PID):
+                return None
+            raise UnavailableError("no camera 07b4:012e on USB")
+    session, close = camshell.open_camera(mtp=mode == "mtp")
+    link = PtpTransport(session.wrap, camshell.Guard(allow), close)
+    link.product = CLASSES[mode]
+    return link
+
+
+def connect_any(allow: camshell.AllowList) -> tuple[str, PtpTransport]:
+    """Open the camera in whichever USB mode it is in; return the mode and the link.
+
+    Raises:
+        UnavailableError: no camera in either mode; the message holds each mode's reason.
+    """
+    reasons = []
+    for mode in CLASSES:
+        try:
+            link = connect(allow, mode)
+        except UnavailableError as error:
+            reasons.append(f"{mode}: {error}")
+            continue
+        if link is not None:
+            return mode, link
+        reasons.append(f"{mode}: {camshell.SETUP}")
+    raise UnavailableError("no camera link opened. " + " | ".join(reasons))
 
 
 def parse_events(raw: bytes) -> list[tuple[int, list[int]]]:
