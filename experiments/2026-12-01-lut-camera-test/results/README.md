@@ -221,3 +221,23 @@ MN can be written back on any link.
 
 Gradation Auto computes its curve from each picture, so the effect of the new settings on the Natural gate cannot be
 scored offline. Run 10 measures it.
+
+## Run 10 (2026-12-14, 14:06-14:09 UTC, checkout 60b472c4, build webcam-7)
+
+`epm2mod lut camera-check --log ~/lut10.log`, exit 6. The develop passed and the read-back did not start.
+
+- The check switched the camera to MTP (14:07:04), and the OK on ART BKT read ACT 1, K 0. Saves 1 to 13 took
+  33.9 s, the run stopped after 13 saves, DOWN: No and OK: No followed, and the half press gave live view (0x5100)
+  at 14:08:04.
+- About 5 s later the camera stopped answering on MTP (every write-back timed out, from 14:08:14). The check did not
+  switch back to Storage, so it read no JPEG and made no Natural or per-group numbers.
+- A USB port reset (pyusb, 07b4:012f) brought the shell back. The 26 settings were then written back over MTP
+  (52 of 52 read back) and still read the same after a USB restart. Log: `.local/lut-runs/run10-settings-restore.log`.
+- The card held LUTC9999.ORF and 13 JPEGs in the new folder DCIM/103OLYMP (6.0-6.5 MB each, LF). Copies are in
+  `.local/lut-runs/run10-jpegs/` with SHA256SUMS. The first JPEG has Gradation "Normal; User-Selected", NoiseFilter
+  Off and CompressionFactor 4. All 13 have PictureMode Natural and ArtFilter Off in EXIF, as in run 9. Then the
+  run's files and 103OLYMP were removed, and EPM2LOOK.BIN was put back (fa7d950a...a199).
+- Open: why the MTP shell goes silent about 5 s after the develop returns to live view. The JPEGs can be checked
+  against the model's reading offline.
+
+Raw output: `.local/lut-runs/run10.out` (not in git).
