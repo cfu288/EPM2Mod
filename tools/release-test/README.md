@@ -38,7 +38,7 @@ A run over USB keeps the camera connected over USB for the duration of the run. 
 | `live_movie.py OUT.json [SECONDS] --sha256 HEX --port direct\|dock --cable TEXT` | Records a normal movie with card writes enabled and reads it back in full (plan `movie`, 20 s) |
 | `live_sides.py` | Handles the start and end reads made by every run tool, the USB attach log, and the run file |
 
-To evaluate a run, use `uv run --with pytest pytest -s cli/tests/e2e/test_run_file.py --run-file OUT.json --build-sha256 SHA256`. It checks the run file against its plan under "live" in `expected.json` and prints the side effects. The checks are the assert helpers of `cli/src/epm2mod/runchecks.py`, and the fixtures that load a saved run are in `cli/tests/conftest.py`. A test at any level of the suite imports them:
+To evaluate a run, use `uv run --with pytest pytest -s cli/tests/e2e/test_run_file.py --run-file OUT.json --build-sha256 SHA256`. It checks the run file against its plan under "live" in `expected.json` and prints the side effects. The assert helpers in `cli/src/epm2mod/runchecks.py` make the checks. The fixtures in `cli/tests/conftest.py` load a saved run. A test at any level of the suite imports both. The checks are:
 
 | Check | Fails when |
 |---|---|

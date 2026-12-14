@@ -17,7 +17,7 @@ These safeguards apply to every build that reaches a camera.
   `update-path-test`, and refuses to write a firmware file if either fails. The second test confirms that the camera
   can still load a firmware update, which is the recovery path from a bad flash
   ([start-up checks](../../emulator/boot/README.md#start-up-checks)).
-- **Every bad flash has been recoverable.** Five builds failed on the camera, and a normal card update recovered each
+- **Every bad flash has been recoverable.** Five builds failed on the camera. A normal card update recovered each
   one ([feasibility](feasibility.md)).
 - **Every flash is logged before and after,** with the stock firmware ready at hand, so the log records the exact
   bytes that ran on the camera and the outcome ([camera testing rule](conventions.md#camera-testing-rule)).
@@ -75,8 +75,8 @@ communicates with the camera, its tests protect against writing bad files or sen
    fake camera. This verifies most of the USB code without real hardware.
 3. **Format and types.** black and `mypy --strict` run in both the commit hook and `tools/ci.sh`. See
    [Checks](conventions.md#checks).
-4. **Generated documents.** `tools/ci.sh` fails if any generated document or spec is out of date, keeping reference
-   pages in sync with the code. Run `epm2mod repo generate` to refresh them. See
+4. **Generated documents.** `tools/ci.sh` fails if any generated document or spec is out of date. This keeps the
+   reference pages in sync with the code. Run `epm2mod repo generate` to refresh them. See
    [repo generate](commands-repo.md#repo-generate).
 5. **Camera runs over the cable.** When a change controls the camera, a person connects it and runs cable scripts with
    `epm2mod camera run SCRIPT`. Every camera or cable script added or edited by the change needs a
@@ -182,7 +182,7 @@ A check that only hands can do skips with the reason "needs the rig". CI's lint 
 
 The environments are fixtures. CI runs the unit and component levels on every pull request and the integration level on firmware pull requests. The e2e level runs only when asked for, never in CI. The folders of the levels come with the webcam work.
 
-The checks of a saved run are the assert helpers of `cli/src/epm2mod/runchecks.py`, and `cli/tests/conftest.py` holds the fixtures that load a saved run. A test at any level imports them. They recompute every verdict from the run file and never read the PASS lines of the run tool. The e2e case `cli/tests/e2e/test_run_file.py` applies them to one run file and prints the side effects alongside the verdicts. For runs longer than 10 minutes, it also gives the command that plots a trend graph from the same samples. The graph shows temperature, battery, and frame rate (`tools/webcam-report/graph.py`, which is included with the webcam work). When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
+The assert helpers in `cli/src/epm2mod/runchecks.py` check a saved run. The fixtures in `cli/tests/conftest.py` load it. A test at any level imports them. They recompute every verdict from the run file and never read the PASS lines of the run tool. The e2e case `cli/tests/e2e/test_run_file.py` applies them to one run file and prints the side effects alongside the verdicts. For a run longer than 10 minutes, `tools/webcam-report/graph.py` draws the trend graph of temperature, battery and frame rate from the same samples. That tool comes with the webcam work. When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
 
 Runs of a card script check `SHUT`, `SETS`, `CARD`, and `LOG` from the arm and after transcripts (`release_check.py CAMERA LAB`). They do not record temperature, battery, or USB events yet, because the arm and after cable scripts do not read them. A changed cable script needs a camera run to record its `Tested:` line.
 

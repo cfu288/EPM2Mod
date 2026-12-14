@@ -1,18 +1,18 @@
 """The checks of one saved camera run: assert helpers that every level of the test suite imports.
 
 The checks decide a run from its saved run file alone, on any target of the suite (fake, emulator or camera). A run
-tool (live_webcam.py, live_movie.py, live_app.sh) or a target writes one JSON file per run (``SCHEMA``):
+tool or a test writes one JSON file per run (``SCHEMA``):
 
-- ``kind`` (webcam, app or movie), ``plan`` (its key in expected.json "live"), ``build_sha256`` (the firmware the
+- ``kind`` (webcam, app or movie), ``plan`` (the name of its plan), ``build_sha256`` (the firmware the
   owner flashed), ``setup`` (mac, port: direct or dock, cable), ``ended`` ("clean", or why the session ended);
 - ``reads``: the camera read at the start and at the end (phase), each with its time ``at`` (s), shutter count,
   settings table, battery, temperature (raw body thermistor, sensor reading and level, the firmware's state SAFE,
   WARNING or LOCK, the sensor's warn and lock thresholds), card files (name: size), free bytes, build label and the
   decoded Debug Log events;
 - ``samples``: the snapshots during the run (temperature, battery, frame rate and longest gap since the last), each
-  with its ``trigger``: "interval" (every expected.json "live" "snapshots" "every" s, 60 by default) or the event
+  with its ``trigger``: "interval" (every plan "snapshots" "every" s, 60 by default) or the event
   that took it (table_reset, photo, restart, reconnect, temperature_state, midpoint, stop_rule, phase_start,
-  phase_end), and ``phase``, the heavy phase it falls in, if any; the rows `tools/webcam-report/graph.py` draws;
+  phase_end), and ``phase``, the heavy phase it falls in, if any; the rows of the trend graph;
 - ``phases``: the heavy phases of the run as the run tool measured them (name, from, to: s), such as focus peaking,
   an ART BKT or RAW Data Edit develop, or the webcam stream;
 - ``usb``: the attach and detach events of the camera that the Mac's USB registry showed during the run;
@@ -26,12 +26,10 @@ The checks recompute every verdict from these values; a run tool's own PASS line
     runchecks.assert_run(doc, plan, sha256)          # every check; AssertionError lists each failure
     runchecks.assert_check("HEAT", doc, plan, sha256)  # one check
 
-The fixtures ``run_doc``, ``run_plan`` and ``build_sha256`` (cli/tests/conftest.py) give a test the saved run of
-``--run-file`` and its plan; cli/tests/e2e/test_run_file.py asserts each check on it. The module needs only the
-standard library.
+The test suite's fixtures give a test the saved run and its plan. The module needs only the standard library.
 
 SEAL   the file is sealed, its schema is SCHEMA, it holds a start and an end read, and its build_sha256 is SHA256
-SHUT   the shutter count rose by expected.json's "shutter" from the start read to the end read
+SHUT   the shutter count rose by the plan's "shutter" from the start read to the end read
 SETS   every settings id that differs from the start read to the end read is in "settings"
 CARD   no card file was deleted, and every file added or changed matches a pattern of "card"
 LOG    the sessions new in the end read's Debug Log number "log" "sessions", and their firmware errors are the stock
@@ -124,7 +122,7 @@ def wear(doc: Run) -> dict[str, int]:
 
 
 def check(doc: Run, want: Run, sha256: str) -> list[tuple[str, str]]:
-    """Decide a run file: [(criterion, reason or '')]. ``want`` is its entry of expected.json "live"."""
+    """Decide a run file: [(criterion, reason or '')]. ``want`` is the run's plan."""
     if doc.get("schema") != SCHEMA or doc.get("sha256") != digest(doc):
         return [
             (
@@ -255,7 +253,7 @@ def heat(doc: Run) -> str:
 
 
 def snap(doc: Run, start: Run, end: Run, plan: Run) -> str:
-    """SNAP: the reason, or ''. ``plan`` is the "snapshots" of expected.json "live": every (s) and triggers."""
+    """SNAP: the reason, or ''. ``plan`` is the plan's "snapshots": every (s), triggers and phases."""
     samples = doc.get("samples", [])
     why = []
     bad = sorted(
@@ -398,9 +396,7 @@ def summary(doc: Run) -> list[str]:
             % (gone or "none", touched or "none")
         )
         if end["at"] - start["at"] > LONG_RUN:
-            out.append(
-                "trend graph: uv run tools/webcam-report/graph.py RUN.json OUT.png"
-            )
+            out.append("trend graph: draw it from the samples")
     out.append(
         "wear: %s, live view %.1f min, %d samples"
         % (wear(doc), doc.get("live_view_s", 0) / 60, len(doc.get("samples", [])))
@@ -409,10 +405,10 @@ def summary(doc: Run) -> list[str]:
 
 
 def plan_of(doc: Run, expected: Path) -> Run:
-    """The entry of expected.json "live" that the run file names (``plan``)."""
+    """The plan that the run file names (``plan``), from the plans file ``expected`` (its "live" entries)."""
     plans = json.loads(expected.read_text())["live"]
     if doc.get("plan") not in plans:
-        raise AssertionError('expected.json "live" has no plan %r' % doc.get("plan"))
+        raise AssertionError("the plans file has no plan %r" % doc.get("plan"))
     plan: Run = plans[doc["plan"]]
     return plan
 
