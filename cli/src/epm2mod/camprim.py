@@ -71,6 +71,8 @@ class Key(IntEnum):
     RIGHT = 8
     FN = 11
     MENU = 137
+    #: The playback key, its own allow-list entry (not in ``keys``): opens playback on the last picture (GUI 0x3000).
+    PLAYBACK = 135
     INFO = 4613
     SHUTTER_HALF = 256
     SHUTTER_FULL = 257
@@ -293,6 +295,8 @@ def live(link: Transport, parameter: int) -> int:
 
 
 @primitive_of("ui key skey <skey> <bit>", (Key.OK, 1))
+@primitive_of("ui key skey 135 <bit>", (Key.PLAYBACK, 1))
+@primitive_of("ui key skey 256 <bit>", (Key.SHUTTER_HALF, 1))
 def ui_key(link: Transport, key: Key, level: Literal[0, 1]) -> str:
     """Set a key's level as a hand press does (0 pressed, 1 released); return the shell's answer.
 
@@ -2157,6 +2161,60 @@ def file_cd(link: Transport) -> str:
         example from camera 2026-12-07).
     """
     return shell(link, "file cd /")
+
+
+@primitive_of("prm psave 8", ())
+def prm_psave_mode(link: Transport) -> str:
+    """Saves the MODE settings bank to flash now, as the power-off save does (``prm psave 8``).
+
+    Use: Developer only: before `file reboot`, so that USB Mode (setting 82) survives the restart
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+
+    Returns:
+        The console text: `[prm]: status=0000` when the bank was saved
+
+    Raises:
+        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        > prm psave 8
+        MS. [prm]: status=0000
+
+    Camera:
+        V lab 2026-12-14 (82 = 4 kept by a boot from flash alone only with it); V camera 2026-12-14 (usb-switch,
+        10 of 10; class FLASH).
+    """
+    return shell(link, "prm psave 8")
+
+
+@primitive_of("file reboot", ())
+def file_reboot(link: Transport) -> str:
+    """Restarts the camera with the cable in, through the firmware's own restart (``file reboot``).
+
+    Use: Developer only: the probe experiments/2026-12-14-usb-reboot/reboot.cam, with the card idle
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+
+    Returns:
+        The console text, if the camera answers before it restarts.
+
+    Raises:
+        PermissionError: the allow-list or the never-send list refused the line; nothing was sent.
+        UnavailableError: the camera did not answer: expected, it left USB to restart.
+
+    Example:
+        > file reboot
+        reboot ... (the camera leaves USB)
+
+    Camera:
+        V code, V lab 2026-12-08 (stock: 0x7E5C206E, wdt_set_time(1), no prompt); V camera 2026-12-14: the
+        camera restarted with the cable in, in the USB Mode saved (usb-switch, 10 of 10; class POWER).
+    """
+    return shell(link, "file reboot")
 
 
 @primitive_of("file ls -l", ())
