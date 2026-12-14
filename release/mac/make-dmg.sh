@@ -1,11 +1,16 @@
 #!/bin/sh
-# Make EPM2Mod-VERSION.dmg from the release zip (epm2mod release package), on a Mac: EPM2Mod.app (EPM2Mod.applescript,
-# launch.sh and the zip's folder) next to a link to Applications. Run the app from the disk image, or drag it to
-# Applications to keep it.
+# Make EPM2Mod-VERSION.dmg from the release zip (epm2mod release package), on a Mac: EPM2Mod.app (its program and
+# camera extension from camera-extension/build.sh, launch.sh and the zip's folder) next to a link to Applications. Run
+# the app from the disk image, or drag it to Applications to keep it (the camera for Zoom, Meet and FaceTime needs that).
 #   make-dmg.sh ZIP [OUT_DIR]
 # Environment:
 #   EPM2MOD_SIGN_IDENTITY   a "Developer ID Application: ..." certificate in the keychain; default: ad-hoc (local tests)
 #   EPM2MOD_NOTARY_PROFILE  a notarytool keychain profile (xcrun notarytool store-credentials): notarize and staple
+# With an identity, also (macOS starts a camera extension only with both profiles):
+#   EPM2MOD_TEAM_ID         the identity's team ID
+#   EPM2MOD_APP_PROFILE     the Developer ID provisioning profile of io.github.cfu288.epm2mod (System Extension)
+#   EPM2MOD_EXT_PROFILE     the Developer ID provisioning profile of io.github.cfu288.epm2mod.camera.extension
+# An ad hoc app opens the installer, but macOS does not load its camera extension.
 set -eu
 ZIP=$1
 OUT=${2:-.}
@@ -13,6 +18,14 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 IDENTITY=${EPM2MOD_SIGN_IDENTITY:--}
 PROFILE=${EPM2MOD_NOTARY_PROFILE:-}
 [ -n "$PROFILE" ] && [ "$IDENTITY" = - ] && { echo "notarizing needs EPM2MOD_SIGN_IDENTITY" >&2; exit 1; }
+TEAM=${EPM2MOD_TEAM_ID:-}
+if [ "$IDENTITY" != - ]; then
+  [ -n "$TEAM" ] || { echo "signing needs EPM2MOD_TEAM_ID" >&2; exit 1; }
+  for p in "${EPM2MOD_APP_PROFILE:-}" "${EPM2MOD_EXT_PROFILE:-}"; do
+    [ -f "$p" ] || { echo "signing needs EPM2MOD_APP_PROFILE and EPM2MOD_EXT_PROFILE: without them the camera for Zoom, Meet and FaceTime would not work" >&2; exit 1; }
+  done
+fi
+TEAM=${TEAM:-AAAAAAAAAA} # ad hoc: any ten characters
 
 WORK=$(mktemp -d)
 trap 'rm -rf "${WORK:?}"' EXIT
@@ -23,12 +36,22 @@ VERSION=${FOLDER#EPM2Mod-}
 
 APP="$WORK/dmg/EPM2Mod.app"
 mkdir -p "$WORK/dmg"
-osacompile -o "$APP" "$HERE/EPM2Mod.applescript"
+# osacompile makes the app's bundle, Info.plist and icon; the Swift program replaces the AppleScript applet in it.
+osacompile -o "$APP" -e 'return'
+rm -rf "${APP:?}/Contents/MacOS/applet" "${APP:?}/Contents/Resources/Scripts"
+"$HERE/camera-extension/build.sh" "$WORK/swift" "${VERSION%%-*}"
+cp "$WORK/swift/EPM2Mod" "$APP/Contents/MacOS/EPM2Mod"
+EXT_ID=io.github.cfu288.epm2mod.camera.extension
+EXT="$APP/Contents/Library/SystemExtensions/$EXT_ID.systemextension"
+mkdir -p "$APP/Contents/Library/SystemExtensions"
+ditto "$WORK/swift/$EXT_ID.systemextension" "$EXT"
+sed -i '' "s/@TEAM@/$TEAM/g" "$EXT/Contents/Info.plist"
 cp "$HERE/launch.sh" "$APP/Contents/Resources/launch.sh"
 chmod +x "$APP/Contents/Resources/launch.sh"
 ditto "$WORK/zip/$FOLDER" "$APP/Contents/Resources/EPM2Mod"
 PLIST="$APP/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string io.github.cfu288.epm2mod "$PLIST"
+plutil -replace CFBundleExecutable -string EPM2Mod "$PLIST"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$PLIST"
 plutil -replace CFBundleVersion -string "${VERSION%%-*}" "$PLIST"
 xattr -cr "$APP"
@@ -43,10 +66,25 @@ if [ "$IDENTITY" != - ]; then
     --identifier org.epm2mod.ptp-helper --sign "$IDENTITY" "$HELPER"
 fi
 
+# entitlements NAME: the camera-extension/NAME/entitlements.plist with the team ID
+entitlements() {
+  sed "s/@TEAM@/$TEAM/g" "$HERE/camera-extension/$1/entitlements.plist" > "$WORK/$1.entitlements"
+  echo "$WORK/$1.entitlements"
+}
+# The app seals the code inside it, so the extension is signed first.
 if [ "$IDENTITY" = - ]; then
+  codesign --force --sign - --entitlements "$(entitlements extension)" "$EXT"
+  # The app's install entitlement is valid only with its profile: an ad hoc app with it would not open.
   codesign --force --sign - "$APP"
 else
-  codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP"
+  cp "$EPM2MOD_EXT_PROFILE" "$EXT/Contents/embedded.provisionprofile"
+  cp "$EPM2MOD_APP_PROFILE" "$APP/Contents/embedded.provisionprofile"
+  codesign --force --options runtime --timestamp --entitlements "$(entitlements extension)" --sign "$IDENTITY" "$EXT"
+  codesign --force --options runtime --timestamp --entitlements "$(entitlements app)" --sign "$IDENTITY" "$APP"
+  # macOS starts the signed program only when it accepts the profile and the install entitlement (usage: exit 2).
+  status=0
+  "$APP/Contents/MacOS/EPM2Mod" camera > /dev/null || status=$?
+  [ "$status" = 2 ] || { echo "macOS did not start the signed app (exit $status): check EPM2MOD_APP_PROFILE" >&2; exit 1; }
 fi
 codesign --verify --strict --verbose=2 "$APP"
 

@@ -456,6 +456,9 @@ PAGE = (
     b"img{width:100%;height:100%;object-fit:contain}</style><img src=/stream.mjpg>"
 )
 BOUNDARY = "epm2frame"
+#: The User-Agent of the camera extension in EPM2Mod.app: Zoom, Meet or
+#: FaceTime reads the stream through it, so it is not counted as OBS.
+CAMERA_DEVICE = "EPM2Mod camera extension"
 
 
 def send_mjpeg(
@@ -1005,7 +1008,8 @@ class Controller:
 
     def state(self) -> dict[str, Any]:
         """The session's state for the page: status, error, width, the frame rate of the last 2 s, the stream's
-        address for OBS (``/stream.mjpg`` a Media Source, ``/`` a Browser Source) and its viewers.
+        address for OBS (``/stream.mjpg`` a Media Source, ``/`` a Browser Source), its viewers (OBS) and its calls
+        (the camera for Zoom, Meet and FaceTime).
         """
         rows = (
             [r for r in self.report.frames if r[2] >= self.report.frames[-1][2] - 2.0]
@@ -1043,7 +1047,11 @@ class Controller:
             "viewers": sum(
                 n
                 for who, n in self.report.active.items()
-                if not who.endswith("(preview)")
+                if not who.endswith("(preview)") and CAMERA_DEVICE not in who
+            ),
+            # the camera for Zoom, Meet and FaceTime reading the stream: a call shows the picture
+            "calls": sum(
+                n for who, n in self.report.active.items() if CAMERA_DEVICE in who
             ),
         }
 

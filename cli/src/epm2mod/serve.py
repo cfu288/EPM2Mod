@@ -24,6 +24,9 @@ API (JSON):
 - ``GET /api/webcam``: the webcam's state (``camwebcam.Controller.state``; status ``unavailable`` when this folder
   cannot drive a camera). ``POST /api/webcam`` with ``{"action": "start", "width": 1920}`` or ``{"action": "stop"}``.
 - ``GET /api/webcam/report``: the session's report (``camwebcam.Report``), for a test run's record.
+- ``GET /api/camera-device``: the switch of the camera "EPM2Mod E-PM2" for Zoom, Meet and FaceTime
+  (``camdevice.Device.state``). ``POST /api/camera-device`` with ``{"action": "on"}``, ``{"action": "off"}`` or
+  ``{"action": "settings"}`` (open System Settings where the user allows it).
 - ``GET /webcam/stream.mjpg``: the webcam's motion JPEG stream, for the page and for OBS (no token: OBS sends none;
   the Host must still be this server).
 - ``GET /api/tether``: the tether run (``camtether.Tether.state``), or ``{"status": "idle", "folder": ""}``.
@@ -61,7 +64,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import cammovie, camwebcam
+from . import camdevice, cammovie, camwebcam
 from . import camtether
 from . import cards as card_list
 from .builds import BuildDescription
@@ -234,6 +237,7 @@ class App:
         films_runner: Callable[..., Outcome] = run_films,
         webcam: camwebcam.Controller | None = None,
         open_camera: Callable[[], Any] | None = None,
+        device: camdevice.Device | None = None,
     ) -> None:
         """Make the app for a locator; the token is new and random. ``static``: the app page, default the locator's."""
         self.paths = paths
@@ -253,6 +257,8 @@ class App:
         self.quit = threading.Event()
         #: The webcam, or None when this folder cannot drive a camera (no allow-list in its manifest).
         self.webcam = webcam
+        #: The camera for Zoom, Meet and FaceTime; default: none (unavailable).
+        self.device = device or camdevice.Device(None, 0)
 
     def _open_mtp(self) -> Any:
         """The camera over MTP (``macptp.open_mtp``), with the project's shell allow-list.
@@ -515,6 +521,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/webcam/report" and app.webcam is not None:
             # the session's report as ``camera webcam --report`` writes it: frames, lines, samples (camera run A1)
             self._json(HTTPStatus.OK, app.webcam.report.__dict__)
+        elif path == "/api/camera-device":
+            self._json(HTTPStatus.OK, app.device.state())
         elif path == "/webcam/stream.mjpg" and app.webcam is not None:
             camwebcam.send_mjpeg(self, app.webcam.latest, app.webcam.report)
         elif path == "/api/tether":
@@ -548,6 +556,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/webcam":
             self._webcam()
+            return
+        if path == "/api/camera-device":
+            self._camera_device()
             return
         tether = self.app.tether
         if path in ("/api/tether/shoot", "/api/tether/stop"):
@@ -630,6 +641,28 @@ class Handler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return
         self._json(HTTPStatus.ACCEPTED, webcam.state())
+
+    def _camera_device(self) -> None:
+        """Answer ``POST /api/camera-device``: switch the camera for Zoom, Meet and FaceTime, or open System Settings."""
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            body = (
+                json.loads(self.rfile.read(length)) if 0 < length <= _MAX_BODY else {}
+            )
+        except ValueError:
+            body = {}
+        action = body.get("action") if isinstance(body, dict) else None
+        device = self.app.device
+        try:
+            if action in ("on", "off"):
+                self._json(HTTPStatus.ACCEPTED, device.turn(action == "on"))
+            elif action == "settings":
+                device.open_settings()
+                self._json(HTTPStatus.OK, device.state())
+            else:
+                raise ValueError("send an action: on, off or settings")
+        except ValueError as error:
+            self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
 
     def _file(self, path: str) -> None:
         """Send a file of the page; ``/`` is ``index.html``."""
@@ -810,7 +843,7 @@ def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
         raise UnavailableError(
             f"{paths.app}: the app page is not built: npm ci && npm run build:app"
         )
-    app = App(paths, webcam=make_webcam(paths))
+    app = App(paths, webcam=make_webcam(paths), device=camdevice.make_device())
     httpd = server(app, port)
     url = page_url(app, httpd)
     print(f"EPM2Mod is open in your browser: {url}", flush=True)

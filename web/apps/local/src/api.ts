@@ -40,8 +40,10 @@ export interface WebcamServer {
   status: import('./webcam').Status
   error: string
   fps: number
-  /** Programs reading the stream now, other than the app's own preview. */
+  /** Programs reading the stream now, other than the app's own preview and the camera for calls. */
   viewers: number
+  /** The camera for Zoom, Meet and FaceTime reading the stream now. */
+  calls: number
   /** The stream's server for OBS (`/stream.mjpg` a Media Source, `/` a Browser Source). */
   address: string
   /** `firmware` when the camera needs other firmware, else empty. */
@@ -101,6 +103,13 @@ export interface TetherState {
   wait_left?: number | null
 }
 
+/** The camera for Zoom, Meet and FaceTime (`camdevice.Device.state`, `GET /api/camera-device`). */
+export interface DeviceServer {
+  status: import('./webcam').DeviceStatus
+  error: string
+  macos: number
+}
+
 const token = () => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''
 
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
@@ -143,4 +152,8 @@ export const api = {
   webcam: () => json<WebcamServer>('/api/webcam'),
   webcamAction: (action: 'start' | 'stop', width: number) =>
     json<WebcamServer>('/api/webcam', { method: 'POST', body: JSON.stringify({ action, width }) }),
+  device: () => json<DeviceServer>('/api/camera-device'),
+  /** Switch the camera for calls on or off, or open System Settings where the user allows it. */
+  deviceAction: (action: 'on' | 'off' | 'settings') =>
+    json<DeviceServer>('/api/camera-device', { method: 'POST', body: JSON.stringify({ action }) }),
 }

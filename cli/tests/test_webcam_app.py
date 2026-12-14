@@ -194,7 +194,20 @@ class Server(unittest.TestCase):
         self.assertEqual(
             state["viewers"], 1
         )  # OBS counts; the page's own preview would not
+        answer.close()
         conn.close()
+        call = http.client.HTTPConnection("127.0.0.1", self.server.port, timeout=5)
+        call.request(
+            "GET",
+            "/webcam/stream.mjpg",
+            headers={"Host": f"127.0.0.1:{self.server.port}", "User-Agent": W.CAMERA_DEVICE},
+        )
+        reply = call.getresponse()
+        reply.fp.readline()
+        until(lambda: json.loads(self.server.request("GET", "/api/webcam")[1])["calls"] == 1)
+        until(lambda: json.loads(self.server.request("GET", "/api/webcam")[1])["viewers"] == 0)  # OBS left; not OBS
+        reply.close()
+        call.close()
         self.server.request("POST", "/api/webcam", {"action": "stop"})
         until(
             lambda: json.loads(self.server.request("GET", "/api/webcam")[1])["status"]
@@ -259,7 +272,7 @@ class Close(unittest.TestCase):
                 mock.patch.object(
                     serve,
                     "App",
-                    side_effect=lambda paths, webcam: app(
+                    side_effect=lambda paths, webcam, device: app(
                         RepoPaths(ROOT), static=Path(folder), webcam=webcam
                     ),
                 ),

@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { alarming, detail, initialWebcam, plain, reduceWebcam, running, sentence, type WebcamState } from './webcam'
+import {
+  alarming,
+  detail,
+  deviceBusy,
+  deviceProblem,
+  deviceChecked,
+  deviceSentence,
+  hasDevice,
+  initialWebcam,
+  plain,
+  reduceWebcam,
+  running,
+  sentence,
+  type WebcamState,
+} from './webcam'
 
 const at = (patch: Partial<WebcamState>): WebcamState => ({ ...initialWebcam, ...patch })
 
@@ -45,6 +59,77 @@ it("drops the camera's raw values from an error", () => {
   )
 })
 
+describe('the switch of the camera for calls', () => {
+  const device = (status: WebcamState['device']['status'], macos = 15, error = '') =>
+    ({ type: 'device', status, error, macos }) as const
+
+  it('is hidden on a computer without it, and the OBS way stays', () => {
+    const s = reduceWebcam(initialWebcam, device('unavailable', 0))
+    expect(hasDevice(s)).toBe(false)
+    expect(sentence(reduceWebcam(s, { type: 'server', status: 'streaming', error: '', fps: 30 }))).toContain(
+      'do step 3',
+    )
+  })
+
+  it('goes off, turning on, waiting, on; a late "off" does not undo the press', () => {
+    let s = reduceWebcam(initialWebcam, device('off'))
+    expect(deviceChecked(s)).toBe(false)
+    s = reduceWebcam(s, { type: 'deviceTurn', on: true })
+    expect(s.device.status).toBe('turning-on')
+    s = reduceWebcam(s, device('off')) // a poll sent before the press
+    expect(s.device.status).toBe('turning-on')
+    s = reduceWebcam(s, device('turning-on'))
+    s = reduceWebcam(s, device('waiting'))
+    expect(deviceSentence(s)).toBe('Allow the camera on your Mac:')
+    expect(deviceChecked(s)).toBe(true)
+    s = reduceWebcam(s, device('on'))
+    expect(deviceSentence(s)).toBe('On. If a call app is open, make it see the camera:')
+  })
+
+  it('once the server has the request, its answer counts, even a failure back to off', () => {
+    let s = reduceWebcam(reduceWebcam(initialWebcam, device('off')), { type: 'deviceTurn', on: true })
+    s = reduceWebcam(s, device('turning-on'))
+    s = reduceWebcam(s, device('off'))
+    expect(s.device.status).toBe('off')
+  })
+
+  it('turns off, and shows a refusal with a way to try again', () => {
+    let s = reduceWebcam(reduceWebcam(initialWebcam, device('on')), { type: 'deviceTurn', on: false })
+    expect(s.device.status).toBe('turning-off')
+    expect(deviceBusy(s)).toBe(true)
+    s = reduceWebcam(s, { type: 'deviceFailed', error: 'failed: no (OSSystemExtensionError 8)' })
+    expect(deviceSentence(s)).toBe('Problem: Your Mac did not accept this copy of EPM2Mod. Get a new copy:')
+    expect(reduceWebcam(s, { type: 'deviceTurn', on: true }).device.status).toBe('turning-on')
+  })
+
+  it('asks to move the app first, and the switch cannot be pressed then', () => {
+    const s = reduceWebcam(initialWebcam, device('move'))
+    expect(deviceSentence(s)).toContain('Applications folder')
+    expect(reduceWebcam(s, { type: 'deviceTurn', on: true }).device.status).toBe('move')
+  })
+
+  it('names who receives the picture', () => {
+    const live = reduceWebcam(initialWebcam, device('on'))
+    const at2 = (calls: number, viewers: number) =>
+      sentence(reduceWebcam(live, { type: 'server', status: 'streaming', error: '', fps: 30, calls, viewers }))
+    expect(at2(1, 0)).toBe('Live. Your call is receiving the picture. When you are done, select Stop.')
+    expect(at2(1, 1)).toBe('Live. Your call and OBS are receiving the picture.')
+    expect(at2(0, 0)).toBe('Live. In your call, choose EPM2Mod E-PM2 as the camera:')
+  })
+})
+
+it("puts macOS's refusals in plain words with the next step", () => {
+  expect(deviceProblem('failed: no (OSSystemExtensionError 13)')).toContain('needs your password')
+  expect(deviceProblem('failed: x (OSSystemExtensionError 42)')).toBe(
+    'The camera could not be added (macOS error 42). Restart your Mac, then check the box again.',
+  )
+  expect(deviceProblem('failed: the request timed out')).toBe('The request timed out. Check the box again.')
+})
+
+it('shows only the steps that are left once this copy of the app is closed', () => {
+  const s = reduceWebcam(initialWebcam, { type: 'closed', kind: 'replace' })
+  expect(s.closed).toBe('replace')
+})
 describe('the end-to-end criteria (DESIGN.md section 13)', () => {
   it('X16: the stopped state says the settings are back and the camera may be unplugged', () => {
     expect(sentence(at({ status: 'stopped' }))).toMatch(/settings are back.*unplug it now/)

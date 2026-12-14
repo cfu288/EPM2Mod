@@ -8,6 +8,10 @@ set -u
 SRC="$(cd "$(dirname "$0")" && pwd)/EPM2Mod"
 DEST="$HOME/Library/Application Support/EPM2Mod"
 LOG="$DEST/start.log"
+# The app around this script (Contents/Resources): the server runs its program to switch the camera for Zoom, Meet and
+# FaceTime on and off (camdevice.py).
+EPM2MOD_APP=$(cd "$(dirname "$0")/../.." && pwd)
+export EPM2MOD_APP
 
 # a message in a dialog; without osascript (a test on Linux), on stderr
 message() {
