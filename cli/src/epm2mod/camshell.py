@@ -678,7 +678,7 @@ class EventDrain:
     """Read the camera's event endpoint (interrupt IN) in a thread for as long as the link is open, and keep what came.
 
     Why: the camera's USB task posts each event (objsync's ObjectAdded, one per new file) to the PC_EVENT task's queue,
-    and that task sends it on the interrupt endpoint (experiments/2026-12-11-usb-live-view/MTP-OBJECTS.md, section 2).
+    and that task sends it on the interrupt endpoint (the USB live view notes of 2026-12-11, MTP objects, section 2).
     Inferred, not yet camera-tested: a computer that never reads the endpoint leaves that send waiting and the queue
     fills, which stops the USB task. On Linux nothing read it, and after the objsync of the 13 JPEGs of a LUT check's
     develop the shell stopped answering until a USB port reset (runs 9 and 10, 2026-12-14). macOS's ImageCaptureCore
