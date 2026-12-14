@@ -1,0 +1,3 @@
+# webcam-6 smoke run, 2026-12-14
+
+After the webcam-6 flash (label 2027.02.09, read from the camera's memory), the camera was switched to MTP without replugging and ran a 60 s webcam session with one tethered photo. The recording limit was lifted, the photo arrived in 8.4 s, and every setting was written back. W13 missed its target: the stream resumed 5.07 s after the photo, exceeding the 5.0 s limit (see ../webcam-6-photo-pause/README.md for three timed photos). The raw logs are stored in ../../out/webcam-6-smoke/ on the machine that ran them (they are not committed because outputs go in out/).
