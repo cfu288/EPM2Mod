@@ -151,7 +151,7 @@ During the run, the run tool records both its results and its side effects in a 
 - the Mac;
 - the port (direct or through a dock) and the cable.
 
-It also saves raw result measurements, such as each frame's time or the movie's bytes. The file holds the build's sha256, and a hash seals it. The run tools are in [tools/release-test/live/](../../tools/release-test/README.md#usb-live-runs).
+It also saves raw result measurements, such as each frame's time or the movie's bytes. The file holds the build's sha256, and a hash seals it. The run tools are in [tools/release-test/](../../tools/release-test/README.md#usb-live-runs).
 
 After the run, `release_check.py --live RUN.json SHA256` recomputes every verdict from the run file and never reads the PASS lines of the run tool. It prints the side effects alongside the verdicts. For runs longer than 10 minutes, it also gives the command that plots a trend graph from the same samples. The graph shows temperature, battery, and frame rate (`tools/webcam-report/graph.py`, which is included with the webcam work). When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
 

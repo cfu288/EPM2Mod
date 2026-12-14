@@ -1,6 +1,6 @@
 """The raw file of one camera run, and the checks that decide it from the file's measurements alone. Research code.
 
-A run tool (live/webcam.py, live/movie.py, live/app.sh) writes one JSON file per run (``SCHEMA``):
+A run tool (live_webcam.py, live_movie.py, live_app.sh) writes one JSON file per run (``SCHEMA``):
 
 - ``kind`` (webcam, app or movie), ``plan`` (its key in expected.json "live"), ``build_sha256`` (the firmware the
   owner flashed), ``setup`` (mac, port: direct or dock, cable), ``ended`` ("clean", or why the session ended);

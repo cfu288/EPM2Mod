@@ -33,10 +33,10 @@ A run over USB keeps the camera connected over USB for the duration of the run. 
 
 | File | Purpose |
 |---|---|
-| `live/webcam.py OUT.json PLAN SECONDS --sha256 HEX --port direct\|dock --cable TEXT` | Runs a webcam session with its own viewer. PLAN is `webcam-1h` during development or `webcam-4h` once at pin time |
-| `live/app.sh DMG OUT.json SHA256 PORT CABLE [SECONDS]` | Runs the webcam from the shipped disk image through the app's own API, read the same way OBS reads it (plan `app`, 60 s) |
-| `live/movie.py OUT.json [SECONDS] --sha256 HEX --port direct\|dock --cable TEXT` | Records a normal movie with card writes enabled and reads it back in full (plan `movie`, 20 s) |
-| `live/sides.py` | Handles the start and end reads made by every run tool, the USB attach log, and the run file |
+| `live_webcam.py OUT.json PLAN SECONDS --sha256 HEX --port direct\|dock --cable TEXT` | Runs a webcam session with its own viewer. PLAN is `webcam-1h` during development or `webcam-4h` once at pin time |
+| `live_app.sh DMG OUT.json SHA256 PORT CABLE [SECONDS]` | Runs the webcam from the shipped disk image through the app's own API, read the same way OBS reads it (plan `app`, 60 s) |
+| `live_movie.py OUT.json [SECONDS] --sha256 HEX --port direct\|dock --cable TEXT` | Records a normal movie with card writes enabled and reads it back in full (plan `movie`, 20 s) |
+| `live_sides.py` | Handles the start and end reads made by every run tool, the USB attach log, and the run file |
 | `runfile.py` | Defines the run file format and its checks |
 
 To evaluate a run, use `uv run --with pillow --with numpy --with rawpy python tools/release-test/release_check.py --live OUT.json SHA256`. It checks the run file against its plan under "live" in `expected.json` and prints the side effects:

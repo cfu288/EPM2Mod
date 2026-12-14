@@ -1,7 +1,7 @@
 """Run kind movie: a normal movie with the card writes on is recorded whole, and its run file. macOS, USB mode MTP.
 No hands.
 
-    uv run python tools/release-test/live/movie.py OUT.json [SECONDS] --sha256 HEX --port direct|dock --cable TEXT
+    uv run python tools/release-test/live_movie.py OUT.json [SECONDS] --sha256 HEX --port direct|dock --cable TEXT
 
 It reads every side effect (sides.read), opens our session shooting with the card writes ON (live 1), presses the
 movie key, records SECONDS (default 20), presses it again, waits until the camera has written the card, makes the MTP
@@ -13,7 +13,7 @@ no verdict: `release_check.py --live OUT.json HEX` decides (plan movie). The mov
 import sys
 import time
 
-import sides
+import live_sides as sides
 from epm2mod import cammovie, camprim, camrecipes, macptp
 
 out = sys.argv[1]

@@ -1,11 +1,11 @@
 """The side-effect reads of a USB-live run, and its run file (runfile.py). macOS, USB mode MTP. Research code.
 
 Needs the camera modules of the webcam work (camprim, camrecipes, camwebcam, macptp); run from a checkout that has
-them. The run tools (webcam.py, movie.py, app.sh) import it; app.sh calls it as a program:
+them. The run tools (live_webcam.py, live_movie.py, live_app.sh) import it; app.sh calls it as a program:
 
-    uv run python tools/release-test/live/sides.py read PHASE PART.json     # add a start or end read
-    uv run python tools/release-test/live/sides.py watch USB.json           # log USB attaches until SIGTERM
-    uv run python tools/release-test/live/sides.py finish PART.json OUT.json --plan PLAN --sha256 HEX \
+    uv run python tools/release-test/live_sides.py read PHASE PART.json     # add a start or end read
+    uv run python tools/release-test/live_sides.py watch USB.json           # log USB attaches until SIGTERM
+    uv run python tools/release-test/live_sides.py finish PART.json OUT.json --plan PLAN --sha256 HEX \
         --port direct|dock --cable TEXT --report REPORT.json --served SERVED.json [--usb USB.json] [--ended TEXT]
 
 A read opens our session only (live 3), reads the shutter count and settings table (the snapshot lines), battery,
@@ -26,10 +26,10 @@ from pathlib import Path
 from epm2mod import camprim, camrecipes, camshell, camwebcam, macptp
 from epm2mod.camlink import END_SESSION
 
+import runfile
+
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
-sys.path.insert(0, str(HERE.parent))
-import runfile  # noqa: E402
+ROOT = HERE.parents[1]
 
 ALLOW = camshell.AllowList.load(json.loads((ROOT / "data/cam/allow.json").read_text()))
 EPM2_ID = re.compile(r"E-PM2@\w+\s+<class \w+, id (0x[0-9a-f]+)")

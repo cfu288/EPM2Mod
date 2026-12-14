@@ -1,6 +1,6 @@
 """Run kind webcam: a webcam session of SECONDS with its own viewer, and its run file. macOS, USB mode MTP. No hands.
 
-    uv run python tools/release-test/live/webcam.py OUT.json PLAN SECONDS --sha256 HEX --port direct|dock --cable TEXT
+    uv run python tools/release-test/live_webcam.py OUT.json PLAN SECONDS --sha256 HEX --port direct|dock --cable TEXT
 
 PLAN is webcam-1h (3,600 s, during development) or webcam-4h (14,400 s, once when the build is pinned), from
 expected.json "live". Before: the camera has the webcam build and is plugged in (camera off, cable in, camera on) in
@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 
-import sides
+import live_sides as sides
 from epm2mod import cammovie, camwebcam, macptp
 
 out, plan, seconds = sys.argv[1], sys.argv[2], float(sys.argv[3])

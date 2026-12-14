@@ -2,7 +2,7 @@
 # Run kind app: the webcam from the shipped Mac app (the disk image CI makes), with no hands, and its run file.
 #   app.sh DMG OUT.json SHA256 PORT CABLE [SECONDS]
 # PORT is direct or dock, CABLE the cable used. Before: the camera has the webcam build and is plugged in (camera off,
-# cable in, camera on) in USB mode MTP. It reads every side effect (sides.py read start), logs USB attaches, starts the
+# cable in, camera on) in USB mode MTP. It reads every side effect (live_sides.py read start), logs USB attaches, starts the
 # app from the disk image as EPM2Mod.app does (launch.sh, serve on port 8899), starts the webcam through the app's own
 # API, reads OBS's address for SECONDS (default 60) keeping each picture's arrival time and the frame size, stops the
 # webcam, saves the app's session report, closes the app as Close the installer does, reads every side effect again and
@@ -16,7 +16,7 @@ PORT=8899
 MNT=$(mktemp -d)
 DEST="$HOME/Library/Application Support/EPM2Mod"
 LOG="$DEST/start.log"
-sides() { uv run python "$HERE/sides.py" "$@"; }
+sides() { uv run python "$HERE/live_sides.py" "$@"; }
 sides read start "$WORK/part.json" || { echo "the start read failed"; exit 1; }
 sides watch "$WORK/usb.json" &
 WATCH=$!

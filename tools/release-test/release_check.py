@@ -32,7 +32,7 @@ the run wrote 3 JPEGs after its ORF (RAW Data Edit, ART BKT: the current Picture
 ImageDescriptions hold "Portra 400" and "Velvia" once each. SHUT, SETS, CARD and LOG as above, with expected.json
 "regression". Its JPEGs numbered before the ORF are the LSS shots.
 --lss RUN: SHUT, SETS, CARD and LOG of a run of regression-lss.src, with expected.json "lss".
---live RUN.json SHA256: the checks of a USB-live run file (webcam, app or movie run of live/), against its plan in
+--live RUN.json SHA256: the checks of a USB-live run file (the webcam, app or movie run of the live_* tools), against its plan in
 expected.json "live" (runfile.py lists them), then the run's side effects.
 --shots RUN: SHUT, SETS, CARD and LOG of a run of guide-shots.src (the screen copies for the guides), with
 expected.json "shots".
