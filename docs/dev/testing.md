@@ -123,7 +123,7 @@ Every camera run—whether a card script or a cabled session—adds wear to the 
 
 Before a run, its plan states:
 
-- **Requirements as first-person user stories,** such as "I stream the camera into OBS for an hour". Each story has criteria that a program evaluates from the run's data.
+- **Requirements as first-person user stories,** such as "I use the camera as a webcam for an hour". Each story has criteria that a program evaluates from the run's data.
 - **Benefit versus wear.** Each run explains what it proves and what it costs the camera:
   - USB replugs: the micro-USB connector is rated for 10,000 cycles.
   - Shutter presses: the E-PM2's shutter life is not published.
@@ -166,7 +166,7 @@ The start and end snapshots hold every item below. The snapshots between them ho
 - card free space and changed files;
 - settings;
 - minutes of live view;
-- the Mac;
+- the computer;
 - the port (direct or through a dock) and the cable.
 
 It also saves raw result measurements, such as each frame's time or the movie's bytes. The file holds the build's sha256, and a hash seals it. The run tools are in [tools/release-test/](../../tools/release-test/README.md#usb-live-runs).
@@ -182,7 +182,7 @@ A check that only hands can do skips with the reason "needs the rig". CI's lint 
 
 The environments are fixtures. CI runs the unit and component levels on every pull request and the integration level on firmware pull requests. The e2e level runs only when asked for, never in CI. The folders of the levels come with the webcam work.
 
-The assert helpers in `cli/src/epm2mod/runchecks.py` check a saved run. The fixtures in `cli/tests/conftest.py` load it. A test at any level imports them. They recompute every verdict from the run file and never read the PASS lines of the run tool. The e2e case `cli/tests/e2e/test_run_file.py` applies them to one run file and prints the side effects alongside the verdicts. For a run longer than 10 minutes, `tools/webcam-report/graph.py` draws the trend graph of temperature, battery and frame rate from the same samples. That tool comes with the webcam work. When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
+The suite's helpers check the invariance and the wear budget of every run. A run file of a run over USB adds the assert helpers in `cli/src/epm2mod/runchecks.py`, which a test at any level imports. They check the seal, the heat, the snapshots and the stream or movie. Every helper recomputes its verdict from saved data and never reads the PASS lines of a run tool. For a run longer than 10 minutes, `tools/webcam-report/graph.py` draws the trend graph of temperature, battery and frame rate from the same samples. That tool comes with the webcam work. When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
 
 Runs of a card script check `SHUT`, `SETS`, `CARD`, and `LOG` from the arm and after transcripts (`release_check.py CAMERA LAB`). They do not record temperature, battery, or USB events yet, because the arm and after cable scripts do not read them. A changed cable script needs a camera run to record its `Tested:` line.
 

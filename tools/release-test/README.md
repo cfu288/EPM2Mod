@@ -34,20 +34,15 @@ A run over USB keeps the camera connected over USB for the duration of the run. 
 | File | Purpose |
 |---|---|
 | `live_webcam.py OUT.json PLAN SECONDS --sha256 HEX --port direct\|dock --cable TEXT` | Runs a webcam session with its own viewer. PLAN is `webcam-1h` during development or `webcam-4h` once at pin time |
-| `live_app.sh DMG OUT.json SHA256 PORT CABLE [SECONDS]` | Runs the webcam from the shipped disk image through the app's own API, read the same way OBS reads it (plan `app`, 60 s) |
+| `live_app.sh DMG OUT.json SHA256 PORT CABLE [SECONDS]` | Runs the webcam from the shipped disk image through the app's own API, read as a webcam client reads it (plan `app`, 60 s) |
 | `live_movie.py OUT.json [SECONDS] --sha256 HEX --port direct\|dock --cable TEXT` | Records a normal movie with card writes enabled and reads it back in full (plan `movie`, 20 s) |
 | `live_sides.py` | Handles the start and end reads made by every run tool, the USB attach log, and the run file |
 
-To evaluate a run, use `uv run --with pytest pytest -s cli/tests/e2e/test_run_file.py --run-file OUT.json --build-sha256 SHA256`. It checks the run file against its plan under "live" in `expected.json` and prints the side effects. The assert helpers in `cli/src/epm2mod/runchecks.py` make the checks. The fixtures in `cli/tests/conftest.py` load a saved run. A test at any level of the suite imports both. The checks are:
+A test of the suite decides a run file with the assert helpers in `cli/src/epm2mod/runchecks.py` (`assert_run`, `assert_check`). The suite's own helpers check the shutter count, settings, card files, Debug Log and wear budget. The run file adds these checks:
 
 | Check | Fails when |
 |---|---|
 | `SEAL` | The file's hash does not match its contents, a start or end read is missing, or its build sha256 is not SHA256 |
-| `SHUT` | The shutter count rose by an amount different from the plan |
-| `SETS` | A setting not declared in the plan changed between the start and end reads |
-| `CARD` | A card file was deleted, or a file not declared in the plan was added or changed |
-| `LOG` | The Debug Log has a different number of new sessions than planned, or contains a firmware error that is neither a stock code nor declared |
-| `WEAR` | The USB attaches, shutter count increase, or flashes exceed the plan's budget |
 | `HEAT` | A read is missing its temperature, a read or sample shows LOCK, or the session did not end cleanly |
 | `SNAP` | A snapshot has a trigger the plan does not declare, or snapshots are further apart than the plan's interval plus 30 s. In a heavy phase, the phase is not declared, a snapshot lacks the phase's name, or snapshots are further apart than the phase's interval plus 30 s |
 | `RATE`, `GAP`, `SPAN`, `SIZE` | The served frames are slower than the plan's rate, have a longer gap, cover less time, or have a different size |

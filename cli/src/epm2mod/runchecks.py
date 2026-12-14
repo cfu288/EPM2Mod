@@ -15,7 +15,7 @@ tool or a test writes one JSON file per run (``SCHEMA``):
   phase_end), and ``phase``, the heavy phase it falls in, if any; the rows of the trend graph;
 - ``phases``: the heavy phases of the run as the run tool measured them (name, from, to: s), such as focus peaking,
   an ART BKT or RAW Data Edit develop, or the webcam stream;
-- ``usb``: the attach and detach events of the camera that the Mac's USB registry showed during the run;
+- ``usb``: the attach and detach events of the camera that the computer's USB registry showed during the run;
 - ``live_view_s``, and the raw measurements of the run's own result: ``stream`` (each served frame's time, the
   frame size) or ``movie`` (size, seconds recorded, bytes read back, the first 16 bytes, the offset of "moov");
 - ``sha256``: the sha256 of the file's JSON without this field (``seal``), so an edited file fails SEAL.
@@ -26,15 +26,10 @@ The checks recompute every verdict from these values; a run tool's own PASS line
     runchecks.assert_run(doc, plan, sha256)          # every check; AssertionError lists each failure
     runchecks.assert_check("HEAT", doc, plan, sha256)  # one check
 
-The test suite's fixtures give a test the saved run and its plan. The module needs only the standard library.
+The invariance checks (shutter count, settings, card, Debug Log) and the wear budget are the test suite's own;
+these are the checks that only a saved run file can give. The module needs only the standard library.
 
 SEAL   the file is sealed, its schema is SCHEMA, it holds a start and an end read, and its build_sha256 is SHA256
-SHUT   the shutter count rose by the plan's "shutter" from the start read to the end read
-SETS   every settings id that differs from the start read to the end read is in "settings"
-CARD   no card file was deleted, and every file added or changed matches a pattern of "card"
-LOG    the sessions new in the end read's Debug Log number "log" "sessions", and their firmware errors are the stock
-       DMA codes or in "log" "errors"
-WEAR   the USB attach events, the shutter rise and the build label changes (a flash) are within "budget"
 HEAT   every read has a temperature, no read or sample has the state LOCK, and the session ended clean
 SNAP   every sample has a trigger of the plan's "snapshots" "triggers" (or "interval"); from the start read to the
        end read no two snapshots are more than "every" + 30 s apart; every heavy phase is one the plan's "snapshots"
@@ -47,7 +42,6 @@ MOVIE  (movie): at least 1 MB a second, every byte read back, "ftyp" at bytes 4 
 
 from __future__ import annotations
 
-import fnmatch
 import hashlib
 import json
 from pathlib import Path
@@ -57,10 +51,6 @@ from typing import Any
 Run = dict[str, Any]
 
 SCHEMA = "epm2-run/1"
-STOCK_ERRORS = {
-    "0x19000C02",
-    "0x19000C03",
-}  # DMA copy with cached addresses: stock, every start
 MOVIE_BYTES_PER_S = (
     1_000_000  # a 1080p movie is about 2.5 MB/s (cammovie.MOVIE_BYTES_PER_S)
 )
@@ -100,16 +90,6 @@ def changed_settings(a: Run, b: Run) -> list[str]:
     return sorted((i for i in set(x) | set(y) if x.get(i) != y.get(i)), key=int)
 
 
-def new_sessions(a: Run, b: Run) -> dict[Any, list[Run]]:
-    """{session: its events} of the Debug Log sessions in read ``b`` that read ``a`` does not hold."""
-    old = {e.get("session") for e in a.get("log", [])}
-    out: dict[Any, list[Run]] = {}
-    for e in b.get("log", []):
-        if "session" in e and e["session"] not in old:
-            out.setdefault(e["session"], []).append(e)
-    return out
-
-
 def wear(doc: Run) -> dict[str, int]:
     """The measured wear of a run: USB attaches, shutter rise, flashes (build label changes between reads)."""
     reads = doc.get("reads", [])
@@ -140,92 +120,6 @@ def check(doc: Run, want: Run, sha256: str) -> list[tuple[str, str]]:
     if why or start is None or end is None:
         return [("SEAL", "; ".join(why))]
     out = [("SEAL", "")]
-
-    rise = end["shutter"] - start["shutter"]
-    out.append(
-        (
-            "SHUT",
-            (
-                ""
-                if rise == want["shutter"]
-                else "the shutter count rose by %d (%d to %d), expected %d"
-                % (rise, start["shutter"], end["shutter"], want["shutter"])
-            ),
-        )
-    )
-
-    extra = [i for i in changed_settings(start, end) if int(i) not in want["settings"]]
-    out.append(
-        (
-            "SETS",
-            (
-                "changed and not declared: %s"
-                % ", ".join(
-                    "%s (%s -> %s)"
-                    % (i, start["settings"].get(i), end["settings"].get(i))
-                    for i in extra
-                )
-                if extra
-                else ""
-            ),
-        )
-    )
-
-    gone, touched = changed_files(start, end)
-    other = [n for n in touched if not any(fnmatch.fnmatch(n, p) for p in want["card"])]
-    out.append(
-        (
-            "CARD",
-            "; ".join(
-                filter(
-                    None,
-                    [
-                        "deleted: %s" % gone if gone else "",
-                        "written and not declared: %s" % other if other else "",
-                    ],
-                )
-            ),
-        )
-    )
-
-    sessions = new_sessions(start, end)
-    errors = sorted(
-        {
-            e.get("args", {}).get("code")
-            for evs in sessions.values()
-            for e in evs
-            if e.get("event") == "fw_error"
-        }
-        - STOCK_ERRORS
-        - set(want["log"]["errors"])
-    )
-    out.append(
-        (
-            "LOG",
-            "; ".join(
-                filter(
-                    None,
-                    [
-                        (
-                            "%d new Debug Log sessions, expected %d"
-                            % (len(sessions), want["log"]["sessions"])
-                            if len(sessions) != want["log"]["sessions"]
-                            else ""
-                        ),
-                        "firmware errors not declared: %s" % errors if errors else "",
-                    ],
-                )
-            ),
-        )
-    )
-
-    used, budget = wear(doc), want["budget"]
-    over = [
-        "%s %d over the budget of %d" % (k, used[k], budget[k])
-        for k in ("connects", "shutter", "flashes")
-        if used[k] > budget[k]
-    ]
-    out.append(("WEAR", "; ".join(over)))
 
     out.append(("HEAT", heat(doc)))
     out.append(("SNAP", snap(doc, start, end, want["snapshots"])))
