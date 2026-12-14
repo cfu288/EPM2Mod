@@ -63,18 +63,15 @@ LOAD_LOOKS = 449
 USB_MODE = camrecipes.USB_MODE
 #: The longest wait for the look pack to load after MENU, MENU (the release test waited 8 s, camera 2026-12-10).
 LOAD_WAIT = 15.0
-#: The GUI states the sequence passes: 0x5701 the menu (V lab, webcam-5); 0x3000 playback, on every playback screen
-#: and RAW Data Edit's dialogs alike (V lab, webcam-5 in the emulator's ART BKT harness with GUI=1, 2026-12-14).
-MENU_STATE, PLAYBACK_STATE = 0x5701, 0x3000
+#: The menu's GUI state, on every screen of the menu path to RAW Data Edit (V lab, webcam-5, 2026-12-14; V camera for
+#: the top menu, dry walk 1).
+MENU_STATE = 0x5701
 #: The USB screen: the PC sub-app's MTP state, where the camera is when our session does not shoot (usb-tools spec).
 PC_STATE = 0x6005
 #: Live view's GUI states, without the menu's 0x57xx (``camrecipes.LIVE_VIEW_STATES`` holds them all).
 LIVE_STATES = range(0x5000, 0x5700)
-#: The longest wait for one screen change (s), and for the half press to leave playback before the other way is tried.
+#: The longest wait for one screen change (s), and for the half press to leave the menu before the other way is tried.
 STATE_WAIT, LEAVE_WAIT = 10.0, 3.0
-#: The pause after each key inside playback, where the GUI state does not change: the release test's waits, which
-#: developed the RAW on the camera (regression-shipped.src step ABK, camera 2026-12-10).
-INFO_PAUSE, MENU_PAUSE, LIST_PAUSE, DIALOG_PAUSE = 1.0, 1.5, 0.8, 1.5
 #: The longest wait for the 13 JPEGs of one development: about 2.5 s each (lut-check run 3, camera 2026-12-13).
 DEVELOP_WAIT = 180.0
 #: The time between a key's press and its release (s).
@@ -713,24 +710,16 @@ def mount_waiting(
             waited += 2.0
 
 
-#: The playback key: its own primitive (``camprim.ui_key_playback``), not one of ``camprim.Key``.
-PLAYBACK = "PLAYBACK"
-
-
-def press(cam: camrecipes.Cam, key: camprim.Key | str, pause: float = 0.0) -> int:
+def press(cam: camrecipes.Cam, key: camprim.Key, pause: float = 0.0) -> int:
     """Press and release a key as a hand does, wait ``pause`` s, and return the GUI state, which is logged."""
     for level in (0, 1):
         if level:
             cam.wait(KEY_HOLD)
-        if isinstance(key, str):
-            camprim.ui_key_playback(cam.link, level)
-        else:
-            camprim.ui_key(cam.link, key, level)
+        camprim.ui_key(cam.link, key, level)
     if pause:
         cam.wait(pause)
     state = camprim.gui_state(cam.link)
-    name = key if isinstance(key, str) else key.name
-    cam.say(f"develop: {name} → GUI state 0x{state:04X}")
+    cam.say(f"{key.name} → GUI state 0x{state:04X}")
     return state
 
 
@@ -805,13 +794,6 @@ def new_jpegs(cam: camrecipes.Cam, before: set[int]) -> list[tuple[str, bytes]]:
     return out
 
 
-def hold_playback(cam: camrecipes.Cam) -> None:
-    """Press the playback key held 0.3 s, as the card runner did."""
-    camprim.ui_key_playback(cam.link, 0)
-    cam.wait(0.3)
-    camprim.ui_key_playback(cam.link, 1)
-
-
 def reopen(cam: camrecipes.Cam, what: str) -> int:
     """From the USB screen (``PC_STATE``, our session's shooting ended): start the cable-in shooting session again
     (live 0x101) and wait for live view; return its state.
@@ -863,11 +845,6 @@ def leave_to_live(
     return reopen(cam, what) if state == PC_STATE else state
 
 
-def leave_playback(cam: camrecipes.Cam, what: str) -> int:
-    """Leave playback for shooting (``leave_to_live``; else the playback key held 0.3 s)."""
-    return leave_to_live(cam, what, hold_playback, "the playback key held 0.3 s")
-
-
 def leave_menu(cam: camrecipes.Cam, what: str) -> int:
     """Leave the menu for shooting (``leave_to_live``; else MENU, as the release test's card script did)."""
     return leave_to_live(cam, what, lambda c: press(c, camprim.Key.MENU), "MENU")
@@ -879,7 +856,6 @@ MENU_TAB, MENU_ROW = 0xA02BE48C, 0xA02BE490
 #: RAW Data Edit's cursor (setting 527: 0 the first row; remembered by the camera).
 RAW_CURSOR = 527
 #: The half press of the shutter button, as a step's key.
-HALF = "HALF"
 
 
 @dataclass(frozen=True)
@@ -890,7 +866,7 @@ class Step:
     (None: any)."""
 
     name: str
-    key: camprim.Key | str
+    key: camprim.Key
     hold: float
     pause: float
     want: Container[int] | None
@@ -899,25 +875,108 @@ class Step:
 _K = camprim.Key
 #: Into the menu: with Load Looks 0 the new GUI state loads the card's pack (the script: key MENU MENU, wait 8).
 OPEN_MENU = (Step("MENU: the menu", _K.MENU, KEY_HOLD, 0.6, {MENU_STATE}),)
-#: From live view to ART BKT's confirmation (the script's step DEV, pace 0.6 between keys).
-TO_ART_BKT = (
-    Step("playback key", PLAYBACK, 0.3, 3.0, {PLAYBACK_STATE}),
-    Step("INFO 1", _K.INFO, KEY_HOLD, 1.0, {PLAYBACK_STATE}),
-    Step("INFO 2", _K.INFO, KEY_HOLD, 1.0, {PLAYBACK_STATE}),
-    Step("INFO 3", _K.INFO, KEY_HOLD, 1.0, {PLAYBACK_STATE}),
-    Step("OK: the RAW menu", _K.OK, KEY_HOLD, 0.8, {PLAYBACK_STATE}),
-    Step("OK: RAW Data Edit's list", _K.OK, KEY_HOLD, 1.5, {PLAYBACK_STATE}),
-    Step("DOWN 1", _K.DOWN, KEY_HOLD, 0.6, {PLAYBACK_STATE}),
-    Step("DOWN 2", _K.DOWN, KEY_HOLD, 0.6, {PLAYBACK_STATE}),
-    Step("DOWN 3: ART BKT", _K.DOWN, KEY_HOLD, 0.8, {PLAYBACK_STATE}),
-    Step("OK: ART BKT", _K.OK, KEY_HOLD, 1.5, {PLAYBACK_STATE}),
-)
+#: The menu's tab of the Playback Menu (0 Shooting Menu 1, 1 Shooting Menu 2, 2 Playback Menu) and its row Edit
+#: (0 slideshow, 1 rotate, 2 Edit), and RAW Data Edit's row ART BKT (Current, Custom1, Custom2, ART BKT, No): V lab,
+#: webcam-5, 2026-12-14 (screens and the cursor bytes after each key).
+PLAYBACK_TAB, EDIT_ROW, ART_BKT_ROW = 2, 2, 3
+#: The cursor byte's row on the menu's tab column.
+TAB_COLUMN = 255
+#: The most arrow presses to reach a tab or a row.
+MOST_MOVES = 8
+
+
+def key_step(name: str, key: camprim.Key, pause: float) -> Step:
+    """A key of the menu path: every screen of it is the menu sub-app's (0x5701, V lab)."""
+    return Step(name, key, KEY_HOLD, pause, {MENU_STATE})
+
+
+def menu_cursor(cam: camrecipes.Cam) -> tuple[int, int]:
+    """Return the menu's tab and row (the card runner's cursor bytes)."""
+    link = cam.link
+    return camprim.peek(link, MENU_TAB, 1)[0], camprim.peek(link, MENU_ROW, 1)[0]
+
+
+def to_art_bkt(cam: camrecipes.Cam, what: str) -> None:
+    """From live view, by the menu path of the manual (Playback Menu → Edit → Sel. Image → RAW Data Edit → ART BKT),
+    to ART BKT's Yes / No: OK in playback with the cable in went to the USB screen (dry walk 2, 2026-12-14), the menu
+    path stays in the menu sub-app (0x5701) on every screen (V lab, webcam-5). The arrows go by the cursor bytes and
+    RAW Data Edit's cursor (setting 527), so the menu's remembered places do not matter.
+
+    Raises:
+        CheckError: a screen, a tab or a row was not as expected.
+    """
+    k = camprim.Key
+    navigate(
+        cam, (Step("MENU: the top menu", k.MENU, KEY_HOLD, 0.6, {MENU_STATE}),), what
+    )
+    navigate(
+        cam,
+        (
+            key_step("RIGHT: SETUP", k.RIGHT, 0.6),
+            key_step("OK: the full menu", k.OK, 1.0),
+        ),
+        what,
+    )
+    tab, row = menu_cursor(cam)
+    if row != TAB_COLUMN:
+        navigate(cam, (key_step("LEFT: the tab column", k.LEFT, 0.6),), what)
+        tab, row = menu_cursor(cam)
+        if row != TAB_COLUMN:
+            raise CheckError(
+                f"{what}: the menu's cursor is on row {row}, not on the tab column"
+            )
+    for _ in range(MOST_MOVES):
+        if tab == PLAYBACK_TAB:
+            break
+        navigate(cam, (key_step(f"DOWN: tab {tab} to the next", k.DOWN, 0.6),), what)
+        tab, row = menu_cursor(cam)
+    if tab != PLAYBACK_TAB:
+        raise CheckError(
+            f"{what}: the menu's tab is {tab}, not the Playback Menu ({PLAYBACK_TAB})"
+        )
+    navigate(cam, (key_step("RIGHT: the Playback Menu's rows", k.RIGHT, 0.6),), what)
+    tab, row = menu_cursor(cam)
+    for _ in range(MOST_MOVES):
+        if row == EDIT_ROW:
+            break
+        key = k.DOWN if row < EDIT_ROW else k.UP
+        navigate(cam, (key_step(f"{key.name}: row {row} to Edit", key, 0.6),), what)
+        tab, row = menu_cursor(cam)
+    if (tab, row) != (PLAYBACK_TAB, EDIT_ROW):
+        raise CheckError(
+            f"{what}: the menu's cursor is on tab {tab} row {row}, not on Edit"
+        )
+    navigate(
+        cam,
+        (
+            key_step("OK: Edit (Sel. Image, Image Overlay)", k.OK, 1.0),
+            key_step(
+                "OK: Sel. Image (the card's last picture, the test RAW)", k.OK, 1.5
+            ),
+            key_step("OK: the RAW menu (RAW Data Edit, JPEG Edit)", k.OK, 1.5),
+            key_step("OK: RAW Data Edit's list", k.OK, 1.5),
+        ),
+        what,
+    )
+    cursor = camprim.get_setting(cam.link, RAW_CURSOR, stored=False)
+    if not 0 <= cursor <= 4:
+        raise CheckError(f"{what}: RAW Data Edit's cursor reads {cursor}")
+    key = k.DOWN if cursor < ART_BKT_ROW else k.UP
+    for n in range(abs(ART_BKT_ROW - cursor)):
+        navigate(
+            cam,
+            (key_step(f"{key.name} {n + 1}: from row {cursor} to ART BKT", key, 0.6),),
+            what,
+        )
+    navigate(cam, (key_step("OK: ART BKT (Yes / No)", k.OK, 1.5),), what)
+
+
 #: Yes: the development starts.
-YES = (Step("OK: Yes", _K.OK, KEY_HOLD, 0.0, {PLAYBACK_STATE}),)
+YES = (Step("OK: Yes", _K.OK, KEY_HOLD, 0.0, {MENU_STATE}),)
 #: Reset / No after the development: No (the script's step END: key DOWN OK, wait 2).
 NO_RESET = (
-    Step("DOWN: No", _K.DOWN, KEY_HOLD, 0.6, {PLAYBACK_STATE}),
-    Step("OK: No (do not reset)", _K.OK, KEY_HOLD, 2.0, {PLAYBACK_STATE}),
+    Step("DOWN: No", _K.DOWN, KEY_HOLD, 0.6, {MENU_STATE}),
+    Step("OK: No (do not reset)", _K.OK, KEY_HOLD, 2.0, {MENU_STATE}),
 )
 
 
@@ -943,10 +1002,7 @@ def navigate(
         for level in (0, 1):
             if level:
                 cam.wait(step.hold)
-            if step.key == PLAYBACK:
-                camprim.ui_key_playback(cam.link, level)
-            elif isinstance(step.key, camprim.Key):
-                camprim.ui_key(cam.link, step.key, level)
+            camprim.ui_key(cam.link, step.key, level)
         if log:
             watch(cam, step.pause, f"{what}: {step.name}")
         elif step.pause:
@@ -998,21 +1054,21 @@ def start_session(cam: camrecipes.Cam) -> set[int]:
 
 def walk(cam: camrecipes.Cam) -> list[bytes]:
     """The dry walk: every screen the development passes, with no development and no setting written. Open and leave
-    the menu, then go from playback to ART BKT's confirmation and leave playback; log the screen after every key.
+    the menu, then go by the menu path to ART BKT's Yes / No and leave the menu; log the screen after every key.
 
     Raises:
-        CheckError: a screen was not as expected (the walk then leaves playback or the menu if it can).
+        CheckError: a screen was not as expected (the walk then leaves the menu if it can).
     """
     start_session(cam)
     navigate(cam, OPEN_MENU, "walk")
     leave_menu(cam, "walk: leave the menu")
     cam.say(f"walk: back in live view, {screen(cam)}")
     try:
-        navigate(cam, TO_ART_BKT, "walk")
+        to_art_bkt(cam, "walk")
     except BaseException:
-        back_out(cam, "walk: leave playback without Yes")
+        back_out(cam, "walk: leave the menu without Yes")
         raise
-    leave_playback(cam, "walk: leave playback without Yes")
+    leave_menu(cam, "walk: leave the menu without Yes")
     cam.say(f"walk: back in live view, {screen(cam)}")
     return []
 
@@ -1021,7 +1077,7 @@ def back_out(cam: camrecipes.Cam, what: str) -> None:
     """After a failed step: try to go back to live view, and log, not raise, when that fails too, so that the step's
     own error is the one reported."""
     try:
-        leave_playback(cam, what)
+        leave_menu(cam, what)
         cam.say(f"{what}: back in live view, {screen(cam)}")
     except (CheckError, UnavailableError, PermissionError) as error:
         cam.say(f"{what}: {error}")
@@ -1054,15 +1110,15 @@ def develop(cam: camrecipes.Cam) -> list[bytes]:
             cam.wait(0.5)
         cam.say(f"develop: look pack loaded, {screen(cam)}")
         try:
-            navigate(cam, TO_ART_BKT, "develop")
+            to_art_bkt(cam, "develop")
             navigate(cam, YES, "develop", log=False)
             writes = wait_writes(cam, JPEGS, DEVELOP_WAIT)
             cam.say(f"develop: {writes} card writes, {screen(cam)}")
             navigate(cam, NO_RESET, "develop")
         except BaseException:
-            back_out(cam, "develop: leave playback")
+            back_out(cam, "develop: leave the menu")
             raise
-        leave_playback(cam, "develop: leave playback")
+        leave_menu(cam, "develop: leave the menu")
         cam.say(f"develop: back in live view, {screen(cam)}")
         jpegs = new_jpegs(cam, before)
     failed = [r for r in restored if not r.ok]
