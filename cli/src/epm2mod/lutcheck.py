@@ -409,7 +409,8 @@ class UdisksCard:
     def _find(self) -> str:
         """Return the camera's card partition: the FAT partition of a disk whose vendor or model is OLYMPUS."""
         done = subprocess.run(
-            ["lsblk", "-J", "-o", "PATH,FSTYPE,VENDOR,MODEL"],
+            # without NAME, lsblk -J lists partitions flat, not as the disk's children
+            ["lsblk", "-J", "--tree", "-o", "NAME,PATH,FSTYPE,VENDOR,MODEL"],
             capture_output=True,
             text=True,
             check=True,
