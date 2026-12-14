@@ -2,9 +2,9 @@
 
 Camera: build webcam-5 Disable IBIS, mains power, cable in, start in MTP. Mac checkout `buildtest` at 4e1dfc02.
 MTP to Storage: `epm2mod camera usb-switch storage` without root. Storage to MTP: the cable helper runs
-`run-3/st2mtp.txt` (it reads the settings, then does the usb-switch steps: 82 = 4 in both stores, `prm psave 8`,
+the `camera run` script `out/st2mtp.txt` (not in git; it reads the settings, then does the usb-switch steps: 82 = 4 in both stores, `prm psave 8`,
 `file reboot`). In MTP, `run-3/mtpread.py` reads the settings. Driver: `run-3/swloop.sh`; full output in
-`camera-run-3.log`.
+`out/camera-run-3.log` (not in git).
 
 | # | Switch | Time | Settings read after the switch (current/stored) |
 |---|---|---|---|
