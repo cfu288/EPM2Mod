@@ -42,11 +42,12 @@ This PR <introduces|changes|fixes|removes> _. This was an issue because _. These
 to _. We were able to do this by _.
 ```
 
-Three optional sections may follow:
+Four optional sections may follow:
 
 - `## Things to know` (only facts that change what the reader does)
 - `## Implementation details` (design choices reviewers need)
 - `## Instructions` (steps for users or developers)
+- `## Demo` (one emulator screenshot, camera photo or short screen recording for each change a user sees; "No user-visible change" when the PR changes only docs or tests)
 
 Before running `gh pr create` or `gh pr edit`, check your title and body:
 
