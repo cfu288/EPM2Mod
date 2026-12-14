@@ -56,3 +56,26 @@ listed (49 files). Then the run went as follows:
 
 Not reached: "card write 13", RAW Data Edit, ART BKT. No group numbers. Wear: 1 restart, no shutter press. Raw
 output: `out/camera-mtp-run-3.log` and `out/camera-mtp-run-3-tested.log` (not in git).
+
+## Dry walk 1 (2026-12-14, 06:05 UTC, checkout 361fda2f)
+
+`epm2mod lut camera-check --walk`, from USB mode Storage (49 files on the card). Each step's GUI state, menu tab,
+row and RAW cursor:
+
+| Step | GUI | Tab, row, cursor |
+|---|---|---|
+| Session start (live view) | 0x5100 | 0, 255, 1 |
+| MENU | 0x5701 | 0, 255, 1 |
+| Half press (leave the menu) | 0x5100 | 0, 255, 1 |
+| Playback key | 0x3000 | 0, 255, 1 |
+| INFO 1, 2, 3 | 0x3000 | 0, 255, 1 |
+| Half press (leave playback) | 0x6005 | not read |
+| Playback key held 0.3 s | 0x6005 after 10 s | not read |
+
+Exit 6 at "leave playback without Yes": after the three INFO presses, the half press took the camera to 0x6005.
+That is the screen the camera shows on USB without our session after each restart. Before the INFO presses, in
+run 3, the half press had given live view. The menu row read 255 and the cursor 1 on every screen.
+
+The camera was put back. The card listing is the same as before, there is no MISC/ folder, and EPM2LOOK.BIN matches
+the backup. The camera is back in MTP, and settings 82, 447, 31 and 19 read 4/1/-7/0. The real run was not started.
+Wear: 1 restart, no shutter press. Raw output: `out/camera-walk-1.log` (not in git).
