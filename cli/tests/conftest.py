@@ -18,6 +18,7 @@ asserts and keeps both values; ``side_effects`` snapshots the environment before
 from __future__ import annotations
 
 import json
+import re
 import sys
 import threading
 import time
@@ -83,12 +84,43 @@ def pytest_configure(config: pytest.Config) -> None:
     config.stash[RESULTS] = []
 
 
-def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """Mark each test with the level of its folder."""
+#: A test module that uses the boot lab's shared files (the build's emulator image and states in build/emu).
+SHARED_LAB = re.compile(r"scriptlab|EmulatorEnv|build/emu|\benv: Env")
+
+
+def ungrouped(items: list[pytest.Item]) -> list[str]:
+    """The integration tests of a module that uses the shared lab (``SHARED_LAB``) without an ``xdist_group`` mark:
+    with ``-n``, two workers would build into the same files (82 failures on the desktop, 2026-12-14).
+    """
+    out, sources = [], {}
+    for item in items:
+        path = Path(str(item.fspath))
+        if "integration" not in path.parts:
+            continue
+        if path not in sources:
+            sources[path] = path.read_text()
+        if (
+            SHARED_LAB.search(sources[path])
+            and item.get_closest_marker("xdist_group") is None
+        ):
+            out.append(item.nodeid)
+    return out
+
+
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> None:
+    """Mark each test with the level of its folder; refuse a lab test without its xdist group (``ungrouped``)."""
     for item in items:
         parts = Path(str(item.fspath)).resolve().relative_to(HERE).parts
         if parts[0] in LEVELS:
             item.add_marker(parts[0])
+    bad = ungrouped(items)
+    if bad:
+        raise pytest.UsageError(
+            'these tests use the boot lab\'s shared files and need @pytest.mark.xdist_group("emulator"): '
+            + ", ".join(bad[:5])
+        )
 
 
 def _pinned() -> str:

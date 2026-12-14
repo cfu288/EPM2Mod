@@ -87,6 +87,8 @@ ignore_missing_imports = true
 # (CI: firmware pull requests). E2e (the camera, never in CI): `uv run pytest tests/e2e`; -m "not slow" leaves out
 # the long runs.
 testpaths = ["tests/unit", "tests/component"]
+# with -n, the tests of one xdist_group (the boot lab's shared files) run on one worker: plain `-n auto` is safe
+addopts = "--dist loadgroup"
 markers = [
     "unit: one function, no I/O (tests/unit)",
     "component: one subsystem, its dependencies replaced by fakes or files (tests/component)",
