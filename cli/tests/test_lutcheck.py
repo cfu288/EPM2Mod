@@ -8,10 +8,14 @@ each slot as the model predicts it (made-up tone tables).
     uv run python -m unittest discover -s cli/tests -p test_lutcheck.py
 """
 
+import contextlib
+import importlib.util
 import io
 import json
+import shutil
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 from collections.abc import Sequence
 
@@ -24,6 +28,10 @@ import fakecam
 from epm2mod import camlink, camprim, camrecipes, lutcheck, lutfit, testraw
 
 ROOT = support.ROOT
+_spec = importlib.util.spec_from_file_location("lut_camera_shell", ROOT / "tools" / "lut_camera_shell.py")
+assert _spec and _spec.loader
+SHELL_TOOL = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(SHELL_TOOL)  # the macOS root program of the check, run in the tests as the helper runs it
 LAYOUT = testraw.load_layout(ROOT / "data" / "films" / "pb130001-layout.json")
 MODEL = json.loads((ROOT / "data" / "films" / "lut-model.json").read_text())
 TABLES = {"base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)], "identity": [4 * i for i in range(256)]}
@@ -169,6 +177,13 @@ class FakeCard:
 
     def files(self) -> dict[str, bytes]:
         return {p.relative_to(self.top).as_posix(): p.read_bytes() for p in self.top.rglob("*") if p.is_file()}
+
+
+def lookfile_count(data: bytes) -> int:
+    """The number of film simulations in a look pack."""
+    from epm2mod.looks import lookfile
+
+    return len(lookfile.unpack(data))
 
 
 class Clock:
@@ -320,14 +335,12 @@ class CameraCheck(unittest.TestCase):
                     words = probe.read_text().split()
                     seen.append(" ".join(words))
                     probe.unlink()
-                    cam = camrecipes.Cam(camera.open("storage"), lambda _: None, clock.wait, clock)
-                    if words[1] == "to-mtp":
-                        usb = lutcheck.storage_to_mtp(cam, camera.open)
-                        text = "usb " + lutcheck.usb_word(usb) + "\nexit 0\n"
-                    else:
-                        lutcheck.storage_finish(cam, lutcheck.usb_of(words[-1]), "--reload" in words)
-                        text = "exit 0\n"
-                    (requests / "out" / f"{probe.stem}.log").write_text(text)
+                    out = io.StringIO()
+                    with contextlib.redirect_stdout(out):
+                        status = SHELL_TOOL.main(
+                            words[1:], camera.open, lambda link: camrecipes.Cam(link, lambda _: None, clock.wait, clock)
+                        )
+                    (requests / "out" / f"{probe.stem}.log").write_text(out.getvalue() + f"exit {status}\n")
 
             storage = lutcheck.RequestStorage(requests / "in", requests / "out", "tools/lut_camera_shell.py", "buildtest", helper)
             got, _ = self.check(card, camera, Path(tmp) / "backup", storage)
@@ -335,6 +348,43 @@ class CameraCheck(unittest.TestCase):
         self.assertEqual(len(got), lutcheck.JPEGS)
         self.assertEqual(seen, ["tools/lut_camera_shell.py to-mtp", "tools/lut_camera_shell.py finish --reload 0:0"])
         self.assertEqual(camera.usb, "storage")
+
+    def test_the_root_tool_runs_its_own_set_up_and_says_why_it_stops(self) -> None:
+        # the default path loads the allow-list and opens Storage; with no camera it stops with exit 1 and a reason
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), mock.patch.object(
+            lutcheck.camlink, "connect", side_effect=lutcheck.UnavailableError("no camera 07b4:012e on USB")
+        ):
+            self.assertEqual(SHELL_TOOL.main(["finish", "0:0"]), 1)
+        self.assertIn("no camera 07b4:012e", err.getvalue())
+
+    def test_the_command_wires_the_run_on_each_platform_and_scores_its_jpegs(self) -> None:
+        from epm2mod import cli
+
+        seen: list[tuple[str, str]] = []
+
+        def run(card, storage, connect, look_pack, raw, backup, say):  # type: ignore[no-untyped-def]
+            seen.append((type(card).__name__, type(storage).__name__))
+            self.assertEqual(lookfile_count(look_pack), len(self.slots))
+            return list(self.jpegs)
+
+        inputs = (None, None, MODEL, TABLES)
+        with tempfile.TemporaryDirectory() as tmp:
+            for platform in ("linux", "darwin"):
+                out, err = io.StringIO(), io.StringIO()
+                with mock.patch.object(lutcheck, "run", run), mock.patch.object(cli, "_lut_inputs", return_value=inputs), \
+                        mock.patch.object(cli.sys, "platform", platform), mock.patch.object(lutcheck, "test_slots", return_value=self.slots), \
+                        contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):  # fmt: skip
+                    status = cli.main(["--project", str(ROOT), "lut", "camera-check", "--json", "--requests", tmp])
+                self.assertEqual(status, 0, err.getvalue())
+                self.assertTrue(json.loads(out.getvalue())["passed"])
+                kept = err.getvalue().split("the JPEGs are in ")[1].split(":")[0]
+            out, err = io.StringIO(), io.StringIO()
+            with mock.patch.object(cli, "_lut_inputs", return_value=inputs), mock.patch.object(lutcheck, "test_slots", return_value=self.slots), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):  # fmt: skip
+                self.assertEqual(cli.main(["--project", str(ROOT), "lut", "camera-check", "--score", kept]), 0, err.getvalue())
+            shutil.rmtree(kept)
+        self.assertEqual(seen, [("UdisksCard", "DirectStorage"), ("DiskutilCard", "RequestStorage")])
 
     def test_the_camera_card_on_macos_is_found_by_dcim_and_the_camera_disk_not_by_name(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
