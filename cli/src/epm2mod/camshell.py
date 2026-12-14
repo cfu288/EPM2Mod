@@ -674,12 +674,66 @@ def _link_error(error: OSError) -> UnavailableError:
     return UnavailableError(HUNG if timeout else USB_FAILED.format(error))
 
 
+class EventDrain:
+    """Read the camera's event endpoint (interrupt IN) in a thread for as long as the link is open, and keep what came.
+
+    Why: the camera's USB task posts each event (objsync's ObjectAdded, one per new file) to the PC_EVENT task's queue,
+    and that task sends it on the interrupt endpoint (experiments/2026-12-11-usb-live-view/MTP-OBJECTS.md, section 2).
+    Inferred, not yet camera-tested: a computer that never reads the endpoint leaves that send waiting and the queue
+    fills, which stops the USB task. On Linux nothing read it, and after the objsync of the 13 JPEGs of a LUT check's
+    develop the shell stopped answering until a USB port reset (runs 9 and 10, 2026-12-14). macOS's ImageCaptureCore
+    reads it, and objsync worked there (2 photos, the tether POC).
+    """
+
+    def __init__(self, endpoint: Endpoint, size: int = 64, wait_ms: int = 200) -> None:
+        """Start reading ``endpoint`` in pieces of ``size`` bytes, each read waiting at most ``wait_ms``."""
+        self.endpoint, self.size, self.wait_ms = endpoint, size, wait_ms
+        self.heard = bytearray()
+        self.lock = threading.Lock()
+        self.done = threading.Event()
+        self.thread = threading.Thread(
+            target=self._read, name="camera events", daemon=True
+        )
+        self.thread.start()
+
+    def _read(self) -> None:
+        """Read until ``close``; a read that times out or fails is tried again (the link reports its own faults)."""
+        while not self.done.is_set():
+            try:
+                data = bytes(self.endpoint.read(self.size, timeout=self.wait_ms))
+            except (
+                OSError
+            ):  # pyusb's USBTimeoutError when no event came, or a link that is going away
+                self.done.wait(self.wait_ms / 1000)
+                continue
+            with self.lock:
+                self.heard += data
+
+    def take(self) -> bytes:
+        """Return the event containers heard since the last call, one after another."""
+        with self.lock:
+            out = bytes(self.heard)
+            self.heard.clear()
+        return out
+
+    def close(self) -> None:
+        """Stop reading (within one read's wait)."""
+        self.done.set()
+        self.thread.join(timeout=2 * self.wait_ms / 1000 + 1)
+
+
 class BulkWrap:
     """PTP on the bulk endpoints of the camera's still-image interface (USB mode MTP): containers, no wrapper."""
 
-    def __init__(self, out: Endpoint, inn: Endpoint) -> None:
-        """Use the bulk OUT and IN endpoints of the camera's still-image interface."""
-        self.out, self.inn, self.tid = out, inn, 0
+    def __init__(
+        self, out: Endpoint, inn: Endpoint, drain: EventDrain | None = None
+    ) -> None:
+        """Use the bulk OUT and IN endpoints of the camera's still-image interface, and ``drain`` for its events."""
+        self.out, self.inn, self.tid, self.drain = out, inn, 0, drain
+
+    def events(self) -> bytes:
+        """Return the event containers the camera sent since the last call (empty without a drain)."""
+        return self.drain.take() if self.drain else b""
 
     def request(
         self,
@@ -862,9 +916,12 @@ def open_camera(mtp: bool = False) -> tuple[Session, Callable[[], None]]:
         )
     taken: list[int] = []
     detached: list[int] = []
+    drains: list[EventDrain] = []
 
     def release() -> None:
         """Give the interface (the card's disk) back to the computer; after a hang keep the error that says what to do."""
+        for drain in drains:
+            drain.close()
         for number in taken:
             with contextlib.suppress(OSError):
                 usb.util.release_interface(dev, number)
@@ -896,8 +953,18 @@ def open_camera(mtp: bool = False) -> tuple[Session, Callable[[], None]]:
                 if usb.util.endpoint_type(e.bmAttributes) == usb.util.ENDPOINT_TYPE_BULK
             ]
             eps = {usb.util.endpoint_direction(e.bEndpointAddress): e for e in bulk}
+            interrupt = [
+                e
+                for e in intf
+                if usb.util.endpoint_type(e.bmAttributes) == usb.util.ENDPOINT_TYPE_INTR
+            ]
+            if interrupt:
+                drain = EventDrain(interrupt[0], interrupt[0].wMaxPacketSize)
+                drains.append(drain)
             link: PtpLink = BulkWrap(
-                eps[usb.util.ENDPOINT_OUT], eps[usb.util.ENDPOINT_IN]
+                eps[usb.util.ENDPOINT_OUT],
+                eps[usb.util.ENDPOINT_IN],
+                drain if interrupt else None,
             )
         else:
             eps = {usb.util.endpoint_direction(e.bEndpointAddress): e for e in intf}

@@ -168,7 +168,7 @@ class PtpTransport:
         return answer, data
 
     def events(self) -> bytes:
-        """The events the wrap heard (the macOS helper hears them; another wrap none)."""
+        """The events the wrap heard (the macOS helper and the Linux MTP link hear them; the Storage link none)."""
         with self.lock:
             return self._events()
 
@@ -215,8 +215,10 @@ def connect(allow: camshell.AllowList, mode: str) -> PtpTransport | None:
                 return None
             raise UnavailableError("no camera 07b4:012e on USB")
     session, close = camshell.open_camera(mtp=mode == "mtp")
+    wrap = session.wrap
+    hear = wrap.events if isinstance(wrap, camshell.BulkWrap) else (lambda: b"")
     link = PtpTransport(
-        session.wrap, camshell.Guard(allow, may_grab=mode == "mtp"), close
+        wrap, camshell.Guard(allow, may_grab=mode == "mtp"), close, hear
     )
     link.product = CLASSES[mode]
     return link
