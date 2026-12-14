@@ -26,26 +26,3 @@ After completing the camera runs:
 2. Record all verdicts in the test plan with `uv run epm2mod release record NAME --read FILE ... --firmware E1019999.BIN`.
 
 For background notes, see `experiments/2026-12-09-release-test/NOTES.md`.
-
-## USB-live runs
-
-A run over USB keeps the camera connected over USB for the duration of the run. It runs the webcam, the webcam through the Mac app, or a movie. Each run tool writes a single sealed run file containing all side effects and raw measurements, without printing a verdict. See [Camera runs](../../docs/dev/testing.md#camera-runs) for the rules on planning a run. The run tools need macOS and the camera in USB mode MTP. They also need the camera modules of the webcam work, such as `camwebcam`.
-
-| File | Purpose |
-|---|---|
-| `live_webcam.py OUT.json PLAN SECONDS --sha256 HEX --port direct\|dock --cable TEXT` | Runs a webcam session with its own viewer. PLAN is `webcam-1h` during development or `webcam-4h` once at pin time |
-| `live_app.sh DMG OUT.json SHA256 PORT CABLE [SECONDS]` | Runs the webcam from the shipped disk image through the app's own API, read as a webcam client reads it (plan `app`, 60 s) |
-| `live_movie.py OUT.json [SECONDS] --sha256 HEX --port direct\|dock --cable TEXT` | Records a normal movie with card writes enabled and reads it back in full (plan `movie`, 20 s) |
-| `live_sides.py` | Handles the start and end reads made by every run tool, the USB attach log, and the run file |
-
-A test of the suite decides a run file with the assert helpers in `cli/src/epm2mod/runchecks.py` (`assert_run`, `assert_check`). The suite's own helpers check the shutter count, settings, card files, Debug Log and wear budget. The run file adds these checks:
-
-| Check | Fails when |
-|---|---|
-| `SEAL` | The file's hash does not match its contents, a start or end read is missing, or its build sha256 is not SHA256 |
-| `HEAT` | A read is missing its temperature, a read or sample shows LOCK, or the session did not end cleanly |
-| `SNAP` | A snapshot has a trigger the plan does not declare, or snapshots are further apart than the plan's interval plus 30 s. In a heavy phase, the phase is not declared, a snapshot lacks the phase's name, or snapshots are further apart than the phase's interval plus 30 s |
-| `RATE`, `GAP`, `SPAN`, `SIZE` | The served frames are slower than the plan's rate, have a longer gap, cover less time, or have a different size |
-| `MOVIE` | The movie has less than 1 MB per second, was not read back in full, lacks `ftyp` at bytes 4 to 8, or lacks a `moov` box |
-
-`cli/tests/test_runchecks.py` has a test case for every failure.

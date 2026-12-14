@@ -1,7 +1,6 @@
-"""The checks of one saved camera run: assert helpers that every level of the test suite imports.
+"""The checks of one saved camera run: plain functions and assert helpers that the suite's e2e tests call.
 
-The checks decide a run from its saved run file alone, on any target of the suite (fake, emulator or camera). A run
-tool or a test writes one JSON file per run (``SCHEMA``):
+The checks decide a run from its saved run file alone. The test that ran it writes one JSON file per run (``SCHEMA``):
 
 - ``kind`` (webcam, app or movie), ``plan`` (the name of its plan), ``build_sha256`` (the firmware the
   owner flashed), ``setup`` (mac, port: direct or dock, cable), ``ended`` ("clean", or why the session ended);
@@ -13,14 +12,14 @@ tool or a test writes one JSON file per run (``SCHEMA``):
   with its ``trigger``: "interval" (every plan "snapshots" "every" s, 60 by default) or the event
   that took it (table_reset, photo, restart, reconnect, temperature_state, midpoint, stop_rule, phase_start,
   phase_end), and ``phase``, the heavy phase it falls in, if any; the rows of the trend graph;
-- ``phases``: the heavy phases of the run as the run tool measured them (name, from, to: s), such as focus peaking,
+- ``phases``: the heavy phases of the run as the test measured them (name, from, to: s), such as focus peaking,
   an ART BKT or RAW Data Edit develop, or the webcam stream;
 - ``usb``: the attach and detach events of the camera that the computer's USB registry showed during the run;
 - ``live_view_s``, and the raw measurements of the run's own result: ``stream`` (each served frame's time, the
   frame size) or ``movie`` (size, seconds recorded, bytes read back, the first 16 bytes, the offset of "moov");
 - ``sha256``: the sha256 of the file's JSON without this field (``seal``), so an edited file fails SEAL.
 
-The checks recompute every verdict from these values; a run tool's own PASS lines are never read. In a test:
+The checks recompute every verdict from these values; the PASS lines a run prints are never read. In a test:
 
     from epm2mod import runchecks
     runchecks.assert_run(doc, plan, sha256)          # every check; AssertionError lists each failure

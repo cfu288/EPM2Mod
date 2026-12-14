@@ -137,7 +137,7 @@ Before a run, its plan states:
   - the Debug Log sessions and error codes;
   - the maximum number of USB attaches, shutter presses, and flashes.
 
-During a run, the run tool records both its results and its side effects in a single raw run file. By default, it takes a snapshot of them every 60 s. It also takes a snapshot at each key moment of the run:
+During a run, the test records both its results and its side effects in a single raw run file. By default, it takes a snapshot of them every 60 s. It also takes a snapshot at each key moment of the run:
 
 - the start and the end;
 - a muxer table reset;
@@ -147,7 +147,7 @@ During a run, the run tool records both its results and its side effects in a si
 - the midpoint;
 - just before a stop rule ends the run.
 
-Because heat, battery, and heap change most under load, snapshots are taken where the load is. A plan declares its heavy phases. The run tool takes a snapshot at the start and end of each one and every 30 s while it lasts:
+Because heat, battery, and heap change most under load, snapshots are taken where the load is. A plan declares its heavy phases. The test takes a snapshot at the start and end of each one and every 30 s while it lasts:
 
 - focus peaking;
 - an ART BKT or RAW Data Edit develop, with a snapshot before it and after each develop;
@@ -169,7 +169,7 @@ The start and end snapshots hold every item below. The snapshots between them ho
 - the computer;
 - the port (direct or through a dock) and the cable.
 
-It also saves raw result measurements, such as each frame's time or the movie's bytes. The file holds the build's sha256, and a hash seals it. The run tools are in [tools/release-test/](../../tools/release-test/README.md#usb-live-runs).
+It also saves raw result measurements, such as each frame's time or the movie's bytes. The file holds the build's sha256, and a hash seals it. The camera runs live in `cli/tests/e2e`.
 
 After the run, the test suite decides it from the saved run file. The suite is one pytest suite in `cli/tests`, at the standard levels:
 
@@ -182,7 +182,7 @@ A check that only hands can do skips with the reason "needs the rig". CI's lint 
 
 The environments are fixtures. CI runs the unit and component levels on every pull request and the integration level on firmware pull requests. The e2e level runs only when asked for, never in CI. The folders of the levels come with the webcam work.
 
-The suite's helpers check the invariance and the wear budget of every run. A run file of a run over USB adds the assert helpers in `cli/src/epm2mod/runchecks.py`, which a test at any level imports. They check the seal, the heat, the snapshots and the stream or movie. Every helper recomputes its verdict from saved data and never reads the PASS lines of a run tool. For a run longer than 10 minutes, `tools/webcam-report/graph.py` draws the trend graph of temperature, battery and frame rate from the same samples. That tool comes with the webcam work. When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
+The suite's helpers check the invariance and the wear budget of every run. A run file of a run over USB adds the assert helpers in `cli/src/epm2mod/runchecks.py`, which a test at any level imports. They check the seal, the heat, the snapshots and the stream or movie. Every helper recomputes its verdict from saved data and never reads the PASS lines that a run prints. For a run longer than 10 minutes, `tools/webcam-report/graph.py` draws the trend graph of temperature, battery and frame rate from the same samples. That tool comes with the webcam work. When a check fails, investigate the cause and never rerun automatically. A rerun adds wear and can hide an intermittent fault.
 
 Runs of a card script check `SHUT`, `SETS`, `CARD`, and `LOG` from the arm and after transcripts (`release_check.py CAMERA LAB`). They do not record temperature, battery, or USB events yet, because the arm and after cable scripts do not read them. A changed cable script needs a camera run to record its `Tested:` line.
 
