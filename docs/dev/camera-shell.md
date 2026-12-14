@@ -872,6 +872,36 @@ src : 00000200
 Level : 00000064
 ```
 
+### per
+
+| Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
+|---|---|---|---|---|---|---|---|
+| `per ccdtemp get-prm` | READ | none | Prints the image-sensor temperature state, its last raw reading and this body's three thresholds | Read once before a long live-view test: the raw value at which the camera warns and shuts down | `state`, `temp`, `th lock`, `th warn`, `th attn1` in hex | none | V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md) |
+| `per ccdtemp all-st` | READ | none | Prints the image-sensor temperature state machine: level, last raw reading, flags and events | Sample the sensor temperature during a long live-view test | `state`, `temp`, `exec_flag`, `now_event`, `prev_event`, `return` in hex | none | V lab 2026-12-12 (fresh boot): prompt back, app tool getmodeinfo unchanged (experiments/2026-12-12-camera-temperature/NOTES.md) |
+
+`per ccdtemp get-prm`, lab 2026-12-12:
+
+```text
+> per ccdtemp get-prm
+state   : 00000000
+temp    : 00000200
+th lock : 000000B0
+th warn : 000000C5
+th attn1: 000000DE
+```
+
+`per ccdtemp all-st`, lab 2026-12-12:
+
+```text
+> per ccdtemp all-st
+state     : 00000000
+temp      : 00000200
+exec_flag : 00000000
+now_event : 00000001
+prev_event: 00000000
+return    : 00000000
+```
+
 ### file
 
 | Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
