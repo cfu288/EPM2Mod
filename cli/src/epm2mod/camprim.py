@@ -322,6 +322,32 @@ def ui_key(link: Transport, key: Key, level: Literal[0, 1]) -> str:
     return shell(link, f"ui key skey {int(key)} {level}")
 
 
+@primitive_of("ui key skey 135 <bit>", (1,))
+def ui_key_playback(link: Transport, level: Literal[0, 1]) -> str:
+    """Set the playback key's level as a hand press does (0 pressed, 1 released); return the shell's answer.
+
+    Args:
+        link: The open camera link; over MTP, live must hold our session.
+        level: 0 pressed, 1 released.
+
+    Returns:
+        The console text.
+
+    Raises:
+        PermissionError: the allow-list refused the line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> ui_key_playback(link, 1)
+        ''
+
+    Camera:
+        The card runner sent these lines and the camera opened playback (regression-shipped.src step ABK, camera
+        2026-12-10). Over the cable in the shooting session: not run yet. Playback faults the emulator.
+    """
+    return shell(link, f"ui key skey 135 {level}")
+
+
 def objsync(link: Transport) -> int:
     """Ask the camera to add the card's new files to its MTP object list and send ObjectAdded for each.
 

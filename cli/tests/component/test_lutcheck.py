@@ -1,0 +1,405 @@
+"""``epm2mod lut camera-check`` against the made-up camera (``fakecam``): the test RAW and the look pack go on the card
+in Storage, the camera switches to MTP with the cable in, the keys develop the RAW, the JPEGs come back over MTP, and
+the camera and the card end as they were; a region of a slot that the camera renders off the model fails and is named.
+
+The made-up camera writes 13 JPEGs of the test RAW when ART BKT is confirmed: Natural as the model data's reading, then
+each slot as the model predicts it (made-up tone tables).
+
+    uv run python -m unittest discover -s cli/tests -p test_lutcheck.py
+"""
+
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from collections.abc import Sequence
+
+import numpy as np
+import support
+from PIL import Image
+
+import fakecam
+
+from epm2mod import camlink, camprim, camrecipes, lutcheck, lutfit, testraw
+
+ROOT = support.ROOT
+LAYOUT = testraw.load_layout(ROOT / "data" / "films" / "pb130001-layout.json")
+MODEL = json.loads((ROOT / "data" / "films" / "lut-model.json").read_text())
+TABLES = {"base": [round(1023 * (i / 255) ** (1 / 2.2)) for i in range(256)], "identity": [4 * i for i in range(256)]}
+ACCURACY = lutcheck.load_accuracy(ROOT / "data" / "films" / "lut-model-accuracy.json")
+LUTS = ROOT / "web" / "packages" / "ui" / "src" / "test" / "luts"
+RAW = b"ORF" * 1000  # the test RAW's bytes do not matter to the fake camera
+
+
+def jpeg(colours: np.ndarray) -> bytes:
+    """Return a Large JPEG of the test RAW whose model patches have the given colours (no lens bend)."""
+    all_colours = np.full((len(LAYOUT.pos), 3), 128.0)
+    all_colours[LAYOUT.model] = colours
+    grid = np.zeros((LAYOUT.rows, LAYOUT.cols, 3))
+    grid[LAYOUT.pos[:, 0], LAYOUT.pos[:, 1]] = all_colours
+    out = io.BytesIO()
+    image = np.kron(grid, np.ones((LAYOUT.patch, LAYOUT.patch, 1))).round().astype(np.uint8)
+    Image.fromarray(image).save(out, "JPEG", quality=95)
+    return out.getvalue()
+
+
+def slot(art: int, name: str) -> lutcheck.Slot:
+    """Fit a test LUT on the model data with the made-up tables (fast) and return it as a slot."""
+    cube = lutfit.read_lut(name, (LUTS / name).read_text())[0]
+    settings = lutfit.load_settings(ROOT / "data" / "films" / "lut-fit-settings.json")
+    fit = lutfit.fit_lut(small_model(), TABLES, cube, settings, fast=True)
+    return lutcheck.Slot(art, name.removesuffix(".cube"), fit, cube)
+
+
+def small_model() -> dict:
+    """Return the model data with every 32nd patch (for a fit in seconds)."""
+    data = json.loads(json.dumps(MODEL))
+    p = data["patches"]
+    keep = range(0, len(p["kind"]), 32)
+    data["patches"] = {key: [v for i in keep for v in p[key][3 * i : 3 * i + 3]] for key in ("u", "jpg")} | {
+        key: [p[key][i] for i in keep] for key in ("kind", "weight")
+    }
+    return data
+
+
+class LutCamera(fakecam.FakeCamera):
+    """The made-up camera with a card folder, the menu, playback and RAW Data Edit → ART BKT by keys.
+
+    - MENU from live view (0x5100) gives the menu (0x5701), MENU again live view; with Load Looks 0 the camera then
+      loads the pack and writes 1 (V lab, webcam-5).
+    - The playback key from live view gives playback (0x3000) on every playback screen; again, live view (V lab).
+    - In playback, INFO 3 times, OK, OK, DOWN 3 times, OK, OK starts ART BKT: 13 JPEGs, one save at a time, each
+      ``writing_reads`` link calls with the media-writing flag 1 (the camera record of a photo's save). It develops
+      only with the look pack loaded, the test RAW on the card and Image quality LN (10 = 1); otherwise nothing.
+    """
+
+    def __init__(self, folder: Path, jpegs: Sequence[bytes], playback: int = 0x3000) -> None:
+        super().__init__(writing_reads=4)
+        self.top, self.jpegs, self.playback = folder, list(jpegs), playback
+        self.gui = 0x5100
+        ids = [*lutcheck.DEVELOP, 82, 449, 22, 447]
+        start = {9: 0, 10: 2, 2: 170, 384: 2, 385: 1, 111: 100, 363: 1, 406: 1, 527: 1, 82: 0, 449: 1}
+        self.settings = {i: [start.get(i, 0)] * 2 for i in ids}
+        self.flash = {k: v[0] for k, v in self.settings.items()}
+        self.keys: list[int] = []
+        self.queue: list[tuple[str, bytes]] = []
+        self.gap = 0
+        self.loaded = False
+
+    def restart(self) -> None:
+        super().restart()
+        self.gui = 0x5100
+        self.card = {p.name: p.read_bytes() for p in (self.top / "DCIM").glob("*/*") if p.is_file()}
+
+    def link(self) -> fakecam.FakeLink:
+        self.connected = LutLink(self)
+        return self.connected
+
+    def key(self, code: int) -> None:
+        """A key's release."""
+        live = 0x5000 <= self.gui < 0x5700
+        if code == camprim.Key.MENU:
+            if live:
+                self.gui = 0x5701
+            elif self.gui == 0x5701:
+                self.gui = 0x5100
+                if self.settings[lutcheck.LOAD_LOOKS][1] == 0 and (self.top / "EPM2LOOK.BIN").exists():
+                    self.settings[lutcheck.LOAD_LOOKS] = [1, 1]
+                    self.loaded = True
+        elif code == 135:  # playback
+            self.gui, self.keys = (self.playback if live else 0x5100), []
+        elif self.gui == 0x3000:
+            self.keys.append(code)
+            k = camprim.Key
+            if self.keys == [k.INFO] * 3 + [k.OK, k.OK, k.DOWN, k.DOWN, k.DOWN, k.OK, k.OK]:
+                raw = "LUTC9999.ORF" in self.card
+                if self.loaded and raw and self.settings[10][1] == 1:
+                    self.queue = [(f"PC14{n:04d}.JPG", data) for n, data in enumerate(self.jpegs, 2)]
+
+    def step(self) -> None:
+        super().step()
+        if self.writing_left or not self.queue:
+            return
+        if self.gap:
+            self.gap -= 1
+            return
+        name, data = self.queue.pop(0)
+        self.writing_left = self.writing_reads
+        self.pending = []
+        self.card[name] = data
+        (self.top / "DCIM" / "100OLYMP" / name).write_bytes(data)
+        self.gap = 3
+
+
+class LutLink(fakecam.FakeLink):
+    """A link that also hands the other keys' releases to the camera."""
+
+    def shell(self, line: str) -> str:
+        words = line.split()
+        if words[:3] == ["ui", "key", "skey"] and words[4] == "1":
+            self._alive()
+            self.log.append(("shell", line))
+            self.camera.key(int(words[3]))  # type: ignore[attr-defined]
+            return ""
+        return super().shell(line)
+
+
+class FakeCard:
+    """The camera's card as a folder; on this computer only while the camera is in Storage."""
+
+    def __init__(self, folder: Path, camera: LutCamera | None = None, pack: bytes | None = b"OWNER") -> None:
+        self.top, self.camera, self.mounted, self.mounts = folder, camera, False, 0
+        (folder / "DCIM" / "100OLYMP").mkdir(parents=True)
+        (folder / "DCIM" / "100OLYMP" / "P1010001.JPG").write_bytes(b"\xff" * 64)
+        if pack is not None:
+            (folder / "EPM2LOOK.BIN").write_bytes(pack)
+
+    def present(self) -> bool:
+        return self.camera is None or self.camera.usb == "storage"
+
+    def mount(self) -> Path:
+        if not self.present():
+            raise lutcheck.CheckError("/dev/disk10s1 did not mount")
+        self.mounted, self.mounts = True, self.mounts + 1
+        return self.top
+
+    def unmount(self) -> None:
+        self.mounted = False
+
+    def files(self) -> dict[str, bytes]:
+        return {p.relative_to(self.top).as_posix(): p.read_bytes() for p in self.top.rglob("*") if p.is_file()}
+
+
+class Clock:
+    """A made-up clock that each wait moves."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def wait(self, seconds: float) -> None:
+        self.now += seconds
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class CameraCheck(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.slots = [slot(1, "velvia-like.cube"), slot(2, "dimmed-white.cube")]
+        natural = np.array(MODEL["patches"]["jpg"], float).reshape(-1, 3)
+        cls.natural = jpeg(natural)
+        cls.predicted = [lutcheck.predict(s.fit, MODEL, TABLES) for s in cls.slots]
+        filler = [cls.natural] * (lutcheck.JPEGS - 1 - len(cls.slots))
+        cls.jpegs = [cls.natural, *(jpeg(p) for p in cls.predicted), *filler]
+
+    def check(
+        self, card: FakeCard, camera: LutCamera, backup: Path, storage: lutcheck.Storage | None = None
+    ) -> tuple[list[bytes], list[str]]:
+        """Run the check over the made-up cable; return the JPEGs and what the check said."""
+        said: list[str] = []
+        clock = Clock()
+
+        def cam_of(link: camlink.Transport) -> camrecipes.Cam:
+            return camrecipes.Cam(link, said.append, clock.wait, clock)
+
+        got = lutcheck.run(
+            card,
+            storage or lutcheck.DirectStorage(camera.open, cam_of),
+            camera.open,
+            lutcheck.pack(self.slots),
+            RAW,
+            backup,
+            said.append,
+            clock.wait,
+            clock,
+        )
+        return got, said
+
+    def setup(self, tmp: str, **kw: object) -> tuple[FakeCard, LutCamera]:
+        folder = Path(tmp) / "card"
+        folder.mkdir()
+        camera = LutCamera(folder, self.jpegs, **kw)  # type: ignore[arg-type]
+        card = FakeCard(folder, camera)
+        return card, camera
+
+    def test_the_check_develops_over_the_cable_with_no_hands_and_leaves_camera_and_card_as_they_were(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            before, settings = card.files(), {k: list(v) for k, v in camera.settings.items()}
+            got, said = self.check(card, camera, Path(tmp) / "backup")
+            self.assertEqual(card.files(), before)  # the JPEGs and the RAW are gone; the owner's pack is back
+        self.assertEqual(got, self.jpegs)
+        result = lutcheck.score(got, self.slots, LAYOUT, MODEL, TABLES, ACCURACY)
+        self.assertTrue(result.passed, result)
+        self.assertEqual(camera.usb, "storage")  # it ends in the USB mode it started in
+        settings[449] = [0, 0]  # the owner's pack loads again at the camera's next screen
+        self.assertEqual(camera.settings, settings)
+        self.assertIn("probe: playback key gave GUI state 0x3000", said)
+        self.assertIn("develop: card write 13 at", " ".join(said))
+
+    def test_image_quality_medium_is_set_to_ln_for_the_develop_and_back_after(self) -> None:
+        # lut-check run 3, camera 2026-12-13: at Image quality Medium the develop gave 2560 × 1920 JPEGs
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            seen: list[int] = []
+            key = camera.key
+
+            def watch(code: int) -> None:
+                seen.append(camera.settings[10][1])
+                key(code)
+
+            camera.key = watch  # type: ignore[method-assign]
+            self.check(card, camera, Path(tmp) / "backup")
+        self.assertEqual(seen[-1], 1)  # LN at the develop's keys
+        self.assertEqual(camera.settings[10], [2, 2])  # the camera's own value back
+
+    def test_a_playback_key_that_does_not_open_playback_stops_at_the_probe_and_cleans_up(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp, playback=0x5100)
+            before, settings = card.files(), {k: list(v) for k, v in camera.settings.items()}
+            with self.assertRaises(lutcheck.CheckError) as caught:
+                self.check(card, camera, Path(tmp) / "backup")
+            self.assertEqual(card.files(), before)
+        self.assertIn("probe: playback key", str(caught.exception))
+        self.assertEqual(camera.usb, "storage")
+        settings[449] = [0, 0]
+        self.assertEqual(camera.settings, settings)  # nothing was set: the probe runs first
+
+    def test_a_develop_that_writes_no_jpeg_stops_the_check_and_cleans_up(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            camera.jpegs = []
+            before = card.files()
+            with self.assertRaises(lutcheck.CheckError) as caught:
+                self.check(card, camera, Path(tmp) / "backup")
+            self.assertEqual(card.files(), before)
+        self.assertIn("0 of 13 JPEGs", str(caught.exception))
+        self.assertEqual((camera.usb, camera.settings[10]), ("storage", [2, 2]))
+
+    def test_ctrl_c_during_the_develop_puts_the_camera_and_card_back(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            before = card.files()
+            key = camera.key
+
+            def ctrl_c(code: int) -> None:
+                if code == camprim.Key.DOWN:
+                    raise KeyboardInterrupt
+                key(code)
+
+            camera.key = ctrl_c  # type: ignore[method-assign]
+            with self.assertRaises(KeyboardInterrupt):
+                self.check(card, camera, Path(tmp) / "backup")
+            self.assertEqual(card.files(), before)
+        self.assertEqual((camera.usb, camera.settings[10], camera.settings[111]), ("storage", [2, 2], [100, 100]))
+
+    def test_a_camera_not_in_storage_is_refused_before_anything_is_written(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            camera.usb = "mtp"
+            before = card.files()
+            with self.assertRaises(lutcheck.CheckError) as caught:
+                self.check(card, camera, Path(tmp) / "backup")
+            self.assertEqual(card.files(), before)
+        self.assertIn("USB mode Storage", str(caught.exception))
+
+    def test_on_macos_the_storage_steps_go_through_the_cable_helper(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            card, camera = self.setup(tmp)
+            before = card.files()
+            requests = Path(tmp) / "usb-live"
+            (requests / "in").mkdir(parents=True)
+            (requests / "out").mkdir()
+            seen: list[str] = []
+            clock = Clock()
+
+            def helper(_: float) -> None:  # serve.sh: run each request with the program's own functions
+                for probe in sorted((requests / "in").glob("*.probe")):
+                    words = probe.read_text().split()
+                    seen.append(" ".join(words))
+                    probe.unlink()
+                    cam = camrecipes.Cam(camera.open("storage"), lambda _: None, clock.wait, clock)
+                    if words[1] == "to-mtp":
+                        usb = lutcheck.storage_to_mtp(cam, camera.open)
+                        text = "usb " + lutcheck.usb_word(usb) + "\nexit 0\n"
+                    else:
+                        lutcheck.storage_finish(cam, lutcheck.usb_of(words[-1]), "--reload" in words)
+                        text = "exit 0\n"
+                    (requests / "out" / f"{probe.stem}.log").write_text(text)
+
+            storage = lutcheck.RequestStorage(requests / "in", requests / "out", "tools/lut_camera_shell.py", "buildtest", helper)
+            got, _ = self.check(card, camera, Path(tmp) / "backup", storage)
+            self.assertEqual(card.files(), before)
+        self.assertEqual(len(got), lutcheck.JPEGS)
+        self.assertEqual(seen, ["tools/lut_camera_shell.py to-mtp", "tools/lut_camera_shell.py finish --reload 0:0"])
+        self.assertEqual(camera.usb, "storage")
+
+    def test_the_camera_card_on_macos_is_found_by_dcim_and_the_camera_disk_not_by_name(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            volumes = Path(tmp)
+            for name in ("Extreme SSD", "UNTITLED", "NO DCIM"):
+                (volumes / name).mkdir()
+            (volumes / "Extreme SSD" / "DCIM").mkdir()
+            (volumes / "UNTITLED" / "DCIM").mkdir()
+            disks = {
+                str(volumes / "Extreme SSD"): {"MediaName": "Extreme SSD", "DeviceNode": "/dev/disk5s1"},
+                # as diskutil answered on the camera (2026-12-13): the partition has no media name, its disk does
+                str(volumes / "UNTITLED"): {"MediaName": "", "DeviceNode": "/dev/disk7s1", "ParentWholeDisk": "disk7"},
+                "disk7": {"MediaName": "E-PM2", "IORegistryEntryName": "OLYMPUS E-PM2 Media"},
+                "/dev/disk7s1": {"MountPoint": str(volumes / "UNTITLED")},
+            }
+            card = lutcheck.DiskutilCard(lambda target: disks.get(target, {}), volumes)
+            self.assertEqual(card._find(), "/dev/disk7s1")
+            disks["disk7"] = {"MediaName": "Generic SD", "IORegistryEntryName": "Generic SD Media"}
+            with self.assertRaises(lutcheck.CheckError):
+                lutcheck.DiskutilCard(lambda target: disks.get(target, {}), volumes)._find()
+
+    def test_a_region_off_the_model_fails_and_is_named(self) -> None:
+        off = self.predicted[0].copy()
+        off[:, 0] = np.clip(off[:, 0] + 25, 0, 255)  # the camera's reds come out stronger than the model's
+        jpegs = [self.natural, jpeg(off), *self.jpegs[2:]]
+        result = lutcheck.score(jpegs, self.slots, LAYOUT, MODEL, TABLES, ACCURACY)
+        self.assertFalse(result.passed)
+        self.assertIn("All colors", result.slots[0].failed)
+        self.assertEqual(result.slots[1].failed, ())
+
+    def test_another_white_balance_stops_the_check(self) -> None:
+        natural = np.array(MODEL["patches"]["jpg"], float).reshape(-1, 3) * [1.08, 1.0, 0.9]
+        with self.assertRaises(lutcheck.CheckError):
+            lutcheck.score([jpeg(np.clip(natural, 0, 255)), *self.jpegs[1:]], self.slots, LAYOUT, MODEL, TABLES, ACCURACY)
+
+    def test_the_committed_test_fits_make_a_pack_of_12(self) -> None:
+        slots = lutcheck.test_slots(LUTS, ROOT / "data" / "films" / "lut-check")
+        self.assertEqual([s.art for s in slots], list(range(1, 13)))
+        data = lutcheck.pack(slots)
+        self.assertLessEqual(len(data), 0x10000)  # a pack of 12 film simulations
+        self.assertTrue(all(len(s.name.encode()) <= 16 for s in slots))
+
+    def test_the_evidence_lines_name_each_file_with_its_sha256(self) -> None:
+        files = [(p.relative_to(ROOT).as_posix(), p) for p in lutcheck.checked_files()]
+        lines = lutcheck.evidence(files, True, "commit abc1234")
+        self.assertEqual(len(lines), len(lutcheck.CHECKED_MODULES))
+        self.assertRegex(lines[0], r"^Tested: cli/src/epm2mod/camlink\.py [0-9a-f]{64} PASS commit abc1234$")
+
+
+class ModelRefit(unittest.TestCase):
+    def test_the_model_refitted_to_a_camera_check_comes_closer_to_the_camera(self) -> None:
+        slots = [slot(1, "velvia-like.cube")]
+        camera = {**MODEL, "satPerGain": MODEL["satPerGain"] * 1.08}
+        natural = jpeg(np.array(MODEL["patches"]["jpg"], float).reshape(-1, 3))
+        shot = [jpeg(lutcheck.predict(s.fit, camera, TABLES)) for s in slots]
+        jpegs = [natural, *shot, *[natural] * (lutcheck.JPEGS - 1 - len(shot))]
+        with tempfile.TemporaryDirectory() as tmp:
+            lutcheck.save_jpegs(jpegs, Path(tmp))
+            jpegs = lutcheck.load_jpegs(Path(tmp))
+        before = lutcheck.camera_error(jpegs, slots, LAYOUT, MODEL, TABLES)
+        refitted = lutcheck.refit_model(jpegs, slots, LAYOUT, MODEL, TABLES, rounds=4)
+        after = lutcheck.camera_error(jpegs, slots, LAYOUT, refitted, TABLES)
+        self.assertLess(after["all"], 0.6 * before["all"], (before, after))  # JPEG rounding leaves about 0.4
+        self.assertAlmostEqual(refitted["satPerGain"] / MODEL["satPerGain"], 1.08, delta=0.03)
+
+
+if __name__ == "__main__":
+    unittest.main()

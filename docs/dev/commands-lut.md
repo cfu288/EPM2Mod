@@ -34,3 +34,32 @@ The noise band is how far the score shifts when every LUT value changes by up to
 ```sh
 uv run epm2mod lut tune --luts /path/to/more-luts --jobs 24
 ```
+
+## lut camera-check
+
+The command checks on the camera how well the fitter's prediction holds. It needs no hands. Connect the camera on the USB cable in USB mode Storage, with a build that has the USB tools and Load Looks (webcam-5 or later). On Linux the card mounts with udisksctl and the shell opens without root. On macOS the Storage shell needs root, so the command asks the owner's cable helper (`serve.sh`, folder `~/usb-live`) to run `tools/lut_camera_shell.py` from this checkout. The checkout must be a folder of `~/usb-probe`.
+
+```sh
+uv run epm2mod lut camera-check --log LOG
+```
+
+The command:
+
+1. Copies the test RAW to the card as the last picture of its last picture folder, and a look pack of the 12 fitted test LUTs in `data/films/lut-check`. It first copies the card's own EPM2LOOK.BIN to a backup folder under the output folder.
+2. Switches the camera to MTP with the cable left in (`epm2mod camera usb-switch`).
+3. Opens the cable-in shooting session. It presses the playback key once and back, and stops unless playback (GUI state 0x3000) and then live view come.
+4. Sets the settings the development uses (`lutcheck.DEVELOP`). Among them are Image quality LN and White Balance Sunny. It loads the look pack (Load Looks, MENU, MENU), then presses playback, INFO three times, OK, OK, DOWN three times (ART BKT), OK and Yes. It counts the 13 card writes, presses No and playback, reads the 13 new JPEGs over MTP, and writes the settings back.
+5. Switches the camera back to Storage. It deletes the new JPEGs and the files it copied. It puts back the card's EPM2LOOK.BIN. It writes USB Mode back and asks the camera to load its look pack again at the next screen.
+
+A failed step or Ctrl-C still runs step 5. The command then scores each ART slot by color group. It compares the camera with the model, against the limit that `data/films/lut-model-accuracy.json` measured, and the camera with the LUT. A group over its limit fails, and the command names it and exits with status 1. With `--log LOG`, the command adds one `Tested:` line per checked source file to LOG ([camera log](../camera-log/README.md)). It keeps the 13 JPEGs in `output/lut-check/TIME/`. `--score output/lut-check/TIME` scores them again without the camera.
+
+## lut refit-model
+
+The model predicts the camera. To tune the fitter against the camera, refit the model to a camera check's JPEGs. Then tune against the refitted model.
+
+```sh
+uv run epm2mod lut refit-model output/lut-check/TIME -o /path/to/model.json
+uv run epm2mod lut tune --model /path/to/model.json --luts /path/to/luts --jobs 24
+```
+
+The refit takes the patch colors of Natural from the check's Natural JPEG. It adjusts three numbers of the model: the exposure scale `K`, the saturation per gain step `satPerGain` and the chroma clamp `clamp`. It keeps the values that lower the mean color difference between the camera and the model over the 12 slots. The command prints each color group's difference before and after.
