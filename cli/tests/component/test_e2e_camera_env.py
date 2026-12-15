@@ -165,7 +165,19 @@ def test_a_latched_battery_level_is_cleared_by_a_restart(tmp_path: Path, monkeyp
     assert camera.battery_level == 0x64
     events = [mark["event"] for mark in env.marks]
     assert "battery level 1 with vbat8 0xD6: restart" in events
-    assert any(e.startswith("battery after the restart: Battery(level=100") for e in events)
+    assert any(e.startswith("battery after the restart: Power(level=100") for e in events)
+
+
+def test_the_session_sends_no_unlocked_battery_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The session's start and its snapshots read the battery and the body by peek: no pwr vbat or pwr tmp, whose
+    A/D reads skip the battery task's semaphore 5 (Mac run 020)."""
+    camera = FakeCamera()
+    env = _env(camera, tmp_path, monkeypatch)
+    env.snapshot()
+    env.mark("check")
+    sent = [x[1] for x in env.link.log if x[0] == "shell"]
+    assert "pwr vbat" not in sent and "pwr tmp" not in sent
+    assert env.snapshot()["battery"] == {"level": 100, "source": 0x200, "ch13": 0x78}
 
 
 def test_a_low_battery_is_not_restarted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

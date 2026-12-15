@@ -494,22 +494,21 @@ class CameraEnv(Env):
         if self.cam is None:  # Storage with no shell here: nothing to read
             return
         cam = self.cam
-        try:
-            battery = camrecipes.read_battery(cam)
-        except camprim.ReplyError:
-            return  # unreadable: the session's own checks say so
-        if (
-            battery.level >= cammovie.BATTERY_MIN
-            or battery.vbat8 < cammovie.VBAT8_CHARGED
-        ):
+        level = camrecipes.read_power(
+            cam
+        ).level  # by peek: no A/D read that races the battery task
+        if level >= cammovie.BATTERY_MIN:
             return
-        self.mark(
-            f"battery level {battery.level} with vbat8 0x{battery.vbat8:X}: restart"
-        )
+        vbat8 = cammovie.low_vbat8(
+            cam
+        )  # the level is already low: this read cannot latch anything new
+        if vbat8 is None or vbat8 < cammovie.VBAT8_CHARGED:
+            return
+        self.mark(f"battery level {level} with vbat8 0x{vbat8:X}: restart")
         with self.lock:
             self.link = camrecipes.restart_camera(cam, "mtp", self.opener)
             self.cam = camrecipes.Cam(self.link, say=self.said.append)
-        self.mark(f"battery after the restart: {camrecipes.read_battery(self.cam)}")
+        self.mark(f"battery after the restart: {camrecipes.read_power(self.cam)}")
 
     def opener(self, mode: str) -> Any:
         """A new link in USB mode ``mode`` (``camlink.connect``)."""
@@ -570,7 +569,8 @@ class CameraEnv(Env):
     def _snapshot(self) -> dict[str, Any]:
         """The snapshot, on the open link."""
         t = camrecipes.read_temperature(self.cam)  # type: ignore[arg-type]
-        b = camrecipes.read_battery(self.cam)  # type: ignore[arg-type]
+        # by peek: the shell's pwr vbat races the battery task and can latch its level at 1 (Mac run 020)
+        b = camrecipes.read_power(self.cam)  # type: ignore[arg-type]
         counters = dict(
             re.findall(
                 r"API_MAINTENANCE_(\w+)\s+0x([0-9A-Fa-f]+)",
@@ -585,7 +585,7 @@ class CameraEnv(Env):
                 "level": t.level,
                 "state": t.state,
             },
-            "battery": {"level": b.level, "vbat16": b.vbat16, "vbat8": b.vbat8},
+            "battery": {"level": b.level, "source": b.source, "ch13": b.ch13},
             "heap": camrecipes.read_heap(self.cam),  # type: ignore[arg-type]
             "shutter": int(counters["RELEASE"], 16) if "RELEASE" in counters else None,
             "flashes": int(counters["STROBE"], 16) if "STROBE" in counters else None,

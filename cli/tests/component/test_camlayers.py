@@ -246,11 +246,14 @@ class TemperatureReading(unittest.TestCase):
 
         answers = {
             "per ccdtemp get-prm": "state   : 00000000\ntemp    : 00000200\nth lock : 000000B0\nth warn : 000000C5\nth attn1: 000000DE",
-            "pwr tmp": "tmp : 000001E0",
             "per ccdtemp all-st": "state     : 00000002\ntemp      : 000000C0\nexec_flag : 00000000\nnow_event : 00000001",
             "sdk api A27": "CameraCommon::getTemperatureState, 1\nCAMERA_TEMP_WARNING",
         }
-        with mock.patch.object(camprim, "shell", lambda link, line: answers[line]):
+        # the body comes from the battery task's channel-13 word (0x78 x 4), not from the shell's pwr tmp
+        words = bytes(12) + bytes([0x78, 0]) + bytes(2)
+        with mock.patch.object(camprim, "shell", lambda link, line: answers[line]), mock.patch.object(
+            camprim, "peek", lambda link, address, length: words
+        ):
             got = camrecipes.read_temperature(camrecipes.Cam(object()))  # type: ignore[arg-type]
         self.assertEqual((got.body, got.sensor, got.level, got.state), (0x1E0, 0xC0, 2, "WARNING"))
         self.assertEqual((got.lock, got.warn, got.attention), (0xB0, 0xC5, 0xDE))

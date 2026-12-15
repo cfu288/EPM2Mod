@@ -241,6 +241,9 @@ class FakeLink:
         self._alive()
         if not camlink.peek_allowed(address, length):
             raise PermissionError(hex(address))
+        if address == camrecipes.POWER_WORDS:  # the battery task's words: level, source battery, channel 13
+            power = struct.pack("<HHHHHHHH", 0x0101, self.camera.battery_level, 0x200, 1, 0, 0, 0x78, 0)
+            return power[:length].ljust(length, b"\x00")
         if address == camprim.MEDIA_WRITING:
             value = int(self.camera.writing_left > 0)
             self.log.append(("flag", value))

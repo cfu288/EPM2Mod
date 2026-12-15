@@ -24,7 +24,11 @@ import envs
 #: The fields every camera snapshot has (the owner's list, 2026-12-14).
 FIELDS = {
     "temperature": {"body_raw", "sensor_raw", "level", "state"},
-    "battery": {"level", "vbat16", "vbat8"},
+    "battery": {
+        "level",
+        "source",
+        "ch13",
+    },  # by peek (envs._snapshot: pwr vbat races the battery task)
     "heap": set(),
     "shutter": None,
     "flashes": None,
@@ -184,7 +188,7 @@ def _report() -> tuple[bool, str]:
             {
                 "t": t,
                 "temperature": {"sensor_raw": 500 - t, "level": 0},
-                "battery": {"level": 100, "vbat16": 700},
+                "battery": {"level": 100, "source": 0x200, "ch13": 0x78},
                 "heap": {"middle_set": 200 + t},
                 "event": "photo" if t == 2 else "",
             }
@@ -239,9 +243,9 @@ def html_report(record: dict[str, Any]) -> str:
             "sensor temperature (raw)",
         ),
         _svg(
-            [(s["t"], s["battery"]["vbat16"]) for s in samples if "battery" in s],
+            [(s["t"], s["battery"]["level"]) for s in samples if "battery" in s],
             marks,
-            "battery (vbat16)",
+            "battery level word (%)",
         ),
         _svg(
             [(s["t"], s["heap"].get("middle_set", 0)) for s in samples if "heap" in s],

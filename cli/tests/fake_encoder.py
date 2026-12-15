@@ -17,7 +17,7 @@ import json
 from support import ROOT
 
 from epm2mod import cammovie as W
-from epm2mod import camshell
+from epm2mod import camrecipes, camshell
 from epm2mod.camrecipes import Temperature
 from epm2mod.camwebcam import AUD
 from epm2mod.errors import UnavailableError
@@ -197,8 +197,8 @@ class FakeRecorder:
                 "middle_bits": 512, "middle_set": 216, "middle_longest_clear": 22}
 
     def battery(self) -> str:
-        """A full battery, as the camera read on 2026-12-13."""
-        return "level 100 %, vbat16 0x2DF, vbat8 0xB7"
+        """A full battery, as ``MovieRecorder.battery`` gives it from the battery task's words."""
+        return "level 100 %, source 0x200"
 
     def lift_limit(self) -> bool:
         """nolimit: taken unless ``refuse_lift``."""
@@ -276,8 +276,8 @@ class FakeLink:
         """A camera on its USB screen (GUI 0x6003), card ready, battery 100 %."""
         self.ram, self.clock = ram, clock
         self.gui, self.media, self.switch, self.battery = 0x6003, 0xF000, 0, 100
-        #: vbat8: low (0x90) unless a test sets a charged one; the answers ``pwr level`` gives before ``battery``'s.
-        self.vbat8, self.level_answers = 0x90, list[str]()
+        #: vbat8: low (0x90) unless a test sets a charged one.
+        self.vbat8 = 0x90
         self.mov_state, self.mov_function = 2, 0x7E6C48D0  # MOV_TASK ready
         self.log: list[tuple[str, str]] = []
         self.ignore_presses = 0  # movie presses the camera ignores (just after a stop)
@@ -307,6 +307,9 @@ class FakeLink:
         """The words above, the build label, else the encoder's RAM."""
         if address == W.LABEL:
             return self.label.encode("utf-16-le")[:length].ljust(length, b"\x00")
+        if address == camrecipes.POWER_WORDS:  # the battery task's words: level, source battery, channel 13
+            power = struct.pack("<HHHHHHHH", 0x0101, self.battery, 0x200, 1, 0, 0, 0x7F, 0)
+            return power[:length].ljust(length, b"\x00")
         words = {
             self.GUI: self.gui,
             self.WRITING: int(self.clock() < self.saved_at),
@@ -336,9 +339,14 @@ class FakeLink:
             self.backlight = int(line.split()[-1])
             return "CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS\n"
         if line == "pwr level":
-            if self.level_answers:  # answers to replay first, as a camera printed them
-                return self.level_answers.pop(0)
             return f"Level : {self.battery:08X}"
+        temperatures = {  # the lab's answers, cool (lab 2026-12-12)
+            "per ccdtemp get-prm": "th lock : 000000B0\nth warn : 000000C5\nth attn1: 000000DE",
+            "per ccdtemp all-st": "state     : 00000000\ntemp      : 00000200",
+            "sdk api A27": "CameraCommon::getTemperatureState, 1\nCAMERA_TEMP_SAFE",
+        }
+        if line in temperatures:
+            return temperatures[line]
         if line == "pwr vbat":
             return f"vbat16 : {self.vbat8 * 4:08X}\nvbat8  : {self.vbat8:08X}\n"
         words = line.split()
