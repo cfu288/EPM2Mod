@@ -267,3 +267,31 @@ def test_the_stress_scripts_declare_what_their_mode_changes_change() -> None:
         want = envs.EXPECTED[envs.RUN_KEYS[name]]
         moved = after if name == "stress-2" else {**before, "table": {**before["table"], "78": "0,0,0,0,0"}}
         assert envs.invariance(before, moved, want, [])["SETS"] == "", name
+
+
+def test_a_cable_run_judges_the_iso_criteria_by_exif_and_a_card_run_by_the_log() -> None:
+    """Over USB the ISO events are never logged (LOGON 3, e2e run 2): the cable verdict leaves their expectations out
+    and the photos' EXIF judges, while the card runner's verdict of the same script still needs the event."""
+    from component.test_camrun import FORM, WORDS
+
+    from epm2mod import camrun, camscript
+
+    text = (
+        'test t\ncriteria LSS\nstep "s"\n  camera-only "c"\n  set 653 1\n  expect get 653 == 1 [LSS]\n'
+        "  expect event iso_frame iso.frame >= 0x700 [LSS] camera\n"
+    )
+    camera = FakeCamera()
+    camera.gui = camrun.STILL_LIVE_VIEW
+    camera.settings[653] = [0, 0]
+    t = camscript.parse(text, FORM)
+    run, _ = camrun.run(camera.link(), t, FORM, WORDS, wait=lambda _: None)
+    assert camscript.verdicts(t, run)[1] == {"LSS": camscript.FAIL}  # the card path: 0 iso_frame events
+    saved = json.loads(json.dumps({"results": {i: vars(r) for i, r in run.results.items()}, "end_state": run.end_state,
+                                   "status": run.status, "events": run.events, "notes": run.notes}, default=str))
+    assert envs.recompute(saved, text) == {"LSS": camscript.PASS}
+    # run 2's photos: Auto at ISO 1000 and 1/100 s, then 60" at ISO 200 and 1/20 s
+    auto, slow = {"iso": 1000, "exposure": 0.01}, {"iso": 200, "exposure": 0.05}
+    assert envs.PHOTO_CHECKS[("regression-lss", "LSS")]([auto, {"name": "x.ORF"}, slow]) == ""
+    assert envs.PHOTO_CHECKS[("regression-shipped", "LSS")]([auto, {"iso": 200, "exposure": 0.01}]) != ""
+    assert envs.PHOTO_CHECKS[("release-3", "RAW")]([{"description": envs.RAW_NAME, "iso": 200}]) == ""
+    assert envs.PHOTO_CHECKS[("release-3", "RAW")]([{"description": envs.RAW_NAME, "iso": 1600}]) != ""

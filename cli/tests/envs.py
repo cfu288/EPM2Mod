@@ -583,7 +583,8 @@ class CameraEnv(Env):
 
     def photos(self, name: str, new: list[int]) -> list[dict[str, Any]]:
         """Fetch the run's new files over MTP into the report folder; each with its name, size and, for a JPEG, its
-        EXIF ImageDescription (the film simulation's name) and ISO."""
+        EXIF ImageDescription (the film simulation's name), ISO and exposure time (s).
+        """
         import io
 
         from PIL import Image
@@ -608,6 +609,8 @@ class CameraEnv(Env):
                 exif = Image.open(io.BytesIO(data)).getexif()
                 entry["description"] = str(exif.get(0x010E, "")).strip()
                 entry["iso"] = exif.get_ifd(0x8769).get(0x8827)
+                exposure = exif.get_ifd(0x8769).get(0x829A)
+                entry["exposure"] = None if exposure is None else float(exposure)
             out.append(entry)
         return out
 
@@ -698,12 +701,26 @@ def _saved_run(record: dict[str, Any], source: str) -> tuple[Any, Any]:
     return camscript.parse(source, form), run
 
 
+#: The Debug Log's ISO events. Their code writes them only while LOGON is 1 (gen/iso-low/isolog.s), and log-pc-off
+#: sets LOGON 3 at the first USB state of a session: a cable run never logs them (e2e run 2, 2026-12-15: 0 of them;
+#: the card run of 2026-12-10 logged 4 iso_frame). A cable run leaves their expectations out, and the photos' EXIF
+#: judges those criteria instead (``PHOTO_CHECKS``); a card run (``epm2mod script read``) keeps them.
+USB_UNLOGGED = frozenset(
+    {"iso_exposure", "iso_exposure_gain", "iso_frame", "iso_frame_tone"}
+)
+
+
 def recompute(record: dict[str, Any], source: str) -> dict[str, str]:
-    """The verdict per criterion, from a saved run record (``Run`` as JSON) and its script source: the verdicts of a
-    camera run come only from what was saved."""
+    """The verdict per criterion of a cable run, from a saved run record (``Run`` as JSON) and its script source: the
+    verdicts of a camera run come only from what was saved. Expectations on ``USB_UNLOGGED`` events are left out.
+    """
     from epm2mod import camscript
 
-    return dict(camscript.verdicts(*_saved_run(record, source))[1])
+    test, run = _saved_run(record, source)
+    test.expects = [
+        e for e in test.expects if not (e.kind == "event" and e.args[0] in USB_UNLOGGED)
+    ]
+    return dict(camscript.verdicts(test, run)[1])
 
 
 def invariance(
@@ -953,6 +970,11 @@ def budget(
 #: release-2's three new ones, release-3's Custom1 (ART6), regression-shipped's ART BKT entries ART1 and ART2.
 LOOK_NAMES = ("Nostalgic Neg.", "Classic Neg.", "Bleach Bypass")
 RAW_NAME = "Nostalgic Neg."
+#: The ISO of release-3's RAW (``set 6 1536``), which RAW Data Edit's JPEG records.
+RAW_ISO = 200
+#: LSS: the first JPEG with Lowest S/S Setting Auto in the room's light is at ISO 400 or more (the script's iso_frame
+#: test, Sv 0x0700); the second, at 60", keeps ISO 200 and a longer exposure.
+LSS_AUTO_ISO, LSS_BASE_ISO = 400, 200
 ABK_NAMES = ("Portra 400", "Velvia")
 
 
@@ -974,8 +996,29 @@ def _raw(photos: list[dict[str, Any]]) -> str:
         return f"{len(jpegs)} JPEGs, expected 1 (the development)"
     return (
         ""
-        if jpegs[0]["description"] == RAW_NAME
-        else f"ImageDescription {jpegs[0]['description']!r}, expected {RAW_NAME!r}"
+        if jpegs[0]["description"] == RAW_NAME and jpegs[0].get("iso") == RAW_ISO
+        else f"ImageDescription {jpegs[0]['description']!r} and ISO {jpegs[0].get('iso')}, expected {RAW_NAME!r} "
+        f"and {RAW_ISO}"
+    )
+
+
+def _lss(photos: list[dict[str, Any]]) -> str:
+    """LSS: the run's first two JPEGs, Lowest S/S Setting Auto then 60": ISO Auto rises in the first and stays at ISO
+    200 in the second, whose shutter is slower."""
+    jpegs = [p for p in photos if "iso" in p][:2]
+    if len(jpegs) != 2:
+        return f'{len(jpegs)} JPEGs, expected 2 (Auto, then 60")'
+    auto, slow = jpegs
+    ok = (
+        (auto["iso"] or 0) >= LSS_AUTO_ISO
+        and slow["iso"] == LSS_BASE_ISO
+        and (slow.get("exposure") or 0) > (auto.get("exposure") or 0)
+    )
+    return (
+        ""
+        if ok
+        else f"ISO {auto['iso']} then {slow['iso']}, exposure {auto.get('exposure')} then {slow.get('exposure')} s: "
+        f"expected ISO {LSS_AUTO_ISO} or more, then {LSS_BASE_ISO} with a longer exposure"
     )
 
 
@@ -1055,6 +1098,8 @@ PHOTO_CHECKS: dict[tuple[str, str], Any] = {
     ("release-2", "LOOK"): _look,
     ("release-3", "RAW"): _raw,
     ("regression-shipped", "ABK"): _abk,
+    ("regression-shipped", "LSS"): _lss,
+    ("regression-lss", "LSS"): _lss,
 }
 
 
