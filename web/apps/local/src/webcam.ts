@@ -61,7 +61,7 @@ export function sentence(s: WebcamState): string {
     case 'idle':
       return 'Not started. Do steps 1 and 2.'
     case 'stopped':
-      return "Stopped. The camera's screen and settings are back as before, and you can unplug it now. OBS and the call show no picture until you select Start again."
+      return "Stopped. The camera's screen and settings are back as before, and you can unplug it now. OBS shows no picture until you select Start again."
     case 'starting':
       return "Starting the camera. This takes up to 10 seconds, and up to a minute the first time, when EPM2Mod also downloads the program that turns the camera's video into a picture (about 30 MB)."
     case 'streaming':
@@ -69,7 +69,7 @@ export function sentence(s: WebcamState): string {
         ? 'Live. OBS is receiving the picture.'
         : 'Live, but OBS does not show the picture yet: do step 3.'
     case 'waiting':
-      return 'The camera stopped answering: its cable came out, or its battery is empty. Put in a charged battery if it is empty. Then switch the camera off, plug the cable straight into this Mac, switch the camera on, and choose MTP on its USB screen: the picture then comes back by itself, in OBS and in the call.'
+      return 'The camera stopped answering: its cable came out, or its battery is empty. Put in a charged battery if it is empty. Then switch the camera off, plug the cable straight into this Mac, switch the camera on, and choose MTP on its USB screen: the picture then comes back by itself in OBS.'
     case 'stopping':
       return 'Stopping.'
     case 'error':
