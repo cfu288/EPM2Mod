@@ -37,7 +37,7 @@ export interface ArtSlot {
 
 /** The webcam's state (`camwebcam.Controller.state`, `GET /api/webcam`). */
 export interface WebcamServer {
-  status: import('./webcam').Status
+  status: import('./webcamFlow').Status
   error: string
   fps: number
   /** Programs reading the stream now, other than the app's own preview and the camera for calls. */
@@ -105,7 +105,7 @@ export interface TetherState {
 
 /** The camera for Zoom, Meet and FaceTime (`camdevice.Device.state`, `GET /api/camera-device`). */
 export interface DeviceServer {
-  status: import('./webcam').DeviceStatus
+  status: import('./webcamFlow').DeviceStatus
   error: string
   macos: number
 }

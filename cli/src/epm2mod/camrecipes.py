@@ -330,7 +330,7 @@ def read_battery(cam: Cam) -> Battery:
         The level in % and the raw readings.
 
     Raises:
-        ReplyError: an answer lacks its field.
+        ReplyError: an answer lacks its field (a line that is not ``name : hex`` is skipped).
         UnavailableError: the link failed.
 
     Example:
@@ -340,12 +340,12 @@ def read_battery(cam: Cam) -> Battery:
     Camera:
         2026-12-13 over MTP: level 0x64, vbat16 0x2DF, vbat8 0xB7.
     """
-    fields: dict[str, int] = {}
-    for text in (camprim.pwr_level(cam.link), camprim.pwr_vbat(cam.link)):
-        for line in text.splitlines():
-            name, _, value = line.partition(":")
-            if value.strip():
-                fields[name.strip().lower()] = int(value.strip(), 16)
+    # _hex_fields skips a line another task printed into the answer, such as the accelerometer driver's
+    # "ACC:I2C NG? LIFE: 00000009" (string 0x7E4C41B7, printed by 0x7E458938; Mac run 021, 2026-12-15)
+    fields = {
+        **_hex_fields(camprim.pwr_level(cam.link)),
+        **_hex_fields(camprim.pwr_vbat(cam.link)),
+    }
     try:
         return Battery(fields["level"], fields["vbat16"], fields["vbat8"])
     except KeyError as missing:

@@ -276,6 +276,8 @@ class FakeLink:
         """A camera on its USB screen (GUI 0x6003), card ready, battery 100 %."""
         self.ram, self.clock = ram, clock
         self.gui, self.media, self.switch, self.battery = 0x6003, 0xF000, 0, 100
+        #: vbat8: low (0x90) unless a test sets a charged one; the answers ``pwr level`` gives before ``battery``'s.
+        self.vbat8, self.level_answers = 0x90, list[str]()
         self.mov_state, self.mov_function = 2, 0x7E6C48D0  # MOV_TASK ready
         self.log: list[tuple[str, str]] = []
         self.ignore_presses = 0  # movie presses the camera ignores (just after a stop)
@@ -334,7 +336,11 @@ class FakeLink:
             self.backlight = int(line.split()[-1])
             return "CameraCommon::ctrlLcdBacklight, 0\nAPI_SUCCESS\n"
         if line == "pwr level":
+            if self.level_answers:  # answers to replay first, as a camera printed them
+                return self.level_answers.pop(0)
             return f"Level : {self.battery:08X}"
+        if line == "pwr vbat":
+            return f"vbat16 : {self.vbat8 * 4:08X}\nvbat8  : {self.vbat8:08X}\n"
         words = line.split()
         if words[:2] == ["app", "Set_CameraUserInfo"] or words[:2] == [
             "app",
