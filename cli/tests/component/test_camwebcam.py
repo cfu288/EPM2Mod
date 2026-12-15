@@ -10,12 +10,13 @@ import inspect
 import threading
 import time
 import unittest
+from collections.abc import Callable
 from typing import Any, TypeVar
 
 T = TypeVar("T")
 from unittest import mock
 
-from epm2mod import cammovie
+from epm2mod import cammovie, camrecipes
 from epm2mod import camwebcam as W
 from epm2mod.camlink import StartError
 from epm2mod.errors import UnavailableError
@@ -698,6 +699,98 @@ class StopRule(unittest.TestCase):
     def test_the_flat_test_needs_fifteen_minutes(self) -> None:
         self.assertIsNone(W.raw_slope(self.samples(10, lambda m: 0x1E0)))
         self.assertEqual(W.raw_slope(self.samples(20, lambda m: 0x1E0)), 0.0)
+
+
+class Refusal(unittest.TestCase):
+    """A session the camera refuses, or whose battery reading turns, ends with a reason instead of looping (Mac run
+    020, 2026-12-15: about 2,200 refused restarts in 1 h 45 min)."""
+
+    def run_with(
+        self, make: Callable[[FakeRam, Clock, list[str]], FakeRecorder], seconds: float = 400.0
+    ) -> tuple[W.Report, list[str], BaseException | None]:
+        """Run ``seconds`` fake s with the recorders ``make`` returns; the report, the calls and the error raised."""
+        ram, calls = FakeRam(), list[str]()
+        clock = Clock(ram)
+        report, raised = W.Report(), None
+        try:
+            W.run(
+                lambda: make(ram, clock, calls),
+                StubDecoder(),
+                W.Latest(),
+                report,
+                threading.Event(),
+                seconds=seconds,
+                say=lambda _: None,
+                clock=clock,
+                wait=clock.wait,
+            )
+        except UnavailableError as error:
+            raised = error
+        return report, calls, raised
+
+    def test_refused_restarts_end_the_session(self) -> None:
+        """After the camera left, it refuses each start: the session ends after START_REFUSALS starts."""
+        starts = [0]
+
+        class Refusing(FakeRecorder):
+            def start(self) -> None:
+                starts[0] += 1
+                if starts[0] > 1:
+                    raise camrecipes.NotInLiveView("no live view", {"gui": 0x6003}, "press the shutter button")
+                super().start()
+
+            def muxer(self) -> str:
+                if starts[0] == 1 and self.clock() > 70:
+                    raise UnavailableError("the camera left")
+                return super().muxer()
+
+        report, _, raised = self.run_with(Refusing)
+        self.assertIsInstance(raised, camrecipes.NotInLiveView)
+        self.assertEqual(starts[0], 1 + W.START_REFUSALS)
+        self.assertEqual(report.ended, "refused")
+
+    def test_a_level_that_turns_wrong_ends_the_session_once(self) -> None:
+        """Mid-stream the level word reads 1 while vbat8 reads 0xD6: one BatteryLevelWrong, no restart, and each
+        sample holds the level and the voltage."""
+
+        class Turning(FakeRecorder):
+            def battery(self) -> str:
+                level = 1 if self.clock() > 100 else 100
+                return f"level {level} %, vbat16 0x359, vbat8 0xD6"
+
+        report, calls, raised = self.run_with(Turning)
+        self.assertIsInstance(raised, cammovie.BatteryLevelWrong)
+        self.assertEqual(report.ended, "battery level wrong")
+        self.assertEqual(calls.count("start"), 1)
+        self.assertEqual([s["battery_level"] for s in report.samples][:1], [100])
+        self.assertEqual({s["vbat8"] for s in report.samples}, {0xD6})
+
+    def test_an_unreadable_temperature_does_not_end_the_session(self) -> None:
+        """Run 020 at 953 s: an answer with no 'tmp' ended a 943 s stream; now it is a "temperature: unknown" line."""
+
+        class Garbled(FakeRecorder):
+            def temperature(self) -> Any:
+                if 50 < self.clock() < 70:
+                    raise cammovie.ReplyError("no 'tmp' in the temperature answers")
+                return super().temperature()
+
+        report, calls, raised = self.run_with(Garbled, seconds=200.0)
+        self.assertIsNone(raised)
+        self.assertEqual(calls.count("start"), 1)
+        self.assertTrue(any(t.startswith("temperature: unknown") for _, t in report.lines))
+
+
+class Port(unittest.TestCase):
+    """The stream's server frees its port at ``shutdown`` (Mac run 020: the tether could not bind 8484 after the
+    soak)."""
+
+    def test_shutdown_frees_the_port(self) -> None:
+        """A second server takes the port of one that was shut down."""
+        first = W.serve(W.Latest(), W.Report(), 0)
+        port = first.server_address[1]
+        first.shutdown()
+        second = W.serve(W.Latest(), W.Report(), port)
+        second.shutdown()
 
 
 class Boundary(unittest.TestCase):
