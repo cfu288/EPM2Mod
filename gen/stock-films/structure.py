@@ -88,7 +88,14 @@ GAMMA_PICK, GAMMA_TAIL = 0x7E56B732, 0x7E56B852
 SAT_COMMON, SIX_COMMON, CHROMA_TAIL = 0x7E56DD79, 0x7E56D8D8, 0x7E566810
 MATRIX_HOOK, MATRIX_HOOK_BYTES = 0x7E56C6A5, bytes.fromhex("a046c811a04f")
 MATRIX_STOCK_70, MATRIX_STOCK_REST, MATRIX_USE = 0x7E56C6B8, 0x7E56C6AD, 0x7E56C764
-WB_PAIRS = 0x7E768DB8            # five pairs (u16, u16); code 71 / mode 102 -> pair 0, type II -> pair 2
+WB_PAIRS = 0x7E768DB8            # five pairs (u16, u16) of white-balance gains, 256 = 1.0
+# The white-balance shift 0x7E57A028 picks a pair by art code or by picture mode (the entry's stored value); type I /
+# II / III is the byte at +16. An entry that keeps its stored value with a film still gets its pairs: they go to 1.0.
+WB_SHIFT = 0x7E57A028
+WB_MODE_PAIRS = {102: (0, 2),       # Pale&Light Color (code 71 / 80): I -> pair 0, II -> pair 2
+                 105: (1, 3, 4),    # Pin Hole (code 73 / 82): I -> pair 1, II -> pair 3, III -> pair 4
+                 110: (2,)}         # code 145 / 146: pair 2 (no menu entry here has stored value 110)
+WB_MODE_SITES = {0x7E57A03F: 102, 0x7E57A05F: 105, 0x7E57A09C: 110}   # `cmp imm8,d0` on the picture mode
 NEUTRAL_75 = [(0x7E54B532, 0x4B), (0x7E54B536, 0x7D), (0x7E54B5F7, 0x4B), (0x7E54B5FB, 0x7D),   # imm8 bytes
               (0x7E54BF60, 0x4B), (0x7E54BF6B, 0x7D)]
 
@@ -578,12 +585,14 @@ OFFZERO: .long 0""" % (TWELVE_MASK_AT, ", ".join("%#x" % a for a in iso)))
             assert get(a, 1)[0] == stock_value, (name, hex(a))
             switch[name].append((a, bytes((value,)), bytes((stock_value,)), "stored value of the entry"))
 
-    # ---- in-place extras: WB pairs of Pale&Light; RAM matrix pointer (the loader writes it)
-    for name, _, _, c, kind in ENTRIES:
-        if name == "Pale&Light Color":
-            for k in (0, 2):
-                a = WB_PAIRS + 4 * k
-                switch[name].append((a, struct.pack("<2H", 256, 256), get(a, 4), "white-balance pair %d -> 1.0" % k))
+    # ---- the white-balance pairs that the entry's stored value picks (Pale&Light, Pin Hole); RAM matrix pointer of an
+    # in-place entry (the loader writes it)
+    for a, mode in WB_MODE_SITES.items():
+        assert get(a, 2) == bytes((0xA0, mode)), "0x%08X is not `cmp %d,d0`" % (a, mode)
+    for name, _, value, c, kind in ENTRIES:
+        for k in WB_MODE_PAIRS.get(value, ()):
+            a = WB_PAIRS + 4 * k
+            switch[name].append((a, struct.pack("<2H", 256, 256), get(a, 4), "white-balance pair %d -> 1.0" % k))
         if kind == "inplace":
             i = [e[0] for e in ENTRIES].index(name)
             switch[name].append((MATPTR + INPLACE_PTR[c], struct.pack("<I", FILM_RAM + BLOCK * i + MATRIX),
