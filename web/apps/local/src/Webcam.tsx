@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useState } from 'react'
+import { useCallback, useEffect, useReducer, useSyncExternalStore } from 'react'
 import { REPO } from '@epm2mod/ui'
 import { api } from './api'
 import {
@@ -238,10 +238,10 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
               </li>
             </>
           )}
-          {hasDevice(state) ? null : state.status === 'streaming' && state.viewers > 0 ? (
-            <li>OBS shows the picture.</li>
-          ) : state.obsSeen ? (
-            <li>OBS is set up: it keeps its setup, and shows the picture again after Start.</li>
+          {hasDevice(state) ? null : state.obsSeen ? (
+            <li className="space-y-2">
+              <ObsSet state={state} />
+            </li>
           ) : (
             <li className="space-y-3">
               <ObsSteps state={state} />
@@ -253,13 +253,7 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
       {hasDevice(state) && !moving && (
         <details className="space-y-3">
           <summary className="cursor-pointer underline">For OBS Studio</summary>
-          {state.status === 'streaming' && state.viewers > 0 ? (
-            <p>OBS shows the picture.</p>
-          ) : state.obsSeen ? (
-            <p>OBS is set up: it keeps its setup, and shows the picture again after Start.</p>
-          ) : (
-            <ObsSteps state={state} />
-          )}
+          {state.obsSeen ? <ObsSet state={state} /> : <ObsSteps state={state} />}
         </details>
       )}
 
@@ -528,9 +522,40 @@ function plugStep(status: WebcamState['status']): string {
   }
 }
 
+/** OBS once it has received the picture: its state, and the address again for another scene. */
+function ObsSet({ state }: { state: WebcamState }) {
+  return (
+    <>
+      <p>
+        {state.status === 'streaming' && state.viewers > 0
+          ? 'OBS shows the picture.'
+          : 'OBS is set up: it keeps its setup, and shows the picture again after Start.'}
+      </p>
+      <Address label="Media Source address" value={`${state.address}/stream.mjpg`} />
+    </>
+  )
+}
+
+// The address copied last: only its button says Copied, for 2 seconds.
+let copiedValue = ''
+let copiedTimer = 0
+const copiedListeners = new Set<() => void>()
+function setCopied(value: string) {
+  copiedValue = value
+  copiedListeners.forEach((listener) => {
+    listener()
+  })
+}
+function subscribeCopied(listener: () => void) {
+  copiedListeners.add(listener)
+  return () => {
+    copiedListeners.delete(listener)
+  }
+}
+
 /** An address for OBS, with a button that copies it; the button says Copied for 2 seconds. */
 function Address({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false)
+  const copied = useSyncExternalStore(subscribeCopied, () => copiedValue === value)
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm font-bold">{label}:</span>
@@ -541,9 +566,10 @@ function Address({ label, value }: { label: string; value: string }) {
         onClick={() => {
           navigator.clipboard.writeText(value).then(
             () => {
-              setCopied(true)
-              window.setTimeout(() => {
-                setCopied(false)
+              setCopied(value)
+              window.clearTimeout(copiedTimer)
+              copiedTimer = window.setTimeout(() => {
+                setCopied('')
               }, 2000)
             },
             () => undefined,
