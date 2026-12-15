@@ -1,0 +1,4105 @@
+{
+ "schema": "epm2-camera-run/1",
+ "name": "webcam-7-pin-hole-wb-mac",
+ "day": "2026-12-15",
+ "env": "camera",
+ "build": "webcam-7-pin-hole-wb",
+ "label": "2027.02.15",
+ "build_sha256": [
+  "0e52efc0f1254b16be6f8eadb637fc67ec5acaab55c65ebe31fff07e5d95050b"
+ ],
+ "setup": {
+  "os": "macOS-15.7.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "usb": "not read: No module named 'libusb_package'"
+ },
+ "checks": [
+  {
+   "id": "SOAK",
+   "scenario": "I stream the camera as a webcam until its temperature is flat after two table wraps, within 2 hours.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "W2-W9, W14 and RULE",
+     "measured": {
+      "W2": true,
+      "W3": true,
+      "W4": true,
+      "W5": true,
+      "W7": true,
+      "W8": true,
+      "W9": true,
+      "W14": true,
+      "RULE": true
+     },
+     "expected": {
+      "W2": true,
+      "W3": true,
+      "W4": true,
+      "W5": true,
+      "W7": true,
+      "W8": true,
+      "W9": true,
+      "W14": true,
+      "RULE": true
+     }
+    },
+    {
+     "field": "empty movie files on the card",
+     "measured": [],
+     "expected": []
+    },
+    {
+     "field": "wear over budget",
+     "measured": [],
+     "expected": []
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 504,
+     "sensor_raw": 307,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1345,
+     "small_longest_clear": 1786,
+     "large_bits": 64,
+     "large_set": 19,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 222,
+     "middle_longest_clear": 29
+    },
+    "shutter": 13543,
+    "flashes": 545,
+    "free": 59837120512,
+    "card_files": 77,
+    "live_view_min": 0.05,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 294,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 127
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1344,
+     "small_longest_clear": 1786,
+     "large_bits": 64,
+     "large_set": 19,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 222,
+     "middle_longest_clear": 29
+    },
+    "shutter": 13543,
+    "flashes": 545,
+    "free": 59837120512,
+    "card_files": 77,
+    "live_view_min": 61.33,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "changed": [
+    "battery",
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [
+    {
+     "t": 1797340570.602754,
+     "event": "link released",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 307,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 126
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1344,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13543,
+     "usb_connects": 1,
+     "live_view_min": 0.09
+    },
+    {
+     "t": 1797340576.398347,
+     "event": "start",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 307,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340600.4040499
+    },
+    {
+     "t": 1797340606.798347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 308,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340630.4129658
+    },
+    {
+     "t": 1797340636.898347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 308,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340660.422125
+    },
+    {
+     "t": 1797340666.998347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 309,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340690.430662
+    },
+    {
+     "t": 1797340697.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340720.4389062
+    },
+    {
+     "t": 1797340727.398347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340750.4469771
+    },
+    {
+     "t": 1797340757.598347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340780.456973
+    },
+    {
+     "t": 1797340787.798347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340810.464051
+    },
+    {
+     "t": 1797340817.898347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340840.4713569
+    },
+    {
+     "t": 1797340848.098347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 311,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340870.478702
+    },
+    {
+     "t": 1797340878.298347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340900.479251
+    },
+    {
+     "t": 1797340908.398347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340930.4874601
+    },
+    {
+     "t": 1797340938.498347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340960.497472
+    },
+    {
+     "t": 1797340968.598347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797340990.505868
+    },
+    {
+     "t": 1797340998.6983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 311,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341020.507841
+    },
+    {
+     "t": 1797341028.798347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 311,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341050.511499
+    },
+    {
+     "t": 1797341058.898347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 311,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341080.520643
+    },
+    {
+     "t": 1797341089.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 500,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341110.529464
+    },
+    {
+     "t": 1797341119.298347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341140.53794
+    },
+    {
+     "t": 1797341149.498347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341170.543199
+    },
+    {
+     "t": 1797341179.798347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341200.5532422
+    },
+    {
+     "t": 1797341209.998347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341230.5632699
+    },
+    {
+     "t": 1797341240.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 309,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341260.5683331
+    },
+    {
+     "t": 1797341270.298347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 310,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341290.576885
+    },
+    {
+     "t": 1797341300.498347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 309,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341320.5792909
+    },
+    {
+     "t": 1797341330.598347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 309,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341350.581127
+    },
+    {
+     "t": 1797341360.798347,
+     "event": "",
+     "temperature": {
+      "body_raw": 500,
+      "sensor_raw": 308,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341380.588605
+    },
+    {
+     "t": 1797341390.898347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 308,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341410.5984588
+    },
+    {
+     "t": 1797341420.998347,
+     "event": "",
+     "temperature": {
+      "body_raw": 500,
+      "sensor_raw": 308,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341440.60609
+    },
+    {
+     "t": 1797341451.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 308,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341470.6149461
+    },
+    {
+     "t": 1797341481.398347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 308,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341500.623719
+    },
+    {
+     "t": 1797341511.598347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 308,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341530.6269681
+    },
+    {
+     "t": 1797341541.798347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 308,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341560.6277099
+    },
+    {
+     "t": 1797341571.998347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 307,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341590.6328561
+    },
+    {
+     "t": 1797341602.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 307,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341620.635242
+    },
+    {
+     "t": 1797341632.298347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 306,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341650.640022
+    },
+    {
+     "t": 1797341662.398347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 306,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341680.6468558
+    },
+    {
+     "t": 1797341692.598347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 306,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341710.651499
+    },
+    {
+     "t": 1797341722.6983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 306,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341740.659071
+    },
+    {
+     "t": 1797341752.998347,
+     "event": "",
+     "temperature": {
+      "body_raw": 500,
+      "sensor_raw": 306,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341770.66502
+    },
+    {
+     "t": 1797341783.098347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 305,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341800.671232
+    },
+    {
+     "t": 1797341813.298347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 305,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341830.6794019
+    },
+    {
+     "t": 1797341843.498347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 305,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341860.6833239
+    },
+    {
+     "t": 1797341873.6983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 305,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341890.684591
+    },
+    {
+     "t": 1797341903.898347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 304,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341920.692918
+    },
+    {
+     "t": 1797341934.098347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 304,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341950.708619
+    },
+    {
+     "t": 1797341964.298347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 304,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797341980.7184541
+    },
+    {
+     "t": 1797341994.498347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 304,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342010.7257879
+    },
+    {
+     "t": 1797342024.598347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 304,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342040.726624
+    },
+    {
+     "t": 1797342054.798347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 303,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342070.731271
+    },
+    {
+     "t": 1797342085.098347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 303,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342100.737281
+    },
+    {
+     "t": 1797342115.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 303,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342130.742903
+    },
+    {
+     "t": 1797342145.398347,
+     "event": "",
+     "temperature": {
+      "body_raw": 500,
+      "sensor_raw": 302,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342160.745392
+    },
+    {
+     "t": 1797342175.598347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 302,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342190.7454772
+    },
+    {
+     "t": 1797342205.798347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 302,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342220.7537699
+    },
+    {
+     "t": 1797342235.998347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 302,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342250.76253
+    },
+    {
+     "t": 1797342266.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 302,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342280.7777889
+    },
+    {
+     "t": 1797342296.498347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 302,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342310.787711
+    },
+    {
+     "t": 1797342326.598347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 301,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342340.7913961
+    },
+    {
+     "t": 1797342356.6983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 302,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342370.798831
+    },
+    {
+     "t": 1797342376.1983469,
+     "event": "wrap",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 301,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342386.898347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 301,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342400.8076642
+    },
+    {
+     "t": 1797342417.098347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 301,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342430.8167412
+    },
+    {
+     "t": 1797342447.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 300,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342460.819454
+    },
+    {
+     "t": 1797342477.298347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 300,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342490.8294148
+    },
+    {
+     "t": 1797342507.398347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 300,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342520.835924
+    },
+    {
+     "t": 1797342537.598347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 300,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342550.845879
+    },
+    {
+     "t": 1797342567.6983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 300,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342580.855683
+    },
+    {
+     "t": 1797342597.898347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 300,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342610.863731
+    },
+    {
+     "t": 1797342627.998347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 300,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342640.865001
+    },
+    {
+     "t": 1797342658.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 500,
+      "sensor_raw": 300,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342670.8675892
+    },
+    {
+     "t": 1797342688.398347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 299,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342700.873043
+    },
+    {
+     "t": 1797342718.598347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 299,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342730.876096
+    },
+    {
+     "t": 1797342748.798347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 299,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342760.883463
+    },
+    {
+     "t": 1797342778.998347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 299,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342790.893179
+    },
+    {
+     "t": 1797342809.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 298,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342820.9018
+    },
+    {
+     "t": 1797342839.398347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 299,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342850.905366
+    },
+    {
+     "t": 1797342869.498347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 298,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342880.907357
+    },
+    {
+     "t": 1797342899.6983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 298,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342910.917346
+    },
+    {
+     "t": 1797342929.798347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 298,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342940.922347
+    },
+    {
+     "t": 1797342960.098347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 298,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797342970.923538
+    },
+    {
+     "t": 1797342990.298347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 298,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343000.931545
+    },
+    {
+     "t": 1797343020.498347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 298,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343030.9370172
+    },
+    {
+     "t": 1797343050.6983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 297,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343060.941057
+    },
+    {
+     "t": 1797343080.898347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 298,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343090.9430668
+    },
+    {
+     "t": 1797343111.098347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 297,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343120.943564
+    },
+    {
+     "t": 1797343141.298347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 297,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343150.9465191
+    },
+    {
+     "t": 1797343171.498347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 297,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343180.948888
+    },
+    {
+     "t": 1797343201.6983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 297,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343210.9525352
+    },
+    {
+     "t": 1797343231.898347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 297,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343240.9613929
+    },
+    {
+     "t": 1797343262.098347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 297,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343270.964988
+    },
+    {
+     "t": 1797343292.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 297,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343300.972512
+    },
+    {
+     "t": 1797343322.398347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 297,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343330.9806762
+    },
+    {
+     "t": 1797343352.598347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 296,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343360.985517
+    },
+    {
+     "t": 1797343382.898347,
+     "event": "",
+     "temperature": {
+      "body_raw": 500,
+      "sensor_raw": 296,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343390.9954848
+    },
+    {
+     "t": 1797343412.998347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 297,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343421.0044641
+    },
+    {
+     "t": 1797343443.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 296,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343451.010335
+    },
+    {
+     "t": 1797343473.298347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 296,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343481.0149581
+    },
+    {
+     "t": 1797343503.398347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 296,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343511.024331
+    },
+    {
+     "t": 1797343533.598347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 296,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343541.034
+    },
+    {
+     "t": 1797343563.6983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 296,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343571.0422668
+    },
+    {
+     "t": 1797343593.898347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 296,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343601.042945
+    },
+    {
+     "t": 1797343623.998347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 296,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343631.048312
+    },
+    {
+     "t": 1797343654.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 296,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343661.063613
+    },
+    {
+     "t": 1797343684.298347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 296,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343691.072143
+    },
+    {
+     "t": 1797343714.398347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343721.081922
+    },
+    {
+     "t": 1797343744.6983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343751.0906491
+    },
+    {
+     "t": 1797343774.898347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343781.091861
+    },
+    {
+     "t": 1797343805.098347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343811.098746
+    },
+    {
+     "t": 1797343835.298347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343841.106883
+    },
+    {
+     "t": 1797343865.498347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 296,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343871.1145248
+    },
+    {
+     "t": 1797343895.6983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343901.1149492
+    },
+    {
+     "t": 1797343925.898347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343931.124984
+    },
+    {
+     "t": 1797343956.1983469,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343961.126464
+    },
+    {
+     "t": 1797343986.398347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797343991.126941
+    },
+    {
+     "t": 1797344016.598347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1343,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797344021.131423
+    },
+    {
+     "t": 1797344046.798347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797344051.132708
+    },
+    {
+     "t": 1797344076.998347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797344081.135773
+    },
+    {
+     "t": 1797344107.098347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797344111.1395688
+    },
+    {
+     "t": 1797344137.298347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 294,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797344141.14825
+    },
+    {
+     "t": 1797344167.498347,
+     "event": "",
+     "temperature": {
+      "body_raw": 504,
+      "sensor_raw": 294,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797344171.158274
+    },
+    {
+     "t": 1797344177.398347,
+     "event": "wrap",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797344197.798347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 295,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797344201.1675148
+    },
+    {
+     "t": 1797344227.998347,
+     "event": "",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 294,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797344230.6983469,
+     "event": "midpoint",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 294,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797344230.998347,
+     "event": "end",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 294,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     }
+    },
+    {
+     "t": 1797344231.169425
+    },
+    {
+     "t": 1797344238.813791,
+     "event": "link back",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 294,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 127
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1345,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13543,
+     "usb_connects": 1,
+     "live_view_min": 61.23
+    }
+   ],
+   "verdict": "passed"
+  },
+  {
+   "id": "TETHER",
+   "scenario": "During a webcam session I take 2 photos from the computer: each lands in my folder, whole and once.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "tether checks",
+     "measured": {
+      "complete files": "PASS",
+      "no duplicates": "PASS",
+      "no photo from before": "PASS",
+      "all shots landed": "PASS",
+      "latency at most 10 s": "PASS"
+     },
+     "expected": {
+      "complete files": "PASS",
+      "no duplicates": "PASS",
+      "no photo from before": "PASS",
+      "all shots landed": "PASS",
+      "latency at most 10 s": "PASS"
+     }
+    },
+    {
+     "field": "empty movie files on the card",
+     "measured": [],
+     "expected": []
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 294,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 127
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1346,
+     "small_longest_clear": 1786,
+     "large_bits": 64,
+     "large_set": 19,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 222,
+     "middle_longest_clear": 29
+    },
+    "shutter": 13543,
+    "flashes": 545,
+    "free": 59837120512,
+    "card_files": 77,
+    "live_view_min": 61.34,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 512,
+     "sensor_raw": 293,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1344,
+     "small_longest_clear": 1786,
+     "large_bits": 64,
+     "large_set": 20,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 222,
+     "middle_longest_clear": 29
+    },
+    "shutter": 13545,
+    "flashes": 545,
+    "free": 59803303936,
+    "card_files": 81,
+    "live_view_min": 63.57,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "changed": [
+    "battery",
+    "card_files",
+    "free",
+    "heap",
+    "live_view_min",
+    "shutter",
+    "temperature"
+   ],
+   "samples": [
+    {
+     "t": 1797344248.3645298,
+     "event": "link released",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 292,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 127
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1344,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13543,
+     "usb_connects": 1,
+     "live_view_min": 61.39
+    },
+    {
+     "t": 1797344278.356349
+    },
+    {
+     "t": 1797344308.362236
+    },
+    {
+     "t": 1797344338.369389
+    },
+    {
+     "t": 1797344368.373091
+    },
+    {
+     "t": 1797344375.498389,
+     "event": "link back",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 293,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 127
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1347,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 20,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13545,
+     "usb_connects": 1,
+     "live_view_min": 63.51
+    }
+   ],
+   "verdict": "passed"
+  },
+  {
+   "id": "PHOTO_PAUSE",
+   "scenario": "After each photo of test_tether, my stream comes back within 5 s (W13).",
+   "outcome": "skipped",
+   "reason": "xfail: known issue accepted by the owner on 2026-12-15: the stream comes back 5.07-5.50 s after a photo",
+   "measures": [
+    {
+     "field": "W13",
+     "measured": "2 photos, stream back after 5.13 s, 4.94 s",
+     "expected": "PASS"
+    }
+   ],
+   "env": "",
+   "before": {},
+   "after": {},
+   "changed": [],
+   "samples": [],
+   "verdict": "skipped"
+  },
+  {
+   "id": "CRASH_RESTORE[APP]",
+   "scenario": "After the webcam is killed mid-stream, my next start (the CLI, or the app opened again) writes my Debug Log,",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "restore file at the kill",
+     "measured": {
+      "debug log": 1,
+      "brightness": -7,
+      "rec view": 0
+     },
+     "expected": {
+      "debug log": 1,
+      "brightness": -7,
+      "rec view": 0
+     }
+    },
+    {
+     "field": "restore lines",
+     "measured": [
+      [
+       "brightness",
+       -7
+      ],
+      [
+       "debug log",
+       1
+      ],
+      [
+       "rec view",
+       0
+      ]
+     ],
+     "expected": [
+      [
+       "brightness",
+       -7
+      ],
+      [
+       "debug log",
+       1
+      ],
+      [
+       "rec view",
+       0
+      ]
+     ]
+    },
+    {
+     "field": "restore file after the next start",
+     "measured": false,
+     "expected": false
+    },
+    {
+     "field": "settings after",
+     "measured": {
+      "debug log": 1,
+      "brightness": -7,
+      "rec view": 0
+     },
+     "expected": {
+      "debug log": 1,
+      "brightness": -7,
+      "rec view": 0
+     }
+    },
+    {
+     "field": "empty movie files on the card",
+     "measured": [],
+     "expected": []
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 504,
+     "sensor_raw": 293,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1344,
+     "small_longest_clear": 1786,
+     "large_bits": 64,
+     "large_set": 19,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 222,
+     "middle_longest_clear": 29
+    },
+    "shutter": 13545,
+    "flashes": 545,
+    "free": 59803303936,
+    "card_files": 81,
+    "live_view_min": 63.58,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 504,
+     "sensor_raw": 293,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "source": 512,
+     "ch13": 126
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1344,
+     "small_longest_clear": 1786,
+     "large_bits": 64,
+     "large_set": 19,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 222,
+     "middle_longest_clear": 29
+    },
+    "shutter": 13545,
+    "flashes": 545,
+    "free": 59803303936,
+    "card_files": 81,
+    "live_view_min": 64.31,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "macOS-15.7.1-arm64-arm-64bit",
+     "python": "3.12.16",
+     "usb": "not read: No module named 'libusb_package'"
+    }
+   },
+   "changed": [
+    "live_view_min"
+   ],
+   "samples": [
+    {
+     "t": 1797344381.693011,
+     "event": "link released",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 293,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 127
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1344,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13545,
+     "usb_connects": 1,
+     "live_view_min": 63.61
+    },
+    {
+     "t": 1797344411.624278
+    },
+    {
+     "t": 1797344419.84498,
+     "event": "link back",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 293,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "source": 512,
+      "ch13": 127
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1345,
+      "small_longest_clear": 1786,
+      "large_bits": 64,
+      "large_set": 20,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 222,
+      "middle_longest_clear": 29
+     },
+     "shutter": 13545,
+     "usb_connects": 1,
+     "live_view_min": 64.25
+    }
+   ],
+   "verdict": "passed"
+  }
+ ],
+ "before": {
+  "gui": "0x5100",
+  "temperature": {
+   "body_raw": 504,
+   "sensor_raw": 307,
+   "level": 0,
+   "state": "SAFE"
+  },
+  "battery": {
+   "level": 100,
+   "source": 512,
+   "ch13": 126
+  },
+  "heap": {
+   "small_bits": 3200,
+   "small_set": 1345,
+   "small_longest_clear": 1786,
+   "large_bits": 64,
+   "large_set": 19,
+   "large_longest_clear": 24,
+   "middle_bits": 512,
+   "middle_set": 222,
+   "middle_longest_clear": 29
+  },
+  "shutter": 13543,
+  "flashes": 545,
+  "free": 59837120512,
+  "card_files": 77,
+  "live_view_min": 0.05,
+  "usb_connects": 1,
+  "usb_switches": 0,
+  "setup": {
+   "os": "macOS-15.7.1-arm64-arm-64bit",
+   "python": "3.12.16",
+   "usb": "not read: No module named 'libusb_package'"
+  }
+ },
+ "after": {
+  "gui": "0x5100",
+  "temperature": {
+   "body_raw": 504,
+   "sensor_raw": 293,
+   "level": 0,
+   "state": "SAFE"
+  },
+  "battery": {
+   "level": 100,
+   "source": 512,
+   "ch13": 126
+  },
+  "heap": {
+   "small_bits": 3200,
+   "small_set": 1344,
+   "small_longest_clear": 1786,
+   "large_bits": 64,
+   "large_set": 19,
+   "large_longest_clear": 24,
+   "middle_bits": 512,
+   "middle_set": 222,
+   "middle_longest_clear": 29
+  },
+  "shutter": 13545,
+  "flashes": 545,
+  "free": 59803303936,
+  "card_files": 81,
+  "live_view_min": 64.31,
+  "usb_connects": 1,
+  "usb_switches": 0,
+  "setup": {
+   "os": "macOS-15.7.1-arm64-arm-64bit",
+   "python": "3.12.16",
+   "usb": "not read: No module named 'libusb_package'"
+  }
+ },
+ "wear": {
+  "used": {
+   "shutter": 2,
+   "flashes": 0,
+   "replugs": 0,
+   "live_view_min": 64.26
+  },
+  "budget": {
+   "shutter": 2,
+   "flashes": 0,
+   "replugs": 0,
+   "live_view_min": 149.0
+  }
+ },
+ "sha256": "780bfd71103f4cda0a839e772085d67d4df3ca370a3e7e89ccd924f7c9d8c9bd"
+}
