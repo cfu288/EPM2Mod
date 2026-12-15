@@ -7,6 +7,7 @@ import App from './App'
 function server(first = 'idle', error = '', viewers = 0) {
   const sent: unknown[] = []
   let status = first
+  let width = 1280
   const reply = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200 }))
   vi.stubGlobal(
     'fetch',
@@ -16,16 +17,17 @@ function server(first = 'idle', error = '', viewers = 0) {
       if (path === '/api/job') return reply(null)
       if (path === '/api/webcam') {
         if (init?.method === 'POST') {
-          const body = JSON.parse(init.body as string) as { action: string }
+          const body = JSON.parse(init.body as string) as { action: string; width: number }
           sent.push(body)
-          status = body.action === 'start' ? 'streaming' : 'stopped'
+          width = body.width
+          if (body.action !== 'size') status = body.action === 'start' ? 'streaming' : 'stopped'
         }
         return reply({
           status,
           error,
           fps: status === 'streaming' ? 29.9 : 0,
           viewers: status === 'streaming' ? viewers : 0,
-          width: 1280,
+          width,
           address: 'http://127.0.0.1:8484',
           problem: error.startsWith('this camera runs') ? 'firmware' : '',
           firmware: { need: '2027.02.04', installer: true },
@@ -44,53 +46,54 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** The buttons styled as the one primary action (A1). */
+const primaries = () => screen.queryAllByRole('button').filter((b) => b.className.includes('bg-ink'))
+
 it('starts the webcam from the first screen, shows it live, and stops it', async () => {
   const sent = server()
   const user = userEvent.setup()
   render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
-  expect(screen.getByRole('status')).toHaveTextContent('Not started')
+  expect(screen.getByRole('status')).toHaveTextContent('Switch the camera off, plug it into this Mac')
+  expect(primaries()).toHaveLength(1)
+  await user.click(screen.getByText('Settings and OBS address'))
   await user.click(screen.getByRole('radio', { name: /Small/ }))
   await user.click(screen.getByRole('button', { name: 'Start' }))
   await waitFor(() => {
     expect(screen.getByRole('status')).toHaveTextContent('Live')
   })
+  expect(primaries()).toHaveLength(1)
   expect(screen.getByRole('img', { name: 'What the camera sees' })).toBeInTheDocument()
+  expect(screen.getByText('Stop to change the size.')).toBeInTheDocument()
   expect(screen.getByText('http://127.0.0.1:8484/stream.mjpg')).toBeInTheDocument()
   expect(screen.getByText('http://127.0.0.1:8484/')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Back to the installer' })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Back to the installer' })).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Stop' }))
   await waitFor(() => {
     expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled()
   })
   expect(sent).toEqual([
+    { action: 'size', width: 640 },
     { action: 'start', width: 640 },
     { action: 'stop', width: 640 },
   ])
 })
 
-it('says Copied on the last copied address only, and keeps the address once OBS receives the picture', async () => {
+it('A9: Settings holds both OBS addresses, and Copied shows on the last one copied only', async () => {
   server('streaming')
   const user = userEvent.setup()
-  const { unmount } = render(<App />)
+  render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
-  await user.click(await screen.findByText('OBS still shows black after 10 seconds?'))
+  await user.click(await screen.findByText('Settings and OBS address'))
   const [first, last] = screen.getAllByRole('button', { name: 'Copy' }) as [HTMLElement, HTMLElement]
   await user.click(first)
   expect(first).toHaveTextContent('Copied')
   await user.click(last)
   expect(last).toHaveTextContent('Copied')
   expect(first).toHaveTextContent('Copy')
-  unmount()
-  server('streaming', '', 1)
-  render(<App />)
-  await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
-  expect(await screen.findByText('OBS shows the picture.')).toBeInTheDocument()
-  expect(screen.getByText('http://127.0.0.1:8484/stream.mjpg')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: /^Cop/ })).toBeInTheDocument()
 })
 
-it('says when the cable is out, and what the server says went wrong', async () => {
+it('A8: a problem is one line, one action and a Help link to the guide', async () => {
   server('waiting')
   const user = userEvent.setup()
   const { unmount } = render(<App />)
@@ -98,6 +101,10 @@ it('says when the cable is out, and what the server says went wrong', async () =
   await waitFor(() => {
     expect(screen.getByRole('status')).toHaveTextContent('The camera stopped answering')
   })
+  expect(screen.getByRole('link', { name: 'More help with this' })).toHaveAttribute(
+    'href',
+    'https://github.com/cfu288/EPM2Mod/blob/main/docs/guide/webcam.md#if-something-is-wrong',
+  )
   unmount()
   server('error', 'Put a card in the camera that has free space.')
   render(<App />)
@@ -105,19 +112,11 @@ it('says when the cable is out, and what the server says went wrong', async () =
   await waitFor(() => {
     expect(screen.getByRole('status')).toHaveTextContent('Put a card in the camera')
   })
-})
-
-it('names the build to flash when the camera has another firmware', async () => {
-  server(
-    'error',
-    'this camera runs EPM2Mod 2027.01.23, which has no webcam: flash the EPM2Mod build webcam-2 (its Firmware screen reads Body : 1.6  EPM2Mod 2027.02.04), then plug the camera in again',
+  expect(primaries().map((b) => b.textContent)).toEqual(['Try again'])
+  expect(screen.getByRole('link', { name: 'Help' })).toHaveAttribute(
+    'href',
+    'https://github.com/cfu288/EPM2Mod/blob/main/docs/guide/webcam.md',
   )
-  const user = userEvent.setup()
-  render(<App />)
-  await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
-  await waitFor(() => {
-    expect(screen.getByRole('status')).toHaveTextContent('flash the EPM2Mod build webcam-2')
-  })
 })
 
 it('offers no webcam where the camera cannot be used', async () => {
@@ -129,29 +128,21 @@ it('offers no webcam where the camera cannot be used', async () => {
   expect(screen.queryByRole('button', { name: 'Use the camera as a webcam' })).toBeNull()
 })
 
-it("X4, X5, X7, X8, X12, X17, X18: the entry and the steps before Start, in the camera's words", async () => {
+it('the entry names the video apps and no developer words; the screen is no essay', async () => {
   server()
   const user = userEvent.setup()
   render(<App />)
   const entry = await screen.findByRole('button', { name: 'Use the camera as a webcam' })
   expect(entry.parentElement?.textContent ?? '').not.toMatch(/developer|build|release/i)
+  expect(entry.parentElement?.textContent ?? '').toMatch(/Zoom, Meet, FaceTime or OBS/)
   await user.click(entry)
-  await screen.findByText(/needs EPM2Mod 2027\.02\.04/)
-  const page = document.body.textContent
-  expect(page).toContain('needs EPM2Mod 2027.02.04')
-  expect(page).toContain('MENU, Setup Menu, Firmware')
-  expect(page).toContain('does not charge over USB')
-  expect(page).toMatch(
-    /Switch the camera off\. Plug its USB cable straight into this Mac, not into a hub or dock\. Switch the camera on\./,
-  )
-  expect(page).toMatch(/USB screen, press up or down on the arrow pad to choose MTP, then press OK/)
-  expect(page).toContain('MENU, Custom Menu, tab U, USB Mode, Auto')
-  expect(page).toContain('Menu Display, Custom Menu Display, On')
-  expect(page).toContain('If you chose Storage by mistake, unplug the cable')
-  expect(page).not.toMatch(/Zoom|Meet|Virtual Camera/)
+  await screen.findByRole('heading', { name: 'Webcam' })
+  // the guide holds the menu paths; the screen holds controls
+  expect(document.body.textContent).not.toMatch(/Custom Menu|Setup Menu|Auto-Configuration Wizard/)
+  expect(document.querySelectorAll('main ol')).toHaveLength(0)
 })
 
-it("X5: a camera without the webcam firmware gets a button to this installer's firmware", async () => {
+it("A2: a camera without the webcam firmware goes to the installer's firmware step and back", async () => {
   server(
     'error',
     'this camera runs EPM2Mod 2026.11.20, which has no webcam: write EPM2Mod 2027.02.04 to the card with this installer, update the camera from the card as its steps show, then plug the camera in again',
@@ -159,11 +150,15 @@ it("X5: a camera without the webcam firmware gets a button to this installer's f
   const user = userEvent.setup()
   render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
-  await user.click(await screen.findByRole('button', { name: 'Write the webcam firmware to the card' }))
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'This camera needs the webcam firmware: EPM2Mod 2027.02.04 or later.',
+  )
+  expect(screen.queryByRole('img')).toBeNull() // a setup screen has no picture
+  await user.click(screen.getByRole('button', { name: 'Install the webcam firmware' }))
   expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
 })
 
-it('switches the camera for calls on through the approval, and opens System Settings', async () => {
+it('adds the camera to video apps through the approval, opens System Settings, and removes it in Settings', async () => {
   const sent: unknown[] = []
   let device = 'off'
   const reply = (value: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(value), { status }))
@@ -190,18 +185,48 @@ it('switches the camera for calls on through the approval, and opens System Sett
   const user = userEvent.setup()
   render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
-  const toggle = await screen.findByRole('switch', { name: 'Use in Zoom, Meet and FaceTime' })
-  expect(toggle).not.toBeChecked()
+  expect(await screen.findByRole('status')).toHaveTextContent('Add the camera EPM2Mod E-PM2')
   expect(screen.queryByText(/Start Virtual Camera/)).toBeNull() // the OBS way to Zoom is not needed
-  await user.click(toggle)
-  expect(await screen.findByText('Allow the camera on your Mac:')).toBeVisible()
-  expect(screen.getByText(/Scroll down to Camera Extensions/)).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Add to video apps' }))
+  expect(await screen.findByText('Allow the camera EPM2Mod E-PM2 on your Mac.')).toBeVisible()
+  expect(screen.getByText(/Camera Extensions line/)).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Open System Settings' }))
   device = 'on'
-  expect(await screen.findByText('On. If a call app is open, make it see the camera:')).toBeVisible()
+  await waitFor(() => {
+    expect(screen.getByRole('status')).toHaveTextContent('Then choose EPM2Mod E-PM2 in your video app.')
+  })
+  await user.click(screen.getByText('Settings and OBS address'))
   await user.click(screen.getByRole('switch', { name: 'Use in Zoom, Meet and FaceTime' }))
   await waitFor(() => {
     expect(screen.getByRole('switch', { name: 'Use in Zoom, Meet and FaceTime' })).not.toBeChecked()
   })
+  expect(await screen.findByText(/Removed\. Quit your video app/)).toBeVisible()
   expect(sent).toEqual([{ action: 'on' }, { action: 'settings' }, { action: 'off' }])
+})
+
+it('Use with OBS only skips the setup, and is kept', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((path: string) => {
+      const reply = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200 }))
+      if (path === '/api/build') return reply({ name: 'b', what: 'w', sha256: null })
+      if (path === '/api/cards') return reply([])
+      if (path === '/api/job') return reply(null)
+      if (path === '/api/webcam') return reply({ status: 'idle', error: '', fps: 0, address: 'http://127.0.0.1:8484' })
+      if (path === '/api/camera-device') return reply({ status: 'off', error: '', macos: 15 })
+      return Promise.resolve(new Response('{"error":"no such call"}', { status: 404 }))
+    }),
+  )
+  const user = userEvent.setup()
+  const { unmount } = render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
+  await user.click(await screen.findByRole('button', { name: 'Use with OBS only' }))
+  expect(screen.getByRole('status')).toHaveTextContent('Then select Start.')
+  unmount()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
+  await waitFor(() => {
+    expect(screen.getByRole('status')).toHaveTextContent('Then select Start.')
+  })
+  localStorage.clear()
 })

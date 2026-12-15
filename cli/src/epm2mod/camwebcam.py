@@ -109,6 +109,8 @@ PHOTO_PAUSE_MAX = 5.0
 READ_TIMEOUT = 30.0
 #: No frame for this long: ask the recorder whether the camera ended the recording (a shutter press does).
 STALL = 0.5
+#: A stream with no new frame for this long (s) is paused on the page: a photo or a restart.
+PAUSED_AFTER = 1.0
 #: Seconds between tries to open the camera again after it left USB.
 RETRY = 1.0
 #: How many starts in a row the camera may refuse (a CameraStateError) before the session ends with that reason.
@@ -548,7 +550,12 @@ def send_mjpeg(
         report.active[who] = report.active.get(who, 1) - 1
 
 
-def serve(latest: Latest, report: Report, port: int) -> http.server.ThreadingHTTPServer:
+def serve(
+    latest: Latest,
+    report: Report,
+    port: int,
+    on_call: Callable[[], None] | None = None,
+) -> http.server.ThreadingHTTPServer:
     """Start the HTTP server on 127.0.0.1:``port`` in a thread and return it.
 
     ``/`` is a page that shows only the stream (an OBS Browser source). ``/stream.mjpg`` is the motion JPEG stream
@@ -558,6 +565,7 @@ def serve(latest: Latest, report: Report, port: int) -> http.server.ThreadingHTT
         latest: Where the frames come from.
         report: Counts the frames each client got (``Report.clients``).
         port: The TCP port.
+        on_call: Called when the camera extension asks for the stream: a video app opened EPM2Mod E-PM2.
 
     Returns:
         The running server; ``shutdown()`` stops it and frees the port.
@@ -595,6 +603,10 @@ def serve(latest: Latest, report: Report, port: int) -> http.server.ThreadingHTT
             if self.path != "/stream.mjpg":
                 self.send_error(404)
                 return
+            if on_call is not None and CAMERA_DEVICE in self.headers.get(
+                "User-Agent", ""
+            ):
+                on_call()
             send_mjpeg(self, latest, report)
 
     server = _Server(("127.0.0.1", port), Handler)
@@ -1199,6 +1211,43 @@ class Controller:
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
         self.lock = threading.Lock()
+        #: The session's start on ``clock``, from its first line: how old its last frame is (``paused``).
+        self.began: float | None = None
+
+    def listen(self) -> bool:
+        """Serve the stream from now on, so a video app that opens EPM2Mod E-PM2 starts a session (``_call``);
+        False, with the error, when another program holds the address.
+        """
+        if self.server is None:
+            try:
+                self.server = serve(self.latest, self.report, self.port, self._call)
+            except OSError:
+                self.status = "error"
+                self.error = (
+                    "another program already uses the webcam's address: quit any other EPM2Mod, then "
+                    "open EPM2Mod again"
+                )
+                return False
+        return True
+
+    def _call(self) -> None:
+        """A video app opened EPM2Mod E-PM2: start a session at the chosen size, unless one runs or the last one
+        ended in an error (Try again on the page starts it). A Stop during the call does not come back here: the
+        camera extension keeps its request open and makes no new one."""
+        if self.status in ("idle", "stopped"):
+            self.start(self.width)
+
+    def choose(self, width: int) -> None:
+        """The size the next session takes, also when a video app starts it; a running session keeps its own.
+
+        Raises:
+            ValueError: a width other than 1920, 1280 or 640.
+        """
+        if width not in (1920, 1280, 640):
+            raise ValueError(f"width {width}: choose 1920, 1280 or 640")
+        with self.lock:
+            if self.thread is None or not self.thread.is_alive():
+                self.width = width
 
     def start(self, width: int = 1920) -> None:
         """Start a session in a thread; nothing happens while one runs.
@@ -1212,18 +1261,13 @@ class Controller:
             if self.thread is not None and self.thread.is_alive():
                 return
             self.stop_event = threading.Event()
+            # the clients connected now stay counted: a call that opened the camera before this session reads it
+            active = self.report.active
             self.report.reset()
-            self.width = width
-            if self.server is None:
-                try:
-                    self.server = serve(self.latest, self.report, self.port)
-                except OSError:
-                    self.status = "error"
-                    self.error = (
-                        "another program already uses the webcam's address: quit any other EPM2Mod, then "
-                        "open EPM2Mod again"
-                    )
-                    return
+            self.report.active = active
+            self.width, self.began = width, None
+            if not self.listen():
+                return
             self.status, self.error, self.problem = "starting", "", ""
             self.thread = threading.Thread(target=self._run, daemon=True)
             self.thread.start()
@@ -1271,6 +1315,11 @@ class Controller:
             "skipped": self.report.skipped,
             "width": self.width,
             "fps": round(fps, 1),
+            # no frame for over a second while streaming: the camera saves a photo, or restarts its recording
+            "paused": self.status == "streaming"
+            and self.began is not None
+            and bool(self.report.frames)
+            and self.clock() - self.began - self.report.frames[-1][2] > PAUSED_AFTER,
             "address": (
                 f"http://127.0.0.1:{self.server.server_address[1]}"
                 if self.server is not None
@@ -1291,6 +1340,9 @@ class Controller:
         """Follow the session's timed lines into ``status``."""
         words = text.split(maxsplit=1)
         line = words[1] if len(words) > 1 else ""
+        if self.began is None:
+            with contextlib.suppress(ValueError, IndexError):
+                self.began = self.clock() - float(words[0])
         if line.startswith(("start:", "reconnect:")):
             self.status = "streaming"
         elif line.startswith("camera left:") and self.status != "stopping":

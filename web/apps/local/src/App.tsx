@@ -537,6 +537,8 @@ function Installer({ onTether }: { onTether: () => void }) {
   const [cards, setCards] = useState<Card[]>([])
   const [webcam, setWebcam] = useState(false)
   const [webcamHere, setWebcamHere] = useState(false)
+  // the user came from the webcam for its firmware: the finished screen leads back to it
+  const [fromWebcam, setFromWebcam] = useState(false)
   const { step, firmware, zip, card, job, problem } = state
   const running = job !== null && !job.done
   const flow = FLOWS[firmware]
@@ -632,7 +634,24 @@ function Installer({ onTether }: { onTether: () => void }) {
       <PageFrame subtitle="Installer">
         <main className="mx-auto max-w-3xl px-4 py-10">
           <Step title="Installation complete">
-            <p>You can close this tab.</p>
+            {fromWebcam ? (
+              <>
+                <p>Update the camera from the card as the steps showed, then go back to the webcam.</p>
+                <button
+                  type="button"
+                  className={primary}
+                  onClick={() => {
+                    dispatch({ type: 'restart' })
+                    setFromWebcam(false)
+                    setWebcam(true)
+                  }}
+                >
+                  Back to the webcam
+                </button>
+              </>
+            ) : (
+              <p>You can close this tab.</p>
+            )}
           </Step>
         </main>
       </PageFrame>
@@ -649,6 +668,7 @@ function Installer({ onTether }: { onTether: () => void }) {
             onFirmware={() => {
               // the card step first when no card is chosen yet; the firmware step at once when one is
               setWebcam(false)
+              setFromWebcam(true)
               go('firmware')
             }}
           />
@@ -661,7 +681,7 @@ function Installer({ onTether }: { onTether: () => void }) {
       <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
         {step === 'start' && webcamHere && (
           <div className="border-rule flex flex-wrap items-center justify-between gap-3 border p-4 text-sm">
-            <p>Use the camera as a webcam for OBS, over its USB cable.</p>
+            <p>Webcam: use the camera in Zoom, Meet, FaceTime or OBS, over its USB cable.</p>
             <button
               type="button"
               className="btn px-3 py-1"
