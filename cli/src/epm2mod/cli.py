@@ -260,6 +260,8 @@ COMMON_JSON = {
     "error.override": "the flag that overrides a refusal (exit status 4), else null",
 }
 _DOWNLOAD = "when original Olympus firmware is not downloaded yet"
+#: The suffix of the camera log entry that `release record` writes.
+_MARKDOWN = ".md"
 _FILES = {
     "files": "each file written, or with --dry-run to be written",
     "files[].path": "where it goes",
@@ -846,7 +848,7 @@ COMMANDS: dict[str, Command] = {
             "camera label",
             DEVELOPERS,
             "Read the build label of the firmware that the camera runs, over USB mode MTP (the label of its "
-            "Firmware screen, as data/builds names it). Reads memory only.",
+            "Firmware screen, as the build description names it). Reads memory only.",
             "one line: the label, like 2027.02.15, or 'none' for a firmware without one (Olympus's own)",
             True,
             "",
@@ -1068,13 +1070,13 @@ COMMANDS: dict[str, Command] = {
             "Record the result of the camera run in the test plan. When every line passes, also write the "
             "plan's Tested line into a camera log entry.",
             "the plan's Result section: the firmware's sha256 and the summary lines of the sealed run records "
-            "and read files; when it passes, docs/camera-log/DAY-NAME-release-record.md with the line "
+            "and read files; when it passes, the camera log entry DAY-NAME-release-record with the line "
             "'Tested: PLAN SHA256 PASS'",
             True,
             "",
             (
                 "epm2mod release record myset-panel-7 --read read.log --firmware E1019999.BIN",
-                "epm2mod release record --record docs/camera-runs/2026-12-15-e2e-release.json --read soak.read "
+                "epm2mod release record --record RECORD --read soak.read "
                 "--firmware E1019999.BIN",
             ),
             {
@@ -2505,11 +2507,9 @@ def _release_record(args: argparse.Namespace, ctx: Context) -> int:
     write_text(path, text, BuildError)
     problems = testplan.problems(checkout, build, text, {digest})
     tested = None
-    if (
-        not problems
-    ):  # the plan's camera evidence (tools/camera_evidence.py), from the plan as written
+    if not problems:  # the plan's camera evidence, from the plan as written
         day = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-        tested = checkout.camera_log / f"{day}-{build.name}-release-record.md"
+        tested = checkout.camera_log / f"{day}-{build.name}-release-record{_MARKDOWN}"
         write_text(
             tested,
             f"# {day}: the release test plan of {build.name} passed\n\n"
@@ -3175,7 +3175,7 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
                 action="append",
                 dest="records",
                 metavar="FILE",
-                help="a sealed camera run record (docs/camera-runs/*.json) of the build on this firmware: its "
+                help="a sealed camera run record of the build on this firmware: its "
                 "criteria and each script's end status; give it once per record",
             )
             parser.add_argument(

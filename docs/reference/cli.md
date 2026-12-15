@@ -1168,7 +1168,7 @@ epm2mod camera battery
 
 ### epm2mod camera label
 
-Read the build label of the firmware that the camera runs, over USB mode MTP (the label of its Firmware screen, as data/builds names it). Reads memory only.
+Read the build label of the firmware that the camera runs, over USB mode MTP (the label of its Firmware screen, as the build description names it). Reads memory only.
 
 ```
 epm2mod camera label [-h]
@@ -1459,13 +1459,13 @@ Record the result of the camera run in the test plan. When every line passes, al
 epm2mod release record [-h] [--record FILE] [--read FILE] --firmware FILE [--carried RUN:FILE] [--base-firmware BUILD=FILE] [--json] [NAME]
 ```
 
-- Output: the plan's Result section: the firmware's sha256 and the summary lines of the sealed run records and read files; when it passes, docs/camera-log/DAY-NAME-release-record.md with the line 'Tested: PLAN SHA256 PASS'.
+- Output: the plan's Result section: the firmware's sha256 and the summary lines of the sealed run records and read files; when it passes, the camera log entry DAY-NAME-release-record with the line 'Tested: PLAN SHA256 PASS'.
 - Needs: a checkout. Network: never.
 
 | Argument | What | Default |
 |---|---|---|
 | `NAME` | the build to release; default: the pinned build |  |
-| `--record FILE` | a sealed camera run record (docs/camera-runs/*.json) of the build on this firmware: its criteria and each script's end status; give it once per record |  |
+| `--record FILE` | a sealed camera run record of the build on this firmware: its criteria and each script's end status; give it once per record |  |
 | `--read FILE` | the output of 'epm2mod script read' or of a check that prints PASS and FAIL lines (the webcam's .read files); give it once per file |  |
 | `--firmware FILE` | the firmware file that the camera ran (E1019999.BIN of the card) |  |
 | `--carried RUN:FILE` | a run carried over from the tested build that the plan's section Carry-over names: the output of 'epm2mod script read' or of the host checks; only that run's listed criteria count |  |
@@ -1485,7 +1485,7 @@ Examples:
 
 ```sh
 epm2mod release record myset-panel-7 --read read.log --firmware E1019999.BIN
-epm2mod release record --record docs/camera-runs/2026-12-15-e2e-release.json --read soak.read --firmware E1019999.BIN
+epm2mod release record --record RECORD --read soak.read --firmware E1019999.BIN
 ```
 
 ### epm2mod release check
