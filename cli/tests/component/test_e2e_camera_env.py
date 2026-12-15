@@ -531,3 +531,49 @@ LIVE_VIEW_RECORDED = {
 @pytest.mark.parametrize("script", sorted(LIVE_VIEW_RECORDED))
 def test_each_live_view_budget_covers_its_recorded_use_with_a_margin(script: str) -> None:
     assert envs.BUDGETS[script].live_view_min >= 1.2 * LIVE_VIEW_RECORDED[script]
+
+
+def _verdict(check: object, env: envs.CameraEnv) -> str:
+    """'' when ``check`` (checks.label or checks.flow) passes on ``env``, else its assertion."""
+    import checks
+
+    def measure(field: str, measured: object, expected: object) -> None:
+        assert measured == expected, f"{field}: {measured!r}"
+
+    try:
+        check(env, measure)  # type: ignore[operator]
+    except AssertionError as error:
+        return str(error)
+    return ""
+
+
+def test_flow_counts_the_runs_pictures_and_the_settings_since_the_session_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FLOW, from the session's start to after its scripts: one picture for release-3, the declared 159 may differ,
+    and an extra picture or another setting fails."""
+    import checks
+
+    camera = camera_with(s159=(0, 0), s25=(0, 0))
+    env = _env(camera, tmp_path, monkeypatch)
+    env.results["release-3"] = envs.ScriptResult(True, "", status=0)
+    camera.number += 1  # release-3's one shot (expected.json run3)
+    camera.settings[159] = [1, 1]
+    assert _verdict(checks.flow, env) == ""
+    camera.number += 1
+    camera.settings[25] = [2, 2]
+    found = _verdict(checks.flow, env)
+    assert "the shutter count rose by 2, expected 1" in found and "25 (" in found
+
+
+def test_label_is_the_build_descriptions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """LABEL: the label read by peek is the build's; another label fails."""
+    import checks
+
+    label = json.loads((envs.BUILDS / "myset-panel-14.json").read_text())["label"]
+    camera = FakeCamera()
+    camera.memory[cammovie.LABEL] = label.encode("utf-16-le")
+    env = _env(camera, tmp_path, monkeypatch)
+    assert _verdict(checks.label, env) == ""
+    camera.memory[cammovie.LABEL] = "2026.11.19".encode("utf-16-le")
+    assert "Firmware label: '2026.11.19'" in _verdict(checks.label, env)

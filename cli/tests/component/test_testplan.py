@@ -269,5 +269,80 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(testplan.result_problems(passed, {SHA}), [])
 
 
+
+def sealed(*checks: tuple[str, bool, int | None], build: str = "b", sha: str = SHA) -> dict[str, object]:
+    """A sealed camera run record of (id, passed, status) checks, as the e2e suite writes it with --record."""
+    import sys
+
+    sys.path.insert(0, str(ROOT / "cli" / "tests"))
+    from support import camera_check
+
+    from epm2mod import camruns
+
+    results = []
+    for cid, passed, status in checks:
+        check = camera_check(cid, 0, 0 if passed else 1)
+        if status is not None:
+            check["status"] = status
+        results.append(check)
+    budget = {"shutter": 0, "flashes": 0, "replugs": 0, "live_view_min": 9}
+    return camruns.make("e2e-release", "2026-12-15", build, "2027.02.15", [sha], results, budget)
+
+
+class RecordTests(unittest.TestCase):
+    """A sealed camera run record feeds the result directly: its criteria and each script's end status."""
+
+    INVARIANT_CHECKS = [(f"CRITERION[RELEASE-1:{cid}]", True, 0) for cid in testplan.INVARIANTS]
+
+    def test_a_passing_record_allows_the_release(self) -> None:
+        doc = sealed(("CRITERION[RELEASE-1:ISO]", True, 0), *self.INVARIANT_CHECKS, ("LABEL", True, None))
+        lines = testplan.record_lines(doc, "b", SHA)
+        self.assertIn("the run ended with status 0", lines)
+        self.assertIn("PASS      LABEL", lines)
+        plan = PLAN + "| LABEL | x | y |\n"
+        self.assertEqual(testplan.result_problems(testplan.with_result(plan, SHA, [lines]), {SHA}), [])
+
+    def test_a_record_without_a_status_is_refused(self) -> None:
+        doc = sealed(("CRITERION[RELEASE-1:ISO]", True, None), *[(c, p, None) for c, p, _ in self.INVARIANT_CHECKS])
+        text = testplan.with_result(PLAN, SHA, [testplan.record_lines(doc, "b", SHA)])
+        self.assertEqual(testplan.result_problems(text, {SHA}), ["a run did not end with status 0 (statuses: none)"])
+
+    def test_a_status_other_than_0_is_refused(self) -> None:
+        doc = sealed(("CRITERION[RELEASE-1:ISO]", True, 3), *self.INVARIANT_CHECKS[1:])
+        text = testplan.with_result(PLAN, SHA, [testplan.record_lines(doc, "b", SHA)])
+        self.assertIn("a run did not end with status 0", "; ".join(testplan.result_problems(text, {SHA})))
+
+    def test_a_failed_edited_or_foreign_record_is_refused(self) -> None:
+        with self.assertRaisesRegex(BuildError, "failed"):
+            testplan.record_lines(sealed(("CRITERION[RELEASE-1:ISO]", False, 0)), "b", SHA)
+        edited = sealed(("CRITERION[RELEASE-1:ISO]", True, 0))
+        edited["name"] = "x"
+        with self.assertRaisesRegex(BuildError, "seal"):
+            testplan.record_lines(edited, "b", SHA)
+        with self.assertRaisesRegex(BuildError, "not b"):
+            testplan.record_lines(sealed(("LABEL", True, None), build="c"), "b", SHA)
+        with self.assertRaisesRegex(BuildError, "other firmware"):
+            testplan.record_lines(sealed(("LABEL", True, None)), "b", "c" * 64)
+
+
+class TestedLineTests(unittest.TestCase):
+    def test_the_tested_line_names_the_plan_and_its_sha256(self) -> None:
+        import hashlib
+
+        paths = RepoPaths(ROOT)
+        line = testplan.tested_line(paths, "b", PLAN)
+        digest = hashlib.sha256(PLAN.encode()).hexdigest()
+        self.assertEqual(line, f"Tested: {paths.relative(testplan.plan_path(paths, 'b'))} {digest} PASS")
+        sys_path = ROOT / "tools"
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("camera_evidence", sys_path / "camera_evidence.py")
+        assert spec and spec.loader
+        evidence = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(evidence)
+        match = evidence.TESTED.match(line)  # the CI check reads it
+        assert match is not None
+        self.assertEqual(match.group(2), digest)
+
 if __name__ == "__main__":
     unittest.main()
