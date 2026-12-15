@@ -92,7 +92,7 @@ export function detail(s: WebcamState): string {
   if (s.status === 'streaming' && s.warning)
     return "The camera's heat warning is on. The webcam keeps running. If the camera gets hotter, EPM2Mod stops the webcam before the camera switches itself off. A cooler room or a shaded place helps."
   if (s.status === 'streaming')
-    return "The camera's screen stays dark while the webcam runs; Stop turns it back on. A press of the camera's shutter button takes a photo, and the picture pauses for about 4 seconds. When you are done, select Stop, then unplug the camera and close this tab. If you close this tab first, the webcam keeps running for OBS: open EPM2Mod again and select Stop."
+    return "The camera's screen stays dark while the webcam runs; Stop turns it back on. When you are done, select Stop, then unplug the camera and close this tab. If you close this tab first, the webcam keeps running for OBS: open EPM2Mod again and select Stop."
   return ''
 }
 
