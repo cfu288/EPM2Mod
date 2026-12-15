@@ -156,6 +156,15 @@ class ResultTests(unittest.TestCase):
         self.assertEqual(testplan.result_problems(text, {SHA}), [])
         self.assertEqual(testplan.coverage_problems(text, TAG, SPECS), [])
 
+    def test_the_webcam_checks_are_read_as_criteria(self) -> None:
+        # When a webcam run is recorded, read its verdict_lines output as criteria.
+        read = READ.replace("PASS      ISO\n", "")
+        for passed, verdict in ((True, []), (False, ["the criterion ISO: FAIL"])):
+            webcam = "\n".join(testplan.verdict_lines([("ISO", passed, "1920 x 1080: 29.99 fps")]))
+            found = testplan.result_problems(testplan.with_result(PLAN, SHA, [read, webcam]), {SHA})
+            self.assertEqual([p for p in found if "criterion ISO:" in p], verdict)
+            self.assertEqual(passed, not found)
+
     def test_recording_again_replaces_the_result(self) -> None:
         once = testplan.with_result(PLAN, SHA, [READ])
         self.assertEqual(testplan.with_result(once, SHA, [READ]), once)
