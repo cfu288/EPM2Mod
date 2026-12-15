@@ -115,6 +115,7 @@ Run these commands from your clone, for example `uv run epm2mod build make NAME`
 - [`epm2mod build`](docs/dev/commands-build.md): Build and check and lint and pin firmware builds. Apply patch specs directly.
 - [`epm2mod repo`](docs/dev/commands-repo.md): Set up a clone and regenerate docs. Run CI checks and download Olympus firmware.
 - [`epm2mod look`](docs/dev/commands-look.md): Build a look pack from fit files.
+- [`epm2mod lut`](docs/dev/commands-lut.md): Fit a .cube LUT as a film simulation and score it. Choose the fitter's settings.
 - [`epm2mod log`](docs/dev/commands-log.md): Decode a Debug Log and compact old event dictionaries.
 - [`epm2mod camera`](docs/dev/camera-shell.md#using-epm2mod-camera): Run shell commands on a camera over USB. Save and compare camera settings.
 - [`epm2mod script`](docs/dev/camera-scripts.md): Check and stage and read a test script that runs on the camera.

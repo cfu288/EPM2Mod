@@ -43,11 +43,14 @@ export function gradeOf(mean: number, p95: number): Grade {
 interface Group {
   id: string
   label: string
-  /** Kind, target chroma and target hue (degrees, 0 to 360) of a patch. */
-  has: (kind: number, chroma: number, hue: number) => boolean
+  /** Kind, target chroma, target hue (degrees, 0 to 360) and target lightness (L*) of a patch. */
+  has: (kind: number, chroma: number, hue: number, lightness: number) => boolean
   /** A hue group's range of target hues (degrees, from, to; it may wrap past 360). */
   hues?: readonly [number, number]
 }
+
+/** The lightness (L*) above which a target colour counts as a highlight. */
+export const HIGHLIGHT_L = 85
 
 const hueIn = (h: number, from: number, to: number) => (from < to ? h >= from && h < to : h >= from || h < to)
 const coloured = (c: number) => c >= 10
@@ -80,6 +83,7 @@ export const GROUPS: readonly Group[] = [
   hueGroup('magentas', 'Magentas and purples', 290, 345),
   { id: 'muted', label: 'Muted colors', has: (_k, c) => c >= 5 && c < 30 },
   { id: 'saturated', label: 'Saturated colors', has: (_k, c) => c >= 30 },
+  { id: 'highlights', label: 'Highlights', has: (_k, _c, _h, l) => l > HIGHLIGHT_L },
 ]
 
 /**
@@ -99,7 +103,7 @@ export function score(targetLab: ArrayLike<number>, kind: ArrayLike<number>, de:
     const c = Math.hypot(a, b)
     const h = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360
     GROUPS.forEach((g, j) => {
-      if (g.has(k, c, h)) buckets[j]?.push(d)
+      if (g.has(k, c, h, targetLab[3 * i] ?? 0)) buckets[j]?.push(d)
     })
   }
   const mean = (v: number[]) => (v.length ? v.reduce((s, x) => s + x, 0) / v.length : NaN)
@@ -138,7 +142,7 @@ export function membersOf(id: string, kind: ArrayLike<number>, lab: ArrayLike<nu
     if (!TEST_KINDS.has(k)) continue
     const a = lab[3 * i + 1] ?? 0
     const b = lab[3 * i + 2] ?? 0
-    if (group.has(k, Math.hypot(a, b), ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360)) out.push(i)
+    if (group.has(k, Math.hypot(a, b), ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360, lab[3 * i] ?? 0)) out.push(i)
   }
   return out
 }
