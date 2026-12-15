@@ -20,6 +20,7 @@ import json
 import queue
 import re
 import statistics
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -111,6 +112,9 @@ READ_TIMEOUT = 30.0
 STALL = 0.5
 #: A stream with no new frame for this long (s) is paused on the page: a photo or a restart.
 PAUSED_AFTER = 1.0
+#: After the last video app and OBS close the stream, the session stops this many seconds later, unless one opens it
+#: again: a mainstream webcam goes off when the last app closes it, and an app switch does not restart the camera.
+IDLE_STOP = 10.0
 #: Seconds between tries to open the camera again after it left USB.
 RETRY = 1.0
 #: How many starts in a row the camera may refuse (a CameraStateError) before the session ends with that reason.
@@ -554,7 +558,7 @@ def serve(
     latest: Latest,
     report: Report,
     port: int,
-    on_call: Callable[[], None] | None = None,
+    answer: Callable[[http.server.BaseHTTPRequestHandler], None] | None = None,
 ) -> http.server.ThreadingHTTPServer:
     """Start the HTTP server on 127.0.0.1:``port`` in a thread and return it.
 
@@ -565,7 +569,8 @@ def serve(
         latest: Where the frames come from.
         report: Counts the frames each client got (``Report.clients``).
         port: The TCP port.
-        on_call: Called when the camera extension asks for the stream: a video app opened EPM2Mod E-PM2.
+        answer: Answers each stream request in place of ``send_mjpeg`` (``Controller.stream_to``: it sees each
+            client open and close).
 
     Returns:
         The running server; ``shutdown()`` stops it and frees the port.
@@ -603,11 +608,10 @@ def serve(
             if self.path != "/stream.mjpg":
                 self.send_error(404)
                 return
-            if on_call is not None and CAMERA_DEVICE in self.headers.get(
-                "User-Agent", ""
-            ):
-                on_call()
-            send_mjpeg(self, latest, report)
+            if answer is not None:
+                answer(self)
+            else:
+                send_mjpeg(self, latest, report)
 
     server = _Server(("127.0.0.1", port), Handler)
     server.daemon_threads = True
@@ -1213,6 +1217,14 @@ class Controller:
         self.lock = threading.Lock()
         #: The session's start on ``clock``, from its first line: how old its last frame is (``paused``).
         self.began: float | None = None
+        #: Stream requests since the app started; a close stops the session only if no request came after it.
+        self.opens = 0
+        #: A video app or OBS read this session: when the last one leaves, the session stops (``_idle_stop``).
+        self.used = False
+        #: Seconds from the last client's close to the stop (``IDLE_STOP``).
+        self.grace = IDLE_STOP
+        #: Why the last session stopped: "no app" when no app used the camera any more; "" for Stop.
+        self.ended = ""
 
     def listen(self) -> bool:
         """Serve the stream from now on, so a video app that opens EPM2Mod E-PM2 starts a session (``_call``);
@@ -1220,7 +1232,7 @@ class Controller:
         """
         if self.server is None:
             try:
-                self.server = serve(self.latest, self.report, self.port, self._call)
+                self.server = serve(self.latest, self.report, self.port, self.stream_to)
             except OSError:
                 self.status = "error"
                 self.error = (
@@ -1230,12 +1242,70 @@ class Controller:
                 return False
         return True
 
-    def _call(self) -> None:
-        """A video app opened EPM2Mod E-PM2: start a session at the chosen size, unless one runs or the last one
-        ended in an error (Try again on the page starts it). A Stop during the call does not come back here: the
-        camera extension keeps its request open and makes no new one."""
-        if self.status in ("idle", "stopped"):
+    def stream_to(self, handler: http.server.BaseHTTPRequestHandler) -> None:
+        """Send the stream to one client until it leaves, and follow its open and close (``_open``, ``_close``).
+
+        The page's own preview (``?preview``) is not followed: it neither starts nor keeps a session.
+        """
+        if "preview" in handler.path:
+            send_mjpeg(handler, self.latest, self.report)
+            return
+        agent = handler.headers.get("User-Agent", "")
+        self._open(agent)
+        try:
+            send_mjpeg(handler, self.latest, self.report)
+        finally:
+            self._close(agent)
+
+    def _open(self, agent: str) -> None:
+        """A client opened the stream. The camera extension's request means a video app opened EPM2Mod E-PM2: start a
+        session at the chosen size, unless one runs or the last one ended in an error (Try again on the page starts
+        it). A Stop during the call does not come back here: the extension keeps its request open.
+        """
+        self.opens += 1
+        call = CAMERA_DEVICE in agent
+        if call and self.status in ("idle", "stopped"):
             self.start(self.width)
+        self.used = True
+        self.log(
+            f"open: {'a video app' if call else 'OBS'} ({agent or 'no User-Agent'})"
+        )
+
+    def _close(self, agent: str) -> None:
+        """A client closed the stream; when it was the last one, stop the session ``grace`` s later (``_idle_stop``)."""
+        state = self.state()
+        self.log(
+            f"close: {'a video app' if CAMERA_DEVICE in agent else 'OBS'} left, "
+            f"{state['calls']} calls and {state['viewers']} viewers remain"
+        )
+        if self.used and state["calls"] + state["viewers"] == 0:
+            threading.Thread(
+                target=self._idle_stop, args=(self.opens, self.stop_event), daemon=True
+            ).start()
+
+    def _idle_stop(self, opens: int, session: threading.Event) -> None:
+        """Stop the session that ran at the last close, if no client opened the stream in the ``grace`` s since."""
+        if session.wait(
+            self.grace
+        ):  # real time, also in tests; a Stop meanwhile ends the wait
+            return
+        if (
+            opens != self.opens
+            or session is not self.stop_event
+            or self.status not in ("starting", "streaming", "waiting")
+        ):
+            return
+        self.log(
+            f"auto-stop: no app used the camera for {self.grace:g} s; stopping, the camera's settings go back"
+        )
+        self.ended = "no app"
+        self.stop()
+
+    def log(self, text: str) -> None:
+        """One session line in the report (on the session's clock) and in the app's log (start.log)."""
+        at = self.clock() - self.began if self.began is not None else 0.0
+        self.report.lines.append((at, text))
+        print(f"webcam: {at:8.2f} {text}", file=sys.stderr, flush=True)
 
     def choose(self, width: int) -> None:
         """The size the next session takes, also when a video app starts it; a running session keeps its own.
@@ -1265,7 +1335,11 @@ class Controller:
             active = self.report.active
             self.report.reset()
             self.report.active = active
-            self.width, self.began = width, None
+            self.width, self.began, self.ended = width, None, ""
+            # a call or OBS reading already: its close stops this session too
+            self.used = any(
+                n and not who.endswith("(preview)") for who, n in active.items()
+            )
             if not self.listen():
                 return
             self.status, self.error, self.problem = "starting", "", ""
@@ -1299,6 +1373,8 @@ class Controller:
         )
         return {
             "status": self.status,
+            # why the last session stopped: "no app" (no app used the camera any more) or "" (Stop)
+            "ended": self.ended,
             # the firmware date the webcam needs, and whether this installer writes it (the page's line before Start)
             "firmware": {
                 "need": self.firmware.need,
