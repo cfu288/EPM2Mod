@@ -79,6 +79,67 @@ def verdict_lines(checks: list[tuple[str, bool, str]]) -> list[str]:
     return out
 
 
+#: A check of a sealed camera run record that gives a plan line: a camera script's criterion (``CRITERION[SCRIPT:ID]``)
+#: or a check of the whole session (tests/e2e/test_camera_scripts.py). The webcam's checks give theirs in ``.read`` files.
+_RECORD_ID = re.compile(r"\[([^:\]]+):([^\]]+)\]$|^(LABEL|FLOW)$")
+
+
+def record_lines(doc: dict[str, Any], build: str, sha256: str) -> str:
+    """Return the summary lines of a sealed camera run record (``camruns``, docs/camera-runs/), as ``with_result`` reads.
+
+    Each check's verdict is recomputed from its stored values (``camruns.verdict``); a skipped check, such as an
+    accepted known issue's expected failure, gives no line. Each camera script gives the line 'the run ended with
+    status N' from its checks' stored ``status``; a record without one gives no status line, which ``result_problems``
+    refuses.
+
+    Raises:
+        BuildError: the record has a problem (``camruns.problems``), did not run on the camera, or is of another build
+            or firmware.
+    """
+    from . import camruns
+
+    why = camruns.problems(doc)
+    if doc.get("env") != "camera":
+        why.append(f"it ran on {doc.get('env')!r}, not the camera")
+    if doc.get("build") != build:
+        why.append(f"it is a run of {doc.get('build')}, not {build}")
+    if sha256 not in doc.get("build_sha256", []):
+        why.append(
+            f"it names other firmware ({', '.join(doc.get('build_sha256', []))})"
+        )
+    if why:
+        raise BuildError(f"the record {doc.get('name')}: " + "; ".join(why))
+    checks: list[tuple[str, bool, str]] = []
+    status: dict[tuple[str, int], None] = (
+        {}
+    )  # each script's statuses, in order: its checks share one
+    for c in doc["checks"]:
+        match = _RECORD_ID.search(c["id"])
+        verdict = camruns.verdict(c)
+        if match is None or verdict == "skipped":
+            continue
+        checks.append(
+            (
+                match.group(2) or match.group(3),
+                verdict == "passed",
+                c["reason"] or c["scenario"],
+            )
+        )
+        if match.group(1) and "status" in c:
+            status[(match.group(1), c["status"])] = None
+    lines = verdict_lines(checks) + [
+        f"the run ended with status {n}" for _, n in status
+    ]
+    return "\n".join([f"# {doc.get('name')}", *lines]) + "\n"
+
+
+def tested_line(paths: RepoPaths, build: str, text: str) -> str:
+    """Return the camera evidence line of a plan whose result passed: ``Tested: PATH SHA256 PASS`` of the plan as
+    written (tools/camera_evidence.py rule 2)."""
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return f"Tested: {paths.relative(plan_path(paths, build))} {digest} PASS"
+
+
 def invariants(text: str) -> list[str]:
     """Return the invariance criteria of a plan: ``INVARIANTS`` and any more rows its section Invariance has (FLOW)."""
     if "## Invariance" not in text:

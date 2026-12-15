@@ -11,7 +11,7 @@ A record (``SCHEMA``) holds:
   variant, or the one file the run names);
 - ``setup``: the computer and the camera's USB bus and port, read from the computer;
 - ``checks``: for each check its ``id``, ``scenario``, ``outcome`` (passed, failed or skipped), ``verdict``,
-  ``reason``, ``measures`` (each ``field``, ``measured``, ``expected``), and its side effects (``before``,
+  ``reason``, a camera script's end ``status`` (0: it ran to its end; absent for other checks), ``measures`` (each ``field``, ``measured``, ``expected``), and its side effects (``before``,
   ``after``, ``changed``, and ``samples`` with only the keys of ``SAMPLE_KEYS``);
 - ``before`` and ``after``: the first and the last snapshot of the session; ``wear``: ``used`` (``used`` of them)
   and ``budget``, each a value for each of ``COUNTERS``;
@@ -87,6 +87,7 @@ def make(
                 "scenario": r["scenario"],
                 "outcome": r["outcome"],
                 "reason": r["reason"],
+                **({"status": r["status"]} if r.get("status") is not None else {}),
                 "measures": r.get("measures", []),
                 "env": side.get("env", ""),
                 "before": side.get("before", {}),
