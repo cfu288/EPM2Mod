@@ -18,7 +18,7 @@ The webcam sends your camera's live view to a Mac over USB. Your own lenses then
 
 1. Switch the camera off. Plug its USB cable directly into the Mac (not into a hub or dock). Then switch the camera on.
 2. On the camera's USB screen, press up or down on the arrow pad to select **MTP**, then press **OK**.
-3. In your video app, choose **EPM2Mod E-PM2** as the camera. The webcam starts automatically, and the Webcam screen shows **Live in your call**.
+3. On the Webcam screen, select **Start**. Then choose **EPM2Mod E-PM2** as the camera in your video app.
    - Zoom: select the arrow next to **Start Video**, then choose **EPM2Mod E-PM2**.
    - Meet: choose it from Meet's camera list.
    - FaceTime: choose it from the **Video** menu at the top of the screen.
@@ -26,7 +26,7 @@ The webcam sends your camera's live view to a Mac over USB. Your own lenses then
    If EPM2Mod E-PM2 does not appear in the list, quit the video app and reopen it (for Meet, reload the tab).
 4. When you finish, select **Stop**. The camera's screen and settings return, and you can unplug it.
 
-For OBS, select **Start** instead of step 3.
+For OBS, select **Start** and add the OBS address from [Settings](#settings).
 
 ## Settings
 
