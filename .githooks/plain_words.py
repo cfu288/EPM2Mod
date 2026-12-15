@@ -108,7 +108,7 @@ def body_problems(body: str) -> list[str]:
 #: The four sentences that open a body, in this order, in its first paragraph.
 OPENERS = ("This PR ", "This was an issue because ", "These changes enable ", "We were able to do this by ")
 #: The only section headings of a body. Each is optional.
-SECTIONS = ("Things to know", "Implementation details", "Instructions")
+SECTIONS = ("Things to know", "Implementation details", "Instructions", "Demo")
 
 
 def format_problems(body: str) -> list[str]:

@@ -108,6 +108,10 @@ class FormatTests(unittest.TestCase):
             ),
             [],
         )
+        self.assertEqual(
+            plain_words.format_problems(OPENING + "\n\n## Demo\n\nNo user-visible change."),
+            [],
+        )
         self.assertEqual(plain_words.format_problems(""), [])
 
     def test_a_missing_or_misplaced_sentence_and_an_unknown_section_are_named(

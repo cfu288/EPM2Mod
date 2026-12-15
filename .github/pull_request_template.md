@@ -11,3 +11,7 @@ This PR <introduces|changes|fixes|removes> _. This was an issue because _. These
 ## Instructions
 
 <!-- The steps for the user or the developer who uses the change. Delete the section when there is nothing. -->
+
+## Demo
+
+<!-- What a user sees after the change: one emulator screenshot, camera photo or short screen recording (GIF or MP4) for each behavior. A menu change shows its emulator screenshot. A PR that changes only docs or tests writes "No user-visible change". -->
