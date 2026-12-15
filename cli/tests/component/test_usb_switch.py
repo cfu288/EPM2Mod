@@ -39,6 +39,21 @@ def shell_lines(link: object) -> list[str]:
     return [str(entry[1]) for entry in getattr(link, "log") if entry[0] == "shell"]
 
 
+class Restart(unittest.TestCase):
+    """``restart_camera``: save, restart and open again in the same USB mode, with no setting written."""
+
+    def test_mtp_restart(self) -> None:
+        camera = FakeCamera()
+        cam, said, _ = context(camera, "mtp")
+        old = cam.link
+        new = camrecipes.restart_camera(cam, "mtp", camera.open)
+        self.assertEqual(camera.usb, "mtp")
+        self.assertEqual([line for line in shell_lines(old) if not line.startswith("sdk")][-2:], ["prm psave 8", "file reboot"])
+        self.assertFalse(any("Set_Camera" in line for line in shell_lines(old)))
+        self.assertIsNotNone(new)
+        self.assertTrue(any(line.startswith("restart: back as mtp") for line in said))
+
+
 class Switch(unittest.TestCase):
     """The switch writes, saves, restarts and reads back, in that order, and stops with a clear error."""
 

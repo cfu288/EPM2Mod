@@ -330,7 +330,7 @@ def read_battery(cam: Cam) -> Battery:
         The level in % and the raw readings.
 
     Raises:
-        ReplyError: an answer lacks its field.
+        ReplyError: an answer lacks its field (a line that is not ``name : hex`` is skipped).
         UnavailableError: the link failed.
 
     Example:
@@ -340,12 +340,12 @@ def read_battery(cam: Cam) -> Battery:
     Camera:
         2026-12-13 over MTP: level 0x64, vbat16 0x2DF, vbat8 0xB7.
     """
-    fields: dict[str, int] = {}
-    for text in (camprim.pwr_level(cam.link), camprim.pwr_vbat(cam.link)):
-        for line in text.splitlines():
-            name, _, value = line.partition(":")
-            if value.strip():
-                fields[name.strip().lower()] = int(value.strip(), 16)
+    # _hex_fields skips a line another task printed into the answer, such as the accelerometer driver's
+    # "ACC:I2C NG? LIFE: 00000009" (string 0x7E4C41B7, printed by 0x7E458938; Mac run 021, 2026-12-15)
+    fields = {
+        **_hex_fields(camprim.pwr_level(cam.link)),
+        **_hex_fields(camprim.pwr_vbat(cam.link)),
+    }
     try:
         return Battery(fields["level"], fields["vbat16"], fields["vbat8"])
     except KeyError as missing:
@@ -614,6 +614,90 @@ class SwitchFailed(StartError):
     """The USB class switch stopped; the message says at which step and what to do."""
 
 
+def _reboot(
+    cam: Cam,
+    mode: str,
+    opener: Callable[[str], Transport | None],
+    timeout: float,
+    what: str = "usb-switch",
+) -> Transport | None:
+    """Restart the camera with ``file reboot`` after ``prm psave 8`` and open it again in ``mode``.
+
+    Raises:
+        SwitchFailed: the camera did not restart, or did not come back within ``timeout`` s.
+    """
+    try:
+        camprim.file_reboot(cam.link)
+    except UnavailableError:
+        pass  # expected: the camera leaves USB as it restarts
+    else:
+        raise SwitchFailed(
+            f"the camera answered file reboot and did not restart: unplug the cable and plug it in again, and "
+            f"it connects as {mode}"
+        )
+    with contextlib.suppress(UnavailableError, OSError):
+        cam.link.close()
+    cam.say(f"{what}: restarting")
+    start = cam.clock()
+    while True:
+        cam.wait(SWITCH_POLL)
+        try:
+            link = opener(mode)
+            break
+        except UnavailableError as error:
+            if cam.clock() - start >= timeout:
+                raise SwitchFailed(
+                    f"the camera did not come back as {mode} within {timeout:.0f} s ({error}): if its screen "
+                    f"is dark, unplug the cable and plug it in again; it connects as {mode}"
+                ) from None
+    cam.say(f"{what}: back as {mode} after {cam.clock() - start:.1f} s")
+    return link
+
+
+def restart_camera(
+    cam: Cam,
+    mode: str,
+    opener: Callable[[str], Transport | None],
+    timeout: float = SWITCH_WAIT,
+) -> Transport | None:
+    """Restart the camera with the cable left in and the USB mode kept (``prm psave 8``, ``file reboot``), and open
+    our session again over MTP. ``cam.link`` is closed.
+
+    It resets what the firmware keeps until power-off, such as a battery level word latched at 1 while the voltage
+    reads full (camera 2026-12-15: ``pwr level`` 1 -> 0x64, vbat8 0xD6 before and after).
+
+    Args:
+        cam: The recipe context on the open link in ``mode``; over MTP, live must hold our session.
+        mode: The link's USB mode: ``storage`` or ``mtp``.
+        opener: Opens a link in a mode (``camlink.connect``).
+        timeout: The longest wait for the camera to come back, in seconds.
+
+    Returns:
+        The new link; None when ``opener`` gave None.
+
+    Raises:
+        CardBusy: over MTP the camera kept writing to the card; nothing was sent.
+        SwitchFailed: the save did not answer status=0000, or the camera did not restart or come back in time.
+        UnavailableError: the link failed before the restart.
+    """
+    if mode == "mtp" and not wait_card_idle(cam):
+        raise CardBusy(
+            "the camera is still writing to the card",
+            {"media writing": 1},
+            "wait until the photo is saved, then run again",
+        )
+    answer = camprim.prm_psave_mode(cam.link)
+    if "status=0000" not in answer:
+        raise SwitchFailed(
+            f"prm psave 8 answered {answer.strip()!r}: the camera was not restarted"
+        )
+    cam.say("restart: settings saved (prm psave 8)")
+    link = _reboot(cam, mode, opener, timeout, "restart")
+    if link is not None and mode == "mtp":
+        open_session(Cam(link, cam.say, cam.wait, cam.clock))
+    return link
+
+
 def usb_switch(
     cam: Cam,
     now: str,
@@ -671,31 +755,7 @@ def usb_switch(
             f"takes effect at the next plug-in"
         )
     cam.say("usb-switch: settings saved (prm psave 8)")
-    try:
-        camprim.file_reboot(cam.link)
-    except UnavailableError:
-        pass  # expected: the camera leaves USB as it restarts
-    else:
-        raise SwitchFailed(
-            f"the camera answered file reboot and did not restart: unplug the cable and plug it in again, and "
-            f"it connects as {mode}"
-        )
-    with contextlib.suppress(UnavailableError, OSError):
-        cam.link.close()
-    cam.say("usb-switch: restarting")
-    start = cam.clock()
-    while True:
-        cam.wait(SWITCH_POLL)
-        try:
-            link = opener(mode)
-            break
-        except UnavailableError as error:
-            if cam.clock() - start >= timeout:
-                raise SwitchFailed(
-                    f"the camera did not come back as {mode} within {timeout:.0f} s ({error}): if its screen "
-                    f"is dark, unplug the cable and plug it in again; it connects as {mode}"
-                ) from None
-    cam.say(f"usb-switch: back as {mode} after {cam.clock() - start:.1f} s")
+    link = _reboot(cam, mode, opener, timeout)
     if link is None:
         cam.say(
             "usb-switch: USB Mode not read back: this computer has no shell in USB mode Storage without root"

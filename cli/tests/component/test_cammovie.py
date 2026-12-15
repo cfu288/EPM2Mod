@@ -360,6 +360,48 @@ class Refusals(unittest.TestCase):
         self.assertFalse(self.pressed(link))
 
 
+class BatteryGate(unittest.TestCase):
+    """The start's battery check acts only on readings that agree (Mac runs 020 and 021, 2026-12-15)."""
+
+    def test_an_unreadable_level_is_battery_unknown(self) -> None:
+        """Three answers with the accelerometer's line in place of the level: no refusal, a "battery unknown" line,
+        and the session starts."""
+        link, rec, said = camera()
+        link.level_answers = ["ACC:I2C NG? LIFE: 00000009"] * M.BATTERY_READS
+        rec.start()
+        self.assertTrue(any("battery unknown" in line for line in said))
+        self.assertTrue(self.pressed(link))
+
+    def test_one_unreadable_answer_is_read_again(self) -> None:
+        """One foreign answer, then the level: the start goes on with no "battery unknown"."""
+        link, rec, said = camera()
+        link.level_answers = ["ACC:I2C NG? LIFE: 00000009"]
+        rec.start()
+        self.assertFalse(any("battery unknown" in line for line in said))
+
+    def test_a_level_that_disagrees_with_the_voltage(self) -> None:
+        """Run 020: level 1 with vbat8 0xD6: BatteryLevelWrong (restart the camera), not "battery low"."""
+        link, rec, _ = camera()
+        link.battery, link.vbat8 = 1, 0xD6
+        with self.assertRaises(M.BatteryLevelWrong) as wrong:
+            rec.start()
+        self.assertNotIn("battery low", str(wrong.exception))
+        self.assertIn("switch the camera off and on", str(wrong.exception))
+        self.assertFalse(self.pressed(link))
+
+    def test_a_low_level_with_a_low_voltage(self) -> None:
+        """Level 5 with vbat8 0x90: LowBattery."""
+        link, rec, _ = camera()
+        link.battery, link.vbat8 = 5, 0x90
+        with self.assertRaises(M.LowBattery):
+            rec.start()
+
+    @staticmethod
+    def pressed(link: FakeLink) -> bool:
+        """True if the movie key was sent."""
+        return any(line.startswith("ui key skey 4617") for _, line in link.log)
+
+
 class Live(unittest.TestCase):
     """Back to live view after a shot."""
 

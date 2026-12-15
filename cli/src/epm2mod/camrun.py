@@ -247,9 +247,15 @@ def run(
             elif (
                 op.kind == "shell"
                 and PLAYBACK.fullmatch(op.args[0])
-                and (leaving or result.state == PLAYBACK_STATE)
+                and (
+                    leaving
+                    or (result.state == PLAYBACK_STATE and op.args[0].endswith(" 0"))
+                )
             ):
-                # a playback press in playback: the half press leaves instead; its release line sends nothing
+                # a playback press in playback: the half press leaves instead; its release line sends nothing. The
+                # press is judged at its down line only: the down opens playback before the release line (e2e run 2,
+                # 018: 0x3000 at release-3's release line), and a release left unsent kept the next half press from
+                # leaving playback
                 if op.args[0].endswith(" 0"):
                     _press(link, camprim.Key.SHUTTER_HALF, wait)
                     leaving = True

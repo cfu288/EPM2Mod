@@ -274,6 +274,138 @@ class EmulatorEnv(Env):
         shutil.rmtree(self.scratch, ignore_errors=True)
 
 
+class Recorded:
+    """A camera link that keeps the last command sent on it (``last``: op, args, sent and ended times) for the flight
+    recorder. Peeks are not commands here: the runner peeks the GUI state between every two of them. The recorder
+    reads through ``inner``, so its own peeks change nothing here."""
+
+    def __init__(self, inner: Any) -> None:
+        """Wrap ``inner``, a ``camlink.Transport``."""
+        object.__setattr__(self, "inner", inner)
+        object.__setattr__(self, "last", {})
+
+    def __getattr__(self, name: str) -> Any:
+        """The inner link's attribute; its commands record themselves in ``last`` first."""
+        value = getattr(self.inner, name)
+        if name not in ("live", "shell", "read", "close"):
+            return value
+
+        def sent(*args: Any) -> Any:
+            last = {"op": name, "args": args, "sent": round(time.time(), 3)}
+            object.__setattr__(self, "last", last)
+            try:
+                return value(*args)
+            finally:
+                last["ended"] = round(time.time(), 3)
+
+        return sent
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        """Set it on the inner link (the layers set its state there)."""
+        setattr(self.inner, name, value)
+
+
+#: What the flight recorder peeks each second: name -> (uncached address, bytes). V = the firmware code that reads or
+#: writes the word (stock 1.6, block 0), I = its meaning inferred from that code.
+FLIGHT_WORDS = {
+    "gui": (camprim.GUI_STATE, 2),
+    "media_writing": (camprim.MEDIA_WRITING, 4),
+    # TAKE_FUNC_CP's state word 0x6051629C (V: written by TAKE_FUNC_CP 0x7E5996F8, e.g. 0x7E5996B9, 0x7E5998D1)
+    "take_func_cp": (0xA051629C, 4),
+    # the battery check's words 0x60503A38-47; +2 the level `pwr level` prints (V: 0x7E53A340 reads 0x60503A3A)
+    "battery": (0xA0503A38, 16),
+    # the power block 0x604154E0-503: +4 a byte the power path reads (V: 0x7E45D41A), +6 the power-on factor
+    # (V: 0x7E45D407), +0x18 to +0x23 the image sensor's temperature state and readings (V: `per ccdtemp`,
+    # 0x7E45DCFA-0x7E45DD99)
+    "power": (0xA04154E0, 0x24),
+    # the value the firmware logs as "SLEEP TIMER(%d)" (V: stored at 0x602B205C by 0x7E997D16; I: the sleep setting)
+    "sleep_timer": (0xA02B205C, 4),
+}
+
+
+class FlightRecorder:
+    """The host's record of the camera's last state before a drop: while a camera session is open, a thread samples
+    every ``PERIOD`` s and appends one JSON line to ``path``, flushed at once, so the file outlives the camera.
+
+    Each line: the time, the last command sent (``Recorded.last``) and the suite's last mark (the script step), then
+    the ``FLIGHT_WORDS`` and the Debug Log records written to the RAM rings since the last sample, decoded. Peeks only:
+    no shell line, so no ``live`` (over MTP only a shell line needs live first). A sample skips the camera while the
+    link is released or busy (``CameraEnv.lock``: a USB switch, a snapshot), and reads only the GUI and the write
+    flag while the camera writes a photo. A failed read is written as the line's ``error`` and the thread goes on: a
+    drop shows as the first error line after the last good one.
+    """
+
+    PERIOD = 1.0
+
+    def __init__(self, env: CameraEnv, path: Path, words: Any) -> None:
+        """Open ``path`` for appending and start sampling ``env``'s link; ``words`` decodes the Debug Log."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.env, self.path, self.words = env, path, words
+        self.file = path.open("a", encoding="utf-8")
+        self.rings: Any = None
+        self.rings_link: Any = None
+        self.stopped = threading.Event()
+        self.thread = threading.Thread(target=self._loop, daemon=True)
+        self.thread.start()
+
+    def _loop(self) -> None:
+        """Sample until ``stop``."""
+        while not self.stopped.wait(self.PERIOD):
+            self.sample()
+
+    def _read(self, link: Any) -> dict[str, Any]:
+        """The words and the new log records, on ``link`` (the inner link: not counted as commands)."""
+        from epm2mod import camrun
+
+        out: dict[str, Any] = {}
+        for name, (address, length) in FLIGHT_WORDS.items():
+            data = camprim.peek(link, address, length)
+            value = int.from_bytes(data, "little")
+            out[name] = (
+                hex(value) if name == "gui" else value if length <= 4 else data.hex()
+            )
+            if name == "media_writing" and value:
+                return out  # the camera writes a photo: nothing more until it ends
+        if (
+            self.rings_link is not link
+        ):  # a new link (a USB switch, a released link back): count from now
+            self.rings, self.rings_link = camrun.Rings(link, self.words), link
+        out["log"] = self.rings.poll()
+        out["log_lost"] = self.rings.lost
+        return out
+
+    def sample(self) -> dict[str, Any]:
+        """Take one sample, append it to the file and flush it; return it."""
+        link = self.env.link
+        out: dict[str, Any] = {
+            "t": round(time.time(), 3),
+            "last": dict(getattr(link, "last", {})),
+            "mark": self.env.marks[-1]["event"] if self.env.marks else "",
+        }
+        if link is None:
+            out["skipped"] = "link released"
+        elif not self.env.lock.acquire(blocking=False):
+            out["skipped"] = "link busy"
+        else:
+            try:
+                out.update(self._read(getattr(link, "inner", link)))
+            except (
+                Exception
+            ) as error:  # a lost link is the record's point, not a crash of the session
+                out["error"] = f"{type(error).__name__}: {error}"
+            finally:
+                self.env.lock.release()
+        self.file.write(json.dumps(out, default=str) + "\n")
+        self.file.flush()
+        return out
+
+    def stop(self) -> None:
+        """End the thread and close the file."""
+        self.stopped.set()
+        self.thread.join()
+        self.file.close()
+
+
 class CameraEnv(Env):
     """The E-PM2 over the cable, on the machine it is plugged into: the cable runner, with our session in USB mode MTP
     shooting from the computer (live 1) so the camera shows still live view, keys and the shell answer. The camera is
@@ -296,9 +428,10 @@ class CameraEnv(Env):
         self.switches = 0
         self.link: Any
         try:
-            self.mode, self.link = (
+            self.mode, opened = (
                 ("mtp", link) if link else camlink.connect_any(self.allow)
             )
+            self.link = Recorded(opened)
         except (
             Exception
         ) as error:  # no camera, no agent, no USB backend: every camera check says why
@@ -320,11 +453,25 @@ class CameraEnv(Env):
             self.link.close()
             pytest.exit(f"camera: {why}", returncode=2)
         self.build = found
+        #: the flight recorder (``FlightRecorder``), on the camera only: the self-check's fake camera has none
+        self.flight: FlightRecorder | None = None
+        if not link:
+            from epm2mod import paths, scriptlab
+            from epm2mod.eventlog import load_dictionary
+
+            repo = paths.RepoPaths(ROOT)
+            stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+            self.flight = FlightRecorder(
+                self,
+                REPORTS / f"flight-{stamp}.jsonl",
+                load_dictionary(scriptlab.build_events(repo, repo.build(found))),
+            )
         self.setup_read = local_setup()
         self.started = time.monotonic()
         self.connects = 1
         self.found = self.mode  # the USB mode the session gives back at its end
         self.switch("mtp")
+        self.recover_battery()
         camrecipes.start_shooting(self.cam)
         #: the full menu's remembered place at the session's start: close() puts it back (the walks and the
         #: menu-home step before each script move it)
@@ -336,11 +483,40 @@ class CameraEnv(Env):
         #: the settings table before and after each script (SETS)
         self.tables: dict[str, tuple[str, str]] = {}
 
+    def recover_battery(self) -> None:
+        """Restart the camera with the cable in when its battery level word disagrees with the voltage.
+
+        The firmware latched the level at 1 while vbat8 read 0xD6 (Mac run 020, 2026-12-15) and then refused the
+        shutter; ``prm psave 8`` with ``file reboot`` brought it back to 100. Both readings go in the marks.
+        """
+        from epm2mod import cammovie
+
+        if self.cam is None:  # Storage with no shell here: nothing to read
+            return
+        cam = self.cam
+        try:
+            battery = camrecipes.read_battery(cam)
+        except camprim.ReplyError:
+            return  # unreadable: the session's own checks say so
+        if (
+            battery.level >= cammovie.BATTERY_MIN
+            or battery.vbat8 < cammovie.VBAT8_CHARGED
+        ):
+            return
+        self.mark(
+            f"battery level {battery.level} with vbat8 0x{battery.vbat8:X}: restart"
+        )
+        with self.lock:
+            self.link = camrecipes.restart_camera(cam, "mtp", self.opener)
+            self.cam = camrecipes.Cam(self.link, say=self.said.append)
+        self.mark(f"battery after the restart: {camrecipes.read_battery(self.cam)}")
+
     def opener(self, mode: str) -> Any:
         """A new link in USB mode ``mode`` (``camlink.connect``)."""
         from epm2mod import camlink
 
-        return camlink.connect(self.allow, mode)
+        link = camlink.connect(self.allow, mode)
+        return None if link is None else Recorded(link)
 
     def switch(self, mode: str) -> None:
         """Switch the camera to USB mode ``mode`` with the cable left in; nothing when it is in that mode.
@@ -367,6 +543,7 @@ class CameraEnv(Env):
         """
         from epm2mod import camprim
 
+        self.recover_battery()
         self.mark("link released")
         with self.lock:
             with contextlib.suppress(Exception):  # the link may be gone already
@@ -474,8 +651,10 @@ class CameraEnv(Env):
                 )
                 for i in written
             }
-            # the scripts' key paths start from Shooting Menu 1's tab, wherever the last script left the menu
+            # the scripts' key paths start from Shooting Menu 1's tab, wherever the last script left the menu; a
+            # session left in playback leaves it first (e2e run 2, 018: regression-lss stopped at 0x3000 from release-3)
             first = len(self.said)
+            camrun.to_live_view(self.link, time.sleep, camrun.PACE)
             camrecipes.to_menu_home(self.cam)  # type: ignore[arg-type]
             menu_home = self.said[first:]
             before = {"table": settings_table(self.settings()), **self.snapshot()}
@@ -597,11 +776,10 @@ class CameraEnv(Env):
         return self.results[name]
 
     def photos(self, name: str, new: list[int]) -> list[dict[str, Any]]:
-        """Fetch the run's new files over MTP into the report folder; each with its name, size and, for a JPEG, its
-        EXIF ImageDescription (the film simulation's name), ISO and exposure time (s).
+        """Move the run's new files over MTP into the report folder (``keep_and_delete``: the card ends as it started,
+        e2e run 2, 018: six photos stayed); each with its name, size and, for a JPEG, its EXIF ImageDescription (the
+        film simulation's name), ISO and exposure time (s).
         """
-        import io
-
         from PIL import Image
 
         out = []
@@ -618,10 +796,12 @@ class CameraEnv(Env):
                 "name": info.name,
                 "size": info.size,
             }
+            entry["deleted"] = (
+                keep_and_delete(self.link, handle, info.size, folder / info.name)
+                == 0x2001
+            )
             if info.name.upper().endswith(".JPG"):
-                data = camprim.read_object(self.link, handle, info.size)
-                (folder / info.name).write_bytes(data)
-                exif = Image.open(io.BytesIO(data)).getexif()
+                exif = Image.open(folder / info.name).getexif()
                 entry["description"] = str(exif.get(0x010E, "")).strip()
                 entry["iso"] = exif.get_ifd(0x8769).get(0x8827)
                 exposure = exif.get_ifd(0x8769).get(0x829A)
@@ -632,6 +812,8 @@ class CameraEnv(Env):
     def close(self) -> None:
         """Write back the session's start table (``restore.txt`` in REPORTS lists what was done), end our session and
         the link, and give the camera back in the USB mode it was found in."""
+        if self.flight is not None:
+            self.flight.stop()
         if self.link is None:
             return
         if self.mode == "mtp":

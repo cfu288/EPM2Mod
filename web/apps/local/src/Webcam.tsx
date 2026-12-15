@@ -15,7 +15,7 @@ import {
   sentence,
   stepOneLead,
   type WebcamState,
-} from './webcam'
+} from './webcamFlow'
 
 const DOWNLOAD = `${REPO}/releases/latest`
 const primary =

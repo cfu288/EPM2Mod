@@ -150,6 +150,23 @@ def test_playback_opens_and_a_half_press_leaves_it() -> None:
     assert sent == ["ui key skey 135 0", "ui key skey 135 1", "ui key skey 256 0", "ui key skey 256 1"]
 
 
+def test_the_release_line_of_the_press_that_opened_playback_is_sent() -> None:
+    """e2e run 2, 018, release-3 line 107: the camera was in playback (0x3000) already at the release line of the
+    press that opened it, the runner left that release unsent, and the half press for the next playback press did not
+    leave playback. The press is judged at its down line: the release goes out and the next press leaves playback."""
+    camera = still()
+    link = camera.link()
+    test = source(
+        "  shell ui key skey 135 0\n  wait 0.3\n  shell ui key skey 135 1\n  wait 3\n"
+        "  shell ui key skey 135 0\n  wait 0.3\n  shell ui key skey 135 1\n  wait 2\n  expect state == 0x5100 [A]\n"
+    )
+    run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
+    assert run.results[2].state == camrun.PLAYBACK_STATE  # line 107's state: playback before the release line
+    assert run.status == 0 and camscript.verdicts(test, run)[1] == {"A": camscript.PASS}, notes.lines
+    sent = [x[1] for x in link.log if x[0] == "shell" and "skey" in x[1]]
+    assert sent == ["ui key skey 135 0", "ui key skey 135 1", "ui key skey 256 0", "ui key skey 256 1"]
+
+
 def test_the_usb_screen_after_info_in_playback_gets_live_1() -> None:
     """Camera 2026-12-14: after INFO in playback the half press dropped our session to the USB screen (0x6005); live 1
     gave it back. The runner sends live 1 there and goes on in still live view."""
