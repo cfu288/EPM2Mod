@@ -248,6 +248,9 @@ def pytest_runtest_makereport(
             )
         ).removeprefix("test_"),
         "reason": reason,
+        "status": props.get(
+            "status"
+        ),  # a camera script's end status (tests/e2e/test_camera_scripts.py)
         "side_effects": (
             json.loads(str(props["side_effects"])) if "side_effects" in props else None
         ),

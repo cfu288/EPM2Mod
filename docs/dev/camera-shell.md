@@ -192,6 +192,12 @@ To check the battery before a long run, connect the camera in USB mode MTP and r
 prints the level in % and the raw voltage readings vbat16 and vbat8. The level stays at 100 for most of a charge, so
 the raw readings show the discharge first.
 
+### camera label
+
+To check which build the camera runs, connect it in USB mode MTP and run `uv run epm2mod camera label`. It reads the
+build label from the camera's memory and prints it, like `2027.02.15`, or `none` for Olympus's own firmware. It
+writes nothing to the camera.
+
 ### camera usb-mode
 
 To switch the camera's USB Mode from the computer, connect it in USB mode MTP and run
@@ -314,7 +320,7 @@ Expect `counters.USF` (dust reduction, inferred) and battery readings to change 
 
 ### Check that a flash took
 
-The build label sits at `0x7EBB2FEC` as UTF-16LE (`data/specs/build-label.json`). Dump and inspect it:
+The build label sits at `0x7EBB2FEC` as UTF-16LE (`data/specs/build-label.json`). In USB mode MTP, `epm2mod camera label` prints it. In USB mode Storage, dump and inspect it:
 
 ```text
 send file cd /

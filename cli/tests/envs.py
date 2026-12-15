@@ -103,6 +103,8 @@ class ScriptResult:
     verdicts: dict[str, str] = field(default_factory=dict)
     #: the emulator's lab run folder (its card after the run: cardout/), for the screen copies to compare with
     lab: Path | None = None
+    #: the run's end status (0: it ran to its end), on the camera; the record keeps it for ``release record``
+    status: int | None = None
 
 
 class Env:
@@ -478,6 +480,8 @@ class CameraEnv(Env):
         self.menu_place = camrecipes.menu_cursor(self.cam)
         #: the settings table at the session's start: close() writes every difference back (SIGINT included)
         self.start_table = self.table()
+        #: the counters at the session's start (shutter, card files): the whole session's FLOW starts here
+        self.start = self.snapshot()
         self.scratch = Path(tempfile.mkdtemp(prefix="epm2-camera-"))
         self.results: dict[str, ScriptResult] = {}
         #: the settings table before and after each script (SETS)
@@ -772,7 +776,9 @@ class CameraEnv(Env):
             )
             # the cable's lines go to the terminal for every run, passed or not, so a pass is recorded with them
             print(f"{name}: the cable's lines\n{text}", file=sys.__stderr__)
-            self.results[name] = ScriptResult(run.status == 0, text, set(), per)
+            self.results[name] = ScriptResult(
+                run.status == 0, text, set(), per, status=run.status
+            )
         return self.results[name]
 
     def photos(self, name: str, new: list[int]) -> list[dict[str, Any]]:
