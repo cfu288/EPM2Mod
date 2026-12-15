@@ -23,6 +23,12 @@ from epm2mod import camshell
 
 #: Disable IBIS images of builds that passed hookcheck, boot-test and update-path-test: sha256 -> (build, label).
 KNOWN = {
+    # flashed and run 2026-12-13 (docs/camera-log/2026-12-13-webcam-2.md on rebuild/webcam); emulator 2026-12-15:
+    # update-path-test PASS, boot-test differs only in webcam-2.json's declared Disable IBIS lines
+    "01fd8cf0c6f324b5e81847227c278ba28502ef6f8d7f6b63254996cef8d1dd2b": (
+        "webcam-2",
+        "2027.02.04",
+    ),
     "23080b8e33491050ddfe3473fd36b8a866d3a970d3b3e92cabe3f2bc03ef6399": (
         "webcam-5",
         "2027.02.07",
