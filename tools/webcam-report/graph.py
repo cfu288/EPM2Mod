@@ -44,7 +44,8 @@ def series(report: dict[str, Any]) -> dict[str, Any]:
         "sensor": [celsius(r["sensor"]) for r in rows],
         "warn": celsius(rows[0]["warn"]) if rows else None,
         "lock": celsius(rows[0]["lock"]) if rows else None,
-        "vbat16": [r["vbat16"] for r in rows],
+        # the level word: a session reads no voltage (cammovie.MovieRecorder.battery)
+        "battery": [r.get("battery_level") for r in rows],
         "fps": [r["fps"] for r in rows],
         "gap": [r["gap"] for r in rows],
         "warning": any(r["state"] in ("WARNING", "LOCK") for r in rows),
@@ -180,8 +181,8 @@ def draw(report: dict[str, Any], out: Path) -> None:
             )
     heat.set_ylabel("°C")
     heat.legend(loc="lower right", frameon=False)
-    battery.plot(s["minutes"], s["vbat16"], color=BODY, lw=2)
-    battery.set_ylabel("battery vbat16\n(raw)")
+    battery.plot(s["minutes"], s["battery"], color=BODY, lw=2)
+    battery.set_ylabel("battery level\n(%)")
     rate.plot(s["minutes"], s["fps"], color=BODY, lw=2)
     rate.set_ylabel("pictures a\nsecond")
     gap.plot(s["minutes"], s["gap"], color=BODY, lw=2)
