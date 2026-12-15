@@ -34,7 +34,7 @@ def report(minutes: int = 240, warm_to: int = 120) -> dict:
                 "state": "WARNING" if raw <= 0xC5 else "SAFE",
                 "warn": 0xC5,
                 "lock": 0xB0,
-                "vbat16": 0x340 - m // 4,
+                "battery_level": 100,
                 "fps": 29.97,
                 "gap": 0.05,
                 "heap": {
