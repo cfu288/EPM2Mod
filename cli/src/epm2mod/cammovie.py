@@ -549,7 +549,11 @@ class MovieRecorder:
         counts = camrecipes.read_heap(self.cam)
         if not self.heap_checked:
             self.heap_checked = True
-            shell = camrecipes.heap_counts(camprim.sc_heapshow(self.link))
+            try:
+                shell = camrecipes.heap_counts(camprim.sc_heapshow(self.link))
+            except camprim.ReplyError as error:
+                self._say(f"heap: sc heapshow unreadable ({error}); not compared")
+                return counts
             differ = {
                 k: (v, shell.get(k)) for k, v in counts.items() if shell.get(k) != v
             }
