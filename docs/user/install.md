@@ -1,12 +1,12 @@
 # Install
 
 <!-- BEGIN GENERATED: pinned-build -->
-`install` on the command line writes the firmware **`myset-panel-14`**, with every feature in the [feature list](../../README.md#added-features). It passed its camera test on 2026-12-11 ([camera log](../camera-log/)). The installer writes the firmware of its release.
+`install` on the command line writes the firmware **`webcam-7-pin-hole-wb`**, with every feature in the [feature list](../../README.md#added-features). It passed its camera test on 2026-12-15 ([camera log](../camera-log/)). The installer writes the firmware of its release.
 
 | | sha256 |
 |---|---|
 | Stock firmware, `OLY_E_101_1600_0000_0000.BIN` | `34d339ac3986ba8c10f494dbe2e4ae8f143ebf5bbfaa356e3ff9b7f40fc3e300` |
-| Firmware that `install` writes, `myset-panel-14` | `1ea258a6775d1ded2930be0fdb7a136b1e000e5ad27c8f617d8a912a78c48873` |
+| Firmware that `install` writes, `webcam-7-pin-hole-wb` | `323a53c74b421227976b70def7d46eb29e39e1eef9babd82d9753a62d24b0f79` |
 
 A release holds this firmware with the day of the release on the Firmware screen. Its sha256 is then another one: the release notes give both.
 <!-- END GENERATED: pinned-build -->
