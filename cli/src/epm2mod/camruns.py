@@ -120,7 +120,9 @@ def make(
 
 
 def problems(doc: Run) -> list[str]:
-    """What is wrong with a record: its schema or seal, a verdict or the wear that its values do not give."""
+    """What is wrong with a record: its schema or seal, a verdict or the wear that its values do not give, and a check
+    that failed. A declared expected failure (pytest's xfail, as W13's accepted known issue) is stored as skipped.
+    """
     if doc.get("schema") != SCHEMA:
         return [f"the schema is {doc.get('schema')!r}, not {SCHEMA}"]
     if doc.get("sha256") != digest(doc):
@@ -131,6 +133,9 @@ def problems(doc: Run) -> list[str]:
             out.append(
                 f"{c['id']}: the verdict is {c['verdict']}, its values give {verdict(c)}"
             )
+    failed = [c["id"] for c in doc["checks"] if verdict(c) == "failed"]
+    if failed:
+        out.append("failed: " + ", ".join(failed))
     wear = doc["wear"]
     if wear["used"] != used(doc["before"], doc["after"]):
         out.append("the wear does not match the first and the last snapshot")
@@ -156,11 +161,6 @@ def release_problems(folder: Path, build: str, shas: list[str]) -> list[str]:
             why.append(f"it ran on {doc.get('env')!r}, not the camera")
         if not doc.get("checks"):
             why.append("it holds no check")
-        failed = [
-            c["id"] for c in doc.get("checks", []) if c.get("verdict") == "failed"
-        ]
-        if failed:
-            why.append("failed: " + ", ".join(failed))
         if not why:
             return []
         seen.append(f"{path.name}: " + "; ".join(why))

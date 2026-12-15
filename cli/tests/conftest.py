@@ -275,13 +275,16 @@ def pytest_terminal_summary(terminalreporter: Any, config: pytest.Config) -> Non
             f"{r['id']:<16} {r['scenario']:<62} {r['outcome'].upper():<7} {what}"
         )
     if config.getoption("record"):
-        path = write_record(
-            config.getoption("record"),
-            config.stash.get(BUILD, "") or config.getoption("build") or _pinned(),
-            config.getoption("sha256"),
-            results,
-        )
-        terminalreporter.line(f"record: {path}")
+        try:
+            path = write_record(
+                config.getoption("record"),
+                config.stash.get(BUILD, "") or config.getoption("build") or _pinned(),
+                config.getoption("sha256"),
+                results,
+            )
+            terminalreporter.line(f"record: {path}")
+        except ValueError as error:
+            terminalreporter.line(f"record: not written, {error}")
     if config.getoption("checks_json"):
         Path(config.getoption("checks_json")).write_text(
             json.dumps(results, indent=1, default=str)
@@ -295,7 +298,11 @@ def write_record(
     results: list[dict[str, Any]],
     root: Path = HERE.parents[1],
 ) -> Path:
-    """Write the sealed record of the session's checks (epm2mod.camruns) into ``root`` and return its path."""
+    """Write the sealed record of the session's checks (epm2mod.camruns) into ``root`` and return its path.
+
+    Raises:
+        ValueError: the record has a problem (``camruns.problems``), such as a failed check; nothing is written.
+    """
     import datetime
 
     from envs import BUDGETS, Budget
@@ -330,6 +337,8 @@ def write_record(
         results,
         budget,
     )
+    if why := camruns.problems(doc):
+        raise ValueError("; ".join(why))
     path = root / "docs" / "camera-runs" / f"{day}-{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(doc, indent=1, default=str) + "\n")

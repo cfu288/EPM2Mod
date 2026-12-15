@@ -137,5 +137,23 @@ class WebcamRecord(unittest.TestCase):
         self.assertEqual(camruns.release_problems(path.parent, "b", [SHA]), [])
 
 
+class ClearNewFiles(unittest.TestCase):
+    """021 to 027 left their tether photos on the card (60 files to 87): a webcam check's end deletes its new files."""
+
+    def test_new_files_go_once_copied_and_older_files_stay(self) -> None:
+        from fakecam import FakeCamera
+
+        camera = FakeCamera({"P1010001.JPG": b"old"})
+        link = camera.link()
+        before = set(T._card(link))
+        camera.card.update({"P1010002.JPG": b"jpeg", "P1010002.ORF": b"raw!"})
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "P1010002.JPG").write_bytes(b"jpeg")  # the tether's copy; the ORF has none and is copied
+            self.assertEqual(T.clear_new_files(link, before, folder), [])
+            self.assertEqual((folder / "P1010002.ORF").read_bytes(), b"raw!")
+        self.assertEqual(sorted(camera.card), ["P1010001.JPG"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -222,6 +222,7 @@ def test_tether(env: Env, measure: Measure) -> None:
     env.need("cam")
     folder = REPORTS / "tether"
     report = REPORTS / "tether-session.json"
+    card = set(_card(env.link))  # type: ignore[attr-defined]
     cli = ["uv", "run", "epm2mod", "camera", "webcam", "--port", str(PORT)]
     cli += ["--seconds", str(TETHER_S), "--tether", str(folder)]
     cli += ["--shoot", str(TETHER_SHOTS), "--report", str(report)]
@@ -245,6 +246,7 @@ def test_tether(env: Env, measure: Measure) -> None:
         "tether checks", checks, {name: "PASS" for name in checks} or {"any": "PASS"}
     )
     measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
+    measure("the session's files left on the card", clear_new_files(env.link, card, folder), [])  # type: ignore[attr-defined]
 
 
 def _pause(name: str, measure: Measure) -> None:
@@ -279,6 +281,7 @@ def test_photo_steps(env: Env, measure: Measure) -> None:
     env.need("cam")
     folder = REPORTS / "photo-steps"
     report = REPORTS / "photo-steps-session.json"
+    card = set(_card(env.link))  # type: ignore[attr-defined]
     cli = ["uv", "run", "python", str(Path(__file__).with_name("photo_steps.py"))]
     cli += ["--port", str(PORT), "--seconds", str(STEPS_S), "--tether", str(folder)]
     cli += ["--shoot", str(STEPS_SHOTS), "--report", str(report)]
@@ -306,6 +309,7 @@ def test_photo_steps(env: Env, measure: Measure) -> None:
     measure("photos with their steps timed", len(whole), STEPS_SHOTS)
     measure("tracebacks", saved["stderr"].count("Traceback"), 0)
     measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
+    measure("the session's files left on the card", clear_new_files(env.link, card, folder), [])  # type: ignore[attr-defined]
 
 
 @WEBCAM
@@ -313,6 +317,36 @@ def test_photo_steps(env: Env, measure: Measure) -> None:
 def test_photo_steps_pause(measure: Measure) -> None:
     """After each photo of test_photo_steps, my stream comes back within 5 s (W13)."""
     _pause("photo-steps", measure)
+
+
+def _card(link: Any) -> dict[str, tuple[int, int]]:
+    """The card's files over MTP: name -> (handle, size)."""
+    out = {}
+    for handle in camprim.object_handles(link):
+        info = camprim.object_info(link, handle)
+        out[info.name] = (handle, info.size)
+    return out
+
+
+def clear_new_files(link: Any, before: set[str], folder: Path) -> list[str]:
+    """Delete from the card each file that is not in ``before`` (names, as handles may change between sessions), once
+    it is whole in ``folder`` (the tether's copy, else ``envs.keep_and_delete`` copies it): the card ends as it
+    started (021 to 027 left 27 photos and a movie). Returns the names left on the card.
+    """
+    camprim.objsync(link)
+    left = []
+    for name, (handle, size) in sorted(_card(link).items()):
+        if name in before:
+            continue
+        copy = folder / name
+        answer = (
+            camprim.delete_object(link, handle)
+            if copy.exists() and copy.stat().st_size == size
+            else envs.keep_and_delete(link, handle, size, copy)
+        )
+        if answer != camlink.OK:
+            left.append(name)
+    return left
 
 
 def _movies(link: Any) -> dict[str, tuple[int, int]]:
