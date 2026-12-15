@@ -137,10 +137,10 @@ describe('the end-to-end criteria (DESIGN.md section 13)', () => {
   it('X22: a camera that stops answering names the battery as well as the cable', () => {
     expect(sentence(at({ status: 'waiting' }))).toMatch(/cable came out, or its battery is empty/)
   })
-  it('X9, X13, X15: the live state names the dark screen, the photo pause and what a closed tab does', () => {
+  it('X9, X15: the live state names the dark screen and what a closed tab does, and no untested photo path', () => {
     const text = detail(at({ status: 'streaming' }))
     expect(text).toContain('screen stays dark')
-    expect(text).toContain('about 4 seconds')
+    expect(text).not.toMatch(/shutter|pauses/)
     expect(text).toMatch(/close this tab first, the webcam keeps running.*select Stop/)
   })
   it('X5, X24: a firmware problem gets no "Then select Start", other problems get one', () => {
