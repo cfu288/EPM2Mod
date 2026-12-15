@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useSyncExternalStore } from 'react'
 import { api } from './api'
-import { alarming, detail, initialWebcam, reduceWebcam, running, sentence, type WebcamState } from './webcam'
+import { alarming, detail, initialWebcam, reduceWebcam, running, sentence, type WebcamState } from './webcamFlow'
 
 const primary =
   'btn bg-ink hover:text-ink disabled:bg-rule justify-center px-6 py-3 text-base text-white hover:bg-white'
