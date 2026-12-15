@@ -134,9 +134,9 @@ def test_a_screen_grab_is_written_over_mtp_in_each_run() -> None:
     assert len(camera.card["EPM2S6A.BIN"]) == 2150400
 
 
-def test_playback_opens_and_a_half_press_leaves_it() -> None:
+def test_playback_opens_and_live_1_leaves_it() -> None:
     """e2e run 1 stopped at the playback key. Over the cable it opens playback (0x3000); the script's second playback
-    press, which left the camera in playback over the cable, is sent as a half press, which gave live view."""
+    press, which left the camera in playback over the cable, is sent as live 1, which gave live view."""
     camera = still()
     link = camera.link()
     test = source(
@@ -147,38 +147,44 @@ def test_playback_opens_and_a_half_press_leaves_it() -> None:
     assert run.status == 0, notes.stopped
     assert camscript.verdicts(test, run)[1] == {"A": camscript.PASS}
     sent = [x[1] for x in link.log if x[0] == "shell" and "skey" in x[1]]
-    assert sent == ["ui key skey 135 0", "ui key skey 135 1", "ui key skey 256 0", "ui key skey 256 1"]
+    assert sent == ["ui key skey 135 0", "ui key skey 135 1"] and 1 in link.lived
 
 
-def test_the_release_line_of_the_press_that_opened_playback_is_sent() -> None:
-    """e2e run 2, 018, release-3 line 107: the camera was in playback (0x3000) already at the release line of the
-    press that opened it, the runner left that release unsent, and the half press for the next playback press did not
-    leave playback. The press is judged at its down line: the release goes out and the next press leaves playback."""
+def test_release_3_line_107_leaves_playback_after_info() -> None:
+    """The Mac, 018 and 028 (2026-12-15), release-3 lines 70-107: the playback press opened playback (0x5100, 0x0002,
+    0x3000), three INFO presses, then a playback press at 0x3000 sent as a half press left the GUI at 0x3000, and so
+    did 127 s of half presses at the run's end; live 1 gave 0x5100. The fake replays those states: the press at line
+    107 goes out as live 1, and the walk to RAW Data Edit starts from still live view."""
     camera = still()
     link = camera.link()
+    info = "  key INFO\n  wait 2\n"
     test = source(
         "  shell ui key skey 135 0\n  wait 0.3\n  shell ui key skey 135 1\n  wait 3\n"
-        "  shell ui key skey 135 0\n  wait 0.3\n  shell ui key skey 135 1\n  wait 2\n  expect state == 0x5100 [A]\n"
+        + info * 3
+        + "  get 447\n  shell ui key skey 135 0\n  wait 0.3\n  shell ui key skey 135 1\n  wait 2\n"
+        "  get 447\n  expect state == 0x5100 [A]\n"
     )
     run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
-    assert run.results[2].state == camrun.PLAYBACK_STATE  # line 107's state: playback before the release line
-    assert run.status == 0 and camscript.verdicts(test, run)[1] == {"A": camscript.PASS}, notes.lines
+    assert run.status == 0, notes.stopped
+    assert camscript.verdicts(test, run)[1] == {"A": camscript.PASS}, notes.lines
+    states = [hex(run.results[i].state) for i in sorted(run.results)]
+    assert states[4:12] == ["0x3000"] * 8  # INFO in playback, as on the camera
     sent = [x[1] for x in link.log if x[0] == "shell" and "skey" in x[1]]
-    assert sent == ["ui key skey 135 0", "ui key skey 135 1", "ui key skey 256 0", "ui key skey 256 1"]
+    assert "ui key skey 256 0" not in sent and sent.count("ui key skey 135 0") == 1
 
 
-def test_the_usb_screen_after_info_in_playback_gets_live_1() -> None:
-    """Camera 2026-12-14: after INFO in playback the half press dropped our session to the USB screen (0x6005); live 1
-    gave it back. The runner sends live 1 there and goes on in still live view."""
+def test_a_half_press_after_info_does_not_leave_the_fake_playback() -> None:
+    """The fake keeps the camera's state: after INFO in playback a half press leaves the GUI at 0x3000 (028), so a
+    runner that went back to the half press fails here."""
     camera = still()
     link = camera.link()
-    test = source(
-        "  shell ui key skey 135 0\n  shell ui key skey 135 1\n  key INFO\n"
-        "  shell ui key skey 135 0\n  shell ui key skey 135 1\n  get 447\n  expect state == 0x5100 [A]\n"
-    )
-    run, notes = camrun.run(link, test, FORM, WORDS, wait=lambda _: None)
-    assert camscript.verdicts(test, run)[1] == {"A": camscript.PASS}
-    assert 1 in link.lived and any("the USB screen: live 1" in x for x in notes.lines)
+    for line in ("ui key skey 135 0", "ui key skey 135 1", "ui key skey 4613 0", "ui key skey 4613 1"):
+        link.shell(line)
+    link.shell("ui key skey 256 0")
+    link.shell("ui key skey 256 1")
+    assert camera.gui == camrun.PLAYBACK_STATE
+    state, presses = camrun.to_live_view(link, lambda _: None, camrun.PACE)
+    assert (state, presses) == (camrun.STILL_LIVE_VIEW, 0)
 
 
 def test_the_usb_screen_from_playback_ends_the_run() -> None:
