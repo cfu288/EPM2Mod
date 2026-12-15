@@ -67,6 +67,8 @@ MENU_PRESSES = 8
 STILL_LIVE_VIEW = 0x5100
 #: How often ``to_live_view`` reads the GUI state while a shot is under way, seconds.
 POLL = 0.5
+#: The longest wait for still live view after ``live 1`` leaves playback, seconds (028: within 6 s).
+LEAVE_WAIT = 10.0
 #: A screen grab's line (the suite reads its files back), and the playback key's.
 GRAB = re.compile(r"file memdump (EPM2S[1-9][A-I]\.BIN) ([0-9a-f]{8}) (\d+)")
 PLAYBACK = re.compile(r"ui key skey 135 [01]")
@@ -153,8 +155,7 @@ def to_live_view(
     waited, presses = 0.0, 0
     while (state := camprim.gui_state(link)) != STILL_LIVE_VIEW and waited < LIVE_WAIT:
         if in_playback(state):
-            leave_playback(link, wait)
-            waited += POLL
+            waited += leave_playback(link, wait)
         elif state == USB_SCREEN:
             camprim.live(link, 1)
             wait(POLL)
@@ -175,12 +176,20 @@ def in_playback(state: int) -> bool:
     return state >> 12 == PLAYBACK_STATE >> 12
 
 
-def leave_playback(link: Transport, wait: Callable[[float], None]) -> None:
-    """Leave playback for still live view: ``live 1``, then a poll's wait. Neither a playback press nor a half press
-    after INFO left playback over the cable (018 and 028 on the Mac); ``live 1`` did (018, and 028's next script).
-    """
+def leave_playback(link: Transport, wait: Callable[[float], None]) -> float:
+    """Leave playback for still live view: ``live 1``, then wait until still live view shows (at most ``LEAVE_WAIT``);
+    return the seconds waited.
+
+    Neither a playback press nor a half press after INFO left playback over the cable (018 and 028 on the Mac);
+    ``live 1`` did (018, and 028's next script: 0x5000 at once, 0x5100 within 6 s)."""
     camprim.live(link, 1)
-    wait(POLL)
+    waited = 0.0
+    while waited < LEAVE_WAIT:
+        wait(POLL)
+        waited += POLL
+        if camprim.gui_state(link) == STILL_LIVE_VIEW:
+            break
+    return waited
 
 
 def _press(link: Transport, key: camprim.Key, wait: Callable[[float], None]) -> None:
