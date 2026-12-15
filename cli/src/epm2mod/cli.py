@@ -2648,7 +2648,9 @@ def _add_action(actions: Any, command_name: str, name: str) -> argparse.Argument
     return actions.add_parser(  # type: ignore[no-any-return]
         command_name.split()[1],
         prog=f"{name} {command_name}",
-        help=command.summary,
+        help=command.summary.replace(
+            "%", "%%"
+        ),  # argparse formats a help string with %
         description=_text(command),
         epilog=_epilog(command, name),
         formatter_class=argparse.RawDescriptionHelpFormatter,
