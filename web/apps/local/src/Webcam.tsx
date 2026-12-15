@@ -82,13 +82,13 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
             camera: MENU, Setup Menu, Firmware.
           </li>
           <li>
-            The camera does not charge over USB. For a long call, start with a full battery. During the stream the
+            The camera does not charge over USB. For a long session, start with a full battery. During the stream the
             camera&apos;s screen stays dark to save the battery.
           </li>
         </ul>
       )}
 
-      {!unavailable && state.problem !== 'firmware' && (
+      {!unavailable && (
         <ol className="list-decimal space-y-4 pl-5">
           <li className="space-y-2">
             <p>{plugStep(state.status)}</p>
@@ -143,8 +143,8 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
             )}
             {live && (
               <p className="text-ink-soft text-sm">
-                To change the size or go back, select Stop first. Stop ends the picture in OBS and in the call until you
-                select Start again.
+                To change the size or go back, select Stop first. Stop ends the picture in OBS until you select Start
+                again.
               </p>
             )}
           </li>
@@ -195,13 +195,11 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
         </ol>
       )}
 
-      {state.problem !== 'firmware' && (
-        <div>
-          <button type="button" onClick={onBack} disabled={live} className={secondary}>
-            Back to the installer
-          </button>
-        </div>
-      )}
+      <div>
+        <button type="button" onClick={onBack} disabled={live} className={secondary}>
+          Back to the installer
+        </button>
+      </div>
     </section>
   )
 }
