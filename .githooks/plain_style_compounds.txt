@@ -882,6 +882,7 @@ usable-code
 usable-data
 user-agent
 user-shell
+user-visible
 value-list
 value-switch
 variable-length

@@ -19,6 +19,7 @@ EPM2Mod is custom firmware for the Olympus PEN **E-PM2**. It replaces the art fi
 | [Disable IBIS](docs/guide/disable-ibis.md)<br>Turn off a broken image stabilizer so the camera starts faster without a blinking icon. | <img src="docs/images/ui/image-stabilizer-gray.png" width="240" alt="Shooting Menu 2 with Image Stabilizer grayed out"> |
 | [Mysets on Fn and the top menu](docs/guide/mysets.md)<br>Switch to a saved Myset with one press of Fn or select it on the top menu in place of iAUTO. | <img src="docs/images/ui/myset-top-menu-camera.png" width="240" alt="The camera's top menu with My1 to My4 where iAUTO was"> |
 | [Snap focus](docs/guide/snap-focus.md)<br>Focus at a preset distance with one press of Fn so you can shoot without waiting for AF. Works with the five Olympus M.Zuiko lenses tested so far, but not with Panasonic Lumix lenses. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
+| [Webcam](docs/guide/webcam.md)<br>Send the live view to OBS Studio on a Mac over the USB cable, to record or stream with your own lenses. | <img src="docs/images/ui/webcam-start.png" width="240" alt="The Webcam page with the plug-in step, the picture sizes and Start"> |
 
 [![Nine photos, each developed in the camera with Natural and the film simulations](docs/images/film-sim-comparison.jpg)](https://cfu288.github.io/EPM2Mod/films)
 
@@ -115,6 +116,7 @@ Run these commands from your clone, for example `uv run epm2mod build make NAME`
 - [`epm2mod build`](docs/dev/commands-build.md): Build and check and lint and pin firmware builds. Apply patch specs directly.
 - [`epm2mod repo`](docs/dev/commands-repo.md): Set up a clone and regenerate docs. Run CI checks and download Olympus firmware.
 - [`epm2mod look`](docs/dev/commands-look.md): Build a look pack from fit files.
+- [`epm2mod lut`](docs/dev/commands-lut.md): Fit a .cube LUT as a film simulation and score it. Choose the fitter's settings.
 - [`epm2mod log`](docs/dev/commands-log.md): Decode a Debug Log and compact old event dictionaries.
 - [`epm2mod camera`](docs/dev/camera-shell.md#using-epm2mod-camera): Run shell commands on a camera over USB. Save and compare camera settings.
 - [`epm2mod script`](docs/dev/camera-scripts.md): Check and stage and read a test script that runs on the camera.

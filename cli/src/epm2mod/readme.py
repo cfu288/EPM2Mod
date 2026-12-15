@@ -632,6 +632,7 @@ SITE_IDS: dict[str, str | None] = {
     "snap-focus": "snap-focus",
     "mysets": "mysets",
     "disable-ibis": "disable-ibis",
+    "webcam": "webcam",
     "command-line": None,
 }
 

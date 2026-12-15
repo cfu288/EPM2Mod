@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { CustomLook } from '../lib/customLooks'
 import { fitInWorker, type FitDone } from '../lib/lut'
 import { SYNTHETIC_TABLES } from '../test/lutTables'
+import { fitTime, SETTINGS } from '../lib/lut/settings'
 import { LutCreator } from './LutCreator'
 
 // jsdom has no Web Worker: the test ends each fit itself
@@ -37,6 +38,8 @@ const fitOf = (mark: number): FitDone => ({
   grid: new Float32Array(0),
   spread: 0,
   shadowShift: 0,
+  highlightShift: 0,
+  atLimit: false,
   swatches: {},
 })
 const cube = (name: string) => new File(['LUT_1D_SIZE 2\n0 0 0\n1 1 1\n'], name, { type: 'text/plain' })
@@ -87,6 +90,42 @@ describe('LutCreator', () => {
       expect(screen.queryByText('Show the numbers')).toBeNull()
     })
     expect(screen.getByText('Drop a .cube file here or choose one.')).toBeInTheDocument()
+  })
+
+  it('says when highlights differ from the LUT and when the LUT asks for more than the camera gives', async () => {
+    const { user, choose, generate } = setup()
+    await choose('Dim.cube')
+    await user.click(generate())
+    act(() => started[0]?.resolve({ ...fitOf(1), highlightShift: 2.6, atLimit: true }))
+    expect(await screen.findByText('Highlights come out lighter than in your LUT.')).toBeInTheDocument()
+    expect(screen.getByText(/The camera cannot change colors as strongly as your LUT does/)).toBeInTheDocument()
+  })
+
+  it('shows neither note for a fit within the camera', async () => {
+    const { user, choose, generate } = setup()
+    await choose('Plain.cube')
+    await user.click(generate())
+    act(() => started[0]?.resolve({ ...fitOf(1), highlightShift: -1.9 }))
+    expect(await screen.findByText('Show the numbers')).toBeInTheDocument()
+    expect(screen.queryByText(/Highlights come out/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/The camera cannot change colors/)).not.toBeInTheDocument()
+  })
+
+  it('states the fit time that lut tune measured, rounded up to 10 seconds', async () => {
+    expect([fitTime(1), fitTime(48), fitTime(50), fitTime(60), fitTime(61), fitTime(120)]).toEqual([
+      '10 seconds',
+      '50 seconds',
+      '50 seconds',
+      '1 minute',
+      '70 seconds',
+      '2 minutes',
+    ])
+    const { user, choose, generate } = setup()
+    await choose('Plain.cube')
+    await user.click(generate())
+    expect(
+      screen.getByText(new RegExp(`This takes about ${fitTime(SETTINGS.seconds)} on a fast computer`)),
+    ).toBeInTheDocument()
   })
 
   it('says so when the LUT cannot be fitted', async () => {

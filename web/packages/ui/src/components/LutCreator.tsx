@@ -3,14 +3,15 @@ import { ArrowUpTrayIcon } from '@heroicons/react/20/solid'
 import type { CustomLook } from '../lib/customLooks'
 import { nameProblem, NAME_BYTES } from '../lib/lookfile'
 import { FIT_STEPS, fitInWorker, type FitDone } from '../lib/lut'
-import { accuracy, lessMeasured } from '../lib/lut/accuracy'
+import { accuracy, HIGHLIGHT_MISS, lessMeasured } from '../lib/lut/accuracy'
+import { fitTime } from '../lib/lut/settings'
 import {
   applyCube,
   cubeAdvice,
   cubeProblem,
   defaultName,
   forFinishedPictures,
-  parseCube,
+  readLut,
   type Cube,
 } from '../lib/lut/cube'
 import type { FirmwareTables } from '../lib/lut/model'
@@ -217,6 +218,17 @@ function Result({ fit }: { fit: FitDone }) {
           Actual camera colors may differ more than this estimate shows.
         </p>
       )}
+      {Math.abs(fit.highlightShift) >= HIGHLIGHT_MISS && (
+        <p className="border-ink max-w-2xl border-l-4 pl-4">
+          Highlights come out {fit.highlightShift > 0 ? 'lighter' : 'darker'} than in your LUT.
+        </p>
+      )}
+      {fit.atLimit && (
+        <p className="border-ink max-w-2xl border-l-4 pl-4">
+          The camera cannot change colors as strongly as your LUT does. Strong colors come out closer to the
+          camera&apos;s own colors.
+        </p>
+      )}
       <details className="max-w-3xl">
         <summary className="cursor-pointer text-sm font-bold">Show the numbers</summary>
         <p className="text-muted mt-3 text-sm">
@@ -319,11 +331,11 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
     void picked.text().then((text) => {
       running.current?.abort()
       try {
-        const cube = parseCube(text)
-        const advice = cubeAdvice(picked.name, forFinishedPictures(cube))
+        const read = readLut(picked.name, text)
+        const advice = cubeAdvice(picked.name, forFinishedPictures(read.cube), read.converted)
         dispatch({
           type: 'lut',
-          file: advice?.stop ? null : { name: picked.name, text, cube },
+          file: advice?.stop ? null : { name: picked.name, text: read.text, cube: read.cube },
           error: advice?.stop ? advice.text : null,
           note: advice && !advice.stop ? advice.text : null,
           name: defaultName(picked.name),
@@ -427,7 +439,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
       {step !== null && (
         <div className="max-w-2xl">
           <p>
-            Fitting your film simulation. This takes about 30 seconds on a fast computer and longer on older hardware.
+            Fitting your film simulation. This takes about {fitTime()} on a fast computer and longer on older hardware.
           </p>
           <progress className="accent-ink mt-2 w-full" max={FIT_STEPS} value={step} aria-label="Fit progress" />
         </div>
