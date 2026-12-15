@@ -100,10 +100,14 @@ export function renderDocs(base: string): Doc[] {
         return `${head}${GITHUB}/${isDir ? 'tree' : 'blob'}/main/${repoPath.replace(/\/$/, '')}${hash}"`
       },
     )
-    for (const [, id] of html.matchAll(/\sid="([^"]+)"/g)) if (id) ids.add(id)
+    // a wide table scrolls inside its own box; the box can take keyboard focus to scroll it
+    const wrapped = html
+      .replaceAll('<table>', '<div class="doc-table" tabindex="0" role="region" aria-label="Table"><table>')
+      .replaceAll('</table>', '</table></div>')
+    for (const [, id] of wrapped.matchAll(/\sid="([^"]+)"/g)) if (id) ids.add(id)
 
     const section = FOLDERS[path.split('/')[0] as keyof typeof FOLDERS]
-    return { path, section, title, html, images, ids }
+    return { path, section, title, html: wrapped, images, ids }
   })
 }
 

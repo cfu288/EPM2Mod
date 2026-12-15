@@ -6,6 +6,8 @@ export interface Feature {
   summary: string
   /** Each step is one action on the camera. */
   steps: string[]
+  /** Its guide in the Docs section: the page path under docs/, for example `guide/webcam`. */
+  guide: string
   /** Camera screens under public/ui/. */
   screens: { src: string; alt: string }[]
 }
@@ -13,6 +15,7 @@ export interface Feature {
 export const features: Feature[] = [
   {
     id: 'film-simulations',
+    guide: 'guide/film-looks',
     name: 'Film simulations',
     summary: 'Film simulations such as Portra and Ektachrome replace the Olympus art filters.',
     steps: [
@@ -24,6 +27,7 @@ export const features: Feature[] = [
   },
   {
     id: 'interval-shooting',
+    guide: 'guide/interval-shooting',
     name: 'Interval shooting',
     summary: 'Interval shooting takes up to 240 photos for a time-lapse without a remote.',
     steps: [
@@ -39,6 +43,7 @@ export const features: Feature[] = [
   },
   {
     id: 'level-gauge',
+    guide: 'guide/level-gauge',
     name: 'Level gauge',
     summary: 'Shows horizontal and vertical tilt bars in live view so you can keep horizons straight.',
     steps: [
@@ -53,6 +58,7 @@ export const features: Feature[] = [
   },
   {
     id: 'focus-peaking',
+    guide: 'guide/focus-peaking',
     name: 'Focus peaking',
     summary: 'Focus peaking outlines what is in focus so manual focus is easier with any lens.',
     steps: [
@@ -70,6 +76,7 @@ export const features: Feature[] = [
   },
   {
     id: 'lowest-shutter-speed',
+    guide: 'guide/lowest-shutter-speed',
     name: 'Lowest shutter speed',
     summary: 'Lowest shutter speed sets how slow ISO Auto lets the shutter go before it raises the ISO.',
     steps: [
@@ -84,6 +91,7 @@ export const features: Feature[] = [
   },
   {
     id: 'spot-metering',
+    guide: 'guide/spot-metering',
     name: 'Spot metering at the AF point',
     summary: 'Spot metering measures the light at your AF point so an off-center subject is exposed correctly.',
     steps: [
@@ -98,6 +106,7 @@ export const features: Feature[] = [
   },
   {
     id: 'light-box',
+    guide: 'guide/light-box',
     name: 'Light Box',
     summary: 'Light Box shows two photos side by side so you can compare them.',
     steps: [
@@ -115,6 +124,7 @@ export const features: Feature[] = [
   },
   {
     id: 'art-bkt',
+    guide: 'guide/art-bkt',
     name: 'ART BKT in RAW Data Edit',
     summary: 'ART BKT develops one RAW in each film simulation you choose so you can compare them in the camera.',
     steps: [
@@ -129,6 +139,7 @@ export const features: Feature[] = [
   },
   {
     id: 'snap-focus',
+    guide: 'guide/snap-focus',
     name: 'Snap focus',
     summary:
       'Snap focus sets the lens to a distance you choose in advance with one press of Fn, so you shoot without waiting for AF.',
@@ -144,6 +155,7 @@ export const features: Feature[] = [
   },
   {
     id: 'mysets',
+    guide: 'guide/mysets',
     name: 'Mysets on Fn and the top menu',
     summary: 'Switch to a saved Myset with one press of Fn, or choose it on the top menu in place of iAUTO.',
     steps: [
@@ -159,6 +171,7 @@ export const features: Feature[] = [
   },
   {
     id: 'disable-ibis',
+    guide: 'guide/disable-ibis',
     name: 'Disable IBIS',
     summary:
       'A version of the firmware for a camera with a broken stabilizer. It never starts IBIS, so the camera starts faster and the IS icon does not blink.',
@@ -171,6 +184,7 @@ export const features: Feature[] = [
   },
   {
     id: 'webcam',
+    guide: 'guide/webcam',
     name: 'Webcam',
     summary:
       "The camera streams 1080p at 30 pictures a second to OBS Studio. It needs a Mac, the camera's USB cable and the EPM2Mod firmware that the installer writes (MENU → SETUP → wrench tab → Firmware reads EPM2Mod 2027.02.15).",

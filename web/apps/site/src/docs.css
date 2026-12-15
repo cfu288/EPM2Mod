@@ -97,9 +97,23 @@
   color: var(--color-ink-soft);
 }
 
-.doc table {
-  display: block;
+/* A wide table scrolls in its box. A shadow on an edge shows there is more table beyond it: the white covers
+   scroll with the table and hide the shadow once that edge is reached. */
+.doc-table {
   overflow-x: auto;
+  background:
+    linear-gradient(to right, #fff 30%, transparent) left / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, #fff 30%, transparent) right / 2.5rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.3), transparent) left / 0.9rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.3), transparent) right / 0.9rem 100% no-repeat scroll;
+}
+
+.doc-table:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.doc table {
   border-collapse: collapse;
   font-size: 0.875rem;
   overflow-wrap: normal;

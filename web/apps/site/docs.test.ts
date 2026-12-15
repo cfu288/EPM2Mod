@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { GITHUB, ROOT, renderDocs, slug } from './docs'
+import { features } from './src/features'
 
 const BASE = '/EPM2Mod/'
 const docs = renderDocs(BASE)
@@ -48,4 +49,13 @@ test('heading ids match the ones GitHub gives', () => {
   expect(slug('Using the command line')).toBe('using-the-command-line')
   expect(slug('Load order, space & costs (v1.6)')).toBe('load-order-space--costs-v16')
   expect(slug('ART BKT in RAW_Data Edit')).toBe('art-bkt-in-raw_data-edit')
+})
+
+test('each Features card links to a guide that is a Docs page', () => {
+  expect(features.filter((feature) => byPath.get(feature.guide)?.section !== 'user').map((f) => f.id)).toEqual([])
+})
+
+test('a table is wrapped in a box that scrolls sideways', () => {
+  const html = docs.map((doc) => doc.html).join('')
+  expect(html.split('<table>').length).toBe(html.split('<div class="doc-table"').length)
 })
