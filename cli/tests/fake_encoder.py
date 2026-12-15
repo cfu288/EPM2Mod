@@ -297,6 +297,9 @@ class FakeLink:
             2: ("PC120002.MOV", 21282424),
             3: ("PC120003.MOV", 0),
         }
+        #: Files a recording made that the MTP list holds only after objsync (camera 2026-12-13, run 4: a session's
+        #: new MOVs do not show over MTP in the same session); with the card writes off each is 0 bytes.
+        self.unlisted: list[tuple[str, int]] = []
 
     def peek(self, address: int, length: int) -> bytes:
         """The words above, the build label, else the encoder's RAM."""
@@ -354,6 +357,7 @@ class FakeLink:
                     self.ram.recording = False
                 else:
                     self.ram.record(self.clock() + self.start_latency)
+                    self.unlisted.append((f"PC13{len(self.card) + len(self.unlisted) + 1:04d}.MOV", 0))
         return ""
 
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
@@ -372,6 +376,11 @@ class FakeLink:
             units = (name + "\0").encode("utf-16-le")
             head = struct.pack("<IHHI", 0x10001, 0x300D, 0, size) + bytes(40)
             return 0x2001, head + bytes([len(units) // 2]) + units
+        if code == 0x9489:  # objsync: the new files get handles
+            for name, size in self.unlisted:
+                self.card[max(self.card, default=0) + 1] = (name, size)
+            self.unlisted = []
+            return 0x2001, b""
         if code == 0x100B:
             self.log.append(("delete", self.card.pop(params[0])[0]))
             return 0x2001, b""

@@ -49,3 +49,58 @@ Other notes:
 
 Raw logs: `.local/save-time/` on the machine that ran them (A12.log, B12.log, card-012.txt, deleted-012.txt), not
 committed.
+
+## 012c: the marks fixed, and a stop-first run (2026-12-15, Linux)
+
+Same camera, build (label 2027.02.15), card and settings as 012. Two changes in `savetime.py`: movie mode has no
+`idle` mark, and `frame` keys on the recorder's frame count (FRAMES 0xA05B1D7C) instead of `MovieRecorder._entries`.
+A new `stopfirst` mode stops the recording with the movie key, then takes the photo in live view, then starts the
+next recording. Its times are seconds from the stop press's release. The fake-camera check passed (5 of 5).
+
+### (a) still
+
+| Shot | idle | gui_back |
+|---|---|---|
+| 1 | 1.30 | 0.22 |
+| 2 | 1.17 | 0.19 |
+| 3 | 1.24 | 0.20 |
+| median | 1.24 | 0.20 |
+
+### (b) movie
+
+| Shot | leave | mov_ready | live | release | mov6 | frame | wait = live - leave - 0.5 | first = frame - release |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0.057 | 0.952 | 2.825 | 3.406 | 3.631 | 3.631 | 2.27 | 0.23 |
+| 2 | 0.051 | 0.908 | 2.807 | 3.384 | 3.581 | 3.581 | 2.26 | 0.20 |
+| 3 | 0.050 | 0.926 | 2.807 | 3.383 | 3.551 | 3.551 | 2.26 | 0.17 |
+| median | | | | | | | 2.26 | 0.20 |
+
+### (c) stopfirst
+
+| Shot | mov_ready (end) | live | shot | idle | gui_back | release | mov6 | frame | save = idle - shot | end + save | first_s = frame - release |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0.353 | 0.757 | 1.665 | 3.210 | 1.931 | 3.796 | 3.953 | 3.953 | 1.55 | 1.90 | 0.16 |
+| 2 | 0.565 | 0.904 | 1.850 | 3.310 | 2.179 | 3.903 | 4.065 | 4.065 | 1.46 | 2.03 | 0.16 |
+| 3 | 0.592 | 0.988 | 1.924 | 3.564 | 2.168 | 4.169 | 4.269 | 4.269 | 1.64 | 2.23 | 0.10 |
+| median | 0.57 | | | | | | | | 1.55 | 2.03 | 0.16 |
+
+### Verdict
+
+- **The photo waits for the movie's end.** `wait` (median 2.26 s) exceeds `end + save` by 0.15 s (from the medians,
+  0.57 + 1.55 = 2.11 s) or 0.23 s (from the median of the per-shot sums, 2.03 s). Both are within the task's 0.3 s.
+- **First frame: at most 0.45 s.** `first` is 0.17-0.23 s (median 0.20 s) after a photo, and `first_s` is 0.10-0.16 s
+  (median 0.16 s) after the movie key. On this build the camera starts the next recording at least as fast as T3's
+  0.37 s.
+
+Other notes:
+
+- `frame` equals `mov6` in all 6 restarts: the frame count changed by the first poll that saw MOV_TASK recording. So
+  `first` is bounded by the 0.02 s poll after `mov6`, not by the frame count (verified from the logs).
+- When the photo ends the recording (movie mode), MOV_TASK is ready 0.91-0.95 s after the shutter release. When the
+  movie key ends it (stopfirst), MOV_TASK is ready 0.35-0.59 s after the key's release.
+- In stopfirst the card-writing flag reads 1 for the photo, as in still mode. The save took 1.46-1.64 s there, against
+  1.17-1.30 s in still mode a few minutes earlier (cause unknown).
+- Clean-up: 26 files deleted (9 ORF+JPEG pairs, 8 empty MOV files). The card's list equals `card-012c.txt` (54 files)
+  and Rec View (setting 19) reads 0 as before.
+
+Raw logs: `.local/save-time/` (A12c.log, B12c.log, C12c.log, card-012c.txt, deleted-012c.txt), not committed.

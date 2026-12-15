@@ -312,6 +312,8 @@ class MovieRecorder:
         self._say(
             "live 0x101: our session, shooting with the cable in, card writes off"
         )
+        # first, so a start the camera refuses below still gives back what a killed session left
+        self._restore_journal()
         level = int(camprim.pwr_level(self.link).split(":")[-1].strip() or "0", 16)
         if level < BATTERY_MIN:
             raise LowBattery(
@@ -321,7 +323,6 @@ class MovieRecorder:
                 "camera's charger and put it back",
             )
         self._mode("after live 0x101")
-        self._restore_journal()
         self._debug_log_on()
         self._screen_off()
         self._rec_view_off()
@@ -547,6 +548,7 @@ class MovieRecorder:
         self._rec_view_back()
         self._screen_back()
         self._debug_log_back()
+        self._delete_own_movies()
         if self.journal is not None:
             self.journal.unlink(
                 missing_ok=True
@@ -610,6 +612,34 @@ class MovieRecorder:
         return deleted
 
     # the steps
+
+    def _delete_own_movies(self) -> None:
+        """Delete the 0-byte MOVs this session's recordings left, while live still holds our session.
+
+        The movie writer's gate (segment 1, 0x7E6D70C2) skips the writes, not the file's creation, so each writes-off
+        recording leaves a 0-byte MOV; objsync puts it in the MTP list, which shows a session's new files only after
+        the next connection. A failure is one line: the next start deletes the file (``delete_empty_movies``).
+
+        Raises:
+            UnavailableError: the link failed.
+        """
+        try:
+            answer = camrecipes.sync_objects(self.cam)
+        except camrecipes.CardBusy as error:
+            self._say(
+                f"card: the session's empty movie files kept ({error}); the next start deletes them"
+            )
+            return
+        if answer != 0x2001:
+            self._say(
+                f"card: objsync answered 0x{answer:04X}, the session's empty movie files kept; the next start "
+                "deletes them"
+            )
+            return
+        try:
+            self.delete_empty_movies()
+        except (camrecipes.CardBusy, UnavailableError) as error:
+            self._say(f"card: {error}; the next start deletes the rest")
 
     def _debug_log_on(self) -> None:
         """Set Debug Log On for the session, so the firmware's USB events reach the log; keep the user's value.
