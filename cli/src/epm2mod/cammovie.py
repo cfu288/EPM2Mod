@@ -269,37 +269,37 @@ START_WATCH, STOP_WATCH = 3.0, 1.0
 def check_battery(cam: Cam) -> None:
     """Refuse a start on a low battery, and only on readings that agree: the level word and the voltage.
 
-    ``pwr level`` is read up to ``BATTERY_READS`` times while it is unreadable (another task's console line, such as
-    the accelerometer's "ACC:I2C NG? LIFE: 00000009", can stand in its answer). A level below ``BATTERY_MIN``, or no
-    level, is checked against ``pwr vbat``, read only then: the shell's voltage read skips the battery task's lock
-    (FUN_7e539b8a calls bchk_ad_read without semaphore 5). With no level, or no voltage, the session goes on with a
-    "battery unknown" line: vbat8 has no measured low threshold yet (the firmware's table is not decoded).
+    The level word is peeked from the battery task's RAM (``camrecipes.read_power``): no shell answer to garble, and
+    no A/D read that races the task. Only a level below ``BATTERY_MIN`` is checked against the voltage (``low_vbat8``).
+    With no voltage the session goes on with a "battery unknown" line: vbat8 has no measured low threshold yet.
 
     Raises:
         LowBattery: the level and the voltage are both low.
         BatteryLevelWrong: the level is low while the voltage reads charged.
         UnavailableError: the link failed.
     """
-    level = None
-    for _ in range(BATTERY_READS):
-        found = re.search(
-            r"^\s*Level\s*:\s*([0-9A-Fa-f]{1,8})\s*$", camprim.pwr_level(cam.link), re.M
-        )
-        if found:
-            level = int(found.group(1), 16)
-            break
-    if level is not None and level >= BATTERY_MIN:
+    level = camrecipes.read_power(cam).level
+    if level >= BATTERY_MIN:
         return
-    shown = "no level" if level is None else f"level {level} %"
-    try:
-        vbat8 = camrecipes.read_battery(cam).vbat8
-    except camprim.ReplyError as error:
-        cam.say(f"battery unknown: {shown}, {error}; the session goes on")
-        return
-    if level is None:
-        cam.say(f"battery unknown: {shown}, vbat8 0x{vbat8:X}; the session goes on")
+    vbat8 = low_vbat8(cam)
+    if vbat8 is None:
+        cam.say(f"battery unknown: level {level} % and no vbat8; the session goes on")
         return
     raise battery_refusal(level, vbat8)
+
+
+def low_vbat8(cam: Cam) -> int | None:
+    """``pwr vbat``'s vbat8, read only once the level word is already below ``BATTERY_MIN``; None when unreadable.
+
+    The shell read skips the battery task's lock and could hand the task a wrong sample. The task's level only goes
+    down, and here it is already low, so this read cannot latch anything new.
+    """
+    for _ in range(BATTERY_READS):
+        try:
+            return camrecipes.read_battery(cam).vbat8
+        except camprim.ReplyError:
+            continue
+    return None
 
 
 def battery_refusal(level: int, vbat8: int) -> LowBattery | BatteryLevelWrong:
@@ -522,17 +522,20 @@ class MovieRecorder:
         )
 
     def battery(self) -> str:
-        """The battery level and raw voltage in one short line (``camrecipes.read_battery``); "unknown (why)" when an
-        answer lacks its field.
+        """The battery task's level word and power source in one short line (``camrecipes.read_power``, by peek);
+        vbat8 is added only when the level is below ``BATTERY_MIN`` (``low_vbat8``).
 
         Raises:
             UnavailableError: the link failed.
         """
-        try:
-            b = camrecipes.read_battery(self.cam)
-        except camprim.ReplyError as error:
-            return f"unknown ({error})"
-        return f"level {b.level} %, vbat16 0x{b.vbat16:X}, vbat8 0x{b.vbat8:X}"
+        power = camrecipes.read_power(self.cam)
+        line = f"level {power.level} %, source 0x{power.source:X}"
+        if (
+            power.level < BATTERY_MIN
+        ):  # already low: the one read that cannot latch anything (low_vbat8)
+            vbat8 = low_vbat8(self.cam)
+            line += f", vbat8 0x{vbat8:X}" if vbat8 is not None else ", vbat8 unknown"
+        return line
 
     def heap(self) -> dict[str, int]:
         """The system heap's bitmaps as numbers (``camrecipes.read_heap``).

@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import math
 import re
+import struct
 import time
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
@@ -309,6 +310,43 @@ def open_session(cam: Cam) -> None:
         )
 
 
+#: The battery task's words (uncached view of 0x60503A38): +2 the level word that ``pwr level`` prints (getter
+#: 0x7E53A340), +4 the power source (0x100 AC, 0x200 or 0x400 battery), +0xC the task's own read of A/D channel 13 >> 2,
+#: which ``pwr tmp`` prints whole (stored by 0x7E53918F through 0x7E53A391). Camera e2e run 2, 2026-12-15: level 0x64,
+#: then 0x01 after the latch; source 0x200; channel 13 0x7E-0x80 while ``pwr tmp`` read 0x1F9-0x1FB.
+POWER_WORDS = 0xA0503A38
+
+
+@dataclass(frozen=True)
+class Power:
+    """What the battery task keeps in RAM, read by peek, so the read cannot race the task (``read_power``)."""
+
+    level: int
+    source: int
+    #: Channel 13 (the body thermistor ``pwr tmp`` reads) >> 2, as the task last read it.
+    ch13: int
+
+
+def read_power(cam: Cam) -> Power:
+    """Peek the battery task's level word, power source and its last channel-13 reading.
+
+    The shell's ``pwr vbat`` and ``pwr tmp`` call bchk_ad_read without the semaphore 5 that every stock caller holds
+    (0x7E539B8A, 0x7E539BCD; the stock check takes it in 0x7E53A2E9), so during a session the voltage and the body
+    temperature come from here. The task keeps no copy of the battery voltage.
+
+    Raises:
+        UnavailableError: the link failed.
+
+    Example:
+        >>> read_power(cam)
+        Power(level=100, source=512, ch13=127)
+    """
+    words = camprim.peek(cam.link, POWER_WORDS, 16)
+    level, source = struct.unpack_from("<HH", words, 2)
+    (ch13,) = struct.unpack_from("<H", words, 0xC)
+    return Power(level, source, ch13)
+
+
 @dataclass(frozen=True)
 class Battery:
     """The battery as the camera reports it: the level in % (coarse: 100 for a whole 1,608 s run, camera recend2
@@ -413,7 +451,7 @@ def read_temperature(
         'body 0x200 (25.0 C, inferred), sensor 0x200 level 0 (warn 0xC5, lock 0xB0), state SAFE'
 
     Camera:
-        ``pwr tmp`` camera 2026-12-07; ``per ccdtemp`` lab 2026-12-12; ``sdk api A27`` camera 2026-12-07
+        The body from ``read_power`` (camera e2e run 2, 2026-12-15); ``per ccdtemp`` lab 2026-12-12; ``sdk api A27`` camera 2026-12-07
         (CAMERA_TEMP_SAFE). The thresholds' degrees are inferred (the camera-temperature notes
         on exp/camera-temp).
     """
@@ -425,7 +463,8 @@ def read_temperature(
             raise camprim.ReplyError(
                 f"no {missing} in the sensor's thresholds"
             ) from None
-    body = _hex_fields(camprim.pwr_tmp(cam.link))
+    # the battery task's own channel-13 read, x4 to the 10-bit scale of pwr tmp (whose shell read races the task)
+    body = {"tmp": read_power(cam).ch13 * 4}
     sensor = _hex_fields(camprim.per_ccdtemp_all_st(cam.link))
     found = re.search(r"CAMERA_TEMP_(\w+)", camprim.sdk_api(cam.link, "A27"))
     try:
