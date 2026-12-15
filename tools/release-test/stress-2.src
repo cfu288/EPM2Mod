@@ -38,7 +38,9 @@ step "PMFMODES: bind Fn to Preset MF, press Fn in MF mode and in Movie mode"
   shell ui key skey 11 1
   wait 1.5
   expect state == 0x5100 [PMFMODES]
-  expect get 291 == 1 [PMFMODES] camera
+  # the second press (Preset MF on) returns to the AF mode the stock toggle kept (docs/guide/snap-focus.md, design
+  # 5.11 row 2): AF Mode leaves MF (e2e camera run 2, 2026-12-15: 291 read 0)
+  expect get 291 != 1 [PMFMODES] camera
   set 291 0
   key MENU RIGHT RIGHT RIGHT RIGHT RIGHT OK
   wait 2.5

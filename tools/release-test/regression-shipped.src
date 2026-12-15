@@ -150,22 +150,9 @@ step "ABK: one shutter press in MF: one RAW"
   wait 8
   expect event shoot_cbs cbs == 219 [ABK] camera
 
-step "ABK: playback, INFO three times (release-3's way), then RAW Data Edit, ART BKT (three down), OK, Yes"
-  camera-only "playback: the playback key faults the emulator"
-  shell ui key skey 135 0
-  wait 0.3
-  shell ui key skey 135 1
-  wait 3
-  key INFO
-  wait 1
-  key INFO
-  wait 1
-  key INFO
-  wait 1
-  key OK
-  wait 0.8
-  key OK
-  wait 1.5
+step "ABK: by the Playback Menu (Edit, Sel. Image: the RAW just taken) to RAW Data Edit's list, as OK in playback opens the USB screen with the cable in (e2e run 2); ART BKT (three down), OK, Yes"
+  camera-only "the menu path to RAW Data Edit: the emulator does not replay a walk"
+  walk raw-data-edit
   key DOWN DOWN DOWN
   wait 0.8
   key OK
@@ -174,13 +161,13 @@ step "ABK: playback, INFO three times (release-3's way), then RAW Data Edit, ART
   wait 40
   expect event iso_frame_tone flags.from_raw == 1 count >= 3 [ABK]
 
-step "ABK: No (do not reset), back to playback, then live view"
+step "ABK: No (do not reset), then a half press back to live view (it left the menu in the LUT check's walks)"
   key DOWN OK
   wait 2
-  shell ui key skey 135 0
+  down HALF
   wait 0.3
-  shell ui key skey 135 1
-  wait 3
+  up HALF
+  wait 2
   expect state == 0x5100 [ABK]
 
 step "The end: Image quality LN, ART4 and ART5 On again, Lowest S/S 1/100, AF Mode S-AF+MF (a mode change there and back), ISO Auto"

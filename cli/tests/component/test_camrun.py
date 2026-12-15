@@ -259,3 +259,45 @@ def test_release_3_takes_the_menu_path_to_raw_data_edit() -> None:
     assert any("OK: RAW Data Edit's list" in x for x in notes.lines)
     walk = next(i for i, o in enumerate(t.ops) if o.kind == "walk")
     assert all(run.results[i].state != 0x6005 for i in range(walk, len(t.ops)))
+
+
+def ok_in_playback(source: str) -> list[int]:
+    """The lines of a script that press OK while playback is open: the playback key opens it, and a half press, a
+    MENU key or a walk is the script leaving it (the key pressed there again leaves it open, camera 2026-12-14)."""
+    hits, playback = [], False
+    for n, raw in enumerate(source.splitlines(), 1):
+        line = raw.split("#")[0].split()
+        if line[:5] == ["shell", "ui", "key", "skey", "135"] and line[5:] == ["1"]:
+            playback = True
+        elif line[:1] == ["walk"] or line == ["down", "HALF"] or (line[:1] == ["key"] and "MENU" in line):
+            playback = False
+        elif playback and (
+            (line[:1] == ["key"] and "OK" in line) or line == ["shell", "ui", "key", "skey", "4", "1"]
+        ):
+            hits.append(n)
+    return hits
+
+
+def test_no_script_presses_ok_in_playback() -> None:
+    """With the cable in, OK in playback opens the USB screen 0x6005 and the run ends there (e2e run 2: release-3,
+    then regression-shipped at its line 165). A script opens RAW Data Edit by ``walk raw-data-edit`` instead."""
+    assert ok_in_playback('step "s"\n  shell ui key skey 135 1\n  key INFO\n  key OK\n') == [4]
+    scripts = sorted((ROOT.root / "tools" / "release-test").glob("*.src"))
+    assert scripts
+    assert {s.name: ok_in_playback(s.read_text()) for s in scripts if ok_in_playback(s.read_text())} == {}
+
+
+def test_regression_shipped_takes_the_menu_path_to_raw_data_edit() -> None:
+    """regression-shipped's ABK step goes by the walk; on the fake camera the run ends with status 0 and no state
+    after the walk is the USB screen."""
+    t = camscript.parse((ROOT.root / "tools" / "release-test" / "regression-shipped.src").read_text(), FORM)
+    camera = still()
+    ids = {o.args[0] for o in t.ops if o.kind in ("set", "get")} | {25}
+    camera.settings.update({i: [0, 0] for i in ids})
+    camera.settings[43] = [3, 3]  # P
+    link = camera.link()
+    run, notes = camrun.run(link, t, FORM, WORDS, wait=lambda _: None)
+    assert run.status == 0, notes.stopped
+    assert any("OK: RAW Data Edit's list" in x for x in notes.lines)
+    walk = next(i for i, o in enumerate(t.ops) if o.kind == "walk")
+    assert all(run.results[i].state != 0x6005 for i in range(walk, len(t.ops)))

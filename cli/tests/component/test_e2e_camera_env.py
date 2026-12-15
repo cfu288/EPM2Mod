@@ -256,3 +256,14 @@ def test_sets_and_log_judge_what_a_run_changes() -> None:
     assert got["LOG"] == ""
     other = envs.invariance(before, before, {}, [{"event": "fw_error", "args": {"code": "0x25000A24"}}])
     assert other["SETS"] == "" and other["LOG"] == "firmware errors: ['0x25000A24']"
+
+
+def test_the_stress_scripts_declare_what_their_mode_changes_change() -> None:
+    """e2e run 2 (2026-12-15): stress-1 changed 78, stress-2 25, 78 and 1034, by their mode changes, Myset loads and
+    Preset MF presses; each is declared under the script's key in expected.json."""
+    before = {"shutter": 0, "card_files": 0, "table": {"25": "0,0,0,0,0", "78": "1,1,1,0,0", "1034": "0,0,0,0,0"}}
+    after = {**before, "table": {"25": "1,1,2,0,0", "78": "0,0,0,0,0", "1034": "2,0,0,0,0"}}
+    for name in ("stress-1", "stress-2"):
+        want = envs.EXPECTED[envs.RUN_KEYS[name]]
+        moved = after if name == "stress-2" else {**before, "table": {**before["table"], "78": "0,0,0,0,0"}}
+        assert envs.invariance(before, moved, want, [])["SETS"] == "", name

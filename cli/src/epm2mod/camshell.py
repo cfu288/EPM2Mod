@@ -953,6 +953,10 @@ def open_camera(mtp: bool = False) -> tuple[Session, Callable[[], None]]:
                 if usb.util.endpoint_type(e.bmAttributes) == usb.util.ENDPOINT_TYPE_BULK
             ]
             eps = {usb.util.endpoint_direction(e.bEndpointAddress): e for e in bulk}
+            # a stall that an earlier link left (both bulk endpoints halted, e2e run 2) fails OpenSession: clear it
+            for endpoint in bulk:
+                with contextlib.suppress(OSError):
+                    dev.clear_halt(endpoint)
             interrupt = [
                 e
                 for e in intf

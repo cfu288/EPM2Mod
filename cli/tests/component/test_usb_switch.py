@@ -163,6 +163,62 @@ class Endpoint:
         return packet[:size]
 
 
+class GatedWrap:
+    """The camera's ADJ gate over MTP (gen/usb-tools/usb.s, adjgate): the shell's 0x902B and 0x902A pass only while
+    live has opened our session (``live_on``); before that the line stalls the bulk endpoints, and every later request
+    fails until a port reset (e2e run 2)."""
+
+    def __init__(self) -> None:
+        """A new connection: live_on clear."""
+        self.live_on, self.halted, self.sent = False, False, []
+
+    def request(self, code: int, params: list[int], send: bytes | None = None, receive: bool = False,
+                limit: int = 0) -> tuple[int, list[int], bytes]:
+        """Answer as the camera does."""
+        self.sent.append((code, list(params)))
+        if self.halted:
+            raise UnavailableError("the USB transfer failed ([Errno 32] Pipe error)")
+        if code == camlink.LIVE:
+            self.live_on = params[0] != camlink.END_SESSION
+            return camlink.OK, [], b""
+        if code in (camshell.SHELL, camshell.READBACK) and not self.live_on:
+            self.halted = True
+            raise UnavailableError("the USB transfer failed ([Errno 32] Pipe error)")
+        return camlink.OK, [0], b"value:4\0" if code == camshell.READBACK else b""
+
+
+class OpenOrder(unittest.TestCase):
+    """The first shell line of an MTP link comes after live has opened our session."""
+
+    def test_an_mtp_link_opens_its_session_before_the_first_shell_line(self) -> None:
+        wrap, closed = GatedWrap(), []
+        link = camlink.PtpTransport(wrap, camshell.Guard(ALLOW, may_grab=True), lambda: closed.append(1))
+        link.product = camshell.MTP_PID
+        self.assertEqual(link.shell("app Get_CameraInfo 82"), "value:4")
+        self.assertEqual(link.shell("app Get_CameraInfo 82"), "value:4")
+        self.assertEqual(wrap.sent[0], (camlink.LIVE, [camlink.OPEN_ONLY]))
+        self.assertEqual([c for c, _ in wrap.sent].count(camlink.LIVE), 1)
+        link.close()  # ends our session, so the next connection starts with live_on clear
+        self.assertEqual(wrap.sent[-1], (camlink.LIVE, [camlink.END_SESSION]))
+        self.assertEqual(closed, [1])
+
+    def test_a_shell_line_after_end_session_opens_the_session_again(self) -> None:
+        wrap = GatedWrap()
+        link = camlink.PtpTransport(wrap, camshell.Guard(ALLOW, may_grab=True), lambda: None)
+        link.product = camshell.MTP_PID
+        link.live(camlink.END_SESSION)  # as the e2e suite's close
+        link.shell("app Get_CameraInfo 82")
+        self.assertFalse(wrap.halted)
+
+    def test_a_storage_link_sends_no_live(self) -> None:
+        wrap = GatedWrap()
+        wrap.live_on = True  # the Storage wrapper's queue passes the gate as it is
+        link = camlink.PtpTransport(wrap, camshell.Guard(ALLOW, may_grab=False), lambda: None)
+        link.product = camshell.PID
+        link.shell("app Get_CameraInfo 82")
+        self.assertNotIn(camlink.LIVE, [c for c, _ in wrap.sent])
+
+
 class Bulk(unittest.TestCase):
     """PTP containers straight on the bulk endpoints."""
 

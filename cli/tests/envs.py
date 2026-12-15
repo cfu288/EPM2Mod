@@ -87,6 +87,8 @@ RUN_KEYS = {
     "release-3": "run3",
     "regression-shipped": "regression",
     "regression-lss": "lss",
+    "stress-1": "stress1",
+    "stress-2": "stress2",
 }
 
 
