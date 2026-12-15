@@ -54,6 +54,8 @@ export interface WebcamServer {
   warning: boolean
   /** No new frame for over a second while streaming: a photo, or a restart of the recording. */
   paused?: boolean
+  /** Why the last session stopped: `no app` when the last app closed the camera. */
+  ended?: string
   /** The size of the running session, or of the next one. */
   width?: 1920 | 1280 | 640
 }

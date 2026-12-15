@@ -525,7 +525,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/camera-device":
             self._json(HTTPStatus.OK, app.device.state())
         elif path == "/webcam/stream.mjpg" and app.webcam is not None:
-            camwebcam.send_mjpeg(self, app.webcam.latest, app.webcam.report)
+            app.webcam.stream_to(self)
         elif path == "/api/tether":
             self._json(HTTPStatus.OK, app.tether_state())
         elif path == "/api/job":
@@ -745,11 +745,15 @@ def make_webcam(paths: Locator) -> camwebcam.Controller | None:
         """The camera over MTP with the shipped allow-list."""
         return macptp.open_mtp(camshell.AllowList.load(read_json(paths.cam_allow)))
 
+    def said(line: str) -> None:
+        """A camera step, in the session's report and the server's log: what was set, and what was restored."""
+        webcam.log(f"camera: {line}")
+
     webcam = camwebcam.Controller(
-        # the camera's steps go to the server's log (start.log in a release): what was set, and what was restored
+        # the camera's steps go to the report and the server's log (start.log in a release)
         lambda: cammovie.open_recorder(
             open_link,
-            lambda line: print(f"webcam: {line}", file=sys.stderr, flush=True),
+            said,
             kept,
             firmware,
             macptp.JOURNAL,
