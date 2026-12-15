@@ -143,7 +143,7 @@ Records (camera runs are stored on the owner's Mac under `~/usb-live/`):
 
 | Id | Criterion | Sources | Status | Evidence |
 |---|---|---|---|---|
-| SH8.1 | Photo taken from the computer during the stream: video resumes within 5 s | W13, §9, S7 | PASS-camera | t3c (4.26 s, 4.46 s) |
+| SH8.1 | Photo taken from the computer during the stream: video resumes within 5 s | W13, §9, S7 | ACCEPTED KNOWN ISSUE (owner, 2026-12-15) | t3c (4.26 s, 4.46 s) on webcam-2; FAIL since: webcam-5 5.13-5.20 s, webcam-6 5.07-5.50 s. Queue 012c: the camera ends the session's recording (0.57 s) and saves the photo (1.55 s) first; camera-side wait median 2.26 s. Follow-up: TODO.md, the webcam-2 comparison (queue 012b) |
 | SH8.2 | Pressing the camera's shutter button during the stream: peek answers within 10 s and the stream resumes within 5 s | W13, X13, G7 | NOT TESTED | run R2 step 2 has not been run (open question 1) |
 | SH8.3 | Tethered photos arrive complete, once each, with none from before, within 10 s | R4, R6, R7, R8, R11 | PASS-camera | t3c (4 files, 7.16 s and 7.25 s) |
 | SH8.4 | No tether traffic while the stream restarts after a photo | R11 | PASS-fake | tether unit (`Watcher(quiet=...)`); t3c had no freeze |

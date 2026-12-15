@@ -180,7 +180,7 @@ After the run, the test suite decides it from the saved run file. The suite is o
 - `component`: one part with test doubles, such as the fake camera or a single hook in the emulator lab.
 - `integration`: the whole firmware in the emulator, or the app with the command-line tool and the packaging.
 - `e2e`: the real camera, in these files:
-  - `test_webcam.py`: a normal 20 s movie, the restore after a killed webcam session, and the long webcam soak. The soak (`test_soak`, marked `slow`) streams until `camwebcam.stop_rule` decides.
+  - `test_webcam.py`: a normal 20 s movie, the restore after a killed webcam session, and the long webcam soak. The soak (`test_soak`, marked `slow`) streams until `camwebcam.stop_rule` decides. `test_tether` takes 2 photos from the computer during a 120 s session. `test_photo_pause` then checks W13 on that session; it is marked `xfail`, because the owner accepted its 5 s limit as a known issue. The webcam checks write their `PASS` and `FAIL` lines for `epm2mod release record --read` to `build/test-reports/e2e/soak.read` and `tether.read`.
   - `test_cable.py`: the cable checks.
   - `test_rig.py`: the rig checks. They skip with the reason "needs the rig".
   - `test_camera_scripts.py`: the camera scripts.

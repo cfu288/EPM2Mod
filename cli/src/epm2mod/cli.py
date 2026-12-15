@@ -2024,7 +2024,7 @@ def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
 
 def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera tether``."""
-    from . import camshell, camtether, macptp
+    from . import camshell, camtether, macptp, testplan
 
     allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
     settings = camtether.command_settings(args.raw_jpeg, args.debug_log)
@@ -2042,8 +2042,7 @@ def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
         return 0
     checks = camtether.verdict(report, args.shoot, args.count)
     camtether.write_report(report, Path(args.report).expanduser(), checks)
-    for name, passed, detail in checks:
-        print(f"{'PASS' if passed else 'FAIL'} {name}: {detail}")
+    print("\n".join(testplan.verdict_lines(checks)))
     return 0 if all(passed for _, passed, _ in checks) else DIFFERS
 
 
@@ -2065,7 +2064,7 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera webcam`` until Ctrl-C, SIGTERM, SIGHUP, ``--stop-file`` or ``--seconds``."""
     import threading
 
-    from . import camlink, cammovie, camshell, camwebcam, macptp
+    from . import camlink, cammovie, camshell, camwebcam, macptp, testplan
 
     allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
     decoder = camwebcam.Decoder(args.width)
@@ -2156,8 +2155,7 @@ def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
         if v[0] == "W13"
     ]
     print(f"{len(tethered[0].files) if tethered else 0} files written")
-    for name, passed, detail in checks:
-        print(f"{'PASS' if passed else 'FAIL'} {name}: {detail}")
+    print("\n".join(testplan.verdict_lines(checks)))
     return 0 if tethered and all(passed for _, passed, _ in checks) else DIFFERS
 
 

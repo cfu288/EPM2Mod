@@ -1,0 +1,126 @@
+"""The Mac webcam checks of the e2e suite (tests/e2e/test_webcam.py) on made-up session files: the PASS and FAIL
+lines they give release record, and the sealed record they give release check, with W13 as an accepted known issue.
+"""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+
+from conftest import write_record
+from e2e import test_webcam as T
+from support import camera_check
+
+from epm2mod import camruns, testplan
+
+SHA = "ab" * 32
+#: The soak and tether ids of the release test plan for webcam-7-pin-hole-wb.
+PLAN_IDS = ["W2", "W3", "W4", "W5", "W7", "W8", "W9", "W13", "W14", "RULE"]
+PLAN = (
+    "# Release test plan for b\n\nBuild: `b`.\nSince: `v1`.\n\n"
+    + testplan.COLUMNS
+    + f"| `usb-tools-12` | webcam | {' '.join(PLAN_IDS)} | x | yes | |\n"
+    + "\n## Known issues\n\n| Criterion | Accepted | Measured |\n|---|---|---|\n"
+    + "| W13 | owner, 2026-12-15 | 5.07-5.50 s |\n"
+    + "\n## Invariance\n\n| Criterion | What | Success |\n|---|---|---|\n"
+    + "".join(f"| {cid} | x | y |\n" for cid in testplan.INVARIANTS)
+)
+INVARIANT_LINES = "the run ended with status 0\n" + "".join(
+    f"PASS      {cid}\n" for cid in testplan.INVARIANTS
+)
+
+
+def soak_report() -> dict[str, Any]:
+    """A soak that passes: 1,100 s at 29.97 fps, then flat temperature samples over two table wraps."""
+    rows, t, n = [], 0.0, 0
+    while t < 1100:
+        n += 1
+        rows.append((n, t - 0.02, t))
+        t += 1001 / 30000
+    samples = [
+        {"at": s, "body": 500.0, "video_samples": ((i % 20) + 1) * 50}
+        for i, s in enumerate(range(0, 3600, 60))
+    ]
+    return {
+        "product": 0x012F,
+        "width": 1920,
+        "height": 1080,
+        "frames": rows,
+        "missed": 0,
+        "restarts": [],
+        "skipped": 2000,
+        "free_before": 5,
+        "free_after": 5,
+        "switch_after": 0,
+        "clients": {"127.0.0.1 OBS": 30000},
+        "lines": [(0.0, "start: x"), (1100.0, "end: y")],
+        "ended": "stopped",
+        "samples": samples,
+    }
+
+
+class WebcamRecord(unittest.TestCase):
+    """The soak and the tethered session give release record every plan id, and W13's FAIL refuses no release."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.reports = self.root / "reports"
+        self.old, T.REPORTS = T.REPORTS, self.reports  # type: ignore[misc]
+        self.addCleanup(setattr, T, "REPORTS", self.old)
+
+    def photo_pause(self, pauses: list[float]) -> list[tuple[str, Any, Any]]:
+        """Run test_photo_pause on a saved tethered session with these pauses; its measures."""
+        session = dict(soak_report(), photos=[[10.0 * i, 10.0 * i + p, True] for i, p in enumerate(pauses)])
+        self.reports.mkdir(parents=True, exist_ok=True)
+        (self.reports / "tether.json").write_text(json.dumps({"report": session}))
+        seen: list[tuple[str, Any, Any]] = []
+        T.test_photo_pause(lambda f, m, e: seen.append((f, m, e)))
+        return seen
+
+    def test_the_soak_gives_each_of_its_plan_ids_a_pass(self) -> None:
+        got = T.plan_lines("soak", T.soak_checks(soak_report()))
+        self.assertEqual(sorted(got), sorted(c for c in PLAN_IDS if c != "W13"))
+        self.assertTrue(all(got.values()), got)
+
+    def test_a_slow_photo_pause_is_a_fail_line_that_the_known_issue_allows(self) -> None:
+        T.plan_lines("soak", T.soak_checks(soak_report()))
+        measures = self.photo_pause([5.13, 5.20])
+        self.assertEqual(measures, [("W13", "2 photos, stream back after 5.13 s, 5.20 s", "PASS")])
+        reads = [(self.reports / f"{n}.read").read_text() for n in ("soak", "tether")]
+        self.assertIn("FAIL      W13", reads[1])
+        text = testplan.with_result(PLAN, SHA, [INVARIANT_LINES, *reads])
+        self.assertEqual(testplan.result_problems(text, {SHA}), [])
+        without = testplan.with_result(PLAN.replace("| W13 | owner", "| W99 | owner"), SHA, [INVARIANT_LINES, *reads])
+        self.assertIn("the criterion W13: FAIL", testplan.result_problems(without, {SHA}))
+
+    def test_a_quick_photo_pause_passes(self) -> None:
+        self.assertEqual(self.photo_pause([4.1, 4.2])[0][1:], ("PASS", "PASS"))
+
+    def test_the_sealed_record_passes_with_the_known_issue_as_an_expected_failure(self) -> None:
+        (self.root / "data" / "builds").mkdir(parents=True)
+        (self.root / "data" / "builds" / "b.json").write_text(json.dumps({"label": "2027.02.15"}))
+        soak = dict(camera_check("SOAK", {"W3": True}, {"W3": True}), unit="soak")
+        tether = dict(camera_check("TETHER", {"complete files": "PASS"}, {"complete files": "PASS"}), unit="tether")
+        tether["side_effects"]["after"] = dict(tether["side_effects"]["after"], shutter=12)
+        pause = dict(
+            camera_check("PHOTO_PAUSE", "2 photos, stream back after 5.13 s, 5.20 s", "PASS"),
+            unit="photo_pause",
+            outcome="skipped",
+            reason=f"xfail: {T.PAUSE_KNOWN}",
+            side_effects=None,
+        )
+        path = write_record("webcam-pin", "b", SHA, [soak, tether, pause], self.root)
+        doc = json.loads(path.read_text())
+        self.assertEqual(camruns.problems(doc), [])
+        self.assertEqual([c["verdict"] for c in doc["checks"]], ["passed", "passed", "skipped"])
+        self.assertEqual(doc["wear"]["used"]["shutter"], 2)
+        self.assertEqual(camruns.release_problems(path.parent, "b", [SHA]), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
