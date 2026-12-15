@@ -12,7 +12,9 @@ evidence (a camera-log link) when the script cannot check it. Its Success cell s
 ``epm2mod release record`` writes the section ``## Result``: the firmware's sha256 and the summary lines of
 ``script read``; a section ``## Carry-over`` lets a build that only adds specs keep runs of the tested build
 (``carry_over``). ``epm2mod release check`` refuses a release whose plan is missing or does not cover every change,
-and a final release whose result is missing, not all PASS, or for other firmware (``problems``).
+and a final release whose result is missing, not all PASS, or for other firmware (``problems``). A section
+``## Known issues`` lists the criteria that the owner accepted as failing (``known_issues``): their FAIL does not
+refuse the release, but the run must still give them a PASS or FAIL line.
 """
 
 from __future__ import annotations
@@ -57,6 +59,13 @@ _CARRY_ROW = re.compile(r"^\|\s*(\d+)\s*\|\s*([A-Za-z0-9._-]+)\s*\|([^|]*)\|\s*$
 #: files are written. LOG: no firmware error, one start, no gap.
 INVARIANTS = ("SHUT", "SETS", "CARD", "LOG")
 _INVARIANT = re.compile(r"^\|\s*([A-Z][A-Z0-9]*)\s*\|", re.M)
+#: The criteria that the owner accepted as failing, with who accepted them, when, and the measured values:
+#:     ## Known issues
+#:     | Criterion | Accepted | Measured |
+#:     | W13 | owner, 2026-12-15 | 5.07-5.50 s against 5 s on webcam-5 and webcam-6 |
+KNOWN = "## Known issues"
+_KNOWN_ROW = re.compile(r"^\|\s*([A-Z][A-Z0-9]*)\s*\|([^|]*)\|([^|]*)\|\s*$", re.M)
+_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 
 
 def verdict_lines(checks: list[tuple[str, bool, str]]) -> list[str]:
@@ -78,6 +87,18 @@ def invariants(text: str) -> list[str]:
     return list(INVARIANTS) + [
         c for c in _INVARIANT.findall(section) if c not in INVARIANTS
     ]
+
+
+def known_issues(text: str) -> dict[str, tuple[str, str]]:
+    """Return {criterion: (accepted, measured)} of the plan's section Known issues."""
+    if KNOWN not in text:
+        return {}
+    section = text.split(RESULT, 1)[0].split(KNOWN, 1)[1].split("\n## ", 1)[0]
+    return {
+        m.group(1): (m.group(2).strip(), m.group(3).strip())
+        for m in _KNOWN_ROW.finditer(section)
+        if m.group(1) != "Criterion"
+    }
 
 
 def _git(paths: RepoPaths, *args: str) -> subprocess.CompletedProcess[str]:
@@ -288,6 +309,20 @@ def coverage_problems(text: str, tag: str | None, specs: list[str]) -> list[str]
         for spec in table
         if spec not in specs
     ]
+    named = {cid for cells in table.values() for cid in criteria(cells)}
+    for cid, (accepted, measured) in known_issues(text).items():
+        if cid not in named:
+            problems.append(
+                f"the known issue {cid} is not a criterion of a row (an invariance criterion cannot be one)"
+            )
+        if not _DAY.search(accepted):
+            problems.append(
+                f"the known issue {cid}: Accepted must name who and the day (YYYY-MM-DD)"
+            )
+        if not measured:
+            problems.append(
+                f"the known issue {cid}: Measured must give the measured values"
+            )
     return problems
 
 
@@ -304,7 +339,8 @@ def result_problems(text: str, firmware: set[str]) -> list[str]:
         problems.append(
             f"the result is for other firmware ({sha.group(1) if sha else 'none named'})"
         )
-    passed, statuses = set(), []
+    known = set(known_issues(text)) - set(invariants(text))
+    passed, failed, statuses = set(), set(), []
     for match in _SUMMARY.finditer(result):
         if match.group(3) is not None:
             statuses.append(int(match.group(3)))
@@ -312,6 +348,8 @@ def result_problems(text: str, firmware: set[str]) -> list[str]:
             problems.append(f"a run was cut short: {match.group(4)}")
         elif match.group(1) == "PASS":
             passed.add(match.group(2))
+        elif match.group(1) == "FAIL" and match.group(2) in known:
+            failed.add(match.group(2))
         else:
             problems.append(f"the criterion {match.group(2)}: {match.group(1)}")
     if not statuses or any(statuses):
@@ -326,8 +364,9 @@ def result_problems(text: str, firmware: set[str]) -> list[str]:
     for spec, cells in rows(text).items():
         problems += [
             f"the row {spec}: the criterion {cid} has no PASS"
+            + (" or FAIL (a known issue still needs its run)" if cid in known else "")
             for cid in criteria(cells)
-            if cid not in passed
+            if cid not in passed | failed
         ]
     return problems
 
