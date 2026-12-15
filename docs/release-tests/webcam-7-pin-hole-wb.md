@@ -59,3 +59,89 @@ The owner accepted these criteria as failing. `release check` does not refuse th
 | LOG | The run's Debug Log | One start entry for the run, no firmware errors other than the two stock DMA codes, and no gap markers | yes |
 | FLOW | Camera state after the full flow | `test_flow`, after the session's camera scripts: from the session's start the shutter count rises by the runs' pictures, and no setting differs unless declared in `cli/tests/e2e/expected.json` "flow" | yes |
 | LABEL | Running firmware | `test_label`: the label that `epm2mod camera label` reads over MTP is `2027.02.15` (the Firmware screen's `EPM2Mod 2027.02.15`), and `release record` refuses a record whose firmware is not the sha256 above | yes |
+
+## Result
+
+Firmware sha256: `0e52efc0f1254b16be6f8eadb637fc67ec5acaab55c65ebe31fff07e5d95050b`
+
+```text
+PASS      W2
+PASS      W3
+PASS      W4
+PASS      W5
+PASS      W7
+PASS      W8
+PASS      W9
+PASS      W14
+PASS      RULE
+FAIL      W13
+PASS      PRE
+PASS      C1
+PASS      C2
+PASS      C3
+PASS      C4
+PASS      C5
+PASS      C6
+PASS      C7
+PASS      C8
+PASS      C11
+PASS      PNL
+PASS      GRB
+PASS      BTN
+PASS      LINES
+PASS      GATE
+PASS      B50
+PASS      LIST
+PASS      HLP
+PASS      STK
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+PASS      LOG
+PASS      WEAR
+PASS      PRE
+PASS      ROWS
+PASS      FN
+PASS      DROP
+PASS      REC
+PASS      FNF
+PASS      PMF
+PASS      MOV
+PASS      LOOK
+PASS      GRB
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+PASS      LOG
+PASS      WEAR
+PASS      PRE
+PASS      RAW
+PASS      GRB
+PASS      END
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+PASS      LOG
+PASS      WEAR
+PASS      PRE
+PASS      IBS
+PASS      IV
+PASS      LG
+PASS      LBX
+PASS      SPT
+PASS      LSS
+PASS      PK
+PASS      LOOK
+PASS      ABK
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+PASS      LOG
+PASS      WEAR
+PASS      LABEL
+PASS      FLOW
+the run ended with status 0
+the run ended with status 0
+the run ended with status 0
+the run ended with status 0
+```
