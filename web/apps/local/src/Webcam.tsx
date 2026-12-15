@@ -192,21 +192,6 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
               </details>
             </li>
           )}
-          <li className="space-y-2">
-            <p>Use the picture in Zoom or Meet:</p>
-            <ol className="list-[lower-alpha] space-y-2 pl-5">
-              <li>In OBS, find the box named Controls at the bottom right and select Start Virtual Camera.</li>
-              <li>
-                The first time, OBS shows how to allow its virtual camera in System Settings: follow those steps, then
-                select Start Virtual Camera again.
-              </li>
-              <li>
-                In the call, choose OBS Virtual Camera as the camera: in Zoom, the arrow next to Start Video; in Meet,
-                Settings, then Video; in FaceTime, the Video menu. If it is not in the list, quit the call app and open
-                it again.
-              </li>
-            </ol>
-          </li>
         </ol>
       )}
 

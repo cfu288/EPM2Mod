@@ -126,9 +126,7 @@ it("X4, X5, X7, X8, X12, X17, X18: the entry and the steps before Start, in the 
   expect(page).toContain('MENU, Custom Menu, tab U, USB Mode, Auto')
   expect(page).toContain('Menu Display, Custom Menu Display, On')
   expect(page).toContain('If you chose Storage by mistake, unplug the cable')
-  expect(page).toMatch(
-    /in Zoom, the arrow next to Start Video; in Meet, Settings, then Video; in FaceTime, the Video menu/,
-  )
+  expect(page).not.toMatch(/Zoom|Meet|Virtual Camera/)
 })
 
 it("X5: a camera without the webcam firmware gets a button to this installer's firmware", async () => {

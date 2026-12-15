@@ -661,7 +661,7 @@ function Installer({ onTether }: { onTether: () => void }) {
       <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
         {step === 'start' && webcamHere && (
           <div className="border-rule flex flex-wrap items-center justify-between gap-3 border p-4 text-sm">
-            <p>Use the camera as a webcam for OBS, Zoom or Meet, over its USB cable.</p>
+            <p>Use the camera as a webcam for OBS, over its USB cable.</p>
             <button
               type="button"
               className="btn px-3 py-1"
