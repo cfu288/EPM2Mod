@@ -61,7 +61,7 @@ def _as_marks(env: Env, samples: list[dict[str, Any]], wall0: float) -> None:
                     "level": s["level"],
                     "state": s["state"],
                 },
-                "battery": {"vbat16": s["vbat16"]},
+                "battery": {"level": s.get("battery_level")},
                 "heap": s.get("heap") or {},
             }
         )
