@@ -14,7 +14,7 @@ from conftest import write_record
 from e2e import test_webcam as T
 from support import camera_check
 
-from epm2mod import camruns, testplan
+from epm2mod import camruns, camwebcam, testplan
 
 SHA = "ab" * 32
 #: The soak and tether ids of the release test plan for webcam-7-pin-hole-wb.
@@ -86,6 +86,21 @@ class WebcamRecord(unittest.TestCase):
         got = T.plan_lines("soak", T.soak_checks(soak_report()))
         self.assertEqual(sorted(got), sorted(c for c in PLAN_IDS if c != "W13"))
         self.assertTrue(all(got.values()), got)
+
+    def test_rule_is_judged_on_the_samples_the_stop_read(self) -> None:
+        """Mac run 024: the judge stopped on "pass"; the two end samples after the stop moved the slope over
+        FLAT_SLOPE. RULE keeps the stop's verdict; without a saved decision every sample counts."""
+        report = soak_report()
+        stopped = len(report["samples"])
+        verdict, why = camwebcam.stop_rule(report["samples"], 3600.0)
+        self.assertEqual(verdict, "pass")
+        last = report["samples"][-1]
+        report["samples"] += [dict(last, at=last["at"] + 6, body=520.0, event=e) for e in ("midpoint", "end")]
+        self.assertEqual(camwebcam.stop_rule(report["samples"], 3606.0)[0], "continue")
+        stop = {"verdict": verdict, "why": why, "samples": stopped, "elapsed": 3600.0}
+        rule = dict((cid, (ok, text)) for cid, ok, text in T.soak_checks(report, stop))["RULE"]
+        self.assertEqual(rule, (True, why))
+        self.assertFalse(dict((c, ok) for c, ok, _ in T.soak_checks(report))["RULE"])
 
     def test_a_slow_photo_pause_is_a_fail_line_that_the_known_issue_allows(self) -> None:
         T.plan_lines("soak", T.soak_checks(soak_report()))

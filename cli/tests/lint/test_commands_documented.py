@@ -48,6 +48,20 @@ class CommandsDocumentedTests(unittest.TestCase):
                     f"{PATHS.relative(guide)} has no heading with '{name}'",
                 )
 
+    def test_every_command_help_renders(self) -> None:
+        """argparse formats each help string with %: a bare % in a summary printed the parser's internals in
+        ``epm2mod camera --help`` (camera battery, 2026-12-15)."""
+        import argparse
+
+        def parsers(parser: argparse.ArgumentParser) -> list[argparse.ArgumentParser]:
+            subs = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
+            return [parser] + [p for s in subs for child in s.choices.values() for p in parsers(child)]
+
+        for parser in parsers(cli.build_parser("epm2mod", True)):
+            with self.subTest(parser=parser.prog):
+                text = parser.format_help()
+                self.assertNotIn("option_strings", text)
+
 
 if __name__ == "__main__":
     unittest.main()

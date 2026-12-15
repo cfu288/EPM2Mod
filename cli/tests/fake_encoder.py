@@ -347,6 +347,15 @@ class FakeLink:
         }
         if line in temperatures:
             return temperatures[line]
+        if line == "sc heapshow":  # the bitmaps as the RAM holds them, in the camera's answer form (lab 2026-12-14)
+            data = self.peek(camrecipes.HEAP_BITMAPS, 0x1E4)
+            return "".join(
+                f"{name}_bm[{row:02d}] : "
+                + " ".join(f"0x{w:08x}" for w in struct.unpack_from(f"<{min(4, n - 4 * row)}I", data, at + 16 * row))
+                + "\n"
+                for name, at, n in camrecipes.HEAP_POOLS
+                for row in range((n + 3) // 4)
+            )
         if line == "pwr vbat":
             return f"vbat16 : {self.vbat8 * 4:08X}\nvbat8  : {self.vbat8:08X}\n"
         words = line.split()
