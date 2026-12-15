@@ -172,6 +172,46 @@ class Card(unittest.TestCase):
             self.assertEqual((link.settings[447], link.settings[31], link.settings[19]), (0, 0, 5))
             self.assertFalse(journal.exists())
 
+    def test_the_journal_is_restored_before_a_refused_start(self) -> None:
+        """SH9.6: a start the camera refuses (here a low battery) still writes back what a killed session left, as
+        the first step after live, so the restore does not wait for a start that succeeds."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as folder:
+            journal = Path(folder) / "camera-restore.json"
+            link, rec, _ = camera()
+            rec.journal = journal
+            rec.start()  # then the app is killed: no finish
+            link.battery = 5
+            said: list[str] = []
+            again = M.MovieRecorder(
+                link,
+                camrecipes.Cam(link, say=said.append, wait=link.clock.wait, clock=link.clock),
+            )
+            again.journal = journal
+            with self.assertRaises(M.LowBattery):
+                again.start()
+            self.assertEqual((link.settings[447], link.settings[31], link.settings[19]), (0, 0, 5))
+            self.assertEqual(len([line for line in said if "] restore: " in line]), 3)
+            self.assertFalse(journal.exists())
+
+    def test_no_empty_movie_left_after_the_session(self) -> None:
+        """SH9.8, W20: the session's end lists the card's new files (objsync) and deletes the 0-byte MOVs its own
+        recordings left, so a card read after the session holds none; the real movie stays."""
+        link, rec, said = camera()
+        rec.start()
+        rec.end_recording()
+        link.clock.wait(M.REC_READY)
+        rec.start_recording()
+        link.clock.wait(1.0)
+        rec.finish()
+        names = [n for n, size in link.card.values()]
+        self.assertEqual(link.unlisted, [])
+        self.assertEqual(names, ["PC120002.MOV"])
+        last_delete = max(i for i, (k, _) in enumerate(link.log) if k == "delete")
+        self.assertLess(last_delete, link.log.index(("live", "0x200")))  # while live still holds our session
+        self.assertTrue(any("card: 2 empty movie files deleted" in line for line in said))
+
     def test_the_site_names_the_firmware_the_webcam_needs(self) -> None:
         """X1: the site's webcam line names the firmware the webcam needs."""
         site = (ROOT / "web" / "apps" / "site" / "src" / "features.ts").read_text()
