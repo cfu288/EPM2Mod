@@ -88,7 +88,7 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
         </ul>
       )}
 
-      {!unavailable && state.problem !== 'firmware' && (
+      {!unavailable && (
         <ol className="list-decimal space-y-4 pl-5">
           <li className="space-y-2">
             <p>{plugStep(state.status)}</p>
@@ -195,13 +195,11 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
         </ol>
       )}
 
-      {state.problem !== 'firmware' && (
-        <div>
-          <button type="button" onClick={onBack} disabled={live} className={secondary}>
-            Back to the installer
-          </button>
-        </div>
-      )}
+      <div>
+        <button type="button" onClick={onBack} disabled={live} className={secondary}>
+          Back to the installer
+        </button>
+      </div>
     </section>
   )
 }
