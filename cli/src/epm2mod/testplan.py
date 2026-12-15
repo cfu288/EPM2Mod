@@ -80,12 +80,12 @@ def verdict_lines(checks: list[tuple[str, bool, str]]) -> list[str]:
 
 
 #: A check of a sealed camera run record that gives a plan line: a camera script's criterion (``CRITERION[SCRIPT:ID]``)
-#: or a check of the whole session (tests/e2e/test_camera_scripts.py). The webcam's checks give theirs in ``.read`` files.
+#: or a check of the whole camera session (the e2e camera tests). The webcam's checks give theirs in ``.read`` files.
 _RECORD_ID = re.compile(r"\[([^:\]]+):([^\]]+)\]$|^(LABEL|FLOW)$")
 
 
 def record_lines(doc: dict[str, Any], build: str, sha256: str) -> str:
-    """Return the summary lines of a sealed camera run record (``camruns``, docs/camera-runs/), as ``with_result`` reads.
+    """Return the summary lines of a sealed camera run record (``camruns``), as ``with_result`` reads.
 
     Each check's verdict is recomputed from its stored values (``camruns.verdict``); a skipped check, such as an
     accepted known issue's expected failure, gives no line. Each camera script gives the line 'the run ended with
@@ -135,7 +135,7 @@ def record_lines(doc: dict[str, Any], build: str, sha256: str) -> str:
 
 def tested_line(paths: RepoPaths, build: str, text: str) -> str:
     """Return the camera evidence line of a plan whose result passed: ``Tested: PATH SHA256 PASS`` of the plan as
-    written (tools/camera_evidence.py rule 2)."""
+    written (rule 2 of the camera evidence check)."""
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     return f"Tested: {paths.relative(plan_path(paths, build))} {digest} PASS"
 
