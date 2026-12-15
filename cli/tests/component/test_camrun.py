@@ -301,3 +301,17 @@ def test_regression_shipped_takes_the_menu_path_to_raw_data_edit() -> None:
     assert any("OK: RAW Data Edit's list" in x for x in notes.lines)
     walk = next(i for i, o in enumerate(t.ops) if o.kind == "walk")
     assert all(run.results[i].state != 0x6005 for i in range(walk, len(t.ops)))
+
+
+def test_the_menu_home_puts_the_remembered_place_back_on_shooting_menu_1() -> None:
+    """e2e run 2 rerun: regression-shipped's walk left the full menu at the Playback Menu's Edit, and stress-1's key
+    paths then went wrong (the same in the emulator). From any remembered tab and row, ``to_menu_home`` leaves the
+    place on Shooting Menu 1's tab and the camera in live view."""
+    from epm2mod import camrecipes
+
+    for tab, row in ((2, 2), (1, 4), (0, 3), (0, 255)):
+        camera = still()
+        camera.tab, camera.row = tab, row
+        link = camera.link()
+        camrecipes.to_menu_home(camrecipes.Cam(link, say=lambda _: None, wait=lambda _: None))
+        assert (camera.tab, camera.row, camera.gui) == (0, 255, camrun.STILL_LIVE_VIEW)
