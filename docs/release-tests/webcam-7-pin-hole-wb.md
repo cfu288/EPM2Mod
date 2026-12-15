@@ -36,7 +36,7 @@ Before the camera run, the following checks pass in the emulator on the Disable 
 | Pin Hole white balance (card-looks-11) | Measured on this image: run 12, PASS |
 | END | Passed on webcam-7, not yet on this image: needs run 3 |
 | W2 W3 W4 W5 W7 W8 W9 W14 RULE | Needs the soak on the Mac on mains power |
-| W13 | Needs the `--tether` session; failed on webcam-5 and webcam-6 (5.07-5.50 s against 5 s) |
+| W13 | Accepted known issue (owner, 2026-12-15): failed on webcam-5 and webcam-6 (5.07-5.50 s against 5 s). Needs the `--tether` session for its record |
 | Runs 1 to 4, taps, USB, invariance | Need to be run on this image. On webcam-7, e2e camera run 2 failed LSS, ABK, LOG, SETS, and PMFMODES |
 
 No criterion has a sealed run file yet (`runchecks.SEAL`).
