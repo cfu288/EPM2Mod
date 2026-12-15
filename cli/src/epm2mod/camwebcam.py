@@ -29,9 +29,15 @@ from typing import Any, Protocol
 
 from .camlink import PEEK_MAX, StartError, Transport
 from .cammovie import (
+    BATTERY_MIN,
     VIDEO_CAPACITY,
     VIDEO_SAMPLES,
+    BatteryLevelWrong,
+    CameraStateError,
     Firmware,
+    LowBattery,
+    ReplyError,
+    battery_refusal,
     Temperature,
     WrongFirmware,
     find_samples,
@@ -105,6 +111,10 @@ READ_TIMEOUT = 30.0
 STALL = 0.5
 #: Seconds between tries to open the camera again after it left USB.
 RETRY = 1.0
+#: How many starts in a row the camera may refuse (a CameraStateError) before the session ends with that reason.
+START_REFUSALS = 3
+#: The errors that end the session at once: a restart cannot help.
+FINAL = (LowBattery, BatteryLevelWrong)
 
 
 class Recorder(Protocol):
@@ -550,7 +560,7 @@ def serve(latest: Latest, report: Report, port: int) -> http.server.ThreadingHTT
         port: The TCP port.
 
     Returns:
-        The running server; ``shutdown()`` stops it.
+        The running server; ``shutdown()`` stops it and frees the port.
 
     Raises:
         OSError: The port is taken.
@@ -587,10 +597,20 @@ def serve(latest: Latest, report: Report, port: int) -> http.server.ThreadingHTT
                 return
             send_mjpeg(self, latest, report)
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = _Server(("127.0.0.1", port), Handler)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
+
+
+class _Server(http.server.ThreadingHTTPServer):
+    """The stream's server: ``shutdown`` also closes the listening socket, so the next session can take the port (the
+    2026-12-15 Mac run's tether could not bind 8484 after the soak's ``shutdown``)."""
+
+    def shutdown(self) -> None:
+        """Stop serving and free the port."""
+        super().shutdown()
+        self.server_close()
 
 
 class Session:
@@ -681,7 +701,7 @@ def run(
 
     thread = threading.Thread(target=worker, daemon=True)
     thread.start()
-    first, down = True, 0.0
+    first, down, refused = True, 0.0, 0
     try:
         while not stop.is_set():
             try:
@@ -706,6 +726,7 @@ def run(
                 except UnavailableError:
                     early = None  # no samples yet: nothing stale
                 recorder.start()
+                refused = 0
                 if session is not None:
                     session.recorder = recorder
                 line(
@@ -733,7 +754,7 @@ def run(
                     snapshots,
                     opening,
                 )
-                with contextlib.suppress(TooHot):  # the session ends now anyway
+                with contextlib.suppress(TooHot, *FINAL):  # the session ends now anyway
                     sample(
                         recorder,
                         report,
@@ -765,7 +786,24 @@ def run(
                     )
                 if isinstance(error, TooHot):
                     report.ended = "too hot"
-                if first or isinstance(error, TooHot):
+                if isinstance(error, CameraStateError):
+                    refused += 1
+                if isinstance(error, FINAL) or refused >= START_REFUSALS:
+                    report.ended = (
+                        "battery level wrong"
+                        if isinstance(error, BatteryLevelWrong)
+                        else (
+                            "battery low"
+                            if isinstance(error, LowBattery)
+                            else "refused"
+                        )
+                    )
+                    line(f"end: the session ends: {error}")
+                if (
+                    first
+                    or isinstance(error, (TooHot, *FINAL))
+                    or refused >= START_REFUSALS
+                ):
                     raise
                 down = clock() - began
                 line(f"camera left: {error}; waiting for it")
@@ -991,7 +1029,11 @@ def raw_slope(
     if not samples:
         return None
     end = samples[-1]["at"]
-    rows = [(s["at"] / 60, s["body"]) for s in samples if s["at"] >= end - 60 * minutes]
+    rows = [
+        (s["at"] / 60, s["body"])
+        for s in samples
+        if s["at"] >= end - 60 * minutes and s.get("body") is not None
+    ]
     if len(rows) < 3 or rows[-1][0] - rows[0][0] < minutes - 1:
         return None
     mean_t = sum(t for t, _ in rows) / len(rows)
@@ -1039,10 +1081,19 @@ def sample(
 
     Raises:
         TooHot: the sensor is within ``LOCK_MARGIN`` of the lock threshold, or the firmware says LOCK.
+        LowBattery: the firmware's level fell below ``BATTERY_MIN`` and the voltage agrees.
+        BatteryLevelWrong: the level fell below ``BATTERY_MIN`` while the voltage reads charged (``battery_refusal``).
         UnavailableError: the link failed.
     """
-    reading = recorder.temperature()
-    line(f"temperature: {reading.line()}")
+    reading: Temperature | None
+    try:
+        reading = recorder.temperature()
+        line(f"temperature: {reading.line()}")
+    except (
+        ReplyError
+    ) as error:  # an unreadable answer is not a reason to end the session
+        reading = None
+        line(f"temperature: unknown ({error})")
     heap = recorder.heap()
     line("heap: " + ", ".join(f"{k} {v}" for k, v in heap.items()))
     # the window since the last snapshot (a minute, half a minute in a heavy phase, or less at an event)
@@ -1050,17 +1101,22 @@ def sample(
     seen = [r[1] for r in report.frames if r[1] >= since]
     gaps = [b - a for a, b in zip(seen, seen[1:])]
     vbat = re.search(r"vbat16 0x([0-9A-F]+)", battery)
+    vbat8 = re.search(r"vbat8 0x([0-9A-F]+)", battery)
+    level = re.search(r"level (\d+) %", battery)
     report.samples.append(
         {
             "at": round(at, 1),
-            "body": reading.body,
-            "body_celsius": reading.body_celsius,
-            "sensor": reading.sensor,
-            "level": reading.level,
-            "state": reading.state,
-            "warn": reading.warn,
-            "lock": reading.lock,
+            "body": reading and reading.body,
+            "body_celsius": reading and reading.body_celsius,
+            "sensor": reading and reading.sensor,
+            "level": reading and reading.level,
+            "state": reading and reading.state,
+            "warn": reading and reading.warn,
+            "lock": reading and reading.lock,
+            # the firmware's battery level word and the voltage, each sample: a level that disagrees shows here
+            "battery_level": int(level.group(1)) if level else None,
             "vbat16": int(vbat.group(1), 16) if vbat else None,
+            "vbat8": int(vbat8.group(1), 16) if vbat8 else None,
             "fps": (
                 round((len(seen) - 1) / (seen[-1] - seen[0]), 2)
                 if len(seen) > 1 and seen[-1] > seen[0]
@@ -1078,6 +1134,14 @@ def sample(
             "features": list(features),
         }
     )
+    if level and int(level.group(1)) < BATTERY_MIN:
+        refusal = battery_refusal(
+            int(level.group(1)), int(vbat8.group(1), 16) if vbat8 else 0
+        )
+        line(f"battery: {refusal}; ending the session")
+        raise refusal
+    if reading is None:
+        return
     if reading.state == "LOCK" or reading.sensor <= reading.lock + LOCK_MARGIN:
         line(
             "temperature: the sensor is near the camera's heat shutdown; ending the session first"

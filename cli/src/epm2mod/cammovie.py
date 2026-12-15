@@ -21,7 +21,13 @@ from typing import Literal
 from . import camprim, camrecipes
 from .camlink import END_SESSION, PEEK_MAX, REPLUG, WRITES_OFF, StartError, Transport
 from .camprim import Key
-from .camrecipes import Cam, CameraStateError
+from .camprim import (
+    ReplyError as ReplyError,
+)  # an unreadable answer, which layer 3 tolerates
+from .camrecipes import Cam
+from .camrecipes import (
+    CameraStateError as CameraStateError,
+)  # layer 3 counts refused starts
 from .camrecipes import Temperature as Temperature  # the reading layer 3 logs
 from .camshell import deferred_signals
 from .errors import UnavailableError
@@ -233,7 +239,13 @@ class CardNotReady(CameraStateError):
 
 
 class LowBattery(CameraStateError):
-    """The battery is below ``BATTERY_MIN`` %: the session would end in the middle. Nothing was pressed."""
+    """The battery is below ``BATTERY_MIN`` % and its voltage agrees: the session would end in the middle."""
+
+
+class BatteryLevelWrong(CameraStateError):
+    """The firmware's battery level is below ``BATTERY_MIN`` % while the voltage reads full: the level word is latched
+    wrong, and the firmware refuses the shutter until the camera restarts (camera 2026-12-15: ``pwr level`` 1 with
+    vbat8 0xD6; ``prm psave 8`` + ``file reboot`` gave 100 with the same vbat)."""
 
 
 #: The GUI states where the movie key starts a recording: still live view, and live view while shooting for the
@@ -242,6 +254,9 @@ LIVE_VIEW, PC_LIVE_VIEW, FOCUSING, AFTER_SHOT = 0x5100, 0x5300, 0x5101, 0x5302
 RECORD_STATES = (LIVE_VIEW, PC_LIVE_VIEW)
 #: The lowest battery level a session starts with (%).
 BATTERY_MIN = 10
+#: The lowest vbat8 a charged battery reads: this camera read level 100 at vbat8 0xB7 (2026-12-13). A level below
+#: ``BATTERY_MIN`` with vbat8 at or above this disagrees with the voltage. How often an unreadable level is read again.
+VBAT8_CHARGED, BATTERY_READS = 0xB7, 3
 #: The longest wait for live view after live 0x101 (s); the camera came up in under 3 s in the MTP runs (I).
 LIVE_WAIT = 10.0
 #: How long the movie key is held, as a hand does, and the time the camera ignores it after a stop (Mark One on the
@@ -249,6 +264,58 @@ LIVE_WAIT = 10.0
 HOLD, REC_READY = 0.5, 1.5
 #: How long the encoder gets to show a new frame after a start press, and to stay still after a stop press (s).
 START_WATCH, STOP_WATCH = 3.0, 1.0
+
+
+def check_battery(cam: Cam) -> None:
+    """Refuse a start on a low battery, and only on readings that agree: the level word and the voltage.
+
+    ``pwr level`` is read up to ``BATTERY_READS`` times while it is unreadable (another task's console line, such as
+    the accelerometer's "ACC:I2C NG? LIFE: 00000009", can stand in its answer). A level below ``BATTERY_MIN``, or no
+    level, is checked against ``pwr vbat``, read only then: the shell's voltage read skips the battery task's lock
+    (FUN_7e539b8a calls bchk_ad_read without semaphore 5). With no level, or no voltage, the session goes on with a
+    "battery unknown" line: vbat8 has no measured low threshold yet (the firmware's table is not decoded).
+
+    Raises:
+        LowBattery: the level and the voltage are both low.
+        BatteryLevelWrong: the level is low while the voltage reads charged.
+        UnavailableError: the link failed.
+    """
+    level = None
+    for _ in range(BATTERY_READS):
+        found = re.search(
+            r"^\s*Level\s*:\s*([0-9A-Fa-f]{1,8})\s*$", camprim.pwr_level(cam.link), re.M
+        )
+        if found:
+            level = int(found.group(1), 16)
+            break
+    if level is not None and level >= BATTERY_MIN:
+        return
+    shown = "no level" if level is None else f"level {level} %"
+    try:
+        vbat8 = camrecipes.read_battery(cam).vbat8
+    except camprim.ReplyError as error:
+        cam.say(f"battery unknown: {shown}, {error}; the session goes on")
+        return
+    if level is None:
+        cam.say(f"battery unknown: {shown}, vbat8 0x{vbat8:X}; the session goes on")
+        return
+    raise battery_refusal(level, vbat8)
+
+
+def battery_refusal(level: int, vbat8: int) -> LowBattery | BatteryLevelWrong:
+    """The error for a level below ``BATTERY_MIN``: BatteryLevelWrong when ``vbat8`` reads charged, else LowBattery."""
+    if vbat8 >= VBAT8_CHARGED:
+        return BatteryLevelWrong(
+            "the camera reports an empty battery while its battery is charged",
+            {"pwr level": level, "vbat8": vbat8},
+            "switch the camera off and on again, then start again",
+        )
+    return LowBattery(
+        "battery low",
+        {"pwr level": level, "vbat8": vbat8},
+        "the camera does not charge over USB: unplug the cable, take the battery out, charge it in the "
+        "camera's charger and put it back",
+    )
 
 
 class MovieRecorder:
@@ -295,7 +362,8 @@ class MovieRecorder:
         """Open our session with card writes off, check the camera, and start recording.
 
         Raises:
-            LowBattery: below ``BATTERY_MIN`` %.
+            LowBattery: below ``BATTERY_MIN`` %, and the voltage agrees (``check_battery``).
+            BatteryLevelWrong: the level is below ``BATTERY_MIN`` % while the voltage reads charged.
             camrecipes.NotInLiveView: no shooting live view within ``LIVE_WAIT`` s.
             CardNotReady: no card, or a card the camera cannot record to.
             camrecipes.CardBusy: the camera still writes a photo.
@@ -314,14 +382,7 @@ class MovieRecorder:
         )
         # first, so a start the camera refuses below still gives back what a killed session left
         self._restore_journal()
-        level = int(camprim.pwr_level(self.link).split(":")[-1].strip() or "0", 16)
-        if level < BATTERY_MIN:
-            raise LowBattery(
-                "battery low",
-                {"pwr level": level},
-                "the camera does not charge over USB: unplug the cable, take the battery out, charge it in the "
-                "camera's charger and put it back",
-            )
+        check_battery(self.cam)
         self._mode("after live 0x101")
         self._debug_log_on()
         self._screen_off()
@@ -461,12 +522,16 @@ class MovieRecorder:
         )
 
     def battery(self) -> str:
-        """The battery level and raw voltage in one short line (``camrecipes.read_battery``).
+        """The battery level and raw voltage in one short line (``camrecipes.read_battery``); "unknown (why)" when an
+        answer lacks its field.
 
         Raises:
             UnavailableError: the link failed.
         """
-        b = camrecipes.read_battery(self.cam)
+        try:
+            b = camrecipes.read_battery(self.cam)
+        except camprim.ReplyError as error:
+            return f"unknown ({error})"
         return f"level {b.level} %, vbat16 0x{b.vbat16:X}, vbat8 0x{b.vbat8:X}"
 
     def heap(self) -> dict[str, int]:

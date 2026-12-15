@@ -13,7 +13,7 @@ import {
   running,
   sentence,
   type WebcamState,
-} from './webcam'
+} from './webcamFlow'
 
 const at = (patch: Partial<WebcamState>): WebcamState => ({ ...initialWebcam, ...patch })
 

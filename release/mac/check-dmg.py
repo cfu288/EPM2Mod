@@ -44,8 +44,13 @@ def profile(path):
     """The Entitlements of an embedded provisioning profile, or None when there is none."""
     if not path.is_file():
         return None
-    out = subprocess.run(["security", "cms", "-D", "-i", str(path)], capture_output=True, check=True).stdout
-    return plistlib.loads(out).get("Entitlements", {})
+    # The profile is a signed CMS message with its plist stored whole inside. Reading it directly needs no keychain:
+    # `security cms -D` fails in CI once the signing keychain, the only one in the search list, is deleted.
+    data = path.read_bytes()
+    start, end = data.find(b"<?xml"), data.find(b"</plist>")
+    if start < 0 or end < start:
+        return {}
+    return plistlib.loads(data[start : end + len(b"</plist>")]).get("Entitlements", {})
 
 
 def allowed(granted, wanted):
