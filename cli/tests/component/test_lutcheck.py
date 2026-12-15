@@ -390,7 +390,7 @@ class CameraCheck(unittest.TestCase):
 
             camera.key = watch  # type: ignore[method-assign]
             self.check(card, camera, Path(tmp) / "backup")
-        self.assertEqual(seen[-1], {10: 2, 159: 0, 681: 0, 105: 0, 314: 0, 143: -2})  # at the develop's keys
+        self.assertIn({10: 2, 159: 0, 681: 0, 105: 0, 314: 0, 143: -2}, seen)  # at the develop's keys
         self.assertEqual({i: camera.settings[i] for i in ids}, owner)  # the camera's own values back
         self.assertEqual(owner[10], [5, 5])  # MN, the owner's value: the allow-list lets it be written back
 
@@ -409,6 +409,18 @@ class CameraCheck(unittest.TestCase):
         self.assertIn("walk: DOWN 2: from row 1 to ART BKT", steps)  # RAW Data Edit's list opened at its row 1 (527)
         self.assertIn("walk: leave the menu without Yes: the half press gave 0x5100", said)
 
+    def test_the_check_puts_the_menu_place_back_where_it_found_it(self) -> None:
+        # e2e run 2 rerun: the walk to RAW Data Edit leaves the full menu at the Playback Menu's Edit, where the
+        # camera's owner would find it next; the check puts back the place it read at the start
+        for walk in (False, True):
+            with tempfile.TemporaryDirectory() as tmp:
+                card, camera = self.setup(tmp)
+                camera.menu_tab, camera.menu_row = 1, 4
+                _, said = self.check(card, camera, Path(tmp) / "backup", walk=walk)
+            self.assertIn("menu tab 2 row 2", " ".join(said))  # the walk moved it to the Playback Menu's Edit
+            self.assertEqual((camera.menu_tab, camera.menu_row), (1, 4), walk)
+            self.assertIn(f"{'walk' if walk else 'develop'}: menu place back to tab 1, row 4", said)
+
     def test_when_the_half_press_does_not_leave_the_menu_menu_is_pressed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             card, camera = self.setup(tmp)
@@ -423,7 +435,8 @@ class CameraCheck(unittest.TestCase):
             camera.menu_tab, camera.menu_row = 4, 3  # the full menu opens on Custom Menu's row 3
             got, said = self.check(card, camera, Path(tmp) / "backup", walk=True)
         self.assertIn("LEFT: the tab column", " ".join(said))
-        self.assertEqual((camera.menu_tab, camera.menu_row), (2, 2))
+        self.assertIn("menu tab 2 row 2", " ".join(said))  # the walk reached the Playback Menu's Edit
+        self.assertEqual((camera.menu_tab, camera.menu_row), (4, 3))  # and the place went back after it
 
     def test_a_develop_that_writes_no_jpeg_stops_the_check_and_cleans_up(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

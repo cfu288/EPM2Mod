@@ -1051,6 +1051,17 @@ def start_session(cam: camrecipes.Cam) -> set[int]:
     return before
 
 
+def put_back_menu(cam: camrecipes.Cam, place: tuple[int, int], what: str) -> None:
+    """Put the full menu's remembered place back where the check found it (``camrecipes.to_menu_place``): the walk to
+    RAW Data Edit leaves it at the Playback Menu's Edit, where the camera's owner would find it. Log, not raise, a
+    failure, so that a step's own error is the one reported."""
+    try:
+        camrecipes.to_menu_place(cam, *place)
+        cam.say(f"{what}: menu place back to tab {place[0]}, row {place[1]}")
+    except (camrecipes.WalkError, UnavailableError) as error:
+        cam.say(f"{what}: menu place not put back ({error})")
+
+
 def walk(cam: camrecipes.Cam) -> list[bytes]:
     """The dry walk: every screen the development passes, with no development and no setting written. Open and leave
     the menu, then go by the menu path to ART BKT's Yes / No and leave the menu; log the screen after every key.
@@ -1059,16 +1070,20 @@ def walk(cam: camrecipes.Cam) -> list[bytes]:
         CheckError: a screen was not as expected (the walk then leaves the menu if it can).
     """
     start_session(cam)
-    navigate(cam, OPEN_MENU, "walk")
-    leave_menu(cam, "walk: leave the menu")
-    cam.say(f"walk: back in live view, {screen(cam)}")
+    place = camrecipes.menu_cursor(cam)
     try:
-        to_art_bkt(cam, "walk")
-    except BaseException:
-        back_out(cam, "walk: leave the menu without Yes")
-        raise
-    leave_menu(cam, "walk: leave the menu without Yes")
-    cam.say(f"walk: back in live view, {screen(cam)}")
+        navigate(cam, OPEN_MENU, "walk")
+        leave_menu(cam, "walk: leave the menu")
+        cam.say(f"walk: back in live view, {screen(cam)}")
+        try:
+            to_art_bkt(cam, "walk")
+        except BaseException:
+            back_out(cam, "walk: leave the menu without Yes")
+            raise
+        leave_menu(cam, "walk: leave the menu without Yes")
+        cam.say(f"walk: back in live view, {screen(cam)}")
+    finally:
+        put_back_menu(cam, place, "walk")
     return []
 
 
@@ -1095,6 +1110,16 @@ def develop(cam: camrecipes.Cam) -> list[bytes]:
     """
     link = cam.link
     before = start_session(cam)
+    place = camrecipes.menu_cursor(cam)
+    try:
+        return _develop(cam, before)
+    finally:
+        put_back_menu(cam, place, "develop")
+
+
+def _develop(cam: camrecipes.Cam, before: set[int]) -> list[bytes]:
+    """``develop`` after the session's start."""
+    link = cam.link
     with camrecipes.settings_for(cam, DEVELOP) as restored:
         cam.say(f"develop: {len(DEVELOP)} settings set for the run")
         camprim.set_setting(link, LOAD_LOOKS, 0, stored=False)
