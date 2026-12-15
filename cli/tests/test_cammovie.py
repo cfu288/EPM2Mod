@@ -363,21 +363,27 @@ class Refusals(unittest.TestCase):
 class BatteryGate(unittest.TestCase):
     """The start's battery check acts only on readings that agree (Mac runs 020 and 021, 2026-12-15)."""
 
-    def test_an_unreadable_level_is_battery_unknown(self) -> None:
-        """Three answers with the accelerometer's line in place of the level: no refusal, a "battery unknown" line,
-        and the session starts."""
-        link, rec, said = camera()
-        link.level_answers = ["ACC:I2C NG? LIFE: 00000009"] * M.BATTERY_READS
+    def test_no_unlocked_read_while_the_level_is_full(self) -> None:
+        """A whole session with a full level sends no pwr vbat and no pwr tmp: they call bchk_ad_read without the
+        battery task's semaphore 5 and may give the task the sample that latched its level at 1 (Mac run 020)."""
+        link, rec, _ = camera()
         rec.start()
-        self.assertTrue(any("battery unknown" in line for line in said))
-        self.assertTrue(self.pressed(link))
+        rec.battery()
+        rec.temperature()
+        rec.end_recording()
+        link.clock.wait(M.REC_READY)
+        rec.start_recording()
+        rec.finish()
+        sent = [line for kind, line in link.log if kind == "shell"]
+        self.assertNotIn("pwr vbat", sent)
+        self.assertNotIn("pwr tmp", sent)
+        self.assertNotIn("pwr level", sent)  # the level is peeked too
 
-    def test_one_unreadable_answer_is_read_again(self) -> None:
-        """One foreign answer, then the level: the start goes on with no "battery unknown"."""
-        link, rec, said = camera()
-        link.level_answers = ["ACC:I2C NG? LIFE: 00000009"]
-        rec.start()
-        self.assertFalse(any("battery unknown" in line for line in said))
+    def test_the_voltage_is_read_once_the_level_is_low(self) -> None:
+        """A low level word: one pwr vbat read, which cannot latch anything new, and the line carries vbat8."""
+        link, rec, _ = camera()
+        link.battery, link.vbat8 = 5, 0x90
+        self.assertEqual(rec.battery(), "level 5 %, source 0x200, vbat8 0x90")
 
     def test_a_level_that_disagrees_with_the_voltage(self) -> None:
         """Run 020: level 1 with vbat8 0xD6: BatteryLevelWrong (restart the camera), not "battery low"."""
