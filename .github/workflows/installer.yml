@@ -20,6 +20,13 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: *paths
+  # The owner starts one run by hand to get a signed, notarized disk image of this branch as an artifact.
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign the Mac disk image with the Developer ID certificate and have Apple notarize it.
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       release_version:

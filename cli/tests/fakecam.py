@@ -80,6 +80,7 @@ class FakeCamera:
         self.gui = 0x5300
         self.under_menu = 0  # the screen MENU (or a half press in playback) goes back to
         self.info = False  # INFO was pressed in playback
+        self.playback_down = False  # the playback key's down line was sent, its release not yet
         self.start_reads = 0  # GUI reads of 0x0002 after live 1, as the camera before live view
         self.starting = 0
         self.free = 1 << 30
@@ -100,6 +101,8 @@ class FakeCamera:
         self.usb = "storage"
         self.psave_answer = "MS. [prm]: status=0000"
         self.restarts = True
+        #: the firmware's battery level word and vbat8; a restart sets the level to 100 again (camera 2026-12-15)
+        self.battery_level, self.vbat8 = 0x64, 0xB7
         #: how many connection attempts fail after a restart, as the camera starts again
         self.down = 0
         #: RAM that peek reads, by start address (the Debug Log's rings: camrun.RINGS); other RAM reads 0
@@ -167,6 +170,7 @@ class FakeCamera:
             self.settings[info] = [value, value]
         self.usb = "mtp" if self.flash.get(82) == 4 else "storage"
         self.down = max(self.down, 3)
+        self.battery_level = 0x64
 
     def open(self, mode: str) -> FakeLink:
         """A connection in USB class ``mode``, as ``camlink.connect`` makes one.
@@ -270,13 +274,17 @@ class FakeLink:
         self.log.append(("shell", line))
         if line == "ui key skey 257 1":
             self.camera.shoot()
-        # playback (0x3000): the playback key opens it and, pressed there, leaves it open; a half press leaves it for
-        # live view, or for the USB screen 0x6005 after INFO there (camera 2026-12-14, lut camera-check runs 2 and 3)
-        if line == "ui key skey 135 1" and self.camera.gui != 0x3000:
+        # playback (0x3000): the playback key's down line opens it (e2e run 2, 018: 0x3000 before the release line)
+        # and, pressed there, leaves it open; a half press leaves it for live view, or for the USB screen 0x6005 after
+        # INFO there (camera 2026-12-14, lut camera-check runs 2 and 3), but not while the playback key is still down
+        # (inferred, 018: no half press left playback after a release line went unsent)
+        if line in ("ui key skey 135 0", "ui key skey 135 1"):
+            self.camera.playback_down = line.endswith(" 0")
+        if line == "ui key skey 135 0" and self.camera.gui != 0x3000:
             self.camera.gui, self.camera.under_menu, self.camera.info = 0x3000, self.camera.gui, False
         elif line == "ui key skey 4613 1" and self.camera.gui == 0x3000:
             self.camera.info = True
-        elif line == "ui key skey 256 1" and self.camera.gui == 0x3000:
+        elif line == "ui key skey 256 1" and self.camera.gui == 0x3000 and not self.camera.playback_down:
             self.camera.gui = 0x6005 if self.camera.info else self.camera.under_menu
         elif line == "ui key skey 4 1" and self.camera.gui == 0x3000:  # OK there (e2e run 2, release-3)
             self.camera.gui = 0x6005
@@ -292,8 +300,8 @@ class FakeLink:
             "sdk api A27": "CameraCommon::getTemperatureState, 1\nCAMERA_TEMP_SAFE",
             # the battery, the heap and the counters, in the camera's answer forms (camera 2026-12-13, lab 2026-12-14,
             # docs/dev/camera-shell.md); the shutter count is the photos taken
-            "pwr level": "Level : 00000064\n",
-            "pwr vbat": "vbat16 : 000002DF\nvbat8  : 000000B7\n",
+            "pwr level": f"Level : {self.camera.battery_level:08X}\n",
+            "pwr vbat": f"vbat16 : {self.camera.vbat8 * 4 + 3:08X}\nvbat8  : {self.camera.vbat8:08X}\n",
             "sc heapshow": "small_bm[00]  : 0xffffffc6 0x00000000\nlarge_bm[00]  : 0x0000000f\nmiddle_bm[00] : 0x00000001 0x80000000\n",
             "sdk api l06": f"API_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE   0x{self.camera.number - 100:08X}\n"
             "API_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_STROBE    0x00000000\nAPI_SUCCESS",
