@@ -513,3 +513,21 @@ def test_the_flight_recorder_only_peeks_and_waits_out_a_photo(tmp_path: Path, mo
     with env.lock:
         assert recorder.sample()["skipped"] == "link busy"
     recorder.stop()
+
+
+#: The most live view (min, first to last snapshot of the session, as camruns.used) of each script's camera runs on
+#: record (.local/e2e-run-2 parts 1-9 and the sealed records in docs/camera-runs, 2026-12-15).
+LIVE_VIEW_RECORDED = {
+    "release-1": 8.80,
+    "release-2": 5.74,
+    "release-3": 3.85,
+    "regression-shipped": 5.78,
+    "regression-lss": 2.23,
+    "stress-1": 4.78,
+    "stress-2": 2.02,
+}
+
+
+@pytest.mark.parametrize("script", sorted(LIVE_VIEW_RECORDED))
+def test_each_live_view_budget_covers_its_recorded_use_with_a_margin(script: str) -> None:
+    assert envs.BUDGETS[script].live_view_min >= 1.2 * LIVE_VIEW_RECORDED[script]

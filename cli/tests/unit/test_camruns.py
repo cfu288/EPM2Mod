@@ -39,7 +39,17 @@ class Record(unittest.TestCase):
     def test_a_resealed_verdict_that_its_measures_do_not_give_fails(self) -> None:
         doc = record()
         doc["checks"][0]["measures"][0]["measured"] = 1  # type: ignore[index]
-        self.assertEqual(camruns.problems(seal(doc)), ["SHUT: the verdict is passed, its values give failed"])
+        self.assertEqual(
+            camruns.problems(seal(doc)), ["SHUT: the verdict is passed, its values give failed", "failed: SHUT"]
+        )
+
+    def test_a_failed_check_fails_and_a_declared_expected_failure_does_not(self) -> None:
+        """028: release-3's record failed RAW, END and SETS, and problems printed []. A declared expected failure
+        (xfail, W13's accepted known issue) is stored as skipped and passes."""
+        known = dict(camera_check("PHOTO_PAUSE", measured=5.2), outcome="skipped", reason="xfail: known issue")
+        self.assertEqual(camruns.problems(record(camera_check(), camera_check("RAW", measured=0, expected=1))),
+                         ["failed: RAW"])
+        self.assertEqual(camruns.problems(record(camera_check(), known)), [])
 
     def test_resealed_wear_that_the_snapshots_do_not_give_fails(self) -> None:
         doc = record()

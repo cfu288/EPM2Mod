@@ -14,7 +14,7 @@ from conftest import write_record
 from e2e import test_webcam as T
 from support import camera_check
 
-from epm2mod import camruns, testplan
+from epm2mod import camruns, camwebcam, testplan
 
 SHA = "ab" * 32
 #: The soak and tether ids of the release test plan for webcam-7-pin-hole-wb.
@@ -87,6 +87,21 @@ class WebcamRecord(unittest.TestCase):
         self.assertEqual(sorted(got), sorted(c for c in PLAN_IDS if c != "W13"))
         self.assertTrue(all(got.values()), got)
 
+    def test_rule_is_judged_on_the_samples_the_stop_read(self) -> None:
+        """Mac run 024: the judge stopped on "pass"; the two end samples after the stop moved the slope over
+        FLAT_SLOPE. RULE keeps the stop's verdict; without a saved decision every sample counts."""
+        report = soak_report()
+        stopped = len(report["samples"])
+        verdict, why = camwebcam.stop_rule(report["samples"], 3600.0)
+        self.assertEqual(verdict, "pass")
+        last = report["samples"][-1]
+        report["samples"] += [dict(last, at=last["at"] + 6, body=520.0, event=e) for e in ("midpoint", "end")]
+        self.assertEqual(camwebcam.stop_rule(report["samples"], 3606.0)[0], "continue")
+        stop = {"verdict": verdict, "why": why, "samples": stopped, "elapsed": 3600.0}
+        rule = dict((cid, (ok, text)) for cid, ok, text in T.soak_checks(report, stop))["RULE"]
+        self.assertEqual(rule, (True, why))
+        self.assertFalse(dict((c, ok) for c, ok, _ in T.soak_checks(report))["RULE"])
+
     def test_a_slow_photo_pause_is_a_fail_line_that_the_known_issue_allows(self) -> None:
         T.plan_lines("soak", T.soak_checks(soak_report()))
         measures = self.photo_pause([5.13, 5.20])
@@ -120,6 +135,24 @@ class WebcamRecord(unittest.TestCase):
         self.assertEqual([c["verdict"] for c in doc["checks"]], ["passed", "passed", "skipped"])
         self.assertEqual(doc["wear"]["used"]["shutter"], 2)
         self.assertEqual(camruns.release_problems(path.parent, "b", [SHA]), [])
+
+
+class ClearNewFiles(unittest.TestCase):
+    """021 to 027 left their tether photos on the card (60 files to 87): a webcam check's end deletes its new files."""
+
+    def test_new_files_go_once_copied_and_older_files_stay(self) -> None:
+        from fakecam import FakeCamera
+
+        camera = FakeCamera({"P1010001.JPG": b"old"})
+        link = camera.link()
+        before = set(T._card(link))
+        camera.card.update({"P1010002.JPG": b"jpeg", "P1010002.ORF": b"raw!"})
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "P1010002.JPG").write_bytes(b"jpeg")  # the tether's copy; the ORF has none and is copied
+            self.assertEqual(T.clear_new_files(link, before, folder), [])
+            self.assertEqual((folder / "P1010002.ORF").read_bytes(), b"raw!")
+        self.assertEqual(sorted(camera.card), ["P1010001.JPG"])
 
 
 if __name__ == "__main__":

@@ -1327,7 +1327,8 @@ BUDGETS = {
     "release-1": Budget(
         "proves the Myset release's mode screen, saves and loads",
         shutter=1,
-        live_view_min=8,
+        # 8.80 min (e2e run 2 part 2) is the most of its runs (part 1 8.31, 017 8.21), plus 20 %
+        live_view_min=11,
     ),
     "release-2": Budget(
         "proves Fn, the record button, Preset MF and Load Looks",
@@ -1348,7 +1349,8 @@ BUDGETS = {
     "stress-1": Budget(
         "proves the Myset buttons refuse unsaved and conflicting Mysets",
         shutter=0,
-        live_view_min=5,
+        # 4.78 min (e2e run 2 part 5) is the most of its runs (part 6, sealed, 4.76), plus 20 %
+        live_view_min=6,
     ),
     "soak": Budget(
         "proves the webcam runs past the table wraps until the heat is flat",
@@ -1358,6 +1360,11 @@ BUDGETS = {
         "proves a photo from the computer during the stream lands, and measures the pause (W13)",
         shutter=2,
         live_view_min=4,
+    ),
+    "photo_steps": Budget(
+        "times each step of 3 photos from the computer during the stream (W13)",
+        shutter=3,
+        live_view_min=3,
     ),
     "stress-2": Budget(
         "proves Preset MF's mode guards and Load Looks without a look pack",
