@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Layout } from './Layout'
+import { Docs } from './pages/Docs'
 import { Features } from './pages/Features'
 import { Films } from './pages/Films'
 import { Home } from './pages/Home'
@@ -11,6 +12,7 @@ const PAGES: Record<Page, { title: string; view: () => React.JSX.Element }> = {
   features: { title: 'Features · EPM2Mod', view: Features },
   films: { title: 'Film Simulations · EPM2Mod', view: Films },
   install: { title: 'Install · EPM2Mod', view: Install },
+  docs: { title: 'Docs · EPM2Mod', view: Docs },
 }
 
 export default function App() {

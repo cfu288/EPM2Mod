@@ -8,6 +8,7 @@ const NAV: { page: Page; label: string }[] = [
   { page: 'features', label: 'Features' },
   { page: 'films', label: 'Film Simulations' },
   { page: 'install', label: 'Install' },
+  { page: 'docs', label: 'Docs' },
 ]
 
 export function Layout({ page, children }: { page: Page; children: ReactNode }) {

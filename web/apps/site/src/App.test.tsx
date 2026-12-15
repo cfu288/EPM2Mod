@@ -30,6 +30,7 @@ describe('App', () => {
       ['Features', 'features'],
       ['Film Simulations', 'films'],
       ['Install', 'install'],
+      ['Docs', 'docs'],
     ] as const) {
       await user.click(within(nav()).getByRole('link', { name }))
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(name)
@@ -142,5 +143,34 @@ describe('Films', () => {
     await userEvent.click(within(pack).getByRole('button', { name: 'Choose film simulations' }))
     expect(await within(pack).findAllByText('From Fujifilm Camera Profiles by abpy · CC BY-NC-SA 4.0')).toHaveLength(3)
     expect(screen.getByText(/are for non-commercial use only/)).toBeInTheDocument()
+  })
+
+  it('lists the docs and opens a guide from the list, with its pictures and links', async () => {
+    const user = userEvent.setup()
+    window.history.replaceState(null, '', `${import.meta.env.BASE_URL}docs`)
+    render(<App />)
+    const guides = screen.getByRole('region', { name: 'User guides' })
+    expect(
+      within(screen.getByRole('region', { name: 'Developer' })).getByRole('link', {
+        name: 'Feasibility and real limits',
+      }),
+    ).toBeVisible()
+    await user.click(within(guides).getByRole('link', { name: 'Webcam' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Webcam' })).toBeVisible()
+    expect(window.location.pathname).toBe(`${import.meta.env.BASE_URL}docs/guide/webcam`)
+    expect(screen.getByRole('img', { name: /The Webcam page/ })).toHaveAttribute(
+      'src',
+      expect.stringMatching(/webcam-start/),
+    )
+    expect(screen.getByRole('link', { name: 'install steps' })).toHaveAttribute(
+      'href',
+      'https://github.com/cfu288/EPM2Mod/blob/main/README.md#install',
+    )
+  })
+
+  it('says when a docs address has no page', () => {
+    window.history.replaceState(null, '', `${import.meta.env.BASE_URL}docs/guide/nothing`)
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Page not found')
   })
 })
