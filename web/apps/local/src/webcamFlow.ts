@@ -31,14 +31,16 @@ export interface WebcamState {
   closed: '' | 'move' | 'replace'
   /** The camera's heat warning is on; the session goes on. */
   warning: boolean
-  /** OBS has read the picture in this visit to the page: its setup is done. */
-  obsSeen: boolean
   /** The firmware date the webcam needs, and whether this installer writes it. */
   firmware: { need: string; installer: boolean }
   /** What kind of problem the error is: `firmware` when the camera needs other firmware. */
   problem: string
   /** The stream's server for OBS, the same for every session: `http://127.0.0.1:8484`. */
   address: string
+  /** No new frame for over a second while streaming: the camera saves a photo or restarts its recording. */
+  paused: boolean
+  /** The user uses only OBS: the screen does not ask to add the camera to video apps. */
+  obsOnly: boolean
 }
 
 export type WebcamAction =
@@ -53,6 +55,8 @@ export type WebcamAction =
       problem?: string
       firmware?: WebcamState['firmware']
       warning?: boolean
+      paused?: boolean
+      width?: WebcamState['width']
     }
   | { type: 'device'; status: DeviceStatus; error: string; macos: number }
   | { type: 'deviceTurn'; on: boolean }
@@ -62,6 +66,7 @@ export type WebcamAction =
   | { type: 'start' }
   | { type: 'stop' }
   | { type: 'failed'; error: string }
+  | { type: 'obsOnly'; on: boolean }
 
 export const initialWebcam: WebcamState = {
   status: 'idle',
@@ -74,9 +79,10 @@ export const initialWebcam: WebcamState = {
   closed: '',
   address: 'http://127.0.0.1:8484',
   problem: '',
-  obsSeen: false,
   warning: false,
   firmware: { need: '', installer: false },
+  paused: false,
+  obsOnly: false,
 }
 
 /** A session runs or is on its way: Start is replaced by Stop, and the size is fixed. */
@@ -95,49 +101,15 @@ export const deviceChecked = (s: WebcamState) => ['on', 'turning-on', 'waiting']
 export const needsNewCopy = (s: WebcamState) =>
   s.device.status === 'error' && /OSSystemExtensionError (8|9)\b/.test(s.device.error)
 
-/** The lead of step 1, by the switch's state. */
-export function stepOneLead(s: WebcamState): string {
-  if (s.device.status === 'move') return 'First move EPM2Mod to your Applications folder:'
-  if (s.device.removed) return 'To use the camera in Zoom, Meet or FaceTime again, check this box:'
-  if (needsNewCopy(s)) return 'Zoom, Meet and FaceTime:'
-  if (s.device.status === 'error') return 'Step 1 did not work:'
-  if (s.device.status === 'off') return 'For Zoom, Meet or FaceTime only: check this box (the first time).'
-  return 'Zoom, Meet and FaceTime:'
-}
-
-/** The line under the switch. */
-export function deviceSentence(s: WebcamState): string {
-  switch (s.device.status) {
-    case 'unavailable':
-      return ''
-    case 'move':
-      return 'Zoom, Meet and FaceTime can use the camera only when EPM2Mod is in your Applications folder.'
-    case 'off':
-      return s.device.removed
-        ? ''
-        : 'Your call apps then list a camera named EPM2Mod E-PM2. Your Mac asks you to allow it once.'
-    case 'turning-on':
-      return 'Turning on.'
-    case 'waiting':
-      return 'Allow the camera on your Mac:'
-    case 'on':
-      return running(s) ? 'On.' : 'On. If a call app is open, make it see the camera:'
-    case 'turning-off':
-      return 'Turning off.'
-    case 'error':
-      return `Problem: ${deviceProblem(s.device.error)}`
-  }
-}
-
 /** A refusal from macOS in plain words, with what to do. The codes are those of `OSSystemExtensionError`. */
 export function deviceProblem(error: string): string {
   const code = /OSSystemExtensionError (\d+)/.exec(error)?.[1]
   switch (code) {
     case undefined:
-      return `${plain(error.replace(/^failed:\s*/i, ''))} Check the box again.`
+      return `${plain(error.replace(/^failed:\s*/i, ''))} Select Try again.`
     case '3':
     case '4':
-      return 'Your Mac did not find the camera in this copy of EPM2Mod. Open EPM2Mod from the Applications folder, then check the box again.'
+      return 'Your Mac did not find the camera in this copy of EPM2Mod. Open EPM2Mod from the Applications folder, then select Try again.'
     case '8':
     case '9':
       return 'Your Mac did not accept this copy of EPM2Mod. Get a new copy:'
@@ -145,50 +117,139 @@ export function deviceProblem(error: string): string {
       return "Your Mac's settings do not allow added cameras. On a Mac from your work or school, its administrator decides this."
     case '11':
     case '12':
-      return 'The request was cancelled. Check the box again.'
+      return 'The request was cancelled. Select Try again.'
     case '13':
-      return 'Your Mac needs your password. Check the box again, and give it when asked.'
+      return 'Your Mac needs your password. Select Try again, and give it when asked.'
     default:
-      return `The camera could not be added (macOS error ${code}). Restart your Mac, then check the box again.`
+      return `The camera could not be added (macOS error ${code}). Restart your Mac, then select Try again.`
   }
 }
 
-/** The one line that says what is happening and what to do. */
-export function sentence(s: WebcamState): string {
-  if (!running(s) && s.device.status === 'waiting') return 'Next: finish step 1 to add EPM2Mod E-PM2 to your call apps.'
-  if (!running(s) && s.device.status === 'error') return 'Step 1 did not work. Do the steps under it.'
+/** The screens, one per state (experiments/2026-12-15-webcam-controls/DESIGN.md, section 2). */
+export type Screen =
+  | 'unavailable'
+  | 'closed'
+  | 'firmware'
+  | 'move'
+  | 'new-copy'
+  | 'approve'
+  | 'ext-problem'
+  | 'turn-on'
+  | 'ready'
+  | 'connecting'
+  | 'unplugged'
+  | 'photo'
+  | 'warm'
+  | 'live'
+  | 'stopping'
+  | 'stopped'
+  | 'problem'
+
+/** The setup screens: no preview and no Settings. */
+export const SETUP: Screen[] = ['firmware', 'move', 'new-copy', 'approve', 'ext-problem', 'turn-on']
+
+/** The screen for the state: the first that applies wins. */
+export function screen(s: WebcamState): Screen {
+  if (s.status === 'unavailable') return 'unavailable'
+  if (s.closed) return 'closed'
+  if (s.status === 'error' && s.problem === 'firmware') return 'firmware'
+  if (!running(s)) {
+    if (s.device.status === 'move') return 'move'
+    if (needsNewCopy(s)) return 'new-copy'
+    if (['turning-on', 'waiting'].includes(s.device.status)) return 'approve'
+    if (s.device.status === 'error') return 'ext-problem'
+    if (s.device.status === 'off' && !s.device.removed && !s.obsOnly) return 'turn-on'
+  }
   switch (s.status) {
-    case 'idle':
-      if (s.device.removed)
-        return 'EPM2Mod E-PM2 is removed. If Zoom is open, select Zoom > Quit Zoom (FaceTime: FaceTime > Quit FaceTime; Meet: reload its tab) so the camera leaves its list.'
-      if (!hasDevice(s)) return 'Not started. Do steps 1 and 2.'
-      if (s.device.status === 'move') return 'Not started. Do step 1 first.'
-      return s.device.status === 'on'
-        ? 'Zoom, Meet and FaceTime are ready. Next: do step 2.'
-        : 'Not started. Start with step 1.'
-    case 'stopped':
-      return "Stopped. The camera's screen and settings are back as before, and you can unplug it now. OBS shows no picture until you select Start again."
     case 'starting':
-      return "Starting the camera. This takes up to 10 seconds, and up to a minute the first time, when EPM2Mod also downloads the program that turns the camera's video into a picture (about 30 MB)."
-    case 'streaming':
-      if (s.calls > 0 && s.viewers > 0) return 'Live. Your call and OBS are receiving the picture.'
-      if (s.calls > 0) return 'Live. Your call is receiving the picture. When you are done, select Stop.'
-      if (s.viewers > 0) return 'Live. OBS is receiving the picture.'
-      return hasDevice(s)
-        ? s.device.status === 'on'
-          ? 'Live. In your call, choose EPM2Mod E-PM2 as the camera:'
-          : 'Live. Check the box in step 1 to use the picture in a call.'
-        : 'Live, but OBS does not show the picture yet: do step 3.'
+      return 'connecting'
     case 'waiting':
-      return 'The camera stopped answering: its cable came out, or its battery is empty. Put in a charged battery if it is empty. Then switch the camera off, plug the cable straight into this Mac, switch the camera on, and choose MTP on its USB screen: the picture then comes back by itself in OBS.'
+      return 'unplugged'
+    case 'streaming':
+      return s.paused ? 'photo' : s.warning ? 'warm' : 'live'
     case 'stopping':
-      return 'Stopping.'
+      return 'stopping'
+    case 'stopped':
+      return 'stopped'
     case 'error':
-      return s.problem === 'firmware' ? `Problem: ${plain(s.error)}` : `Problem: ${plain(s.error)} Then select Start.`
-    case 'unavailable':
-      return 'The webcam works on a Mac.'
+      return 'problem'
+    default:
+      return 'ready'
   }
 }
+
+/** Video apps see EPM2Mod E-PM2: the auto-start works. */
+const callsReady = (s: WebcamState) => s.device.status === 'on'
+
+/** The one line that says what is happening and what to do. */
+export function line(s: WebcamState): string {
+  switch (screen(s)) {
+    case 'unavailable':
+      return 'The webcam works on a Mac.'
+    case 'closed':
+      return s.closed === 'move'
+        ? 'EPM2Mod is closed. Next: finish moving it.'
+        : 'EPM2Mod is closed. Next: get a new copy.'
+    case 'firmware':
+      return s.firmware.need
+        ? `This camera needs the webcam firmware: EPM2Mod ${s.firmware.need} or later.`
+        : 'This camera needs the webcam firmware.'
+    case 'move':
+      return 'To use the camera in video apps, move EPM2Mod to your Applications folder.'
+    case 'new-copy':
+      return 'Your Mac did not accept this copy of EPM2Mod. Get a new copy.'
+    case 'approve':
+      return 'Allow the camera EPM2Mod E-PM2 on your Mac.'
+    case 'ext-problem':
+      return deviceProblem(s.device.error)
+    case 'turn-on':
+      return 'Add the camera EPM2Mod E-PM2 to Zoom, Meet and FaceTime. You do this once.'
+    case 'ready':
+      return callsReady(s)
+        ? `${PLUG} Then choose EPM2Mod E-PM2 in your video app.`
+        : `${PLUG} Then select Start. The address for OBS is under Settings.`
+    case 'connecting':
+      return 'Connecting to the camera.'
+    case 'unplugged':
+      return 'The camera stopped answering. Check its cable and battery: the picture comes back by itself.'
+    case 'photo':
+      return 'The picture paused: the camera is saving a photo. It comes back by itself.'
+    case 'warm':
+      return 'Live. The camera is warm: move it somewhere cooler. EPM2Mod stops before it overheats.'
+    case 'live':
+      if (s.calls > 0 && s.viewers > 0) return 'Live in your call and in OBS.'
+      if (s.calls > 0) return 'Live in your call.'
+      if (s.viewers > 0) return 'Live in OBS.'
+      return callsReady(s)
+        ? 'Live. Choose EPM2Mod E-PM2 as the camera in your video app.'
+        : 'Live. For OBS, copy the address under Settings.'
+    case 'stopping':
+      return 'Stopping.'
+    case 'stopped':
+      return callsReady(s)
+        ? "Stopped. The camera's screen and settings are as before, and you can unplug it. A video app that chooses EPM2Mod E-PM2 starts it again."
+        : "Stopped. The camera's screen and settings are as before, and you can unplug it."
+    case 'problem':
+      return problemParts(s.error)[0]
+  }
+}
+
+/** The physical order that brings up the camera's USB screen (it shows only when plugged in while off). */
+const PLUG =
+  'Switch the camera off, plug it into this Mac and switch it on. On its USB screen, choose MTP and press OK.'
+
+/** A server sentence "cause: what to do" as a short line and the steps under it; no colon: the line alone. */
+export function problemParts(error: string): [string, string] {
+  const text = plain(error)
+  const at = text.indexOf(': ')
+  if (at < 0) return [text, '']
+  const rest = text.slice(at + 2)
+  return [`${text.slice(0, at)}.`, rest.charAt(0).toUpperCase() + rest.slice(1)]
+}
+
+/** Screens the page marks as a problem to act on. */
+export const alarming = (s: WebcamState) =>
+  ['firmware', 'new-copy', 'ext-problem', 'unplugged', 'warm', 'problem'].includes(screen(s))
 
 /** The server's sentence without the camera's raw values or the helper's notes in brackets, with a capital and a full stop. */
 export function plain(error: string): string {
@@ -196,19 +257,6 @@ export function plain(error: string): string {
   const first = text.charAt(0).toUpperCase() + text.slice(1)
   return /[.!?]$/.test(first) ? first : `${first}.`
 }
-
-/** A second line under the state, for the states that need one. */
-export function detail(s: WebcamState): string {
-  if (s.status === 'waiting') return 'If it does not come back within a minute, select Stop, then Start.'
-  if (s.status === 'streaming' && s.warning)
-    return "The camera's heat warning is on. The webcam keeps running. If the camera gets hotter, EPM2Mod stops the webcam before the camera switches itself off. A cooler room or a shaded place helps."
-  if (s.status === 'streaming')
-    return "The camera's screen stays dark while the webcam runs; Stop turns it back on. When you are done, select Stop, then unplug the camera and close this tab. If you close this tab first, the webcam keeps running for OBS: open EPM2Mod again and select Stop."
-  return ''
-}
-
-/** States the page marks as a problem to act on. */
-export const alarming = (s: WebcamState) => s.status === 'waiting' || s.status === 'error' || s.warning
 
 export function reduceWebcam(state: WebcamState, action: WebcamAction): WebcamState {
   switch (action.type) {
@@ -225,8 +273,10 @@ export function reduceWebcam(state: WebcamState, action: WebcamAction): WebcamSt
         address: action.address ?? state.address,
         problem: action.problem ?? '',
         firmware: action.firmware ?? state.firmware,
-        obsSeen: state.obsSeen || (action.viewers ?? 0) > 0,
         warning: action.warning ?? false,
+        paused: action.paused ?? false,
+        // a running session's size is the server's: a video app may have started it
+        width: running({ ...state, status: action.status }) && action.width ? action.width : state.width,
       }
     case 'width':
       return running(state) ? state : { ...state, width: action.width }
@@ -257,6 +307,8 @@ export function reduceWebcam(state: WebcamState, action: WebcamAction): WebcamSt
       }
     case 'closed':
       return { ...state, closed: action.kind }
+    case 'obsOnly':
+      return { ...state, obsOnly: action.on }
     case 'deviceFailed':
       return { ...state, device: { ...state.device, status: 'error', error: action.error, pending: false } }
   }

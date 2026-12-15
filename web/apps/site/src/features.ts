@@ -177,7 +177,7 @@ export const features: Feature[] = [
     steps: [
       'Open EPM2Mod on the Mac and select Use the camera as a webcam.',
       'Switch the camera off, plug its USB cable into the Mac, and switch it on. On the USB screen, choose MTP and press OK.',
-      'Select Start, then follow the OBS steps on the page.',
+      'Select Start, then copy the OBS address from Settings on the page.',
     ],
     screens: [],
   },
