@@ -184,7 +184,7 @@ class Stream(unittest.TestCase):
         self.assertTrue(9.0 <= report.restarts[0] <= 13.0)
 
     def test_battery_every_minute(self) -> None:
-        """One battery and one muxer line a snapshot, with the level, vbat16 and vbat8."""
+        """One battery and one muxer line a snapshot, with the level and the power source from the battery task."""
         report, _ = session(130.0)
         lines = [(t, text) for t, text in report.lines if text.startswith("battery:")]
         # one battery line a snapshot: the stream is a heavy phase, every 30 s, and the midpoint (the end has none)
@@ -193,9 +193,7 @@ class Stream(unittest.TestCase):
         self.assertGreaterEqual(len(lines), 5)
         self.assertTrue(
             all(
-                "level 100 %" in text
-                and "vbat16 0x2DF" in text
-                and "vbat8 0xB7" in text
+                "level 100 %" in text and "source 0x200" in text
                 for _, text in lines
             )
         )

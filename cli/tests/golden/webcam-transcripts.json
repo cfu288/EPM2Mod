@@ -6,10 +6,6 @@
   ],
   [
    "shell",
-   "pwr level"
-  ],
-  [
-   "shell",
    "app Get_CameraUserInfo 24"
   ],
   [
