@@ -52,6 +52,10 @@ export interface WebcamServer {
   firmware: { need: string; installer: boolean }
   /** The camera's heat warning is on. */
   warning: boolean
+  /** No new frame for over a second while streaming: a photo, or a restart of the recording. */
+  paused?: boolean
+  /** The size of the running session, or of the next one. */
+  width?: 1920 | 1280 | 640
 }
 
 export interface Job {
@@ -150,7 +154,7 @@ export const api = {
   ping: () => call('/api/ping'),
   quit: () => call('/api/quit', { method: 'POST' }),
   webcam: () => json<WebcamServer>('/api/webcam'),
-  webcamAction: (action: 'start' | 'stop', width: number) =>
+  webcamAction: (action: 'start' | 'stop' | 'size', width: number) =>
     json<WebcamServer>('/api/webcam', { method: 'POST', body: JSON.stringify({ action, width }) }),
   device: () => json<DeviceServer>('/api/camera-device'),
   /** Switch the camera for calls on or off, or open System Settings where the user allows it. */

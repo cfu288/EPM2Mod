@@ -140,6 +140,61 @@ class Controller(unittest.TestCase):
         self.assertEqual(webcam.state()["problem"], "firmware")
         webcam.stop()
 
+    def test_a_video_app_starts_it(self) -> None:
+        """A4: the camera extension's request starts a session at the chosen size while none runs; a Stop with the
+        call still open does not restart it; a request after an error does not either."""
+        webcam, _ = controller()
+        self.assertTrue(webcam.listen())
+        webcam.choose(640)
+        port = int(webcam.state()["address"].rsplit(":", 1)[1])
+
+        def call() -> http.client.HTTPConnection:
+            """A video app opens EPM2Mod E-PM2: the extension asks for the stream and keeps the request open."""
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            conn.request(
+                "GET",
+                "/stream.mjpg",
+                headers={"Host": "127.0.0.1", "User-Agent": W.CAMERA_DEVICE},
+            )
+            return conn
+
+        first = call()
+        until(lambda: webcam.state()["status"] == "streaming")
+        self.assertEqual(webcam.width, 640)
+        until(lambda: webcam.state()["calls"] == 1)
+        webcam.stop()
+        time.sleep(0.2)
+        self.assertEqual(webcam.state()["status"], "stopped")
+        first.close()
+        webcam.status = "error"
+        second = call()
+        time.sleep(0.2)
+        self.assertEqual(webcam.state()["status"], "error")
+        second.close()
+
+    def test_paused_without_frames(self) -> None:
+        """A6: streaming with the last frame over a second old reads as paused."""
+        webcam, _ = controller()
+        webcam.start()
+        until(lambda: webcam.state()["status"] == "streaming" and webcam.report.frames)
+        self.assertFalse(webcam.state()["paused"])
+        assert webcam.began is not None
+        webcam.began -= 5.0
+        self.assertTrue(webcam.state()["paused"])
+        webcam.stop()
+
+    def test_size_waits_for_the_next_session(self) -> None:
+        """A10: a running session keeps its size; the choice is checked."""
+        webcam, _ = controller()
+        webcam.start(1280)
+        webcam.choose(640)
+        self.assertEqual(webcam.width, 1280)
+        webcam.stop()
+        webcam.choose(640)
+        self.assertEqual(webcam.width, 640)
+        with self.assertRaises(ValueError):
+            webcam.choose(1000)
+
     def test_width_is_checked(self) -> None:
         """Only the three widths."""
         webcam, _ = controller()

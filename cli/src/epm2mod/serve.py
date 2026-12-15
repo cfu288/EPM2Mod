@@ -22,7 +22,8 @@ API (JSON):
 - ``GET /api/zip``: the files of the last finished job, as a zip.
 - ``GET /api/ping``: the page is still open. ``POST /api/quit``: stop the server.
 - ``GET /api/webcam``: the webcam's state (``camwebcam.Controller.state``; status ``unavailable`` when this folder
-  cannot drive a camera). ``POST /api/webcam`` with ``{"action": "start", "width": 1920}`` or ``{"action": "stop"}``.
+  cannot drive a camera). ``POST /api/webcam`` with ``{"action": "start", "width": 1920}``, ``{"action": "stop"}``
+  or ``{"action": "size", "width": 1280}`` (the size of the next session, also one a video app starts).
 - ``GET /api/webcam/report``: the session's report (``camwebcam.Report``), for a test run's record.
 - ``GET /api/camera-device``: the switch of the camera "EPM2Mod E-PM2" for Zoom, Meet and FaceTime
   (``camdevice.Device.state``). ``POST /api/camera-device`` with ``{"action": "on"}``, ``{"action": "off"}`` or
@@ -635,8 +636,10 @@ class Handler(BaseHTTPRequestHandler):
                 webcam.start(int(body.get("width", 1920)))
             elif action == "stop":
                 threading.Thread(target=webcam.stop, daemon=True).start()
+            elif action == "size":
+                webcam.choose(int(body.get("width", 1920)))
             else:
-                raise ValueError("send an action: start or stop")
+                raise ValueError("send an action: start, stop or size")
         except (ValueError, TypeError) as error:
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return
@@ -754,6 +757,8 @@ def make_webcam(paths: Locator) -> camwebcam.Controller | None:
         webcam_decoder,
     )
     webcam.firmware = firmware
+    # from now on, a video app that opens EPM2Mod E-PM2 starts the webcam with no Start press
+    webcam.listen()
     return webcam
 
 
