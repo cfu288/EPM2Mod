@@ -228,6 +228,37 @@ class CarryOverTests(unittest.TestCase):
             testplan.with_result(PLAN + CARRY, SHA, [READ], [(2, OLD)])
 
 
+KNOWN = "\n## Known issues\n\n| Criterion | Accepted | Measured |\n|---|---|---|\n| ISO | owner, 2026-12-15 | 5.1 s |\n"
+
+
+class KnownIssueTests(unittest.TestCase):
+    def test_a_known_issue_fails_without_refusing_the_release(self) -> None:
+        self.assertEqual(testplan.known_issues(PLAN + KNOWN), {"ISO": ("owner, 2026-12-15", "5.1 s")})
+        self.assertEqual(testplan.coverage_problems(PLAN + KNOWN, TAG, SPECS), [])
+        text = testplan.with_result(PLAN + KNOWN, SHA, [READ.replace("PASS      ISO", "FAIL      ISO")])
+        self.assertEqual(testplan.result_problems(text, {SHA}), [])
+
+    def test_a_known_issue_still_needs_its_run(self) -> None:
+        text = testplan.with_result(PLAN + KNOWN, SHA, [READ.replace("PASS      ISO\n", "")])
+        self.assertEqual(
+            testplan.result_problems(text, {SHA}),
+            ["the row iso-low: the criterion ISO has no PASS or FAIL (a known issue still needs its run)"],
+        )
+
+    def test_a_known_issue_needs_a_row_criterion_a_day_and_the_measured_values(self) -> None:
+        bad = KNOWN.replace("| ISO | owner, 2026-12-15 | 5.1 s |", "| SHUT | owner | |")
+        self.assertEqual(
+            testplan.coverage_problems(PLAN + bad, TAG, SPECS),
+            [
+                "the known issue SHUT is not a criterion of a row (an invariance criterion cannot be one)",
+                "the known issue SHUT: Accepted must name who and the day (YYYY-MM-DD)",
+                "the known issue SHUT: Measured must give the measured values",
+            ],
+        )
+        text = testplan.with_result(PLAN + bad, SHA, [READ.replace("PASS      SHUT", "FAIL      SHUT")])
+        self.assertIn("the criterion SHUT: FAIL", testplan.result_problems(text, {SHA}))
+
+
 class FlowTests(unittest.TestCase):
     def test_a_further_invariance_row_needs_its_pass(self) -> None:
         plan = PLAN + "| FLOW | x | y |\n"
