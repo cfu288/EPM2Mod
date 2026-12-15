@@ -5,7 +5,7 @@ Since: `v2026.12.11`.
 
 This plan is written ahead of the camera run for the Disable IBIS image `0e52efc0f1254b16be6f8eadb637fc67ec5acaab55c65ebe31fff07e5d95050b` (label 2027.02.15). Nothing carries over. This build replaces a spec from myset-panel-14 (card-looks-10 with card-looks-11), so every run is on this image. Each script is staged for this build using `tools/release-test/stage.py webcam-7-pin-hole-wb OUT --looks EPM2LOOK.BIN` (the release look pack, sha256 `fa7d950a…a199`).
 
-Every criterion is decided automatically. For the camera scripts, `epm2mod script read` and `tools/release-test/release_check.py` output `PASS ID` or `FAIL ID`. For the webcam, `camwebcam.verdicts` evaluates two saved reports. One is from the e2e test `test_soak` in `cli/tests/e2e/test_webcam.py`, which runs on macOS with mains power. The other is from one `epm2mod camera webcam --tether` session. `camwebcam.stop_rule` evaluates the soak's samples. `epm2mod release record` writes the results into the Result section.
+Every criterion is decided automatically. For the camera scripts, `epm2mod script read` and `tools/release-test/release_check.py` output `PASS ID` or `FAIL ID`. For the webcam, `camwebcam.verdicts` evaluates two saved reports, both from e2e tests in `cli/tests/e2e/test_webcam.py` that run on macOS with mains power. One is from `test_soak`. The other is from `test_tether`: one `epm2mod camera webcam --tether` session with 2 photos. `test_photo_pause` evaluates that session for W13. `camwebcam.stop_rule` evaluates the soak's samples. The tests write the lines for `epm2mod release record` to `build/test-reports/e2e/soak.read` and `tether.read`, and `--record` writes the sealed camera run record. `epm2mod release record` writes the results into the Result section.
 
 | Spec | For the photographer | Criterion | Success | Deterministic | Other evidence |
 |---|---|---|---|---|---|
@@ -25,7 +25,7 @@ Every feature from v2026.12.11 is retested on this image.
 | 3 | `release-3.src` | PRE RAW GRB END | RAW |
 | 4 | `regression-shipped.src` | PRE IBS IV LG LBX SPT LSS PK LOOK ABK | IBS ABK |
 | USB | `usb-probe.sh` after the last script run | | USB |
-| webcam | `test_soak`, followed by one `camera webcam --tether` session with 2 photos | W2 W3 W4 W5 W7 W8 W9 W13 W14 RULE | |
+| webcam | `test_soak`, `test_tether` (one `camera webcam --tether` session with 2 photos), `test_photo_pause` | W2 W3 W4 W5 W7 W8 W9 W13 W14 RULE | |
 
 Before the camera run, the following checks pass in the emulator on the Disable IBIS variant: `emulator/hookcheck.py`, `boot-test`, `update-path-test`, the menu comparison `tools/menu-check.sh release webcam-7-pin-hole-wb` (recorded in `webcam-7-pin-hole-wb.json` beside this plan), `tools/release-test/lab/run.sh webcam-7-pin-hole-wb`, and `script check` on all four scripts.
 
@@ -36,10 +36,18 @@ Before the camera run, the following checks pass in the emulator on the Disable 
 | Pin Hole white balance (card-looks-11) | Measured on this image: run 12, PASS |
 | END | Passed on webcam-7, not yet on this image: needs run 3 |
 | W2 W3 W4 W5 W7 W8 W9 W14 RULE | Needs the soak on the Mac on mains power |
-| W13 | Accepted known issue (owner, 2026-12-15): failed on webcam-5 and webcam-6 (5.07-5.50 s against 5 s). Needs the `--tether` session for its record |
+| W13 | Known issue (see Known issues): its FAIL does not refuse the release. Needs the `test_tether` session for its record |
 | Runs 1 to 4, taps, USB, invariance | Need to be run on this image. On webcam-7, e2e camera run 2 failed LSS, ABK, LOG, SETS, and PMFMODES |
 
 No criterion has a sealed run file yet (`runchecks.SEAL`).
+
+## Known issues
+
+The owner accepted these criteria as failing. `release check` does not refuse the release on their FAIL, but the run must still give each a PASS or FAIL line.
+
+| Criterion | Accepted | Measured |
+|---|---|---|
+| W13 | owner, 2026-12-15 | The stream comes back 5.07-5.50 s after a photo, against 5 s: webcam-5 5.13-5.20 s, webcam-6 5.07-5.50 s ([camera log](../camera-log/2026-12-14-webcam-6.md)). Card fill is not the cause (+0.13 s) |
 
 ## Invariance
 
