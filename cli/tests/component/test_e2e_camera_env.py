@@ -349,3 +349,98 @@ def test_a_file_kept_for_the_record_leaves_the_card(tmp_path: Path) -> None:
     handle = next(h for h, n in link.handles.items() if n == "PC140023.MOV")
     assert envs.keep_and_delete(link, handle, 901, tmp_path / "PC140023.MOV") == 0  # short: kept
     assert "PC140023.MOV" in camera.card
+
+
+def _flight(camera: FakeCamera, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[envs.CameraEnv, envs.FlightRecorder]:
+    """The camera environment and a flight recorder on it whose thread waits: the test takes each sample."""
+    from component.test_camrun import WORDS
+
+    monkeypatch.setattr(envs.FlightRecorder, "PERIOD", 3600.0)
+    env = _env(camera, tmp_path, monkeypatch)
+    return env, envs.FlightRecorder(env, tmp_path / "flight.jsonl", WORDS)
+
+
+def _lines(path: Path) -> list[dict[str, object]]:
+    """The file's samples, read as another process would."""
+    return [json.loads(x) for x in path.read_text().splitlines()]
+
+
+def test_each_flight_sample_is_on_disk_when_it_is_taken(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """e2e runs 2026-12-14 and 12-15: the camera left the bus, and its Debug Log was neither on the card nor in RAM
+    after the power cycle. Each sample is flushed, with the words, the new log records decoded and the last command."""
+    from component.test_camrun import WORDS, ring
+
+    from epm2mod import camrun
+
+    camera = camera_with()
+    camera.gui = 0x5100
+    camera.memory[camrun.RINGS[0]] = ring([])
+    camera.memory[0xA051629C] = (7).to_bytes(4, "little")
+    env, recorder = _flight(camera, tmp_path, monkeypatch)
+    recorder.sample()
+    eid = next(i for i, e in WORDS.events.items() if e.name == "myset_press")
+    camera.memory[camrun.RINGS[0]] = ring([(eid, 0, 0)])
+    camprim.shell(env.link, "pwr level")
+    recorder.sample()
+    first, second = _lines(tmp_path / "flight.jsonl")
+    assert first["gui"] == "0x5100" and first["take_func_cp"] == 7 and first["log"] == []
+    assert {"battery", "power", "sleep_timer", "media_writing"} <= set(first)
+    assert [r["event"] for r in second["log"]] == ["myset_press"]  # type: ignore[index]
+    assert second["last"]["op"] == "shell" and second["last"]["args"] == ["pwr level"]  # type: ignore[index]
+    assert "ended" in second["last"]  # type: ignore[operator]
+    recorder.stop()
+
+
+def test_a_drop_leaves_the_last_good_sample(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A camera that leaves the bus mid-command: the file keeps the sample before, then an error line that names
+    the command in flight (sent, never ended)."""
+    camera = camera_with()
+    camera.gui = 0x5100
+    env, recorder = _flight(camera, tmp_path, monkeypatch)
+    recorder.sample()
+    inner = env.link.inner
+    original = inner.shell
+
+    def drop(line: str) -> str:
+        recorder.sample()  # the recorder's second, while the line is on the cable
+        inner.gone = True
+        return original(line)
+
+    inner.shell = drop
+    with pytest.raises(Exception):
+        camprim.shell(env.link, "app Set_CameraUserInfo 6 0")
+    recorder.sample()
+    lines = _lines(tmp_path / "flight.jsonl")
+    assert lines[1]["gui"] == "0x5100" and "error" not in lines[1]
+    assert lines[1]["last"]["args"] == ["app Set_CameraUserInfo 6 0"]  # type: ignore[index]
+    assert "ended" not in lines[1]["last"]  # type: ignore[operator]
+    assert "error" in lines[-1] and "gui" not in lines[-1]
+    recorder.stop()
+
+
+def test_the_flight_recorder_only_peeks_and_waits_out_a_photo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Peeks only (no shell line, so no live before one); while the camera writes a photo only the GUI state and the
+    write flag; while the suite holds the link, nothing; and the cost on the fake: 8 peeks, under 17 KB."""
+    import time
+
+    camera = camera_with()
+    camera.gui = 0x5100
+    env, recorder = _flight(camera, tmp_path, monkeypatch)
+    recorder.sample()  # the rings' first read
+    inner = env.link.inner
+    sizes: list[int] = []
+    peek = inner.peek
+    inner.peek = lambda a, n: sizes.append(n) or peek(a, n)
+    before = len(inner.log)
+    began = time.perf_counter()
+    recorder.sample()
+    spent = time.perf_counter() - began
+    assert all(x[0] in ("gui", "flag") for x in inner.log[before:])
+    assert len(sizes) == len(envs.FLIGHT_WORDS) + 2 and sum(sizes) < 17_000, sizes
+    assert spent < 0.05, f"{spent * 1000:.1f} ms a sample"
+    camera.writing_left = 5
+    writing = recorder.sample()
+    assert set(writing) == {"t", "last", "mark", "gui", "media_writing"}
+    with env.lock:
+        assert recorder.sample()["skipped"] == "link busy"
+    recorder.stop()

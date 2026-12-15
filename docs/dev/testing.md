@@ -172,6 +172,8 @@ The start and end snapshots hold every item below. The snapshots between them ho
 
 It also saves raw result measurements, such as each frame's time or the movie's bytes. The file holds the build's sha256, and a hash seals it. The suite saves each run's raw record in `build/test-reports/e2e/` and computes every verdict from it. The camera runs live in `cli/tests/e2e`.
 
+While a cable session is open, a flight recorder (`envs.FlightRecorder`) also writes one line per second to `build/test-reports/e2e/flight-DATE-TIME.jsonl` and flushes each line to disk immediately. This preserves the camera's last state on this computer if the camera leaves the USB bus, when neither the card nor the camera's RAM keeps the Debug Log. Each line contains the GUI state; the power, sleep-timer, battery, and shooting-task words; the new Debug Log records; and the last cable command. The recorder only peeks, and while the camera writes a photo it reads only the GUI state and the write flag.
+
 After the run, the test suite decides it from the saved run file. The suite is one pytest suite in `cli/tests`, split into five level folders:
 
 - `unit`: one function, no camera.
