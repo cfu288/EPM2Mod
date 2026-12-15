@@ -1,5 +1,6 @@
 // .cube LUT files (Adobe/Resolve): a 1-D table, a 3-D table, or a 1-D shaper followed by a 3-D table (Resolve).
 import { NAME_BYTES } from '../lookfile'
+import { pow24 } from './dmath'
 
 /** One table of a .cube file: `size` points per side, RGB triples with red changing fastest (3-D). */
 interface Table {
@@ -163,6 +164,98 @@ export function forFinishedPictures(cube: Cube): boolean {
   return grayOut(cube, 0.5) < 0.6 && grayOut(cube, 0.1) > 0.02
 }
 
+/** A log curve that a LUT can be made for, and that the fit can convert to sRGB input. */
+export type LogCurve = 'F-Log2C' | 'F-Log2'
+
+/**
+ * Fujifilm's F-Log2 curve, scene reflection to code value. F-Log2C has the same curve with the F-Gamut C primaries
+ * (F-Log2 C Data Sheet Ver.1.0, 2024-11-21, sections 2-3 and 3:
+ * https://dl.fujifilm-x.com/technical-data/F-Log2C_DataSheet_E_Ver.1.0.pdf; F-Log2: F-Log2 Data Sheet Ver.1.1,
+ * https://dl.fujifilm-x.com/technical-data/F-Log2_DataSheet_E_Ver.1.1.pdf).
+ */
+const FLOG2 = { a: 5.555556, b: 0.064829, c: 0.245281, d: 0.384316, e: 8.799461, f: 0.092864, cut: 0.000889 }
+/** Linear Rec. 709 (sRGB) to linear F-Gamut C and to linear F-Gamut (Rec. 2020), by rows, both with white D65: from the data sheets' primaries. */
+const TO_GAMUT: Record<LogCurve, number[]> = {
+  'F-Log2C': [
+    0.5170690241, 0.4129346756, 0.0699963002, 0.0886171617, 0.8092631497, 0.1021196886, 0.0177500401, 0.1094476209,
+    0.8728023391,
+  ],
+  'F-Log2': [
+    0.6274038959, 0.3292830384, 0.0433130657, 0.0690972894, 0.9195403951, 0.0113623156, 0.0163914389, 0.0880133079,
+    0.8955952532,
+  ],
+}
+/** Points per side of the converted LUT. */
+const CONVERTED_SIZE = 33
+
+/** The log curve that the file name names, or null. */
+export function logCurveOf(name: string): LogCurve | null {
+  if (/f[\s_-]?log[\s_-]?2[\s_-]?c/i.test(name)) return 'F-Log2C'
+  if (/f[\s_-]?log[\s_-]?2(?![\s_-]?c)/i.test(name)) return 'F-Log2'
+  return null
+}
+
+function flog2(x: number): number {
+  const { a, b, c, d, e, f, cut } = FLOG2
+  return x >= cut ? c * Math.log10(a * x + b) + d : e * x + f
+}
+
+function decode(v: number): number {
+  return v <= 0.04045 ? v / 12.92 : pow24((v + 0.055) / 1.055)
+}
+
+/**
+ * Whether a LUT made for log footage has the shape of an F-Log2 LUT: the curve's middle gray comes out as a middle
+ * gray (0.3 to 0.65), and its black stays dark.
+ */
+export function fitsFlog2(cube: Cube): boolean {
+  const gray = grayOut(cube, flog2(0.18))
+  return gray > 0.3 && gray < 0.65 && grayOut(cube, flog2(0)) < 0.1
+}
+
+/**
+ * The LUT for sRGB pictures that a LUT for `curve` footage gives: each sRGB colour is taken to linear light, to the
+ * curve's primaries and through the curve, then through the LUT. Returns the text of a .cube file.
+ */
+export function toSrgbInput(cube: Cube, curve: LogCurve): string {
+  const m = TO_GAMUT[curve]
+  const rows: string[] = [`TITLE "${cube.title || 'LUT'} for sRGB"`, `LUT_3D_SIZE ${String(CONVERTED_SIZE)}`]
+  const n = CONVERTED_SIZE - 1
+  for (let b = 0; b <= n; b++)
+    for (let g = 0; g <= n; g++)
+      for (let r = 0; r <= n; r++) {
+        const lin = [decode(r / n), decode(g / n), decode(b / n)]
+        const enc = [0, 1, 2].map((i) =>
+          flog2(
+            Math.max(
+              (m[3 * i] ?? 0) * (lin[0] ?? 0) +
+                (m[3 * i + 1] ?? 0) * (lin[1] ?? 0) +
+                (m[3 * i + 2] ?? 0) * (lin[2] ?? 0),
+              0,
+            ),
+          ),
+        )
+        rows.push(
+          applyCube(cube, enc[0] ?? 0, enc[1] ?? 0, enc[2] ?? 0)
+            .map((v) => v.toFixed(6))
+            .join(' '),
+        )
+      }
+  return rows.join('\n') + '\n'
+}
+
+/**
+ * Read a .cube file for the fit. A LUT for F-Log2 or F-Log2C footage (by its name and shape) is converted to sRGB
+ * input; `converted` names its curve. Throws as parseCube does.
+ */
+export function readLut(name: string, text: string): { cube: Cube; text: string; converted: LogCurve | null } {
+  const cube = parseCube(text)
+  const curve = logCurveOf(name)
+  if (!curve || forFinishedPictures(cube) || !fitsFlog2(cube)) return { cube, text, converted: null }
+  const converted = toSrgbInput(cube, curve)
+  return { cube: parseCube(converted), text: converted, converted: curve }
+}
+
 /** The film simulations of github.com/abpy/FujifilmCameraProfiles that also have a file for finished pictures. */
 const FUJI_CONVERSIONS: Record<string, string> = {
   'bleach bypass': 'Provia to Bleach Bypass sRGB.cube',
@@ -172,12 +265,18 @@ const FUJI_CONVERSIONS: Record<string, string> = {
 
 /**
  * What to tell the reader about a LUT before it is fitted, or null. `stop`: the fit would be wrong, so there is none
- * (`finished` is forFinishedPictures). The fit reads every LUT as sRGB. A Display P3 file, known by its name only,
+ * (`finished` is forFinishedPictures; `converted`, the curve of a log LUT that toSrgbInput converted). The fit reads every LUT as sRGB. A Display P3 file, known by its name only,
  * then differs by a ΔE of 0.3 to 0.7 on average (measured on six such files), so it is fitted with a note.
  */
-export function cubeAdvice(name: string, finished: boolean): { text: string; stop: boolean } | null {
+export function cubeAdvice(
+  name: string,
+  finished: boolean,
+  converted: LogCurve | null = null,
+): { text: string; stop: boolean } | null {
   const fuji = /^(.+)_(sRGB|DisplayP3)\.cube$/i.exec(name)
   const conversion = FUJI_CONVERSIONS[fuji?.[1]?.toLowerCase() ?? '']
+  if (converted && finished)
+    return { stop: false, text: `${name} is made for ${converted} footage, so it is converted for sRGB pictures.` }
   if (!finished)
     return {
       stop: true,
