@@ -124,7 +124,9 @@ def test_the_session_end_writes_back_its_start_table(tmp_path: Path, monkeypatch
     camera.settings[78] = [0, 0]
     env.close()
     assert camera.settings[78] == [1, 1]
-    assert (tmp_path / "restore.txt").read_text() == "78: restored (0,0,0,0,0 -> 1,1,1,1,0)\n"
+    assert (tmp_path / "restore.txt").read_text() == (
+        "78: restored (0,0,0,0,0 -> 1,1,1,1,0)\nmenu place: back to tab 0, row 3\n"
+    )
 
 
 def test_each_check_writes_back_what_it_changed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -295,3 +297,19 @@ def test_a_cable_run_judges_the_iso_criteria_by_exif_and_a_card_run_by_the_log()
     assert envs.PHOTO_CHECKS[("regression-shipped", "LSS")]([auto, {"iso": 200, "exposure": 0.01}]) != ""
     assert envs.PHOTO_CHECKS[("release-3", "RAW")]([{"description": envs.RAW_NAME, "iso": 200}]) == ""
     assert envs.PHOTO_CHECKS[("release-3", "RAW")]([{"description": envs.RAW_NAME, "iso": 1600}]) != ""
+
+
+def test_the_session_end_puts_the_menu_place_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """e2e run 2 rerun: a walk left the full menu at the Playback Menu's Edit, where the camera's owner then finds it.
+    close() puts back the place read at the session's start, and the menu-home step leaves it on Shooting Menu 1."""
+    from epm2mod import camrecipes
+
+    camera = camera_with()
+    camera.tab, camera.row = 1, 4
+    env = _env(camera, tmp_path, monkeypatch)
+    camera.tab, camera.row = 2, 2  # as the walk to RAW Data Edit leaves it
+    camrecipes.to_menu_home(env.cam)  # type: ignore[arg-type]
+    assert (camera.tab, camera.row) == (0, 255)
+    env.close()
+    assert (camera.tab, camera.row) == (1, 4) and camera.gui in camrecipes.LIVE_VIEW_STATES
+    assert "menu place: back to tab 1, row 4" in (tmp_path / "restore.txt").read_text()

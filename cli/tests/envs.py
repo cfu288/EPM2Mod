@@ -324,6 +324,9 @@ class CameraEnv(Env):
         self.found = self.mode  # the USB mode the session gives back at its end
         self.switch("mtp")
         camrecipes.start_shooting(self.cam)
+        #: the full menu's remembered place at the session's start: close() puts it back (the walks and the
+        #: menu-home step before each script move it)
+        self.menu_place = camrecipes.menu_cursor(self.cam)
         #: the settings table at the session's start: close() writes every difference back (SIGINT included)
         self.start_table = self.table()
         self.scratch = Path(tempfile.mkdtemp(prefix="epm2-camera-"))
@@ -469,6 +472,8 @@ class CameraEnv(Env):
                 )
                 for i in written
             }
+            # the scripts' key paths start from Shooting Menu 1's tab, wherever the last script left the menu
+            camrecipes.to_menu_home(self.cam)  # type: ignore[arg-type]
             before = {"table": settings_table(self.settings()), **self.snapshot()}
             handles = camprim.object_handles(self.link)
             before["card"] = sorted(
@@ -621,6 +626,16 @@ class CameraEnv(Env):
             return
         if self.mode == "mtp":
             lines = self.restore(self.start_table)
+            try:
+                with self.lock:
+                    camrecipes.to_menu_place(self.cam, *self.menu_place)  # type: ignore[arg-type]
+                lines.append(
+                    f"menu place: back to tab {self.menu_place[0]}, row {self.menu_place[1]}"
+                )
+            except camrecipes.WalkError as error:
+                lines.append(
+                    f"menu place: not put back ({error}): restore by hand, open MENU and leave it where you want it"
+                )
             REPORTS.mkdir(parents=True, exist_ok=True)
             (REPORTS / "restore.txt").write_text("".join(f"{x}\n" for x in lines))
             print(

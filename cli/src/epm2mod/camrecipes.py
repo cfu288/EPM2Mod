@@ -813,5 +813,65 @@ def to_raw_data_edit(cam: Cam) -> None:
     menu_key(cam, Key.OK, 1.5, "OK: RAW Data Edit's list")
 
 
+def to_menu_place(cam: Cam, tab: int, row: int) -> None:
+    """From live view, put the full menu's remembered place on ``tab`` and ``row`` (``TAB_COLUMN`` for the tab
+    itself), then leave by a half press, so the menu next opens there.
+
+    The full menu opens where its cursor was when it was last left, by MENU or by a half press (emulator, webcam-7).
+    A walk moves that place, and the camera's owner then finds the menu somewhere else; the scripts' key paths, which
+    start from Shooting Menu 1's tab, went wrong after one (e2e run 2 rerun, 2026-12-15; the same in the emulator).
+
+    Raises:
+        WalkError: a screen, a tab or a row was not as expected.
+    """
+    menu_key(cam, Key.MENU, 0.6, "MENU: the top menu")
+    menu_key(cam, Key.RIGHT, 0.6, "RIGHT: SETUP")
+    menu_key(cam, Key.OK, 1.0, "OK: the full menu")
+    now, at = menu_cursor(cam)
+    if at != TAB_COLUMN:
+        menu_key(cam, Key.LEFT, 0.6, "LEFT: the tab column")
+        now, at = menu_cursor(cam)
+    for _ in range(MOST_MOVES):
+        if now == tab:
+            break
+        key = Key.UP if now > tab else Key.DOWN
+        menu_key(cam, key, 0.6, f"{key.name}: tab {now} to {tab}")
+        now, at = menu_cursor(cam)
+    if row != TAB_COLUMN and (now, at) == (tab, TAB_COLUMN):
+        menu_key(cam, Key.RIGHT, 0.6, f"RIGHT: tab {tab}'s rows")
+        now, at = menu_cursor(cam)
+        for _ in range(MOST_MOVES):
+            if at == row:
+                break
+            key = Key.DOWN if at < row else Key.UP
+            menu_key(cam, key, 0.6, f"{key.name}: row {at} to {row}")
+            now, at = menu_cursor(cam)
+    if (now, at) != (tab, row):
+        raise WalkError(
+            "the menu's place not reached",
+            {"tab": now, "row": at, "wanted tab": tab, "wanted row": row},
+            "leave with a half press",
+        )
+    camprim.ui_key(cam.link, Key.SHUTTER_HALF, 0)
+    cam.wait(MENU_HOLD)
+    camprim.ui_key(cam.link, Key.SHUTTER_HALF, 1)
+    start = cam.clock()
+    while (state := camprim.gui_state(cam.link)) not in LIVE_VIEW_STATES:
+        if cam.clock() - start >= MENU_WAIT:
+            raise WalkError(
+                "the half press did not leave the menu", {"GUI state": state}, "MENU"
+            )
+        cam.wait(POLL)
+    cam.say(
+        f"menu place tab {tab} row {row}; half press: live view, GUI state 0x{state:04X}"
+    )
+
+
+def to_menu_home(cam: Cam) -> None:
+    """Put the menu's remembered place on Shooting Menu 1's tab, where the scripts' key paths start
+    (``to_menu_place``)."""
+    to_menu_place(cam, 0, TAB_COLUMN)
+
+
 #: The menu paths a camera script may take by name (camscript's ``walk`` line).
 WALKS: dict[str, Callable[[Cam], None]] = {"raw-data-edit": to_raw_data_edit}
