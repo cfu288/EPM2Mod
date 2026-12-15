@@ -55,6 +55,8 @@ not passed: the row custom-menu-rows-7 does not say what it does for the photogr
 
 Pass `--read` once for each `epm2mod script read` output file (or any script check output that prints `PASS ID` and `FAIL ID` lines). Pass `--firmware` with the firmware file flashed to the camera. Its sha256 must match the release candidate or its Disable IBIS variant. To reuse results from an earlier tested build listed under `Carry-over`, pass `--carried RUN:FILE` and `--base-firmware BUILD=FILE`. Any line starting with `not passed` explains why the result is incomplete (exit status 1). Running `release record` again overwrites the previous result.
 
+When the owner accepts a failing criterion as a known issue, add a row for it to the plan's section `## Known issues`. The columns are Criterion, Accepted (who and the day) and Measured: `| W13 | owner, 2026-12-15 | 5.07-5.50 s against 5 s |`. Its `FAIL` line then does not refuse the release, but the run must still print a `PASS` or `FAIL` line for it. An invariance criterion cannot be a known issue.
+
 ## release check
 
 Verify that the repository is ready for a release candidate and preview the release notes:

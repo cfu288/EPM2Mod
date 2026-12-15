@@ -73,10 +73,12 @@ for (const width of [1280, 390]) {
     await page.getByText('OBS still shows black after 10 seconds?').click()
     await page.getByRole('button', { name: 'Copy', exact: true }).last().click()
     await expect.poll(() => page.evaluate<string>('navigator.clipboard.readText()')).toBe('http://127.0.0.1:8484/')
+    await expect(page.getByRole('button', { name: 'Copied', exact: true })).toHaveCount(1)
     await shot(page, `${String(width)}-3-live`)
     cam.viewers = 1
     await expect(page.getByRole('status')).toContainText('OBS is receiving the picture')
     await expect(page.getByText('OBS shows the picture.')).toBeVisible()
+    await expect(page.getByText('http://127.0.0.1:8484/stream.mjpg')).toBeVisible()
     await shot(page, `${String(width)}-4-obs`)
     Object.assign(cam, { status: 'waiting', fps: 0, viewers: 0, error: '', problem: '' })
     await expect(page.getByRole('status')).toContainText('The camera stopped answering')

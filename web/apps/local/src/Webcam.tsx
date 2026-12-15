@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useState } from 'react'
+import { useCallback, useEffect, useReducer, useSyncExternalStore } from 'react'
 import { api } from './api'
 import { alarming, detail, initialWebcam, reduceWebcam, running, sentence, type WebcamState } from './webcam'
 
@@ -148,10 +148,15 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
               </p>
             )}
           </li>
-          {state.status === 'streaming' && state.viewers > 0 ? (
-            <li>OBS shows the picture.</li>
-          ) : state.obsSeen ? (
-            <li>OBS is set up: it keeps its setup, and shows the picture again after Start.</li>
+          {state.obsSeen ? (
+            <li className="space-y-2">
+              <p>
+                {state.status === 'streaming' && state.viewers > 0
+                  ? 'OBS shows the picture.'
+                  : 'OBS is set up: it keeps its setup, and shows the picture again after Start.'}
+              </p>
+              <Address label="Media Source address" value={`${state.address}/stream.mjpg`} />
+            </li>
           ) : (
             <li className="space-y-3">
               <p>
@@ -219,9 +224,26 @@ function plugStep(status: WebcamState['status']): string {
   }
 }
 
+// The address copied last: only its button says Copied, for 2 seconds.
+let copiedValue = ''
+let copiedTimer = 0
+const copiedListeners = new Set<() => void>()
+function setCopied(value: string) {
+  copiedValue = value
+  copiedListeners.forEach((listener) => {
+    listener()
+  })
+}
+function subscribeCopied(listener: () => void) {
+  copiedListeners.add(listener)
+  return () => {
+    copiedListeners.delete(listener)
+  }
+}
+
 /** An address for OBS, with a button that copies it; the button says Copied for 2 seconds. */
 function Address({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false)
+  const copied = useSyncExternalStore(subscribeCopied, () => copiedValue === value)
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm font-bold">{label}:</span>
@@ -232,9 +254,10 @@ function Address({ label, value }: { label: string; value: string }) {
         onClick={() => {
           navigator.clipboard.writeText(value).then(
             () => {
-              setCopied(true)
-              window.setTimeout(() => {
-                setCopied(false)
+              setCopied(value)
+              window.clearTimeout(copiedTimer)
+              copiedTimer = window.setTimeout(() => {
+                setCopied('')
               }, 2000)
             },
             () => undefined,
