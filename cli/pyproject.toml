@@ -11,6 +11,8 @@ dependencies = []
 looks = ["numpy>=1.24"]
 # Needed only by `epm2mod camera` (the camera's shell over USB): pyusb with a bundled libusb.
 usb = ["pyusb>=1.2", "libusb-package>=1.0"]
+# Needed only by `epm2mod camera webcam`: PyAV (libavcodec) decodes the camera's H.264 and encodes the JPEGs.
+webcam = ["av>=12"]
 
 [project.scripts]
 epm2mod = "epm2mod.cli:main"
@@ -42,6 +44,10 @@ files = [
     "tests/test_eventlog.py",
     "tests/test_gen_raw_edit_art_bkt.py",
     "tests/test_camshell.py",
+    "tests/test_camwebcam.py",
+    "tests/test_cammovie.py",
+    "tests/fake_encoder.py",
+    "tests/test_webcam_tether.py",
     "tests/test_writing.py",
     "tests/test_pr_text_hook.py",
     "../gen/raw-edit-art-bkt/mkspec.py",
@@ -58,6 +64,7 @@ files = [
 mypy_path = ["src", "tests", "../tools", "../.githooks"]
 
 [[tool.mypy.overrides]]
-# The optional USB backend (group usb) has no type information and is not installed by default.
-module = ["usb", "usb.*", "libusb_package"]
+# The optional USB backend (extra usb) and PyAV (extra webcam) have no type information here and are not installed
+# by default.
+module = ["usb", "usb.*", "libusb_package", "av", "av.*"]
 ignore_missing_imports = true

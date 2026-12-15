@@ -1,0 +1,276 @@
+{
+ "start, restart, finish": [
+  [
+   "live",
+   "0x101"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 24"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 24"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 43"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 447"
+  ],
+  [
+   "shell",
+   "app Set_CameraUserInfo 447 1"
+  ],
+  [
+   "shell",
+   "app Set_CameraInfo 447 1"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 447"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 447"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 31"
+  ],
+  [
+   "shell",
+   "app Set_CameraUserInfo 31 -7"
+  ],
+  [
+   "shell",
+   "app Set_CameraInfo 31 -7"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 31"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 31"
+  ],
+  [
+   "shell",
+   "sdk api A11 0"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 19"
+  ],
+  [
+   "shell",
+   "app Set_CameraUserInfo 19 0"
+  ],
+  [
+   "shell",
+   "app Set_CameraInfo 19 0"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 19"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 19"
+  ],
+  [
+   "read",
+   "0x1004"
+  ],
+  [
+   "read",
+   "0x1007"
+  ],
+  [
+   "read",
+   "0x1008"
+  ],
+  [
+   "read",
+   "0x100b"
+  ],
+  [
+   "delete",
+   "PC120001.MOV"
+  ],
+  [
+   "read",
+   "0x1008"
+  ],
+  [
+   "read",
+   "0x1008"
+  ],
+  [
+   "read",
+   "0x100b"
+  ],
+  [
+   "delete",
+   "PC120003.MOV"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 0"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 1"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 24"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 24"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 43"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 0"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 1"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 0"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 1"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 0"
+  ],
+  [
+   "shell",
+   "ui key skey 4617 1"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 24"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 24"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 43"
+  ],
+  [
+   "shell",
+   "app Set_CameraUserInfo 19 5"
+  ],
+  [
+   "shell",
+   "app Set_CameraInfo 19 5"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 19"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 19"
+  ],
+  [
+   "shell",
+   "sdk api A11 1"
+  ],
+  [
+   "shell",
+   "app Set_CameraUserInfo 31 0"
+  ],
+  [
+   "shell",
+   "app Set_CameraInfo 31 0"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 31"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 31"
+  ],
+  [
+   "shell",
+   "app Set_CameraUserInfo 447 0"
+  ],
+  [
+   "shell",
+   "app Set_CameraInfo 447 0"
+  ],
+  [
+   "shell",
+   "app Get_CameraUserInfo 447"
+  ],
+  [
+   "shell",
+   "app Get_CameraInfo 447"
+  ],
+  [
+   "read",
+   "0x9489"
+  ],
+  [
+   "read",
+   "0x1004"
+  ],
+  [
+   "read",
+   "0x1007"
+  ],
+  [
+   "read",
+   "0x1008"
+  ],
+  [
+   "read",
+   "0x1008"
+  ],
+  [
+   "read",
+   "0x100b"
+  ],
+  [
+   "delete",
+   "PC130002.MOV"
+  ],
+  [
+   "read",
+   "0x1008"
+  ],
+  [
+   "read",
+   "0x100b"
+  ],
+  [
+   "delete",
+   "PC130003.MOV"
+  ],
+  [
+   "live",
+   "0x200"
+  ],
+  [
+   "close",
+   ""
+  ]
+ ]
+}

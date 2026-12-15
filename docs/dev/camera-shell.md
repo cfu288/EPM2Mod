@@ -154,6 +154,64 @@ uv run epm2mod camera diff /path/to/before.json /path/to/after.json
 
 A snapshot runs seven commands (`pwr vbat` and `pwr level` and `pwr tmp` and `sdk api l06` and `lens confdata lens` and `lens confdata adapter` and `app tool getmodeinfo`). If `getmodeinfo` is truncated (missing `@E`), no file is written and exit status is 6.
 
+### camera tether
+
+To have each photo land on the Mac while the camera is connected in USB mode MTP, run:
+
+```bash
+uv run epm2mod camera tether ~/tether
+```
+
+Each photo you take with the camera's shutter button is written into `~/tether` under its camera file name, JPEG
+and ORF. `--shoot N` takes N photos from the Mac instead, `--only jpeg` or `--only raw` keeps one file type, and
+`--count N` stops after N photos.
+
+If the cable comes out, the command waits for the camera. To connect it again, plug the cable back in. A photo
+taken while the cable was out lands after the reconnect.
+This reconnect is tested with a made-up camera only, not yet on the camera.
+`--report FILE` writes what the run did, with a PASS or FAIL line for each check. The design and its test plans are in
+[experiments/2026-12-13-tether-rebuild/DESIGN.md](../../experiments/2026-12-13-tether-rebuild/DESIGN.md).
+
+### camera agent
+
+To reach the camera in USB mode MTP on macOS from ssh or another program, install the per-user agent once from a
+Terminal of the Mac's login session:
+
+```bash
+uv run epm2mod camera agent install
+```
+
+It puts the camera helper in your own folders (`~/Library/Application Support/EPM2Mod/`) and loads it as a launch
+agent of your login session. No admin rights are needed. `uv run epm2mod camera agent status` says whether it answers;
+`uv run epm2mod camera agent uninstall` removes it. Without the agent, a command run from a Terminal of the login
+session starts the helper itself.
+
+### camera battery
+
+To check the battery before a long run, connect the camera in USB mode MTP and run `uv run epm2mod camera battery`. It
+prints the level in % and the raw voltage readings vbat16 and vbat8. The level stays at 100 for most of a charge, so
+the raw readings show the discharge first.
+
+### camera usb-mode
+
+To switch the camera's USB Mode from the computer, connect it in USB mode MTP and run
+`uv run epm2mod camera usb-mode storage` (or `mtp`, or `auto`). The camera reads the value back; the new mode takes
+effect at the next plug-in. With `mtp` or `storage` the camera shows no selection screen.
+### camera webcam
+
+To use the camera as a webcam, flash the developer build `usb-tools-6`, install the agent (`camera agent`), and run
+`uv sync --extra webcam` once for PyAV. Switch the camera off, plug the cable in, and switch the camera on (choose MTP
+if it asks). Then run:
+
+```bash
+uv run epm2mod camera webcam
+```
+
+In OBS, add a Media Source with the input `http://127.0.0.1:8484/stream.mjpg`, or a Browser source with
+`http://127.0.0.1:8484/`. `--width 1280` or `640` serves smaller frames; `--report FILE` writes what the session
+measured. Ctrl-C ends the session: the recording stops and the camera writes movies to the card again. This command has
+not run on a camera yet; its test plan is `experiments/2026-12-13-webcam-rebuild/DESIGN.md`, section 5.
+
 ### camera commands
 
 Look up a shell command before you ask whether the camera can do something. The inventory [data/cam/shell-commands.tsv](../../data/cam/shell-commands.tsv) lists every word the stock firmware's shell accepts, help-listed or not, with its handler, the help line, how its next word is parsed, and what the bare command did in the emulator. Search it with one or more words (any case; a row must hold all of them):
@@ -1147,7 +1205,16 @@ value:1
 
 | Line | Class | Arguments | Why it exists | When to use it | What it prints | Side effects | Evidence |
 |---|---|---|---|---|---|---|---|
+| `sdk api A11 <bit>` | SETTING | `bit` (0 or 1): 0 backlight off, 1 backlight on | The stock SDK switch for the monitor's backlight; the camera keeps the backlight on for a whole USB session | Switch the backlight off at the start of an unattended USB session to save battery, and back on (1) at its end | the method's name and its result code | the setting's value; a setting can lead to a card file (lab: Debug Log 1, then MENU, wrote EPM2LOG.BIN) | V lab 2026-12-13: `sdk api A11 0` and `A11 1`, twice each, answered CameraCommon::ctrlLcdBacklight, 0 / API_SUCCESS and gave the prompt back on webcam-2 (Disable IBIS); the lab has no backlight, so that the light goes off is unknown until a camera run (experiments/2026-12-11-usb-live-view/BACKLIGHT.md) |
 | `sdk api <query>` | READ | `query` (name): one of `sdk_queries` (the table below); `arguments` (decimal, optional): only the arguments that ran in the lab, in `sdk_query_args` (column Sent with of the table below); a query without an entry takes none | The SDK test wrappers: each calls one method of the camera's API objects and prints the result | Read state through the camera's API; see the table of queries | the method's name, its result code, the values it returns | none | V lab (NOTES 2) |
+
+`sdk api A11 <bit>`, lab 2026-12-13:
+
+```text
+> sdk api A11 0
+CameraCommon::ctrlLcdBacklight, 0
+API_SUCCESS
+```
 
 `sdk api <query>`, camera 2026-12-07:
 

@@ -82,8 +82,8 @@ function InstallerSteps() {
         <dl className="grid grid-cols-[6rem_1fr] gap-y-2">
           <dt className="font-bold">macOS</dt>
           <dd>
-            Open the .dmg and double-click EPM2Mod. Drag it to Applications if you want to keep it. When macOS prompts
-            you, select Open.
+            Open the .dmg and drag EPM2Mod to Applications. Eject the .dmg, then open EPM2Mod from Applications. When
+            macOS prompts you, select Open.
           </dd>
           <dt className="font-bold">Windows</dt>
           <dd>

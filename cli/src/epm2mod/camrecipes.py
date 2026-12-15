@@ -1,0 +1,638 @@
+"""Layer 2 of the camera API: the rules of when a primitive may be sent, each with its camera record.
+
+A recipe takes a ``Cam``. It reads the state it needs through layer 1 (``camprim``), then acts, or raises a
+``CameraStateError`` subclass that holds the words read and what to do; nothing is sent then. Every wait is bounded
+and uses ``Cam.wait`` and ``Cam.clock``, so a test runs it without real time.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import math
+import re
+import struct
+import time
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
+
+from . import camprim
+from .camlink import BUILD, OK, OPEN_ONLY, StartError, Transport
+from .camprim import Key
+from .camshell import deferred_signals
+from .errors import UnavailableError
+
+
+@dataclass
+class Cam:
+    """What a recipe uses: the link, where it says what it did, how it waits and its clock."""
+
+    link: Transport
+    say: Callable[[str], None] = print
+    wait: Callable[[float], None] = time.sleep
+    clock: Callable[[], float] = time.monotonic
+
+
+class CameraStateError(StartError):
+    """A recipe refused to send: the camera's state, read by peek, does not allow the command now. Nothing was sent.
+
+    ``read`` holds the words read (name and value), ``todo`` what to do.
+    """
+
+    def __init__(self, what: str, read: Mapping[str, int], todo: str) -> None:
+        """One message: what failed, the words read, what to do."""
+        words = ", ".join(f"{name} 0x{value:X}" for name, value in read.items())
+        super().__init__(f"{what} ({words}): {todo}")
+        self.read, self.todo = dict(read), todo
+
+
+class CardBusy(CameraStateError):
+    """The camera still writes to the card (the media-writing flag read 1): only peeks may go now."""
+
+
+class NotInLiveView(CameraStateError):
+    """The GUI state is not a shooting screen (``LIVE_VIEW_STATES``): no photo."""
+
+
+#: The shooting screens' GUI states: 0x5000 at start-up, 0x51xx still live view, 0x5300 live view while shooting for
+#: the computer, 0x5302 after a shot (camera MTP runs 2026-12-12).
+LIVE_VIEW_STATES = range(0x5000, 0x6000)
+#: How often a wait reads the camera (s).
+POLL = 0.05
+#: How many reads of 0 in a row, ``POLL`` s apart, mean the card is idle. A photo's flag read 1 from +0.014 s to
+#: +1.255 s after its full press (camera mflag1, 2026-12-12); the length of the debounce is inferred.
+CLEAR_READS = 2
+#: The longest wait for an idle card (s): a photo's save took 4 to 8 s (GUI state 0x5302, camera MTP runs
+#: 2026-12-12).
+CARD_WAIT = 15.0
+#: The longest wait for live view after live 1 (s): the GUI sat in state 0x0002 for about 1 s before 0x5300, and a
+#: photo sent then was refused (camera 2026-12-14, ``camera tether --shoot 1``).
+LIVE_WAIT = 10.0
+#: The time between the key levels of a photo (s), as in the photos during ``camera live`` (camera 2026-12-12).
+KEY_GAP = 0.25
+#: A photo: half press, full press, full release, half release.
+PHOTO: tuple[tuple[Key, int], ...] = (
+    (Key.SHUTTER_HALF, 0),
+    (Key.SHUTTER_FULL, 0),
+    (Key.SHUTTER_FULL, 1),
+    (Key.SHUTTER_HALF, 1),
+)
+
+
+def wait_card_idle(cam: Cam, timeout: float = CARD_WAIT) -> bool:
+    """Wait until the camera is not writing to the card: ``CLEAR_READS`` reads of 0 in a row.
+
+    Only peeks are sent while it waits. Call it before anything that reads the card or runs a long command on the
+    camera after a photo.
+
+    Args:
+        cam: The recipe context.
+        timeout: The longest wait, in seconds.
+
+    Returns:
+        True when the card is idle; False after ``timeout`` (then the caller sends nothing).
+
+    Raises:
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> wait_card_idle(cam)
+        True
+
+    Camera:
+        ``camprim.MEDIA_WRITING``; camera mflag1 2026-12-12. objsync sent while the flag was 1 froze the camera
+        (camera log 2026-12-12-usb-tools-6 on feat/usb-live-view).
+    """
+    start, clear = cam.clock(), 0
+    while True:
+        clear = 0 if camprim.media_writing(cam.link) else clear + 1
+        if clear >= CLEAR_READS:
+            return True
+        if cam.clock() - start >= timeout:
+            return False
+        cam.wait(POLL)
+
+
+def take_photo(cam: Cam) -> None:
+    """Take a photo as the shutter button does; the camera saves it to the card as usual.
+
+    Args:
+        cam: The recipe context; over MTP, live must hold our session and the camera shoot (live 1).
+
+    Raises:
+        NotInLiveView: the camera does not show a shooting screen; no key was sent.
+        PermissionError: the allow-list refused a line; nothing was sent.
+        UnavailableError: the link failed or the camera did not answer.
+
+    Example:
+        >>> take_photo(cam)
+
+    Camera:
+        ``ui key skey`` 256 and 257, 0.25 s apart: photos during ``camera live`` (camera 2026-12-12; POC tether runs
+        2 and 3, 2026-12-13).
+    """
+    state = camprim.gui_state(cam.link)
+    if state not in LIVE_VIEW_STATES:
+        raise NotInLiveView(
+            "photo: not taken, the camera does not show live view",
+            {"GUI state": state},
+            "close the menu or the playback screen on the camera, then try again",
+        )
+    with deferred_signals():  # a half-sent photo leaves the shutter held
+        for i, (key, level) in enumerate(PHOTO):
+            if i:
+                cam.wait(KEY_GAP)
+            camprim.ui_key(cam.link, key, 0 if level == 0 else 1)
+
+
+class SettingNotSet(CameraStateError):
+    """A setting read back another value than the one written."""
+
+
+#: The settings the recipes change: image quality (1 LN), RAW with the JPEG (1 On) and Debug Log (1 On). The camera
+#: read 22 = 1 with 10 = 1 and wrote LN+RAW (guide-shots run 1, 2026-12-11); 447 = 1 turns the Debug Log On (lab
+#: 2026-12-07, myset-panel-11 on the camera).
+QUALITY, RAW_WITH_JPEG, DEBUG_LOG = 10, 22, 447
+RAW_AND_JPEG = {QUALITY: 1, RAW_WITH_JPEG: 1}
+#: Monitor brightness, -7 to +7 (user info 31; lab 2026-12-13, the Setup Menu's monitor adjustment). Unattended runs
+#: set it to its lowest with ``settings_for`` to save battery, and the user's value comes back at the end.
+MONITOR_BRIGHTNESS = 31
+#: Rec View, the picture shown after each shot (user info 19, tenths of a second; 0 Off, 255 Auto; lab 2026-12-13,
+#: the Setup Menu's Rec View). A webcam session sets it Off so a photo goes back to live view at once.
+REC_VIEW, REC_VIEW_OFF = 19, 0
+DIM_MONITOR = {MONITOR_BRIGHTNESS: -7}
+
+
+def write_setting(cam: Cam, info: int, value: int) -> None:
+    """Write a setting as a menu change does (stored value, then current value) and read both back.
+
+    Args:
+        cam: The recipe context; over MTP, live must hold our session.
+        info: The setting's info id.
+        value: A value the allow-list lists for it, or one this camera answered earlier on this link.
+
+    Raises:
+        SettingNotSet: a value read back differs; the setting may be half written.
+        PermissionError: the allow-list refused the value; nothing was sent.
+        ReplyError: an answer holds no value.
+        UnavailableError: the link failed.
+
+    Example:
+        >>> write_setting(cam, DEBUG_LOG, 1)
+
+    Camera:
+        ``app Set_CameraUserInfo``, then ``app Set_CameraInfo``, then both Gets: the release runs' arm scripts.
+    """
+    camprim.set_setting(cam.link, info, value, stored=True)
+    camprim.set_setting(cam.link, info, value, stored=False)
+    got = {
+        "stored": camprim.get_setting(cam.link, info, stored=True),
+        "current": camprim.get_setting(cam.link, info, stored=False),
+    }
+    if set(got.values()) != {value}:
+        raise SettingNotSet(
+            f"setting {info}: wrote {value}", got, "set it on the camera's menu"
+        )
+
+
+@dataclass
+class Restore:
+    """One setting that ``settings_for`` wrote back: its saved (stored, current) values, the values read back after
+    the write, or None when the write or the read failed, and the error."""
+
+    info: int
+    saved: tuple[int, int]
+    read_back: tuple[int, int] | None = None
+    error: str | None = None
+
+    @property
+    def ok(self) -> bool:
+        """The values read back are the saved ones."""
+        return self.read_back == self.saved
+
+
+@contextlib.contextmanager
+def settings_for(cam: Cam, values: Mapping[int, int]) -> Iterator[list[Restore]]:
+    """Set ``values`` for the block, then write back what the camera held before, even when the block fails, and
+    read each one back.
+
+    The old values are read first, so the allow-list lets them be written back, also over a new link when the
+    block reconnected (camera run T2, 2026-12-13: a restore after a reconnect was refused before this). The block gets a list that holds,
+    after it, one ``Restore`` per setting written back; a failed restore is said and recorded there, not raised over
+    the block's own error.
+
+    Args:
+        cam: The recipe context; over MTP, live must hold our session.
+        values: Info id to value.
+
+    Returns:
+        The list of ``Restore`` (filled when the block ends).
+
+    Raises:
+        SettingNotSet: a value read back differs (then the values set so far are written back).
+        PermissionError: the allow-list refused a value; nothing more was sent.
+        ReplyError: an answer holds no value.
+        UnavailableError: the link failed.
+
+    Example:
+        >>> with settings_for(cam, {DEBUG_LOG: 1}) as restored:
+        ...     take_photo(cam)
+        >>> all(r.ok for r in restored)
+        True
+
+    Camera:
+        As ``write_setting``. A restore right after the reads in the same Storage connection once stopped with a
+        stale status tag (camera 2026-12-11); over MTP it has not run yet.
+    """
+    old = {
+        info: (
+            camprim.get_setting(cam.link, info, stored=True),
+            camprim.get_setting(cam.link, info, stored=False),
+        )
+        for info in values
+    }
+    done: list[int] = []
+    restored: list[Restore] = []
+    try:
+        for info, value in values.items():
+            done.append(info)
+            if old[info] != (value, value):
+                write_setting(cam, info, value)
+        yield restored
+    finally:
+        for info in reversed(done):
+            entry = Restore(info, old[info])
+            stored, current = old[info]
+            # The block may have reconnected: the guard of a new link never saw these values, though this run read
+            # them from this camera at the start (``old``), which is what the allow-list's rule asks.
+            cam.link.guard.learn(f"app Get_CameraUserInfo {info}", f"value:{stored}")
+            cam.link.guard.learn(f"app Get_CameraInfo {info}", f"value:{current}")
+            try:
+                camprim.set_setting(cam.link, info, stored, stored=True)
+                camprim.set_setting(cam.link, info, current, stored=False)
+                entry.read_back = (
+                    camprim.get_setting(cam.link, info, stored=True),
+                    camprim.get_setting(cam.link, info, stored=False),
+                )
+            except (UnavailableError, PermissionError) as error:
+                entry.error = str(error)
+            restored.append(entry)
+            if entry.ok:
+                cam.say(
+                    f"setting {info} written back to {stored} (stored) and {current} (current)"
+                )
+            else:
+                cam.say(
+                    f"setting {info} not written back to {stored} ({entry.error or entry.read_back}): set it on "
+                    "the camera's menu"
+                )
+
+
+def open_session(cam: Cam) -> None:
+    """Open our session without shooting (live 3), so the shell answers over MTP while the camera stays as it is.
+
+    Args:
+        cam: The recipe context.
+
+    Raises:
+        StartError: the camera did not answer 0x2001 (a firmware before usb-tools-6).
+        UnavailableError: the link failed.
+
+    Example:
+        >>> open_session(cam)
+
+    Camera:
+        live 3, usb-tools-6 (lab: live_on set, no status 50, the write switch as it was).
+    """
+    answer = camprim.live(cam.link, OPEN_ONLY)
+    if answer != OK:
+        raise StartError(
+            f"live 3 answered 0x{answer:04X}, so the camera's shell stays closed over MTP: flash usb-tools-6"
+        )
+
+
+#: The battery task's words (uncached view of 0x60503A38): +2 the level word that ``pwr level`` prints (getter
+#: 0x7E53A340), +4 the power source (0x100 AC, 0x200 or 0x400 battery), +0xC the task's own read of A/D channel 13 >> 2,
+#: which ``pwr tmp`` prints whole (stored by 0x7E53918F through 0x7E53A391). Camera e2e run 2, 2026-12-15: level 0x64,
+#: then 0x01 after the latch; source 0x200; channel 13 0x7E-0x80 while ``pwr tmp`` read 0x1F9-0x1FB.
+POWER_WORDS = 0xA0503A38
+
+
+@dataclass(frozen=True)
+class Power:
+    """What the battery task keeps in RAM, read by peek, so the read cannot race the task (``read_power``)."""
+
+    level: int
+    source: int
+    #: Channel 13 (the body thermistor ``pwr tmp`` reads) >> 2, as the task last read it.
+    ch13: int
+
+
+def read_power(cam: Cam) -> Power:
+    """Peek the battery task's level word, power source and its last channel-13 reading.
+
+    The shell's ``pwr vbat`` and ``pwr tmp`` call bchk_ad_read without the semaphore 5 that every stock caller holds
+    (0x7E539B8A, 0x7E539BCD; the stock check takes it in 0x7E53A2E9), so during a session the voltage and the body
+    temperature come from here. The task keeps no copy of the battery voltage.
+
+    Raises:
+        UnavailableError: the link failed.
+
+    Example:
+        >>> read_power(cam)
+        Power(level=100, source=512, ch13=127)
+    """
+    words = camprim.peek(cam.link, POWER_WORDS, 16)
+    level, source = struct.unpack_from("<HH", words, 2)
+    (ch13,) = struct.unpack_from("<H", words, 0xC)
+    return Power(level, source, ch13)
+
+
+@dataclass(frozen=True)
+class Battery:
+    """The battery as the camera reports it: the level in % (coarse: 100 for a whole 1,608 s run, camera recend2
+    2026-12-13) and the raw voltage readings vbat16 and vbat8 (ADC counts, not volts; no discharge curve yet).
+    """
+
+    level: int
+    vbat16: int
+    vbat8: int
+
+
+def read_battery(cam: Cam) -> Battery:
+    """Read the battery level and the raw voltage (``pwr level``, ``pwr vbat``).
+
+    Args:
+        cam: The recipe context; over MTP, live must hold our session.
+
+    Returns:
+        The level in % and the raw readings.
+
+    Raises:
+        ReplyError: an answer lacks its field (a line that is not ``name : hex`` is skipped).
+        UnavailableError: the link failed.
+
+    Example:
+        >>> read_battery(cam)
+        Battery(level=100, vbat16=735, vbat8=183)
+
+    Camera:
+        2026-12-13 over MTP: level 0x64, vbat16 0x2DF, vbat8 0xB7.
+    """
+    # _hex_fields skips a line another task printed into the answer, such as the accelerometer driver's
+    # "ACC:I2C NG? LIFE: 00000009" (string 0x7E4C41B7, printed by 0x7E458938; Mac run 021, 2026-12-15)
+    fields = {
+        **_hex_fields(camprim.pwr_level(cam.link)),
+        **_hex_fields(camprim.pwr_vbat(cam.link)),
+    }
+    try:
+        return Battery(fields["level"], fields["vbat16"], fields["vbat8"])
+    except KeyError as missing:
+        raise camprim.ReplyError(f"no {missing} in the battery answers") from None
+
+
+@dataclass(frozen=True)
+class Temperature:
+    """The camera's temperatures: the body thermistor (``pwr tmp``), the image sensor's raw reading and level with
+    this body's thresholds (``per ccdtemp``), and the firmware's state (``sdk api A27``). Raw readings fall as the
+    camera warms (an NTC); the sensor's level is 3 (the camera switches off) at or below ``lock``, 2 at or below ``warn``.
+    """
+
+    body: int
+    sensor: int
+    level: int
+    state: str
+    lock: int
+    warn: int
+    attention: int
+
+    @property
+    def body_celsius(self) -> float:
+        """The body thermistor in degrees, by a model that is inferred (a 10 kOhm NTC, B 3435, under a 10 kOhm
+        pull-up, 10-bit ADC) until one reading at a known room temperature checks it."""
+        adc = min(max(self.body, 1), 1022)
+        resistance = 10_000 * adc / (1024 - adc)
+        return round(
+            1 / (1 / 298.15 + math.log(resistance / 10_000) / 3435) - 273.15, 1
+        )
+
+    def line(self) -> str:
+        """One short log line."""
+        return (
+            f"body 0x{self.body:X} ({self.body_celsius} C, inferred), sensor 0x{self.sensor:X} level {self.level} "
+            f"(warn 0x{self.warn:X}, lock 0x{self.lock:X}), state {self.state}"
+        )
+
+
+def _hex_fields(text: str) -> dict[str, int]:
+    """The ``name : 0000ABCD`` lines of an answer, by their name in lower case."""
+    fields = {}
+    for line in text.splitlines():
+        name, _, value = line.partition(":")
+        if re.fullmatch(r"\s*[0-9A-Fa-f]{1,8}\s*", value):
+            fields[name.strip().lower()] = int(value, 16)
+    return fields
+
+
+def read_temperature(
+    cam: Cam, thresholds: tuple[int, int, int] | None = None
+) -> Temperature:
+    """Read the body thermistor, the image sensor and the firmware's temperature state.
+
+    Args:
+        cam: The recipe context; over MTP, live must hold our session.
+        thresholds: (lock, warn, attention) read earlier; None reads them (``per ccdtemp get-prm``).
+
+    Raises:
+        ReplyError: an answer lacks its field.
+        UnavailableError: the link failed.
+
+    Example:
+        >>> read_temperature(cam).line()
+        'body 0x200 (25.0 C, inferred), sensor 0x200 level 0 (warn 0xC5, lock 0xB0), state SAFE'
+
+    Camera:
+        The body from ``read_power`` (camera e2e run 2, 2026-12-15); ``per ccdtemp`` lab 2026-12-12; ``sdk api A27`` camera 2026-12-07
+        (CAMERA_TEMP_SAFE). The thresholds' degrees are inferred (the camera-temperature notes
+        on exp/camera-temp).
+    """
+    if thresholds is None:
+        prm = _hex_fields(camprim.per_ccdtemp_get_prm(cam.link))
+        try:
+            thresholds = (prm["th lock"], prm["th warn"], prm["th attn1"])
+        except KeyError as missing:
+            raise camprim.ReplyError(
+                f"no {missing} in the sensor's thresholds"
+            ) from None
+    # the battery task's own channel-13 read, x4 to the 10-bit scale of pwr tmp (whose shell read races the task)
+    body = {"tmp": read_power(cam).ch13 * 4}
+    sensor = _hex_fields(camprim.per_ccdtemp_all_st(cam.link))
+    found = re.search(r"CAMERA_TEMP_(\w+)", camprim.sdk_api(cam.link, "A27"))
+    try:
+        return Temperature(
+            body["tmp"],
+            sensor["temp"],
+            sensor["state"],
+            found.group(1) if found else "UNKNOWN",
+            *thresholds,
+        )
+    except KeyError as missing:
+        raise camprim.ReplyError(f"no {missing} in the temperature answers") from None
+
+
+def heap_counts(text: str) -> dict[str, int]:
+    """The numbers of ``sc heapshow``'s three bitmaps (``bitmap_counts``)."""
+    pools: dict[str, list[int]] = {}
+    for line in text.splitlines():
+        found = re.match(r"\s*(small|middle|large)_bm\[\d+\]\s*:\s*(.*)", line)
+        if found:
+            pools.setdefault(found.group(1), []).extend(
+                int(w, 16) for w in found.group(2).split()
+            )
+    return bitmap_counts(pools)
+
+
+def bitmap_counts(pools: dict[str, list[int]]) -> dict[str, int]:
+    """For each pool of 32-bit bitmap words: its bits, its set bits and its longest run of clear bits. Whether a set
+    bit marks a used or a free block is unknown (U); the counts show a trend either way.
+    """
+    counts = {}
+    for name, words in pools.items():
+        bits = "".join(f"{w:032b}"[::-1] for w in words)
+        counts[f"{name}_bits"] = len(bits)
+        counts[f"{name}_set"] = bits.count("1")
+        counts[f"{name}_longest_clear"] = max(
+            (len(run) for run in bits.split("1")), default=0
+        )
+    return counts
+
+
+#: The heap's three bitmaps in RAM (uncached view of 0x604F3660), as ``sc heapshow`` prints them (stock 1.6, its
+#: printer 0x7E5078C4): small 100 words at +0, large 2 words at +0x198, middle 16 words at +0x1A4 (V: disassembly).
+HEAP_BITMAPS = 0xA04F3660
+HEAP_POOLS = (("small", 0, 100), ("large", 0x198, 2), ("middle", 0x1A4, 16))
+
+
+def read_heap(cam: Cam) -> dict[str, int]:
+    """Read the system heap's bitmaps as numbers (``bitmap_counts``) with one peek.
+
+    ``sc heapshow`` gives the same words, but it holds the link for 0.21-0.46 s (Mac run 024, 2026-12-15), which
+    stalled the webcam stream at every sample; the peek is one short exchange.
+
+    Raises:
+        UnavailableError: the link failed.
+
+    Example:
+        >>> read_heap(cam)["middle_set"]
+        216
+
+    Camera:
+        The addresses from the firmware (``HEAP_BITMAPS``); the first ``MovieRecorder.heap`` of a session compares
+        them with ``sc heapshow``.
+    """
+    data = camprim.peek(cam.link, HEAP_BITMAPS, 0x1E4)
+    return bitmap_counts(
+        {
+            name: list(struct.unpack_from(f"<{n}I", data, at))
+            for name, at, n in HEAP_POOLS
+        }
+    )
+
+
+def start_shooting(cam: Cam) -> None:
+    """Open our session and switch the camera to shooting with the cable in (live 1).
+
+    Args:
+        cam: The recipe context.
+
+    Returns once the GUI shows live view (``LIVE_VIEW_STATES``), so a photo sent next is taken.
+
+    Raises:
+        StartError: the camera did not answer 0x2001 (a firmware before usb-tools-5, or no PC object).
+        NotInLiveView: no live view within ``LIVE_WAIT`` s.
+        UnavailableError: the link failed.
+
+    Example:
+        >>> start_shooting(cam)
+
+    Camera:
+        live 1 over MTP, usb-tools-5 and later: the camera shows live view (GUI 0x5300) and its shutter button
+        takes photos (camera 2026-12-12; camera log 2026-12-12-usb-tools-6 on feat/usb-live-view). Before live view
+        the GUI sat in 0x0002 for about 1 s (camera 2026-12-14).
+    """
+    answer = camprim.live(cam.link, 1)
+    if answer != OK:
+        raise StartError(
+            f"live answered 0x{answer:04X}, so the camera does not shoot for this computer: flash {BUILD}"
+        )
+    start = cam.clock()
+    while (state := camprim.gui_state(cam.link)) not in LIVE_VIEW_STATES:
+        if cam.clock() - start >= LIVE_WAIT:
+            raise NotInLiveView(
+                f"live 1: no live view after {LIVE_WAIT:g} s",
+                {"GUI state": state},
+                "close the menu or the playback screen on the camera, then plug the camera in again",
+            )
+        cam.wait(POLL)
+    cam.say(f"live 1: live view (GUI 0x{state:04X}) after {cam.clock() - start:.2f} s")
+
+
+def sync_objects(cam: Cam, timeout: float = CARD_WAIT) -> int:
+    """Ask the camera to add the card's new files to its object list (objsync), once the card is idle.
+
+    Args:
+        cam: The recipe context; live must hold our session.
+        timeout: The longest wait for an idle card, in seconds.
+
+    Returns:
+        objsync's answer: 0x2001 done, 0x2019 not now (ask again later), 0x2002 the list is too long, 0x2005 a
+        firmware without objsync.
+
+    Raises:
+        CardBusy: the camera still wrote to the card after ``timeout`` s; objsync was not sent.
+        UnavailableError: the link failed.
+
+    Example:
+        >>> hex(sync_objects(cam))
+        '0x2001'
+
+    Camera:
+        objsync sent while a photo was saved froze the camera until a battery pull (camera log
+        2026-12-12-usb-tools-6); sent after an idle card it listed 2 of 2 new photos (POC tether run 3,
+        2026-12-13).
+    """
+    if not wait_card_idle(cam, timeout):
+        raise CardBusy(
+            "objsync: not sent, the camera still writes to the card",
+            {"media writing": int(camprim.media_writing(cam.link))},
+            "wait until the camera has saved the photo; the next poll asks again",
+        )
+    return camprim.objsync(cam.link)
+
+
+def picture_quality(cam: Cam) -> str:
+    """Return which files the camera saves for a photo: ``both`` (JPEG and RAW), ``raw`` or ``jpeg``.
+
+    Args:
+        cam: The recipe context; over MTP, live must hold our session.
+
+    Returns:
+        ``both`` when RAW with the JPEG (22) is 1, ``raw`` when the image quality (10) is 4, else ``jpeg``.
+
+    Raises:
+        PermissionError: the allow-list refused a line; nothing was sent.
+        ReplyError: an answer holds no value.
+        UnavailableError: the link failed.
+
+    Example:
+        >>> picture_quality(cam)
+        'both'
+
+    Camera:
+        The camera read 22 = 1 with 10 = 1 and wrote LN+RAW (guide-shots run 1, 2026-12-11); 10 = 4 is RAW (lab).
+        Other image-quality values are taken as JPEG (inferred).
+    """
+    if camprim.get_setting(cam.link, RAW_WITH_JPEG, stored=False) == 1:
+        return "both"
+    return (
+        "raw" if camprim.get_setting(cam.link, QUALITY, stored=False) == 4 else "jpeg"
+    )

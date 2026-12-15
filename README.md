@@ -19,6 +19,7 @@ EPM2Mod is custom firmware for the Olympus PEN **E-PM2**. It replaces the art fi
 | [Disable IBIS](docs/guide/disable-ibis.md)<br>Turn off a broken image stabilizer so the camera starts faster without a blinking icon. | <img src="docs/images/ui/image-stabilizer-gray.png" width="240" alt="Shooting Menu 2 with Image Stabilizer grayed out"> |
 | [Mysets on Fn and the top menu](docs/guide/mysets.md)<br>Switch to a saved Myset with one press of Fn or select it on the top menu in place of iAUTO. | <img src="docs/images/ui/myset-top-menu-camera.png" width="240" alt="The camera's top menu with My1 to My4 where iAUTO was"> |
 | [Snap focus](docs/guide/snap-focus.md)<br>Focus at a preset distance with one press of Fn so you can shoot without waiting for AF. Works with the five Olympus M.Zuiko lenses tested so far, but not with Panasonic Lumix lenses. | <img src="docs/images/ui/preset-mf-live-view.png" width="240" alt="Live view in MF with PreMF 2m 1.7-2.5m at the top left"> |
+| [Webcam](docs/guide/webcam.md)<br>Send the live view to OBS Studio on a Mac over the USB cable, to record or stream with your own lenses. | <img src="docs/images/ui/webcam-start.png" width="240" alt="The Webcam page with the plug-in step, the picture sizes and Start"> |
 
 [![Nine photos, each developed in the camera with Natural and the film simulations](docs/images/film-sim-comparison.jpg)](https://cfu288.github.io/EPM2Mod/films)
 
@@ -36,7 +37,7 @@ This firmware is only for the Olympus PEN E-PM2. It is unofficial software that 
 
 1. Download the [latest release](https://github.com/cfu288/EPM2Mod/releases/latest). Choose the `.dmg` file for macOS or the zip archive for Windows and Linux.
 2. Start the installer:
-   - On macOS, open the `.dmg` file and double-click **EPM2Mod**. Drag it to Applications if you want to keep it. Select **Open** when macOS prompts you.
+   - On macOS, open the `.dmg` file and drag **EPM2Mod** to Applications. Eject the `.dmg`, then open **EPM2Mod** from Applications. Select **Open** when macOS prompts you.
    - On Windows, unzip the archive and double-click **Start (Windows).bat**.
    - On Linux, unzip the archive and run `./start.sh`.
 3. Follow the instructions on the page that opens in your browser.

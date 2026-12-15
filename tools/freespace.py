@@ -2,9 +2,11 @@
 """Verify candidate free areas in E-PM2 v1.6 block 0 (read-only; standard library only).
 
     python3 tools/freespace.py map                    # regenerate docs/reference/code-space-map.md and .tsv
-    python3 tools/freespace.py check SPEC [SPEC ...]  # verify the bytes that specs add in free areas
+    python3 tools/freespace.py check SPEC [SPEC ...]  # verify the bytes that specs add in free areas, and that no
+                                                      # spec changes an `sdk api` handler the table still points at
     python3 tools/freespace.py check --build FILE     # the same for the specs of the build description FILE
     python3 tools/freespace.py check --build FILE --no-stabilizer   # ... with its no_stabilizer variant's specs
+    python3 tools/freespace.py live [BUILD ...]       # the live-handler check alone, for every build description
     python3 tools/freespace.py area 0x7E4C9100        # all checks for the area that holds an address
     python3 tools/freespace.py selftest               # known facts; a few seconds
 
@@ -1128,6 +1130,12 @@ def check_specs(sp, specs, out=print, first_code=False):
                 stacked = sp.b[lo - BASE:hi - BASE] != cur[lo - BASE - o.off:hi - BASE - o.off]
                 kind = "code" if any(lo <= t < hi for t in targets) else "data"
                 verdict = a.verdict if a.verdict != "USED" else ("USABLE-CODE" if a.code else "USABLE-DATA")
+                # code in an on-demand overlay that only the same overlay enters is loaded whenever it can run
+                into = [src for s2 in specs for src, t in s2.rel_targets() if lo <= t < hi]
+                same_load = (verdict == "NEEDS-DECISION" and a.failing == ["loaded"] and a.region is not None
+                             and a.region.cond and into and all(a.region.lo <= src < a.region.hi for src in into))
+                if same_load:
+                    verdict = "USABLE-DATA"
                 problems = []
                 if verdict not in ("USABLE-DATA", "USABLE-CODE"):
                     problems.append("area verdict %s (%s)" % (verdict, ", ".join(
@@ -1144,6 +1152,9 @@ def check_specs(sp, specs, out=print, first_code=False):
                             if q.clo is not None and BASE + q.off <= lo and hi <= BASE + q.off + len(q.new)):
                         problems.append("overlaps ledgered spec %s" % path)
                 notes = []
+                if same_load:
+                    notes.append("loaded with its callers: %s is copied on demand, and every jump into these bytes "
+                                 "comes from inside it" % a.region.name)
                 if first and first_code:
                     notes.append("FIRST CODE in this area: every static check passes, but no camera-tested code runs here yet;"
                                  " the flash of this build is the test")
@@ -1185,6 +1196,49 @@ def check_sram_callers(specs, out=print):
                     out("FAIL  %s op %d at %s: SRAM code %s does %s %s, a target inside this op. The bytes are live code"
                         % (s.path, o.idx, h(BASE + o.off), h(ia), mn, h(tgt)))
     out("%s  SRAM callers: %d constant calls and jumps of the SRAM code looked at" % ("FAIL" if fails else "PASS", len(calls)))
+    return fails
+
+
+#: The `sdk api` table: 636 entries of 12 bytes, the handler's address at +8 (pointer waivers, tools/space-ledger).
+SDK_TABLE, SDK_ENTRIES, SDK_ENTRY, SDK_HANDLER = 0x7EBF8180, 636, 12, 8
+SDK_TSV = "data/cam/sdk-api.tsv"
+LIVE_WAIVERS = "tools/space-ledger/live-waivers.tsv"  # builds made before the check, reported and not failed         # each handler's address and size (gen/shell-inventory)
+
+
+def check_live_handlers(specs, out=print):
+    """Fail any byte that the build changes inside an `sdk api` handler that the build's table still points at: a
+    handler whose table word is stock again (console-restore gives the table back) is live code, so its range is
+    not free, whatever the candidate areas say. Returns the number of FAIL lines."""
+    stock = stock_block0()
+    img, owner = bytearray(stock), {}
+    for s in specs:
+        for o in s.ops:
+            img[o.off:o.off + len(o.new)] = o.new
+            for i in range(len(o.new)):
+                owner[o.off + i] = s.name
+    sizes = {}
+    with open(rel(SDK_TSV), encoding="utf-8") as fh:
+        head = fh.readline().rstrip("\n").split("\t")
+        for line in fh:
+            row = dict(zip(head, line.rstrip("\n").split("\t")))
+            if row.get("handler", "").startswith("0x") and row.get("size", "").isdigit():
+                sizes[int(row["handler"], 16)] = (row["name"], int(row["size"]))
+    fails = 0
+    for n in range(SDK_ENTRIES):
+        word = SDK_TABLE + n * SDK_ENTRY + SDK_HANDLER - BASE
+        if img[word:word + 4] != stock[word:word + 4]:
+            continue                                    # redirected: the handler's bytes are not reached by the table
+        handler = int.from_bytes(stock[word:word + 4], "little")
+        if handler not in sizes:
+            continue
+        name, size = sizes[handler]
+        lo = handler - BASE
+        changed = [i for i in range(lo, lo + size) if img[i] != stock[i]]
+        if changed:
+            fails += 1
+            who = sorted({owner.get(i, "?") for i in changed})
+            out("FAIL  live handler: `sdk api %s` at %s (%d B) is still in the table, and %s change %d of its bytes "
+                "(first at %s)" % (name, h(handler), size, ", ".join(who), len(changed), h(BASE + changed[0])))
     return fails
 
 
@@ -1477,6 +1531,21 @@ def selftest():
             t("a fake spec in %s's own free-space bytes still FAILs beside %s" % (own[1].path, by),
               check_specs(sp, new + [fake4], quiet) >= 1)
         break
+    # a spec that writes into an `sdk api` handler the table still points at FAILs; the same bytes with the handler's
+    # table word redirected pass (the card runner's way of reclaiming a handler)
+    p32 = 0x7E9BB3FF
+    words = [SDK_TABLE + n * SDK_ENTRY + SDK_HANDLER for n in range(SDK_ENTRIES)]
+    p32_word = next((w for w in words if int.from_bytes(sp.b[w - BASE:w - BASE + 4], "little") == p32), None)
+    t("the stock `sdk api` table points at p32's handler", p32_word is not None)
+    if p32_word is not None:
+        into = {"type": "bytes", "block": 0, "offset": hex(p32 + 0x81 - BASE), "expect": sp.b[p32 + 0x81 - BASE:p32 + 0x85 - BASE].hex(),
+                "new": "cbcbcbcb"}
+        away = {"type": "bytes", "block": 0, "offset": hex(p32_word - BASE), "expect": sp.b[p32_word - BASE:p32_word - BASE + 4].hex(),
+                "new": "00000000"}
+        t("a spec that writes into a live `sdk api` handler (p32) FAILs",
+          check_live_handlers([Spec("selftest/live.json", dict(base, name="fake-live", ops=[into]))], quiet) == 1)
+        t("the same bytes pass once the handler's table word points elsewhere",
+          check_live_handlers([Spec("selftest/dead.json", dict(base, name="fake-dead", ops=[into, away]))], quiet) == 0)
     bad = dict(SITES)
     try:
         match_site(sp.b, "selftest", bad["boot_load_seg1"][0] + 1, bad["boot_load_seg1"][1])
@@ -1518,12 +1587,30 @@ def main():
                    help="accept code in an area that passes every static check but has never run code (the flash is the test)")
     c.add_argument("--no-stabilizer", action="store_true",
                    help="with --build: add the specs of the build's no_stabilizer variant")
+    c = sub.add_parser("live", help="the live-handler check alone, for build descriptions (default: every one)")
+    c.add_argument("builds", nargs="*")
     c = sub.add_parser("area")
     c.add_argument("addr")
     sub.add_parser("selftest")
     a = ap.parse_args()
     if a.cmd == "selftest":
         return selftest()
+    if a.cmd == "live":
+        fails = 0
+        waived = {os.path.join(ROOT, row[0]) for row in read_tsv(LIVE_WAIVERS, 2)}
+        for path in a.builds or sorted(glob.glob(os.path.join(ROOT, "data", "builds", "*.json"))):
+            with open(path, encoding="utf-8") as f:
+                build = json.load(f)
+            for variant in ([], build["no_stabilizer"]["specs"]) if "no_stabilizer" in build else ([],):
+                specs = [Spec(p) for p in build["specs"] + variant]
+                lines = []
+                if check_live_handlers(specs, lines.append):
+                    waiver = os.path.abspath(path) in waived
+                    fails += not waiver
+                    print("%s%s: %s%s" % (os.path.basename(path), " (no_stabilizer)" if variant else "", "; ".join(lines),
+                                          " (waived: %s)" % LIVE_WAIVERS if waiver else ""))
+        print("live handlers: %s (%d FAIL)" % ("FAIL" if fails else "PASS", fails))
+        return 1 if fails else 0
     sp = Space(a.min_run, not a.no_decode, other_blocks=(a.cmd == "map" and not a.no_other_blocks))
     if a.cmd == "map":
         tot = write_map(sp)
@@ -1554,6 +1641,12 @@ def main():
     fails = check_specs(sp, specs, first_code=first_code)
     fails += check_sram_callers(specs)
     fails += check_load_order(specs)
+    waived = {os.path.join(ROOT, row[0]) for row in read_tsv(LIVE_WAIVERS, 2)}
+    live = check_live_handlers(specs)
+    if live and a.build and os.path.abspath(a.build) in waived:
+        print("the live-handler FAIL above is waived: %s lists %s" % (LIVE_WAIVERS, a.build))
+    else:
+        fails += live
     print("check: %s (%d FAIL)" % ("FAIL" if fails else "PASS", fails))
     return 1 if fails else 0
 

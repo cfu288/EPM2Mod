@@ -1,0 +1,12 @@
+# The end of a run on the build runner-end: the script stops inside the menu (Shooting Menu 1), so the runner must
+# press MENU back to live view before it walks to the Firmware screen. After cmd_end the runner writes cmd_shown.
+test     runner-end
+build    runner-end
+criteria KEY
+pace     0.6
+
+step "MENU, then Menu: the run ends with the menu open"
+  key MENU
+  expect state == 0x5701 [KEY]
+  key RIGHT OK
+  wait 1

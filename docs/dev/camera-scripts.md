@@ -31,7 +31,7 @@ Workflow stages:
 | 1. Write | Text editor | `hello.src` |
 | 2. Check | `epm2mod script check hello.src` | PASS or REFUSED plus emulator screenshots |
 | 3. Stage | `epm2mod script stage hello.src CARDDIR` | Checksummed `CARDDIR/EPM2CMD.BIN` |
-| 4. Run | Set **Run Custom Script** to **On** and press **MENU** to live view | `EPM2LOG.BIN` on card; three half-presses signal completion |
+| 4. Run | Set **Run Custom Script** to **On** and press **MENU** to live view | `EPM2LOG.BIN` on card; the camera opens the Firmware screen at the end (three half-presses before `runner-end`) |
 | 5. Read | `epm2mod script read EPM2LOG.BIN hello.src` | Per-criterion results (exit 0 on full pass) |
 
 ## Getting started
@@ -161,7 +161,7 @@ Flash `runner-2` ([install.md](../user/install.md)) and aim the camera at a lit 
 1. Go to **MENU → SETUP → Custom Menu → J. Utility → Run EPM2CMD.BIN** (or **Run Custom Script** on newer builds).
 2. Select **On** and press **OK**.
 3. Press **MENU** until live view opens and set the camera down. Do not press buttons during the run because the camera injects manual presses into the sequence.
-4. Wait for the end signal (three autofocus half-presses in a row). The camera flushes every log record before signaling completion.
+4. Wait for the end signal: three autofocus half-presses in a row on `runner-2`, the Firmware screen on `runner-end` and later builds. The camera flushes every log record before the end signal.
 5. Turn the camera off and insert the SD card into your computer.
 
 If the Custom Menu tab is hidden, enable it in **MENU → SETUP → Setup Menu (wrench tab) → Menu Display**. The card runner turns **Debug Log** on automatically and resets its own row back to **Off** when you set the row **On** (at the arm).
@@ -327,7 +327,8 @@ Decode logs with `uv run epm2mod log decode /path/to/EPM2LOG.BIN`:
 | `cmd_op` | `op.offset`, `op.code`, `at.state`, `at.row`, `at.tab` | Before each key, set, get, or shell op (not `wait`) |
 | `cmd_val` | `op.offset`, `op.length`, `value` | After `get` or `shell` (missing `cmd_val` means shell line did not return) |
 | `cmd_data` | `text0`, `text4` | 8-byte chunks of shell answer after `cmd_val` |
-| `cmd_end` | `end.status`, `end.offset`, `state` | Run ended before final flush and end signal |
+| `cmd_end` | `end.status`, `end.offset`, `state` | Run ended before final flush and end signal. The end of the run |
+| `cmd_shown` | `presses`, `state` | After `cmd_end` on `runner-end` and later: the MENU presses back to live view and the GUI state at the end. No walk to the Firmware screen when `presses` is `8` (no live view) or `9` (not P, A, S or M) |
 
 ## Advanced recipes
 
@@ -382,7 +383,7 @@ Builds from `myset-panel-6` onward support scheduling one run over USB via setti
    This verifies the build label and `EPM2CMD.BIN` and sets USB mode to Storage and writes `2` to setting 448. For another build, take its label lines from `tools/release-test/stage.py`. A unit test fails when the pin moves and this file still holds the old label.
 3. Unplug the USB cable (the camera powers off) and press **ON/OFF**.
 4. The run starts about 3 seconds after live view opens. The camera resets setting 448 to `1` and saves settings before executing step 1 so the next boot runs normally.
-5. After the end signal, reconnect over USB and run `uv run epm2mod camera run data/cam/script-after.txt` to verify setting 448 is cleared and `EPM2LOG.BIN` exists.
+5. After the end signal (the Firmware screen on `runner-end` and later builds), reconnect over USB and run `uv run epm2mod camera run data/cam/script-after.txt` to verify setting 448 is cleared and `EPM2LOG.BIN` exists.
 
 ### Copy the screen to the card
 

@@ -35,6 +35,23 @@ export interface ArtSlot {
   film: string | null
 }
 
+/** The webcam's state (`camwebcam.Controller.state`, `GET /api/webcam`). */
+export interface WebcamServer {
+  status: import('./webcamFlow').Status
+  error: string
+  fps: number
+  /** Programs reading the stream now, other than the app's own preview. */
+  viewers: number
+  /** The stream's server for OBS (`/stream.mjpg` a Media Source, `/` a Browser Source). */
+  address: string
+  /** `firmware` when the camera needs other firmware, else empty. */
+  problem: string
+  /** The firmware date the webcam needs, and whether this installer writes it. */
+  firmware: { need: string; installer: boolean }
+  /** The camera's heat warning is on. */
+  warning: boolean
+}
+
 export interface Job {
   job: number
   firmware: Firmware
@@ -53,6 +70,35 @@ export interface Job {
   camera_steps: CameraStep[]
   /** The 12 ART slots, when the job is done and wrote a look pack; else none. */
   slots: ArtSlot[]
+}
+
+/** Which files of each photo the tether keeps. */
+export type Keep = 'both' | 'jpeg' | 'raw'
+
+/** A tether run (`camtether.Tether.state`), or idle with the suggested folder. */
+export interface TetherState {
+  /** False where tethering is not offered (it runs on macOS only); only an idle state carries it. */
+  available?: boolean
+  status: 'idle' | 'waiting' | 'connected' | 'reconnecting' | 'stopped' | 'failed'
+  folder: string
+  only: Keep
+  /** While waiting: why the camera is not there yet; after a failure: what went wrong. */
+  error?: string | null
+  /** Photos and files received in this run. */
+  photos?: number
+  files?: number
+  /** Which files the camera saves for a photo, once connected. */
+  camera_saves?: Keep | null
+  /** New photo files of a type that Files to keep leaves out. */
+  skipped?: number
+  /** The last of them. */
+  last_skipped?: string | null
+  /** The path of the last file written. */
+  last?: string | null
+  /** Photos asked for from the computer and not taken yet. */
+  shots_waiting?: number
+  /** While reconnecting: the seconds left before the run gives up. */
+  wait_left?: number | null
 }
 
 const token = () => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''
@@ -83,6 +129,18 @@ export const api = {
     }),
   job: () => json<Job | null>('/api/job'),
   zip: async () => (await call('/api/zip')).blob(),
+  tether: () => json<TetherState>('/api/tether'),
+  tetherStart: (folder: string, only: Keep) =>
+    json<TetherState>('/api/tether/start', { method: 'POST', body: JSON.stringify({ folder, only }) }),
+  tetherShoot: () => json<TetherState>('/api/tether/shoot', { method: 'POST' }),
+  tetherStop: () => json<TetherState>('/api/tether/stop', { method: 'POST' }),
+  /** When the system has a folder dialog (macOS), open it and return the folder picked ('' when cancelled). */
+  /** Show the run's folder in the system's file manager. */
+  openFolder: () => json<{ ok: boolean }>('/api/tether/open', { method: 'POST' }),
+  chooseFolder: () => json<{ folder: string }>('/api/tether/choose', { method: 'POST' }),
   ping: () => call('/api/ping'),
   quit: () => call('/api/quit', { method: 'POST' }),
+  webcam: () => json<WebcamServer>('/api/webcam'),
+  webcamAction: (action: 'start' | 'stop', width: number) =>
+    json<WebcamServer>('/api/webcam', { method: 'POST', body: JSON.stringify({ action, width }) }),
 }

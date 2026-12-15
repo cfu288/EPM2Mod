@@ -942,8 +942,10 @@ PROJECT_NAME = re.compile(
     r"|\b[\w.-]+\.(?:json|md|py|ts|tsx|sh|ps1|bat|command|txt|yml|yaml|tsv|npz)\b"
     r"|\bEPM2MOD_ROOT\b|\bLICENSE\b|__file__"
 )
-#: What the scan allows: the project manifest's own name, which is how a project is found.
-ALLOWED = {MANIFEST}
+#: What the scan allows: the project manifest's own name, which is how a project is found, and the package's own
+#: pinned PyAV list, which ships beside the modules, and the webcam's restore file, which the package writes in the
+#: user's folder.
+ALLOWED = {MANIFEST, "webcam-requirements.txt", "camera-restore.json"}
 
 
 def source_text(path: Path) -> Iterator[tuple[int, str]]:

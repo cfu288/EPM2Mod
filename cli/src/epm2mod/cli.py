@@ -804,6 +804,84 @@ COMMANDS: dict[str, Command] = {
             {1: "the snapshots differ"},
         ),
         Command(
+            "camera usb-mode",
+            DEVELOPERS,
+            "Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back.",
+            "the value the camera read back",
+            True,
+            "",
+            ("epm2mod camera usb-mode storage", "epm2mod camera usb-mode mtp"),
+            {},
+            {
+                6: "no camera in USB mode MTP, no agent, a firmware without usb-tools, or the value did not read back"
+            },
+        ),
+        Command(
+            "camera battery",
+            DEVELOPERS,
+            "Read the camera's battery over USB mode MTP: the level in % and the raw voltage (vbat16, vbat8).",
+            "one line: the level, vbat16 and vbat8",
+            True,
+            "",
+            ("epm2mod camera battery",),
+            {},
+            {6: "no camera in USB mode MTP, no agent, or a firmware without usb-tools"},
+        ),
+        Command(
+            "camera tether",
+            DEVELOPERS,
+            "Write each photo the camera takes into a folder on this computer, under its camera file name: shot "
+            "with the camera's shutter button, or from this computer with --shoot (USB mode MTP, build "
+            "usb-tools-6).",
+            "a line per file written; with --report, the run's report and a PASS or FAIL line per check",
+            True,
+            "",
+            (
+                "epm2mod camera tether ~/tether",
+                "epm2mod camera tether ~/tether --shoot 3 --report REPORT",
+            ),
+            {},
+            {
+                1: "a check of --report failed",
+                6: "no camera in USB mode MTP, or a firmware without the USB operations: the line names the fix",
+            },
+        ),
+        Command(
+            "camera agent",
+            DEVELOPERS,
+            "Install, remove or check the per-user macOS agent that gives the camera commands the camera in USB "
+            "mode MTP from any session (no admin rights).",
+            "what was done, or whether the agent answers",
+            False,
+            "",
+            ("epm2mod camera agent install", "epm2mod camera agent status"),
+            {},
+            {
+                6: "not macOS, no helper that macOS starts and no swiftc (the Xcode command line tools), or "
+                "launchctl refused"
+            },
+        ),
+        Command(
+            "camera webcam",
+            DEVELOPERS,
+            "Use the camera as a 1080p webcam over USB mode MTP (no admin rights): a motion JPEG stream for OBS "
+            "(build usb-tools-6).",
+            "the stream's address, then a timed line per camera action on stderr",
+            True,
+            "",
+            (
+                "epm2mod camera webcam",
+                "epm2mod camera webcam --width 1280 --report REPORT",
+                "epm2mod camera webcam --tether ~/tether --shoot 2 --seconds 120 --report REPORT",
+            ),
+            {},
+            {
+                1: "with --tether: a photo did not land, or the stream did not come back after one",
+                6: "no camera in USB mode MTP, no agent, a firmware without usb-tools, no live view, no card, a low "
+                "battery, or PyAV missing",
+            },
+        ),
+        Command(
             "camera commands",
             DEVELOPERS,
             "List every command of the camera's shell that the stock firmware accepts, or those that match words.",
@@ -1855,6 +1933,183 @@ def _script(args: argparse.Namespace, ctx: Context) -> int:
     return 0
 
 
+#: USB Mode (setting 82): 4 MTP and 0 Storage connect with no selection screen at the next plug-in; 255 asks.
+USB_MODES = {"mtp": 4, "storage": 0, "auto": 255}
+
+
+def _cam_usb_mode(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera usb-mode``: open our session without shooting, write setting 82, read it back."""
+    from . import camrecipes, camshell, macptp
+
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    link = macptp.open_mtp(allow)
+    try:
+        cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
+        camrecipes.open_session(cam)
+        camrecipes.write_setting(cam, 82, USB_MODES[args.mode])
+    finally:
+        link.close()
+    print(
+        f"USB Mode {args.mode} ({USB_MODES[args.mode]}): takes effect at the next plug-in"
+    )
+    return 0
+
+
+def _cam_battery(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera battery``: open our session without shooting and read the battery."""
+    from . import camrecipes, camshell, macptp
+
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    link = macptp.open_mtp(allow)
+    try:
+        cam = camrecipes.Cam(link, say=lambda text: print(text, file=sys.stderr))
+        camrecipes.open_session(cam)
+        battery = camrecipes.read_battery(cam)
+    finally:
+        link.close()
+    print(
+        f"level {battery.level} %, vbat16 0x{battery.vbat16:X}, vbat8 0x{battery.vbat8:X}"
+    )
+    return 0
+
+
+def _cam_tether(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera tether``."""
+    from . import camshell, camtether, macptp, testplan
+
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    settings = camtether.command_settings(args.raw_jpeg, args.debug_log)
+    report = camtether.run(
+        lambda: macptp.open_mtp(allow),
+        Path(args.folder).expanduser(),
+        shoot=args.shoot,
+        count=args.count,
+        only=args.only,
+        settings=settings,
+        say=_hint,
+    )
+    print(f"{len(report.files)} files written")
+    if not args.report:
+        return 0
+    checks = camtether.verdict(report, args.shoot, args.count)
+    camtether.write_report(report, Path(args.report).expanduser(), checks)
+    print("\n".join(testplan.verdict_lines(checks)))
+    return 0 if all(passed for _, passed, _ in checks) else DIFFERS
+
+
+def _cam_agent(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera agent``."""
+    from . import macptp
+
+    if args.what == "install":
+        lines = macptp.agent_install()
+    elif args.what == "uninstall":
+        lines = macptp.agent_uninstall()
+    else:
+        lines = [macptp.agent_status()]
+    print("\n".join(lines))
+    return 0
+
+
+def _cam_webcam(args: argparse.Namespace, ctx: Context) -> int:
+    """Run ``epm2mod camera webcam`` until Ctrl-C, SIGTERM, SIGHUP, ``--stop-file`` or ``--seconds``."""
+    import threading
+
+    from . import camlink, cammovie, camshell, camwebcam, macptp, testplan
+
+    allow = camshell.AllowList.load(read_json(ctx.checkout().cam_allow))
+    decoder = camwebcam.Decoder(args.width)
+    stop = threading.Event()
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda *_: stop.set())
+    if args.stop_file:
+        flag = Path(args.stop_file)
+
+        def watch() -> None:
+            """Set ``stop`` when the stop file appears."""
+            while not stop.wait(0.5):
+                if flag.exists():
+                    stop.set()
+
+        threading.Thread(target=watch, daemon=True).start()
+    latest, report = camwebcam.Latest(), camwebcam.Report()
+    kept: dict[str, int] = {}  # the user's Debug Log value, read by the first session
+    server = camwebcam.serve(latest, report, args.port)
+
+    def say(text: str) -> None:
+        """A line on stderr."""
+        print(text, file=sys.stderr, flush=True)
+
+    say(
+        f"webcam: OBS Media Source http://127.0.0.1:{args.port}/stream.mjpg, "
+        f"Browser source http://127.0.0.1:{args.port}/"
+    )
+
+    def open_link() -> camlink.Transport:
+        """The camera over MTP; its USB product id goes into the report."""
+        link = macptp.open_mtp(allow)
+        report.product = link.product
+        return link
+
+    if args.shoot and not args.tether:
+        raise UsageError("--shoot needs --tether DIR")
+    session = camwebcam.Session() if args.tether else None
+    tethered: list[Any] = []  # the tether's report, once it ended
+    if session is not None:
+        from . import camtether
+
+        def unused() -> camlink.Transport:
+            """A stream run uses the stream's link."""
+            raise AssertionError("a tether run on the stream opens no link")
+
+        tether = camtether.Tether(
+            unused, Path(args.tether).expanduser(), say=_hint, stream=session
+        )
+        tether.shots_asked = args.shoot
+
+        def ride() -> None:
+            """The tether run, until its shots landed or the stream ends."""
+            try:
+                tethered.append(tether.run(first_wait=None))
+            except Exception as error:  # the stream goes on; the report says why
+                _hint(f"tether: {error}")
+
+        riding = threading.Thread(target=ride, daemon=True)
+        riding.start()
+    try:
+        camwebcam.run(
+            lambda: cammovie.open_recorder(
+                open_link, say, kept, journal=macptp.JOURNAL
+            ),
+            decoder,
+            latest,
+            report,
+            stop,
+            seconds=args.seconds,
+            say=say,
+            segment=args.segment,
+            session=session,
+        )
+    finally:
+        server.shutdown()
+        if session is not None:
+            tether.stop()
+            riding.join(10)
+        if args.report:
+            report.save(Path(args.report))
+    if session is None:
+        return 0
+    checks = list(camtether.verdict(tethered[0], args.shoot)) if tethered else []
+    checks += [
+        v
+        for v in camwebcam.verdicts(json.loads(json.dumps(report.__dict__)))
+        if v[0] == "W13"
+    ]
+    print(f"{len(tethered[0].files) if tethered else 0} files written")
+    print("\n".join(testplan.verdict_lines(checks)))
+    return 0 if tethered and all(passed for _, passed, _ in checks) else DIFFERS
+
+
 def _cam_commands(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod camera commands``: print the inventory's rows that hold every search word (developers)."""
 
@@ -2201,6 +2456,11 @@ HANDLERS: dict[str, Handler] = {
     "camera run": _cam,
     "camera snapshot": _cam,
     "camera diff": _cam,
+    "camera tether": _cam_tether,
+    "camera agent": _cam_agent,
+    "camera usb-mode": _cam_usb_mode,
+    "camera battery": _cam_battery,
+    "camera webcam": _cam_webcam,
     "camera commands": _cam_commands,
     "script check": _script,
     "script stage": _script,
@@ -2388,7 +2648,9 @@ def _add_action(actions: Any, command_name: str, name: str) -> argparse.Argument
     return actions.add_parser(  # type: ignore[no-any-return]
         command_name.split()[1],
         prog=f"{name} {command_name}",
-        help=command.summary,
+        help=command.summary.replace(
+            "%", "%%"
+        ),  # argparse formats a help string with %
         description=_text(command),
         epilog=_epilog(command, name),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -2628,6 +2890,103 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--dry-run",
             action="store_true",
             help="print the lines it would send; send and write nothing",
+        )
+    elif command == "camera usb-mode":
+        parser.add_argument(
+            "mode",
+            choices=tuple(USB_MODES),
+            help="mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: "
+            "the camera asks",
+        )
+    elif command == "camera tether":
+        parser.add_argument(
+            "folder", metavar="DIR", help="the folder the photos go into"
+        )
+        parser.add_argument(
+            "--shoot",
+            metavar="N",
+            type=int,
+            default=0,
+            help="take N photos from this computer, one after another, then stop",
+        )
+        parser.add_argument(
+            "--count",
+            metavar="N",
+            type=int,
+            help="stop after N photos have landed; default: run until Ctrl-C",
+        )
+        parser.add_argument(
+            "--only",
+            choices=("both", "jpeg", "raw"),
+            default="both",
+            help="which files of each photo to keep: %(choices)s; default: %(default)s",
+        )
+        parser.add_argument(
+            "--raw-jpeg",
+            action="store_true",
+            help="set the camera to RAW+JPEG for the run over the cable, and back at the end (the monitor is always dimmed for the run and set back)",
+        )
+        parser.add_argument(
+            "--debug-log",
+            action="store_true",
+            help="switch the camera's Debug Log On for the run over the cable, and back at the end",
+        )
+        parser.add_argument(
+            "--report",
+            metavar="FILE",
+            help="write the run's report (JSON) with its checks; exit 1 if a check fails",
+        )
+    elif command == "camera agent":
+        parser.add_argument(
+            "what",
+            choices=("install", "uninstall", "status"),
+            help="install: put the helper in place (the one a release carries, else built with swiftc) and load "
+            "the agent; uninstall: unload it; status: whether it answers",
+        )
+    elif command == "camera webcam":
+        parser.add_argument(
+            "--width",
+            type=int,
+            choices=(1920, 1280, 640),
+            default=1920,
+            help="the width of the frames served, with the camera's aspect (default 1920)",
+        )
+        parser.add_argument(
+            "--port", type=int, default=8484, help="the local port (default 8484)"
+        )
+        parser.add_argument(
+            "--seconds",
+            type=float,
+            default=0.0,
+            help="stop after this many seconds (default: run until Ctrl-C)",
+        )
+        parser.add_argument(
+            "--report", metavar="FILE", help="write what the session measured (JSON)"
+        )
+        parser.add_argument(
+            "--segment",
+            type=float,
+            default=0.0,
+            metavar="SECONDS",
+            help="restart the recording this often, to measure the restart gap in a short run (default: once, "
+            "60 s before the camera's own end at about 26 minutes)",
+        )
+        parser.add_argument(
+            "--stop-file",
+            metavar="FILE",
+            help="stop as Ctrl-C does when FILE appears (for a script that started it)",
+        )
+        parser.add_argument(
+            "--tether",
+            metavar="DIR",
+            help="also write each photo the camera takes into DIR, as camera tether does",
+        )
+        parser.add_argument(
+            "--shoot",
+            metavar="N",
+            type=int,
+            default=0,
+            help="with --tether: take N photos from this computer during the stream, one after another",
         )
     elif command == "camera commands":
         parser.add_argument(

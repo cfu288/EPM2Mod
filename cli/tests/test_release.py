@@ -7,6 +7,9 @@ The tests need the built app page (``npm run build:app`` in web/); ``FromTheZipT
 
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Iterator
+
 import json
 import os
 import shutil
@@ -100,10 +103,43 @@ class StampTests(unittest.TestCase):
         self.assertEqual(release.release_description(PATHS, "2031.02.03-dev"), self.tested)
 
 
+@contextlib.contextmanager
+def mac_helper() -> Iterator[None]:
+    """A stand-in for the macOS camera helper, which only a Mac builds, in the package folder for the block."""
+    helper = PATHS.package / release.MAC_HELPER
+    made = not helper.exists()
+    if made:
+        helper.write_bytes(b"helper")
+    try:
+        yield
+    finally:
+        if made:
+            helper.unlink()
+
+
+@support.needs(HAVE_APP, support.APP_NEEDED)
+class HelperTests(unittest.TestCase):
+    def test_a_release_without_the_mac_helper_is_refused(self) -> None:
+        helper = PATHS.package / release.MAC_HELPER
+        if helper.exists():
+            self.skipTest("a built helper is in the package folder")
+        with self.assertRaisesRegex(BuildError, "macOS camera helper is missing"):
+            release.release_files(PATHS, VERSION)
+
+    def test_a_release_holds_the_helper_and_the_allow_list(self) -> None:
+        with mac_helper():
+            names = dict(release.release_files(PATHS, VERSION))
+        self.assertIn(PATHS.relative(PATHS.package / release.MAC_HELPER), names)
+        self.assertIn(PATHS.relative(PATHS.cam_allow), names)
+
+
 @support.needs(HAVE_APP, support.APP_NEEDED)
 class ZipTests(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = tempfile.TemporaryDirectory()
+        self.helper = mac_helper()
+        self.helper.__enter__()
+        self.addCleanup(self.helper.__exit__, None, None, None)
         self.zip = release.make_release(
             PATHS, Path(self.folder.name), VERSION
         )
@@ -153,9 +189,9 @@ class ZipTests(unittest.TestCase):
         self.assertEqual(manifest[RELEASE_KEY], VERSION)
         self.assertEqual(
             set(manifest) - {RELEASE_KEY},
-            {"pinned", "builds", "specs", "label_spec", "film_records", "cache", "app"},
+            {"pinned", "builds", "specs", "label_spec", "film_records", "cam_allow", "cache", "app"},
         )
-        for key in ("pinned", "film_records", "label_spec"):
+        for key in ("pinned", "film_records", "label_spec", "cam_allow"):
             self.assertIn(manifest[key], inside, key)
         for key in ("builds", "specs", "app"):
             self.assertTrue(
@@ -211,7 +247,7 @@ class NamedBuildTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.paths = RepoPaths(write_manifest(Path(folder.name)))
-        for path in (self.paths.film_records, self.paths.specs / "a.json"):
+        for path in (self.paths.film_records, self.paths.cam_allow, self.paths.specs / "a.json"):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("{}")
         self.probe = builds.BuildDescription(
@@ -251,7 +287,8 @@ class NamedBuildTests(unittest.TestCase):
 class FromTheZipTests(unittest.TestCase):
     def test_the_unpacked_release_installs_the_pinned_build(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
-            archive = release.make_release(PATHS, Path(folder), "2026.11.18")
+            with mac_helper():
+                archive = release.make_release(PATHS, Path(folder), "2026.11.18")
             with zipfile.ZipFile(archive) as unpack:
                 unpack.extractall(folder)
             top = Path(folder) / "EPM2Mod-2026.11.18"
@@ -288,6 +325,82 @@ class FromTheZipTests(unittest.TestCase):
             self.assertFalse((top / "build").exists())
             self.assertEqual(run("inspect", "--card", str(card)).returncode, 0)
             self.assertEqual(run("build", "make", "x").returncode, 6)
+
+
+@support.needs(HAVE_APP, support.APP_NEEDED)
+class WebcamFromTheZipTests(unittest.TestCase):
+    """The shipped folder can start the webcam: its own code finds its allow-list and its pinned PyAV (story S2)."""
+
+    def setUp(self) -> None:
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        with mac_helper():
+            archive = release.make_release(PATHS, Path(self.folder.name), VERSION)
+        with zipfile.ZipFile(archive) as unpack:
+            unpack.extractall(self.folder.name)
+        self.top = Path(self.folder.name) / f"EPM2Mod-{VERSION}"
+
+    def test_the_app_starts_the_webcam_with_the_shipped_files(self) -> None:
+        # the zip's own code, as start.sh runs it on a Mac: the webcam reaches the camera's open with the shipped
+        # allow-list, then says what to do when no camera is there
+        script = (
+            "import sys, time\n"
+            "from epm2mod import catalogue, macptp, serve\n"
+            "from epm2mod.camlink import StartError\n"
+            "sys.platform = 'darwin'\n"
+            "seen = []\n"
+            "def open_mtp(allow):\n"
+            "    seen.append(len(allow.names))\n"
+            "    raise StartError('no Olympus camera in USB mode MTP')\n"
+            "macptp.open_mtp = open_mtp\n"
+            "serve.webcam_decoder = lambda width: object()\n"
+            "webcam = serve.make_webcam(catalogue.locate(project=sys.argv[1]))\n"
+            "webcam.port = 0\n"
+            "webcam.start(1280)\n"
+            "for _ in range(200):\n"
+            "    if webcam.state()['status'] == 'error': break\n"
+            "    time.sleep(0.05)\n"
+            "print(webcam.state()['status'], seen[0] > 0, webcam.state()['error'])\n"
+        )
+        env = dict(os.environ, PYTHONPATH=str(self.top / "cli" / "src"))
+        done = subprocess.run(
+            [sys.executable, "-c", script, str(self.top)],
+            cwd=self.top,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip(), "error True no Olympus camera in USB mode MTP")
+
+    def test_the_shipped_pyav_is_pinned_and_installed_with_its_hashes(self) -> None:
+        requirements = self.top / "cli" / "src" / "epm2mod" / "webcam-requirements.txt"
+        lines = requirements.read_text().splitlines()
+        self.assertIn("av==19.1.0 \\", lines)
+        self.assertGreater(sum("--hash=sha256:" in line for line in lines), 1)
+        start = (self.top / "start.sh").read_text()
+        self.assertIn('export EPM2MOD_UV="$PWD/$UV" EPM2MOD_PYAV="$PWD/.uv/pyav"', start)
+        # without PyAV, the app installs exactly these wheels into the folder, then decodes
+        from unittest import mock
+
+        from epm2mod import serve
+
+        with tempfile.TemporaryDirectory() as pyav:
+            env = {"EPM2MOD_UV": "/path/to/uv", "EPM2MOD_PYAV": pyav}
+            with mock.patch.dict(os.environ, env), mock.patch(
+                "importlib.import_module", side_effect=ImportError
+            ), mock.patch.object(serve.subprocess, "run") as run, mock.patch.object(
+                serve.camwebcam, "Decoder"
+            ) as decoder:
+                run.return_value = subprocess.CompletedProcess([], 0, "", "")
+                serve.webcam_decoder(1280)
+            command = run.call_args.args[0]
+            self.assertEqual(command[:4], ["/path/to/uv", "pip", "install", "--quiet"])
+            self.assertIn("--require-hashes", command)
+            self.assertEqual(command[command.index("--target") + 1], pyav)
+            self.assertEqual(command[-1], str(serve.PYAV_REQUIREMENTS))
+            decoder.assert_called_once_with(1280)
 
 
 if __name__ == "__main__":

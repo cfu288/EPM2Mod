@@ -72,6 +72,10 @@ class Locator(Protocol):
         """The patch spec that shows a build's label on the camera's Firmware screen."""
 
     @property
+    def cam_allow(self) -> Path:
+        """The allow-list of the camera commands."""
+
+    @property
     def app(self) -> Path:
         """The folder of the built installer page."""
 

@@ -1044,6 +1044,137 @@ Examples:
 epm2mod camera diff BEFORE AFTER
 ```
 
+### epm2mod camera tether
+
+Write each photo the camera takes into a folder on this computer, under its camera file name: shot with the camera's shutter button, or from this computer with --shoot (USB mode MTP, build usb-tools-6).
+
+```
+epm2mod camera tether [-h] [--shoot N] [--count N] [--only {both,jpeg,raw}] [--raw-jpeg] [--debug-log] [--report FILE] DIR
+```
+
+- Output: a line per file written; with --report, the run's report and a PASS or FAIL line per check.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `DIR` | the folder the photos go into |  |
+| `--shoot N` | take N photos from this computer, one after another, then stop |  |
+| `--count N` | stop after N photos have landed; default: run until Ctrl-C |  |
+| `--only ONLY` | which files of each photo to keep: %(choices)s; default: both | both |
+| `--raw-jpeg` | set the camera to RAW+JPEG for the run over the cable, and back at the end (the monitor is always dimmed for the run and set back) |  |
+| `--debug-log` | switch the camera's Debug Log On for the run over the cable, and back at the end |  |
+| `--report FILE` | write the run's report (JSON) with its checks; exit 1 if a check fails |  |
+
+- Exit 1: a check of --report failed.
+- Exit 6: no camera in USB mode MTP, or a firmware without the USB operations: the line names the fix.
+
+Examples:
+
+```sh
+epm2mod camera tether ~/tether
+epm2mod camera tether ~/tether --shoot 3 --report REPORT
+```
+
+### epm2mod camera agent
+
+Install, remove or check the per-user macOS agent that gives the camera commands the camera in USB mode MTP from any session (no admin rights).
+
+```
+epm2mod camera agent [-h] {install,uninstall,status}
+```
+
+- Output: what was done, or whether the agent answers.
+- Needs: no checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `what` | install: put the helper in place (the one a release carries, else built with swiftc) and load the agent; uninstall: unload it; status: whether it answers |  |
+
+- Exit 6: not macOS, no helper that macOS starts and no swiftc (the Xcode command line tools), or launchctl refused.
+
+Examples:
+
+```sh
+epm2mod camera agent install
+epm2mod camera agent status
+```
+
+### epm2mod camera usb-mode
+
+Set the camera's USB Mode over USB mode MTP (no admin rights): mtp, storage or auto, read back.
+
+```
+epm2mod camera usb-mode [-h] {mtp,storage,auto}
+```
+
+- Output: the value the camera read back.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `mode` | mtp: MTP at the next plug-in, no selection screen; storage: a disk at the next plug-in; auto: the camera asks |  |
+
+- Exit 6: no camera in USB mode MTP, no agent, a firmware without usb-tools, or the value did not read back.
+
+Examples:
+
+```sh
+epm2mod camera usb-mode storage
+epm2mod camera usb-mode mtp
+```
+
+### epm2mod camera battery
+
+Read the camera's battery over USB mode MTP: the level in % and the raw voltage (vbat16, vbat8).
+
+```
+epm2mod camera battery [-h]
+```
+
+- Output: one line: the level, vbat16 and vbat8.
+- Needs: a checkout. Network: never.
+
+- Exit 6: no camera in USB mode MTP, no agent, or a firmware without usb-tools.
+
+Examples:
+
+```sh
+epm2mod camera battery
+```
+
+### epm2mod camera webcam
+
+Use the camera as a 1080p webcam over USB mode MTP (no admin rights): a motion JPEG stream for OBS (build usb-tools-6).
+
+```
+epm2mod camera webcam [-h] [--width {1920,1280,640}] [--port PORT] [--seconds SECONDS] [--report FILE] [--segment SECONDS] [--stop-file FILE] [--tether DIR] [--shoot N]
+```
+
+- Output: the stream's address, then a timed line per camera action on stderr.
+- Needs: a checkout. Network: never.
+
+| Argument | What | Default |
+|---|---|---|
+| `--width WIDTH` | the width of the frames served, with the camera's aspect (default 1920) | 1920 |
+| `--port PORT` | the local port (default 8484) | 8484 |
+| `--seconds SECONDS` | stop after this many seconds (default: run until Ctrl-C) |  |
+| `--report FILE` | write what the session measured (JSON) |  |
+| `--segment SECONDS` | restart the recording this often, to measure the restart gap in a short run (default: once, 60 s before the camera's own end at about 26 minutes) |  |
+| `--stop-file FILE` | stop as Ctrl-C does when FILE appears (for a script that started it) |  |
+| `--tether DIR` | also write each photo the camera takes into DIR, as camera tether does |  |
+| `--shoot N` | with --tether: take N photos from this computer during the stream, one after another |  |
+
+- Exit 1: with --tether: a photo did not land, or the stream did not come back after one.
+- Exit 6: no camera in USB mode MTP, no agent, a firmware without usb-tools, no live view, no card, a low battery, or PyAV missing.
+
+Examples:
+
+```sh
+epm2mod camera webcam
+epm2mod camera webcam --width 1280 --report REPORT
+epm2mod camera webcam --tether ~/tether --shoot 2 --seconds 120 --report REPORT
+```
+
 ### epm2mod camera commands
 
 List every command of the camera's shell that the stock firmware accepts, or those that match words.

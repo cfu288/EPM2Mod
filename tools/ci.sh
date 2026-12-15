@@ -116,11 +116,11 @@ oldest_python() {
   quiet env -u UV_LOCKED PYTHONPYCACHEPREFIX="$tmp/pycache" \
     uv run --no-project --python 3.10.22 python -m compileall -q cli/src/epm2mod
 }
-generated() { quiet uv run epm2mod repo generate --check; quiet gen/run.sh --check; }
+generated() { quiet uv run epm2mod repo generate --check; quiet gen/run.sh --check; quiet uv run python tools/freespace.py live; }
 step "the installer page, built from this tree (the release tests read it)"
 step "black, mypy (the files that cli/pyproject.toml names)"
 step "the package compiles under Python 3.10, the oldest that cli/pyproject.toml allows"
-step "generated documents and generated specs"
+step "generated documents and generated specs; no build writes into a live `sdk api` handler (tools/freespace.py live)"
 bg app_page; bg format_and_types; bg oldest_python; bg generated
 join  # before the next steps: the generators write every spec again, and the tests and the builds read the specs
 

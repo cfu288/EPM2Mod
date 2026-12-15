@@ -69,6 +69,12 @@ L.on[ids.cmd_end] = (a, b) => {
   host.writePng(path.join(cfg.out, 'end.png'), fr.f);
   end = { at: Math.round(e.labMs()), status: a & 0xff, offset: a >>> 16, state: b & 0xffff, screen: fr.h };
 };
+let shown = null;
+if (ids.cmd_shown !== undefined) L.on[ids.cmd_shown] = (a, b) => {
+  const fr = frame();
+  host.writePng(path.join(cfg.out, 'shown.png'), fr.f);
+  shown = { at: Math.round(e.labMs()), presses: a, state: b & 0xffff, screen: fr.h };
+};
 L.run(4000);
 // cfg.arm: the walk that arms the run (the row), then MENU one press at a time until live view. A MENU pressed after
 // live view shows reaches the run, which starts at live view
@@ -81,14 +87,15 @@ if ((cfg.arm ?? []).length) {
 }
 const t0 = e.labMs();
 while (!L.stop && !end && e.labMs() - t0 < (cfg.limit_ms ?? 300000)) L.run(1000);
-// after cmd_end: the flush and the end signal; the RUN byte clears when both are done
-for (let i = 0; i < 20 && !L.stop && end && e.r8(cfg.run); i++) L.run(1000);
+// after cmd_end: the flush and the end signal (three half presses, or from runner-end on the walk to the Firmware
+// screen and cmd_shown); the RUN byte clears when both are done
+for (let i = 0; i < 40 && !L.stop && end && e.r8(cfg.run); i++) L.run(1000);
 L.run(1000);
 if (!snap0) snap0 = { card: {}, banks: '', user: [] };
 const s1 = snap();
 host.writePng(path.join(cfg.out, 'after.png'), compose(e));
 const out = {
-  ops, end, stop: L.stop, run_byte: e.r8(cfg.run),
+  ops, end, shown, stop: L.stop, run_byte: e.r8(cfg.run),
   card: { before: snap0.card, after: s1.card },
   banks: { before: snap0.banks, after: s1.banks },
   user: { changed: snap0.user.map((v, i) => [i, v, s1.user[i]]).filter(([, x, y]) => x !== y) },

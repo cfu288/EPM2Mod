@@ -16,7 +16,7 @@ describe('App', () => {
   it('starts on the home page with the eleven camera features', () => {
     render(<App />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('EPM2Mod')
-    expect(within(screen.getByRole('region', { name: 'Features' })).getAllByRole('listitem')).toHaveLength(11)
+    expect(within(screen.getByRole('region', { name: 'Features' })).getAllByRole('listitem')).toHaveLength(12)
     expect(within(nav()).getByRole('link', { name: /GitHub/ })).toHaveAttribute(
       'href',
       'https://github.com/cfu288/EPM2Mod',

@@ -415,7 +415,8 @@ Run a camera script on the camera with no hands on its keys. Then read its verdi
 5. Arm the run with `uv run epm2mod camera run /path/to/arm.txt`. The script also checks the shooting mode. Setting 43
    must read 3 to 6 (P to M).
 6. Pull the cable. The camera switches off. Press **ON/OFF**. The run starts about 3 s after live view shows.
-7. Wait until the camera focuses three times in a row. That is the end of the run.
+7. Wait for the end of the run. On `runner-end` and later builds, the camera opens the Firmware screen (in P, A, S or
+   M). On earlier builds, it focuses three times in a row. The log's `cmd_end` record is the end of the run.
 8. Connect the camera in **Storage** and run `uv run epm2mod camera run tools/release-test/host/after.txt`. Then copy
    `EPM2LOG.BIN` from the card.
 9. Read the verdicts.
