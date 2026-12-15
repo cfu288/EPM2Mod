@@ -62,7 +62,7 @@ MARGIN_FRAMES = 1800  # 60 s at 29.97 fps
 #: 7,158,278, 66 h).
 LIFTED = 1_000_000
 #: How often the run logs the battery (s): the level word and the power source, by peek. No voltage is read while the
-#: level is full, because the shell's pwr vbat races the battery task (``camrecipes.read_power``).
+#: level is full, because the shell's pwr vbat races the battery task (``MovieRecorder.battery``).
 BATTERY_CHECK = 60.0
 
 
