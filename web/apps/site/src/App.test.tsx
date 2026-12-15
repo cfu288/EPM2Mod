@@ -158,7 +158,7 @@ describe('Films', () => {
     await user.click(within(guides).getByRole('link', { name: 'Webcam' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Webcam' })).toBeVisible()
     expect(window.location.pathname).toBe(`${import.meta.env.BASE_URL}docs/guide/webcam`)
-    expect(screen.getByRole('img', { name: /The Webcam page/ })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: /The Webcam screen/ })).toHaveAttribute(
       'src',
       expect.stringMatching(/webcam-start/),
     )
