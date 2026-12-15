@@ -1,0 +1,2491 @@
+{
+ "schema": "epm2-camera-run/1",
+ "name": "e2e-regression-shipped",
+ "day": "2026-12-15",
+ "env": "camera",
+ "build": "webcam-7-pin-hole-wb",
+ "label": "2027.02.15",
+ "build_sha256": [
+  "0e52efc0f1254b16be6f8eadb637fc67ec5acaab55c65ebe31fff07e5d95050b"
+ ],
+ "setup": {
+  "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+  "python": "3.12.16",
+  "usb": {
+   "bus": 1,
+   "ports": [
+    10
+   ],
+   "speed": 3,
+   "product": 303
+  }
+ },
+ "checks": [
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:PRE]",
+   "scenario": "The script starts from live view in P or A.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "PRE",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 428,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1358,
+     "small_longest_clear": 1783,
+     "large_bits": 64,
+     "large_set": 19,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 219,
+     "middle_longest_clear": 28
+    },
+    "shutter": 13535,
+    "flashes": 545,
+    "free": 60105293824,
+    "card_files": 50,
+    "live_view_min": 0.07,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 505,
+     "sensor_raw": 395,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 858,
+     "vbat8": 214
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.32,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "battery",
+    "card_files",
+    "free",
+    "heap",
+    "live_view_min",
+    "shutter",
+    "temperature"
+   ],
+   "samples": [
+    {
+     "t": 1797300951.3843708,
+     "event": "regression-shipped step 0",
+     "temperature": {
+      "body_raw": 505,
+      "sensor_raw": 426,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 853,
+      "vbat8": 213
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1346,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 219,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13535,
+     "usb_connects": 1,
+     "live_view_min": 0.25
+    },
+    {
+     "t": 1797300952.085942,
+     "event": "regression-shipped step 1",
+     "temperature": {
+      "body_raw": 507,
+      "sensor_raw": 416,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 855,
+      "vbat8": 213
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1342,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 20,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 219,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13535,
+     "usb_connects": 1,
+     "live_view_min": 0.26
+    },
+    {
+     "t": 1797300957.156481,
+     "event": "regression-shipped step 2",
+     "temperature": {
+      "body_raw": 503,
+      "sensor_raw": 416,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 856,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1343,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 219,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13535,
+     "usb_connects": 1,
+     "live_view_min": 0.34
+    },
+    {
+     "t": 1797300962.9319131,
+     "event": "regression-shipped step 3",
+     "temperature": {
+      "body_raw": 510,
+      "sensor_raw": 413,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 859,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1337,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 18,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 219,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13535,
+     "usb_connects": 1,
+     "live_view_min": 0.44
+    },
+    {
+     "t": 1797300970.569658,
+     "event": "regression-shipped step 4",
+     "temperature": {
+      "body_raw": 506,
+      "sensor_raw": 413,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 855,
+      "vbat8": 213
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1346,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 225,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13535,
+     "usb_connects": 1,
+     "live_view_min": 0.57
+    },
+    {
+     "t": 1797300973.7770376,
+     "temperature": {
+      "body_raw": 507,
+      "sensor_raw": 415,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 856,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1346,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 225,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13535,
+     "usb_connects": 1,
+     "live_view_min": 0.62
+    },
+    {
+     "t": 1797300974.2559965,
+     "event": "regression-shipped step 5",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 415,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 857,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1346,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 225,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13535,
+     "usb_connects": 1,
+     "live_view_min": 0.63
+    },
+    {
+     "t": 1797301002.387125,
+     "event": "regression-shipped step 6",
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 420,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 857,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1346,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 21,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 229,
+      "middle_longest_clear": 26
+     },
+     "shutter": 13535,
+     "usb_connects": 1,
+     "live_view_min": 1.1
+    },
+    {
+     "t": 1797301004.2341921,
+     "temperature": {
+      "body_raw": 509,
+      "sensor_raw": 420,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 859,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1340,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 226,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13535,
+     "usb_connects": 1,
+     "live_view_min": 1.12
+    },
+    {
+     "t": 1797301018.0143769,
+     "event": "regression-shipped step 7",
+     "temperature": {
+      "body_raw": 505,
+      "sensor_raw": 417,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 856,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1348,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 20,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 228,
+      "middle_longest_clear": 25
+     },
+     "shutter": 13535,
+     "usb_connects": 1,
+     "live_view_min": 1.36
+    },
+    {
+     "t": 1797301028.900757,
+     "event": "regression-shipped step 8",
+     "temperature": {
+      "body_raw": 507,
+      "sensor_raw": 413,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 856,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1346,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 21,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 228,
+      "middle_longest_clear": 25
+     },
+     "shutter": 13535,
+     "usb_connects": 1,
+     "live_view_min": 1.54
+    },
+    {
+     "t": 1797301034.5576081,
+     "temperature": {
+      "body_raw": 507,
+      "sensor_raw": 405,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 856,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1346,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 20,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 228,
+      "middle_longest_clear": 25
+     },
+     "shutter": 13536,
+     "usb_connects": 1,
+     "live_view_min": 1.64
+    },
+    {
+     "t": 1797301035.9172664,
+     "event": "regression-shipped step 9",
+     "temperature": {
+      "body_raw": 506,
+      "sensor_raw": 405,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 855,
+      "vbat8": 213
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1347,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 20,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 228,
+      "middle_longest_clear": 25
+     },
+     "shutter": 13536,
+     "usb_connects": 1,
+     "live_view_min": 1.66
+    },
+    {
+     "t": 1797301060.5615163,
+     "event": "regression-shipped step 10",
+     "temperature": {
+      "body_raw": 507,
+      "sensor_raw": 409,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 855,
+      "vbat8": 213
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1347,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 20,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 230,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13536,
+     "usb_connects": 1,
+     "live_view_min": 2.07
+    },
+    {
+     "t": 1797301065.2855542,
+     "temperature": {
+      "body_raw": 508,
+      "sensor_raw": 411,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 856,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1349,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 20,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 230,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13537,
+     "usb_connects": 1,
+     "live_view_min": 2.15
+    },
+    {
+     "t": 1797301069.6638632,
+     "event": "regression-shipped step 11",
+     "temperature": {
+      "body_raw": 509,
+      "sensor_raw": 411,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 857,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1346,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 20,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 230,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13537,
+     "usb_connects": 1,
+     "live_view_min": 2.22
+    },
+    {
+     "t": 1797301080.3654873,
+     "event": "regression-shipped step 12",
+     "temperature": {
+      "body_raw": 509,
+      "sensor_raw": 403,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 857,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1346,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 20,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 230,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13537,
+     "usb_connects": 1,
+     "live_view_min": 2.4
+    },
+    {
+     "t": 1797301083.2124875,
+     "event": "regression-shipped step 13",
+     "temperature": {
+      "body_raw": 509,
+      "sensor_raw": 398,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 855,
+      "vbat8": 213
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1346,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 21,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 230,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13537,
+     "usb_connects": 1,
+     "live_view_min": 2.45
+    },
+    {
+     "t": 1797301094.2821798,
+     "event": "regression-shipped step 14",
+     "temperature": {
+      "body_raw": 510,
+      "sensor_raw": 392,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 858,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1346,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 21,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 230,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13538,
+     "usb_connects": 1,
+     "live_view_min": 2.63
+    },
+    {
+     "t": 1797301096.0326846,
+     "temperature": {
+      "body_raw": 510,
+      "sensor_raw": 392,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 860,
+      "vbat8": 215
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1339,
+      "small_longest_clear": 1787,
+      "large_bits": 64,
+      "large_set": 19,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 228,
+      "middle_longest_clear": 28
+     },
+     "shutter": 13538,
+     "usb_connects": 1,
+     "live_view_min": 2.65
+    },
+    {
+     "t": 1797301126.345601,
+     "temperature": {
+      "body_raw": 510,
+      "sensor_raw": 404,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 859,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1453,
+      "small_longest_clear": 1702,
+      "large_bits": 64,
+      "large_set": 22,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 266,
+      "middle_longest_clear": 26
+     },
+     "shutter": 13538,
+     "usb_connects": 1,
+     "live_view_min": 3.16
+    },
+    {
+     "t": 1797301153.4300358,
+     "event": "regression-shipped step 15",
+     "temperature": {
+      "body_raw": 510,
+      "sensor_raw": 411,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 861,
+      "vbat8": 215
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1453,
+      "small_longest_clear": 1702,
+      "large_bits": 64,
+      "large_set": 22,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 266,
+      "middle_longest_clear": 26
+     },
+     "shutter": 13538,
+     "usb_connects": 1,
+     "live_view_min": 3.61
+    },
+    {
+     "t": 1797301156.6450202,
+     "temperature": {
+      "body_raw": 510,
+      "sensor_raw": 411,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 859,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1456,
+      "small_longest_clear": 1709,
+      "large_bits": 64,
+      "large_set": 22,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 266,
+      "middle_longest_clear": 26
+     },
+     "shutter": 13538,
+     "usb_connects": 1,
+     "live_view_min": 3.66
+    },
+    {
+     "t": 1797301159.6324337,
+     "event": "regression-shipped step 16",
+     "temperature": {
+      "body_raw": 506,
+      "sensor_raw": 411,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 854,
+      "vbat8": 213
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1521,
+      "small_longest_clear": 1584,
+      "large_bits": 64,
+      "large_set": 23,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 268,
+      "middle_longest_clear": 26
+     },
+     "shutter": 13538,
+     "usb_connects": 1,
+     "live_view_min": 3.72
+    },
+    {
+     "t": 1797301186.9477558,
+     "temperature": {
+      "body_raw": 503,
+      "sensor_raw": 401,
+      "level": 0,
+      "state": "SAFE"
+     },
+     "battery": {
+      "level": 100,
+      "vbat16": 856,
+      "vbat8": 214
+     },
+     "heap": {
+      "small_bits": 3200,
+      "small_set": 1510,
+      "small_longest_clear": 1584,
+      "large_bits": 64,
+      "large_set": 24,
+      "large_longest_clear": 24,
+      "middle_bits": 512,
+      "middle_set": 269,
+      "middle_longest_clear": 26
+     },
+     "shutter": 13538,
+     "usb_connects": 1,
+     "live_view_min": 4.19
+    }
+   ],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:IBS]",
+   "scenario": "With Disable IBIS, Image Stabilizer is gray in Shooting Menu 2.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "IBS",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 395,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 854,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.33,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 395,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 856,
+     "vbat8": 214
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.42,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "battery",
+    "live_view_min"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:IV]",
+   "scenario": "Time Lapse Settings On starts the interval standby, and Off ends it.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "IV",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 390,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.43,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 390,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.53,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "heap",
+    "live_view_min"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:LG]",
+   "scenario": "Level Gauge can be turned On from its row in LV-Info.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "LG",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 390,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 854,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.54,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 506,
+     "sensor_raw": 385,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 853,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1511,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.64,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "battery",
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:LBX]",
+   "scenario": "Light Box can be turned On from its row in Playback Info.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "LBX",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 509,
+     "sensor_raw": 385,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 856,
+     "vbat8": 214
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.65,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 385,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 854,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.75,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "battery",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:SPT]",
+   "scenario": "Spot metering at the AF target can be turned On from its row.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "SPT",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 509,
+     "sensor_raw": 382,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.76,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 510,
+     "sensor_raw": 382,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 854,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.86,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "battery",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:LSS]",
+   "scenario": "Lowest S/S Setting keeps ISO Auto at ISO 200 until the shutter speed reaches the set limit.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "LSS",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 506,
+     "sensor_raw": 382,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1510,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.87,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 510,
+     "sensor_raw": 378,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 854,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.97,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "battery",
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:PK]",
+   "scenario": "Focus peaking shows its lines in MF.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "PK",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 512,
+     "sensor_raw": 378,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 854,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 4.98,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 511,
+     "sensor_raw": 378,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1510,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.08,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "battery",
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:LOOK]",
+   "scenario": "Load Looks loads the look pack.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "LOOK",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 506,
+     "sensor_raw": 378,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.09,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 513,
+     "sensor_raw": 375,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 856,
+     "vbat8": 214
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.19,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "battery",
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:ABK]",
+   "scenario": "RAW Data Edit's ART BKT develops one JPEG per film simulation that is On, each with its name.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "ABK",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 375,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 856,
+     "vbat8": 214
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.2,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 506,
+     "sensor_raw": 372,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1510,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.3,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "battery",
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:SHUT]",
+   "scenario": "The shutter count rises by exactly the pictures the script takes.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "SHUT",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 507,
+     "sensor_raw": 372,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.32,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 504,
+     "sensor_raw": 372,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1510,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.41,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:SETS]",
+   "scenario": "No setting changes that the script does not declare.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "SETS",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 506,
+     "sensor_raw": 372,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.42,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 507,
+     "sensor_raw": 369,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.52,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:CARD]",
+   "scenario": "The card gets only the pictures and files the script makes.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "CARD",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 369,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.53,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 509,
+     "sensor_raw": 367,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 857,
+     "vbat8": 214
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.63,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "battery",
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:LOG]",
+   "scenario": "The Debug Log of the run has no firmware error and no gap.",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "LOG",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 367,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.64,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 506,
+     "sensor_raw": 367,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 856,
+     "vbat8": 214
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1510,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.74,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "battery",
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  },
+  {
+   "id": "CRITERION[REGRESSION-SHIPPED:WEAR]",
+   "scenario": "The run keeps to its wear budget (shutter, flashes, replugs, live-view minutes).",
+   "outcome": "passed",
+   "reason": "",
+   "measures": [
+    {
+     "field": "WEAR",
+     "measured": "PASS",
+     "expected": "PASS"
+    }
+   ],
+   "env": "camera",
+   "before": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 505,
+     "sensor_raw": 367,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 855,
+     "vbat8": 213
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 23,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.75,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "after": {
+    "gui": "0x5100",
+    "temperature": {
+     "body_raw": 508,
+     "sensor_raw": 365,
+     "level": 0,
+     "state": "SAFE"
+    },
+    "battery": {
+     "level": 100,
+     "vbat16": 856,
+     "vbat8": 214
+    },
+    "heap": {
+     "small_bits": 3200,
+     "small_set": 1509,
+     "small_longest_clear": 1584,
+     "large_bits": 64,
+     "large_set": 24,
+     "large_longest_clear": 24,
+     "middle_bits": 512,
+     "middle_set": 269,
+     "middle_longest_clear": 26
+    },
+    "shutter": 13538,
+    "flashes": 545,
+    "free": 60043558912,
+    "card_files": 58,
+    "live_view_min": 5.85,
+    "usb_connects": 1,
+    "usb_switches": 0,
+    "setup": {
+     "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+     "python": "3.12.16",
+     "usb": {
+      "bus": 1,
+      "ports": [
+       10
+      ],
+      "speed": 3,
+      "product": 303
+     }
+    }
+   },
+   "changed": [
+    "battery",
+    "heap",
+    "live_view_min",
+    "temperature"
+   ],
+   "samples": [],
+   "verdict": "passed"
+  }
+ ],
+ "before": {
+  "gui": "0x5100",
+  "temperature": {
+   "body_raw": 508,
+   "sensor_raw": 428,
+   "level": 0,
+   "state": "SAFE"
+  },
+  "battery": {
+   "level": 100,
+   "vbat16": 855,
+   "vbat8": 213
+  },
+  "heap": {
+   "small_bits": 3200,
+   "small_set": 1358,
+   "small_longest_clear": 1783,
+   "large_bits": 64,
+   "large_set": 19,
+   "large_longest_clear": 24,
+   "middle_bits": 512,
+   "middle_set": 219,
+   "middle_longest_clear": 28
+  },
+  "shutter": 13535,
+  "flashes": 545,
+  "free": 60105293824,
+  "card_files": 50,
+  "live_view_min": 0.07,
+  "usb_connects": 1,
+  "usb_switches": 0,
+  "setup": {
+   "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+   "python": "3.12.16",
+   "usb": {
+    "bus": 1,
+    "ports": [
+     10
+    ],
+    "speed": 3,
+    "product": 303
+   }
+  }
+ },
+ "after": {
+  "gui": "0x5100",
+  "temperature": {
+   "body_raw": 508,
+   "sensor_raw": 365,
+   "level": 0,
+   "state": "SAFE"
+  },
+  "battery": {
+   "level": 100,
+   "vbat16": 856,
+   "vbat8": 214
+  },
+  "heap": {
+   "small_bits": 3200,
+   "small_set": 1509,
+   "small_longest_clear": 1584,
+   "large_bits": 64,
+   "large_set": 24,
+   "large_longest_clear": 24,
+   "middle_bits": 512,
+   "middle_set": 269,
+   "middle_longest_clear": 26
+  },
+  "shutter": 13538,
+  "flashes": 545,
+  "free": 60043558912,
+  "card_files": 58,
+  "live_view_min": 5.85,
+  "usb_connects": 1,
+  "usb_switches": 0,
+  "setup": {
+   "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+   "python": "3.12.16",
+   "usb": {
+    "bus": 1,
+    "ports": [
+     10
+    ],
+    "speed": 3,
+    "product": 303
+   }
+  }
+ },
+ "wear": {
+  "used": {
+   "shutter": 3,
+   "flashes": 0,
+   "replugs": 0,
+   "live_view_min": 5.779999999999999
+  },
+  "budget": {
+   "shutter": 3,
+   "flashes": 0,
+   "replugs": 0,
+   "live_view_min": 8
+  }
+ },
+ "sha256": "4d319dba44ea1025419da38d1e3fdf7ccbe11b7d2b6f9e433b181890be3ed1a0"
+}

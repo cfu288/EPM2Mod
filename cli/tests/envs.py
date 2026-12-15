@@ -306,7 +306,9 @@ class CameraEnv(Env):
                 f"camera: no camera link ({error}); plug the camera in",
                 returncode=2,
             )
-        self.cam = camrecipes.Cam(self.link, say=lambda _: None)
+        #: what the recipes said in this session (the menu-place steps); each script's record keeps its own lines
+        self.said: list[str] = []
+        self.cam = camrecipes.Cam(self.link, say=self.said.append)
         if link and build:  # the self-check's fake camera runs the build it is given
             label = json.loads((BUILDS / f"{build}.json").read_text()).get("label")
         else:
@@ -354,7 +356,7 @@ class CameraEnv(Env):
                 self.cam, self.mode, mode, self.opener  # type: ignore[arg-type]
             )
             self.mode, self.link, self.switches = mode, link, self.switches + 1
-            self.cam = camrecipes.Cam(link, say=lambda _: None) if link else None
+            self.cam = camrecipes.Cam(link, say=self.said.append) if link else None
         self.mark(f"usb in {mode}")
 
     @contextlib.contextmanager
@@ -376,7 +378,7 @@ class CameraEnv(Env):
         finally:
             with self.lock:
                 self.link = self.opener("mtp")
-                self.cam = camrecipes.Cam(self.link, say=lambda _: None)
+                self.cam = camrecipes.Cam(self.link, say=self.said.append)
                 camrecipes.start_shooting(self.cam)
             self.mark("link back")
 
@@ -473,7 +475,9 @@ class CameraEnv(Env):
                 for i in written
             }
             # the scripts' key paths start from Shooting Menu 1's tab, wherever the last script left the menu
+            first = len(self.said)
             camrecipes.to_menu_home(self.cam)  # type: ignore[arg-type]
+            menu_home = self.said[first:]
             before = {"table": settings_table(self.settings()), **self.snapshot()}
             handles = camprim.object_handles(self.link)
             before["card"] = sorted(
@@ -532,6 +536,7 @@ class CameraEnv(Env):
                 "photos": photos,
                 "restored": restored,
                 "cable": {
+                    "menu_home": menu_home,
                     "lines": notes.lines,
                     "stopped": notes.stopped,
                     "stopped_op": notes.stopped_op,
@@ -581,8 +586,13 @@ class CameraEnv(Env):
             )
             per["WEAR"] = "PASS" if not worn else "FAIL: " + "; ".join(worn)
             text = "\n".join(
-                notes.lines + ([notes.stopped] if notes.stopped else []) + run.notes
+                menu_home
+                + notes.lines
+                + ([notes.stopped] if notes.stopped else [])
+                + run.notes
             )
+            # the cable's lines go to the terminal for every run, passed or not, so a pass is recorded with them
+            print(f"{name}: the cable's lines\n{text}", file=sys.__stderr__)
             self.results[name] = ScriptResult(run.status == 0, text, set(), per)
         return self.results[name]
 
@@ -792,6 +802,18 @@ def invariance(
         + ([f"{len(gaps)} gap markers"] if gaps else [])
     )
     return out
+
+
+def keep_and_delete(link: Any, handle: int, size: int, path: Path) -> int:
+    """Copy one file of the card into ``path`` (the record), then delete it from the card, as every other e2e test
+    puts the card back (e2e run 2: the normal movie left a 42 MB movie on the owner's card); return DeleteObject's
+    answer. The file stays on the card when the copy is short."""
+    data = camprim.read_object(link, handle, size)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    if len(data) != size:
+        return 0
+    return camprim.delete_object(link, handle)
 
 
 def root_files(link: Any) -> list[str]:

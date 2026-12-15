@@ -335,6 +335,10 @@ class FakeLink:
     def read(self, code: int, params: Sequence[int]) -> tuple[int, bytes]:
         """The read ops of ``camlink.READ_OPS``."""
         self._alive()
+        if code == camprim.DELETE_OBJECT and len(params) == 1:  # DeleteObject: the file goes from the card
+            self.log.append(("delete", params[0]))
+            name = self.handles.pop(params[0], "")
+            return (camlink.OK, b"") if self.camera.card.pop(name, None) is not None else (0x2009, b"")
         if code not in camlink.READ_OPS or len(params) != camlink.READ_OPS[code]:
             raise PermissionError(hex(code))
         self.log.append(("read", code, *params))

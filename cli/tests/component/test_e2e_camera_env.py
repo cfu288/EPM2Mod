@@ -313,3 +313,39 @@ def test_the_session_end_puts_the_menu_place_back(tmp_path: Path, monkeypatch: p
     env.close()
     assert (camera.tab, camera.row) == (1, 4) and camera.gui in camrecipes.LIVE_VIEW_STATES
     assert "menu place: back to tab 1, row 4" in (tmp_path / "restore.txt").read_text()
+
+
+def test_a_passing_run_keeps_its_menu_place_and_cable_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """e2e run 2, 015: stress-1 passed, but only a failing test showed the cable's lines, so the menu-place step of a
+    pass was inferred. The script's record keeps the menu-home lines, and the terminal shows every run's lines."""
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    monkeypatch.setattr(envs, "SCRIPTS", scripts)
+    camera = camera_with(s43=(3, 3))
+    camera.gui = 0x5100
+    camera.tab, camera.row = 2, 2
+    (scripts / "ok.src").write_text('test ok\ncriteria A\nstep "s"\n  wait 0.1\n  expect state == 0x5100 [A]\n')
+    result = _env(camera, tmp_path, monkeypatch).run_script("ok")
+    assert result.verdicts["A"] == "PASS"
+    record = json.loads((tmp_path / "ok.json").read_text())
+    assert any("menu place tab 0 row 255" in x for x in record["cable"]["menu_home"])
+    assert "ok: the cable's lines" in capfd.readouterr().err
+
+
+def test_a_file_kept_for_the_record_leaves_the_card(tmp_path: Path) -> None:
+    """e2e run 2: the normal movie left its 42 MB movie on the owner's card. The record keeps a whole copy, and the
+    card loses the file; a short copy keeps the file on the card."""
+    camera = FakeCamera()
+    camera.card["PC140022.MOV"] = b"m" * 900
+    link = camera.link()
+    handle = next(h for h, n in link.handles.items() if n == "PC140022.MOV")
+    assert envs.keep_and_delete(link, handle, 900, tmp_path / "PC140022.MOV") == 0x2001
+    assert (tmp_path / "PC140022.MOV").read_bytes() == b"m" * 900
+    assert "PC140022.MOV" not in camera.card
+    camera.card["PC140023.MOV"] = b"m" * 900
+    link = camera.link()
+    handle = next(h for h, n in link.handles.items() if n == "PC140023.MOV")
+    assert envs.keep_and_delete(link, handle, 901, tmp_path / "PC140023.MOV") == 0  # short: kept
+    assert "PC140023.MOV" in camera.card

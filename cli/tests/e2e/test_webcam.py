@@ -25,7 +25,7 @@ import envs
 from checks import Measure
 from envs import REPORTS, ROOT, Env
 
-from epm2mod import cammovie, camprim, camrecipes, camwebcam
+from epm2mod import camlink, cammovie, camprim, camrecipes, camwebcam
 
 WEBCAM = pytest.mark.skipif(
     sys.platform != "darwin", reason="the webcam runs on macOS only"
@@ -166,9 +166,8 @@ def test_normal_movie(env: Env, measure: Measure) -> None:
     record: dict[str, Any] = {"new": new, "seconds": took}
     if len(new) == 1:
         name, (handle, size) = next(iter(new.items()))
-        (REPORTS / name).parent.mkdir(parents=True, exist_ok=True)
-        (REPORTS / name).write_bytes(camprim.read_object(link, handle, size))
-        record.update(name=name, size=size)
+        deleted = envs.keep_and_delete(link, handle, size, REPORTS / name)
+        record.update(name=name, size=size, deleted=deleted == camlink.OK)
     saved = _save("normal-movie", record)
     measure("new movie files", len(saved["new"]), 1)
     data = (REPORTS / saved["name"]).read_bytes()
@@ -178,6 +177,9 @@ def test_normal_movie(env: Env, measure: Measure) -> None:
         if not v[1]
     ]
     measure("movie checks that failed", failed, [])
+    measure(
+        "the movie deleted from the card after its copy", saved.get("deleted"), True
+    )
 
 
 class _App:
