@@ -47,7 +47,7 @@ JPEGS = 13
 #:   dE 4.34 off the reading, lut-check run 9, camera 2026-12-14), Noise Filter Off (143 = -2: the reading's JPEG
 #:   has NoiseFilter Off), exposure compensation ±0 (2), Highlight and Shadow 0 (384, 385; that these change the
 #:   develop is inferred). The ids and values of 10, 105, 143, 159, 314 and 681 are from a lab menu diff, and each
-#:   gave its EXIF in a lab develop (webcam-5, 2026-12-14, experiments/2026-12-01-lut-camera-test/results/README.md);
+#:   gave its EXIF in a lab develop (webcam-5, 2026-12-14, the LUT camera test notes of 2026-12-01, results);
 #: - as the release test's ART BKT step set them (the regression-shipped release test, camera 2026-12-10):
 #:   Natural (111 = 2, 363 = 0), ART BKT Off (406 = 0) with its 12 rows On (414 to 424, 469), RAW Data Edit's
 #:   cursor on its first row (527 = 0).
@@ -86,10 +86,10 @@ LIVE_STATES = range(0x5000, 0x5700)
 STATE_WAIT, LEAVE_WAIT = 10.0, 3.0
 #: The longest wait for the 13 JPEGs of one development: about 2.5 s each (lut-check run 3, camera 2026-12-13).
 DEVELOP_WAIT = 180.0
-#: The ART BKT run's state bytes ACT, PH, K (data/specs/raw-edit-art-bkt-3.json, ``_symbols``, the spec of webcam-5
+#: The ART BKT run's state bytes ACT, PH, K (the ART BKT spec's third revision, its ``_symbols``, the spec of webcam-5
 #: and webcam-7) in peek's uncached view (+0x40000000). In the emulator (webcam-7, both views) they read 1, 2, 0 at
 #: Yes / No after the OK on ART BKT, ACT 1 with K counting the saves during the run, and ACT 0 after it stops. Runs 5
-#: and 9 read 0 at 0xBEBB2CC8: the address of the older spec raw-edit-art-bkt.json, not built. RAW Data Edit's saves
+#: and 9 read 0 at 0xBEBB2CC8: the address of the older ART BKT spec, not built. RAW Data Edit's saves
 #: leave the media-writing flag 0 (lut-check run 4, camera 2026-12-14: 0 rises in 180 s while 13 JPEGs saved).
 RUN_STATE = 0xBEBB2CF4
 #: The time between a key's press and its release (s).
@@ -913,7 +913,7 @@ RAW_CURSOR = 527
 @dataclass(frozen=True)
 class Step:
     """One key of the navigation, as the card script that developed the test RAW on the camera presses it
-    (data/cam/lut-camera-check.src of feat/lut-camera-check, camera 2026-12-13; regression-shipped steps LOOK and ABK,
+    (the LUT camera check's card script of feat/lut-camera-check, camera 2026-12-13; regression-shipped steps LOOK and ABK,
     camera 2026-12-10): the key, how long it is held, the script's wait after it, and the GUI states it must give
     (None: any)."""
 
