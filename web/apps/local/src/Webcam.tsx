@@ -144,13 +144,13 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
             camera: MENU, Setup Menu, Firmware.
           </li>
           <li>
-            The camera does not charge over USB. For a long call, start with a full battery. During the stream the
+            The camera does not charge over USB. For a long session, start with a full battery. During the stream the
             camera&apos;s screen stays dark to save the battery.
           </li>
         </ul>
       )}
 
-      {!unavailable && state.problem !== 'firmware' && (
+      {!unavailable && (
         <ol className="list-decimal space-y-4 pl-5">
           {hasDevice(state) && (
             <li className="space-y-3">
@@ -232,7 +232,7 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
                   <p className="text-ink-soft text-sm">
                     {hasDevice(state)
                       ? 'To change the size or go back, select Stop first. Stop ends the picture in the call until you select Start again.'
-                      : 'To change the size or go back, select Stop first. Stop ends the picture in OBS and in the call until you select Start again.'}
+                      : 'To change the size or go back, select Stop first. Stop ends the picture in OBS until you select Start again.'}
                   </p>
                 )}
               </li>
@@ -247,27 +247,10 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
               <ObsSteps state={state} />
             </li>
           )}
-          {!hasDevice(state) && (
-            <li className="space-y-2">
-              <p>Use the picture in Zoom or Meet:</p>
-              <ol className="list-[lower-alpha] space-y-2 pl-5">
-                <li>In OBS, find the box named Controls at the bottom right and select Start Virtual Camera.</li>
-                <li>
-                  The first time, OBS shows how to allow its virtual camera in System Settings: follow those steps, then
-                  select Start Virtual Camera again.
-                </li>
-                <li>
-                  In the call, choose OBS Virtual Camera as the camera: in Zoom, the arrow next to Start Video; in Meet,
-                  Settings, then Video; in FaceTime, the Video menu. If it is not in the list, quit the call app and
-                  open it again.
-                </li>
-              </ol>
-            </li>
-          )}
         </ol>
       )}
 
-      {hasDevice(state) && !moving && state.problem !== 'firmware' && (
+      {hasDevice(state) && !moving && (
         <details className="space-y-3">
           <summary className="cursor-pointer underline">For OBS Studio</summary>
           {state.status === 'streaming' && state.viewers > 0 ? (
@@ -280,14 +263,12 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
         </details>
       )}
 
-      {state.problem !== 'firmware' && (
-        <div>
-          <button type="button" onClick={onBack} disabled={live} className={secondary}>
-            Back to the installer
-          </button>
-          {live && <p className="mt-2">Select Stop first to go back.</p>}
-        </div>
-      )}
+      <div>
+        <button type="button" onClick={onBack} disabled={live} className={secondary}>
+          Back to the installer
+        </button>
+        {live && <p className="mt-2">Select Stop first to go back.</p>}
+      </div>
     </section>
   )
 }

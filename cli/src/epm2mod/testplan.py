@@ -59,6 +59,17 @@ INVARIANTS = ("SHUT", "SETS", "CARD", "LOG")
 _INVARIANT = re.compile(r"^\|\s*([A-Z][A-Z0-9]*)\s*\|", re.M)
 
 
+def verdict_lines(checks: list[tuple[str, bool, str]]) -> list[str]:
+    """Return the summary lines of (criterion, passed, detail) checks, in the form ``script read`` prints.
+
+    Each check gives ``PASS      ID`` or ``FAIL      ID``, which ``with_result`` reads, then its detail indented.
+    """
+    out = []
+    for name, passed, detail in checks:
+        out += [f"{'PASS' if passed else 'FAIL':<9} {name}", f"    {detail}"]
+    return out
+
+
 def invariants(text: str) -> list[str]:
     """Return the invariance criteria of a plan: ``INVARIANTS`` and any more rows its section Invariance has (FLOW)."""
     if "## Invariance" not in text:

@@ -1,4 +1,4 @@
-"""Write data/specs/looks-menu-4.json and data/specs/card-looks-10.json: the loader of film simulations for the
+"""Write data/specs/looks-menu-4.json and data/specs/card-looks-11.json: the loader of film simulations for the
 stock-filters firmware (experiments/2026-11-18-stock-filters/design.md). Needs build/stock-films/layout.json
 (gen/stock-films/structure.py).
 
@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.join(ROOT, "cli", "src"))
 from epm2mod.container import parse  # noqa: E402
 from epm2mod.looks import lookfile, slots  # noqa: E402
 
-SPEC, MENU = "card-looks-10", "looks-menu-4"
+SPEC, MENU = "card-looks-11", "looks-menu-4"
 OUT = "stock-films"   # build/OUT: layout.json in, syms.json out
 CTOR_ENTRY, CTOR = 0x7F033AC8 + 4 * 44, 0x7EEC05FF   # segment 3's constructor table (45 entries; walker 0x7E44B6B0,
 # called by Usr1 at 0x7E504D81 with d0 = 3): its last entry. It stores a pointer and 0 in two globals
@@ -59,7 +59,13 @@ RUNS = {
     ".ds": (0x7EBF3B10, 0x7EBF3B52),
 }
 DATA = [(0x7EE40B18, 0x7EE411F6), (0x7F033B7C, 0x7F034000), (0x7EE546C4, 0x7EE54860),   # 0x7EE54860-: snap-focus
-        (0x7E9BB3FF, 0x7E9BB55C)]    # the bytes of the `sdk api` handler p32 (segment 2), after myset-panel's p29-p31
+        (0x7E9BB3FF, 0x7E9BB55C),    # the bytes of the `sdk api` handler p32 (segment 2), after myset-panel's p29-p31
+        (0x7EE3CBF4, 0x7EE3CEA4)]    # segment 3, reclaim-space row 6, free in myset-panel-14: switch lists that grew
+LATE = len(DATA) - 1
+# The words of an entry's switch list that version 10 placed. A list that has grown since goes whole into LATE, and
+# its version-10 words stay where they were, so every other byte keeps its version-10 address (console-restore
+# copies card-looks-10's bytes in p32 as built).
+V10_WORDS = {"Pin Hole": 7}
 P32 = ("p32", 0x7E9BB3FF, 0x7E9BB55C)    # its name and bytes; its table word goes to a stock stub when the data uses it
 PMSETTINGS = (111, 509, 510)                  # info ids that hold a stored Picture Mode value
 HOOK = (0x7ECDF6E4, 5, bytes.fromhex("cd4f6cb010"))     # GUI state setter 0x7ECDF5E9, its last trace call
@@ -217,12 +223,16 @@ def main():
     blocks_at = place(struct.pack("<12I", *blocks))
     lists = []
     for e in layout["entries"]:
-        blob = struct.pack("<I", len(e["switch"]))
+        words = []
         for w in e["switch"]:
             film, stock = bytes.fromhex(w["film"]), bytes.fromhex(w["stock"])
             assert len(film) == len(stock) in (1, 4)
-            blob += struct.pack("<IB3x", w["address"], len(film)) + film.ljust(4, b"\0") + stock.ljust(4, b"\0")
-        lists.append(place(blob))
+            words.append(struct.pack("<IB3x", w["address"], len(film)) + film.ljust(4, b"\0") + stock.ljust(4, b"\0"))
+        n = V10_WORDS.get(e["name"], len(words))
+        at = place(struct.pack("<I", n) + b"".join(words[:n]))
+        if n < len(words):
+            at = place(struct.pack("<I", len(words)) + b"".join(words), area=LATE)
+        lists.append(at)
     swtab = place(struct.pack("<12I", *lists))
     nameids = place(b"".join(struct.pack("<3H", *(ids[s] + [0] * (3 - len(ids[s])))) for s in range(12)))
     strings = {}
@@ -348,7 +358,7 @@ def main():
         "myset-panel-6): the text table also points the id 1512 (the E-M5 Multi Function help of a second button, "
         "which no E-PM2 screen shows) at the help of the row Mysets for iAUTO (data/specs/custom-menu-rows-9.json) "
         "in the loaded language. The three data areas are full with it, so the text table and the Picture Mode map go "
-        "into the bytes of the `sdk api` handler p32, whose table word points at a stock stub. The code is card-looks-9's but for the table's address and row count.")),
+        "into the bytes of the `sdk api` handler p32, whose table word points at a stock stub. The code is card-looks-9's but for the table's address and row count.") + (" Version 11 (data/specs/stock-films-structure-4.json's switch lists as gen/stock-films/structure.py now makes them): Pin Hole's list also sets the white-balance pairs 1, 3 and 4 that its stored value 105 picks to 1.0, as Pale&Light's does for pairs 0 and 2, so a film in Pin Hole develops without Pin Hole's white balance (camera: WB_RBLevels 506 424 against 520 470, LUT check run 10). The list goes whole into 0x7EE3CBF4; every other byte is card-looks-10's but for Pin Hole's word in the switch table.")),
         "base": STOCK, "base_sha256": sha,
         "_symbols": hooked,
         "_ram": "the EEROM bank's unused tail: store 0x%08X, scratch 0x%08X; RAM: status, names 0x%08X-0x%08X; the "

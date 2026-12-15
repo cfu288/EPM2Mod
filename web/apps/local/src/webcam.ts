@@ -167,7 +167,7 @@ export function sentence(s: WebcamState): string {
         ? 'Zoom, Meet and FaceTime are ready. Next: do step 2.'
         : 'Not started. Start with step 1.'
     case 'stopped':
-      return "Stopped. The camera's screen and settings are back as before, and you can unplug it now. OBS and the call show no picture until you select Start again."
+      return "Stopped. The camera's screen and settings are back as before, and you can unplug it now. OBS shows no picture until you select Start again."
     case 'starting':
       return "Starting the camera. This takes up to 10 seconds, and up to a minute the first time, when EPM2Mod also downloads the program that turns the camera's video into a picture (about 30 MB)."
     case 'streaming':
@@ -180,7 +180,7 @@ export function sentence(s: WebcamState): string {
           : 'Live. Check the box in step 1 to use the picture in a call.'
         : 'Live, but OBS does not show the picture yet: do step 3.'
     case 'waiting':
-      return 'The camera stopped answering: its cable came out, or its battery is empty. Put in a charged battery if it is empty. Then switch the camera off, plug the cable straight into this Mac, switch the camera on, and choose MTP on its USB screen: the picture then comes back by itself, in OBS and in the call.'
+      return 'The camera stopped answering: its cable came out, or its battery is empty. Put in a charged battery if it is empty. Then switch the camera off, plug the cable straight into this Mac, switch the camera on, and choose MTP on its USB screen: the picture then comes back by itself in OBS.'
     case 'stopping':
       return 'Stopping.'
     case 'error':
@@ -203,7 +203,7 @@ export function detail(s: WebcamState): string {
   if (s.status === 'streaming' && s.warning)
     return "The camera's heat warning is on. The webcam keeps running. If the camera gets hotter, EPM2Mod stops the webcam before the camera switches itself off. A cooler room or a shaded place helps."
   if (s.status === 'streaming')
-    return "The camera's screen stays dark while the webcam runs; Stop turns it back on. A press of the camera's shutter button takes a photo, and the picture pauses for about 4 seconds. When you are done, select Stop, then unplug the camera and close this tab. If you close this tab first, the webcam keeps running for OBS: open EPM2Mod again and select Stop."
+    return "The camera's screen stays dark while the webcam runs; Stop turns it back on. When you are done, select Stop, then unplug the camera and close this tab. If you close this tab first, the webcam keeps running for OBS: open EPM2Mod again and select Stop."
   return ''
 }
 

@@ -26,5 +26,6 @@ If the page says the camera needs different firmware, compare the date on the pa
 - The camera does not charge over USB, so start long sessions with a full battery.
 - The camera's screen stays dark while the webcam is running. Selecting **Stop** turns the screen back on and restores the camera's settings.
 - The video has no sound. Use the Mac's microphone in OBS.
+- A photo taken during a webcam session pauses the picture for about 5 seconds. The camera ends the session's recording and saves the photo first.
 
 For implementation details, see the [webcam notes](../../experiments/2026-12-13-webcam-rebuild/DESIGN.md).
