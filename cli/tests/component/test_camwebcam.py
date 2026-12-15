@@ -248,6 +248,35 @@ class Stream(unittest.TestCase):
         delays = sorted(r[2] - r[1] for r in report.frames)
         self.assertLessEqual(delays[len(delays) // 2], 0.05)
 
+    def test_samples_keep_the_gap_under_the_bound(self) -> None:
+        """With each sample's reads taking their camera time (test_cammovie.Heap: 0.225 s with the heap by peek),
+        the longest gap between two frames stays within W4's 0.5 s; with the heap by sc heapshow (0.46 s more) it
+        does not, as on the camera (Mac run 024: 0.95 s)."""
+
+        def gap(heap_s: float) -> float:
+            heap = FakeRecorder.heap
+
+            def slow_heap(rec: FakeRecorder) -> dict[str, int]:
+                rec.clock.wait(heap_s)
+                return heap(rec)
+
+            def slow_temperature(rec: FakeRecorder) -> Any:
+                rec.clock.wait(0.225 - 0.005)
+                return temperature(rec)
+
+            temperature = FakeRecorder.temperature
+            with (
+                mock.patch.object(FakeRecorder, "heap", slow_heap),
+                mock.patch.object(FakeRecorder, "temperature", slow_temperature),
+            ):
+                report, _ = session(100.0)
+            self.assertGreaterEqual(len(report.samples), 3)
+            seen = [r[1] for r in report.frames]
+            return max(b - a for a, b in zip(seen, seen[1:]))
+
+        self.assertLessEqual(gap(0.005), W.GAP_MAX)
+        self.assertGreater(gap(0.46), W.GAP_MAX)
+
     def test_reconnect(self) -> None:
         """The camera leaves for 5 s: the same run streams again, and starts the camera again (W10)."""
         report, calls = session(20.0, unplug=(5.0, 10.0))

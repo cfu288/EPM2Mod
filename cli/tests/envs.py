@@ -1359,6 +1359,11 @@ BUDGETS = {
         shutter=2,
         live_view_min=4,
     ),
+    "photo_steps": Budget(
+        "times each step of 3 photos from the computer during the stream (W13)",
+        shutter=3,
+        live_view_min=3,
+    ),
     "stress-2": Budget(
         "proves Preset MF's mode guards and Load Looks without a look pack",
         shutter=0,

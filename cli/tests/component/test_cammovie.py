@@ -9,11 +9,13 @@ from __future__ import annotations
 import json
 import os
 import re
+import struct
 import unittest
 from pathlib import Path
 
 from epm2mod import cammovie as M
 from epm2mod import camlink, camrecipes
+from epm2mod import camwebcam as W
 
 from fake_encoder import Clock, FakeLink, FakeRam
 from support import ROOT
@@ -406,6 +408,63 @@ class BatteryGate(unittest.TestCase):
     def pressed(link: FakeLink) -> bool:
         """True if the movie key was sent."""
         return any(line.startswith("ui key skey 4617") for _, line in link.log)
+
+
+#: What one link exchange costs on the camera (Mac run 024, 2026-12-15, the session's line times): a shell line up to
+#: 0.065 s (the temperature, one peek and two shell lines, came 0.06-0.13 s after the battery), sc heapshow up to
+#: 0.46 s; a peek 0.005 s (I: the battery and the muxer, about 4 peeks, logged within 0.01 s).
+PEEK_S, SHELL_S, HEAPSHOW_S = 0.005, 0.065, 0.46
+
+
+class TimedLink(FakeLink):
+    """The fake camera with each exchange taking its camera time on the fake clock."""
+
+    def peek(self, address: int, length: int) -> bytes:
+        """A peek, after its time."""
+        self.clock.wait(PEEK_S)
+        return super().peek(address, length)
+
+    def shell(self, line: str) -> str:
+        """A shell line, after its time."""
+        self.clock.wait(HEAPSHOW_S if line == "sc heapshow" else SHELL_S)
+        return super().shell(line)
+
+
+class Heap(unittest.TestCase):
+    """The heap sample is one peek, so a sample does not hold the link that the stream reads (W4, Mac run 024)."""
+
+    def test_one_check_against_sc_heapshow_then_peeks_only(self) -> None:
+        link, rec, said = camera()
+        rec.start()
+        before = len(link.log)
+        first, second = rec.heap(), rec.heap()
+        self.assertEqual(first, second)
+        self.assertEqual((first["small_bits"], first["large_bits"], first["middle_bits"]), (3200, 64, 512))
+        self.assertEqual([e for e in link.log[before:] if e[0] == "shell"], [("shell", "sc heapshow")])
+        self.assertTrue(any(s.endswith("heap: the peek matches sc heapshow") for s in said), said)
+
+    def test_the_peek_reads_the_bitmaps_where_sc_heapshow_prints_them_from(self) -> None:
+        link, rec, said = camera()
+        words = list(range(1, 101)) + [0, 0, 0x0F, 0xF0, 0] + [0x80000001] * 16
+        link.ram.mem[camrecipes.HEAP_BITMAPS] = bytearray(struct.pack(f"<{len(words)}I", *words))
+        got = rec.heap()
+        self.assertEqual((got["large_set"], got["middle_set"]), (8, 32))
+        self.assertTrue(any(s.endswith("heap: the peek matches sc heapshow") for s in said), said)
+
+    def test_a_sample_holds_the_link_well_under_the_gap_bound(self) -> None:
+        """One sample's reads (battery, muxer, temperature, heap) at camera costs: under W4's bound less two polls.
+        With sc heapshow for the heap it was about 0.68 s here, and the camera's stream gap 0.95 s."""
+        ram = FakeRam()
+        clock = Clock(ram)
+        link = TimedLink(ram, clock)
+        rec = M.MovieRecorder(link, camrecipes.Cam(link, say=lambda _: None, wait=clock.wait, clock=clock))
+        rec.start()
+        rec.heap()  # the session's one check against sc heapshow, before the stream's first frame read
+        began = clock()
+        rec.battery(), rec.muxer(), rec.temperature(), rec.heap()
+        cost = clock() - began
+        print(f"one sample holds the link {cost:.3f} s")
+        self.assertLessEqual(cost, W.GAP_MAX - 2 * W.PACE)
 
 
 class Live(unittest.TestCase):

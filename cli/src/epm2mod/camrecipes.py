@@ -479,13 +479,8 @@ def read_temperature(
         raise camprim.ReplyError(f"no {missing} in the temperature answers") from None
 
 
-#: The reads of ``sc heapshow`` before ``read_heap`` gives up on answers mixed with the firmware's console output.
-HEAP_READS = 3
-
-
 def heap_counts(text: str) -> dict[str, int]:
-    """The numbers of ``sc heapshow``'s three bitmaps: for each pool its bits, its set bits and its longest run of
-    clear bits. Whether a set bit marks a used or a free block is unknown (U); the counts show a trend either way.
+    """The numbers of ``sc heapshow``'s three bitmaps (``bitmap_counts``).
 
     Raises:
         ReplyError: a bitmap line holds more than hex words: the firmware's own console output (e2e run 2: "ACC:I2C",
@@ -501,6 +496,13 @@ def heap_counts(text: str) -> dict[str, int]:
                     f"other output inside a heap bitmap line: {line!r}"
                 )
             pools.setdefault(found.group(1), []).extend(int(w, 16) for w in words)
+    return bitmap_counts(pools)
+
+
+def bitmap_counts(pools: dict[str, list[int]]) -> dict[str, int]:
+    """For each pool of 32-bit bitmap words: its bits, its set bits and its longest run of clear bits. Whether a set
+    bit marks a used or a free block is unknown (U); the counts show a trend either way.
+    """
     counts = {}
     for name, words in pools.items():
         bits = "".join(f"{w:032b}"[::-1] for w in words)
@@ -512,11 +514,19 @@ def heap_counts(text: str) -> dict[str, int]:
     return counts
 
 
+#: The heap's three bitmaps in RAM (uncached view of 0x604F3660), as ``sc heapshow`` prints them (stock 1.6, its
+#: printer 0x7E5078C4): small 100 words at +0, large 2 words at +0x198, middle 16 words at +0x1A4 (V: disassembly).
+HEAP_BITMAPS = 0xA04F3660
+HEAP_POOLS = (("small", 0, 100), ("large", 0x198, 2), ("middle", 0x1A4, 16))
+
+
 def read_heap(cam: Cam) -> dict[str, int]:
-    """Read the system heap's bitmaps as numbers (``heap_counts`` of ``sc heapshow``).
+    """Read the system heap's bitmaps as numbers (``bitmap_counts``) with one peek.
+
+    ``sc heapshow`` gives the same words, but it holds the link for 0.21-0.46 s (Mac run 024, 2026-12-15), which
+    stalled the webcam stream at every sample; the peek is one short exchange.
 
     Raises:
-        ReplyError: the answer has no bitmap, or each of ``HEAP_READS`` answers was mixed with other output.
         UnavailableError: the link failed.
 
     Example:
@@ -524,18 +534,16 @@ def read_heap(cam: Cam) -> dict[str, int]:
         216
 
     Camera:
-        Lab 2026-12-14 (stock 1.6 and webcam-5): a read line.
+        The addresses from the firmware (``HEAP_BITMAPS``); the first ``MovieRecorder.heap`` of a session compares
+        them with ``sc heapshow``.
     """
-    for attempt in range(HEAP_READS):
-        try:
-            counts = heap_counts(camprim.sc_heapshow(cam.link))
-            break
-        except camprim.ReplyError:
-            if attempt == HEAP_READS - 1:
-                raise
-    if not counts:
-        raise camprim.ReplyError("no heap bitmap in the answer of sc heapshow")
-    return counts
+    data = camprim.peek(cam.link, HEAP_BITMAPS, 0x1E4)
+    return bitmap_counts(
+        {
+            name: list(struct.unpack_from(f"<{n}I", data, at))
+            for name, at, n in HEAP_POOLS
+        }
+    )
 
 
 def start_shooting(cam: Cam) -> None:

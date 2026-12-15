@@ -88,10 +88,21 @@ def plan_lines(name: str, checks: list[tuple[str, bool, str]]) -> dict[str, bool
     return {cid: passed for cid, passed, _ in checks}
 
 
-def soak_checks(report: dict[str, Any]) -> list[tuple[str, bool, str]]:
-    """The release test plan's soak criteria of a saved soak report: W2-W9 and W14 (``camwebcam.verdicts``), RULE."""
+def soak_checks(
+    report: dict[str, Any], stop: dict[str, Any] | None = None
+) -> list[tuple[str, bool, str]]:
+    """The release test plan's soak criteria of a saved soak report: W2-W9 and W14 (``camwebcam.verdicts``), RULE.
+
+    RULE is judged on the samples that the stop decision read (``stop``: the judge's decision as saved, with its
+    sample count and elapsed time); the samples the session adds after the stop are kept but do not change it (Mac
+    run 024: the end samples turned a pass into "continue"). With no decision, on all the samples.
+    """
     samples = report["samples"]
-    rule = camwebcam.stop_rule(samples, samples[-1]["at"] if samples else 0.0)
+    rule = (
+        camwebcam.stop_rule(samples[: stop["samples"]], stop["elapsed"])
+        if stop
+        else camwebcam.stop_rule(samples, samples[-1]["at"] if samples else 0.0)
+    )
     return [v for v in camwebcam.verdicts(report) if v[0] != "W13"] + [
         ("RULE", rule[0] == "pass", rule[1])
     ]
@@ -140,12 +151,18 @@ def test_soak(env: Env, measure: Measure) -> None:
         report.product = link.product
         return link
 
+    decision: dict[str, Any] = {}
+
     def judge(began: float) -> None:
-        """The stop rule on the report's samples, once a minute: end the session when it decides."""
+        """The stop rule on the report's samples, once a minute: end the session when it decides, and keep the
+        decision with the samples it read (``soak_checks`` judges RULE on them)."""
         while not stop.wait(60):
-            if camwebcam.stop_rule(report.samples, time.monotonic() - began)[0] != (
-                "continue"
-            ):
+            samples, elapsed = list(report.samples), time.monotonic() - began
+            verdict, why = camwebcam.stop_rule(samples, elapsed)
+            if verdict != "continue":
+                decision.update(
+                    verdict=verdict, why=why, samples=len(samples), elapsed=elapsed
+                )
                 stop.set()
 
     wall0 = time.time()
@@ -179,10 +196,16 @@ def test_soak(env: Env, measure: Measure) -> None:
             stop.set()
             server.shutdown()
     saved = _save(
-        "soak", {"report": report.__dict__, "lines": lines, "restarts": restarts}
+        "soak",
+        {
+            "report": report.__dict__,
+            "lines": lines,
+            "restarts": restarts,
+            "stop": decision,
+        },
     )
     _as_marks(env, saved["report"]["samples"], wall0)
-    got = plan_lines("soak", soak_checks(saved["report"]))
+    got = plan_lines("soak", soak_checks(saved["report"], saved["stop"]))
     measure("W2-W9, W14 and RULE", got, {cid: True for cid in got})
     measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
     worn = envs.budget(
@@ -224,19 +247,72 @@ def test_tether(env: Env, measure: Measure) -> None:
     measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
 
 
-@WEBCAM
-@pytest.mark.xfail(reason=PAUSE_KNOWN, strict=False)
-def test_photo_pause(measure: Measure) -> None:
-    """After each photo of test_tether, my stream comes back within 5 s (W13)."""
-    path = REPORTS / "tether.json"
+def _pause(name: str, measure: Measure) -> None:
+    """W13 of the session that the check ``name`` saved (REPORTS/NAME.json), with its plan line."""
+    path = REPORTS / f"{name}.json"
     if not path.exists():
-        pytest.skip("test_tether saved no session: run it first, in the same session")
+        pytest.skip(
+            f"no saved session {path.name}: run its check first, in the same session"
+        )
     session = json.loads(path.read_text())["report"]
     w13 = [v for v in camwebcam.verdicts(session) if v[0] == "W13"] if session else []
     if not w13:
         w13 = [("W13", False, "the session took no photo")]
-    plan_lines("tether", w13)
+    plan_lines(name, w13)
     measure("W13", "PASS" if w13[0][1] else w13[0][2], "PASS")
+
+
+@WEBCAM
+@pytest.mark.xfail(reason=PAUSE_KNOWN, strict=False)
+def test_photo_pause(measure: Measure) -> None:
+    """After each photo of test_tether, my stream comes back within 5 s (W13)."""
+    _pause("tether", measure)
+
+
+#: The photo-step session: its length (s) and its photos (the webcam-6 notes' run, 021 and 025).
+STEPS_S, STEPS_SHOTS = 90, 3
+
+
+@WEBCAM
+def test_photo_steps(env: Env, measure: Measure) -> None:
+    """I take 3 photos from the computer during a webcam session; each photo's steps are timed (``photo_steps``)."""
+    env.need("cam")
+    folder = REPORTS / "photo-steps"
+    report = REPORTS / "photo-steps-session.json"
+    cli = ["uv", "run", "python", str(Path(__file__).with_name("photo_steps.py"))]
+    cli += ["--port", str(PORT), "--seconds", str(STEPS_S), "--tether", str(folder)]
+    cli += ["--shoot", str(STEPS_SHOTS), "--report", str(report)]
+    with env.released():  # type: ignore[attr-defined]
+        done = subprocess.run(
+            cli, cwd=ROOT, capture_output=True, text=True, timeout=STEPS_S + 600
+        )
+    steps = re.findall(r"^STEP +(-?[\d.]+) +(-?[\d.]+) (.+)$", done.stderr, re.M)
+    saved = _save(
+        "photo-steps",
+        {
+            "status": done.returncode,
+            "stdout": done.stdout,
+            "stderr": done.stderr[-20000:],
+            "steps": [(float(a), float(b), name) for a, b, name in steps],
+            "report": json.loads(report.read_text()) if report.exists() else None,
+        },
+    )
+    lines = re.findall(r"^(PASS|FAIL)\s+(.+?)\s*$", saved["stdout"], re.M)
+    checks = {name: verdict for verdict, name in lines if name != "W13"}
+    measure(
+        "tether checks", checks, {name: "PASS" for name in checks} or {"any": "PASS"}
+    )
+    whole = [s for s in saved["steps"] if s[2] == "recorder.photo (whole)"]
+    measure("photos with their steps timed", len(whole), STEPS_SHOTS)
+    measure("tracebacks", saved["stderr"].count("Traceback"), 0)
+    measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
+
+
+@WEBCAM
+@pytest.mark.xfail(reason=PAUSE_KNOWN, strict=False)
+def test_photo_steps_pause(measure: Measure) -> None:
+    """After each photo of test_photo_steps, my stream comes back within 5 s (W13)."""
+    _pause("photo-steps", measure)
 
 
 def _movies(link: Any) -> dict[str, tuple[int, int]]:

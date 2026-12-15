@@ -347,6 +347,8 @@ class MovieRecorder:
         #: Where the user's values wait while a session runs (``JOURNAL_SETTINGS``), so the next start writes them
         #: back after a session that ended without its restore (a killed app, a pulled cable); None: no file.
         self.journal: Path | None = None
+        #: True once this session compared the heap peek with ``sc heapshow`` (``heap``).
+        self.heap_checked = False
 
     # the Recorder protocol
 
@@ -538,12 +540,29 @@ class MovieRecorder:
         return line
 
     def heap(self) -> dict[str, int]:
-        """The system heap's bitmaps as numbers (``camrecipes.read_heap``).
+        """The system heap's bitmaps as numbers (``camrecipes.read_heap``, one peek). The first call of a session
+        also reads ``sc heapshow`` and logs whether the two agree: it comes before the stream's first frame read.
 
         Raises:
             UnavailableError: the link failed.
         """
-        return camrecipes.read_heap(self.cam)
+        counts = camrecipes.read_heap(self.cam)
+        if not self.heap_checked:
+            self.heap_checked = True
+            try:
+                shell = camrecipes.heap_counts(camprim.sc_heapshow(self.link))
+            except camprim.ReplyError as error:
+                self._say(f"heap: sc heapshow unreadable ({error}); not compared")
+                return counts
+            differ = {
+                k: (v, shell.get(k)) for k, v in counts.items() if shell.get(k) != v
+            }
+            self._say(
+                "heap: the peek matches sc heapshow"
+                if not differ
+                else f"heap: the peek differs from sc heapshow (peek, shell): {differ}"
+            )
+        return counts
 
     def temperature(self) -> camrecipes.Temperature:
         """The camera's temperatures (``camrecipes.read_temperature``); the sensor's thresholds are read once.
