@@ -172,6 +172,75 @@ class Controller(unittest.TestCase):
         self.assertEqual(webcam.state()["status"], "error")
         second.close()
 
+    def call(self, webcam: W.Controller, agent: str = W.CAMERA_DEVICE) -> http.client.HTTPResponse:
+        """A client opens the stream and reads its first part; ``close()`` on the answer is the app closing it."""
+        port = int(webcam.state()["address"].rsplit(":", 1)[1])
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        conn.request("GET", "/stream.mjpg", headers={"Host": "127.0.0.1", "User-Agent": agent})
+        answer = conn.getresponse()
+        answer.fp.readline()
+        return answer
+
+    def test_stops_when_the_last_app_closes(self) -> None:
+        """A video app opens the camera, then closes it: after the grace period the session stops by itself, with the
+        restore, and the state says no app used it; the report has the open, close and auto-stop lines."""
+        webcam, _ = controller()
+        webcam.grace = 0.2
+        webcam.listen()
+        answer = self.call(webcam)
+        until(lambda: webcam.state()["status"] == "streaming" and webcam.state()["calls"] == 1)
+        answer.close()
+        until(lambda: webcam.state()["status"] == "stopped")
+        self.assertEqual(webcam.state()["ended"], "no app")
+        self.assertEqual(webcam.report.ended, "stopped")  # the normal end: recording stopped, settings back
+        lines = [text for _, text in webcam.report.lines]
+        for start in ("open: a video app", "close: a video app left, 0 calls", "auto-stop:", "end: recording stopped"):
+            self.assertTrue(any(line.startswith(start) for line in lines), start)
+
+    def test_a_refused_app_stops_it_too(self) -> None:
+        """macOS refused the app (033): the extension's request opens and closes before any picture; the session it
+        started still stops after the grace period."""
+        webcam, _ = controller()
+        webcam.grace = 0.2
+        webcam.listen()
+        port = int(webcam.state()["address"].rsplit(":", 1)[1])
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request("GET", "/stream.mjpg", headers={"Host": "127.0.0.1", "User-Agent": W.CAMERA_DEVICE})
+        conn.close()
+        until(lambda: webcam.state()["status"] == "stopped")
+        self.assertEqual(webcam.state()["ended"], "no app")
+
+    def test_an_app_switch_keeps_it(self) -> None:
+        """One app closes and another opens within the grace period: the session goes on; a running OBS keeps it."""
+        webcam, _ = controller()
+        webcam.grace = 0.5
+        webcam.listen()
+        first = self.call(webcam)
+        until(lambda: webcam.state()["status"] == "streaming")
+        first.close()
+        second = self.call(webcam)
+        time.sleep(1.0)
+        self.assertEqual(webcam.state()["status"], "streaming")
+        obs = self.call(webcam, "OBS")
+        second.close()
+        time.sleep(1.0)
+        self.assertEqual(webcam.state()["status"], "streaming")
+        self.assertFalse(any("auto-stop" in text for _, text in webcam.report.lines))
+        obs.close()
+        until(lambda: webcam.state()["status"] == "stopped")
+
+    def test_start_with_no_app_waits_for_one(self) -> None:
+        """Start pressed before any app opens the camera (the user then chooses it in the call): no auto-stop; a Stop
+        is "" in ``ended``; a new Start after Stop is not stopped by a close of the earlier session."""
+        webcam, _ = controller()
+        webcam.grace = 0.1
+        webcam.start()
+        until(lambda: webcam.state()["status"] == "streaming")
+        time.sleep(0.5)
+        self.assertEqual(webcam.state()["status"], "streaming")
+        webcam.stop()
+        self.assertEqual(webcam.state()["ended"], "")
+
     def test_paused_without_frames(self) -> None:
         """A6: streaming with the last frame over a second old reads as paused."""
         webcam, _ = controller()

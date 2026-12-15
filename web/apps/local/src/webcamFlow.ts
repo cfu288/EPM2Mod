@@ -41,6 +41,8 @@ export interface WebcamState {
   paused: boolean
   /** The user uses only OBS: the screen does not ask to add the camera to video apps. */
   obsOnly: boolean
+  /** Why the last session stopped: `no app` when the last app closed the camera, '' for Stop. */
+  ended: string
 }
 
 export type WebcamAction =
@@ -57,6 +59,7 @@ export type WebcamAction =
       warning?: boolean
       paused?: boolean
       width?: WebcamState['width']
+      ended?: string
     }
   | { type: 'device'; status: DeviceStatus; error: string; macos: number }
   | { type: 'deviceTurn'; on: boolean }
@@ -83,6 +86,7 @@ export const initialWebcam: WebcamState = {
   firmware: { need: '', installer: false },
   paused: false,
   obsOnly: false,
+  ended: '',
 }
 
 /** A session runs or is on its way: Start is replaced by Stop, and the size is fixed. */
@@ -226,9 +230,12 @@ export function line(s: WebcamState): string {
     case 'stopping':
       return 'Stopping.'
     case 'stopped':
-      return callsReady(s)
-        ? "Stopped. The camera's screen and settings are as before, and you can unplug it. A video app that chooses EPM2Mod E-PM2 starts it again."
-        : "Stopped. The camera's screen and settings are as before, and you can unplug it."
+      return (
+        (s.ended === 'no app' ? 'Stopped: no app is using the camera. ' : 'Stopped. ') +
+        (callsReady(s)
+          ? "The camera's screen and settings are as before, and you can unplug it. A video app that chooses EPM2Mod E-PM2 starts it again."
+          : "The camera's screen and settings are as before, and you can unplug it.")
+      )
     case 'problem':
       return problemParts(s.error)[0]
   }
@@ -275,6 +282,7 @@ export function reduceWebcam(state: WebcamState, action: WebcamAction): WebcamSt
         firmware: action.firmware ?? state.firmware,
         warning: action.warning ?? false,
         paused: action.paused ?? false,
+        ended: action.ended ?? '',
         // a running session's size is the server's: a video app may have started it
         width: running({ ...state, status: action.status }) && action.width ? action.width : state.width,
       }

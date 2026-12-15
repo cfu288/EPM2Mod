@@ -89,6 +89,13 @@ describe('the lines', () => {
       /settings are as before, and you can unplug it\. A video app that chooses EPM2Mod E-PM2 starts it again\./,
     )
   })
+  it('stopped by itself says no app is using the camera', () => {
+    const s = reduceWebcam(initialWebcam, server('stopped', { ended: 'no app' }))
+    expect(line({ ...s, device: { status: 'on', error: '', macos: 15 } })).toBe(
+      "Stopped: no app is using the camera. The camera's screen and settings are as before, and you can unplug it. A video app that chooses EPM2Mod E-PM2 starts it again.",
+    )
+    expect(reduceWebcam(s, server('streaming')).ended).toBe('')
+  })
   it('A8: a problem is the server sentence, without raw values; the firmware names the date', () => {
     expect(line(at({ status: 'error', error: 'no recording (media state 0x1001): put a card in' }))).toBe(
       'No recording.',
