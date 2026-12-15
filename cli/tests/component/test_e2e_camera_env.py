@@ -334,6 +334,40 @@ def test_a_passing_run_keeps_its_menu_place_and_cable_lines(
     assert "ok: the cable's lines" in capfd.readouterr().err
 
 
+def test_a_run_left_in_playback_and_its_photos_leave_nothing_behind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """e2e run 2, 018: regression-lss stopped at setup in the playback screen release-3 left, and the run's photos
+    stayed on the card (70 files, 64 at the start). The setup leaves playback first, and each new file is copied
+    into the record and deleted from the card."""
+    from epm2mod import camrun
+
+    real = camrun.run
+
+    def shooting(*args: object, **kwargs: object) -> object:
+        """The run, then a photo of the camera's own (an ORF: the fake card holds no real JPEG)."""
+        out = real(*args, **kwargs)  # type: ignore[arg-type]
+        camera.card["P1010101.ORF"] = b"r" * 50
+        return out
+
+    monkeypatch.setattr(camrun, "run", shooting)
+    monkeypatch.setattr(envs.time, "sleep", lambda _: None)
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    monkeypatch.setattr(envs, "SCRIPTS", scripts)
+    camera = camera_with(s43=(3, 3))
+    camera.gui = camrun.STILL_LIVE_VIEW
+    (scripts / "ok.src").write_text('test ok\ncriteria A\nstep "s"\n  wait 0.1\n  expect state == 0x5100 [A]\n')
+    env = _env(camera, tmp_path, monkeypatch)
+    camera.gui, camera.under_menu = camrun.PLAYBACK_STATE, camrun.STILL_LIVE_VIEW  # as release-3 left it
+    result = env.run_script("ok")
+    assert result.verdicts["A"] == "PASS"
+    assert "P1010101.ORF" not in camera.card
+    assert (tmp_path / "ok" / "P1010101.ORF").read_bytes() == b"r" * 50
+    record = json.loads((tmp_path / "ok.json").read_text())
+    assert record["photos"][0]["deleted"] and record["after"]["card_files"] == record["before"]["card_files"] + 1
+
+
 def test_a_file_kept_for_the_record_leaves_the_card(tmp_path: Path) -> None:
     """e2e run 2: the normal movie left its 42 MB movie on the owner's card. The record keeps a whole copy, and the
     card loses the file; a short copy keeps the file on the card."""

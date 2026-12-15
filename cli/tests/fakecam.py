@@ -80,6 +80,7 @@ class FakeCamera:
         self.gui = 0x5300
         self.under_menu = 0  # the screen MENU (or a half press in playback) goes back to
         self.info = False  # INFO was pressed in playback
+        self.playback_down = False  # the playback key's down line was sent, its release not yet
         self.start_reads = 0  # GUI reads of 0x0002 after live 1, as the camera before live view
         self.starting = 0
         self.free = 1 << 30
@@ -270,13 +271,17 @@ class FakeLink:
         self.log.append(("shell", line))
         if line == "ui key skey 257 1":
             self.camera.shoot()
-        # playback (0x3000): the playback key opens it and, pressed there, leaves it open; a half press leaves it for
-        # live view, or for the USB screen 0x6005 after INFO there (camera 2026-12-14, lut camera-check runs 2 and 3)
-        if line == "ui key skey 135 1" and self.camera.gui != 0x3000:
+        # playback (0x3000): the playback key's down line opens it (e2e run 2, 018: 0x3000 before the release line)
+        # and, pressed there, leaves it open; a half press leaves it for live view, or for the USB screen 0x6005 after
+        # INFO there (camera 2026-12-14, lut camera-check runs 2 and 3), but not while the playback key is still down
+        # (inferred, 018: no half press left playback after a release line went unsent)
+        if line in ("ui key skey 135 0", "ui key skey 135 1"):
+            self.camera.playback_down = line.endswith(" 0")
+        if line == "ui key skey 135 0" and self.camera.gui != 0x3000:
             self.camera.gui, self.camera.under_menu, self.camera.info = 0x3000, self.camera.gui, False
         elif line == "ui key skey 4613 1" and self.camera.gui == 0x3000:
             self.camera.info = True
-        elif line == "ui key skey 256 1" and self.camera.gui == 0x3000:
+        elif line == "ui key skey 256 1" and self.camera.gui == 0x3000 and not self.camera.playback_down:
             self.camera.gui = 0x6005 if self.camera.info else self.camera.under_menu
         elif line == "ui key skey 4 1" and self.camera.gui == 0x3000:  # OK there (e2e run 2, release-3)
             self.camera.gui = 0x6005

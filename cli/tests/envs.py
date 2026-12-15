@@ -621,8 +621,10 @@ class CameraEnv(Env):
                 )
                 for i in written
             }
-            # the scripts' key paths start from Shooting Menu 1's tab, wherever the last script left the menu
+            # the scripts' key paths start from Shooting Menu 1's tab, wherever the last script left the menu; a
+            # session left in playback leaves it first (e2e run 2, 018: regression-lss stopped at 0x3000 from release-3)
             first = len(self.said)
+            camrun.to_live_view(self.link, time.sleep, camrun.PACE)
             camrecipes.to_menu_home(self.cam)  # type: ignore[arg-type]
             menu_home = self.said[first:]
             before = {"table": settings_table(self.settings()), **self.snapshot()}
@@ -744,11 +746,10 @@ class CameraEnv(Env):
         return self.results[name]
 
     def photos(self, name: str, new: list[int]) -> list[dict[str, Any]]:
-        """Fetch the run's new files over MTP into the report folder; each with its name, size and, for a JPEG, its
-        EXIF ImageDescription (the film simulation's name), ISO and exposure time (s).
+        """Move the run's new files over MTP into the report folder (``keep_and_delete``: the card ends as it started,
+        e2e run 2, 018: six photos stayed); each with its name, size and, for a JPEG, its EXIF ImageDescription (the
+        film simulation's name), ISO and exposure time (s).
         """
-        import io
-
         from PIL import Image
 
         out = []
@@ -765,10 +766,12 @@ class CameraEnv(Env):
                 "name": info.name,
                 "size": info.size,
             }
+            entry["deleted"] = (
+                keep_and_delete(self.link, handle, info.size, folder / info.name)
+                == 0x2001
+            )
             if info.name.upper().endswith(".JPG"):
-                data = camprim.read_object(self.link, handle, info.size)
-                (folder / info.name).write_bytes(data)
-                exif = Image.open(io.BytesIO(data)).getexif()
+                exif = Image.open(folder / info.name).getexif()
                 entry["description"] = str(exif.get(0x010E, "")).strip()
                 entry["iso"] = exif.get_ifd(0x8769).get(0x8827)
                 exposure = exif.get_ifd(0x8769).get(0x829A)
