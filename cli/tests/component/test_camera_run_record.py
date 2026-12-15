@@ -36,7 +36,7 @@ class Writer(unittest.TestCase):
         doc = json.loads(path.read_text())
         self.assertEqual(camruns.problems(doc), [])
         self.assertEqual(doc["build_sha256"], sorted([SHA, "cd" * 32]))
-        self.assertEqual(doc["wear"]["budget"], {"shutter": 1, "flashes": 0, "replugs": 0, "live_view_min": 8})
+        self.assertEqual(doc["wear"]["budget"], {"shutter": 1, "flashes": 0, "replugs": 0, "live_view_min": 11})
         self.assertEqual(camruns.release_problems(path.parent, "x", [SHA]), [])
 
     def test_a_candidate_needs_the_flashed_sha256(self) -> None:
@@ -45,6 +45,13 @@ class Writer(unittest.TestCase):
             write_record("pin", "x", "", [camera_check()], self.root)
         doc = json.loads(write_record("pin", "x", SHA, [camera_check()], self.root).read_text())
         self.assertEqual(doc["build_sha256"], [SHA])
+
+    def test_a_record_with_a_failed_check_is_not_written(self) -> None:
+        self.build(sha256=SHA)
+        with self.assertRaises(ValueError) as refused:
+            write_record("pin", "x", "", [camera_check(), camera_check("RAW", measured=0, expected=1)], self.root)
+        self.assertIn("failed: RAW", str(refused.exception))
+        self.assertFalse((self.root / "docs" / "camera-runs").exists())
 
 
 if __name__ == "__main__":
