@@ -41,5 +41,13 @@ class Battery(unittest.TestCase):
             camrecipes.read_battery(cam)
 
 
+    def test_a_foreign_console_line_is_skipped(self) -> None:
+        """The Mac run 021 (2026-12-15): the accelerometer driver's "ACC:I2C NG? LIFE: 00000009" came in the battery
+        answer and crashed the parse; it is skipped and the battery's own lines are read."""
+        noisy = {**ANSWERS, "pwr vbat": "ACC:I2C NG? LIFE: 00000009\n" + ANSWERS["pwr vbat"]}
+        cam = camrecipes.Cam(Link(noisy))  # type: ignore[arg-type]
+        self.assertEqual(camrecipes.read_battery(cam), camrecipes.Battery(100, 0x2DF, 0xB7))
+
+
 if __name__ == "__main__":
     unittest.main()

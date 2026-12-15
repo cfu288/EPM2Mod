@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alarming, detail, initialWebcam, plain, reduceWebcam, running, sentence, type WebcamState } from './webcam'
+import { alarming, detail, initialWebcam, plain, reduceWebcam, running, sentence, type WebcamState } from './webcamFlow'
 
 const at = (patch: Partial<WebcamState>): WebcamState => ({ ...initialWebcam, ...patch })
 

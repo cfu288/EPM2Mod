@@ -37,7 +37,7 @@ export interface ArtSlot {
 
 /** The webcam's state (`camwebcam.Controller.state`, `GET /api/webcam`). */
 export interface WebcamServer {
-  status: import('./webcam').Status
+  status: import('./webcamFlow').Status
   error: string
   fps: number
   /** Programs reading the stream now, other than the app's own preview. */
