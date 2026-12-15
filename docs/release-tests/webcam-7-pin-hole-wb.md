@@ -5,7 +5,7 @@ Since: `v2026.12.11`.
 
 This plan is written ahead of the camera run for the Disable IBIS image `0e52efc0f1254b16be6f8eadb637fc67ec5acaab55c65ebe31fff07e5d95050b` (label 2027.02.15). Nothing carries over. This build replaces a spec from myset-panel-14 (card-looks-10 with card-looks-11), so every run is on this image. Each script is staged for this build using `tools/release-test/stage.py webcam-7-pin-hole-wb OUT --looks EPM2LOOK.BIN` (the release look pack, sha256 `fa7d950a…a199`).
 
-Every criterion is decided automatically. For the camera scripts, `epm2mod script read` and `tools/release-test/release_check.py` output `PASS ID` or `FAIL ID`. For the webcam, `camwebcam.verdicts` evaluates two saved reports, both from e2e tests in `cli/tests/e2e/test_webcam.py` that run on macOS with mains power. One is from `test_soak`. The other is from `test_tether`: one `epm2mod camera webcam --tether` session with 2 photos. `test_photo_pause` evaluates that session for W13. `camwebcam.stop_rule` evaluates the soak's samples. The tests write the lines for `epm2mod release record` to `build/test-reports/e2e/soak.read` and `tether.read`, and `--record` writes the sealed camera run record. `epm2mod release record` writes the results into the Result section.
+Every criterion is decided automatically. For the camera scripts, `epm2mod script read` and `tools/release-test/release_check.py` output `PASS ID` or `FAIL ID`. For the webcam, `camwebcam.verdicts` evaluates two saved reports, both from e2e tests in `cli/tests/e2e/test_webcam.py` that run on macOS with mains power. One is from `test_soak`. The other is from `test_tether`: one `epm2mod camera webcam --tether` session with 2 photos. `test_photo_pause` evaluates that session for W13. `camwebcam.stop_rule` evaluates the soak's samples. The webcam tests write their lines for `epm2mod release record` to `build/test-reports/e2e/soak.read` and `tether.read`. The suite's `--record` writes the sealed camera run record with each script's end status. `epm2mod release record --record FILE --read FILE` writes the results into the Result section. When every line passes, it also writes the plan's `Tested` line into a camera log entry.
 
 | Spec | For the photographer | Criterion | Success | Deterministic | Other evidence |
 |---|---|---|---|---|---|
@@ -57,5 +57,91 @@ The owner accepted these criteria as failing. `release check` does not refuse th
 | SETS | Every setting not written by the script | `release_check.py`: no setting outside the run's list in `expected.json` differs between the arm and post-run reads | yes |
 | CARD | Files on the card | Only the run's pictures, screen dumps, and EPM2LOG.BIN are added or modified; nothing is deleted. No empty MOV remains after the webcam runs | yes |
 | LOG | The run's Debug Log | One start entry for the run, no firmware errors other than the two stock DMA codes, and no gap markers | yes |
-| FLOW | Camera state after the full flow | Between `host/before-flow.txt` and `host/final-read.txt`, the shutter count rises by the runs' pictures, and no setting differs unless declared in `expected.json` "flow" | yes |
-| LABEL | Running firmware | Each arm reads the Firmware label `EPM2Mod 2027.02.15`, and the image on the card matches the sha256 above | yes |
+| FLOW | Camera state after the full flow | `test_flow`, after the session's camera scripts: from the session's start the shutter count rises by the runs' pictures, and no setting differs unless declared in `cli/tests/e2e/expected.json` "flow" | yes |
+| LABEL | Running firmware | `test_label`: the label that `epm2mod camera label` reads over MTP is `2027.02.15` (the Firmware screen's `EPM2Mod 2027.02.15`), and `release record` refuses a record whose firmware is not the sha256 above | yes |
+
+## Result
+
+Firmware sha256: `0e52efc0f1254b16be6f8eadb637fc67ec5acaab55c65ebe31fff07e5d95050b`
+
+```text
+PASS      W2
+PASS      W3
+PASS      W4
+PASS      W5
+PASS      W7
+PASS      W8
+PASS      W9
+PASS      W14
+PASS      RULE
+FAIL      W13
+PASS      PRE
+PASS      C1
+PASS      C2
+PASS      C3
+PASS      C4
+PASS      C5
+PASS      C6
+PASS      C7
+PASS      C8
+PASS      C11
+PASS      PNL
+PASS      GRB
+PASS      BTN
+PASS      LINES
+PASS      GATE
+PASS      B50
+PASS      LIST
+PASS      HLP
+PASS      STK
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+PASS      LOG
+PASS      WEAR
+PASS      PRE
+PASS      ROWS
+PASS      FN
+PASS      DROP
+PASS      REC
+PASS      FNF
+PASS      PMF
+PASS      MOV
+PASS      LOOK
+PASS      GRB
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+PASS      LOG
+PASS      WEAR
+PASS      PRE
+PASS      RAW
+PASS      GRB
+PASS      END
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+PASS      LOG
+PASS      WEAR
+PASS      PRE
+PASS      IBS
+PASS      IV
+PASS      LG
+PASS      LBX
+PASS      SPT
+PASS      LSS
+PASS      PK
+PASS      LOOK
+PASS      ABK
+PASS      SHUT
+PASS      SETS
+PASS      CARD
+PASS      LOG
+PASS      WEAR
+PASS      LABEL
+PASS      FLOW
+the run ended with status 0
+the run ended with status 0
+the run ended with status 0
+the run ended with status 0
+```
