@@ -281,3 +281,20 @@ and it passed: the shell answered all the way through.
   (the 7th) reads 506 424 256 256; the JPEGs before and after it read 520 470.
 
 Raw output: `.local/lut-runs/run11.out`; JPEGs in `.local/lut-runs/run11-jpegs/` with SHA256SUMS (not in git).
+
+## Run 12 (2026-12-15, 02:07-02:09 UTC, checkout ed207dba, build webcam-7-pin-hole-wb)
+
+`epm2mod lut camera-check --log ~/lut12.log`, exit 0. This run tests card-looks-11, which also sets Pin Hole's white
+balance pairs to 1.0 when the entry has a film. The camera was written over USB with flashwrite (label 2027.02.15).
+
+- ACT 1, K 0. The run stopped after 13 saves, and DOWN: No and OK: No followed.
+- "develop: objsync done; 14 ObjectAdded events heard", then "13 new JPEGs on the card".
+- The 26 settings were written back with no "not written back" line, and the card was put back. EPM2LOOK.BIN reads
+  fa7d950a...a199 and no LUTC file is left.
+- Natural against the model's reading: 0.00. All 12 slots pass every group. ART 6 now scores camera-model 0.65 on All
+  colors (run 11: 4.93), against the 0.64 predicted from the 520/470 correction. ART 1 to 5 and 7 to 12 score the same
+  as in run 11 on All colors (0.56 to 0.75).
+- EXIF WB_RBLevels reads 520 470 256 256 on all 13 JPEGs, ART 6 (the 7th) included (run 11: 506 424).
+
+Raw output: `.local/lut-runs/run12-pin-hole-wb.out`; JPEGs in `.local/lut-runs/run12-jpegs/` with SHA256SUMS (not in
+git).
