@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-PATH = Path(__file__).resolve().parents[2] / "release" / "mac" / "check-dmg.py"
+PATH = Path(__file__).resolve().parents[3] / "release" / "mac" / "check-dmg.py"
 
 
 def load():  # type: ignore[no-untyped-def]

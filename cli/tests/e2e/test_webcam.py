@@ -103,6 +103,24 @@ def empty_movies(link: Any) -> list[str]:
     return sorted(name for name, (_, size) in _movies(link).items() if size == 0)
 
 
+#: How often the soak restarts the camera for a battery level word that disagrees with the voltage.
+RECOVERIES = 2
+
+
+def _restart_camera(env: Env, lines: list[str]) -> str:
+    """Restart the camera with the cable in (``camrecipes.restart_camera``); the battery before and after."""
+    from epm2mod import camrecipes
+
+    cam = camrecipes.Cam(env.opener("mtp"), say=lines.append)  # type: ignore[attr-defined]
+    camrecipes.open_session(cam)
+    before = camrecipes.read_battery(cam)
+    link = camrecipes.restart_camera(cam, "mtp", env.opener)  # type: ignore[attr-defined]
+    assert link is not None
+    after = camrecipes.read_battery(camrecipes.Cam(link))
+    link.close()
+    return f"{before} -> {after}"
+
+
 @WEBCAM
 @pytest.mark.slow
 def test_soak(env: Env, measure: Measure) -> None:
@@ -114,6 +132,7 @@ def test_soak(env: Env, measure: Measure) -> None:
     report, latest, stop = camwebcam.Report(), camwebcam.Latest(), threading.Event()
     lines: list[str] = []
     counts: dict[str, int] = {}
+    restarts: list[str] = []
 
     def open_link() -> Any:
         """The camera over MTP, as the CLI opens it; its USB product id goes into the report."""
@@ -138,21 +157,30 @@ def test_soak(env: Env, measure: Measure) -> None:
         ).start()
         threading.Thread(target=judge, args=(time.monotonic(),), daemon=True).start()
         try:
-            camwebcam.run(
-                lambda: cammovie.open_recorder(
-                    open_link, _say(lines), {}, journal=macptp.JOURNAL
-                ),
-                camwebcam.Decoder(1920),
-                latest,
-                report,
-                stop,
-                seconds=camwebcam.STOP_CAP + 120,  # the rule fails at its cap first
-                say=_say(lines),
-            )
+            for _ in range(RECOVERIES + 1):
+                try:
+                    camwebcam.run(
+                        lambda: cammovie.open_recorder(
+                            open_link, _say(lines), {}, journal=macptp.JOURNAL
+                        ),
+                        camwebcam.Decoder(1920),
+                        latest,
+                        report,
+                        stop,
+                        seconds=camwebcam.STOP_CAP
+                        + 120,  # the rule fails at its cap first
+                        say=_say(lines),
+                    )
+                    break
+                except cammovie.BatteryLevelWrong:
+                    # the firmware latched its level word; a cable-in restart clears it and the soak goes on
+                    restarts.append(_restart_camera(env, lines))
         finally:
             stop.set()
             server.shutdown()
-    saved = _save("soak", {"report": report.__dict__, "lines": lines})
+    saved = _save(
+        "soak", {"report": report.__dict__, "lines": lines, "restarts": restarts}
+    )
     _as_marks(env, saved["report"]["samples"], wall0)
     got = plan_lines("soak", soak_checks(saved["report"]))
     measure("W2-W9, W14 and RULE", got, {cid: True for cid in got})

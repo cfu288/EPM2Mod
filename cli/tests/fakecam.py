@@ -101,6 +101,8 @@ class FakeCamera:
         self.usb = "storage"
         self.psave_answer = "MS. [prm]: status=0000"
         self.restarts = True
+        #: the firmware's battery level word and vbat8; a restart sets the level to 100 again (camera 2026-12-15)
+        self.battery_level, self.vbat8 = 0x64, 0xB7
         #: how many connection attempts fail after a restart, as the camera starts again
         self.down = 0
         #: RAM that peek reads, by start address (the Debug Log's rings: camrun.RINGS); other RAM reads 0
@@ -168,6 +170,7 @@ class FakeCamera:
             self.settings[info] = [value, value]
         self.usb = "mtp" if self.flash.get(82) == 4 else "storage"
         self.down = max(self.down, 3)
+        self.battery_level = 0x64
 
     def open(self, mode: str) -> FakeLink:
         """A connection in USB class ``mode``, as ``camlink.connect`` makes one.
@@ -297,8 +300,8 @@ class FakeLink:
             "sdk api A27": "CameraCommon::getTemperatureState, 1\nCAMERA_TEMP_SAFE",
             # the battery, the heap and the counters, in the camera's answer forms (camera 2026-12-13, lab 2026-12-14,
             # docs/dev/camera-shell.md); the shutter count is the photos taken
-            "pwr level": "Level : 00000064\n",
-            "pwr vbat": "vbat16 : 000002DF\nvbat8  : 000000B7\n",
+            "pwr level": f"Level : {self.camera.battery_level:08X}\n",
+            "pwr vbat": f"vbat16 : {self.camera.vbat8 * 4 + 3:08X}\nvbat8  : {self.camera.vbat8:08X}\n",
             "sc heapshow": "small_bm[00]  : 0xffffffc6 0x00000000\nlarge_bm[00]  : 0x0000000f\nmiddle_bm[00] : 0x00000001 0x80000000\n",
             "sdk api l06": f"API_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_RELEASE   0x{self.camera.number - 100:08X}\n"
             "API_SUCCESS\nMaintenance::getMaintenanceData 0x00000000 API_MAINTENANCE_STROBE    0x00000000\nAPI_SUCCESS",

@@ -154,6 +154,29 @@ def test_a_saved_record_restores_on_a_new_session(tmp_path: Path, monkeypatch: p
     assert camera.settings[25] == [0, 0]
 
 
+def test_a_latched_battery_level_is_cleared_by_a_restart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Mac run 020: the level word read 1 with vbat8 0xD6 and every start was refused for 1 h 45 min. The session
+    restarts the camera with the cable in (prm psave 8, file reboot) and marks both readings."""
+    camera = camera_with(s82=(4, 4))
+    camera.flash[82], camera.usb = 4, "mtp"
+    camera.battery_level, camera.vbat8 = 1, 0xD6
+    monkeypatch.setattr(envs.CameraEnv, "opener", lambda self, mode: camera.open(mode))
+    env = _env(camera, tmp_path, monkeypatch)
+    assert camera.battery_level == 0x64
+    events = [mark["event"] for mark in env.marks]
+    assert "battery level 1 with vbat8 0xD6: restart" in events
+    assert any(e.startswith("battery after the restart: Battery(level=100") for e in events)
+
+
+def test_a_low_battery_is_not_restarted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A level of 1 with a low voltage is a real low battery: no restart."""
+    camera = FakeCamera()
+    camera.battery_level, camera.vbat8 = 1, 0x90
+    env = _env(camera, tmp_path, monkeypatch)
+    assert camera.battery_level == 1
+    assert not any("restart" in mark["event"] for mark in env.marks)
+
+
 def test_the_default_build_is_the_one_the_camera_reports(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Run 1 needed --build webcam-6: with no --build the camera's label names the build; an unknown or shared label
     stops the session before the camera is used."""

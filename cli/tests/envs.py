@@ -471,6 +471,7 @@ class CameraEnv(Env):
         self.connects = 1
         self.found = self.mode  # the USB mode the session gives back at its end
         self.switch("mtp")
+        self.recover_battery()
         camrecipes.start_shooting(self.cam)
         #: the full menu's remembered place at the session's start: close() puts it back (the walks and the
         #: menu-home step before each script move it)
@@ -481,6 +482,34 @@ class CameraEnv(Env):
         self.results: dict[str, ScriptResult] = {}
         #: the settings table before and after each script (SETS)
         self.tables: dict[str, tuple[str, str]] = {}
+
+    def recover_battery(self) -> None:
+        """Restart the camera with the cable in when its battery level word disagrees with the voltage.
+
+        The firmware latched the level at 1 while vbat8 read 0xD6 (Mac run 020, 2026-12-15) and then refused the
+        shutter; ``prm psave 8`` with ``file reboot`` brought it back to 100. Both readings go in the marks.
+        """
+        from epm2mod import cammovie
+
+        if self.cam is None:  # Storage with no shell here: nothing to read
+            return
+        cam = self.cam
+        try:
+            battery = camrecipes.read_battery(cam)
+        except camprim.ReplyError:
+            return  # unreadable: the session's own checks say so
+        if (
+            battery.level >= cammovie.BATTERY_MIN
+            or battery.vbat8 < cammovie.VBAT8_CHARGED
+        ):
+            return
+        self.mark(
+            f"battery level {battery.level} with vbat8 0x{battery.vbat8:X}: restart"
+        )
+        with self.lock:
+            self.link = camrecipes.restart_camera(cam, "mtp", self.opener)
+            self.cam = camrecipes.Cam(self.link, say=self.said.append)
+        self.mark(f"battery after the restart: {camrecipes.read_battery(self.cam)}")
 
     def opener(self, mode: str) -> Any:
         """A new link in USB mode ``mode`` (``camlink.connect``)."""
@@ -514,6 +543,7 @@ class CameraEnv(Env):
         """
         from epm2mod import camprim
 
+        self.recover_battery()
         self.mark("link released")
         with self.lock:
             with contextlib.suppress(Exception):  # the link may be gone already
