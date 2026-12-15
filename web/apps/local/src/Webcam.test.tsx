@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
 
 /** A fake `epm2mod serve` with a webcam: Start makes it stream, Stop stops it; `status` can be set by a test. */
-function server(first = 'idle', error = '') {
+function server(first = 'idle', error = '', viewers = 0) {
   const sent: unknown[] = []
   let status = first
   const reply = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200 }))
@@ -24,6 +24,7 @@ function server(first = 'idle', error = '') {
           status,
           error,
           fps: status === 'streaming' ? 29.9 : 0,
+          viewers: status === 'streaming' ? viewers : 0,
           width: 1280,
           address: 'http://127.0.0.1:8484',
           problem: error.startsWith('this camera runs') ? 'firmware' : '',
@@ -66,6 +67,27 @@ it('starts the webcam from the first screen, shows it live, and stops it', async
     { action: 'start', width: 640 },
     { action: 'stop', width: 640 },
   ])
+})
+
+it('says Copied on the last copied address only, and keeps the address once OBS receives the picture', async () => {
+  server('streaming')
+  const user = userEvent.setup()
+  const { unmount } = render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
+  await user.click(await screen.findByText('OBS still shows black after 10 seconds?'))
+  const [first, last] = screen.getAllByRole('button', { name: 'Copy' }) as [HTMLElement, HTMLElement]
+  await user.click(first)
+  expect(first).toHaveTextContent('Copied')
+  await user.click(last)
+  expect(last).toHaveTextContent('Copied')
+  expect(first).toHaveTextContent('Copy')
+  unmount()
+  server('streaming', '', 1)
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Use the camera as a webcam' }))
+  expect(await screen.findByText('OBS shows the picture.')).toBeInTheDocument()
+  expect(screen.getByText('http://127.0.0.1:8484/stream.mjpg')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Cop/ })).toBeInTheDocument()
 })
 
 it('says when the cable is out, and what the server says went wrong', async () => {
@@ -126,9 +148,7 @@ it("X4, X5, X7, X8, X12, X17, X18: the entry and the steps before Start, in the 
   expect(page).toContain('MENU, Custom Menu, tab U, USB Mode, Auto')
   expect(page).toContain('Menu Display, Custom Menu Display, On')
   expect(page).toContain('If you chose Storage by mistake, unplug the cable')
-  expect(page).toMatch(
-    /in Zoom, the arrow next to Start Video; in Meet, Settings, then Video; in FaceTime, the Video menu/,
-  )
+  expect(page).not.toMatch(/Zoom|Meet|Virtual Camera/)
 })
 
 it("X5: a camera without the webcam firmware gets a button to this installer's firmware", async () => {

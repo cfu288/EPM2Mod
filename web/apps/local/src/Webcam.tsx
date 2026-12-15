@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useState } from 'react'
+import { useCallback, useEffect, useReducer, useSyncExternalStore } from 'react'
 import { REPO } from '@epm2mod/ui'
 import { api } from './api'
 import {
@@ -144,13 +144,13 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
             camera: MENU, Setup Menu, Firmware.
           </li>
           <li>
-            The camera does not charge over USB. For a long call, start with a full battery. During the stream the
+            The camera does not charge over USB. For a long session, start with a full battery. During the stream the
             camera&apos;s screen stays dark to save the battery.
           </li>
         </ul>
       )}
 
-      {!unavailable && state.problem !== 'firmware' && (
+      {!unavailable && (
         <ol className="list-decimal space-y-4 pl-5">
           {hasDevice(state) && (
             <li className="space-y-3">
@@ -232,62 +232,37 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
                   <p className="text-ink-soft text-sm">
                     {hasDevice(state)
                       ? 'To change the size or go back, select Stop first. Stop ends the picture in the call until you select Start again.'
-                      : 'To change the size or go back, select Stop first. Stop ends the picture in OBS and in the call until you select Start again.'}
+                      : 'To change the size or go back, select Stop first. Stop ends the picture in OBS until you select Start again.'}
                   </p>
                 )}
               </li>
             </>
           )}
-          {hasDevice(state) ? null : state.status === 'streaming' && state.viewers > 0 ? (
-            <li>OBS shows the picture.</li>
-          ) : state.obsSeen ? (
-            <li>OBS is set up: it keeps its setup, and shows the picture again after Start.</li>
+          {hasDevice(state) ? null : state.obsSeen ? (
+            <li className="space-y-2">
+              <ObsSet state={state} />
+            </li>
           ) : (
             <li className="space-y-3">
               <ObsSteps state={state} />
             </li>
           )}
-          {!hasDevice(state) && (
-            <li className="space-y-2">
-              <p>Use the picture in Zoom or Meet:</p>
-              <ol className="list-[lower-alpha] space-y-2 pl-5">
-                <li>In OBS, find the box named Controls at the bottom right and select Start Virtual Camera.</li>
-                <li>
-                  The first time, OBS shows how to allow its virtual camera in System Settings: follow those steps, then
-                  select Start Virtual Camera again.
-                </li>
-                <li>
-                  In the call, choose OBS Virtual Camera as the camera: in Zoom, the arrow next to Start Video; in Meet,
-                  Settings, then Video; in FaceTime, the Video menu. If it is not in the list, quit the call app and
-                  open it again.
-                </li>
-              </ol>
-            </li>
-          )}
         </ol>
       )}
 
-      {hasDevice(state) && !moving && state.problem !== 'firmware' && (
+      {hasDevice(state) && !moving && (
         <details className="space-y-3">
           <summary className="cursor-pointer underline">For OBS Studio</summary>
-          {state.status === 'streaming' && state.viewers > 0 ? (
-            <p>OBS shows the picture.</p>
-          ) : state.obsSeen ? (
-            <p>OBS is set up: it keeps its setup, and shows the picture again after Start.</p>
-          ) : (
-            <ObsSteps state={state} />
-          )}
+          {state.obsSeen ? <ObsSet state={state} /> : <ObsSteps state={state} />}
         </details>
       )}
 
-      {state.problem !== 'firmware' && (
-        <div>
-          <button type="button" onClick={onBack} disabled={live} className={secondary}>
-            Back to the installer
-          </button>
-          {live && <p className="mt-2">Select Stop first to go back.</p>}
-        </div>
-      )}
+      <div>
+        <button type="button" onClick={onBack} disabled={live} className={secondary}>
+          Back to the installer
+        </button>
+        {live && <p className="mt-2">Select Stop first to go back.</p>}
+      </div>
     </section>
   )
 }
@@ -547,9 +522,40 @@ function plugStep(status: WebcamState['status']): string {
   }
 }
 
+/** OBS once it has received the picture: its state, and the address again for another scene. */
+function ObsSet({ state }: { state: WebcamState }) {
+  return (
+    <>
+      <p>
+        {state.status === 'streaming' && state.viewers > 0
+          ? 'OBS shows the picture.'
+          : 'OBS is set up: it keeps its setup, and shows the picture again after Start.'}
+      </p>
+      <Address label="Media Source address" value={`${state.address}/stream.mjpg`} />
+    </>
+  )
+}
+
+// The address copied last: only its button says Copied, for 2 seconds.
+let copiedValue = ''
+let copiedTimer = 0
+const copiedListeners = new Set<() => void>()
+function setCopied(value: string) {
+  copiedValue = value
+  copiedListeners.forEach((listener) => {
+    listener()
+  })
+}
+function subscribeCopied(listener: () => void) {
+  copiedListeners.add(listener)
+  return () => {
+    copiedListeners.delete(listener)
+  }
+}
+
 /** An address for OBS, with a button that copies it; the button says Copied for 2 seconds. */
 function Address({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false)
+  const copied = useSyncExternalStore(subscribeCopied, () => copiedValue === value)
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm font-bold">{label}:</span>
@@ -560,9 +566,10 @@ function Address({ label, value }: { label: string; value: string }) {
         onClick={() => {
           navigator.clipboard.writeText(value).then(
             () => {
-              setCopied(true)
-              window.setTimeout(() => {
-                setCopied(false)
+              setCopied(value)
+              window.clearTimeout(copiedTimer)
+              copiedTimer = window.setTimeout(() => {
+                setCopied('')
               }, 2000)
             },
             () => undefined,

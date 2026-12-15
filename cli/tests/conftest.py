@@ -229,6 +229,8 @@ def pytest_runtest_makereport(
     reason = ""
     if main.failed and hasattr(main.longrepr, "reprcrash"):
         reason = str(main.longrepr.reprcrash.message)  # type: ignore[union-attr]
+    elif main.skipped and hasattr(main, "wasxfail"):
+        reason = f"xfail: {main.wasxfail}"  # an accepted known issue failed as expected
     elif main.skipped and isinstance(main.longrepr, tuple):
         reason = str(main.longrepr[2])
     result = {
