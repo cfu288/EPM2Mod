@@ -25,7 +25,7 @@ import envs
 from checks import Measure
 from envs import REPORTS, ROOT, Env
 
-from epm2mod import camlink, cammovie, camprim, camrecipes, camwebcam
+from epm2mod import camlink, cammovie, camprim, camrecipes, camwebcam, testplan
 
 WEBCAM = pytest.mark.skipif(
     sys.platform != "darwin", reason="the webcam runs on macOS only"
@@ -36,6 +36,11 @@ PORT, APP_PORT = 8484, 8899
 MOVIE_S = 20.0
 #: The longest wait for a webcam session to start (s): the first start of the app also installs PyAV.
 START_WAIT = 180.0
+#: The tethered session: its length (s) and the photos taken from the computer during the stream.
+TETHER_S, TETHER_SHOTS = 120, 2
+#: W13 (the stream is back within 5 s of each photo) failed at 5.07-5.50 s on webcam-5 and webcam-6; the owner
+#: accepted it as a known issue on 2026-12-15 (the release test plan's section Known issues).
+PAUSE_KNOWN = "known issue accepted by the owner on 2026-12-15: the stream comes back 5.07-5.50 s after a photo"
 
 
 def _say(lines: list[str]) -> Any:
@@ -69,6 +74,33 @@ def _save(name: str, record: dict[str, Any]) -> dict[str, Any]:
     path.write_text(json.dumps(record, indent=1, default=str))
     saved: dict[str, Any] = json.loads(path.read_text())
     return saved
+
+
+def plan_lines(name: str, checks: list[tuple[str, bool, str]]) -> dict[str, bool]:
+    """Write the checks' PASS and FAIL lines for ``epm2mod release record --read`` (REPORTS/NAME.read).
+
+    Returns:
+        {criterion: passed}, the value the check measures.
+    """
+    path = REPORTS / f"{name}.read"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(testplan.verdict_lines(checks)) + "\n")
+    return {cid: passed for cid, passed, _ in checks}
+
+
+def soak_checks(report: dict[str, Any]) -> list[tuple[str, bool, str]]:
+    """The release test plan's soak criteria of a saved soak report: W2-W9 and W14 (``camwebcam.verdicts``), RULE."""
+    samples = report["samples"]
+    rule = camwebcam.stop_rule(samples, samples[-1]["at"] if samples else 0.0)
+    return [v for v in camwebcam.verdicts(report) if v[0] != "W13"] + [
+        ("RULE", rule[0] == "pass", rule[1])
+    ]
+
+
+def empty_movies(link: Any) -> list[str]:
+    """The 0-byte MOV files on the card (a webcam session deletes its own at its end)."""
+    camprim.objsync(link)
+    return sorted(name for name, (_, size) in _movies(link).items() if size == 0)
 
 
 @WEBCAM
@@ -122,17 +154,61 @@ def test_soak(env: Env, measure: Measure) -> None:
             server.shutdown()
     saved = _save("soak", {"report": report.__dict__, "lines": lines})
     _as_marks(env, saved["report"]["samples"], wall0)
-    samples = saved["report"]["samples"]
-    rule = camwebcam.stop_rule(samples, samples[-1]["at"] if samples else 0.0)
-    measure("stop rule", rule, ("pass", rule[1]))
-    failed = [v for v in camwebcam.verdicts(saved["report"]) if not v[1]]
-    measure("webcam requirements that failed", failed, [])
+    got = plan_lines("soak", soak_checks(saved["report"]))
+    measure("W2-W9, W14 and RULE", got, {cid: True for cid in got})
+    measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
     worn = envs.budget(
         envs.BUDGETS["soak"],
         before,
         env.snapshot(),
     )
     measure("wear over budget", worn, [])
+
+
+@WEBCAM
+def test_tether(env: Env, measure: Measure) -> None:
+    """During a webcam session I take 2 photos from the computer: each lands in my folder, whole and once."""
+    env.need("cam")
+    folder = REPORTS / "tether"
+    report = REPORTS / "tether-session.json"
+    cli = ["uv", "run", "epm2mod", "camera", "webcam", "--port", str(PORT)]
+    cli += ["--seconds", str(TETHER_S), "--tether", str(folder)]
+    cli += ["--shoot", str(TETHER_SHOTS), "--report", str(report)]
+    with env.released():  # type: ignore[attr-defined]
+        done = subprocess.run(
+            cli, cwd=ROOT, capture_output=True, text=True, timeout=TETHER_S + 600
+        )
+    saved = _save(
+        "tether",
+        {
+            "status": done.returncode,
+            "stdout": done.stdout,
+            "stderr": done.stderr[-20000:],
+            "report": json.loads(report.read_text()) if report.exists() else None,
+        },
+    )
+    # the session's own PASS and FAIL lines are the tether checks; W13 is test_photo_pause's
+    lines = re.findall(r"^(PASS|FAIL)\s+(.+?)\s*$", saved["stdout"], re.M)
+    checks = {name: verdict for verdict, name in lines if name != "W13"}
+    measure(
+        "tether checks", checks, {name: "PASS" for name in checks} or {"any": "PASS"}
+    )
+    measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]
+
+
+@WEBCAM
+@pytest.mark.xfail(reason=PAUSE_KNOWN, strict=False)
+def test_photo_pause(measure: Measure) -> None:
+    """After each photo of test_tether, my stream comes back within 5 s (W13)."""
+    path = REPORTS / "tether.json"
+    if not path.exists():
+        pytest.skip("test_tether saved no session: run it first, in the same session")
+    session = json.loads(path.read_text())["report"]
+    w13 = [v for v in camwebcam.verdicts(session) if v[0] == "W13"] if session else []
+    if not w13:
+        w13 = [("W13", False, "the session took no photo")]
+    plan_lines("tether", w13)
+    measure("W13", "PASS" if w13[0][1] else w13[0][2], "PASS")
 
 
 def _movies(link: Any) -> dict[str, tuple[int, int]]:
@@ -311,3 +387,4 @@ def test_crash_restore(env: Env, measure: Measure, start: str) -> None:
     )
     measure("restore file after the next start", saved["journal_after"], False)
     measure("settings after", saved["after"], saved["before"])
+    measure("empty movie files on the card", empty_movies(env.link), [])  # type: ignore[attr-defined]

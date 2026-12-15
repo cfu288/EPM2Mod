@@ -1172,6 +1172,11 @@ BUDGETS = {
         "proves the webcam runs past the table wraps until the heat is flat",
         live_view_min=125,
     ),
+    "tether": Budget(
+        "proves a photo from the computer during the stream lands, and measures the pause (W13)",
+        shutter=2,
+        live_view_min=4,
+    ),
     "stress-2": Budget(
         "proves Preset MF's mode guards and Load Looks without a look pack",
         shutter=0,
