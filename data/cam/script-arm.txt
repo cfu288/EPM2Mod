@@ -1,6 +1,6 @@
-# Arm one run of the card's EPM2CMD.BIN over the USB cable, for the pinned build myset-panel-14 (`epm2mod camera run`;
+# Arm one run of the card's EPM2CMD.BIN over the USB cable, for the pinned build webcam-7-pin-hole-wb (`epm2mod camera run`;
 # docs/dev/camera-scripts.md, "Start a run with no key"). The camera is in USB mode Storage and the card's disk is not
-# mounted on the computer. The script checks the build label (EPM2Mod 2027.01.23; a unit test keeps it the pinned build's) and that the card's root holds
+# mounted on the computer. The script checks the build label (EPM2Mod 2027.02.15; a unit test keeps it the pinned build's) and that the card's root holds
 # EPM2CMD.BIN, sets USB Mode to Storage so that the next start from the cable asks nothing, then writes the stored
 # arm (setting 448 = 2, the stored and the current value) and reads it back. After it: pull the cable (the camera
 # switches off) and press ON/OFF. The run starts at live view.
@@ -12,8 +12,8 @@ expect EPM2CMD\.BIN
 save cls (\d+) +82 [^\n]*EPM2MEM\.BIN
 send file rawread -c {cls} 0
 expect 0000 \| 45 00 50 00 4d 00 32 00  4d 00 6f 00 64 00
-expect 0010 \| 32 00 30 00 32 00 37 00  2e 00 30 00 31 00 2e 00
-expect 0020 \| 32 00 33 00 00 00
+expect 0010 \| 32 00 30 00 32 00 37 00  2e 00 30 00 32 00 2e 00
+expect 0020 \| 31 00 35 00 00 00
 send app Get_CameraInfo 82
 # the owner's USB Mode, which script-after.txt writes back (recall usb)
 save usb value:(\d+)
