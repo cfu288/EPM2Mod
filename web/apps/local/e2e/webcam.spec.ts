@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 
 type Status = 'idle' | 'starting' | 'streaming' | 'waiting' | 'stopping' | 'stopped' | 'error'
+interface Device {
+  status: string
+  error: string
+  macos: number
+}
 
 // A one-pixel JPEG stands in for the camera's picture.
 const JPEG = Buffer.from(
@@ -13,17 +18,19 @@ async function fakeServer(page: Page) {
   const cam = {
     status: 'idle' as Status,
     error: '',
-    width: 1280,
+    width: 1920,
     fps: 0,
     viewers: 0,
     calls: 0,
+    paused: false,
+    warning: false,
     address: 'http://127.0.0.1:8484',
     problem: '',
     firmware: { need: '2026.12.20', installer: true },
   }
   const sent: unknown[] = []
-  // null: an app without the camera for calls (404), as on Linux or from a checkout
-  const device: { value: { status: string; error: string; macos: number } | null } = { value: null }
+  // null: an app without the camera for video apps (404), as from a checkout
+  const device: { value: Device | null } = { value: null }
   await page.route('/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/camera-device') {
@@ -45,7 +52,8 @@ async function fakeServer(page: Page) {
       if (route.request().method() === 'POST') {
         const body = route.request().postDataJSON() as { action: string; width: number }
         sent.push(body)
-        Object.assign(cam, body.action === 'start' ? { status: 'starting', width: body.width } : { status: 'stopped' })
+        if (body.action === 'start') Object.assign(cam, { status: 'starting', width: body.width })
+        if (body.action === 'stop') cam.status = 'stopped'
         return route.fulfill({ status: 202, json: cam })
       }
       return route.fulfill({ json: cam })
@@ -59,160 +67,133 @@ async function fakeServer(page: Page) {
 /** A screenshot once the buttons' colour transitions are over, with the mouse off every button. */
 async function shot(page: Page, name: string) {
   await page.mouse.move(0, 0)
-  await page.waitForTimeout(400)
+  await page.waitForTimeout(300)
   await page.screenshot({ path: `test-results/webcam/${name}.png`, fullPage: true })
 }
 
-for (const width of [1280, 390]) {
-  test(`every state of the webcam page at ${String(width)} px`, async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await page.setViewportSize({ width, height: 900 })
-    const { cam, sent } = await fakeServer(page)
-    await page.goto('/#token=t0k3n')
-    await page.getByRole('button', { name: 'Use the camera as a webcam' }).click()
-    await expect(page.getByRole('status')).toHaveText('Not started. Do steps 1 and 2.')
-    await shot(page, `${String(width)}-1-idle`)
-    await page.getByRole('radio', { name: /Full HD/ }).check()
-    await page.getByRole('button', { name: 'Start' }).click()
-    await expect(page.getByRole('status')).toContainText('Starting the camera.')
-    await expect(page.getByText('Looking for the camera.')).toBeVisible()
-    await shot(page, `${String(width)}-2-starting`)
-    Object.assign(cam, { status: 'streaming', fps: 29.9 })
-    await expect(page.getByRole('status')).toContainText('OBS does not show the picture yet')
-    await expect(page.getByRole('img', { name: 'What the camera sees' })).toBeVisible()
-    await page.getByRole('button', { name: 'Copy', exact: true }).first().click()
-    await expect
-      .poll(() => page.evaluate<string>('navigator.clipboard.readText()'))
-      .toBe('http://127.0.0.1:8484/stream.mjpg')
-    await page.getByText('OBS still shows black after 10 seconds?').click()
-    await page.getByRole('button', { name: 'Copy', exact: true }).last().click()
-    await expect.poll(() => page.evaluate<string>('navigator.clipboard.readText()')).toBe('http://127.0.0.1:8484/')
-    await expect(page.getByRole('button', { name: 'Copied', exact: true })).toHaveCount(1)
-    await shot(page, `${String(width)}-3-live`)
-    cam.viewers = 1
-    await expect(page.getByRole('status')).toContainText('OBS is receiving the picture')
-    await expect(page.getByText('OBS shows the picture.')).toBeVisible()
-    await expect(page.getByText('http://127.0.0.1:8484/stream.mjpg')).toBeVisible()
-    await shot(page, `${String(width)}-4-obs`)
-    Object.assign(cam, { status: 'waiting', fps: 0, viewers: 0, error: '', problem: '' })
-    await expect(page.getByRole('status')).toContainText('The camera stopped answering')
-    await shot(page, `${String(width)}-5-unplugged`)
-    Object.assign(cam, { status: 'streaming', fps: 29.9, viewers: 1 })
-    await page.getByRole('button', { name: 'Stop' }).click()
-    await expect(page.getByRole('status')).toContainText('Stopped.')
-    await shot(page, `${String(width)}-6-stopped`)
-    // the server's own sentences (cli/src/epm2mod: macptp, cammovie)
-    Object.assign(cam, {
-      status: 'error',
-      error:
-        'no Olympus camera in USB mode MTP: unplug the cable, switch the camera off, plug the cable straight into this Mac (not into a hub or dock), switch the camera on, and on its USB screen press up or down to MTP, then press OK',
-    })
-    await expect(page.getByRole('status')).toContainText('Problem: No Olympus camera in USB mode MTP: unplug the cable')
-    await shot(page, `${String(width)}-6b-no-camera`)
-    Object.assign(cam, {
-      status: 'error',
-      error:
-        "battery low (pwr level 0x5): the camera does not charge over USB: unplug the cable, take the battery out, charge it in the camera's charger and put it back",
-    })
-    await expect(page.getByRole('status')).toContainText(
-      "charge it in the camera's charger and put it back. Then select Start.",
-    )
-    await shot(page, `${String(width)}-6c-low-battery`)
-    Object.assign(cam, {
-      status: 'error',
-      problem: 'firmware',
-      error:
-        'this camera runs EPM2Mod 2026.11.20, which has no webcam: write EPM2Mod 2026.12.20 to the card with this installer, update the camera from the card as its steps show, then plug the camera in again',
-    })
-    await expect(page.getByRole('status')).toContainText('write EPM2Mod 2026.12.20 to the card with this installer')
-    await expect(page.getByRole('button', { name: 'Write the webcam firmware to the card' })).toBeEnabled()
-    await shot(page, `${String(width)}-7-wrong-firmware`)
-    expect(sent).toEqual([
-      { action: 'start', width: 1920 },
-      { action: 'stop', width: 1920 },
-    ])
-  })
-}
+const ON: Device = { status: 'on', error: '', macos: 15 }
+const NO_CAMERA =
+  'no Olympus camera in USB mode MTP: unplug the cable, switch the camera off, plug the cable straight into this Mac (not into a hub or dock), switch the camera on, and on its USB screen press up or down to MTP, then press OK'
+const BATTERY =
+  "battery low (pwr level 0x5): the camera does not charge over USB: unplug the cable, take the battery out, charge it in the camera's charger and put it back"
+
+/** Every screen of DESIGN.md section 2: its name, the server's and the extension's state, and its line. */
+const STATES: { name: string; cam?: object; device?: Device | null; line: RegExp; settings?: boolean }[] = [
+  {
+    name: '01-firmware',
+    cam: { status: 'error', problem: 'firmware', error: 'old' },
+    device: ON,
+    line: /needs the webcam firmware: EPM2Mod 2026\.12\.20/,
+  },
+  {
+    name: '02-move',
+    device: { status: 'move', error: '', macos: 15 },
+    line: /move EPM2Mod to your Applications folder/,
+  },
+  { name: '03-turn-on', device: { status: 'off', error: '', macos: 15 }, line: /^Add the camera EPM2Mod E-PM2/ },
+  { name: '04-approve-macos15', device: { status: 'waiting', error: '', macos: 15 }, line: /^Allow the camera/ },
+  { name: '05-approve-macos14', device: { status: 'waiting', error: '', macos: 14 }, line: /^Allow the camera/ },
+  {
+    name: '06-ext-problem',
+    device: { status: 'error', error: 'failed: x (OSSystemExtensionError 13)', macos: 15 },
+    line: /needs your password/,
+  },
+  {
+    name: '07-new-copy',
+    device: { status: 'error', error: 'failed: x (OSSystemExtensionError 8)', macos: 15 },
+    line: /did not accept this copy/,
+  },
+  { name: '08-ready', device: ON, line: /Then choose EPM2Mod E-PM2 in your video app\.$/ },
+  { name: '09-ready-without-extension', device: null, line: /The address for OBS is under Settings\.$/ },
+  { name: '10-connecting', cam: { status: 'starting' }, device: ON, line: /^Connecting to the camera\.$/ },
+  {
+    name: '11-live-no-call',
+    cam: { status: 'streaming', fps: 29.9 },
+    device: ON,
+    line: /^Live\. Choose EPM2Mod E-PM2/,
+  },
+  {
+    name: '12-live-call',
+    cam: { status: 'streaming', fps: 29.9, calls: 1 },
+    device: ON,
+    line: /^Live in your call\.$/,
+  },
+  {
+    name: '13-live-obs-settings',
+    cam: { status: 'streaming', fps: 29.9, viewers: 1 },
+    device: null,
+    line: /^Live in OBS\.$/,
+    settings: true,
+  },
+  { name: '14-photo', cam: { status: 'streaming', paused: true, calls: 1 }, device: ON, line: /saving a photo/ },
+  { name: '15-warm', cam: { status: 'streaming', warning: true, calls: 1 }, device: ON, line: /camera is warm/ },
+  { name: '16-unplugged', cam: { status: 'waiting' }, device: ON, line: /stopped answering/ },
+  { name: '17-stopping', cam: { status: 'stopping' }, device: ON, line: /^Stopping\.$/ },
+  { name: '18-stopped', cam: { status: 'stopped' }, device: ON, line: /settings are as before.*starts it again/ },
+  {
+    name: '19-no-camera',
+    cam: { status: 'error', error: NO_CAMERA },
+    device: ON,
+    line: /^No Olympus camera in USB mode MTP\.$/,
+  },
+  {
+    name: '20-low-battery',
+    cam: { status: 'error', error: BATTERY },
+    device: ON,
+    line: /^Battery low\.$/,
+  },
+  { name: '21-ready-settings', device: ON, line: /video app\.$/, settings: true },
+]
 
 for (const width of [1280, 390]) {
-  test(`every state of the camera for Zoom, Meet and FaceTime at ${String(width)} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 })
-    const { cam, sent, device } = await fakeServer(page)
-    device.value = { status: 'move', error: '', macos: 15 }
-    await page.goto('/#token=t0k3n')
-    await page.getByRole('button', { name: 'Use the camera as a webcam' }).click()
-    const toggle = page.getByRole('switch', { name: 'Use in Zoom, Meet and FaceTime' })
-    await expect(page.getByText(/Drag the EPM2Mod icon onto the Applications/)).toBeVisible()
-    await expect(toggle).toHaveCount(0)
-    await expect(page.getByRole('status')).toHaveText('Not started. Do step 1 first.')
-    await shot(page, `${String(width)}-c1-move`)
-    device.value = { status: 'off', error: '', macos: 15 }
-    await expect(toggle).toBeEnabled()
-    await expect(page.getByText(/Start Virtual Camera/)).toHaveCount(0)
-    await shot(page, `${String(width)}-c2-off`)
-    await toggle.click()
-    await expect(page.getByText('Turning on.')).toBeVisible()
-    device.value.status = 'waiting'
-    await expect(page.getByRole('button', { name: 'Open System Settings' })).toBeVisible()
-    await expect(page.getByText(/Scroll down to Camera Extensions/)).toBeVisible()
-    await shot(page, `${String(width)}-c3-waiting-macos15`)
-    device.value.macos = 14
-    await expect(page.getByText(/System software from application EPM2Mod was blocked/)).toBeVisible()
-    await shot(page, `${String(width)}-c4-waiting-macos14`)
-    await page.getByRole('button', { name: 'Open System Settings' }).click()
-    device.value = { status: 'on', error: '', macos: 15 }
-    await expect(page.getByText('On. If a call app is open, make it see the camera:')).toBeVisible()
-    await shot(page, `${String(width)}-c5-on`)
-    Object.assign(cam, { status: 'streaming', fps: 29.9 })
-    await expect(page.getByRole('status')).toHaveText('Live. In your call, choose EPM2Mod E-PM2 as the camera:')
-    await shot(page, `${String(width)}-c6-live-no-call`)
-    Object.assign(cam, { calls: 1 })
-    await expect(page.getByRole('status')).toHaveText(
-      'Live. Your call is receiving the picture. When you are done, select Stop.',
-    )
-    await shot(page, `${String(width)}-c7-live-call`)
-    cam.viewers = 1
-    await page.getByText('For OBS Studio').click()
-    await expect(page.getByText('OBS shows the picture.')).toBeVisible()
-    await expect(page.getByText('http://127.0.0.1:8484/stream.mjpg')).toBeVisible()
-    await shot(page, `${String(width)}-c7b-live-call-obs`)
-    cam.viewers = 0
-    await page.getByText('For OBS Studio').click()
-    Object.assign(cam, { status: 'idle', fps: 0, calls: 0 })
-    device.value = {
-      status: 'error',
-      error: 'failed: The operation couldn’t be completed. (OSSystemExtensionError 8)',
-      macos: 15,
-    }
-    await expect(page.getByText(/^Problem: Your Mac did not accept/)).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Download EPM2Mod again' })).toHaveAttribute(
-      'href',
-      'https://github.com/cfu288/EPM2Mod/releases/latest',
-    )
-    await shot(page, `${String(width)}-c8-error`)
-    device.value = { status: 'on', error: '', macos: 15 }
-    await expect(toggle).toBeChecked()
-    await toggle.click()
-    await expect(page.getByText('Turning off.')).toBeVisible()
-    device.value.status = 'off'
-    await expect(toggle).not.toBeChecked()
-    await expect(page.getByText(/To use the camera in Zoom, Meet or FaceTime again, check this box/)).toBeVisible()
-    await expect(page.getByRole('status')).toHaveText(
-      'EPM2Mod E-PM2 is removed. If Zoom is open, select Zoom > Quit Zoom (FaceTime: FaceTime > Quit FaceTime; Meet: reload its tab) so the camera leaves its list.',
-    )
-    await shot(page, `${String(width)}-c9-removed`)
-    device.value = { status: 'move', error: '', macos: 15 }
-    await page.getByRole('button', { name: 'Close EPM2Mod' }).click()
-    await expect(page.getByRole('heading', { name: 'EPM2Mod is closed' })).toBeVisible()
-    await expect(page.getByText(/Open Finder, select Applications, and open EPM2Mod/)).toBeVisible()
-    await shot(page, `${String(width)}-c10-closed`)
-    device.value = { status: 'error', error: 'failed: x (OSSystemExtensionError 8)', macos: 15 }
-    await page.reload()
-    await page.getByRole('button', { name: 'Use the camera as a webcam' }).click()
-    await expect(page.getByText(/^Problem: Your Mac did not accept/)).toBeVisible()
-    await page.getByRole('button', { name: 'Close EPM2Mod' }).click()
-    await expect(page.getByText(/If your Mac asks, select Replace/).first()).toBeVisible()
-    await shot(page, `${String(width)}-c11-closed-after-problem`)
-    expect(sent).toEqual([{ action: 'on' }, { action: 'settings' }, { action: 'off' }])
-  })
+  for (const state of STATES) {
+    test(`${state.name} at ${String(width)} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      const { cam, device } = await fakeServer(page)
+      Object.assign(cam, state.cam ?? {})
+      device.value = state.device === undefined ? null : state.device && { ...state.device }
+      await page.goto('/#token=t0k3n')
+      await page.getByRole('button', { name: 'Use the camera as a webcam' }).click()
+      await expect(page.getByRole('status')).toHaveText(state.line)
+      // A1: at most one primary button on every screen
+      expect(await page.locator('main button.bg-ink').count()).toBeLessThanOrEqual(1)
+      if (state.settings) await page.getByText('Settings and OBS address').click()
+      await shot(page, `${String(width)}-${state.name}`)
+    })
+  }
 }
+
+test('Start, Copy and Stop send what the server needs', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { cam, sent, device } = await fakeServer(page)
+  device.value = { ...ON }
+  await page.goto('/#token=t0k3n')
+  await page.getByRole('button', { name: 'Use the camera as a webcam' }).click()
+  await page.getByText('Settings and OBS address').click()
+  await page.getByRole('radio', { name: /^HD/ }).check()
+  await page.getByRole('button', { name: 'Start' }).click()
+  await expect(page.getByRole('status')).toHaveText('Connecting to the camera.')
+  Object.assign(cam, { status: 'streaming', fps: 29.9 })
+  await expect(page.getByRole('img', { name: 'What the camera sees' })).toBeVisible()
+  await page.getByRole('button', { name: 'Copy', exact: true }).first().click()
+  await expect
+    .poll(() => page.evaluate<string>('navigator.clipboard.readText()'))
+    .toBe('http://127.0.0.1:8484/stream.mjpg')
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await expect(page.getByRole('status')).toContainText('Stopped.')
+  expect(sent).toEqual([
+    { action: 'size', width: 1280 },
+    { action: 'start', width: 1280 },
+    { action: 'stop', width: 1280 },
+  ])
+})
+
+test('the closed screen after Close EPM2Mod', async ({ page }) => {
+  const { device } = await fakeServer(page)
+  device.value = { status: 'move', error: '', macos: 15 }
+  await page.goto('/#token=t0k3n')
+  await page.getByRole('button', { name: 'Use the camera as a webcam' }).click()
+  await page.getByRole('button', { name: 'Close EPM2Mod' }).click()
+  await expect(page.getByRole('heading', { name: 'EPM2Mod is closed' })).toBeVisible()
+  await shot(page, '1280-22-closed')
+})
