@@ -1131,10 +1131,12 @@ def sample(
             "features": list(features),
         }
     )
-    if level and int(level.group(1)) < BATTERY_MIN:
-        refusal = battery_refusal(
-            int(level.group(1)), int(vbat8.group(1), 16) if vbat8 else 0
+    if level and int(level.group(1)) < BATTERY_MIN and not vbat8:
+        line(
+            "battery unknown: the level is low and vbat8 is unreadable; the session goes on"
         )
+    elif level and vbat8 and int(level.group(1)) < BATTERY_MIN:
+        refusal = battery_refusal(int(level.group(1)), int(vbat8.group(1), 16))
         line(f"battery: {refusal}; ending the session")
         raise refusal
     if reading is None:
