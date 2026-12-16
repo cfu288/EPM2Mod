@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useReducer, useState } from 'react'
-import { ArrowDownTrayIcon, ArrowPathIcon } from '@heroicons/react/20/solid'
+import { ArrowDownTrayIcon, ArrowPathIcon, ChevronRightIcon } from '@heroicons/react/20/solid'
 import {
   choicesOf,
   filmById,
@@ -544,7 +544,7 @@ function Installer(props: {
   state: State
   dispatch: (action: Action) => void
   onTether: () => void
-  onLock: (on: boolean) => void
+  onLock: (why: '' | 'busy') => void
   onBackToWebcam?: () => void
 }) {
   const looks = useLooks(presetSlots)
@@ -555,7 +555,7 @@ function Installer(props: {
   const running = job !== null && !job.done
   const { onLock } = props
   useEffect(() => {
-    onLock(running)
+    onLock(running ? 'busy' : '')
   }, [onLock, running])
   const flow = FLOWS[firmware]
   const fail = (error: unknown) => {
@@ -767,7 +767,7 @@ async function probe(): Promise<{ webcamHere: boolean; suggest: Suggest }> {
 
 /** The header's switch to the other mode; grayed, with its reason, while something runs. */
 function ModeSwitch({ mode, onSwitch }: { mode: ModeState; onSwitch: () => void }) {
-  if ((mode.mode !== 'firmware' && mode.mode !== 'webcam') || !mode.webcamHere) return null
+  if ((mode.mode !== 'firmware' && mode.mode !== 'webcam') || !mode.webcamHere || mode.locked === 'closed') return null
   const other = mode.mode === 'firmware' ? 'webcam' : 'firmware'
   const reason = mode.mode === 'webcam' ? 'Stop the webcam first' : 'Writing, please wait'
   return (
@@ -790,11 +790,16 @@ function Chooser({ suggest, onChoose }: { suggest: Suggest; onChoose: (mode: 'fi
       }}
       className={`hover:border-ink w-full border p-5 text-left ${mark ? 'border-ink border-2' : 'border-rule'}`}
     >
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-display text-xl font-extrabold">{title}</span>
-        {mark && <span className="bg-ink px-2 py-0.5 text-xs font-bold text-white">{mark}</span>}
+      <span className="flex items-center gap-x-4">
+        <span className="flex-1">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-display text-xl font-extrabold">{title}</span>
+            {mark && <span className="bg-ink px-2 py-0.5 text-xs font-bold text-white">{mark}</span>}
+          </span>
+          <span className="text-ink-soft mt-1 block">{line}</span>
+        </span>
+        <ChevronRightIcon aria-hidden="true" className="size-6 shrink-0" />
       </span>
-      <span className="text-ink-soft mt-1 block">{line}</span>
     </button>
   )
   return (
@@ -848,8 +853,8 @@ export default function App() {
     if (mode.mode !== 'loading') document.querySelector<HTMLElement>('main h1')?.focus()
   }, [mode.mode])
 
-  const onLock = useCallback((on: boolean) => {
-    dispatchMode({ type: 'lock', on })
+  const onLock = useCallback((why: ModeState['locked']) => {
+    dispatchMode({ type: 'lock', why })
   }, [])
 
   if (view === 'tether')

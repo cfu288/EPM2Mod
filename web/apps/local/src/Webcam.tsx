@@ -40,17 +40,24 @@ const message = (error: unknown) =>
       : String(error)
 
 /** The Webcam screen: the picture, one line, one button, Settings and Help. */
-export function Webcam({ onLock, onFirmware }: { onLock: (on: boolean) => void; onFirmware: () => void }) {
+export function Webcam({
+  onLock,
+  onFirmware,
+}: {
+  onLock: (why: '' | 'busy' | 'closed') => void
+  onFirmware: () => void
+}) {
   const [state, dispatch] = useReducer(reduceWebcam, initialWebcam, (s) => ({
     ...s,
     obsOnly: localStorage.getItem(OBS_ONLY) === '1',
   }))
   const live = running(state)
   const view = screen(state)
-  // a running session stops only with Stop: the header's switch waits for it
+  // a running session stops only with Stop: the header's switch waits until it has stopped; a closed app has none
+  const lock = view === 'closed' ? 'closed' : live || view === 'stopping' ? 'busy' : ''
   useEffect(() => {
-    onLock(live)
-  }, [onLock, live])
+    onLock(lock)
+  }, [onLock, lock])
 
   const poll = useCallback(() => {
     api.webcam().then(

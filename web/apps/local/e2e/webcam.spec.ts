@@ -192,12 +192,17 @@ test('Start, Copy and Stop send what the server needs', async ({ page, context }
   ])
 })
 
-test('the closed screen after Close EPM2Mod', async ({ page }) => {
-  const { device } = await fakeServer(page)
-  device.value = { status: 'move', error: '', macos: 15 }
-  await page.goto('/#token=t0k3n')
-  await page.getByRole('button', { name: /^Use as a webcam/ }).click()
-  await page.getByRole('button', { name: 'Close EPM2Mod' }).click()
-  await expect(page.getByRole('heading', { name: 'EPM2Mod is closed' })).toBeVisible()
-  await shot(page, '1280-22-closed')
-})
+for (const width of [1280, 390]) {
+  test(`the closed screen after Close EPM2Mod at ${String(width)} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const { device } = await fakeServer(page)
+    device.value = { status: 'move', error: '', macos: 15 }
+    await page.goto('/#token=t0k3n')
+    await page.getByRole('button', { name: /^Use as a webcam/ }).click()
+    await page.getByRole('button', { name: 'Close EPM2Mod' }).click()
+    await expect(page.getByRole('heading', { name: 'EPM2Mod is closed' })).toBeVisible()
+    // a closed app has no switch to the other mode
+    await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0)
+    await shot(page, `${String(width)}-22-closed`)
+  })
+}

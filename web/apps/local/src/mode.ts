@@ -11,8 +11,9 @@ export interface ModeState {
   /** This copy of the app can drive the camera as a webcam (the Mac app). */
   webcamHere: boolean
   suggest: Suggest
-  /** A session runs or a firmware job writes: the mode cannot change. */
-  locked: boolean
+  /** Why the mode cannot change now: a session runs or a firmware job writes (`busy`), or the user closed the app
+   * to move it (`closed`: the switch is gone); '' when it can. */
+  locked: '' | 'busy' | 'closed'
   /** Firmware mode was opened from the webcam's firmware screen: its last button leads back. */
   fromWebcam: boolean
 }
@@ -22,18 +23,19 @@ export type ModeAction =
   | { type: 'choose'; mode: 'firmware' | 'webcam' }
   | { type: 'switch' }
   | { type: 'firmwareForWebcam' }
-  | { type: 'lock'; on: boolean }
+  | { type: 'lock'; why: ModeState['locked'] }
 
 export const initialMode: ModeState = {
   mode: 'loading',
   webcamHere: false,
   suggest: '',
-  locked: false,
+  locked: '',
   fromWebcam: false,
 }
 
 /** The header's switch is offered: a mode is open, the webcam works here, and nothing is running. */
-export const canSwitch = (s: ModeState) => (s.mode === 'firmware' || s.mode === 'webcam') && s.webcamHere && !s.locked
+export const canSwitch = (s: ModeState) =>
+  (s.mode === 'firmware' || s.mode === 'webcam') && s.webcamHere && s.locked === ''
 
 /** The names the header and the browser tab show. */
 export const MODE_NAMES = { firmware: 'Firmware', webcam: 'Webcam' } as const
@@ -56,9 +58,9 @@ export function reduceMode(state: ModeState, action: ModeAction): ModeState {
       if (!canSwitch(state)) return state
       return { ...state, mode: state.mode === 'firmware' ? 'webcam' : 'firmware', fromWebcam: false }
     case 'firmwareForWebcam':
-      if (state.mode !== 'webcam' || state.locked) return state
+      if (state.mode !== 'webcam' || state.locked !== '') return state
       return { ...state, mode: 'firmware', fromWebcam: true }
     case 'lock':
-      return state.locked === action.on ? state : { ...state, locked: action.on }
+      return state.locked === action.why ? state : { ...state, locked: action.why }
   }
 }

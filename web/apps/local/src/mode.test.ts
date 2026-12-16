@@ -45,11 +45,11 @@ describe('the app mode (C12)', () => {
   })
 
   it('does not switch while locked, and switches again once unlocked (C9)', () => {
-    const locked = run(here, { type: 'choose', mode: 'webcam' }, { type: 'lock', on: true })
+    const locked = run(here, { type: 'choose', mode: 'webcam' }, { type: 'lock', why: 'busy' })
     expect(canSwitch(locked)).toBe(false)
     expect(reduceMode(locked, { type: 'switch' })).toBe(locked)
     expect(reduceMode(locked, { type: 'firmwareForWebcam' })).toBe(locked)
-    expect(reduceMode(reduceMode(locked, { type: 'lock', on: false }), { type: 'switch' }).mode).toBe('firmware')
+    expect(reduceMode(reduceMode(locked, { type: 'lock', why: '' }), { type: 'switch' }).mode).toBe('firmware')
   })
 
   it('goes to the installer for the webcam firmware and back (C7)', () => {
@@ -59,8 +59,14 @@ describe('the app mode (C12)', () => {
     expect(reduceMode(firmware, { type: 'firmwareForWebcam' })).toBe(firmware)
   })
 
+  it('does not switch from a closed app', () => {
+    const closed = run(here, { type: 'choose', mode: 'webcam' }, { type: 'lock', why: 'closed' })
+    expect(canSwitch(closed)).toBe(false)
+    expect(reduceMode(closed, { type: 'switch' })).toBe(closed)
+  })
+
   it('returns the same state for a lock that does not change', () => {
     const s = run(here)
-    expect(reduceMode(s, { type: 'lock', on: false })).toBe(s)
+    expect(reduceMode(s, { type: 'lock', why: '' })).toBe(s)
   })
 })

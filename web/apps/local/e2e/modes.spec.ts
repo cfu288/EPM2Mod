@@ -35,7 +35,8 @@ async function fakeServer(page: Page, opts: { webcam?: object | null; device?: s
     if (path === '/api/job') return route.fulfill({ json: job.value })
     if (path === '/api/tether') return route.fulfill({ json: { status: 'idle', folder: '', available: true } })
     if (path === '/api/make') {
-      job.value = { ...JOB, done: opts.jobDone === true, step: opts.jobDone === true ? 2 : 1 }
+      const { firmware } = route.request().postDataJSON() as { firmware: string }
+      job.value = { ...JOB, firmware, done: opts.jobDone === true, step: opts.jobDone === true ? 2 : 1 }
       return route.fulfill({ json: job.value })
     }
     if (path === '/api/webcam' && opts.webcam !== null)
@@ -157,8 +158,9 @@ for (const width of [1280, 390]) {
       await page.getByRole('button', { name: 'Install the webcam firmware' }).click()
       await expect(page).toHaveTitle('EPM2Mod Firmware')
       await expect(page.getByRole('heading', { name: 'Choose what to install' })).toBeVisible()
-      await page.getByRole('radio', { name: /Olympus original/ }).check()
       await page.getByRole('button', { name: 'Next' }).click()
+      await page.getByRole('button', { name: 'Use the default film simulations' }).click()
+      await expect(page.getByText('EPM2Mod is on the SD card.')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Back to the webcam' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Close the installer' })).toHaveCount(0)
       await common(page)
