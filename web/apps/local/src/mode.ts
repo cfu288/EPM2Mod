@@ -26,6 +26,7 @@ export type ModeAction =
   | { type: 'firmwareForWebcam' }
   | { type: 'lock'; why: ModeState['locked'] }
   | { type: 'suggest'; suggest: Suggest }
+  | { type: 'home' }
 
 export const initialMode: ModeState = {
   mode: 'loading',
@@ -64,6 +65,9 @@ export function reduceMode(state: ModeState, action: ModeAction): ModeState {
       return { ...state, mode: 'firmware', fromWebcam: true }
     case 'lock':
       return state.locked === action.why ? state : { ...state, locked: action.why }
+    case 'home':
+      // the webcam setup is done: back to the first screen, which now shows it set up
+      return state.mode === 'webcam' ? { ...state, mode: 'chooser', suggest: 'set-up' } : state
     case 'suggest':
       // the webcam was removed or set up while the chooser shows
       return state.suggest === action.suggest ? state : { ...state, suggest: action.suggest }

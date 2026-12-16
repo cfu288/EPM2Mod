@@ -19,9 +19,14 @@ struct MenuState: Equatable {
     var running: Bool = false
     /// The picture goes out: the icon is filled.
     var live: Bool = false
+    /// Start can work in this state (not with the wrong firmware).
+    var canStart: Bool = true
+    /// The camera's temperature while a session runs ("Camera about 31 °C"), else "".
+    var temperature: String = ""
 }
 
-let noCameraHint = "Switch it off, plug it in, switch it on, choose MTP"
+let noCameraHint = "Turn off, connect USB, turn on, and select MTP"
+let noCamera = "No camera connected"
 /// The stream's address for streaming apps (the server's stream, camwebcam.serve).
 let streamAddress = "http://127.0.0.1:8484/stream.mjpg"
 let sizes: [(width: Int, title: String)] = [
@@ -40,10 +45,14 @@ struct Item: Equatable {
 /// The menu's rows for a state and the settings: the status and its hint, Start or Stop, the settings, Open EPM2Mod…
 /// and Quit.
 func menuItems(_ state: MenuState, width: Int, mirror: Bool, login: Bool) -> [Item] {
-    var items = [Item(title: state.status, id: "", enabled: false)]
+    // the live picture, only while the picture goes out (Preview)
+    var items = state.live ? [Item(title: "", id: "preview", enabled: false)] : []
+    items.append(Item(title: state.status, id: "", enabled: false))
+    if !state.temperature.isEmpty { items.append(Item(title: state.temperature, id: "", enabled: false)) }
     if !state.hint.isEmpty { items.append(Item(title: state.hint, id: "", enabled: false)) }
     items.append(Item(title: "-", id: "-"))
-    items.append(Item(title: state.running ? "Stop" : "Start", id: state.running ? "stop" : "start"))
+    items.append(
+        Item(title: state.running ? "Stop" : "Start", id: state.running ? "stop" : "start", enabled: state.running || state.canStart))
     items.append(Item(title: "-", id: "-"))
     items.append(
         Item(
@@ -65,51 +74,78 @@ func menuItems(_ state: MenuState, width: Int, mirror: Bool, login: Bool) -> [It
 func menuState(server: [String: Any]?, cameraOnUSB: Bool, launching: Bool) -> MenuState {
     let status = server?["status"] as? String ?? ""
     if launching && !["starting", "streaming", "waiting", "stopping"].contains(status) {
-        return MenuState(status: "Connecting…", running: true)
+        return MenuState(status: "Connecting to camera…", running: true)
     }
     switch status {
     case "starting":
-        return MenuState(status: "Connecting…", running: true)
+        return MenuState(status: "Connecting to camera…", running: true)
     case "streaming":
         if server?["paused"] as? Bool == true {
-            return MenuState(status: "Paused: saving a photo", running: true, live: true)
+            return MenuState(status: "Paused while saving a photo", running: true, live: true)
         }
         if server?["warning"] as? Bool == true {
-            return MenuState(status: "Live: camera warm", hint: "Move it somewhere cooler", running: true, live: true)
+            return MenuState(
+                status: "Live: camera is warm", hint: "Choose Stop to let the camera cool down", running: true, live: true)
         }
         return MenuState(status: "Live", running: true, live: true)
     case "waiting":
-        return MenuState(status: "No camera", hint: "Check its cable and battery", running: true)
+        return MenuState(status: noCamera, hint: "Check the USB cable and battery", running: true)
     case "stopping":
-        return MenuState(status: "Stopping…", running: true)
+        return MenuState(status: "Stopping webcam…", running: true)
     case "error":
         return problem(
             error: server?["error"] as? String ?? "", kind: server?["problem"] as? String ?? "")
     default:
         return cameraOnUSB
-            ? MenuState(status: "Stopped", hint: "Starts when a video app uses EPM2Mod E-PM2")
-            : MenuState(status: "No camera", hint: noCameraHint)
+            ? MenuState(status: "Stopped", hint: "Select EPM2Mod E-PM2 in a video app to start")
+            : MenuState(status: noCamera, hint: noCameraHint)
     }
 }
 
 /// A session's error in a few words, and what to do.
 func problem(error: String, kind: String) -> MenuState {
     let text = error.lowercased()
-    if kind == "firmware" { return MenuState(status: "Needs webcam firmware", hint: "Open EPM2Mod… to install it") }
-    if kind == "heat" { return MenuState(status: "Camera too warm", hint: "Let it cool, then choose Start") }
-    if text.contains("no olympus camera") || text.contains("camera left") {
-        return MenuState(status: "No camera", hint: noCameraHint)
+    if kind == "firmware" {
+        return MenuState(
+            status: "Webcam firmware required", hint: "Choose Open EPM2Mod… to install the firmware", canStart: false)
     }
-    if text.hasPrefix("battery low") { return MenuState(status: "Battery low", hint: "Charge it in its charger, then choose Start") }
+    if kind == "heat" { return MenuState(status: "Camera is too hot", hint: "Let the camera cool down, then choose Start") }
+    if text.contains("no olympus camera") || text.contains("camera left") {
+        return MenuState(status: noCamera, hint: noCameraHint)
+    }
+    if text.hasPrefix("battery low") {
+        return MenuState(status: "Camera battery is low", hint: "Take the battery out and charge it in the charger")
+    }
     if text.contains("webcam's address") {
-        return MenuState(status: "Another program uses the webcam", hint: "Quit it, then choose Start")
+        return MenuState(status: "Webcam address in use", hint: "Quit the other app, then choose Start")
     }
     // the server's sentence is "cause: what to do": the cause, without the camera's values in brackets
     var cause = String(error.split(separator: ":", maxSplits: 1).first ?? "Problem")
     if let bracket = cause.firstIndex(of: "(") { cause = String(cause[..<bracket]) }
     cause = cause.trimmingCharacters(in: .whitespaces)
     if cause.count > 40 { cause = String(cause.prefix(39)) + "…" }
-    return MenuState(status: cause.prefix(1).uppercased() + cause.dropFirst(), hint: "Open EPM2Mod… for help")
+    return MenuState(status: cause.prefix(1).uppercased() + cause.dropFirst(), hint: "Choose Open EPM2Mod… for help")
+}
+
+/// The camera's temperature line from the session's samples, changed at most once a `interval`; "" without a value.
+/// The server's degrees are inferred from the body sensor, so the line says "about".
+struct Thermometer {
+    static let interval: TimeInterval = 60
+    private(set) var line = ""
+    private var at = Date.distantPast
+
+    mutating func update(_ celsius: Double?, now: Date = Date()) -> String {
+        guard let celsius else {
+            line = ""
+            at = .distantPast
+            return line
+        }
+        if line.isEmpty || now.timeIntervalSince(at) >= Self.interval {
+            line = String(format: "Camera about %.0f °C", celsius)
+            at = now
+        }
+        return line
+    }
 }
 
 /// macOS lists an Olympus E-PM2 in USB mode MTP (vendor 0x07B4, product 0x012F), as `macptp.camera_on_usb`.
@@ -242,6 +278,7 @@ final class Webcam {
     private var mirrorSent = false
     private var timer: Timer?
     private let usb: () -> Bool
+    private var thermometer = Thermometer()
 
     init(folder: URL, launchScript: URL, width: Int, port: UInt16 = 8484, usb: @escaping () -> Bool = cameraOnUSB) {
         self.folder = folder
@@ -257,7 +294,9 @@ final class Webcam {
     /// Start following the server, every second (a file read while none runs).
     func run() {
         tick()
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        RunLoop.main.add(timer, forMode: .common)  // also while the menu is open
+        self.timer = timer
     }
 
     var listening: Bool { doorbell.isOpen }
@@ -318,11 +357,13 @@ final class Webcam {
         if server == .none, let kept = state, kept["status"] as? String == "error" {
             // a server that ended in an error: its problem stays, unless it was no camera and one is there now
             let words = problem(error: kept["error"] as? String ?? "", kind: kept["problem"] as? String ?? "")
-            if words.status == "No camera" && usb() { shown = nil }
+            if words.status == noCamera && usb() { shown = nil }
         } else if server == .none {
             shown = nil
         }
-        let next = menuState(server: shown, cameraOnUSB: usb(), launching: launchedAt != nil || server == .starting)
+        var next = menuState(server: shown, cameraOnUSB: usb(), launching: launchedAt != nil || server == .starting)
+        let running = ["starting", "streaming", "waiting"].contains(shown?["status"] as? String ?? "")
+        next.temperature = thermometer.update(running ? shown?["celsius"] as? Double : nil)
         if next != menu {
             menu = next
             changed()
@@ -393,5 +434,65 @@ final class Webcam {
             let answer = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
             DispatchQueue.main.async { done(answer) }
         }.resume()
+    }
+}
+
+/// The menu's live picture: reads the server's stream as a preview (`?preview`: the server neither starts nor keeps a
+/// session for it) and hands on at most `fps` JPEGs a second on the main queue, until `stop`. The stream is already
+/// mirrored when Mirror is on.
+final class Preview {
+    let port: NWEndpoint.Port
+    let fps: Double
+    let onFrame: (Data) -> Void
+    private let queue = DispatchQueue(label: "io.github.cfu288.epm2mod.menubar.preview")
+    private var connection: NWConnection?
+    private var parser = MultipartParser()
+    private var last = Date.distantPast
+    /// Frames handed on since the last start (read on the main queue).
+    private(set) var frames = 0
+
+    init(port: UInt16 = 8484, fps: Double = 5, onFrame: @escaping (Data) -> Void) {
+        self.port = NWEndpoint.Port(rawValue: port)!
+        self.fps = fps
+        self.onFrame = onFrame
+    }
+
+    var reading: Bool { connection != nil }
+
+    func start() {
+        guard connection == nil else { return }
+        frames = 0
+        parser = MultipartParser()
+        let c = NWConnection(host: "127.0.0.1", port: port, using: .tcp)
+        connection = c
+        c.stateUpdateHandler = { [weak self] state in
+            guard case .ready = state else { return }
+            let request = "GET /stream.mjpg?preview HTTP/1.0\r\nHost: 127.0.0.1\r\nUser-Agent: EPM2Mod menu bar\r\n\r\n"
+            c.send(content: Data(request.utf8), completion: .contentProcessed { _ in })
+            self?.receive(c)
+        }
+        c.start(queue: queue)
+    }
+
+    func stop() {
+        connection?.cancel()
+        connection = nil
+    }
+
+    private func receive(_ c: NWConnection) {
+        c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] data, _, done, error in
+            guard let self, !done, error == nil else { return }
+            guard let parts = try? self.parser.feed(data ?? Data()) else { return }
+            // only the newest whole frame, and only `fps` of them a second: the rest are dropped unread
+            if let jpeg = parts.last, Date().timeIntervalSince(self.last) >= 1 / self.fps {
+                self.last = Date()
+                DispatchQueue.main.async {
+                    guard self.connection === c else { return }
+                    self.frames += 1
+                    self.onFrame(jpeg)
+                }
+            }
+            self.receive(c)
+        }
     }
 }
