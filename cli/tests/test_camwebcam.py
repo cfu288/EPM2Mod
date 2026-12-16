@@ -102,8 +102,9 @@ class Reader(unittest.TestCase):
         changing: no byte after it, which Apple's decoder refuses (task 036)."""
         ram = FakeRam()
         reader, frames = self.follow(ram, 10.0)
-        # the first wrap has no earlier read of the bytes after its frame: that one frame keeps them
-        self.assertLessEqual(reader.cuts["long"], 1)
+        # the first poll's wrap has no earlier read of the bytes after its frame: the stream starts after it
+        self.assertEqual(reader.cuts["long"], 0)
+        self.assertLessEqual(reader.cuts["dropped"], 1)
         self.assertGreater(reader.cuts["wrap"], 5)
         self.assert_exact(ram, frames, first_lap=60)
         self.assertEqual(reader.missed, 0)
@@ -148,8 +149,14 @@ class Reader(unittest.TestCase):
         reader.poll()
         reader.new_recording()
         ram.record(clock())
-        clock.wait(0.3)
-        self.assertEqual([f.number for f in reader.poll()][:1], [1])
+        numbers: list[int] = []
+        for _ in range(30):  # until the reader has seen the ring wrap and gives the held frames out
+            clock.wait(0.1)
+            numbers += [f.number for f in reader.poll()]
+        # the new numbers, from 1, or from after the ring's first wrap when the reader never read the ring's top
+        self.assertLess(numbers[0], 60)
+        self.assertEqual(numbers, list(range(numbers[0], numbers[-1] + 1)))
+        self.assertLessEqual(reader.cuts["dropped"], 1)
 
     def test_numbers_wrap_at_65536(self) -> None:
         """The encoder's frame numbers wrap at 65,536: the reader goes on with no frame lost (camera long3)."""
@@ -556,7 +563,7 @@ class Http(unittest.TestCase):
             say=lambda _: None, clock=clock, wait=clock.wait,
         )
         self.assertEqual(len(decoded), 1)
-        self.assertGreater(latest.count, 60)
+        self.assertGreater(latest.count, 30)  # from the first keyframe after the ring's first wrap
         self.assertEqual((report.width, report.height), (1920, 1080))
 
     def test_read_stream_waits_for_a_slow_start(self) -> None:
