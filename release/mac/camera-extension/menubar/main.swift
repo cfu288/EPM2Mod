@@ -17,6 +17,8 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var shot: (state: MenuState, file: String)?
     /// The login item is on (`EPM2Mod menubar status`).
     var login = false
+    /// The menu is open.
+    var open = false
     /// The live picture at the top of the menu, read only while the menu is open.
     let picture = NSImageView(frame: NSRect(x: 14, y: 6, width: 240, height: 135))
     lazy var preview = Preview { [weak self] jpeg in
@@ -60,8 +62,8 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         webcam.changed = { [weak self] in
             guard let self else { return }
             self.redraw()
-            // the picture stopped going out while the menu is open: stop reading it
-            if !self.shown.live { self.preview.stop() }
+            // the picture started or stopped going out while the menu is open
+            self.preview.follow(live: self.shown.live, menuOpen: self.open)
         }
     }
 
@@ -69,10 +71,12 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // opening the menu never starts the camera: the preview reads only a picture that already goes out
     func menuWillOpen(_ menu: NSMenu) {
-        if shown.live { preview.start() }
+        open = true
+        preview.follow(live: shown.live, menuOpen: true)
     }
 
     func menuDidClose(_ menu: NSMenu) {
+        open = false
         preview.stop()
         picture.image = nil
     }
@@ -201,7 +205,6 @@ let bar = MenuBar(webcam: webcam, mainApp: mainApp)
 let args = CommandLine.arguments
 if args.count >= 6, args[1] == "--menu-shot" {
     var state = MenuState(status: args[3], hint: args[4], running: args[5] == "running", live: args[3].hasPrefix("Live"))
-    state.canStart = !args[3].contains("firmware")
     state.temperature = args.count > 6 ? args[6] : ""
     bar.shot = (state, args[2])
 }
