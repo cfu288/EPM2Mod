@@ -69,7 +69,7 @@ jobs:
           shot live "Live" "" running "Camera about 31 °C"
           shot stopped "Stopped" "Select EPM2Mod E-PM2 in a video app to start" stopped
           shot no-camera "No camera connected" "Turn off, connect USB, turn on, and select MTP" stopped
-          shot connecting "Connecting to camera…" "" running
+          shot connecting "Connecting to camera…" "Keep the camera on and USB connected" running
           shot firmware "Webcam firmware required" "Choose Open EPM2Mod… to install the firmware" stopped
           shot battery "Camera battery is low" "Take the battery out and charge it in the charger" stopped
           shot warm "Live: camera is warm" "Choose Stop to let the camera cool down" running "Camera about 43 °C"
