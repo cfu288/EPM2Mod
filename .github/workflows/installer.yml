@@ -199,6 +199,8 @@ jobs:
         with:
           sparse-checkout: release/mac
           ref: ${{ inputs.ref }}
+          # the parent commit too: make-dmg.sh refuses a bundle version not greater than the parent's
+          fetch-depth: 2
           persist-credentials: false
       - name: Download the zip
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

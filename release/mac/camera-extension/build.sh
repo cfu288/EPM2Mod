@@ -5,7 +5,7 @@
 # and menubar-check (CI, no camera) and capture-check (a Mac with the camera extension on).
 #   build.sh OUT_DIR [VERSION]
 # OUT_DIR gets: EPM2Mod (the app's program, macOS 11+), io.github.cfu288.epm2mod.camera.extension.systemextension
-# (macOS 13+; its Info.plist has VERSION, default the UTC date and time, and the team prefix @TEAM@ for make-dmg.sh to
+# (macOS 13+; its Info.plist has VERSION, which make-dmg.sh sets from the commit's time, default the UTC date and time, and the team prefix @TEAM@ for make-dmg.sh to
 # fill), EPM2Mod Webcam.app (macOS 13+), reader-check, menubar-check and capture-check.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)

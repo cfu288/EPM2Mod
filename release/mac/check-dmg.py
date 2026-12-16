@@ -5,7 +5,9 @@
 Checks: the app's program is the Swift program (no AppleScript applet); the menu bar app is in
 Contents/Library/LoginItems with LSUIElement; the camera extension is in
 Contents/Library/SystemExtensions with the extension's Info.plist (SYSX, CMIOExtension) and a Mach service under its
-app group; the extension's entitlements (sandbox, network client, the app group); the signature verifies. With
+app group; the extension's entitlements (sandbox, network client, the app group); the app, extension and menu bar app share one
+bundle version made from the commit's time (macOS replaces an active extension only with another version); the
+signature verifies. With
 --signed (a release), also: a Developer ID signature with the hardened runtime on both, both provisioning profiles
 embedded, the app's install entitlement, and each entitlement of a restricted kind allowed by its profile.
 Exit 0: every check passed; 1: one failed (each failure is printed). Runs on Apple's Python 3.9, standard library only.
@@ -105,6 +107,12 @@ def check_app(app, signed):
     bar_info = plistlib.loads((menubar / "Contents/Info.plist").read_bytes()) if menubar.is_dir() else {}
     check(bar_info.get("CFBundleIdentifier") == "io.github.cfu288.epm2mod.menubar", f"the menu bar app is at {menubar.relative_to(app)}")
     check(bar_info.get("LSUIElement") is True, "the menu bar app has no Dock icon (LSUIElement)")
+    versions = [i.get("CFBundleVersion", "") for i in (info, ext_info, bar_info)]
+    parts = versions[0].split(".")
+    check(
+        len(set(versions)) == 1 and len(parts) == 3 and all(p.isdigit() for p in parts) and int(parts[1]) > 100,
+        f"one bundle version from the commit's time (YEAR.MMDD.HHMMSS) for the app, extension and menu bar app {versions}",
+    )
     bar_program = menubar / "Contents/MacOS" / bar_info.get("CFBundleExecutable", "-")
     check(bar_program.is_file(), "the menu bar app's program is there")
     verify = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True, text=True)

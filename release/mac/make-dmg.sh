@@ -39,7 +39,22 @@ mkdir -p "$WORK/dmg"
 # osacompile makes the app's bundle, Info.plist and icon; the Swift program replaces the AppleScript applet in it.
 osacompile -o "$APP" -e 'return'
 rm -rf "${APP:?}/Contents/MacOS/applet" "${APP:?}/Contents/Resources/Scripts"
-"$HERE/camera-extension/build.sh" "$WORK/swift" "${VERSION%%-*}"
+# One bundle version for the app, its camera extension and the menu bar app: the commit's time (UTC), as three
+# integers (YEAR.MMDD.HHMMSS). macOS replaces an active camera extension only with another version, and a later
+# commit's build has a greater one: the date alone gave every build of a day the same version (task 040, 2026-12-16).
+build_version() {  # a commit's version: build_version REV
+  t=$(git -C "$HERE" show -s --format=%ct "$1" 2>/dev/null) || return 1
+  date -u -r "$t" '+%Y %m%d %H%M%S' | awk '{ printf "%d.%d.%d", $1, $2, $3 }'
+}
+BUILD=${EPM2MOD_BUILD_VERSION:-$(build_version HEAD || date -u '+%Y %m%d %H%M%S' | awk '{ printf "%d.%d.%d", $1, $2, $3 }')}
+if LAST=$(build_version HEAD^); then
+  greater=$(printf '%s\n%s\n' "$LAST" "$BUILD" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
+  [ "$greater" = "$BUILD" ] && [ "$BUILD" != "$LAST" ] || {
+    echo "bundle version $BUILD is not greater than the parent commit's $LAST: macOS would keep the old extension" >&2
+    exit 1
+  }
+fi
+"$HERE/camera-extension/build.sh" "$WORK/swift" "$BUILD"
 cp "$WORK/swift/EPM2Mod" "$APP/Contents/MacOS/EPM2Mod"
 EXT_ID=io.github.cfu288.epm2mod.camera.extension
 EXT="$APP/Contents/Library/SystemExtensions/$EXT_ID.systemextension"
@@ -57,7 +72,7 @@ PLIST="$APP/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string io.github.cfu288.epm2mod "$PLIST"
 plutil -replace CFBundleExecutable -string EPM2Mod "$PLIST"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$PLIST"
-plutil -replace CFBundleVersion -string "${VERSION%%-*}" "$PLIST"
+plutil -replace CFBundleVersion -string "$BUILD" "$PLIST"
 xattr -cr "$APP"
 
 # The camera helper of the release zip (build-helper.sh) is signed ad hoc. Notarization accepts the disk image only
