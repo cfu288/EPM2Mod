@@ -2,7 +2,8 @@
 
 It writes the address line to start.log as `epm2mod serve` does, takes the stream's port (8484; the menu bar app must
 have freed it), answers GET and POST /api/webcam, and records each POST with whether it carried the token and the
-menu bar app's header. After a stop it ends, as a background server ends when its session is over.
+menu bar app's header. After a stop it ends, as a background server ends when its session is over. While the file
+start-error is in the records folder, a start fails with its text as the error, and the error stays after the stop.
 """
 
 import json
@@ -59,14 +60,19 @@ class Handler(BaseHTTPRequestHandler):
         marks = f"token={str(token).lower()} menubar={str(menubar).lower()}"
         extra = body.get("width", "") if "on" not in body else f"on={str(body['on']).lower()}"
         record(f"POST {body.get('action')} {extra} {marks}".replace("  ", " "))
-        if body.get("action") == "start":
+        failure = os.path.join(RECORD, "start-error")
+        if body.get("action") == "start" and os.path.exists(failure):
+            with open(failure) as text:
+                state.update(status="error", error=text.read().strip())
+        elif body.get("action") == "start":
             state.update(status="streaming", width=body.get("width", 1920))
         elif body.get("action") == "mirror":
             state["mirror"] = body.get("on") is True
         elif body.get("action") == "size":
             state["width"] = body.get("width")
         elif body.get("action") == "stop":
-            state["status"] = "stopped"
+            if state["status"] != "error":
+                state["status"] = "stopped"
             threading.Thread(target=end, daemon=True).start()
         self.answer()
 
