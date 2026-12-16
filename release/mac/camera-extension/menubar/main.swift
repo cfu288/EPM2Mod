@@ -5,6 +5,7 @@
 //   EPM2Mod Webcam --menu-shot FILE STATUS HINT RUNNING [TEMPERATURE]   (checks) open the menu with this state,
 //       capture the screen into FILE with screencapture (after EPM2MOD_SHOT_WAIT s, default 2), and quit
 import AppKit
+import ImageIO
 
 final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let webcam: Webcam
@@ -18,7 +19,14 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var login = false
     /// The live picture at the top of the menu, read only while the menu is open.
     let picture = NSImageView(frame: NSRect(x: 14, y: 6, width: 240, height: 135))
-    lazy var preview = Preview { [weak self] jpeg in self?.picture.image = NSImage(data: jpeg) }
+    lazy var preview = Preview { [weak self] jpeg in
+        // decoded at thumbnail size: the stream's frames are 1920 wide
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 480]
+        guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
+            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        else { return }
+        self?.picture.image = NSImage(cgImage: image, size: .zero)
+    }
 
     var shown: MenuState { shot?.state ?? webcam.menu }
 
@@ -43,7 +51,8 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let wait = ProcessInfo.processInfo.environment["EPM2MOD_SHOT_WAIT"] ?? "2"
             capture.arguments = ["-c", "sleep \(wait); /usr/sbin/screencapture -x \"$0\"; kill \(me)", shot.file]
             try? capture.run()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.item.button?.performClick(nil) }
+            // from a timer, not a main-queue block: the open menu's loop must still run main-queue blocks (Preview)
+            Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { _ in self.item.button?.performClick(nil) }
             return
         }
         refreshLogin()
