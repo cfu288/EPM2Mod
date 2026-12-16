@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from typing import Any
 
 from fake_encoder import Clock, FakeRam, FakeRecorder, StubDecoder
 from support import ROOT
@@ -485,6 +486,100 @@ class Close(unittest.TestCase):
         self.assertFalse(running.is_alive())
         self.assertEqual(webcam.status, "stopped")
         unloaded.assert_called_once_with()  # the app's quit unloads the camera agent
+
+
+
+class Reports(unittest.TestCase):
+    """Each session's report is saved when it ends, so it outlives a server that exits right after (camera task 035)."""
+
+    def newest(self, folder: str) -> dict[str, Any]:
+        """The newest saved report."""
+        files = sorted(Path(folder).glob("*.json"))
+        self.assertTrue(files)
+        loaded: dict[str, Any] = json.loads(files[-1].read_text())
+        return loaded
+
+    def test_auto_stop_then_exit_saves_a_complete_report(self) -> None:
+        """A video app closes the camera, the auto-stop begins and the server exits at once: the report holds the
+        whole session (ended no app, free bytes before and after, the end line)."""
+        import threading
+        from unittest import mock
+
+        webcam, _ = controller()
+        webcam.grace = 0.2
+        apps: list[serve.App] = []
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as saved:
+            webcam.reports = Path(saved)
+            (Path(folder) / "index.html").write_text("<!doctype html>")
+            real = serve.App
+
+            def made(webcam: W.Controller) -> serve.App:
+                apps.append(real(RepoPaths(ROOT), static=Path(folder), webcam=webcam))
+                return apps[-1]
+
+            with (
+                mock.patch.object(serve, "make_webcam", return_value=webcam),
+                mock.patch.object(serve, "app_owns_agent", return_value=False),
+                mock.patch.object(
+                    serve,
+                    "App",
+                    side_effect=lambda paths, webcam, device: made(webcam),
+                ),
+            ):
+
+                def run() -> None:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        serve.serve(mock.Mock(app=Path(folder)), browser=False, background=True)
+
+                running = threading.Thread(target=run)
+                running.start()
+                until(lambda: bool(apps))
+                try:
+                    webcam.listen()  # make_webcam's listen
+                    answer = Controller.call(self, webcam)  # type: ignore[arg-type]
+                    until(lambda: webcam.state()["status"] == "streaming")
+                    answer.close()
+                    until(lambda: any(t.startswith("auto-stop:") for _, t in webcam.report.lines))
+                finally:
+                    apps[0].quit.set()  # the server exits while the auto-stop runs, as in task 035
+                    running.join(15)
+            self.assertFalse(running.is_alive())
+            data = self.newest(saved)
+        self.assertEqual(data["state"]["status"], "stopped")
+        self.assertEqual(data["state"]["ended"], "no app")
+        report = data["report"]
+        self.assertIsNotNone(report["free_before"])
+        self.assertEqual(report["free_before"], report["free_after"])
+        lines = [text for _, text in report["lines"]]
+        for start in ("open: a video app", "auto-stop:", "end: recording stopped", "report: "):
+            self.assertTrue(any(line.startswith(start) for line in lines), start)
+
+    def test_an_error_saves_a_report(self) -> None:
+        """No camera: the session ends in an error, and its report is saved with the error."""
+        webcam, _ = controller(missing=True)
+        with tempfile.TemporaryDirectory() as saved:
+            webcam.reports = Path(saved)
+            webcam.start()
+            until(lambda: webcam.state()["status"] == "error")
+            assert webcam.thread is not None
+            webcam.thread.join(5)
+            data = self.newest(saved)
+        self.assertEqual(data["state"]["status"], "error")
+        self.assertIn("plug the cable in", data["state"]["error"])
+
+    def test_keeps_the_newest(self) -> None:
+        """Older reports go: the folder keeps the newest ``REPORTS_KEEP``."""
+        webcam, _ = controller()
+        with tempfile.TemporaryDirectory() as saved:
+            webcam.reports = Path(saved)
+            for n in range(W.REPORTS_KEEP + 5):
+                (Path(saved) / f"2026-01-01T00-00-{n:02d}Z.json").write_text("{}")
+            webcam.started = "2026-12-16T13-27-43Z"
+            webcam.save_report()
+            names = sorted(path.name for path in Path(saved).glob("*.json"))
+        self.assertEqual(len(names), W.REPORTS_KEEP)
+        self.assertEqual(names[0], "2026-01-01T00-00-06Z.json")
+        self.assertEqual(names[-1], "2026-12-16T13-27-43Z.json")
 
 
 class Firmware(unittest.TestCase):
