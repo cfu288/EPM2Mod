@@ -197,7 +197,8 @@ const grayHald = (curve: (v: number) => number) =>
 test('a HaldCLUT picture is read in the browser; one for linear pictures and a picture of the wrong size are refused', async ({
   page,
 }) => {
-  test.skip(!(await hasFirmwareTables(page.request)) && !existsSync(FIRMWARE), 'no tables and no firmware file here')
+  // made-up tables: reading a file needs no firmware, so the test runs in CI too
+  await page.route('**/lut/firmware-tables.json', (route) => route.fulfill({ json: SYNTHETIC_TABLES }))
   const lut = await openLutSectionReady(page)
   const generate = page.getByRole('button', { name: 'Generate film simulation from LUT' })
   // the gray curve of Kodak Portra 400 2 of the RawTherapee Film Simulation Collection: middle gray to 0.62
