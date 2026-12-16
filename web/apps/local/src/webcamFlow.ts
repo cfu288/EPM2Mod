@@ -207,43 +207,38 @@ export function line(s: WebcamState): string {
     case 'ext-problem':
       return deviceProblem(s.device.error)
     case 'turn-on':
-      return 'Add the camera EPM2Mod E-PM2 to Zoom, Meet and FaceTime. You do this once.'
+      return 'Add the camera EPM2Mod E-PM2 to your video apps. You do this once.'
     case 'ready':
-      return callsReady(s)
-        ? `${PLUG} Then choose EPM2Mod E-PM2 in your video app.`
-        : `${PLUG} Then select Start. The address for OBS is under Settings.`
+      return 'Ready'
     case 'connecting':
-      return 'Connecting to the camera.'
+      return 'Connecting…'
     case 'unplugged':
-      return 'The camera stopped answering. Check its cable and battery: the picture comes back by itself.'
+      return 'Camera disconnected: check its cable and battery'
     case 'photo':
-      return 'The picture paused: the camera is saving a photo. It comes back by itself.'
+      return 'Paused: the camera is saving a photo'
     case 'warm':
-      return 'Live. The camera is warm: move it somewhere cooler. EPM2Mod stops before it overheats.'
+      return 'Live: the camera is warm, move it somewhere cooler'
     case 'live':
-      if (s.calls > 0 && s.viewers > 0) return 'Live in your call and in OBS.'
-      if (s.calls > 0) return 'Live in your call.'
-      if (s.viewers > 0) return 'Live in OBS.'
-      return callsReady(s)
-        ? 'Live. Choose EPM2Mod E-PM2 as the camera in your video app.'
-        : 'Live. For OBS, copy the address under Settings.'
+      return 'Live'
     case 'stopping':
-      return 'Stopping.'
+      return 'Stopping…'
     case 'stopped':
-      return (
-        (s.ended === 'no app' ? 'Stopped: no app is using the camera. ' : 'Stopped. ') +
-        (callsReady(s)
-          ? "The camera's screen and settings are as before, and you can unplug it. A video app that chooses EPM2Mod E-PM2 starts it again."
-          : "The camera's screen and settings are as before, and you can unplug it.")
-      )
+      return 'Stopped'
     case 'problem':
       return problemParts(s.error)[0]
   }
 }
 
-/** The physical order that brings up the camera's USB screen (it shows only when plugged in while off). */
-const PLUG =
-  'Switch the camera off, plug it into this Mac and switch it on. On its USB screen, choose MTP and press OK.'
+/** The one small hint under the line: where the picture goes, while nothing receives it yet. */
+export function hint(s: WebcamState): string {
+  if (!['ready', 'live'].includes(screen(s)) || s.calls > 0 || s.viewers > 0) return ''
+  return callsReady(s)
+    ? 'In your video app, choose the camera EPM2Mod E‑PM2.' // a hyphen that does not break the name
+    : 'For a streaming app, copy the stream address under Settings.'
+}
+
+/** The webcam starts by itself when the screen opens on one of these. */
+export const AUTO_START: Screen[] = ['ready', 'stopped']
 
 /** A server sentence "cause: what to do" as a short line and the steps under it; no colon: the line alone. */
 export function problemParts(error: string): [string, string] {

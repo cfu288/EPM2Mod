@@ -9,7 +9,11 @@ export const secondary = 'btn justify-center px-6 py-3 text-base'
 export function Step({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
   return (
     <section aria-labelledby="step-title" className="space-y-6">
-      <h1 id="step-title" className="font-display text-3xl font-extrabold tracking-tight">
+      <h1
+        id="step-title"
+        tabIndex={-1}
+        className="font-display text-3xl font-extrabold tracking-tight focus:outline-none"
+      >
         {title}
       </h1>
       {children}
