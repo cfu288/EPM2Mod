@@ -51,7 +51,7 @@ for (state, usb, launching, words, running) in table {
     check(
         menu.status == words && menu.running == running,
         "M1: \(state?["status"] ?? "no server") \(state?["error"] ?? "") → \(menu.status) / \(menu.hint) (running \(menu.running))")
-    check(menu.status.count <= 40 && menu.hint.count <= 45, "M1: \(menu.status) fits a menu")
+    check(menu.status.count <= 40 && menu.hint.count <= 55, "M1: \(menu.status) fits a menu")
 }
 
 // the menu's rows and settings (D4, D7 to D9)

@@ -151,3 +151,8 @@ itself. Left for the owner: the step name "Allow the camera on this Mac" beside 
 existing setup screens), the helper's sentence "No Olympus camera in USB mode MTP.", Start enabled in the
 firmware state, and a hint while connecting.
 Measured on a CI runner (macos-15): the idle menu bar app holds 27.0 MB resident and used 0.20 s of CPU in 30 s.
+Round 4 (a new reviewer, the menu with Mirror, Start at Login and Copy Stream Address, tasks T5 to T10): every task
+passes. One major taken: the No camera hint gives the setup's order (switch it off, plug it in, switch it on, choose
+MTP). Minor taken: the Battery low hint says to charge it in its charger. Left for the owner: Start enabled in the
+problem states, a hint while connecting, and a hint that also names Start in the Stopped state.
+Measured on a CI runner after the settings were added: 27.0 MB resident, 0.15 s of CPU in 30 s, idle.

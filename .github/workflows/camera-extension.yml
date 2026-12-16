@@ -61,10 +61,10 @@ jobs:
           }
           shot live "Live" "" running
           shot stopped "Stopped" "Starts when a video app uses EPM2Mod E-PM2" stopped
-          shot no-camera "No camera" "Connect it and choose MTP on its screen" stopped
+          shot no-camera "No camera" "Switch it off, plug it in, switch it on, choose MTP" stopped
           shot connecting "Connecting…" "" running
           shot firmware "Needs webcam firmware" "Open EPM2Mod… to install it" stopped
-          shot battery "Battery low" "Charge it, then choose Start" stopped
+          shot battery "Battery low" "Charge it in its charger, then choose Start" stopped
           shot warm "Live: camera warm" "Move it somewhere cooler" running
           ls -l "$RUNNER_TEMP/shots"
       # The menu bar app's cost while it waits for a video app (no server runs then): memory and CPU after 30 s.

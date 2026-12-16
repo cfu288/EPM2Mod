@@ -21,7 +21,7 @@ struct MenuState: Equatable {
     var live: Bool = false
 }
 
-let noCameraHint = "Connect it and choose MTP on its screen"
+let noCameraHint = "Switch it off, plug it in, switch it on, choose MTP"
 /// The stream's address for streaming apps (the server's stream, camwebcam.serve).
 let streamAddress = "http://127.0.0.1:8484/stream.mjpg"
 let sizes: [(width: Int, title: String)] = [
@@ -100,7 +100,7 @@ func problem(error: String, kind: String) -> MenuState {
     if text.contains("no olympus camera") || text.contains("camera left") {
         return MenuState(status: "No camera", hint: noCameraHint)
     }
-    if text.hasPrefix("battery low") { return MenuState(status: "Battery low", hint: "Charge it, then choose Start") }
+    if text.hasPrefix("battery low") { return MenuState(status: "Battery low", hint: "Charge it in its charger, then choose Start") }
     if text.contains("webcam's address") {
         return MenuState(status: "Another program uses the webcam", hint: "Quit it, then choose Start")
     }
