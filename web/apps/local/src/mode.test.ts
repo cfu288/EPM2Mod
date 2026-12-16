@@ -12,7 +12,7 @@ describe('the app mode (C12)', () => {
   })
 
   it('opens the installer at once where there is no webcam, with no switch (C11)', () => {
-    const s = run({ type: 'probe', webcamHere: false, suggest: 'live' })
+    const s = run({ type: 'probe', webcamHere: false, suggest: 'set-up' })
     expect(s.mode).toBe('firmware')
     expect(s.suggest).toBe('')
     expect(canSwitch(s)).toBe(false)
@@ -68,5 +68,11 @@ describe('the app mode (C12)', () => {
   it('returns the same state for a lock that does not change', () => {
     const s = run(here)
     expect(reduceMode(s, { type: 'lock', why: '' })).toBe(s)
+  })
+
+  it('follows a removal or a setup while the chooser shows (A5)', () => {
+    const s = run({ type: 'probe', webcamHere: true, suggest: 'set-up' })
+    expect(reduceMode(s, { type: 'suggest', suggest: '' }).suggest).toBe('')
+    expect(reduceMode(s, { type: 'suggest', suggest: 'set-up' })).toBe(s)
   })
 })

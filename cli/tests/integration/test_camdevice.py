@@ -58,16 +58,26 @@ class Fixture:
     def __init__(self, folder: Path, place: str = "/Applications/EPM2Mod.app", macos: int = 15) -> None:
         self.listing = ""
         self.spawned: list[Process] = []
+        #: The program's runs to their end (``menubar ...``) and what ``menubar status`` prints.
+        self.ran: list[list[str]] = []
+        self.menubar = "off"
         self.now = 0.0
         app = folder / "EPM2Mod.app"
         (app / "Contents" / "MacOS").mkdir(parents=True)
         (app / "Contents" / "MacOS" / "EPM2Mod").write_text("")
-        self.device = D.Device(app, macos, self._list, self._spawn, lambda: self.now)  # type: ignore[arg-type]
+        self.device = D.Device(app, macos, self._list, self._spawn, lambda: self.now, self._run)  # type: ignore[arg-type]
         resolved = Path(place)
         self.patch = mock.patch.object(Path, "resolve", lambda self: resolved if self == app else self)
 
     def _list(self) -> str:
         return self.listing
+
+    def _run(self, args: list[str]) -> str:
+        self.ran.append(args[1:])
+        if args[1:] == ["menubar", "status"]:
+            return self.menubar + "\n"
+        self.menubar = "on" if args[1:] == ["menubar", "on"] else "off"
+        return ""
 
     def _spawn(self, args: list[str]) -> Process:
         self.spawned.append(Process(args))
@@ -185,6 +195,40 @@ class Device(unittest.TestCase):
         device._listed()
         self.assertEqual(len(calls), 1)
 
+    def test_menubar(self) -> None:
+        """B3: the menu bar app's state comes from `menubar status`; on and off run the program; outside
+        /Applications it is unavailable and refused."""
+        f = self.f
+        with f.patch:
+            self.assertEqual(f.device.state()["menubar"], "off")
+            self.assertEqual(f.device.menubar(True)["menubar"], "on")
+            f.now += D.CACHE + 1
+            self.assertEqual(f.device.menubar(False)["menubar"], "off")
+        self.assertIn(["menubar", "on"], f.ran)
+        self.assertIn(["menubar", "off"], f.ran)
+        dmg = Fixture(Path(self.folder.name) / "dmg", place="/Volumes/EPM2Mod/EPM2Mod.app")
+        with dmg.patch:
+            self.assertEqual(dmg.device.state()["menubar"], "unavailable")
+            with self.assertRaises(ValueError):
+                dmg.device.menubar(True)
+        self.assertEqual(dmg.ran, [])
+
+    def test_menubar_refusal(self) -> None:
+        """macOS refuses the login item: the program's line is the error."""
+        f = self.f
+        f._run = lambda args: "failed: Operation not permitted\n"  # type: ignore[method-assign]
+        f.device.run = f._run
+        with f.patch, self.assertRaisesRegex(ValueError, "Operation not permitted"):
+            f.device.menubar(True)
+
+    def test_menubar_answer_is_reused_for_2_s(self) -> None:
+        """The page asks every second; the program runs at most every CACHE seconds."""
+        f = self.f
+        with f.patch:
+            f.device.menubar_status()
+            f.device.menubar_status()
+        self.assertEqual(f.ran.count(["menubar", "status"]), 1)
+
     def test_no_sudo(self) -> None:
         """W1: the switch never asks for admin rights."""
         self.assertNotIn("sudo", Path(D.__file__).read_text())
@@ -208,10 +252,21 @@ class Server(unittest.TestCase):
         """GET gives the state with the macOS version; POST on starts the request (202)."""
         with self.f.patch:
             state = json.loads(self.server.request("GET", "/api/camera-device")[1])
-            self.assertEqual(state, {"status": "off", "error": "", "macos": 15})
+            self.assertEqual(state, {"status": "off", "error": "", "macos": 15, "menubar": "off"})
             status, body = self.server.request("POST", "/api/camera-device", {"action": "on"})
         self.assertEqual(status, 202)
         self.assertEqual(json.loads(body)["status"], "turning-on")
+
+    def test_menubar_on_and_remove(self) -> None:
+        """B3: menubar-on starts the menu bar app; remove takes it out and asks macOS to remove the camera."""
+        self.f.listing = ON
+        with self.f.patch:
+            status, body = self.server.request("POST", "/api/camera-device", {"action": "menubar-on"})
+            self.assertEqual((status, json.loads(body)["menubar"]), (200, "on"))
+            status, body = self.server.request("POST", "/api/camera-device", {"action": "remove"})
+        self.assertEqual(status, 202)
+        self.assertIn(["menubar", "off"], self.f.ran)
+        self.assertEqual(self.f.spawned[-1].args[1:], ["camera", "deactivate"])
 
     def test_needs_the_token_and_an_action(self) -> None:
         """No token: 403; an unknown action: 400."""

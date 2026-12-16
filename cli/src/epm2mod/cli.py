@@ -1530,7 +1530,14 @@ def _serve(args: argparse.Namespace, ctx: Context) -> int:
     """Run ``epm2mod serve``: the local app, until the process is stopped."""
     from .serve import serve
 
-    serve(ctx.locator, port=args.port, browser=not args.no_browser)
+    serve(
+        ctx.locator,
+        port=args.port,
+        browser=not args.no_browser,
+        background=args.background,
+        width=args.width,
+        mirror=args.mirror,
+    )
     return 0
 
 
@@ -2824,6 +2831,22 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--no-browser",
             action="store_true",
             help="print the page's address in place of opening the browser",
+        )
+        parser.add_argument(
+            "--background",
+            action="store_true",
+            help="for the menu bar app: no browser, and stop 30 s after the webcam stops unless a page is open",
+        )
+        parser.add_argument(
+            "--width",
+            type=int,
+            choices=(1920, 1280, 640),
+            help="the webcam's picture width when a video app starts it; default 1920",
+        )
+        parser.add_argument(
+            "--mirror",
+            action="store_true",
+            help="flip the webcam's picture left to right",
         )
     elif command == "look pack":
         parser.add_argument(
