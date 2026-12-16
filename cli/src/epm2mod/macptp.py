@@ -418,7 +418,7 @@ def over(
     return link
 
 
-#: The command lines of an EPM2Mod server (``start.sh`` runs ``python -m epm2mod serve``; a checkout ``epm2mod
+#: The command lines of an EPM2Mod server (the app start script runs ``python -m epm2mod serve``; a checkout ``epm2mod
 #: serve``) and of the helper's two modes.
 SERVER = re.compile(r"(?:-m |/|^)epm2mod serve\b")
 STDIO = re.compile(r"ptp_helper stdio\b")

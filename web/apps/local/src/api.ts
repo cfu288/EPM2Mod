@@ -35,29 +35,15 @@ export interface ArtSlot {
   film: string | null
 }
 
-/** The webcam's state (`camwebcam.Controller.state`, `GET /api/webcam`). */
+/** The webcam's state (`camwebcam.Controller.state`, `GET /api/webcam`): what the setup reads of it. */
 export interface WebcamServer {
-  status: import('./webcamFlow').Status
+  /** `unavailable` where this copy cannot drive a camera; else the session's state. */
+  status: string
   error: string
-  fps: number
-  /** Programs reading the stream now, other than the app's own preview and the camera for calls. */
-  viewers: number
-  /** The camera for Zoom, Meet and FaceTime reading the stream now. */
-  calls: number
-  /** The stream's server for OBS (`/stream.mjpg` a Media Source, `/` a Browser Source). */
-  address: string
-  /** `firmware` when the camera needs other firmware, else empty. */
-  problem: string
+  /** The setup's camera check. */
+  check?: import('./setupFlow').Check
   /** The firmware date the webcam needs, and whether this installer writes it. */
-  firmware: { need: string; installer: boolean }
-  /** The camera's heat warning is on. */
-  warning: boolean
-  /** No new frame for over a second while streaming: a photo, or a restart of the recording. */
-  paused?: boolean
-  /** Why the last session stopped: `no app` when the last app closed the camera. */
-  ended?: string
-  /** The size of the running session, or of the next one. */
-  width?: 1920 | 1280 | 640
+  firmware?: { need: string; installer: boolean }
 }
 
 export interface Job {
@@ -109,11 +95,12 @@ export interface TetherState {
   wait_left?: number | null
 }
 
-/** The camera for Zoom, Meet and FaceTime (`camdevice.Device.state`, `GET /api/camera-device`). */
+/** The camera for video apps and the menu bar app (`camdevice.Device.state`, `GET /api/camera-device`). */
 export interface DeviceServer {
-  status: import('./webcamFlow').DeviceStatus
+  status: import('./setupFlow').DeviceStatus
   error: string
   macos: number
+  menubar?: import('./setupFlow').MenubarStatus
 }
 
 const token = () => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''
@@ -156,10 +143,12 @@ export const api = {
   ping: () => call('/api/ping'),
   quit: () => call('/api/quit', { method: 'POST' }),
   webcam: () => json<WebcamServer>('/api/webcam'),
-  webcamAction: (action: 'start' | 'stop' | 'size', width: number) =>
-    json<WebcamServer>('/api/webcam', { method: 'POST', body: JSON.stringify({ action, width }) }),
+  /** Check the camera and its firmware for the setup. */
+  webcamAction: (action: 'check') =>
+    json<WebcamServer>('/api/webcam', { method: 'POST', body: JSON.stringify({ action }) }),
   device: () => json<DeviceServer>('/api/camera-device'),
-  /** Switch the camera for calls on or off, or open System Settings where the user allows it. */
-  deviceAction: (action: 'on' | 'off' | 'settings') =>
+  /** Add the camera to video apps, open System Settings where the user allows it, turn the menu bar app on, or
+   * remove the webcam (the menu bar app and the camera). */
+  deviceAction: (action: 'on' | 'settings' | 'menubar-on' | 'remove') =>
     json<DeviceServer>('/api/camera-device', { method: 'POST', body: JSON.stringify({ action }) }),
 }

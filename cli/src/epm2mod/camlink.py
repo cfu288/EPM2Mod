@@ -59,7 +59,7 @@ class StartError(UnavailableError):
 #: The camera's plug-in, in its order (E-PM2 manual p. 97; the USB screen comes only when the cable goes in while the
 #: camera is off, owner 2026-12-12): every sentence that asks for a new connection ends with it.
 REPLUG = (
-    "unplug the cable, switch the camera off, plug the cable straight into this Mac (not into a hub or dock), switch "
+    "unplug the cable, switch the camera off, plug the cable back in, switch "
     "the camera on, and on its USB screen press up or down to MTP, then press OK"
 )
 

@@ -415,7 +415,7 @@ class MovieRecorder:
                 "the camera has no card it can use (none, full or locked)",
                 {"media state": media},
                 "the camera needs a card to stream, though the webcam saves nothing to it: unplug the cable, switch "
-                "the camera off, put in a card with free space, then plug the cable straight into this Mac, switch "
+                "the camera off, put in a card with free space, then plug the cable back in, switch "
                 "the camera on, and on its USB screen press up or down to MTP, then press OK",
             )
         if (state := camprim.gui_state(self.link)) not in RECORD_STATES:
@@ -912,7 +912,7 @@ class MovieRecorder:
                 "the camera has no card it can use (none, full or locked)",
                 {"media state": media},
                 "the camera needs a card to stream, though the webcam saves nothing to it: unplug the cable, switch "
-                "the camera off, put in a card with free space, then plug the cable straight into this Mac, switch "
+                "the camera off, put in a card with free space, then plug the cable back in, switch "
                 "the camera on, and on its USB screen press up or down to MTP, then press OK",
             )
         if not camrecipes.wait_card_idle(self.cam):

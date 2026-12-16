@@ -140,6 +140,39 @@ class Controller(unittest.TestCase):
         self.assertEqual(webcam.state()["problem"], "firmware")
         webcam.stop()
 
+    def test_setup_check(self) -> None:
+        """B2: the setup's check passes a webcam firmware, gets the decoder ready, closes the camera and starts no
+        session; another firmware is a firmware problem; no camera is a no-camera problem."""
+        from epm2mod import cammovie
+
+        label = ["2027.02.04"]  # webcam-2
+        closed: list[bool] = []
+
+        class Camera:
+            """A camera that answers the label peek."""
+
+            def peek(self, address: int, length: int) -> bytes:
+                assert address == cammovie.LABEL
+                return label[0].encode("utf-16-le")[:length].ljust(length, b"\x00")
+
+            def close(self) -> None:
+                closed.append(True)
+
+        made: list[int] = []
+        webcam = W.Controller(Camera, lambda width: made.append(width) or StubDecoder(), port=0)  # type: ignore[arg-type, func-returns-value]
+        webcam.check()
+        until(lambda: webcam.state()["check"]["status"] != "checking")
+        self.assertEqual(webcam.state()["check"]["status"], "ok")
+        self.assertEqual((made, closed, webcam.state()["status"]), ([1920], [True], "idle"))
+        label[0] = "2026.11.20"
+        webcam.check()
+        until(lambda: webcam.state()["check"]["status"] != "checking")
+        self.assertEqual(webcam.state()["check"]["problem"], "firmware")
+        missing, _ = controller(missing=True)
+        missing.check()
+        until(lambda: missing.state()["check"]["status"] != "checking")
+        self.assertEqual(missing.state()["check"]["problem"], "no-camera")
+
     def test_a_video_app_starts_it(self) -> None:
         """A4: the camera extension's request starts a session at the chosen size while none runs; a Stop with the
         call still open does not restart it; a request after an error does not either."""
@@ -364,6 +397,30 @@ class Server(unittest.TestCase):
         self.assertEqual(
             self.server.request("POST", "/api/webcam", {"action": "dance"})[0], 400
         )
+
+    def test_mirror(self) -> None:
+        """POST mirror sets it, also for the next session; the state shows it."""
+        status, body = self.server.request("POST", "/api/webcam", {"action": "mirror", "on": True})
+        self.assertEqual((status, json.loads(body)["mirror"]), (202, True))
+        self.server.request("POST", "/api/webcam", {"action": "mirror", "on": False})
+        self.assertFalse(self.webcam.mirror)
+
+    def test_menubar_calls_do_not_keep_it_alive(self) -> None:
+        """B1: the menu bar app's calls (its header) leave the page's last call and page_seen as they were."""
+        app = self.server.app
+        app.last_seen = 0.0
+        status, _ = self.server.request("GET", "/api/webcam", headers={serve.MENUBAR_HEADER: "menubar"})
+        self.assertEqual((status, app.last_seen, app.page_seen), (200, 0.0, False))
+        self.server.request("GET", "/api/webcam")
+        self.assertTrue(app.page_seen)
+
+    def test_a_recent_call_is_not_idle(self) -> None:
+        """A video app opened the camera less than CALL_HOLD s ago (a session that ended in an error): not idle."""
+        app = self.server.app
+        app.last_seen = 0.0
+        self.webcam.last_call = 1000.0
+        self.assertFalse(app.idle(1000.0 + serve.CALL_HOLD - 1, limit=10))
+        self.assertTrue(app.idle(1000.0 + serve.CALL_HOLD + 1, limit=10))
 
     def test_streaming_is_never_idle(self) -> None:
         """The app does not close itself while the webcam streams."""

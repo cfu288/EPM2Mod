@@ -9,6 +9,9 @@ the app's program (``Contents/MacOS/EPM2Mod``) with ``camera activate`` (or ``de
 States for the page: ``unavailable`` (not the Mac app, or macOS before 13), ``move`` (the app is not in
 /Applications, where macOS requires it), ``off``, ``turning-on``, ``waiting`` (for the approval), ``on``,
 ``turning-off``, ``error`` (with the program's line).
+
+The menu bar app (``EPM2Mod Webcam``, a login item inside the app) runs the webcam every day. The same program
+switches it: ``EPM2Mod menubar on|off|status`` (status prints ``on``, ``off`` or ``approval``).
 """
 
 from __future__ import annotations
@@ -93,6 +96,7 @@ class Device:
         listing: Callable[[], str] = list_extensions,
         spawn: Callable[[list[str]], subprocess.Popen[str]] | None = None,
         clock: Callable[[], float] = time.monotonic,
+        run: Callable[[list[str]], str] | None = None,
     ) -> None:
         """Make the switch; nothing is asked of macOS until ``state`` or ``turn``."""
         self.app = app
@@ -107,6 +111,13 @@ class Device:
             )
         )
         self.clock = clock
+        #: Runs the app's program to its end and returns its output.
+        self.run = run or (
+            lambda args: subprocess.run(
+                args, capture_output=True, text=True, timeout=20, check=False
+            ).stdout
+        )
+        self.menubar_cached: tuple[float, str] | None = None
         self.lock = threading.Lock()
         self.process: subprocess.Popen[str] | None = None
         self.action = ""
@@ -160,13 +171,49 @@ class Device:
                 return "turning-off"
             return listed
 
+    def menubar_status(self) -> str:
+        """The menu bar app: ``on``, ``off``, ``approval`` (turned off under Login Items), or ``unavailable``
+        where the camera is; its answer is reused for ``CACHE`` seconds."""
+        if self.status() in ("unavailable", "move") or self.program is None:
+            return "unavailable"
+        now = self.clock()
+        if self.menubar_cached is None or now - self.menubar_cached[0] > CACHE:
+            answer = self.run([str(self.program), "menubar", "status"]).strip()
+            self.menubar_cached = (
+                now,
+                answer if answer in ("on", "off", "approval") else "off",
+            )
+        return self.menubar_cached[1]
+
+    def menubar(self, on: bool) -> dict[str, Any]:
+        """``POST /api/camera-device`` ``menubar-on`` or ``menubar-off``: start the menu bar app and add it to the
+        login items, or quit it and take it out.
+
+        Raises:
+            ValueError: the menu bar app is not available here (not in /Applications, or macOS before 13), or macOS
+                refused it (the program's line).
+        """
+        if self.menubar_status() == "unavailable":
+            raise ValueError(
+                "the menu bar app needs EPM2Mod in the Applications folder, on macOS 13 or later"
+            )
+        assert self.program is not None
+        answer = self.run([str(self.program), "menubar", "on" if on else "off"])
+        self.menubar_cached = None
+        failed = [line for line in answer.splitlines() if line.startswith("failed:")]
+        if failed:
+            raise ValueError(failed[-1])
+        return self.state()
+
     def state(self) -> dict[str, Any]:
-        """``GET /api/camera-device``: the state, the program's error, and the macOS major version."""
+        """``GET /api/camera-device``: the state, the program's error, the macOS major version, and the menu bar
+        app's state (``menubar_status``)."""
         status = self.status()
         return {
             "status": status,
             "error": self.error if status == "error" else "",
             "macos": self.macos,
+            "menubar": self.menubar_status(),
         }
 
     def turn(self, on: bool) -> dict[str, Any]:

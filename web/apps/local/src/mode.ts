@@ -1,18 +1,19 @@
-// The app's mode, as one reducer: the chooser at launch, then the firmware installer or the webcam, one at a time
-// (experiments/2026-12-16-app-modes/DESIGN.md). Each mode keeps its own reducer: flow.ts and webcamFlow.ts.
+// The app's mode, as one reducer: the chooser at launch, then the firmware installer or the webcam setup, one at a time
+// (experiments/2026-12-16-app-modes/DESIGN.md, experiments/2026-12-16-menubar/DESIGN.md). Each mode keeps its own
+// reducer: flow.ts and setupFlow.ts.
 
 export type Mode = 'loading' | 'chooser' | 'firmware' | 'webcam'
 
-/** Why the chooser marks the webcam: the camera is added to video apps, or a session runs now. */
-export type Suggest = '' | 'set-up' | 'live'
+/** The webcam is set up on this Mac: the chooser's card says so and offers to remove it. */
+export type Suggest = '' | 'set-up'
 
 export interface ModeState {
   mode: Mode
-  /** This copy of the app can drive the camera as a webcam (the Mac app). */
+  /** This copy of the app can set the camera up as a webcam (the Mac app). */
   webcamHere: boolean
   suggest: Suggest
-  /** Why the mode cannot change now: a session runs or a firmware job writes (`busy`), or the user closed the app
-   * to move it (`closed`: the switch is gone); '' when it can. */
+  /** Why the mode cannot change now: a firmware job writes (`busy`), or the user closed the app to move it
+   * (`closed`: the switch is gone); '' when it can. */
   locked: '' | 'busy' | 'closed'
   /** Firmware mode was opened from the webcam's firmware screen: its last button leads back. */
   fromWebcam: boolean
@@ -24,6 +25,7 @@ export type ModeAction =
   | { type: 'switch' }
   | { type: 'firmwareForWebcam' }
   | { type: 'lock'; why: ModeState['locked'] }
+  | { type: 'suggest'; suggest: Suggest }
 
 export const initialMode: ModeState = {
   mode: 'loading',
@@ -62,5 +64,8 @@ export function reduceMode(state: ModeState, action: ModeAction): ModeState {
       return { ...state, mode: 'firmware', fromWebcam: true }
     case 'lock':
       return state.locked === action.why ? state : { ...state, locked: action.why }
+    case 'suggest':
+      // the webcam was removed or set up while the chooser shows
+      return state.suggest === action.suggest ? state : { ...state, suggest: action.suggest }
   }
 }

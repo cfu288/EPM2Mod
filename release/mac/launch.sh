@@ -3,6 +3,8 @@
 # it (EPM2Mod/) to ~/Library/Application Support/EPM2Mod and starts it there with start.sh. The downloads (uv, Python,
 # Olympus's firmware) stay in that folder between starts: the same from the disk image and from Applications.
 #   launch.sh            open the installer page in the browser (what the app does)
+#   launch.sh --background [--width W]
+#                        the menu bar app's start: the server with no browser (serve --background), unless one runs
 #   launch.sh ARGS       start.sh ARGS, for tests
 set -u
 SRC="$(cd "$(dirname "$0")" && pwd)/EPM2Mod"
@@ -24,9 +26,14 @@ message() {
   fi
 }
 
-# one server: a start while one runs opens its page (the log holds its address, with the page's token)
+BACKGROUND=
+[ "${1:-}" = --background ] && { BACKGROUND=1; shift; }
+
+# one server: a start while one runs opens its page (the log holds its address, with the page's token); the menu bar
+# app's start then has nothing to do
 PID=$(cat "$DEST/server.pid" 2>/dev/null) || PID=
-if [ $# -eq 0 ] && [ -n "$PID" ] && ps -p "$PID" -o command= 2>/dev/null | grep -q launch.sh; then
+if { [ $# -eq 0 ] || [ -n "$BACKGROUND" ]; } && [ -n "$PID" ] && ps -p "$PID" -o command= 2>/dev/null | grep -q launch.sh; then
+  [ -n "$BACKGROUND" ] && exit 0
   for _ in $(seq 60); do
     URL=$(sed -n 's/^EPM2Mod is open in your browser: //p' "$LOG" 2>/dev/null | tail -n 1)
     [ -n "$URL" ] && { open "$URL"; exit 0; }
@@ -48,10 +55,11 @@ if diff -rq -x .uv -x firmware -x build -x __pycache__ "$SRC" "$DEST" 2>&1 |
 fi
 
 cd "$DEST" || exit 1
-if [ $# -eq 0 ]; then
+if [ $# -eq 0 ] || [ -n "$BACKGROUND" ]; then
   echo $$ > server.pid
   trap 'rm -f server.pid' EXIT
 fi
+[ -n "$BACKGROUND" ] && set -- serve --background "$@"
 if ! ./start.sh "$@" >"$LOG" 2>&1; then
   message "EPM2Mod stopped with an error:
 
