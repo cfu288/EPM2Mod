@@ -392,7 +392,7 @@ class Sentences(unittest.TestCase):
 
     def test_x6_x17_x18_no_camera_names_the_plug_in_order(self) -> None:
         text = self.opened(macptp.NO_CAMERA + ": connect it (ImageCaptureCore sees cameras only in the user's login session)")
-        order = ["unplug the cable", "switch the camera off", "straight into this Mac (not into a hub or dock)",
+        order = ["unplug the cable", "switch the camera off", "plug the cable back in",
                  "switch the camera on", "USB screen press up or down to MTP", "press OK"]
         self.assertEqual([w for w in order if w in text], order)
         self.assertLess(text.index("unplug"), text.index("switch the camera on"))

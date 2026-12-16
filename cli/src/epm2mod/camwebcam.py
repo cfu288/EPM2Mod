@@ -41,6 +41,7 @@ from .cammovie import (
     battery_refusal,
     Temperature,
     WrongFirmware,
+    check_firmware,
     find_samples,
     read_samples,
 )
@@ -328,6 +329,9 @@ class Decoder:
         self.ctx.thread_count = 1
         self.width, self.started, self.count = width, False, 0
         self.encoder: Any = None
+        #: Flip each frame left to right (the menu bar app's Mirror), for every app that shows the stream.
+        self.mirror = False
+        self.flip: Any = None
 
     def jpegs(self, unit: bytes) -> list[tuple[bytes, int, int]]:
         """Decode one access unit; return (JPEG, width, height) per frame out, none before the first IDR frame."""
@@ -356,6 +360,19 @@ class Decoder:
             self.encoder.qmin = self.encoder.qmax = 3
         out = frame.reformat(width=self.width, height=height, format="yuvj420p")
         out.pts, self.count = self.count, self.count + 1
+        out.time_base = self.encoder.time_base
+        if self.mirror:
+            if self.flip is None:
+                self.flip = self.av.filter.Graph()
+                source, sink = self.flip.add_buffer(template=out), self.flip.add(
+                    "buffersink"
+                )
+                flip = self.flip.add("hflip")
+                source.link_to(flip)
+                flip.link_to(sink)
+                self.flip.configure()
+            self.flip.push(out)
+            out = self.flip.pull()
         return b"".join(bytes(p) for p in self.encoder.encode(out))
 
 
@@ -506,6 +523,8 @@ BOUNDARY = "epm2frame"
 #: The User-Agent of the camera extension in EPM2Mod.app: Zoom, Meet or
 #: FaceTime reads the stream through it, so it is not counted as OBS.
 CAMERA_DEVICE = "EPM2Mod camera extension"
+#: The start of the camera helper's sentence when no camera is on USB.
+NO_CAMERA = "no Olympus camera"
 
 
 def send_mjpeg(
@@ -1225,15 +1244,29 @@ class Controller:
         self.grace = IDLE_STOP
         #: Why the last session stopped: "no app" when no app used the camera any more; "" for Stop.
         self.ended = ""
+        #: The setup's camera check (``check``): status "" (not run), checking, ok or error, with the error's
+        #: sentence and its kind (firmware, no-camera or "").
+        self.checked: dict[str, str] = {"status": "", "error": "", "problem": ""}
+        #: When a video app last opened the stream (``clock``), or None.
+        self.last_call: float | None = None
+        #: Flip the picture left to right (``set_mirror``), and the running session's decoder.
+        self.mirror = False
+        self.decoder: Jpegs | None = None
 
-    def listen(self) -> bool:
+    def listen(self, tries: int = 1) -> bool:
         """Serve the stream from now on, so a video app that opens EPM2Mod E-PM2 starts a session (``_call``);
-        False, with the error, when another program holds the address.
+        False, with the error, when another program holds the address. ``tries``: attempts 0.5 s apart (the menu
+        bar app frees the address when a server starts).
         """
-        if self.server is None:
+        for attempt in range(tries):
+            if self.server is not None:
+                break
             try:
                 self.server = serve(self.latest, self.report, self.port, self.stream_to)
             except OSError:
+                if attempt + 1 < tries:
+                    time.sleep(0.5)
+                    continue
                 self.status = "error"
                 self.error = (
                     "another program already uses the webcam's address: quit any other EPM2Mod, then "
@@ -1264,6 +1297,8 @@ class Controller:
         """
         self.opens += 1
         call = CAMERA_DEVICE in agent
+        if call:
+            self.last_call = self.clock()
         if call and self.status in ("idle", "stopped"):
             self.start(self.width)
         self.used = True
@@ -1300,6 +1335,43 @@ class Controller:
         )
         self.ended = "no app"
         self.stop()
+
+    def set_mirror(self, on: bool) -> None:
+        """Flip the picture left to right from now on, also in a running session."""
+        self.mirror = on
+        if isinstance(self.decoder, Decoder):
+            self.decoder.mirror = on
+
+    def check(self) -> None:
+        """Check the camera for the setup in a thread: open it, read its firmware (peeks only), close it, and get the
+        video decoder ready, so the first call does not wait for its download. A running session passes at once.
+        """
+        with self.lock:
+            if self.checked["status"] == "checking":
+                return
+            if self.thread is not None and self.thread.is_alive():
+                self.checked = {"status": "ok", "error": "", "problem": ""}
+                return
+            self.checked = {"status": "checking", "error": "", "problem": ""}
+        threading.Thread(target=self._check, daemon=True).start()
+
+    def _check(self) -> None:
+        """The check of ``check``; its result goes to ``checked``."""
+        try:
+            recorder = self.open_recorder()
+            try:
+                check_firmware(recorder.peek, self.firmware)
+            finally:
+                recorder.close()
+            self.make_decoder(self.width)
+            self.checked = {"status": "ok", "error": "", "problem": ""}
+        except (UnavailableError, PermissionError) as error:
+            problem = (
+                "firmware"
+                if isinstance(error, WrongFirmware)
+                else "no-camera" if NO_CAMERA in str(error) else ""
+            )
+            self.checked = {"status": "error", "error": str(error), "problem": problem}
 
     def log(self, text: str) -> None:
         """One session line in the report (on the session's clock) and in the app's log (start.log)."""
@@ -1373,6 +1445,8 @@ class Controller:
         )
         return {
             "status": self.status,
+            # the setup's camera check (``check``)
+            "check": dict(self.checked),
             # why the last session stopped: "no app" (no app used the camera any more) or "" (Stop)
             "ended": self.ended,
             # the firmware date the webcam needs, and whether this installer writes it (the page's line before Start)
@@ -1390,6 +1464,7 @@ class Controller:
             "free_after": self.report.free_after,
             "skipped": self.report.skipped,
             "width": self.width,
+            "mirror": self.mirror,
             "fps": round(fps, 1),
             # no frame for over a second while streaming: the camera saves a photo, or restarts its recording
             "paused": self.status == "streaming"
@@ -1427,9 +1502,11 @@ class Controller:
     def _run(self) -> None:
         """One session, until ``stop``; an error that ends it becomes ``error``."""
         try:
+            self.decoder = self.make_decoder(self.width)
+            self.set_mirror(self.mirror)
             run(
                 self.open_recorder,
-                self.make_decoder(self.width),
+                self.decoder,
                 self.latest,
                 self.report,
                 self.stop_event,

@@ -85,6 +85,12 @@ from .pipeline import STEPS, Outcome, install, restore, set_films
 
 #: How long the server waits for the page before it stops. Browsers slow timers in background tabs to one a minute.
 IDLE_SECONDS = 180.0
+#: How long a server the menu bar app started (``serve --background``) stays with nothing to do, until a page calls it.
+BACKGROUND_IDLE = 30.0
+#: A video app opened the camera this recently: the server stays (a session that ended in an error keeps no thread).
+CALL_HOLD = 15.0
+#: The header of the menu bar app's calls: they do not keep a server alive as a page does.
+MENUBAR_HEADER = "X-EPM2-Client"
 
 #: The largest request body: a list of twelve choices and a path.
 _MAX_BODY = 16 * 1024
@@ -256,6 +262,8 @@ class App:
         self.open_camera = open_camera or self._open_mtp
         self.tether: camtether.Tether | None = None
         self.last_seen = time.monotonic()
+        #: A page has called the server (the menu bar app's calls do not count).
+        self.page_seen = False
         self.quit = threading.Event()
         #: The webcam, or None when this folder cannot drive a camera (no allow-list in its manifest).
         self.webcam = webcam
@@ -328,6 +336,10 @@ class App:
             "streaming",
             "waiting",
         )
+        if self.webcam is not None:
+            streaming = streaming or self.webcam.checked["status"] == "checking"
+            called = self.webcam.last_call
+            streaming = streaming or (called is not None and now - called < CALL_HOLD)
         return not running and not streaming and now - self.last_seen > limit
 
     def build(self) -> dict[str, Any]:
@@ -487,8 +499,9 @@ class Handler(BaseHTTPRequestHandler):
         """Answer a request from elsewhere with 403 and return True."""
         path = urlsplit(self.path).path
         if self._host_ok() and (not path.startswith("/api/") or self._api_ok()):
-            if path.startswith("/api/"):
+            if path.startswith("/api/") and not self.headers.get(MENUBAR_HEADER):
                 self.app.last_seen = time.monotonic()
+                self.app.page_seen = True
             return False
         self._json(HTTPStatus.FORBIDDEN, {"error": "forbidden"})
         return True
@@ -639,8 +652,12 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Thread(target=webcam.stop, daemon=True).start()
             elif action == "size":
                 webcam.choose(int(body.get("width", 1920)))
+            elif action == "check":
+                webcam.check()
+            elif action == "mirror":
+                webcam.set_mirror(body.get("on") is True)
             else:
-                raise ValueError("send an action: start, stop or size")
+                raise ValueError("send an action: start, stop, size, check or mirror")
         except (ValueError, TypeError) as error:
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return
@@ -663,8 +680,18 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "settings":
                 device.open_settings()
                 self._json(HTTPStatus.OK, device.state())
+            elif action in ("menubar-on", "menubar-off"):
+                self._json(HTTPStatus.OK, device.menubar(action == "menubar-on"))
+            elif action == "remove":
+                # the webcam ends first, so the camera's settings come back before the camera goes
+                if self.app.webcam is not None:
+                    self.app.webcam.stop()
+                device.menubar(False)
+                self._json(HTTPStatus.ACCEPTED, device.turn(False))
             else:
-                raise ValueError("send an action: on, off or settings")
+                raise ValueError(
+                    "send an action: on, off, settings, menubar-on, menubar-off or remove"
+                )
         except ValueError as error:
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
 
@@ -728,7 +755,7 @@ def page_url(app: App, httpd: ThreadingHTTPServer) -> str:
 
 
 def app_owns_agent() -> bool:
-    """Return True for the Mac app's server (``launch.sh`` sets ``EPM2MOD_APP``).
+    """Return True for the Mac app's server (the app's launcher sets ``EPM2MOD_APP``).
 
     That server ends earlier servers and helpers and loads the camera agent at its start, and unloads the agent at
     its end. A server started from a checkout (the camera runs over ssh) leaves the agent as it is: an agent loaded
@@ -737,7 +764,9 @@ def app_owns_agent() -> bool:
     return sys.platform == "darwin" and bool(os.environ.get("EPM2MOD_APP"))
 
 
-def make_webcam(paths: Locator) -> camwebcam.Controller | None:
+def make_webcam(
+    paths: Locator, width: int | None = None
+) -> camwebcam.Controller | None:
     """The app's webcam over USB mode MTP on macOS, from a checkout or a release folder; None on another system.
 
     The camera's allow-list is read at each start (``paths.cam_allow``, which a release's manifest names), and the
@@ -786,8 +815,10 @@ def make_webcam(paths: Locator) -> camwebcam.Controller | None:
         webcam_decoder,
     )
     webcam.firmware = firmware
+    if width is not None:
+        webcam.choose(width)
     # from now on, a video app that opens EPM2Mod E-PM2 starts the webcam with no Start press
-    webcam.listen()
+    webcam.listen(tries=10)
     return webcam
 
 
@@ -867,8 +898,18 @@ def stop_on_signals(app: App) -> None:
             signal.signal(getattr(signal, name), lambda *_: app.quit.set())
 
 
-def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
+def serve(
+    paths: Locator,
+    port: int = 0,
+    browser: bool = True,
+    background: bool = False,
+    width: int | None = None,
+    mirror: bool = False,
+) -> None:
     """Run the local app until the process is stopped.
+
+    ``background`` (the menu bar app's start): no browser, and the server ends ``BACKGROUND_IDLE`` s after its work
+    until a page calls it. ``width``: the picture size a video app's session takes; ``mirror``: flip it left to right.
 
     Raises:
         UnavailableError: if the app page is not built.
@@ -877,7 +918,10 @@ def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
         raise UnavailableError(
             f"{paths.app}: the app page is not built: npm ci && npm run build:app"
         )
-    app = App(paths, webcam=make_webcam(paths), device=camdevice.make_device())
+    webcam = make_webcam(paths, width)
+    if webcam is not None:
+        webcam.set_mirror(mirror)
+    app = App(paths, webcam=webcam, device=camdevice.make_device())
     httpd = server(app, port)
     url = page_url(app, httpd)
     print(f"EPM2Mod is open in your browser: {url}", flush=True)
@@ -885,12 +929,15 @@ def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
         "Leave this window open while you use the page. It stops when you select Close the installer.",
         flush=True,
     )
-    if browser:
+    if browser and not background:
         webbrowser.open(url)
 
     def watch() -> None:
         """Stop the server on Close the installer, or when the page has been gone for ``IDLE_SECONDS``."""
-        while not app.quit.wait(5.0) and not app.idle(time.monotonic()):
+        while not app.quit.wait(5.0) and not app.idle(
+            time.monotonic(),
+            BACKGROUND_IDLE if background and not app.page_seen else IDLE_SECONDS,
+        ):
             pass
         httpd.shutdown()
 

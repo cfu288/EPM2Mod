@@ -1,11 +1,12 @@
 #!/bin/sh
 # Compile EPM2Mod.app's program and its camera extension (the camera "EPM2Mod E-PM2" for Zoom, Meet, FaceTime and
 # OBS), universal for Apple silicon and Intel Macs, unsigned. make-dmg.sh puts them into EPM2Mod.app and signs them.
-# Also compiles the two checks: reader-check (CI, no camera) and capture-check (a Mac with the camera extension on).
+# Also compiles the menu bar app (EPM2Mod Webcam.app, for Contents/Library/LoginItems) and three checks: reader-check
+# and menubar-check (CI, no camera) and capture-check (a Mac with the camera extension on).
 #   build.sh OUT_DIR [VERSION]
 # OUT_DIR gets: EPM2Mod (the app's program, macOS 11+), io.github.cfu288.epm2mod.camera.extension.systemextension
 # (macOS 13+; its Info.plist has VERSION, default the UTC date and time, and the team prefix @TEAM@ for make-dmg.sh to
-# fill), reader-check and capture-check.
+# fill), EPM2Mod Webcam.app (macOS 13+), reader-check, menubar-check and capture-check.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${1:?usage: build.sh OUT_DIR [VERSION]}
@@ -35,6 +36,13 @@ compile "$OUT/EPM2Mod" 11 "$HERE/app/main.swift"
 compile "$EXT/Contents/MacOS/$EXT_ID" 13 "$HERE"/extension/*.swift
 compile "$OUT/capture-check" 13 "$HERE/checks/capture/main.swift"
 compile "$OUT/reader-check" 13 "$HERE/checks/reader/main.swift" "$HERE/extension/MJPEG.swift"
+MENUBAR="$OUT/EPM2Mod Webcam.app"
+rm -rf "${MENUBAR:?}"
+mkdir -p "$MENUBAR/Contents/MacOS"
+compile "$MENUBAR/Contents/MacOS/EPM2Mod Webcam" 13 "$HERE/menubar/main.swift" "$HERE/menubar/Webcam.swift"
+sed "s/@VERSION@/$VERSION/g" "$HERE/menubar/Info.plist" > "$MENUBAR/Contents/Info.plist"
+plutil -lint -s "$MENUBAR/Contents/Info.plist"
+compile "$OUT/menubar-check" 13 "$HERE/checks/menubar/main.swift" "$HERE/menubar/Webcam.swift"
 sed "s/@VERSION@/$VERSION/g" "$HERE/extension/Info.plist" > "$EXT/Contents/Info.plist"
 plutil -lint -s "$EXT/Contents/Info.plist"
 echo "$OUT (version $VERSION)"
