@@ -14,6 +14,7 @@ https://github.com/superhighfives/mark-one); no Mark One code is copied here.
 from __future__ import annotations
 
 import contextlib
+import datetime
 import fractions
 import http.server
 import json
@@ -66,6 +67,8 @@ LIFTED = 1_000_000
 #: How often the run logs the battery (s): the level word and the power source, by peek. No voltage is read while the
 #: level is full, because the shell's pwr vbat races the battery task (``MovieRecorder.battery``).
 BATTERY_CHECK = 60.0
+#: The session reports a controller keeps in its folder (``Controller.reports``), the newest.
+REPORTS_KEEP = 20
 
 
 @dataclass(frozen=True)
@@ -1216,10 +1219,15 @@ class Controller:
         clock: Callable[[], float] = time.monotonic,
         wait: Callable[[float], None] = time.sleep,
         port: int = 8484,
+        reports: Path | None = None,
     ) -> None:
         """Use ``open_recorder`` for each session and ``make_decoder(width)`` for its decoder, and serve the stream
-        for OBS on 127.0.0.1:``port`` (0: any free port, for tests); nothing starts yet.
+        for OBS on 127.0.0.1:``port`` (0: any free port, for tests); nothing starts yet. ``reports``: the folder
+        that gets each session's report when it ends (``save_report``); None: none is saved.
         """
+        self.reports = reports
+        #: The session's start in UTC, the name of its report file.
+        self.started = ""
         self.open_recorder, self.make_decoder = open_recorder, make_decoder
         self.clock, self.wait = clock, wait
         self.latest, self.report = Latest(), Report()
@@ -1408,6 +1416,9 @@ class Controller:
             self.report.reset()
             self.report.active = active
             self.width, self.began, self.ended = width, None, ""
+            self.started = datetime.datetime.now(datetime.timezone.utc).strftime(
+                "%Y-%m-%dT%H-%M-%SZ"
+            )
             # a call or OBS reading already: its close stops this session too
             self.used = any(
                 n and not who.endswith("(preview)") for who, n in active.items()
@@ -1528,6 +1539,32 @@ class Controller:
                 self.problem = "firmware"
             elif isinstance(error, TooHot):
                 self.problem = "heat"
+        finally:
+            self.save_report()
+
+    def save_report(self) -> None:
+        """Write the ended session's state and report to ``reports``/<UTC start>.json and keep the newest
+        ``REPORTS_KEEP``: a server that exits right after the session (the menu bar app's) loses neither.
+        """
+        if self.reports is None:
+            return
+        path = self.reports / f"{self.started}.json"
+        self.log(f"report: {path}")
+        try:
+            self.reports.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps(
+                    {"state": self.state(), "report": self.report.__dict__}, indent=1
+                )
+                + "\n"
+            )
+            for old in sorted(self.reports.glob("*.json"))[:-REPORTS_KEEP]:
+                old.unlink()
+        except (
+            OSError,
+            RuntimeError,
+        ) as error:  # RuntimeError: a client's count changed while it was written
+            print(f"webcam: report not saved: {error}", file=sys.stderr, flush=True)
 
 
 def read_stream(url: str, stop: threading.Event, counts: dict[str, int]) -> None:
