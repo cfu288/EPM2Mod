@@ -4,6 +4,11 @@ import { expect, test, type Page } from '@playwright/test'
 // mode, at 1280 and 390 px, with a screenshot of each state for the contact sheet.
 
 const APPS = /Zoom|\bMeet\b|FaceTime|OBS|Teams|Skype|Webex/
+// A one-pixel JPEG stands in for the camera's picture.
+const JPEG = Buffer.from(
+  '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
+  'base64',
+)
 const CARD = { path: '/Volumes/CARD', name: 'CARD', size: 32e9, free: 31e9, label: 'CARD' }
 const JOB = {
   job: 1,
@@ -50,7 +55,7 @@ async function fakeServer(page: Page, opts: { webcam?: object | null; device?: s
     if (path === '/api/ping') return route.fulfill({ json: { ok: true } })
     return route.fulfill({ status: 404, json: { error: 'no such call' } })
   })
-  await page.route('/webcam/stream.mjpg*', (route) => route.fulfill({ contentType: 'image/jpeg', body: '' }))
+  await page.route('/webcam/stream.mjpg*', (route) => route.fulfill({ contentType: 'image/jpeg', body: JPEG }))
 }
 
 async function shot(page: Page, name: string) {
