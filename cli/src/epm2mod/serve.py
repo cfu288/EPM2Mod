@@ -654,8 +654,10 @@ class Handler(BaseHTTPRequestHandler):
                 webcam.choose(int(body.get("width", 1920)))
             elif action == "check":
                 webcam.check()
+            elif action == "mirror":
+                webcam.set_mirror(body.get("on") is True)
             else:
-                raise ValueError("send an action: start, stop, size or check")
+                raise ValueError("send an action: start, stop, size, check or mirror")
         except (ValueError, TypeError) as error:
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return
@@ -902,11 +904,12 @@ def serve(
     browser: bool = True,
     background: bool = False,
     width: int | None = None,
+    mirror: bool = False,
 ) -> None:
     """Run the local app until the process is stopped.
 
     ``background`` (the menu bar app's start): no browser, and the server ends ``BACKGROUND_IDLE`` s after its work
-    until a page calls it. ``width``: the picture size a video app's session takes.
+    until a page calls it. ``width``: the picture size a video app's session takes; ``mirror``: flip it left to right.
 
     Raises:
         UnavailableError: if the app page is not built.
@@ -916,6 +919,8 @@ def serve(
             f"{paths.app}: the app page is not built: npm ci && npm run build:app"
         )
     webcam = make_webcam(paths, width)
+    if webcam is not None:
+        webcam.set_mirror(mirror)
     app = App(paths, webcam=webcam, device=camdevice.make_device())
     httpd = server(app, port)
     url = page_url(app, httpd)

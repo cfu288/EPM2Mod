@@ -791,6 +791,7 @@ function Chooser({
   onChoose: (mode: 'firmware' | 'webcam') => void
   onRemoved: () => void
 }) {
+  const [removed, setRemoved] = useState(false)
   const card = (mode: 'firmware' | 'webcam', title: string, line: string) => (
     <button
       type="button"
@@ -818,13 +819,23 @@ function Chooser({
             "Put EPM2Mod on the camera, change its film simulations, or go back to Olympus's firmware.",
           )}
           {suggest === 'set-up' ? (
-            <WebcamCard onRemoved={onRemoved} />
+            <WebcamCard
+              onRemoved={() => {
+                setRemoved(true)
+                onRemoved()
+              }}
+            />
           ) : (
             card(
               'webcam',
               'Set up the webcam',
               "Show the camera's picture in video calls over its USB cable. The camera needs EPM2Mod firmware.",
             )
+          )}
+          {removed && (
+            <p role="status">
+              The webcam is removed. Quit your video apps and open them again to update their camera list.
+            </p>
           )}
         </div>
       </Step>
@@ -865,13 +876,12 @@ function WebcamCard({ onRemoved }: { onRemoved: () => void }) {
   )
   return (
     <section aria-labelledby="webcam-card" className="border-ink border-2 p-5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 id="webcam-card" className="font-display text-xl font-extrabold">
-          Webcam
-        </h2>
-        <span className="bg-ink px-2 py-0.5 text-xs font-bold text-white">Set up</span>
-      </div>
-      <p className="text-ink-soft mt-1">It runs from the menu bar. Choose EPM2Mod E-PM2 in any video app.</p>
+      <h2 id="webcam-card" className="font-display text-xl font-extrabold">
+        The webcam is set up
+      </h2>
+      <p className="text-ink-soft mt-1">
+        It runs from the video camera icon in the menu bar. Choose EPM2Mod E-PM2 in any video app.
+      </p>
       {error && (
         <p role="alert" className="mt-2">
           {error}

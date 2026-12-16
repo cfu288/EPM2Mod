@@ -176,11 +176,12 @@ for (const width of [1280, 390]) {
     test('A5: a set-up webcam on the chooser, and its removal', async ({ page }) => {
       await fakeServer(page, { device: 'on', menubar: 'on' })
       await page.goto('/#token=t0k3n')
-      await expect(page.getByText('Set up', { exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'The webcam is set up' })).toBeVisible()
       await common(page)
       await shot(page, `${String(width)}-02-chooser-set-up`)
       await page.getByRole('button', { name: 'Remove the webcam' }).click()
       await expect(page.getByRole('button', { name: /^Set up the webcam/ })).toBeVisible()
+      await expect(page.getByText(/The webcam is removed/)).toBeVisible()
       await shot(page, `${String(width)}-03-chooser-removed`)
     })
 

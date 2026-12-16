@@ -60,7 +60,7 @@ jobs:
             kill "$p" 2>/dev/null || true
           }
           shot live "Live" "" running
-          shot stopped "Stopped" "Choose EPM2Mod E-PM2 in a video app" stopped
+          shot stopped "Stopped" "Starts when a video app uses EPM2Mod E-PM2" stopped
           shot no-camera "No camera" "Connect it and choose MTP on its screen" stopped
           shot connecting "Connecting…" "" running
           shot firmware "Needs webcam firmware" "Open EPM2Mod… to install it" stopped

@@ -1,22 +1,20 @@
 // EPM2Mod Webcam: the menu bar app inside EPM2Mod.app (Contents/Library/LoginItems), a login item once the webcam is
-// set up. Its menu: the status and what to do, Start or Stop, the picture size, Open EPM2Mod… and Quit. The webcam
-// itself is Webcam.swift.
+// set up. Its menu (menuItems in Webcam.swift): the status and what to do, Start or Stop, Picture Size, Mirror, Start
+// at Login, Copy Stream Address, Open EPM2Mod… and Quit. The webcam itself is Webcam.swift.
 //   EPM2Mod Webcam --menu-shot FILE STATUS HINT RUNNING   (checks) open the menu with this state, capture the screen
 //                                                        into FILE with screencapture, and quit
 import AppKit
-
-let sizes: [(width: Int, title: String)] = [
-    (1920, "Full HD (1920 × 1080)"), (1280, "HD (1280 × 720)"), (640, "Small (640 × 360)"),
-]
 
 final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let webcam: Webcam
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     let menu = NSMenu()
-    /// EPM2Mod.app around this app.
+    /// EPM2Mod.app around this app; its program switches the login item (EPM2Mod menubar login on|off|status).
     let mainApp: URL
     /// A fixed state and the file for its screen capture (--menu-shot).
     var shot: (state: MenuState, file: String)?
+    /// The login item is on (`EPM2Mod menubar status`).
+    var login = false
 
     var shown: MenuState { shot?.state ?? webcam.menu }
 
@@ -33,6 +31,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         webcam.changed = { [weak self] in self?.redraw() }
         redraw()
         if let shot {
+            login = true
             // the menu blocks this thread while open: the capture and the quit come from another process
             let me = ProcessInfo.processInfo.processIdentifier
             let capture = Process()
@@ -42,6 +41,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.item.button?.performClick(nil) }
             return
         }
+        refreshLogin()
         webcam.run()
     }
 
@@ -57,59 +57,89 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func build() {
-        let state = shown
         menu.removeAllItems()
-        let status = NSMenuItem(title: state.status, action: nil, keyEquivalent: "")
-        status.isEnabled = false
-        status.attributedTitle = NSAttributedString(
-            string: state.status, attributes: [.font: NSFont.menuFont(ofSize: 0).bold])
-        menu.addItem(status)
-        if !state.hint.isEmpty {
-            let hint = NSMenuItem(title: state.hint, action: nil, keyEquivalent: "")
-            hint.isEnabled = false
-            menu.addItem(hint)
+        for row in menuItems(shown, width: webcam.width, mirror: webcam.mirror, login: login) {
+            menu.addItem(entry(row))
         }
-        menu.addItem(.separator())
-        let toggle = NSMenuItem(
-            title: state.running ? "Stop" : "Start", action: #selector(toggle), keyEquivalent: "")
-        toggle.target = self
-        menu.addItem(toggle)
-        let size = NSMenuItem(title: "Picture Size", action: nil, keyEquivalent: "")
-        let choices = NSMenu()
-        for choice in sizes {
-            let entry = NSMenuItem(title: choice.title, action: #selector(choose(_:)), keyEquivalent: "")
+    }
+
+    private func entry(_ row: Item) -> NSMenuItem {
+        if row.id == "-" { return .separator() }
+        let entry = NSMenuItem(title: row.title, action: nil, keyEquivalent: row.id == "quit" ? "q" : "")
+        entry.isEnabled = row.enabled
+        entry.state = row.checked ? .on : .off
+        entry.representedObject = row.id
+        if row.id.isEmpty, row.title == shown.status {
+            entry.attributedTitle = NSAttributedString(
+                string: row.title, attributes: [.font: NSFont.menuFont(ofSize: 0).bold])
+        }
+        if !row.children.isEmpty {
+            let children = NSMenu()
+            children.autoenablesItems = false
+            row.children.forEach { children.addItem(self.entry($0)) }
+            entry.submenu = children
+        } else if !row.id.isEmpty {
             entry.target = self
-            entry.tag = choice.width
-            entry.state = choice.width == webcam.width ? .on : .off
-            entry.isEnabled = !state.running
-            choices.addItem(entry)
+            entry.action = #selector(act(_:))
         }
-        size.submenu = choices
-        menu.addItem(size)
-        menu.addItem(.separator())
-        let open = NSMenuItem(title: "Open EPM2Mod…", action: #selector(openApp), keyEquivalent: "")
-        open.target = self
-        menu.addItem(open)
-        let quit = NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        menu.addItem(quit)
+        return entry
     }
 
-    @objc func toggle() {
-        if shown.running { webcam.stop() } else { webcam.start() }
+    @objc func act(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        switch id {
+        case "start": webcam.start()
+        case "stop": webcam.stop()
+        case "mirror":
+            webcam.mirror.toggle()
+            UserDefaults.standard.set(webcam.mirror, forKey: "mirror")
+        case "login":
+            program(["menubar", "login", login ? "off" : "on"])
+            refreshLogin()
+        case "copy":
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(streamAddress, forType: .string)
+        case "open":
+            NSWorkspace.shared.openApplication(at: mainApp, configuration: NSWorkspace.OpenConfiguration())
+        case "quit": NSApp.terminate(nil)
+        default:
+            if id.hasPrefix("size:"), let width = Int(id.dropFirst(5)) {
+                webcam.width = width
+                UserDefaults.standard.set(width, forKey: "width")
+            }
+        }
     }
 
-    @objc func choose(_ sender: NSMenuItem) {
-        webcam.width = sender.tag
-        UserDefaults.standard.set(sender.tag, forKey: "width")
+    /// Run EPM2Mod.app's program; its output.
+    @discardableResult
+    func program(_ arguments: [String]) -> String {
+        let process = Process()
+        process.executableURL = mainApp.appendingPathComponent("Contents/MacOS/EPM2Mod")
+        process.arguments = arguments
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return "" }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
     }
 
-    @objc func openApp() {
-        NSWorkspace.shared.openApplication(at: mainApp, configuration: NSWorkspace.OpenConfiguration())
+    func refreshLogin() {
+        login = program(["menubar", "status"]).trimmingCharacters(in: .whitespacesAndNewlines) == "on"
     }
 }
 
 extension NSFont {
     var bold: NSFont { NSFontManager.shared.convert(self, toHaveTrait: .boldFontMask) }
+}
+
+// One menu bar app: a second start (the login item and `open` at once) quits.
+let me = Bundle.main.bundleIdentifier ?? ""
+if NSRunningApplication.runningApplications(withBundleIdentifier: me).contains(where: {
+    $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
+}), !me.isEmpty, !CommandLine.arguments.contains("--menu-shot") {
+    exit(0)
 }
 
 // Contents/Library/LoginItems/EPM2Mod Webcam.app → EPM2Mod.app
@@ -124,13 +154,17 @@ let script = environment["EPM2MOD_LAUNCH"].map { URL(fileURLWithPath: $0) }
 let saved = UserDefaults.standard.integer(forKey: "width")
 let webcam = Webcam(
     folder: folder, launchScript: script, width: sizes.contains { $0.width == saved } ? saved : 1920)
+webcam.mirror = UserDefaults.standard.bool(forKey: "mirror")
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let bar = MenuBar(webcam: webcam, mainApp: mainApp)
 let args = CommandLine.arguments
 if args.count == 6, args[1] == "--menu-shot" {
-    bar.shot = (MenuState(status: args[3], hint: args[4], running: args[5] == "running", live: args[3].hasPrefix("Live")), args[2])
+    bar.shot = (
+        MenuState(status: args[3], hint: args[4], running: args[5] == "running", live: args[3].hasPrefix("Live")),
+        args[2]
+    )
 }
 app.delegate = bar
 app.run()

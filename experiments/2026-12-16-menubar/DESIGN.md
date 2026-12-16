@@ -19,6 +19,9 @@ app's webcam control screen ([app modes](../2026-12-16-app-modes/DESIGN.md), W1 
 | D4 | start or stop the webcam, and choose the picture size, from the menu bar. |
 | D5 | open EPM2Mod from the menu bar when I need firmware or help. |
 | D6 | find the menu bar icon after I restart my Mac. |
+| D7 | turn on Mirror in the menu, and every video app shows my picture flipped left to right, as a mirror does. |
+| D8 | turn Start at Login off or on in the menu, and see which it is. |
+| D9 | copy the stream address from the menu, to paste into a streaming app. |
 | R1 | remove the webcam from the first screen of EPM2Mod, and the menu bar icon and the camera in video apps go away. |
 | E1 | with no camera connected, the menu says so, and a video app shows no picture but nothing breaks. |
 | E2 | with the wrong firmware, the menu says the camera needs the webcam firmware, and Open EPM2Mod… gets it. |
@@ -51,6 +54,16 @@ app's webcam control screen ([app modes](../2026-12-16-app-modes/DESIGN.md), W1 
   opened in a loop. Start in the menu clears the hold.
 - **Picture size** is the menu bar app's (UserDefaults), passed to each server it starts (`serve --width`) and sent
   to a running server when no session runs.
+- **Mirror** (owner, 2026-12-16): the server flips each frame left to right where it makes the stream (`Decoder`,
+  FFmpeg's `hflip` filter), so every video app and streaming app gets the same picture, and the camera extension is
+  unchanged. Default off; the menu bar app stores it, passes it to each server it starts (`serve --mirror`) and sends
+  it to a running server at once (`POST /api/webcam {"action": "mirror"}`), also during a session.
+- **Start at Login** (owner, 2026-12-16): a checkmark for the login item, on after the setup. The app's program
+  switches only the registration (`EPM2Mod menubar login on|off`); if macOS ends the menu bar app when its login item
+  goes, the program starts it again for this session. A second start of the menu bar app quits by itself, so the
+  login item and an `open` never give two icons.
+- **Copy Stream Address** (owner, 2026-12-16): copies http://127.0.0.1:8484/stream.mjpg; a streaming app reads it
+  after Start.
 - **Status words:** Live; Live: camera warm; Paused: saving a photo; Connecting…; Stopping…; Stopped; No camera
   (none on USB, the helper found none, or the camera left during a session); Needs webcam firmware; Battery low;
   Camera too warm; else the first clause of the server's sentence. One disabled line under it says what to do.
@@ -97,6 +110,12 @@ Menu bar app (`checks/menubar`, run in CI on macOS against a fake server and a f
 - M4. Hold: after a Stop, requests that keep coming do not launch; after a 5 s gap one does; Start clears the hold.
 - M5. While a server runs, the app does not listen on 8484.
 - M6 (D6). The built disk image has the login item, signed, with `LSUIElement` (`check-dmg.py`).
+- M7 (D7). A frame dark on the left comes out light on the left with Mirror on, and back with it off
+  (`test_camwebcam.Mirror`, PyAV); Mirror turned on during a session is sent to the server within 3 s; the next
+  server starts with `--mirror`; `POST mirror` sets the state (`test_webcam_app`).
+- M8 (D4, D7 to D9). The menu's rows in order: status, hint, Start or Stop, Picture Size, Mirror, Start at Login,
+  Copy Stream Address, Open EPM2Mod…, Quit; the checkmarks follow the settings; sizes are disabled during a session,
+  Mirror is not; the copied address is http://127.0.0.1:8484/stream.mjpg (`menuItems`, menubar-check).
 
 On the camera (queue task, by program, web app not running):
 - C1 (D1). A client with the extension's User-Agent on 8484 → first frame within 30 s.
@@ -117,3 +136,18 @@ Not taken now, for the camera test or later: sleep and wake (4), logout (10) and
 (6) follow from launchd and launch.sh's pid guard (I) and are left to the owner's daily use; a login item the user
 turned off shows its own setup screen (5); camera privacy is the video app's own prompt, not EPM2Mod's (8); an adopted
 server's size (15) is sent by the menu bar app while no session runs (M3).
+
+## 5. UX review (blind reviewer, novice persona, tasks T1 to T6, every state at 1280 and 390 px and the menu)
+
+Round 1: four majors. Taken: the set-up card's "Set up" badge read as a button, so the card's heading is now "The
+webcam is set up"; the done screen says how to connect the camera each time. Not taken: the installer's last screen
+and its firmware choice (a fake job in the screenshots; firmware mode is unchanged by this work). Minor taken: a line
+confirms the removal.
+Round 2 (a new reviewer): two majors. Taken: the done screen and the card name the menu bar icon. Not taken: a
+camera check on the set-up card (adds scope; Check the camera stays in the setup).
+Round 3 (a new reviewer, with the menu captures from CI): no blocker; one major, two menu captures cut off, retaken
+wider. Minors taken: the Stopped hint says that a video app starts the webcam, and the done screen says it starts by
+itself. Left for the owner: the step name "Allow the camera on this Mac" beside the button "Add to video apps" (the
+existing setup screens), the helper's sentence "No Olympus camera in USB mode MTP.", Start enabled in the
+firmware state, and a hint while connecting.
+Measured on a CI runner (macos-15): the idle menu bar app holds 27.0 MB resident and used 0.20 s of CPU in 30 s.

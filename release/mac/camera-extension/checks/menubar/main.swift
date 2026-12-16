@@ -54,6 +54,24 @@ for (state, usb, launching, words, running) in table {
     check(menu.status.count <= 40 && menu.hint.count <= 45, "M1: \(menu.status) fits a menu")
 }
 
+// the menu's rows and settings (D4, D7 to D9)
+func titles(_ items: [Item]) -> [String] { items.map(\.title) }
+let stopped = menuItems(MenuState(status: "Stopped", hint: "Starts when a video app uses EPM2Mod E-PM2"), width: 1280, mirror: false, login: true)
+check(
+    titles(stopped) == [
+        "Stopped", "Starts when a video app uses EPM2Mod E-PM2", "-", "Start", "-", "Picture Size", "Mirror",
+        "Start at Login", "Copy Stream Address", "-", "Open EPM2Mod…", "Quit",
+    ], "menu: the rows in order (\(titles(stopped)))")
+check(stopped.first { $0.id == "mirror" }?.checked == false && stopped.first { $0.id == "login" }?.checked == true,
+    "menu: Mirror off and Start at Login on show as such")
+check(stopped.first { $0.id == "size" }?.children.filter(\.checked).map(\.id) == ["size:1280"]
+    && stopped.first { $0.id == "size" }?.children.allSatisfy(\.enabled) == true, "menu: the chosen size is checked, every size enabled while stopped")
+let live = menuItems(MenuState(status: "Live", running: true, live: true), width: 1920, mirror: true, login: false)
+check(live[2].id == "stop" && live.first { $0.id == "mirror" }?.checked == true && live.first { $0.id == "mirror" }?.enabled == true,
+    "menu: Live offers Stop, and Mirror stays available during a session")
+check(live.first { $0.id == "size" }?.children.contains { $0.enabled } == false, "menu: no size change during a session")
+check(streamAddress == "http://127.0.0.1:8484/stream.mjpg", "menu: Copy Stream Address copies the stream's address")
+
 // the extension's request, and nothing else, rings
 let ext = "GET /stream.mjpg HTTP/1.0\r\nHost: 127.0.0.1\r\nUser-Agent: EPM2Mod camera extension\r\n\r\n"
 check(Doorbell.fromExtension(ext), "M2: the camera extension's request rings")
@@ -115,7 +133,8 @@ webcam.start()
 check(spin(5) { record("calls").contains("POST start 1280 token=true menubar=true") }, "M3: Start sends start at the menu's size")
 check(spin(5) { webcam.menu.status == "Live" && webcam.menu.live }, "M1: the menu shows Live")
 webcam.width = 640
-spin(3)
+webcam.mirror = true
+check(spin(3) { record("calls").contains("POST mirror on=true token=true menubar=true") }, "mirror: turned on during a session, it reaches the server at once")
 check(!record("calls").contains("POST size 640"), "M3: no size change while a session runs")
 webcam.stop()
 check(spin(5) { record("calls").contains("POST stop  token=true menubar=true") || record("calls").contains("POST stop token=true menubar=true") }, "M3: Stop sends stop")
@@ -132,7 +151,7 @@ check(spin(15) { running() }, "the second server is found")
 check(spin(5) { record("calls").contains("POST size 640") }, "M3: the new size reaches the next server")
 webcam.stop()
 spin(3)
-check(record("launches").hasSuffix("--background --width 640\n"), "M2: the next start takes the new size")
+check(record("launches").hasSuffix("--background --width 640 --mirror\n"), "M2: the next start takes the new size and the mirror (\(record("launches").trimmingCharacters(in: .newlines)))")
 
 try? FileManager.default.removeItem(at: folder)
 print(failures == 0 ? "every check passed" : "\(failures) check(s) failed")

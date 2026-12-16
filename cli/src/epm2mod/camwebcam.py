@@ -329,6 +329,9 @@ class Decoder:
         self.ctx.thread_count = 1
         self.width, self.started, self.count = width, False, 0
         self.encoder: Any = None
+        #: Flip each frame left to right (the menu bar app's Mirror), for every app that shows the stream.
+        self.mirror = False
+        self.flip: Any = None
 
     def jpegs(self, unit: bytes) -> list[tuple[bytes, int, int]]:
         """Decode one access unit; return (JPEG, width, height) per frame out, none before the first IDR frame."""
@@ -357,6 +360,19 @@ class Decoder:
             self.encoder.qmin = self.encoder.qmax = 3
         out = frame.reformat(width=self.width, height=height, format="yuvj420p")
         out.pts, self.count = self.count, self.count + 1
+        out.time_base = self.encoder.time_base
+        if self.mirror:
+            if self.flip is None:
+                self.flip = self.av.filter.Graph()
+                source, sink = self.flip.add_buffer(template=out), self.flip.add(
+                    "buffersink"
+                )
+                flip = self.flip.add("hflip")
+                source.link_to(flip)
+                flip.link_to(sink)
+                self.flip.configure()
+            self.flip.push(out)
+            out = self.flip.pull()
         return b"".join(bytes(p) for p in self.encoder.encode(out))
 
 
@@ -1233,6 +1249,9 @@ class Controller:
         self.checked: dict[str, str] = {"status": "", "error": "", "problem": ""}
         #: When a video app last opened the stream (``clock``), or None.
         self.last_call: float | None = None
+        #: Flip the picture left to right (``set_mirror``), and the running session's decoder.
+        self.mirror = False
+        self.decoder: Jpegs | None = None
 
     def listen(self, tries: int = 1) -> bool:
         """Serve the stream from now on, so a video app that opens EPM2Mod E-PM2 starts a session (``_call``);
@@ -1316,6 +1335,12 @@ class Controller:
         )
         self.ended = "no app"
         self.stop()
+
+    def set_mirror(self, on: bool) -> None:
+        """Flip the picture left to right from now on, also in a running session."""
+        self.mirror = on
+        if isinstance(self.decoder, Decoder):
+            self.decoder.mirror = on
 
     def check(self) -> None:
         """Check the camera for the setup in a thread: open it, read its firmware (peeks only), close it, and get the
@@ -1439,6 +1464,7 @@ class Controller:
             "free_after": self.report.free_after,
             "skipped": self.report.skipped,
             "width": self.width,
+            "mirror": self.mirror,
             "fps": round(fps, 1),
             # no frame for over a second while streaming: the camera saves a photo, or restarts its recording
             "paused": self.status == "streaming"
@@ -1476,9 +1502,11 @@ class Controller:
     def _run(self) -> None:
         """One session, until ``stop``; an error that ends it becomes ``error``."""
         try:
+            self.decoder = self.make_decoder(self.width)
+            self.set_mirror(self.mirror)
             run(
                 self.open_recorder,
-                self.make_decoder(self.width),
+                self.decoder,
                 self.latest,
                 self.report,
                 self.stop_event,

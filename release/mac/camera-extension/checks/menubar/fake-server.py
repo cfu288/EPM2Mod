@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 SUPPORT = os.environ["EPM2MOD_SUPPORT"]
 RECORD = os.environ["EPM2MOD_RECORD"]
 TOKEN = "fake-token"
-state = {"status": "idle", "error": "", "problem": "", "width": 1920}
+state = {"status": "idle", "error": "", "problem": "", "width": 1920, "mirror": False}
 
 
 def record(line):
@@ -57,9 +57,12 @@ class Handler(BaseHTTPRequestHandler):
         token = self.headers.get("X-EPM2-Token") == TOKEN
         menubar = self.headers.get("X-EPM2-Client") == "menubar"
         marks = f"token={str(token).lower()} menubar={str(menubar).lower()}"
-        record(f"POST {body.get('action')} {body.get('width', '')} {marks}".replace("  ", " "))
+        extra = body.get("width", "") if "on" not in body else f"on={str(body['on']).lower()}"
+        record(f"POST {body.get('action')} {extra} {marks}".replace("  ", " "))
         if body.get("action") == "start":
             state.update(status="streaming", width=body.get("width", 1920))
+        elif body.get("action") == "mirror":
+            state["mirror"] = body.get("on") is True
         elif body.get("action") == "size":
             state["width"] = body.get("width")
         elif body.get("action") == "stop":

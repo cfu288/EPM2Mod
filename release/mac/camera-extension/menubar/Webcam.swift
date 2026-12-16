@@ -22,6 +22,43 @@ struct MenuState: Equatable {
 }
 
 let noCameraHint = "Connect it and choose MTP on its screen"
+/// The stream's address for streaming apps (the server's stream, camwebcam.serve).
+let streamAddress = "http://127.0.0.1:8484/stream.mjpg"
+let sizes: [(width: Int, title: String)] = [
+    (1920, "Full HD (1920 × 1080)"), (1280, "HD (1280 × 720)"), (640, "Small (640 × 360)"),
+]
+
+/// One row of the menu: `id` names its action ("" for a line of text, "-" for a separator).
+struct Item: Equatable {
+    var title: String
+    var id: String
+    var enabled = true
+    var checked = false
+    var children: [Item] = []
+}
+
+/// The menu's rows for a state and the settings: the status and its hint, Start or Stop, the settings, Open EPM2Mod…
+/// and Quit.
+func menuItems(_ state: MenuState, width: Int, mirror: Bool, login: Bool) -> [Item] {
+    var items = [Item(title: state.status, id: "", enabled: false)]
+    if !state.hint.isEmpty { items.append(Item(title: state.hint, id: "", enabled: false)) }
+    items.append(Item(title: "-", id: "-"))
+    items.append(Item(title: state.running ? "Stop" : "Start", id: state.running ? "stop" : "start"))
+    items.append(Item(title: "-", id: "-"))
+    items.append(
+        Item(
+            title: "Picture Size", id: "size",
+            children: sizes.map {
+                Item(title: $0.title, id: "size:\($0.width)", enabled: !state.running, checked: $0.width == width)
+            }))
+    items.append(Item(title: "Mirror", id: "mirror", checked: mirror))
+    items.append(Item(title: "Start at Login", id: "login", checked: login))
+    items.append(Item(title: "Copy Stream Address", id: "copy"))
+    items.append(Item(title: "-", id: "-"))
+    items.append(Item(title: "Open EPM2Mod…", id: "open"))
+    items.append(Item(title: "Quit", id: "quit"))
+    return items
+}
 
 /// The menu for a server's state (`GET /api/webcam`), or for none (`server` nil). `cameraOnUSB`: macOS lists an
 /// E-PM2 in USB mode MTP. `launching`: a server is on its way.
@@ -50,7 +87,7 @@ func menuState(server: [String: Any]?, cameraOnUSB: Bool, launching: Bool) -> Me
             error: server?["error"] as? String ?? "", kind: server?["problem"] as? String ?? "")
     default:
         return cameraOnUSB
-            ? MenuState(status: "Stopped", hint: "Choose EPM2Mod E-PM2 in a video app")
+            ? MenuState(status: "Stopped", hint: "Starts when a video app uses EPM2Mod E-PM2")
             : MenuState(status: "No camera", hint: noCameraHint)
     }
 }
@@ -187,6 +224,10 @@ final class Webcam {
     var width: Int {
         didSet { sizeSent = false }
     }
+    /// Flip the picture left to right (the server's Decoder.mirror), sent to each server.
+    var mirror = false {
+        didSet { mirrorSent = false }
+    }
     /// Called on the main queue after each change of `menu`.
     var changed: () -> Void = {}
     private(set) var menu = MenuState(status: "Stopped")
@@ -198,6 +239,7 @@ final class Webcam {
     private var launchedAt: Date?
     private var pendingStart = false
     private var sizeSent = false
+    private var mirrorSent = false
     private var timer: Timer?
     private let usb: () -> Bool
 
@@ -237,6 +279,7 @@ final class Webcam {
             }
             server = found
             sizeSent = false
+            mirrorSent = false
         }
         switch found {
         case .none:
@@ -261,6 +304,10 @@ final class Webcam {
                     self.post(["action": "size", "width": self.width])
                 }
                 self.sizeSent = true
+                if !self.mirrorSent && answer["mirror"] as? Bool != self.mirror {
+                    self.post(["action": "mirror", "on": self.mirror])
+                }
+                self.mirrorSent = true
                 self.update()
             }
         }
@@ -310,7 +357,7 @@ final class Webcam {
         launches += 1
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = [launchScript.path, "--background", "--width", String(width)]
+        process.arguments = [launchScript.path, "--background", "--width", String(width)] + (mirror ? ["--mirror"] : [])
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         do {

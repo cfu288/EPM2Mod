@@ -132,7 +132,11 @@ export function WebcamSetup({ onLock, onFirmware }: { onLock: (why: '' | 'closed
       </p>
       {view === 'check-problem' && problemParts(state.check.error)[1] && <p>{problemParts(state.check.error)[1]}</p>}
       {view === 'done' && (
-        <p className="text-ink-soft text-sm">If a video app was open, quit it and open it again to see the camera.</p>
+        <p className="text-ink-soft text-sm">
+          It starts by itself when a video app uses the camera. Its icon is a video camera at the top right of your
+          screen. Each time, switch the camera off, plug it in, switch it on, and select MTP on its screen. If a video
+          app was open, quit it and open it again to see the camera.
+        </p>
       )}
 
       {['connect', 'checking', 'check-problem'].includes(view) && (

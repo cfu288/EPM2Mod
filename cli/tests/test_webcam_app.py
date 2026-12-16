@@ -398,6 +398,13 @@ class Server(unittest.TestCase):
             self.server.request("POST", "/api/webcam", {"action": "dance"})[0], 400
         )
 
+    def test_mirror(self) -> None:
+        """POST mirror sets it, also for the next session; the state shows it."""
+        status, body = self.server.request("POST", "/api/webcam", {"action": "mirror", "on": True})
+        self.assertEqual((status, json.loads(body)["mirror"]), (202, True))
+        self.server.request("POST", "/api/webcam", {"action": "mirror", "on": False})
+        self.assertFalse(self.webcam.mirror)
+
     def test_menubar_calls_do_not_keep_it_alive(self) -> None:
         """B1: the menu bar app's calls (its header) leave the page's last call and page_seen as they were."""
         app = self.server.app
