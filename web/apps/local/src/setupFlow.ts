@@ -143,7 +143,7 @@ export function line(s: SetupState): string {
         ? 'EPM2Mod is closed. Next: finish moving it.'
         : 'EPM2Mod is closed. Next: get a new copy.'
     case 'connect':
-      return 'Connect the camera.'
+      return 'Connect your camera to this Mac.'
     case 'checking':
       return 'Checking the camera…'
     case 'firmware':
@@ -163,9 +163,9 @@ export function line(s: SetupState): string {
     case 'allow':
       return 'Add the camera EPM2Mod E-PM2 to your video apps. You do this once.'
     case 'menubar':
-      return 'The webcam runs from the menu bar, so you do not need to open EPM2Mod to use it.'
+      return 'The webcam runs from the menu bar, so you can use it without opening EPM2Mod.'
     case 'menubar-approval':
-      return 'EPM2Mod Webcam is turned off in System Settings.'
+      return 'EPM2Mod Webcam is disabled in System Settings.'
     case 'menubar-problem':
       return `${plain(s.menubarError.replace(/^failed:\s*/i, ''))} Select Try again.`
     case 'done':

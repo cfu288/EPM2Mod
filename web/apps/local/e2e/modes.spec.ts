@@ -133,7 +133,7 @@ for (const width of [1280, 390]) {
       const now = await fakeServer(page, { device: 'off' })
       await page.goto('/#token=t0k3n')
       await page.getByRole('button', { name: /^Set up the webcam/ }).click()
-      await expect(page.getByRole('status')).toHaveText('Connect the camera.')
+      await expect(page.getByRole('status')).toHaveText('Connect your camera to this Mac.')
       await common(page)
       await shot(page, `${String(width)}-07-setup-1-connect`)
       await page.getByRole('button', { name: 'Check the camera' }).click()
@@ -181,7 +181,7 @@ for (const width of [1280, 390]) {
       await shot(page, `${String(width)}-02-chooser-set-up`)
       await page.getByRole('button', { name: 'Remove the webcam' }).click()
       await expect(page.getByRole('button', { name: /^Set up the webcam/ })).toBeVisible()
-      await expect(page.getByText(/The webcam is removed/)).toBeVisible()
+      await expect(page.getByText(/The webcam has been removed/)).toBeVisible()
       await shot(page, `${String(width)}-03-chooser-removed`)
     })
 

@@ -84,7 +84,7 @@ it('A1, A6: the chooser offers Set up the webcam, with its firmware need, and no
   server()
   render(<App />)
   const card = await screen.findByRole('button', { name: /^Set up the webcam/ })
-  expect(card).toHaveTextContent('The camera needs EPM2Mod firmware.')
+  expect(card).toHaveTextContent('Requires EPM2Mod firmware on the camera.')
   expect(screen.queryByRole('button', { name: 'Remove the webcam' })).toBeNull()
   await userEvent.setup().click(card)
   expect(await screen.findByRole('heading', { name: 'Set up the webcam' })).toHaveFocus()
@@ -103,7 +103,7 @@ it('A2 to A4: check the camera, allow it, turn on the menu bar app, then the don
   const user = userEvent.setup()
   render(<App />)
   await user.click(await screen.findByRole('button', { name: /^Set up the webcam/ }))
-  expect(await screen.findByRole('status')).toHaveTextContent('Connect the camera.')
+  expect(await screen.findByRole('status')).toHaveTextContent('Connect your camera to this Mac.')
   expect(screen.getByText(/select MTP and press OK/)).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Check the camera' }))
   await waitFor(
@@ -201,7 +201,7 @@ it('A5: once set up, the card says so and Remove the webcam takes it back to Set
   expect(screen.queryByRole('button', { name: /^Set up the webcam/ })).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Remove the webcam' }))
   expect(await screen.findByRole('button', { name: /^Set up the webcam/ }, { timeout: 3000 })).toBeVisible()
-  expect(screen.getByText(/The webcam is removed/)).toBeVisible()
+  expect(screen.getByText(/The webcam has been removed/)).toBeVisible()
   expect(fake.sent).toEqual([{ path: '/api/camera-device', action: 'remove' }])
 })
 

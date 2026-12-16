@@ -133,16 +133,17 @@ export function WebcamSetup({ onLock, onFirmware }: { onLock: (why: '' | 'closed
       {view === 'check-problem' && problemParts(state.check.error)[1] && <p>{problemParts(state.check.error)[1]}</p>}
       {view === 'done' && (
         <p className="text-ink-soft text-sm">
-          It starts by itself when a video app uses the camera. Its icon is a video camera at the top right of your
-          screen. Each time, switch the camera off, plug it in, switch it on, and select MTP on its screen. If a video
-          app was open, quit it and open it again to see the camera.
+          The webcam starts automatically when you select EPM2Mod E-PM2 in a video app; its status appears under the
+          video camera icon in the menu bar. Before each use, turn the camera off, connect its USB cable, turn it on,
+          and select MTP on the camera screen. If a video app is already open, quit and reopen it so EPM2Mod E-PM2
+          appears in its camera list.
         </p>
       )}
 
       {['connect', 'checking', 'check-problem'].includes(view) && (
         <ol className="list-decimal space-y-1 pl-5">
-          <li>Switch the camera off, and plug its USB cable into this Mac.</li>
-          <li>Switch the camera on.</li>
+          <li>Turn the camera off and connect its USB cable to this Mac.</li>
+          <li>Turn the camera on.</li>
           <li>On the camera&apos;s USB screen, select MTP and press OK.</li>
         </ol>
       )}
@@ -167,7 +168,9 @@ export function WebcamSetup({ onLock, onFirmware }: { onLock: (why: '' | 'closed
       )}
       {view === 'approve' && <ApproveSteps macos={state.device.macos} />}
       {view === 'menubar-approval' && (
-        <p>In System Settings, open General, then Login Items, and turn on EPM2Mod Webcam. Then select Check again.</p>
+        <p>
+          Open System Settings, go to General &gt; Login Items, and turn on EPM2Mod Webcam. Then select Check again.
+        </p>
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">

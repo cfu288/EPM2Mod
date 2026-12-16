@@ -21,7 +21,7 @@ You only need to set up the webcam once. It requires macOS 13 or later and EPM2M
 
 1. Turn the camera off, connect its USB cable to your Mac, and turn the camera back on.
 2. On the camera's USB screen, press up or down on the arrow pad to select **MTP**, then press **OK**.
-3. In your video app, select **EPM2Mod E-PM2** as the camera. The webcam starts automatically, and the picture appears within about 30 seconds.
+3. In your video app, select **EPM2Mod E-PM2** as the camera. The webcam starts automatically.
    - Zoom: select the arrow next to **Start Video**, then select **EPM2Mod E-PM2**.
    - Meet: choose it from Meet's camera list.
    - FaceTime: choose it from the **Video** menu at the top of the screen.
@@ -33,7 +33,8 @@ You only need to set up the webcam once. It requires macOS 13 or later and EPM2M
 
 Select the camera icon in the menu bar:
 
-- **The first line** shows the webcam's status: **Live**, **Stopped**, **No camera**, or a short description of a problem. The line below it tells you what to do.
+- **The picture**: while the webcam is live, a small live picture appears at the top of the menu. It is visible only while the menu is open, and opening the menu never starts the camera.
+- **The first line** shows the webcam's status: **Live**, **Stopped**, **No camera connected**, or a short description of a problem. While the webcam is running, a gray line below it shows the camera's approximate temperature, updated about once a minute. The next gray line tells you what to do.
 - **Start** and **Stop**: start the webcam without a video app (for OBS), or stop it while a video app remains open. After you stop it, the webcam starts again the next time you open a video app.
 - **Picture Size**: choose Full HD, HD, or Small if the picture stutters. Stop the webcam before changing this setting.
 - **Mirror**: flips the image left to right in every app, like a mirror. You can toggle it during a call.
@@ -52,12 +53,12 @@ Open EPM2Mod and select **Remove the webcam** on the first screen. The menu bar 
 
 | The menu says | Do this |
 |---|---|
-| No camera | The camera is not connected, is not in MTP mode, or has a dead battery. Turn the camera off, plug in the cable, turn it back on, and choose MTP. If the USB screen does not appear, set **MENU → Custom Menu → tab U → USB Mode → Auto**. If your menu has no Custom Menu, first set **MENU → Setup Menu → Menu Display → Custom Menu Display → On**. If you selected Storage by mistake, unplug the cable and plug it back in while the camera is off. |
-| Battery low | The camera does not charge over USB. Charge the battery in the camera's charger, then select **Start**. |
-| Live: camera warm | The webcam keeps running. Moving to a cooler room or a shaded spot helps. |
-| Camera too warm | EPM2Mod stopped the webcam before the camera could shut itself off. Let it cool for 30 minutes, then select **Start**. |
-| Needs webcam firmware | Select **Open EPM2Mod…**, then **Set up the webcam**, and follow **Install the firmware first**. |
-| Another program uses the webcam | Quit the other program using the webcam's address, then select **Start**. |
+| No camera connected | The camera is not connected, is not in MTP mode, or has a dead battery. Turn the camera off, plug in the cable, turn it back on, and choose MTP. If the USB screen does not appear, set **MENU → Custom Menu → tab U → USB Mode → Auto**. If your menu has no Custom Menu, first set **MENU → Setup Menu → Menu Display → Custom Menu Display → On**. If you selected Storage by mistake, unplug the cable and plug it back in while the camera is off. |
+| Camera battery is low | The camera does not charge over USB. Remove the battery, charge it in the camera's charger, reinsert it, and select **Start**. |
+| Live: camera is warm | The webcam stays running. Select **Stop** to let the camera cool down. |
+| Camera is too hot | EPM2Mod stopped the webcam before the camera could shut itself off. Let the camera cool down, then select **Start**. |
+| Webcam firmware required | **Start** is unavailable. Select **Open EPM2Mod…**, choose **Set up the webcam**, and follow **Install the firmware first**. |
+| Webcam address in use | Another program is using the webcam's address. Quit that program, then select **Start**. |
 
 If your Mac rejected this copy of EPM2Mod during setup, get a new copy. Close EPM2Mod and move every EPM2Mod file in Downloads to the Trash. Then download EPM2Mod again and drag it to Applications to replace the old copy.
 

@@ -829,12 +829,12 @@ function Chooser({
             card(
               'webcam',
               'Set up the webcam',
-              "Show the camera's picture in video calls over its USB cable. The camera needs EPM2Mod firmware.",
+              'Use your camera as a webcam over its USB cable in video apps. Requires EPM2Mod firmware on the camera.',
             )
           )}
           {removed && (
             <p role="status">
-              The webcam is removed. Quit your video apps and open them again to update their camera list.
+              The webcam has been removed. Quit and reopen your video apps to refresh their camera lists.
             </p>
           )}
         </div>
@@ -880,7 +880,7 @@ function WebcamCard({ onRemoved }: { onRemoved: () => void }) {
         The webcam is set up
       </h2>
       <p className="text-ink-soft mt-1">
-        It runs from the video camera icon in the menu bar. Choose EPM2Mod E-PM2 in any video app.
+        Control the webcam from the video camera icon in the menu bar, and select EPM2Mod E-PM2 in any video app.
       </p>
       {error && (
         <p role="alert" className="mt-2">
