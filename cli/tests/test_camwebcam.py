@@ -198,8 +198,8 @@ class Stream(unittest.TestCase):
         seen = [r[1] for r in report.frames]
         gap = max(b - a for a, b in zip(seen, seen[1:]))
         # the camera's timeline (R1d): ready 0.77 s after the end press, recording 0.47 s after the start press;
-        # the run adds at most two polls
-        self.assertLessEqual(gap, 0.77 + 0.47 + 2 * W.PACE + 0.01)
+        # the run adds at most a poll and a frame at each end (a frame is complete once the next one starts)
+        self.assertLessEqual(gap, 0.77 + 0.47 + 2 * (W.PACE + 1001 / 30000) + 0.01)
         numbers = [r[0] for r in report.frames]
         after = [b for a, b in zip(numbers, numbers[1:]) if b < a]
         self.assertEqual(

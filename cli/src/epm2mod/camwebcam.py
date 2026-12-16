@@ -55,8 +55,9 @@ AUD = b"\x00\x00\x00\x01\x09"
 #: The encoder's frame numbers count modulo this (camera long3 2026-12-13: 65,533 was followed by 12; the reader took
 #: that for a new recording and lost 0.5 s).
 FRAME_WRAP = 65536
-#: Seconds between polls: 3 frames a poll at 30 fps.
-PACE = 0.1
+#: Seconds from one poll's start to the next: one frame at 29.97 fps, so frames leave as evenly as they come (a 0.1 s
+#: pace polled every 133 ms and sent about four frames at once, client gap p95 122 ms in camera task 036).
+PACE = 1001 / 30000
 #: The camera ends a recording at its frame limit (47,850 frames, about 26.6 min; camera recend2 2026-12-13: count
 #: 47,880, limit 47,850, the byte total 1.29 x 2^31 with no effect). A planned restart comes this many frames before
 #: it, read every ``FRAMES_CHECK`` s. A ``segment`` above 0 restarts by time instead, for short gap probes.
@@ -1172,6 +1173,7 @@ def _stream(
         if ended is not None and (now := recorder.trace()) != seen:
             seen = now
             line(f"restart step: {now}")
+        polled = clock()
         try:
             frames = reader.poll()
         except UnavailableError as error:
@@ -1207,7 +1209,7 @@ def _stream(
         report.missed, report.cuts = reader.missed, dict(reader.cuts)
         if session is not None:
             session.restarting = ended is not None
-        wait(PACE)
+        wait(max(0.0, PACE - (clock() - polled)))
 
 
 #: The image sensor's reading this close to its lock threshold (raw counts; the warn-to-lock span is 0x15 on this body,
