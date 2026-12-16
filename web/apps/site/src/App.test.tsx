@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import docs from 'virtual:docs'
 import App from './App'
 
 const nav = () => screen.getByRole('navigation', { name: 'Main' })
@@ -155,17 +156,26 @@ describe('Films', () => {
         name: 'Feasibility and real limits',
       }),
     ).toBeVisible()
-    await user.click(within(guides).getByRole('link', { name: 'Webcam' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Webcam' })).toBeVisible()
-    expect(window.location.pathname).toBe(`${import.meta.env.BASE_URL}docs/guide/webcam`)
-    expect(screen.getByRole('img', { name: /The Webcam screen/ })).toHaveAttribute(
-      'src',
-      expect.stringMatching(/webcam-start/),
-    )
-    expect(screen.getByRole('link', { name: 'install steps' })).toHaveAttribute(
-      'href',
-      'https://github.com/cfu288/EPM2Mod/blob/main/README.md#install',
-    )
+    // When a guide changes, keep this test passing: open any user guide with a picture
+    const pages = await Promise.all(docs.map(async (doc) => ({ doc, html: (await doc.load()).default })))
+    const picture = (html: string) => new DOMParser().parseFromString(html, 'text/html').querySelector('img[alt]')
+    const found = pages.find(({ doc, html }) => doc.section === 'user' && picture(html))
+    if (!found) throw new Error('no user guide has a picture')
+    const { doc, html } = found
+    const page = new DOMParser().parseFromString(html, 'text/html')
+    const src = page.querySelector('img[alt]')?.getAttribute('src') ?? ''
+    const alt = page.querySelector('img[alt]')?.getAttribute('alt') ?? ''
+    const link = page.querySelector('a[href]:not([href^="#"])')
+    await user.click(within(guides).getByRole('link', { name: doc.title }))
+    expect(await screen.findByRole('heading', { level: 1, name: doc.title })).toBeVisible()
+    expect(window.location.pathname).toBe(`${import.meta.env.BASE_URL}docs/${doc.path}`)
+    expect(screen.getAllByRole('img', { name: alt })[0]).toHaveAttribute('src', src)
+    expect(src).not.toMatch(/__DOCIMG_/)
+    if (link)
+      expect(screen.getAllByRole('link', { name: link.textContent })[0]).toHaveAttribute(
+        'href',
+        link.getAttribute('href'),
+      )
   })
 
   it('says when a docs address has no page', () => {

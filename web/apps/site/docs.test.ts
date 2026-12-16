@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { GITHUB, ROOT, renderDocs, slug } from './docs'
+import { GITHUB, ROOT, renderDoc, renderDocs, slug } from './docs'
 import { features } from './src/features'
 
 const BASE = '/EPM2Mod/'
@@ -38,11 +38,18 @@ test('the Docs section has the user guides and the developer documents', () => {
 })
 
 test('links between docs go to the site, other repository files to GitHub, pictures are imported', () => {
-  const webcam = byPath.get('guide/webcam')
-  expect(webcam?.html).toContain(`href="${GITHUB}/blob/main/README.md#install"`)
-  expect(webcam?.html).toMatch(/<img src="__DOCIMG_0__"/)
-  expect(webcam?.images[0]).toBe(join(ROOT, 'docs/images/ui/webcam-start.png'))
-  expect(docs.some((doc) => doc.html.includes(`href="${BASE}docs/reference/cli`))).toBe(true)
+  // When a guide changes, keep this test passing: render a fixture page
+  const page = renderDoc(
+    'guide/fixture',
+    '# Fixture\n\n[install steps](../../README.md#install) [CLI](../reference/cli.md#top) [tools](../../tools/)\n\n![A screen](../images/a.png)\n',
+    new Set(['guide/fixture', 'reference/cli']),
+    BASE,
+  )
+  expect(page.html).toContain(`href="${GITHUB}/blob/main/README.md#install"`)
+  expect(page.html).toContain(`href="${BASE}docs/reference/cli#top"`)
+  expect(page.html).toContain(`href="${GITHUB}/tree/main/tools"`)
+  expect(page.html).toMatch(/<img src="__DOCIMG_0__"/)
+  expect(page.images).toEqual([join(ROOT, 'docs/images/a.png')])
 })
 
 test('heading ids match the ones GitHub gives', () => {

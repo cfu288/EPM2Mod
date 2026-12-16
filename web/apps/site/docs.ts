@@ -59,56 +59,58 @@ export function renderDocs(base: string): Doc[] {
       .map((name) => `${folder}/${name.slice(0, -3)}`),
   )
   const known = new Set(files)
+  return files.map((path) => renderDoc(path, readFileSync(join(ROOT, 'docs', `${path}.md`), 'utf8'), known, base))
+}
 
-  return files.map((path) => {
-    const fromDir = posix.dirname(`docs/${path}`)
-    const ids = new Set<string>()
-    const images: string[] = []
-    let title = path
+/** Render one Markdown page at docs/<path>.md to HTML; pass in `known` the pages the site has. */
+export function renderDoc(path: string, markdown: string, known: Set<string>, base: string): Doc {
+  const fromDir = posix.dirname(`docs/${path}`)
+  const ids = new Set<string>()
+  const images: string[] = []
+  let title = path
 
-    const marked = new Marked({
-      gfm: true,
-      renderer: {
-        heading({ tokens, depth }) {
-          const inner = this.parser.parseInline(tokens)
-          const text = plain(inner)
-          let id = slug(text)
-          for (let n = 1; ids.has(id); n++) id = `${slug(text)}-${String(n)}`
-          ids.add(id)
-          if (depth === 1 && title === path) title = text
-          return `<h${String(depth)} id="${id}">${inner}</h${String(depth)}>\n`
-        },
+  const marked = new Marked({
+    gfm: true,
+    renderer: {
+      heading({ tokens, depth }) {
+        const inner = this.parser.parseInline(tokens)
+        const text = plain(inner)
+        let id = slug(text)
+        for (let n = 1; ids.has(id); n++) id = `${slug(text)}-${String(n)}`
+        ids.add(id)
+        if (depth === 1 && title === path) title = text
+        return `<h${String(depth)} id="${id}">${inner}</h${String(depth)}>\n`
       },
-    })
-    const raw = marked.parse(readFileSync(join(ROOT, 'docs', `${path}.md`), 'utf8'), { async: false })
-
-    const html = raw.replace(
-      /(<(a|img)\b[^>]*?\s(href|src)=")([^"]*)"/g,
-      (_, head: string, tag: string, _a, url: string) => {
-        if (/^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(url) || url === '') return `${head}${url}"`
-        const [file = '', hash = ''] = url.split(/(?=#)/)
-        const repoPath = posix.normalize(file.startsWith('/') ? file.slice(1) : posix.join(fromDir, file))
-        if (tag === 'img') {
-          images.push(join(ROOT, repoPath))
-          return `${head}__DOCIMG_${String(images.length - 1)}__"`
-        }
-        const sub = SUBMODULES.find((m) => repoPath.startsWith(m.path))
-        if (sub) return `${head}${sub.url}${repoPath.slice(sub.path.length)}${hash}"`
-        const page = repoPath.replace(/^docs\//, '').replace(/\.md$/, '')
-        if (repoPath.endsWith('.md') && known.has(page)) return `${head}${base}docs/${page}${hash}"`
-        const isDir = existsSync(join(ROOT, repoPath)) && statSync(join(ROOT, repoPath)).isDirectory()
-        return `${head}${GITHUB}/${isDir ? 'tree' : 'blob'}/main/${repoPath.replace(/\/$/, '')}${hash}"`
-      },
-    )
-    // a wide table scrolls inside its own box; the box can take keyboard focus to scroll it
-    const wrapped = html
-      .replaceAll('<table>', '<div class="doc-table" tabindex="0" role="region" aria-label="Table"><table>')
-      .replaceAll('</table>', '</table></div>')
-    for (const [, id] of wrapped.matchAll(/\sid="([^"]+)"/g)) if (id) ids.add(id)
-
-    const section = FOLDERS[path.split('/')[0] as keyof typeof FOLDERS]
-    return { path, section, title, html: wrapped, images, ids }
+    },
   })
+  const raw = marked.parse(markdown, { async: false })
+
+  const html = raw.replace(
+    /(<(a|img)\b[^>]*?\s(href|src)=")([^"]*)"/g,
+    (_, head: string, tag: string, _a, url: string) => {
+      if (/^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(url) || url === '') return `${head}${url}"`
+      const [file = '', hash = ''] = url.split(/(?=#)/)
+      const repoPath = posix.normalize(file.startsWith('/') ? file.slice(1) : posix.join(fromDir, file))
+      if (tag === 'img') {
+        images.push(join(ROOT, repoPath))
+        return `${head}__DOCIMG_${String(images.length - 1)}__"`
+      }
+      const sub = SUBMODULES.find((m) => repoPath.startsWith(m.path))
+      if (sub) return `${head}${sub.url}${repoPath.slice(sub.path.length)}${hash}"`
+      const page = repoPath.replace(/^docs\//, '').replace(/\.md$/, '')
+      if (repoPath.endsWith('.md') && known.has(page)) return `${head}${base}docs/${page}${hash}"`
+      const isDir = existsSync(join(ROOT, repoPath)) && statSync(join(ROOT, repoPath)).isDirectory()
+      return `${head}${GITHUB}/${isDir ? 'tree' : 'blob'}/main/${repoPath.replace(/\/$/, '')}${hash}"`
+    },
+  )
+  // a wide table scrolls inside its own box; the box can take keyboard focus to scroll it
+  const wrapped = html
+    .replaceAll('<table>', '<div class="doc-table" tabindex="0" role="region" aria-label="Table"><table>')
+    .replaceAll('</table>', '</table></div>')
+  for (const [, id] of wrapped.matchAll(/\sid="([^"]+)"/g)) if (id) ids.add(id)
+
+  const section = FOLDERS[path.split('/')[0] as keyof typeof FOLDERS]
+  return { path, section, title, html: wrapped, images, ids }
 }
 
 const INDEX = 'virtual:docs'
