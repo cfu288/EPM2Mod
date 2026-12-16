@@ -101,3 +101,14 @@ a wrong firmware already has its own screen. Error paths (3, 4) are the two mode
 (`webcamFlow.ts` section 2 of experiments/2026-12-15-webcam-controls/DESIGN.md; the installer's Build step). M3 (10) costs
 no state: the installer's reducer moves up to App. The launcher decision (last point) is by mainstream practice, as
 the owner asked.
+
+## 6. UX review (blind reviewer, novice persona, tasks T1 to T5, every state at 1280 and 390 px)
+
+Round 1: one major. The closed screen kept a switch that could not work; the switch now hides there (C8). Taken
+minors: the switch stays grayed while the webcam stops (C9); the chooser's cards carry an arrow; the contact sheet
+shows the EPM2Mod path from the webcam's firmware screen. Not taken: a line about the missing webcam on other
+computers (settled), and the server's problem sentences and the installer's steps (out of scope).
+
+Round 2 (a new reviewer): no blocker or major; every criterion passes. The nine minors are wording proposals
+(the secondary buttons on setup screens, the Start line, the grayed switch's reason while connecting or stopping,
+the streaming-app sentences in Settings) and are left for the owner's read.
