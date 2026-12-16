@@ -73,7 +73,7 @@ async function shot(page: Page, name: string) {
 
 const ON: Device = { status: 'on', error: '', macos: 15 }
 const NO_CAMERA =
-  'no Olympus camera in USB mode MTP: unplug the cable, switch the camera off, plug the cable straight into this Mac (not into a hub or dock), switch the camera on, and on its USB screen press up or down to MTP, then press OK'
+  'no Olympus camera in USB mode MTP: unplug the cable, switch the camera off, plug the cable back in, switch the camera on, and on its USB screen press up or down to MTP, then press OK'
 const BATTERY =
   "battery low (pwr level 0x5): the camera does not charge over USB: unplug the cable, take the battery out, charge it in the camera's charger and put it back"
 

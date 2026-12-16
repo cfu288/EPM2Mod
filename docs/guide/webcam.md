@@ -16,7 +16,7 @@ The webcam sends your camera's live view to a Mac over USB. Your own lenses then
 
 ## Every day
 
-1. Switch the camera off. Plug its USB cable directly into the Mac (not into a hub or dock). Then switch the camera on.
+1. Switch the camera off. Plug its USB cable into the Mac. Then switch the camera on.
 2. On the camera's USB screen, press up or down on the arrow pad to select **MTP**, then press **OK**.
 3. Open EPM2Mod and select **Use as a webcam**. The webcam starts and shows the picture. Choose **EPM2Mod E-PM2** as the camera in your video app.
    - Zoom: select the arrow next to **Start Video**, then choose **EPM2Mod E-PM2**.
@@ -42,7 +42,7 @@ To show the video in OBS, select **+** under **Sources**, choose **Media Source*
 
 | The screen says | Do this |
 |---|---|
-| Camera disconnected | The cable disconnected or the battery ran out. Insert a charged battery if needed. Switch the camera off, plug the cable directly into the Mac, switch it on, and choose MTP; the picture returns automatically. If it does not return within a minute, select **Stop**, then **Start**. |
+| Camera disconnected | The cable disconnected or the battery ran out. Insert a charged battery if needed. Switch the camera off, plug the cable back in, switch it on, and choose MTP; the picture returns automatically. If it does not return within a minute, select **Stop**, then **Start**. |
 | No Olympus camera in USB mode MTP | The camera is not connected, or it is not in MTP mode. If the USB screen does not appear, set **MENU → Custom Menu → tab U → USB Mode → Auto**. If your menu has no Custom Menu, first set **MENU → Setup Menu → Menu Display → Custom Menu Display → On**. If you selected Storage by mistake, unplug the cable and plug it back in while the camera is off. |
 | Battery low | The camera does not charge over USB. Charge the battery in the camera's charger, then select **Try again**. |
 | The camera is warm | The webcam keeps running. Moving to a cooler room or a shaded spot helps. If the camera gets too hot, EPM2Mod stops the webcam before the camera shuts itself off. |
