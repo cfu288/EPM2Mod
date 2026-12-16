@@ -673,7 +673,7 @@ COMMANDS: dict[str, Command] = {
             },
             {
                 1: "a color group is over its limit or the website would show a note",
-                7: "the file is not a .cube LUT or a HaldCLUT, or it expects linear or log input",
+                7: "the file is not a .cube LUT or a HaldCLUT, or it is made for log footage or a linear tone curve",
             },
         ),
         Command(
@@ -1329,7 +1329,9 @@ def _lut_convert(args: argparse.Namespace, ctx: Context) -> int:
     settings = lutfit.load_settings(ctx.checkout().location("lut_settings"))
     lut = Path(args.lut)
     out = Path(args.out) if args.out else Path(lut.with_suffix(".npz").name)
-    result = lutcmd.convert(lut, model, tables, settings, out)
+    result = lutcmd.convert(
+        lut, model, tables, settings, out, finished=args.finished_pictures
+    )
     if args.json:
         _document(args.command_name, True, **result.to_json())
     else:
@@ -2734,6 +2736,11 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
             "--out",
             metavar="FILE",
             help="the fit file to write; default: the LUT's name with .npz",
+        )
+        parser.add_argument(
+            "--finished-pictures",
+            action="store_true",
+            help="fit a LUT that was refused for its input: you know it is made for finished pictures",
         )
         _add_json(parser)
     elif command == "lut tune":

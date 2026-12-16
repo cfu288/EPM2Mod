@@ -4,7 +4,7 @@ Use `uv run epm2mod lut convert` to fit a `.cube` LUT or a HaldCLUT `.png` as a 
 
 ## lut convert
 
-This command reads the LUT the same way the website does. It reads a HaldCLUT picture at full size and takes its level from the picture's width: 512 pixels is level 8, 1728 pixels is level 12. If the file name and shape show that a LUT is made for F-Log2C or F-Log2 footage, the command converts it to sRGB input first using Fujifilm's F-Log2 C data sheet. It refuses any other LUT for linear or log footage. Next, it fits the LUT with the settings in `data/films/lut-fit-settings.json`. It writes a fit file for `epm2mod look pack` and prints the score of each color group with the website's notes.
+This command reads the LUT the same way the website does. It reads a HaldCLUT picture at full size and takes its level from the picture's width: 512 pixels is level 8, 1728 pixels is level 12. If the file name and shape show that a LUT is made for F-Log2C or F-Log2 footage, the command converts it to sRGB input first using Fujifilm's F-Log2 C data sheet. It refuses any other LUT whose grays are those of a LUT for log footage. It refuses the FujifilmCameraProfiles LUTs for a linear tone curve, which it knows by file name or header only: a renamed file without its header is not detected. If you know a refused LUT is made for finished pictures, pass `--finished-pictures` to fit it anyway. On the website, press **It is made for finished pictures: fit it anyway** under the refusal. Next, it fits the LUT with the settings in `data/films/lut-fit-settings.json`. It writes a fit file for `epm2mod look pack` and prints the score of each color group with the website's notes.
 
 ```sh
 uv run epm2mod lut convert Look_F-Log2C.cube -o look.npz

@@ -82,16 +82,32 @@ class Result(unittest.TestCase):
         text = (LUTS / "dimmed-white_F-Log2C.cube").read_text()
         with self.assertRaises(lutcmd.LutError) as caught:
             lutcmd.read("Look.cube", text)
-        self.assertEqual(str(caught.exception), lutcmd.REFUSED.format(name="Look.cube"))
+        self.assertEqual(str(caught.exception), lutcmd.REFUSED.format(name="Look.cube") + lutcmd.OVERRIDE)
         self.assertEqual(lutcmd.read("Look_F-Log2C.cube", text)[1], "F-Log2C")
+        self.assertIsNone(lutcmd.read("Look.cube", text, finished=True)[1])
 
-    def test_a_bright_lut_for_finished_pictures_is_taken_and_one_for_linear_pictures_is_refused(self) -> None:
-        # Kodak Portra 400 2 of the RawTherapee Film Simulation Collection lifts middle gray to 0.62; the LUTs of
-        # github.com/abpy/FujifilmCameraProfiles for linear pictures lift it to 0.666 or more
-        lutcmd.read("Bright.cube", gray_lut(lambda v: v**0.69))
-        with self.assertRaises(lutcmd.LutError) as caught:
-            lutcmd.read("Linear.cube", gray_lut(lambda v: v**0.55))
-        self.assertEqual(str(caught.exception), lutcmd.REFUSED.format(name="Linear.cube"))
+    def test_looks_for_finished_pictures_are_taken_whatever_their_grays(self) -> None:
+        # the gray curves of the RawTherapee collection's Portra 400 2 (middle gray 0.62), BleachBypass1 (middle gray
+        # and above to white), CrispWarm (the darkest tenth to black) and a bright look like FujifilmCameraProfiles'
+        for curve in (
+            lambda v: v**0.69,
+            lambda v: min(v / 0.49, 1),
+            lambda v: max(v - 0.12, 0) / 0.88,
+            lambda v: v**0.55,
+        ):
+            self.assertIsNone(lutcmd.read("Look.cube", gray_lut(curve))[1])
+
+    def test_a_fujifilmcameraprofiles_lut_for_a_linear_tone_curve_is_refused_by_name_or_header(self) -> None:
+        plain = gray_lut(lambda v: v)
+        header = "# sRGB\n# github.com/abpy/FujifilmCameraProfiles\n" + plain
+        for name, text in (("nostalgic neg_sRGB.cube", plain), ("velvia_DisplayP3.cube", plain), ("Mine.cube", header)):
+            with self.assertRaises(lutcmd.LutError) as caught:
+                lutcmd.read(name, text)
+            self.assertEqual(str(caught.exception), lutcmd.REFUSED_LINEAR.format(name=name) + lutcmd.OVERRIDE)
+            lutcmd.read(name, text, finished=True)
+        # its conversions are for finished pictures; a renamed file is not recognised
+        lutcmd.read("Provia to Classic Neg sRGB.cube", header)
+        lutcmd.read("Mine.cube", plain)
 
     def test_a_file_that_is_not_a_cube_lut_is_refused(self) -> None:
         with self.assertRaises(lutcmd.LutError):
@@ -104,10 +120,12 @@ class Result(unittest.TestCase):
         for rgb in ((0, 0, 0), (1, 0, 0), (0.2, 0.5, 0.9), (1, 1, 1)):
             np.testing.assert_allclose(lutfit.apply_cube(cube, *rgb), rgb, atol=1e-6)
 
-    def test_a_haldclut_for_linear_pictures_is_refused(self) -> None:
+    def test_a_haldclut_for_a_linear_tone_curve_is_refused_by_name(self) -> None:
+        data = hald_png(4, lambda v: v**0.55)
         with self.assertRaises(lutcmd.LutError) as caught:
-            lutcmd.read_hald("provia_sRGB.png", hald_png(4, lambda v: v**0.55))
-        self.assertEqual(str(caught.exception), lutcmd.REFUSED.format(name="provia_sRGB.png"))
+            lutcmd.read_hald("provia_sRGB.png", data)
+        self.assertEqual(str(caught.exception), lutcmd.REFUSED_LINEAR.format(name="provia_sRGB.png") + lutcmd.OVERRIDE)
+        lutcmd.read_hald("provia_sRGB.png", data, finished=True)
 
     def test_a_picture_that_is_not_a_haldclut_is_refused(self) -> None:
         picture = io.BytesIO()

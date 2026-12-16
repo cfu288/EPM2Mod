@@ -10,6 +10,7 @@ import {
   HALD_SIZES,
   haldProblem,
   logCurveOf,
+  madeForLinear,
   parseCube,
   parseHald,
   readLut,
@@ -289,25 +290,46 @@ describe('a LUT that is not made for finished pictures', () => {
     ['a film look on a finished picture (mid gray to 0.53)', (v: number) => v ** 0.92, true],
     // Kodak Portra 400 2 of the RawTherapee Film Simulation Collection lifts middle gray to 0.62
     ['a bright film look on a finished picture (mid gray to 0.62)', (v: number) => v ** 0.69, true],
-    ['a tone curve for a linear picture (mid gray to 0.68)', (v: number) => v ** 0.55, false],
+    // the grays cannot tell these from a look: madeForLinear knows the files by name
+    ['a tone curve for a linear tone curve (mid gray to 0.68)', (v: number) => v ** 0.55, true],
+    // the RawTherapee collection's BleachBypass1 and CrispWarm
+    ['a look that makes middle gray white', (v: number) => Math.min(v / 0.49, 1), true],
+    ['a look that makes the darkest tenth black (mid gray to 0.43)', (v: number) => Math.max(v - 0.12, 0) / 0.88, true],
     [
-      'a log to display curve (the darkest tenth to black)',
-      (v: number) => Math.min(Math.max((v - 0.1) / 0.75, 0), 1),
+      'a log to display curve (the darkest tenth to black, mid gray to 0.73)',
+      (v: number) => Math.min(Math.max((v - 0.1) / 0.55, 0), 1),
       false,
     ],
   ])('%s: for finished pictures %j', (_, curve, finished) => {
     expect(forFinishedPictures(grayLut(curve))).toBe(finished)
   })
 
+  it('knows the LUTs of FujifilmCameraProfiles for a linear tone curve by name or header, not their conversions', () => {
+    const header = '# sRGB\n# github.com/abpy/FujifilmCameraProfiles\n'
+    expect(
+      [
+        ['nostalgic neg_sRGB.cube', ''],
+        ['velvia_DisplayP3.cube', ''],
+        ['provia_sRGB.png', ''],
+        ['Mine.cube', header],
+        ['Provia to Classic Neg sRGB.cube', header],
+        ['Mine.cube', ''],
+      ].map(([name, text]) => madeForLinear(name ?? '', text ?? '')),
+    ).toEqual([true, true, true, true, false, false])
+  })
+
   it('is refused, with the right file of FujifilmCameraProfiles when that has one', () => {
-    expect(cubeAdvice('nostalgic neg_sRGB.cube', false)).toEqual({
+    expect(cubeAdvice('nostalgic neg_sRGB.cube', true, null, true)).toEqual({
       stop: true,
-      text: 'nostalgic neg_sRGB.cube is not made for finished pictures. It expects linear or log input, so the result would be wrong. Choose Provia to Nostalgic Neg sRGB.cube from the folder "provia conversion luts" instead.',
+      text: 'nostalgic neg_sRGB.cube is made for pictures with a linear tone curve (FujifilmCameraProfiles), not for finished pictures, so the result would be wrong. Choose Provia to Nostalgic Neg sRGB.cube from the folder "provia conversion luts" instead.',
     })
-    expect(cubeAdvice('classic neg_DisplayP3.cube', false)?.text).toContain('Choose Provia to Classic Neg sRGB.cube')
-    expect(cubeAdvice('velvia_sRGB.cube', false)?.text).toBe(
-      'velvia_sRGB.cube is not made for finished pictures. It expects linear or log input, so the result would be wrong.',
+    expect(cubeAdvice('classic neg_DisplayP3.cube', true, null, true)?.text).toContain(
+      'Choose Provia to Classic Neg sRGB.cube',
     )
+    expect(cubeAdvice('Look.cube', false)).toEqual({
+      stop: true,
+      text: 'Look.cube is not made for finished pictures. It expects log footage, so the result would be wrong.',
+    })
   })
 
   it('is fitted with a note when it is a Display P3 file, and with nothing to say otherwise', () => {

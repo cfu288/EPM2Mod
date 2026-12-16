@@ -125,8 +125,26 @@ def gray_out(cube: Any, level: Any) -> Any:
 
 
 def for_finished_pictures(cube: Any) -> Any:
-    """Return whether the LUT is made for finished pictures (the page's cube forFinishedPictures)."""
-    return gray_out(cube, 0.5) < 0.65 and gray_out(cube, 0.1) > 0.02
+    """Return whether the LUT's grays are not those of a LUT for log footage (the page's cube forFinishedPictures)."""
+    return not (gray_out(cube, 0.1) <= 0.02 and gray_out(cube, 0.5) >= 0.65)
+
+
+#: The film simulations of github.com/abpy/FujifilmCameraProfiles (the page's cube FUJI_FILMS).
+FUJI_FILMS = (
+    "astia|bleach bypass|classic chrome|classic neg|eterna|nostalgic neg|pro neg hi|pro neg std|provia"
+    "|reala ace|velvia"
+)
+
+
+def made_for_linear(name: str, header: str) -> bool:
+    """Return whether a LUT is one of FujifilmCameraProfiles' LUTs for pictures with a linear tone curve, by its file
+    name or its header (the page's cube madeForLinear). Its "Provia to" files are for finished pictures.
+    """
+    if re.match(rf"^({FUJI_FILMS})_(srgb|displayp3)\.(cube|png)$", name, re.I):
+        return True
+    return "github.com/abpy/FujifilmCameraProfiles" in header and not re.match(
+        r"^provia to ", name, re.I
+    )
 
 
 #: What a HaldCLUT picture's size is (the page's cube HALD_SIZES).

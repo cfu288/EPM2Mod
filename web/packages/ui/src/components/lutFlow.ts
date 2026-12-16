@@ -14,6 +14,8 @@ export interface LutFile {
 
 export interface State {
   file: LutFile | null
+  /** A LUT refused for its input, which the reader may still fit: they know it is made for finished pictures. */
+  refused: LutFile | null
   error: string | null
   /** Advice about the chosen LUT that does not stop the fit. */
   note: string | null
@@ -31,7 +33,16 @@ export interface State {
 export type Action =
   | { type: 'firmware'; read: 'kept' | 'read' | null; error: string | null }
   /** A LUT was read: `file` is null for one that is refused, and `name` is absent for one that cannot be read. */
-  | { type: 'lut'; file: LutFile | null; error: string | null; note: string | null; name?: string }
+  | {
+      type: 'lut'
+      file: LutFile | null
+      error: string | null
+      note: string | null
+      name?: string
+      refused?: LutFile
+    }
+  /** The reader says the refused LUT is made for finished pictures. */
+  | { type: 'override' }
   | { type: 'start' }
   | { type: 'progress'; file: LutFile; step: number }
   | { type: 'fitted'; file: LutFile; fit: FitDone }
@@ -42,6 +53,7 @@ export type Action =
 
 export const initial = (photo: string): State => ({
   file: null,
+  refused: null,
   error: null,
   note: null,
   step: null,
@@ -66,12 +78,15 @@ export function reduce(state: State, action: Action): State {
       return {
         ...state,
         file: action.file,
+        refused: action.refused ?? null,
         error: action.error,
         note: action.note,
         name: action.name ?? state.name,
         step: null,
         fit: null,
       }
+    case 'override':
+      return state.refused ? { ...state, file: state.refused, refused: null, error: null } : state
     case 'start':
       return canStart(state) ? { ...state, step: 0, error: null } : state
     case 'progress':

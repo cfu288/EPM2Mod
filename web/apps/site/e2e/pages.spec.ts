@@ -150,7 +150,7 @@ test('a LUT for linear pictures is refused, and a Display P3 file gets a note', 
     buffer: grayLut((v) => v ** 0.55),
   })
   await expect(page.getByRole('alert')).toHaveText(
-    'nostalgic neg_sRGB.cube is not made for finished pictures. It expects linear or log input, so the result would be wrong. Choose Provia to Nostalgic Neg sRGB.cube from the folder "provia conversion luts" instead.',
+    'nostalgic neg_sRGB.cube is made for pictures with a linear tone curve (FujifilmCameraProfiles), not for finished pictures, so the result would be wrong. Choose Provia to Nostalgic Neg sRGB.cube from the folder "provia conversion luts" instead.',
   )
   await expect(generate).toBeDisabled()
   await cube.setInputFiles({
@@ -208,9 +208,13 @@ test('a HaldCLUT picture is read in the browser; one for linear pictures and a p
   await expect(generate).toBeEnabled()
   await lut.setInputFiles({ name: 'provia_sRGB.png', mimeType: 'image/png', buffer: grayHald((v) => v ** 0.55) })
   await expect(page.getByRole('alert')).toHaveText(
-    'provia_sRGB.png is not made for finished pictures. It expects linear or log input, so the result would be wrong.',
+    'provia_sRGB.png is made for pictures with a linear tone curve (FujifilmCameraProfiles), not for finished pictures, so the result would be wrong.',
   )
   await expect(generate).toBeDisabled()
+  // the reader knows better: the button under the refusal fits it anyway
+  await page.getByRole('button', { name: 'It is made for finished pictures: fit it anyway' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(generate).toBeEnabled()
   await lut.setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: png(10, 10, () => [128, 128, 128]) })
   await expect(page.getByRole('alert')).toHaveText(
     'photo.png is not a HaldCLUT. Choose a HaldCLUT .png file (a square picture, such as 512 or 1728 pixels wide) or a .cube file.',
@@ -383,7 +387,7 @@ test('with made-up tone tables a wrong LUT is refused, and a LUT is fitted, save
   const generate = page.getByRole('button', { name: 'Generate film simulation from LUT' })
   await cube.setInputFiles({ name: 'velvia_sRGB.cube', mimeType: 'text/plain', buffer: grayLut((v) => v ** 0.55) })
   await expect(page.getByRole('alert')).toHaveText(
-    'velvia_sRGB.cube is not made for finished pictures. It expects linear or log input, so the result would be wrong.',
+    'velvia_sRGB.cube is made for pictures with a linear tone curve (FujifilmCameraProfiles), not for finished pictures, so the result would be wrong.',
   )
   await expect(generate).toBeDisabled()
   const rows = ['0 0 0', '1 0 0', '0 1 0', '1 1 0', '0 0 1', '1 0 1', '0 1 1', '1 1 1']

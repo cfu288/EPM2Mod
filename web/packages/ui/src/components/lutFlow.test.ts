@@ -64,6 +64,17 @@ describe('the LUT flow', () => {
     expect(reduce(fitted, { type: 'lut', file: null, error: 'a web page', note: null }).name).toBe('First')
   })
 
+  it('fits a refused LUT only when the reader says it is made for finished pictures', () => {
+    const file = lut('velvia_sRGB.cube')
+    const refused = reduce(initial(''), { type: 'lut', file: null, error: 'refused', note: null, refused: file })
+    expect(canStart(refused)).toBe(false)
+    const taken = reduce(refused, { type: 'override' })
+    expect([taken.file, taken.refused, taken.error, canStart(taken)]).toEqual([file, null, null, true])
+    // another LUT forgets the refused one
+    const next = reduce(refused, chosen(lut('Plain.cube')))
+    expect(reduce(next, { type: 'override' }).file?.name).toBe('Plain.cube')
+  })
+
   it('is ready for the next LUT after a save, unless another LUT was chosen meanwhile', () => {
     const fitted = reduce(fittingFirst, { type: 'fitted', file: FIRST, fit: fitOf(1) })
     expect(reduce(fitted, { type: 'saved', file: FIRST })).toMatchObject({

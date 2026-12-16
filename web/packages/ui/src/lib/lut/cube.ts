@@ -173,16 +173,29 @@ function grayOut(cube: Cube, level: number): number {
 }
 
 /**
- * Whether the LUT is made for finished pictures, which is what the fit gives it. A LUT for linear pictures lifts
- * middle gray strongly (0.666 to 0.774 in the 33 .cube and .png files of github.com/abpy/FujifilmCameraProfiles; at
- * most 0.640 in 14 LUTs for finished pictures and in 226 of the 227 color HaldCLUTs of the RawTherapee Film Simulation
- * Collection). The bound is in the middle of that gap. A LUT for log footage makes the darkest tenth black
- * (at most 0.014 in 27 such files; at least 0.028 in the 14).
- * shortcut: a LUT for finished pictures that crushes the darkest tenth (CrispWarm) or makes middle gray white
- * (BleachBypass1) is refused too; offer a way past the refusal when a reader meets one.
+ * Whether the LUT's grays are not those of a LUT for log footage, which makes the darkest tenth black (at most 0.014
+ * in 27 such files) and middle gray bright (0.79 in the test LUT). Of 247 LUTs for finished pictures (14 files, the
+ * test LUTs and the 227 color HaldCLUTs of the RawTherapee Film Simulation Collection) one makes the darkest tenth
+ * black (CrispWarm), and its middle gray is 0.49. The grays cannot tell a LUT for a linear tone curve from a look:
+ * see madeForLinear.
  */
 export function forFinishedPictures(cube: Cube): boolean {
-  return grayOut(cube, 0.5) < 0.65 && grayOut(cube, 0.1) > 0.02
+  return !(grayOut(cube, 0.1) <= 0.02 && grayOut(cube, 0.5) >= 0.65)
+}
+
+/** The film simulations of github.com/abpy/FujifilmCameraProfiles. */
+const FUJI_FILMS =
+  'astia|bleach bypass|classic chrome|classic neg|eterna|nostalgic neg|pro neg hi|pro neg std|provia|reala ace|velvia'
+
+/**
+ * Whether a LUT is one of FujifilmCameraProfiles' LUTs for pictures with a linear tone curve, by its file name or its
+ * header comments. Its "Provia to" files are for finished pictures. The table itself cannot tell: those LUTs lift
+ * middle gray to 0.666 to 0.774, and looks for finished pictures reach 1.0. A renamed file without its header is
+ * not recognised.
+ */
+export function madeForLinear(name: string, header: string): boolean {
+  if (new RegExp(`^(${FUJI_FILMS})_(srgb|displayp3)\\.(cube|png)$`, 'i').test(name)) return true
+  return header.includes('github.com/abpy/FujifilmCameraProfiles') && !/^provia to /i.test(name)
 }
 
 /** A log curve that a LUT can be made for, and that the fit can convert to sRGB input. */
@@ -291,24 +304,30 @@ const FUJI_CONVERSIONS: Record<string, string> = {
 
 /**
  * What to tell the reader about a LUT before it is fitted, or null. `stop`: the fit would be wrong, so there is none
- * (`finished` is forFinishedPictures; `converted`, the curve of a log LUT that toSrgbInput converted). The fit reads every LUT as sRGB. A Display P3 file, known by its name only,
+ * (`finished` is forFinishedPictures; `converted`, the curve of a log LUT that toSrgbInput converted; `linear`, madeForLinear). The fit reads every LUT as sRGB. A Display P3 file, known by its name only,
  * then differs by a ΔE of 0.3 to 0.7 on average (measured on six such files), so it is fitted with a note.
  */
 export function cubeAdvice(
   name: string,
   finished: boolean,
   converted: LogCurve | null = null,
+  linear = false,
 ): { text: string; stop: boolean } | null {
-  const fuji = /^(.+)_(sRGB|DisplayP3)\.cube$/i.exec(name)
+  const fuji = /^(.+)_(sRGB|DisplayP3)\.(cube|png)$/i.exec(name)
   const conversion = FUJI_CONVERSIONS[fuji?.[1]?.toLowerCase() ?? '']
+  if (linear)
+    return {
+      stop: true,
+      text:
+        `${name} is made for pictures with a linear tone curve (FujifilmCameraProfiles), not for finished pictures, so the result would be wrong.` +
+        (conversion ? ` Choose ${conversion} from the folder "provia conversion luts" instead.` : ''),
+    }
   if (converted && finished)
     return { stop: false, text: `${name} is made for ${converted} footage, so it is converted for sRGB pictures.` }
   if (!finished)
     return {
       stop: true,
-      text:
-        `${name} is not made for finished pictures. It expects linear or log input, so the result would be wrong.` +
-        (conversion ? ` Choose ${conversion} from the folder "provia conversion luts" instead.` : ''),
+      text: `${name} is not made for finished pictures. It expects log footage, so the result would be wrong.`,
     }
   if (/display\s?p3|\bp3\b/i.test(name.replace(/[_-]/g, ' ')))
     return {

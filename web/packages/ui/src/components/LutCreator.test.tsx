@@ -128,6 +128,18 @@ describe('LutCreator', () => {
     ).toBeInTheDocument()
   })
 
+  it('fits a refused LUT when the reader says it is made for finished pictures', async () => {
+    const { user, generate } = setup()
+    const input = document.querySelector<HTMLInputElement>('input[accept=".cube,.png"]')
+    if (!input) throw new Error('no LUT input')
+    await user.upload(input, cube('velvia_sRGB.cube'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('made for pictures with a linear tone curve')
+    expect(generate()).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'It is made for finished pictures: fit it anyway' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(generate()).toBeEnabled()
+  })
+
   it('refuses a .png that is not a HaldCLUT picture, with what to choose', async () => {
     const { user } = setup()
     const input = document.querySelector<HTMLInputElement>('input[accept=".cube,.png"]')
