@@ -74,8 +74,13 @@ check(live.first { $0.id == "size" }?.children.contains { $0.enabled } == false,
 check(streamAddress == "http://127.0.0.1:8484/stream.mjpg", "menu: Copy Stream Address copies the stream's address")
 check(live[0].id == "preview" && !stopped.contains { $0.id == "preview" }, "preview: the live picture tops the menu only while live")
 let firmware = menuState(server: ["status": "error", "problem": "firmware", "error": "x: y"], cameraOnUSB: true, launching: false)
-check(menuItems(firmware, width: 1920, mirror: false, login: true).first { $0.id == "start" }?.enabled == false,
-    "menu: Start is disabled while the camera needs the webcam firmware")
+/// Start is enabled in the menu for this state.
+func startEnabled(_ state: MenuState) -> Bool {
+    menuItems(state, width: 1920, mirror: false, login: true).first { $0.id == "start" }?.enabled == true
+}
+check(!startEnabled(firmware), "menu: Start is disabled while the camera needs the webcam firmware")
+check(menuState(server: nil, cameraOnUSB: true, launching: true).hint == "Keep the camera on and USB connected",
+    "menu: Connecting to camera… has a hint")
 var warm = MenuState(status: "Live", running: true, live: true)
 warm.temperature = "Camera about 31 °C"
 check(Array(titles(menuItems(warm, width: 1920, mirror: false, login: true)).prefix(3)) == ["", "Live", "Camera about 31 °C"],
@@ -129,7 +134,8 @@ setenv("EPM2MOD_RECORD", folder.path, 1)
 let launchScript = URL(fileURLWithPath: CommandLine.arguments[1])
 let port = UInt16(ProcessInfo.processInfo.environment["MENUBAR_CHECK_PORT"] ?? "") ?? 8484
 setenv("MENUBAR_CHECK_PORT", String(port), 1)
-let webcam = Webcam(folder: folder, launchScript: launchScript, width: 1280, port: port, usb: { true })
+var cameraThere = false
+let webcam = Webcam(folder: folder, launchScript: launchScript, width: 1280, port: port, usb: { cameraThere })
 webcam.run()
 func record(_ name: String) -> String {
     (try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)) ?? ""
@@ -147,6 +153,9 @@ func knock(_ agent: String) {
 }
 
 check(spin(3) { webcam.listening }, "M5: with no server, it listens on the stream port")
+check(webcam.menu.status == "No camera connected" && !startEnabled(webcam.menu), "menu: no camera: Start is disabled")
+cameraThere = true
+check(spin(3) { startEnabled(webcam.menu) }, "menu: a camera arrives: Start is enabled")
 check(webcam.menu.status == "Stopped", "M1: no server and a camera: Stopped")
 knock("OBS")
 spin(2)
@@ -159,9 +168,15 @@ check(webcam.launches == 1, "M2: two requests at once start one server (\(webcam
 check(record("launches") == "--background --width 1280\n", "M2: launch.sh --background --width 1280 (\(record("launches").trimmingCharacters(in: .newlines)))")
 check(!webcam.listening && record("calls").contains("stream port: bound"), "M5: it freed the stream port for the server")
 check(spin(5) { record("calls").contains("POST size 1280 token=true menubar=true") }, "M3: a server at another size gets the menu's size")
+// the menu is open when the picture starts going out: the preview starts then (MenuBar's webcam.changed)
+let opened = CommandLine.arguments.count > 2 ? Preview(port: UInt16(CommandLine.arguments[2])!) { _ in } : nil
+webcam.changed = { opened?.follow(live: webcam.menu.live, menuOpen: true) }
 webcam.start()
 check(spin(5) { record("calls").contains("POST start 1280 token=true menubar=true") }, "M3: Start sends start at the menu's size")
 check(spin(5) { webcam.menu.status == "Live" && webcam.menu.live }, "M1: the menu shows Live")
+if let opened {
+    check(spin(3) { opened.frames > 0 }, "preview: it starts when the picture goes out while the menu is open (\(opened.frames) frames)")
+}
 webcam.width = 640
 webcam.mirror = true
 check(spin(3) { record("calls").contains("POST mirror on=true token=true menubar=true") }, "mirror: turned on during a session, it reaches the server at once")
@@ -169,6 +184,7 @@ check(!record("calls").contains("POST size 640"), "M3: no size change while a se
 webcam.stop()
 check(spin(5) { record("calls").contains("POST stop  token=true menubar=true") || record("calls").contains("POST stop token=true menubar=true") }, "M3: Stop sends stop")
 check(spin(10) { !running() && webcam.listening }, "M5: when the server ends, it listens again")
+if let opened { check(!opened.reading, "preview: it stops when the picture stops") }
 for _ in 0..<4 {
     knock("EPM2Mod camera extension")
     spin(1)
@@ -179,8 +195,21 @@ knock("EPM2Mod camera extension")
 check(spin(5) { webcam.launches == 2 }, "M4: after a pause in its requests, a video app starts it again")
 check(spin(15) { running() }, "the second server is found")
 check(spin(5) { record("calls").contains("POST size 640") }, "M3: the new size reaches the next server")
+// a start that fails on a low battery, against the same server
+try! "battery low (pwr level 3, vbat8 120): the camera does not charge over USB".write(
+    to: folder.appendingPathComponent("start-error"), atomically: true, encoding: .utf8)
+webcam.start()
+check(spin(5) { webcam.menu.status == "Camera battery is low" && !startEnabled(webcam.menu) },
+    "menu: battery low: Start is disabled (\(webcam.menu.status))")
+try! FileManager.default.removeItem(at: folder.appendingPathComponent("start-error"))
 webcam.stop()
-spin(3)
+check(spin(10) { !running() } && webcam.menu.status == "Camera battery is low", "menu: the low battery stays after the server ends")
+cameraThere = false
+check(spin(3) { webcam.menu.status == "No camera connected" && !startEnabled(webcam.menu) },
+    "menu: the camera leaves USB to charge: No camera, Start disabled (\(webcam.menu.status))")
+cameraThere = true
+check(spin(3) { webcam.menu.status == "Stopped" && startEnabled(webcam.menu) },
+    "menu: the camera comes back: Stopped, Start enabled (\(webcam.menu.status))")
 check(record("launches").hasSuffix("--background --width 640 --mirror\n"), "M2: the next start takes the new size and the mirror (\(record("launches").trimmingCharacters(in: .newlines)))")
 
 try? FileManager.default.removeItem(at: folder)
