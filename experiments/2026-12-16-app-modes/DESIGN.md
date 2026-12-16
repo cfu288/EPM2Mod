@@ -124,3 +124,8 @@ the streaming-app sentences in Settings) and are left for the owner's read.
 Owner's test of the signed build 54756b7e (2026-12-16): the stream works in a video app. Added from it: W4 to W6 and
 C14 to C16 (auto-start on open, as Elgato Camera Hub, Logitech G Hub and OBSBOT Center show the live picture on open;
 no empty box; one short status). Round 3 reviews them with task T6.
+
+Round 3 (a new reviewer, with T6 for W4 to W6): no blocker or major; C1 to C16 pass. Taken: the camera's name no
+longer breaks at its hyphen in the hint. Left for the owner: "Live" alone when a call receives the picture (the
+owner asked for one short line), the grayed switch's reason while the camera is disconnected, and the repeated
+"Webcam" in the header and the title.

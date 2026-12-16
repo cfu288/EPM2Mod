@@ -79,7 +79,7 @@ describe('the lines', () => {
   })
   it('W4: the hint names the camera once, only while nothing receives the picture', () => {
     expect(hint(at({ status: 'streaming' }, { status: 'on' }))).toBe(
-      'In your video app, choose the camera EPM2Mod E-PM2.',
+      'In your video app, choose the camera EPM2Mod E‑PM2.',
     )
     expect(hint(at({ status: 'streaming', calls: 1 }, { status: 'on' }))).toBe('')
     expect(hint(at({ status: 'streaming', obsOnly: true }, { status: 'off' }))).toBe(

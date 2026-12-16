@@ -233,7 +233,7 @@ export function line(s: WebcamState): string {
 export function hint(s: WebcamState): string {
   if (!['ready', 'live'].includes(screen(s)) || s.calls > 0 || s.viewers > 0) return ''
   return callsReady(s)
-    ? 'In your video app, choose the camera EPM2Mod E-PM2.'
+    ? 'In your video app, choose the camera EPM2Mod E‑PM2.' // a hyphen that does not break the name
     : 'For a streaming app, copy the stream address under Settings.'
 }
 

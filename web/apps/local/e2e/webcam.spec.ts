@@ -121,7 +121,7 @@ const STATES: {
     cam: { status: 'streaming', fps: 29.9 },
     device: ON,
     line: /^Live$/,
-    hint: 'In your video app, choose the camera EPM2Mod E-PM2.',
+    hint: 'In your video app, choose the camera EPM2Mod E‑PM2.',
   },
   { name: '12-live-call', cam: { status: 'streaming', fps: 29.9, calls: 1 }, device: ON, line: /^Live$/ },
   {

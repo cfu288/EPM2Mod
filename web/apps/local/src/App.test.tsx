@@ -139,7 +139,9 @@ describe('the local app', () => {
     render(<App />)
     // no webcam here (C11): the installer opens at once, with no switch
     expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
-    expect(document.title).toBe('EPM2Mod Firmware')
+    await waitFor(() => {
+      expect(document.title).toBe('EPM2Mod Firmware')
+    })
     expect(screen.queryByRole('button', { name: /^Switch to/ })).toBeNull()
     await waitFor(() => {
       expect(screen.getByRole('combobox', { name: 'Card' })).toHaveValue(CARD.path)

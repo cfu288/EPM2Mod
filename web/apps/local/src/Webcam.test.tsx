@@ -174,14 +174,18 @@ it('C1, C5, C6: the chooser comes first, the webcam mode is only the webcam, and
   render(<App />)
   expect(await screen.findByRole('heading', { name: 'What do you want to do?' })).toBeInTheDocument()
   expect(screen.getAllByRole('button')).toHaveLength(2)
-  expect(document.title).toBe('EPM2Mod')
+  await waitFor(() => {
+    expect(document.title).toBe('EPM2Mod')
+  })
   expect(screen.queryByRole('heading', { name: 'Where to put the files' })).toBeNull()
   const entry = screen.getByRole('button', { name: /^Use as a webcam/ })
   expect(entry.textContent).not.toMatch(/developer|build|release/i)
   await user.click(entry)
   await screen.findByRole('heading', { name: 'Webcam' })
   expect(screen.getByRole('heading', { name: 'Webcam' })).toHaveFocus()
-  expect(document.title).toBe('EPM2Mod Webcam')
+  await waitFor(() => {
+    expect(document.title).toBe('EPM2Mod Webcam')
+  })
   expect(document.body.textContent).not.toMatch(/installer/i)
   expect(document.body.textContent).not.toMatch(APPS)
   await user.click(screen.getByText('Settings'))
@@ -197,7 +201,9 @@ it('C3, C8, C10: the header switches modes in one click, and the installer keeps
   render(<App />)
   await user.click(await screen.findByRole('button', { name: /^Install or update firmware/ }))
   expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toHaveFocus()
-  expect(document.title).toBe('EPM2Mod Firmware')
+  await waitFor(() => {
+    expect(document.title).toBe('EPM2Mod Firmware')
+  })
   expect(screen.getByRole('main').textContent).not.toMatch(/webcam/i)
   expect(document.body.textContent).not.toMatch(APPS)
   await user.click(screen.getByRole('radio', { name: /Download a zip/ }))
@@ -252,7 +258,9 @@ it("A2: a camera without the webcam firmware goes to the installer's firmware st
   expect(screen.queryByRole('img')).toBeNull() // a setup screen has no picture
   await user.click(screen.getByRole('button', { name: 'Install the webcam firmware' }))
   expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
-  expect(document.title).toBe('EPM2Mod Firmware')
+  await waitFor(() => {
+    expect(document.title).toBe('EPM2Mod Firmware')
+  })
   // C7: the Install step leads back to the webcam without quitting the app
   await user.click(screen.getByRole('radio', { name: /Download a zip/ }))
   await user.click(screen.getByRole('button', { name: 'Next' }))
@@ -305,7 +313,7 @@ it('adds the camera to video apps through the approval, opens System Settings, a
   await waitFor(() => {
     expect(screen.getByRole('status')).toHaveTextContent(/^Ready$/)
   })
-  expect(screen.getByText('In your video app, choose the camera EPM2Mod E-PM2.')).toBeVisible()
+  expect(screen.getByText('In your video app, choose the camera EPM2Mod E‑PM2.')).toBeVisible()
   await user.click(screen.getByText('Settings'))
   await user.click(screen.getByRole('switch', { name: 'Use in video apps' }))
   await waitFor(() => {
