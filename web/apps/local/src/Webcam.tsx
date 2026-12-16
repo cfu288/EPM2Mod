@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useReducer, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { Cog6ToothIcon } from '@heroicons/react/20/solid'
 import { REPO } from '@epm2mod/ui'
 import { api } from './api'
 import { primary, secondary } from './parts'
 import {
   alarming,
+  AUTO_START,
   deviceBusy,
   deviceChecked,
   hasDevice,
+  hint,
   initialWebcam,
   line,
   problemParts,
@@ -59,31 +61,53 @@ export function Webcam({
     onLock(lock)
   }, [onLock, lock])
 
-  const poll = useCallback(() => {
-    api.webcam().then(
-      (s) => {
-        dispatch({ type: 'server', ...s })
-      },
-      (error: unknown) => {
-        dispatch({ type: 'failed', error: message(error) })
-      },
-    )
-    api.device().then(
-      (d) => {
-        dispatch({ type: 'device', ...d })
-      },
-      () => undefined, // an app without the camera for video apps: it stays unavailable
-    )
-  }, [])
+  const poll = useCallback(
+    () =>
+      Promise.allSettled([
+        api.webcam().then(
+          (s) => {
+            dispatch({ type: 'server', ...s })
+          },
+          (error: unknown) => {
+            dispatch({ type: 'failed', error: message(error) })
+          },
+        ),
+        api.device().then(
+          (d) => {
+            dispatch({ type: 'device', ...d })
+          },
+          () => undefined, // an app without the camera for video apps: it stays unavailable
+        ),
+      ]),
+    [],
+  )
+  // the first answers came: the screen knows whether the setup is done
+  const [polled, setPolled] = useState(false)
   useEffect(() => {
-    poll()
+    void poll().then(() => {
+      setPolled(true)
+    })
     const id = window.setInterval(poll, 1000)
     return () => {
       window.clearInterval(id)
     }
   }, [poll])
 
+  // the webcam starts when the screen first shows a camera that is set up (on open, or when the setup is done), as
+  // webcam apps show their picture on open; once per visit, so a Stop stays stopped
+  const autoStart = useRef(true)
+  const { width } = state
+  useEffect(() => {
+    if (!polled || !autoStart.current || !AUTO_START.includes(view)) return
+    autoStart.current = false
+    dispatch({ type: 'start' })
+    api.webcamAction('start', width).catch((error: unknown) => {
+      dispatch({ type: 'failed', error: message(error) })
+    })
+  }, [polled, view, width])
+
   const act = (action: 'start' | 'stop') => {
+    autoStart.current = false
     dispatch({ type: action })
     api.webcamAction(action, state.width).catch((error: unknown) => {
       dispatch({ type: 'failed', error: message(error) })
@@ -153,11 +177,18 @@ export function Webcam({
         </a>
       </div>
 
-      {!setup && view !== 'unavailable' && <Picture view={view} />}
+      {PICTURE.includes(view) && (
+        <img
+          src="/webcam/stream.mjpg?preview"
+          alt="What the camera sees"
+          className="border-ink aspect-video w-full max-w-xl border bg-black object-contain"
+        />
+      )}
 
       <p role="status" className={alarming(state) ? 'border-ink border-l-4 pl-3 font-bold' : 'font-bold'}>
         {line(state)}
       </p>
+      {hint(state) && <p className="text-ink-soft text-sm">{hint(state)}</p>}
       {view === 'problem' && problemParts(state.error)[1] && <p>{problemParts(state.error)[1]}</p>}
 
       {view === 'move' && (
@@ -257,24 +288,6 @@ export function Webcam({
         />
       )}
     </section>
-  )
-}
-
-/** The picture while it runs; a dark tile with what comes next otherwise. */
-function Picture({ view }: { view: Screen }) {
-  return PICTURE.includes(view) ? (
-    <img
-      src="/webcam/stream.mjpg?preview"
-      alt="What the camera sees"
-      className="border-ink aspect-video w-full max-w-xl border bg-black object-contain"
-    />
-  ) : (
-    <div
-      aria-hidden="true"
-      className="border-ink flex aspect-video w-full max-w-xl items-center justify-center border bg-black text-sm text-white/70"
-    >
-      {view === 'connecting' ? 'Connecting…' : 'No picture'}
-    </div>
   )
 }
 

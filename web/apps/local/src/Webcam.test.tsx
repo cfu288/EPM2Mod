@@ -76,21 +76,17 @@ const APPS = /Zoom|\bMeet\b|FaceTime|OBS|Teams|Skype|Webex/
 /** The buttons styled as the one primary action (A1). */
 const primaries = () => screen.queryAllByRole('button').filter((b) => b.className.includes('bg-ink'))
 
-it('starts the webcam from the first screen, shows it live, and stops it', async () => {
+it('W1: opening the webcam starts it, shows the picture, stops, and starts again at a new size', async () => {
   const sent = server()
   const user = userEvent.setup()
   render(<App />)
   await user.click(await screen.findByRole('button', { name: /^Use as a webcam/ }))
-  expect(screen.getByRole('status')).toHaveTextContent('Switch the camera off, plug it into this Mac')
-  expect(primaries()).toHaveLength(1)
-  await user.click(screen.getByText('Settings'))
-  await user.click(screen.getByRole('radio', { name: /Small/ }))
-  await user.click(screen.getByRole('button', { name: 'Start' }))
   await waitFor(() => {
-    expect(screen.getByRole('status')).toHaveTextContent('Live')
+    expect(screen.getByRole('status')).toHaveTextContent(/^Live$/)
   })
   expect(primaries()).toHaveLength(1)
   expect(screen.getByRole('img', { name: 'What the camera sees' })).toBeInTheDocument()
+  await user.click(screen.getByText('Settings'))
   expect(screen.getByText('Stop to change the size.')).toBeInTheDocument()
   expect(screen.getByText('http://127.0.0.1:8484/stream.mjpg')).toBeInTheDocument()
   expect(screen.getByText('http://127.0.0.1:8484/')).toBeInTheDocument()
@@ -99,9 +95,23 @@ it('starts the webcam from the first screen, shows it live, and stops it', async
   expect(screen.getByText('Stop the webcam first')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Stop' }))
   await waitFor(() => {
+    expect(screen.getByRole('status')).toHaveTextContent(/^Stopped$/)
+  })
+  // W2: no picture and no empty box when nothing streams
+  expect(screen.queryByRole('img')).toBeNull()
+  expect(document.body.textContent).not.toMatch(/No picture/)
+  await user.click(screen.getByRole('radio', { name: /Small/ }))
+  await user.click(screen.getByRole('button', { name: 'Start' }))
+  await waitFor(() => {
+    expect(screen.getByRole('status')).toHaveTextContent(/^Live$/)
+  })
+  await user.click(screen.getByRole('button', { name: 'Stop' }))
+  await waitFor(() => {
     expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled()
   })
   expect(sent).toEqual([
+    { action: 'start', width: 1920 },
+    { action: 'stop', width: 1920 },
     { action: 'size', width: 640 },
     { action: 'start', width: 640 },
     { action: 'stop', width: 640 },
@@ -128,7 +138,7 @@ it('A8: a problem is one line, one action and a Help link to the guide', async (
   const { unmount } = render(<App />)
   await user.click(await screen.findByRole('button', { name: /^Use as a webcam/ }))
   await waitFor(() => {
-    expect(screen.getByRole('status')).toHaveTextContent('The camera stopped answering')
+    expect(screen.getByRole('status')).toHaveTextContent('Camera disconnected: check its cable and battery')
   })
   expect(screen.getByRole('link', { name: 'More help with this' })).toHaveAttribute(
     'href',
@@ -196,6 +206,11 @@ it('C3, C8, C10: the header switches modes in one click, and the installer keeps
   await user.click(screen.getByRole('button', { name: 'Switch to Webcam' }))
   expect(await screen.findByRole('heading', { name: 'Webcam' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Choose what to install' })).toBeNull()
+  // the webcam started by itself: the switch back waits for Stop (C9)
+  await user.click(await screen.findByRole('button', { name: 'Stop' }))
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Switch to Firmware' })).toBeEnabled()
+  })
   await user.click(screen.getByRole('button', { name: 'Switch to Firmware' }))
   expect(await screen.findByRole('heading', { name: 'Choose what to install' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Webcam' })).toBeNull()
@@ -282,9 +297,15 @@ it('adds the camera to video apps through the approval, opens System Settings, a
   expect(screen.getByText(/Camera Extensions line/)).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Open System Settings' }))
   device = 'on'
+  // W1: once set up, the webcam starts by itself; Stop leaves it stopped
   await waitFor(() => {
-    expect(screen.getByRole('status')).toHaveTextContent('Then choose EPM2Mod E-PM2 in your video app.')
+    expect(screen.getByRole('status')).toHaveTextContent('Connecting…')
   })
+  await user.click(screen.getByRole('button', { name: 'Stop' }))
+  await waitFor(() => {
+    expect(screen.getByRole('status')).toHaveTextContent(/^Ready$/)
+  })
+  expect(screen.getByText('In your video app, choose the camera EPM2Mod E-PM2.')).toBeVisible()
   await user.click(screen.getByText('Settings'))
   await user.click(screen.getByRole('switch', { name: 'Use in video apps' }))
   await waitFor(() => {
@@ -311,12 +332,15 @@ it('Use the stream address only skips the setup, and is kept', async () => {
   const { unmount } = render(<App />)
   await user.click(await screen.findByRole('button', { name: /^Use as a webcam/ }))
   await user.click(await screen.findByRole('button', { name: 'Use the stream address only' }))
-  expect(screen.getByRole('status')).toHaveTextContent('Then select Start.')
+  await waitFor(() => {
+    expect(screen.getByRole('status')).toHaveTextContent('Connecting…')
+  })
   unmount()
   render(<App />)
   await user.click(await screen.findByRole('button', { name: /^Use as a webcam/ }))
   await waitFor(() => {
-    expect(screen.getByRole('status')).toHaveTextContent('Then select Start.')
+    expect(screen.getByRole('status')).toHaveTextContent('Connecting…')
   })
+  expect(screen.queryByRole('button', { name: 'Add to video apps' })).toBeNull()
   localStorage.clear()
 })

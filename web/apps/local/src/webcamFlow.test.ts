@@ -6,6 +6,7 @@ import {
   deviceProblem,
   hasDevice,
   initialWebcam,
+  hint,
   line,
   plain,
   problemParts,
@@ -63,37 +64,35 @@ describe('the lines', () => {
     for (const s of [at({}, { status: 'on' }), at({ status: 'streaming' }, { status: 'on' })])
       expect(line(s)).not.toMatch(/Add|Allow|firmware/)
   })
-  it('ready gives the physical order, and the next step for video apps or OBS', () => {
-    expect(line(at({}, { status: 'on' }))).toBe(
-      'Switch the camera off, plug it into this Mac and switch it on. On its USB screen, choose MTP and press OK. Then choose EPM2Mod E-PM2 in your video app.',
-    )
-    expect(line(at({ obsOnly: true }, { status: 'off' }))).toMatch(
-      /Then select Start\. The stream address is under Settings\.$/,
-    )
+  it('W4: each running state is one short line', () => {
+    expect(line(at({}, { status: 'on' }))).toBe('Ready')
+    expect(line(at({ status: 'starting' }, { status: 'on' }))).toBe('Connecting…')
+    for (const [calls, viewers] of [
+      [1, 0],
+      [0, 1],
+      [0, 0],
+    ] as const)
+      expect(line(at({ status: 'streaming', calls, viewers }, { status: 'on' }))).toBe('Live')
+    expect(line(at({ status: 'stopping' }, { status: 'on' }))).toBe('Stopping…')
+    expect(line(at({ status: 'stopped' }, { status: 'on' }))).toBe('Stopped')
+    expect(line({ ...reduceWebcam(initialWebcam, server('stopped', { ended: 'no app' })) })).toBe('Stopped')
   })
-  it('A5: names who receives the picture', () => {
-    const live = (calls: number, viewers: number) => line(at({ status: 'streaming', calls, viewers }, { status: 'on' }))
-    expect(live(1, 0)).toBe('Live in your call.')
-    expect(live(0, 1)).toBe('Live in your streaming app.')
-    expect(live(1, 1)).toBe('Live in your call and your streaming app.')
-    expect(live(0, 0)).toBe('Live. Choose EPM2Mod E-PM2 as the camera in your video app.')
-    expect(line(at({ status: 'streaming', obsOnly: true }, { status: 'off' }))).toBe(
-      'Live. For a streaming app, copy the address under Settings.',
+  it('W4: the hint names the camera once, only while nothing receives the picture', () => {
+    expect(hint(at({ status: 'streaming' }, { status: 'on' }))).toBe(
+      'In your video app, choose the camera EPM2Mod E-PM2.',
     )
-  })
-  it('A6: the photo line says the picture comes back by itself', () => {
-    expect(line(at({ status: 'streaming', paused: true }))).toMatch(/saving a photo.*comes back by itself/)
-  })
-  it('A7: stopped says the settings are back, the camera may be unplugged, and a video app starts it again', () => {
-    expect(line(at({ status: 'stopped' }, { status: 'on' }))).toMatch(
-      /settings are as before, and you can unplug it\. A video app that chooses EPM2Mod E-PM2 starts it again\./,
+    expect(hint(at({ status: 'streaming', calls: 1 }, { status: 'on' }))).toBe('')
+    expect(hint(at({ status: 'streaming', obsOnly: true }, { status: 'off' }))).toBe(
+      'For a streaming app, copy the stream address under Settings.',
     )
+    expect(hint(at({ status: 'stopped' }, { status: 'on' }))).toBe('')
   })
-  it('stopped by itself says no app is using the camera', () => {
+  it('A6: the photo line says the camera is saving a photo', () => {
+    expect(line(at({ status: 'streaming', paused: true }))).toBe('Paused: the camera is saving a photo')
+  })
+  it('stopped by itself keeps its reason for the record', () => {
     const s = reduceWebcam(initialWebcam, server('stopped', { ended: 'no app' }))
-    expect(line({ ...s, device: { status: 'on', error: '', macos: 15 } })).toBe(
-      "Stopped: no app is using the camera. The camera's screen and settings are as before, and you can unplug it. A video app that chooses EPM2Mod E-PM2 starts it again.",
-    )
+    expect(s.ended).toBe('no app')
     expect(reduceWebcam(s, server('streaming')).ended).toBe('')
   })
   it('A8: a problem is the server sentence, without raw values; the firmware names the date', () => {
@@ -113,7 +112,7 @@ describe('the lines', () => {
     expect(alarming(at({ status: 'streaming' }))).toBe(false)
   })
   it('the cable line names the battery as well', () => {
-    expect(line(at({ status: 'waiting' }))).toMatch(/cable and battery/)
+    expect(line(at({ status: 'waiting' }))).toBe('Camera disconnected: check its cable and battery')
   })
 })
 

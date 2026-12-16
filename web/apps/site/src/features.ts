@@ -178,7 +178,7 @@ export const features: Feature[] = [
       'Install EPM2Mod with the installer. Drag EPM2Mod to Applications, open it, and select Use as a webcam.',
       'The first time, select Add to video apps and allow EPM2Mod in System Settings as the page shows.',
       'Switch the camera off, plug its USB cable into the Mac, and switch it on. On the USB screen, choose MTP and press OK.',
-      'Select Start, then choose EPM2Mod E-PM2 as the camera in your video app.',
+      'The webcam starts. Choose EPM2Mod E-PM2 as the camera in your video app.',
     ],
     screens: [],
   },

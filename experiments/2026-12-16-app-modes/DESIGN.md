@@ -16,6 +16,9 @@ way between them, and the checks. Labels: **V** verified, **I** inferred, **U** 
 | W1 | Webcam | choose the webcam and see only the webcam screen: the picture, one line, one button, Settings and Help. |
 | W2 | Webcam | see no app names I may not use; the screen says "video apps" and "streaming app". |
 | W3 | Webcam | when the camera needs newer firmware, one button takes me to the installer, and its last screen takes me back to the webcam. |
+| W4 | Webcam | open the webcam and see the picture at once, with no Start press; Stop stays for when I want it off. |
+| W5 | Webcam | see no empty picture box: a picture when there is one, otherwise one short line. |
+| W6 | Webcam | read one short status ("Live", "Stopped", "Connecting…"), and the hint to choose EPM2Mod E-PM2 in my video app once, small, only while no app receives the picture. |
 | M1 | Switch | switch to the other mode from the header in one click, and only that mode is then shown. |
 | M2 | Switch | cannot switch while the camera streams or the firmware is being written, so I cannot lose either by accident. |
 | M3 | Switch | come back to the firmware steps where I left them if I switch away and back in the same visit. |
@@ -88,6 +91,11 @@ Deterministic, page tests (`mode.test.ts`, `App.test.tsx`, `Webcam.test.tsx`) an
 - C10 (M3). Firmware mode at the Firmware step, switch to Webcam and back: the Firmware step shows, with the same card.
 - C11. No webcam here: the first screen is the installer's Start step, with no switch.
 - C12. Every mode transition has a reducer test, including the blocked ones.
+- C14 (W4). When the webcam screen first shows a set-up camera (ready or stopped), it sends Start once; after a Stop it
+  stays stopped (`Webcam.test.tsx`, `e2e/webcam.spec.ts`).
+- C15 (W5). No screen shows an image or "No picture" unless the webcam is live, paused for a photo, or warm.
+- C16 (W6). The status of the running states is one of: Ready, Connecting…, Live, Live: the camera is warm…,
+  Paused: the camera is saving a photo, Camera disconnected…, Stopping…, Stopped (`webcamFlow.test.ts`).
 - C13. After a mode change, the new mode's `h1` has focus; the header fits 390 px without horizontal scrolling
   (e2e: `scrollWidth <= clientWidth`).
 
@@ -112,3 +120,7 @@ computers (settled), and the server's problem sentences and the installer's step
 Round 2 (a new reviewer): no blocker or major; every criterion passes. The nine minors are wording proposals
 (the secondary buttons on setup screens, the Start line, the grayed switch's reason while connecting or stopping,
 the streaming-app sentences in Settings) and are left for the owner's read.
+
+Owner's test of the signed build 54756b7e (2026-12-16): the stream works in a video app. Added from it: W4 to W6 and
+C14 to C16 (auto-start on open, as Elgato Camera Hub, Logitech G Hub and OBSBOT Center show the live picture on open;
+no empty box; one short status). Round 3 reviews them with task T6.

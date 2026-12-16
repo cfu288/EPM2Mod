@@ -126,7 +126,7 @@ for (const width of [1280, 390]) {
       await expect(page.getByRole('button', { name: /^Use as a webcam/ })).toContainText('Live now')
       await shot(page, `${String(width)}-03-chooser-live`)
       await page.getByRole('button', { name: /^Use as a webcam/ }).click()
-      await expect(page.getByRole('status')).toHaveText('Live in your call.')
+      await expect(page.getByRole('status')).toHaveText('Live')
       await expect(page.getByRole('button', { name: 'Switch to Firmware' })).toBeDisabled()
       await expect(page.getByText('Stop the webcam first')).toBeVisible()
       await common(page)

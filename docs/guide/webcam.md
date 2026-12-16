@@ -2,7 +2,7 @@
 
 The webcam sends your camera's live view to a Mac over USB. Your own lenses then show in video apps and in OBS Studio. It outputs 1920 × 1080 video at 30 frames per second, and nothing is saved to the memory card.
 
-<img src="../images/ui/webcam-start.png" width="480" alt="The Webcam screen: the picture, one line, Start, Settings and Help">
+<img src="../images/ui/webcam-start.png" width="480" alt="The Webcam screen: the picture, one line, Stop, Settings and Help">
 
 ## Setup
 
@@ -18,7 +18,7 @@ The webcam sends your camera's live view to a Mac over USB. Your own lenses then
 
 1. Switch the camera off. Plug its USB cable directly into the Mac (not into a hub or dock). Then switch the camera on.
 2. On the camera's USB screen, press up or down on the arrow pad to select **MTP**, then press **OK**.
-3. Open EPM2Mod and select **Use as a webcam**, then **Start**. Choose **EPM2Mod E-PM2** as the camera in your video app.
+3. Open EPM2Mod and select **Use as a webcam**. The webcam starts and shows the picture. Choose **EPM2Mod E-PM2** as the camera in your video app.
    - Zoom: select the arrow next to **Start Video**, then choose **EPM2Mod E-PM2**.
    - Meet: choose it from Meet's camera list.
    - FaceTime: choose it from the **Video** menu at the top of the screen.
@@ -26,7 +26,7 @@ The webcam sends your camera's live view to a Mac over USB. Your own lenses then
    If EPM2Mod E-PM2 does not appear in the list, quit the video app and reopen it (for Meet, reload the tab).
 4. When you finish, select **Stop**. The camera's screen and settings return, and you can unplug it.
 
-For OBS, select **Start** and add the stream address from [Settings](#settings).
+For OBS, add the stream address from [Settings](#settings).
 
 ## Settings
 
@@ -42,7 +42,7 @@ To show the video in OBS, select **+** under **Sources**, choose **Media Source*
 
 | The screen says | Do this |
 |---|---|
-| The camera stopped answering | The cable disconnected or the battery ran out. Insert a charged battery if needed. Switch the camera off, plug the cable directly into the Mac, switch it on, and choose MTP; the picture returns automatically. If it does not return within a minute, select **Stop**, then **Start**. |
+| Camera disconnected | The cable disconnected or the battery ran out. Insert a charged battery if needed. Switch the camera off, plug the cable directly into the Mac, switch it on, and choose MTP; the picture returns automatically. If it does not return within a minute, select **Stop**, then **Start**. |
 | No Olympus camera in USB mode MTP | The camera is not connected, or it is not in MTP mode. If the USB screen does not appear, set **MENU → Custom Menu → tab U → USB Mode → Auto**. If your menu has no Custom Menu, first set **MENU → Setup Menu → Menu Display → Custom Menu Display → On**. If you selected Storage by mistake, unplug the cable and plug it back in while the camera is off. |
 | Battery low | The camera does not charge over USB. Charge the battery in the camera's charger, then select **Try again**. |
 | The camera is warm | The webcam keeps running. Moving to a cooler room or a shaded spot helps. If the camera gets too hot, EPM2Mod stops the webcam before the camera shuts itself off. |
