@@ -22,6 +22,8 @@ app's webcam control screen ([app modes](../2026-12-16-app-modes/DESIGN.md), W1 
 | D7 | turn on Mirror in the menu, and every video app shows my picture flipped left to right, as a mirror does. |
 | D8 | turn Start at Login off or on in the menu, and see which it is. |
 | D9 | copy the stream address from the menu, to paste into a streaming app. |
+| D10 | see a small live picture when I open the menu during a call, and opening the menu never turns the camera on. |
+| D11 | see the camera's temperature in the menu while the webcam runs, so I know when to give it a rest. |
 | R1 | remove the webcam from the first screen of EPM2Mod, and the menu bar icon and the camera in video apps go away. |
 | E1 | with no camera connected, the menu says so, and a video app shows no picture but nothing breaks. |
 | E2 | with the wrong firmware, the menu says the camera needs the webcam firmware, and Open EPM2Mod… gets it. |
@@ -62,6 +64,16 @@ app's webcam control screen ([app modes](../2026-12-16-app-modes/DESIGN.md), W1 
   switches only the registration (`EPM2Mod menubar login on|off`); if macOS ends the menu bar app when its login item
   goes, the program starts it again for this session. A second start of the menu bar app quits by itself, so the
   login item and an `open` never give two icons.
+- **Preview** (owner, 2026-12-16): a 240 × 135 picture tops the menu only while the picture goes out, and only while
+  the menu is open. It reads the server's stream with `?preview` (the server neither starts nor keeps a session for
+  it), keeps at most 5 frames a second, and closes the connection when the menu closes. Mirror applies, because the
+  server mirrors the stream itself.
+- **Temperature** (owner, 2026-12-16): the server's state carries the body temperature of the session's last sample
+  (`celsius`, the existing peeks about once a minute; no new camera reads). The menu shows "Camera about N °C" under
+  the status while a session runs, changed at most once a minute, and nothing otherwise. The degrees are inferred, so
+  the line says "about".
+- **Wording** (owner, 2026-12-16): every menu and setup string was rewritten by agy for a formal tone and a concrete
+  action, then checked for accuracy. Start is disabled while the camera needs the webcam firmware.
 - **Copy Stream Address** (owner, 2026-12-16): copies http://127.0.0.1:8484/stream.mjpg; a streaming app reads it
   after Start.
 - **Status words:** Live; Live: camera warm; Paused: saving a photo; Connecting…; Stopping…; Stopped; No camera
@@ -115,7 +127,14 @@ Menu bar app (`checks/menubar`, run in CI on macOS against a fake server and a f
   server starts with `--mirror`; `POST mirror` sets the state (`test_webcam_app`).
 - M8 (D4, D7 to D9). The menu's rows in order: status, hint, Start or Stop, Picture Size, Mirror, Start at Login,
   Copy Stream Address, Open EPM2Mod…, Quit; the checkmarks follow the settings; sizes are disabled during a session,
-  Mirror is not; the copied address is http://127.0.0.1:8484/stream.mjpg (`menuItems`, menubar-check).
+  Mirror is not; Start is disabled with the wrong firmware; the copied address is http://127.0.0.1:8484/stream.mjpg
+  (`menuItems`, menubar-check).
+- M9 (D10). The preview row tops the menu only while live; against a 30 fps stream it hands on 5 to 17 frames in
+  3.2 s and none after `stop` (menubar-check with fake-stream.py); CPU time with the menu open on a live stream is
+  recorded in CI.
+- M10 (D11). `celsius` is the last sample's value while a session runs and null otherwise (`test_webcam_app`); the
+  menu line shows the first value at once, keeps it for 60 s, then shows the new one, and is empty without a session
+  (`Thermometer`, menubar-check).
 
 On the camera (queue task, by program, web app not running):
 - C1 (D1). A client with the extension's User-Agent on 8484 → first frame within 30 s.
@@ -156,3 +175,10 @@ passes. One major taken: the No camera hint gives the setup's order (switch it o
 MTP). Minor taken: the Battery low hint says to charge it in its charger. Left for the owner: Start enabled in the
 problem states, a hint while connecting, and a hint that also names Start in the Stopped state.
 Measured on a CI runner after the settings were added: 27.0 MB resident, 0.15 s of CPU in 30 s, idle.
+Round 5 (a new reviewer, after the agy rewording, the preview and the temperature; tasks T1 to T11): every task
+passes, no blocker, no informal text. Majors taken: the setup's step 2 button is "Allow the camera", as the step's
+name; the done screen lists the steps before each use and has "Back to the start". Not taken: a checkmark for Mirror
+when it is off (a macOS menu shows a checkmark only when on). Left for the owner: Start enabled in the No camera and
+battery states (it works once the camera is back), "Show the request again", the helper's MTP sentence.
+Measured on a CI runner (macos-15) with the menu open on a 30 fps 1920 × 1080 test stream: the preview used 0.72 s
+of CPU in 10 s (about 7 % of one core) and the app held 74.1 MB; idle, 27.1 MB and 0.20 s of CPU in 30 s.
