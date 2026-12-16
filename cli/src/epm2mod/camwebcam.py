@@ -41,6 +41,7 @@ from .cammovie import (
     battery_refusal,
     Temperature,
     WrongFirmware,
+    check_firmware,
     find_samples,
     read_samples,
 )
@@ -506,6 +507,8 @@ BOUNDARY = "epm2frame"
 #: The User-Agent of the camera extension in EPM2Mod.app: Zoom, Meet or
 #: FaceTime reads the stream through it, so it is not counted as OBS.
 CAMERA_DEVICE = "EPM2Mod camera extension"
+#: The start of the camera helper's sentence when no camera is on USB.
+NO_CAMERA = "no Olympus camera"
 
 
 def send_mjpeg(
@@ -1225,15 +1228,26 @@ class Controller:
         self.grace = IDLE_STOP
         #: Why the last session stopped: "no app" when no app used the camera any more; "" for Stop.
         self.ended = ""
+        #: The setup's camera check (``check``): status "" (not run), checking, ok or error, with the error's
+        #: sentence and its kind (firmware, no-camera or "").
+        self.checked: dict[str, str] = {"status": "", "error": "", "problem": ""}
+        #: When a video app last opened the stream (``clock``), or None.
+        self.last_call: float | None = None
 
-    def listen(self) -> bool:
+    def listen(self, tries: int = 1) -> bool:
         """Serve the stream from now on, so a video app that opens EPM2Mod E-PM2 starts a session (``_call``);
-        False, with the error, when another program holds the address.
+        False, with the error, when another program holds the address. ``tries``: attempts 0.5 s apart (the menu
+        bar app frees the address when a server starts).
         """
-        if self.server is None:
+        for attempt in range(tries):
+            if self.server is not None:
+                break
             try:
                 self.server = serve(self.latest, self.report, self.port, self.stream_to)
             except OSError:
+                if attempt + 1 < tries:
+                    time.sleep(0.5)
+                    continue
                 self.status = "error"
                 self.error = (
                     "another program already uses the webcam's address: quit any other EPM2Mod, then "
@@ -1264,6 +1278,8 @@ class Controller:
         """
         self.opens += 1
         call = CAMERA_DEVICE in agent
+        if call:
+            self.last_call = self.clock()
         if call and self.status in ("idle", "stopped"):
             self.start(self.width)
         self.used = True
@@ -1300,6 +1316,37 @@ class Controller:
         )
         self.ended = "no app"
         self.stop()
+
+    def check(self) -> None:
+        """Check the camera for the setup in a thread: open it, read its firmware (peeks only), close it, and get the
+        video decoder ready, so the first call does not wait for its download. A running session passes at once.
+        """
+        with self.lock:
+            if self.checked["status"] == "checking":
+                return
+            if self.thread is not None and self.thread.is_alive():
+                self.checked = {"status": "ok", "error": "", "problem": ""}
+                return
+            self.checked = {"status": "checking", "error": "", "problem": ""}
+        threading.Thread(target=self._check, daemon=True).start()
+
+    def _check(self) -> None:
+        """The check of ``check``; its result goes to ``checked``."""
+        try:
+            recorder = self.open_recorder()
+            try:
+                check_firmware(recorder.peek, self.firmware)
+            finally:
+                recorder.close()
+            self.make_decoder(self.width)
+            self.checked = {"status": "ok", "error": "", "problem": ""}
+        except (UnavailableError, PermissionError) as error:
+            problem = (
+                "firmware"
+                if isinstance(error, WrongFirmware)
+                else "no-camera" if NO_CAMERA in str(error) else ""
+            )
+            self.checked = {"status": "error", "error": str(error), "problem": problem}
 
     def log(self, text: str) -> None:
         """One session line in the report (on the session's clock) and in the app's log (start.log)."""
@@ -1373,6 +1420,8 @@ class Controller:
         )
         return {
             "status": self.status,
+            # the setup's camera check (``check``)
+            "check": dict(self.checked),
             # why the last session stopped: "no app" (no app used the camera any more) or "" (Stop)
             "ended": self.ended,
             # the firmware date the webcam needs, and whether this installer writes it (the page's line before Start)

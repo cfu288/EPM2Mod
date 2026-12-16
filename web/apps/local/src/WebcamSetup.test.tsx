@@ -1,0 +1,222 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import App from './App'
+
+/** Third-party app names, which no screen shows (A6). */
+const APPS = /Zoom|\bMeet\b|FaceTime|OBS|Teams|Skype|Webex/
+
+interface Fake {
+  sent: unknown[]
+  check: { status: string; error: string; problem: string }
+  device: string
+  menubar: string
+  quits: number
+}
+
+/** A fake `epm2mod serve` on a Mac: the camera check answers `answer`, the switch goes through the approval. */
+function server(opts: { device?: string; menubar?: string; answer?: Fake['check'] } = {}): Fake {
+  const fake: Fake = {
+    sent: [],
+    check: { status: '', error: '', problem: '' },
+    device: opts.device ?? 'off',
+    menubar: opts.menubar ?? 'off',
+    quits: 0,
+  }
+  const reply = (value: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(value), { status }))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((path: string, init?: RequestInit) => {
+      const body =
+        init?.method === 'POST' ? (JSON.parse((init.body as string | undefined) ?? '{}') as { action?: string }) : null
+      if (body && path !== '/api/make') fake.sent.push({ path, ...body })
+      if (path === '/api/build') return reply({ name: 'b', what: 'w', sha256: null })
+      if (path === '/api/cards') return reply([])
+      if (path === '/api/job') return reply(null)
+      if (path === '/api/make')
+        return reply({
+          job: 1,
+          firmware: 'original',
+          lines: [],
+          step: 2,
+          steps: 2,
+          done: true,
+          error: null,
+          sha256: null,
+          card: null,
+          files: ['DCOLYMP/E1019999.BIN'],
+          camera_steps: [{ id: 'copy', text: 'Copy DCOLYMP to the top of the SD card.' }],
+          slots: [],
+        })
+      if (path === '/api/quit') {
+        fake.quits += 1
+        return reply({ ok: true })
+      }
+      if (path === '/api/webcam') {
+        if (body?.action === 'check') fake.check = opts.answer ?? { status: 'ok', error: '', problem: '' }
+        return reply({
+          status: 'idle',
+          error: '',
+          check: fake.check,
+          firmware: { need: '2027.02.15', installer: true },
+        })
+      }
+      if (path === '/api/camera-device') {
+        if (body?.action === 'on') fake.device = 'waiting'
+        if (body?.action === 'menubar-on') fake.menubar = 'on'
+        if (body?.action === 'remove') [fake.device, fake.menubar] = ['off', 'off']
+        return reply({ status: fake.device, error: '', macos: 15, menubar: fake.menubar })
+      }
+      return reply({ error: 'no such call' }, 404)
+    }),
+  )
+  return fake
+}
+
+beforeEach(() => {
+  window.location.hash = '#token=secret'
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+it('A1, A6: the chooser offers Set up the webcam, with its firmware need, and no screen names an app', async () => {
+  server()
+  render(<App />)
+  const card = await screen.findByRole('button', { name: /^Set up the webcam/ })
+  expect(card).toHaveTextContent('The camera needs EPM2Mod firmware.')
+  expect(screen.queryByRole('button', { name: 'Remove the webcam' })).toBeNull()
+  await userEvent.setup().click(card)
+  expect(await screen.findByRole('heading', { name: 'Set up the webcam' })).toHaveFocus()
+  await waitFor(() => {
+    expect(document.title).toBe('EPM2Mod Webcam')
+  })
+  expect(document.body.textContent).not.toMatch(APPS)
+  // A1: the webcam's controls are gone from the page
+  for (const name of ['Start', 'Stop', 'Settings']) expect(screen.queryByRole('button', { name })).toBeNull()
+  expect(screen.queryByRole('img')).toBeNull()
+  expect(document.body.textContent).not.toMatch(/127\.0\.0\.1|stream address/i)
+})
+
+it('A2 to A4: check the camera, allow it, turn on the menu bar app, then the done screen', async () => {
+  const fake = server()
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: /^Set up the webcam/ }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Connect the camera.')
+  expect(screen.getByText(/select MTP and press OK/)).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Check the camera' }))
+  await waitFor(
+    () => {
+      expect(screen.getByRole('status')).toHaveTextContent('Add the camera EPM2Mod E-PM2 to your video apps.')
+    },
+    { timeout: 3000 },
+  )
+  await user.click(screen.getByRole('button', { name: 'Add to video apps' }))
+  expect(await screen.findByText('Allow the camera EPM2Mod E-PM2 on your Mac.')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Open System Settings' }))
+  fake.device = 'on'
+  await user.click(await screen.findByRole('button', { name: 'Turn on the menu bar app' }, { timeout: 3000 }))
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'The webcam is in your menu bar. Choose EPM2Mod E-PM2 in any video app.',
+  )
+  expect(screen.getByRole('heading', { name: 'The webcam is set up' })).toBeInTheDocument()
+  expect(fake.sent).toEqual([
+    { path: '/api/webcam', action: 'check' },
+    { path: '/api/camera-device', action: 'on' },
+    { path: '/api/camera-device', action: 'settings' },
+    { path: '/api/camera-device', action: 'menubar-on' },
+  ])
+})
+
+it('A3: an allowed camera goes from the check straight to the menu bar app', async () => {
+  server({ device: 'on' })
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: /^Set up the webcam/ }))
+  await user.click(await screen.findByRole('button', { name: 'Check the camera' }))
+  expect(await screen.findByRole('button', { name: 'Turn on the menu bar app' }, { timeout: 3000 })).toBeVisible()
+  expect(screen.getByRole('list', { name: 'Setup steps' })).toHaveTextContent('✓ Connect the camera✓ Allow the camera')
+})
+
+it("A2: a camera without the webcam firmware goes to the installer's firmware step and back", async () => {
+  const fake = server({
+    answer: {
+      status: 'error',
+      error: "this camera runs Olympus's firmware, which has no webcam: x",
+      problem: 'firmware',
+    },
+  })
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: /^Set up the webcam/ }))
+  await user.click(await screen.findByRole('button', { name: 'Check the camera' }))
+  await waitFor(
+    () => {
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'This camera needs the webcam firmware: EPM2Mod 2027.02.15 or later.',
+      )
+    },
+    { timeout: 3000 },
+  )
+  await user.click(screen.getByRole('button', { name: 'Install the firmware first' }))
+  expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
+  await user.click(screen.getByRole('radio', { name: /Download a zip/ }))
+  await user.click(screen.getByRole('button', { name: 'Next' }))
+  await user.click(screen.getByRole('radio', { name: /Olympus original/ }))
+  await user.click(screen.getByRole('button', { name: 'Next' }))
+  await user.click(await screen.findByRole('button', { name: 'Back to the webcam setup' }))
+  expect(await screen.findByRole('heading', { name: 'Set up the webcam' })).toBeInTheDocument()
+  expect(fake.quits).toBe(0)
+})
+
+it('A2: no camera shows the cause, the connect steps and Check again', async () => {
+  server({
+    answer: {
+      status: 'error',
+      error: 'no Olympus camera in USB mode MTP: connect it, switch it on and choose MTP on its USB screen',
+      problem: 'no-camera',
+    },
+  })
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: /^Set up the webcam/ }))
+  await user.click(await screen.findByRole('button', { name: 'Check the camera' }))
+  await waitFor(
+    () => {
+      expect(screen.getByRole('status')).toHaveTextContent('No Olympus camera in USB mode MTP.')
+    },
+    { timeout: 3000 },
+  )
+  expect(screen.getByRole('button', { name: 'Check again' })).toBeVisible()
+  expect(screen.getByText(/select MTP and press OK/)).toBeVisible()
+})
+
+it('A5: once set up, the card says so and Remove the webcam takes it back to Set up the webcam', async () => {
+  const fake = server({ device: 'on', menubar: 'on' })
+  const user = userEvent.setup()
+  render(<App />)
+  expect(await screen.findByText('Set up')).toBeVisible()
+  expect(screen.getByText(/runs from the menu bar/)).toBeVisible()
+  expect(screen.queryByRole('button', { name: /^Set up the webcam/ })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Remove the webcam' }))
+  expect(await screen.findByRole('button', { name: /^Set up the webcam/ }, { timeout: 3000 })).toBeVisible()
+  expect(fake.sent).toEqual([{ path: '/api/camera-device', action: 'remove' }])
+})
+
+it('offers no webcam where the camera cannot be used', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((path: string) => {
+      const reply = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200 }))
+      if (path === '/api/webcam') return reply({ status: 'unavailable', error: 'x' })
+      if (path === '/api/cards') return reply([])
+      if (path === '/api/build') return reply({ name: 'b', what: 'w', sha256: null })
+      if (path === '/api/job') return reply(null)
+      return Promise.resolve(new Response('{"error":"no such call"}', { status: 404 }))
+    }),
+  )
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: 'Where to put the files' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /webcam/ })).toBeNull()
+})

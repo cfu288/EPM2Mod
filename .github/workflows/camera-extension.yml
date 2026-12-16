@@ -43,3 +43,44 @@ jobs:
           ( sleep 3 && /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frame.jpg" 30 ) &
           "$out/reader-check" read 20 5
           wait
+      # The menu bar app against a fake server and launch script: its status words, the start of a server when the
+      # extension asks for the stream, Start, Stop, the size, and the hold after a Stop (experiments/2026-12-16-menubar).
+      - name: Check the menu bar app
+        run: '"$RUNNER_TEMP/out/menubar-check" release/mac/camera-extension/checks/menubar/fake-launch.sh'
+      # Screen captures of the menu in its states, for the design review (not a check: a runner may refuse them).
+      - name: Capture the menu bar app's menu
+        continue-on-error: true
+        run: |
+          app="$RUNNER_TEMP/out/EPM2Mod Webcam.app/Contents/MacOS/EPM2Mod Webcam"
+          mkdir -p "$RUNNER_TEMP/shots"
+          shot() {
+            "$app" --menu-shot "$RUNNER_TEMP/shots/$1.png" "$2" "$3" "$4" &
+            p=$!
+            for _ in $(seq 15); do kill -0 "$p" 2>/dev/null || break; sleep 1; done
+            kill "$p" 2>/dev/null || true
+          }
+          shot live "Live" "" running
+          shot stopped "Stopped" "Choose EPM2Mod E-PM2 in a video app" stopped
+          shot no-camera "No camera" "Connect it and choose MTP on its screen" stopped
+          shot connecting "Connecting…" "" running
+          shot firmware "Needs webcam firmware" "Open EPM2Mod… to install it" stopped
+          shot battery "Battery low" "Charge it, then choose Start" stopped
+          shot warm "Live: camera warm" "Move it somewhere cooler" running
+          ls -l "$RUNNER_TEMP/shots"
+      # The menu bar app's cost while it waits for a video app (no server runs then): memory and CPU after 30 s.
+      - name: Measure the idle menu bar app
+        run: |
+          mkdir -p "$RUNNER_TEMP/idle"
+          EPM2MOD_SUPPORT="$RUNNER_TEMP/idle" "$RUNNER_TEMP/out/EPM2Mod Webcam.app/Contents/MacOS/EPM2Mod Webcam" &
+          p=$!
+          sleep 30
+          ps -o rss=,%cpu=,time= -p "$p" | awk '{printf "idle menu bar app: %.1f MB resident, %s%% CPU, %s CPU time in 30 s\n", $1/1024, $2, $3}'
+          kill "$p"
+      - name: Upload the menu captures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: menubar-shots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: warn
+          retention-days: 7

@@ -24,7 +24,8 @@ import { canSwitch, initialMode, MODE_NAMES, reduceMode, type ModeState, type Su
 import { Choice, primary, secondary, Step } from './parts'
 import { TetherPage } from './Tether'
 import { Timeline } from './Timeline'
-import { Webcam } from './Webcam'
+import { deviceProblem, setUp } from './setupFlow'
+import { WebcamSetup } from './WebcamSetup'
 
 const ZIP_NAME = 'EPM2Mod-card.zip'
 
@@ -486,7 +487,7 @@ function InstallStep(props: {
           </button>
           {props.onBackToWebcam ? (
             <button type="button" onClick={props.onBackToWebcam} className={primary}>
-              Back to the webcam
+              Back to the webcam setup
             </button>
           ) : (
             <button type="button" onClick={props.onFinish} className={primary}>
@@ -756,20 +757,19 @@ function Installer(props: {
 const firstView = () =>
   new URLSearchParams(window.location.hash.slice(1)).get('page') === 'tether' ? 'tether' : 'modes'
 
-/** What the first screen needs: whether the webcam works here, and whether to suggest it. */
+/** What the first screen needs: whether the webcam can be set up here, and whether it is. */
 async function probe(): Promise<{ webcamHere: boolean; suggest: Suggest }> {
   const webcam = await api.webcam().catch(() => null)
   if (webcam === null || webcam.status === 'unavailable') return { webcamHere: false, suggest: '' }
-  if (['starting', 'streaming', 'waiting'].includes(webcam.status)) return { webcamHere: true, suggest: 'live' }
   const device = await api.device().catch(() => null)
-  return { webcamHere: true, suggest: device?.status === 'on' ? 'set-up' : '' }
+  return { webcamHere: true, suggest: device && setUp({ device, menubar: device.menubar ?? 'off' }) ? 'set-up' : '' }
 }
 
 /** The header's switch to the other mode; grayed, with its reason, while something runs. */
 function ModeSwitch({ mode, onSwitch }: { mode: ModeState; onSwitch: () => void }) {
   if ((mode.mode !== 'firmware' && mode.mode !== 'webcam') || !mode.webcamHere || mode.locked === 'closed') return null
   const other = mode.mode === 'firmware' ? 'webcam' : 'firmware'
-  const reason = mode.mode === 'webcam' ? 'Stop the webcam first' : 'Writing, please wait'
+  const reason = 'Writing, please wait'
   return (
     <>
       {!canSwitch(mode) && <span className="text-ink-soft text-sm">{reason}</span>}
@@ -780,22 +780,28 @@ function ModeSwitch({ mode, onSwitch }: { mode: ModeState; onSwitch: () => void 
   )
 }
 
-/** The first screen: the two things a person opens EPM2Mod for. */
-function Chooser({ suggest, onChoose }: { suggest: Suggest; onChoose: (mode: 'firmware' | 'webcam') => void }) {
-  const card = (mode: 'firmware' | 'webcam', title: string, line: string, mark = '') => (
+/** The first screen: the two things a person opens EPM2Mod for. Once the webcam is set up, its card says so and
+ * offers to remove it. */
+function Chooser({
+  suggest,
+  onChoose,
+  onRemoved,
+}: {
+  suggest: Suggest
+  onChoose: (mode: 'firmware' | 'webcam') => void
+  onRemoved: () => void
+}) {
+  const card = (mode: 'firmware' | 'webcam', title: string, line: string) => (
     <button
       type="button"
       onClick={() => {
         onChoose(mode)
       }}
-      className={`hover:border-ink w-full border p-5 text-left ${mark ? 'border-ink border-2' : 'border-rule'}`}
+      className="hover:border-ink border-rule w-full border p-5 text-left"
     >
       <span className="flex items-center gap-x-4">
         <span className="flex-1">
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-display text-xl font-extrabold">{title}</span>
-            {mark && <span className="bg-ink px-2 py-0.5 text-xs font-bold text-white">{mark}</span>}
-          </span>
+          <span className="font-display text-xl font-extrabold">{title}</span>
           <span className="text-ink-soft mt-1 block">{line}</span>
         </span>
         <ChevronRightIcon aria-hidden="true" className="size-6 shrink-0" />
@@ -811,15 +817,70 @@ function Chooser({ suggest, onChoose }: { suggest: Suggest; onChoose: (mode: 'fi
             'Install or update firmware',
             "Put EPM2Mod on the camera, change its film simulations, or go back to Olympus's firmware.",
           )}
-          {card(
-            'webcam',
-            'Use as a webcam',
-            "Show the camera's picture in video calls and streams, over its USB cable.",
-            { '': '', 'set-up': 'Set up on this Mac', live: 'Live now' }[suggest],
+          {suggest === 'set-up' ? (
+            <WebcamCard onRemoved={onRemoved} />
+          ) : (
+            card(
+              'webcam',
+              'Set up the webcam',
+              "Show the camera's picture in video calls over its USB cable. The camera needs EPM2Mod firmware.",
+            )
           )}
         </div>
       </Step>
     </main>
+  )
+}
+
+/** The webcam's card once it is set up: what to do every day, and Remove. */
+function WebcamCard({ onRemoved }: { onRemoved: () => void }) {
+  const [removing, setRemoving] = useState(false)
+  const [error, setError] = useState('')
+  const remove = () => {
+    setRemoving(true)
+    setError('')
+    api.deviceAction('remove').then(
+      () => undefined,
+      (e: unknown) => {
+        setRemoving(false)
+        setError(e instanceof Error ? e.message : String(e))
+      },
+    )
+  }
+  // the card goes back to "Set up the webcam" once macOS has removed the camera
+  useInterval(
+    useCallback(() => {
+      if (!removing) return
+      api.device().then(
+        (d) => {
+          if (d.status === 'error') {
+            setRemoving(false)
+            setError(deviceProblem(d.error))
+          } else if (d.status === 'off' && d.menubar !== 'on') onRemoved()
+        },
+        () => undefined,
+      )
+    }, [removing, onRemoved]),
+    1000,
+  )
+  return (
+    <section aria-labelledby="webcam-card" className="border-ink border-2 p-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id="webcam-card" className="font-display text-xl font-extrabold">
+          Webcam
+        </h2>
+        <span className="bg-ink px-2 py-0.5 text-xs font-bold text-white">Set up</span>
+      </div>
+      <p className="text-ink-soft mt-1">It runs from the menu bar. Choose EPM2Mod E-PM2 in any video app.</p>
+      {error && (
+        <p role="alert" className="mt-2">
+          {error}
+        </p>
+      )}
+      <button type="button" className={`${secondary} mt-3`} disabled={removing} onClick={remove}>
+        {removing ? 'Removing…' : 'Remove the webcam'}
+      </button>
+    </section>
   )
 }
 
@@ -856,6 +917,9 @@ export default function App() {
   const onLock = useCallback((why: ModeState['locked']) => {
     dispatchMode({ type: 'lock', why })
   }, [])
+  const onRemoved = useCallback(() => {
+    dispatchMode({ type: 'suggest', suggest: '' })
+  }, [])
 
   if (view === 'tether')
     return (
@@ -884,6 +948,7 @@ export default function App() {
           onChoose={(to) => {
             dispatchMode({ type: 'choose', mode: to })
           }}
+          onRemoved={onRemoved}
         />
       )}
       {mode.mode === 'firmware' && (
@@ -905,7 +970,7 @@ export default function App() {
       )}
       {mode.mode === 'webcam' && (
         <main className="mx-auto max-w-3xl px-4 py-10">
-          <Webcam
+          <WebcamSetup
             onLock={onLock}
             onFirmware={() => {
               // the firmware step at once when there is a card to write to; else the card step first

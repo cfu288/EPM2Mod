@@ -2,7 +2,8 @@
 
     /usr/bin/python3 check-dmg.py DMG [--signed]
 
-Checks: the app's program is the Swift program (no AppleScript applet); the camera extension is in
+Checks: the app's program is the Swift program (no AppleScript applet); the menu bar app is in
+Contents/Library/LoginItems with LSUIElement; the camera extension is in
 Contents/Library/SystemExtensions with the extension's Info.plist (SYSX, CMIOExtension) and a Mach service under its
 app group; the extension's entitlements (sandbox, network client, the app group); the signature verifies. With
 --signed (a release), also: a Developer ID signature with the hardened runtime on both, both provisioning profiles
@@ -100,6 +101,12 @@ def check_app(app, signed):
     check(bool(service) and any(service.startswith(g) for g in groups), f"the Mach service {service} is under an app group {groups}")
     check(ext_ent.get("com.apple.security.app-sandbox") is True, "the extension runs in the app sandbox")
     check(ext_ent.get("com.apple.security.network.client") is True, "the extension may read the webcam stream on 127.0.0.1")
+    menubar = app / "Contents/Library/LoginItems/EPM2Mod Webcam.app"
+    bar_info = plistlib.loads((menubar / "Contents/Info.plist").read_bytes()) if menubar.is_dir() else {}
+    check(bar_info.get("CFBundleIdentifier") == "io.github.cfu288.epm2mod.menubar", f"the menu bar app is at {menubar.relative_to(app)}")
+    check(bar_info.get("LSUIElement") is True, "the menu bar app has no Dock icon (LSUIElement)")
+    bar_program = menubar / "Contents/MacOS" / bar_info.get("CFBundleExecutable", "-")
+    check(bar_program.is_file(), "the menu bar app's program is there")
     verify = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True, text=True)
     check(verify.returncode == 0, f"the app's signature verifies {verify.stderr.strip()}")
     if not signed:
@@ -108,6 +115,9 @@ def check_app(app, signed):
 
     app_ent = entitlements(app)
     check(app_ent.get("com.apple.developer.system-extension.install") is True, "the app may install the extension")
+    lines = details(menubar)
+    check("Authority=Developer ID Application" in lines, "the menu bar app has a Developer ID signature")
+    check("runtime" in lines.split("flags=")[-1].split("\n")[0], "the menu bar app has the hardened runtime")
     for name, bundle, ent in (("app", app, app_ent), ("extension", ext, ext_ent)):
         lines = details(bundle)
         check("Authority=Developer ID Application" in lines, f"the {name} has a Developer ID signature")

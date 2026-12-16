@@ -1,14 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// The app's modes from launch (experiments/2026-12-16-app-modes/DESIGN.md): the chooser, firmware mode and webcam
-// mode, at 1280 and 390 px, with a screenshot of each state for the contact sheet.
+// The app's modes from launch (experiments/2026-12-16-app-modes/DESIGN.md): the chooser, firmware mode and the webcam
+// setup (experiments/2026-12-16-menubar/DESIGN.md), at 1280 and 390 px, with a screenshot of each state for the
+// contact sheet.
 
 const APPS = /Zoom|\bMeet\b|FaceTime|OBS|Teams|Skype|Webex/
-// A one-pixel JPEG stands in for the camera's picture.
-const JPEG = Buffer.from(
-  '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
-  'base64',
-)
 const CARD = { path: '/Volumes/CARD', name: 'CARD', size: 32e9, free: 31e9, label: 'CARD' }
 const JOB = {
   job: 1,
@@ -25,9 +21,24 @@ const JOB = {
   slots: [],
 }
 
-/** The calls of `epm2mod serve`; `webcam: null` is a server with no webcam (not the Mac app). */
-async function fakeServer(page: Page, opts: { webcam?: object | null; device?: string; jobDone?: boolean } = {}) {
+interface Opts {
+  /** `null`: a server with no webcam (not the Mac app). */
+  webcam?: object | null
+  device?: string
+  menubar?: string
+  /** What the camera check answers. */
+  check?: object
+  jobDone?: boolean
+}
+
+/** The calls of `epm2mod serve`. */
+async function fakeServer(page: Page, opts: Opts = {}) {
   const job = { value: null as object | null }
+  const now = {
+    check: { status: '', error: '', problem: '' } as object,
+    device: opts.device,
+    menubar: opts.menubar ?? 'off',
+  }
   await page.route('/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/build') return route.fulfill({ json: { name: 'b', what: 'w', sha256: null } })
@@ -39,24 +50,30 @@ async function fakeServer(page: Page, opts: { webcam?: object | null; device?: s
       job.value = { ...JOB, firmware, done: opts.jobDone === true, step: opts.jobDone === true ? 2 : 1 }
       return route.fulfill({ json: job.value })
     }
-    if (path === '/api/webcam' && opts.webcam !== null)
+    const action =
+      route.request().method() === 'POST' ? (route.request().postDataJSON() as { action: string }).action : ''
+    if (path === '/api/webcam' && opts.webcam !== null) {
+      if (action === 'check') now.check = opts.check ?? { status: 'ok', error: '', problem: '' }
       return route.fulfill({
         json: {
           status: 'idle',
           error: '',
-          fps: 0,
-          width: 1920,
-          address: 'http://127.0.0.1:8484',
-          firmware: { need: '2026.12.20', installer: true },
+          check: now.check,
+          firmware: { need: '2027.02.15', installer: true },
           ...opts.webcam,
         },
       })
-    if (path === '/api/camera-device' && opts.device)
-      return route.fulfill({ json: { status: opts.device, error: '', macos: 15 } })
+    }
+    if (path === '/api/camera-device' && now.device) {
+      if (action === 'on') now.device = 'waiting'
+      if (action === 'menubar-on') now.menubar = 'on'
+      if (action === 'remove') [now.device, now.menubar] = ['off', 'off']
+      return route.fulfill({ json: { status: now.device, error: '', macos: 15, menubar: now.menubar } })
+    }
     if (path === '/api/ping') return route.fulfill({ json: { ok: true } })
     return route.fulfill({ status: 404, json: { error: 'no such call' } })
   })
-  await page.route('/webcam/stream.mjpg*', (route) => route.fulfill({ contentType: 'image/jpeg', body: JPEG }))
+  return now
 }
 
 async function shot(page: Page, name: string) {
@@ -101,11 +118,10 @@ for (const width of [1280, 390]) {
       await page.getByRole('button', { name: 'Next' }).click()
       await expect(page.getByRole('heading', { name: 'Choose what to install' })).toBeVisible()
       await page.getByRole('button', { name: 'Switch to Webcam' }).click()
-      await expect(page.getByRole('heading', { name: 'Webcam' })).toBeFocused()
+      await expect(page.getByRole('heading', { name: 'Set up the webcam' })).toBeFocused()
       await expect(page).toHaveTitle('EPM2Mod Webcam')
       await expect(page.locator('body')).not.toContainText(/installer/i)
       await common(page)
-      await shot(page, `${String(width)}-07-webcam-turn-on`)
 
       // C10: back to the installer's step the user left
       await page.getByRole('button', { name: 'Switch to Firmware' }).click()
@@ -113,24 +129,59 @@ for (const width of [1280, 390]) {
       await shot(page, `${String(width)}-05-firmware-step`)
     })
 
-    test('C2: the suggested webcam, set up and live', async ({ page }) => {
-      await fakeServer(page, { device: 'on' })
+    test('A2 to A4: the webcam setup, step by step', async ({ page }) => {
+      const now = await fakeServer(page, { device: 'off' })
       await page.goto('/#token=t0k3n')
-      await expect(page.getByRole('button', { name: /^Use as a webcam/ })).toContainText('Set up on this Mac')
-      await shot(page, `${String(width)}-02-chooser-set-up`)
+      await page.getByRole('button', { name: /^Set up the webcam/ }).click()
+      await expect(page.getByRole('status')).toHaveText('Connect the camera.')
+      await common(page)
+      await shot(page, `${String(width)}-07-setup-1-connect`)
+      await page.getByRole('button', { name: 'Check the camera' }).click()
+      await expect(page.getByRole('button', { name: 'Add to video apps' })).toBeVisible()
+      await common(page)
+      await shot(page, `${String(width)}-08-setup-2-allow`)
+      await page.getByRole('button', { name: 'Add to video apps' }).click()
+      await expect(page.getByText('Allow the camera EPM2Mod E-PM2 on your Mac.')).toBeVisible()
+      await shot(page, `${String(width)}-09-setup-2-approve`)
+      now.device = 'on'
+      await expect(page.getByRole('button', { name: 'Turn on the menu bar app' })).toBeVisible()
+      await common(page)
+      await shot(page, `${String(width)}-10-setup-3-menubar`)
+      await page.getByRole('button', { name: 'Turn on the menu bar app' }).click()
+      await expect(page.getByRole('status')).toHaveText(
+        'The webcam is in your menu bar. Choose EPM2Mod E-PM2 in any video app.',
+      )
+      await common(page)
+      await shot(page, `${String(width)}-11-setup-done`)
     })
 
-    test('C2, C9: a live session is suggested, and locks the switch', async ({ page }) => {
-      await fakeServer(page, { device: 'on', webcam: { status: 'streaming', fps: 29.9, calls: 1 } })
+    test('A2: no camera', async ({ page }) => {
+      await fakeServer(page, {
+        device: 'off',
+        check: {
+          status: 'error',
+          problem: 'no-camera',
+          error:
+            "no Olympus camera in USB mode MTP: connect it, switch it on and choose MTP on its USB screen (ImageCaptureCore sees cameras only in the user's login session)",
+        },
+      })
       await page.goto('/#token=t0k3n')
-      await expect(page.getByRole('button', { name: /^Use as a webcam/ })).toContainText('Live now')
-      await shot(page, `${String(width)}-03-chooser-live`)
-      await page.getByRole('button', { name: /^Use as a webcam/ }).click()
-      await expect(page.getByRole('status')).toHaveText('Live')
-      await expect(page.getByRole('button', { name: 'Switch to Firmware' })).toBeDisabled()
-      await expect(page.getByText('Stop the webcam first')).toBeVisible()
+      await page.getByRole('button', { name: /^Set up the webcam/ }).click()
+      await page.getByRole('button', { name: 'Check the camera' }).click()
+      await expect(page.getByRole('status')).toHaveText('No Olympus camera in USB mode MTP.')
       await common(page)
-      await shot(page, `${String(width)}-08-webcam-live-locked`)
+      await shot(page, `${String(width)}-12-setup-no-camera`)
+    })
+
+    test('A5: a set-up webcam on the chooser, and its removal', async ({ page }) => {
+      await fakeServer(page, { device: 'on', menubar: 'on' })
+      await page.goto('/#token=t0k3n')
+      await expect(page.getByText('Set up', { exact: true })).toBeVisible()
+      await common(page)
+      await shot(page, `${String(width)}-02-chooser-set-up`)
+      await page.getByRole('button', { name: 'Remove the webcam' }).click()
+      await expect(page.getByRole('button', { name: /^Set up the webcam/ })).toBeVisible()
+      await shot(page, `${String(width)}-03-chooser-removed`)
     })
 
     test('C9: a firmware job locks the switch', async ({ page }) => {
@@ -148,25 +199,32 @@ for (const width of [1280, 390]) {
 
     test('C7: the webcam firmware path and back', async ({ page }) => {
       await fakeServer(page, {
-        device: 'on',
+        device: 'off',
         jobDone: true,
-        webcam: { status: 'error', problem: 'firmware', error: 'old' },
+        check: {
+          status: 'error',
+          problem: 'firmware',
+          error: "this camera runs Olympus's firmware, which has no webcam: x",
+        },
       })
       await page.goto('/#token=t0k3n')
-      await page.getByRole('button', { name: /^Use as a webcam/ }).click()
-      await shot(page, `${String(width)}-09-webcam-firmware`)
-      await page.getByRole('button', { name: 'Install the webcam firmware' }).click()
+      await page.getByRole('button', { name: /^Set up the webcam/ }).click()
+      await page.getByRole('button', { name: 'Check the camera' }).click()
+      await expect(page.getByRole('button', { name: 'Install the firmware first' })).toBeVisible()
+      await common(page)
+      await shot(page, `${String(width)}-13-setup-firmware`)
+      await page.getByRole('button', { name: 'Install the firmware first' }).click()
       await expect(page).toHaveTitle('EPM2Mod Firmware')
       await expect(page.getByRole('heading', { name: 'Choose what to install' })).toBeVisible()
       await page.getByRole('button', { name: 'Next' }).click()
       await page.getByRole('button', { name: 'Use the default film simulations' }).click()
       await expect(page.getByText('EPM2Mod is on the SD card.')).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Back to the webcam' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Back to the webcam setup' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Close the installer' })).toHaveCount(0)
       await common(page)
-      await shot(page, `${String(width)}-10-firmware-install-from-webcam`)
-      await page.getByRole('button', { name: 'Back to the webcam' }).click()
-      await expect(page.getByRole('heading', { name: 'Webcam' })).toBeVisible()
+      await shot(page, `${String(width)}-14-firmware-install-from-webcam`)
+      await page.getByRole('button', { name: 'Back to the webcam setup' }).click()
+      await expect(page.getByRole('heading', { name: 'Set up the webcam' })).toBeVisible()
     })
 
     test('C11: no webcam here opens the installer at once, with no switch', async ({ page }) => {
@@ -175,7 +233,7 @@ for (const width of [1280, 390]) {
       await expect(page.getByRole('heading', { name: 'Where to put the files' })).toBeVisible()
       await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0)
       await common(page)
-      await shot(page, `${String(width)}-11-no-webcam-installer`)
+      await shot(page, `${String(width)}-15-no-webcam-installer`)
     })
   })
 }
