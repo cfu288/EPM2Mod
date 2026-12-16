@@ -394,7 +394,7 @@ class Close(unittest.TestCase):
             paths = mock.Mock(app=Path(folder))
             with (
                 mock.patch.object(serve, "make_webcam", return_value=webcam),
-                mock.patch.object(serve.sys, "platform", "darwin"),
+                mock.patch.object(serve, "app_owns_agent", return_value=True),
                 mock.patch.object(macptp, "agent_uninstall", return_value=[]) as unloaded,
                 mock.patch.object(
                     serve,
@@ -478,7 +478,13 @@ class NoWebcam(unittest.TestCase):
         with mock.patch.object(serve.sys, "platform", "darwin"), mock.patch.object(
             macptp, "end_stale", return_value=[]
         ) as ended, mock.patch.object(macptp, "agent_start", return_value=[]) as started:
-            self.assertIsNotNone(serve.make_webcam(RepoPaths(ROOT)))
+            with mock.patch.dict(serve.os.environ, {"EPM2MOD_APP": ""}):
+                self.assertIsNotNone(serve.make_webcam(RepoPaths(ROOT)))
+            # a server from a checkout (the camera runs over ssh) leaves the agent and other servers alone
+            ended.assert_not_called()
+            started.assert_not_called()
+            with mock.patch.dict(serve.os.environ, {"EPM2MOD_APP": "/Applications/EPM2Mod.app"}):
+                self.assertIsNotNone(serve.make_webcam(RepoPaths(ROOT)))
         ended.assert_called_once_with()
         started.assert_called_once_with()
 
