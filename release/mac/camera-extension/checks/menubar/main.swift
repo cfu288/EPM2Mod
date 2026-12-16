@@ -108,8 +108,10 @@ if CommandLine.arguments.count > 2 {
 }
 
 // the extension's request, and nothing else, rings
-let ext = "GET /stream.mjpg HTTP/1.0\r\nHost: 127.0.0.1\r\nUser-Agent: EPM2Mod camera extension\r\n\r\n"
+let ext = "GET /stream.h264 HTTP/1.0\r\nHost: 127.0.0.1\r\nUser-Agent: EPM2Mod camera extension\r\n\r\n"
 check(Doorbell.fromExtension(ext), "M2: the camera extension's request rings")
+check(Doorbell.fromExtension(ext.replacingOccurrences(of: "/stream.h264", with: "/stream.mjpg")), "M2: an older extension's request rings")
+check(!Doorbell.fromExtension(ext.replacingOccurrences(of: "/stream.h264", with: "/other")), "M2: another path does not")
 check(!Doorbell.fromExtension(ext.replacingOccurrences(of: "EPM2Mod camera extension", with: "OBS")), "M2: another User-Agent does not")
 check(!Doorbell.fromExtension(ext.replacingOccurrences(of: "Host: 127.0.0.1", with: "Host: rebound.example:8484")), "M2: another Host (a web page) does not")
 check(!Doorbell.fromExtension(ext.replacingOccurrences(of: "GET", with: "OPTIONS")), "M2: a preflight does not")
@@ -147,7 +149,7 @@ func running() -> Bool {
 let session = URLSession(configuration: .ephemeral)
 /// A request to 8484 as a client with this User-Agent sends it.
 func knock(_ agent: String) {
-    var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/stream.mjpg")!)
+    var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/stream.h264")!)
     request.setValue(agent, forHTTPHeaderField: "User-Agent")
     session.dataTask(with: request) { _, _, _ in }.resume()
 }
