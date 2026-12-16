@@ -1,4 +1,5 @@
-"""``epm2mod lut convert`` and ``epm2mod lut tune``: fit a .cube LUT as a film simulation, and choose the fitter's settings.
+"""``epm2mod lut convert`` and ``epm2mod lut tune``: fit a .cube LUT or a HaldCLUT picture as a film simulation, and
+choose the fitter's settings.
 
 ``convert`` reads a LUT as the page does (a LUT for F-Log2 or F-Log2C footage is converted to sRGB input, another log
 or linear LUT is refused), fits it with the settings of the settings file, and returns a ``LutResult``:
@@ -7,11 +8,12 @@ the scores of the colour groups that the page shows, each against ``REGION_LIMIT
 ``tune`` fits every LUT of a corpus with each configuration of ``GRID`` and keeps the winner by ``choose``: no LUT's
 natural or skin score may be worse than the base configuration's by more than that LUT's noise band or 0.10, and among the
 configurations that pass, the lowest sum of natural, skin, highlights, gray tint, bright warm and red clip wins. It writes the winner into
-the settings file and the evidence table beside it. Needs numpy (the ``looks`` extra).
+the settings file and the evidence table beside it. Needs numpy, and Pillow for a HaldCLUT (the ``looks`` extra).
 """
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import subprocess
@@ -54,7 +56,7 @@ NOISE_STEP = 0.25 / 255
 
 
 class LutError(FileError):
-    """The LUT cannot be fitted: not a .cube file, or not made for finished pictures."""
+    """The LUT cannot be fitted: not a .cube file or a HaldCLUT, or not made for finished pictures."""
 
 
 @dataclass(frozen=True)
@@ -110,15 +112,46 @@ class LutResult:
 
 
 def read(name: str, text: str) -> tuple[Any, str | None]:
-    """Return the LUT as the fit reads it and the curve it was converted from.
+    """Return the LUT of a .cube text as the fit reads it and the curve it was converted from.
 
     Raises:
         LutError: if the text is not a .cube LUT or the LUT expects linear or log input of an unknown curve.
     """
     try:
-        cube, _, converted = lutfit.read_lut(name, text)
+        cube = lutfit.parse_cube(text)
     except (AssertionError, ValueError, IndexError) as error:
         raise LutError(f"{name} is not a .cube LUT: {error}") from None
+    return _checked(name, cube)
+
+
+def read_hald(name: str, data: bytes) -> tuple[Any, str | None]:
+    """Return the LUT of a HaldCLUT picture (a .png file's bytes) as the fit reads it, and the curve it was converted
+    from. Needs Pillow (the ``looks`` extra).
+
+    Raises:
+        LutError: if the data is not a HaldCLUT picture or the LUT expects linear or log input of an unknown curve.
+    """
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            rgb = image.convert("RGB")
+    except OSError:
+        raise LutError(f"{name} is not a HaldCLUT: not a picture") from None
+    try:
+        cube = lutfit.parse_hald(rgb.width, rgb.height, np.asarray(rgb), 3)
+    except ValueError as error:
+        raise LutError(f"{name} is not a HaldCLUT: {error}") from None
+    return _checked(name, cube)
+
+
+def _checked(name: str, cube: Any) -> tuple[Any, str | None]:
+    """Return the LUT converted from F-Log2 or F-Log2C footage if it is made for that, and the curve.
+
+    Raises:
+        LutError: if the LUT expects linear or log input of an unknown curve.
+    """
+    cube, _, converted = lutfit.read_table(name, cube)
     if converted is None and not lutfit.for_finished_pictures(cube):
         raise LutError(REFUSED.format(name=name))
     return cube, converted
@@ -177,7 +210,11 @@ def convert(
     Raises:
         LutError: as ``read``.
     """
-    cube, converted = read(lut.name, lut.read_text(errors="replace"))
+    cube, converted = (
+        read_hald(lut.name, lut.read_bytes())
+        if lut.suffix.lower() == ".png"
+        else read(lut.name, lut.read_text(errors="replace"))
+    )
     started = time.monotonic()
     fit = lutfit.fit_lut(model, tables, cube, settings, progress=progress)
     seconds = time.monotonic() - started

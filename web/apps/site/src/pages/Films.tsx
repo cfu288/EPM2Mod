@@ -71,8 +71,8 @@ export function Films() {
         ) : (
           <div className="mt-6 space-y-5">
             <p className="text-ink-soft max-w-2xl">
-              Turn a .cube LUT into a film simulation. It then appears under More film simulations when you create a
-              look pack.
+              Turn a .cube LUT or a HaldCLUT .png into a film simulation. It then appears under More film simulations
+              when you create a look pack.
             </p>
             <button
               type="button"

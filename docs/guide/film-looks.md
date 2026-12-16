@@ -6,7 +6,7 @@ The E-PM2 ships with 12 Olympus art filters. A **look pack** (`EPM2LOOK.BIN` on 
 
 You can build `EPM2LOOK.BIN` in three ways:
 
-- **Website tool.** Open the [Film Simulations page](https://cfu288.github.io/EPM2Mod/films) in your browser to pick film simulations or fit a `.cube` LUT. Download `EPM2LOOK.BIN` and copy it to the top folder of your SD card.
+- **Website tool.** Open the [Film Simulations page](https://cfu288.github.io/EPM2Mod/films) in your browser to pick film simulations or fit a `.cube` LUT or a HaldCLUT `.png`. Download `EPM2LOOK.BIN` and copy it to the top folder of your SD card.
 - **Downloadable installer.** Download the [latest release](https://github.com/cfu288/EPM2Mod/releases/latest) and open the installer ([steps](../../README.md#using-the-installer)). Choose **Film simulations only** to write a look pack straight to your SD card without flashing firmware.
 - **Command line.** Run `epm2mod films set` to write a look pack from your terminal ([install](../../README.md#using-the-command-line)):
 

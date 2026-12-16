@@ -1,10 +1,10 @@
 # LUT command
 
-Use `uv run epm2mod lut convert` to fit a `.cube` LUT as a film simulation. It fits and scores the LUT the same way as "Create a film simulation from a LUT" on the website. Use `uv run epm2mod lut tune` to choose the fitter settings used by both. For details on how the fit works, see [film-emulation.md](film-emulation.md). For all options, see the [command-line reference](../reference/cli.md#epm2mod-lut).
+Use `uv run epm2mod lut convert` to fit a `.cube` LUT or a HaldCLUT `.png` as a film simulation. It fits and scores the LUT the same way as "Create a film simulation from a LUT" on the website. Use `uv run epm2mod lut tune` to choose the fitter settings used by both. For details on how the fit works, see [film-emulation.md](film-emulation.md). For all options, see the [command-line reference](../reference/cli.md#epm2mod-lut).
 
 ## lut convert
 
-This command reads the LUT the same way the website does. If the file name and shape show that a LUT is made for F-Log2C or F-Log2 footage, the command converts it to sRGB input first using Fujifilm's F-Log2 C data sheet. It refuses any other LUT for linear or log footage. Next, it fits the LUT with the settings in `data/films/lut-fit-settings.json`. It writes a fit file for `epm2mod look pack` and prints the score of each color group with the website's notes.
+This command reads the LUT the same way the website does. It reads a HaldCLUT picture at full size and takes its level from the picture's width: 512 pixels is level 8, 1728 pixels is level 12. If the file name and shape show that a LUT is made for F-Log2C or F-Log2 footage, the command converts it to sRGB input first using Fujifilm's F-Log2 C data sheet. It refuses any other LUT for linear or log footage. Next, it fits the LUT with the settings in `data/films/lut-fit-settings.json`. It writes a fit file for `epm2mod look pack` and prints the score of each color group with the website's notes.
 
 ```sh
 uv run epm2mod lut convert Look_F-Log2C.cube -o look.npz

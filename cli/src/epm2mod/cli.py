@@ -635,7 +635,7 @@ COMMANDS: dict[str, Command] = {
         Command(
             "lut",
             DEVELOPERS,
-            "Fit a .cube LUT as a film simulation, and choose the fitter's settings (convert, tune).",
+            "Fit a .cube LUT or a HaldCLUT .png as a film simulation, and choose the fitter's settings (convert, tune).",
             "nothing by itself: give an action",
             True,
             "",
@@ -645,13 +645,14 @@ COMMANDS: dict[str, Command] = {
         Command(
             "lut convert",
             DEVELOPERS,
-            "Fit a .cube LUT as a film simulation, as the website does, and score it.",
+            "Fit a .cube LUT or a HaldCLUT .png as a film simulation, as the website does, and score it.",
             "the fit file, the score of each color group against its limit, and the warnings the website shows",
             True,
             _DOWNLOAD,
             (
                 "epm2mod lut convert Look.cube",
                 "epm2mod lut convert Look.cube --json",
+                "epm2mod lut convert 'Kodak Portra 400 2.png'",
             ),
             {
                 "name": "the LUT's file name",
@@ -672,7 +673,7 @@ COMMANDS: dict[str, Command] = {
             },
             {
                 1: "a color group is over its limit or the website would show a note",
-                7: "the file is not a .cube LUT, or it expects linear or log input",
+                7: "the file is not a .cube LUT or a HaldCLUT, or it expects linear or log input",
             },
         ),
         Command(
@@ -2725,7 +2726,9 @@ def _arguments(command: str, parser: argparse.ArgumentParser, name: str) -> None
         _add_eject(parser)
         _add_json(parser)
     elif command == "lut convert":
-        parser.add_argument("lut", metavar="LUT", help="a .cube LUT file")
+        parser.add_argument(
+            "lut", metavar="LUT", help="a .cube LUT file or a HaldCLUT .png file"
+        )
         parser.add_argument(
             "-o",
             "--out",

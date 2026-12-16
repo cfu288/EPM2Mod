@@ -9,7 +9,6 @@ import type { Cube } from '../lib/lut/cube'
  */
 export interface LutFile {
   name: string
-  text: string
   cube: Cube
 }
 

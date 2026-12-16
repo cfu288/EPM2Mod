@@ -76,6 +76,25 @@ export function parseCube(text: string): Cube {
   }
 }
 
+/** What a HaldCLUT picture's size is. */
+export const HALD_SIZES = 'a HaldCLUT is square and 512, 1728 or another level cubed pixels wide'
+
+/**
+ * The 3-D table of a HaldCLUT picture. A HaldCLUT of level L is a square picture L³ pixels wide that lists the
+ * L² × L² × L² table, red fastest, row by row. `pixels` holds 8-bit values, `channels` per pixel; the first three are
+ * RGB. Throws an Error that says what is wrong when the picture is not square with a side of a level cubed, level 2
+ * to 16.
+ */
+export function parseHald(width: number, height: number, pixels: ArrayLike<number>, channels: number): Cube {
+  const level = Math.round(Math.cbrt(width))
+  if (width !== height || level ** 3 !== width || level < 2 || level > 16)
+    throw new Error(`${String(width)} × ${String(height)} pixels; ${HALD_SIZES}`)
+  const count = width * height
+  const data = new Float32Array(3 * count)
+  for (let i = 0; i < count; i++) for (let c = 0; c < 3; c++) data[3 * i + c] = (pixels[channels * i + c] ?? 0) / 255
+  return { title: '', table1d: null, table3d: { size: level * level, data, min: [0, 0, 0], max: [1, 1, 1] } }
+}
+
 function at(t: Table, x: number, c: number): number {
   const lo = t.min[c] ?? 0
   const hi = t.max[c] ?? 1
@@ -134,7 +153,7 @@ const TAGS = /\b(sRGB|Display\s?P3|P3|Rec\.?\s?709|BT\.?\s?709|\d+\s?(grid|pt|po
  */
 export function defaultName(fileName: string): string {
   const words = fileName
-    .replace(/\.cube$/i, '')
+    .replace(/\.(cube|png)$/i, '')
     .replace(/[^\x20-\x7e]/g, '')
     .replace(/[_-]+/g, ' ')
     .replace(TAGS, ' ')
@@ -155,13 +174,15 @@ function grayOut(cube: Cube, level: number): number {
 
 /**
  * Whether the LUT is made for finished pictures, which is what the fit gives it. A LUT for linear pictures lifts
- * middle gray strongly (0.67 to 0.77 in 22 such files; 0.47 to 0.53 in 14 LUTs for finished pictures). A LUT for log
- * footage makes the darkest tenth black (at most 0.014 in 27 such files; at least 0.028 in the 14).
- * shortcut: a LUT for finished pictures that crushes the darkest tenth or brightens by a stop is refused too; offer a
- * way past the refusal when a reader meets one.
+ * middle gray strongly (0.666 to 0.774 in the 33 .cube and .png files of github.com/abpy/FujifilmCameraProfiles; at
+ * most 0.640 in 14 LUTs for finished pictures and in 226 of the 227 color HaldCLUTs of the RawTherapee Film Simulation
+ * Collection). The bound is in the middle of that gap. A LUT for log footage makes the darkest tenth black
+ * (at most 0.014 in 27 such files; at least 0.028 in the 14).
+ * shortcut: a LUT for finished pictures that crushes the darkest tenth (CrispWarm) or makes middle gray white
+ * (BleachBypass1) is refused too; offer a way past the refusal when a reader meets one.
  */
 export function forFinishedPictures(cube: Cube): boolean {
-  return grayOut(cube, 0.5) < 0.6 && grayOut(cube, 0.1) > 0.02
+  return grayOut(cube, 0.5) < 0.65 && grayOut(cube, 0.1) > 0.02
 }
 
 /** A log curve that a LUT can be made for, and that the fit can convert to sRGB input. */
@@ -245,15 +266,20 @@ export function toSrgbInput(cube: Cube, curve: LogCurve): string {
 }
 
 /**
- * Read a .cube file for the fit. A LUT for F-Log2 or F-Log2C footage (by its name and shape) is converted to sRGB
- * input; `converted` names its curve. Throws as parseCube does.
+ * Read a LUT for the fit. A LUT for F-Log2 or F-Log2C footage (by its name and shape) is converted to sRGB input;
+ * `text` is the converted .cube text and `converted` names its curve, both null when it is not converted.
  */
-export function readLut(name: string, text: string): { cube: Cube; text: string; converted: LogCurve | null } {
-  const cube = parseCube(text)
+export function readTable(name: string, cube: Cube): { cube: Cube; text: string | null; converted: LogCurve | null } {
   const curve = logCurveOf(name)
-  if (!curve || forFinishedPictures(cube) || !fitsFlog2(cube)) return { cube, text, converted: null }
+  if (!curve || forFinishedPictures(cube) || !fitsFlog2(cube)) return { cube, text: null, converted: null }
   const converted = toSrgbInput(cube, curve)
   return { cube: parseCube(converted), text: converted, converted: curve }
+}
+
+/** Read a .cube file for the fit (readTable); `text` is the converted text, if converted. Throws as parseCube does. */
+export function readLut(name: string, text: string): { cube: Cube; text: string; converted: LogCurve | null } {
+  const read = readTable(name, parseCube(text))
+  return { ...read, text: read.text ?? text }
 }
 
 /** The film simulations of github.com/abpy/FujifilmCameraProfiles that also have a file for finished pictures. */
@@ -290,6 +316,11 @@ export function cubeAdvice(
       text: `${name} is made for Display P3 screens. Its colors come out slightly different here. Choose the sRGB file if there is one.`,
     }
   return null
+}
+
+/** What to tell the reader about a .png file that is not a HaldCLUT picture. */
+export function haldProblem(name: string): string {
+  return `${name} is not a HaldCLUT. Choose a HaldCLUT .png file (a square picture, such as 512 or 1728 pixels wide) or a .cube file.`
 }
 
 /** What to tell the reader about a file that parseCube refused with `reason`. */

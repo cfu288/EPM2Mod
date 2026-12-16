@@ -3,7 +3,7 @@ import { parseCube } from '../lib/lut/cube'
 import { canStart, initial, reduce, type Action, type LutFile, type State } from './lutFlow'
 
 const run = (...actions: Action[]) => actions.reduce(reduce, initial('a.jpg'))
-const lut = (name: string): LutFile => ({ name, text: '', cube: parseCube('LUT_1D_SIZE 2\n0 0 0\n1 1 1\n') })
+const lut = (name: string): LutFile => ({ name, cube: parseCube('LUT_1D_SIZE 2\n0 0 0\n1 1 1\n') })
 const chosen = (file: LutFile): Action => ({ type: 'lut', file, error: null, note: null, name: file.name })
 /** A fit's result whose record is the one byte `mark`. */
 const fitOf = (mark: number) => ({ type: 'done', record: Uint8Array.from([mark]) }) as FitDone

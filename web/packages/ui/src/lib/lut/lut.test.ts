@@ -7,8 +7,11 @@ import {
   cubeProblem,
   defaultName,
   forFinishedPictures,
+  HALD_SIZES,
+  haldProblem,
   logCurveOf,
   parseCube,
+  parseHald,
   readLut,
 } from './cube'
 import * as d from './dmath'
@@ -237,6 +240,7 @@ describe('a refused or long-named .cube file', () => {
     ['Exactly sixteen! more.cube', 'Exactly sixteen!'],
     ['Supercalifragilisticexpialidocious.cube', 'Supercalifragili'],
     ['Plain.CUBE', 'Plain'],
+    ['Fuji Velvia 50.png', 'Fuji Velvia 50'],
   ]
   it.each(NAMES)('%s gets the first name %j', (file, name) => {
     expect(defaultName(file)).toBe(name)
@@ -283,6 +287,8 @@ describe('a LUT that is not made for finished pictures', () => {
     ['more contrast', (v: number) => 0.5 + 0.5 * Math.sign(v - 0.5) * Math.abs(2 * v - 1) ** 0.7, true],
     ['a faded look', (v: number) => 0.07 + 0.86 * v, true],
     ['a film look on a finished picture (mid gray to 0.53)', (v: number) => v ** 0.92, true],
+    // Kodak Portra 400 2 of the RawTherapee Film Simulation Collection lifts middle gray to 0.62
+    ['a bright film look on a finished picture (mid gray to 0.62)', (v: number) => v ** 0.69, true],
     ['a tone curve for a linear picture (mid gray to 0.68)', (v: number) => v ** 0.55, false],
     [
       'a log to display curve (the darkest tenth to black)',
@@ -359,5 +365,44 @@ describe('readLut', () => {
     const read = readLut('dimmed-white.cube', logLut)
     expect(read.converted).toBeNull()
     expect(cubeAdvice('dimmed-white.cube', forFinishedPictures(read.cube))?.stop).toBe(true)
+  })
+})
+
+describe('parseHald', () => {
+  /** The pixels of an identity HaldCLUT of level 2 (8 × 8 pixels, 4 points a side), RGBA as a canvas gives them. */
+  const identity = () => {
+    const pixels = new Uint8ClampedArray(4 * 64)
+    for (let i = 0; i < 64; i++)
+      pixels.set([85 * (i % 4), 85 * (Math.floor(i / 4) % 4), 85 * Math.floor(i / 16), 255], 4 * i)
+    return pixels
+  }
+
+  it('reads the table of the picture, red fastest, with the level from its size', () => {
+    const cube = parseHald(8, 8, identity(), 4)
+    expect(cube.table3d?.size).toBe(4)
+    for (const rgb of [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0.2, 0.5, 0.9],
+      [1, 1, 1],
+    ] as const)
+      applyCube(cube, ...rgb).forEach((v, c) => {
+        expect(v).toBeCloseTo(rgb[c] ?? 0, 6)
+      })
+  })
+
+  it('refuses a picture that is not square with a side of a level cubed', () => {
+    for (const [w, h] of [
+      [8, 9],
+      [10, 10],
+      [1, 1],
+    ] as const)
+      expect(() => parseHald(w, h, new Uint8ClampedArray(4 * w * h), 4)).toThrow(HALD_SIZES)
+  })
+
+  it('tells the reader what to choose instead', () => {
+    expect(haldProblem('photo.png')).toBe(
+      'photo.png is not a HaldCLUT. Choose a HaldCLUT .png file (a square picture, such as 512 or 1728 pixels wide) or a .cube file.',
+    )
   })
 })

@@ -60,7 +60,7 @@ function setup() {
     />,
   )
   const choose = async (name: string) => {
-    const input = view.container.querySelector<HTMLInputElement>('input[accept=".cube"]')
+    const input = view.container.querySelector<HTMLInputElement>('input[accept=".cube,.png"]')
     if (!input) throw new Error('no LUT input')
     await user.upload(input, cube(name))
     await screen.findByText(name)
@@ -89,7 +89,7 @@ describe('LutCreator', () => {
     await waitFor(() => {
       expect(screen.queryByText('Show the numbers')).toBeNull()
     })
-    expect(screen.getByText('Drop a .cube file here or choose one.')).toBeInTheDocument()
+    expect(screen.getByText('Drop a .cube or HaldCLUT .png file here or choose one.')).toBeInTheDocument()
   })
 
   it('says when highlights differ from the LUT and when the LUT asks for more than the camera gives', async () => {
@@ -126,6 +126,16 @@ describe('LutCreator', () => {
     expect(
       screen.getByText(new RegExp(`This takes about ${fitTime(SETTINGS.seconds)} on a fast computer`)),
     ).toBeInTheDocument()
+  })
+
+  it('refuses a .png that is not a HaldCLUT picture, with what to choose', async () => {
+    const { user } = setup()
+    const input = document.querySelector<HTMLInputElement>('input[accept=".cube,.png"]')
+    if (!input) throw new Error('no LUT input')
+    await user.upload(input, new File(['not a picture'], 'photo.png', { type: 'image/png' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'photo.png is not a HaldCLUT. Choose a HaldCLUT .png file (a square picture, such as 512 or 1728 pixels wide) or a .cube file.',
+    )
   })
 
   it('says so when the LUT cannot be fitted', async () => {

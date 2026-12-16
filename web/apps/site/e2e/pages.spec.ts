@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { crc32, deflateSync } from 'node:zlib'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 test('every page loads from its own URL', async ({ page }) => {
@@ -88,10 +89,10 @@ test('the firmware file is read in the page, sent nowhere, and remembered', asyn
   await openLutSection(page)
   await page.locator('input[type=file]').setInputFiles(FIRMWARE)
   await expect(page.getByRole('status')).toHaveText('Firmware file read. You do not need it again in this browser.')
-  await expect(page.getByText('Drop a .cube file here or choose one.')).toBeVisible()
+  await expect(page.getByText('Drop a .cube or HaldCLUT .png file here or choose one.')).toBeVisible()
   await page.reload()
   await page.getByRole('button', { name: 'Create from a LUT' }).click()
-  await expect(page.getByText('Drop a .cube file here or choose one.')).toBeVisible()
+  await expect(page.getByText('Drop a .cube or HaldCLUT .png file here or choose one.')).toBeVisible()
   await expect(page.getByText('Drop E1019999.BIN here or choose it.')).toHaveCount(0)
   expect(sent).toEqual([])
 })
@@ -123,9 +124,9 @@ async function openLutSectionReady(page: Page) {
   await page.goto('./films')
   await page.getByRole('button', { name: 'Create from a LUT' }).click()
   const firmware = page.getByText('Drop E1019999.BIN here or choose it.')
-  await expect(firmware.or(page.getByText('Drop a .cube file here or choose one.'))).toBeVisible()
+  await expect(firmware.or(page.getByText('Drop a .cube or HaldCLUT .png file here or choose one.'))).toBeVisible()
   if (await firmware.isVisible()) await page.locator('input[type=file]').setInputFiles(FIRMWARE)
-  return page.locator('input[type=file][accept=".cube"]')
+  return page.locator('input[type=file][accept=".cube,.png"]')
 }
 
 /** A made-up 1-D LUT that maps every gray through `curve`. */
@@ -162,6 +163,59 @@ test('a LUT for linear pictures is refused, and a Display P3 file gets a note', 
   await expect(generate).toBeEnabled()
 })
 
+/** One chunk of a PNG file. */
+function chunk(type: string, data: Buffer) {
+  const body = Buffer.concat([Buffer.from(type, 'latin1'), data])
+  const length = Buffer.alloc(4)
+  length.writeUInt32BE(data.length)
+  const crc = Buffer.alloc(4)
+  crc.writeUInt32BE(crc32(body))
+  return Buffer.concat([length, body, crc])
+}
+
+/** A PNG file of an 8-bit RGB picture; `pixel` gives the color of the i-th pixel, row by row. */
+function png(width: number, height: number, pixel: (i: number) => number[]) {
+  const rows = Array.from({ length: height }, (_, y) =>
+    Buffer.from([0, ...Array.from({ length: width }, (_, x) => pixel(y * width + x)).flat()]),
+  )
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width, 0)
+  header.writeUInt32BE(height, 4)
+  header.set([8, 2, 0, 0, 0], 8)
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.concat(rows))),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+/** A HaldCLUT of level 4 (64 × 64 pixels) that maps each channel through `curve`. */
+const grayHald = (curve: (v: number) => number) =>
+  png(64, 64, (i) => [i % 16, Math.floor(i / 16) % 16, Math.floor(i / 256)].map((n) => Math.round(255 * curve(n / 15))))
+
+test('a HaldCLUT picture is read in the browser; one for linear pictures and a picture of the wrong size are refused', async ({
+  page,
+}) => {
+  test.skip(!(await hasFirmwareTables(page.request)) && !existsSync(FIRMWARE), 'no tables and no firmware file here')
+  const lut = await openLutSectionReady(page)
+  const generate = page.getByRole('button', { name: 'Generate film simulation from LUT' })
+  // the gray curve of Kodak Portra 400 2 of the RawTherapee Film Simulation Collection: middle gray to 0.62
+  await lut.setInputFiles({ name: 'Bright Look.png', mimeType: 'image/png', buffer: grayHald((v) => v ** 0.69) })
+  await expect(page.getByText('Bright Look.png')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(generate).toBeEnabled()
+  await lut.setInputFiles({ name: 'provia_sRGB.png', mimeType: 'image/png', buffer: grayHald((v) => v ** 0.55) })
+  await expect(page.getByRole('alert')).toHaveText(
+    'provia_sRGB.png is not made for finished pictures. It expects linear or log input, so the result would be wrong.',
+  )
+  await expect(generate).toBeDisabled()
+  await lut.setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: png(10, 10, () => [128, 128, 128]) })
+  await expect(page.getByRole('alert')).toHaveText(
+    'photo.png is not a HaldCLUT. Choose a HaldCLUT .png file (a square picture, such as 512 or 1728 pixels wide) or a .cube file.',
+  )
+})
+
 test('a .cube file dropped on the drop zone is taken', async ({ page }) => {
   test.skip(!(await hasFirmwareTables(page.request)) && !existsSync(FIRMWARE), 'no tables and no firmware file here')
   await openLutSectionReady(page)
@@ -171,7 +225,7 @@ test('a .cube file dropped on the drop zone is taken', async ({ page }) => {
     data.items.add(new File(['LUT_1D_SIZE 2\\n0 0 0\\n1 1 1\\n'], 'Provia to Dropped sRGB.cube', { type: 'text/plain' }))
     return data
   })()`)
-  const zone = page.locator('label', { hasText: 'Drop a .cube file here or choose one.' })
+  const zone = page.locator('label', { hasText: 'Drop a .cube or HaldCLUT .png file here or choose one.' })
   await zone.dispatchEvent('dragover', { dataTransfer: data })
   await zone.dispatchEvent('drop', { dataTransfer: data })
   await expect(page.getByText('Provia to Dropped sRGB.cube')).toBeVisible()
@@ -267,7 +321,7 @@ test('a LUT is fitted, scored and saved, and the builder lists it', async ({ pag
   await page.getByRole('button', { name: 'Create from a LUT' }).click()
   if (!local) await page.locator('input[type=file]').setInputFiles(FIRMWARE)
   const rows = ['0 0 0', '1 0 0', '0 1 0', '1 1 0', '0 0 1', '1 0 1', '0 1 1', '1 1 1']
-  await page.locator('input[type=file][accept=".cube"]').setInputFiles({
+  await page.locator('input[type=file][accept=".cube,.png"]').setInputFiles({
     name: 'Plain.cube',
     mimeType: 'text/plain',
     buffer: Buffer.from(`LUT_3D_SIZE 2\n${rows.join('\n')}\n`),
@@ -324,7 +378,7 @@ test('with made-up tone tables a wrong LUT is refused, and a LUT is fitted, save
   await page.goto('./films')
   const library = await openBuilder(page)
   await page.getByRole('button', { name: 'Create from a LUT' }).click()
-  const cube = page.locator('input[type=file][accept=".cube"]')
+  const cube = page.locator('input[type=file][accept=".cube,.png"]')
   const generate = page.getByRole('button', { name: 'Generate film simulation from LUT' })
   await cube.setInputFiles({ name: 'velvia_sRGB.cube', mimeType: 'text/plain', buffer: grayLut((v) => v ** 0.55) })
   await expect(page.getByRole('alert')).toHaveText(

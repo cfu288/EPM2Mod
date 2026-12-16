@@ -11,7 +11,10 @@ import {
   cubeProblem,
   defaultName,
   forFinishedPictures,
-  readLut,
+  haldProblem,
+  parseCube,
+  parseHald,
+  readTable,
   type Cube,
 } from '../lib/lut/cube'
 import type { FirmwareTables } from '../lib/lut/model'
@@ -303,7 +306,34 @@ interface Props {
   onSave: (look: CustomLook) => Promise<void>
 }
 
-/** Make a film simulation from a .cube LUT: fit it to the camera, show how close it gets, name it and save it. */
+/** The LUT of a .cube file, or what to tell the reader when it is not one. */
+async function cubeOf(file: File): Promise<Cube | string> {
+  const text = await file.text()
+  try {
+    return parseCube(text)
+  } catch (reason) {
+    return cubeProblem(file.name, text, reason instanceof Error ? reason.message : '')
+  }
+}
+
+/** The LUT of a HaldCLUT picture, its pixels as the file stores them, or what to tell the reader when it is not one. */
+async function haldOf(file: File): Promise<Cube | string> {
+  try {
+    const bitmap = await createImageBitmap(file, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) return haldProblem(file.name)
+    context.drawImage(bitmap, 0, 0)
+    const image = context.getImageData(0, 0, bitmap.width, bitmap.height)
+    return parseHald(image.width, image.height, image.data, 4)
+  } catch {
+    return haldProblem(file.name)
+  }
+}
+
+/** Make a film simulation from a .cube LUT or a HaldCLUT picture: fit it to the camera, show how close it gets, name it and save it. */
 export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSave }: Props) {
   const [state, dispatch] = useReducer(reduce, photos[0] ?? '', initial)
   const { file, error, note, step, fit, photo, name, firmwareError, firmwareRead } = state
@@ -328,26 +358,21 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
 
   const open = (picked: File | undefined) => {
     if (!picked) return
-    void picked.text().then((text) => {
+    void (/\.png$/i.test(picked.name) ? haldOf(picked) : cubeOf(picked)).then((cube) => {
       running.current?.abort()
-      try {
-        const read = readLut(picked.name, text)
-        const advice = cubeAdvice(picked.name, forFinishedPictures(read.cube), read.converted)
-        dispatch({
-          type: 'lut',
-          file: advice?.stop ? null : { name: picked.name, text: read.text, cube: read.cube },
-          error: advice?.stop ? advice.text : null,
-          note: advice && !advice.stop ? advice.text : null,
-          name: defaultName(picked.name),
-        })
-      } catch (reason) {
-        dispatch({
-          type: 'lut',
-          file: null,
-          error: cubeProblem(picked.name, text, reason instanceof Error ? reason.message : ''),
-          note: null,
-        })
+      if (typeof cube === 'string') {
+        dispatch({ type: 'lut', file: null, error: cube, note: null })
+        return
       }
+      const read = readTable(picked.name, cube)
+      const advice = cubeAdvice(picked.name, forFinishedPictures(read.cube), read.converted)
+      dispatch({
+        type: 'lut',
+        file: advice?.stop ? null : { name: picked.name, cube: read.cube },
+        error: advice?.stop ? advice.text : null,
+        note: advice && !advice.stop ? advice.text : null,
+        name: defaultName(picked.name),
+      })
     })
   }
 
@@ -356,7 +381,7 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
     dispatch({ type: 'start' })
     running.current = new AbortController()
     fitInWorker(
-      file.text,
+      file.cube,
       firmware,
       (done) => {
         dispatch({ type: 'progress', file, step: done })
@@ -415,7 +440,11 @@ export function LutCreator({ firmware, onFirmwareFile, installHref, photos, onSa
                   : 'Firmware file read.'}
               </p>
             )}
-            <DropZone accept=".cube" label={file ? file.name : 'Drop a .cube file here or choose one.'} onFile={open} />
+            <DropZone
+              accept=".cube,.png"
+              label={file ? file.name : 'Drop a .cube or HaldCLUT .png file here or choose one.'}
+              onFile={open}
+            />
             <p className="text-muted max-w-2xl text-sm">
               Use a LUT made for finished sRGB pictures, not for log or linear footage.
             </p>
