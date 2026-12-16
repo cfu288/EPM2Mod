@@ -813,6 +813,8 @@ def make_webcam(
             macptp.JOURNAL,
         ),
         webcam_decoder,
+        # each session's report, for a test or a look after the server ended (camera task 035)
+        reports=macptp.HOME / "webcam-reports",
     )
     webcam.firmware = firmware
     if width is not None:
