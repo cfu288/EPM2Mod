@@ -49,6 +49,7 @@ import hmac
 import io
 import json
 import mimetypes
+import os
 import secrets
 import signal
 import subprocess
@@ -726,6 +727,16 @@ def page_url(app: App, httpd: ThreadingHTTPServer) -> str:
     return f"http://127.0.0.1:{httpd.server_port}/#token={app.token}"
 
 
+def app_owns_agent() -> bool:
+    """Return True for the Mac app's server (``launch.sh`` sets ``EPM2MOD_APP``).
+
+    That server ends earlier servers and helpers and loads the camera agent at its start, and unloads the agent at
+    its end. A server started from a checkout (the camera runs over ssh) leaves the agent as it is: an agent loaded
+    from ssh saw no camera (``macptp``, 2026-12-12).
+    """
+    return sys.platform == "darwin" and bool(os.environ.get("EPM2MOD_APP"))
+
+
 def make_webcam(paths: Locator) -> camwebcam.Controller | None:
     """The app's webcam over USB mode MTP on macOS, from a checkout or a release folder; None on another system.
 
@@ -733,10 +744,24 @@ def make_webcam(paths: Locator) -> camwebcam.Controller | None:
     video decoder comes from ``webcam_decoder``.
     """
     from . import camshell, macptp
+    from .camlink import StartError
     from .fileio import read_json
 
     if sys.platform != "darwin":
         return None  # this round the webcam is built and tested for macOS only (owner, 2026-12-13)
+    if app_owns_agent():
+        # an earlier start that is still running holds the camera: end it before this one listens and opens it
+        for line in macptp.end_stale():
+            print(f"camera: {line}", flush=True)
+        # the app owns the camera agent: loaded now with this install's helper, unloaded when the server ends
+        try:
+            for line in macptp.agent_start():
+                print(f"camera: {line}", flush=True)
+        except StartError as error:
+            print(
+                f"camera: the agent did not start ({error}); a helper of this server opens the camera",
+                flush=True,
+            )
     # the user's Debug Log, brightness and Rec View, across the sessions
     kept: dict[str, int] = {}
     firmware = webcam_firmware(paths.pinned_build())
@@ -879,4 +904,10 @@ def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
         if app.webcam is not None:
             # end the camera session: the card writes come back and Debug Log, brightness and Rec View are restored
             app.webcam.stop()
+            if app_owns_agent():
+                # the camera agent ends with the app, so no helper outlives it (owner's Mac, 2026-12-16)
+                from . import macptp
+
+                for line in macptp.agent_uninstall():
+                    print(f"camera: {line}", flush=True)
     print("The installer has closed.", flush=True)

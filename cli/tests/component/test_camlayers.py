@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -208,6 +210,170 @@ class WedgedAgent(unittest.TestCase):
         commands, (tries, got) = self.run_open(on_usb=False)  # type: ignore[misc]
         self.assertEqual(commands, [])
         self.assertIsInstance(got, camlink.StartError)
+
+
+class StaleHelpers(unittest.TestCase):
+    """What an earlier start left holding the camera ends before this start opens it (owner's Mac, 2026-12-16)."""
+
+    #: A Mac after a force-quit: the old server and its helper, an orphaned helper, a second ``ptp_helper serve``,
+    #: the agent (pid 200), this server (301 under 300), and a Terminal command with its own helper.
+    ROWS = [
+        (1, 0, "/sbin/launchd"),
+        (100, 1, "/x/EPM2Mod/.uv/bin/uv run --no-project python -m epm2mod serve"),
+        (101, 100, "/x/EPM2Mod/.uv/python/bin/python3.12 -m epm2mod serve"),
+        (102, 101, "/x/EPM2Mod/ptp_helper stdio"),
+        (103, 1, "/x/EPM2Mod/ptp_helper stdio"),
+        (200, 1, "/x/EPM2Mod/ptp_helper serve /x/EPM2Mod/ptp-agent.sock"),
+        (201, 1, "/old/EPM2Mod/ptp_helper serve /old/ptp-agent.sock"),
+        (300, 1, "/y/EPM2Mod/.uv/bin/uv run --no-project python -m epm2mod serve"),
+        (301, 300, "/y/EPM2Mod/.uv/python/bin/python3.12 -m epm2mod serve"),
+        (399, 1, "/usr/bin/python3 -m epm2mod camera live"),
+        (400, 399, "/x/EPM2Mod/ptp_helper stdio"),
+    ]
+
+    def test_two_helpers_and_an_old_server(self) -> None:
+        """The old server, the orphan and the second serve helper end; the agent, this server and a command stay."""
+        self.assertEqual(
+            [pid for pid, _ in macptp.stale(self.ROWS, 301, 200)], [100, 101, 103, 201]
+        )
+
+    def test_term_first_then_kill(self) -> None:
+        """Each gets SIGTERM; the one that does not end in time gets SIGKILL."""
+        import signal
+        from unittest import mock
+
+        alive = {100, 101, 103, 201}
+        sent: list[tuple[int, int]] = []
+
+        def kill(pid: int, sig: int) -> None:
+            if pid not in alive:
+                raise ProcessLookupError
+            if sig:
+                sent.append((pid, sig))
+            if sig == signal.SIGKILL or (sig == signal.SIGTERM and pid != 101):
+                alive.discard(pid)  # 101 ignores SIGTERM: it is stuck
+
+        with mock.patch.object(macptp.os, "getpid", return_value=301):
+            done = macptp.end_stale(
+                Path("/nonexistent"), lambda: self.ROWS, lambda: 200, kill, lambda _: None, wait=1.0
+            )
+        self.assertEqual(
+            sent,
+            [(100, signal.SIGTERM), (101, signal.SIGTERM), (103, signal.SIGTERM), (201, signal.SIGTERM),
+             (101, signal.SIGKILL)],
+        )
+        self.assertEqual(alive, set())
+        self.assertIn("killed pid 101, which did not end in 1 s", done)
+
+    def test_a_stale_socket(self) -> None:
+        """A socket with no agent behind it is removed; the agent's own socket stays."""
+        with tempfile.TemporaryDirectory() as folder:
+            sock = Path(folder) / "ptp-agent.sock"
+            sock.touch()
+            macptp.end_stale(sock, lambda: [], lambda: 200, lambda *_: None, lambda _: None)
+            self.assertTrue(sock.exists())
+            done = macptp.end_stale(sock, lambda: [], lambda: None, lambda *_: None, lambda _: None)
+            self.assertFalse(sock.exists())
+            self.assertEqual(done, [f"removed {sock}: no agent answers on it"])
+
+    def test_a_killed_app_closes_the_session(self) -> None:
+        """When the app is killed (no handler runs), its helper's input ends and the helper closes the session."""
+        import os
+        import signal
+
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "helper.log"
+            app = subprocess.Popen(
+                [sys.executable, "-c",
+                 "import subprocess, sys, time\n"
+                 f"h = subprocess.Popen([sys.executable, {FAKE!r}], stdin=subprocess.PIPE, stdout=subprocess.PIPE, "
+                 f"stderr=open({str(log)!r}, 'w'))\n"
+                 "h.stdout.read(4)\n"
+                 "print(h.pid, flush=True)\n"
+                 "time.sleep(60)\n"],
+                stdout=subprocess.PIPE, text=True,
+            )
+            assert app.stdout is not None
+            helper_pid = int(app.stdout.readline())
+            app.send_signal(signal.SIGKILL)
+            app.wait()
+            for _ in range(100):
+                try:
+                    os.kill(helper_pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.1)
+            else:
+                self.fail("the helper still runs after its app was killed")
+            self.assertIn("CloseSession", log.read_text())
+
+    def test_a_held_agent_is_restarted_instead_of_stalling(self) -> None:
+        """An agent that sends no hello (an earlier client holds it) is busy, and open_mtp restarts it once."""
+        import socket
+        import threading
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as folder:
+            sock = Path(folder) / "a.sock"
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            server.bind(str(sock))
+            server.listen(1)
+            held: list[socket.socket] = []
+            threading.Thread(target=lambda: held.append(server.accept()[0]), daemon=True).start()
+            with mock.patch.object(macptp.sys, "platform", "darwin"), mock.patch.object(macptp, "HELLO_WAIT", 0.3):
+                with self.assertRaises(camlink.StartError) as raised:
+                    macptp._open_mtp(ALLOW, sock)
+            server.close()
+        self.assertTrue(str(raised.exception).startswith(macptp.AGENT_BUSY))
+
+        # the agent runs but its socket does not answer: no helper of this process is started beside it
+        with mock.patch.object(macptp.sys, "platform", "darwin"), mock.patch.object(
+            macptp, "agent_pid", return_value=200
+        ), mock.patch.object(macptp.subprocess, "Popen") as popen:
+            with self.assertRaises(camlink.StartError) as raised:
+                macptp._open_mtp(ALLOW, Path("/nonexistent"))
+        popen.assert_not_called()
+        self.assertTrue(str(raised.exception).startswith(macptp.AGENT_BUSY))
+
+        tries: list[int] = []
+
+        def open_once(allow: object, path: Path) -> object:
+            tries.append(1)
+            if len(tries) == 1:
+                raise camlink.StartError(f"{macptp.AGENT_BUSY}: {camlink.REPLUG}")
+            return "link"
+
+        with mock.patch.object(macptp, "_open_mtp", open_once), mock.patch.object(
+            macptp.subprocess, "run"
+        ) as run, mock.patch.object(macptp.time, "sleep"):
+            self.assertEqual(macptp.open_mtp(ALLOW, Path("/nonexistent")), "link")
+        self.assertEqual(run.call_args_list[0].args[0][:3], ["launchctl", "kickstart", "-k"])
+
+
+class AgentLifecycle(unittest.TestCase):
+    """The app loads the agent with this install's helper at its start (the server unloads it at its quit)."""
+
+    def started(self, old: bytes | None, shipped: bytes) -> bool:
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder) / "home"
+            home.mkdir()
+            if old is not None:
+                (home / "ptp_helper").write_bytes(old)
+            (Path(folder) / "ptp_helper").write_bytes(shipped)
+            with mock.patch.multiple(macptp, HELPER=home / "ptp_helper", SHIPPED=Path(folder) / "ptp_helper"), \
+                    mock.patch.object(macptp, "blocked", return_value=False), \
+                    mock.patch.object(macptp, "agent_install", return_value=[]) as install:
+                macptp.agent_start()
+        return bool(install.call_args.kwargs["rebuild"])
+
+    def test_same_helper_is_kept(self) -> None:
+        self.assertFalse(self.started(b"v1", b"v1"))
+
+    def test_new_install_replaces_the_helper(self) -> None:
+        self.assertTrue(self.started(b"v1", b"v2"))
+        self.assertTrue(self.started(None, b"v2"))
 
 
 class Sentences(unittest.TestCase):
