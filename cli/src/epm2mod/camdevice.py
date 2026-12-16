@@ -180,7 +180,7 @@ class Device:
         status = self.status()
         if status in ("unavailable", "move"):
             raise ValueError(
-                "the camera for Zoom, Meet and FaceTime needs EPM2Mod in the Applications folder, on macOS 13 or later"
+                "the camera for video apps needs EPM2Mod in the Applications folder, on macOS 13 or later"
             )
         program = self.program
         assert program is not None  # status() is unavailable without it
