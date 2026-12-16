@@ -564,6 +564,33 @@ class Decode(unittest.TestCase):
         self.assertEqual(Image.open(io.BytesIO(jpeg)).size, (1280, 720))
 
 
+class Mirror(unittest.TestCase):
+    """Mirror flips the picture left to right in the stream itself, for every app (the menu bar app's Mirror)."""
+
+    def test_mirror(self) -> None:
+        """A frame dark on the left and light on the right comes out light on the left once mirrored."""
+        try:
+            import av
+            from PIL import Image
+        except ImportError:
+            self.skipTest("PyAV or Pillow not installed (uv sync --extra webcam)")
+        import io
+
+        image = Image.new("RGB", (64, 32), "black")
+        image.paste((255, 255, 255), (32, 0, 64, 32))
+        frame = av.VideoFrame.from_image(image)
+        decoder = W.Decoder(64)
+        def left(jpeg: bytes) -> int:
+            """The gray level near the left edge."""
+            return int(Image.open(io.BytesIO(jpeg)).convert("L").getpixel((4, 16)))  # type: ignore[arg-type]
+        self.assertLess(left(decoder._jpeg(frame)), 40)
+        decoder.mirror = True
+        self.assertGreater(left(decoder._jpeg(frame)), 215)
+        self.assertGreater(left(decoder._jpeg(frame)), 215)  # the filter is made once and reused
+        decoder.mirror = False
+        self.assertLess(left(decoder._jpeg(frame)), 40)
+
+
 class Verdicts(unittest.TestCase):
     """``verdicts`` decides each requirement from a saved report."""
 

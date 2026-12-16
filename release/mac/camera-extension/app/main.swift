@@ -4,8 +4,13 @@
 // holds the camera extension (Contents/Library/SystemExtensions):
 //   EPM2Mod camera activate     wait for the user's approval in System Settings (at most 10 minutes)
 //   EPM2Mod camera deactivate
+//   EPM2Mod menubar on       start the menu bar app (Contents/Library/LoginItems) and make it a login item
+//   EPM2Mod menubar off      quit it and take it out of the login items
+//   EPM2Mod menubar status   print on, off or approval (the user turned it off under Login Items)
+//   EPM2Mod menubar login on|off   only add it to the login items or take it out (its Start at Login); it keeps running
 // Exit 0: done; 1: macOS refused (the line says why); 2: usage; 3: no answer in 10 minutes.
-import Foundation
+import AppKit
+import ServiceManagement
 import SystemExtensions
 
 let extensionID = "io.github.cfu288.epm2mod.camera.extension"
@@ -35,7 +40,81 @@ final class Delegate: NSObject, OSSystemExtensionRequestDelegate {
     }
 }
 
+let menubarID = "io.github.cfu288.epm2mod.menubar"
+
+/// `EPM2Mod menubar on|off|status|login on|off`; macOS 13 or later, as the camera.
+func menubar(_ action: String?, _ value: String? = nil) -> Int32 {
+    guard #available(macOS 13, *) else {
+        print("failed: the menu bar app needs macOS 13 or later")
+        return 1
+    }
+    let service = SMAppService.loginItem(identifier: menubarID)
+    let bundle = Bundle.main.bundleURL.appendingPathComponent("Contents/Library/LoginItems/EPM2Mod Webcam.app")
+    /// Start the menu bar app; a second start quits by itself (menubar/main.swift).
+    func start() {
+        let open = Process()
+        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        open.arguments = ["-g", bundle.path]
+        try? open.run()
+        open.waitUntilExit()
+    }
+    switch action {
+    case "login" where value == "on":
+        do {
+            try service.register()
+        } catch {
+            print("failed: \(error.localizedDescription)")
+            return 1
+        }
+        print("done")
+        return 0
+    case "login" where value == "off":
+        try? service.unregister()
+        // launchd may end a login item it no longer lists: the menu bar app stays for this session
+        Thread.sleep(forTimeInterval: 1)
+        if NSRunningApplication.runningApplications(withBundleIdentifier: menubarID).isEmpty { start() }
+        print("done")
+        return 0
+    case "status":
+        switch service.status {
+        case .enabled: print("on")
+        case .requiresApproval: print("approval")
+        default: print("off")
+        }
+        return 0
+    case "on":
+        do {
+            try service.register()
+        } catch {
+            print("failed: \(error.localizedDescription)")
+            return 1
+        }
+        // register() may wait for the next login to start it: start it now
+        start()
+        print("done")
+        return 0
+    case "off":
+        for running in NSRunningApplication.runningApplications(withBundleIdentifier: menubarID) {
+            running.terminate()
+        }
+        do {
+            try service.unregister()
+        } catch {
+            // not registered: nothing to take out
+            print("not registered: \(error.localizedDescription)")
+        }
+        print("done")
+        return 0
+    default:
+        print("usage: EPM2Mod menubar on|off|status|login on|off")
+        return 2
+    }
+}
+
 let args = Array(CommandLine.arguments.dropFirst())
+if args.first == "menubar" {
+    exit(menubar(args.dropFirst().first, args.dropFirst(2).first))
+}
 if args.first != "camera" {
     // Finder may add arguments of its own (-psn_...): anything but "camera" opens the installer page.
     let launcher = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/launch.sh").path

@@ -66,8 +66,8 @@ jobs:
       - name: Run the checks
         env:
           CI_BASE: HEAD # Nothing has changed since the base, so the checks make the pinned build only.
-          PLAYWRIGHT_INSTALL: --with-deps
-        run: tools/ci.sh
+        # The web checks and the release test's emulator checks run in the job below, beside this one.
+        run: tools/ci.sh firmware
       - name: Plan the release
         id: plan
         env:
@@ -86,9 +86,36 @@ jobs:
           path: notes.md
           if-no-files-found: error
 
+  checks:
+    # The rest of tools/ci.sh, split as the firmware checks split it, so the plan job stays inside its time limit.
+    name: Check ${{ matrix.part }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # A part that fails does not stop the others, so one run shows every failure.
+      matrix:
+        part: [web, release-test lab, release-test 1/3, release-test 2/3, release-test 3/3]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.kind == 'final' && inputs.from || '' }}
+          persist-credentials: false
+      - name: Set up the tools
+        uses: ./.github/actions/setup
+      - name: Build the objdump and get the emulator and Olympus's firmware
+        if: matrix.part != 'web'
+        run: uv run epm2mod repo init
+      - name: Run this part of the checks
+        env:
+          PART: ${{ matrix.part }}
+          PLAYWRIGHT_INSTALL: --with-deps
+        run: tools/ci.sh $PART # unquoted: a part is a word and a shard, like release-test 1/3
+
   package:
     name: Installer
-    needs: plan
+    needs: [plan, checks]
     uses: ./.github/workflows/installer.yml
     with:
       release_version: ${{ needs.plan.outputs.release_version }}

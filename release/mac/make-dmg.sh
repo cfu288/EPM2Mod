@@ -46,6 +46,10 @@ EXT="$APP/Contents/Library/SystemExtensions/$EXT_ID.systemextension"
 mkdir -p "$APP/Contents/Library/SystemExtensions"
 ditto "$WORK/swift/$EXT_ID.systemextension" "$EXT"
 sed -i '' "s/@TEAM@/$TEAM/g" "$EXT/Contents/Info.plist"
+# the menu bar app, a login item the app's program registers (EPM2Mod menubar on)
+MENUBAR="$APP/Contents/Library/LoginItems/EPM2Mod Webcam.app"
+mkdir -p "$APP/Contents/Library/LoginItems"
+ditto "$WORK/swift/EPM2Mod Webcam.app" "$MENUBAR"
 cp "$HERE/launch.sh" "$APP/Contents/Resources/launch.sh"
 chmod +x "$APP/Contents/Resources/launch.sh"
 ditto "$WORK/zip/$FOLDER" "$APP/Contents/Resources/EPM2Mod"
@@ -73,12 +77,14 @@ entitlements() {
 }
 # The app seals the code inside it, so the extension is signed first.
 if [ "$IDENTITY" = - ]; then
+  codesign --force --sign - "$MENUBAR"
   codesign --force --sign - --entitlements "$(entitlements extension)" "$EXT"
   # The app's install entitlement is valid only with its profile: an ad hoc app with it would not open.
   codesign --force --sign - "$APP"
 else
   cp "$EPM2MOD_EXT_PROFILE" "$EXT/Contents/embedded.provisionprofile"
   cp "$EPM2MOD_APP_PROFILE" "$APP/Contents/embedded.provisionprofile"
+  codesign --force --options runtime --timestamp --sign "$IDENTITY" "$MENUBAR"
   codesign --force --options runtime --timestamp --entitlements "$(entitlements extension)" --sign "$IDENTITY" "$EXT"
   codesign --force --options runtime --timestamp --entitlements "$(entitlements app)" --sign "$IDENTITY" "$APP"
   # macOS starts the signed program only when it accepts the profile and the install entitlement (usage: exit 2).
