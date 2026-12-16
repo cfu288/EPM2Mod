@@ -19,14 +19,16 @@ struct MenuState: Equatable {
     var running: Bool = false
     /// The picture goes out: the icon is filled.
     var live: Bool = false
-    /// Start can work in this state (not with the wrong firmware).
-    var canStart: Bool = true
     /// The camera's temperature while a session runs ("Camera about 31 °C"), else "".
     var temperature: String = ""
+    /// Start can work in this state: not without a camera, with a low battery or with the wrong firmware.
+    var canStart: Bool { ![noCamera, batteryLow, "Webcam firmware required"].contains(status) }
 }
 
 let noCameraHint = "Turn off, connect USB, turn on, and select MTP"
 let noCamera = "No camera connected"
+let batteryLow = "Camera battery is low"
+let connectingHint = "Keep the camera on and USB connected"
 /// The stream's address for streaming apps (the server's stream, camwebcam.serve).
 let streamAddress = "http://127.0.0.1:8484/stream.mjpg"
 let sizes: [(width: Int, title: String)] = [
@@ -74,11 +76,11 @@ func menuItems(_ state: MenuState, width: Int, mirror: Bool, login: Bool) -> [It
 func menuState(server: [String: Any]?, cameraOnUSB: Bool, launching: Bool) -> MenuState {
     let status = server?["status"] as? String ?? ""
     if launching && !["starting", "streaming", "waiting", "stopping"].contains(status) {
-        return MenuState(status: "Connecting to camera…", running: true)
+        return MenuState(status: "Connecting to camera…", hint: connectingHint, running: true)
     }
     switch status {
     case "starting":
-        return MenuState(status: "Connecting to camera…", running: true)
+        return MenuState(status: "Connecting to camera…", hint: connectingHint, running: true)
     case "streaming":
         if server?["paused"] as? Bool == true {
             return MenuState(status: "Paused while saving a photo", running: true, live: true)
@@ -107,14 +109,14 @@ func problem(error: String, kind: String) -> MenuState {
     let text = error.lowercased()
     if kind == "firmware" {
         return MenuState(
-            status: "Webcam firmware required", hint: "Choose Open EPM2Mod… to install the firmware", canStart: false)
+            status: "Webcam firmware required", hint: "Choose Open EPM2Mod… to install the firmware")
     }
     if kind == "heat" { return MenuState(status: "Camera is too hot", hint: "Let the camera cool down, then choose Start") }
     if text.contains("no olympus camera") || text.contains("camera left") {
         return MenuState(status: noCamera, hint: noCameraHint)
     }
     if text.hasPrefix("battery low") {
-        return MenuState(status: "Camera battery is low", hint: "Take the battery out and charge it in the charger")
+        return MenuState(status: batteryLow, hint: "Take the battery out and charge it in the charger")
     }
     if text.contains("webcam's address") {
         return MenuState(status: "Webcam address in use", hint: "Quit the other app, then choose Start")
@@ -358,6 +360,11 @@ final class Webcam {
             // a server that ended in an error: its problem stays, unless it was no camera and one is there now
             let words = problem(error: kept["error"] as? String ?? "", kind: kept["problem"] as? String ?? "")
             if words.status == noCamera && usb() { shown = nil }
+            // the battery comes out to charge, so the camera leaves USB: the low battery is then forgotten
+            if words.status == batteryLow && !usb() {
+                state = nil
+                shown = nil
+            }
         } else if server == .none {
             shown = nil
         }
@@ -477,6 +484,11 @@ final class Preview {
     func stop() {
         connection?.cancel()
         connection = nil
+    }
+
+    /// Read while the picture goes out and the menu is open, also when the picture starts with the menu already open.
+    func follow(live: Bool, menuOpen: Bool) {
+        if live && menuOpen { start() } else { stop() }
     }
 
     private func receive(_ c: NWConnection) {
