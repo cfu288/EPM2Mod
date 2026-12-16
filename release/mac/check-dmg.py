@@ -1,25 +1,28 @@
 """Check EPM2Mod.app in a disk image from make-dmg.sh, so a release cannot ship without its camera for calls.
 
-    /usr/bin/python3 check-dmg.py DMG [--signed]
+    /usr/bin/python3 check-dmg.py DMG [--signed] [--after EARLIER_DMG]
 
 Checks: the app's program is the Swift program (no AppleScript applet); the menu bar app is in
 Contents/Library/LoginItems with LSUIElement; the camera extension is in
 Contents/Library/SystemExtensions with the extension's Info.plist (SYSX, CMIOExtension) and a Mach service under its
 app group; the extension's entitlements (sandbox, network client, the app group); the app, extension and menu bar app share one
-bundle version made from the commit's time (macOS replaces an active extension only with another version); the
-signature verifies. With
+bundle version (a whole number) and one short version (the date); with --after, the bundle version is greater than
+the earlier image's (macOS replaces an active extension only with another version); the signature verifies. With
 --signed (a release), also: a Developer ID signature with the hardened runtime on both, both provisioning profiles
 embedded, the app's install entitlement, and each entitlement of a restricted kind allowed by its profile.
 Exit 0: every check passed; 1: one failed (each failure is printed). Runs on Apple's Python 3.9, standard library only.
 """
 
 import plistlib
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 EXT_ID = "io.github.cfu288.epm2mod.camera.extension"
+#: --after DMG: an earlier disk image (the newest release's) whose bundle version this one must exceed.
+AFTER = sys.argv[sys.argv.index("--after") + 1] if "--after" in sys.argv[:-1] else ""
 failures = []
 
 
@@ -80,6 +83,21 @@ def main(dmg, signed):
             subprocess.run(["hdiutil", "detach", "-quiet", mount], check=False)
 
 
+def numbers(version):
+    """A bundle version as numbers, to compare the way macOS does (2026.11.30 is (2026, 11, 30))."""
+    return tuple(int(p) if p.isdigit() else 0 for p in version.split("."))
+
+
+def app_version(dmg):
+    """The CFBundleVersion of EPM2Mod.app in another disk image."""
+    with tempfile.TemporaryDirectory() as mount:
+        subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", mount, dmg], check=True)
+        try:
+            return plistlib.loads((Path(mount) / "EPM2Mod.app/Contents/Info.plist").read_bytes()).get("CFBundleVersion", "")
+        finally:
+            subprocess.run(["hdiutil", "detach", "-quiet", mount], check=False)
+
+
 def check_app(app, signed):
     """Every check on the app."""
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
@@ -108,11 +126,21 @@ def check_app(app, signed):
     check(bar_info.get("CFBundleIdentifier") == "io.github.cfu288.epm2mod.menubar", f"the menu bar app is at {menubar.relative_to(app)}")
     check(bar_info.get("LSUIElement") is True, "the menu bar app has no Dock icon (LSUIElement)")
     versions = [i.get("CFBundleVersion", "") for i in (info, ext_info, bar_info)]
-    parts = versions[0].split(".")
+    shorts = [i.get("CFBundleShortVersionString", "") for i in (info, ext_info, bar_info)]
     check(
-        len(set(versions)) == 1 and len(parts) == 3 and all(p.isdigit() for p in parts) and int(parts[1]) > 100,
-        f"one bundle version from the commit's time (YEAR.MMDD.HHMMSS) for the app, extension and menu bar app {versions}",
+        len(set(versions)) == 1 and versions[0].isdigit(),
+        f"one bundle version, a whole number, for the app, extension and menu bar app {versions}",
     )
+    check(
+        len(set(shorts)) == 1 and re.fullmatch(r"\d{4}\.\d{2}\.\d{2}", shorts[0]) is not None,
+        f"one short version, the build's date YYYY.MM.DD, for the three {shorts}",
+    )
+    if AFTER:
+        last = app_version(AFTER)
+        check(
+            numbers(versions[0]) > numbers(last),
+            f"the bundle version {versions[0]} is greater than {last} of {Path(AFTER).name}, so macOS replaces its extension",
+        )
     bar_program = menubar / "Contents/MacOS" / bar_info.get("CFBundleExecutable", "-")
     check(bar_program.is_file(), "the menu bar app's program is there")
     verify = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True, text=True)
@@ -139,7 +167,7 @@ def check_app(app, signed):
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("usage: check-dmg.py DMG [--signed]", file=sys.stderr)
+        print("usage: check-dmg.py DMG [--signed] [--after EARLIER_DMG]", file=sys.stderr)
         sys.exit(2)
     main(sys.argv[1], "--signed" in sys.argv[2:])
     sys.exit(1 if failures else 0)

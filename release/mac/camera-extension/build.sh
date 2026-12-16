@@ -3,14 +3,16 @@
 # OBS), universal for Apple silicon and Intel Macs, unsigned. make-dmg.sh puts them into EPM2Mod.app and signs them.
 # Also compiles the menu bar app (EPM2Mod Webcam.app, for Contents/Library/LoginItems) and three checks: reader-check
 # and menubar-check (CI, no camera) and capture-check (a Mac with the camera extension on).
-#   build.sh OUT_DIR [VERSION]
+#   build.sh OUT_DIR [VERSION [BUILD]]
 # OUT_DIR gets: EPM2Mod (the app's program, macOS 11+), io.github.cfu288.epm2mod.camera.extension.systemextension
-# (macOS 13+; its Info.plist has VERSION, which make-dmg.sh sets from the commit's time, default the UTC date and time, and the team prefix @TEAM@ for make-dmg.sh to
+# (macOS 13+; its Info.plist has the short version VERSION and the bundle version BUILD, which make-dmg.sh sets, by
+# default the UTC date and the time in seconds, and the team prefix @TEAM@ for make-dmg.sh to
 # fill), EPM2Mod Webcam.app (macOS 13+), reader-check, menubar-check and capture-check.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-OUT=${1:?usage: build.sh OUT_DIR [VERSION]}
-VERSION=${2:-$(date -u +%Y%m%d.%H%M)}
+OUT=${1:?usage: build.sh OUT_DIR [VERSION [BUILD]]}
+VERSION=${2:-$(date -u +%Y.%m.%d)}
+BUILD=${3:-$(date -u +%s)}
 EXT_ID=io.github.cfu288.epm2mod.camera.extension
 WORK=$(mktemp -d)
 trap 'rm -rf "${WORK:?}"' EXIT
@@ -42,10 +44,10 @@ rm -rf "${MENUBAR:?}"
 mkdir -p "$MENUBAR/Contents/MacOS"
 compile "$MENUBAR/Contents/MacOS/EPM2Mod Webcam" 13 "$HERE/menubar/main.swift" "$HERE/menubar/Webcam.swift" \
   "$HERE/extension/MJPEG.swift"
-sed "s/@VERSION@/$VERSION/g" "$HERE/menubar/Info.plist" > "$MENUBAR/Contents/Info.plist"
+sed "s/@VERSION@/$VERSION/g; s/@BUILD@/$BUILD/g" "$HERE/menubar/Info.plist" > "$MENUBAR/Contents/Info.plist"
 plutil -lint -s "$MENUBAR/Contents/Info.plist"
 compile "$OUT/menubar-check" 13 "$HERE/checks/menubar/main.swift" "$HERE/menubar/Webcam.swift" \
   "$HERE/extension/MJPEG.swift"
-sed "s/@VERSION@/$VERSION/g" "$HERE/extension/Info.plist" > "$EXT/Contents/Info.plist"
+sed "s/@VERSION@/$VERSION/g; s/@BUILD@/$BUILD/g" "$HERE/extension/Info.plist" > "$EXT/Contents/Info.plist"
 plutil -lint -s "$EXT/Contents/Info.plist"
-echo "$OUT (version $VERSION)"
+echo "$OUT (version $VERSION, build $BUILD)"
