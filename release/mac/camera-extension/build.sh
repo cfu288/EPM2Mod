@@ -39,10 +39,12 @@ compile "$OUT/reader-check" 13 "$HERE/checks/reader/main.swift" "$HERE/extension
 MENUBAR="$OUT/EPM2Mod Webcam.app"
 rm -rf "${MENUBAR:?}"
 mkdir -p "$MENUBAR/Contents/MacOS"
-compile "$MENUBAR/Contents/MacOS/EPM2Mod Webcam" 13 "$HERE/menubar/main.swift" "$HERE/menubar/Webcam.swift"
+compile "$MENUBAR/Contents/MacOS/EPM2Mod Webcam" 13 "$HERE/menubar/main.swift" "$HERE/menubar/Webcam.swift" \
+  "$HERE/extension/MJPEG.swift"
 sed "s/@VERSION@/$VERSION/g" "$HERE/menubar/Info.plist" > "$MENUBAR/Contents/Info.plist"
 plutil -lint -s "$MENUBAR/Contents/Info.plist"
-compile "$OUT/menubar-check" 13 "$HERE/checks/menubar/main.swift" "$HERE/menubar/Webcam.swift"
+compile "$OUT/menubar-check" 13 "$HERE/checks/menubar/main.swift" "$HERE/menubar/Webcam.swift" \
+  "$HERE/extension/MJPEG.swift"
 sed "s/@VERSION@/$VERSION/g" "$HERE/extension/Info.plist" > "$EXT/Contents/Info.plist"
 plutil -lint -s "$EXT/Contents/Info.plist"
 echo "$OUT (version $VERSION)"

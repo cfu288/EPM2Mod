@@ -1459,6 +1459,13 @@ class Controller:
             # the camera's heat warning is on (the session goes on); the last temperature sample
             "warning": self.report.warning,
             "temperature": self.report.samples[-1] if self.report.samples else None,
+            # the body temperature of the session's last sample (about once a minute; inferred °C), for the menu
+            "celsius": (
+                self.report.samples[-1].get("body_celsius")
+                if self.report.samples
+                and self.status in ("starting", "streaming", "waiting")
+                else None
+            ),
             # the card's free bytes before and after the session, and the movie writes it skipped (card writes off)
             "free_before": self.report.free_before,
             "free_after": self.report.free_after,
