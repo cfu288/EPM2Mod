@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useReducer, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { Cog6ToothIcon } from '@heroicons/react/20/solid'
 import { REPO } from '@epm2mod/ui'
 import { api } from './api'
 import { primary, secondary } from './parts'
 import {
   alarming,
+  AUTO_START,
   deviceBusy,
   deviceChecked,
   hasDevice,
+  hint,
   initialWebcam,
   line,
   problemParts,
@@ -40,39 +42,72 @@ const message = (error: unknown) =>
       : String(error)
 
 /** The Webcam screen: the picture, one line, one button, Settings and Help. */
-export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware: () => void }) {
+export function Webcam({
+  onLock,
+  onFirmware,
+}: {
+  onLock: (why: '' | 'busy' | 'closed') => void
+  onFirmware: () => void
+}) {
   const [state, dispatch] = useReducer(reduceWebcam, initialWebcam, (s) => ({
     ...s,
     obsOnly: localStorage.getItem(OBS_ONLY) === '1',
   }))
   const live = running(state)
   const view = screen(state)
-
-  const poll = useCallback(() => {
-    api.webcam().then(
-      (s) => {
-        dispatch({ type: 'server', ...s })
-      },
-      (error: unknown) => {
-        dispatch({ type: 'failed', error: message(error) })
-      },
-    )
-    api.device().then(
-      (d) => {
-        dispatch({ type: 'device', ...d })
-      },
-      () => undefined, // an app without the camera for video apps: it stays unavailable
-    )
-  }, [])
+  // a running session stops only with Stop: the header's switch waits until it has stopped; a closed app has none
+  const lock = view === 'closed' ? 'closed' : live || view === 'stopping' ? 'busy' : ''
   useEffect(() => {
-    poll()
+    onLock(lock)
+  }, [onLock, lock])
+
+  const poll = useCallback(
+    () =>
+      Promise.allSettled([
+        api.webcam().then(
+          (s) => {
+            dispatch({ type: 'server', ...s })
+          },
+          (error: unknown) => {
+            dispatch({ type: 'failed', error: message(error) })
+          },
+        ),
+        api.device().then(
+          (d) => {
+            dispatch({ type: 'device', ...d })
+          },
+          () => undefined, // an app without the camera for video apps: it stays unavailable
+        ),
+      ]),
+    [],
+  )
+  // the first answers came: the screen knows whether the setup is done
+  const [polled, setPolled] = useState(false)
+  useEffect(() => {
+    void poll().then(() => {
+      setPolled(true)
+    })
     const id = window.setInterval(poll, 1000)
     return () => {
       window.clearInterval(id)
     }
   }, [poll])
 
+  // the webcam starts when the screen first shows a camera that is set up (on open, or when the setup is done), as
+  // webcam apps show their picture on open; once per visit, so a Stop stays stopped
+  const autoStart = useRef(true)
+  const { width } = state
+  useEffect(() => {
+    if (!polled || !autoStart.current || !AUTO_START.includes(view)) return
+    autoStart.current = false
+    dispatch({ type: 'start' })
+    api.webcamAction('start', width).catch((error: unknown) => {
+      dispatch({ type: 'failed', error: message(error) })
+    })
+  }, [polled, view, width])
+
   const act = (action: 'start' | 'stop') => {
+    autoStart.current = false
     dispatch({ type: action })
     api.webcamAction(action, state.width).catch((error: unknown) => {
       dispatch({ type: 'failed', error: message(error) })
@@ -100,7 +135,11 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
   if (view === 'closed')
     return (
       <section aria-labelledby="webcam-title" className="space-y-6">
-        <h1 id="webcam-title" className="font-display text-3xl font-extrabold tracking-tight">
+        <h1
+          id="webcam-title"
+          tabIndex={-1}
+          className="font-display text-3xl font-extrabold tracking-tight focus:outline-none"
+        >
           EPM2Mod is closed
         </h1>
         <p role="status">{line(state)}</p>
@@ -126,7 +165,11 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
   return (
     <section aria-labelledby="webcam-title" className="space-y-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h1 id="webcam-title" className="font-display text-3xl font-extrabold tracking-tight">
+        <h1
+          id="webcam-title"
+          tabIndex={-1}
+          className="font-display text-3xl font-extrabold tracking-tight focus:outline-none"
+        >
           Webcam
         </h1>
         <a className="underline" href={HELP} target="_blank" rel="noreferrer">
@@ -134,11 +177,18 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
         </a>
       </div>
 
-      {!setup && view !== 'unavailable' && <Picture view={view} />}
+      {PICTURE.includes(view) && (
+        <img
+          src="/webcam/stream.mjpg?preview"
+          alt="What the camera sees"
+          className="border-ink aspect-video w-full max-w-xl border bg-black object-contain"
+        />
+      )}
 
       <p role="status" className={alarming(state) ? 'border-ink border-l-4 pl-3 font-bold' : 'font-bold'}>
         {line(state)}
       </p>
+      {hint(state) && <p className="text-ink-soft text-sm">{hint(state)}</p>}
       {view === 'problem' && problemParts(state.error)[1] && <p>{problemParts(state.error)[1]}</p>}
 
       {view === 'move' && (
@@ -176,7 +226,7 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
                 obsOnly(true)
               }}
             >
-              Use with OBS only
+              Use the stream address only
             </button>
           </>
         )}
@@ -237,34 +287,7 @@ export function Webcam({ onBack, onFirmware }: { onBack: () => void; onFirmware:
           }}
         />
       )}
-
-      {/* a running session stops only with Stop, so the way back appears after it */}
-      {!live && (
-        <div>
-          <button type="button" onClick={onBack} className={secondary}>
-            Back to the installer
-          </button>
-        </div>
-      )}
     </section>
-  )
-}
-
-/** The picture while it runs; a dark tile with what comes next otherwise. */
-function Picture({ view }: { view: Screen }) {
-  return PICTURE.includes(view) ? (
-    <img
-      src="/webcam/stream.mjpg?preview"
-      alt="What the camera sees"
-      className="border-ink aspect-video w-full max-w-xl border bg-black object-contain"
-    />
-  ) : (
-    <div
-      aria-hidden="true"
-      className="border-ink flex aspect-video w-full max-w-xl items-center justify-center border bg-black text-sm text-white/70"
-    >
-      {view === 'connecting' ? 'Connecting…' : 'No picture'}
-    </div>
   )
 }
 
@@ -289,7 +312,7 @@ function ApproveSteps({ macos }: { macos: number }) {
   )
 }
 
-/** The settings not needed every day: size, OBS's address, the camera in video apps. */
+/** The settings not needed every day: size, the stream's address, the camera in video apps. */
 function Settings({
   state,
   onWidth,
@@ -305,7 +328,7 @@ function Settings({
     <details className="border-rule border p-4">
       <summary className="flex cursor-pointer items-center gap-x-2 font-bold">
         <Cog6ToothIcon aria-hidden="true" className="size-5" />
-        Settings and OBS address
+        Settings
       </summary>
       <div className="mt-4 space-y-5">
         <fieldset disabled={live} className="space-y-2">
@@ -340,7 +363,7 @@ function Settings({
                   onCalls(!checked)
                 }}
               />
-              Use in Zoom, Meet and FaceTime
+              Use in video apps
             </label>
             {live && state.device.status === 'on' && (
               <p className="text-ink-soft text-sm">Stop to remove the camera from video apps.</p>
@@ -352,10 +375,10 @@ function Settings({
         )}
 
         <div className="space-y-2">
-          <p className="font-bold">OBS Studio</p>
-          <p className="text-sm">Add a Media Source, untick Local File, and paste this address into Input:</p>
-          <Address label="Media Source address" value={`${state.address}/stream.mjpg`} />
-          <p className="text-sm">If OBS stays black, use a Browser source with this address instead:</p>
+          <p className="font-bold">Streaming apps</p>
+          <p className="text-sm">In a streaming app, add this address as a media source:</p>
+          <Address label="Stream address" value={`${state.address}/stream.mjpg`} />
+          <p className="text-sm">If the picture stays black, add this address as a browser source instead:</p>
           <Address label="Browser address" value={`${state.address}/`} />
         </div>
       </div>
@@ -392,7 +415,7 @@ function OpenStep() {
       <li>If the Finder sidebar shows EPM2Mod with ⏏ next to it, select ⏏.</li>
       <li>
         Open Finder, select Applications, and open EPM2Mod. It opens in a new tab: use that one, and close this old tab.
-        In the new tab, select Use the camera as a webcam, then Add to video apps.
+        In the new tab, select Use as a webcam, then Add to video apps.
       </li>
     </>
   )
