@@ -733,10 +733,23 @@ def make_webcam(paths: Locator) -> camwebcam.Controller | None:
     video decoder comes from ``webcam_decoder``.
     """
     from . import camshell, macptp
+    from .camlink import StartError
     from .fileio import read_json
 
     if sys.platform != "darwin":
         return None  # this round the webcam is built and tested for macOS only (owner, 2026-12-13)
+    # an earlier start that is still running holds the camera: end it before this one listens and opens it
+    for line in macptp.end_stale():
+        print(f"camera: {line}", flush=True)
+    # the app owns the camera agent: loaded now with this install's helper, unloaded when the server ends
+    try:
+        for line in macptp.agent_start():
+            print(f"camera: {line}", flush=True)
+    except StartError as error:
+        print(
+            f"camera: the agent did not start ({error}); a helper of this server opens the camera",
+            flush=True,
+        )
     # the user's Debug Log, brightness and Rec View, across the sessions
     kept: dict[str, int] = {}
     firmware = webcam_firmware(paths.pinned_build())
@@ -879,4 +892,10 @@ def serve(paths: Locator, port: int = 0, browser: bool = True) -> None:
         if app.webcam is not None:
             # end the camera session: the card writes come back and Debug Log, brightness and Rec View are restored
             app.webcam.stop()
+            if sys.platform == "darwin":
+                # the camera agent ends with the app, so no helper outlives it (owner's Mac, 2026-12-16)
+                from . import macptp
+
+                for line in macptp.agent_uninstall():
+                    print(f"camera: {line}", flush=True)
     print("The installer has closed.", flush=True)

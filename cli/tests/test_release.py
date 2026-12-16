@@ -353,6 +353,8 @@ class WebcamFromTheZipTests(unittest.TestCase):
             "    seen.append(len(allow.names))\n"
             "    raise StartError('no Olympus camera in USB mode MTP')\n"
             "macptp.open_mtp = open_mtp\n"
+            "macptp.end_stale = lambda: []\n"
+            "macptp.agent_start = lambda: []\n"
             "serve.webcam_decoder = lambda width: object()\n"
             "webcam = serve.make_webcam(catalogue.locate(project=sys.argv[1]))\n"
             "webcam.port = 0\n"

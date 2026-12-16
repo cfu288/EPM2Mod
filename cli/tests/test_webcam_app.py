@@ -16,7 +16,7 @@ from support import ROOT
 from test_serve import Running
 
 from epm2mod import camwebcam as W
-from epm2mod import serve
+from epm2mod import macptp, serve
 from epm2mod.errors import UnavailableError
 from epm2mod.paths import RepoPaths
 
@@ -373,7 +373,8 @@ class Server(unittest.TestCase):
 
 
 class Close(unittest.TestCase):
-    """Close the installer ends the webcam's session, so the camera's settings come back (story S2)."""
+    """Close the installer ends the webcam's session, so the camera's settings come back (story S2), and unloads the
+    camera agent."""
 
     def test_closing_the_app_stops_the_webcam(self) -> None:
         import threading
@@ -393,6 +394,8 @@ class Close(unittest.TestCase):
             paths = mock.Mock(app=Path(folder))
             with (
                 mock.patch.object(serve, "make_webcam", return_value=webcam),
+                mock.patch.object(serve.sys, "platform", "darwin"),
+                mock.patch.object(macptp, "agent_uninstall", return_value=[]) as unloaded,
                 mock.patch.object(
                     serve,
                     "App",
@@ -416,6 +419,7 @@ class Close(unittest.TestCase):
                 running.join(15)
         self.assertFalse(running.is_alive())
         self.assertEqual(webcam.status, "stopped")
+        unloaded.assert_called_once_with()  # the app's quit unloads the camera agent
 
 
 class Firmware(unittest.TestCase):
@@ -471,8 +475,12 @@ class NoWebcam(unittest.TestCase):
 
         with mock.patch.object(serve.sys, "platform", "linux"):
             self.assertIsNone(serve.make_webcam(RepoPaths(ROOT)))
-        with mock.patch.object(serve.sys, "platform", "darwin"):
+        with mock.patch.object(serve.sys, "platform", "darwin"), mock.patch.object(
+            macptp, "end_stale", return_value=[]
+        ) as ended, mock.patch.object(macptp, "agent_start", return_value=[]) as started:
             self.assertIsNotNone(serve.make_webcam(RepoPaths(ROOT)))
+        ended.assert_called_once_with()
+        started.assert_called_once_with()
 
     def test_unavailable(self) -> None:
         """status unavailable."""

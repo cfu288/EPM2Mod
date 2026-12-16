@@ -22,7 +22,9 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -254,19 +256,28 @@ def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
     2026-12-13: after a stop and start it saw none until it was killed): it is restarted once, with a line on
     stderr, and the camera is opened again.
 
+    An agent that sends no hello within ``HELLO_WAIT`` seconds is busy with an earlier client's session (owner's
+    Mac, 2026-12-16: an app force-quit 14 h before still held it): it is restarted the same way, which ends that
+    session.
+
     Raises:
         StartError: not macOS, no helper, no camera in MTP mode, or no session.
     """
     try:
         return _plain(lambda: _open_mtp(allow, sock))
     except StartError as error:
-        if not (str(error).startswith(NO_CAMERA) and sock.exists() and camera_on_usb()):
+        busy = str(error).startswith(AGENT_BUSY)
+        if not (
+            busy
+            or (str(error).startswith(NO_CAMERA) and sock.exists() and camera_on_usb())
+        ):
             raise
-    print(
-        "camera agent: it sees no camera while macOS lists the E-PM2; restarting it",
-        file=sys.stderr,
-        flush=True,
+    why = (
+        "another client's session holds it"
+        if busy
+        else "it sees no camera while macOS lists the E-PM2"
     )
+    print(f"camera agent: {why}; restarting it", file=sys.stderr, flush=True)
     old = _inode(sock)
     subprocess.run(
         ["launchctl", "kickstart", "-k", f"gui/{os.getuid()}/{LABEL}"],
@@ -281,6 +292,12 @@ def open_mtp(allow: camshell.AllowList, sock: Path = SOCKET) -> PtpTransport:
             break
     return _plain(lambda: _open_mtp(allow, sock))
 
+
+#: How long a client of the agent's socket waits for the hello: the agent opens the camera in at most 5 s
+#: (``ptp_helper.swift``, ``listen``), so a longer wait means an earlier client still holds it.
+HELLO_WAIT = 20.0
+#: The start of the error when the agent sent no hello in ``HELLO_WAIT`` seconds.
+AGENT_BUSY = "the camera helper did not open the camera"
 
 #: The helper's session error that macOS words as "The operation couldn't be completed." (camera 2026-12-13): the
 #: cause is not known; another app that holds the camera is the one the user can act on (I).
@@ -334,7 +351,11 @@ def _open_mtp(allow: camshell.AllowList, sock: Path) -> PtpTransport:
             link = client
         except OSError:
             client.close()
+    if link is None and agent_pid() is not None:
+        # the agent runs but its socket did not answer: a helper of this process would be a second one on the camera
+        raise StartError(f"{AGENT_BUSY}: {camlink.REPLUG}")
     if link is not None:
+        link.settimeout(HELLO_WAIT)
         reader, writer = link.makefile("rb"), link.makefile("wb")
 
         def close() -> None:
@@ -344,6 +365,12 @@ def _open_mtp(allow: camshell.AllowList, sock: Path) -> PtpTransport:
                     part.close()
             link.close()
 
+        try:
+            transport = over(reader, writer, close, allow)
+        except TimeoutError:
+            raise StartError(f"{AGENT_BUSY}: {camlink.REPLUG}") from None
+        link.settimeout(None)
+        return transport
     else:
         proc = subprocess.Popen(
             [str(helper_binary()), "stdio"],
@@ -387,6 +414,117 @@ def over(
     return link
 
 
+#: The command lines of an EPM2Mod server (``start.sh`` runs ``python -m epm2mod serve``; a checkout ``epm2mod
+#: serve``) and of the helper's two modes.
+SERVER = re.compile(r"(?:-m |/|^)epm2mod serve\b")
+STDIO = re.compile(r"ptp_helper stdio\b")
+SERVE = re.compile(r"ptp_helper serve\b")
+
+
+def processes() -> list[tuple[int, int, str]]:
+    """Every process of this Mac as (pid, parent pid, command line), from ``ps``."""
+    out = subprocess.run(
+        ["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True
+    ).stdout
+    rows = []
+    for line in out.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+            rows.append((int(parts[0]), int(parts[1]), parts[2]))
+    return rows
+
+
+def agent_pid() -> int | None:
+    """The pid launchd gives the agent now, or None when it is not loaded or not running."""
+    try:
+        answer = subprocess.run(
+            ["launchctl", "print", f"gui/{os.getuid()}/{LABEL}"],
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError:  # not macOS
+        return None
+    found = re.search(r"^\s*pid = (\d+)", answer.stdout, re.M)
+    return int(found.group(1)) if answer.returncode == 0 and found else None
+
+
+def stale(
+    rows: Sequence[tuple[int, int, str]], me: int, agent: int | None
+) -> list[tuple[int, str]]:
+    """The processes of earlier starts that can hold the camera, as (pid, what).
+
+    These are another EPM2Mod server (not this one or its parents), a ``ptp_helper stdio`` whose program is gone
+    (parent pid 1), and a ``ptp_helper serve`` that launchd does not run as the agent now. A helper of a running
+    command (``epm2mod camera live`` in a Terminal) has a parent, and stays.
+    """
+    parent = {pid: ppid for pid, ppid, _ in rows}
+    mine = set()
+    pid: int | None = me
+    while pid and pid not in mine:
+        mine.add(pid)
+        pid = parent.get(pid)
+    found = []
+    for pid, ppid, command in rows:
+        if pid in mine:
+            continue
+        if SERVER.search(command):
+            found.append((pid, "an earlier EPM2Mod server"))
+        elif STDIO.search(command) and ppid == 1:
+            found.append((pid, "a camera helper whose program has gone"))
+        elif SERVE.search(command) and pid != agent:
+            found.append((pid, "a camera helper that is not the agent"))
+    return found
+
+
+def end_stale(
+    sock: Path = SOCKET,
+    rows: Callable[[], list[tuple[int, int, str]]] = processes,
+    agent: Callable[[], int | None] = agent_pid,
+    kill: Callable[[int, int], None] = os.kill,
+    sleep: Callable[[float], None] = time.sleep,
+    wait: float = 15.0,
+) -> list[str]:
+    """End what earlier starts left holding the camera, before this start opens it; return what was done.
+
+    Each process of ``stale`` gets SIGTERM: a server then ends its webcam session as Close does (the camera's
+    settings come back), and a helper's session closes when it exits. One still running after ``wait`` seconds gets
+    SIGKILL. A socket with no agent behind it is removed, so ``open_mtp`` starts a helper of its own.
+    """
+    running = agent()
+    found = stale(rows(), os.getpid(), running)
+    done = []
+    for pid, what in found:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            kill(pid, signal.SIGTERM)
+            done.append(f"ended {what} (pid {pid})")
+    left = {pid for pid, _ in found}
+    for _ in range(int(wait / 0.2)):
+        left = {pid for pid in left if _alive(pid, kill)}
+        if not left:
+            break
+        sleep(0.2)
+    for pid in left:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            kill(pid, signal.SIGKILL)
+            done.append(f"killed pid {pid}, which did not end in {wait:.0f} s")
+    if running is None and sock.exists():
+        with contextlib.suppress(OSError):
+            sock.unlink()
+            done.append(f"removed {sock}: no agent answers on it")
+    return done
+
+
+def _alive(pid: int, kill: Callable[[int, int], None]) -> bool:
+    """Return True if ``pid`` still runs (signal 0 checks without sending)."""
+    try:
+        kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 PLIST_TEXT = """<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -400,9 +538,9 @@ PLIST_TEXT = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
-def agent_install() -> list[str]:
+def agent_install(rebuild: bool = True) -> list[str]:
     """Put the helper in place (``helper_binary``) and load the launch agent in the user's login session; return
-    what was done.
+    what was done. ``rebuild``: replace the helper even when one is there.
 
     Raises:
         StartError: not macOS, no helper macOS starts and no swiftc, or launchctl refused.
@@ -411,7 +549,7 @@ def agent_install() -> list[str]:
         raise StartError("the camera agent is for macOS")
     domain = f"gui/{os.getuid()}"
     unload(domain)
-    binary = helper_binary(rebuild=True)
+    binary = helper_binary(rebuild=rebuild)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     PLIST.write_text(
         PLIST_TEXT.format(
@@ -433,6 +571,22 @@ def agent_install() -> list[str]:
         else "built"
     )
     return [f"{made} {binary}", f"wrote {PLIST}", f"loaded {LABEL} in {domain}"]
+
+
+def agent_start() -> list[str]:
+    """At the app's start: load the agent, in place of any earlier one, with this install's helper; return what was
+    done. The helper file is replaced only when this install ships a different one, since macOS keeps the user's
+    camera permission on that file (``helper_binary``). The app's quit unloads it (``agent_uninstall``).
+
+    Raises:
+        StartError: as ``agent_install``.
+    """
+    differs = (
+        SHIPPED.is_file()
+        and not blocked(SHIPPED)
+        and (not HELPER.exists() or HELPER.read_bytes() != SHIPPED.read_bytes())
+    )
+    return agent_install(rebuild=differs)
 
 
 def loaded(domain: str) -> bool:

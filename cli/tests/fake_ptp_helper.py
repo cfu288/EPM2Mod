@@ -53,6 +53,7 @@ def main() -> None:
     while True:
         head = sys.stdin.buffer.read(4)
         if len(head) < 4:
+            print("CloseSession", file=sys.stderr, flush=True)  # the real helper's close() at the input's end
             return
         body = sys.stdin.buffer.read(struct.unpack("<I", head)[0])
         code, n = struct.unpack_from("<HH", body)
