@@ -37,7 +37,8 @@ Peek = Callable[[int, int], bytes]
 # --- layer 1: memory words
 
 #: The AV framework's media sample: class word, second interface word (+0x70), size. The video encoder's 60 samples
-#: hold this capacity at +0x5C. +0x50: frame number; +0x58: frame start; +0x64: byte count + 1 while in flight.
+#: hold this capacity at +0x5C. +0x50: frame number; +0x58: frame start; +0x64: byte count, final when
+#: +0x68 is 1; the next frame starts one byte after the count (500 of 500 frames, camera task 036, 2026-12-16).
 #: Camera 2026-12-11 (the frame-source notes on feat/usb-live-view).
 SAMPLE_CLASS, SAMPLE_SECOND, SAMPLE_SIZE = 0x7F02FDA8, 0x7F02FD84, 0xF4
 VIDEO_SAMPLES, VIDEO_CAPACITY = 60, 0xBF440
@@ -145,13 +146,13 @@ def read_samples(peek: Peek, first: int) -> dict[int, tuple[int, int]] | None:
         ):
             return None
         number, start = struct.unpack_from("<II", raw, at + 0x50)
-        count, flying = struct.unpack_from("<II", raw, at + 0x64)
+        count, done = struct.unpack_from("<II", raw, at + 0x64)
         if 0x40000000 <= start < 0x80000000:
             start += 0x40000000  # the uncached view, as peek reads it
         if (
             0xA0000000 <= start < 0xC0000000
         ):  # number 0 is a frame too: the numbers wrap at 65,536
-            table[number] = (start, count - 1 if flying == 1 and count else 0)
+            table[number] = (start, count if done == 1 else 0)
     return table
 
 
