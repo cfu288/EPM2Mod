@@ -2,12 +2,15 @@
 
 Every behaviour here has a camera record (the POC notes on feat/camera-api, section 10 and the camera log of
 usb-tools-5 on feat/usb-live-view): the 60 video samples in the framework heap, frame numbers from 1 for each
-recording, a delimiter at the start of each frame, a ring buffer the encoder wraps around. Frame sizes and the ring
-size are smaller than the camera's so the tests stay fast; the reader does not depend on them.
+recording, a delimiter at the start of each frame, a ring buffer the encoder wraps around. As on the camera (task 036,
+2026-12-16), the next frame starts one byte after a frame ends and that byte keeps what was there, a frame's last
+byte is not 0, the samples' byte counts are mostly not final yet, and a sample's address can lag its number. Frame
+sizes and the ring size are smaller than the camera's so the tests stay fast; the reader does not depend on them.
 """
 
 from __future__ import annotations
 
+import random
 import struct
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -58,9 +61,18 @@ class FakeRam:
         self.number = 0  # frames encoded in this recording
         self.total = 0  # frames encoded since the start
         self.at = 0  # where the next frame goes in the ring
+        self.last = 0  # the size of the last frame
         self.due = 0.0  # time of the next frame
         self.unplugged = False
         self.peeks = 0
+        #: Each frame's bytes by number, as written (``written``), for tests that compare the reader's cuts.
+        self.written: dict[int, bytes] = {}
+        #: Frame numbers whose sample shows the address of the frame 60 before for this many seconds (the camera's
+        #: cache write-back, 1 frame in 108 in task 036).
+        self.lag: dict[int, float] = {}
+        self.fixes: list[tuple[float, int, int]] = []  # (time, sample offset, address) to write back
+        #: Write each frame's final byte count into its sample when the frame ends (the camera shows it rarely).
+        self.counts = False
 
     def record(self, now: float) -> None:
         """Start a recording at ``now``: its frames are numbered from 1."""
@@ -68,23 +80,36 @@ class FakeRam:
 
     def advance(self, now: float) -> None:
         """Encode every frame due by ``now``."""
+        samples = self.mem[SAMPLES_CACHED + 0x40000000]
+        for fix in [f for f in self.fixes if f[0] <= now]:
+            struct.pack_into("<I", samples, fix[1], fix[2])
+            self.fixes.remove(fix)
         while self.recording and self.due <= now:
             self.number += 1
             self.total += 1
-            if self.at + FRAME > RING_SIZE:
+            size = FRAME - self.total % 7  # sizes differ a little, as the camera's do
+            if self.at + size + 1 > RING_SIZE:
                 self.at = 0
-            body = AUD + bytes([0x10]) + struct.pack("<I", self.number)
-            self.mem[RING][self.at : self.at + FRAME] = body.ljust(FRAME, b"\xaa")
+            rng = random.Random(self.total)
+            # a slice header: an IDR slice every 15 frames, as the camera's encoder writes them
+            slice_ = b"\x00\x00\x01" + (b"\x65" if self.number % 15 == 1 else b"\x41")
+            body = AUD + struct.pack("<I", self.number | 0x01010101) + slice_
+            body += rng.randbytes(size - len(body) - 1).replace(b"\x00", b"\x01")
+            body += bytes([rng.randrange(1, 256)])  # the stop bit's byte
+            self.mem[RING][self.at : self.at + size] = body
+            self.written[self.number] = body
             k = (self.number - 1) % W.VIDEO_SAMPLES
-            samples = self.mem[SAMPLES_CACHED + 0x40000000]
-            struct.pack_into(
-                "<II",
-                samples,
-                k * W.SAMPLE_SIZE + 0x50,
-                self.number % 65536,
-                RING - 0x40000000 + self.at,
-            )
-            self.at += FRAME
+            at = k * W.SAMPLE_SIZE + 0x50
+            address = RING - 0x40000000 + self.at
+            if self.number in self.lag:
+                self.fixes.append((self.due + self.lag[self.number], at + 4, address))
+                address = struct.unpack_from("<I", samples, at + 4)[0]
+            struct.pack_into("<II", samples, at, self.number % 65536, address)
+            if self.counts and self.number > 1:
+                struct.pack_into("<II", samples, ((k - 1) % W.VIDEO_SAMPLES) * W.SAMPLE_SIZE + 0x64, self.last, 1)
+            struct.pack_into("<II", samples, at + 0x14, 0, 0)  # this frame's count: not final
+            self.last = size
+            self.at += size + 1
             self.due += 1001 / 30000
 
     def peek(self, address: int, length: int) -> bytes:
@@ -253,6 +278,9 @@ class StubDecoder:
     def jpegs(self, unit: bytes) -> list[tuple[bytes, int, int]]:
         """One frame out per unit."""
         return [(unit, 1920, 1080)]
+
+    def skip(self) -> None:
+        """Nothing to start again."""
 
 
 class FakeLink:

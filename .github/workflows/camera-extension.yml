@@ -43,6 +43,16 @@ jobs:
           ( sleep 3 && /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frame.jpg" 30 ) &
           "$out/reader-check" read 20 5
           wait
+      # The extension reads the H.264 stream (camwebcam.send_h264) and decodes it with VideoToolbox: the same bar, on a
+      # stream VideoToolbox's encoder makes in the camera's layout (a delimiter first, parameter sets on keyframes).
+      - name: Check the H.264 reader against a stream in the webcam's format
+        run: |
+          out="$RUNNER_TEMP/out"
+          "$out/reader-check" make-h264 "$RUNNER_TEMP/frames.units" 5
+          ls -l "$RUNNER_TEMP/frames.units"
+          ( sleep 3 && /usr/bin/python3 release/mac/camera-extension/checks/fake-stream.py "$RUNNER_TEMP/frames.units" 30 ) &
+          "$out/reader-check" read 20 5 8484 h264
+          wait
       # The menu bar app against a fake server and launch script: its status words, the start of a server when the
       # extension asks for the stream, Start, Stop, the size, and the hold after a Stop (experiments/2026-12-16-menubar).
       - name: Check the menu bar app

@@ -237,11 +237,13 @@ final class Doorbell {
         }
     }
 
-    /// The camera extension's request (MJPEG.swift): a GET of the stream, sent to 127.0.0.1, with its User-Agent. A
-    /// web page cannot send this: its Host would be another name, and its own User-Agent needs a preflight.
+    /// The camera extension's request (H264.swift; MJPEG.swift before it): a GET of a stream, sent to 127.0.0.1, with
+    /// its User-Agent. A web page cannot send this: its Host would be another name, and its own User-Agent needs a
+    /// preflight.
     static func fromExtension(_ head: String) -> Bool {
         let lines = head.components(separatedBy: "\r\n")
-        guard lines.first?.hasPrefix("GET /stream.mjpg ") == true else { return false }
+        guard let first = lines.first, first.hasPrefix("GET /stream.h264 ") || first.hasPrefix("GET /stream.mjpg ")
+        else { return false }
         let fields = lines.dropFirst().map { $0.lowercased() }
         let host = fields.first { $0.hasPrefix("host:") }?.dropFirst(5).trimmingCharacters(in: .whitespaces) ?? ""
         return (host == "127.0.0.1" || host.hasPrefix("127.0.0.1:"))
