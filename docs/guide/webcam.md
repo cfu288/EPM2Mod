@@ -1,8 +1,8 @@
 # Webcam
 
-The webcam streams your camera's live view to a Mac over USB, letting you use your own lenses in video apps. It outputs 1920 × 1080 video at 30 frames per second and saves nothing to the memory card. Once set up, it runs from the menu bar, so you do not need to open EPM2Mod to use it.
+The webcam works on a Mac. It streams your camera's live view to the Mac over USB, letting you use your own lenses in video apps. It outputs 1920 × 1080 video at 30 frames per second and saves nothing to the memory card. Once set up, it runs from the menu bar, so you do not need to open EPM2Mod to use it.
 
-<img src="../images/ui/webcam-menu.png" width="320" alt="The webcam's menu in the menu bar: Live, Stop, Picture Size, Open EPM2Mod…, Quit">
+<img src="../images/ui/webcam-menu.png" width="320" alt="The webcam's menu in the menu bar: Live, Stop, Picture Size, Mirror, Start at Login, Copy Stream Address, Open EPM2Mod…, Quit">
 
 ## Setup
 
