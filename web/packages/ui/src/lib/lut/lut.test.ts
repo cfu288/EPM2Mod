@@ -380,15 +380,13 @@ describe('parseHald', () => {
   it('reads the table of the picture, red fastest, with the level from its size', () => {
     const cube = parseHald(8, 8, identity(), 4)
     expect(cube.table3d?.size).toBe(4)
-    for (const rgb of [
+    for (const [r, g, b] of [
       [0, 0, 0],
       [1, 0, 0],
       [0.2, 0.5, 0.9],
       [1, 1, 1],
     ] as const)
-      applyCube(cube, ...rgb).forEach((v, c) => {
-        expect(v).toBeCloseTo(rgb[c] ?? 0, 6)
-      })
+      expect(applyCube(cube, r, g, b).map((v) => v.toFixed(6))).toEqual([r, g, b].map((v) => v.toFixed(6)))
   })
 
   it('refuses a picture that is not square with a side of a level cubed', () => {
