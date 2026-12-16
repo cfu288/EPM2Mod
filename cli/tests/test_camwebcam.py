@@ -78,6 +78,54 @@ class Reader(unittest.TestCase):
         self.assertEqual(numbers, list(range(numbers[0], numbers[-1] + 1)))
         self.assertEqual(reader.missed, 0)
 
+    def follow(self, ram: FakeRam, seconds: float, pace: float = 0.1) -> tuple[W.FrameReader, list[W.Frame]]:
+        """Record and read for ``seconds`` fake s, polling every ``pace`` s."""
+        clock = Clock(ram)
+        ram.record(0.0)
+        clock.wait(0.2)
+        reader = W.FrameReader(ram.peek, cammovie.find_samples(ram.peek), clock)
+        frames: list[W.Frame] = []
+        for _ in range(round(seconds / pace)):
+            frames += reader.poll()
+            clock.wait(pace)
+        return reader, frames
+
+    def assert_exact(self, ram: FakeRam, frames: list[W.Frame], first_lap: int = 0) -> None:
+        """Every frame once, in order, and each the encoder's bytes exactly, after the first ``first_lap`` frames."""
+        numbers = [f.number for f in frames]
+        self.assertEqual(numbers, list(range(numbers[0], numbers[-1] + 1)))
+        wrong = [f.number for f in frames[first_lap:] if f.data != ram.written[f.number]]
+        self.assertEqual(wrong, [])
+
+    def test_cuts_are_exact(self) -> None:
+        """Each frame ends one byte before the next frame's delimiter, and before a wrap where the bytes stop
+        changing: no byte after it, which Apple's decoder refuses (task 036)."""
+        ram = FakeRam()
+        reader, frames = self.follow(ram, 10.0)
+        # the first wrap has no earlier read of the bytes after its frame: that one frame keeps them
+        self.assertLessEqual(reader.cuts["long"], 1)
+        self.assertGreater(reader.cuts["wrap"], 5)
+        self.assert_exact(ram, frames, first_lap=60)
+        self.assertEqual(reader.missed, 0)
+
+    def test_a_lagging_address(self) -> None:
+        """A sample that shows the address of the frame 60 before (for up to 2 s on the camera) changes no cut: the
+        frame before it ends at the next delimiter, and a frame after a wrap waits for its address."""
+        ram = FakeRam()
+        ram.lag = {n: 0.5 for n in range(70, 300, 13)}  # every 13th frame, after wraps too
+        reader, frames = self.follow(ram, 10.0)
+        self.assert_exact(ram, frames, first_lap=60)
+        self.assertEqual(reader.missed, 0)
+
+    def test_final_counts(self) -> None:
+        """A final byte count ends a frame before a wrap (the samples show it for about 1 frame in 10, task 036)."""
+        ram = FakeRam()
+        ram.counts = True
+        reader, frames = self.follow(ram, 5.0)
+        self.assertGreater(reader.cuts["count"], 0)
+        self.assertEqual(reader.cuts["long"], 0)
+        self.assert_exact(ram, frames)
+
     def test_behind_counts_missed(self) -> None:
         """A poll more than 60 frames late counts the lost frames."""
         ram = FakeRam()
