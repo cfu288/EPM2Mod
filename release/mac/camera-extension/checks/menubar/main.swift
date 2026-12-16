@@ -1,6 +1,7 @@
 // menubar-check: the menu bar app's webcam (menubar/Webcam.swift) with no camera, against fake-launch.sh and
 // fake-server.py (experiments/2026-12-16-menubar/DESIGN.md, checks M1 to M5).
-//   menubar-check FAKE_LAUNCH     exit 0: every check passed; 1: one failed (each failure is printed)
+//   menubar-check FAKE_LAUNCH [STREAM_PORT]   with STREAM_PORT, also the preview against fake-stream.py on that port;
+//   exit 0: every check passed; 1: one failed (each failure is printed)
 // It listens on 127.0.0.1:8484 (MENUBAR_CHECK_PORT: another port), so nothing else may use it while it runs.
 import Foundation
 
@@ -24,26 +25,26 @@ func spin(_ seconds: Double, until done: () -> Bool = { false }) -> Bool {
 // M1: the status words for each state
 let error = "error"
 let table: [([String: Any]?, Bool, Bool, String, Bool)] = [
-    (nil, false, false, "No camera", false),
+    (nil, false, false, "No camera connected", false),
     (nil, true, false, "Stopped", false),
-    (nil, true, true, "Connecting…", true),
-    (["status": "starting"], true, false, "Connecting…", true),
+    (nil, true, true, "Connecting to camera…", true),
+    (["status": "starting"], true, false, "Connecting to camera…", true),
     (["status": "streaming"], true, false, "Live", true),
-    (["status": "streaming", "paused": true], true, false, "Paused: saving a photo", true),
-    (["status": "streaming", "warning": true], true, false, "Live: camera warm", true),
-    (["status": "waiting"], false, false, "No camera", true),
-    (["status": "stopping"], true, false, "Stopping…", true),
+    (["status": "streaming", "paused": true], true, false, "Paused while saving a photo", true),
+    (["status": "streaming", "warning": true], true, false, "Live: camera is warm", true),
+    (["status": "waiting"], false, false, "No camera connected", true),
+    (["status": "stopping"], true, false, "Stopping webcam…", true),
     (["status": "stopped"], true, false, "Stopped", false),
     (["status": error, "problem": "firmware", "error": "this camera runs Olympus's firmware, which has no webcam: x"],
-     true, false, "Needs webcam firmware", false),
+     true, false, "Webcam firmware required", false),
     (["status": error, "problem": "heat", "error": "the camera became too hot, so the webcam stopped: x"],
-     true, false, "Camera too warm", false),
+     true, false, "Camera is too hot", false),
     (["status": error, "error": "battery low (pwr level 3, vbat8 120): the camera does not charge over USB"],
-     true, false, "Battery low", false),
+     true, false, "Camera battery is low", false),
     (["status": error, "error": "no Olympus camera in USB mode MTP: connect it, switch it on and choose MTP"],
-     true, false, "No camera", false),
+     true, false, "No camera connected", false),
     (["status": error, "error": "another program already uses the webcam's address: quit any other EPM2Mod"],
-     true, false, "Another program uses the webcam", false),
+     true, false, "Webcam address in use", false),
     (["status": error, "error": "the card is full (free 0x0): free some space"], true, false, "The card is full", false),
 ]
 for (state, usb, launching, words, running) in table {
@@ -56,10 +57,10 @@ for (state, usb, launching, words, running) in table {
 
 // the menu's rows and settings (D4, D7 to D9)
 func titles(_ items: [Item]) -> [String] { items.map(\.title) }
-let stopped = menuItems(MenuState(status: "Stopped", hint: "Starts when a video app uses EPM2Mod E-PM2"), width: 1280, mirror: false, login: true)
+let stopped = menuItems(MenuState(status: "Stopped", hint: "Select EPM2Mod E-PM2 in a video app to start"), width: 1280, mirror: false, login: true)
 check(
     titles(stopped) == [
-        "Stopped", "Starts when a video app uses EPM2Mod E-PM2", "-", "Start", "-", "Picture Size", "Mirror",
+        "Stopped", "Select EPM2Mod E-PM2 in a video app to start", "-", "Start", "-", "Picture Size", "Mirror",
         "Start at Login", "Copy Stream Address", "-", "Open EPM2Mod…", "Quit",
     ], "menu: the rows in order (\(titles(stopped)))")
 check(stopped.first { $0.id == "mirror" }?.checked == false && stopped.first { $0.id == "login" }?.checked == true,
@@ -67,10 +68,39 @@ check(stopped.first { $0.id == "mirror" }?.checked == false && stopped.first { $
 check(stopped.first { $0.id == "size" }?.children.filter(\.checked).map(\.id) == ["size:1280"]
     && stopped.first { $0.id == "size" }?.children.allSatisfy(\.enabled) == true, "menu: the chosen size is checked, every size enabled while stopped")
 let live = menuItems(MenuState(status: "Live", running: true, live: true), width: 1920, mirror: true, login: false)
-check(live[2].id == "stop" && live.first { $0.id == "mirror" }?.checked == true && live.first { $0.id == "mirror" }?.enabled == true,
+check(live.contains { $0.id == "stop" } && live.first { $0.id == "mirror" }?.checked == true && live.first { $0.id == "mirror" }?.enabled == true,
     "menu: Live offers Stop, and Mirror stays available during a session")
 check(live.first { $0.id == "size" }?.children.contains { $0.enabled } == false, "menu: no size change during a session")
 check(streamAddress == "http://127.0.0.1:8484/stream.mjpg", "menu: Copy Stream Address copies the stream's address")
+check(live[0].id == "preview" && !stopped.contains { $0.id == "preview" }, "preview: the live picture tops the menu only while live")
+let firmware = menuState(server: ["status": "error", "problem": "firmware", "error": "x: y"], cameraOnUSB: true, launching: false)
+check(menuItems(firmware, width: 1920, mirror: false, login: true).first { $0.id == "start" }?.enabled == false,
+    "menu: Start is disabled while the camera needs the webcam firmware")
+var warm = MenuState(status: "Live", running: true, live: true)
+warm.temperature = "Camera about 31 °C"
+check(Array(titles(menuItems(warm, width: 1920, mirror: false, login: true)).prefix(3)) == ["", "Live", "Camera about 31 °C"],
+    "temperature: a gray line under the status during a session")
+var thermometer = Thermometer()
+let t0 = Date()
+check(thermometer.update(31.4, now: t0) == "Camera about 31 °C", "temperature: the first sample shows at once")
+check(thermometer.update(35, now: t0.addingTimeInterval(30)) == "Camera about 31 °C", "temperature: no change within a minute")
+check(thermometer.update(35, now: t0.addingTimeInterval(61)) == "Camera about 35 °C", "temperature: a minute later, the new value")
+check(thermometer.update(nil, now: t0.addingTimeInterval(62)) == "", "temperature: nothing without a session")
+
+// the preview against a stream in the webcam's format (fake-stream.py at 30 fps): at most 5 frames a second, and
+// nothing more once the menu closes
+if CommandLine.arguments.count > 2 {
+    let streamPort = UInt16(CommandLine.arguments[2])!
+    var got = 0
+    let preview = Preview(port: streamPort) { _ in got += 1 }
+    preview.start()
+    spin(3.2)
+    check(got >= 5 && got <= 17, "preview: \(got) frames in 3.2 s from a 30 fps stream (at most 5 a second)")
+    preview.stop()
+    let after = got
+    spin(1.5)
+    check(got == after && !preview.reading, "preview: the reader stops when the menu closes")
+}
 
 // the extension's request, and nothing else, rings
 let ext = "GET /stream.mjpg HTTP/1.0\r\nHost: 127.0.0.1\r\nUser-Agent: EPM2Mod camera extension\r\n\r\n"

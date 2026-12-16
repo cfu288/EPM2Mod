@@ -17,7 +17,15 @@ const message = (error: unknown) =>
       : String(error)
 
 /** The webcam setup: check the camera, allow it in macOS, turn on the menu bar app. */
-export function WebcamSetup({ onLock, onFirmware }: { onLock: (why: '' | 'closed') => void; onFirmware: () => void }) {
+export function WebcamSetup({
+  onLock,
+  onFirmware,
+  onHome,
+}: {
+  onLock: (why: '' | 'closed') => void
+  onFirmware: () => void
+  onHome: () => void
+}) {
   const [state, dispatch] = useReducer(reduceSetup, initialSetup)
   const view = screen(state)
   useEffect(() => {
@@ -132,17 +140,24 @@ export function WebcamSetup({ onLock, onFirmware }: { onLock: (why: '' | 'closed
       </p>
       {view === 'check-problem' && problemParts(state.check.error)[1] && <p>{problemParts(state.check.error)[1]}</p>}
       {view === 'done' && (
-        <p className="text-ink-soft text-sm">
-          It starts by itself when a video app uses the camera. Its icon is a video camera at the top right of your
-          screen. Each time, switch the camera off, plug it in, switch it on, and select MTP on its screen. If a video
-          app was open, quit it and open it again to see the camera.
-        </p>
+        <>
+          <p>Before each use:</p>
+          <ol aria-label="Before each use" className="list-decimal space-y-1 pl-5">
+            <li>Turn the camera off and connect its USB cable to this Mac.</li>
+            <li>Turn the camera on, select MTP on its USB screen, and press OK.</li>
+            <li>In your video app, select EPM2Mod E-PM2. The webcam starts automatically.</li>
+          </ol>
+          <p className="text-ink-soft text-sm">
+            The webcam&apos;s status appears under the video camera icon in the menu bar. If a video app is already
+            open, quit and reopen it so EPM2Mod E-PM2 appears in its camera list.
+          </p>
+        </>
       )}
 
       {['connect', 'checking', 'check-problem'].includes(view) && (
         <ol className="list-decimal space-y-1 pl-5">
-          <li>Switch the camera off, and plug its USB cable into this Mac.</li>
-          <li>Switch the camera on.</li>
+          <li>Turn the camera off and connect its USB cable to this Mac.</li>
+          <li>Turn the camera on.</li>
           <li>On the camera&apos;s USB screen, select MTP and press OK.</li>
         </ol>
       )}
@@ -167,7 +182,9 @@ export function WebcamSetup({ onLock, onFirmware }: { onLock: (why: '' | 'closed
       )}
       {view === 'approve' && <ApproveSteps macos={state.device.macos} />}
       {view === 'menubar-approval' && (
-        <p>In System Settings, open General, then Login Items, and turn on EPM2Mod Webcam. Then select Check again.</p>
+        <p>
+          Open System Settings, go to General &gt; Login Items, and turn on EPM2Mod Webcam. Then select Check again.
+        </p>
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -180,7 +197,7 @@ export function WebcamSetup({ onLock, onFirmware }: { onLock: (why: '' | 'closed
             Check again
           </button>
         )}
-        {view === 'allow' && button('Add to video apps', turnDevice)}
+        {view === 'allow' && button('Allow the camera', turnDevice)}
         {view === 'approve' && (
           <>
             {button('Open System Settings', () => {
@@ -204,6 +221,7 @@ export function WebcamSetup({ onLock, onFirmware }: { onLock: (why: '' | 'closed
             state.menubar === 'turning-on',
           )}
         {view === 'menubar-approval' && button('Check again', turnMenubar)}
+        {view === 'done' && button('Back to the start', onHome)}
         {view === 'menubar-problem' && button('Try again', turnMenubar)}
         {alarming(state) && (
           <a className="underline" href={`${HELP}#if-something-is-wrong`} target="_blank" rel="noreferrer">

@@ -1,9 +1,11 @@
 // EPM2Mod Webcam: the menu bar app inside EPM2Mod.app (Contents/Library/LoginItems), a login item once the webcam is
 // set up. Its menu (menuItems in Webcam.swift): the status and what to do, Start or Stop, Picture Size, Mirror, Start
 // at Login, Copy Stream Address, Open EPM2Mod… and Quit. The webcam itself is Webcam.swift.
-//   EPM2Mod Webcam --menu-shot FILE STATUS HINT RUNNING   (checks) open the menu with this state, capture the screen
-//                                                        into FILE with screencapture, and quit
+// While the picture goes out and the menu is open, a small live picture tops the menu (Preview).
+//   EPM2Mod Webcam --menu-shot FILE STATUS HINT RUNNING [TEMPERATURE]   (checks) open the menu with this state,
+//       capture the screen into FILE with screencapture (after EPM2MOD_SHOT_WAIT s, default 2), and quit
 import AppKit
+import ImageIO
 
 final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let webcam: Webcam
@@ -15,6 +17,16 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var shot: (state: MenuState, file: String)?
     /// The login item is on (`EPM2Mod menubar status`).
     var login = false
+    /// The live picture at the top of the menu, read only while the menu is open.
+    let picture = NSImageView(frame: NSRect(x: 14, y: 6, width: 240, height: 135))
+    lazy var preview = Preview { [weak self] jpeg in
+        // decoded at thumbnail size: the stream's frames are 1920 wide
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 480]
+        guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
+            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        else { return }
+        self?.picture.image = NSImage(cgImage: image, size: .zero)
+    }
 
     var shown: MenuState { shot?.state ?? webcam.menu }
 
@@ -36,16 +48,34 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let me = ProcessInfo.processInfo.processIdentifier
             let capture = Process()
             capture.executableURL = URL(fileURLWithPath: "/bin/sh")
-            capture.arguments = ["-c", "sleep 2; /usr/sbin/screencapture -x \"$0\"; kill \(me)", shot.file]
+            let wait = ProcessInfo.processInfo.environment["EPM2MOD_SHOT_WAIT"] ?? "2"
+            capture.arguments = ["-c", "sleep \(wait); /usr/sbin/screencapture -x \"$0\"; kill \(me)", shot.file]
             try? capture.run()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.item.button?.performClick(nil) }
+            // from a timer, not a main-queue block: the open menu's loop must still run main-queue blocks (Preview)
+            Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { _ in self.item.button?.performClick(nil) }
             return
         }
         refreshLogin()
         webcam.run()
+        webcam.changed = { [weak self] in
+            guard let self else { return }
+            self.redraw()
+            // the picture stopped going out while the menu is open: stop reading it
+            if !self.shown.live { self.preview.stop() }
+        }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) { build() }
+
+    // opening the menu never starts the camera: the preview reads only a picture that already goes out
+    func menuWillOpen(_ menu: NSMenu) {
+        if shown.live { preview.start() }
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        preview.stop()
+        picture.image = nil
+    }
 
     func redraw() {
         let symbol = shown.live ? "video.fill" : "video"
@@ -65,6 +95,15 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func entry(_ row: Item) -> NSMenuItem {
         if row.id == "-" { return .separator() }
+        if row.id == "preview" {
+            let entry = NSMenuItem()
+            let frame = NSView(frame: NSRect(x: 0, y: 0, width: 268, height: 147))
+            picture.imageScaling = .scaleProportionallyUpOrDown
+            picture.setAccessibilityLabel("What the camera sees")
+            if picture.superview !== frame { frame.addSubview(picture) }
+            entry.view = frame
+            return entry
+        }
         let entry = NSMenuItem(title: row.title, action: nil, keyEquivalent: row.id == "quit" ? "q" : "")
         entry.isEnabled = row.enabled
         entry.state = row.checked ? .on : .off
@@ -160,11 +199,11 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let bar = MenuBar(webcam: webcam, mainApp: mainApp)
 let args = CommandLine.arguments
-if args.count == 6, args[1] == "--menu-shot" {
-    bar.shot = (
-        MenuState(status: args[3], hint: args[4], running: args[5] == "running", live: args[3].hasPrefix("Live")),
-        args[2]
-    )
+if args.count >= 6, args[1] == "--menu-shot" {
+    var state = MenuState(status: args[3], hint: args[4], running: args[5] == "running", live: args[3].hasPrefix("Live"))
+    state.canStart = !args[3].contains("firmware")
+    state.temperature = args.count > 6 ? args[6] : ""
+    bar.shot = (state, args[2])
 }
 app.delegate = bar
 app.run()

@@ -21,7 +21,7 @@ const checked = (status: SetupState['check']['status'], problem = '', error = ''
 describe('the webcam setup (A2 to A4)', () => {
   it('starts at step 1 and waits for Check the camera', () => {
     const s = run(device('off'), checked(''))
-    expect([screen(s), step(screen(s)), line(s)]).toEqual(['connect', 1, 'Connect the camera.'])
+    expect([screen(s), step(screen(s)), line(s)]).toEqual(['connect', 1, 'Connect your camera to this Mac.'])
   })
 
   it('keeps a pressed check until the server runs it', () => {

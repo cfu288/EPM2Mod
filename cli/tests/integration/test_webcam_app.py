@@ -398,6 +398,14 @@ class Server(unittest.TestCase):
             self.server.request("POST", "/api/webcam", {"action": "dance"})[0], 400
         )
 
+    def test_celsius(self) -> None:
+        """The last sample's body temperature while a session runs; none without a session."""
+        self.webcam.report.samples.append({"at": 60.0, "body_celsius": 31.4})
+        self.assertIsNone(self.webcam.state()["celsius"])
+        self.webcam.status = "streaming"
+        self.assertEqual(self.webcam.state()["celsius"], 31.4)
+        self.webcam.status = "stopped"
+
     def test_mirror(self) -> None:
         """POST mirror sets it, also for the next session; the state shows it."""
         status, body = self.server.request("POST", "/api/webcam", {"action": "mirror", "on": True})
