@@ -728,7 +728,7 @@ def page_url(app: App, httpd: ThreadingHTTPServer) -> str:
 
 
 def app_owns_agent() -> bool:
-    """Return True for the Mac app's server (``launch.sh`` sets ``EPM2MOD_APP``).
+    """Return True for the Mac app's server (the app's launcher sets ``EPM2MOD_APP``).
 
     That server ends earlier servers and helpers and loads the camera agent at its start, and unloads the agent at
     its end. A server started from a checkout (the camera runs over ssh) leaves the agent as it is: an agent loaded
