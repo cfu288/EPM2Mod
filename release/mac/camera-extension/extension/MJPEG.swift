@@ -57,8 +57,8 @@ struct MultipartParser {
 }
 
 /// Connects to the stream, reconnects 1 s after it ends or is not there, and calls `onFrame` with each decoded frame
-/// and the host time its last byte arrived. All calls run on `queue`.
-final class MJPEGReader {
+/// and the host time its last byte arrived. All calls run on `queue`. H264Reader reads the H.264 stream the same way.
+class MJPEGReader {
     let host: NWEndpoint.Host
     let port: NWEndpoint.Port
     let path: String
@@ -70,7 +70,7 @@ final class MJPEGReader {
     private var parser = MultipartParser()
     private var running = false
 
-    init(
+    required init(
         host: NWEndpoint.Host = "127.0.0.1", port: NWEndpoint.Port = 8484, path: String = "/stream.mjpg",
         pool: CVPixelBufferPool, onFrame: @escaping (CVPixelBuffer, CMTime) -> Void,
         log: @escaping (String) -> Void
@@ -101,7 +101,7 @@ final class MJPEGReader {
 
     private func connect() {
         guard running, connection == nil else { return }
-        parser = MultipartParser()
+        reset()
         let c = NWConnection(host: host, port: port, using: .tcp)
         connection = c
         c.stateUpdateHandler = { [weak self] state in
@@ -133,11 +133,9 @@ final class MJPEGReader {
         c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] data, _, done, error in
             guard let self, self.connection === c else { return }
             do {
-                for jpeg in try self.parser.feed(data ?? Data()) {
-                    self.decode(jpeg, arrived: CMClockGetTime(CMClockGetHostTimeClock()))
-                }
+                try self.consume(data ?? Data(), arrived: CMClockGetTime(CMClockGetHostTimeClock()))
             } catch {
-                self.retry(c, "not a motion JPEG stream (\(error))")
+                self.retry(c, "cannot read the stream (\(error))")
                 return
             }
             if done || error != nil {
@@ -145,6 +143,18 @@ final class MJPEGReader {
                 return
             }
             self.receive(c)
+        }
+    }
+
+    /// A new connection: forget any part of a frame.
+    func reset() {
+        parser = MultipartParser()
+    }
+
+    /// Received bytes: hand on each frame now complete. Throws when the bytes are not this kind of stream.
+    func consume(_ data: Data, arrived: CMTime) throws {
+        for jpeg in try parser.feed(data) {
+            decode(jpeg, arrived: arrived)
         }
     }
 

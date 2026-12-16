@@ -503,6 +503,62 @@ class Http(unittest.TestCase):
         self.assertGreaterEqual(counts["parts"], 3)
         self.assertEqual(counts["errors"], 0)
 
+    def test_h264_from_a_keyframe(self) -> None:
+        """The camera extension's stream: each unit as its length, the mirror flag and the unit, from the last
+        keyframe on; nothing before the first keyframe."""
+        latest, report = W.Latest(), W.Report()
+        server = W.serve(latest, report, 0)
+        self.addCleanup(server.shutdown)
+        key, p_frame = W.AUD + b"\x10\x00\x00\x01\x65key", W.AUD + b"\x10\x00\x00\x01\x41p"
+        latest.add(p_frame)  # before any keyframe: left out
+        latest.add(key)
+        latest.add(p_frame)
+        latest.mirror = True
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        connection.request("GET", "/stream.h264", headers={"User-Agent": W.CAMERA_DEVICE})
+        response = connection.getresponse()
+        self.assertEqual(response.status, 200)
+        got = []
+        for _ in range(2):
+            length = int.from_bytes(response.read(4), "big")
+            got.append((response.read(1), response.read(length)))
+        self.assertEqual(got, [(b"\x01", key), (b"\x01", p_frame)])
+        latest.add(key)  # a newer keyframe: the client goes on with it
+        length = int.from_bytes(response.read(4), "big")
+        self.assertEqual((response.read(1), response.read(length)), (b"\x01", key))
+        connection.close()
+
+    def test_preview_path(self) -> None:
+        """The menu bar's preview asks for /stream.mjpg?preview: it gets the stream (it got 404 before)."""
+        latest, report = W.Latest(), W.Report()
+        server = W.serve(latest, report, 0)
+        self.addCleanup(server.shutdown)
+        latest.put(b"\xff\xd8frame\xff\xd9")
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        connection.request("GET", "/stream.mjpg?preview")
+        self.assertEqual(connection.getresponse().status, 200)
+        connection.close()
+
+    def test_jpegs_only_for_a_reader(self) -> None:
+        """A session with no motion JPEG client decodes only until it knows the picture's size; every frame still
+        goes to the camera extension's stream."""
+        decoded: list[bytes] = []
+
+        class Counting(StubDecoder):
+            def jpegs(self, unit: bytes) -> list[tuple[bytes, int, int]]:
+                decoded.append(unit)
+                return super().jpegs(unit)
+
+        ram, latest, report = FakeRam(), W.Latest(), W.Report()
+        clock = Clock(ram)
+        W.run(
+            lambda: FakeRecorder(ram, clock, []), Counting(), latest, report, threading.Event(), seconds=3.0,
+            say=lambda _: None, clock=clock, wait=clock.wait,
+        )
+        self.assertEqual(len(decoded), 1)
+        self.assertGreater(latest.count, 60)
+        self.assertEqual((report.width, report.height), (1920, 1080))
+
     def test_read_stream_waits_for_a_slow_start(self) -> None:
         """A first frame later than the read timeout was the 180 s run's one viewer error (2026-12-13: the first
         frame came 6.07 s after the start, the timeout was 5 s); the reader names the error's kind.

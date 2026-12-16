@@ -91,7 +91,9 @@ class FakeRam:
             if self.at + size + 1 > RING_SIZE:
                 self.at = 0
             rng = random.Random(self.total)
-            body = AUD + struct.pack("<I", self.number)
+            # a slice header: an IDR slice every 15 frames, as the camera's encoder writes them
+            slice_ = b"\x00\x00\x01" + (b"\x65" if self.number % 15 == 1 else b"\x41")
+            body = AUD + struct.pack("<I", self.number | 0x01010101) + slice_
             body += rng.randbytes(size - len(body) - 1).replace(b"\x00", b"\x01")
             body += bytes([rng.randrange(1, 256)])  # the stop bit's byte
             self.mem[RING][self.at : self.at + size] = body
@@ -276,6 +278,9 @@ class StubDecoder:
     def jpegs(self, unit: bytes) -> list[tuple[bytes, int, int]]:
         """One frame out per unit."""
         return [(unit, 1920, 1080)]
+
+    def skip(self) -> None:
+        """Nothing to start again."""
 
 
 class FakeLink:

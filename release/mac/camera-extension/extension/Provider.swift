@@ -1,6 +1,6 @@
 // The camera "EPM2Mod E-PM2": one device with one 1920 x 1080, 30 fps BGRA stream, after Apple's camera extension
-// template. While an app (Zoom, Meet, FaceTime, OBS) streams from it, it reads the local webcam stream (MJPEG.swift)
-// and sends each frame on as it arrives.
+// template. While an app (Zoom, Meet, FaceTime, OBS) streams from it, it reads the local webcam's H.264 stream,
+// decodes each frame with the Mac's hardware (H264.swift) and sends it on as it arrives.
 import CoreMediaIO
 import Foundation
 import IOKit.audio
@@ -19,7 +19,7 @@ final class DeviceSource: NSObject, CMIOExtensionDeviceSource {
     private(set) var device: CMIOExtensionDevice!
     private var streamSource: StreamSource!
     private var videoFormat: CMFormatDescription!
-    private var reader: MJPEGReader!
+    private var reader: H264Reader!
     private var clients = 0  // streams started and not yet stopped; touched only on the reader's queue
     private var frames = 0
     private var since = CMClockGetTime(CMClockGetHostTimeClock())
@@ -39,7 +39,7 @@ final class DeviceSource: NSObject, CMIOExtensionDeviceSource {
         streamSource = StreamSource(
             localizedName: "EPM2Mod E-PM2 video", streamID: UUID(uuidString: "e6e49684-a78e-4d85-866f-e62f61484abe")!,
             streamFormat: format, device: device)
-        reader = MJPEGReader(
+        reader = H264Reader(
             pool: makePixelBufferPool(width: width, height: height),
             onFrame: { [weak self] buffer, arrived in self?.send(buffer, arrived) }, log: say)
         do {

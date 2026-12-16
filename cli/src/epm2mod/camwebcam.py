@@ -1,8 +1,9 @@
 """Layer 3 of the camera API: the USB webcam (``epm2mod camera webcam``).
 
 While the camera records a movie, its encoder writes each H.264 frame into RAM and notes it in one of 60 sample
-objects (number, start address, byte count). ``FrameReader`` follows those samples with peek, ``Decoder`` turns each
-frame into a JPEG, and ``serve`` gives the JPEGs to OBS or a browser as a motion JPEG stream. ``run`` keeps the
+objects (number, start address, byte count). ``FrameReader`` follows those samples with peek and cuts each frame
+exactly. ``serve`` gives the frames as they are to the camera extension, which decodes them with the Mac's hardware
+(``send_h264``), and as JPEGs (``Decoder``) to OBS or a browser as a motion JPEG stream, made only while one reads it. ``run`` keeps the
 stream going: it restarts the recording before the camera's own end, starts it again when the camera ended it, and
 opens the camera again after the cable was pulled. Every camera action goes through a ``Recorder`` (layer 2,
 ``cammovie``); this module only reads RAM.
@@ -21,10 +22,11 @@ import json
 import queue
 import re
 import statistics
+import struct
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -194,6 +196,19 @@ class Jpegs(Protocol):
 
     def jpegs(self, unit: bytes) -> list[tuple[bytes, int, int]]:
         """Decode one access unit; return (JPEG, width, height) per frame out."""
+
+    def skip(self) -> None:
+        """Units are left out from now on: start again at the next keyframe."""
+
+
+def keyframe(unit: bytes) -> bool:
+    """True for an access unit with an IDR slice: a decoder can start there."""
+    i = unit.find(b"\x00\x00\x01")
+    while 0 <= i < len(unit) - 3:
+        if unit[i + 3] & 0x1F == 5:
+            return True
+        i = unit.find(b"\x00\x00\x01", i + 3)
+    return False
 
 
 @dataclass
@@ -514,11 +529,7 @@ class Decoder:
     def jpegs(self, unit: bytes) -> list[tuple[bytes, int, int]]:
         """Decode one access unit; return (JPEG, width, height) per frame out, none before the first IDR frame."""
         if not self.started:
-            if not any(
-                unit[i + 3] & 0x1F == 5
-                for i in range(len(unit) - 3)
-                if unit[i : i + 3] == b"\x00\x00\x01"
-            ):
+            if not keyframe(unit):
                 return []
             self.started = True
         try:
@@ -526,6 +537,10 @@ class Decoder:
         except self.av.error.InvalidDataError:
             return []
         return [(self._jpeg(f), f.width, f.height) for f in frames]
+
+    def skip(self) -> None:
+        """Units are left out from now on (no motion JPEG client): decode again from the next keyframe."""
+        self.started = False
 
     def _jpeg(self, frame: Any) -> bytes:
         """One decoded frame as a JPEG ``width`` wide."""
@@ -555,12 +570,43 @@ class Decoder:
 
 
 class Latest:
-    """The newest JPEG, for every client: ``wait`` blocks until a frame newer than the client's last one exists."""
+    """The newest frames, for every client: the newest JPEG (``put``, ``wait``) for the motion JPEG clients, and the
+    H.264 access units from the last keyframe on (``add``, ``units``) for the camera extension.
+    """
 
     def __init__(self) -> None:
         """Start with no frame."""
         self.cond = threading.Condition()
         self.number, self.jpeg = 0, b""
+        #: The units added so far, and the last keyframe's unit and those after it.
+        self.count, self.group = 0, list[bytes]()
+        #: The motion JPEG clients now: the JPEGs are made only while there is one.
+        self.readers = 0
+        #: Flip the picture left to right: each unit sent to the camera extension says so (``send_h264``).
+        self.mirror = False
+
+    def add(self, unit: bytes) -> None:
+        """Add an access unit and wake the clients; none before the first keyframe, which nothing could decode."""
+        with self.cond:
+            if keyframe(unit):
+                self.group = []
+            elif not self.group:
+                return
+            self.group.append(unit)
+            self.count += 1
+            self.cond.notify_all()
+
+    def units(self, after: int, timeout: float = 5.0) -> tuple[int, list[bytes]] | None:
+        """Return (count, units) added after a client's ``after`` (0 for a new client), or None after ``timeout`` s.
+
+        A new client, or one that fell behind the last keyframe, gets the units from the last keyframe on.
+        """
+        with self.cond:
+            if not self.cond.wait_for(lambda: self.count > after, timeout):
+                return None
+            new = self.count - after
+            fits = after and new <= len(self.group)
+            return self.count, self.group[-new:] if fits else list(self.group)
 
     def put(self, jpeg: bytes) -> None:
         """Make ``jpeg`` the newest frame and wake the clients."""
@@ -583,7 +629,7 @@ class Report:
     product: int = 0
     width: int = 0
     height: int = 0
-    #: One row per served frame: encoder number, first seen, served.
+    #: One row per frame given to the clients: encoder number, first seen, given out.
     frames: list[tuple[int, float, float]] = field(default_factory=list)
     missed: int = 0
     #: How the reader found each frame's end (``FrameReader.cuts``).
@@ -728,24 +774,74 @@ def send_mjpeg(
     )
     handler.send_header("Cache-Control", "no-store")
     handler.end_headers()
+    with latest.cond:
+        latest.readers += 1
+    try:
+        with _client(handler, report) as who:
+            number = 0
+            while True:
+                got = latest.wait(number)
+                if got is None:
+                    continue
+                number, jpeg = got
+                handler.wfile.write(
+                    f"--{BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: {len(jpeg)}\r\n\r\n".encode()
+                    + jpeg
+                    + b"\r\n"
+                )
+                report.clients[who] = report.clients.get(who, 0) + 1
+    finally:
+        with latest.cond:
+            latest.readers -= 1
+
+
+def send_h264(
+    handler: http.server.BaseHTTPRequestHandler, latest: Latest, report: Report
+) -> None:
+    """Answer one request with the H.264 stream until the client leaves: the camera extension decodes it.
+
+    Each access unit goes out as its length (4 bytes, big-endian), a flags byte (1: mirror the picture) and the unit
+    (Annex B, from a keyframe with its parameter sets on). ``Report.clients`` counts the units each client got.
+
+    Args:
+        handler: The request being answered.
+        latest: Where the units come from.
+        report: Counts the units.
+
+    Camera:
+        None: serves frames already read.
+    """
+    handler.send_response(200)
+    handler.send_header("Content-Type", "application/octet-stream")
+    handler.send_header("Cache-Control", "no-store")
+    handler.end_headers()
+    with _client(handler, report) as who:
+        count = 0
+        while True:
+            got = latest.units(count)
+            if got is None:
+                continue
+            count, units = got
+            flags = bytes([latest.mirror])
+            handler.wfile.write(
+                b"".join(struct.pack(">I", len(u)) + flags + u for u in units)
+            )
+            report.clients[who] = report.clients.get(who, 0) + len(units)
+
+
+@contextlib.contextmanager
+def _client(
+    handler: http.server.BaseHTTPRequestHandler, report: Report
+) -> Iterator[str]:
+    """Count one stream client in ``Report.active`` while it reads, by its address and User-Agent; a client that
+    leaves ends the stream quietly."""
     who = f"{handler.client_address[0]} {handler.headers.get('User-Agent', '')}".strip()
     if "preview" in handler.path:
         who += " (preview)"
     report.clients.setdefault(who, 0)
     report.active[who] = report.active.get(who, 0) + 1
-    number = 0
     try:
-        while True:
-            got = latest.wait(number)
-            if got is None:
-                continue
-            number, jpeg = got
-            handler.wfile.write(
-                f"--{BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: {len(jpeg)}\r\n\r\n".encode()
-                + jpeg
-                + b"\r\n"
-            )
-            report.clients[who] = report.clients.get(who, 0) + 1
+        yield who
     except (BrokenPipeError, ConnectionResetError):
         pass
     finally:
@@ -762,7 +858,8 @@ def serve(
     """Start the HTTP server on 127.0.0.1:``port`` in a thread and return it.
 
     ``/`` is a page that shows only the stream (an OBS Browser source). ``/stream.mjpg`` is the motion JPEG stream
-    (an OBS Media Source): a client that connects before the first frame waits for it.
+    (an OBS Media Source): a client that connects before the first frame waits for it. ``/stream.h264`` is the H.264
+    stream for the camera extension (``send_h264``).
 
     Args:
         latest: Where the frames come from.
@@ -804,11 +901,13 @@ def serve(
                 self.end_headers()
                 self.wfile.write(PAGE)
                 return
-            if self.path != "/stream.mjpg":
+            if self.path.split("?")[0] not in ("/stream.mjpg", "/stream.h264"):
                 self.send_error(404)
                 return
             if answer is not None:
                 answer(self)
+            elif self.path.startswith("/stream.h264"):
+                send_h264(self, latest, report)
             else:
                 send_mjpeg(self, latest, report)
 
@@ -905,14 +1004,18 @@ def run(
         say(f"{clock() - began:8.2f} {text}")
 
     def worker() -> None:
-        """Decode each access unit in order (a decoder cannot skip one); serve its JPEG."""
+        """Serve each access unit in order to the camera extension, and its JPEG while a motion JPEG client reads (or
+        until the first picture gave the size): a decoder cannot skip a unit, so it starts again at a keyframe.
+        """
         while (frame := units.get()) is not None:
+            latest.add(frame.data)
+            report.frames.append((frame.number, frame.seen - began, clock() - began))
+            if not latest.readers and report.width:
+                decoder.skip()
+                continue
             for jpeg, width, height in decoder.jpegs(frame.data):
                 latest.put(jpeg)
                 report.width, report.height = width, height
-                report.frames.append(
-                    (frame.number, frame.seen - began, clock() - began)
-                )
 
     thread = threading.Thread(target=worker, daemon=True)
     thread.start()
@@ -1466,13 +1569,14 @@ class Controller:
 
         The page's own preview (``?preview``) is not followed: it neither starts nor keeps a session.
         """
+        send = send_h264 if handler.path.startswith("/stream.h264") else send_mjpeg
         if "preview" in handler.path:
-            send_mjpeg(handler, self.latest, self.report)
+            send(handler, self.latest, self.report)
             return
         agent = handler.headers.get("User-Agent", "")
         self._open(agent)
         try:
-            send_mjpeg(handler, self.latest, self.report)
+            send(handler, self.latest, self.report)
         finally:
             self._close(agent)
 
@@ -1524,7 +1628,7 @@ class Controller:
 
     def set_mirror(self, on: bool) -> None:
         """Flip the picture left to right from now on, also in a running session."""
-        self.mirror = on
+        self.mirror = self.latest.mirror = on
         if isinstance(self.decoder, Decoder):
             self.decoder.mirror = on
 
