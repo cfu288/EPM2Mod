@@ -68,17 +68,17 @@ describe('the lines', () => {
       'Switch the camera off, plug it into this Mac and switch it on. On its USB screen, choose MTP and press OK. Then choose EPM2Mod E-PM2 in your video app.',
     )
     expect(line(at({ obsOnly: true }, { status: 'off' }))).toMatch(
-      /Then select Start\. The address for OBS is under Settings\.$/,
+      /Then select Start\. The stream address is under Settings\.$/,
     )
   })
   it('A5: names who receives the picture', () => {
     const live = (calls: number, viewers: number) => line(at({ status: 'streaming', calls, viewers }, { status: 'on' }))
     expect(live(1, 0)).toBe('Live in your call.')
-    expect(live(0, 1)).toBe('Live in OBS.')
-    expect(live(1, 1)).toBe('Live in your call and in OBS.')
+    expect(live(0, 1)).toBe('Live in your streaming app.')
+    expect(live(1, 1)).toBe('Live in your call and your streaming app.')
     expect(live(0, 0)).toBe('Live. Choose EPM2Mod E-PM2 as the camera in your video app.')
     expect(line(at({ status: 'streaming', obsOnly: true }, { status: 'off' }))).toBe(
-      'Live. For OBS, copy the address under Settings.',
+      'Live. For a streaming app, copy the address under Settings.',
     )
   })
   it('A6: the photo line says the picture comes back by itself', () => {

@@ -38,9 +38,8 @@ way between them, and the checks. Labels: **V** verified, **I** inferred, **U** 
 - **The probe** that picks the first screen: `GET /api/webcam` (status `unavailable` or a failed call: no webcam here;
   `starting`, `streaming` or `waiting`: suggest "Live now") and `GET /api/camera-device` (`on`: suggest "Set up on
   this Mac"; a failed call: no suggestion). The chooser waits for both (each a local call, I: well under a second).
-- **A video app that starts the camera while firmware mode is open** streams as before; the switch then shows
-  "Stop the webcam first" is not needed there, because the lock follows the webcam screen only. The webcam's state comes
-  from the app when the user switches to it.
+- **A video app that starts the camera while firmware mode is open** streams as before. Firmware mode is
+  not locked by it, and switching to the webcam shows the running session.
 - **The webcam's firmware button** is the one deliberate path from one mode's content into the other: it is labelled
   with what it does ("Install the webcam firmware") and returns by "Back to the webcam".
 - **Names:** header "EPM2Mod" plus "Firmware" or "Webcam"; the browser tab "EPM2Mod", "EPM2Mod Firmware",

@@ -104,7 +104,7 @@ const STATES: { name: string; cam?: object; device?: Device | null; line: RegExp
     line: /did not accept this copy/,
   },
   { name: '08-ready', device: ON, line: /Then choose EPM2Mod E-PM2 in your video app\.$/ },
-  { name: '09-ready-without-extension', device: null, line: /The address for OBS is under Settings\.$/ },
+  { name: '09-ready-without-extension', device: null, line: /The stream address is under Settings\.$/ },
   { name: '10-connecting', cam: { status: 'starting' }, device: ON, line: /^Connecting to the camera\.$/ },
   {
     name: '11-live-no-call',
@@ -119,10 +119,10 @@ const STATES: { name: string; cam?: object; device?: Device | null; line: RegExp
     line: /^Live in your call\.$/,
   },
   {
-    name: '13-live-obs-settings',
+    name: '13-live-stream-settings',
     cam: { status: 'streaming', fps: 29.9, viewers: 1 },
     device: null,
-    line: /^Live in OBS\.$/,
+    line: /^Live in your streaming app\.$/,
     settings: true,
   },
   { name: '14-photo', cam: { status: 'streaming', paused: true, calls: 1 }, device: ON, line: /saving a photo/ },
@@ -153,11 +153,15 @@ for (const width of [1280, 390]) {
       Object.assign(cam, state.cam ?? {})
       device.value = state.device === undefined ? null : state.device && { ...state.device }
       await page.goto('/#token=t0k3n')
-      await page.getByRole('button', { name: 'Use the camera as a webcam' }).click()
+      await page.getByRole('button', { name: /^Use as a webcam/ }).click()
       await expect(page.getByRole('status')).toHaveText(state.line)
       // A1: at most one primary button on every screen
       expect(await page.locator('main button.bg-ink').count()).toBeLessThanOrEqual(1)
-      if (state.settings) await page.getByText('Settings and OBS address').click()
+      // C5, C6: the webcam mode names no installer and no third-party app
+      await expect(page).toHaveTitle('EPM2Mod Webcam')
+      await expect(page.locator('body')).not.toContainText(/installer/i)
+      await expect(page.locator('body')).not.toContainText(/Zoom|\bMeet\b|FaceTime|OBS|Teams|Skype|Webex/)
+      if (state.settings) await page.getByText('Settings', { exact: true }).click()
       await shot(page, `${String(width)}-${state.name}`)
     })
   }
@@ -168,8 +172,8 @@ test('Start, Copy and Stop send what the server needs', async ({ page, context }
   const { cam, sent, device } = await fakeServer(page)
   device.value = { ...ON }
   await page.goto('/#token=t0k3n')
-  await page.getByRole('button', { name: 'Use the camera as a webcam' }).click()
-  await page.getByText('Settings and OBS address').click()
+  await page.getByRole('button', { name: /^Use as a webcam/ }).click()
+  await page.getByText('Settings', { exact: true }).click()
   await page.getByRole('radio', { name: /^HD/ }).check()
   await page.getByRole('button', { name: 'Start' }).click()
   await expect(page.getByRole('status')).toHaveText('Connecting to the camera.')
@@ -192,7 +196,7 @@ test('the closed screen after Close EPM2Mod', async ({ page }) => {
   const { device } = await fakeServer(page)
   device.value = { status: 'move', error: '', macos: 15 }
   await page.goto('/#token=t0k3n')
-  await page.getByRole('button', { name: 'Use the camera as a webcam' }).click()
+  await page.getByRole('button', { name: /^Use as a webcam/ }).click()
   await page.getByRole('button', { name: 'Close EPM2Mod' }).click()
   await expect(page.getByRole('heading', { name: 'EPM2Mod is closed' })).toBeVisible()
   await shot(page, '1280-22-closed')

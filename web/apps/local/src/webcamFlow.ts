@@ -207,11 +207,11 @@ export function line(s: WebcamState): string {
     case 'ext-problem':
       return deviceProblem(s.device.error)
     case 'turn-on':
-      return 'Add the camera EPM2Mod E-PM2 to Zoom, Meet and FaceTime. You do this once.'
+      return 'Add the camera EPM2Mod E-PM2 to your video apps. You do this once.'
     case 'ready':
       return callsReady(s)
         ? `${PLUG} Then choose EPM2Mod E-PM2 in your video app.`
-        : `${PLUG} Then select Start. The address for OBS is under Settings.`
+        : `${PLUG} Then select Start. The stream address is under Settings.`
     case 'connecting':
       return 'Connecting to the camera.'
     case 'unplugged':
@@ -221,12 +221,12 @@ export function line(s: WebcamState): string {
     case 'warm':
       return 'Live. The camera is warm: move it somewhere cooler. EPM2Mod stops before it overheats.'
     case 'live':
-      if (s.calls > 0 && s.viewers > 0) return 'Live in your call and in OBS.'
+      if (s.calls > 0 && s.viewers > 0) return 'Live in your call and your streaming app.'
       if (s.calls > 0) return 'Live in your call.'
-      if (s.viewers > 0) return 'Live in OBS.'
+      if (s.viewers > 0) return 'Live in your streaming app.'
       return callsReady(s)
         ? 'Live. Choose EPM2Mod E-PM2 as the camera in your video app.'
-        : 'Live. For OBS, copy the address under Settings.'
+        : 'Live. For a streaming app, copy the address under Settings.'
     case 'stopping':
       return 'Stopping.'
     case 'stopped':
