@@ -175,3 +175,10 @@ passes. One major taken: the No camera hint gives the setup's order (switch it o
 MTP). Minor taken: the Battery low hint says to charge it in its charger. Left for the owner: Start enabled in the
 problem states, a hint while connecting, and a hint that also names Start in the Stopped state.
 Measured on a CI runner after the settings were added: 27.0 MB resident, 0.15 s of CPU in 30 s, idle.
+Round 5 (a new reviewer, after the agy rewording, the preview and the temperature; tasks T1 to T11): every task
+passes, no blocker, no informal text. Majors taken: the setup's step 2 button is "Allow the camera", as the step's
+name; the done screen lists the steps before each use and has "Back to the start". Not taken: a checkmark for Mirror
+when it is off (a macOS menu shows a checkmark only when on). Left for the owner: Start enabled in the No camera and
+battery states (it works once the camera is back), "Show the request again", the helper's MTP sentence.
+Measured on a CI runner (macos-15) with the menu open on a 30 fps 1920 × 1080 test stream: the preview used 0.72 s
+of CPU in 10 s (about 7 % of one core) and the app held 74.1 MB; idle, 27.1 MB and 0.20 s of CPU in 30 s.

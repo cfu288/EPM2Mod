@@ -2,7 +2,7 @@
 
 The webcam works on a Mac. It streams your camera's live view to the Mac over USB, letting you use your own lenses in video apps. It outputs 1920 × 1080 video at 30 frames per second and saves nothing to the memory card. Once set up, it runs from the menu bar, so you do not need to open EPM2Mod to use it.
 
-<img src="../images/ui/webcam-menu.png" width="320" alt="The webcam's menu in the menu bar: Live, Stop, Picture Size, Mirror, Start at Login, Copy Stream Address, Open EPM2Mod…, Quit">
+<img src="../images/ui/webcam-menu.png" width="320" alt="The webcam's menu in the menu bar: a small live picture, Live, Camera about 31 °C, Stop, Picture Size, Mirror, Start at Login, Copy Stream Address, Open EPM2Mod…, Quit">
 
 ## Setup
 
@@ -12,7 +12,7 @@ You only need to set up the webcam once. It requires macOS 13 or later and EPM2M
 2. Select **Set up the webcam**.
 3. **Connect the camera:** turn the camera off, connect its USB cable to your Mac, and turn the camera back on. On the camera's USB screen, select **MTP** and press **OK**. Then select **Check the camera**.
    - If the camera needs the webcam firmware, select **Install the firmware first** and follow the installer. The final screen returns you to setup. To check the camera's firmware version, go to **MENU → SETUP → wrench tab → Firmware**.
-4. **Allow the camera on this Mac:** select **Add to video apps**. Your Mac will prompt you once to allow the camera:
+4. **Allow the camera on this Mac:** select **Allow the camera**. Your Mac will prompt you once to allow the camera:
    - macOS 15 or later: select **Open System Settings**. Under **Login Items & Extensions**, select ⓘ next to **Camera Extensions**, turn on **EPM2Mod**, enter your password or use Touch ID, and select **Done**.
    - macOS 13 and 14: select **Open System Settings**. Under **Security**, find "System software from application EPM2Mod was blocked" and select **Allow**.
 5. **Turn on the menu bar app:** select **Turn on the menu bar app**. A camera icon appears in the menu bar and reappears each time you log in.

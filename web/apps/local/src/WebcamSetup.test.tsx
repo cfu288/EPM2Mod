@@ -108,11 +108,11 @@ it('A2 to A4: check the camera, allow it, turn on the menu bar app, then the don
   await user.click(screen.getByRole('button', { name: 'Check the camera' }))
   await waitFor(
     () => {
-      expect(screen.getByRole('status')).toHaveTextContent('Add the camera EPM2Mod E-PM2 to your video apps.')
+      expect(screen.getByRole('status')).toHaveTextContent('Allow the camera EPM2Mod E-PM2 for your video apps.')
     },
     { timeout: 3000 },
   )
-  await user.click(screen.getByRole('button', { name: 'Add to video apps' }))
+  await user.click(screen.getByRole('button', { name: 'Allow the camera' }))
   expect(await screen.findByText('Allow the camera EPM2Mod E-PM2 on your Mac.')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Open System Settings' }))
   fake.device = 'on'
@@ -121,6 +121,9 @@ it('A2 to A4: check the camera, allow it, turn on the menu bar app, then the don
     'The webcam is in your menu bar. Choose EPM2Mod E-PM2 in any video app.',
   )
   expect(screen.getByRole('heading', { name: 'The webcam is set up' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Back to the start' }))
+  expect(await screen.findByRole('heading', { name: 'What do you want to do?' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Remove the webcam' })).toBeVisible()
   expect(fake.sent).toEqual([
     { path: '/api/webcam', action: 'check' },
     { path: '/api/camera-device', action: 'on' },

@@ -17,7 +17,15 @@ const message = (error: unknown) =>
       : String(error)
 
 /** The webcam setup: check the camera, allow it in macOS, turn on the menu bar app. */
-export function WebcamSetup({ onLock, onFirmware }: { onLock: (why: '' | 'closed') => void; onFirmware: () => void }) {
+export function WebcamSetup({
+  onLock,
+  onFirmware,
+  onHome,
+}: {
+  onLock: (why: '' | 'closed') => void
+  onFirmware: () => void
+  onHome: () => void
+}) {
   const [state, dispatch] = useReducer(reduceSetup, initialSetup)
   const view = screen(state)
   useEffect(() => {
@@ -132,12 +140,18 @@ export function WebcamSetup({ onLock, onFirmware }: { onLock: (why: '' | 'closed
       </p>
       {view === 'check-problem' && problemParts(state.check.error)[1] && <p>{problemParts(state.check.error)[1]}</p>}
       {view === 'done' && (
-        <p className="text-ink-soft text-sm">
-          The webcam starts automatically when you select EPM2Mod E-PM2 in a video app; its status appears under the
-          video camera icon in the menu bar. Before each use, turn the camera off, connect its USB cable, turn it on,
-          and select MTP on the camera screen. If a video app is already open, quit and reopen it so EPM2Mod E-PM2
-          appears in its camera list.
-        </p>
+        <>
+          <p>Before each use:</p>
+          <ol aria-label="Before each use" className="list-decimal space-y-1 pl-5">
+            <li>Turn the camera off and connect its USB cable to this Mac.</li>
+            <li>Turn the camera on, select MTP on its USB screen, and press OK.</li>
+            <li>In your video app, select EPM2Mod E-PM2. The webcam starts automatically.</li>
+          </ol>
+          <p className="text-ink-soft text-sm">
+            The webcam&apos;s status appears under the video camera icon in the menu bar. If a video app is already
+            open, quit and reopen it so EPM2Mod E-PM2 appears in its camera list.
+          </p>
+        </>
       )}
 
       {['connect', 'checking', 'check-problem'].includes(view) && (
@@ -183,7 +197,7 @@ export function WebcamSetup({ onLock, onFirmware }: { onLock: (why: '' | 'closed
             Check again
           </button>
         )}
-        {view === 'allow' && button('Add to video apps', turnDevice)}
+        {view === 'allow' && button('Allow the camera', turnDevice)}
         {view === 'approve' && (
           <>
             {button('Open System Settings', () => {
@@ -207,6 +221,7 @@ export function WebcamSetup({ onLock, onFirmware }: { onLock: (why: '' | 'closed
             state.menubar === 'turning-on',
           )}
         {view === 'menubar-approval' && button('Check again', turnMenubar)}
+        {view === 'done' && button('Back to the start', onHome)}
         {view === 'menubar-problem' && button('Try again', turnMenubar)}
         {alarming(state) && (
           <a className="underline" href={`${HELP}#if-something-is-wrong`} target="_blank" rel="noreferrer">

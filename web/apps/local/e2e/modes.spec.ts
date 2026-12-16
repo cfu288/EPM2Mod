@@ -137,10 +137,10 @@ for (const width of [1280, 390]) {
       await common(page)
       await shot(page, `${String(width)}-07-setup-1-connect`)
       await page.getByRole('button', { name: 'Check the camera' }).click()
-      await expect(page.getByRole('button', { name: 'Add to video apps' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Allow the camera' })).toBeVisible()
       await common(page)
       await shot(page, `${String(width)}-08-setup-2-allow`)
-      await page.getByRole('button', { name: 'Add to video apps' }).click()
+      await page.getByRole('button', { name: 'Allow the camera' }).click()
       await expect(page.getByText('Allow the camera EPM2Mod E-PM2 on your Mac.')).toBeVisible()
       await shot(page, `${String(width)}-09-setup-2-approve`)
       now.device = 'on'

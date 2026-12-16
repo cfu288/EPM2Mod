@@ -70,6 +70,11 @@ describe('the app mode (C12)', () => {
     expect(reduceMode(s, { type: 'lock', why: '' })).toBe(s)
   })
 
+  it('goes back to the chooser, set up, from the done screen', () => {
+    const s = run(here, { type: 'choose', mode: 'webcam' }, { type: 'home' })
+    expect([s.mode, s.suggest]).toEqual(['chooser', 'set-up'])
+  })
+
   it('follows a removal or a setup while the chooser shows (A5)', () => {
     const s = run({ type: 'probe', webcamHere: true, suggest: 'set-up' })
     expect(reduceMode(s, { type: 'suggest', suggest: '' }).suggest).toBe('')

@@ -982,6 +982,9 @@ export default function App() {
         <main className="mx-auto max-w-3xl px-4 py-10">
           <WebcamSetup
             onLock={onLock}
+            onHome={() => {
+              dispatchMode({ type: 'home' })
+            }}
             onFirmware={() => {
               // the firmware step at once when there is a card to write to; else the card step first
               dispatchMode({ type: 'firmwareForWebcam' })

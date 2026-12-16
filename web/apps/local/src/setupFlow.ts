@@ -161,7 +161,7 @@ export function line(s: SetupState): string {
     case 'ext-problem':
       return deviceProblem(s.device.error)
     case 'allow':
-      return 'Add the camera EPM2Mod E-PM2 to your video apps. You do this once.'
+      return 'Allow the camera EPM2Mod E-PM2 for your video apps. Your Mac asks for your approval once.'
     case 'menubar':
       return 'The webcam runs from the menu bar, so you can use it without opening EPM2Mod.'
     case 'menubar-approval':
