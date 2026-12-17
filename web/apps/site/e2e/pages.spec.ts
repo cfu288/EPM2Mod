@@ -8,6 +8,9 @@ test('every page loads from its own URL', async ({ page }) => {
     ['./features', 'Features'],
     ['./films', 'Film Simulations'],
     ['./install', 'Install'],
+    ['./docs', 'Docs'],
+    ['./docs/guide/webcam', 'Webcam'],
+    ['./docs/dev/feasibility', 'Feasibility and real limits'],
   ] as const) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading)
