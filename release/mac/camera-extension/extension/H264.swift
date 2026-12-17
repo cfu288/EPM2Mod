@@ -81,7 +81,7 @@ func ppsID(_ nal: Data) -> Int {
     return value - 1
 }
 
-/// Decodes access units one at a time with VideoToolbox, synchronously, into BGRA pixel buffers of one size. After a
+/// Decodes access units one at a time with VideoToolbox, synchronously, into untagged BGRA pixel buffers of one size. After a
 /// start or a failed unit it waits for a keyframe, so no picture is made from missing references.
 final class H264Decoder {
     let width: Int32
@@ -143,6 +143,10 @@ final class H264Decoder {
             return nil
         }
         waiting = false
+        // VideoToolbox tags the picture with the stream's color information; the extension's stream format
+        // (Sample.swift) has none, as the pool's buffers, and CoreMedia refuses a sample buffer of a tagged picture in it
+        // (-12743: 040b, every frame). The colors are already converted to BGRA.
+        CVBufferRemoveAllAttachments(picture)
         return picture
     }
 

@@ -10,7 +10,7 @@
 <key>CFBundleName</key><string>EPM2Mod E-PM2</string>
 <key>CFBundlePackageType</key><string>SYSX</string>
 <key>CFBundleShortVersionString</key><string>@VERSION@</string>
-<key>CFBundleVersion</key><string>@VERSION@</string>
+<key>CFBundleVersion</key><string>@BUILD@</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>CMIOExtension</key><dict>
   <key>CMIOExtensionMachServiceName</key><string>@TEAM@.io.github.cfu288.epm2mod.camera.extension</string>
