@@ -161,8 +161,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
-    if: matrix.os == 'ubuntu-24.04' || needs.build.outputs.full == 'true'
+        os: ${{ fromJson(needs.build.outputs.full == 'true' && '["ubuntu-24.04", "macos-15", "windows-2025"]' || '["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
