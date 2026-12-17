@@ -111,7 +111,8 @@ bg app_page; bg format_and_types; bg lint; bg oldest_python; bg generated
 join  # before the next steps: the generators write every spec again, and the tests and the builds read the specs
 
 if [ "$part" = cli ]; then
-  step "unit, component and non-emulator integration tests (cli/tests)"
+  step "stock firmware for integration tests, then unit, component and non-emulator integration tests (cli/tests)"
+  quiet uv run epm2mod repo fetch-stock
   mkdir -p build/test-reports
   tier() { quiet uv run --directory cli pytest -q -p no:cacheprovider -n auto --junitxml="../build/test-reports/$1.xml" "${@:2}"; }
   bg tier unit-component tests/unit tests/component
